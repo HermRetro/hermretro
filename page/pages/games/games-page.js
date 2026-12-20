@@ -84,7 +84,7 @@ function NewGameCard({ onNewGame }) {
   })
 }
 
-export function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: null }, libraryError, hardwareOn, onPlay, onNewGame, onMakeCover }) {
+function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: null }, libraryError, hardwareOn, onPlay, onNewGame, onMakeCover }) {
   const setup = useDeviceSetup(ctx)
   const onSetUpDevice = () => void setup.start()
   const list = games.data?.games

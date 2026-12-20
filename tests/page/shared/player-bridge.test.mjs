@@ -192,7 +192,6 @@ test('the frame hears the app colours as soon as it listens, and is ready only f
 
   t.after(async () => {
     await act(async () => root.unmount())
-    dom.window.close()
   })
 
   await act(async () => root.render(createElement(Host, { frameKey: 'one' })))
@@ -200,8 +199,11 @@ test('the frame hears the app colours as soon as it listens, and is ready only f
   assert.equal(messages.at(-1).type, 'theme')
   assert.equal(bridge.frame.ready, false)
 
+  const themeCount = messages.filter(message => message.type === 'theme').length
   await says({ cs: 'state', paused: false })
+  await says({ cs: 'state', paused: true })
   assert.equal(bridge.frame.ready, true)
+  assert.equal(messages.filter(message => message.type === 'theme').length, themeCount, 'state reports do not resend an unchanged theme')
 
   await act(async () => root.render(createElement(Host, { frameKey: 'two' })))
   assert.equal(bridge.frame.ready, false)
@@ -214,4 +216,5 @@ test('custom bindings replace stock keys and the engine always reserves P for Se
   assert.deepEqual(keys.filter(key => forwardsGameKey({ key }, bindings)), ['u', 'i', 'Enter', 'p'])
   assert.equal(gameKey('u', bindings), 'U')
   assert.equal(gameKey('z', bindings), null)
+  dom.window.close()
 })

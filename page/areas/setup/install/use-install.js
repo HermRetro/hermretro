@@ -9,10 +9,10 @@ const PENDING_START = 'installStartPending'
 const START_ACTION = 'start_admitted'
 const START_TIMEOUT_MS = 60_000
 const INSTALL_STATES = new Set(['idle', 'running', 'done', 'failed', 'cancelled', 'interrupted'])
-export const INSTALL_STATUS_UNKNOWN = 'The install status could not be confirmed.'
+const INSTALL_STATUS_UNKNOWN = 'The install status could not be confirmed.'
 const INSTALL_BUSY = 'The game tools are being installed.'
 
-export function confirmedInstall(data, starting = false) {
+function confirmedInstall(data, starting = false) {
   const install = data?.install
   const named = typeof install?.run_id === 'string' && Boolean(install.run_id.trim())
 

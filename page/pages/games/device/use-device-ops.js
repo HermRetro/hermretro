@@ -13,7 +13,7 @@ const FOLLOWED = new Map()
 const SESSION_BUSY = ['scanning', 'dispatching', 'flashing']
 const ENDED = { succeeded: 'Installed on Chromatic', failed: 'Install failed', refused: 'Install failed', unknown: 'Install outcome unknown' }
 
-export const followFlashes = () => FOLLOW.set(FOLLOW.get() + 1)
+const followFlashes = () => FOLLOW.set(FOLLOW.get() + 1)
 
 export const forgetDeviceStatus = () => REMOVED.set(REMOVED.get() + 1)
 

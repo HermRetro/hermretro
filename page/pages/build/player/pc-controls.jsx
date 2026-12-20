@@ -1,6 +1,6 @@
 import { Codicon, useEffect, useState } from '#sdk'
 import { BUTTON_KEYS } from '#shared/player/keys.js'
-import { FROM_FRAME } from '#shared/player/protocol.js'
+import { CMD, FROM_FRAME, TO_FRAME } from '#shared/player/protocol.js'
 
 const directions = ['Left', 'Up', 'Down', 'Right']
 const buttons = ['A', 'B', 'Start', 'Select']
@@ -42,15 +42,30 @@ export function PcControls({ controls, bindings = BUTTON_KEYS, frameRef, active 
       return undefined
     }
 
+    const subscribe = on => {
+      try {
+        frameRef.current?.contentWindow?.postMessage({ cs: TO_FRAME, type: CMD.KEYS, on }, '*')
+      } catch {
+        // the frame is gone or still loading
+      }
+    }
+
     const listen = event => {
       if (!frameRef.current || event.source !== frameRef.current.contentWindow) return
       const data = event.data
       if (data?.cs === FROM_FRAME.KEYS && Array.isArray(data.keys)) setHeld(data.keys.slice(0, 12))
-      if (data?.cs === FROM_FRAME.LISTENING) setHeld([])
+      if (data?.cs === FROM_FRAME.LISTENING) {
+        setHeld([])
+        subscribe(true)
+      }
     }
 
+    subscribe(true)
     window.addEventListener('message', listen)
-    return () => window.removeEventListener('message', listen)
+    return () => {
+      window.removeEventListener('message', listen)
+      subscribe(false)
+    }
   }, [active, frameRef])
 
   const bindingsList = rows(controls, bindings)

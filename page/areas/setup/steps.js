@@ -14,7 +14,7 @@ const STEP_TITLES = {
   toolchain: 'Install the game toolchain'
 }
 
-export function toolchainState(data, doctor) {
+function toolchainState(data, doctor) {
   const report = doctor.data
   const engine = data.engine ?? {}
 

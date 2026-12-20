@@ -3,7 +3,7 @@
 // is not put back.
 import { RPC_BENCHMARK_SETUP_SAVE } from '#core/rpc.js'
 
-export const DRAFT_SAVE_AFTER_MS = 600
+const DRAFT_SAVE_AFTER_MS = 600
 // A save answered with one of these is the last sent until the store is read again.
 const REFUSED = new Set(['STORE_CHANGED', 'FLAG_OFF'])
 // The fields saved together, and whether an answered setup holds a group as it was sent. (The store may answer no

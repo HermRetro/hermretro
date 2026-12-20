@@ -108,3 +108,60 @@ test('useNow pauses its timer while the document is hidden and resumes on visibi
     dom.window.close()
   }
 })
+
+test('useBuildChat and useBuildChatStates skip re-renders when another session streams', async () => {
+  const dom = new JSDOM('<!doctype html><main></main>')
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+  const { act } = await import('react')
+  const { createRoot } = await import('react-dom/client')
+  const { jsx } = await import('react/jsx-runtime')
+  const { BUILD_CHATS, patchChat, useBuildChat, useBuildChatStates } = await import('#pages/build/chat/store.js')
+
+  let renders = 0
+  function Probe({ stored }) {
+    renders += 1
+    useBuildChat(stored)
+    useBuildChatStates(stored)
+    return null
+  }
+
+  const root = createRoot(document.querySelector('main'))
+  try {
+    BUILD_CHATS.set({
+      a: { stored: 'a', busy: false, items: [], segments: {} },
+      b: { stored: 'b', busy: true, items: [], reply: { text: 'hi' }, segments: {} }
+    })
+    await act(async () => root.render(jsx(Probe, { stored: 'a' })))
+    const baseline = renders
+
+    await act(async () => {
+      patchChat('b', chat => ({ ...chat, reply: { text: 'hi there' } }))
+      patchChat('b', chat => ({ ...chat, reply: { text: 'hi there!' } }))
+    })
+    assert.equal(renders, baseline, 'streaming another chat does not re-render the active chat')
+
+    await act(async () => {
+      patchChat('b', chat => ({ ...chat, busy: false, lastCompleteAt: 10, seenAt: 0 }))
+    })
+    assert.equal(renders, baseline + 1, 'a status transition (busy/unread) updates the switcher once')
+  } finally {
+    await act(async () => root.unmount())
+    BUILD_CHATS.set({})
+    dom.window.close()
+  }
+})
+
+test('contributionsActive gates 5s polling to active PRs, drafts, pending work, setup, or an open modal', async () => {
+  const { contributionsActive } = await import('#pages/build/header/contributions.jsx')
+
+  assert.equal(contributionsActive({ ok: true, pulls: [{ state: 'merged' }, { state: 'closed' }] }, false), false)
+  assert.equal(contributionsActive({ ok: true, pulls: [] }, false), false)
+  assert.equal(contributionsActive({ ok: true, pulls: [] }, true), true)
+  assert.equal(contributionsActive({ ok: true, pulls: [{ state: 'open' }] }, false), true)
+  assert.equal(contributionsActive({ ok: true, pulls: [], draft: { key: '1' } }, false), true)
+  assert.equal(contributionsActive({ ok: true, pulls: [], pending: 'submitting' }, false), true)
+  assert.equal(contributionsActive({ ok: true, pulls: [], setup: true }, false), true)
+})

@@ -4,7 +4,7 @@ import { AGENT } from '#core/ids.js'
 export const PlanQuiet = createContext(false)
 export const PlanView = createContext({ aside: null, tail: null })
 
-export const PLAN_STEPS = [
+const PLAN_STEPS = [
   ['questions', 'Questions'],
   ['brief', 'Brief'],
   ['style', 'Style'],

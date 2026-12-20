@@ -1,4 +1,4 @@
-import { atom, createContext, host, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
+import { atom, createContext, host, useCallback, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
 import { IDLE_INTERVAL } from './returning.js'
 import { createRegistration } from './events.js'
 import { ID, STUDIO_PROFILE } from './ids.js'
@@ -289,7 +289,7 @@ export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true
   const { connectionId, profile } = owner
   const sessionId = useValue(host.state.focusedSessionId)
   const connected = gateway === 'open'
-  const isCurrentGateway = () => owner === routingVisit()
+  const isCurrentGateway = useCallback(() => owner === routingVisit(), [owner])
 
   const statusKey = [...STATUS_QUERY, sessionId ?? null, profile, connectionId]
   if (returning) statusKey.push(returning.key)
@@ -309,8 +309,11 @@ export function useBackend({ fast, pollDoctor, enabled = true, checkTools = true
   const target = data?.doctorTarget
   // Refresh may select a candidate before its status has settled. Check the actual transport
   // at dispatch as an outgoing observer can still hold the status for the previous selection.
-  const canOpenPlayer = () => isCurrentGateway() && enabled && connected && statusOk && !status.isError && statusTargetPresent(owner, data) &&
-    (!target || (statusMatchesSelection(owner, target) && (data.routeVisit === owner.stamp || Boolean(target.route))))
+  const canOpenPlayer = useCallback(
+    () => isCurrentGateway() && enabled && connected && statusOk && !status.isError && statusTargetPresent(owner, data) &&
+      (!target || (statusMatchesSelection(owner, target) && (data.routeVisit === owner.stamp || Boolean(target.route)))),
+    [isCurrentGateway, enabled, connected, statusOk, status.isError, owner, data, target]
+  )
   const targetReady = Boolean(target && statusTargetPresent(owner, data) &&
     (target.route || (target.connectionId === connectionId && target.profile === profile)))
 

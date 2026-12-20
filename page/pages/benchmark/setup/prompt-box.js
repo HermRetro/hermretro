@@ -4,7 +4,7 @@ import { SavedMenu } from './menus.js'
 import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 
 // The backend's own limit (backend/benchmark/store.py): the box stops at it, so a save is not refused for size.
-export const PROMPT_MAX_CHARACTERS = 8000
+const PROMPT_MAX_CHARACTERS = 8000
 
 export function PromptBox({ state, kept, draft, call, reread, show }) {
   const { prompts } = state

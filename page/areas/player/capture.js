@@ -17,7 +17,7 @@ export async function saveCapture(game, png) {
   }
 }
 
-export function annotationText(game, data, path) {
+function annotationText(game, data, path) {
   const target = data.target ?? {}
   const role = String(target.role ?? '').replace(/^game-/, '')
   const lines = [`In ${game.title}, I marked ${target.name || 'part of the screen'}${role ? ` (${role})` : ''}.`]

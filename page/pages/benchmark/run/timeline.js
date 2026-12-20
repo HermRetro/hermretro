@@ -4,7 +4,7 @@ import { RPC_BENCHMARK_TIMELINE } from '#core/rpc.js'
 import { stepWords } from '#pages/build/index.js'
 import { count } from '#pages/benchmark/numbers.js'
 
-export function clockAt(seconds) {
+function clockAt(seconds) {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds)) {
     return ''
   }

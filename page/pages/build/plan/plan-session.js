@@ -1,6 +1,7 @@
 import { host, jsx, useEffect, useLayoutEffect, useMemo, useRef, useState } from '#sdk'
 import { buildRpc } from '#pages/build/chat/binding.js'
 import { injectBuildDraft } from '#pages/build/chat/store.js'
+import { shortTool } from '#pages/build/transcript/step-words.js'
 import { GuidedBuild } from './guided-build.jsx'
 import { GuidedReview } from './guided-review.jsx'
 import { GuidedQuestions } from './guided-questions.jsx'
@@ -23,6 +24,19 @@ function approvalMessage(plan, pick, rest) {
 }
 
 const BUSY_PLAN_DEBOUNCE_MS = 150
+const PLAN_TOOLS = new Set(['plan_ask', 'plan_review', 'plan_progress', 'present_game', 'rom_build', 'web_build'])
+
+function planStepsCount(items) {
+  if (!items?.length) return 0
+  let count = 0
+  for (const item of items) {
+    if (item.kind !== 'tools') continue
+    for (const tool of item.tools) {
+      if (tool.state !== 'running' && PLAN_TOOLS.has(shortTool(tool.name))) count += 1
+    }
+  }
+  return count
+}
 
 function usePlan(target, busy, steps) {
   const [plan, setPlan] = useState(null)
@@ -101,7 +115,8 @@ export function usePlanSession({
       ? { stored: pending.storedId }
       : null
   const busy = Boolean(chat?.busy)
-  const [found, load] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0)
+  const planSteps = target && busy ? planStepsCount(chat?.items) : 0
+  const [found, load] = usePlan(target, busy, planSteps)
   const [work, setWork] = useState(false)
   const [pick, setPick] = useState(null)
   const [notes, setNotes] = useState({})
@@ -118,16 +133,24 @@ export function usePlanSession({
     setSheet(false)
   }, [revision])
 
+  const wasBusy = useRef(busy)
   useEffect(() => {
-    if (target && !busy) onLibraryChanged()
+    if (wasBusy.current && !busy && target) onLibraryChanged()
+    wasBusy.current = busy
   }, [busy])
 
   const plan = found
-  if (!plan) return null
-  const { guided } = plan
-  const reviewing = Boolean(shown) && !busy && (shown === 'brief' || Boolean(game))
-  const noting = reviewing && shown === 'art'
+  const guided = Boolean(plan?.guided)
+  const reviewing = Boolean(plan && shown) && !busy && (shown === 'brief' || Boolean(game))
   const stored = game?.session?.storedId ?? pending?.storedId
+  const tuning = reviewing && shown === 'level' ? plan.cards.level?.tuning : null
+  const aside = useMemo(
+    () => (tuning?.length
+      ? jsx(LevelCard, { tuning, onEdit: guided ? row => injectBuildDraft(stored, 'Change ' + row.name + ' from ' + row.value + ' to ') : null })
+      : null),
+    [tuning, guided, stored]
+  )
+  const asking = Boolean(plan) && !busy && plan.questions.length > 0
   const mutate = async (action, values) => {
     if (sending.current.has(revision)) return
     sending.current.add(revision)
@@ -147,15 +170,9 @@ export function usePlanSession({
       sending.current.delete(revision)
     }
   }
-  const options = PICKED_STAGES.includes(shown) ? (plan.cards[shown]?.options ?? []) : []
-  const tuning = reviewing && shown === 'level' ? plan.cards.level?.tuning : null
-  const aside = tuning?.length
-    ? jsx(LevelCard, { tuning, onEdit: guided ? row => injectBuildDraft(stored, 'Change ' + row.name + ' from ' + row.value + ' to ') : null })
-    : null
   const since = reviewing ? lastSaid(chat?.items) : null
-  const asking = !busy && plan.questions.length > 0
   let tail = null
-  if (plan.building) {
+  if (plan?.building) {
     tail = jsx(guided ? GuidedBuild : BuildProgress, {
       builds,
       stop,
@@ -172,9 +189,9 @@ export function usePlanSession({
       work,
       onWork: () => setWork(!work)
     })
-  } else if (guided && asking) {
+  } else if (plan && guided && asking) {
     tail = jsx(GuidedQuestions, { plan, send })
-  } else if (guided && reviewing) {
+  } else if (plan && guided && reviewing) {
     tail = jsx(GuidedReview, {
       plan,
       game,
@@ -190,9 +207,16 @@ export function usePlanSession({
       onApprove: values => void mutate('approve', values),
       onRevisit: stage => void mutate('revisit', { stage })
     })
-  } else if (reviewing && !(playing && aside)) {
+  } else if (plan && reviewing && !(playing && aside)) {
     tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since })
   }
+  const tailNode = tail ? jsx(PlanTail, { children: tail, follow: guided }, plan.delivered ? revision + ':ready' : revision) : null
+  const guidedLevel = guided && reviewing && shown === 'level'
+  const view = useMemo(() => ({ aside, guided: guidedLevel, tail: tailNode }), [aside, guidedLevel, tailNode])
+
+  if (!plan) return null
+  const noting = reviewing && shown === 'art'
+  const options = PICKED_STAGES.includes(shown) ? (plan.cards[shown]?.options ?? []) : []
   const noted = Object.keys(notes).length
   return {
     ask: !guided && asking ? jsx(QuestionForm, { onSend: send, questions: plan.questions }, revision) : null,
@@ -219,6 +243,6 @@ export function usePlanSession({
       onDecisions: guided && reviewing && plan.approved.length ? () => setDecisions(!decisions) : null
     }),
     quiet: !work,
-    view: { aside, guided: guided && reviewing && shown === 'level', tail: tail ? jsx(PlanTail, { children: tail, follow: guided }, plan.delivered ? revision + ':ready' : revision) : null }
+    view
   }
 }

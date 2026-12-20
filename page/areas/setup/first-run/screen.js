@@ -8,7 +8,6 @@ import { LegacyGateway } from './legacy-gateway.js'
 import { repairable } from './route.js'
 import { ProviderPicker } from './providers.jsx'
 import { Working } from '#shared/ui/working.js'
-import { FIRST_RUN_CSS } from './first-run.css.js'
 
 const steps = [
   ['Studio profile', 'Create the hermretro profile in Hermes with its game-making skills.'],
@@ -45,14 +44,10 @@ export function FirstRunScreen({ flow, ctx }) {
   const parts = progress?.active?.length ? progress.active : progress?.current ? [progress.current] : []
   const installing = state === 'installing'
   if (state === 'checking') {
-    return jsxs('main', { className: 'cs-fr', 'data-scene': state, children: [
-      jsx('style', { children: FIRST_RUN_CSS }),
-      jsx(Working, { quiet: true, children: message.checking })
-    ] })
+    return jsx('main', { className: 'cs-fr', 'data-scene': state, children: jsx(Working, { quiet: true, children: message.checking }) })
   }
   return jsxs('main', { className: 'cs-fr', 'data-scene': state,
     style: installing && percent !== null ? { '--cs-fr-veil': String(1 - .28 * Math.min(100, Math.max(0, percent)) / 100) } : undefined, children: [
-    jsx('style', { children: FIRST_RUN_CSS }),
     jsx(Background, { id: 'platformer' }),
     jsxs('div', {
       className: 'cs-fr-manual', children: [

@@ -127,7 +127,7 @@ async function reloadStudio(studio) {
   return !activationProblem(answer)
 }
 
-export async function loadIntoStudio({ install, studio, root, busy, confirmInstallIdle, onWaiting = () => {}, waitMs = 2_000, checkTries = 5 }) {
+async function loadIntoStudio({ install, studio, root, busy, confirmInstallIdle, onWaiting = () => {}, waitMs = 2_000, checkTries = 5 }) {
   // A turn started meanwhile finishes on the code it started with, then the profile reloads. Only a successful answer
   // with nothing building allows the reload: a failed check is never read as "idle".
   for (let failures = 0; ; ) {

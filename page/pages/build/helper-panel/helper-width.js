@@ -3,8 +3,8 @@ import { remember, stored } from '#shared/storage.js'
 import { watchSize } from '#shared/ui/watch-size.js'
 
 const KEY = 'buildHelperWidth'
-export const MIN = 320
-export const CHAT = 420
+const MIN = 320
+const CHAT = 420
 const STEP = 16
 
 const saved = value => (Number.isInteger(value) && value >= MIN ? value : null)

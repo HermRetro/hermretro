@@ -130,7 +130,7 @@ function restore(code, marks) {
 
 export async function minifyTemplate(esbuild, statics, label) {
   const { marks, css } = placeholders(statics, label)
-  const result = await esbuild.transform(css, { loader: 'css', minifyWhitespace: true, charset: 'utf8', lineLimit: 200, sourcefile: label, logLevel: 'silent' })
+  const result = await esbuild.transform(css, { loader: 'css', minifyWhitespace: true, charset: 'utf8', sourcefile: label, logLevel: 'silent' })
 
   if (result.warnings.length) {
     throw new Error(`${label}: the CSS minifier warns: ${result.warnings.map(warning => warning.text).join('; ')}`)

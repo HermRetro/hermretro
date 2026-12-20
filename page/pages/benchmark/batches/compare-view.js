@@ -9,7 +9,7 @@ import { runLabels, RunName } from '#pages/benchmark/run-cart.js'
 const mean = values => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
 const isNumber = value => typeof value === 'number' && Number.isFinite(value)
 
-export function modelRows(batches) {
+function modelRows(batches) {
   const rows = new Map()
 
   for (const batch of batches) {

@@ -2,6 +2,7 @@ export const TO_FRAME = 'cmd'
 
 export const CMD = Object.freeze({
   KEY: 'key',
+  KEYS: 'keys',
   SNAP: 'snap',
   HOLD: 'hold',
   RELEASE: 'release',

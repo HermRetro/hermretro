@@ -7,8 +7,7 @@ import { ImageSettings } from './image.js'
 import { ProviderPicker } from './providers.jsx'
 import { repairable } from './route.js'
 import { useStudioSetup } from './use-studio-setup.js'
-import { BASE_CSS } from '#shared/styles/base.css.js'
-import { FIRST_RUN_CSS } from './first-run.css.js'
+import { PageStyle } from '#core/page-style.js'
 
 export function SetupSettings({ ctx }) {
   const [managing, setManaging] = useState(false)
@@ -25,8 +24,8 @@ export function SetupSettings({ ctx }) {
   const status = { data: state?.data, refetch: refresh }
   const components = (state?.report?.components ?? []).filter(c => c.detected)
   return jsxs('section', { className: 'cs-maintenance', children: [
-    // Settings is outside the studio page, so the classes its steps share come with it.
-    jsx('style', { children: BASE_CSS + FIRST_RUN_CSS }),
+    // Settings is outside the studio page, so mount the shared deduplicated stylesheet.
+    jsx(PageStyle, {}),
     jsx('h3', { className: 'cs-rst-head', children: 'Studio maintenance' }),
     error && jsx('p', { role: 'alert', children: error }),
     state?.data && jsx('p', { children: [state.data.plugin?.version && `HermRetro ${state.data.plugin.version}`, ...components.map(c => `${c.label ?? c.id} ${c.detected}`)].filter(Boolean).join(' · ') }),

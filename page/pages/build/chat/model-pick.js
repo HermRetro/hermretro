@@ -5,7 +5,7 @@ import { pauseQueue } from './queue.js'
 import { withInfo } from './steps.js'
 import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 
-export { FAST_PROVIDERS, hasFastMode, modelChoice }
+export { hasFastMode, modelChoice }
 
 export function newChatChoice(pick, catalog) {
   requireDraftRoute(catalog, pick)

@@ -46,7 +46,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     inlinePlayer: { onClosePlayer, onFrame, onPlay, playerOpen },
     library, opening, pendingItem, refuseWhileUpdating, select, selected, send, setDraftPick,
     shownChat, shownStored, startGame, startingGame, startOver, stopEditing, stored, title,
-    unreadable, waitingForSelection
+    turnBuilds, turns, unreadable, waitingForSelection
   } = conv
   const [popup, setPopup] = useState(null)
 
@@ -183,7 +183,9 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
       focusTurn: focusTurn?.stored === shownStored ? focusTurn : null,
       onFocusHandled: setFocusTurn,
       playerOpen,
-      stored: shownStored
+      stored: shownStored,
+      turnBuilds,
+      turns
     }, shownStored ?? 'none')
   }
 
@@ -257,7 +259,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   // A helper's own chat opens beside this conversation's (always two children, so opening it keeps the chat mounted),
   // one panel per helper: another helper's opens empty, never showing the last one's chat.
   const panel = selected !== 'new' && shownChat && helperPanel?.stored === shownStored
-    ? jsx(HelperPanel, { chat: shownChat, onWidth: setHelperWidth, picked: helperPanel, stored: shownStored, width: helperWidth }, `helper:${shownStored}:${helperPanel.key}`)
+    ? jsx(HelperPanel, { chat: shownChat, onWidth: setHelperWidth, picked: helperPanel, stored: shownStored, turns, width: helperWidth }, `helper:${shownStored}:${helperPanel.key}`)
     : null
   // The game whose images this page shows (the backend answers no other game's).
   return jsx(AssetGame.Provider, { value: rootOf(game, shownChat?.items ?? []), children: jsx(OpenAsset.Provider, { value: setPopup, children: jsxs('div', { className: 'cs-b', 'data-helper': panel ? 'true' : undefined, style: panel ? widthStyle(helperWidth) : undefined, children: [main, panel] }) }) })

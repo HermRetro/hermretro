@@ -130,9 +130,9 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const selectBuild = useCallback(selection => {
     changeBuildVisit(current => (current.buildSelection === selection ? current : { ...current, buildSelection: selection }))
   }, [changeBuildVisit])
-  const changeBuildPending = change => {
+  const changeBuildPending = useCallback(change => {
     changeBuildVisit(current => ({ ...current, buildPending: change(current.buildPending) }))
-  }
+  }, [changeBuildVisit])
   const hardwareOn = Boolean(status.data?.hardware_enabled)
 
   // Initial answers have arrived; only changes after this are worth announcing.
@@ -165,7 +165,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const art = usePageArt(running ? callStudio : null)
   useInstallVerification({ doctor, install, setPolling, studioActive, toolchainStep })
 
-  const go = (id, selection = null) => {
+  const goRef = useRef(null)
+  goRef.current = (id, selection = null) => {
     if (!pages.some(item => item.id === id)) {
       return // hidden by its flag: stay where we are
     }
@@ -185,9 +186,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       visitPage()
     }
   }
-  const goRef = useRef(go)
-  goRef.current = go
-  useEffect(() => lendGo((id, selection) => goRef.current(id, selection)), [])
+  const go = useCallback((id, selection = null) => goRef.current(id, selection), [])
+  useEffect(() => lendGo(go), [go])
 
   // Both verification steps can land on Build. Respect later game selections across visits.
   const landed = useRef(null)
@@ -202,7 +202,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     goRef.current('build', 'new')
   }, [ctx, flow.arrived, flow.data?.installation, flow.data?.session])
 
-  const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
+  const refresh = useCallback(() => refreshStudio(queryClient, status, isCurrentGateway), [queryClient, status, isCurrentGateway])
+  const gamesChanged = useCallback(() => void queryClient.invalidateQueries({ queryKey: [ID, 'games'] }), [queryClient])
 
   const continuity = usePlayerContinuity({ backend, canOpenPlayer, status, statusKey, page, buildPlayer })
   const { pageLive, frameRef, readMetadata, retainingBuild, actionsReady, canUseBackend, canHandoff, canMovePlayer } = continuity
@@ -225,54 +226,22 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   })
   const retainingPage = retainingBuild || (!running && emulator.playerVisible)
 
-  const shell = {
-    ambientStudio: Boolean(isAmbientStudio),
-    draftFocus,
-    preparing: preparing ? flow.data : null,
-    setupModel: flow.setupModel,
-    ctx: preparing || page === 'build' || page === 'games' ? buildCtx : ctx,
-    page,
-    go,
-    refresh,
-    refreshing,
-    backend,
-    doctor,
-    gateway,
-    status,
-    viaProfile,
-    install,
-    pluginUpdate,
-    hardwareOn,
-    buildSelection,
-    buildPending,
-    buildPlayer,
-    retainingBuild,
-    changeBuildPending,
-    selectBuild,
-    games: emulator.shelf,
-    gameList: emulator.gameList,
-    libraryError: emulator.libraryError,
-    gamesChanged: () => void queryClient.invalidateQueries({ queryKey: [ID, 'games'] }),
-    play: emulator.play,
-    // the one player, kept by the shell so it survives page switches (the Emulator page shows it)
-    player: {
-      game: emulator.game,
-      gameError: emulator.gameError,
-      query: emulator.player,
-      focused: emulator.bridge.focused,
-      rebuilt: emulator.rebuilt,
-      capturesOpen: emulator.capturesOpen,
-      ask: emulator.ask,
-      fullScreen: () => void emulator.stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
-      later: () => emulator.setDismissed(emulator.currentBuild),
-      reload: () => emulator.setEmu(current => ({ id: emulator.game.id, reload: current.reload + 1 })),
-      refresh: () => {
-        refresh()
-        emulator.setEmu(current => ({ id: current.id, reload: current.reload + 1 }))
-      },
-      toggleCaptures: () => emulator.setCapturesOpen(open => !open)
-    }
-  }
+  const shellCtx = preparing || page === 'build' || page === 'games' ? buildCtx : ctx
+  const preparingData = preparing ? flow.data : null
+  const ambientStudio = Boolean(isAmbientStudio)
+  const { game: emuGame, gameError: emuGameError, player: emuPlayer, bridge: emuBridge, rebuilt: emuRebuilt, capturesOpen: emuCapturesOpen, ask: emuAsk, stageRef: emuStageRef, currentBuild: emuCurrentBuild, setDismissed: emuSetDismissed, setEmu: emuSetEmu, setCapturesOpen: emuSetCapturesOpen } = emulator
+  const shellPlayer = useMemo(() => ({
+    game: emuGame, gameError: emuGameError, query: emuPlayer, focused: emuBridge.focused, rebuilt: emuRebuilt, capturesOpen: emuCapturesOpen, ask: emuAsk,
+    fullScreen: () => void emuStageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
+    later: () => emuSetDismissed(emuCurrentBuild),
+    reload: () => emuSetEmu(current => ({ id: emuGame.id, reload: current.reload + 1 })),
+    refresh: () => { refresh(); emuSetEmu(current => ({ id: current.id, reload: current.reload + 1 })) },
+    toggleCaptures: () => emuSetCapturesOpen(open => !open)
+  }), [emuGame, emuGameError, emuPlayer, emuBridge.focused, emuRebuilt, emuCapturesOpen, emuAsk, emuStageRef, emuCurrentBuild, emuSetDismissed, emuSetEmu, emuSetCapturesOpen, refresh])
+  // the one player, kept by the shell so it survives page switches (the Emulator page shows it)
+  const shell = useMemo(() => ({
+    ambientStudio, draftFocus, preparing: preparingData, setupModel: flow.setupModel, ctx: shellCtx, page, go, refresh, refreshing, backend, doctor, gateway, status, viaProfile, install, pluginUpdate, hardwareOn, buildSelection, buildPending, buildPlayer, retainingBuild, changeBuildPending, selectBuild, games: emulator.shelf, gameList: emulator.gameList, libraryError: emulator.libraryError, gamesChanged, play: emulator.play, player: shellPlayer
+  }), [ambientStudio, preparingData, flow.setupModel, shellCtx, page, go, refresh, refreshing, backend, doctor, gateway, status, viaProfile, install, pluginUpdate, hardwareOn, buildSelection, buildPending, buildPlayer, retainingBuild, changeBuildPending, selectBuild, emulator.shelf, emulator.gameList, emulator.libraryError, gamesChanged, emulator.play, shellPlayer])
 
   const showPage = !gated && (running || retainingPage)
   const playerTargetValue = useMemo(() => ({ key: continuity.playerTarget, actionsReady, canUseBackend }), [continuity.playerTarget, actionsReady, canUseBackend])

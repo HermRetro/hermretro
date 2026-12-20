@@ -4,12 +4,11 @@ export const GUIDED_CSS = `
 .cs-gd-review,.cs-gd-viewer { --p: var(--ui-accent); --fg: var(--ui-text-primary); --sub: var(--ui-text-secondary); --line: var(--ui-stroke-secondary); --dim: var(--ui-text-tertiary); --bg: var(--ui-bg-editor); --tint: color-mix(in srgb,var(--p) 12%,transparent); --px: ${DISPLAY}; --mono: ${MONO}; }
 .cs-gd-review[hidden] { display: none; }
 .cs-gd-review,.cs-gd-review * { box-sizing: border-box; }
-.cs-gd-review { background: var(--bg); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 20px; padding: 22px var(--gap) 0; width: 100%; position: relative; color: var(--fg); --gap: 24px; }
-.cs-gd-review { background: color-mix(in srgb,var(--ui-bg-secondary) 54%,var(--bg)); border-top: 2px solid var(--p); }
+.cs-gd-review { background: color-mix(in srgb,var(--ui-bg-secondary) 54%,var(--bg)); border: 1px solid var(--line); border-top: 2px solid var(--p); container: guided / inline-size; display: flex; flex-direction: column; gap: 20px; overflow-wrap: anywhere; padding: 22px var(--gap) 0; width: 100%; position: relative; color: var(--fg); --gap: 24px; }
 .cs-gd-review header { position: relative; }
 .cs-gd-review h2 { font: 400 25px/1.2 var(--px); text-transform: uppercase; letter-spacing: .02em; margin: 8px 0 0; }
 .cs-gd-review button:where(:not(.cs-cart,.cs-b-pm-shot,.cs-b-pm-tile,.cs-b-pm-rail button)) { appearance: none; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--sub); padding: 0; font: inherit; cursor: pointer; }
-.cs-gd-meta,.cs-gd-rule { color: var(--p); font: 700 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .12em; }
+.cs-gd-meta { color: var(--p); font: 700 11px/14px var(--mono); text-transform: uppercase; letter-spacing: .12em; }
 .cs-gd-review footer { border-bottom: 0; flex-wrap: wrap; border-top: 1px solid var(--line); display: flex; gap: 22px; align-items: center; padding: 14px var(--gap); margin: auto calc(-1 * var(--gap)) 0; }
 .cs-gd-review footer button { font: 400 17px/1 var(--px); text-transform: uppercase; letter-spacing: .02em; }
 .cs-gd-review button.go { background: var(--p); color: var(--bg); padding: 10px 13px 10px 18px; gap: 10px; }
@@ -19,7 +18,6 @@ export const GUIDED_CSS = `
 .cs-gd-review .cs-gd-answers button.chosen { border-color: var(--p); background: var(--tint); color: var(--fg); }
 .cs-gd-review .chosen kbd { background: var(--p); color: var(--bg); }
 .cs-gd-review .chosen .codicon { margin-left: auto; color: var(--p); }
-.cs-gd-review { container: guided / inline-size; overflow-wrap: anywhere; }
 .cs-gd-review button:not(:disabled):hover { color: var(--fg); }
 .cs-ip-aside .cs-b-pm-rows button { background: transparent; color: var(--ui-accent); cursor: pointer; border: 0; padding: 0; font: inherit; }
 .cs-gd-review button.go:hover { filter: brightness(1.12); color: var(--bg); }

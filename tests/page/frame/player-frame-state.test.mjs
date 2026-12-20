@@ -71,3 +71,48 @@ test('the frame reads bindings after the player loads its project settings', asy
   assert.deepEqual(bindings.buttons.B, [])
   assert.deepEqual(bindings.buttons.Select, ['P'])
 })
+
+test('key highlights stay silent until the parent opts in via CMD.KEYS', async () => {
+  const { dom, posted } = frame('')
+  const { listenForCommands } = await import('#frame/commands.js')
+  const { CMD, FROM_FRAME, TO_FRAME } = await import('#shared/player/protocol.js')
+  const listeners = new Map()
+  const prevAdd = globalThis.addEventListener
+  const prevKeyboardEvent = globalThis.KeyboardEvent
+  globalThis.addEventListener = (type, fn) => {
+    if (!listeners.has(type)) listeners.set(type, [])
+    listeners.get(type).push(fn)
+  }
+  globalThis.KeyboardEvent = dom.window.KeyboardEvent
+  const dispatch = (type, event) => {
+    for (const fn of listeners.get(type) ?? []) fn(event)
+  }
+
+  try {
+    listenForCommands(null, null, () => {})
+    posted.length = 0
+
+    dispatch('keydown', { type: 'keydown', key: 'z', repeat: false })
+    dispatch('keyup', { type: 'keyup', key: 'z', repeat: false })
+    assert.deepEqual(posted.filter(m => m.cs === FROM_FRAME.KEYS), [], 'no key messages before opt-in')
+
+    dispatch('message', { source: globalThis.parent, data: { cs: TO_FRAME, type: CMD.KEYS, on: true } })
+    assert.deepEqual(posted.filter(m => m.cs === FROM_FRAME.KEYS), [{ cs: FROM_FRAME.KEYS, keys: [] }])
+
+    dispatch('keydown', { type: 'keydown', key: 'z', repeat: false })
+    dispatch('keyup', { type: 'keyup', key: 'z', repeat: false })
+    assert.deepEqual(
+      posted.filter(m => m.cs === FROM_FRAME.KEYS).map(m => m.keys),
+      [[], ['Z'], []]
+    )
+
+    dispatch('message', { source: globalThis.parent, data: { cs: TO_FRAME, type: CMD.KEYS, on: false } })
+    const count = posted.filter(m => m.cs === FROM_FRAME.KEYS).length
+    dispatch('keydown', { type: 'keydown', key: 'z', repeat: false })
+    assert.equal(posted.filter(m => m.cs === FROM_FRAME.KEYS).length, count, 'stops posting after opt-out')
+  } finally {
+    globalThis.addEventListener = prevAdd
+    globalThis.KeyboardEvent = prevKeyboardEvent
+    dom.window.close()
+  }
+})

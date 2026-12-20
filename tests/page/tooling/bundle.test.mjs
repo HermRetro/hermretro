@@ -138,6 +138,18 @@ await (async () => {
     assert.doesNotMatch(bundle, /\.cs-mono \{ font-family: /)
     assert.doesNotMatch(bundle, /\.cs-fr \{ color:var\(--ui-text-primary\); /)
   })
+
+  test('CSS minification strips comments and whitespace without rewriting colour keywords to hex', async () => {
+    const out = await minified('export const CSS = `/* note */ .a { color: white; background: black; padding: 4px; }`')
+
+    assert.match(out, /\.a\{color:white;background:black;padding:4px\}/)
+  })
+
+  test('player/frame-shim.js keeps backend placeholders', () => {
+    const shim = readFileSync(path.join(root, 'player/frame-shim.js'), 'utf8')
+
+    assert.ok(shim.includes('__DEFAULT_COLOR__') && shim.includes('__COLOR_KEY__'))
+  })
 })()
 
 // --- bundle-imports ---

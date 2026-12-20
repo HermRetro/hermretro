@@ -23,7 +23,7 @@ export const TRANSFER_CSS = `
   max-width: 422px; width: 85%; position: relative; pointer-events: none;
 }
 .cs-share-flight::before, .cs-share-flight::after {
-  color: var(--share-glow); content: '+'; position: absolute; font: bold 15px/1 ${MONO};
+  color: var(--share-glow); content: '+'; position: absolute; font: 700 15px/1 ${MONO};
   left: -10%; top: 55%; text-shadow: 106px -62px, 182px 36px;
 }
 .cs-share-flight::after { left: auto; right: -9%; top: 23%; text-shadow: -134px 65px, -180px -19px; }
@@ -58,7 +58,7 @@ export const TRANSFER_CSS = `
 .cs-share-stages li + li:not([data-phase=next])::before { background: var(--share-complete); }
 .cs-share-stages li > span {
   display: grid; place-items: center; position: relative; z-index: 1; width: 21px; height: 21px; margin: 0 auto 8px;
-  font: bold 12px/1 ${MONO}; border: 1px solid var(--ui-stroke-secondary);
+  font: 700 12px/1 ${MONO}; border: 1px solid var(--ui-stroke-secondary);
   background: var(--ui-bg-secondary); box-shadow: 0 0 0 7px var(--ui-bg-editor);
 }
 .cs-share-stages [data-phase=complete] > span { background: var(--share-complete); color: var(--ui-bg-editor); }

@@ -8,7 +8,7 @@ import { buildRpc } from './binding.js'
 import { createBuildChat, openBuildChat, sendBuildChat } from './actions.js'
 import { useReplyQueue } from './send-queued.js'
 import { settleThoughts } from './history-answers.js'
-import { BUILD_CHATS, BUILD_STARTING, BUILD_VIEWING, chatRequest, patchChat } from './store.js'
+import { BUILD_STARTING, BUILD_VIEWING, chatRequest, patchChat, useBuildChat, useBuildChatStates } from './store.js'
 import { useInlinePlayer } from '#pages/build/player/use-inline-player.js'
 import { useBuildSelection } from './selection.js'
 import { switcherEntries } from '#pages/build/header/switcher.js'
@@ -29,7 +29,6 @@ export function useBuildConversation({
   selection,
   unavailable
 }) {
-  const chats = useValue(BUILD_CHATS)
   const startingGames = useValue(BUILD_STARTING)
   // Bindings made this visit, until the library answers with them.
   // released: game id → the stored id it let go of with Stop editing, until the library stops listing it.
@@ -67,18 +66,24 @@ export function useBuildConversation({
     }
   }, [made?.id])
 
-  // While a New Game conversation has not made its game yet, look at the library after each turn.
-  useEffect(() => {
-    if (pending.some(item => chats[item.storedId]?.busy === false)) {
-      onLibraryChanged()
-    }
-  }, [pending.map(item => chats[item.storedId]?.busy).join(',')])
-
   const game = made ?? rail.find(item => item.id === selected) ?? null
   const pendingItem = pending.find(item => item.storedId === pendingId) ?? null
+  // A conversation in another Hermes profile is not opened (or replaced) from here.
+  const elsewhere = Boolean(game?.session && game.session.thisProfile === false)
+  const stored = elsewhere ? null : (game?.buildSession ?? pendingItem?.storedId ?? null)
+  const chat = useBuildChat(stored)
+  const states = useBuildChatStates(stored)
+
+  // While a New Game conversation has not made its game yet, look at the library after each turn.
+  useEffect(() => {
+    if (pending.some(item => states[item.storedId]?.busy === false)) {
+      onLibraryChanged()
+    }
+  }, [pending.map(item => states[item.storedId]?.busy).join(',')])
+
   const missingSelection = selected !== 'new' && !game && !pendingItem
   const unreadable = loaded && missingSelection && !pendingId && unavailable.includes(selected)
-  const removed = loaded && missingSelection && (pendingId ? !chats[pendingId]?.busy : !unreadable)
+  const removed = loaded && missingSelection && (pendingId ? !states[pendingId]?.busy : !unreadable)
   const waitingForSelection = missingSelection && (!loaded || !pendingId)
 
   const select = key => {
@@ -99,10 +104,6 @@ export function useBuildConversation({
     return () => BUILD_VIEWING.set(null)
   }, [game?.id])
 
-  // A conversation in another Hermes profile is not opened (or replaced) from here.
-  const elsewhere = Boolean(game?.session && game.session.thisProfile === false)
-  const stored = elsewhere ? null : (game?.buildSession ?? pendingItem?.storedId ?? null)
-  const chat = stored ? chats[stored] : null
   // A restart is permission to replace one missing conversation, not whatever is bound later.
   const [restartIds, setRestartIds] = useState({})
   const replaces = game && stored && restartIds[game.id] === stored ? stored : null
@@ -227,14 +228,16 @@ export function useBuildConversation({
   // Keep a first edit's composer until handoff; a pending New Game uses its stored ID throughout.
   const composerKey = binding && binding.stored === stored ? (binding.replaces ?? game.id) : (stored ?? game?.id ?? '')
 
-  // The conversation's builds, worked out between turns (never while a reply streams).
-  const settledItems = useRef(null)
+  // Derive turns and build history once per active conversation; keep settled builds between turns for the header.
+  const turns = useMemo(() => deriveTurns(shownItems ?? [], Boolean(shownChat?.busy)), [shownItems, shownChat?.busy])
+  const turnBuilds = useMemo(() => buildHistory(turns), [turns])
+  const settledBuilds = useRef({ stored: null, value: null })
 
-  if (!shownChat?.busy || settledItems.current === null) {
-    settledItems.current = shownItems
+  if (!shownChat?.busy || settledBuilds.current.value === null || settledBuilds.current.stored !== shownStored) {
+    settledBuilds.current = { stored: shownStored, value: turnBuilds }
   }
 
-  const builds = useMemo(() => buildHistory(deriveTurns(settledItems.current ?? [])), [settledItems.current])
+  const builds = settledBuilds.current.value
 
   // Bind a blank conversation to its game on the first message.
   const send = async (text, attachments = [], shown = text, options) => {
@@ -318,29 +321,6 @@ export function useBuildConversation({
     onLibraryChanged()
   }
 
-  // Per conversation: working, waiting, unread. Kept as the same object while those stay the same, so
-  // a streaming reply does not re-render the switcher on every frame.
-  const statesRef = useRef({ key: '', value: {} })
-  const states = useMemo(() => {
-    const result = {}
-
-    for (const [key, value] of Object.entries(chats)) {
-      result[key] = {
-        busy: Boolean(value?.busy),
-        waiting: Boolean(value?.items?.some(item => (item.kind === 'clarify' || item.kind === 'approval') && !item.answered)),
-        unread: key !== stored && (value?.lastCompleteAt ?? 0) > (value?.seenAt ?? 0)
-      }
-    }
-
-    const key = JSON.stringify(result)
-
-    if (key !== statesRef.current.key) {
-      statesRef.current = { key, value: result }
-    }
-
-    return statesRef.current.value
-  }, [chats, stored])
-
   const title = game?.title ?? pendingItem?.name ?? (waitingForSelection ? 'Build' : 'New game')
   const entries = useMemo(() => switcherEntries(rail, pending, states, selected), [rail, pending, states, selected])
   const library = useMemo(() => rail.filter(item => !item.buildSession && item.id !== selected), [rail, selected])
@@ -394,6 +374,8 @@ export function useBuildConversation({
     stopEditing,
     stored,
     title,
+    turnBuilds,
+    turns,
     unreadable,
     waitingForSelection
   }

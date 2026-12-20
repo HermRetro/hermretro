@@ -36,6 +36,7 @@ function useHelperTranscript(stored, runtime, id, working) {
 
     const pull = async () => {
       let supported = true
+      let changed = false
 
       try {
         for (let page = 0; page < MAX_PAGES; page++) {
@@ -56,17 +57,27 @@ function useHelperTranscript(stored, runtime, id, working) {
             break
           }
 
-          rows = reply.reset ? [...(reply.rows ?? [])] : [...rows, ...(reply.rows ?? [])]
+          const batch = reply.rows ?? []
+          if (reply.reset) {
+            rows = [...batch]
+            changed = true
+          } else if (batch.length) {
+            rows = [...rows, ...batch]
+            changed = true
+          }
           cursor = reply.next_cursor ?? cursor
-          setShownRows(rows)
 
-          if (!reply.rows?.length) {
+          if (!batch.length) {
             break
           }
         }
       } catch (error) {
         // An older Hermes cannot read a helper's chat: the panel shows its task only.
         supported = !describeRequestError(error).notLoaded
+      } finally {
+        if (!cancelled && changed) {
+          setShownRows(rows)
+        }
       }
 
       if (!cancelled && working && supported) {
@@ -85,11 +96,12 @@ function useHelperTranscript(stored, runtime, id, working) {
   return shownRows
 }
 
-export function HelperPanel({ chat, stored, picked, width, onWidth }) {
+export function HelperPanel({ chat, stored, picked, turns: passedTurns = null, width, onWidth }) {
   const root = useContext(AssetGame)
   const items = chat?.items
   const helpers = chat?.helpers
-  const turns = useMemo(() => deriveTurns(items ?? []), [items])
+  const derivedTurns = useMemo(() => (passedTurns ? null : deriveTurns(items ?? [])), [passedTurns, items])
+  const turns = passedTurns ?? derivedTurns
   const helper = useMemo(() => findHelper(helperGroups(turns, helpers), picked), [turns, helpers, picked])
   const working = helper?.status === 'working'
   const now = useNow(working)
