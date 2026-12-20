@@ -29,7 +29,17 @@ const PLAN_TOOLS = new Set(['plan_ask', 'plan_review', 'plan_progress', 'present
 function planStepsCount(items) {
   if (!items?.length) return 0
   let count = 0
+  let turnStarted = false
   for (const item of items) {
+    if (item.kind === 'user') {
+      turnStarted = false
+      continue
+    }
+    // Count the first item after each user turn so pre_llm_call closing a delivered plan is picked up promptly.
+    if (!turnStarted) {
+      turnStarted = true
+      count += 1
+    }
     if (item.kind !== 'tools') continue
     for (const tool of item.tools) {
       if (tool.state !== 'running' && PLAN_TOOLS.has(shortTool(tool.name))) count += 1

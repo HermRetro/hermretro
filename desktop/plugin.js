@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 c87c16429f4172ba0a53a685f8fd580e7719246506b1dfd35328c1378b9194e3
- * body: sha256 14cc47259c16d4d890bb1476bdb7858f1ec6f382f86bd04066f3751d03efc455
+ * sources: sha256 c3994b64abee97a68c8c98ddeca40842268e94c4b0574a6b79fdecb7012e879f
+ * body: sha256 7334bbf78e2fb9f0d77e489ee202a5419984d8b2516fbcf3194c9ce02e67463e
  */
 var jS=Object.defineProperty;var s=(e,t)=>jS(e,"name",{value:t,configurable:!0});import{atom as ke,Button as j,Codicon as _,CopyButton as Dl,Dialog as At,DialogContent as St,DialogFooter as Yt,DialogHeader as xt,DialogTitle as yt,host as L,Input as Ol,ListRow as Ah,MessageTextContent as ea,
 PALETTE_AREA as Sh,randomUuid as kr,ROUTES_AREA as Eh,SandboxedFrame as Ch,ScrollArea as PM,SegmentedControl as Nh,SIDEBAR_NAV_AREA as Kh,Tip as Vt,ToolsetConfigPanel as Rh,useQuery as Ne,useQueryClient as Ue,
@@ -559,7 +559,7 @@ waitMs:x,checkTries:S});if(!B.ok)return{kind:"partial",error:B.error};B.reloaded
 d?d.expected:i);return y({result:"updated",restart:P,gateways:w,processes:A,at:Date.now(),...z}),{kind:"updated",restart:P}}s(_a,"runUpdate");async function Ia({install:e,studio:t,root:n,busy:r=s(async()=>[],
 "busy"),confirmInstallIdle:o,loadedNow:i=s(()=>{},"loadedNow"),onWaiting:c,waitMs:l,checkTries:d}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whether a game is being bu\
 ilt (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let p=await $b({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:c,waitMs:l,checkTries:d});return p.ok?p.reloaded?
-(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Re,process:p.process}:{kind:"failed",error:p.error}}s(Ia,"runReload");var Hp="0.28.2:c87c16429f4172ba0a53a685f8fd580e7719246506b1dfd35328c1378b9194e3";async function Yb(e,t,n){let r=fe(),o=await xs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Re,process:p.process}:{kind:"failed",error:p.error}}s(Ia,"runReload");var Hp="0.28.2:c3994b64abee97a68c8c98ddeca40842268e94c4b0574a6b79fdecb7012e879f";async function Yb(e,t,n){let r=fe(),o=await xs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 Re?await xs({profile:Re},r):null;if(n&&e.profile!==Re&&!i)throw new Error("Studio unavailable.");let c=t.source||t.sha||t.expected,[l,d,u]=await Promise.all([kc(o),i&&kc(i),c&&Ta(o)]);if(r!==fe())throw new Error(
 "The Hermes profile changed.");let p=[[l,e.profile]];if(i&&p.push([d,Re]),c){if(!u)return{restartFor:"manager"};if(qp(t,u)){let g=Wb(t,u);return g?{replacement:g}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),h={...t.processes};for(let[g,b]of p){let y=g?.plugin;if(!g?.
@@ -1988,8 +1988,8 @@ En(e,n.patch.path,"Patch path copied.")},children:"Show patch in folder"}):null,
 "details",{children:[f("summary",{children:["Closed (",k.length,")"]}),k.map(N)]},"closed"):null]})}s(Bv,"Contributions");function EK(e,t=!1){return t?!0:e?.ok?!!(e.draft||e.pending||e.setup||e.pulls?.
 some(n=>n.state==="open")):!1}s(EK,"contributionsActive");function Tv(e,t,n,r){let o=Ue(),i=s(()=>{o.invalidateQueries({queryKey:[$,"contributions",t.id]}),o.invalidateQueries({queryKey:[$,"contributi\
 onFiles",t.id]}),o.invalidateQueries({queryKey:[$,"contributionSetup"]})},"refresh"),c=!!(t?.id&&(t.install?.mode==="game+source"||t.imported&&t.source)),[l,d]=R(null),u=c&&l===t.id,p=Ne({queryKey:[$,
-"contributions",t?.id,n],queryFn:s(()=>Ae(Jo,{id:t.id}),"queryFn"),enabled:c,refetchOnMount:"always",refetchInterval:c?A=>{let E=A?.state?A.state.data:A;return EK(E,u)?5e3:!1}:!1}),m=Ne({queryKey:[$,"\
-contributionFiles",t?.id,n],queryFn:s(()=>Ae(Jo,{id:t.id,local:!0}),"queryFn"),enabled:u,refetchOnMount:"always",refetchOnWindowFocus:!1}),h=D({key:`${t?.id??""}:${n??""}`,busy:r});I(()=>{let A=`${t?.
+"contributions",t?.id,n],queryFn:s(()=>Ae(Jo,{id:t.id}),"queryFn"),enabled:c,refetchOnMount:"always",refetchInterval:c?A=>{let E=A?.state?A.state.data:A;return EK(E,u||r)?5e3:!1}:!1}),m=Ne({queryKey:[
+$,"contributionFiles",t?.id,n],queryFn:s(()=>Ae(Jo,{id:t.id,local:!0}),"queryFn"),enabled:u,refetchOnMount:"always",refetchOnWindowFocus:!1}),h=D({key:`${t?.id??""}:${n??""}`,busy:r});I(()=>{let A=`${t?.
 id??""}:${n??""}`;c&&h.current.key===A&&h.current.busy&&!r&&i(),h.current={key:A,busy:r}},[t?.id,n,r,c]);let g=p.data;if(!c||!g?.ok)return{};let b=g.pulls.filter(A=>A.state==="open"),y=g.events.slice(
 g.events.findIndex(A=>A.id===g.ack)+1),x=y.some(A=>A.kind==="comment"&&b.some(E=>E.number===A.number)),S={game:t,ctx:e,data:g,unread:y,busy:r||g.draft?.session&&g.draft.session!==n,refresh:i},v=t.id+"\
 :"+n;return{header:t.install?f(ge,{children:[f(j,{size:"sm",variant:"ghost",onClick:()=>d(t.id),"aria-label":"Contributions",children:[a(_,{name:"git-pull-request",size:14}),b.length?b.length+" open":
@@ -2463,24 +2463,25 @@ target.tagName==="TEXTAREA"||x.altKey||x.ctrlKey||x.metaKey)return;let S=Number(
 a(_,{name:"check"})]},S)),(!p||m===p)&&a("textarea",{autoFocus:!0,"aria-label":"Your answer",value:g,placeholder:"Your answer…",onChange:x=>b(p,x.target.value),onKeyDown:x=>{x.key==="Enter"&&!x.shiftKey&&
 !x.nativeEvent.isComposing&&(x.preventDefault(),g.trim()&&y(g))}})]})})}s(vw,"GuidedQuestions");function U2(e,t,n){let r=e.cards[e.shown],o=Wi.includes(e.shown)?r?.options?.[t]?.name:null;if(e.shown==="presentation"){let{title:c,cover:l}=t;o=`title #${c+1} ${r.title[c].name}, cover #${l+1} ${r.cover[l].
 name}`}let i=`${Ln[e.shown].toLowerCase()}${o?` (${o})`:""}`;return n?`${qd}${i}. Skip the rest of the reviews and build the game.`:`${qd}${i}.`}s(U2,"approvalMessage");var q2=150,j2=new Set(["plan_as\
-k","plan_review","plan_progress","present_game","rom_build","web_build"]);function W2(e){if(!e?.length)return 0;let t=0;for(let n of e)if(n.kind==="tools")for(let r of n.tools)r.state!=="running"&&j2.
-has(Dt(r.name))&&(t+=1);return t}s(W2,"planStepsCount");function H2(e,t,n){let[r,o]=R(null),i=e?JSON.stringify(e):null,c=be(()=>({key:i,seq:0}),[i]),l=D(null);pe(()=>(l.current=c,()=>{l.current=null}),
-[c]);let d=D(""),u=D({key:null,busy:!1}),p=s(()=>{if(l.current!==c)return Promise.resolve();let m=++c.seq;return i?ur({action:"plan",...JSON.parse(i)}).then(h=>{if(l.current!==c||m!==c.seq)return;let g=h?.
-ok?{key:i,...h.plan}:null,b=g?JSON.stringify(g):"";b!==d.current&&(d.current=b,o(g))}).catch(()=>{}):(d.current="",o(null),Promise.resolve())},"load");return I(()=>{let m=u.current.key===i&&u.current.
-busy&&t;if(u.current={key:i,busy:t},!m){p();return}let h=setTimeout(()=>{p()},q2);return()=>clearTimeout(h)},[i,t,n]),[r?.key===i&&r.all?r:null,p]}s(H2,"usePlan");function ww({builds:e=[],onShowGames:t,
-stop:n,ctx:r,game:o,pending:i,chat:c,send:l,onPlay:d,playing:u,onLibraryChanged:p,hardwareOn:m}){let h=o?o.stages?{game:o.id,...o.stages.guided?{stored:o.session?.storedId}:{}}:null:i?.stages?{stored:i.
-storedId}:null,g=!!c?.busy,b=h&&g?W2(c?.items):0,[y,x]=H2(h,g,b),[S,v]=R(!1),[A,E]=R(null),[k,N]=R({}),[C,w]=R(!1),[K,P]=R(!1),z=D(new Set),B=y?.shown??null,M=JSON.stringify([y?.key,y?.review,B]);pe(()=>{
-E(null),N({}),w(!1),P(!1)},[M]);let T=D(g);I(()=>{T.current&&!g&&h&&p(),T.current=g},[g]);let F=y,O=!!F?.guided,U=!!(F&&B)&&!g&&(B==="brief"||!!o),W=o?.session?.storedId??i?.storedId,q=U&&B==="level"?
-F.cards.level?.tuning:null,G=be(()=>q?.length?a(pl,{tuning:q,onEdit:O?ne=>Ko(W,"Change "+ne.name+" from "+ne.value+" to "):null}):null,[q,O,W]),V=!!F&&!g&&F.questions.length>0,H=s(async(ne,se)=>{if(!z.
-current.has(M)){z.current.add(M);try{let te=await ur({action:ne,...h,...O?{stored:W}:{},stage:B,review:F.review,...se});if(!te?.ok)throw new Error(te?.error??"Review unavailable.");if(ne==="approve"){
-let me=se.delegate?"Decide the "+Ln[B].toLowerCase()+" for me and continue.":U2(F,se.pick,se.rest);await l(me)===!1&&L.notify({kind:"error",message:"Decision saved. Send a message to continue."})}}catch(te){
-L.notify({kind:"error",message:te.message})}finally{await x(),z.current.delete(M)}}},"mutate"),Y=U?V0(c?.items):null,X=null;F?.building?X=a(O?xw:bw,{builds:e,stop:n,onShowGames:t,busy:g,chat:c,ctx:r,game:o,
-hardwareOn:m,onPlay:d,plan:F,send:l,stored:W,work:S,onWork:s(()=>v(!S),"onWork")}):F&&O&&V?X=a(vw,{plan:F,send:l}):F&&O&&U?X=a(gw,{plan:F,game:o,chat:c,notes:k,setNotes:N,since:Y,send:l,decisions:C,closeDecisions:s(
-()=>w(!1),"closeDecisions"),onStale:x,onSave:s(ne=>{H("preferences",{skip:ne})},"onSave"),onApprove:s(ne=>{H("approve",ne)},"onApprove"),onRevisit:s(ne=>{H("revisit",{stage:ne})},"onRevisit")}):F&&U&&
-!(u&&G)&&(X=a(ow,{game:o,notes:k,onPick:E,pick:A,plan:F,since:Y}));let ie=X?a(sw,{children:X,follow:O},F.delivered?M+":ready":M):null,ee={aside:G,guided:O&&U&&B==="level",tail:ie};if(!F)return null;let de=U&&
-B==="art",le=Wi.includes(B)?F.cards[B]?.options??[]:[],J=Object.keys(k).length;return{ask:!O&&V?a(yw,{onSend:l,questions:F.questions},M):null,notes:de?k:null,onNotes:de?N:null,placeholder:U?"Or say wh\
-at to change…":null,review:!O&&U?a(rw,{notes:J,onApprove:s(ne=>{H("approve",{pick:A,rest:ne})},"onApprove"),onNotes:s(()=>{l(Ld(k))},"onNotes"),plan:F,ready:!le.length||A!=null}):null,sheet:a(ew,{plan:F,
-open:K}),track:a(Z0,{onWork:s(()=>v(!S),"onWork"),work:S,plan:F,decisions:C,onSheet:s(()=>P(!K),"onSheet"),onDecisions:O&&U&&F.approved.length?()=>w(!C):null}),quiet:!S,view:ee}}s(ww,"usePlanSession");var $2={sprite:"Sprite",background:"Background tile",window:"Window tile",frame:"Whole screen"};function Pm(e){return String(e??"").replace(/^game-/,"")||"frame"}s(Pm,"targetKind");function $d(e,t){let n=Pm(
+k","plan_review","plan_progress","present_game","rom_build","web_build"]);function W2(e){if(!e?.length)return 0;let t=0,n=!1;for(let r of e){if(r.kind==="user"){n=!1;continue}if(n||(n=!0,t+=1),r.kind===
+"tools")for(let o of r.tools)o.state!=="running"&&j2.has(Dt(o.name))&&(t+=1)}return t}s(W2,"planStepsCount");function H2(e,t,n){let[r,o]=R(null),i=e?JSON.stringify(e):null,c=be(()=>({key:i,seq:0}),[i]),
+l=D(null);pe(()=>(l.current=c,()=>{l.current=null}),[c]);let d=D(""),u=D({key:null,busy:!1}),p=s(()=>{if(l.current!==c)return Promise.resolve();let m=++c.seq;return i?ur({action:"plan",...JSON.parse(i)}).
+then(h=>{if(l.current!==c||m!==c.seq)return;let g=h?.ok?{key:i,...h.plan}:null,b=g?JSON.stringify(g):"";b!==d.current&&(d.current=b,o(g))}).catch(()=>{}):(d.current="",o(null),Promise.resolve())},"loa\
+d");return I(()=>{let m=u.current.key===i&&u.current.busy&&t;if(u.current={key:i,busy:t},!m){p();return}let h=setTimeout(()=>{p()},q2);return()=>clearTimeout(h)},[i,t,n]),[r?.key===i&&r.all?r:null,p]}
+s(H2,"usePlan");function ww({builds:e=[],onShowGames:t,stop:n,ctx:r,game:o,pending:i,chat:c,send:l,onPlay:d,playing:u,onLibraryChanged:p,hardwareOn:m}){let h=o?o.stages?{game:o.id,...o.stages.guided?{
+stored:o.session?.storedId}:{}}:null:i?.stages?{stored:i.storedId}:null,g=!!c?.busy,b=h&&g?W2(c?.items):0,[y,x]=H2(h,g,b),[S,v]=R(!1),[A,E]=R(null),[k,N]=R({}),[C,w]=R(!1),[K,P]=R(!1),z=D(new Set),B=y?.
+shown??null,M=JSON.stringify([y?.key,y?.review,B]);pe(()=>{E(null),N({}),w(!1),P(!1)},[M]);let T=D(g);I(()=>{T.current&&!g&&h&&p(),T.current=g},[g]);let F=y,O=!!F?.guided,U=!!(F&&B)&&!g&&(B==="brief"||
+!!o),W=o?.session?.storedId??i?.storedId,q=U&&B==="level"?F.cards.level?.tuning:null,G=be(()=>q?.length?a(pl,{tuning:q,onEdit:O?ne=>Ko(W,"Change "+ne.name+" from "+ne.value+" to "):null}):null,[q,O,W]),
+V=!!F&&!g&&F.questions.length>0,H=s(async(ne,se)=>{if(!z.current.has(M)){z.current.add(M);try{let te=await ur({action:ne,...h,...O?{stored:W}:{},stage:B,review:F.review,...se});if(!te?.ok)throw new Error(
+te?.error??"Review unavailable.");if(ne==="approve"){let me=se.delegate?"Decide the "+Ln[B].toLowerCase()+" for me and continue.":U2(F,se.pick,se.rest);await l(me)===!1&&L.notify({kind:"error",message:"\
+Decision saved. Send a message to continue."})}}catch(te){L.notify({kind:"error",message:te.message})}finally{await x(),z.current.delete(M)}}},"mutate"),Y=U?V0(c?.items):null,X=null;F?.building?X=a(O?
+xw:bw,{builds:e,stop:n,onShowGames:t,busy:g,chat:c,ctx:r,game:o,hardwareOn:m,onPlay:d,plan:F,send:l,stored:W,work:S,onWork:s(()=>v(!S),"onWork")}):F&&O&&V?X=a(vw,{plan:F,send:l}):F&&O&&U?X=a(gw,{plan:F,
+game:o,chat:c,notes:k,setNotes:N,since:Y,send:l,decisions:C,closeDecisions:s(()=>w(!1),"closeDecisions"),onStale:x,onSave:s(ne=>{H("preferences",{skip:ne})},"onSave"),onApprove:s(ne=>{H("approve",ne)},
+"onApprove"),onRevisit:s(ne=>{H("revisit",{stage:ne})},"onRevisit")}):F&&U&&!(u&&G)&&(X=a(ow,{game:o,notes:k,onPick:E,pick:A,plan:F,since:Y}));let ie=X?a(sw,{children:X,follow:O},F.delivered?M+":ready":
+M):null,ee={aside:G,guided:O&&U&&B==="level",tail:ie};if(!F)return null;let de=U&&B==="art",le=Wi.includes(B)?F.cards[B]?.options??[]:[],J=Object.keys(k).length;return{ask:!O&&V?a(yw,{onSend:l,questions:F.
+questions},M):null,notes:de?k:null,onNotes:de?N:null,placeholder:U?"Or say what to change…":null,review:!O&&U?a(rw,{notes:J,onApprove:s(ne=>{H("approve",{pick:A,rest:ne})},"onApprove"),onNotes:s(()=>{
+l(Ld(k))},"onNotes"),plan:F,ready:!le.length||A!=null}):null,sheet:a(ew,{plan:F,open:K}),track:a(Z0,{onWork:s(()=>v(!S),"onWork"),work:S,plan:F,decisions:C,onSheet:s(()=>P(!K),"onSheet"),onDecisions:O&&
+U&&F.approved.length?()=>w(!C):null}),quiet:!S,view:ee}}s(ww,"usePlanSession");var $2={sprite:"Sprite",background:"Background tile",window:"Window tile",frame:"Whole screen"};function Pm(e){return String(e??"").replace(/^game-/,"")||"frame"}s(Pm,"targetKind");function $d(e,t){let n=Pm(
 t),r=/group;\s*(\d+)\s*parts/i.exec(String(e??""));return n==="sprite"?r?`Sprite · ${r[1]} parts`:"Sprite part":$2[n]??"Part of the screen"}s($d,"targetLabel");function kw(e){let t=/^(-?\d+),(-?\d+)\s+(\d+)x(\d+)px/.
 exec(String(e?.Hardware??""));return t?{x:Number(t[1]),y:Number(t[2]),w:Number(t[3]),h:Number(t[4])}:null}s(kw,"targetRect");function Aw(e){let[t,n]=R({}),r=e.frame.annotating;return I(()=>{r||n({})},[r]),{active:r,marks:r?e.marks:[],notes:t,setNote:Ke((o,i)=>n(c=>({...c,[o]:i})),[]),start:s(()=>e.send(Bt.ANNOTATE,{on:!0}),
 "start"),cancel:s(()=>e.send(Bt.ANNOTATE,{on:!1}),"cancel"),setColor:s((o,i,c)=>e.send(Bt.MARK_COLOR,{id:o,index:i,value:c}),"setColor"),remove:s(o=>e.send(Bt.MARK_REMOVE,{id:o}),"remove")}}s(Aw,"useA\

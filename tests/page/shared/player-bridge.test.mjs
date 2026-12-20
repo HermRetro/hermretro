@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { after } from 'node:test'
 import { registerAliases } from '../aliases.mjs'
 
 registerAliases()
 
 const { JSDOM } = await import('jsdom')
 const dom = new JSDOM('<div id="root"></div><iframe></iframe>')
+after(() => dom.window.close())
 
 globalThis.window = dom.window
 globalThis.document = dom.window.document
@@ -216,5 +217,4 @@ test('custom bindings replace stock keys and the engine always reserves P for Se
   assert.deepEqual(keys.filter(key => forwardsGameKey({ key }, bindings)), ['u', 'i', 'Enter', 'p'])
   assert.equal(gameKey('u', bindings), 'U')
   assert.equal(gameKey('z', bindings), null)
-  dom.window.close()
 })

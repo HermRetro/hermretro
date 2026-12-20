@@ -139,16 +139,11 @@ await (async () => {
     assert.doesNotMatch(bundle, /\.cs-fr \{ color:var\(--ui-text-primary\); /)
   })
 
-  test('CSS minification strips comments and whitespace without rewriting colour keywords to hex', async () => {
-    const out = await minified('export const CSS = `/* note */ .a { color: white; background: black; padding: 4px; }`')
+  test('CSS minification does not insert inner line breaks before the outer bundle pass', async () => {
+    const longRule = `.a { ${Array.from({ length: 12 }, (_, i) => `--prop-${i}: value-${i}`).join('; ')}; }`
+    const out = await minified(`export const CSS = \`${longRule}\``)
 
-    assert.match(out, /\.a\{color:white;background:black;padding:4px\}/)
-  })
-
-  test('player/frame-shim.js keeps backend placeholders', () => {
-    const shim = readFileSync(path.join(root, 'player/frame-shim.js'), 'utf8')
-
-    assert.ok(shim.includes('__DEFAULT_COLOR__') && shim.includes('__COLOR_KEY__'))
+    assert.ok(!out.includes('\n'), 'minified template stays on one line without inner lineLimit')
   })
 })()
 

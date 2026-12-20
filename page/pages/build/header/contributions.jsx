@@ -253,7 +253,7 @@ export function useContributions(ctx, game, stored, busy) {
     refetchOnMount: 'always',
     refetchInterval: enabled ? arg => {
       const current = arg?.state ? arg.state.data : arg
-      return contributionsActive(current, modal) ? 5000 : false
+      return contributionsActive(current, modal || busy) ? 5000 : false
     } : false
   })
   const local = useQuery({
