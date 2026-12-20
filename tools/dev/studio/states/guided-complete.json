@@ -30,6 +30,7 @@
     "click Choose cover",
     "click One sealed letter",
     "click Approve both",
-    "wait Ready to play --timeout 300"
+    "wait Ready to play --timeout 300",
+    "wait Play Frog Post"
   ]
 }

@@ -257,7 +257,7 @@ class PlanStatesTest(unittest.TestCase):
             "Approved: art.",
             "Approved: first level.",
             "Approved: levels.",
-            "Approved: presentation (Ripples, The letter).",
+            "Approved: presentation (title #2 Ripples, cover #3 The letter).",
         ]
         steps = [step for turn in turns for step in self.script(turn)["steps"]]
         self.assertFalse(any(step.get("hold") for step in steps))
@@ -328,6 +328,12 @@ class PlanStatesTest(unittest.TestCase):
         self.assertLess(effect["solo"]["start"] + effect["solo"]["frames"], effect["inGame"]["start"])
 
     def test_the_scripted_game_keeps_the_cover_the_user_approved(self):
+        self.assertEqual(
+            self.covers("Approved: presentation (title #2 Ripples, cover #3 The letter)."), ["plan-cover-letter.png"]
+        )
+        self.assertEqual(
+            self.covers("Approved: presentation (title #2 Ripples, cover #2 The round)."), ["plan-cover-round.png"]
+        )
         self.assertEqual(self.covers("Approved: presentation (Ripples, The letter)."), ["plan-cover-letter.png"])
         self.assertEqual(self.covers("Approved: presentation (Ripples, The leap)."), ["plan-cover-leap.png"])
         self.assertEqual(self.covers("Approved: presentation (Ripples, The round)."), ["plan-cover-round.png"])

@@ -810,7 +810,7 @@
       ]
     },
     {
-      "match": ", The letter).",
+      "match": " The letter).",
       "steps": [
         "cover-letter",
         "start-round-2",
@@ -819,7 +819,7 @@
       ]
     },
     {
-      "match": ", The round).",
+      "match": " The round).",
       "steps": [
         "cover-round",
         "start-round-2",
