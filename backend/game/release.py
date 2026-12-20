@@ -42,6 +42,7 @@ __all__ = [
     "payload_digest",
     "pending",
     "prepare_release",
+    "GITHUB_LOGIN",
     "publish_preview",
     "published",
     "record_install",
@@ -51,7 +52,7 @@ __all__ = [
     "valid_repo",
 ]
 
-_GITHUB_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
+GITHUB_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
 _GITHUB_REPO = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 
 
@@ -61,7 +62,7 @@ def valid_repo(repo) -> bool:
         return False
     owner, name = repo.split("/")
     return (
-        bool(_GITHUB_LOGIN.match(owner) and _GITHUB_REPO.match(name))
+        bool(GITHUB_LOGIN.match(owner) and _GITHUB_REPO.match(name))
         and not name.startswith("-")
         and name not in (".", "..")
         and not name.endswith(".git")

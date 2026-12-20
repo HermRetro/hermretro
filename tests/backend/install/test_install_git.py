@@ -72,6 +72,7 @@ class Environment(unittest.TestCase):
 
     def test_macos_uninstalled_git_shim_is_rejected_with_no_git(self):
         with (
+            mock.patch.object(install_git.node_discovery, "_XCODE_CLT_OK", False),
             mock.patch.object(install_git.node_discovery.host_os, "MACOS", True),
             mock.patch.object(install_git.node_discovery, "find_command", return_value="/usr/bin/git"),
             mock.patch.object(
@@ -82,6 +83,17 @@ class Environment(unittest.TestCase):
             install_git.run_git(["--version"], cwd=Path("/"))
         self.assertEqual(missing.exception.code, "NO_GIT")
         probe.assert_called_once_with(["/usr/bin/xcode-select", "-p"], capture_output=True, timeout=5)
+        with (
+            mock.patch.object(install_git.node_discovery, "_XCODE_CLT_OK", False),
+            mock.patch.object(install_git.node_discovery.host_os, "MACOS", True),
+            mock.patch.object(install_git.node_discovery, "find_command", return_value="/usr/bin/git"),
+            mock.patch.object(
+                install_git.node_discovery.subprocess, "run", return_value=mock.Mock(returncode=0)
+            ) as probe,
+        ):
+            self.assertEqual(install_git.node_discovery.find_git(), "/usr/bin/git")
+            self.assertEqual(install_git.node_discovery.find_git(), "/usr/bin/git")
+            probe.assert_called_once()
 
 
 class Tree(unittest.TestCase):

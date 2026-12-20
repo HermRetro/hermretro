@@ -15,14 +15,14 @@ from ..game import release
 from ..system.errors import CodedError
 from . import github_setup
 
-__all__ = ["BRANCH", "GitHubError", "accounts", "identity", "missing_commit", "preview", "request", "valid_repo"]
+__all__ = ["BRANCH", "GitHubError", "accounts", "identity", "missing_commit", "preview", "request"]
 
 HOST = "github.com"
 TIMEOUT = 30
 MAX_OUTPUT_BYTES = 1024 * 1024
 MAX_ERROR_CHARS = 400
 MAX_NAME_CHARS = 100
-LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
+LOGIN = release.GITHUB_LOGIN
 # A branch name as GitHub reports one, safe to give git (no option, no range, no lock file).
 BRANCH = re.compile(r"^(?!-)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]{1,200}(?<![./])(?<!\.lock)$")
 EMAIL_SHAPED = re.compile(r"\S+@\S+")

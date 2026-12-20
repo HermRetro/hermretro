@@ -11,7 +11,7 @@ from pathlib import Path
 from stat import S_ISREG
 import threading
 
-__all__ = ["read_json", "reading", "stamp"]
+__all__ = ["clone_json", "read_json", "reading", "stamp"]
 
 _active = ContextVar("shelf_reads", default=False)
 _MAX_TEXT_BYTES = 256 * 1024
@@ -60,12 +60,12 @@ _JSON_CACHE: OrderedDict[tuple[Path, int, tuple[int, ...]], object] = OrderedDic
 _TEXT_CACHE_MAX = 1024
 
 
-def _clone_json(value):
+def clone_json(value):
     kind = type(value)
     if kind is dict:
-        return {k: _clone_json(v) for k, v in value.items()}
+        return {k: clone_json(v) for k, v in value.items()}
     if kind is list:
-        return [_clone_json(item) for item in value]
+        return [clone_json(item) for item in value]
     return value
 
 
@@ -92,7 +92,7 @@ def _cached_json(path: Path, limit: int, revision: tuple[int, ...], directory: i
         if cached is not None:
             _JSON_CACHE.move_to_end(key)
             return cached
-    parsed = json.loads(_cached_text(path, limit, revision, directory))
+    parsed = json.loads(_regular_text(path, limit, revision, directory))
     with _TEXT_CACHE_LOCK:
         _JSON_CACHE[key] = parsed
         _JSON_CACHE.move_to_end(key)
@@ -126,7 +126,7 @@ def read_json(path: Path, info: os.stat_result | None = None, *, key=_UNSET):
         if S_ISREG(info.st_mode) and info.st_size <= _MAX_TEXT_BYTES:
             try:
                 parsed = _cached_json(path, _MAX_TEXT_BYTES, stamp(info))
-                return _clone_json(_select_key(parsed, path, key))
+                return clone_json(_select_key(parsed, path, key))
             except _FileChanged:
                 pass
     return _select_key(json.loads(path.read_text(encoding="utf-8")), path, key)
@@ -144,13 +144,20 @@ def _record_info(directory: int | None, name: str | Path) -> os.stat_result | No
         return None
 
 
-def _record_text(path: Path, limit: int, directory: int, info: os.stat_result | None, *, cached: bool) -> str | None:
+def _record_revision(path: Path, limit: int, info: os.stat_result | None) -> tuple[int, ...] | None:
     if info is None:
         return None
     if not S_ISREG(info.st_mode) or info.st_size > limit:
         raise OSError(f"Expected a bounded regular file for {path.name}")
+    return stamp(info)
+
+
+def _record_text(path: Path, limit: int, directory: int, info: os.stat_result | None, *, cached: bool) -> str | None:
+    revision = _record_revision(path, limit, info)
+    if revision is None:
+        return None
     reader = _cached_text if cached and info.st_size <= _MAX_TEXT_BYTES else _regular_text
-    return reader(path, limit, stamp(info), directory)
+    return reader(path, limit, revision, directory)
 
 
 def record_text(path: Path, limit: int) -> str | None:
@@ -174,13 +181,12 @@ def record_json(path: Path, limit: int):
         return None
     try:
         info = _record_info(directory, path.name)
-        if info is None:
+        revision = _record_revision(path, limit, info)
+        if revision is None:
             return None
-        if not S_ISREG(info.st_mode) or info.st_size > limit:
-            raise OSError(f"Expected a bounded regular file for {path.name}")
         if _active.get() and info.st_size <= _MAX_TEXT_BYTES:
-            return _clone_json(_cached_json(path, limit, stamp(info), directory))
-        return json.loads(_regular_text(path, limit, stamp(info), directory))
+            return clone_json(_cached_json(path, limit, revision, directory))
+        return json.loads(_regular_text(path, limit, revision, directory))
     finally:
         os.close(directory)
 

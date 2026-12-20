@@ -4,6 +4,7 @@ import base64
 import secrets
 from urllib.parse import quote, urlencode
 
+from ..game import release
 from ..install import install_git, install_source
 from ..publish import publish_github
 from ..library.gateway import JobError
@@ -16,7 +17,7 @@ def require(ok, message="GitHub changed. Review the changes again."):
 
 
 def api(account, repo, path="", *, method="GET", body=None, missing=False):
-    require(publish_github.valid_repo(repo))
+    require(release.valid_repo(repo))
     return publish_github.request(account, "repos/" + repo + path, method=method, body=body, missing=missing)[0]
 
 

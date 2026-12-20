@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from stat import S_ISREG
 
+from ..game import shelf_reads
 from ..system.locks import file_lock
 from ..system.safe_io import atomic_write_bytes as atomic_write
 
@@ -17,19 +18,6 @@ VERSION = 1
 _CACHE_LOCK = threading.Lock()
 _CACHE: OrderedDict[tuple[Path, tuple[int, ...]], dict] = OrderedDict()
 _CACHE_MAX = 16
-
-
-def _clone_json(value):
-    kind = type(value)
-    if kind is dict:
-        return {k: _clone_json(v) for k, v in value.items()}
-    if kind is list:
-        return [_clone_json(item) for item in value]
-    return value
-
-
-def _stamp(info) -> tuple[int, ...]:
-    return info.st_dev, info.st_ino, info.st_mode, info.st_mtime_ns, info.st_ctime_ns, info.st_size
 
 
 def encode_registry(data: dict) -> bytes:
@@ -75,12 +63,12 @@ class RegistryStore:
                 info = self.path.stat()
                 if not S_ISREG(info.st_mode):
                     raise ValueError("The registry is not a regular file.")
-            key = (self.path, _stamp(info))
+            key = (self.path, shelf_reads.stamp(info))
             with _CACHE_LOCK:
                 cached = _CACHE.get(key)
                 if cached is not None:
                     _CACHE.move_to_end(key)
-                    return _clone_json(cached)
+                    return shelf_reads.clone_json(cached)
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if not isinstance(data, dict) or not isinstance(data.get("games"), dict):
                 raise ValueError("Expected a registry with a games object.")
@@ -94,7 +82,7 @@ class RegistryStore:
         # Preserve unknown keys and individual records, even if a reader skips malformed metadata.
         parsed = {"version": VERSION, "presentations": [], "pending": {}, **data}
         with _CACHE_LOCK:
-            _CACHE[key] = _clone_json(parsed)
+            _CACHE[key] = shelf_reads.clone_json(parsed)
             _CACHE.move_to_end(key)
             while len(_CACHE) > _CACHE_MAX:
                 _CACHE.popitem(last=False)

@@ -8,7 +8,7 @@ from unittest import mock
 from backend.assets import rpcs as assets_rpcs
 from backend.assets import versions as assets_versions
 from backend.assets.writer_lock import project_writer_lock
-from tests.backend.assets.test_asset_versions import PNG_A, PNG_B, path_digest
+from tests.backend.assets.test_asset_versions import PNG_A, PNG_B, documented_keep, path_digest
 from tests.support import isolated_home, make_library_game
 
 
@@ -104,9 +104,8 @@ class AssetRestore(unittest.TestCase):
             restored = self.restore({**self.params, "version": selected})
         self.assertEqual(restored, {"ok": True, "path": str(self.cover), "versions": []})
 
-    @mock.patch.object(assets_versions, "ASSET_KEEP_VERSIONS", 4)
     def test_preview_reconciles_an_interrupted_restore_at_the_cap(self):
-        limit = 4
+        limit = documented_keep()
         for index in range(limit):
             self.write(PNG_A[:24] + index.to_bytes(2, "big"), 1001 + index)
             self.assertTrue(self.asset(self.params)["ok"])
@@ -127,9 +126,8 @@ class AssetRestore(unittest.TestCase):
         self.assertTrue((folder / f"{selected}.png").is_file())
         self.assertFalse((folder / f"{1002 * 10**9}.png").exists())
 
-    @mock.patch.object(assets_versions, "ASSET_KEEP_VERSIONS", 4)
     def test_reopening_history_after_live_replacement_keeps_both_protected_versions(self):
-        limit = 4
+        limit = documented_keep()
         for index in range(limit):
             self.write(PNG_A[:24] + index.to_bytes(2, "big"), 1001 + index)
             self.assertTrue(self.asset(self.params)["ok"])
@@ -374,9 +372,8 @@ class AssetRestore(unittest.TestCase):
                 self.assertEqual({item.name: item.read_bytes() for item in folder.iterdir()}, history)
                 self.assertEqual(list(self.cover.parent.glob(f".{self.cover.name}.*.restore")), [])
 
-    @mock.patch.object(assets_versions, "ASSET_KEEP_VERSIONS", 4)
     def test_restore_at_the_cap_keeps_the_selected_version_and_what_it_replaced(self):
-        limit = 4
+        limit = documented_keep()
         for index in range(limit):
             self.write(PNG_A[:24] + index.to_bytes(2, "big"), 1000 + index)
             self.assertTrue(self.asset(self.params)["ok"])

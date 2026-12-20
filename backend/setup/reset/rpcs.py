@@ -11,14 +11,9 @@ from ...hermes.declare import rpc
 from ...toolchain import provision
 from ..broker_stop import broker_stopped
 from ..profile import studio_profile
+from . import parts
 
 logger = host.logger
-
-
-def _parts():
-    from . import parts
-
-    return parts
 
 
 def _homes() -> list[Path]:
@@ -36,7 +31,7 @@ def _homes() -> list[Path]:
 def rpc_reset_plan(ctx):
     def answer(params, **_kwargs):
         try:
-            return _parts().plan(host.data_dir())
+            return parts.plan(host.data_dir())
         except Exception as error:
             logger.exception("hermretro reset_plan failed")
             return {"ok": False, "error": f"{type(error).__name__}: {error}"}
@@ -47,7 +42,6 @@ def rpc_reset_plan(ctx):
 @rpc("reset")
 def rpc_reset(ctx):
     def run(params, **_kwargs):
-        parts = _parts()
         part = (params or {}).get("part")
         if part != "stop" and part not in parts.PARTS:
             return {"ok": False, "code": "UNKNOWN_PART", "error": f"There is no part {part!r} to reset."}

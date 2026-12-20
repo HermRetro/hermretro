@@ -90,38 +90,6 @@ def session_lookup(
         return {}, (set() if not check_ids else None)
 
 
-def chat_titles(profile_home: Path, ids: set[str]) -> dict[str, str]:
-    """Titles of a profile's chats, read-only from its session database. Best effort."""
-    if not ids:
-        return {}
-    try:
-        connection = _open_state_db_ro(profile_home)
-        if connection is None:
-            return {}
-        with contextlib.closing(connection):
-            marks = ",".join("?" * len(ids))
-            rows = connection.execute(f"SELECT id, title FROM sessions WHERE id IN ({marks})", sorted(ids)).fetchall()
-        return {row[0]: row[1] for row in rows if row[1]}
-    except Exception:
-        return {}
-
-
-def existing_sessions(profile_home: Path, ids: set[str]) -> set[str] | None:
-    """Which of ``ids`` have a row in the profile's session database; None if unreadable."""
-    if not ids:
-        return set()
-    try:
-        connection = _open_state_db_ro(profile_home)
-        if connection is None:
-            return None
-        with contextlib.closing(connection):
-            marks = ",".join("?" * len(ids))
-            rows = connection.execute(f"SELECT id FROM sessions WHERE id IN ({marks})", sorted(ids)).fetchall()
-        return {row[0] for row in rows}
-    except Exception:
-        return None
-
-
 def lineage_tool_messages(profile_home: Path, stored: str, tool_call_ids: set[str]) -> list[tuple]:
     """Tool message rows ``(tool_call_id, timestamp, tool_name, content_prefix)`` across a session's lineage."""
     if not tool_call_ids:

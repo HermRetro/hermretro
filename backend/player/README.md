@@ -16,7 +16,8 @@ A supported stock GB Studio build can play its canonical ROM directly. The broke
 receipt in `lastBuild`, and the player serves the bundled runtime with the receipt's title, author, background,
 color correction and controls. The `direct-<buildId>/` URL binds the request to the ROM and configuration.
 The frame, config and ROM verify source freshness, and serving the ROM hashes the bytes sent. Capture generations
-are bound to that same URL. Requests for a superseded direct build get 409.
+are bound to that same URL. Requests for a superseded direct build's frame, config, ROM, or captures get 409; static
+player annotation modules and skin art still answer 200.
 
 The capture POST checks the frame's game folder, route, ROM checksum and source revision before it reads the form and
 again before publication. `capture_upload.py` reads media into a private stage in the runtime folder in bounded chunks,
