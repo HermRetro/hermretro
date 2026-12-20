@@ -6,7 +6,6 @@ import { closeHelperPanel } from '#pages/build/chat/store.js'
 import { AssetGame } from '#pages/build/assets/cache.js'
 import { modelName } from '#areas/models/index.js'
 import { AgentText } from '#pages/build/transcript/reply.js'
-import { deriveTurns } from '#pages/build/transcript/turns.js'
 import { workBlocks } from '#pages/build/transcript/work-blocks.js'
 import { findHelper, helperGroups } from '#pages/build/transcript/helpers/helper-groups.js'
 import { HelperAvatar } from '#pages/build/transcript/helpers/helper-views.js'
@@ -96,12 +95,9 @@ function useHelperTranscript(stored, runtime, id, working) {
   return shownRows
 }
 
-export function HelperPanel({ chat, stored, picked, turns: passedTurns = null, width, onWidth }) {
+export function HelperPanel({ chat, stored, picked, turns, width, onWidth }) {
   const root = useContext(AssetGame)
-  const items = chat?.items
   const helpers = chat?.helpers
-  const derivedTurns = useMemo(() => (passedTurns ? null : deriveTurns(items ?? [])), [passedTurns, items])
-  const turns = passedTurns ?? derivedTurns
   const helper = useMemo(() => findHelper(helperGroups(turns, helpers), picked), [turns, helpers, picked])
   const working = helper?.status === 'working'
   const now = useNow(working)

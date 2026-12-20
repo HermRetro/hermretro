@@ -27,7 +27,7 @@ import { findHelper, helperGroups } from './helpers/helper-groups.js'
 import { HelperProviders, useHelperProviders } from './helpers/helper-provider.js'
 import { firstSend, placeLimit, readingPlace, returnToPlace, settleEntries, trackScrollPlace } from './reading-place.js'
 import { TurnMemo } from './turn-view.js'
-import { buildHistory, deriveTurns, playtestFor, turnBuilt } from './turns.js'
+import { playtestFor, turnBuilt } from './turns.js'
 import { FOLD } from './worked.js'
 import { PlanView } from '#pages/build/plan/plan-view.js'
 
@@ -43,25 +43,22 @@ function sameValue(a, b) {
   return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameValue(a[key], b[key]))
 }
 
-export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled, turns: passedTurns = null, turnBuilds: passedBuilds = null }) {
+export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled, turns, turnBuilds }) {
   const plan = useContext(PlanView)
   const items = chat?.items ?? []
   const busy = Boolean(chat?.busy)
-  const derivedTurns = useMemo(() => (passedTurns ? null : deriveTurns(items, busy)), [passedTurns, items, busy])
-  const turns = passedTurns ?? derivedTurns
   // Each turn's build (#n), the same object while it is unchanged so finished turns do not re-render.
   const buildCache = useRef(new Map())
   const builds = useMemo(() => {
     const byIndex = new Map()
-    const history = passedBuilds ?? buildHistory(turns)
-    for (const build of history) {
+    for (const build of turnBuilds) {
       const known = buildCache.current.get(build.key)
       const kept = known && sameValue(known, build) ? known : build
       buildCache.current.set(build.key, kept)
       byIndex.set(build.index, kept)
     }
     return byIndex
-  }, [turns, passedBuilds])
+  }, [turnBuilds])
   // Each turn's helpers, the same object while they are unchanged so other turns do not re-render.
   const helperCache = useRef(new Map())
   const helpers = useMemo(() => {
@@ -99,40 +96,20 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
 
   // Earlier messages load above what the user is reading: keep their place.
   const keepFromBottom = useRef(null)
-  const pendingFollow = useRef(null)
-  const cancelFollow = () => {
-    if (pendingFollow.current != null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(pendingFollow.current)
-      pendingFollow.current = null
-    }
-  }
-  useEffect(() => cancelFollow, [])
 
   // Follow the conversation while the user is at the bottom; otherwise offer a jump back.
   useLayoutEffect(() => {
     const element = scroller.current
     if (!element) return
     if (returning.current) {
-      cancelFollow()
       returning.current = false
       returnToPlace(stored, element)
       noteReading()
     } else if (keepFromBottom.current != null) {
-      cancelFollow()
       element.scrollTop = element.scrollHeight - keepFromBottom.current
       keepFromBottom.current = null
     } else if (stuck.current) {
-      if (typeof requestAnimationFrame === 'function') {
-        if (pendingFollow.current == null) {
-          pendingFollow.current = requestAnimationFrame(() => {
-            pendingFollow.current = null
-            const node = scroller.current
-            if (node && stuck.current && keepFromBottom.current == null) node.scrollTop = node.scrollHeight
-          })
-        }
-      } else {
-        element.scrollTop = element.scrollHeight
-      }
+      element.scrollTop = element.scrollHeight
     } else {
       setBehind(true)
     }
@@ -190,7 +167,6 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
     }
 
     stuck.current = atEnd(element)
-    if (!stuck.current) cancelFollow()
     reading.current = trackScrollPlace(stored, element, stuck.current)
 
     if (stuck.current && behind) {

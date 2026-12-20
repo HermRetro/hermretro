@@ -226,22 +226,54 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   })
   const retainingPage = retainingBuild || (!running && emulator.playerVisible)
 
-  const shellCtx = preparing || page === 'build' || page === 'games' ? buildCtx : ctx
-  const preparingData = preparing ? flow.data : null
-  const ambientStudio = Boolean(isAmbientStudio)
-  const { game: emuGame, gameError: emuGameError, player: emuPlayer, bridge: emuBridge, rebuilt: emuRebuilt, capturesOpen: emuCapturesOpen, ask: emuAsk, stageRef: emuStageRef, currentBuild: emuCurrentBuild, setDismissed: emuSetDismissed, setEmu: emuSetEmu, setCapturesOpen: emuSetCapturesOpen } = emulator
-  const shellPlayer = useMemo(() => ({
-    game: emuGame, gameError: emuGameError, query: emuPlayer, focused: emuBridge.focused, rebuilt: emuRebuilt, capturesOpen: emuCapturesOpen, ask: emuAsk,
-    fullScreen: () => void emuStageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
-    later: () => emuSetDismissed(emuCurrentBuild),
-    reload: () => emuSetEmu(current => ({ id: emuGame.id, reload: current.reload + 1 })),
-    refresh: () => { refresh(); emuSetEmu(current => ({ id: current.id, reload: current.reload + 1 })) },
-    toggleCaptures: () => emuSetCapturesOpen(open => !open)
-  }), [emuGame, emuGameError, emuPlayer, emuBridge.focused, emuRebuilt, emuCapturesOpen, emuAsk, emuStageRef, emuCurrentBuild, emuSetDismissed, emuSetEmu, emuSetCapturesOpen, refresh])
-  // the one player, kept by the shell so it survives page switches (the Emulator page shows it)
-  const shell = useMemo(() => ({
-    ambientStudio, draftFocus, preparing: preparingData, setupModel: flow.setupModel, ctx: shellCtx, page, go, refresh, refreshing, backend, doctor, gateway, status, viaProfile, install, pluginUpdate, hardwareOn, buildSelection, buildPending, buildPlayer, retainingBuild, changeBuildPending, selectBuild, games: emulator.shelf, gameList: emulator.gameList, libraryError: emulator.libraryError, gamesChanged, play: emulator.play, player: shellPlayer
-  }), [ambientStudio, preparingData, flow.setupModel, shellCtx, page, go, refresh, refreshing, backend, doctor, gateway, status, viaProfile, install, pluginUpdate, hardwareOn, buildSelection, buildPending, buildPlayer, retainingBuild, changeBuildPending, selectBuild, emulator.shelf, emulator.gameList, emulator.libraryError, gamesChanged, emulator.play, shellPlayer])
+  const shell = {
+    ambientStudio: Boolean(isAmbientStudio),
+    draftFocus,
+    preparing: preparing ? flow.data : null,
+    setupModel: flow.setupModel,
+    ctx: preparing || page === 'build' || page === 'games' ? buildCtx : ctx,
+    page,
+    go,
+    refresh,
+    refreshing,
+    backend,
+    doctor,
+    gateway,
+    status,
+    viaProfile,
+    install,
+    pluginUpdate,
+    hardwareOn,
+    buildSelection,
+    buildPending,
+    buildPlayer,
+    retainingBuild,
+    changeBuildPending,
+    selectBuild,
+    games: emulator.shelf,
+    gameList: emulator.gameList,
+    libraryError: emulator.libraryError,
+    gamesChanged,
+    play: emulator.play,
+    // the one player, kept by the shell so it survives page switches (the Emulator page shows it)
+    player: {
+      game: emulator.game,
+      gameError: emulator.gameError,
+      query: emulator.player,
+      focused: emulator.bridge.focused,
+      rebuilt: emulator.rebuilt,
+      capturesOpen: emulator.capturesOpen,
+      ask: emulator.ask,
+      fullScreen: () => void emulator.stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
+      later: () => emulator.setDismissed(emulator.currentBuild),
+      reload: () => emulator.setEmu(current => ({ id: emulator.game.id, reload: current.reload + 1 })),
+      refresh: () => {
+        refresh()
+        emulator.setEmu(current => ({ id: current.id, reload: current.reload + 1 }))
+      },
+      toggleCaptures: () => emulator.setCapturesOpen(open => !open)
+    }
+  }
 
   const showPage = !gated && (running || retainingPage)
   const playerTargetValue = useMemo(() => ({ key: continuity.playerTarget, actionsReady, canUseBackend }), [continuity.playerTarget, actionsReady, canUseBackend])

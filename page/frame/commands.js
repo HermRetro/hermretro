@@ -21,18 +21,13 @@ const PAGE = 'page'
 
 export function listenForCommands(annotate, saves, hold) {
   let bindings
-  let reportKeys = false
   const held = new Set()
-  const publish = () => reportKeys && post({ cs: FROM_FRAME.KEYS, keys: [...held] })
+  const publish = () => post({ cs: FROM_FRAME.KEYS, keys: [...held] })
   const handlers = {
     // Dispatched on the body: the player's handlers call target.closest and ignore keys aimed at its
     // own buttons, and the event still bubbles up to window where the game reads it.
     [CMD.KEY]: ({ key, code, down }) =>
       (document.body || document.documentElement).dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key, code, bubbles: true, cancelable: true })),
-    [CMD.KEYS]: ({ on }) => {
-      reportKeys = Boolean(on)
-      if (reportKeys) publish()
-    },
     [CMD.SNAP]: ({ id }) => post({ cs: FROM_FRAME.SNAP, id, url: frameImage(gameCanvas()) }),
     [CMD.HOLD]: () => hold(PAGE, true),
     [CMD.RELEASE]: () => hold(PAGE, false),

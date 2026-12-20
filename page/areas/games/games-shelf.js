@@ -38,7 +38,7 @@ export function useGamesShelf({ enabled, returning, showingGames, usingShelf, ga
     queryFn: query => read(query, readGamesShelf),
     placeholderData: () => catalog.data
   })
-  const shown = useMemo(() => (!catalog.data && games.data ? { ...catalog, data: games.data } : catalog), [catalog, games.data])
+  const shown = !catalog.data && games.data ? { ...catalog, data: games.data } : catalog
 
   const gameList = Array.isArray(games.data?.games) ? games.data.games : EMPTY_GAMES
   const sample = (games.data ?? catalog.data)?.demo

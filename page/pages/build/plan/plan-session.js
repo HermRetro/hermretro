@@ -211,8 +211,7 @@ export function usePlanSession({
     tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since })
   }
   const tailNode = tail ? jsx(PlanTail, { children: tail, follow: guided }, plan.delivered ? revision + ':ready' : revision) : null
-  const guidedLevel = guided && reviewing && shown === 'level'
-  const view = useMemo(() => ({ aside, guided: guidedLevel, tail: tailNode }), [aside, guidedLevel, tailNode])
+  const view = { aside, guided: guided && reviewing && shown === 'level', tail: tailNode }
 
   if (!plan) return null
   const noting = reviewing && shown === 'art'

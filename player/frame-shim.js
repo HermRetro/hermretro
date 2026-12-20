@@ -3,15 +3,14 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 74e88fec7a5ef1c4c548b668cb6c9912d5e368afba8717cb80149692cbc6767a
- * body: sha256 7cf97b7ce83d6792cac0f65c22284072f7ec01e164c1ff7896dd777f781f64b8
+ * sources: sha256 bec2d6c28e08a1fc004b9dc0fa13cce61ae3ab4c69b9d014c04faf28300be8a1
+ * body: sha256 c207c72912a14ea8cae7b02a861f383c6e2504b7170ba0cea7b02aa6b0721533
  */
 (() => {
   // page/shared/player/protocol.js
   var TO_FRAME = "cmd";
   var CMD = Object.freeze({
     KEY: "key",
-    KEYS: "keys",
     SNAP: "snap",
     HOLD: "hold",
     RELEASE: "release",
@@ -589,17 +588,12 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
   var PAGE = "page";
   function listenForCommands(annotate, saves2, hold3) {
     let bindings;
-    let reportKeys = false;
     const held = /* @__PURE__ */ new Set();
-    const publish = () => reportKeys && post({ cs: FROM_FRAME.KEYS, keys: [...held] });
+    const publish = () => post({ cs: FROM_FRAME.KEYS, keys: [...held] });
     const handlers = {
       // Dispatched on the body: the player's handlers call target.closest and ignore keys aimed at its
       // own buttons, and the event still bubbles up to window where the game reads it.
       [CMD.KEY]: ({ key, code, down }) => (document.body || document.documentElement).dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { key, code, bubbles: true, cancelable: true })),
-      [CMD.KEYS]: ({ on }) => {
-        reportKeys = Boolean(on);
-        if (reportKeys) publish();
-      },
       [CMD.SNAP]: ({ id }) => post({ cs: FROM_FRAME.SNAP, id, url: frameImage(gameCanvas()) }),
       [CMD.HOLD]: () => hold3(PAGE, true),
       [CMD.RELEASE]: () => hold3(PAGE, false),

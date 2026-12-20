@@ -72,10 +72,10 @@ test('the frame reads bindings after the player loads its project settings', asy
   assert.deepEqual(bindings.buttons.Select, ['P'])
 })
 
-test('key highlights stay silent until the parent opts in via CMD.KEYS', async () => {
+test('key highlights report pressed keys and skip empty blur posts', async () => {
   const { dom, posted } = frame('')
   const { listenForCommands } = await import('#frame/commands.js')
-  const { CMD, FROM_FRAME, TO_FRAME } = await import('#shared/player/protocol.js')
+  const { FROM_FRAME } = await import('#shared/player/protocol.js')
   const listeners = new Map()
   const prevAdd = globalThis.addEventListener
   const prevKeyboardEvent = globalThis.KeyboardEvent
@@ -92,24 +92,22 @@ test('key highlights stay silent until the parent opts in via CMD.KEYS', async (
     listenForCommands(null, null, () => {})
     posted.length = 0
 
-    dispatch('keydown', { type: 'keydown', key: 'z', repeat: false })
-    dispatch('keyup', { type: 'keyup', key: 'z', repeat: false })
-    assert.deepEqual(posted.filter(m => m.cs === FROM_FRAME.KEYS), [], 'no key messages before opt-in')
-
-    dispatch('message', { source: globalThis.parent, data: { cs: TO_FRAME, type: CMD.KEYS, on: true } })
-    assert.deepEqual(posted.filter(m => m.cs === FROM_FRAME.KEYS), [{ cs: FROM_FRAME.KEYS, keys: [] }])
+    dispatch('blur', {})
+    assert.deepEqual(posted.filter(m => m.cs === FROM_FRAME.KEYS), [], 'empty blur posts no keys message')
 
     dispatch('keydown', { type: 'keydown', key: 'z', repeat: false })
     dispatch('keyup', { type: 'keyup', key: 'z', repeat: false })
     assert.deepEqual(
       posted.filter(m => m.cs === FROM_FRAME.KEYS).map(m => m.keys),
-      [[], ['Z'], []]
+      [['Z'], []]
     )
 
-    dispatch('message', { source: globalThis.parent, data: { cs: TO_FRAME, type: CMD.KEYS, on: false } })
-    const count = posted.filter(m => m.cs === FROM_FRAME.KEYS).length
     dispatch('keydown', { type: 'keydown', key: 'z', repeat: false })
-    assert.equal(posted.filter(m => m.cs === FROM_FRAME.KEYS).length, count, 'stops posting after opt-out')
+    dispatch('blur', {})
+    assert.deepEqual(
+      posted.filter(m => m.cs === FROM_FRAME.KEYS).map(m => m.keys),
+      [['Z'], [], ['Z'], []]
+    )
   } finally {
     globalThis.addEventListener = prevAdd
     globalThis.KeyboardEvent = prevKeyboardEvent

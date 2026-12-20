@@ -72,9 +72,8 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
   const send = useCallback((type, payload = {}) => post({ cs: TO_FRAME, ...payload, type }), [])
   const syncVisibility = useCallback(() => send(latest.current.visible ? CMD.RELEASE : CMD.HOLD), [])
 
-  // The app's colours. Sent with every report of the player's state, so a frame that just loaded (its
-  // first report) gets them too; a theme repaint sends them only when they changed (Hermes also rewrites the
-  // root's style while a pane divider is dragged).
+  // The app's colours. Sent when the frame starts listening, on a state report only when none were sent yet,
+  // and on a theme repaint only when they changed (Hermes also rewrites the root's style while a pane divider is dragged).
   const painted = useRef('')
   const paint = useCallback(changedOnly => {
     const css = frameRef.current ? themeCss(appColours(frameRef.current)) : ''
