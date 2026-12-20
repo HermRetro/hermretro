@@ -1,7 +1,7 @@
 // Each job is started with a request id the page keeps first (ctx.storage), so a lost answer, a reload or a reconnect
 // finds the same job with game_jobs.
 import { atom, host, randomUuid, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
-import { emit } from '#core/events.js'
+import { createRegistration, emit } from '#core/events.js'
 import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { routingVisit, StudioProfileMissing } from '#core/routing.js'
@@ -26,10 +26,17 @@ export const jobLabel = job => LABELS[job?.kind] ?? 'Working…'
 
 export const running = job => job?.state === 'running'
 
+const registerJobs = createRegistration()
+
 export function watchJobs(ctx) {
+  const registration = registerJobs(ctx, () => {
+    for (const swap of swaps.values()) swap.stop()
+    swaps.clear()
+  })
+
   // An update survives a Desktop restart. Block a cold open until the gateway reconciles it,
   // including when no page observing the Games list is mounted.
-  for (const [requestId, job] of Object.entries(ctx.storage.get(STARTED, {}) ?? {})) {
+  for (const [requestId, job] of Object.entries(ctx.storage?.get?.(STARTED, {}) ?? {})) {
     const known = JOBS.get()[requestId]
     if (known && !running(known)) continue
     const id = swapTarget(job?.method, job?.params ?? {})
@@ -42,12 +49,14 @@ export function watchJobs(ctx) {
     return
   }
 
-  listen('plugin.hermretro.job', event => {
-    if (event?.payload?.id) {
+  registration.add(listen('plugin.hermretro.job', event => {
+    if (registration.active() && event?.payload?.id) {
       record(ctx, event.payload)
     }
-  })
-  listen('plugin.hermretro.updates', () => STALE.set(STALE.get() + 1))
+  }))
+  registration.add(listen('plugin.hermretro.updates', () => {
+    if (registration.active()) STALE.set(STALE.get() + 1)
+  }))
 }
 
 function record(ctx, job) {

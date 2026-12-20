@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 b2b5ae0c6a6d4c0da51d96686501cb1ea2881b781ca66a1bbdb44c57c52fb519
- * body: sha256 f91a4d892bf7f9858df69d5329970ef5b21ec65a4bea11693f0f7d8e2b617722
+ * sources: sha256 bec2d6c28e08a1fc004b9dc0fa13cce61ae3ab4c69b9d014c04faf28300be8a1
+ * body: sha256 c207c72912a14ea8cae7b02a861f383c6e2504b7170ba0cea7b02aa6b0721533
  */
 (() => {
   // page/shared/player/protocol.js
@@ -587,6 +587,9 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
   };
   var PAGE = "page";
   function listenForCommands(annotate, saves2, hold3) {
+    let bindings;
+    const held = /* @__PURE__ */ new Set();
+    const publish = () => post({ cs: FROM_FRAME.KEYS, keys: [...held] });
     const handlers = {
       // Dispatched on the body: the player's handlers call target.closest and ignore keys aimed at its
       // own buttons, and the event still bubbles up to window where the game reads it.
@@ -612,9 +615,6 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
         handlers[data2.type]?.(data2);
       }
     });
-    let bindings;
-    const held = /* @__PURE__ */ new Set();
-    const publish = () => post({ cs: FROM_FRAME.KEYS, keys: [...held] });
     const highlight = (event) => {
       const key = gameKey(event.key, bindings);
       if (!key || event.repeat) return;
@@ -627,6 +627,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     addEventListener("keydown", highlight, true);
     addEventListener("keyup", highlight, true);
     addEventListener("blur", () => {
+      if (!held.size) return;
       held.clear();
       publish();
     });

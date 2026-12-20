@@ -27,47 +27,48 @@ import { findHelper, helperGroups } from './helpers/helper-groups.js'
 import { HelperProviders, useHelperProviders } from './helpers/helper-provider.js'
 import { firstSend, placeLimit, readingPlace, returnToPlace, settleEntries, trackScrollPlace } from './reading-place.js'
 import { TurnMemo } from './turn-view.js'
-import { buildHistory, deriveTurns, playtestFor, turnBuilt } from './turns.js'
+import { playtestFor, turnBuilt } from './turns.js'
 import { FOLD } from './worked.js'
 import { PlanView } from '#pages/build/plan/plan-view.js'
 
 const TURN_PAGE = 40
 const atEnd = element => element.scrollHeight - element.scrollTop - element.clientHeight < 64
 
-export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled }) {
+function sameValue(a, b) {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a)) return a.length === b.length && a.every((item, index) => sameValue(item, b[index]))
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameValue(a[key], b[key]))
+}
+
+export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn, playerOpen, onPlay, onClosePlayer, onFrame, onSend, empty, focusTurn = null, onFocusHandled, turns, turnBuilds }) {
   const plan = useContext(PlanView)
   const items = chat?.items ?? []
   const busy = Boolean(chat?.busy)
-  const turns = useMemo(() => deriveTurns(items, busy), [items, busy])
   // Each turn's build (#n), the same object while it is unchanged so finished turns do not re-render.
   const buildCache = useRef(new Map())
   const builds = useMemo(() => {
     const byIndex = new Map()
-
-    for (const build of buildHistory(turns)) {
-      const sig = JSON.stringify(build)
+    for (const build of turnBuilds) {
       const known = buildCache.current.get(build.key)
-      const kept = known && known.sig === sig ? known.build : build
-
-      buildCache.current.set(build.key, { sig, build: kept })
+      const kept = known && sameValue(known, build) ? known : build
+      buildCache.current.set(build.key, kept)
       byIndex.set(build.index, kept)
     }
-
     return byIndex
-  }, [turns])
+  }, [turnBuilds])
   // Each turn's helpers, the same object while they are unchanged so other turns do not re-render.
   const helperCache = useRef(new Map())
   const helpers = useMemo(() => {
     const byTurn = new Map()
-
     for (const [key, bundle] of helperGroups(turns, chat?.helpers)) {
-      const sig = JSON.stringify(bundle)
       const known = helperCache.current.get(key)
-
-      helperCache.current.set(key, known && known.sig === sig ? known : { sig, bundle })
-      byTurn.set(key, helperCache.current.get(key).bundle)
+      const kept = known && sameValue(known, bundle) ? known : bundle
+      helperCache.current.set(key, kept)
+      byTurn.set(key, kept)
     }
-
     return byTurn
   }, [turns, chat?.helpers])
   // The helper whose panel is open: one row, given only to its turn.
@@ -99,11 +100,7 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
   // Follow the conversation while the user is at the bottom; otherwise offer a jump back.
   useLayoutEffect(() => {
     const element = scroller.current
-
-    if (!element) {
-      return
-    }
-
+    if (!element) return
     if (returning.current) {
       returning.current = false
       returnToPlace(stored, element)

@@ -48,6 +48,7 @@ function useChatRows(target, session, running) {
 
     const pull = async () => {
       let caughtUp = false
+      let changed = false
 
       try {
         while (!caughtUp) {
@@ -59,9 +60,14 @@ function useChatRows(target, session, running) {
 
           const page = reply?.rows ?? []
 
-          held.rows = reply?.reset ? [...page] : [...held.rows, ...page]
+          if (reply?.reset) {
+            held.rows = [...page]
+            changed = true
+          } else if (page.length) {
+            held.rows = [...held.rows, ...page]
+            changed = true
+          }
           held.cursor = reply?.next_cursor ?? held.cursor
-          setRows(held.rows)
           failed = 0
           caughtUp = !page.length || !reply?.next_cursor
         }
@@ -76,6 +82,10 @@ function useChatRows(target, session, running) {
         }
 
         failed += 1
+      } finally {
+        if (!cancelled && changed) {
+          setRows(held.rows)
+        }
       }
 
       if (!cancelled && (running || !caughtUp)) {

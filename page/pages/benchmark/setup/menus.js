@@ -3,7 +3,7 @@ import { EFFORTS } from '#areas/models/index.js'
 import { menuKeys, usePop } from '#shared/ui/pop.js'
 
 // The backend's own limit (backend/benchmark/store.py): the field stops at it, so a save is not refused for size.
-export const SAVED_NAME_MAX_CHARACTERS = 80
+const SAVED_NAME_MAX_CHARACTERS = 80
 
 function MenuChoice({ on, disabled, onClick, children }) {
   return jsxs('button', {

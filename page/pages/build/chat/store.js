@@ -1,4 +1,4 @@
-import { atom, host, randomUuid } from '#sdk'
+import { atom, host, randomUuid, useRef, useSyncExternalStore } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
 import { ambientConnection, requestRoute, routeProfile, StudioProfileMissing, studioTarget } from '#core/routing.js'
 import { HELPER_EVENTS } from './helpers.js'
@@ -132,4 +132,59 @@ export function patchChat(stored, change) {
   if (next !== current) {
     BUILD_CHATS.set({ ...all, [stored]: next })
   }
+}
+
+const noopUnsubscribe = () => () => {}
+const subscribeChats = listener => (BUILD_CHATS.listen ?? noopUnsubscribe)(listener)
+const waitingCache = new WeakMap()
+
+function hasUnansweredPrompt(items) {
+  if (!items?.length) return false
+  let cached = waitingCache.get(items)
+  if (cached === undefined) {
+    cached = items.some(item => (item.kind === 'clarify' || item.kind === 'approval') && !item.answered)
+    waitingCache.set(items, cached)
+  }
+  return cached
+}
+
+function sameChatStates(prev, next) {
+  const keys = Object.keys(next)
+  if (keys.length !== Object.keys(prev).length) return false
+  for (const key of keys) {
+    const a = prev[key]
+    const b = next[key]
+    if (!a || a.busy !== b.busy || a.waiting !== b.waiting || a.unread !== b.unread) return false
+  }
+  return true
+}
+
+/** Subscribe only to one Build conversation so another streaming session never re-renders the active page. */
+export function useBuildChat(stored) {
+  return useSyncExternalStore(
+    subscribeChats,
+    () => (stored ? (BUILD_CHATS.get()[stored] ?? null) : null)
+  )
+}
+
+/** Subscribe only to per-chat busy/waiting/unread switcher flags, keeping the same object while unchanged. */
+export function useBuildChatStates(activeStored) {
+  const cache = useRef({ chats: null, active: undefined, value: {} })
+  return useSyncExternalStore(subscribeChats, () => {
+    const chats = BUILD_CHATS.get()
+    if (cache.current.chats === chats && cache.current.active === activeStored) {
+      return cache.current.value
+    }
+    const next = {}
+    for (const [key, value] of Object.entries(chats)) {
+      next[key] = {
+        busy: Boolean(value?.busy),
+        waiting: hasUnansweredPrompt(value?.items),
+        unread: key !== activeStored && (value?.lastCompleteAt ?? 0) > (value?.seenAt ?? 0)
+      }
+    }
+    const kept = sameChatStates(cache.current.value, next) ? cache.current.value : next
+    cache.current = { chats, active: activeStored, value: kept }
+    return kept
+  })
 }

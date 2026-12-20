@@ -41,7 +41,7 @@ export const ALIASES = {
 }
 export const EXTERNAL = ['@hermes/plugin-sdk', 'react', 'react/jsx-runtime']
 const MAX_LINE = 2_000
-const ART_ROW = 96
+const ART_ROW = 180
 // The characters the install scanner treats as hidden text.
 const INVISIBLE = /[\u200b-\u200d\u2060\u2062-\u2064\ufeff\u202a-\u202e\u2066-\u2069]/
 const CLIMBS_TWICE = '..' + '/..'

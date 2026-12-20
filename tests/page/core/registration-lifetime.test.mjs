@@ -12,6 +12,7 @@ const { watchBuildChats } = await import('#pages/build/chat/events.js')
 const { buildRuntime, BUILD_CHATS, retainChatRoute } = await import('#pages/build/chat/store.js')
 const { watchBuilds } = await import('#pages/emulator/beside-chat/present.js')
 const { PRESENTED } = await import('#pages/emulator/beside-chat/state.js')
+const { watchJobs } = await import('#pages/games/install/use-jobs.js')
 
 scenario.byMethod['plugin.hermretro.build'] = { ok: true }
 
@@ -507,4 +508,19 @@ test('a fresh open of the same stored chat owns its runtime even when the previo
   assert.equal(BUILD_CHATS.get().same, current)
   assert.equal(buildRuntime.has('obsolete'), false)
   assert.deepEqual(calls, [{ session_id: 'same', display_projection: true }])
+})
+
+test('watchJobs replaces its listeners cleanly and removes them on disposal', () => {
+  const storage = { get: () => ({}), set: () => {} }
+  const disposeOld = register(watchJobs, { storage })
+  assert.equal(scenario.events['plugin.hermretro.job'].size, 1)
+  assert.equal(scenario.events['plugin.hermretro.updates'].size, 1)
+  const dispose = register(watchJobs, { storage })
+  assert.equal(scenario.events['plugin.hermretro.job'].size, 1, 're-registration replaces instead of leaking')
+  assert.equal(scenario.events['plugin.hermretro.updates'].size, 1)
+  disposeOld()
+  assert.equal(scenario.events['plugin.hermretro.job'].size, 1, 'stale disposal leaves active listeners attached')
+  dispose()
+  assert.equal(scenario.events['plugin.hermretro.job'].size, 0)
+  assert.equal(scenario.events['plugin.hermretro.updates'].size, 0)
 })

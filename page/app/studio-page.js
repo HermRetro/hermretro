@@ -135,9 +135,9 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const selectBuild = useCallback(selection => {
     changeBuildVisit(current => (current.buildSelection === selection ? current : { ...current, buildSelection: selection }))
   }, [changeBuildVisit])
-  const changeBuildPending = change => {
+  const changeBuildPending = useCallback(change => {
     changeBuildVisit(current => ({ ...current, buildPending: change(current.buildPending) }))
-  }
+  }, [changeBuildVisit])
   const hardwareOn = Boolean(status.data?.hardware_enabled)
 
   // Initial answers have arrived; only changes after this are worth announcing.
@@ -170,7 +170,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const art = usePageArt(running ? callStudio : null)
   useInstallVerification({ doctor, install, setPolling, studioActive, toolchainStep })
 
-  const go = (id, selection = null) => {
+  const goRef = useRef(null)
+  goRef.current = (id, selection = null) => {
     if (!pages.some(item => item.id === id)) {
       return // hidden by its flag: stay where we are
     }
@@ -190,9 +191,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       visitPage()
     }
   }
-  const goRef = useRef(go)
-  goRef.current = go
-  useEffect(() => lendGo((id, selection) => goRef.current(id, selection)), [])
+  const go = useCallback((id, selection = null) => goRef.current(id, selection), [])
+  useEffect(() => lendGo(go), [go])
 
   // Both verification steps can land on Build. Respect later game selections across visits.
   const landed = useRef(null)
@@ -208,6 +208,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   }, [ctx, flow.arrived, flow.data?.installation, flow.data?.session])
 
   const refresh = () => refreshStudio(queryClient, status, isCurrentGateway)
+  const gamesChanged = useCallback(() => void queryClient.invalidateQueries({ queryKey: [ID, 'games'] }), [queryClient])
 
   const continuity = usePlayerContinuity({ backend, canOpenPlayer, status, statusKey, page, buildPlayer })
   const { pageLive, frameRef, readMetadata, retainingBuild, actionsReady, canUseBackend, canHandoff, canMovePlayer } = continuity
@@ -257,7 +258,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     games: emulator.shelf,
     gameList: emulator.gameList,
     libraryError: emulator.libraryError,
-    gamesChanged: () => void queryClient.invalidateQueries({ queryKey: [ID, 'games'] }),
+    gamesChanged,
     play: emulator.play,
     // the one player, kept by the shell so it survives page switches (the Emulator page shows it)
     player: {

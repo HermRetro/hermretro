@@ -1,4 +1,4 @@
-import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useEffect, useQuery, useQueryClient, useState } from '#sdk'
+import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useEffect, useQuery, useQueryClient, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
 import { useGameImage } from '#areas/games/index.js'
 import { ID } from '#core/ids.js'
@@ -230,6 +230,12 @@ function Contributions({ ctx, game, data, refresh, unread, busy, modal = false, 
   </div>
 }
 
+export function contributionsActive(data, modal = false) {
+  if (modal) return true
+  if (!data?.ok) return false
+  return Boolean(data.draft || data.pending || data.setup || data.pulls?.some(p => p.state === 'open'))
+}
+
 export function useContributions(ctx, game, stored, busy) {
   const client = useQueryClient()
   const refresh = () => {
@@ -245,14 +251,22 @@ export function useContributions(ctx, game, stored, busy) {
     queryFn: () => callStudioOnly(RPC_GAME_CONTRIBUTIONS, { id: game.id }),
     enabled,
     refetchOnMount: 'always',
-    refetchInterval: enabled ? 5000 : false
+    refetchInterval: enabled ? arg => {
+      const current = arg?.state ? arg.state.data : arg
+      return contributionsActive(current, modal || busy) ? 5000 : false
+    } : false
   })
   const local = useQuery({
     queryKey: [ID, 'contributionFiles', game?.id, stored],
     queryFn: () => callStudioOnly(RPC_GAME_CONTRIBUTIONS, { id: game.id, local: true }),
     enabled: modal, refetchOnMount: 'always', refetchOnWindowFocus: false
   })
-  useEffect(() => { if (enabled && !busy) refresh() }, [game?.id, stored, busy, enabled])
+  const prev = useRef({ key: `${game?.id ?? ''}:${stored ?? ''}`, busy })
+  useEffect(() => {
+    const key = `${game?.id ?? ''}:${stored ?? ''}`
+    if (enabled && prev.current.key === key && prev.current.busy && !busy) refresh()
+    prev.current = { key, busy }
+  }, [game?.id, stored, busy, enabled])
   const data = query.data
   if (!enabled || !data?.ok) return {}
   const open = data.pulls.filter(p => p.state === 'open')

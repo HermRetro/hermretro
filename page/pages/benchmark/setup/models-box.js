@@ -5,7 +5,7 @@ import { useStoreChange } from '#pages/benchmark/use-store-change.js'
 import { SavedMenu } from './menus.js'
 
 // The backend's own limit (backend/benchmark/store.py).
-export const LINEUP_MAX_MODELS = 24
+const LINEUP_MAX_MODELS = 24
 const PILL_MOST_MARKS = 6
 
 const NotAvailable = () => jsx('span', { 'aria-label': 'Not available', className: 'cs-bm-chip-mark', role: 'img', title: 'Not available', children: jsx(Codicon, { name: 'warning', size: 12 }) })

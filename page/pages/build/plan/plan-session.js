@@ -2,6 +2,7 @@ import { host, jsx, useEffect, useLayoutEffect, useMemo, useRef, useState } from
 import { buildRpc } from '#pages/build/chat/binding.js'
 import { GameDesign } from './game-design.jsx'
 import { injectBuildDraft } from '#pages/build/chat/store.js'
+import { shortTool } from '#pages/build/transcript/step-words.js'
 import { GuidedBuild } from './guided-build.jsx'
 import { Decisions, GuidedReview } from './guided-review.jsx'
 import { GuidedRecovery, recoveryFor } from './guided-recovery.jsx'
@@ -38,6 +39,29 @@ function approvalMessage(plan, { pick, rest, audio }, builds) {
 }
 
 const BUSY_PLAN_DEBOUNCE_MS = 150
+const PLAN_TOOLS = new Set(['plan_ask', 'plan_review', 'plan_progress', 'present_game', 'rom_build', 'web_build'])
+
+function planStepsCount(items) {
+  if (!items?.length) return 0
+  let count = 0
+  let turnStarted = false
+  for (const item of items) {
+    if (item.kind === 'user') {
+      turnStarted = false
+      continue
+    }
+    // Count the first item after each user turn so pre_llm_call closing a delivered plan is picked up promptly.
+    if (!turnStarted) {
+      turnStarted = true
+      count += 1
+    }
+    if (item.kind !== 'tools') continue
+    for (const tool of item.tools) {
+      if (tool.state !== 'running' && PLAN_TOOLS.has(shortTool(tool.name))) count += 1
+    }
+  }
+  return count
+}
 
 function usePlan(target, busy, steps, failedEnd) {
   const [checked, setChecked] = useState(null)
@@ -118,8 +142,9 @@ export function usePlanSession({
       ? { stored: pending.storedId }
       : null
   const busy = Boolean(chat?.busy)
+  const planSteps = target && busy ? planStepsCount(chat?.items) : 0
   const failure = target && recoveryFor(chat)
-  const [found, load, checked] = usePlan(target, busy, target && busy ? (chat?.items?.length ?? 0) : 0, failure?.end)
+  const [found, load, checked] = usePlan(target, busy, planSteps, failure?.end)
   const [work, setWork] = useState(false)
   const [pick, setPick] = useState(null)
   const [notes, setNotes] = useState({})
@@ -139,16 +164,18 @@ export function usePlanSession({
     setWork(false)
   }, [found?.key])
 
+  const wasBusy = useRef(busy)
   useEffect(() => {
-    if (target && !busy) onLibraryChanged()
+    if (wasBusy.current && !busy && target) onLibraryChanged()
+    wasBusy.current = busy
   }, [busy])
 
   const plan = found
   if (!plan) return null
-  const { guided } = plan
+  const guided = Boolean(plan.guided)
   const reviewing = Boolean(shown) && !busy && (shown === 'brief' || Boolean(game))
-  const noting = reviewing && shown === 'art'
   const stored = game?.session?.storedId ?? pending?.storedId
+  const asking = !busy && plan.questions.length > 0
   const mutate = async (action, values) => {
     if (sending.current.has(revision)) return
     sending.current.add(revision)
@@ -172,7 +199,6 @@ export function usePlanSession({
   const tuning = !guided && reviewing && shown === 'level' ? plan.cards.level?.tuning : null
   const aside = tuning?.length ? jsx(LevelCard, { tuning, onEdit: null }) : null
   const since = reviewing ? lastSaid(chat?.items) : null
-  const asking = !busy && plan.questions.length > 0
   let tail = null
   if (guided && decisions && !reviewing && !busy) {
     tail = jsx(Decisions, { plan, game, change: false, back: () => setDecisions(false) })
@@ -193,9 +219,9 @@ export function usePlanSession({
       work,
       onWork: () => setWork(!work)
     })
-  } else if (guided && asking) {
+  } else if (plan && guided && asking) {
     tail = jsx(GuidedQuestions, { plan, send })
-  } else if (guided && reviewing) {
+  } else if (plan && guided && reviewing) {
     tail = jsx(GuidedReview, {
       plan,
       game,
@@ -219,6 +245,7 @@ export function usePlanSession({
   } else if (reviewing && !(playing && aside)) {
     tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since })
   }
+  const noting = reviewing && shown === 'art'
   const noted = Object.keys(notes).length
   return {
     ask: !guided && asking ? jsx(QuestionForm, { onSend: send, questions: plan.questions }, revision) : null,

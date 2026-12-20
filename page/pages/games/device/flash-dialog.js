@@ -5,7 +5,7 @@ import { chooseDevice, closeFlash, confirmFlash, startFlash, useFlash } from './
 
 const deviceName = device => [`Player ${device?.player ?? '?'}`, device?.location].filter(Boolean).join(' · ')
 
-export function lastFlashedLine(last) {
+function lastFlashedLine(last) {
   if (!last) {
     return null
   }

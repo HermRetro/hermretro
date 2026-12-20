@@ -1,6 +1,6 @@
 // As screen readers and keyboard users expect: the arrows move, Home and End jump to the ends, and the group wraps.
 
-export const ARROW_STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+const ARROW_STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
 export function moveFocus(event, container, selector) {
   const items = [...(container?.querySelectorAll(selector) ?? [])].filter(item => !item.disabled)

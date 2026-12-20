@@ -138,6 +138,13 @@ await (async () => {
     assert.doesNotMatch(bundle, /\.cs-mono \{ font-family: /)
     assert.doesNotMatch(bundle, /\.cs-fr \{ color:var\(--ui-text-primary\); /)
   })
+
+  test('CSS minification does not insert inner line breaks before the outer bundle pass', async () => {
+    const longRule = `.a { ${Array.from({ length: 12 }, (_, i) => `--prop-${i}: value-${i}`).join('; ')}; }`
+    const out = await minified(`export const CSS = \`${longRule}\``)
+
+    assert.ok(!out.includes('\n'), 'minified template stays on one line without inner lineLimit')
+  })
 })()
 
 // --- bundle-imports ---

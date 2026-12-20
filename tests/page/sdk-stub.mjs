@@ -129,11 +129,32 @@ const queryContext = queryKey => ({
 })
 
 const cached = atom(0)
+const seenQueries = new Map()
+let notifyQueued = false
+
+function notifyChangedQueries() {
+  let stale = false
+  for (const [k, prev] of seenQueries) {
+    if (scenario[k] !== prev) {
+      seenQueries.set(k, scenario[k])
+      stale = true
+    }
+  }
+  if (stale && !notifyQueued) {
+    notifyQueued = true
+    queueMicrotask(() => {
+      notifyQueued = false
+      cached.set(cached.get() + 1)
+    })
+  }
+}
 
 export const useQuery = options => {
   const key = options.queryKey[1]
 
   useValue(cached)
+  seenQueries.set(key, scenario[key])
+  notifyChangedQueries()
 
   scenario.queries.push({ key, queryKey: options.queryKey, enabled: options.enabled, staleTime: options.staleTime, refetchOnMount: options.refetchOnMount, refetchInterval: options.refetchInterval })
   scenario.fns[key] = (context = queryContext(options.queryKey)) => options.queryFn(context)

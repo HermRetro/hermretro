@@ -1,7 +1,7 @@
 // Hermes folds the plugin's own settings (plugin.yaml config_schema) under this page as "Agent settings".
 import { Button, jsx, jsxs, ListRow } from '#sdk'
 import { SetupSettings } from '#areas/setup/index.js'
-import { RESET_CSS } from './reset.css.js'
+import { PageStyle } from '#core/page-style.js'
 import { ResetDialog } from './reset-dialog.js'
 import { useReset } from './use-reset.js'
 
@@ -11,7 +11,7 @@ export function SettingsPage({ ctx }) {
   return jsxs('div', {
     className: 'cs-rst-page',
     children: [
-      jsx('style', { children: RESET_CSS }),
+      jsx(PageStyle, {}),
       jsx(SetupSettings, { ctx }),
       jsx('h3', { className: 'cs-rst-head', children: 'Reset' }),
       jsx('div', {

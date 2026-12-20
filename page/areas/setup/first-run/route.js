@@ -7,7 +7,7 @@ import { RPC_FIRST_RUN, RPC_STATUS } from '#core/rpc.js'
 
 export const RESTART_TO_LOAD = 'Restart Hermes to load the updated plugin.'
 
-export function requireAnswer(data) {
+function requireAnswer(data) {
   if (data?.ok === true) return data
   throw Object.assign(new Error(data?.error || 'HermRetro could not confirm setup.'), {
     answered: data?.ok === false, code: data?.code, browser: data?.browser, source: data?.source

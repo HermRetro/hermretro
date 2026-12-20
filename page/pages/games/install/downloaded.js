@@ -4,7 +4,7 @@ import { Cartridge } from '#areas/games/index.js'
 import { ChoiceDialog } from './choice.js'
 import { jobFor, jobLabel, running, startJob } from './use-jobs.js'
 
-export async function changeGame(ctx, method, params) {
+async function changeGame(ctx, method, params) {
   const started = await startJob(ctx, method, params)
 
   if (started.error) {

@@ -1,8 +1,10 @@
-import { useQuery, useState } from '#sdk'
+import { useCallback, useMemo, useQuery, useState } from '#sdk'
 import { currentRouting } from '#core/routing.js'
 import { IDLE_INTERVAL } from '#core/returning.js'
 import { fetchWhileCurrent, readGamesShelf } from '#core/backend.js'
 import { DEMO_GAME, DEMO_ID, ID } from '#core/ids.js'
+
+const EMPTY_GAMES = []
 
 export function useGamesShelf({ enabled, returning, showingGames, usingShelf, gamesProfile, metadataScope, readMetadata, selectedId }) {
   // A confirmed studio can serve read-only game metadata while its status is still in flight.
@@ -38,14 +40,14 @@ export function useGamesShelf({ enabled, returning, showingGames, usingShelf, ga
   })
   const shown = !catalog.data && games.data ? { ...catalog, data: games.data } : catalog
 
-  const gameList = Array.isArray(games.data?.games) ? games.data.games : []
+  const gameList = Array.isArray(games.data?.games) ? games.data.games : EMPTY_GAMES
   const sample = (games.data ?? catalog.data)?.demo
-  const demo = { ...DEMO_GAME, ...(sample && typeof sample === 'object' ? sample : {}), id: DEMO_ID }
+  const demo = useMemo(() => ({ ...DEMO_GAME, ...(sample && typeof sample === 'object' ? sample : {}), id: DEMO_ID }), [sample])
 
   const catalogPick = seed?.scope === scope && seed.id === selectedId
     ? catalog.data?.games.find(item => item.id === selectedId)
     : null
-  const seedPlay = id => setSeed({ id, scope })
+  const seedPlay = useCallback(id => setSeed({ id, scope }), [scope])
 
   return { games, demo, gameList, shelf: showingGames ? shown : games, catalogPick, seedPlay }
 }

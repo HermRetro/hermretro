@@ -71,3 +71,46 @@ test('the frame reads bindings after the player loads its project settings', asy
   assert.deepEqual(bindings.buttons.B, [])
   assert.deepEqual(bindings.buttons.Select, ['P'])
 })
+
+test('key highlights report pressed keys and skip empty blur posts', async () => {
+  const { dom, posted } = frame('')
+  const { listenForCommands } = await import('#frame/commands.js')
+  const { FROM_FRAME } = await import('#shared/player/protocol.js')
+  const listeners = new Map()
+  const prevAdd = globalThis.addEventListener
+  const prevKeyboardEvent = globalThis.KeyboardEvent
+  globalThis.addEventListener = (type, fn) => {
+    if (!listeners.has(type)) listeners.set(type, [])
+    listeners.get(type).push(fn)
+  }
+  globalThis.KeyboardEvent = dom.window.KeyboardEvent
+  const dispatch = (type, event) => {
+    for (const fn of listeners.get(type) ?? []) fn(event)
+  }
+
+  try {
+    listenForCommands(null, null, () => {})
+    posted.length = 0
+
+    dispatch('blur', {})
+    assert.deepEqual(posted.filter(m => m.cs === FROM_FRAME.KEYS), [], 'empty blur posts no keys message')
+
+    dispatch('keydown', { type: 'keydown', key: 'z', repeat: false })
+    dispatch('keyup', { type: 'keyup', key: 'z', repeat: false })
+    assert.deepEqual(
+      posted.filter(m => m.cs === FROM_FRAME.KEYS).map(m => m.keys),
+      [['Z'], []]
+    )
+
+    dispatch('keydown', { type: 'keydown', key: 'z', repeat: false })
+    dispatch('blur', {})
+    assert.deepEqual(
+      posted.filter(m => m.cs === FROM_FRAME.KEYS).map(m => m.keys),
+      [['Z'], [], ['Z'], []]
+    )
+  } finally {
+    globalThis.addEventListener = prevAdd
+    globalThis.KeyboardEvent = prevKeyboardEvent
+    dom.window.close()
+  }
+})

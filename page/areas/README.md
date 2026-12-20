@@ -36,4 +36,4 @@ On a new installation the studio shell opens the welcome screen from here. The f
 - `first-run/image.js` embeds Hermes’s image toolset settings for the studio.
 - `first-run/settings.js` provides profile, tool, provider and image generation maintenance and the optional Chromatic setup in plugin settings.
 - `repair-banner.js` opens plugin settings when a game step needs repair.
-- `install/install-status.js` reconciles the install's admission for callers checking whether update or repair can run. `device-setup.jsx` reviews the optional ModRetro download and hardware opt-in for Options, plugin settings and games.
+- `install/use-install.js` reconciles the install's admission for callers checking whether update or repair can run. `device-setup.jsx` reviews the optional ModRetro download and hardware opt-in for Options, plugin settings and games.

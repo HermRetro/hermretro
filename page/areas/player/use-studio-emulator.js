@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useQuery } from '#sdk'
+import { useCallback, useEffect, useMemo, useRef, useState, useQuery } from '#sdk'
 import { remember } from '#shared/storage.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { claimLive, leaveLive, releaseLive } from '#shared/player/live.js'
@@ -73,9 +73,12 @@ export function useStudioEmulator({
   const picked = gameList.find(item => item.id === emu.id)
   const missing = buildStatus.data?.code === 'NO_GAME' && !buildStatus.isFetching && !buildStatus.isError
   const removed = pickedLibraryGame && (running || retainingEmulator) && missing
-  const selected = removed || emu.id === DEMO_ID || !emu.id
-    ? demo
-    : current ? { ...(catalogPick ?? picked), ...current } : catalogPick ?? picked ?? null
+  const selected = useMemo(
+    () => (removed || emu.id === DEMO_ID || !emu.id
+      ? demo
+      : current ? { ...(catalogPick ?? picked), ...current } : catalogPick ?? picked ?? null),
+    [removed, emu.id, demo, current, catalogPick, picked]
+  )
   const game = useMountedGame({ frameRef: pageLive ? frameRef : null, target: playerTarget, profile: gamesProfile, selection: emu, game: selected })
   const gameError = game ? null : buildStatus.isError ? studioError(buildStatus.error, 'read the game build') : libraryError
 
@@ -124,7 +127,7 @@ export function useStudioEmulator({
     : null
   const playerVisible = Boolean(showPlayerStage || frameKey) && pageLive && onEmulator
   const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible: playerVisible && !optionsOpen })
-  const ask = () => askAboutGame(ctx, game, bridge.snap, canUseBackend)
+  const ask = useCallback(() => askAboutGame(ctx, game, bridge.snap, canUseBackend), [ctx, game, bridge.snap, canUseBackend])
 
   const artwork = buildStatus.isError ? null : current
   const image = useGameImage(artwork, actionsReady && onEmulator && pageLive)
@@ -133,14 +136,14 @@ export function useStudioEmulator({
   const onFrameLoad = useTitleScreen({ ctx, frameKey, frameRef, gameId: thumbnailGame, playing, snap: bridge.snap, canUseBackend })
 
   // The game played here changes once the frame running the last one kept its save.
-  const play = id => {
+  const play = useCallback(id => {
     leaveLive('page', () => {
       seedPlay(id)
       setEmu(curr => ({ id, reload: curr.reload + 1 }))
       remember(ctx, EMULATOR_GAME, id)
     })
     go('emulator')
-  }
+  }, [ctx, go, seedPlay])
 
   return {
     ask,

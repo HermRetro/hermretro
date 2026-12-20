@@ -72,9 +72,8 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
   const send = useCallback((type, payload = {}) => post({ cs: TO_FRAME, ...payload, type }), [])
   const syncVisibility = useCallback(() => send(latest.current.visible ? CMD.RELEASE : CMD.HOLD), [])
 
-  // The app's colours. Sent with every report of the player's state, so a frame that just loaded (its
-  // first report) gets them too; a theme repaint sends them only when they changed (Hermes also rewrites the
-  // root's style while a pane divider is dragged).
+  // The app's colours. Sent when the frame starts listening, on a state report only when none were sent yet,
+  // and on a theme repaint only when they changed (Hermes also rewrites the root's style while a pane divider is dragged).
   const painted = useRef('')
   const paint = useCallback(changedOnly => {
     const css = frameRef.current ? themeCss(appColours(frameRef.current)) : ''
@@ -95,6 +94,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
 
   const resetFrame = useCallback(() => {
     bindings.current = undefined
+    painted.current = ''
     setState(IDLE)
     setMarks([])
     held.current.clear()
@@ -168,7 +168,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
       [FROM_FRAME.FOCUS]: data => setFocused(Boolean(data.value)),
       [FROM_FRAME.SNAP]: data => answer(data.id, cleanImage(data.url)),
       [FROM_FRAME.STATE]: data => {
-        paint(false)
+        if (!painted.current) paint(true)
         bindings.current = bindingsFor(data.controls)
         setState({ key: latest.current.frameKey, buttons: bindings.current.buttons, ready: true, paused: Boolean(data.paused), muted: Boolean(data.muted), annotating: Boolean(data.annotating), recording: Boolean(data.recording) })
       },
@@ -245,11 +245,26 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
     }
 
     paint(true)
-    const observer = new MutationObserver(() => paint(true))
+    let raf = null
+    const schedule = () => {
+      if (typeof requestAnimationFrame !== 'function') {
+        paint(true)
+        return
+      }
+      if (raf != null) return
+      raf = requestAnimationFrame(() => {
+        raf = null
+        paint(true)
+      })
+    }
+    const observer = new MutationObserver(schedule)
 
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-hermes-mode', 'data-hermes-theme'] })
 
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      if (raf != null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
+    }
   }, [visible, frameKey])
 
   // Leaving the page pauses the game and its sound; coming back resumes it (the frame stays loaded).

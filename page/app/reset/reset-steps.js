@@ -39,7 +39,7 @@ export function appProfile() {
 }
 
 // What the page remembers across the reload an update ends with, so the settings page that loads says how it went.
-export const RESET_MARKER = 'resetDone'
+const RESET_MARKER = 'resetDone'
 
 // Logs before Games: a deleted game takes its captures, and its folder is how Logs & captures finds them.
 const BACKEND_PARTS = ['history', 'logs', 'games', 'benchmark', 'chats', 'settings', 'toolchain']

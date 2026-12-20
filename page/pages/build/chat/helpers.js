@@ -20,7 +20,7 @@ const oneLine = (value, max = 220) => {
 }
 
 /** A completion is terminal whatever it says. */
-export function helperStatus(status, complete = false) {
+function helperStatus(status, complete = false) {
   if (status === 'completed' || status === 'success') {
     return 'done'
   }

@@ -6,7 +6,6 @@ import { closeHelperPanel } from '#pages/build/chat/store.js'
 import { AssetGame } from '#pages/build/assets/cache.js'
 import { modelName } from '#areas/models/index.js'
 import { AgentText } from '#pages/build/transcript/reply.js'
-import { deriveTurns } from '#pages/build/transcript/turns.js'
 import { workBlocks } from '#pages/build/transcript/work-blocks.js'
 import { findHelper, helperGroups } from '#pages/build/transcript/helpers/helper-groups.js'
 import { HelperAvatar } from '#pages/build/transcript/helpers/helper-views.js'
@@ -36,6 +35,7 @@ function useHelperTranscript(stored, runtime, id, working) {
 
     const pull = async () => {
       let supported = true
+      let changed = false
 
       try {
         for (let page = 0; page < MAX_PAGES; page++) {
@@ -56,17 +56,27 @@ function useHelperTranscript(stored, runtime, id, working) {
             break
           }
 
-          rows = reply.reset ? [...(reply.rows ?? [])] : [...rows, ...(reply.rows ?? [])]
+          const batch = reply.rows ?? []
+          if (reply.reset) {
+            rows = [...batch]
+            changed = true
+          } else if (batch.length) {
+            rows = [...rows, ...batch]
+            changed = true
+          }
           cursor = reply.next_cursor ?? cursor
-          setShownRows(rows)
 
-          if (!reply.rows?.length) {
+          if (!batch.length) {
             break
           }
         }
       } catch (error) {
         // An older Hermes cannot read a helper's chat: the panel shows its task only.
         supported = !describeRequestError(error).notLoaded
+      } finally {
+        if (!cancelled && changed) {
+          setShownRows(rows)
+        }
       }
 
       if (!cancelled && working && supported) {
@@ -85,11 +95,9 @@ function useHelperTranscript(stored, runtime, id, working) {
   return shownRows
 }
 
-export function HelperPanel({ chat, stored, picked, width, onWidth }) {
+export function HelperPanel({ chat, stored, picked, turns, width, onWidth }) {
   const root = useContext(AssetGame)
-  const items = chat?.items
   const helpers = chat?.helpers
-  const turns = useMemo(() => deriveTurns(items ?? []), [items])
   const helper = useMemo(() => findHelper(helperGroups(turns, helpers), picked), [turns, helpers, picked])
   const working = helper?.status === 'working'
   const now = useNow(working)

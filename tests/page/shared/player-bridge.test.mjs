@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { after } from 'node:test'
 import { registerAliases } from '../aliases.mjs'
 
 registerAliases()
 
 const { JSDOM } = await import('jsdom')
 const dom = new JSDOM('<div id="root"></div><iframe></iframe>')
+after(() => dom.window.close())
 
 globalThis.window = dom.window
 globalThis.document = dom.window.document
@@ -192,7 +193,6 @@ test('the frame hears the app colours as soon as it listens, and is ready only f
 
   t.after(async () => {
     await act(async () => root.unmount())
-    dom.window.close()
   })
 
   await act(async () => root.render(createElement(Host, { frameKey: 'one' })))
@@ -200,8 +200,11 @@ test('the frame hears the app colours as soon as it listens, and is ready only f
   assert.equal(messages.at(-1).type, 'theme')
   assert.equal(bridge.frame.ready, false)
 
+  const themeCount = messages.filter(message => message.type === 'theme').length
   await says({ cs: 'state', paused: false })
+  await says({ cs: 'state', paused: true })
   assert.equal(bridge.frame.ready, true)
+  assert.equal(messages.filter(message => message.type === 'theme').length, themeCount, 'state reports do not resend an unchanged theme')
 
   await act(async () => root.render(createElement(Host, { frameKey: 'two' })))
   assert.equal(bridge.frame.ready, false)
