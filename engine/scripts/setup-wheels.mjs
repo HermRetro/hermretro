@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DEPENDENCY_CATALOG } from "./dependency-catalog.mjs";
 import { downloadArchive } from "./setup-download.mjs";
-import { assertOwnedPath, checkSetupAbort, ensureOwnedDirectory, metadata, SetupIoError } from "./setup-io.mjs";
+import { assertOwnedPath, checkSetupAbort, ensureOwnedDirectory, lstatIfPresent, SetupIoError } from "./setup-io.mjs";
 
 /** Validate the bundled uv lock before invoking the managed installer. */
 export function parseResolvedRequirements(source) {
@@ -73,7 +73,7 @@ export async function prefetchWheels(context, minor, cacheOnly = false) {
   if (context.platform === "darwin" && Number.parseInt(os.release(), 10) < 23) return;
   const root = context.setupRoot;
   const cache = path.join(root, "cache", "wheels");
-  if (cacheOnly && !(await metadata(cache))) return;
+  if (cacheOnly && !(await lstatIfPresent(cache))) return;
   const scripts = path.join(context.packageRoot, "scripts");
   const packages = parseResolvedRequirements(await readFile(path.join(scripts, "emulator-wheels.lock"), "utf8"));
   const catalog = await readFile(path.join(scripts, "emulator-wheels.tsv"), "utf8");
@@ -81,7 +81,7 @@ export async function prefetchWheels(context, minor, cacheOnly = false) {
   if (!releases || releases.length > 5) return;
   // Older and seeded installs may already have uv’s unpacked packages. Let uv reuse those offline.
   const uv = await assertOwnedPath(root, path.join(root, "cache", "uv"));
-  if (!(await metadata(cache)) && (await readdir(uv)).length) return;
+  if (!(await lstatIfPresent(cache)) && (await readdir(uv)).length) return;
   await ensureOwnedDirectory(root, cache);
   // A progressing download on a slow connection should not be restarted through the index.
   // The downloader also enforces an absolute limit on each transfer.

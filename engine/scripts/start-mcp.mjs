@@ -230,7 +230,8 @@ function verifyLauncherPlatform(root) {
 }
 
 async function startMcpLauncher() {
-  verifyLauncherPlatform(packageRoot);
+  const canonicalPackageRoot = realpathSync(packageRoot);
+  verifyLauncherPlatform(canonicalPackageRoot);
   const platform = process.platform;
   const requestedRuntimeRoot = process.env.GB_STUDIO_RUNTIME_ROOT?.trim();
   const candidateRoot = path.resolve(requestedRuntimeRoot || packageRoot);
@@ -248,7 +249,7 @@ async function startMcpLauncher() {
   }
 
   const { runtimeRoot, serverPath } = preparedRuntime;
-  verifyLauncherPlatform(runtimeRoot);
+  if (runtimeRoot !== canonicalPackageRoot) verifyLauncherPlatform(runtimeRoot);
   const localToolchainPath = path.join(runtimeRoot, ".local");
   const home = process.env.HOME || os.homedir();
   const dataRoot =
@@ -268,9 +269,8 @@ async function startMcpLauncher() {
 
   const childEnvironment = prepareMcpLauncherEnvironment({
     environment: process.env,
-    platform,
     runtimeRoot,
-    pluginRoot: realpathSync(packageRoot),
+    pluginRoot: canonicalPackageRoot,
     defaultToolchainRoot,
   });
   // Run dist/server.js directly in this Node.js process instead of spawning a second resident Node wrapper (~48 MB RSS).

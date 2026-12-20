@@ -2,7 +2,7 @@
 import { readFile, realpath, rm } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import path from "node:path";
-import { assertOwnedPath, checkSetupAbort, metadata, SetupIoError } from "./setup-io.mjs";
+import { assertOwnedPath, checkSetupAbort, lstatIfPresent, SetupIoError } from "./setup-io.mjs";
 import { checkInterpreter, interpreterIdentity } from "./python-runtime.mjs";
 
 const inspect = `
@@ -206,7 +206,7 @@ async function slim(context, root, extras) {
     checkSetupAbort(context.signal);
     const file = path.join(root, name);
     await assertOwnedPath(context.setupRoot, file, { allowMissing: true });
-    const info = await metadata(file);
+    const info = await lstatIfPresent(file);
     if (!info || (!info.isDirectory() && !info.isFile())) continue;
     await rm(file, { recursive: info.isDirectory() });
     removed.push(name);

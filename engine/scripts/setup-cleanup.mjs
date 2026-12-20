@@ -3,7 +3,7 @@ import { HOST_PYTHON } from "./python-runtime.mjs";
 import { opendir, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { GBDK_RELEASES, UV_RELEASES } from "./dependency-catalog.mjs";
-import { assertOwnedPath, metadata, setupSha256File } from "./setup-io.mjs";
+import { assertOwnedPath, lstatIfPresent, setupSha256File } from "./setup-io.mjs";
 
 const digest = /^[a-f0-9]{64}$/u;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
@@ -11,7 +11,7 @@ const retention = 30 * 24 * 60 * 60 * 1000;
 
 async function fingerprint(root, file) {
   await assertOwnedPath(root, file);
-  const info = await metadata(file);
+  const info = await lstatIfPresent(file);
   if (!info?.isFile() || info.nlink !== 1) return;
   return { dev: info.dev, ino: info.ino, ctimeMs: info.ctimeMs, size: info.size };
 }

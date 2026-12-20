@@ -138,9 +138,9 @@ test(
 );
 
 test("all packaged source inputs match the manifest and contain no embedded wasm", async () => {
-  const { COMPILER_FILES } = await import("../../../engine/scripts/dependency-catalog.mjs");
+  const { getCompilerFiles } = await import("../../../engine/scripts/dependency-catalog.mjs");
   const { createHash } = await import("node:crypto");
-  for (const [name, sha] of Object.entries(COMPILER_FILES)) {
+  for (const [name, sha] of Object.entries(getCompilerFiles())) {
     const data = await readFile(
       path.join(engine, "third-party/gb-studio/4.3.2/source", name.replace(/^node_modules\//u, "shims/")),
     );
