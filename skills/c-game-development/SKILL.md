@@ -27,7 +27,8 @@ Keep the project and review stage. Read as needed via
 - [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`. Fix the first diagnostic using its code and suggestedAction.
 - [Play](references/playing-and-faults.md) — `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`,
   `chromatic_emulator_step {"buttons":["right"],"frames":20,"includeImages":false}`.
-  Inspect globals with `chromatic_emulator_inspect`.
+  Inspect globals with `chromatic_emulator_inspect`. Bind playback via `expect.audio`.
+  `chromatic_playtest {"action":"status"}` lists gaps. Rebuild with `replayChecks:true` for full replay.
 
 See hermretro:game-design, hermretro:rom-debugging and hermretro:game-delivery.
 

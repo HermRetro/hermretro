@@ -12,7 +12,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import finish_run, plan_checks, playtest, recordings
+from . import finish_run, pipeline, plan_checks, playtest, recordings
 
 # Where the finishable check's replays are recorded. Its own folder: the engine bounds the recordings one folder holds
 # (MAX_SIBLING_RECORDINGS, MAX_SIBLING_RESERVED_BYTES in its emulator worker), and those in artifacts/playtests/ are
@@ -113,7 +113,7 @@ def _run_one(root: Path, call: Call, save: Save, rom: Path, binding: dict, recor
     """Replay one bound check on ``rom``: ``(its entry, the engine's account: the ROM it replayed on and the session
     the replay ended)``. Raises Refused when the broker refused the call."""
     expect = binding["expect"]
-    semantic = "scene" in expect or "variables" in expect
+    semantic = bool(expect.keys() & {"scene", "variables", "audio"})
     source = Path(root).resolve() / binding["recording"]
     entry = {
         "id": binding["id"],
@@ -304,7 +304,7 @@ def _kept(entry: dict, bindings: dict, rom_sha256: str, ran_at: int) -> dict:
 def judged_by(expect: dict) -> list[str]:
     """What actually determined the verdict, separate from the recording's frame coverage."""
     return (["frames"] if expect.get("frames") == "match" else []) + [
-        field for field in ("scene", "variables") if field in expect
+        field for field in ("scene", "variables", "audio") if field in expect
     ]
 
 
@@ -351,11 +351,42 @@ def next_step(answer: dict) -> str:
     return " ".join(steps)
 
 
+def feedback(root: Path, answer: dict, *, detail: bool = False) -> dict:
+    """Keep exceptions in full. Successful checks only need their verdict and what established it."""
+    summary = pipeline.check_summary(root, full=True)
+    if not summary or summary["rom"] != answer["rom"]["sha256"]:
+        return {**answer, "nextStep": "Plan or ROM changed. Check chromatic_playtest action status before reporting."}
+    review = summary["review"]
+    if detail:
+        return {**answer, "review": review}
+    checks = []
+    for check in answer["checks"]:
+        if check["result"] != "passed" or check["notes"] or check["divergence"] or check["problems"]:
+            checks.append(check)
+        else:
+            checks.append({k: check[k] for k in ("id", "result", "judgedBy", "observed") if check[k] is not None})
+    steps = []
+    if (answer.get("endedSession", {}).get("recording") or {}).get("status") == "recording":
+        steps.append("Replay stopped the live recording in endedSession.")
+    if summary["nextStep"]:
+        steps.append(summary["nextStep"])
+    if answer["unrecorded"]:
+        missing = ", ".join(answer["unrecorded"])
+        steps.append(
+            f"Skipped, prior results retained on this ROM: {missing}. Play each again with recording:{{}}, bind the new recording for future builds."
+        )
+    if any(note.startswith("Not kept:") for check in checks for note in check.get("notes", [])):
+        steps.append("Bindings changed. Rerun dropped checks.")
+    if not steps:
+        steps.append("Report results and any finishRun in chromatic_build_report.")
+    return {**answer, "checks": checks, "review": review, "nextStep": " ".join(steps)}
+
+
 def replay_build(root: Path, call: Call, save: Save, built: str) -> dict:
     """Replay only on the exact ROM returned by a successful build."""
     with recordings.lock(root):
         answer, why = run(root, call, save, built=built)
-    return answer if answer is not None else not_run(why)
+    return feedback(root, answer) if answer is not None else not_run(why)
 
 
 def not_run(why: str | None) -> dict:

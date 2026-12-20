@@ -307,7 +307,7 @@ class EngineScope(unittest.TestCase):
                     groups.append(fields["bindings"]["items"]["properties"])
                 for group in groups:
                     checks = group["expect"]["properties"]
-                    self.assertEqual(set(checks), {"frames", "variables"})
+                    self.assertEqual(set(checks), {"frames", "variables", "audio"})
 
     def test_components_are_exclusive_but_c_checks_are_shared(self):
         for session in ("one", "two", "three"):

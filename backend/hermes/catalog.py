@@ -7,7 +7,7 @@ import re
 from copy import deepcopy
 
 from ..system import engines
-from . import scope, prompt
+from . import scope, prompt, file_feedback
 
 
 def _policy(session_id, conversation_id=None):
@@ -69,19 +69,27 @@ def _c_checks(name, result, fields):
 
     def expectation(group):
         if expect := group.get("expect"):
-            expect["description"] = "Check final variables or matching frames."
+            expect["description"] = (
+                "Check final variables, playback or matching frames."
+                if "audio" in expect.get("properties", {})
+                else "Check final variables or matching frames."
+            )
             checks = expect.get("properties", {})
             checks.pop("scene", None)
             if "variables" in checks:
                 checks["variables"]["description"] = types
             if "frames" in checks:
-                checks["frames"]["description"] = "Match by default unless checking variables."
+                checks["frames"]["description"] = (
+                    "Match by default unless binding variables or audio."
+                    if name == "chromatic_playtest"
+                    else "Match by default."
+                )
 
     if name != "chromatic_emulator_step":
         result["description"] = (
             "Bind TEST-PLAN.md checks to recordings or replay them after builds."
             if name == "chromatic_playtest"
-            else "Replay inputs. Set expect.frames to ignore for variable-only checks."
+            else "Replay inputs. Use expect.frames ignore and onDivergence continue for state or audio alone."
         )
         expectation(fields)
         expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
@@ -133,6 +141,8 @@ def request(request, session_id=None, conversation_id=None, **_kwargs):
                 else msg
                 for msg in request[key]
             ]
+            if engine == engines.HERMRETRO:
+                filtered[key] = file_feedback.compact(filtered[key])
     return {"request": filtered}
 
 

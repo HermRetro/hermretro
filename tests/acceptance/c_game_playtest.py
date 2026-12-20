@@ -24,6 +24,14 @@ uint16_t points;
 int8_t velocity;
 
 void main(void) {
+    NR52_REG = 0x80;
+    NR50_REG = 0x77;
+    NR51_REG = 0x11;
+    NR10_REG = 0;
+    NR11_REG = 0x80;
+    NR12_REG = 0xF0;
+    NR13_REG = 0;
+    NR14_REG = 0x86;
     set_sprite_palette(0, 1, colors);
     set_sprite_data(0, 1, dot);
     set_sprite_tile(0, 0);
@@ -122,13 +130,22 @@ def by_variable(check, studio, root):
     "game is presented",
 )
 def by_frames(check, studio, root, recording):
-    bound = [bind(studio, recording, "T1", expect={"variables": VALUES}), bind(studio, recording, "F1")]
+    bound = [
+        bind(
+            studio,
+            recording,
+            "T1",
+            expect={"variables": VALUES, "audio": {"frames": 5, "channel": "pulse1", "minFrames": 2}},
+        ),
+        bind(studio, recording, "F1"),
+    ]
     ran = studio.call("chromatic_playtest")
     complete_card(root)
     shown = studio.call("chromatic_present_game", {"note": "Hold right."})
     check(
         all(answer.get("ok") is True for answer in bound)
         and ran.get("counts") == {"passed": 2, "sampled": 0, "failed": 0, "error": 0, "stale": 0, "unbound": 0}
+        and ran["checks"][0]["observed"]["audio"]["activeDuringSignal"]["pulse1"] >= 2
         and shown.get("ok") is True
         and "unfinished" not in shown,
         bound=[answer.get("problems") or answer.get("error") for answer in bound],

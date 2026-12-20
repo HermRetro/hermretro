@@ -101,3 +101,23 @@ test("an ambiguous or unknown replay selector needs review and still finishes th
     assert.match(stops[0].reason, scene === "Title" ? /Several scenes/ : /No scene/);
   }
 });
+
+test("audio replay distinguishes silence, missing samples, mixed playback and channel activity", async () => {
+  const { replayVerdict } = await import("../../../engine/src/tool-domains/replay-verdict.js");
+  const observed = { frames: 10, signalFrames: 8, activeDuringSignal: { noise: 2, wave: 0 } };
+  const judge = (audio, samples = observed) =>
+    replayVerdict({}, { replay: { audio: samples, status: "matched", toActionIndex: 4, replayedActions: 4 } },
+      { frames: "ignore", audio: { frames: 10, ...audio } });
+  assert.equal((await judge({ minFrames: 8 })).outcome, "passed");
+  assert.equal((await judge({}, { ...observed, signalFrames: 0 })).outcome, "failed");
+  assert.equal((await judge({ channel: "wave" })).outcome, "failed");
+  assert.equal((await judge({ channel: "noise", minFrames: 3 })).outcome, "failed");
+  assert.equal((await judge({ channel: "noise", minFrames: 2 })).outcome, "passed");
+  assert.equal((await judge({}, { ...observed, frames: 8 })).outcome, "needs-review");
+  assert.equal((await judge({}, { ...observed, missing: true })).outcome, "needs-review");
+  const { replay } = replayTool("Cave");
+  const absent = await replay({ romPath: "game.gb", expect: { audio: { frames: 3 } } });
+  assert.equal(absent.structuredContent.verdict.outcome, "needs-review");
+  const invalid = await replay({ romPath: "game.gb", expect: { audio: { frames: 3, minFrames: 4 } } });
+  assert.equal(invalid.isError, true);
+});

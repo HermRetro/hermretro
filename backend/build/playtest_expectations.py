@@ -5,6 +5,8 @@ import re
 FRAMES = ("match", "ignore")
 MAX_VARIABLES = 8
 MAX_NAME = 256
+AUDIO_CHANNELS = ("pulse1", "pulse2", "wave", "noise")
+MAX_AUDIO_FRAMES = 120
 C_EXPECT = 'C games have no scenes. Use expect {"variables":{"hp":3}} or expect {"frames":"match"}.'
 C_TYPES = {"u8": (0, 255), "i8": (-128, 127), "u16": (0, 65535), "i16": (-32768, 32767)}
 
@@ -22,18 +24,34 @@ def _c_variables(variables, problems):
             problems.append(f"{name} expects {low} to {high}. Specify the C type, e.g. score:u16.")
 
 
+def _audio(value, problems):
+    if not isinstance(value, dict) or set(value) - {"frames", "minFrames", "channel"}:
+        problems.append("expect.audio takes frames, optional minFrames and channel.")
+        return
+    frames, minimum = value.get("frames"), value.get("minFrames", 1)
+    if type(frames) is not int or type(minimum) is not int or not 1 <= minimum <= frames <= MAX_AUDIO_FRAMES:
+        problems.append(f"Use whole numbers 1 <= minFrames <= frames <= {MAX_AUDIO_FRAMES} for expect.audio.")
+    if "channel" in value and value["channel"] not in AUDIO_CHANNELS:
+        problems.append(f"expect.audio.channel must be one of {', '.join(AUDIO_CHANNELS)}.")
+
+
 def checked(expect, problems: list[str], in_c: bool) -> dict:
-    """``expect`` checked, with ``frames`` filled in: ``match`` unless a scene or variables decide instead."""
+    """``expect`` checked, with ``frames`` filled in: ``match`` unless a state or audio check decides instead."""
     if expect is None:
         expect = {}
     if not isinstance(expect, dict):
-        problems.append("expect must be an object with frames, scene or variables.")
+        problems.append("expect must be an object with frames, scene, variables or audio.")
         return {}
     if in_c and expect.get("scene") is not None:
         problems.append(C_EXPECT)
         return {}
-    problems += [f"expect has unknown field {key!r}." for key in sorted(set(expect) - {"frames", "scene", "variables"})]
+    problems += [
+        f"expect has unknown field {key!r}." for key in sorted(set(expect) - {"frames", "scene", "variables", "audio"})
+    ]
     result: dict = {}
+    if "audio" in expect:
+        _audio(expect["audio"], problems)
+        result["audio"] = expect["audio"]
     scene = expect.get("scene")
     if scene is not None:
         if isinstance(scene, str) and 0 < len(scene.strip()) <= MAX_NAME:
@@ -58,10 +76,10 @@ def checked(expect, problems: list[str], in_c: bool) -> dict:
             problems.append(
                 f"expect.variables must map 1 to {MAX_VARIABLES} variable names to whole numbers (-32768 to 65535)."
             )
-    frames = expect.get("frames", "ignore" if scene is not None or variables is not None else "match")
+    frames = expect.get("frames", "ignore" if result else "match")
     if frames not in FRAMES:
         problems.append(f"expect.frames must be one of {', '.join(FRAMES)}.")
-    elif frames == "ignore" and scene is None and variables is None:
-        problems.append("expect checks nothing: give a scene or variables, or leave frames as match.")
+    elif frames == "ignore" and not result:
+        problems.append("expect checks nothing: give a scene, variables or audio, or leave frames as match.")
     result["frames"] = frames
     return result

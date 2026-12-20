@@ -32,7 +32,11 @@ When the game has a test plan, record the runs that prove its checks (`"recordin
 `chromatic_emulator_run`), bind each check to its recording and run `chromatic_playtest {}` after each rebuild
 ([the test plan, replayed](../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed)); without
 a plan it answers `NOT_RUN`. Omit expect for visual matches. Use `"expect":{"variables":{"lit":1}}`
-for gameplay state at the recorded action.
+for gameplay state at the recorded action. For sound, bind an action ending just after the cue with
+`"expect":{"audio":{"frames":12,"channel":"noise"}}`. This tests the mixed signal while noise is active.
+Use separate checks for separate cues. Leave sound quality to a listener.
+Check outstanding work with `chromatic_playtest {"action":"status"}` and replay the final build with
+`chromatic_rom_build {"replayChecks":true}`. A successful build and passing checks are separate results.
 
 ## What to play
 
