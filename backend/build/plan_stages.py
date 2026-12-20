@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 import time
 
+from ..system.errors import CodedError
+
 __all__ = [
     "answered",
     "begin",
@@ -72,10 +74,8 @@ WAITS_FOR = {
 }
 
 
-class StageError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
+class StageError(CodedError):
+    pass
 
 
 def begin(record: dict, profile: str | None) -> None:

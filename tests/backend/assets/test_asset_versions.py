@@ -420,3 +420,85 @@ class AssetRetention(unittest.TestCase):
         info = assets_rpcs.rpc_asset_info(None)({"root": str(self.game), "path": str(self.cover)})
         self.assertEqual([int(entry["id"]) // 10**9 - 1000 for entry in info["versions"]], newest)  # oldest first
         self.assertEqual([entry["current"] for entry in info["versions"]], [False] * (limit - 1) + [True])
+
+    def test_version_locks_acquire_in_canonical_order_with_one_history_lock(self):
+        from backend.assets import moved
+
+        first = self.game / "assets" / "sprites" / "a.png"
+        second = self.game / "assets" / "sprites" / "b.png"
+        expected = sorted({assets_versions._version_lock_name(first), assets_versions._version_lock_name(second)})
+        for pair in ((first, second), (second, first)):
+            order = []
+            history_calls = []
+            real_lock = assets_versions.file_lock
+            real_history = assets_versions.history_lock
+
+            def track_lock(path, *args, _order=order, _real=real_lock, **kwargs):
+                _order.append(Path(path).name)
+                return _real(path, *args, **kwargs)
+
+            def track_history(data, *args, _calls=history_calls, _real=real_history, **kwargs):
+                _calls.append(data)
+                return _real(data, *args, **kwargs)
+
+            with (
+                mock.patch.object(assets_versions, "file_lock", side_effect=track_lock),
+                mock.patch.object(assets_versions, "history_lock", side_effect=track_history),
+            ):
+                with assets_versions._version_locks(*pair):
+                    pass
+            self.assertEqual(len(history_calls), 1)
+            self.assertEqual(order, expected)
+
+        # Identical or case-folded paths deduplicate to one lock file so a move never self-deadlocks.
+        order = []
+        real_lock = assets_versions.file_lock
+        with mock.patch.object(
+            assets_versions,
+            "file_lock",
+            side_effect=lambda path, *args, **kwargs: (order.append(Path(path).name), real_lock(path, *args, **kwargs))[
+                1
+            ],
+        ):
+            with assets_versions._version_locks(first, Path(str(first).upper())):
+                pass
+        self.assertEqual(len(order), 1)
+
+        # move_game_versions uses the ordered multi-lock helper.
+        sprites = self.game / "assets" / "sprites"
+        sprites.mkdir(parents=True, exist_ok=True)
+        image = sprites / "hero.png"
+        image.write_bytes(PNG_A)
+        assets_versions._keep_version(image.resolve(), self.game.resolve())
+        dest = self.game.parent / "Cat Field Moved"
+        self.game.rename(dest)
+        with mock.patch.object(assets_versions, "_version_locks", wraps=assets_versions._version_locks) as multi:
+            self.assertEqual(moved.move_game_versions(str(self.game), str(dest)), 1)
+        multi.assert_called_once()
+
+        # move_game_versions also works when loaded beside an older gateway's versions module without _version_locks.
+        back = self.game
+        dest.rename(back)
+        real_multi = assets_versions._version_locks
+        legacy_versions = mock.Mock(
+            spec=["ASSET_SUFFIXES", "_digest", "_version_lock"],
+            ASSET_SUFFIXES=assets_versions.ASSET_SUFFIXES,
+            _digest=assets_versions._digest,
+            _version_lock=lambda path: real_multi(path),
+        )
+        with mock.patch.object(moved, "versions", legacy_versions):
+            self.assertEqual(moved.move_game_versions(str(dest), str(back)), 1)
+
+    def test_asset_owners_memoizes_directory_lookups(self):
+        sprites = self.game / "assets" / "sprites"
+        sprites.mkdir(parents=True, exist_ok=True)
+        images = []
+        for idx in range(5):
+            path = sprites / f"sprite_{idx}.png"
+            path.write_bytes(PNG_A)
+            images.append(path.resolve())
+        owners = assets_versions.AssetOwners()
+        with mock.patch.object(owners, "holders", wraps=owners.holders) as lookup:
+            found = [owners.image_root(image) for image in images]
+        self.assertEqual(found, [self.game.resolve()] * 5)
+        lookup.assert_called_once()

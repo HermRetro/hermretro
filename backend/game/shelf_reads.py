@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from collections import OrderedDict
 from contextlib import contextmanager
@@ -10,10 +11,11 @@ from pathlib import Path
 from stat import S_ISREG
 import threading
 
-__all__ = ["read_text", "reading", "stamp"]
+__all__ = ["clone_json", "read_json", "reading", "stamp"]
 
 _active = ContextVar("shelf_reads", default=False)
-_MAX_TEXT_BYTES = 16 * 1024
+_MAX_TEXT_BYTES = 256 * 1024
+_UNSET = object()
 
 
 @contextmanager
@@ -54,7 +56,17 @@ def _regular_text(path: Path, limit: int, revision: tuple[int, ...], directory: 
 
 _TEXT_CACHE_LOCK = threading.Lock()
 _TEXT_CACHE: OrderedDict[tuple[Path, int, tuple[int, ...]], str] = OrderedDict()
+_JSON_CACHE: OrderedDict[tuple[Path, int, tuple[int, ...]], object] = OrderedDict()
 _TEXT_CACHE_MAX = 1024
+
+
+def clone_json(value):
+    kind = type(value)
+    if kind is dict:
+        return {k: clone_json(v) for k, v in value.items()}
+    if kind is list:
+        return [clone_json(item) for item in value]
+    return value
 
 
 def _cached_text(path: Path, limit: int, revision: tuple[int, ...], directory: int | None = None) -> str:
@@ -73,6 +85,30 @@ def _cached_text(path: Path, limit: int, revision: tuple[int, ...], directory: i
     return text
 
 
+def _cached_json(path: Path, limit: int, revision: tuple[int, ...], directory: int | None = None):
+    key = (path, limit, revision)
+    with _TEXT_CACHE_LOCK:
+        cached = _JSON_CACHE.get(key)
+        if cached is not None:
+            _JSON_CACHE.move_to_end(key)
+            return cached
+    parsed = json.loads(_regular_text(path, limit, revision, directory))
+    with _TEXT_CACHE_LOCK:
+        _JSON_CACHE[key] = parsed
+        _JSON_CACHE.move_to_end(key)
+        while len(_JSON_CACHE) > _TEXT_CACHE_MAX:
+            _JSON_CACHE.popitem(last=False)
+    return parsed
+
+
+def _select_key(parsed, path: Path, key):
+    if key is _UNSET:
+        return parsed
+    if not isinstance(parsed, dict):
+        raise ValueError(f"{path} is not a JSON object.")
+    return parsed.get(key)
+
+
 def read_text(path: Path, info: os.stat_result | None = None) -> str:
     if _active.get():
         info = path.stat() if info is None else info
@@ -82,6 +118,18 @@ def read_text(path: Path, info: os.stat_result | None = None) -> str:
             except _FileChanged:
                 pass
     return path.read_text(encoding="utf-8")
+
+
+def read_json(path: Path, info: os.stat_result | None = None, *, key=_UNSET):
+    if _active.get():
+        info = path.stat() if info is None else info
+        if S_ISREG(info.st_mode) and info.st_size <= _MAX_TEXT_BYTES:
+            try:
+                parsed = _cached_json(path, _MAX_TEXT_BYTES, stamp(info))
+                return clone_json(_select_key(parsed, path, key))
+            except _FileChanged:
+                pass
+    return _select_key(json.loads(path.read_text(encoding="utf-8")), path, key)
 
 
 def _open_record_directory(path: Path) -> int:
@@ -96,13 +144,20 @@ def _record_info(directory: int | None, name: str | Path) -> os.stat_result | No
         return None
 
 
-def _record_text(path: Path, limit: int, directory: int, info: os.stat_result | None, *, cached: bool) -> str | None:
+def _record_revision(path: Path, limit: int, info: os.stat_result | None) -> tuple[int, ...] | None:
     if info is None:
         return None
     if not S_ISREG(info.st_mode) or info.st_size > limit:
         raise OSError(f"Expected a bounded regular file for {path.name}")
+    return stamp(info)
+
+
+def _record_text(path: Path, limit: int, directory: int, info: os.stat_result | None, *, cached: bool) -> str | None:
+    revision = _record_revision(path, limit, info)
+    if revision is None:
+        return None
     reader = _cached_text if cached and info.st_size <= _MAX_TEXT_BYTES else _regular_text
-    return reader(path, limit, stamp(info), directory)
+    return reader(path, limit, revision, directory)
 
 
 def record_text(path: Path, limit: int) -> str | None:
@@ -114,6 +169,24 @@ def record_text(path: Path, limit: int) -> str | None:
     try:
         info = _record_info(directory, path.name)
         return _record_text(path, limit, directory, info, cached=_active.get())
+    finally:
+        os.close(directory)
+
+
+def record_json(path: Path, limit: int):
+    """Read and parse a JSON provenance record relative to the game's state directory. Only absence returns None."""
+    try:
+        directory = _open_record_directory(path.parent)
+    except FileNotFoundError:
+        return None
+    try:
+        info = _record_info(directory, path.name)
+        revision = _record_revision(path, limit, info)
+        if revision is None:
+            return None
+        if _active.get() and info.st_size <= _MAX_TEXT_BYTES:
+            return clone_json(_cached_json(path, limit, revision, directory))
+        return json.loads(_regular_text(path, limit, revision, directory))
     finally:
         os.close(directory)
 

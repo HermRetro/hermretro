@@ -21,20 +21,8 @@ from ..toolchain import player_runtime
 from .. import game, library
 from ..system import paths
 from . import skins
-from .assets import (
-    ANNOTATION_FILE,
-    ANNOTATION_VERSION,
-    annotation_snapshot,
-    export_file,
-)
-from .capture_upload import (
-    MAX_FORM,
-    BodyReader,
-    UploadBudget,
-    UploadError,
-    form_boundary,
-    read_capture,
-)
+from .assets import ANNOTATION_FILE, ANNOTATION_VERSION, annotation_snapshot, export_file
+from .capture_upload import MAX_FORM, BodyReader, UploadBudget, UploadError, form_boundary, read_capture
 from .captures import (
     PREVIEW_CHANGED,
     CaptureChanged,
@@ -121,7 +109,7 @@ class PlayerServer:
             return self.direct_url(identifier, direct)
         if root is None or is_demo(identifier) or not game.play.plays_in_shell(root):
             return self.url(identifier)
-        found = game.play.verified(root)
+        found = game.play.verified_meta(root)
         return self.url(identifier, found["sha256"] if found else None)
 
     def guest_url(self, rom: bytes, colour: bool, title: str) -> dict:
@@ -306,6 +294,17 @@ class _Handler(GuestRoutes):
             if routed is None:
                 return
             identifier, root, rel = routed
+            if rel.startswith(ANNOTATION_MOUNT + "/"):
+                annotation = rel[len(ANNOTATION_MOUNT) + 1 :]
+                if not annotation.startswith("binjgb-"):
+                    return self._annotation(player, annotation, demo_web_dir)
+                direct = self._direct(player, identifier, root, verify_sources=False)
+                shell = direct is not None or is_demo(identifier)
+                return self._annotation(
+                    player,
+                    annotation,
+                    lambda: demo_web_dir() if shell or game.play.plays_in_shell(root) else game.project.web_dir(root),
+                )
             direct = self._direct(
                 player,
                 identifier,
@@ -314,13 +313,6 @@ class _Handler(GuestRoutes):
             )
             if rel in ("", "index.html"):
                 return self._frame(player, root, identifier, direct)
-            if rel.startswith(ANNOTATION_MOUNT + "/"):
-                shell = direct is not None or is_demo(identifier)
-                return self._annotation(
-                    player,
-                    rel[len(ANNOTATION_MOUNT) + 1 :],
-                    lambda: demo_web_dir() if shell or game.play.plays_in_shell(root) else game.project.web_dir(root),
-                )
             if rel == "codex-states":
                 return self._json(200, {"states": []})
             if rel.startswith("codex-states/"):
@@ -412,9 +404,7 @@ class _Handler(GuestRoutes):
                 except ValueError:
                     request = {}
                 generation = request.get("generation") if isinstance(request, dict) else None
-                direct = self._direct(player, identifier, root, verify_sources=True)
-                if direct is not None:
-                    self._direct_rom(root, direct)
+                direct = self._direct(player, identifier, root, verify_sources=False)
                 rom_sha = direct["romSha256"] if direct is not None else build_for(identifier, root)["romSha256"]
                 # Installing from inside the player stays off: the Studio's own Install on Chromatic is a page
                 # button with hermretro's own confirm dialog (device_install). Nothing is proxied to a device.
@@ -488,15 +478,20 @@ class _Handler(GuestRoutes):
     def _shell_rom(self, root: Path, rel: str):
         """A shell-played game's ``gbstudio.json`` and ROM: the bytes ``game.play.verified`` read and hashed, and only
         while they are the ROM the frame was opened on (its pin); 409 when the game changed since."""
+        if rel == SHELL_CONFIG:
+            found = game.play.verified_meta(root)
+            if found is None or (self.pin and found["sha256"] != self.pin):
+                return self._text(409, STALE_PLAYER)
+            return self._asset(shell_config(found["relative"]), MIME[".json"])
         found = game.play.verified(root)
         if found is None or (self.pin and found["sha256"] != self.pin):
             return self._text(409, STALE_PLAYER)
         path = shell_rom_path(found["relative"])
-        if rel == SHELL_CONFIG:
-            return self._asset(shell_config(found["relative"]), MIME[".json"])
-        if rel != path:
-            return self._text(404, "Not found.")
-        return self._asset(found["bytes"], MIME[".gbc"])
+        return (
+            self._text(404, "Not found.")
+            if rel != path
+            else self._verified_asset(found["bytes"], MIME[".gbc"], found["sha256"])
+        )
 
     def _annotation(self, player: PlayerServer, name: str, web):
         """A file of the annotation mount: the engine's player modules, a skin, or the runtime of the player folder

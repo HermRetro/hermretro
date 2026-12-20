@@ -20,14 +20,13 @@ import time
 import urllib.parse
 from pathlib import Path
 
+from .errors import CodedError
+
 NAMES = 1000  # the names tried in one trash before a move gives up
 
 
-class TrashError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+class TrashError(CodedError):
+    pass
 
 
 def destination(path: Path) -> dict:

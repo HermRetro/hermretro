@@ -129,7 +129,7 @@ class ShelfSummary(unittest.TestCase):
 
             with patch.object(Path, "open", track), patch.object(layout, "ensure", wraps=layout.ensure) as ensure:
                 self.assertEqual(self.summary(), cold)
-                self.assertEqual(text_reads, ["games.json"])
+                self.assertEqual(text_reads, [])
                 ensure.assert_not_called()
             self.assertEqual(self.image(request), image)
             self.assertEqual(decode.call_count, 1)

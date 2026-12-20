@@ -12,7 +12,7 @@ from stat import S_ISDIR
 
 from ..build import plan_stages
 from ..hermes import host
-from ..game import valid_id
+from ..game import ownership
 from ..system.locks import file_lock, history_lock
 from ..system.paths import write_json_atomic
 from ..system.safe_io import FileTooLarge, atomic_write_bytes, read_nofollow, same_folder as _same_folder
@@ -103,22 +103,13 @@ def _is_frames(root: Path) -> bool:
 
 class AssetOwners:
     def __init__(self):
-        self.games = {}
-        self.game_folders = set()
-        self.frames_folder = _folder_id(_frames_dir())
-        for game, entry in host.registry().load()["games"].items():
-            if not isinstance(entry, dict) or not isinstance(entry.get("projectRoot"), str):
-                continue
-            try:
-                root = Path(entry["projectRoot"]).resolve(strict=True)
-            except (OSError, RuntimeError, ValueError):
-                continue
-            identity = _folder_id(root)
-            if identity is not None:
-                if valid_id(game):
-                    self.games[game] = root
-                self.game_folders.add(identity)
+        raw_index = ownership.root_index(host.registry().load()["games"])
+        self.games = {game: root for game, _entry, root in raw_index.values()}
+        self.game_folders = set(raw_index)
+        frames_index = ownership.identities([_frames_dir()])
+        self.frames_folder = next(iter(frames_index), None)
         self.root_folders = self.game_folders | ({self.frames_folder} if self.frames_folder is not None else set())
+        self._dir_cache: dict[Path, Path | None] = {}
 
     def holders(self, real: Path):
         for folder in real.parents:
@@ -126,7 +117,13 @@ class AssetOwners:
                 yield folder
 
     def image_root(self, real: Path) -> Path | None:
-        return next(self.holders(real), None)
+        parent = real.parent
+        if parent in self._dir_cache:
+            return self._dir_cache[parent]
+        # Walk real.parents so the returned root keeps the caller's path spelling on case-insensitive filesystems.
+        owner = next(self.holders(real), None)
+        self._dir_cache[parent] = owner
+        return owner
 
     def list_root(self, game, raw_root) -> Path | None:
         root = self.games.get(str(game or ""))
@@ -180,15 +177,26 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
 
 
+def _version_lock_name(real: Path) -> str:
+    # A different spelling on macOS can name the same file, even after os.replace changes its inode.
+    return _digest(unicodedata.normalize("NFC", str(real).casefold()))
+
+
 @contextmanager
+def _version_locks(*reals: Path):
+    """Serialize asset version operations across Hermes processes in canonical lock order."""
+    data = host.data_dir()
+    names = sorted({_version_lock_name(real) for real in reals})
+    with ExitStack() as stack:
+        stack.enter_context(history_lock(data))
+        for name in names:
+            stack.enter_context(file_lock(data / "asset-version-locks" / name))
+        yield
+
+
 def _version_lock(real: Path):
     """Serialize all keep, adoption and restore operations for one asset across Hermes processes."""
-    data = host.data_dir()
-    with history_lock(data):
-        # A different spelling on macOS can name the same file, even after os.replace changes its inode.
-        name = _digest(unicodedata.normalize("NFC", str(real).casefold()))
-        with file_lock(data / "asset-version-locks" / name):
-            yield
+    return _version_locks(real)
 
 
 def _versions_dir(real: Path, root: Path) -> Path:

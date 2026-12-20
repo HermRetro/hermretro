@@ -6,9 +6,12 @@ import contextlib
 import fcntl
 import os
 import stat
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+
+_held = threading.local()
 
 
 class LockBusy(BlockingIOError):
@@ -45,6 +48,7 @@ def file_lock(
     timeout: float | None = None,
     poll: float = 0.1,
     dir_mode: int | None = None,
+    reentrant: bool = False,
 ) -> Iterator[int]:
     """Acquire an advisory ``fcntl.flock`` lock on ``path`` and release it on exit."""
     target = Path(path)
@@ -56,13 +60,23 @@ def file_lock(
     flags = (os.O_RDONLY if shared else os.O_RDWR) | (os.O_CREAT if create else 0) | os.O_NOFOLLOW | os.O_NONBLOCK
     fd = os.open(target, flags, 0o600)
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
             raise OSError(f"Not a regular lock file: {target}")
+        held = _held.__dict__.setdefault("locks", set()) if reentrant else None
+        key = (info.st_dev, info.st_ino, shared) if reentrant else None
+        if held is not None and key in held:
+            yield fd
+            return
         kind = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
         _acquire(fd, kind, blocking=blocking, timeout=timeout, poll=poll, target=target)
+        if held is not None:
+            held.add(key)
         try:
             yield fd
         finally:
+            if held is not None:
+                held.discard(key)
             fcntl.flock(fd, fcntl.LOCK_UN)
     finally:
         os.close(fd)

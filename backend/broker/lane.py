@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .. import game, toolchain
 from ..system import node_discovery, paths
+from ..system.errors import CodedError
 from .engine import EngineError, EngineProcess, sanitized_environment
 
 DEFAULT_CALL_TIMEOUT = 900.0
@@ -71,10 +72,8 @@ def confirmed_selection(result: dict | None, root: str | None, descriptor: str |
     return None
 
 
-class Denied(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
+class Denied(CodedError):
+    pass
 
 
 class Lane:

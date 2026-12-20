@@ -5,7 +5,8 @@ from unittest import mock
 from backend.history import listeners, moved, rpcs, snapshots
 from backend.history.rpcs import _snapshots_dir
 from backend.hermes import host
-from backend.game import game_card, layout
+from backend.game import layout
+from backend.system import locks
 from tests.support import isolated_home, make_library_game
 
 
@@ -81,7 +82,7 @@ class MovedGame(unittest.TestCase):
         held = []
 
         def restore(*_args, **_kwargs):
-            held.append(bool(getattr(game_card._held, "locks", None)))
+            held.append(bool(getattr(locks._held, "locks", None)))
             return {"restored": []}
 
         with mock.patch.object(rpcs.snapshots, "restore", side_effect=restore):

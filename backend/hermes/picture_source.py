@@ -11,6 +11,7 @@ import base64
 import io
 from pathlib import Path
 
+from ..system.errors import CodedError
 from . import host
 from .tool_args import tool_error
 
@@ -21,10 +22,8 @@ MAX_SIDE = 4096
 MAX_PIXELS = 4096 * 1024
 
 
-class Refused(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
+class Refused(CodedError):
+    pass
 
 
 def _format(head: bytes) -> str | None:

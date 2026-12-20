@@ -17,7 +17,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ...hermes import api as hermes_api
-from ...system import file_identity, paths
+from ...system import file_identity, paths, safe_io
+from ...system.errors import CodedError
 from ...system.profiles import STUDIO_PROFILE, is_studio, profile_name  # noqa: F401 - is_studio: callers read it here
 from ...toolchain import first_run_store
 from . import profile_publication, studio_settings
@@ -71,6 +72,10 @@ def _shipped_before(soul: Path) -> bool:
     return data is not None and hashlib.sha256(data).hexdigest() in OLDER_SOULS
 
 
+class _SoulChanged(Exception):
+    pass
+
+
 def _replace_soul(soul: Path, can_replace: Callable[[Path], bool]) -> bool:
     """Replace a matching SOUL atomically, keeping its mode and rechecking before the swap."""
     if not can_replace(soul):
@@ -79,25 +84,28 @@ def _replace_soul(soul: Path, can_replace: Callable[[Path], bool]) -> bool:
         mode = stat.S_IMODE(soul.stat().st_mode)
     except OSError:
         mode = 0o644  # a new file, readable as one written the usual way
-    handle, partial = tempfile.mkstemp(dir=soul.parent, prefix=".SOUL.md.", suffix=".tmp")
-    try:
-        with os.fdopen(handle, "wb") as writer:
-            writer.write(SOUL_FILE.read_bytes())
-        os.chmod(partial, mode)
+
+    def recheck():
         if not can_replace(soul):
-            Path(partial).unlink()
-            return False
-        os.replace(partial, soul)
-    except BaseException:
-        Path(partial).unlink(missing_ok=True)
-        raise
+            raise _SoulChanged
+
+    try:
+        safe_io.atomic_write_bytes(
+            soul,
+            SOUL_FILE.read_bytes(),
+            create_parent=False,
+            mode=mode,
+            prefix=".SOUL.md.",
+            suffix=".tmp",
+            before_replace=recheck,
+        )
+    except _SoulChanged:
+        return False
     return True
 
 
-class StudioProfileError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
+class StudioProfileError(CodedError):
+    pass
 
 
 def installed_in(root: Path | None = None) -> dict:

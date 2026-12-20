@@ -17,6 +17,7 @@ NEW_BYTES = b"new" * 2048
 
 class SnapshotClones(unittest.TestCase):
     def setUp(self):
+        host_os._CLONE_SUPPORT.clear()
         home = isolated_home(self)
         self.root = home.base / "project"
         self.root.mkdir()

@@ -7,9 +7,30 @@ from __future__ import annotations
 
 import os
 import shutil
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import fence, versions
+
+
+@contextmanager
+def _lock_pair(first: Path, second: Path):
+    """Acquire version locks in canonical order, falling back when an older gateway loaded versions."""
+    multi = getattr(versions, "_version_locks", None)
+    if multi is not None:
+        with multi(first, second):
+            yield
+        return
+    keyed = sorted(
+        ((versions._digest(os.path.normcase(os.path.realpath(item))), item) for item in (first, second)),
+        key=lambda pair: pair[0],
+    )
+    with versions._version_lock(keyed[0][1]):
+        if keyed[1][0] != keyed[0][0]:
+            with versions._version_lock(keyed[1][1]):
+                yield
+        else:
+            yield
 
 
 def move_game_versions(old_root: str, new_root: str, *, on_undo=None) -> int:
@@ -30,7 +51,7 @@ def move_game_versions(old_root: str, new_root: str, *, on_undo=None) -> int:
             after = base / versions._digest(f"{new}\0{image}")
             if not before.is_dir():
                 continue
-            with versions._version_lock(old / relative), versions._version_lock(image):
+            with _lock_pair(old / relative, image):
                 if not before.is_dir() or fence.stale(before, old):
                     continue
                 if after.is_dir() and not after.is_symlink() and fence.stale(after, new):
@@ -48,7 +69,7 @@ def move_game_versions(old_root: str, new_root: str, *, on_undo=None) -> int:
 
 def _undo(before: Path, after: Path, original: Path, image: Path) -> None:
     """Only a version folder that moved belongs to this transaction. Leave any new occupant alone."""
-    with versions._version_lock(original), versions._version_lock(image):
+    with _lock_pair(original, image):
         if os.path.lexists(before):
             raise FileExistsError(before)
         os.rename(after, before)

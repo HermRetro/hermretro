@@ -33,20 +33,12 @@ def _profile_name(identity) -> str | None:
     return home.name if home.parent.name == "profiles" else "default"
 
 
-def _chat_titles(ids: set[str]) -> dict[str, str]:
-    """Titles of this profile's chats, read-only from its session database. Best effort."""
+def _session_lookup(title_ids: set[str], check_ids: set[str]) -> tuple[dict[str, str], set[str] | None]:
+    """Titles and session existence in one read-only query of this profile's session database."""
     try:
-        return hermes_api.chat_titles(host.profile_home(), ids)
+        return hermes_api.session_lookup(host.profile_home(), title_ids, check_ids)
     except Exception:
-        return {}
-
-
-def _existing_sessions(ids: set[str]) -> set[str] | None:
-    """Which of these session ids have a row in this profile's session database; None if unreadable."""
-    try:
-        return hermes_api.existing_sessions(host.profile_home(), ids)
-    except Exception:
-        return None
+        return {}, (set() if not check_ids else None)
 
 
 def _seed_library(registry: library.Registry, snapshot: dict, *, only: str | None = None) -> dict:
@@ -99,9 +91,11 @@ def _route_games(
     here = host.profile_identity()
     links = [shelf.chat_link(game["chat"]) for game in listed]
     wanted = {value for link in links if link for key in ("sessionId", "conversationId") if (value := link.get(key))}
-    titles = _chat_titles(wanted) if lookup_titles else {}
     sessions = [game["session"] for game in listed if game["session"]]
-    existing = _existing_sessions({item["storedId"] for item in [*sessions, *pending]})
+    titles, existing = _session_lookup(
+        wanted if lookup_titles else set(),
+        {item["storedId"] for item in [*sessions, *pending]},
+    )
     owned = {}
     if wanted:
         for identifier, entry in entries.items():

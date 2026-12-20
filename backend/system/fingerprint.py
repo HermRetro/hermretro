@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -46,7 +47,7 @@ def _file_stamp(path: Path) -> tuple:
     """What a file's fingerprint is cached by: its modification and change times (a permission change moves the
     second) and its size, or GONE or UNREADABLE."""
     try:
-        info = path.stat()
+        info = os.stat(path)
     except FileNotFoundError:
         return GONE
     except OSError:
@@ -72,11 +73,24 @@ RELEASED_FILES = ("../plugin.yaml",)
 
 def backend_sources(folder: Path) -> list[tuple[str, Path]]:
     """A change to any backend Python source outside ``__pycache__`` must retire a running broker."""
-    return sorted(
-        (path.relative_to(folder).as_posix(), path)
-        for path in folder.rglob("*.py")
-        if "__pycache__" not in path.relative_to(folder).parts
-    )
+    found: list[tuple[str, Path]] = []
+    stack = [(os.fspath(folder), "")]
+    while stack:
+        current, prefix = stack.pop()
+        try:
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    name = entry.name
+                    if name == "__pycache__":
+                        continue
+                    if entry.is_dir(follow_symlinks=False):
+                        stack.append((entry.path, f"{prefix}{name}/"))
+                    elif name.endswith(".py"):
+                        found.append((f"{prefix}{name}", Path(entry.path)))
+        except OSError:
+            continue
+    found.sort(key=lambda item: item[0])
+    return found
 
 
 def _readable(path: Path) -> bytes | None:

@@ -11,6 +11,8 @@ import urllib.parse
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from ..system.errors import CodedError
+
 __all__ = ["GITHUB", "SourceError", "from_record"]
 
 GITHUB = "https://github.com/"
@@ -21,12 +23,10 @@ _SCP = re.compile(r"^(?P<user>[A-Za-z0-9._-]+)@(?P<host>[A-Za-z0-9.-]+):(?P<path
 _HOST = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$")
 
 
-class SourceError(Exception):
+class SourceError(CodedError):
     def __init__(self, code: str, message: str, *, status=None):
+        super().__init__(code, message)
         self.status = status
-        super().__init__(message)
-        self.code = code
-        self.message = message
 
 
 @dataclass(frozen=True)

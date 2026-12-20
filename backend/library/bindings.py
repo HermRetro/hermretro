@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from ..system import engines
+from ..system.errors import CodedError
 from ..game import ownership, project
 from ..build import plan_stages
 
@@ -26,10 +27,8 @@ def _pending_name(name) -> str | None:
     return (name.strip()[:120] or None) if isinstance(name, str) else None
 
 
-class BindingError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
+class BindingError(CodedError):
+    pass
 
 
 def session_aliases(binding: dict) -> list[str]:

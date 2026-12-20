@@ -67,36 +67,27 @@ def _open_state_db_ro(profile_home: Path, *, reject_symlink: bool = False) -> sq
     return sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True, timeout=1.0)
 
 
-def chat_titles(profile_home: Path, ids: set[str]) -> dict[str, str]:
-    """Titles of a profile's chats, read-only from its session database. Best effort."""
-    if not ids:
-        return {}
+def session_lookup(
+    profile_home: Path, title_ids: set[str], check_ids: set[str]
+) -> tuple[dict[str, str], set[str] | None]:
+    """Read chat titles and session existence in a single read-only query of ``state.db``."""
+    all_ids = title_ids | check_ids
+    if not all_ids:
+        return {}, set()
     try:
         connection = _open_state_db_ro(profile_home)
         if connection is None:
-            return {}
+            return {}, (set() if not check_ids else None)
         with contextlib.closing(connection):
-            marks = ",".join("?" * len(ids))
-            rows = connection.execute(f"SELECT id, title FROM sessions WHERE id IN ({marks})", sorted(ids)).fetchall()
-        return {row[0]: row[1] for row in rows if row[1]}
+            marks = ",".join("?" * len(all_ids))
+            rows = connection.execute(
+                f"SELECT id, title FROM sessions WHERE id IN ({marks})", sorted(all_ids)
+            ).fetchall()
+        titles = {row[0]: row[1] for row in rows if row[0] in title_ids and row[1]}
+        existing = {row[0] for row in rows if row[0] in check_ids}
+        return titles, existing
     except Exception:
-        return {}
-
-
-def existing_sessions(profile_home: Path, ids: set[str]) -> set[str] | None:
-    """Which of ``ids`` have a row in the profile's session database; None if unreadable."""
-    if not ids:
-        return set()
-    try:
-        connection = _open_state_db_ro(profile_home)
-        if connection is None:
-            return None
-        with contextlib.closing(connection):
-            marks = ",".join("?" * len(ids))
-            rows = connection.execute(f"SELECT id FROM sessions WHERE id IN ({marks})", sorted(ids)).fetchall()
-        return {row[0] for row in rows}
-    except Exception:
-        return None
+        return {}, (set() if not check_ids else None)
 
 
 def lineage_tool_messages(profile_home: Path, stored: str, tool_call_ids: set[str]) -> list[tuple]:

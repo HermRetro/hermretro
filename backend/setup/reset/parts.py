@@ -17,6 +17,7 @@ from ...install import SwapError
 from ...library import Registry, reset_places
 from ...player import CAPTURES_DIR, DEMO_ID, captures_paused
 from ...system import paths, safe_io
+from ...system.errors import CodedError
 from ...system.locks import history_lock
 from ...system.capture_staging import cancel_copies, directory_identity
 from .. import downloads
@@ -63,10 +64,8 @@ def _in_library(*names: str) -> list[Path]:
     return [library / name for name in names] if library else []
 
 
-class Refused(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
+class Refused(CodedError):
+    pass
 
 
 def _game_roots(strict: bool = False) -> list[Path]:

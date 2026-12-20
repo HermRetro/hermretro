@@ -6,6 +6,7 @@ import json
 import os
 import re
 import stat
+import threading
 from pathlib import Path
 
 from . import hermes_home, safe_io
@@ -105,9 +106,28 @@ def deps_root() -> Path:
     return Path(os.environ.get("HERMRETRO_DEPS_ROOT") or hermretro_home() / ".cache").resolve()
 
 
+_MANIFEST_CACHE_LOCK = threading.Lock()
+_MANIFEST_CACHE: tuple[Path, tuple[int, ...], str] | None = None
+
+
 def engine_identity() -> str:
     """As the files say now, so an edited engine is a new identity. ENGINE_IDENTITY is the one this process loaded."""
-    return _identity(_read_manifest())
+    global _MANIFEST_CACHE
+    manifest_path = ENGINE_MANIFEST
+    try:
+        info = os.stat(manifest_path)
+    except OSError:
+        return "unknown"
+    stamp = (info.st_dev, info.st_ino, info.st_mode, info.st_mtime_ns, info.st_ctime_ns, info.st_size)
+    with _MANIFEST_CACHE_LOCK:
+        cached = _MANIFEST_CACHE
+        if cached is not None and cached[0] == manifest_path and cached[1] == stamp:
+            return cached[2]
+    identity = _identity(_read_manifest())
+    if identity != "unknown":
+        with _MANIFEST_CACHE_LOCK:
+            _MANIFEST_CACHE = (manifest_path, stamp, identity)
+    return identity
 
 
 def _read_manifest():
@@ -128,7 +148,7 @@ def _identity(manifest) -> str:
 
 # Named by the engine it was made from, and never changed once made (backend/toolchain/prepared_copies.py): two plugin copies
 # (an installed one and a dev checkout) share this folder, and a running worker keeps reading the copy it started in.
-ENGINE_IDENTITY = _identity(_read_manifest())
+ENGINE_IDENTITY = engine_identity()
 
 
 def prepared_engine() -> Path:

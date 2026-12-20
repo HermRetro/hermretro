@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 from ..system import paths
+from ..system.errors import CodedError
 from ..install import install_check, install_locks
 from ..game import game_project_file, layout
 from ..library import Registry, compatible_engine
@@ -36,10 +37,8 @@ _FOLDER = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 
 
-class KeepError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
+class KeepError(CodedError):
+    pass
 
 
 class _Budget:
