@@ -1,8 +1,8 @@
 {
   "pinned_file": "engine/contract/tools.json",
-  "pinned_file_sha256": "08f56f4e429080b282f19e94ce7273cdddef2842a92d2dfb0249621e257e78e8",
-  "pinned_tools_canonical_sha256": "c30730b2b6fad2e4d0e2387924c46ee6d5faa47023c0b4ffeea71634d259313e",
-  "live_tools_canonical_sha256": "c30730b2b6fad2e4d0e2387924c46ee6d5faa47023c0b4ffeea71634d259313e",
+  "pinned_file_sha256": "667e98f686416ff96dabd2fd8e64d942b2f669351cc5e5d4a3810207b32546a3",
+  "pinned_tools_canonical_sha256": "64e09c19d5ffed532abe764c1fb2c7c9b11c116a572917c7c4220bffbb102fc3",
+  "live_tools_canonical_sha256": "64e09c19d5ffed532abe764c1fb2c7c9b11c116a572917c7c4220bffbb102fc3",
   "live_server_info": {
     "name": "hermretro-engine",
     "title": "hermretro engine"
@@ -12,9 +12,9 @@
     "title": "hermretro engine"
   },
   "pages": 1,
-  "pinned_count": 87,
-  "live_count": 87,
-  "live_unique": 87,
+  "pinned_count": 89,
+  "live_count": 89,
+  "live_unique": 89,
   "duplicates": [],
   "missing_from_live": [],
   "extra_in_live": [],

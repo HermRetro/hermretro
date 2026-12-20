@@ -192,3 +192,41 @@ test("C waits, change logs, final reads and missed route conditions agree on the
   assert.equal(missed.route.steps[0].observed.variables[0].value, 50003);
   await studio.call("emulator_close");
 });
+
+test("tap trials detect ignored, intermittent and spontaneous changes without moving the live game", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t);
+  await studio.write("src/main.c", cMain(
+    ["volatile int16_t hit;", "volatile uint8_t count;"],
+    "hit = 0; count = 0;",
+    "++count; if ((count & 1) && (joypad() & J_A)) hit = -300;",
+  ));
+  const build = await studio.call("rom_build");
+  await studio.call("emulator_run", { romPath: build.rom.path, recording: {} });
+  const step = (buttons) => studio.call("emulator_step", { buttons, frames: 4, includeImages: false });
+  await step([]);
+  const tap = { button: "a", variable: "hit:i16", expected: -300, offsets: 8 };
+  const probe = (extra) => studio.call("emulator_input_test", { ...tap, ...extra });
+  const status = () => studio.call("emulator_status");
+  const before = await status();
+  const recording = () => studio.call("emulator_recording", { action: "status" });
+  const original = await recording();
+  const single = await probe();
+  assert.equal(single.responded, 4);
+  assert.equal(single.passed, false);
+  assert.equal(single.missedOffsets.length, 4);
+  assert.equal((await probe({ hold: 2 })).passed, true);
+  assert.equal((await probe({ button: "b" })).responded, 0);
+  assert.equal((await probe({ variable: "count", expected: undefined })).responded, 0);
+  assert.equal((await probe({ expected: 0 })).inconclusiveOffsets.length, 8);
+  const after = await status();
+  assert.equal(after.frame, before.frame);
+  assert.deepEqual(after.activeButtons, []);
+  assert.deepEqual(await recording(), original);
+  assert.equal((await studio.call("emulator_inspect", { view: "memory", symbol: "hit", length: 2 })).value, 0);
+  const refused = async (extra) => assert.equal((await studio.attempt("emulator_input_test", { ...tap, ...extra })).isError, true);
+  await refused({ variable: "hit" });
+  await refused({ offsets: 65 });
+  await refused({ within: 1, hold: 2 });
+  await step(["a"]);
+  await refused({});
+});

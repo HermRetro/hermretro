@@ -77,3 +77,16 @@ with `read_file`. In `game.map`:
 - `_CODE_1  00014000 000003BF = 959. bytes` is bank 1: an address's bank is the digits above its low 16 bits.
 - `00000001  ___bank_garden` is the bank `BANK(garden)` gives.
 - `_DATA   0000C0A0 0000073F = 1855. bytes` is the game's variables in work RAM (`0xC000`–`0xDFFF`, 8 KiB).
+
+## `chromatic_c_check`
+
+- **Example:** `chromatic_c_check {"files":["src/player.c"]}`
+
+Compile selected sources with the project’s headers.
+Use it before main exists or while another module is unfinished. It cannot check missing definitions across files.
+Once the loop links, `chromatic_c_check {}` checks all sources and reports each occupied ROM bank in bytes.
+Neither call publishes a ROM or refreshes symbols. Skip a separate check if ready to build.
+
+A normal build includes fixedRemaining and the tightest occupied switchable bank. Remaining is space
+after the last linked area. A negative number is the overflow. Move large constant tables to a separate
+banked file if needed. See [banks and saves](banks-and-saves.md).

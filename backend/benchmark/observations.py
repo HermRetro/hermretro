@@ -43,7 +43,7 @@ def area(name):
         return "artwork"
     if name.startswith(("emulator_", "rom_inspect", "playtest")):
         return "testing"
-    if name in ("rom_build", "web_build"):
+    if name in ("rom_build", "web_build", "c_check"):
         return "building"
     if name in ("patch", "write_file", "project_script", "music_compose") or name.startswith(
         ("component_", "actor_", "scene_", "trigger_", "script_", "collision_", "variable_", "dialogue_")

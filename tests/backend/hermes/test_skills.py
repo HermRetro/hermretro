@@ -265,6 +265,8 @@ class ToolGuideTest(unittest.TestCase):
             *studio,
             SKILLS / "pixel-art/references/c-graphics.md",
             SKILLS / "c-game-development/references/components.md",
+            SKILLS / "c-game-development/references/building.md",
+            SKILLS / "c-game-development/references/playing-and-faults.md",
         ]:
             for name, body in re.findall(r"^## `(chromatic_\w+)`$\n(.*?)(?=^#|\Z)", page.read_text(), re.M | re.S):
                 found.setdefault(name, []).append((page.name, body))
@@ -335,6 +337,14 @@ class ToolGuideTest(unittest.TestCase):
         for skill in ("from-scratch", "c-game-development"):
             self.assertIn("](../pixel-art/references/c-graphics.md)", (SKILLS / skill / "SKILL.md").read_text())
         listed.append(("chromatic_graphics_to_c", "c-graphics.md"))
+        guide = (SKILLS / "c-game-development/SKILL.md").read_text()
+        for tool, page in (
+            ("chromatic_c_check", "building.md"),
+            ("chromatic_emulator_input_test", "playing-and-faults.md"),
+        ):
+            self.assertIn(f"](references/{page})", guide)
+            self.assertIn(tool, guide)
+            listed.append((tool, page))
         self.assertIn("](references/components.md)", (SKILLS / "c-game-development/SKILL.md").read_text())
         listed.extend(
             (name, "components.md") for name in self.permanent_tools() if name.startswith("chromatic_component_")

@@ -134,3 +134,12 @@ anything that is not an attempt the engine made holding only its own entries. A 
 there under such a name. A game with no `artifacts/` is done. Not a library game, a game without its source (its chat
 cannot archive), a Benchmark game, or unreadable state, mappings or a reference that cannot be resolved: nothing is
 removed. `chromatic_playtest` (bind, run) and `chromatic_build_report` hold the recordings lock for their whole call.
+
+## C input diagnostics
+
+`chromatic_emulator_input_test` takes a button, a typed fixed WRAM variable and optionally an expected integer.
+It requires neutral controls and matching ROM symbols. An isolated PyBoy instance compares offsets 0 through
+`offsets - 1` (1–64, default 16) with a no-input trace. Hold for `hold` frames (1–8, default 1) and look
+for a response within `within` frames including the press (hold through 60, default at least 6).
+Returns the response count and latency range, missed offsets and any offsets inconclusive because the neutral
+trace also reached the target. Only all responses pass. The diagnostic never supplies replay evidence.

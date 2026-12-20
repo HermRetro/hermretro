@@ -5,8 +5,8 @@
  * Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is
  * used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.
  * build: esbuild 0.28.2
- * sources: sha256 64f78353ec51fcee7ca8f280c25d848dd4c6086074b844413b986ef5b61ba90c
- * body: sha256 6ff28ae0ff5c943f626d9127a58c3628304e8c2c3b343d5ba26d2eedaa652639
+ * sources: sha256 9aba071f5b02ce501dc05150fe974e96b02257bf7957e5c16f03b22d87397764
+ * body: sha256 41343ce8203a6268ab98528b36a3b6adc002ef57e98f1b6f034911003d428787
  */
 var EE=Object.defineProperty;var s=(e,t)=>EE(e,"name",{value:t,configurable:!0});import{atom as Ae,Button as H,Codicon as _,CopyButton as ql,Dialog as wt,DialogContent as kt,DialogFooter as Yt,DialogHeader as bt,DialogTitle as xt,host as U,Input as Wl,ListRow as $h,MessageTextContent as da,
 PALETTE_AREA as Yh,randomUuid as Br,ROUTES_AREA as Vu,SandboxedFrame as Vh,ScrollArea as uT,SegmentedControl as Qh,SIDEBAR_NAV_AREA as Jh,Tip as Vt,ToolsetConfigPanel as Xh,useQuery as Ne,useQueryClient as qe,
@@ -731,7 +731,7 @@ waitMs:b,checkTries:w});if(!P.ok)return{kind:"partial",error:P.error};P.reloaded
 d?d.expected:a);return y({result:"updated",restart:M,gateways:S,processes:A,at:Date.now(),...F}),{kind:"updated",restart:M}}s(ja,"runUpdate");async function qa({install:e,studio:t,root:n,busy:r=s(async()=>[],
 "busy"),confirmInstallIdle:o,loadedNow:a=s(()=>{},"loadedNow"),onWaiting:c,waitMs:l,checkTries:d}){let u;try{u=await r()}catch(h){return{kind:"failed",error:`Could not check whether a game is being bu\
 ilt (${String(h?.message??h)})`}}if(u.length)return{kind:"busy",chats:u};let p=await yx({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:c,waitMs:l,checkTries:d});return p.ok?p.reloaded?
-(a(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ke,process:p.process}:{kind:"failed",error:p.error}}s(qa,"runReload");var im="0.28.2:64f78353ec51fcee7ca8f280c25d848dd4c6086074b844413b986ef5b61ba90c";async function vx(e,t,n){let r=ue(),o=await Cs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let a=n&&e.profile!==
+(a(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ke,process:p.process}:{kind:"failed",error:p.error}}s(qa,"runReload");var im="0.28.2:9aba071f5b02ce501dc05150fe974e96b02257bf7957e5c16f03b22d87397764";async function vx(e,t,n){let r=ue(),o=await Cs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let a=n&&e.profile!==
 Ke?await Cs({profile:Ke},r):null;if(n&&e.profile!==Ke&&!a)throw new Error("Studio unavailable.");let c=t.source||t.sha||t.expected,[l,d,u]=await Promise.all([Bc(o),a&&Bc(a),c&&Ua(o)]);if(r!==ue())throw new Error(
 "The Hermes profile changed.");let p=[[l,e.profile]];if(a&&p.push([d,Ke]),c){if(!u)return{restartFor:"manager"};if(rm(t,u)){let g=bx(t,u);return g?{replacement:g}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let h=t.gateways??(t.restart?[t.gateway??e.profile]:[]),f={...t.processes};for(let[g,x]of p){let y=g?.plugin;if(!g?.
@@ -2506,24 +2506,25 @@ he scene"],collision_edit:["Drawing walls","Drew walls"],collision_inspect:["Che
 "Read a variable"],variable_delete:["Removing a variable","Removed a variable"],settings_update:["Changing game settings","Changed game settings"],engine_field_update:["Tuning the engine","Tuned the e\
 ngine"],engine_field_inspect:["Reading engine settings","Read engine settings"],tilemap_atlas_create:["Making a tile set","Made a tile set"],tilemap_create:["Building the map","Built the map"],tilemap_edit:[
 "Editing the map","Edited the map"],tilemap_compile:["Compiling the map","Compiled the map"],tilemap_inspect:["Checking the map","Checked the map"],world_dependencies:["Tracing how scenes connect","Tr\
-aced how scenes connect"],rom_build:["Building the game","Built the game"],rom_inspect:["Checking the ROM","Checked the ROM"],web_build:["Building the playable copy","Built the playable copy"],web_preview:[
-"Getting the player ready","Got the player ready"],web_preview_close:["Closing the player","Closed the player"],emulator_run:["Starting the emulator","Started the emulator"],emulator_replay:["Replayin\
-g the playtest","Replayed the playtest"],emulator_step:["Playing the game","Played the game"],emulator_observe:["Looking at the screen","Looked at the screen"],emulator_inspect:["Reading the game’s me\
-mory","Read the game’s memory"],emulator_audio:["Checking game audio","Checked game audio"],emulator_debug:["Checking the game state","Checked the game state"],emulator_checkpoint:["Saving a checkpo\
-int","Saved a checkpoint"],emulator_clip:["Recording a clip","Recorded a clip"],emulator_review:["Reviewing the playtest","Reviewed the playtest"],emulator_recording:["Saving the recording","Saved the\
- recording"],emulator_status:["Checking the emulator","Checked the emulator"],emulator_close:["Closing the emulator","Closed the emulator"],toolchain_prepare:["Installing the toolchain","Installed the\
- toolchain"],toolchain_doctor:["Checking the toolchain","Checked the toolchain"],device:["Checking the Chromatic","Checked the Chromatic"],device_capture:["Opening the Chromatic feed","Opened the Chro\
-matic feed"],play:["Streaming to the Chromatic","Streamed to the Chromatic"],flash:["Writing the cartridge","Wrote the cartridge"],setup:["Setting up the Chromatic","Set up the Chromatic"],skill_view:s(
-e=>[`Reading the ${b0(e)} guide`,`Read the ${b0(e)} guide`],"skill_view"),terminal:["Running a command","Ran a command"],execute_code:["Running some code","Ran some code"],write_file:Nf("Writing","Wro\
-te"),patch:Nf("Editing","Edited"),read_file:Nf("Reading","Read"),search_files:["Searching the files","Searched the files"],vision_analyze:s(e=>{let t=Ot(e?.image_url)||"an image";return[`Looking at ${t}`,
-`Looked at ${t}`]},"vision_analyze"),web_search:["Searching the web","Searched the web"],web_extract:["Reading a web page","Read a web page"],browser_exec:["Using the browser","Used the browser"],delegate_task:[
-"Handing a task to a helper","A helper finished a task"],image_generate:["Generating an image","Generated an image"],desktop_preview:["Opening a preview","Opened a preview"],clarify:s(e=>{let t=Array.
-isArray(e?.questions)?e.questions.length:1;return["Asking you",`Asked you ${t===1?"a question":`${t} questions`}`]},"clarify")},x0=new Set(["tool_describe","tool_search","todo","memory","skill_manage",
-"skills_list","session_search","tool_call","session_status"]);for(let[e,t]of Object.entries(Cf))t===null&&x0.add(e);var Kf=new Set(["rom_build","web_build","web_preview","present_game"]),Rf=/\.(png|gif|jpe?g|webp)$/i,
-Wt=s(e=>String(e??"").replace(/^chromatic_/,""),"shortTool");function Id(e=!1){let t=new Set;return n=>{let r=Wt(n.name);return x0.has(r)||r==="clarify"&&e||t.has(n.failureId)?!1:(n.failureId&&t.add(n.
-failureId),!0)}}s(Id,"stepFilter");function un(e){let t=Wt(e.name),n=u2[t],r=typeof n=="function"?n(e.args??{}):n;if(e.state==="unknown")return[r?.[0]??"Building","Build outcome unknown"];if(r)return r;
-let o=t.replace(/[_.]/g," ");return[`Using ${o}`,`Used ${o}`]}s(un,"stepWords");function y0(e){if(e.state==="failed"&&e.info?.error)return e.info.error;if(e.progress?.message)return e.progress.message;
-if(Wt(e.name)==="terminal"&&e.args?.command)return e.args.command.split(`
+aced how scenes connect"],c_check:["Checking C sources","Checked C sources"],rom_build:["Building the game","Built the game"],rom_inspect:["Checking the ROM","Checked the ROM"],web_build:["Building th\
+e playable copy","Built the playable copy"],web_preview:["Getting the player ready","Got the player ready"],web_preview_close:["Closing the player","Closed the player"],emulator_run:["Starting the emu\
+lator","Started the emulator"],emulator_replay:["Replaying the playtest","Replayed the playtest"],emulator_step:["Playing the game","Played the game"],emulator_observe:["Looking at the screen","Looked\
+ at the screen"],emulator_input_test:["Testing input response","Tested input response"],emulator_inspect:["Reading the game’s memory","Read the game’s memory"],emulator_audio:["Checking game audio",
+"Checked game audio"],emulator_debug:["Checking the game state","Checked the game state"],emulator_checkpoint:["Saving a checkpoint","Saved a checkpoint"],emulator_clip:["Recording a clip","Recorded a\
+ clip"],emulator_review:["Reviewing the playtest","Reviewed the playtest"],emulator_recording:["Saving the recording","Saved the recording"],emulator_status:["Checking the emulator","Checked the emula\
+tor"],emulator_close:["Closing the emulator","Closed the emulator"],toolchain_prepare:["Installing the toolchain","Installed the toolchain"],toolchain_doctor:["Checking the toolchain","Checked the too\
+lchain"],device:["Checking the Chromatic","Checked the Chromatic"],device_capture:["Opening the Chromatic feed","Opened the Chromatic feed"],play:["Streaming to the Chromatic","Streamed to the Chromat\
+ic"],flash:["Writing the cartridge","Wrote the cartridge"],setup:["Setting up the Chromatic","Set up the Chromatic"],skill_view:s(e=>[`Reading the ${b0(e)} guide`,`Read the ${b0(e)} guide`],"skill_vie\
+w"),terminal:["Running a command","Ran a command"],execute_code:["Running some code","Ran some code"],write_file:Nf("Writing","Wrote"),patch:Nf("Editing","Edited"),read_file:Nf("Reading","Read"),search_files:[
+"Searching the files","Searched the files"],vision_analyze:s(e=>{let t=Ot(e?.image_url)||"an image";return[`Looking at ${t}`,`Looked at ${t}`]},"vision_analyze"),web_search:["Searching the web","Searc\
+hed the web"],web_extract:["Reading a web page","Read a web page"],browser_exec:["Using the browser","Used the browser"],delegate_task:["Handing a task to a helper","A helper finished a task"],image_generate:[
+"Generating an image","Generated an image"],desktop_preview:["Opening a preview","Opened a preview"],clarify:s(e=>{let t=Array.isArray(e?.questions)?e.questions.length:1;return["Asking you",`Asked you\
+ ${t===1?"a question":`${t} questions`}`]},"clarify")},x0=new Set(["tool_describe","tool_search","todo","memory","skill_manage","skills_list","session_search","tool_call","session_status"]);for(let[e,
+t]of Object.entries(Cf))t===null&&x0.add(e);var Kf=new Set(["rom_build","web_build","web_preview","present_game"]),Rf=/\.(png|gif|jpe?g|webp)$/i,Wt=s(e=>String(e??"").replace(/^chromatic_/,""),"shortT\
+ool");function Id(e=!1){let t=new Set;return n=>{let r=Wt(n.name);return x0.has(r)||r==="clarify"&&e||t.has(n.failureId)?!1:(n.failureId&&t.add(n.failureId),!0)}}s(Id,"stepFilter");function un(e){let t=Wt(
+e.name),n=u2[t],r=typeof n=="function"?n(e.args??{}):n;if(e.state==="unknown")return[r?.[0]??"Building","Build outcome unknown"];if(r)return r;let o=t.replace(/[_.]/g," ");return[`Using ${o}`,`Used ${o}`]}
+s(un,"stepWords");function y0(e){if(e.state==="failed"&&e.info?.error)return e.info.error;if(e.progress?.message)return e.progress.message;if(Wt(e.name)==="terminal"&&e.args?.command)return e.args.command.
+split(`
 `)[0];let t=e.summary??e.preview??"";return typeof t=="string"?t:""}s(y0,"stepDetail");function v0(e,t){return typeof e!="string"||!Rf.test(e)?null:Wi(e)?e.replace(/^file:\/\//,""):Hi(t,e)}s(v0,"image\
 Path");function w0(e,t){return e.state!=="done"||!Wt(e.name).startsWith("emulator_")?[]:(e.info?.images??[]).map(n=>v0(n,t)).filter(n=>n&&so(n)==="Playtest frame")}s(w0,"capturedFrames");function k0(e,t){
 let n=[],r=s(o=>{let a=v0(o,t);a&&!n.includes(a)&&n.push(a)},"add");r(e.image);for(let o of e.info?.images??[])r(o);r(e.args?.image_url),r(e.info?.assetPath??e.args?.assetPath);for(let o of e.info?.assetPaths??
@@ -4312,7 +4313,7 @@ ll",children:m("table",{className:"cs-bm-tools cs-bm-models",children:[i("thead"
 i("tbody",{children:Object.keys(a[0]).flatMap(l=>{let d=m("tr",{children:[i("th",{scope:"row",children:l}),...a.map((u,p)=>i("td",{children:u[l]},fh[p]))]},l);return l===eA[0][0]?[i("tr",{children:i("\
 th",{colSpan:a.length+1,children:"Medians"})},"medians"),d]:[d]})})]})})]})}s(DB,"TrialTable");function Au({batches:e}){return TB(e).map((t,n)=>i(DB,{group:t,open:n===0},t.key))}s(Au,"TrialTables");var tA="Other",nA=[["Guides",/^(skill_view|skills_list|tool_describe|tool_search)$/],["Project",/^chromatic_(project_\w+|session_status|game_info|plan_\w+|settings_update|engine_field_\w+|world_dependencies)$/],
 ["Scenes and scripts",/^chromatic_(scene|actor|trigger|script|event|dialogue|variable|collision|tilemap)_\w+$/],["Art and sound",/^(chromatic_(asset|sprite|palette|graphics|music)_\w+|vision_analyze|image_generate)$/],
-["Files and terminal",/^(terminal|execute_code|write_file|patch|read_file|search_files)$/],["Builds and playtests",/^chromatic_(rom_\w+|web_\w+|emulator_\w+|toolchain_\w+|playtest|build_report|present_game)$/],
+["Files and terminal",/^(terminal|execute_code|write_file|patch|read_file|search_files)$/],["Builds and playtests",/^chromatic_(c_check|rom_\w+|web_\w+|emulator_\w+|toolchain_\w+|playtest|build_report|present_game)$/],
 ["Helpers",/^delegate_task$/]],OB=s(e=>nA.find(([,t])=>t.test(e))?.[0]??tA,"kindOf"),GB=s(e=>e.reduce((t,n)=>t+n,0),"total");function rA(e){let t=Uk(e);return[...nA.map(([n])=>n),tA].map(n=>({name:n,tools:t.
 filter(r=>OB(r.name)===n)})).filter(n=>n.tools.length).map(n=>({...n,counts:e.map((r,o)=>GB(n.tools.map(a=>a.counts[o])))}))}s(rA,"toolKinds");var LB=s((e,t)=>e?{background:`color-mix(in srgb, var(--ui-accent) ${Math.round(8+e/t*46)}%, transparent)`}:void 0,"heat");function FB({kind:e,runs:t,most:n,open:r,onToggle:o}){return[m("tr",{className:"\
 cs-bm-kind",children:[i("th",{scope:"row",children:m("button",{"aria-expanded":r,onClick:o,type:"button",children:[i(_,{name:r?"chevron-down":"chevron-right",size:12}),e.name]})}),...e.counts.map((a,c)=>i(

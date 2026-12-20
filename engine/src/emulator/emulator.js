@@ -401,6 +401,9 @@ export class EmulatorService {
     checkInspection(options);
     return this.#request(WORKER_METHODS.inspect, { ...options }, this.#requestTimeoutMs, { keepSession });
   }
+  async inputTest(options) {
+    return this.#request(WORKER_METHODS.inputTest, options, this.#requestTimeoutMs, { keepSession: true });
+  }
   async audio() {
     return this.#request(WORKER_METHODS.audio, {});
   }

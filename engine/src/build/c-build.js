@@ -17,7 +17,7 @@ import { cartridgeProblems } from "./c-cartridge.js";
 import { combined, compileAndLink } from "./c-commands.js";
 import { outsideGameDiagnostic } from "./c-dependencies.js";
 import { cOutputDiagnostics } from "./c-diagnostics.js";
-import { mapDiagnostics } from "./c-memory.js";
+import { compactBudget, mapReport } from "./c-memory.js";
 
 const DEFAULT_OUTPUT = path.join("build", "game.gbc");
 const DEFAULT_TIMEOUT_MS = 120_000;
@@ -132,11 +132,27 @@ async function onDiskName(file) {
 
 /** Builds a C game from a staged copy of its project file, src/ and assets/: the result and the staged sources'
  * digest. */
-export async function buildCGame(project, options) {
+export function buildCGame(project, options) {
+  return runCCompiler(project, options);
+}
+
+export async function checkCGame(project, { files, ...options }) {
+  if (project.format !== "c") throw new GameStudioProjectError("NOT_C_GAME", "Select a C project first.");
+  const { success, budget, diagnostics, diagnosticsTruncated } = await runCCompiler(project, options, { files });
+  return {
+    success,
+    checked: files ? "compile" : "link",
+    ...(budget && { budget }),
+    ...(diagnostics.length && { diagnostics: diagnostics.slice(0, 4) }),
+    ...(diagnosticsTruncated || diagnostics.length > 4 ? { diagnosticsTruncated: true } : {}),
+  };
+}
+
+async function runCCompiler(project, options, check) {
   refuseOtherArguments(project, options);
   const { outputPath, timeoutMs = DEFAULT_TIMEOUT_MS, toolchainRoot, signal } = options;
   const root = await realpath(project.projectRoot);
-  const output = await outputWithinGame(root, outputPath);
+  const output = check ? undefined : await outputWithinGame(root, outputPath);
   const lcc = await findLcc(root, toolchainRoot);
   const startedAt = performance.now();
   const deadline = startedAt + timeoutMs;
@@ -155,7 +171,14 @@ export async function buildCGame(project, options) {
       );
     }
     const settings = readCGameSettings(await readFile(path.join(staging, descriptor)));
-    const sources = files.map((file) => file.path).filter((file) => /^src\/.+\.[cs]$/.test(file));
+    const available = files.map((file) => file.path).filter((file) => /^src\/.+\.[cs]$/.test(file));
+    const sources = check?.files ?? available;
+    if (
+      check?.files &&
+      (!sources.length || new Set(sources).size !== sources.length || sources.some((file) => !available.includes(file)))
+    ) {
+      throw new GameStudioProjectError("INVALID_C_SOURCES", "List distinct existing src/ paths ending in .c or .s.");
+    }
     if (sources.length === 0) {
       throw new GameStudioProjectError(
         "INVALID_C_SOURCES",
@@ -164,21 +187,22 @@ export async function buildCGame(project, options) {
       );
     }
     const objects = sources.map((source) => `build/obj/${source}.o`);
-    const linkArgs = linkArguments(settings, objects, STAGED_ROM);
+    const linkArgs = check?.files ? undefined : linkArguments(settings, objects, STAGED_ROM);
     const roots = { staging, gbdk: path.dirname(path.dirname(lcc)) };
     const compiled = await compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs });
     const { error, stop, exitCode, stdout, stderr } = combined(compiled.outcomes);
-    const linked = !error && !stop && !compiled.outside;
+    const ok = !error && !stop && !compiled.outside;
+    const linked = ok && linkArgs !== undefined;
     const checked = linked
       ? await cartridgeProblems(path.join(staging, STAGED_ROM), expectedCartridge(settings))
       : undefined;
-    const overfilled = linked ? await mapDiagnostics(path.join(staging, STAGED_MAP), compiled.placed) : [];
+    const memory = linked ? await mapReport(path.join(staging, STAGED_MAP), compiled.placed) : undefined;
     const cancelled = stop?.cancelled === true || signal?.aborted === true;
-    const timedOut = stop?.timedOut === true || (linked && performance.now() > deadline);
+    const timedOut = stop?.timedOut === true || (ok && performance.now() > deadline);
     const ended = [
       ...stopDiagnostics({ cancelled, timedOut, outputLimit: stop?.outputLimit, cProject: true }),
       ...(compiled.outside ? [outsideGameDiagnostic(compiled.outside)] : []),
-      ...overfilled,
+      ...(memory?.diagnostics ?? []),
       ...(checked?.problems.length
         ? [
             {
@@ -191,7 +215,26 @@ export async function buildCGame(project, options) {
           ]
         : []),
     ];
-    const success = linked && ended.length === 0;
+    const success = ok && ended.length === 0;
+    const report = summarizeBuildDiagnostics({
+      builder: "gbdk",
+      cProject: true,
+      stdout,
+      stderr,
+      success,
+      exitCode,
+      authoring: [
+        ...ended,
+        ...(await cOutputDiagnostics({
+          stdout,
+          stderr,
+          success,
+          staged: files.map((file) => file.path),
+          onDisk: (name) => exists(path.join(staging, name)),
+        })),
+      ],
+    });
+    if (check) return { success, budget: memory?.budget, ...report };
     const rom = success ? { ...checked.rom, path: await commitBuild(staging, output, checked.rom.sha256) } : null;
     const log = await writeBuildLog(root, output, {
       command: lcc,
@@ -211,24 +254,8 @@ export async function buildCGame(project, options) {
         ...(success ? successfulBuildOutput(stdout, stderr, log.logPath !== undefined) : { stdout, stderr }),
         ...(cancelled ? { cancelled: true } : {}),
         ...(stop?.outputLimit ? { outputTruncated: true } : {}),
-        ...summarizeBuildDiagnostics({
-          builder: "gbdk",
-          cProject: true,
-          stdout,
-          stderr,
-          success,
-          exitCode,
-          authoring: [
-            ...ended,
-            ...(await cOutputDiagnostics({
-              stdout,
-              stderr,
-              success,
-              staged: files.map((file) => file.path),
-              onDisk: (name) => exists(path.join(staging, name)),
-            })),
-          ],
-        }),
+        ...report,
+        ...(memory?.budget && { budget: compactBudget(memory.budget) }),
         durationMs: Math.round(performance.now() - startedAt),
         outputPath: output,
         ...log,

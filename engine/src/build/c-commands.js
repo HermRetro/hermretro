@@ -62,7 +62,7 @@ const withheld = (outcome, line) => ({ ...outcome, stdout: "", stderr: line });
 const unchecked = (source, stop) =>
   `${source}: what its compile printed is left out: ${why(stop)} before the files it read were checked.`;
 
-/** Each source compiled, even after one fails, and what its compile read checked; then one link when all compiled, and
+/** Each source compiled, even after one fails, and what its compile read checked; then, if requested, one link when all compiled, and
  * what the linked game places by address (`placed`). A compile whose reads could not be checked keeps nothing it
  * printed, only a line saying why. Stops at a cancel, the time limit, the output budget, or a file read from outside
  * the game (`outside`), keeping nothing that compile printed, which may quote that file. */
@@ -96,7 +96,7 @@ export async function compileAndLink({ lcc, roots, deadline, signal, sources, ob
       outcomes.push(outcome);
     }
   }
-  if (!outcomes.every((outcome) => outcome.ok)) return { outcomes };
+  if (!linkArgs || !outcomes.every((outcome) => outcome.ok)) return { outcomes };
   outcomes.push(await run(linkArgs));
   if (!outcomes.at(-1).ok) return { outcomes };
   const { placed, failed } = await measurePlaced(roots.staging, sources, objects, run);

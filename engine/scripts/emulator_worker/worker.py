@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import inspect_hw, media
+from . import input_test, inspect_hw, media
 from .replay_audio import AudioWindow
 from .protocol import (
     BUTTONS,
@@ -983,6 +983,8 @@ class EmulatorWorker:
             return self.replay(params)
         if method == "observe":
             return self.observe(params)
+        if method == "input_test":
+            return input_test.test_input(self, params)
         if method == "inspect":
             return self.inspect(params)
         if method == "audio":
@@ -1088,7 +1090,7 @@ def main() -> int:
                     respond({"id": request_id, "error": unknown})
                     break
                 # Invalid steps and read-only reads never change the recording; real cancellation cleans up fail-closed.
-                if not isinstance(error, RequestValidationError) and (method not in {"recording_review", "observe", "clip"} or isinstance(error, SessionCancelled)):
+                if not isinstance(error, RequestValidationError) and (method not in {"recording_review", "observe", "clip", "input_test"} or isinstance(error, SessionCancelled)):
                     worker.handle_failure(error, method=method)
                 if method == "open":
                     worker.stop()

@@ -11,7 +11,7 @@ metadata:
 
 # GBDK quick reference
 
-Keep the project and review stage. Read as needed via
+Read on demand via
 `skill_view("hermretro:c-game-development", file_path="references/game-loop.md")`.
 
 - Approved new game — `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
@@ -24,18 +24,19 @@ Keep the project and review stage. Read as needed via
   [Banks and saves](references/banks-and-saves.md) — split large data into 16 KiB banks with `#pragma bank 255`.
 - [Art](references/art.md) — follow `chromatic_graphics_to_c` output for `load_<name>` and `show_<name>`.
   See hermretro:pixel-art [C graphics](../pixel-art/references/c-graphics.md) and [audio](references/sound.md).
-- [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`. Fix the first diagnostic using its code and suggestedAction.
+- [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`. Use code and suggestedAction.
+  Early compile or bank budget via `chromatic_c_check`.
 - [Play](references/playing-and-faults.md) — `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`,
   `chromatic_emulator_step {"buttons":["right"],"frames":20,"includeImages":false}`.
-  Inspect globals with `chromatic_emulator_inspect`. Bind playback via `expect.audio`.
+  Globals via `chromatic_emulator_inspect`, taps via `chromatic_emulator_input_test`, sound via `expect.audio`.
   `chromatic_playtest {"action":"status"}` lists gaps. Rebuild with `replayChecks:true` for full replay.
 
-See hermretro:game-design, hermretro:rom-debugging and hermretro:game-delivery.
+See hermretro:rom-debugging for faults.
 
 ## Optional editable components
 
 Adapt or skip. `chromatic_component_add {"names":["motion","score"]}` copies dependencies
-and returns usage. Edit freely. For built-ins and local matches try
+and returns usage. Edit freely. Search with
 `chromatic_component_search {"query":"enemy waves, shots and hitboxes"}`.
 
 - Loop — input loop states countdown random

@@ -141,7 +141,7 @@ STUDIO = frozenset(
         "world_dependencies",
     ]
 )
-C_TOOLS = frozenset({"graphics_to_c"})
+C_TOOLS = frozenset({"graphics_to_c", "c_check", "emulator_input_test"})
 COMPONENTS = frozenset(
     [
         "component_search",

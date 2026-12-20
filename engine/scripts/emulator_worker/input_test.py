@@ -1,0 +1,108 @@
+"""Measure tap responses in a private emulator. Never step the live recording."""
+
+from __future__ import annotations
+
+import io
+from typing import Any
+
+from .protocol import BUTTONS, RequestValidationError, SessionCancelled, bounded_integer
+from .watch import StepWatch, create_pyboy
+
+
+def validate(params: dict[str, Any]) -> None:
+    if set(params) != {"button", "probe", "expected", "offsets", "hold", "within"}:
+        raise RequestValidationError("Invalid input test fields")
+    button = params["button"]
+    if not isinstance(button, str) or button not in BUTTONS:
+        raise RequestValidationError("Choose one Game Boy button")
+    probe = StepWatch.probe(params["probe"], 0)
+    if probe["length"] > 2 or probe["address"] + probe["length"] > 0xD000:
+        raise RequestValidationError("Use a byte or word in fixed work RAM")
+    try:
+        bounded_integer(params["offsets"], "offsets", 1, 64)
+        hold = bounded_integer(params["hold"], "hold", 1, 8)
+        bounded_integer(params["within"], "within", hold, 60)
+        if params["expected"] is not None:
+            limit = 1 << (8 * probe["length"] - int(probe["signed"]))
+            bounded_integer(params["expected"], "expected", -limit if probe["signed"] else 0, limit - 1)
+    except ValueError as error:
+        raise RequestValidationError(str(error)) from error
+
+
+def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
+    validate(params)
+    if worker.active_buttons or worker.sampled_buttons or worker.controller_dirty:
+        raise RequestValidationError("Step one frame with buttons:[] before testing taps")
+    snapshot = io.BytesIO()
+    worker.require_emulator().save_state(snapshot)
+    candidate = create_pyboy(worker.rom_bytes, worker.cgb, worker.runtime["soundEmulated"])
+    try:
+        candidate.set_emulation_speed(0)
+        return measure(candidate, snapshot, worker.cancel_event, **params)
+    finally:
+        candidate.stop(save=False)
+
+
+def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, within):
+    def rewind():
+        snapshot.seek(0)
+        game.load_state(snapshot)
+
+    def advance():
+        if cancel.is_set():
+            raise SessionCancelled("Input test cancelled")
+        if not game.tick(1, True, False):
+            raise RuntimeError("Emulator stopped during the input test")
+
+    def sample():
+        address = probe["address"]
+        return int.from_bytes(bytes(game.memory[address:address + probe["length"]]), "little", signed=probe["signed"])
+
+    # PyBoy 2.7 omits the window line counter. Prime the renderer as for checkpoint restore.
+    rewind()
+    advance()
+    rewind()
+    neutral = [sample()]
+    for _ in range(offsets - 1 + within):
+        advance()
+        neutral.append(sample())
+
+    misses, ambiguous, latency = [], [], []
+    for offset in range(offsets):
+        if expected is not None and expected in neutral[offset:offset + within + 1]:
+            ambiguous.append(offset)
+            continue
+        rewind()
+        for _ in range(offset):
+            advance()
+        game.button_press(button)
+        response = None
+        for frame in range(1, within + 1):
+            advance()
+            value = sample()
+            if frame == hold:
+                game.button_release(button)
+            if response is None and value != neutral[offset + frame] and (expected is None or value == expected):
+                response = frame
+            if response and frame >= hold:
+                break
+        # A queued release survives load_state. Consume it before the next rewind.
+        if frame == hold:
+            advance()
+        if response is None:
+            misses.append(offset)
+        else:
+            latency.append(response)
+
+    result = {
+        "offsets": offsets,
+        "responded": len(latency),
+        "missedOffsets": misses,
+        "passed": len(latency) == offsets,
+    }
+    if latency:
+        result["responseFrames"] = {"min": min(latency), "max": max(latency)}
+    if ambiguous:
+        result["inconclusiveOffsets"] = ambiguous
+        result["reason"] = "Expected value already present or reached without input. Choose a different state or variable."
+    return result

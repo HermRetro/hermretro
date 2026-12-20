@@ -36,6 +36,12 @@ class EngineScope(unittest.TestCase):
     def allowed(self, session, tool, **args):
         return scope.guard_engine(tool_name=tool, args=args, session_id=session) is None
 
+    def test_early_checks_only_in_c_workflows(self):
+        for tool in ("chromatic_c_check", "chromatic_emulator_input_test"):
+            self.assertFalse(self.allowed("one", tool))
+            self.assertTrue(self.allowed("two", tool))
+            self.assertTrue(self.allowed("three", tool))
+
     def test_control_chat_retains_c_without_components_after_delegation_and_compaction(self):
         batch = batches.create("0" * 16, {"text": "A game"}, [{"model": "m", "provider": "p"}], "high", 100, trial=True)
         for run in batch["runs"]:

@@ -2,9 +2,9 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 744,
+ "file_count": 745,
  "symlink_count": 0,
- "total_bytes": 38952766,
+ "total_bytes": 38964982,
  "suffix_counts": {
   ".js": 429,
   ".h": 60,
@@ -15,7 +15,7 @@
   ".png": 18,
   "(none)": 15,
   ".mjs": 15,
-  ".py": 13,
+  ".py": 14,
   ".s": 11,
   ".txt": 10,
   ".ts": 5,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "0537f6c9319ab892aaee4929b01b885e13a8e802120c852d52f51918df8da0aa",
+ "aggregate_sha256": "c8d29a737e3ac184d4a423b48bd1f5553bacdc3126674202f8eca3e8bf836343",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1888076,
+   "size": 1890944,
    "mode": "0o644",
-   "sha256": "90b08ac273cf9c8126b178509804bfbe05b7474f04dc3f4322a799c7daf4f4e6"
+   "sha256": "de8ee3a131fcd3eb524fe35b0e4d35bbca2d2228cc098b7f9f7c2847becd3413"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -532,6 +532,13 @@
    "sha256": "487fa8a401953b4881f025e6d1168970d353824d142502dade2031f1d0f4310a"
   },
   {
+   "path": "scripts/emulator_worker/input_test.py",
+   "type": "file",
+   "size": 4211,
+   "mode": "0o644",
+   "sha256": "12debd1c2e7e792ed977241ddf379a2047d80bafab94a1b7d58c88c7e26ab238"
+  },
+  {
    "path": "scripts/emulator_worker/inspect_hw.py",
    "type": "file",
    "size": 8852,
@@ -576,9 +583,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 62900,
+   "size": 63016,
    "mode": "0o644",
-   "sha256": "3ca1db97ca0d38abbced785ccfd0a3bee92b6f4f0f368cf529a6c664e09e1af4"
+   "sha256": "6f1563c71ebd459b655ff541b6c818a7bff29fb6756c0eda52d878cec68ed380"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -912,9 +919,9 @@
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 10139,
+   "size": 11336,
    "mode": "0o644",
-   "sha256": "7492822362cdc1a33932b9bb4884d0a537156b87dc91f4272b6125372b365c98"
+   "sha256": "6247fb20729bc72b7387e23360632751001fa67213c679c1c57a76831a1e4181"
   },
   {
    "path": "src/build/c-cartridge.js",
@@ -926,9 +933,9 @@
   {
    "path": "src/build/c-commands.js",
    "type": "file",
-   "size": 5729,
+   "size": 5757,
    "mode": "0o644",
-   "sha256": "f20ff25f38081d5f6ad0c9a7c72cfd8f447f04c9530e363f99af6f8457ff9bf0"
+   "sha256": "91d8aafda549c0ddbd907cb1142fb07a4fe66ab661b9abcbedbbff15ce461208"
   },
   {
    "path": "src/build/c-dependencies.js",
@@ -954,9 +961,9 @@
   {
    "path": "src/build/c-memory.js",
    "type": "file",
-   "size": 7316,
+   "size": 8339,
    "mode": "0o644",
-   "sha256": "195a7e4f9302277b40a513d944ce5c2e7b159a0f8d8577929b62eb580ed992b4"
+   "sha256": "5351853014cc177ada7925a06eeae1aeaf0a93efe2697d2b5a1a21b2c001031d"
   },
   {
    "path": "src/build/c-placed.js",
@@ -1486,9 +1493,9 @@
   {
    "path": "src/emulator/emulator-protocol.js",
    "type": "file",
-   "size": 749,
+   "size": 776,
    "mode": "0o644",
-   "sha256": "d571bb18557006729053d6f871b18f7e29e4c82872c4b4045b8ae107efecfeba"
+   "sha256": "74e9618c9021de7fd2306542f217b253e6a1f84c5fe8bbd5a2ba4f8d8c9c9c6d"
   },
   {
    "path": "src/emulator/emulator-recording-access.js",
@@ -1528,9 +1535,9 @@
   {
    "path": "src/emulator/emulator.js",
    "type": "file",
-   "size": 22104,
+   "size": 22245,
    "mode": "0o644",
-   "sha256": "f0f76bc389671d113d88fc5ac38d27b06a9de6386efc4f40bc8f0ed14284d9ad"
+   "sha256": "0970ce547ea00961b08800e11c0dfd4b0868fc2038340930fb5be1dfc9969507"
   },
   {
    "path": "src/emulator/playtest-errors.js",
@@ -2081,9 +2088,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 10883,
+   "size": 11742,
    "mode": "0o644",
-   "sha256": "2624921e82de9030d24f4efd6e425b4803d564aec34b31fddef74ebff1237191"
+   "sha256": "f56458c3df11fa0a68ee1af5e19f651c1983116b2253e034706920bcd8af7442"
   },
   {
    "path": "src/tool-domains/chromatic.js",
@@ -2116,9 +2123,9 @@
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 9448,
+   "size": 9455,
    "mode": "0o644",
-   "sha256": "c64bc91b9538c6f6550cda9f755ba9df3b8dab0508d0faaa611804bd84b2026c"
+   "sha256": "63cf9d944ea1c02fbd38261fa6fd9f62c982264b754e47c496a235a4100601a3"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -2130,9 +2137,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 25260,
+   "size": 26999,
    "mode": "0o644",
-   "sha256": "c3bc8c69c9ba9a647b8e3ec62b08187c827877acc2e641122a43c6a661bb6d3d"
+   "sha256": "c7e9653395c2518aa464b455497f33eefbb4d9fafd4acd78dbee56ebf6e04d0f"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",

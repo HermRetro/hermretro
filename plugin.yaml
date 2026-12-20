@@ -101,6 +101,7 @@ provides_tools:
   - chromatic_web_preview
   - chromatic_device_capture
   - chromatic_web_preview_close
+  - chromatic_c_check
   - chromatic_rom_build
   - chromatic_rom_inspect
   - chromatic_toolchain_prepare
@@ -109,6 +110,7 @@ provides_tools:
   - chromatic_emulator_replay
   - chromatic_emulator_step
   - chromatic_emulator_observe
+  - chromatic_emulator_input_test
   - chromatic_emulator_inspect
   - chromatic_emulator_audio
   - chromatic_emulator_status

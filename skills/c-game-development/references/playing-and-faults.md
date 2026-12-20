@@ -64,3 +64,15 @@ After fixing a fault, rebuild and play the same inputs again on the new ROM.
 | It slows down or flickers | too much work a frame: whole-map writes while playing, loops over every tile, many sprites on one line |
 | Garbage after a while | an array written past its end (a sprite or effect list), a counter that wraps its type |
 | The save is lost or wrong | `saveKiB` is 0; `ENABLE_RAM` before reading; the save's version, size or check sum; what `save_load` answered, read by name |
+
+## `chromatic_emulator_input_test`
+
+- **Example:** `chromatic_emulator_input_test {"button":"a","variable":"jumping","expected":1,"offsets":32}`
+
+Step one neutral frame in a busy scene. Use your own fixed WRAM global. Each offset starts from the same snapshot after that many idle frames.
+The copy holds the button for one frame and checks up to six frames from the press. Set `hold` or `within`
+to change those lengths. Compare misses against a two-frame hold. The live game and recording stay put.
+
+An expected value already seen without input makes that offset inconclusive. Omit expected to detect any
+difference from neutral, e.g. for `x:i16`. Choose the effect you care about. A changed button flag alone
+cannot prove a jump happened. This diagnostic does not bind a recording.

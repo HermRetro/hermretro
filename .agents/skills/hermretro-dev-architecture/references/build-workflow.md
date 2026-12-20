@@ -210,3 +210,11 @@ verifications count under the same rules as delivery.
 With `replayChecks:true`, a completed replay replaces this pre-replay summary with `playtest`.
 Read `playtest.unbound`, `playtest.stale` and `playtest.unrecorded` even when no check ran.
 If replay cannot run, the build keeps its original `testPlan` when present and adds the refusal in `playtest`.
+
+## C compile checks and bank budgets
+
+Both C workflows expose `chromatic_c_check`. With `files` it compiles 1–64 distinct staged source paths.
+Without them it links the staged game, checks the cartridge and reports `budget.banks` in bytes for each mapped
+ROM bank. The result has `success`, `checked` (compile or link) and up to four diagnostics. It creates no build
+receipt, ROM, log or symbol update. Normal C builds include `budget.fixedRemaining` and, if present,
+`budget.tightestSwitchable`. Remaining counts bytes after the highest linked address, negative on overflow.

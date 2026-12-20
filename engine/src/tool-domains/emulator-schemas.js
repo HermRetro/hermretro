@@ -8,7 +8,7 @@ import {
   MAX_EMULATOR_FRAMES,
   MAX_EMULATOR_WATCH_STOPS,
 } from "../emulator/emulator-limits.js";
-const emulatorButton = z.enum(["a", "b", "up", "down", "left", "right", "start", "select"]);
+export const emulatorButton = z.enum(["a", "b", "up", "down", "left", "right", "start", "select"]);
 /** A step's frame count; the engine refuses 0 with a pointer to emulator_observe instead of a bare range error. */
 const frameCount = z.number().int().min(0).max(MAX_EMULATOR_FRAMES);
 export const emulatorColorCorrection = colorCorrectionOption.describe(

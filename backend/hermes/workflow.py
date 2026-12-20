@@ -51,7 +51,10 @@ def rules(engine, components=True):
     return KIND_RULES[engine]
 
 
-C_BUILD = "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {}. Omit sourcePath."
+C_BUILD = (
+    "Write src/ and gbdk.json directly. Optional chromatic_c_check early for files or bank space. "
+    "Build only with chromatic_rom_build {}. Omit sourcePath."
+)
 KIND_RULES = {
     "gbdk": C_GAME_RULES,
     "gbstudio": GAME_RULES,

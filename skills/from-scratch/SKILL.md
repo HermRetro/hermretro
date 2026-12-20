@@ -23,8 +23,10 @@ held buttons from new presses and reset transient state on retry. Check tile, pa
 as the game grows. Use hermretro:pixel-art for artwork. Run `chromatic_graphics_analyze` and
 `chromatic_graphics_to_c` and follow the result's load and display instructions.
 
+Optional `chromatic_c_check {"files":["src/player.c"]}` compiles isolated files. Omit files to link and budget banks without replacing the ROM.
 Build the project with `chromatic_rom_build {}`. Address the first diagnostic before rebuilding.
 Play `build/game.gbc` from power-on with `chromatic_emulator_run`, then use `chromatic_emulator_step` for inputs.
+From neutral, `chromatic_emulator_input_test {"button":"a","variable":"jumping","expected":1}` tests tap timing on a copy.
 Inspect a global in work RAM by name, for example
 `chromatic_emulator_inspect {"view":"memory","symbol":"score","length":2}`.
 Use [variable checks](../rom-debugging/references/c-checks.md) for gameplay and frames for visuals. Verify a full run including failure and restart.
