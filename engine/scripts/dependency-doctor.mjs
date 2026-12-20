@@ -829,7 +829,7 @@ export async function probeDependencies(report, { probes, signal } = {}) {
       required: ["gbdk"],
       command: context.components.gbdk.path,
       args: ["-v"],
-      cwd: path.dirname(path.dirname(context.components.gbdk.path)),
+      cwd: context.components.gbdk.path ? path.dirname(path.dirname(context.components.gbdk.path)) : undefined,
     },
     "emulator-import": {
       ids: ["python", "pyboy", "pillow"],

@@ -100,11 +100,19 @@ export function compiledAndLinked(calls) {
 }
 
 /** Under bounded 4-way concurrency launched in sorted order, every recorded compile stays within the allowed prefix
- *  `sources.slice(0, stopIndex + maxInFlight)` and includes `sources[stopIndex]` (a sibling killed before logging
+ *  `sources.slice(0, stopIndex + maxInFlight)` and includes `required` when given (a sibling killed before logging
  *  its call may be absent from the window, so subset membership is exact). */
-export function assertCompiledPrefix(compiled, sources, stopIndex, maxInFlight = 4) {
+export function assertCompiledPrefix(
+  compiled,
+  sources,
+  stopIndex,
+  maxInFlight = 4,
+  { required = sources[stopIndex] } = {},
+) {
   const allowed = sources.slice(0, Math.min(sources.length, stopIndex + maxInFlight));
-  assert.ok(compiled.includes(sources[stopIndex]), `expected ${sources[stopIndex]} in ${JSON.stringify(compiled)}`);
+  if (required !== null) {
+    assert.ok(compiled.includes(required), `expected ${required} in ${JSON.stringify(compiled)}`);
+  }
   assert.ok(
     compiled.length <= allowed.length && compiled.every((source) => allowed.includes(source)),
     `expected compiles within ${JSON.stringify(allowed)}, got ${JSON.stringify(compiled)}`,

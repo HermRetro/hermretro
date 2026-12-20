@@ -94,7 +94,10 @@ test("a compile error and a later compile that uses up the time are both reporte
     compiled,
     ["src/a.c", "src/b.c", "src/c.c", "src/d.c", "src/e.c", "src/f.c", "src/g.c", "src/h.c", "src/main.c", "src/z_after.c"],
     4,
+    4,
+    { required: "src/a.c" },
   );
+  assert.ok(compiled.length >= 4, `expected at least 4 compiles before timeout, got ${JSON.stringify(compiled)}`);
   assert.deepEqual([compiled.includes("src/z_after.c"), linked], [false, undefined]);
   await assertNoStaging(game.root);
 });

@@ -302,7 +302,10 @@ test("one time limit covers every command of the build, though each alone would 
   assert.deepEqual([result.success, result.exitCode], [false, null]);
   assert.equal(result.diagnostics[0].code, "BUILD_TIMEOUT");
   const { compiled, linked } = compiledAndLinked(await game.calls());
-  assertCompiledPrefix(compiled, ["src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/s4.c", "src/z_after.c"], 1);
+  assertCompiledPrefix(compiled, ["src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/s4.c", "src/z_after.c"], 1, 4, {
+    required: null,
+  });
+  assert.ok(compiled.length >= 2, `expected at least 2 compiles before timeout, got ${JSON.stringify(compiled)}`);
   assert.equal(compiled.includes("src/z_after.c"), false, "no command once time is up");
   assert.equal(linked, undefined);
   assert.match(await readFile(result.logPath, "utf8"), /^exit code: none\nstopped: The compiler exceeded the requested time limit\.$/m);

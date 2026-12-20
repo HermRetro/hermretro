@@ -46,8 +46,9 @@ class EmulatorPerfTests(unittest.TestCase):
         self.assertEqual(worker_module.unstamped_rom_digest(rom, symbols), expected)
 
     def test_recording_append_and_manifest_convergence_match_canonical_encoding(self) -> None:
-        root = Path(self.folder.name) / "rec"
-        worker = worker_module.EmulatorWorker(Path(self.folder.name))
+        base = Path(self.folder.name).resolve()
+        root = base / "rec"
+        worker = worker_module.EmulatorWorker(base)
         rec = worker_module.Recording(
             root,
             limits={"sampleEveryFrames": 4, "maxBytes": 1024 * 1024, "maxFrames": 1000, "maxWallTimeMs": 60_000},
