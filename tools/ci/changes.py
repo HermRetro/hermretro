@@ -15,6 +15,20 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+_TOOLS = str(Path(__file__).resolve().parents[1])
+if _TOOLS not in sys.path:
+    sys.path.insert(0, _TOOLS)
+
+from check.paths import (
+    CONTRACT_GENERATED,
+    DOC_PREFIXES,
+    INTEGRATION_TESTS,
+    PAGE_UI_PREFIXES,
+    ROOT_DOCS,
+    VERSION_LINE,
+)
 
 ENGINE = re.compile(
     r"^(backend/|engine/|player/|tests/integration/|tests/acceptance/|__init__\.py$|plugin\.yaml$|tools/check(\.py$|/)|tools/ci/"
@@ -36,8 +50,6 @@ COMPARISON = {
     ".github/workflows/integration.yml",
     ".github/workflows/ci.yml",
 }
-# The same line tools/releasing/versions.py changes (VERSION_LINE there).
-VERSION_LINE = re.compile(r"^version:[ \t]*[\"']?([^\"'\s#]+)[\"']?.*$")
 
 
 def git(*args: str) -> str:
@@ -83,24 +95,20 @@ def hermes_checks(old: str, new: str) -> str:
             return "full"
         if not name.isprintable():
             return "full"
-        if name in {"README.md", "AGENTS.md"} or (
-            name.startswith((".agents/skills/", ".github/")) and name.endswith(".md")
-        ):
+        if name in ROOT_DOCS or (name.startswith(DOC_PREFIXES) and name.endswith(".md")):
             continue
         if name.startswith("page/") and name.endswith("/README.md"):
             continue
-        if name.startswith("tests/integration/"):
+        if name.startswith(INTEGRATION_TESTS):
             return "full"
         if name.startswith("tests/") and name.endswith((".py", ".test.mjs")):
             continue
         if name == "desktop/plugin.js":
             bundle = True
             continue
-        if name in {"page/core/rpc-names.js", "page/core/tool-words.js"}:
+        if name in CONTRACT_GENERATED:
             return "full"
-        if name.startswith(
-            ("page/pages/", "page/app/", "page/core/", "page/areas/", "page/shared/", "page/backgrounds/")
-        ) and name.endswith((".js", ".jsx")):
+        if name.startswith(PAGE_UI_PREFIXES) and name.endswith((".js", ".jsx")):
             page = True
             continue
         return "full"

@@ -15,7 +15,8 @@ from tests.support import commit_all, git
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from check import cli, common, dependencies, impact, unit_shards
+from check import cli, common, dependencies, impact, paths as repo_paths, unit_shards
+from tools.review import tier
 
 
 class Impact(unittest.TestCase):
@@ -281,3 +282,7 @@ class Impact(unittest.TestCase):
             ):
                 self.assertEqual(cli.main(["affected"]), 1)
             self.assertIn("selected failure", output.getvalue())
+
+    def test_generated_registry_is_unified_across_impact_and_review_tier(self):
+        self.assertEqual(set(tier.GENERATED), set(impact.GENERATED) | set(repo_paths.CONTRACT_GENERATED))
+        self.assertEqual(set(repo_paths.GENERATED_FILES), set(tier.GENERATED))

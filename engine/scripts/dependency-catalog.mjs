@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { SetupIoError } from "./setup-io.mjs";
+import { SetupIoError } from "./setup-common.mjs";
 
 // Compatibility requirements, shared by doctor, setup planning and installation; installVersion pins new installs.
 export const DEPENDENCY_CATALOG = Object.freeze({
@@ -64,25 +64,31 @@ export const DEPENDENCY_CATALOG = Object.freeze({
 
 export const SUPPORTED_SETUP_PLATFORMS = Object.freeze(["darwin-arm64", "linux-arm64", "linux-x64"]);
 
-export const NODE_RELEASES = Object.freeze(
-  Object.fromEntries(
-    readFileSync(new URL("./node-releases.tsv", import.meta.url), "utf8")
-      .trim()
-      .split(/\r?\n/u)
-      .slice(1)
-      .map((line) => {
-        const [platform, version, archive, sha256, url] = line.split("\t");
-        if (
-          !SUPPORTED_SETUP_PLATFORMS.includes(platform) ||
-          version !== DEPENDENCY_CATALOG.node.installVersion ||
-          !/^[a-f0-9]{64}$/u.test(sha256) ||
-          !url.startsWith("https://nodejs.org/")
-        )
-          throw new Error("Invalid packaged Node release catalog");
-        return [platform, { version, archive, sha256, url }];
-      }),
-  ),
-);
+let cachedNodeReleases;
+export function getNodeReleases() {
+  if (cachedNodeReleases === undefined) {
+    cachedNodeReleases = Object.freeze(
+      Object.fromEntries(
+        readFileSync(new URL("./node-releases.tsv", import.meta.url), "utf8")
+          .trim()
+          .split(/\r?\n/u)
+          .slice(1)
+          .map((line) => {
+            const [platform, version, archive, sha256, url] = line.split("\t");
+            if (
+              !SUPPORTED_SETUP_PLATFORMS.includes(platform) ||
+              version !== DEPENDENCY_CATALOG.node.installVersion ||
+              !/^[a-f0-9]{64}$/u.test(sha256) ||
+              !url.startsWith("https://nodejs.org/")
+            )
+              throw new Error("Invalid packaged Node release catalog");
+            return [platform, { version, archive, sha256, url }];
+          }),
+      ),
+    );
+  }
+  return cachedNodeReleases;
+}
 
 const uv = (archive, sha256) => ({
   version: DEPENDENCY_CATALOG.uv.installVersion,
@@ -140,17 +146,9 @@ export const SOURCE_RELEASES = Object.freeze({
   },
 });
 
-const manifest = readFileSync(new URL("../third-party/gb-studio/4.3.2/manifest.json", import.meta.url));
-if (
-  createHash("sha256").update(manifest).digest("hex") !==
-  "46ae9c168126ad763fdd5c484bbf90ef8d406b25047a9abb765a274d7d09f628"
-)
-  throw new SetupIoError("CHECKSUM_MISMATCH", "The compiler manifest has changed.");
-const { files, downloads } = JSON.parse(manifest);
-export const COMPILER_FILES = Object.freeze(files);
-export const COMPILER_DOWNLOADS = Object.freeze(
+const COMPILER_MANIFEST_SHA256 = "46ae9c168126ad763fdd5c484bbf90ef8d406b25047a9abb765a274d7d09f628";
+const EXTRA_COMPILER_DOWNLOADS = Object.freeze(
   [
-    ...downloads,
     {
       url: "https://registry.npmjs.org/@jitl/quickjs-singlefile-cjs-release-sync/-/quickjs-singlefile-cjs-release-sync-0.31.0.tgz",
       archive: "quickjs-singlefile-cjs-release-sync-0.31.0.tgz",
@@ -173,13 +171,43 @@ export const COMPILER_DOWNLOADS = Object.freeze(
     },
   ].map(Object.freeze),
 );
-const archives = [
-  ...COMPILER_DOWNLOADS,
-  ...Object.values(NODE_RELEASES),
-  ...Object.values(UV_RELEASES),
-  ...Object.values(GBDK_RELEASES),
-  ...Object.values(SOURCE_RELEASES),
-];
+
+let cachedCompilerManifest;
+function loadCompilerManifest() {
+  if (cachedCompilerManifest === undefined) {
+    const manifest = readFileSync(new URL("../third-party/gb-studio/4.3.2/manifest.json", import.meta.url));
+    if (createHash("sha256").update(manifest).digest("hex") !== COMPILER_MANIFEST_SHA256)
+      throw new SetupIoError("CHECKSUM_MISMATCH", "The compiler manifest has changed.");
+    const { files, downloads } = JSON.parse(manifest);
+    cachedCompilerManifest = {
+      files: Object.freeze(files),
+      downloads: Object.freeze([...downloads.map(Object.freeze), ...EXTRA_COMPILER_DOWNLOADS]),
+    };
+  }
+  return cachedCompilerManifest;
+}
+
+export function getCompilerFiles() {
+  return loadCompilerManifest().files;
+}
+
+export function getCompilerDownloads() {
+  return loadCompilerManifest().downloads;
+}
+
+let cachedArchives;
+function knownArchives() {
+  if (cachedArchives === undefined) {
+    cachedArchives = [
+      ...getCompilerDownloads(),
+      ...Object.values(getNodeReleases()),
+      ...Object.values(UV_RELEASES),
+      ...Object.values(GBDK_RELEASES),
+      ...Object.values(SOURCE_RELEASES),
+    ];
+  }
+  return cachedArchives;
+}
 const githubAssets = new Set(["objects.githubusercontent.com", "release-assets.githubusercontent.com"]);
 
 function requireHttps(url) {
@@ -195,7 +223,7 @@ export function downloadSource({ archive, url }) {
     ? source.hostname === "files.pythonhosted.org" &&
       source.pathname.startsWith("/packages/") &&
       source.pathname.endsWith("/" + archive)
-    : archives.some((entry) => entry.archive === archive && entry.url === url);
+    : knownArchives().some((entry) => entry.archive === archive && entry.url === url);
   if (!allowed)
     throw new SetupIoError("UNTRUSTED_DOWNLOAD", "Setup refused an unknown archive source.", { origin: source.origin });
   return source;
@@ -211,5 +239,5 @@ export function downloadRedirect(source, current, location) {
 
 export function bundledCompiler(target, buildFromSource) {
   if (buildFromSource || !SUPPORTED_SETUP_PLATFORMS.includes(target)) return undefined;
-  return { version: DEPENDENCY_CATALOG.cli.installVersion, downloads: COMPILER_DOWNLOADS };
+  return { version: DEPENDENCY_CATALOG.cli.installVersion, downloads: getCompilerDownloads() };
 }

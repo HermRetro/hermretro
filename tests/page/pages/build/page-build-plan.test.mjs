@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { frogJumpMessages, frogPost, lamplight, resumeConversation } from '../../frog-post-fixture.mjs'
+import { frogJumpMessages, frogPost, lamplight, resumeConversation, toolCall } from '../../frog-post-fixture.mjs'
 import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([
@@ -19,6 +19,21 @@ await runScenarios([
       const game = fields => answered({ games: [frogPost({ session: { storedId: 'st-frog' }, ...fields })], device: { hardwareEnabled: false, skipped: true } })
       const calls = []
       const sent = []
+      const recordings = []
+      dom.window.AudioContext = class {
+        currentTime = 0
+        resume() {}
+        close() { this.closed = true }
+        createGain() { return {gain:{},connect() {}} }
+        createBuffer(channels, length, rate) {
+          const samples = Array.from({length:channels},()=>new Float32Array(length))
+          return {rate, samples, duration:length/rate, getChannelData: i=>samples[i]}
+        }
+        createBufferSource() {
+          const context = this
+          return {connect: node=>node, start() {recordings.push({context, source:this})}}
+        }
+      }
 
       const options = ['Dusk', 'Noon', 'Night'].map(name => ({ name, image: PIXEL }))
       const brief = { title: 'Frog Post', summary: 'Deliver letters.', plays: ['Hop'], details: [], controls: [] }
@@ -28,6 +43,7 @@ await runScenarios([
       scenario.byMethod['prompt.submit'] = params => { sent.push(params.text); return { ok: true } }
       scenario.byMethod['plugin.hermretro.build'] = params => {
         calls.push(params)
+        if (params.action === 'sound') return {ok:true,pcm:dom.window.btoa(params.mode === 'solo' ? '\x00\xff' : '\xff\x00')}
         if (params.action === 'preferences') plan = { ...plan, delegated: params.skip, review: plan.review + 1 }
         return params.action === 'plan' ? { ok: true, plan } : { ok: true }
       }
@@ -41,7 +57,7 @@ await runScenarios([
       }
       const reply = async next => {
         plan = session({ review: plan.review + 1, ...next })
-        const playable = plan.delivered ? { rom: { sha256: 'frog1' }, web: { sha256: 'frog1', builtAt: 2100 } } : {}
+        const playable = plan.delivered || plan.shown === 'level' ? { rom: { sha256: 'frog1' }, web: { sha256: 'frog1', builtAt: 2100 } } : {}
         scenario.games = game({ stages: plan, ...playable })
         await act(async () => emit({ type: 'message.complete', session_id: 'rt-frog', payload: { text: 'Done.' } }))
         await settle(50)
@@ -90,13 +106,14 @@ await runScenarios([
         if (params.guided.current !== live) return { ok: false, code: 'CONFLICT', error: 'The image changed.' }
         return { ok: true, path: pond.path }
       }
-      await reply({ shown: 'art', approved: ['brief'], delegated: ['style'], cards: { brief, art: { sounds: {
+      await reply({ shown: 'art', soundCapture: true, approved: ['brief'], delegated: ['style'], cards: { brief, art: { sounds: {
         music: [{ name: 'Dawn', notes: 'C4:1', ticksPerRow: 8 }]
       } } } })
       await click('Decisions', view.node)
       await press('Revisit')
       await press('Cancel')
-      await press('Back')
+      await press('Back to chat')
+      await press('All pieces (1)')
       await choose('.cs-b-pm-rail button:nth-child(3)')
       find('.cs-b-pm-art-scroll').scrollTop = 90
       await choose('.cs-b-pm-tile')
@@ -135,7 +152,8 @@ await runScenarios([
         assert.deepEqual(restores[0].guided, { game: 'fff666fff666', stored: 'st-frog', review: plan.review, current: '2', digest: 'shown' })
         assert.ok(!viewer())
       })
-      await press('Music')
+      await press('Use this art')
+      check('the current gateway can replace a saved melody with a recording', () => assert.match(card().textContent, /Record previews/))
       await press('No music')
       await press('Finish for me')
       check('finishing asks inline before delegating', () => {
@@ -148,6 +166,117 @@ await runScenarios([
         assert.deepEqual(approval().audio, { music: 'off' })
         assert.equal(approval().skip, undefined)
       })
+      const melodies = ['Dawn', 'Dusk'].map(name => ({name, notes:'C4:1', ticksPerRow:8}))
+      await reply({ shown:'art', approved:['brief','style'], cards:{brief,art:{sounds:{music:melodies,effects:melodies}}} })
+      await press('Use this art')
+      check('saved alternatives have no implicit choice or multi-select', () => {
+        assert.equal(card().querySelector('.go').disabled, true)
+        assert.doesNotMatch(card().textContent, /Keep all|Decide for me|Record previews/)
+      })
+      await press('Dawn')
+      await press('Dusk')
+      await press('Next')
+      await press('Dawn')
+      await press('Approve')
+      check('saved alternatives send one scalar per group to the previous gateway', () => {
+        assert.deepEqual(approval().audio, { music:1, effects:0 })
+        assert.match(sent.at(-1), /1 track · 1 effect/)
+      })
+      const sounds = { music: ['Dawn', 'Dusk'], effects: ['Hop','Pickup','Chime','Dive','Clear'] }
+      const clip = digest=>({digest,samples:2,peaks:[25,100]})
+      const cues = Object.fromEntries(Object.entries(sounds).map(([kind, names]) => [kind,names.map(name=>({
+        name,scene:'Pond', solo:clip(name), ...(kind==='effects' ? {inGame:clip(name+' mixed')} : {})
+      }))]))
+      await reply({shown:'art', approved:['brief','style'], picked:{style:1},cards:{brief,style:{options},art:{sounds:cues}}})
+      await click('Game design',view.node)
+      await settle()
+      check('design follows the selected style and keeps the composer',()=>{
+        assert.equal(find('.cs-gd-identity img').alt,'Noon')
+        assert.ok(find('.cs-b-comp textarea'))
+      })
+      await choose('[aria-label="Close game design"]')
+      await press('Use this art')
+      check('music has no effect mix control',()=>assert.doesNotMatch(card().textContent,/In game/))
+      await press('Keep all music')
+      check('every effect is reviewable in chat',()=>assert.equal(card().querySelectorAll('.cs-gd-cue').length,5))
+      await choose('[aria-label="Play Hop"]')
+      check('Solo plays the recorded left and right channels in order',()=>{
+        assert.equal(recordings.length,1)
+        const {buffer} = recordings[0].source
+        assert.equal(buffer.rate,48000)
+        assert.deepEqual(buffer.samples.map(s=>Array.from(s)),[[0,0],[1,1]])
+        assert.equal(find('.cs-gd-wave i').style.height,'25%')
+        assert.deepEqual(calls.filter(p=>p.action==='sound').map(p=>p.offset),[0,2])
+      })
+      await press('Loop')
+      await press('In game')
+      check('switching mix stops Solo and restarts the same effect with loop intact',()=>{
+        assert.ok(recordings[0].context.closed)
+        assert.equal(recordings[1].source.loop,true)
+        assert.deepEqual(recordings[1].source.buffer.samples.map(s=>Array.from(s)),[[1,1],[0,0]])
+        assert.deepEqual(calls.findLast(p=>p.action==='sound'),{action:'sound',game:'fff666fff666', stored:'st-frog',review:plan.review,kind:'effects',index:0,mode:'inGame',offset:2})
+      })
+      await press('Solo')
+      check('switching back reuses the saved recording',()=>{
+        assert.equal(recordings.length,3)
+        assert.equal(calls.filter(p=>p.action==='sound').length,4)
+      })
+      await choose('[aria-label="Mute Dive"]')
+      await press('Music (2)')
+      check('leaving effects releases playback',()=>assert.ok(recordings[2].context.closed))
+      await press('Sound effects (5)')
+      await press('Keep selected')
+      check('muting one effect leaves the other cues and both tracks intact',()=>assert.deepEqual(approval().audio,{music:[0,1], effects:[0,1,2,4]}))
+      await reply({shown:'level',approved:['brief','art'],cards:{brief,art:{sounds:cues},level:{name:'Home Pond',playtest:['Made it?','Saw the heron?'],tuning:[{name:'Speed',value:'8'}]}}})
+      await view.rerender()
+      check('the first level invites a test without tuning or delivery actions',()=>{
+        assert.match(find('.cs-gd-invite').textContent,/Home Pond2 questions/)
+        assert.doesNotMatch(find('.cs-gd-invite').textContent,/Speed|is ready/)
+        assert.ok(!find('.cs-b-pm-ready'))
+      })
+      scenario.player = answered({
+        url: 'http://127.0.0.1:4567/tok/fff666fff666/index.html',
+        romSha256: 'frog1', title: 'Frog Post', skins: []
+      })
+      await choose('.cs-gd-invite .go')
+      const player = () => find('.cs-ip')
+      globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+      const frame = player().querySelector('iframe').contentWindow
+      const post = data => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame, data }))
+      frame.postMessage = cmd => {
+        if (cmd.type === 'snap') post({ cs:'snap', id:cmd.id, url:PIXEL })
+      }
+      await act(async () => post({cs:'state'}))
+      check('the actual player receives the level questions without a report', () => {
+        assert.equal(find('.cs-pt-question').textContent, 'Made it?')
+        assert.ok(!find('.cs-ip-aside'))
+      })
+      await choose('.cs-ip [aria-label="Pin feedback"]')
+      await choose('.cs-ip [aria-label="Place pin"]')
+      await click('Use frame',player())
+      await settle()
+      await typeInto(find('.cs-pt-entry textarea'),'The heron dives too soon.')
+      check('a single pin can go directly to chat with the captured frame',()=>{
+        assert.ok(find('.cs-pt-frozen .cs-pt-pin'))
+        assert.ok(find('.cs-pt-pinned .cs-pt-pin'))
+        assert.equal(find('.cs-pt-row .go').textContent, 'Send feedback')
+      })
+      scenario.byMethod['plugin.hermretro.capture_image'] = () => ({path:'/captures/heron.png'})
+      await click('Send feedback',player())
+      await settle()
+      check('pin is handed to the same chat without losing the location',()=>{
+        assert.match(sent.at(-1), /heron.png.*Playtest feedback.*x=80, y=72.*The heron dives too soon/s)
+        assert.ok(find('.cs-gd-feedback .cs-pt-pin'))
+      })
+      await reply({shown:'level',approved:['brief','art'],cards:{brief,art:{sounds:cues},level:{name:'Home Pond',playtest:['More warning now?']}}})
+      await view.rerender()
+      check('a follow-up test is available before approving the next build',()=>{
+        assert.match(find('.cs-gd-invite').textContent,/1 follow-up.*Approve level.*Play Test/)
+        assert.ok(!player())
+      })
+      await click('Approve level',view.node)
+      await settle()
+      check('level approval continues in the conversation',()=>assert.equal(sent.at(-1),'Approved: first level (Home Pond).'))
       await reply({ shown: 'presentation', approved: ['brief'], cards: { brief, presentation: { title: options, cover: options } } })
       await choose('.cs-b-pm-shot:nth-child(2)')
       await press('Choose cover')
@@ -167,6 +296,48 @@ await runScenarios([
         assert.equal(find('.cs-b-pc-go').textContent, 'Play')
         assert.match(find('.cs-b-col').textContent, /Show in Games/)
         assert.ok(!find('.cs-ip'))
+      })
+      await view.close()
+    }
+  },
+  {
+    name: 'page-guided-history',
+    body: async ({ answered, buildScenario, check, mount, page, scenario, settle }) => {
+      const plan = {
+        all:['brief','style','art','level','levels','presentation'], guided:true, delegated:[], audio:{},
+        approved:['brief','style','art'], shown:'level', review:5, questions:[], building:false, sheet:[], tasks:[],
+        cards:{brief:{title:'New title'},style:{options:[{name:'Dusk',image:'data:image/png;base64,iVBORw0KGgo='}]},
+          level:{name:'Home Pond',playtest:[]}}, picked:{style:0}
+      }
+      const frog = frogPost({session:{storedId:'st-frog'}, stages:plan})
+      buildScenario({selected:frog.id})
+      scenario.games = answered({games:[frog],device:{hardwareEnabled:false,skipped:true}})
+      scenario.byMethod['plugin.hermretro.build'] = p => p.action === 'plan' ? {ok:true,plan} : {ok:true}
+      const unfinished = { request:'Review level', notVerified:['No checks ran.'], notCurrent:'Files changed.' }
+      scenario.byMethod['session.resume'] = resumeConversation(() => [
+        {role:'user',content:'Approved: brief.',timestamp:1000},
+        {role:'assistant',content:'Pick a style.',timestamp:1010},
+        {role:'user',content:'Approved: style (Dusk).',timestamp:1020},
+        {role:'assistant',content:'',timestamp:1030,tool_calls:[
+          toolCall('b','chromatic_rom_build'), toolCall('p','chromatic_present_game',{unfinished:unfinished.request})]},
+        {role:'tool',tool_call_id:'b',content:'{"ok":true}',timestamp:1040},
+        {role:'tool',tool_call_id:'p',content:JSON.stringify({ok:true,studio:{gameId:frog.id},unfinished}),timestamp:1050},
+        {role:'assistant',content:'Try it.',timestamp:1060}
+      ])
+      const view = await mount(page)
+      await settle(80)
+      check('historical decisions use only the recorded approval', () => {
+        const receipts = view.node.querySelectorAll('.cs-gd-receipt summary')
+        assert.equal(receipts.length, 2)
+        assert.doesNotMatch(receipts[0].textContent,/New title/)
+        assert.match(receipts[1].textContent,/Dusk/)
+        assert.ok(!receipts[1].querySelector('img'))
+      })
+      check('Guided keeps stale and unverified warnings visible with work folded', () => {
+        assert.ok(view.node.querySelector('.cs-gd-invite'))
+        assert.ok(!view.node.querySelector('.cs-b-bc[data-build]'))
+        const lines = [...view.node.querySelectorAll('.cs-b-bc-unfinished-why p')]
+        assert.deepEqual(lines.map(p => p.textContent), ['Review level','Files changed.','No checks ran.'])
       })
       await view.close()
     }

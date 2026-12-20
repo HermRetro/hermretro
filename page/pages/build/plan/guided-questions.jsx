@@ -1,5 +1,5 @@
 import { Codicon, useEffect, useRef, useState } from '#sdk'
-import { Card, Primary } from './guided-review.jsx'
+import { Card, Primary } from './review-card.jsx'
 import { answersMessage } from './question-form.js'
 
 export function GuidedQuestions({ plan, send }) {

@@ -160,15 +160,25 @@ gains a step) and approves with its `approve` action, then sends `Approved: <sta
 
 | Part | File | Where it goes |
 |---|---|---|
-| The step track, Show work and the plan panel | `plan/plan-view.js` (`PlanTrack`, `PlanSheet`) | header and beside the chat (`.cs-b-plan`) |
+| The step track, Show work and Game design | `plan/plan-view.js`, `plan/game-design.jsx` | header and beside the chat (`.cs-b-plan`) |
 | Questions with choices, custom answers and delegation | `plan/guided-questions.jsx` | end of transcript, above the composer |
 | Inline cards, review preferences, decisions and Finish for me | `plan/guided-review.jsx`, `plan/plan-cards.js` and `plan/sound.jsx` | end of transcript (`PlanView.tail`) |
 | The Art card: its rail, a sprite's row of animations, a tile | `plan/art-card.js` | inside the stage's card |
 | Progress, recovery and delivery | `plan/guided-build.jsx` | the end of the transcript |
 
 `PlanView` (`plan/plan-view.js`) is the context the transcript and the player read. `PlanQuiet` hides each finished turn's
-Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and `aside` (the first level's tuning) puts
-that card beside the game in the popup. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
+Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and only older sessions use `aside` for tuning.
+A Guided test build has a compact invitation in the chat. Its player opens in a dialog and uses the level's
+yes/no questions before a report exists. Feedback, including captured pins, returns to the same conversation.
+Only a delivered game gets the cartridge and game actions. The sound studio keeps a selection per cue in the art review.
+`plan/sound-preview.js` plays the captured stereo samples, with Solo and In game takes for effects.
+Changing the mix restarts a playing cue. Switching tabs or leaving the review closes its audio context.
+The chat summaries, visual design sheet and player invitation use `plan/studio.css.js`. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
+
+`chat/tool-markup.js` hides provider tool markup in assistant text and thoughts, including restored turns.
+For a missing Guided question or review, `plan/guided-recovery.jsx` waits for an idle chat and a fresh
+session lookup before requesting the card once. Restored failures and failed retries offer Try again.
+The original conversation stays in Hermes.
 
 Sessions predating grouped presentation keep their original review sequence and composer controls.
 New Guided reviews use `plan/guided.css.js` and keep the chat composer available. The Art card opens

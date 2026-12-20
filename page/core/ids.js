@@ -1,5 +1,8 @@
 export const ID = 'hermretro'
-export const ROUTE = '/hermretro'
+// Before plugins register, Desktop treats a bare single segment as a chat ID.
+// A trailing slash keeps the studio out of session restore on a direct reload.
+export const LEGACY_ROUTE = '/hermretro'
+export const ROUTE = `${LEGACY_ROUTE}/`
 
 // The Emulator page plays the demo whenever the library has nothing playable, so the real player is always on screen.
 export const DEMO_ID = 'demo'

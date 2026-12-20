@@ -325,7 +325,7 @@ test("opening is refused for a project not selected, invalid artwork, and a trac
   await s.check("opening");
 });
 
-test("the page serves its scripts as the service read them when it was made, and fails to open without one", async (t) => {
+test("the page serves its scripts as the service read them on first use, and fails to open without one", async (t) => {
   const scripts = await realpath(await mkdtemp(path.join(tmpdir(), "native-capture-scripts-")));
   t.after(() => rm(scripts, { recursive: true, force: true }));
   const source = fileURLToPath(new URL("../../../engine/src/", import.meta.url));
@@ -346,4 +346,16 @@ test("the page serves its scripts as the service read them when it was made, and
     (await settled(missing.service.open(missing.projectRoot, 1))).rejected,
     /^Annotation input must be a canonical regular file: device-capture.native-page\.js$/,
   );
+});
+
+test("capture scripts are deferred until first accessed or open()", async (t) => {
+  const scripts = await realpath(await mkdtemp(path.join(tmpdir(), "native-capture-lazy-")));
+  t.after(() => rm(scripts, { recursive: true, force: true }));
+  // Construct while empty: constructor must not eagerly read scripts from disk.
+  const { service, projectRoot } = await captureService(t, { assetsRoot: scripts });
+  const source = fileURLToPath(new URL("../../../engine/src/", import.meta.url));
+  for (const name of ASSETS) await cp(path.join(source, name), path.join(scripts, name), { recursive: true });
+  await service.open(projectRoot, 1);
+  const served = await call(service, "device-capture/native-client.js", { raw: true });
+  assert.equal(served.status, 200);
 });

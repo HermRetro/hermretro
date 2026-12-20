@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { detectDependencies } from "../../../engine/scripts/dependency-doctor.mjs";
+import { detectDependencies, probeDependencies } from "../../../engine/scripts/dependency-doctor.mjs";
 
 /** A setup folder whose toolchain's GBDK holds its version header and these programs in bin/. */
 async function setupWithGbdk(t, programs) {
@@ -30,5 +30,19 @@ test("the GBDK check a C build's doctor runs finds png2asset missing, as it find
     const missing = await gbdk(await setupWithGbdk(t, programs));
     assert.notEqual(missing.status, "ready", programs.join());
     assert.ok(missing.nextSteps.length > 0, JSON.stringify(missing));
+  }
+});
+
+test("probing a scoped report succeeds without throwing when GBDK was not detected", async (t) => {
+  const setupRoot = await realpath(await mkdtemp(path.join(tmpdir(), "hermretro-doctor-scoped-")));
+  t.after(() => rm(setupRoot, { recursive: true, force: true }));
+  for (const [onlyComponents, probe] of [
+    [["node", "cli"], "cli-version"],
+    [["python", "pyboy", "pillow"], "emulator-import"],
+  ]) {
+    const report = await detectDependencies({ setupRoot, onlyComponents });
+    const probed = await probeDependencies(report, { probes: [probe] });
+    assert.equal(probed.probeResults.length, 1);
+    assert.equal(probed.probeResults[0].name, probe);
   }
 });

@@ -49,7 +49,11 @@ export const INLINE_PLAYER_CSS = `
 .cs-ip-screen { flex: none; max-width: 100%; position: relative; }
 .cs-ip-screen[data-view=screen] { border-radius: 4px; box-shadow: 0 0 0 1px color-mix(in srgb, white 8%, transparent), 0 20px 50px color-mix(in srgb, black 55%, transparent); overflow: hidden; }
 .cs-ip-screen:fullscreen { align-items: center; background: black; border-radius: 0; display: flex; height: 100%; justify-content: center; width: 100%; }
-.cs-ip-fit { flex: none; max-width: 100%; }
+.cs-pt-frozen {position:absolute; inset:0; z-index:1; background:var(--ui-bg-editor);}
+.cs-pt-frozen img {width:100%; height:100%; image-rendering:pixelated;}
+.cs-pt-pinned {align-self:center; margin:12px auto;}
+.cs-pt-pinned .cs-pt-thumb {display:block;width:200px;}
+.cs-ip-fit { position:relative; flex: none; max-width: 100%; }
 .cs-ip-fit > .cs-rp-stage { height: 100%; width: 100%; }
 .cs-ip-panel { background: var(--ui-bg-secondary); border-left: 1px solid var(--ui-stroke-tertiary); display: flex; flex: none; flex-direction: column; gap: 4px; font-size: 12.5px; overflow-y: auto; padding: 12px 14px; width: var(--cs-ip-rail); }
 .cs-ip-panel.tabs { border-left: 0; border-top: 1px solid var(--ui-stroke-tertiary); box-sizing: border-box; min-width: 0; padding-top: 0; width: 100%; }

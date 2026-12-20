@@ -9,6 +9,7 @@ import { discoverProject } from "../../../engine/src/project/project.js";
 import {
   DESCRIPTOR,
   abortWhenCompiling,
+  assertCompiledPrefix,
   assertNoStaging,
   builtFiles,
   cGame,
@@ -111,7 +112,7 @@ test("the header title is the name in upper-case letters, digits and spaces, at 
   }
 });
 
-test("every .c and .s under src/ is compiled in the order of its path, then linked once in that order", async (t) => {
+test("every .c and .s under src/ is compiled, then linked once in the order of its path", async (t) => {
   const game = await cGame(t, {
     "src/main.c": undefined,
     "src/b.c": "int b;\n",
@@ -126,7 +127,7 @@ test("every .c and .s under src/ is compiled in the order of its path, then link
   assert.equal(result.success, true, result.stderr);
   const { compiled, linked } = compiledAndLinked(await game.calls());
   const sources = ["src/a.s", "src/a/deep/er.s", "src/a/z.c", "src/b.c"];
-  assert.deepEqual(compiled, sources);
+  assert.deepEqual([...compiled].sort(), sources);
   assert.deepEqual(
     linked.args.slice(linked.args.indexOf("build/game.gbc") + 1),
     sources.map((source) => `build/obj/${source}.o`),
@@ -198,7 +199,7 @@ test("a compile failure reports every failing file where it fails, links nothing
   assert.equal(result.rom, null);
   assert.equal(result.exitCode, 1);
   const { compiled, linked } = compiledAndLinked(await game.calls());
-  assert.deepEqual(compiled, ["src/levels/one.c", "src/main.c", "src/ok.c"], "every source is compiled");
+  assert.deepEqual([...compiled].sort(), ["src/levels/one.c", "src/main.c", "src/ok.c"], "every source is compiled");
   assert.equal(linked, undefined, "nothing is linked");
   const located = result.diagnostics.map(({ code, resourcePath, line }) => ({ code, resourcePath, line }));
   assert.deepEqual(located, [
@@ -257,7 +258,8 @@ test("a cancelled build stops the compiler, reports it and replaces nothing", as
   assert.equal((await game.build()).result.success, true);
   const before = await builtFiles(game.root);
   await writeFile(path.join(game.root, "src/main.c"), "SLEEP 30000\n");
-  await writeFile(path.join(game.root, "src/second.c"), "int second;\n");
+  for (const name of ["s1", "s2", "s3"]) await writeFile(path.join(game.root, `src/${name}.c`), "SLEEP 30000\n");
+  await writeFile(path.join(game.root, "src/z_after.c"), "int z;\n");
   await writeFile(path.join(game.toolchainRoot, "calls.jsonl"), "");
   const { result } = await game.build({ signal: abortWhenCompiling(t, game, "src/main.c") });
   assert.deepEqual([result.success, result.cancelled, result.exitCode], [false, true, null]);
@@ -272,7 +274,9 @@ test("a cancelled build stops the compiler, reports it and replaces nothing", as
   const { pid } = calls.find((call) => call.args.at(-1) === "src/main.c");
   assert.throws(() => process.kill(pid, 0), { code: "ESRCH" }, "the stopped compiler has exited");
   const { compiled, linked } = compiledAndLinked(calls);
-  assert.deepEqual([compiled.includes("src/second.c"), linked], [false, undefined], "nothing runs after the cancel");
+  assertCompiledPrefix(compiled, ["src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/z_after.c"], 0);
+  assert.equal(compiled.includes("src/z_after.c"), false, "nothing runs after the cancel");
+  assert.equal(linked, undefined, "nothing is linked");
   assert.deepEqual(await builtFiles(game.root), before);
   await assertNoStaging(game.root);
 });
@@ -286,13 +290,24 @@ test("a build cancelled before it starts runs no compiler", async (t) => {
 });
 
 test("one time limit covers every command of the build, though each alone would fit in it", async (t) => {
-  const game = await cGame(t, { "src/second.c": "int second;\n", "src/third.c": "int third;\n" });
+  const game = await cGame(t, {
+    "src/s1.c": "SLEEP 60000\n",
+    "src/s2.c": "SLEEP 60000\n",
+    "src/s3.c": "SLEEP 60000\n",
+    "src/s4.c": "SLEEP 60000\n",
+    "src/z_after.c": "int z;\n",
+  });
   commandsTake(t, game, 40_000);
   const { result } = await game.build({ timeoutMs: 60_000 });
   assert.deepEqual([result.success, result.exitCode], [false, null]);
   assert.equal(result.diagnostics[0].code, "BUILD_TIMEOUT");
   const { compiled, linked } = compiledAndLinked(await game.calls());
-  assert.deepEqual([compiled, linked], [["src/main.c", "src/second.c"], undefined], "no command once time is up");
+  assertCompiledPrefix(compiled, ["src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/s4.c", "src/z_after.c"], 1, 4, {
+    required: null,
+  });
+  assert.ok(compiled.length >= 2, `expected at least 2 compiles before timeout, got ${JSON.stringify(compiled)}`);
+  assert.equal(compiled.includes("src/z_after.c"), false, "no command once time is up");
+  assert.equal(linked, undefined);
   assert.match(await readFile(result.logPath, "utf8"), /^exit code: none\nstopped: The compiler exceeded the requested time limit\.$/m);
   await assert.rejects(readFile(path.join(game.root, "build/game.gbc")), { code: "ENOENT" });
   await assertNoStaging(game.root);
@@ -354,4 +369,24 @@ test("rom_build's GB Studio arguments are refused for a C game, and naming its o
   await assert.rejects(game.build({ projectPath: "other.gbsproj" }), { code: "INVALID_INPUT" });
   assert.deepEqual(await game.calls(), []);
   assert.equal((await game.build({ projectPath: "gbdk.json" })).result.success, true);
+});
+
+test("independent C sources compile concurrently and link in deterministic sorted order", async (t) => {
+  const parallel = (await import("node:os")).availableParallelism() >= 2;
+  const body = parallel ? "WAIT_CONCURRENT 2\n" : "int ok;\n";
+  const game = await cGame(t, {
+    "src/a.c": body,
+    "src/b.c": body,
+    "src/c.c": "int c;\n",
+    "src/main.c": "int m;\n",
+  });
+  const { result } = await game.build();
+  assert.equal(result.success, true, result.stderr);
+  const { compiled, linked } = compiledAndLinked(await game.calls());
+  const expected = ["src/a.c", "src/b.c", "src/c.c", "src/main.c"];
+  assert.deepEqual([...compiled].sort(), expected);
+  assert.deepEqual(
+    linked.args.slice(linked.args.indexOf("build/game.gbc") + 1),
+    expected.map((source) => `build/obj/${source}.o`),
+  );
 });

@@ -16,7 +16,8 @@ then its tool calls (Hermes runs them and asks again), until a step without call
 given at start (the sandbox passes GAMES, the games folder). A step with `"hold": true` sends its words
 and waits until `POST /control/release`, so a turn can be photographed while it works. A step with a `"status"`
 answers with that HTTP status and its words as the error, so the turn fails (402 at once; Hermes tries a 500 again
-for minutes). A message no script matches gets one plain reply.
+for minutes). A message no script matches gets one plain reply. Tool failures end the turn with a diagnostic.
+Only a ROM build marked "expectBuildFailure" may return a failed compiler result and continue to cleanup.
 """
 
 from __future__ import annotations
@@ -57,6 +58,26 @@ def text_of(message: dict) -> str:
     return content if isinstance(content, str) else ""
 
 
+def tool_result(message: dict) -> dict:
+    text = text_of(message).strip()
+    try:
+        result = json.loads(text)
+    except ValueError:
+        return {"error": text} if text.lower().startswith("error:") else {}
+    return result if isinstance(result, dict) else {}
+
+
+def tool_problem(result: dict, expected_build_failure: bool) -> str | None:
+    if result.get("error") or result.get("isError") or result.get("ok") is False or result.get("success") is False:
+        return str(result.get("error") or result.get("code") or "tool reported failure")[:300]
+    details = result.get("structuredContent")
+    if isinstance(details, dict) and details.get("success") is False:
+        if expected_build_failure and details.get("builder"):
+            return None
+        return str(result.get("result") or "operation failed")[:300]
+    return "expected the compiler to reject this build" if expected_build_failure else None
+
+
 def next_step(messages: list[dict], scripts: list[dict]) -> tuple[dict, str]:
     """The step this completion plays, and the script it comes from: the latest user message picks the
     script, and the number of assistant replies since then is the step."""
@@ -64,12 +85,37 @@ def next_step(messages: list[dict], scripts: list[dict]) -> tuple[dict, str]:
     if last_user < 0:
         return {"say": UNMATCHED}, ""
     said = text_of(messages[last_user]).lower()
-    replies = sum(1 for message in messages[last_user + 1 :] if message.get("role") == "assistant")
+    replies = [index for index in range(last_user + 1, len(messages)) if messages[index].get("role") == "assistant"]
+    count = len(replies)
     for script in scripts:
         if script["match"].lower() in said:
             steps = script["steps"]
-            return (steps[replies] if replies < len(steps) else {}), script["file"]
-    return ({"say": UNMATCHED} if replies == 0 else {}), ""
+            step = steps[count] if count < len(steps) else {}
+            if 0 < count <= len(steps):
+                results = [tool_result(m) for m in messages[replies[-1] + 1 :] if m.get("role") == "tool"]
+                step = after_tools(script, count, results, step)
+            return step, script["file"]
+    return ({"say": UNMATCHED} if not replies else {}), ""
+
+
+def after_tools(script: dict, count: int, results: list[dict], step: dict) -> dict:
+    """Check the last step before advancing. A benchmark allocates its own project folder for each run."""
+    previous = script["steps"][count - 1]
+    names = [call["tool"] for call in previous.get("call", [])]
+    expected = names == ["chromatic_rom_build"] and previous.get("expectBuildFailure") is True
+    where = f"{script['file']} step {count} ({', '.join(names)})"
+    if len(results) < len(names):
+        return {"say": f"Sandbox tool failure in {where}: missing tool result"}
+    for result in results:
+        if problem := tool_problem(result, expected):
+            return {"say": f"Sandbox tool failure in {where}: {problem}"}
+    if names == ["chromatic_project_create"]:
+        details = results[0].get("structuredContent")
+        root = details.get("projectRoot") if isinstance(details, dict) else None
+        if not isinstance(root, str) or not Path(root).is_absolute():
+            return {"say": f"Sandbox tool failure in {where}: missing project folder"}
+        return fill(step, {"PROJECT": root})
+    return step
 
 
 def tool_calls(step: dict, offered: set[str]) -> list[dict]:

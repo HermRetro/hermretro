@@ -93,12 +93,20 @@ ON_ITS_OWN = (
 )
 
 
-def stage_guidance(stage: str) -> str:
+def stage_guidance(stage: str, *, guided: bool = False) -> str:
     art = " Use hermretro:pixel-art." if stage in {"art", "style", "cover", "title", "presentation"} else ""
+    if stage == "art" and guided:
+        art += " Implement all tracks and effects now. Build the ROM and provide solo captures plus inGame captures for effects by scene. Preserve unchanged cues when revising."
+    if stage == "level":
+        art += " Present the playable test build as unfinished. Supply levelName and short yes/no playtest questions. Apply feedback, rebuild and offer the level again before continuing."
     return (
         f"Mode: Guided. Stage: {stage}. Follow hermretro:game-planning references/review.md for this stage only.{art} "
         "Call chromatic_plan_review and follow nextStep. Stop for a card with no build report. Only the user approves a stage, on the Build page."
     )
+
+
+def _cue(option):
+    return {k: v for k, v in option.items() if k not in ("solo", "inGame")}
 
 
 def _selection(groups, picks, keys, *, sound=False):
@@ -108,12 +116,14 @@ def _selection(groups, picks, keys, *, sound=False):
     for key in keys:
         index = picks.get(key)
         options = groups.get(key)
-        if sound and index == "off":
-            result[key] = "off"
+        if sound and index in ("off", "auto"):
+            result[key] = "choose and implement for the user" if index == "auto" else "off"
+        elif sound and isinstance(index, list) and isinstance(options, list):
+            result[key] = [_cue(options[i]) for i in index if type(i) is int and 0 <= i < len(options)]
         elif isinstance(options, list) and type(index) is int and 0 <= index < len(options):
             option = options[index]
             if isinstance(option, dict) and isinstance(option.get("name"), str):
-                result[key] = option if sound else {"option": index + 1, "name": option["name"]}
+                result[key] = _cue(option) if sound else {"option": index + 1, "name": option["name"]}
     return result
 
 
@@ -144,6 +154,8 @@ def choices(stages: dict | None, root: str | None = None) -> str:
         elif stage == "presentation":
             decision += "=" + json.dumps(_selection(card, stages["picked"].get(stage), ("title", "cover")))
         elif stage == "art" and stages.get("audio"):
+            if card.get("audioRom"):
+                prefix += " Retain the approved audio assets and playback code exactly, omit muted cues and remove any preview-only triggers."
             decision += "=" + json.dumps(
                 _selection(card.get("sounds"), stages["audio"], ("music", "effects"), sound=True)
             )
@@ -183,7 +195,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
                 return intro + wait + choices(stages)
             if current == "brief":
                 return intro + DEVELOPMENT[engine] + " " + PLAN_START
-            start = PLAN_PROJECT + (stage_guidance(current) if current else PLAN_BUILD)
+            start = PLAN_PROJECT + (stage_guidance(current, guided=stages["guided"]) if current else PLAN_BUILD)
         else:
             start = BUILD_START if first else BUILD_CONTINUE
         return (
@@ -199,7 +211,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
     if engine is None:
         return "[hermretro] Engine and project disagree. Stop authoring and check the project."
     if current:
-        guidance = (wait or stage_guidance(current)) + choices(stages, root)
+        guidance = (wait or stage_guidance(current, guided=stages["guided"])) + choices(stages, root)
     elif stages and stages["finishedAt"] and not stages["closed"] and not plan_stages.delivered(bound, stages):
         guidance = PLAN_BUILD + choices(stages, root)
     else:

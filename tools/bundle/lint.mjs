@@ -1,8 +1,9 @@
 /**
  * Rules for the modules in page/, checked on every build. No import cycles: a module never reads a value before the
- * module defining it has run. No identifier that was never imported: it would only fail when that code runs.
+ * module defining it has run. No identifier that was never imported: it would only fail when that code runs
+ * (check.py skips the redundant TypeScript pass when pinned ESLint runs in the same invocation).
  */
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const LINE_LIMIT = 400
@@ -140,7 +141,8 @@ function sizeProblems(source, files, program, root) {
 
   for (const file of files) {
     const name = file.slice(source.length + 1)
-    const lines = lineCount(program.getSourceFile(path.join(root, file)).text)
+    const text = program ? program.getSourceFile(path.join(root, file)).text : readFileSync(path.join(root, file), 'utf8')
+    const lines = lineCount(text)
 
     if (lines > LINE_LIMIT) {
       long.add(name)
@@ -162,7 +164,8 @@ function sizeProblems(source, files, program, root) {
 
 export function lintSources({ root, source, aliases, inputs, ts }) {
   const files = Object.keys(inputs).filter(file => /\.(js|jsx)$/.test(file))
-  const names = nameProblems(ts, root, aliases, files)
+  const skipNames = process.env.HERMRETRO_SKIP_TS_NAMES === '1'
+  const names = skipNames ? { problems: [], program: null } : nameProblems(ts, root, aliases, files)
 
   return [
     ...layoutProblems(source, aliases, inputs, sourceFiles(path.join(root, source))),

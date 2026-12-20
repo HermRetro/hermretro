@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { assemblerDirective, dependencyFiles } from "../../../engine/src/build/c-dependencies.js";
 import {
+  assertCompiledPrefix,
   assertNoStaging,
   builtFiles,
   cGame,
@@ -116,10 +117,18 @@ test("what a compile reads inside the game and GBDK builds: src/ by any path, as
 
 test("a C source that reads a file outside the game is refused, naming the source and the file", async (t) => {
   const file = await outsideFile(t, "with space/secret #1.h");
-  const { game, refusal } = await refused(t, { "src/main.c": `READ ${file}\n`, "src/z.c": "int z;\n" });
+  const { game, refusal } = await refused(t, {
+    "src/main.c": `READ ${file}\n`,
+    "src/s1.c": "SLEEP 5000\n",
+    "src/s2.c": "SLEEP 5000\n",
+    "src/s3.c": "SLEEP 5000\n",
+    "src/z.c": "int z;\n",
+  });
   assert.deepEqual(located(refusal), { resourcePath: "src/main.c", line: undefined, file });
   assert.match(refusal.message, /^src\/main\.c reads .*secret #1\.h, which is outside the game/);
-  assert.equal(compiledAndLinked(await game.calls()).compiled.includes("src/z.c"), false, "no compile after it");
+  const { compiled, linked } = compiledAndLinked((await game.calls()).slice(2));
+  assertCompiledPrefix(compiled, ["src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/z.c"], 0);
+  assert.deepEqual([compiled.includes("src/z.c"), linked], [false, undefined], "no compile after it");
 });
 
 test("a C source that read a file outside the game is refused even when its compile failed", async (t) => {
@@ -136,7 +145,7 @@ test("a C source whose failed compile wrote no dependency list is refused for th
   assert.deepEqual(args, [
     `-I${path.join(cwd, "src")}`,
     "-Wf-M",
-    "-Wf-Wp-MG,-MF,build/preprocessed.d",
+    "-Wf-Wp-MG,-MF,build/preprocessed-0.d",
     "-c",
     "-o",
     "build/obj/src/main.c.o",
@@ -293,12 +302,20 @@ for (const [stop, code, cancelled, options] of [
 ]) {
   test(`${stop} while what a compile read is checked ends the build before the next file, as a stopped command`, async (t) => {
     const pipe = await outsidePipe(t);
-    const files = { "src/a.s": '\t.include "inc/b.inc"\n', "src/inc/b.inc": `\t.incbin "${pipe}"\n`, "src/z.c": "int z;\n" };
+    const files = {
+      "src/a.s": '\t.include "inc/b.inc"\n',
+      "src/inc/b.inc": `\t.incbin "${pipe}"\n`,
+      "src/s1.c": "SLEEP 5000\n",
+      "src/s2.c": "SLEEP 5000\n",
+      "src/s3.c": "SLEEP 5000\n",
+      "src/z.c": "int z;\n",
+    };
     const { game, result } = await rebuilt(t, files, { options: options(t), pipe });
     assert.deepEqual([result.cancelled, result.exitCode], [cancelled, null]);
     assert.deepEqual(result.diagnostics.map((diagnostic) => diagnostic.code), [code]);
     assert.ok((await readFile(result.logPath, "utf8")).includes(`\nstopped: ${result.diagnostics[0].message}\n`));
     const { compiled, linked } = compiledAndLinked((await game.calls()).slice(2));
-    assert.deepEqual([compiled, linked], [["src/a.s"], undefined], "the first build's two calls, then nothing after the stop");
+    assertCompiledPrefix(compiled, ["src/a.s", "src/main.c", "src/s1.c", "src/s2.c", "src/s3.c", "src/z.c"], 0);
+    assert.deepEqual([compiled.includes("src/a.s"), compiled.includes("src/z.c"), linked], [true, false, undefined], "nothing starts after the stop");
   });
 }

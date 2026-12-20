@@ -201,3 +201,21 @@ class Credentials(unittest.TestCase):
         with mock.patch.object(credentials, "findings", return_value=[]):
             with self.assertRaisesRegex(AssertionError, "HermRetro credential scan disagrees"):
                 credentials.verify_probes(hits)
+
+    def test_cache_shipped_files_memoizes_within_scope_and_resets_outside(self):
+        calls = 0
+
+        def fake_list():
+            nonlocal calls
+            calls += 1
+            return [f"file_{calls}.py"]
+
+        with mock.patch.object(common, "_list_shipped_files", side_effect=fake_list):
+            with common.cache_shipped_files():
+                first = common.shipped_files()
+                second = common.shipped_files()
+            third = common.shipped_files()
+        self.assertEqual(first, ["file_1.py"])
+        self.assertEqual(second, ["file_1.py"])
+        self.assertEqual(third, ["file_2.py"])
+        self.assertEqual(calls, 2)

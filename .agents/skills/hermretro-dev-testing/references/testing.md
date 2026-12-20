@@ -839,4 +839,5 @@ it.
 `node tests/page/preview/build.mjs <out> [<Hermes checkout>/apps/desktop]` builds a browser preview with a stand-in
 SDK, drawn with Hermes Desktop's own stylesheet. It needs that Desktop folder with its npm dependencies installed and
 its `dist/assets` built (default: `~/.hermes/hermes-agent/apps/desktop`); open `<out>/index.html?s=<scenario>&mode=dark&p=<page>`. Scenario links are
-listed on the page. Screenshot with Playwright and a short `TMPDIR`.
+listed on the page. Set `HERMRETRO_MOCKUPS_DIR` to include local example title screens and a player stand-in from a
+mockups folder (otherwise the preview uses the plain stand-in). Screenshot with Playwright and a short `TMPDIR`.

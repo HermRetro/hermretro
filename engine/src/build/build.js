@@ -1,6 +1,5 @@
 import { lstat, mkdir, mkdtemp, realpath, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { detectDependencies, probeDependencies } from "../../scripts/dependency-doctor.mjs";
 import { findGbStudioCli, resolveToolchainRoot } from "./compiler-selection.js";
 import {
   captureBuildSourceProvenance,
@@ -45,6 +44,7 @@ function isolatedCompilerEnvironment(temporaryDirectory) {
 export async function doctor(projectRoot, options = {}) {
   options.signal?.throwIfAborted();
   const root = await realpath(path.resolve(projectRoot));
+  const { detectDependencies, probeDependencies } = await import("../../scripts/dependency-doctor.mjs");
   const report = Object.assign(await detectDependencies(options), { projectRoot: root });
   options.signal?.throwIfAborted();
   return options.probes?.length

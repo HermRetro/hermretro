@@ -154,11 +154,12 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
         children: [
           emptyState,
           contributions.inline,
+          plan?.view.tail,
           (playerOpen || canPlayInBuild(game)) && !opening
             ? jsxs('div', {
                 className: 'cs-b-her',
                 children: [
-                  jsx(PlayCard, { ctx, game, hardwareOn, onPlay }),
+                  plan?.view.session ? null : jsx(PlayCard, { ctx, game, hardwareOn, onPlay }),
                   playerOpen
                   ? jsx(InlinePlayer, { delivery: null, ctx, game, onSend: sendFromTurn, note: null, onClose: onClosePlayer, onFrame, stored: shownStored }, `player:${game.id}`)
                   : null

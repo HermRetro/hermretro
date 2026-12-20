@@ -1,9 +1,8 @@
 import { open, realpath } from "node:fs/promises";
 import path from "node:path";
-import { PNG } from "pngjs";
 import { includesPalette, MAX_PALETTES, packTilePalettes, shareObjectColors } from "./graphics-palette-packing.js";
 import { PNG_SIGNATURE } from "../shared/bytes.js";
-import { validatePngStream } from "../assets/png.js";
+import { decodeValidatedPng } from "../assets/png.js";
 const MAX_IMAGE_BYTES = 24 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 4096;
 const MAX_IMAGE_PIXELS = 4096 * 1024;
@@ -180,8 +179,7 @@ export function decodePng(content, name) {
   if (width * height > MAX_IMAGE_PIXELS) {
     throw new RangeError(`PNG exceeds the ${MAX_IMAGE_PIXELS}-pixel safety limit.`);
   }
-  validatePngStream(content, STREAM_LIMITS);
-  return PNG.sync.read(content, { checkCRC: true });
+  return decodeValidatedPng(content, STREAM_LIMITS);
 }
 export async function loadPng(projectRoot, assetPath) {
   const root = await realpath(projectRoot);
