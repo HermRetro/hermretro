@@ -12,10 +12,17 @@ EARLY_BUILD = (
 )
 
 
+REUSE = (
+    "For further edits patch only changed lines. For bulk moves or repeated data use a short "
+    "scratch/ or art/ Python helper via chromatic_project_script."
+)
+
+
 class SourceContext:
     def __init__(self):
         self.lines = {}
         self.offered = False
+        self.reuse_offered = False
 
     def edit(self, path, text, *, written):
         if written:
@@ -23,6 +30,9 @@ class SourceContext:
         if not self.offered and path.endswith(".c") and _LOOP.search(text):
             self.offered = True
             return EARLY_BUILD
+        if written and not self.reuse_offered and len(text) >= 8192 and path.endswith((".c", ".h", ".py")):
+            self.reuse_offered = True
+            return REUSE
         return None
 
     def reuse(self, path, content):

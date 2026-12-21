@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import input_test, inspect_hw, media
+from . import frame_profile, input_test, inspect_hw, media
 from .replay_audio import AudioWindow
 from .protocol import (
     BUTTONS,
@@ -456,7 +456,7 @@ class EmulatorWorker:
 
     @staticmethod
     def step_inputs(params: object) -> list[dict[str, Any]]:
-        if not isinstance(params, dict) or "inputs" not in params or set(params) - {"inputs", "watch"}:
+        if not isinstance(params, dict) or "inputs" not in params or set(params) - {"inputs", "watch", "joypad"}:
             raise RequestValidationError("A play step accepts only an ordered inputs list and a watch")
         inputs = params["inputs"]
         if not isinstance(inputs, list) or not 1 <= len(inputs) <= MAX_STEP_INPUTS:
@@ -485,6 +485,8 @@ class EmulatorWorker:
     def play_step(self, params: dict[str, Any]) -> dict[str, Any]:
         # The whole request is checked before any event, tick, encoding or journal write; unknown fields never play.
         inputs = self.step_inputs(params)
+        if "joypad" in params:
+            frame_profile.validate(1, {"joypad": params["joypad"]})
         watch = StepWatch(params["watch"], cgb=self.cgb) if "watch" in params else None
         frames = sum(item["frames"] for item in inputs)
         try:
@@ -499,6 +501,7 @@ class EmulatorWorker:
             def watched() -> bool:
                 return watch.frame(memory, self.frame, input_index)
         start_frame = self.frame
+        snapshot = frame_profile.capture(self, frames, params.get("joypad"))
         original_buttons = set(self.active_buttons)
         applied_buttons: set[str] | None = None
         input_index = 0
@@ -555,6 +558,7 @@ class EmulatorWorker:
         return {**self.state(), "startFrame": start_frame,
                 "advancedFrames": self.frame - start_frame,
                 "appliedButtons": sorted(inputs[input_index]["buttons"]), "samples": samples,
+                **frame_profile.step_gaps(self, snapshot, inputs, start_frame, params.get("joypad")),
                 **({"watch": watch.result()} if watch is not None else {})}
 
     def observe(self, params: dict[str, Any]) -> dict[str, Any]:

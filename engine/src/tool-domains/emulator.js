@@ -1,3 +1,4 @@
+import { joypadAddress, runGame, tryInput } from "./play-feedback.js";
 import { checkLayout } from "./screen-layout.js";
 import { playStep, stepReport } from "./emulator-route.js";
 import { z } from "zod";
@@ -116,6 +117,7 @@ export function registerEmulatorTools(server, context) {
             .describe(
               "On a fresh boot, omit to follow the cartridge default; false forces monochrome DMG, true requests color hardware.",
             ),
+          tryInput,
           initialFrames: initialFrameCount
             .optional()
             .describe(
@@ -143,8 +145,8 @@ export function registerEmulatorTools(server, context) {
         .strict(),
       annotations: replaceSession,
     },
-    async ({ romPath, debugMode, ...options }, extra) =>
-      safely(() => emulator.perform((signal) => emulator.run(romPath, options, debugMode, signal), extra.signal)),
+    async (input, extra) =>
+      safely(() => emulator.perform((signal) => runGame(emulator, selectedProject, input, signal), extra.signal)),
   );
   server.registerTool(
     "emulator_replay",
@@ -408,6 +410,7 @@ export function registerEmulatorTools(server, context) {
             genuineEmulatorFrames: true,
           }
         : compactObservation(observation)),
+      ...(observation.inputGaps && { inputGaps: { ...observation.inputGaps, romSha256: observation.romSha256 } }),
       ...stepReport(watchResult, detail),
       ...(layout && { layout: checkLayout(layout), romSha256: observation.romSha256 }),
       ...(liveState === undefined ? {} : { debug: liveState }),
@@ -438,7 +441,12 @@ export function registerEmulatorTools(server, context) {
     async ({ includeImages, imageLayout, scale, colorCorrection, detail, ...options }, extra) => {
       try {
         return await emulator.perform(async (signal) => {
-          const { observation, liveState, watchResult } = await playStep(emulator, options, signal);
+          const { observation, liveState, watchResult } = await playStep(
+            emulator,
+            options,
+            signal,
+            await joypadAddress(emulator, selectedProject),
+          );
           const session = liveState?.error !== undefined && !emulator.active ? lostSession(observation) : undefined;
           return observationResult(
             observation,

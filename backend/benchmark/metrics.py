@@ -60,6 +60,8 @@ class Progress:
         if "run" in facts:
             self.recording = key(facts.get("recording"))
             self.running = digest(facts["run"])
+            if self.rom and self.rom == self.running == digest(facts.get("mechanic")):
+                self.first.setdefault("mechanic", at)
         if self.rom and self.rom == digest(facts.get("checked")) and facts.get("check") in ("passed", "failed"):
             passed = facts["check"] == "passed"
             self.outcome("test", passed, at)
@@ -81,6 +83,9 @@ def summarize(events, started, *, partial=False):
     elapsed = Counter()
     calls = Counter()
     responses = defaultdict(list)
+    generated = Counter()
+    largest = Counter()
+    covered = 0
     seen = {"read": set(), "operation": set()}
     repeats = Counter()
     components = {name: set() for name in ("discovered", "installed", "modified", "removed")}
@@ -101,6 +106,11 @@ def summarize(events, started, *, partial=False):
             partial = True
         group = facts["area"]
         calls[group] += 1
+        size = facts.get("argumentTokens")
+        if type(size) is int and number(size):
+            covered += 1
+            generated[group] += size
+            largest[group] = max(largest[group], size)
         if number(event.get("seconds")):
             seconds[group] += event["seconds"]
             elapsed[group] += 1
@@ -139,4 +149,16 @@ def summarize(events, started, *, partial=False):
         "repeated_operations": repeats["operation"],
         "components": {k: len(v) for k, v in components.items()},
         "response_tokens": dict(responses),
+        **(
+            {
+                "argument_tokens": {
+                    "by_area": dict(generated),
+                    "largest_by_area": dict(largest),
+                    "covered": covered,
+                    "events": len(events),
+                }
+            }
+            if covered
+            else {}
+        ),
     }

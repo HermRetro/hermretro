@@ -87,6 +87,7 @@ def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, w
         neutral.append(sample())
 
     misses, ambiguous, latency = [], [], []
+    comparison = None
     for offset in range(offsets):
         if expected is not None and expected in neutral[offset:offset + within + 1]:
             ambiguous.append(offset)
@@ -103,6 +104,8 @@ def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, w
                 game.button_release(button)
             if response is None and value != neutral[offset + frame] and (expected is None or value == expected):
                 response = frame
+                if offsets == 1:
+                    comparison = {"neutral": neutral[frame], "pressed": value}
             if response and frame >= hold:
                 break
         # A queued release survives load_state. Consume it before the next rewind.
@@ -119,6 +122,8 @@ def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, w
         "missedOffsets": misses,
         "passed": len(latency) == offsets,
     }
+    if comparison is not None:
+        result["values"] = comparison
     if latency:
         result["responseFrames"] = {"min": min(latency), "max": max(latency)}
     if ambiguous:

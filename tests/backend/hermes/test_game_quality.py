@@ -146,3 +146,33 @@ class GameQuality(unittest.TestCase):
         self.call("emulator_run", {"romSha256": SHA})
         self.assertIsNone(self.step("a"))
         self.assertIsNone(self.summary())
+
+    def test_gap_warning_once_per_severity_and_scoped_to_rom(self):
+        self.build()
+        trial = {"button": "right", "variable": "x:i16", "passed": True, "missedOffsets": [], "hold": 2}
+        self.call("emulator_run", {"romSha256": SHA, "inputCheck": trial})
+
+        def gap(skipped, longest=1):
+            sample = {"startFrame": 200, "frames": 60, "skipped": skipped, "longestGap": longest, "firstGap": 2}
+            answer = self.call(
+                "emulator_step", {"frame": 260, "inputGaps": {**sample, "romSha256": SHA}}, {"inputs": "right:60"}
+            )
+            self.assertNotIn("inputGaps", answer["structuredContent"])
+            return answer.get("notice", "")
+
+        self.assertIn("intentional transitions", gap(25, 20))
+        warning = gap(4)
+        self.assertIn("4/60", warning)
+        self.assertIn('"variable":"x:i16"', warning)
+        self.assertNotIn("joypad", gap(6))
+        self.assertEqual(self.summary()["worstInputGaps"]["short"]["skipped"], 6)
+        self.assertIn("longest 2", gap(3, 2))
+        self.assertNotIn("joypad", gap(7))
+        self.assertEqual(self.summary()["input"]["tests"], 1)
+        self.build(OTHER)
+        self.assertNotIn("worstInputGaps", self.summary(OTHER))
+
+    def test_large_bank_recovery_offered_once(self):
+        failure = {"builder": "gbdk", "success": False, "diagnostics": [{"code": "ROM_BANK_OVERFLOW"}]}
+        self.assertIn("chromatic_project_script", self.call("rom_build", failure)["notice"])
+        self.assertNotIn("notice", self.call("rom_build", failure))

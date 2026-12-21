@@ -157,3 +157,12 @@ class SourceFeedback(unittest.TestCase):
         self.assertIn("unchanged", file_feedback.compact(read + read)[-1]["content"][0]["text"])
         read[1]["content"].append({"type": "image"})
         self.assertEqual(file_feedback.compact(read + read), read + read)
+
+    def test_bulk_generation_advice_is_bounded_and_only_on_success(self):
+        large = self.write("x" * 8200)
+        small = self.write("void foo() {}")
+        failed = self.write("x" * 8200, verified=False)
+        result = file_feedback.compact(small + failed + large + large)
+        self.assertIn("chromatic_project_script", result[5]["content"])
+        for i in (1, 3, 7):
+            self.assertNotIn("notice", result[i]["content"])

@@ -121,3 +121,34 @@ class Measurements(unittest.TestCase):
         self.assertIsNone(self.data())
         self.build()
         self.assertTrue(self.data()["partial"])
+
+    def test_mechanic_is_separate_from_recorded_verification(self):
+        self.build()
+
+        def trial(rom=ROM, **overrides):
+            check = {"passed": True, "responded": 1, "offsets": 1, "missedOffsets": [], **overrides}
+            self.call(
+                "chromatic_emulator_run",
+                {"structuredContent": {"romSha256": rom, "inputCheck": check}},
+                {"tryInput": {"button": "right", "variable": "x"}},
+            )
+
+        trial(OTHER)
+        trial(passed=False)
+        trial(inconclusiveOffsets=[0])
+        self.assertNotIn("mechanic", self.data()["first"])
+        trial()
+        trial()
+        self.assertEqual(self.data()["first"], {"build": 1, "mechanic": 9, "playable": None, "review": None})
+
+    def test_argument_estimates_split_large_writes_and_do_not_store_source(self):
+        self.call("write_file", "ok", {"path": "/project/art/make.py", "content": "private" * 1000})
+        self.call("write_file", "ok", {"path": "/project/src/main.c", "content": "x" * 200})
+        self.call("chromatic_emulator_step", "ok", {"inputs": "right:4"})
+        del self.events[-1]["facts"]["argumentTokens"]
+        self.assertNotIn("private", json.dumps(self.events))
+        totals = self.data()["argument_tokens"]
+        self.assertEqual((totals["covered"], totals["events"]), (2, 3))
+        self.assertGreater(totals["largest_by_area"]["artwork"], 2000)
+        self.assertGreater(totals["by_area"]["implementation"], 50)
+        self.assertNotIn("testing", totals["by_area"])

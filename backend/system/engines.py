@@ -165,6 +165,8 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
         return (args.get("template") == "c") == (engine != MODRETRO)
     if tool == "rom_build" and "sourcePath" in args:
         return False
+    if engine == MODRETRO and tool == "emulator_run" and "tryInput" in args:
+        return False
     if engine != MODRETRO and tool == "emulator_step":
         debug, watch = args.get("debug", {}), args.get("watch", {})
         if (

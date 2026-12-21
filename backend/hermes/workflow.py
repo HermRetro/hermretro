@@ -52,7 +52,8 @@ def rules(engine, components=True):
 
 
 C_BUILD = (
-    "Write src/ and gbdk.json directly. Try one playable input and visible response with temporary art before asset batches or music. Optional chromatic_c_check for files or bank space. "
+    "Try one visible mechanic with temporary art before large assets. Test via chromatic_emulator_run tryInput. "
+    "Iterate in small modules. Patch existing code and generate repeated data locally. Optional chromatic_c_check for bank space. "
     "Build only with chromatic_rom_build {}. Omit sourcePath."
 )
 KIND_RULES = {

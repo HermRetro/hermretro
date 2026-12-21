@@ -27,7 +27,8 @@ Read on demand via
 - [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`. Use code and suggestedAction.
   Early compile or bank budget via `chromatic_c_check`.
 - [Play](references/playing-and-faults.md) — `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`,
-  `chromatic_emulator_step {"buttons":["right"],"frames":20,"includeImages":false}`.
+  optionally add `"tryInput":{"button":"right","variable":"x:i16"}` for a neutral comparison on a copy.
+  Batch with `chromatic_emulator_step {"inputs":"right:20 -:3 a:2","includeImages":false}`.
   Globals via `chromatic_emulator_inspect`, taps via `chromatic_emulator_input_test`, sound via `expect.audio`.
   `chromatic_playtest {"action":"status"}` lists gaps. Rebuild with `replayChecks:true` for full replay.
 

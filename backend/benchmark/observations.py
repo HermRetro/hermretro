@@ -126,6 +126,18 @@ def evidence(name, args, answer, failed):
             facts.update(check=result, checked=digest(data.get("romSha256")))
     elif name == "emulator_run":
         facts.update(run=digest(data.get("romSha256")))
+        trial = obj(data.get("inputCheck"))
+        if (
+            args
+            and obj(args.get("tryInput"))
+            and trial.get("passed") is True
+            and not trial.get("error")
+            and trial.get("responded") == 1
+            and trial.get("offsets") == 1
+            and trial.get("missedOffsets") == []
+            and not trial.get("inconclusiveOffsets")
+        ):
+            facts["mechanic"] = facts["run"]
         if session := obj(data.get("recording")).get("sessionId"):
             facts["recording"] = fingerprint(session)
     elif name == "emulator_step":
@@ -149,7 +161,8 @@ def evidence(name, args, answer, failed):
     elif name in ("write_file", "patch", "project_script"):
         paths = [p for p in writes(name, args or {}, answer) if isinstance(p, str)]
         if paths and all(
-            "/art/" in "/" + p or p.lower().endswith((".png", ".aseprite", ".gif", ".jpg")) for p in paths
+            "/art/" in "/" + p or "/assets/" in "/" + p or p.lower().endswith((".png", ".aseprite", ".gif", ".jpg"))
+            for p in paths
         ):
             facts["area"] = "artwork"
         changed = {fingerprint(m[1]) for p in paths if (m := SOURCE.search(p))}
@@ -166,6 +179,10 @@ def observe(tool, args, reply, failed=False):
     text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii=False) if reply is not None else None
     name = tool.removeprefix("chromatic_")
     facts = evidence(name, args, obj(reply), failed)
+    if isinstance(args, dict) and name != "tool_call":
+        # Estimate only visible arguments. Provider output also includes reasoning and prose.
+        size = len(json.dumps(args, ensure_ascii=False, separators=(",", ":")))
+        facts["argumentTokens"] = round(size / CHARS_PER_TOKEN)
     if args is None or name == "tool_call":
         facts["partial"] = True
     if text is not None:

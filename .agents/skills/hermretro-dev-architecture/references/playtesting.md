@@ -156,6 +156,21 @@ per project in chat memory. None changes recording actions, plan checks or deliv
 
 ## C input diagnostics
 
+For a C game, `chromatic_emulator_run` accepts `tryInput` with a button, a typed fixed WRAM variable,
+and optionally expected, hold (default 2) and within (default 30). It compares one button trial with
+neutral on a copy at the returned frame. Check `inputCheck.passed`. A refused trial after boot leaves
+the boot result intact. Reuse follows normal emulator rules. The trial needs neutral buttons.
+
+Steps and route entries also accept compact `inputs` strings like `"start:2 -:8 right+a:20"`.
+Each token specifies all held buttons and a duration. Expand the entire route before validation.
+The same budgets and assertions apply. Recording actions stay unchanged.
+
+For C steps of at least 12 executed frames, replay up to the first 120 frames on a private copy
+when matching fixed-bank joypad symbols are available. Skip dirty controller state. Report gaps only
+if the copy called joypad at least once. Keep the worst route sample by longest interruption and
+then missing fraction. Chat reports interruptions of four or more frames once, separately from short gaps of increasing length on that build. Custom input,
+intentional delays and save-state differences are possible. These samples never change a verdict.
+
 `chromatic_emulator_input_test` takes a button, a typed fixed WRAM variable and optionally an expected integer.
 Alternatively pass only `profileFrames` (1–600) for a neutral frame profile. Tap misses automatically include a
 profile over the offset window. It counts fixed-ROM GBDK joypad and vsync calls by frame, first gap offsets,

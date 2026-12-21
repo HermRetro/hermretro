@@ -301,6 +301,16 @@ class EngineScope(unittest.TestCase):
         self.assertTrue(self.allowed("trial", "chromatic_project_select", projectPath=str(game / "gbdk.json")))
         self.assertFalse(self.allowed("trial", "chromatic_project_select", projectPath=str(self.custom)))
 
+    def test_startup_probe_is_only_exposed_in_c_workflows(self):
+        tool = next(contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] == "emulator_run")
+        for session in ("one", "two", "three"):
+            shown = catalog.request({"tools": [tool]}, session_id=session)["request"]["tools"][0]
+            self.assertEqual("tryInput" in shown["parameters"]["properties"], session != "one")
+            self.assertEqual(
+                self.allowed(session, "chromatic_emulator_run", tryInput={"button": "a", "variable": "x"}),
+                session != "one",
+            )
+
     def test_c_schemas_offer_only_variable_assertions(self):
         tools = [
             contracts.hermes_schema(t)

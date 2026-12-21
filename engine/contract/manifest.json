@@ -2,11 +2,11 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 750,
+ "file_count": 752,
  "symlink_count": 0,
- "total_bytes": 39001130,
+ "total_bytes": 39009737,
  "suffix_counts": {
-  ".js": 431,
+  ".js": 433,
   ".h": 60,
   ".c": 53,
   ".json": 47,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "39af44ca9161f9b4d07159824f58f5206a0349d6bee588ceb796f271566e561b",
+ "aggregate_sha256": "224361849d88801b331e0c3ca9b02dc8d29e02e6cf28fbbfe10e8b0438fcf7ea",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1898283,
+   "size": 1900235,
    "mode": "0o644",
-   "sha256": "ffbaa122a22e514e73ce977eb19236c6ae8b6ac931a9eb82a9a9ee5b1d534a81"
+   "sha256": "9f199e7654e663e43faad5bae66bbba866f995005102563c699bf1825b2a8a92"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -534,16 +534,16 @@
   {
    "path": "scripts/emulator_worker/frame_profile.py",
    "type": "file",
-   "size": 2925,
+   "size": 4837,
    "mode": "0o644",
-   "sha256": "3ab104ee851fa2cfc0f2952e644cc78e7d7a79fae0dfa1a90b6b10ebd412faea"
+   "sha256": "d1eb3716bc5d7c6f13dec1f6c29e6ac0246b545d86d9000cbc234b0c50a8fd0c"
   },
   {
    "path": "scripts/emulator_worker/input_test.py",
    "type": "file",
-   "size": 5113,
+   "size": 5316,
    "mode": "0o644",
-   "sha256": "6e06453455718194a7040c74e85d0350e2eaf4992f7551c10747c182225d0735"
+   "sha256": "b9b9c67637b4cd2ef3e3ccdd0fc34c382fd65141a25efa13f5a54d3148ea41ed"
   },
   {
    "path": "scripts/emulator_worker/inspect_hw.py",
@@ -590,9 +590,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 63189,
+   "size": 63492,
    "mode": "0o644",
-   "sha256": "20a43b2e17951285d5009f3de12089d978c6be74959f1f6280a42a7b58bb6863"
+   "sha256": "454c30320c94af57e0b66094a5db9306062692166fc27cf4a8da0150cd642469"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -1556,9 +1556,9 @@
   {
    "path": "src/emulator/emulator.js",
    "type": "file",
-   "size": 22245,
+   "size": 22311,
    "mode": "0o644",
-   "sha256": "0970ce547ea00961b08800e11c0dfd4b0868fc2038340930fb5be1dfc9969507"
+   "sha256": "87387dbc8d22d6a5eae4485fca7a56f0d92a49f43f9b294937181cd38f545455"
   },
   {
    "path": "src/emulator/playtest-errors.js",
@@ -2137,16 +2137,16 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 6854,
+   "size": 7162,
    "mode": "0o644",
-   "sha256": "36bcce1743420767cee49b9a194fcef638a3d46efbf6061148761d44a7032e7f"
+   "sha256": "1454192445bf278e59a8bd99dd1f228d32c953fa62c6555f8ae61fe75122bbe8"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 9546,
+   "size": 9855,
    "mode": "0o644",
-   "sha256": "0f1b00959871fb57bf392546afe21b4bc250a7e61e9e515297f6ef86a0874b6f"
+   "sha256": "27304b3d0464640130a8814d1eda4d43a0c5a8816b433eee8349845837b85c4f"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -2158,9 +2158,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 25535,
+   "size": 25821,
    "mode": "0o644",
-   "sha256": "e00fbeb31aa21044597797339092502fa6c6bfa658011e3021871fc769f60d20"
+   "sha256": "a596f9faa46d86e596d5215b44a3c65e43c063853b95a500f19de8f6d6d1241e"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",
@@ -2177,6 +2177,13 @@
    "sha256": "5c00b373f0b3cc29227dd6ddcaf5e71fd9bc9972064ed3ce6510624add97b00a"
   },
   {
+   "path": "src/tool-domains/input-sequence.js",
+   "type": "file",
+   "size": 637,
+   "mode": "0o644",
+   "sha256": "5b756e1f6635abe2ae15d6a393a7d3105cf6abe5d9b3f561885035118ac7bde9"
+  },
+  {
    "path": "src/tool-domains/input-test.js",
    "type": "file",
    "size": 2957,
@@ -2189,6 +2196,13 @@
    "size": 6179,
    "mode": "0o644",
    "sha256": "3f48d86b865369642975b389cf57fbba949220f96b8f18a45129980ebf801be4"
+  },
+  {
+   "path": "src/tool-domains/play-feedback.js",
+   "type": "file",
+   "size": 2631,
+   "mode": "0o644",
+   "sha256": "716486a96d54063e1cf60bfc40fe89b3ba25dbabb9be19a408d0794f3829ebc4"
   },
   {
    "path": "src/tool-domains/playtest.js",

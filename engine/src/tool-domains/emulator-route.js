@@ -1,3 +1,5 @@
+import { expandInputs } from "./input-sequence.js";
+import { strongerGap } from "./play-feedback.js";
 import { compileStepWatch, resolveStepScene } from "../debug/step-watch.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
@@ -41,17 +43,20 @@ function mismatch(expect, state, sceneId, names) {
   }
 }
 
-export async function playRoute(emulator, route, signal) {
+export async function playRoute(emulator, route, signal, joypad) {
   const plans = await prepare(emulator, route);
   const steps = [];
   const samples = [];
   let last;
+  let gaps;
   let span;
   let offset = 0;
   for (const [index, { inputs, until, expect }] of route.entries()) {
     const { plan, names, sceneId } = plans[index];
     try {
-      last = await emulator.service.playStep({ inputs }, signal, plan?.plan);
+      last = await emulator.service.playStep({ inputs }, signal, plan?.plan, joypad);
+      gaps = strongerGap(gaps, last.inputGaps);
+      if (gaps) last = { ...last, inputGaps: gaps };
     } catch (cause) {
       if (!steps.length) throw cause;
       const error = new EmulatorError(
@@ -146,14 +151,19 @@ export function stepReport(result, detail) {
   return { ...result, route: { ...result.route, steps } };
 }
 
-export async function playStep(emulator, { debug, until, watch, route, ...options }, signal) {
+export async function playStep(emulator, { debug, until, watch, route, ...options }, signal, joypad) {
   if (route) {
     if (until || watch || debug || Object.keys(options).length)
       throw new EmulatorError("Use route alone with image options. Put conditions and assertions inside its steps.");
-    return playRoute(emulator, route, signal);
+    return playRoute(emulator, route.map(expandInputs), signal, joypad);
   }
   const watched = until === undefined && watch === undefined ? undefined : await emulator.stepWatch({ until, watch });
-  const { watch: answer, ...observation } = await emulator.service.playStep(options, signal, watched?.plan);
+  const { watch: answer, ...observation } = await emulator.service.playStep(
+    expandInputs(options),
+    signal,
+    watched?.plan,
+    joypad,
+  );
   const watchResult = watched?.describe(answer);
   if (until && !watchResult.stopped) {
     watchResult.unmet = until;

@@ -136,3 +136,22 @@ test("a missed wait keeps an explicit variable-only debug request", async () => 
   const result = await playStep(emulator, { ...leg(), until: [{ scene: "Jump 1" }], debug });
   assert.equal(result.liveState.variables[0].value, 0);
 });
+
+test("short inputs expand to the same actions, including neutral sets and multiple buttons", async () => {
+  const emulator = player();
+  const route = [{ inputs: "start:2 -:4" }, { inputs: "right+a:6" }];
+  await playStep(emulator, { route });
+  assert.deepEqual(emulator.calls, [
+    { inputs: [{ buttons: ["start"], frames: 2 }, { buttons: [], frames: 4 }] },
+    { inputs: [{ buttons: ["right", "a"], frames: 6 }] },
+  ]);
+  assert.equal(route[0].inputs, "start:2 -:4");
+});
+
+test("short inputs validate every leg and combined budgets before playing", async () => {
+  for (const inputs of [" ", "a", "a:0", "a:1.5", "unknown:2", "right+right:2", "b:3600", "a:1 ".repeat(64)]) {
+    const emulator = player();
+    await assert.rejects(playStep(emulator, { route: [leg(), { inputs }] }));
+    assert.deepEqual(emulator.calls, []);
+  }
+});

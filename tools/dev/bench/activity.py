@@ -110,8 +110,15 @@ def lines(data):
         + (" (open)" if data["unresolved"] else ""),
         f"  repeated reads {data['repeated_reads']}, identical exchanges {data['repeated_operations']}",
         "  components: " + counts(data["components"]),
-        "  estimated reply text tokens:",
     ]
+    if args := data.get("argument_tokens"):
+        output.extend(
+            [
+                f"  estimated argument tokens ({args['covered']}/{args['events']} events): " + counts(args["by_area"]),
+                "  largest single arguments by area: " + counts(args["largest_by_area"]),
+            ]
+        )
+    output.append("  estimated reply text tokens:")
     for tool, values in sorted(data["response_tokens"].items()):
         output.append(
             f"    {tool}: {sum(v or 0 for v in values):,} total, "

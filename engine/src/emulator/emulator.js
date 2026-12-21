@@ -341,7 +341,7 @@ export class EmulatorService {
       ...(options.cuts === undefined ? {} : { cuts: options.cuts.map((cut) => ({ ...cut })) }),
     });
   }
-  async playStep(options, signal, watch) {
+  async playStep(options, signal, watch, joypad) {
     let execution = { status: "pre-execution-rejected" };
     let step;
     let cancellation;
@@ -358,7 +358,11 @@ export class EmulatorService {
       signal?.addEventListener("abort", cancel, { once: true });
       // No authoritative response means unknown execution, never measured zero.
       execution = { status: "unknown", requestedFrames: step.frames };
-      const result = await this.#request(WORKER_METHODS.playStep, { inputs: step.inputs, ...(watch && { watch }) });
+      const result = await this.#request(WORKER_METHODS.playStep, {
+        inputs: step.inputs,
+        ...(watch && { watch }),
+        ...(joypad && { joypad }),
+      });
       validateObservationExecution(result, step);
       execution = {
         status: "completed",

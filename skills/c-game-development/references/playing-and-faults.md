@@ -5,6 +5,23 @@ power-on, the way a player would.
 
 ## Playing it in the emulator
 
+One-call check after a first build, using your own global and type:
+
+```json
+{"romPath":"build/game.gbc","initialFrames":200,"tryInput":{"button":"right","variable":"x:i16"}}
+```
+
+Pass this to `chromatic_emulator_run`. A copy compares a two-frame press against neutral for 30
+frames at the returned point. Override `hold`, `within` or `expected` as needed. Check `inputCheck.passed`.
+The live game stays at that frame. Reusing a ROM keeps held buttons, so release them first.
+A startup trial is separate from recording your final checks.
+
+For quick steps or inside each route entry use `"inputs":"start:2 -:8 right+a:20"`.
+Each set replaces held buttons. Use the list form for intermediate samples.
+A joypad gap warning samples a copy of the first 120 frames at most. Intentional pauses and custom input
+can cause gaps. Check an actual effect with a tap sweep in a busy scene before changing your loop.
+
+
 - `chromatic_emulator_run {"romPath": "build/game.gbc", "restart": true}` boots it as a Game Boy Color
   (`chromatic_emulator_observe {}` shows the current frame).
 - `chromatic_emulator_step {"buttons": ["right", "a"], "frames": 20}` holds a set of buttons for a number of frames

@@ -1,7 +1,8 @@
-"""Count fixed-bank GBDK calls on neutral frames in a disposable PyBoy instance."""
+"""Count fixed-bank GBDK calls by frame in a disposable PyBoy instance."""
 
 from __future__ import annotations
 
+import io
 from collections import Counter
 from itertools import pairwise
 
@@ -23,7 +24,7 @@ def validate(frames, hooks):
         seen.add(address)
 
 
-def measure(game, snapshot, cancel, frames, hooks):
+def measure(game, snapshot, cancel, frames, hooks, inputs=(), held=None):
     snapshot.seek(0)
     game.load_state(snapshot)
     hits = Counter()
@@ -34,7 +35,20 @@ def measure(game, snapshot, cancel, frames, hooks):
     for name, address in hooks.items():
         game.hook_register(0, address, record, name)
     counts = []
-    for _ in range(frames):
+    transition = 0
+    index = 0
+    held = held or set()
+    for frame in range(frames):
+        if inputs and frame == transition:
+            item = inputs[index]
+            buttons = item["buttons"]
+            for button in sorted(held - buttons):
+                game.button_release(button)
+            for button in sorted(buttons - held):
+                game.button_press(button)
+            held = buttons
+            index += 1
+            transition += item["frames"]
         if cancel.is_set():
             raise SessionCancelled("Frame profile cancelled")
         hits.clear()
@@ -73,3 +87,40 @@ def summarize(counts, hooks):
     elif gaps:
         result["hint"] = "Check input and frame waits around gap offsets. Render calls on those frames are leads, not timings."
     return result
+
+
+def capture(worker, frames, address):
+    """Snapshot before a substantial step. Never patch the running ROM or its recording."""
+    if address is None or frames < 12 or worker.controller_dirty:
+        return None
+
+    try:
+        snapshot = io.BytesIO()
+        worker.require_emulator().save_state(snapshot)
+        return snapshot, set(worker.sampled_buttons)
+    except Exception:
+        return None
+
+
+def step_gaps(worker, snapshot, inputs, start, address):
+    """Replay only the executed prefix on a copy, including transitions between held buttons."""
+    frames = min(120, worker.frame - start)
+    if snapshot is None or frames < 12:
+        return {}
+    from .watch import create_pyboy
+
+    try:
+        game = create_pyboy(worker.rom_bytes, worker.cgb, worker.runtime["soundEmulated"])
+        try:
+            game.set_emulation_speed(0)
+            profile = measure(game, snapshot[0], worker.cancel_event, frames, {"joypad": address}, inputs, snapshot[1])
+        finally:
+            game.stop(save=False)
+    except Exception:
+        # Optional diagnostics must never turn delivered input into a retry.
+        return {}
+    pad = profile["joypad"]
+    if not 0 < pad["activeFrames"] < frames:
+        return {}
+    return {"inputGaps": {"startFrame": start, "frames": frames, "skipped": frames - pad["activeFrames"],
+                          "longestGap": pad["longestGap"], "firstGap": pad["firstGaps"][0]}}

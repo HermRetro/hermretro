@@ -233,6 +233,8 @@ Hermes's terminal and file tools are not hermretro's: as for every game, a shell
   The optional `metrics` cover all measured calls up to the event reader's 8 MiB limit. Earlier runs
   without facts omit them. Mixed, truncated or otherwise incomplete evidence marks the metrics partial.
   - `first` gives elapsed seconds at tool completion. Build requires positive compilation evidence.
+    Optional `mechanic` records a positive `tryInput` response versus neutral on the current build, separately
+    from recorded play. Missing evidence leaves it absent.
     Playable requires a passed check on that build, either a retained playtest (all checks in that call
     passed), an explicit replay verdict or an asserted route in a matching recording. Review means a
     successful presentation without an unfinished override, preview or missing metadata. These are first
@@ -243,6 +245,9 @@ Hermes's terminal and file tools are not hermretro's: as for every game, a shell
   - `tool_seconds` sums execution durations by activity. Parallel calls can overlap. Artwork includes
     graphics tools and art-only file changes. Implementation includes source edits and gameplay tools.
     Neither measures model thinking. Missing times make the affected sum unknown.
+  - `argument_tokens` estimates the model's compact tool argument text by area and the largest single
+    call in each area using 3.5 characters per token. Coverage counts exclude unresolved calls. No argument
+    text, reasoning, message content or provider usage is included. Older logs omit these estimates.
   - `response_tokens` lists estimated text tokens per reply in order within each tool, at 3.5 characters
     per token, excluding images. Provider usage totals remain separate. `repeated_reads` counts later
     reads of the same path. `repeated_operations` counts identical tool, arguments and text exchanges.

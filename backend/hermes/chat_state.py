@@ -150,6 +150,7 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
         if state.get("project") != structured["projectRoot"]:
             state.pop("authoring", None)
             state.pop("firstPlay", None)
+            state.pop("splitTip", None)
             state.pop("quality", None)
         state["project"] = structured["projectRoot"]
         _authoring(state, tool, args, structured)

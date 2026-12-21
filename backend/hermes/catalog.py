@@ -40,6 +40,7 @@ def _schema(name, schema, engine):
         "chromatic_project_create",
         "chromatic_rom_build",
         "chromatic_emulator_step",
+        "chromatic_emulator_run",
         "chromatic_playtest",
         "chromatic_emulator_replay",
     ):
@@ -58,6 +59,11 @@ def _schema(name, schema, engine):
         result["description"] = "Build the selected game. Use the default project and ROM paths."
         for key in ("sourcePath", "projectPath", "outputPath"):
             properties.pop(key, None)
+    elif name == "chromatic_emulator_run":
+        if engine == engines.MODRETRO:
+            properties.pop("tryInput", None)
+        else:
+            result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
     elif engine != engines.MODRETRO:
         _c_checks(name, result, properties)
     return result
@@ -95,7 +101,9 @@ def _c_checks(name, result, fields):
         expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
         return
     result["description"] = (
-        "Batch inputs or use route for checks. " + types + " For state only set includeImages:false."
+        "Batch inputs (e.g. a:2 -:8 right+b:20) or use route for checks. "
+        + types
+        + " For state only set includeImages:false."
     )
     route = fields.get("route", {})
     route["description"] = (

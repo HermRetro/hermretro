@@ -255,3 +255,43 @@ test("tap trials detect ignored, intermittent and spontaneous changes without mo
   await step(["a"]);
   await refused({});
 });
+
+test("one-call mechanic check and automatic input gaps leave the live recording intact", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t, "Tempo");
+  await studio.write("src/main.c", cMain(
+    ["volatile int16_t x;", "volatile uint8_t ticks;"],
+    "x = 0; ticks = 0;",
+    "if ((++ticks & 1) && (joypad() & J_RIGHT)) x -= 2;",
+  ));
+  const build = await studio.call("rom_build");
+  const romPath = build.rom.path;
+  const tryInput = {button:"right",variable:"x:i16",expected:-2};
+  const boot = await studio.call("emulator_run", {romPath, recording:{}, tryInput, initialFrames:200});
+  assert.equal(boot.inputCheck.passed,true);
+  assert.equal(boot.inputCheck.responded,1);
+  assert.deepEqual(boot.inputCheck.values,{neutral:0,pressed:-2});
+  const status = () => studio.call("emulator_status");
+  const original = await status();
+  assert.equal(original.frame,200);
+  const refused = await studio.attempt("emulator_run",{romPath,restart:true,tryInput:{...tryInput,variable:"missing"}});
+  assert.ok(refused.isError);
+  assert.deepEqual((await status()).recording,original.recording);
+  const start = await studio.call("emulator_observe",{includeImages:false});
+  const play = options => studio.call("emulator_step",{...options,includeImages:false});
+  const neutral = await play({inputs:"-:16",debug:{variableNames:["x:i16"]}});
+  assert.equal(neutral.debug.variables[0].value,0);
+  assert.equal(neutral.inputGaps.skipped,8);
+  assert.equal(neutral.inputGaps.longestGap,1);
+  assert.equal(neutral.inputGaps.startFrame,start.frame);
+  const invalid = await studio.attempt("emulator_step",{route:[{inputs:"right:16"},{inputs:"a+a:2"}]});
+  assert.ok(invalid.isError);
+  assert.equal((await status()).frame,neutral.frame);
+  const route = await play({route:[{inputs:"right+a:16 -:4", expect:{variables:{"x:i16":-16}}},{inputs:"-:4"}]});
+  assert.equal(route.route.status,"completed");
+  assert.equal(route.inputGaps.skipped,10);
+  assert.equal(route.frame,neutral.frame+24);
+  const reused = await studio.call("emulator_run",{romPath,tryInput:{button:"b",variable:"ticks"}});
+  assert.equal(reused.inputCheck.passed,false);
+  assert.equal(reused.frame,route.frame);
+  await studio.call("emulator_close");
+});

@@ -9,6 +9,26 @@ For a quick first ROM, try one real action with a visible effect in src/main.c. 
 spending time on polish. If other files are still in progress, check a single file with
 `chromatic_c_check {"files":["src/main.c"]}`. The final game still needs a fresh build and playtest.
 
+## Reuse a large block
+
+Patch small changes in place. For a large move, a helper in `scratch/` can reuse the exact source.
+Example for a self-contained table between unique markers, with its type and extern declaration in art.h.
+Run with `chromatic_project_script` and rebuild. Adapt headers, linkage and bank switching to the game.
+
+```python
+from pathlib import Path
+
+src, dst = Path("src/main.c"), Path("src/art.c")
+text = src.read_text()
+start, end = "/* art begin */", "/* art end */"
+assert text.count(start) == text.count(end) == 1 and not dst.exists()
+a, b = text.index(start), text.index(end)
+assert a < b
+b += len(end)
+dst.write_text('#pragma bank 255\n#include "art.h"\n' + text[a:b] + '\n')
+src.write_text(text[:a] + text[b:])
+```
+
 ## What the build sets
 
 The flags are the build's own; `gbdk.json` is how you choose.

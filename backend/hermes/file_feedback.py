@@ -114,7 +114,7 @@ def _shorter(call, raw, seen, source):
             short = _edit(name, options, data, source)
         if short:
             compact = json.dumps(short, ensure_ascii=False, separators=(",", ":"))
-            if len(compact) < len(raw) or short.get("notice") == source_context.EARLY_BUILD:
+            if len(compact) < len(raw) or short.get("notice") in (source_context.EARLY_BUILD, source_context.REUSE):
                 return compact
     except (ValueError, TypeError, RecursionError):
         pass

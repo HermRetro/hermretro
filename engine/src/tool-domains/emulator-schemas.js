@@ -123,6 +123,13 @@ export const emulatorSchemas = {
             .strict(),
         )
         .max(MAX_EMULATOR_STEP_INPUTS)
+        .or(
+          z
+            .string()
+            .min(1)
+            .max(4096)
+            .describe('Also accepts "a:2 -:8 right+b:20". Each set replaces held buttons. - releases all.'),
+        )
         .optional()
         .describe("Ordered sequence instead of top-level buttons and frames. Use a neutral input between presses."),
       route: z
@@ -132,7 +139,8 @@ export const emulatorSchemas = {
               inputs: z
                 .array(z.object({ buttons: emulatorButtonSet, frames: frameCount }).strict())
                 .min(1)
-                .max(MAX_EMULATOR_STEP_INPUTS),
+                .max(MAX_EMULATOR_STEP_INPUTS)
+                .or(z.string().min(1).max(4096).describe('Same syntax as inputs, e.g. "a:2 -:8".')),
               until: stepStop.optional(),
               expect: z
                 .object({
