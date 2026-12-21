@@ -89,6 +89,7 @@ class Binding(unittest.TestCase):
         entry = self.registry.get(self.game)
         self.assertFalse(entry["firstBuildDelivered"])
         self.assertNotIn("lastDeliveredAt", entry)
+        self.assertTrue(entry["presented"]["preview"])
 
     def test_preview_keeps_an_older_delivery_across_chat_replacement(self):
         self.registry.build_start("st-new", PROFILE, plan=False)
