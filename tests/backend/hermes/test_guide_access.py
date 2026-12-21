@@ -37,6 +37,8 @@ class GuideAccess(unittest.TestCase):
                         self.assertIn("error", reply)
                         continue
                     direct = reply["content"]
+                    if engine == engines.MODRETRO:
+                        self.assertNotRegex(direct, r"chromatic_(playtest|build_report)|finishRun|replayChecks", file)
                     self.assertNotRegex(
                         direct, r"chromatic_plan_|hermretro:game-planning|FIRST-BUILD|Guided review", file
                     )
