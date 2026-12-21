@@ -145,6 +145,14 @@ UNBOUND = frozenset({"session_status", "toolchain_prepare", "toolchain_doctor", 
 REFUSAL = "This operation is unavailable for the selected engine. Use this game's tools and project only."
 
 
+def _variable_wait(condition) -> bool:
+    return (
+        isinstance(condition, dict)
+        and "variable" in condition
+        and not condition.keys() & {"scene", "player", "dialogue"}
+    )
+
+
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     if tool not in TOOLS.get(engine, UNBOUND):
         return False
@@ -168,11 +176,15 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
         ):
             return False
         for step in args.get("route", []):
-            if not isinstance(step, dict) or "scene" in step.get("expect", {}):
+            if (
+                not isinstance(step, dict)
+                or not isinstance(step.get("expect", {}), dict)
+                or "scene" in step.get("expect", {})
+            ):
                 return False
-            if "until" in step and "variable" not in step["until"]:
+            if "until" in step and not _variable_wait(step["until"]):
                 return False
-        return all(isinstance(item, dict) and "variable" in item for item in args.get("until", []))
+        return all(_variable_wait(item) for item in args.get("until", []))
     return True
 
 

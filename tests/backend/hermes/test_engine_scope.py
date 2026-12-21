@@ -213,6 +213,39 @@ class EngineScope(unittest.TestCase):
             self.assertFalse(self.allowed(child, "chromatic_project_script", script="scratch/test.py"))
             self.assertFalse(self.allowed(child, "chromatic_scene_apply"))
 
+    def test_recovery_explains_file_arguments_and_only_visible_tools(self):
+        for name, path, hint in [
+            ("read_file", "src/main.c", "absolute path"),
+            ("read_file", self.custom / "src/main.c", "absolute path"),
+            ("read_file", self.studio / ".hermretro/settings.json", "Hidden"),
+            ("read_file", self.studio / "project.gbsproj", "chromatic_project_inspect"),
+            ("write_file", self.studio / "build/game.gbc", "managed"),
+            ("search_files", self.studio, "subfolder"),
+            ("search_files", self.studio / "audio.bin", "read_file"),
+        ]:
+            args = {"path": str(path)}
+            for tool, options in [(name, args), ("tool_call", {"calls": [{"name": name, "arguments": args}]})]:
+                result = scope.authorize(tool, options, "one", None)
+                self.assertEqual(result["action"], "block")
+                self.assertIn(hint, result["message"])
+                self.assertNotIn(str(self.custom), result["message"])
+        for tool, path, reason in [
+            ("search_files", self.scratch / "src/main.c", "is a file"),
+            ("read_file", self.scratch / "src", "is a folder"),
+        ]:
+            blocked = scope.authorize(tool, {"path": str(path)}, "two", None)
+            self.assertIn(reason, blocked["message"])
+        names = ["chromatic_project_inspect", "chromatic_component_add"]
+        mixed = scope.authorize("tool_describe", {"names": names}, "one", None)
+        self.assertEqual(mixed["action"], "block")
+        self.assertIn(names[0], mixed["message"])
+        self.assertNotIn(names[1], mixed["message"])
+        self.assertIsNone(scope.authorize("tool_describe", {"names": names[:1]}, "one", None))
+        self.assertNotIn(
+            "chromatic_project_inspect",
+            scope.authorize("read_file", {"path": str(self.scratch / "x.gbsproj")}, "two", None)["message"],
+        )
+
     def test_files_stay_inside_the_game(self):
         owner = self.scratch / "src/main.c"
         self.assertTrue(self.allowed("two", "read_file", path=str(owner)))

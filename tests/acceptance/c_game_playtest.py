@@ -1,5 +1,7 @@
 """Editable components and C gameplay assertions against a real build and recording."""
 
+import json
+
 from backend.build import plan_checks
 from backend.system import engines
 from tests.acceptance.studio import Stopped, step, studio_chat
@@ -83,13 +85,25 @@ def record(studio, root):
     added = studio.call("chromatic_component_add", {"names": ["loop", "body", "sprites", "tune"]})
     if "src/input.h" not in added.get("added", []):
         raise RuntimeError(added)
+    (root / "scratch").mkdir(exist_ok=True)
+    (root / "scratch/run.json").write_text(json.dumps(ROUTE))
+    options = {"routePath": "scratch/run.json", "includeImages": False}
+    original = studio.engine("chromatic_rom_build")
+    studio.engine("chromatic_emulator_run", {"romPath": original["outputPath"], "restart": True})
+    first = studio.engine("chromatic_emulator_step", {**options, "routeSteps": 1})
+    # Delay movement on a new ROM. The same wait must find the new endpoint while recording.
+    (root / "src" / "main.c").write_text(MAIN.replace("steps++;", "{ vsync(); steps++; }"))
     built = studio.engine("chromatic_rom_build")
     booted = studio.engine(
         "chromatic_emulator_run", {"romPath": built.get("outputPath"), "restart": True, "recording": {}}
     )
-    route = studio.engine("chromatic_emulator_step", {"route": ROUTE, "includeImages": False})
-    if route.get("route", {}).get("status") != "completed":
-        raise RuntimeError(route)
+    route = studio.engine("chromatic_emulator_step", options)
+    if (
+        first["route"]["status"] != "completed"
+        or route["route"]["status"] != "completed"
+        or route["frame"] <= first["frame"]
+    ):
+        raise RuntimeError((first, route))
     studio.engine("chromatic_emulator_recording", {"action": "stop", "outcome": "passed"})
     return built.get("outputPath"), (booted.get("recording") or {}).get("recordingPath")
 

@@ -13,6 +13,7 @@ from . import leases
 from .engine import EngineError
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection, take_build_meta
 from .operations_file import scene_apply_arguments
+from .route_file import step_arguments
 
 HARDWARE = frozenset({"device", "setup", "flash", "play", "device_capture"})
 PREPARE = frozenset({"toolchain_prepare"})
@@ -200,6 +201,7 @@ class CallDispatcher:
         if tool in SELECTORS:
             broker.selection.guard_selection(lane.owner, lane, tool, arguments)
 
+        access = None
         if origin.get("studio"):
             profile, conversation = lane.owner
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
@@ -229,6 +231,8 @@ class CallDispatcher:
         )  # again: the game may only now be selected (or reselected)
         if kind in ("project-write", "runtime"):
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
+        if tool == "emulator_step":
+            arguments = step_arguments(lane.selected_root, access, arguments)
         if tool == "rom_build" and lane.selected_root:
             arguments = game_rom_arguments(lane.selected_root, arguments)
         if tool == "scene_apply":

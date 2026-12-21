@@ -161,6 +161,11 @@ and optionally expected, hold (default 2) and within (default 30). It compares o
 neutral on a copy at the returned frame. Check `inputCheck.passed`. A refused trial after boot leaves
 the boot result intact. Reuse follows normal emulator rules. The trial needs neutral buttons.
 
+The broker expands `chromatic_emulator_step`'s `routePath` only inside the bound game's `scratch/`.
+Save a UTF-8 JSON route array (64 KiB maximum). Optional `routeSteps` takes its first N steps.
+The engine preflights and executes that prefix as an inline route on the current session. Waits
+are evaluated afresh. This does not restore state or replace a recording or replay verdict.
+
 Steps and route entries also accept compact `inputs` strings like `"start:2 -:8 right+a:20"`.
 Each token specifies all held buttons and a duration. Expand the entire route before validation.
 The same budgets and assertions apply. Recording actions stay unchanged.

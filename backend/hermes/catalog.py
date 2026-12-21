@@ -240,8 +240,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         msg["content"] = _remind(msg.get("content"), reminder)
                         reminder = ""
                         break
-            if engine == engines.HERMRETRO:
-                filtered[key] = file_feedback.compact(filtered[key])
+            if engine:
+                filtered[key] = file_feedback.compact(filtered[key], engine=engine)
     return {"request": filtered}
 
 
@@ -295,7 +295,7 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
                 matches = [name for name in row.get("matches", []) if name in tools]
                 loaded = [name for name in row.get("loaded", []) if policy.visible(name)]
                 answer["results"].append({"query": row["query"], "matches": matches, "loaded": loaded})
-        return _compact(answer) if policy.engine == engines.HERMRETRO else json.dumps(answer)
+        return _compact(answer)
     except (TypeError, KeyError, AttributeError, ValueError):
         return json.dumps({"error": engines.REFUSAL})
 

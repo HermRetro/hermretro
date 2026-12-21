@@ -93,7 +93,7 @@ class Review:
 
     def step(self, args, sample=None):
         tip = self.gaps(sample)
-        if "route" in args:
+        if "route" in args or "routePath" in args:
             self.suggested.add("route")
         elif "inputs" not in args:
             self.steps += 1

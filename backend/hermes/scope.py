@@ -65,6 +65,8 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         if name == "patch":
             return True  # the library guard checks every V4A patch target
         path = args.get("path")
+        if not isinstance(path, str) or not path:
+            return False
         if name == "search_files":
             return library.workspace.searchable(access.root, engine, path)
         return library.workspace.allowed(access.root, engine, path, write=name == "write_file")
@@ -107,6 +109,44 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     return True
 
 
+def _retry(access, name, args):
+    """Explain a rejected argument without inspecting external paths or naming hidden tools."""
+    if name == "tool_call":
+        name, args = _wrapped(args)
+    if not access.visible(name):
+        return engines.REFUSAL
+    if name == "tool_describe":
+        names = args.get("names")
+        if isinstance(names, list):
+            visible = [n for n in names if isinstance(n, str) and access.visible(n)]
+            if visible:
+                return "Some tools are unavailable. Retry tool_describe with only " + ", ".join(visible) + "."
+        return "Use tool_search first, then pass only available names to tool_describe."
+    if name not in ("search_files", "read_file", "write_file"):
+        return engines.REFUSAL
+    root = access.root
+    if not root or not access.engine:
+        return "No game folder is bound. Check chromatic_session_status before using file tools."
+    value = args.get("path")
+    path = Path(value) if isinstance(value, str) else None
+    if path is None or not path.is_relative_to(root) or ".." in path.parts:
+        return f"Use an absolute path inside {root} without '..'."
+    parts = path.relative_to(root).parts
+    if any(part.startswith(".") for part in parts):
+        return "Hidden paths are private. Use a visible game file or a temporary file under scratch/."
+    if access.engine == engines.MODRETRO and path.suffix.lower() in (".gbsproj", ".gbsres"):
+        return "Use chromatic_project_inspect for project resources and the game tools to edit them."
+    if name == "search_files":
+        if library.workspace.allowed(root, access.engine, value):
+            return "This path is a file. Use read_file here or search_files on a readable subfolder."
+        return "Search a game subfolder containing only readable files. For one file use read_file."
+    if name == "write_file":
+        return "Write a regular source file or use scratch/ for temporary files. Avoid managed paths, links and nested games."
+    if path == root or library.workspace.allowed(root, access.engine, value, directory=True):
+        return "This path is a folder. Choose a file for read_file or use search_files on a readable subfolder."
+    return "Use an existing regular game file. Check spelling and avoid links and nested games."
+
+
 def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=None, **_kwargs):
     # The host also calls approval hooks without a conversation. The tool handler checks dispatch separately.
     if (
@@ -142,6 +182,7 @@ def authorize(tool_name, args, session_id, conversation_id):
         access = current(session_id, conversation_id)
         if permitted(access, tool_name or "", args or {}, session_id):
             return None
+        return {"action": "block", "message": _retry(access, tool_name or "", args or {})}
     except Exception:
         host.logger.warning("Cannot establish the studio engine", exc_info=True)
     return {"action": "block", "message": engines.REFUSAL}

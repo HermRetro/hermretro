@@ -92,6 +92,19 @@ def hermes_schema(tool: dict) -> dict:
                 f"Optional. Default: {games}/<name>. Only for a folder the user "
                 f"asked for under the Studio games folder."
             )
+    if tool["name"] == "emulator_step":
+        parameters["properties"].update(
+            routePath={
+                "type": "string",
+                "description": "Instead of route, read its JSON array from scratch/run.json in this game. Reuses until waits on the current ROM.",
+            },
+            routeSteps={
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "Play only the first N steps of routePath.",
+            },
+        )
     if tool["name"] == "rom_build":
         parameters["properties"]["replayChecks"] = {
             "type": "boolean",

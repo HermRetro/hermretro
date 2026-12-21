@@ -166,3 +166,64 @@ class SourceFeedback(unittest.TestCase):
         self.assertIn("chromatic_project_script", result[5]["content"])
         for i in (1, 3, 7):
             self.assertNotIn("notice", result[i]["content"])
+
+
+class RequestFeedback(unittest.TestCase):
+    def test_schema_overlap_only_replaces_identical_tools_in_this_request(self):
+        schema = {"description": "a" * 600}
+        changed = {"description": "b" * 600}
+        first = pair("tool_describe", json.dumps({"tools": {"a": schema, "b": schema}}))
+        search = {
+            "results": [{"query": "test", "matches": ["a", "b", "c"]}],
+            "tools": {"a": schema, "b": changed, "c": schema},
+        }
+        second = pair("tool_search", json.dumps(search))
+        for engine in engines.FORMATS:
+            with patch.object(catalog, "_policy", return_value=catalog.Access(engine)):
+                result = catalog.request({"messages": first + second})["request"]["messages"]
+                reply = json.loads(result[-1]["content"])
+                self.assertEqual(reply["results"], search["results"])
+                self.assertIn("unchanged", reply["tools"]["a"])
+                self.assertEqual(reply["tools"]["b"], changed)
+                self.assertEqual(reply["tools"]["c"], schema)
+                alone = catalog.request({"messages": second})["request"]["messages"]
+                self.assertEqual(json.loads(alone[-1]["content"]), search)
+        self.assertEqual(json.loads(second[1]["content"]), search)
+
+    def test_guide_changes_warnings_and_media_are_preserved(self):
+        page = {"success": True, "content": "test" * 200}
+        first = pair("skill_view", json.dumps(page))
+        changed = pair("skill_view", json.dumps({**page, "content": "new" * 200}))
+        warned = pair("skill_view", json.dumps({**page, "warning": "check"}))
+        media = pair("skill_view", [{"type": "text", "text": first[1]["content"]}, {"type": "image"}])
+        result = file_feedback.compact(first + first + changed + warned + media)
+        self.assertEqual(result[:2], first)
+        self.assertIn("unchanged", result[3]["content"])
+        self.assertEqual(result[4:], changed + warned + media)
+
+    def test_modretro_does_not_receive_c_workflow_hints(self):
+        path = "plugins/main.c"
+        messages = pair(
+            "write_file", json.dumps({"verified": True, "files_modified": [path], "resolved_path": path}), path=path
+        )
+        messages[0]["tool_calls"][0]["function"]["arguments"] = {"path": path, "content": "void main(void) {}" * 800}
+        with patch.object(catalog, "_policy", return_value=catalog.Access(engines.MODRETRO)):
+            result = catalog.request({"messages": messages})["request"]["messages"]
+        self.assertEqual(json.loads(result[-1]["content"]), {"modified": True, "verified": True})
+
+    def test_only_routine_compilation_lines_on_success_with_full_log(self):
+        warning = "Compiling: src/bad.c warning near line 3\n"
+        build = {
+            "stdout": "Compiling: src/main.c\n" * 20 + warning,
+            "success": True,
+            "logPath": "build/log",
+            "diagnostics": ["inspect"],
+        }
+
+        def call(**extra):
+            return pair("chromatic_rom_build", json.dumps({"structuredContent": {**build, **extra}}))
+
+        result = json.loads(file_feedback.compact(call())[-1]["content"])["structuredContent"]
+        self.assertEqual(result, {**build, "stdout": warning, "compileLinesHidden": 20})
+        for messages in (call(success=False), call(logPath=None)):
+            self.assertEqual(file_feedback.compact(messages), messages)

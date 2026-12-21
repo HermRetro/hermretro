@@ -19,10 +19,10 @@ REUSE = (
 
 
 class SourceContext:
-    def __init__(self):
+    def __init__(self, *, hints=True):
         self.lines = {}
-        self.offered = False
-        self.reuse_offered = False
+        self.offered = not hints
+        self.reuse_offered = not hints
 
     def edit(self, path, text, *, written):
         if written:

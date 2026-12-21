@@ -1,4 +1,4 @@
-"""Shorten file results in one outgoing model request. The session keeps every original reply."""
+"""Shorten repeated tool results in one outgoing model request. The session keeps every original reply."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import re
 
 from .. import build, library
+from ..system import engines
 from . import scope, host, source_context
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.MULTILINE)
@@ -97,6 +98,54 @@ def _read(options, data, raw, seen, source):
     return None
 
 
+_REFERENCES = ("tool_describe", "tool_search", "skill_view")
+_FILES = ("read_file", "patch", "write_file")
+
+
+def _reference(name, options, data, raw, seen):
+    """Only refer to a complete copy already sent in this same request."""
+    if name == "skill_view":
+        if data.get("success") is not True or not isinstance(data.get("content"), str):
+            return None
+        key = ("guide", json.dumps(options, sort_keys=True))
+        previous = seen.get(key)
+        seen[key] = raw
+        if previous == raw:
+            return {"unchanged": "Same guide and page as above in this context."}
+        return None
+    tools = data.get("tools")
+    if not isinstance(tools, dict):
+        return None
+    answer = dict(tools)
+    for tool, schema in tools.items():
+        if not isinstance(schema, dict) or schema.get("error"):
+            continue
+        key = ("schema", tool)
+        encoded = json.dumps(schema, separators=(",", ":"))
+        if seen.get(key) == encoded and len(encoded) >= 400:
+            answer[tool] = {"unchanged": "Same schema as above in this context."}
+        seen[key] = encoded
+    return {**data, "tools": answer}
+
+
+def _build(data):
+    # Keep every diagnostic, log path and non-progress line, including warnings on successful builds.
+    result = data.get("structuredContent")
+    if not isinstance(result, dict) or result.get("success") is not True or not result.get("logPath"):
+        return None
+    output = result.get("stdout")
+    if not isinstance(output, str):
+        return None
+    lines = output.splitlines(keepends=True)
+    kept = [line for line in lines if not re.fullmatch(r"Compiling: [\w./-]+\.[cs]\r?\n?", line)]
+    if len(kept) < len(lines):
+        return {
+            **data,
+            "structuredContent": {**result, "stdout": "".join(kept), "compileLinesHidden": len(lines) - len(kept)},
+        }
+    return None
+
+
 def _shorter(call, raw, seen, source):
     if not call or not isinstance(raw, str):
         return raw
@@ -107,7 +156,11 @@ def _shorter(call, raw, seen, source):
             return raw
         if any(data.get(key) for key in ("error", "isError", "warning", "warnings")):
             return raw
-        if name == "read_file":
+        if name in _REFERENCES:
+            short = _reference(name, options, data, raw, seen)
+        elif name == "chromatic_rom_build":
+            short = _build(data)
+        elif name == "read_file":
             short = _read(options, data, raw, seen, source)
         else:
             seen.pop(options["path"], None)
@@ -121,9 +174,9 @@ def _shorter(call, raw, seen, source):
     return raw
 
 
-def _file_call(function):
+def _call(function, engine):
     name = function.get("name")
-    if name not in ("read_file", "patch", "write_file", "chromatic_rom_build", "tool_call"):
+    if name not in (*_FILES, *_REFERENCES, "chromatic_rom_build", "tool_call"):
         return None
     args = function.get("arguments", function.get("input", {}))
     if isinstance(args, str):
@@ -138,20 +191,22 @@ def _file_call(function):
         name, args = calls[0].get("name"), calls[0].get("arguments", {})
     if name == "chromatic_rom_build":
         return name, {}
-    if name in ("read_file", "patch", "write_file") and isinstance(args, dict) and isinstance(args.get("path"), str):
+    if name in _REFERENCES and isinstance(args, dict):
+        return name, args
+    if engine != engines.SCRATCH and name in _FILES and isinstance(args, dict) and isinstance(args.get("path"), str):
         return name, args
     return None
 
 
-def compact(messages: list) -> list:
+def compact(messages: list, *, engine=engines.HERMRETRO) -> list:
     """Match calls to results in chat, Responses and native content-block formats. Never cache across requests."""
     calls = {}
     seen = {}
-    source = source_context.SourceContext()
+    source = source_context.SourceContext(hints=engine == engines.HERMRETRO)
 
     def remember(identifier, function):
         if isinstance(identifier, str) and identifier and isinstance(function, dict):
-            calls[identifier] = _file_call(function)
+            calls[identifier] = _call(function, engine)
 
     def shorten(item, identifier, field):
         if not isinstance(identifier, str) or item.get("is_error"):
@@ -159,7 +214,6 @@ def compact(messages: list) -> list:
         call = calls.pop(identifier, None)
         if call and call[0] == "chromatic_rom_build":
             source.offered = True
-            return item
         raw = item.get(field)
         if isinstance(raw, list) and len(raw) == 1 and isinstance(raw[0], dict) and raw[0].get("type") == "text":
             block = raw[0]
