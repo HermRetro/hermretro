@@ -1,4 +1,4 @@
-"""Compact agent-facing hints and search terms for the packaged C source pairs."""
+"""Compact agent-facing hints and search terms for the packaged helpers."""
 
 from dataclasses import dataclass
 
@@ -13,6 +13,12 @@ class Component:
 
 
 SHIPPED = {
+    "pixel_art": Component(
+        "Python pixel grids, 2bpp tiles, sprite packing, PNG and C export",
+        "In project_script: from art.gbart import grid, blank, blit, line; from art.gbtiles import tiles, tilemap, palette; from art.gbexport import png, c_array. See references/pixel-art.md",
+        "Offline generation only. No ROM overhead beyond your exported data",
+        keywords="drawing graphics images sprites sheets metasprites palettes preview assets encoding",
+    ),
     "input": Component(
         "Button edges and held controls",
         "input_update() after vsync(), read input_pressed/input_held. Optional input_buffer(1) catches short taps",

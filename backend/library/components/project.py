@@ -13,7 +13,7 @@ from pathlib import Path
 from ...game import descriptors
 from ...system import capture_staging, engines
 from .. import source_files, workspace
-from .catalog import LIMIT, check_collisions, filenames, key, names, snapshot
+from .catalog import ART_FILES, LIMIT, check_collisions, filenames, key, names, snapshot
 
 
 @contextmanager
@@ -45,7 +45,11 @@ def read_receipts(path):
     for name, record in records.items():
         key(name)
         names(record["dependencies"], empty=True)
-        filenames(list(record["files"]))
+        if name == "pixel_art":
+            if not isinstance(record["files"], dict) or record["files"].keys() != set(ART_FILES):
+                raise ValueError("Invalid art toolkit receipt.")
+        else:
+            filenames(list(record["files"]))
         if not all(re.fullmatch("[0-9a-f]{64}", digest) for digest in record["files"].values()):
             raise ValueError("Invalid component file digest.")
     check_collisions({name: r["files"] for name, r in records.items()})
@@ -184,6 +188,9 @@ class Project:
         return {"removed": name}
 
     def check_references(self, files):
+        if set(files) == set(ART_FILES):
+            self.check_art_references()
+            return
         folder = self.root / "src"
         if not workspace.searchable(self.root, engines.HERMRETRO, str(folder)):
             raise ValueError("Cannot check references throughout src/.")
@@ -201,3 +208,16 @@ class Project:
                 re.findall(r'(?m)^\s*#\s*include\s*["<](?:[^">]*/)?([^">/]+)[">]', content)
             ) or functions.intersection(re.findall(r"\b\w+\b", content)):
                 raise ValueError(f"{path} still references this component.")
+
+    def check_art_references(self):
+        modules = re.compile(r"\b(?:" + "|".join(Path(p).stem for p in ART_FILES) + r")\b")
+        for name in workspace.SCRIPT_FOLDERS - {"plugins"}:
+            folder = self.root / name
+            if not os.path.lexists(folder):
+                continue
+            if not workspace.searchable(self.root, engines.HERMRETRO, str(folder)):
+                raise ValueError(f"Cannot check references throughout {name}/.")
+            for source in folder.rglob("*.py"):
+                path = source.relative_to(self.root).as_posix()
+                if path not in ART_FILES and modules.search(self.read(path).decode()):
+                    raise ValueError(f"{path} still references the art toolkit.")

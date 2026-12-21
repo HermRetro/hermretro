@@ -67,7 +67,12 @@ class CGameSkillTest(unittest.TestCase):
         self.assertIn("chromatic_rom_build", control)
         for hint in ("component", "jump_window", "templates", "starting.md", "pieces.md"):
             self.assertNotIn(hint, control)
-        for path in ("references/components.md", "templates/pieces/motion.h"):
+        for path in (
+            "references/components.md",
+            "templates/pieces/motion.h",
+            "templates/art/gbart.py",
+            "references/pixel-art.md",
+        ):
             page = json.dumps({"content": text(SKILL / path)})
             request = {**args, "file_path": path}
             self.assertEqual(json.loads(read(request, lambda _, result=page: result, True)), json.loads(page))

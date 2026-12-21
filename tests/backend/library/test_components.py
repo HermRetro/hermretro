@@ -42,7 +42,7 @@ class Components(unittest.TestCase):
                 break
             self.assertEqual(result["next"], len(seen))
             result = self.call("search", offset=result["next"])
-        self.assertEqual(len(seen), 42)
+        self.assertEqual(len(seen), 43)
         self.assertEqual(set(self.call("search", query="collision")["matches"]), {"body", "impact", "overlap"})
         self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])
         before = (self.source / "main.c").read_bytes()

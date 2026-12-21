@@ -106,13 +106,13 @@ def tool(action, description, fields, required=()):
 TOOLS = (
     tool(
         "search",
-        "Rank editable C helpers by one or more mechanics. Omit query to browse. Pass next as offset.",
+        "Rank editable C and pixel art helpers by one or more mechanics. Omit query to browse. Pass next as offset.",
         {"query": STRING, "offset": {"type": "integer", "minimum": 0}},
     ),
     tool("inspect", "Show files, dependencies, usage and hardware costs.", NAME, ["name"]),
     tool(
         "add",
-        "Copy components and dependencies into src/ together. Edit freely. Existing files stay intact.",
+        "Copy components and dependencies into src/ (pixel_art into art/). Edit freely. Existing files stay intact.",
         {"names": ARRAY},
         ["names"],
     ),

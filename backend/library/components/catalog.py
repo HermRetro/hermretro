@@ -12,6 +12,7 @@ from .. import source_files
 from .shipped import Component, SHIPPED
 
 PIECES = paths.PLUGIN_ROOT / "skills/c-game-development/templates/pieces"
+ART_FILES = ("art/gbart.py", "art/gbtiles.py", "art/gbexport.py")
 LIMIT = 256 << 10
 MAX_LOCAL = 128
 KEY = re.compile(r"[a-z][a-z0-9_-]{0,39}")
@@ -51,6 +52,8 @@ def snapshot(description, files, dependencies):
 
 
 def packaged(name):
+    if name == "pixel_art":
+        return {path: source_files.read(PIECES.parent / path).decode() for path in ART_FILES}
     if name == "loop":
         # Keep the game's main.c and give the example its own entry point.
         source = source_files.read(PIECES / "main.c").decode()
