@@ -180,6 +180,10 @@ image, `{"scale":3}` returns it three times larger, and
 individual PNG remains the default. Its result is compact unless `detail:"full"`. Observation accepts no actions
 or output path and writes no files.
 
+Optional `layout` checks 1–12 declared pixel boxes against the native screen. Supply top-left x and y,
+width or single-line text (8 px per character), and optional height (default 8). Clipped sides give pixel
+overflow. Overlaps give pairs of zero-based indices. Check the image for intent and readability.
+
 Read `execution` separately from `imageDelivery`. An image-delivery error can
 follow completed or partially completed input. Do not repeat a step just to
 recover its images; use zero-tick observation or review its retained recording

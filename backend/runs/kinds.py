@@ -5,17 +5,27 @@ run's kind)."""
 from __future__ import annotations
 
 from ..system import engines
+from . import trials, store
 
-__all__ = ["game_kind", "made_in"]
+__all__ = ["game_kind", "made_in", "workflow"]
 
 KINDS = tuple(engines.FORMATS)
 
 
-def made_in(batch: dict) -> str:
-    engine = engines.recorded(batch)
+def workflow(batch: dict, folder: str | None = None) -> tuple[str, bool]:
+    record = batch
+    if batch.get("trial"):
+        record = next((run for run in batch["runs"] if run["folder"] == folder), None)
+        if record is None:
+            raise store.unavailable()
+    engine = engines.recorded(record)
     if engine is None:
         raise ValueError("Unknown benchmark engine")
-    return engine
+    return engine, record.get("condition") != trials.CONTROL
+
+
+def made_in(batch: dict, folder: str | None = None) -> str:
+    return workflow(batch, folder)[0]
 
 
 def game_kind(result: dict) -> str | None:

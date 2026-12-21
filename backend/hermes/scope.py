@@ -22,7 +22,11 @@ def current(session_id=None, conversation_id=None):
     return library.engine_access(host.registry(), host.profile_identity(), ids)
 
 
-def skill_allowed(engine, args):
+def visible(engine, name, components):
+    return engines.visible(engine, name) and (components or not name.startswith("chromatic_component_"))
+
+
+def skill_allowed(engine, args, components=True):
     name = args.get("name")
     if not isinstance(name, str) or not engines.guide(engine, name):
         return False
@@ -34,34 +38,47 @@ def skill_allowed(engine, args):
     target = (folder / file).resolve()
     if not target.is_relative_to(folder):
         return False
+    if not components and skill == "c-game-development":
+        relative = target.relative_to(folder).as_posix().casefold()
+        if relative != "skill.md" and relative not in {
+            f"references/{name}.md"
+            for name in ("game-loop", "art", "banks-and-saves", "building", "cartridge", "playing-and-faults", "sound")
+        }:
+            return False
     page = (skill, target.name.casefold())
-    if page == ("pixel-art", "c-graphics.md"):
+    if page in {("pixel-art", "c-graphics.md"), ("rom-debugging", "c-checks.md")}:
         return engine in (engines.SCRATCH, engines.HERMRETRO)
     return engine == engines.MODRETRO or page not in engines.STUDIO_REFERENCES
 
 
+def _wrapped(args):
+    calls = args.get("calls") if isinstance(args, dict) else None
+    if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
+        return None
+    name, arguments = calls[0].get("name"), calls[0].get("arguments", {})
+    if not isinstance(name, str) or not name or not isinstance(arguments, dict):
+        return None
+    return name, arguments
+
+
 def permitted(access, name: str, args: dict, session_id="") -> bool:
     engine = access.engine
-    if host.is_child(session_id) and name in ("write_file", "patch", "chromatic_project_script"):
+    if host.is_child(session_id) and (
+        name in ("write_file", "patch", "chromatic_project_script") or name.startswith("chromatic_component_")
+    ):
         return False
-    if not engines.visible(engine, name):
+    if not visible(engine, name, access.components):
         return False
     if name == "skill_view":
-        return skill_allowed(engine, args)
+        return skill_allowed(engine, args, access.components)
     if name == "tool_describe":
         names = args.get("names")
-        return isinstance(names, list) and all(isinstance(n, str) and engines.visible(engine, n) for n in names)
-    if name == "tool_call":
-        calls = args.get("calls")
-        if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
-            return False
-        target, arguments = calls[0].get("name"), calls[0].get("arguments", {})
-        return (
-            isinstance(target, str)
-            and target != "tool_call"
-            and isinstance(arguments, dict)
-            and permitted(access, target, arguments, session_id)
+        return isinstance(names, list) and all(
+            isinstance(n, str) and visible(engine, n, access.components) for n in names
         )
+    if name == "tool_call":
+        wrapped = _wrapped(args)
+        return bool(wrapped and wrapped[0] != "tool_call" and permitted(access, *wrapped, session_id))
 
     def local_image(value):
         return isinstance(value, str) and (
@@ -139,6 +156,12 @@ def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=Non
 
 def authorize(tool_name, args, session_id, conversation_id):
     try:
+        if tool_name == "tool_call" and not _wrapped(args):
+            return {
+                "action": "block",
+                "message": 'Nothing ran. Use one call in an array: {"calls":[{"name":"TOOL","arguments":{}}]}. '
+                'Pass calls and arguments directly, without JSON string encoding.',
+            }
         if tool_name in ("terminal", "execute_code", "process_manage"):
             return {"action": "block", "message": "Run a project helper with chromatic_project_script."}
         if (tool_name or "").removeprefix("chromatic_") in engines.UNBOUND:

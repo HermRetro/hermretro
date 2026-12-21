@@ -3,7 +3,7 @@ import { ID } from '#core/ids.js'
 import { RPC_BENCHMARK_COVER } from '#core/rpc.js'
 import { modelName, ProviderMark } from '#areas/models/index.js'
 import { CartridgeButton } from '#areas/games/index.js'
-import { STATES } from './numbers.js'
+import { MADE_IN, STATES } from './numbers.js'
 
 /** Kept once read: an ended run's files no longer change. */
 export function useCover({ target, store, batch, folder, enabled }) {
@@ -32,7 +32,11 @@ export function runLabels(runs, catalog) {
     run => `${run.model} · ${run.provider} · ${run.place}`
   ]
   const level = new Map(runs.map(run => [run.folder, 0]))
-  const label = run => forms[level.get(run.folder)](run)
+  const label = run => {
+    const name = forms[level.get(run.folder)](run)
+
+    return run.condition ? `${MADE_IN[run.condition]} · ${name}` : name
+  }
   const shared = () => runs.filter(run => level.get(run.folder) < forms.length - 1 && runs.some(other => other !== run && label(other) === label(run)))
 
   for (let again = shared(); again.length; again = shared()) {
@@ -60,7 +64,7 @@ export function RunName({ run, label, catalog, marks }) {
   const provider = catalog.providers.find(item => item.slug === run.provider)
 
   return [
-    jsx('b', { className: 'cs-bm-model', title: run.model, children: label }, 'name'),
+    jsx('b', { className: 'cs-bm-model', title: run.condition ? label : run.model, children: label }, 'name'),
     jsxs('span', {
       className: 'cs-bm-by',
       children: [jsx(ProviderMark, { className: 'cs-bm-chip-mark', letters: marks.get(run.provider) ?? run.provider.slice(0, 1).toUpperCase(), slug: run.provider }), provider?.name ?? run.provider]

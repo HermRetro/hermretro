@@ -1,7 +1,7 @@
 {
-"no options": {"refused":"EmulatorError: Replay accepts recordingPath, sessionId, branchId, toActionIndex, onDivergence, recording and symbols"},
-"a list": {"refused":"EmulatorError: Replay accepts recordingPath, sessionId, branchId, toActionIndex, onDivergence, recording and symbols"},
-"an unknown option": {"refused":"EmulatorError: Replay accepts recordingPath, sessionId, branchId, toActionIndex, onDivergence, recording and symbols"},
+"no options": {"refused":"EmulatorError: Replay accepts recordingPath, sessionId, branchId, toActionIndex, onDivergence, recording, audioFrames and symbols"},
+"a list": {"refused":"EmulatorError: Replay accepts recordingPath, sessionId, branchId, toActionIndex, onDivergence, recording, audioFrames and symbols"},
+"an unknown option": {"refused":"EmulatorError: Replay accepts recordingPath, sessionId, branchId, toActionIndex, onDivergence, recording, audioFrames and symbols"},
 "a session in capitals": {"refused":"EmulatorError: Replay sessionId must be a recording's 32-character session id"},
 "a ROM not there": {"refused":"EmulatorError: The emulator path is not accessible: <root>/roms/none.gb"},
 "toActionIndex -1": {"refused":"EmulatorError: toActionIndex must be an integer between 0 and 9007199254740991"},

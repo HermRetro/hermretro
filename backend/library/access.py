@@ -15,6 +15,7 @@ from . import bindings
 class Access:
     engine: str | None = None
     root: Path | None = None
+    components: bool = True
 
 
 def compatible(root: Path, engine: str) -> bool:
@@ -39,11 +40,11 @@ def resolve(registry, profile: str, ids) -> Access:
         return Access()
     destination = runs.destination(ids)
     if destination:
-        engine = runs.made_in(ids)
+        engine, components = runs.workflow(ids)
         root = Path(destination)
         if not engine or (root.is_dir() and not compatible(root, engine)):
             return Access()
-        return Access(engine, root if root.is_dir() else None)
+        return Access(engine, root if root.is_dir() else None, components)
     data = registry.load()
     kind, bound = registry.binding_for(profile, ids, snapshot=data)
     if kind == "game":

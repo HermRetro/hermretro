@@ -14,6 +14,10 @@ extern uint8_t fade_level;
 void fade_colors(const palette_color_t *background, uint8_t background_palettes, const palette_color_t *sprites,
                  uint8_t sprite_palettes);
 
+/* Queue four colours for the next fade_update(). Slots 0-7 are background, 8-15 sprites.
+   Only slots registered by fade_colors() are active. */
+void fade_palette(uint8_t slot, const palette_color_t *colors);
+
 /* Sets every palette to a level at once: fade_set(0) before showing a screen that fades in. */
 void fade_set(uint8_t level);
 

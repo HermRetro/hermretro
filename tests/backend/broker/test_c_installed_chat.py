@@ -41,9 +41,12 @@ class CWithSource(Base):
         self.assertTrue((Path(self.real) / "gbdk.json").is_file())
 
     def test_its_chat_builds_it_only_with_consent(self):
+        self.refused("BUILD_NOT_ALLOWED", "st-c", "c_check")
+        self.refused("BUILD_NOT_ALLOWED", "st-c", "c_check", {"files": ["src/main.c"]})
         self.refused("BUILD_NOT_ALLOWED", "st-c", "rom_build")
         self.refused("BUILD_NOT_ALLOWED", "st-c", "rom_build", {"sourcePath": "src/main.c"})
         install_build.allow(self.root)
+        self.assertTrue(self.call("st-c", "c_check")["ok"])
         self.assertTrue(self.call("st-c", "rom_build")["ok"])
 
     def test_the_test_build_needs_consent_then_builds_its_gbdk_json(self):
@@ -85,7 +88,7 @@ class CWithoutSource(Base):
         self.assertTrue(self.call("st-c-rom", "rom_inspect", {"romPath": self.rom})["ok"])
         self.assertTrue(self.call("st-c-rom", "emulator_run", {"romPath": self.rom})["ok"])
         self.assertEqual(self.started, [self.real])
-        for tool in ("rom_build", "asset_import", "variable_set"):
+        for tool in ("rom_build", "c_check", "asset_import", "variable_set"):
             self.refused("INSTALLED_WITHOUT_SOURCE", "st-c-rom", tool)
         with self.assertRaises(Denied) as refused:
             self.broker.installed.test_build({"root": self.real})

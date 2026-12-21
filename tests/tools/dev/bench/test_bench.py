@@ -204,6 +204,48 @@ class ReportTest(Fixture):
         self.assertEqual(bench.reports(self.home, ids=[SESSION])[SESSION[:14]].duplicate_drops, 0)
 
 
+class ActivityTest(Fixture):
+    def test_tool_times_require_matching_log_coverage_and_receipts_keep_the_first_timestamp(self):
+        self.session(ended=1125.0, reason="cli_close")
+        for i in range(2):
+            request = call("read_file", {"path": "src/main.c"})
+            self.message("assistant", tool_calls=json.dumps([request]))
+            self.message(
+                "tool", tool_name="read_file", tool_call_id="read_file", tool_call_uid=f"u{i}", content="abc def"
+            )
+        log = self.home / "logs" / "agent.log"
+        line = (
+            f"2026-01-01 12:00:00,000 INFO [{SESSION}] agent.tool_executor: tool read_file completed (0.15s, 7 chars)\n"
+        )
+        log.write_text(line)
+        found = bench.reports(self.home, ids=[SESSION])[SESSION[:14]]
+        self.assertIsNone(found.metrics["tool_seconds"]["other"])
+        log.write_text(line * 2)
+        found = bench.reports(self.home, ids=[SESSION])[SESSION[:14]]
+        self.assertEqual(found.metrics["tool_seconds"]["other"], 0.3)
+        self.assertEqual(found.metrics["repeated_reads"], 1)
+        self.assertEqual(found.metrics["response_tokens"], {"read_file": [2, 2]})
+        self.assertIn("identical exchanges 1", bench.table({"game": found}))
+
+    def test_compaction_and_an_unfinished_preview_do_not_move_milestones(self):
+        self.session(ended=1125.0, reason="cli_close")
+        name = "chromatic_rom_build"
+        self.message("assistant", tool_calls=json.dumps([call(name, {})]))
+        self.message("tool", tool_name=name, tool_call_id=name, message_uid="a", content="[pruned]")
+        self.tool(name, {"structuredContent": {"success": True}}, tool_call_id=name, message_uid="a")
+        present = "chromatic_present_game"
+        self.message(
+            "assistant",
+            tool_calls=json.dumps(
+                [call("tool_call", {"calls": [{"name": present, "arguments": {"unfinished": "preview"}}]})]
+            ),
+        )
+        self.tool("tool_call", {"ok": True, "recorded": True}, tool_call_id="tool_call")
+        data = bench.reports(self.home, ids=[SESSION])[SESSION[:14]].metrics
+        self.assertEqual(data["first"], {"build": 2, "playable": None, "review": None})
+        self.assertEqual(len(data["response_tokens"][name]), 1)
+
+
 class CompactionCopiesTest(Fixture):
     """A compaction stores copies of the messages before it (same `message_uid`, `compacted` 1, a tool result's
     copy Hermes's summary of it); every count takes each message once."""

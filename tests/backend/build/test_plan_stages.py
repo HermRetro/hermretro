@@ -334,7 +334,7 @@ class PlanSession(unittest.TestCase):
 
     def test_every_engine_tool_that_writes_the_game_waits(self):
         runs_or_shows = {
-            "project_select", "web_build", "web_preview", "web_preview_close", "device_capture", "rom_build",
+            "project_select", "web_build", "web_preview", "web_preview_close", "device_capture", "rom_build", "c_check",
             "toolchain_prepare", "sprite_preview", "sprite_contact_sheet", "graphics_preview_scene",
             "dialogue_preview", "setup", "flash", "play",
         }  # fmt: skip

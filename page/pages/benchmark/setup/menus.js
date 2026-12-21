@@ -17,8 +17,13 @@ function MenuChoice({ on, disabled, onClick, children }) {
 }
 
 export function EffortMenu({ effort, onChange }) {
-  const pop = usePop()
   const label = EFFORTS.find(([key]) => key === effort)?.[1] ?? effort
+
+  return jsx(ChoiceMenu, { aria: `Effort: ${label}`, items: EFFORTS, label: effort === 'none' ? 'Effort off' : `${label} effort`, onChange, selected: effort })
+}
+
+export function ChoiceMenu({ aria, items, label, onChange, selected }) {
+  const pop = usePop()
   const choose = key => {
     pop.close()
     onChange(key)
@@ -31,18 +36,18 @@ export function EffortMenu({ effort, onChange }) {
       jsxs('button', {
         'aria-expanded': pop.open,
         'aria-haspopup': 'menu',
-        'aria-label': `Effort: ${label}`,
+        'aria-label': aria,
         className: 'cs-bm-pill',
         onClick: pop.toggle,
         type: 'button',
-        children: [jsx('span', { children: effort === 'none' ? 'Effort off' : `${label} effort` }), jsx(Codicon, { name: 'chevron-down', size: 12 })]
+        children: [jsx('span', { children: label }), jsx(Codicon, { name: 'chevron-down', size: 12 })]
       }),
       pop.open
         ? jsx('div', {
             className: 'cs-bm-menu up',
             onKeyDown: menuKeys,
             role: 'menu',
-            children: EFFORTS.map(([key, name]) => jsx(MenuChoice, { on: key === effort, onClick: () => choose(key), children: name }, key))
+            children: items.map(([key, name]) => jsx(MenuChoice, { on: key === selected, onClick: () => choose(key), children: name }, key))
           })
         : null
     ]

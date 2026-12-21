@@ -78,10 +78,13 @@ def make_chat_context(ctx):
             return None
         if host.is_child(session_id):
             parent = host.parent_session(session_id)
-            engine = access.resolve(host.registry(), host.profile_identity(), [parent]).engine
-            if not engine:
+            parent_access = access.resolve(host.registry(), host.profile_identity(), [parent])
+            if not parent_access.engine:
                 return {"context": "[hermretro] No parent project is available. Stop authoring."}
-            return {"context": "[hermretro] Assist the parent game chat. " + workflow.KIND_RULES[engine]}
+            return {
+                "context": "[hermretro] Assist the parent game chat. "
+                + workflow.rules(parent_access.engine, parent_access.components)
+            }
         try:
             if runs.session_of([session_id]) is not None:
                 return None

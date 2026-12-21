@@ -31,7 +31,7 @@ DEVELOPMENT = {
         "When they fall short, plan a project-local extension, including a custom C scene for frame-by-frame "
         "control. Never simplify gameplay to fit built-in scenes."
     ),
-    "hermretro": "HermRetro. Use editable C pieces from hermretro:c-game-development when useful.",
+    "hermretro": "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic, chromatic_component_add to edit.",
     "gbdk": "From Scratch. This game is written in C as a standalone GBDK project.",
 }
 GAME_RULES = (
@@ -43,11 +43,23 @@ C_GAME_RULES = (
     f"{DEVELOPMENT['gbdk']} Use hermretro:from-scratch. "
     "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath."
 )
+
+
+def rules(engine, components=True):
+    if engine == engines.HERMRETRO and not components:
+        return "HermRetro. Use hermretro:c-game-development. Write original C without the component library. " + C_BUILD
+    return KIND_RULES[engine]
+
+
+C_BUILD = (
+    "Try one visible mechanic with temporary art before large assets. Test via chromatic_emulator_run tryInput. "
+    "Iterate in small modules. Patch existing code and generate repeated data locally. Optional chromatic_c_check for bank space. "
+    "Build only with chromatic_rom_build {}. Omit sourcePath."
+)
 KIND_RULES = {
     "gbdk": C_GAME_RULES,
     "gbstudio": GAME_RULES,
-    "hermretro": DEVELOPMENT["hermretro"]
-    + " Write src/ and gbdk.json directly. Build only with chromatic_rom_build {}. Omit sourcePath.",
+    "hermretro": DEVELOPMENT["hermretro"] + " " + C_BUILD,
 }
 
 BUILD_THE_LIST = (

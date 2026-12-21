@@ -4,10 +4,10 @@ import { z } from "zod";
 import { prepareToolchain } from "../build/toolchain-prepare.js";
 import { inventoryProject } from "../project/project.js";
 import { resolveProjectBuildInput, doctor, buildRom } from "../build/build.js";
-import { buildCGame } from "../build/c-build.js";
+import { buildCGame, checkCGame } from "../build/c-build.js";
 import { nativeRomRevision, rememberNativeRom } from "../build/web-build.js";
 import { GameStudioProjectError } from "../project/project-error.js";
-import { reachOutside, readOnly, updateExisting } from "./annotations.js";
+import { createOnly, reachOutside, readOnly, updateExisting } from "./annotations.js";
 import { boundedPath } from "./schemas.js";
 import { inspectRom } from "../build/rom-header.js";
 import { directPlayerReceipt, prepareDirectPlayer } from "../build/direct-player.js";
@@ -98,6 +98,28 @@ export function registerBuildTools(server, context) {
       return detail === "full" ? remembered : compactBuildDebug(remembered);
     });
   }
+  server.registerTool(
+    "c_check",
+    {
+      title: "Check C sources",
+      description:
+        "Check the selected C game without replacing the ROM. Omit files to link and measure each ROM bank in bytes (negative remaining means overflow). Pass files to compile only, even before main exists.",
+      inputSchema: z
+        .object({
+          files: z.array(boundedPath).min(1).max(64).optional().describe("Exact src/ paths, e.g. ['src/player.c']."),
+        })
+        .strict(),
+      // Temporary compiler artifacts require the same writer lease as a normal build.
+      annotations: createOnly,
+    },
+    async (input, extra) =>
+      safely(() =>
+        emulator.perform(
+          (signal) => runProjectArtifact((project) => checkCGame(project, { ...input, signal })),
+          extra.signal,
+        ),
+      ),
+  );
   server.registerTool(
     "rom_build",
     {

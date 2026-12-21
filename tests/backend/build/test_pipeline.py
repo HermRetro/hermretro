@@ -214,7 +214,7 @@ class AfterBuild(PlaytestCase):
             (nothing_bound["staleResults"], nothing_bound["notRun"], nothing_bound["unbound"]), ([], [], ["T1", "T2"])
         )
         self.assertIn("recording:{}", nothing_bound["nextStep"])
-        self.assertIn("in place of playing the route again by hand", nothing_bound["nextStep"])
+        self.assertTrue(nothing_bound["finishUnbound"])
         self.recording()
         self.bind("T1")
         mixed = self.after()
@@ -228,11 +228,22 @@ class AfterBuild(PlaytestCase):
         self.play(FakeEngine(emulator_replay=[replayed(), replayed()]), only=["T1"])
         self.assertEqual(self.after()["notRun"], ["T2"])
         self.play(FakeEngine(emulator_replay=[replayed(), replayed()]))
-        self.assertIsNone(self.after())  # a rebuild to the same bytes leaves every result
+        self.assertTrue(self.after()["finishUnbound"])  # only the unbound finish remains
         (self.root / "build" / "game.gbc").write_bytes(ROM + b"rebuilt")
         left = self.after(sha=finish_run.current_rom(self.root)[1])
         self.assertEqual((left["staleResults"], left["notRun"]), (["T1", "T2"], []))
         self.assertIn("chromatic_playtest {}", left["nextStep"])
+
+    def test_same_rom_still_reports_failures_errors_and_changed_bindings(self):
+        self.recording()
+        self.bind("T1")
+        self.bind("T2")
+        self.play(FakeEngine(emulator_replay=[replayed("failed"), replayed("needs-review")]))
+        self.assertEqual(self.after()["failed"], ["T1"])
+        self.assertEqual(self.after()["error"], ["T2"])
+        self.plan("T2 | changed | not run")
+        self.assertEqual(self.after()["stale"], ["T2"])
+        self.assertNotIn("error", self.after())
 
     def test_only_a_build_that_made_the_games_rom_says_so(self):
         self.recording()
@@ -297,6 +308,16 @@ class Tools(unittest.TestCase):
 
     def presented(self):
         return (hermes_host.registry().get(self.game) or {}).get("presented")
+
+    def test_last_minute_edit_invalidates_both_presentation_and_report(self):
+        self.passed()
+        self.plan("| T1 | the lamp lights | passed |\n")
+        self.assertTrue(self.present()["ok"])
+        self.plan("| T1 | a different lamp | passed |\n")
+        for response in (self.present(), self.report()):
+            self.assertEqual(response["code"], "PLAYTEST_FIRST", response)
+            self.assertIn("T1", response["error"])
+        self.assertIn("T1", self.present(unfinished=UNFINISHED)["unfinished"]["notVerified"][0])
 
     def test_present_waits_for_the_checks_unless_the_user_asked_for_it_unfinished(self):
         held = self.present()

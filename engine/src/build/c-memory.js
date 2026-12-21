@@ -44,8 +44,8 @@ function regionOf(address) {
   return undefined;
 }
 
-/** Each region whose areas reach past its end: what it is, the bytes it needs and how many of them are over. */
-export function overflows(areas) {
+/** Highest end address per region, including any overflow. */
+function regionLimits(areas) {
   const reach = new Map();
   for (const { address, size } of areas) {
     const region = regionOf(address);
@@ -53,7 +53,30 @@ export function overflows(areas) {
     const end = Math.max(address + size, reach.get(region.key)?.reached ?? 0);
     reach.set(region.key, { ...region, reached: end });
   }
-  return [...reach.values()]
+  return [...reach.values()];
+}
+
+// End offsets include gaps and startup code. Only the tail is available for growth.
+function bankBudget(limits) {
+  const banks = limits
+    .filter(({ key }) => key !== "ram")
+    .map(({ bank = 0, start, reached }) => ({
+      bank,
+      used: reached - start,
+      remaining: BANK_BYTES - (reached - start),
+    }))
+    .sort((a, b) => a.bank - b.bank);
+  return { bankBytes: BANK_BYTES, banks };
+}
+
+export function compactBudget({ bankBytes, banks }) {
+  const [fixed, ...others] = banks;
+  const tightest = others.sort((a, b) => a.remaining - b.remaining)[0];
+  return { bankBytes, fixedRemaining: fixed.remaining, ...(tightest && { tightestSwitchable: tightest }) };
+}
+
+function overflows(limits) {
+  return limits
     .filter((region) => region.reached > region.end)
     .map(({ key, bank, start, end, reached }) => ({ key, bank, needed: reached - start, over: reached - end }));
 }
@@ -103,7 +126,11 @@ function stackDiagnostic({ name, address, size, resourcePath }) {
 /** A diagnostic for each bank or work RAM a C build's linker map overfills, each variable it places in the stack's
  * room, and each of the `placed` variables (name, address, size) that starts in work RAM below it and reaches into it;
  * a map that lists no area of the fixed bank is not one the check can read. */
-export function memoryDiagnostics(mapText, placed = []) {
+export function memoryDiagnostics(mapText, placed) {
+  return memoryReport(mapText, placed).diagnostics;
+}
+
+function memoryReport(mapText, placed = []) {
   const areas = mapAreas(mapText);
   if (!areas.some(({ address }) => regionOf(address)?.key === "fixed")) {
     throw new Error("The linker's map lists no area of the fixed bank");
@@ -111,31 +138,41 @@ export function memoryDiagnostics(mapText, placed = []) {
   const inStack = ({ address }) => address >= WORK_RAM.end && address < STACK;
   const intoStack = ({ address, size }) =>
     address >= WORK_RAM.start && address < WORK_RAM.end && address + size > WORK_RAM.end;
-  return [
-    ...overflows(areas).map(overflowDiagnostic),
-    ...placedSymbols(mapText).filter(inStack).map(stackDiagnostic),
-    ...placed.filter(intoStack).map(stackDiagnostic),
-  ];
+  const limits = regionLimits(areas);
+  return {
+    budget: bankBudget(limits),
+    diagnostics: [
+      ...overflows(limits).map(overflowDiagnostic),
+      ...placedSymbols(mapText).filter(inStack).map(stackDiagnostic),
+      ...placed.filter(intoStack).map(stackDiagnostic),
+    ],
+  };
 }
 
 /** What the linker's map at `mapPath` and the `placed` variables show overfilled, the map read within a limit of its
  * own as large as the commands' output budget (8 MiB) and apart from it; a map that cannot be read so, or checked, is
  * a failure of its own. */
 export async function mapDiagnostics(mapPath, placed) {
+  return (await mapReport(mapPath, placed)).diagnostics;
+}
+
+export async function mapReport(mapPath, placed) {
   try {
-    return memoryDiagnostics(
+    return memoryReport(
       (await readRegularBytes(mapPath, C_OUTPUT_BUDGET_BYTES, "The linker's map")).toString("utf8"),
       placed,
     );
   } catch (error) {
-    return [
-      {
-        severity: "error",
-        code: "BUILD_FAILED",
-        message: `What each bank and work RAM hold could not be checked: ${error instanceof Error ? error.message : String(error)}. Nothing was replaced.`,
-        suggestedAction:
-          'Read the build log; if the linker wrote no map, run toolchain_doctor with tasks:["cBuild"], then rebuild.',
-      },
-    ];
+    return {
+      diagnostics: [
+        {
+          severity: "error",
+          code: "BUILD_FAILED",
+          message: `What each bank and work RAM hold could not be checked: ${error instanceof Error ? error.message : String(error)}. Nothing was replaced.`,
+          suggestedAction:
+            'Read the build log; if the linker wrote no map, run toolchain_doctor with tasks:["cBuild"], then rebuild.',
+        },
+      ],
+    };
   }
 }

@@ -201,6 +201,13 @@ def encode(
         # Keep the reference ahead of verbose diagnostics in any leading preview.
         payload["buildRef"] = uuid4().hex
     payload.update(extra or {})
+    if isinstance(structured, dict) and not result.get("isError") and tool.startswith("chromatic_emulator_"):
+        # The engine's plain completion line repeats the frame. Keep every other message, including missed waits.
+        if "frame" in structured and text == f"Completed (frame: {structured['frame']}).":
+            text = ""
+        if tool == "chromatic_emulator_input_test":
+            # Used to match diagnostics to a build in chat_state. The live ROM is already identified on boot.
+            structured = {key: value for key, value in structured.items() if key != "romSha256"}
     if text and not (result.get("isError") and structured):
         payload["result"] = text
     if structured is not None:
@@ -240,7 +247,7 @@ def encode(
             if attach_images
             else "saved to the listed files; open them with a vision tool to see them"
         )
-    text_result = json.dumps(payload, ensure_ascii=False)
+    text_result = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if not images or not attach_images:
         return text_result
     content: list[dict] = [{"type": "text", "text": text_result}]

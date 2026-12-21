@@ -211,6 +211,7 @@ test("a step takes each kind of until condition and watch, and refuses any other
     { variable: "lives", equals: 0 },
     { variable: "lives", notEquals: 3 },
     { variable: "lives", below: 1 },
+    { variable: "score:u16", equals: 65535 },
     { variable: "lives", above: -1 },
     { variable: "lives", changes: true },
     { player: "x", above: 120 },

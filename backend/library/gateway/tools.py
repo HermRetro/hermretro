@@ -10,7 +10,7 @@ from ...hermes import host
 from ...hermes.declare import Tool
 from ...build import pipeline
 from .. import games as library
-from . import project_script
+from . import component_tools, project_script
 from ...game import freshness, game_card, layout, layout_check, licence, organization, play
 from ...game import direct_play
 from ...hermes.tool_args import tool_error, tool_project
@@ -95,7 +95,10 @@ def present_game_handler(args: dict, **kwargs) -> str:
         # Asked for as it is, an intact copy of an earlier build is shown, marked as not the sources as they stand.
         if not fresh and not (unfinished and play.playable_intact(Path(root))):
             return tool_error(stale or "The playable copy is not this build.", "BUILD_FIRST", next_step)
-        held = pipeline.gate("chromatic_present_game", Path(root), entry.get("lastBuild"), sources=sources)
+        benchmark = runs.session_of([conversation_id, session_id]) is not None
+        held = pipeline.gate(
+            "chromatic_present_game", Path(root), entry.get("lastBuild"), sources=sources, benchmark=benchmark
+        )
         if held and not unfinished:
             return json.dumps(held)
         shown_unfinished = None
@@ -119,7 +122,6 @@ def present_game_handler(args: dict, **kwargs) -> str:
                 "call chromatic_present_game again. Never edit the id in game.json or anything in .hermretro/.",
             )
         card = game_card.status(Path(root), strict=True)
-        benchmark = runs.session_of([conversation_id, session_id]) is not None
         if benchmark and not card["complete"]:
             return json.dumps(
                 {
@@ -349,6 +351,7 @@ def game_info_handler(args: dict, **kwargs) -> str:
 
 
 TOOLS = (
+    *component_tools.TOOLS,
     Tool(project_script.SCHEMA, project_script.handle),
     Tool(PRESENT_TOOL, present_game_handler, step_words=("Handing you the game", "Handed you the game")),
     Tool(GAME_INFO_TOOL, game_info_handler, step_words=("Writing the game card", "Wrote the game card")),

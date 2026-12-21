@@ -21,6 +21,7 @@ export const SETUP_CSS = `
 .cs-bm-name:disabled { cursor: default; opacity: .5; }
 .cs-bm-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-bm-pill { background: var(--ui-bg-quaternary); border-radius: 999px; font-size: 13.5px; font-weight: 500; gap: 9px; height: 38px; padding: 0 14px; }
+.cs-bm-pill[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--ui-accent); }
 .cs-bm-pill:hover, .cs-bm-pill[aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--ui-stroke-secondary); }
 .cs-bm-pill > .codicon:last-child { color: var(--ui-text-tertiary); }
 .cs-bm-name:focus-visible, .cs-bm-pill:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }

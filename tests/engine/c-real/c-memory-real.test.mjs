@@ -304,3 +304,29 @@ test("a compiler warning in any of the game's files is listed with its file and 
   assert.match(result.diagnostics[2].message, /warning 158: overflow in implicit constant conversion/);
   await plays(studio, result, 300 & 0xff);
 });
+
+test("early checks compile incomplete games and measure banks without publishing", { skip: MISSING }, async (t) => {
+  const studio = await game(t);
+  const check = (files) => studio.call("c_check", files ? { files } : {});
+  await studio.write("src/main.c", "void unfinished(\n");
+  await studio.write("src/data.c", banked("art", 512, 3));
+  assert.deepEqual(await check(["src/data.c"]), { success: true, checked: "compile" });
+  assert.equal((await check(["src/main.c"])).success, false);
+  assert.equal((await check()).success, false);
+  await studio.write("src/main.c", main(17000, ["art"]));
+  const over = await check();
+  assert.equal(over.success, false);
+  assert.equal(over.diagnostics[0].code, "ROM_BANK_OVERFLOW");
+  assert.ok(over.budget.banks[0].remaining < 0);
+  await studio.write("src/main.c", main(256, ["art"]));
+  const linked = await check();
+  assert.equal(linked.success, true);
+  assert.equal(linked.checked, "link");
+  assert.equal(linked.budget.bankBytes, 16384);
+  assert.deepEqual(linked.budget.banks[1], { bank: 3, used: 512, remaining: 15872 });
+  await studio.kept();
+  const final = await studio.call("rom_build");
+  assert.equal(final.budget.fixedRemaining, 16384 - await fixedBankEnd(studio.root));
+  assert.equal(final.budget.fixedRemaining, linked.budget.banks[0].remaining);
+  assert.deepEqual(final.budget.tightestSwitchable, linked.budget.banks[1]);
+});

@@ -5,6 +5,30 @@ a folder under `build/`, compiles each `.c` and `.s` under the copy's `src/` wit
 `#include "body.h"` finds `src/body.h`), links them once, checks the ROM as a cartridge, and only then replaces
 `build/game.gbc` and `build/game.gbc.debug/`. A failed build replaces nothing: the last good ROM stays.
 
+For a quick first ROM, try one real action with a visible effect in src/main.c. Temporary tiles and silent audio let you test movement or timing before generating whole asset sets. Keep that loop as you add the rest. Try the action in the emulator before
+spending time on polish. If other files are still in progress, check a single file with
+`chromatic_c_check {"files":["src/main.c"]}`. The final game still needs a fresh build and playtest.
+
+## Reuse a large block
+
+Patch small changes in place. For a large move, a helper in `scratch/` can reuse the exact source.
+Example for a self-contained table between unique markers, with its type and extern declaration in art.h.
+Run with `chromatic_project_script` and rebuild. Adapt headers, linkage and bank switching to the game.
+
+```python
+from pathlib import Path
+
+src, dst = Path("src/main.c"), Path("src/art.c")
+text = src.read_text()
+start, end = "/* art begin */", "/* art end */"
+assert text.count(start) == text.count(end) == 1 and not dst.exists()
+a, b = text.index(start), text.index(end)
+assert a < b
+b += len(end)
+dst.write_text('#pragma bank 255\n#include "art.h"\n' + text[a:b] + '\n')
+src.write_text(text[:a] + text[b:])
+```
+
 ## What the build sets
 
 The flags are the build's own; `gbdk.json` is how you choose.
@@ -77,3 +101,16 @@ with `read_file`. In `game.map`:
 - `_CODE_1  00014000 000003BF = 959. bytes` is bank 1: an address's bank is the digits above its low 16 bits.
 - `00000001  ___bank_garden` is the bank `BANK(garden)` gives.
 - `_DATA   0000C0A0 0000073F = 1855. bytes` is the game's variables in work RAM (`0xC000`–`0xDFFF`, 8 KiB).
+
+## `chromatic_c_check`
+
+- **Example:** `chromatic_c_check {"files":["src/player.c"]}`
+
+Compile selected sources with the project’s headers.
+Use it before main exists or while another module is unfinished. It cannot check missing definitions across files.
+Once the loop links, `chromatic_c_check {}` checks all sources and reports each occupied ROM bank in bytes.
+Neither call publishes a ROM or refreshes symbols. Skip a separate check if ready to build.
+
+A normal build includes fixedRemaining and the tightest occupied switchable bank. Remaining is space
+after the last linked area. A negative number is the overflow. Move large constant tables to a separate
+banked file if needed. See [banks and saves](banks-and-saves.md).

@@ -10,13 +10,10 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import finish_run, plan_checks
+from . import finish_run, plan_checks, playtest_expectations
 from ..game import game_card, layout, project
 
 STATE_FILE = "playtest.json"
-FRAMES = ("match", "ignore")
-MAX_VARIABLES = 8
-MAX_NAME = 256
 # A check's result on a ROM: passed; sampled (its frames matched, but the recording kept only some of them to compare);
 # failed (the game showed something else); error (it could not be judged: the replay was refused or the state unread).
 RESULTS = ("passed", "sampled", "failed", "error")
@@ -24,11 +21,6 @@ RESULTS = ("passed", "sampled", "failed", "error")
 REVISED = ("id", "check", "recording", "sessionId", "branchId", "toActionIndex", "expect", "boundAt")
 # What one check of a bind names: the check, and where in the recording it passed and how it is judged.
 ITEM_FIELDS = ("check", "branchId", "toActionIndex", "expect")
-C_EXPECT = (
-    'A replay reads a scene or variables only in a GB Studio game: bind a C game\'s check with expect {"frames":"match"}, '
-    "so the recording's frames decide, and check a variable by hand with chromatic_emulator_inspect "
-    '{"view":"memory","symbol":<its C name>,"length":<its bytes>}.'
-)
 
 
 def engine_answer(response: dict) -> tuple[dict | None, dict, str | None]:
@@ -159,50 +151,6 @@ def report(root: Path, run: dict | None, checks: dict[str, dict]) -> None:
     _change(root, change)
 
 
-def _expectation(expect, problems: list[str], in_c: bool) -> dict:
-    """``expect`` checked, with ``frames`` filled in: ``match`` unless a scene or variables decide instead. A game
-    written in C (``in_c``) has neither for a replay to read."""
-    if expect is None:
-        expect = {}
-    if not isinstance(expect, dict):
-        problems.append("expect must be an object with frames, scene or variables.")
-        return {}
-    if in_c and (expect.get("scene") is not None or expect.get("variables") is not None):
-        problems.append(C_EXPECT)
-        return {}
-    problems += [f"expect has unknown field {key!r}." for key in sorted(set(expect) - {"frames", "scene", "variables"})]
-    result: dict = {}
-    scene = expect.get("scene")
-    if scene is not None:
-        if isinstance(scene, str) and 0 < len(scene.strip()) <= MAX_NAME:
-            result["scene"] = scene.strip()
-        else:
-            problems.append(
-                f"expect.scene must be a scene symbol or a unique name (1 to {MAX_NAME} characters). "
-                "Symbols take priority."
-            )
-    variables = expect.get("variables")
-    if variables is not None:
-        if (
-            isinstance(variables, dict)
-            and 0 < len(variables) <= MAX_VARIABLES
-            and all(isinstance(name, str) and 0 < len(name.strip()) <= MAX_NAME for name in variables)
-            and all(type(value) is int and -32768 <= value <= 65535 for value in variables.values())
-        ):
-            result["variables"] = {name.strip(): value for name, value in variables.items()}
-        else:
-            problems.append(
-                f"expect.variables must map 1 to {MAX_VARIABLES} variable names to whole numbers (-32768 to 65535)."
-            )
-    frames = expect.get("frames", "ignore" if scene is not None or variables is not None else "match")
-    if frames not in FRAMES:
-        problems.append(f"expect.frames must be one of {', '.join(FRAMES)}.")
-    elif frames == "ignore" and scene is None and variables is None:
-        problems.append("expect checks nothing: give a scene or variables, or leave frames as match.")
-    result["frames"] = frames
-    return result
-
-
 def _live(call: Callable[[str, dict], dict], folder: Path, problems: list[str]) -> dict | None:
     """The engine's own account of a recording still being made (its branches, current branch and session), since
     its recording.json lists only the branches it started with."""
@@ -235,7 +183,14 @@ def _finish_problems(manifest: dict, value: str, to_action_index) -> list[str]:
 
 
 def bind_many(
-    root: Path, call: Callable[[str, dict], dict], recording, items, *, named: bool = True
+    root: Path,
+    call: Callable[[str, dict], dict],
+    recording,
+    items,
+    *,
+    named: bool = True,
+    replacing: dict | None = None,
+    definition_seen: str | None = None,
 ) -> tuple[list[dict], list[str]]:
     """Bind open checks to the recording ``recording`` names (a path or a session id), each item (``ITEM_FIELDS``)
     saying where in it its check passed: ``(the bindings, [])``, all kept at once, or ``([], problems)`` with none
@@ -289,13 +244,29 @@ def bind_many(
     bindings = [_binding(draft, shared) for draft in drafts]
 
     def change(state: dict) -> None:
+        if replacing is not None:
+            binding = bindings[0]
+            key = plan_checks.check_key(binding["id"])
+            latest = plan_checks.read_plan(root)
+            if (
+                not latest
+                or definition(latest, key) != definition_seen
+                or binding["check"] != definition_seen
+                or state["bindings"].get(key) != replacing
+                or any(
+                    binding[k] != replacing.get(k)
+                    for k in ("sessionId", "romSha256", "branchId", "toActionIndex", "expect")
+                )
+            ):
+                problems.append("Plan, binding or recording changed. Review status and bind again.")
+                return
         for binding in bindings:
             key = plan_checks.check_key(binding["id"])
             state["bindings"][key] = binding
             state["results"].pop(key, None)
 
     _change(root, change)
-    return bindings, []
+    return ([], problems) if problems else (bindings, [])
 
 
 def _open_check(plan: plan_checks.Plan, item) -> str | None:
@@ -324,7 +295,7 @@ def _draft(
     plan: plan_checks.Plan, identifier: str | None, item, manifest: dict, recording: str, in_c: bool
 ) -> tuple[dict, list]:
     """What binding ``item``'s check (``identifier``) to the recording ``manifest`` holds of its own: ``(the draft,
-    problems)``; ``in_c`` as ``_expectation``. Its branch stays None until the recording's own is known."""
+    problems)``; ``in_c`` as ``playtest_expectations.checked``. Its branch stays None until the recording's own is known."""
     item = item if isinstance(item, dict) else {}
     problems = [f"a binding has unknown field {name!r}." for name in sorted(set(item) - set(ITEM_FIELDS))]
     to_action_index = item.get("toActionIndex")
@@ -342,7 +313,7 @@ def _draft(
         "check": None if identifier is None else definition(plan, plan_checks.check_key(identifier)),
         "branchId": item.get("branchId"),
         "toActionIndex": to_action_index,
-        "expect": _expectation(item.get("expect"), problems, in_c),
+        "expect": playtest_expectations.checked(item.get("expect"), problems, in_c),
     }
     return draft, problems
 
