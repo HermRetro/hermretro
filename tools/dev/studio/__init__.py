@@ -425,7 +425,7 @@ def up(desktop: Path, sync: bool = True) -> None:
     (state / "config.json").write_text(json.dumps({"repository": str(TOP)}))
     names = flags().split(",")
     engine = "gbdk" if "custom_games" in names else "gbstudio"
-    (state / "dev.json").write_text(json.dumps({"flags": names, "engine": engine}))
+    (state / "dev.json").write_text(json.dumps({**dict.fromkeys(names, True), "engine": engine}))
     ports = settings()["ports"]
     if settings().get("endpoint") != ENDPOINT:  # a sandbox made before the named endpoint
         stop("gateway")
