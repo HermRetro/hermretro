@@ -82,7 +82,7 @@ def allowed(engine, args, components=True, mode=None):
 # Add only the next useful reference. The detailed procedures live in the skills.
 _STUDIO_HINTS = {
     "pixel-art": "Use references/native-pixel-tools.md for native tiles and references/hardware-and-imports.md for palette and import limits.",
-    "rom-debugging": "See references/stepped-playtesting.md. Use chromatic_emulator_debug for live scene state. For a temporary spawn use chromatic_emulator_run testStart.",
+    "rom-debugging": "Inspect the built ROM with chromatic_rom_inspect. See references/stepped-playtesting.md for chromatic_emulator_debug, missed triggers and temporary starts with testStart.",
     "setup": "Verify builds with chromatic_toolchain_doctor tasks [projectBuild] and probes [cli-version, gbdk-version].",
 }
 _C_HINTS = {

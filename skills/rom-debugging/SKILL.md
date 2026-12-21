@@ -37,9 +37,9 @@ See [direct play and diagnostics](references/play.md). Follow hermretro:game-del
 
 ## Finishable
 
-Prove completion only on request or for an open F1. On request add F1, creating a plan if needed.
-Agree on a traversal for endless games. Follow [finish proof](references/finish.md) for a continuous
-recorded run, binding and replay. Never claim a win from separate checks.
+Prove completion only on request or for an open F1. For a requested complete game or finish
+test, [record one run](references/finish.md) from the real opening through the ending on the
+final ROM. If unverified, mark the preview and report `unfinished`.
 
 ## In hermretro
 

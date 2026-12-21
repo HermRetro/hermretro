@@ -417,7 +417,7 @@ class PlanSession(unittest.TestCase):
         shown = self.call(library_tools.present_game_handler, {"unfinished": "Show me the game now."})
         self.assertTrue(shown["ok"], shown)
         self.assertTrue(shown["studio"]["preview"])
-        self.assertNotIn("unfinished", shown)
+        self.assertEqual(shown["unfinished"]["request"], "Show me the game now.")
         self.assertFalse(self.plan()["delivered"])
         self.assertIn("completed the reviews", self.turn())
         self.assertTrue(self.registry.get(self.game)["presented"]["preview"])

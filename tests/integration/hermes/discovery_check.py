@@ -225,6 +225,23 @@ class Discovery(unittest.TestCase):
         self.assertEqual(plan["review"], 1, plan)
         self.assertEqual(plan["approved"], [], plan)
         self.assertEqual(plan["cards"]["brief"]["title"], BRIEF["title"])
+        if phase == "resume":
+            self.delivery_budget(plan["review"])
+
+    def delivery_budget(self, review):
+        from hermes_cli.middleware import apply_llm_request_middleware
+
+        def prompt(session, count):
+            result = apply_llm_request_middleware(
+                {"system": "studio"}, session_id=session, turn_id="delivery", api_call_count=count
+            )
+            return result.payload["system"]
+
+        self.assertEqual(prompt(CHAT, 270), "studio")
+        self.assertTrue(build("approve", stored=CHAT, stage="brief", review=review, rest=True)["ok"])
+        self.assertIn("chromatic_playtest", prompt(CHAT, 225))
+        self.assertIn("final ROM", prompt(CHAT, 270))
+        self.assertEqual(prompt("direct", 270), "studio")
 
 
 def main():
@@ -236,7 +253,7 @@ def main():
         home = Path(tmp).resolve() / ".hermes/profiles/hermretro"
         (home / "plugins").mkdir(parents=True)
         (home / "plugins/hermretro").symlink_to(ROOT, target_is_directory=True)
-        (home / "config.yaml").write_text("plugins:\n  enabled: [hermretro]\n")
+        (home / "config.yaml").write_text("plugins:\n  enabled: [hermretro]\nagent:\n  max_turns: 300\n")
         for phase in ("fresh", "resume"):
             print(f"Checking {phase} Studio discovery", flush=True)
             env = dict(

@@ -90,7 +90,7 @@ PLAYTEST_TOOL = {
             "action": {
                 "type": "string",
                 "enum": list(ACTIONS),
-                "description": "run (default), bind, unbind, status (outstanding checks) or recheck (reviewed stale check only, rebind and replay).",
+                "description": "run (default), bind, unbind, status (gaps and recent recording positions) or recheck (reviewed stale check only, rebind and replay).",
             },
             "reviewed": {
                 "type": "string",
@@ -230,7 +230,7 @@ def playtest_handler(args: dict, **kwargs) -> str:
             summary = pipeline.check_summary(Path(root), full=True)
             if summary is None:
                 return tool_error("No docs/game/TEST-PLAN.md.", "NO_PLAN")
-            return playtesting.Engine(kwargs).answer({"ok": True, **summary})
+            return playtesting.Engine(kwargs).status(summary)
         if action == "unbind":
             return _unbind(root, args)
         engine = playtesting.Engine(kwargs)

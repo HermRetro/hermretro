@@ -456,7 +456,7 @@ class GamesRpc(unittest.TestCase):
         os.utime(scene, ns=(modified, modified))
         shown = self.present(preview)
         self.assertTrue(shown["ok"], shown)
-        self.assertNotIn("unfinished", shown, "the playable copy passed all automatic checks")
+        self.assertEqual(shown["unfinished"], {"request": preview["unfinished"], "notVerified": []})
         self.assertTrue(shown["studio"]["preview"])
         self.assertIn("Continue the requested game", context())
         delivered = self.present()

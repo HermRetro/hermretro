@@ -47,7 +47,10 @@ Choose 1–120 frames. The minimum defaults to one. Omit channel for any mixed s
 Channel activity can coincide with another sound. Listen to judge the instrument and quality.
 Set `"frames":"match"` alongside audio to require matching pictures too.
 
-`chromatic_playtest {"action":"status"}` lists gaps on the current ROM without playing.
+Bind observed checks as you play, before rebuilding. `chromatic_playtest {"action":"status"}`
+lists gaps and recent recorded positions on the current ROM without playing.
+`recordedSteps` gives [frame, toActionIndex] pairs for each step in order. Review before binding.
+A completed input sequence alone does not prove the outcome.
 `staleResults` need replay, `stale` bindings need a new recording. Fix failed checks and inspect errors.
 Use `chromatic_rom_build {"replayChecks":true}` for full replay on rebuild. Check the nested playtest result.
 For a focused retry select checks. Request `detail:true` for full evidence on clean passes.

@@ -43,6 +43,18 @@ class Engine:
             payload = {**payload, "sessionDiagnostics": review}
         return {**leading, **payload, **notices}
 
+    def status(self, summary: dict) -> str:
+        points = chat_state.binding_points(
+            self.kwargs.get("session_id"), self.kwargs.get("conversation_id"), summary.get("rom")
+        )
+        if points:
+            summary = {
+                **summary,
+                "recordedSteps": points,
+                "bindingHint": "Pairs are [frame,toActionIndex]. Bind only observed checks. F1 needs a whole run.",
+            }
+        return self.answer({"ok": True, **summary})
+
     def answer(self, payload: dict) -> str:
         return json.dumps(self.payload(payload), separators=(",", ":"))
 

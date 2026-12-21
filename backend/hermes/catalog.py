@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
+from functools import lru_cache
 
 from ..system import engines
 from ..library import Access
-from ..build import modes
-from . import scope, prompt, file_feedback, guides, host
+from ..build import modes, plan_stages
+from . import api, scope, prompt, file_feedback, guides, host
 
 
 def _policy(session_id, conversation_id=None):
@@ -195,16 +196,41 @@ def _tools(tools, policy):
             yield {**tool, "function": item} if "function" in tool else item
 
 
-def _budget(limit, count):
-    # Use the host's own model call count. Tool calls can be batched, and a
-    # delegated chat has its own counter, so never promise exact turns left.
-    if type(limit) is not int or type(count) is not int or not 0 < count <= limit:
+@lru_cache(maxsize=64)
+def _guided_limit(home, turn_id):
+    """Keep only the configured ceiling for this turn. Missing or unlimited means no reminder."""
+    try:
+        config = api.read_profile_config(home)
+        limit = (config.get("agent") or {}).get("max_turns", config.get("max_turns"))
+        return limit if type(limit) is int and limit > 0 else None
+    except Exception:
+        return None
+
+
+def _turn_reminder(policy, count, turn_id):
+    # Use Hermes's per-turn model call count, not the number of tool calls.
+    if type(count) is not int or count <= 0:
         return ""
-    if count * 10 >= limit * 9:
-        return "Near the run limit. Verify the final ROM, report gaps and deliver the tested work."
-    if count * 4 >= limit * 3:
-        return "At least three quarters of the run budget used. Reserve time for fixes, a fresh boot and delivery."
-    return ""
+    guided = policy.mode == modes.GUIDED
+    limit = policy.turn_limit
+    if guided:
+        stages = policy.stages
+        if not turn_id or not stages or stages["closed"] or plan_stages.open_stage(stages):
+            return ""
+        limit = _guided_limit(host.profile_home(), turn_id)
+    if type(limit) is not int or count > limit or count * 4 < 3 * limit:
+        return ""
+    # Stable within each band so the prompt prefix remains cacheable.
+    if count * 10 >= 9 * limit:
+        left = f"About 10% or less of this turn's {limit} configured calls remain." if guided else "Near the run limit."
+        return left + " Verify the final ROM, report gaps and deliver the tested work."
+    if guided:
+        return (
+            f"About 25% or less of this turn's {limit} configured calls remain. "
+            "Bind observed checks now. Use chromatic_playtest action status for gaps and recorded steps. "
+            "Reserve time for replay and delivery."
+        )
+    return "At least three quarters of the run budget used. Reserve time for fixes, a fresh boot and delivery."
 
 
 def _remind(content, reminder):
@@ -215,10 +241,10 @@ def _remind(content, reminder):
     return content
 
 
-def request(request, session_id=None, conversation_id=None, api_call_count=None, **_kwargs):
+def request(request, session_id=None, conversation_id=None, api_call_count=None, turn_id=None, **_kwargs):
     policy = _policy(session_id, conversation_id)
-    engine, limit = policy.engine, policy.turn_limit
-    reminder = _budget(limit, api_call_count) if limit and not host.is_child(session_id) else ""
+    engine = policy.engine
+    reminder = "" if policy.child or host.is_child(session_id) else _turn_reminder(policy, api_call_count, turn_id)
     filtered = dict(request)
     if isinstance(request.get("tools"), list):
         filtered["tools"] = list(_tools(request["tools"], policy))

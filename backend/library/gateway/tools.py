@@ -33,7 +33,7 @@ PRESENT_TOOL = {
         "chromatic_rom_build and all bound checks and planned F1 passed on this build. Run "
         "chromatic_playtest after rebuilds with a test plan. On delivery submit chromatic_build_report "
         "once after presenting, or first for replay error evidence or a passing finishRun for unbound F1. "
-        "Use unfinished only for authorized "
+        "Use unfinished for unverified requested progression or "
         "early previews. Never reload with drive_preview. Only if the player is missing for the user, open "
         "the returned studio.playerUrl with desktop_preview (action open) or share that URL when desktop "
         "tools are unavailable."
@@ -110,7 +110,8 @@ def present_game_handler(args: dict, **kwargs) -> str:
         if held and not unfinished:
             return json.dumps(held)
         shown_unfinished = None
-        if unfinished and (held or not fresh):
+        # Freshness and automatic checks cannot establish every requested gameplay goal.
+        if unfinished:
             shown_unfinished = {
                 "request": unfinished,
                 "notVerified": held["reasons"] if held else [],

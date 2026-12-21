@@ -381,6 +381,16 @@ class Tools(unittest.TestCase):
         self.assertNotIn("unfinished", taken["report"])
         self.assertNotIn("notVerified", taken["report"])
 
+    def test_unverified_progression_keeps_the_preview_label_even_after_automatic_checks_pass(self):
+        self.passed()
+        gap = "Final stage only tested in isolation"
+        shown = self.present(unfinished=gap)
+        self.assertEqual(self.presented()["unfinished"], {"request": gap, "notVerified": []})
+        self.assertTrue(shown["studio"]["preview"])
+        self.assertEqual(self.report(unfinished=gap)["report"]["unfinished"], gap)
+        self.assertNotIn("unfinished", self.present())
+        self.assertNotIn("unfinished", self.report()["report"])
+
     def test_a_library_game_with_no_rom_is_reported_only_as_unfinished(self):
         (self.root / "build" / "game.gbc").unlink()
         held = self.report(checks=[{"id": "T1", "text": "The lamp lights", "result": "not run"}])

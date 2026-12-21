@@ -36,8 +36,10 @@ under `plugins/` in this project. Playtest that mechanic in the ROM. Engine ejec
 
 ## Browser previews
 
-Verify the intended opening. Use `chromatic_present_game` at a permitted stage, preserving play, saves and recordings. Use the [actual player URL](references/studio.md#browser-previews) only when the player is missing.
-A preview cannot prove a ROM works. Inspect user screenshots directly.
+Use `chromatic_rom_inspect` and test the opening. When permitted, show early play via
+`chromatic_present_game` with `unfinished`. Update meaningful builds without disrupting play,
+saves or recordings. Share the [player URL](references/studio.md#browser-previews) only if missing.
+Inspect user screenshots directly.
 
 ## In hermretro
 

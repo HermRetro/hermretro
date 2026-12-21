@@ -16,7 +16,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 
-from . import game_quality
+from . import game_quality, recorded_steps
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +126,16 @@ def quality(session_id, conversation_id, sha):
         return review.summary() if review and review.sha == sha else None
 
 
+def binding_points(session_id, conversation_id, sha):
+    """Only the current cartridge's recent steps, scoped like the other chat diagnostics."""
+    with _lock:
+        key = _keys.get(session_id) or conversation_id or session_id
+        state = _chats.get(key, {})
+        if sha and (state.get("build") or {}).get("sha256") == sha:
+            return list(state.get("recordedSteps", ()))
+        return []
+
+
 def current_note(session_id: str, conversation_id: str, project: Callable[[], str | None]) -> str | None:
     """Read the latest session again after a compound tool has finished all its engine calls."""
     try:
@@ -148,15 +158,17 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
     """Only a result that describes the live session changes what the note says about it."""
     if isinstance(structured.get("projectRoot"), str):
         if state.get("project") != structured["projectRoot"]:
-            state.pop("authoring", None)
-            state.pop("firstPlay", None)
-            state.pop("splitTip", None)
-            state.pop("quality", None)
+            # Only the pending compaction note belongs to the chat independent of the project.
+            due = state.get("due", False)
+            state.clear()
+            state["due"] = due
         state["project"] = structured["projectRoot"]
         _authoring(state, tool, args, structured)
     if tool == "rom_build":
         rom = structured.get("rom")
         if structured.get("success") is True and isinstance(rom, dict):
+            if (state.get("build") or {}).get("sha256") != rom.get("sha256"):
+                state.pop("recordedSteps", None)
             state["build"] = {"path": rom.get("path") or structured.get("outputPath"), "sha256": rom.get("sha256")}
     elif tool in SESSION_RESULTS or (tool == "emulator_checkpoint" and args.get("action") == "restore"):
         # A fresh boot without a recording, or a session that has none, clears the one known before.
@@ -177,15 +189,17 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
             and previous.get("frame") == _frame(structured)
         ):
             state["emulator"]["blocked"] = previous["blocked"]
-        _live_recording(state, _recording(structured.get("recording")))
+        recorded_steps.set_live(state, recorded_steps.snapshot(structured.get("recording")))
     elif tool == "emulator_replay":
         # A replay boots the ROM it was given; its result names that ROM's hash but not its path. Its recording is
         # live unless finishRecording stopped it in the same call (then the result gives its status).
         _session(state, args.get("romPath"), structured)
         recording = structured.get("recording")
-        _live_recording(
+        recorded_steps.set_live(
             state,
-            _recording(recording, None if isinstance(recording, dict) and recording.get("status") else "recording"),
+            recorded_steps.snapshot(
+                recording, None if isinstance(recording, dict) and recording.get("status") else "recording"
+            ),
         )
     elif tool in ("emulator_step", "emulator_observe"):
         if _frame(structured) is not None:
@@ -212,16 +226,11 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
                     "buttons": ui.get("buttons"),
                 }
         if tool != "emulator_observe" and isinstance(span, dict):
-            # A compact span names its attempt without the path: the attempt already known keeps its path.
-            recording = _recording(span, "recording")
-            live = state.get("recording") or {}
-            if recording is not None and recording["id"] == live.get("id"):
-                recording = {**live, **recording}
-            _live_recording(state, recording)
+            recorded_steps.after_step(state, args, structured, span)
         if isinstance(structured.get("session"), dict) and structured["session"].get("status") == "lost":
             _ended(state, "interrupted")
     elif tool == "emulator_recording":
-        recording = _recording(structured)
+        recording = recorded_steps.snapshot(structured)
         live = state.get("recording") or {}
         if args.get("action") == "stop" and recording is not None:
             state["recording"] = recording
@@ -329,26 +338,6 @@ def _session(state: dict, rom, structured: dict) -> None:
     }
 
 
-def _recording(block, status: str | None = None) -> dict | None:
-    if not isinstance(block, dict) or not isinstance(block.get("sessionId"), str):
-        return None
-    status = status or block.get("status")
-    recording = {
-        "path": block.get("recordingPath"),
-        "id": block["sessionId"],
-        "branch": block.get("branchId"),
-        "status": status,
-    }
-    return {name: value for name, value in recording.items() if isinstance(value, str) and value}
-
-
-def _live_recording(state: dict, recording: dict | None) -> None:
-    if recording is None:
-        state.pop("recording", None)
-    else:
-        state["recording"] = recording
-
-
 def note_for(state: dict, project: str | None = None) -> str:
     """``project``: the chat's project as hermretro knows it now."""
     parts = []
@@ -383,6 +372,11 @@ def note_for(state: dict, project: str | None = None) -> str:
             recording[name] for name in ("branch", "status") if name in recording
         ]
         parts.append(f"Recording: {recording.get('path') or 'path unknown'} ({', '.join(details)}).")
+    if state.get("recordedSteps") and project == state.get("project"):
+        parts.append(
+            "Recent recording positions (frame, toActionIndex). Bind only observed checks: "
+            + json.dumps(state["recordedSteps"][-2:], separators=(",", ":"))
+        )
     parts.append("Reload only needed skills with skill_view and tool schemas with tool_describe.")
     return "Context restored. " + " ".join(parts)
 

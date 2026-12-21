@@ -25,9 +25,7 @@ OVERRIDE_STEP = (
     f"For a preview allowed by the current mode, pass {OVERRIDE} with a short reason. "
     "Keep final delivery pending until the checks pass."
 )
-REPORT_OVERRIDE_REASONS = (
-    "a user request to see the game as it is, a failure you could not fix, or a turn that built nothing"
-)
+REPORT_OVERRIDE_REASONS = "a user request to see the game as it is, unverified requested progression, a failure you could not fix, or a turn that built nothing"
 FINISH_WORDS = f"{plan_checks.FINISH_CHECK}, the one run from power-on the test plan describes,"
 REBUILD = "Run chromatic_rom_build for this project, then call {tool} again."
 REBUILD_PLAN = "Run chromatic_rom_build for this project, then chromatic_playtest {} on the new ROM."
@@ -245,7 +243,7 @@ def override(value) -> tuple[str | None, str | None]:
         return None, None
     if isinstance(value, str) and value.strip() and len(value.strip()) <= MAX_OVERRIDE:
         return " ".join(value.split()), None
-    return None, f"{OVERRIDE} must be the user's request in 1 to {MAX_OVERRIDE} characters."
+    return None, f"{OVERRIDE} must give a reason in 1 to {MAX_OVERRIDE} characters."
 
 
 def _pending(root: Path, plan: plan_checks.Plan, sha: str | None) -> dict:

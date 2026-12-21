@@ -66,8 +66,8 @@ BUILD_REPORT_TOOL = {
         "chromatic_present_game. For replay error evidence or a passing finishRun for unbound F1, report "
         "first and present the same ROM afterwards. Report every open check on this build. Match "
         "chromatic_playtest results. Passing an unjudgeable replay needs recording evidence. Include "
-        "finishRun for passed or failed F1. Add F1 only for requested proof. All bound checks and planned F1 "
-        "must pass for delivery. If blocked, explain why in summary and use unfinished only when required. "
+        "finishRun for passed or failed F1. Use F1 for a requested finish, even without a plan. All bound checks and planned F1 "
+        "must pass for delivery. If requested progression remains unverified, use unfinished and name the gap. "
         "Accepted evidence and finishRun persist. Reply in one or two short sentences."
     ),
     "parameters": {
@@ -192,8 +192,7 @@ BUILD_REPORT_TOOL = {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": pipeline.MAX_OVERRIDE,
-                "description": "Only when this turn ends before the game's bound checks and any planned F1 pass on its "
-                f"latest build ({pipeline.REPORT_OVERRIDE_REASONS}): why, in a few words. "
+                "description": f"When ending early ({pipeline.REPORT_OVERRIDE_REASONS}), say why in a few words. "
                 "The card shows the build unfinished, with this and what is not verified.",
             },
             "notes": _report_list("notes", REPORT_LIMITS["notes"], "One note.", "Things the user might notice."),
@@ -449,11 +448,16 @@ def _checked_report(args: dict, root: Path | None, problems: list[str]) -> str:
         problems.append(why)
     shown = _shown(report)
     held = _held(root, shown)
-    if held and unfinished:
-        # The card shows both: an overridden report never looks fully tested.
+    # A direct chat can report F1 without a plan. Its unfinished result still belongs on the card.
+    if not held and not unfinished:
+        for check in report["checks"]:
+            if plan_checks.check_key(check["id"] or "") == plan_checks.FINISH_CHECK and check["result"] != "passed":
+                unfinished = f"F1 {check['result']}"
+    if unfinished:
         report[pipeline.OVERRIDE] = unfinished
-        report["notVerified"] = held["reasons"]
-        warnings.append(f"Reported unfinished ({unfinished}): {held['error']}")
+        report["notVerified"] = held["reasons"] if held else []
+        if held:
+            warnings.append(f"Reported unfinished ({unfinished}): {held['error']}")
     elif held and not problems:
         return json.dumps(held)
     elif held:

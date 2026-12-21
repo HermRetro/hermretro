@@ -7,7 +7,7 @@ from unittest.mock import patch
 from backend.build import modes, plan_stages
 from backend.build.gateway import build_rpcs, stage_tools
 from backend.hermes import catalog, host, scope, workflow
-from backend.library import bindings
+from backend.library import Access, bindings
 from backend.library.gateway import hooks
 from backend.system import engines, flags
 from tests.support import isolated_home, make_library_game
@@ -31,6 +31,34 @@ class ModeScope(unittest.TestCase):
             result = self.build({"action": "start", "stored": chat, "plan": guided, "engine": "ignored"})
         self.assertTrue(result["ok"], result)
         return chat
+
+    def test_call_reminders_only_during_finite_guided_delivery(self):
+        stages = {"guided": True, "closed": False, "approved": list(plan_stages.GUIDED)}
+        final = Access(engines.MODRETRO, mode=modes.GUIDED, stages=stages)
+        raw = {"instructions": "studio"}
+
+        def prompt(count, policy=final, turn="first"):
+            with patch.object(scope, "current", return_value=policy):
+                return catalog.request(raw, session_id="session", turn_id=turn, api_call_count=count)["request"][
+                    "instructions"
+                ]
+
+        with patch.object(catalog.api, "read_profile_config", return_value={"agent": {"max_turns": 300}}) as read:
+            self.assertEqual(prompt(299, Access(engines.MODRETRO, mode=modes.BUILD)), "studio")
+            self.assertEqual(prompt(299, Access(mode=modes.GUIDED, stages=stages, child=True)), "studio")
+            self.assertEqual(prompt(299, Access(mode=modes.GUIDED, stages={**stages, "approved": []})), "studio")
+            read.assert_not_called()
+            self.assertEqual(prompt(224), "studio")
+            self.assertIn("25%", prompt(225))
+            self.assertIn("chromatic_playtest", prompt(260))
+            self.assertIn("10%", prompt(270))
+            self.assertEqual(prompt(301), "studio")
+            read.assert_called_once()
+            read.return_value = {"agent": {"max_turns": None}}
+            self.assertEqual(prompt(295, turn="next"), "studio")
+            read.side_effect = ValueError("unavailable")
+            self.assertEqual(prompt(295, turn="later"), "studio")
+        self.assertEqual(raw, {"instructions": "studio"})
 
     def check_catalog(self, chat, engine, guided):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]

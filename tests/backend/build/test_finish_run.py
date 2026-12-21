@@ -250,6 +250,25 @@ class FinishRun(unittest.TestCase):
         answer = self.report(checks=[{"id": "f1", "text": "Finish", "result": "passed"}])
         self.assertIn("checks gives F1 a result but finishRun names no recording", answer["error"])
 
+    def test_a_direct_finish_gap_marks_the_report_unfinished_without_a_plan(self):
+        answer = self.report(checks=[{"id": "f1", "text": "Reach the ending", "result": "not run"}])
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["report"]["unfinished"], "F1 not run")
+
+    def test_a_direct_finish_claim_needs_a_continuous_stopped_attempt(self):
+        check = [{"id": "F1", "text": "Reach the ending", "result": "passed"}]
+        for name, fields in (
+            ("interrupted", {"status": "interrupted"}),
+            ("empty", {"branches": [{"frame": 0}]}),
+            ("split", {"branches": [{"frame": 10}, {"frame": 20}]}),
+            ("orphan", {"branches": [{"frame": 10, "parentBranchId": "lost"}]}),
+        ):
+            folder = self.recording(name, outcome="passed", **fields)
+            answer = self.report(checks=check, finishRun=str(folder))
+            self.assertIn("single stopped run", answer["error"])
+        whole = self.recording("whole", outcome="passed")
+        self.assertTrue(self.report(checks=check, finishRun=str(whole))["ok"])
+
     def test_without_a_plan_the_run_is_optional_but_still_checked(self):
         answer = self.report()
         self.assertTrue(answer["ok"], answer)

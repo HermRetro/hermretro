@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.hermes import chat_state, host, results
+from backend.hermes import chat_state, host, playtesting, results
 from tests.support import FakeBrokerClient, isolated_home
 
 BUILD_SHA = "1070263e2c99a7e3ad0441e86be79004703673147742678fd3563ffa84181782"
@@ -59,6 +59,82 @@ class ChatState(unittest.TestCase):
                 "recordingSpan": {"sessionId": SESSION, "branchId": "branch-0001"},
             },
         )
+
+    def test_native_inspection_tip_once_per_project_after_success(self):
+        build = {"projectRoot": "/one", "builder": "gb-studio-cli", "rom": {"sha256": BUILD_SHA}}
+
+        def notice(**fields):
+            response = answered({**build, **fields})
+            self.engine("rom_build", response=response)
+            return response.get("notice", "")
+
+        self.assertFalse(notice(success=False))
+        self.assertFalse(notice(success=True, builder="gbdk"))
+        tip = notice(success=True)
+        for word in ("hermretro:rom-debugging", "chromatic_rom_inspect", "testStart", "normal boot"):
+            self.assertIn(word, tip)
+        self.assertNotIn("plan_", tip)
+        chat_state.compacted(session_id="s2", old_session_id="s1")
+        self.assertFalse(notice(success=True, rom={"sha256": OLDER_SHA}))
+        self.assertEqual(notice(success=True, projectRoot="/two"), tip)
+
+    def test_recover_recorded_positions_without_assigning_test_results(self):
+        self.played()
+        span = {"sessionId": SESSION, "branchId": "branch-0001", "toActionIndex": 10}
+        route = {
+            "status": "completed",
+            "steps": [{"frame": 78, "toActionIndex": 7}, {"frame": 99, "toActionIndex": 10}],
+        }
+        result = {"frame": 99, "recordingSpan": span, "route": route}
+        self.engine("emulator_step", result, {"routePath": "scratch/gate.json"})
+        self.engine("emulator_step", {**result, "route": {**route, "status": "stopped"}})
+        self.engine("emulator_step", {"frame": 112, "recordingSpan": span, "unmet": [{"scene": "Exit"}]})
+        self.engine("emulator_run", {"romSha256": BUILD_SHA, "testOnly": "temporary"})
+        self.engine("emulator_step", result)
+        chat_state.compacted(session_id="s2", old_session_id="s1")
+        self.assertIn("scratch/gate.json", self.note(session="s2"))
+        engine = playtesting.Engine({"session_id": "s2"})
+        status = json.loads(engine.status({"rom": BUILD_SHA}))
+        self.assertEqual(
+            status["recordedSteps"],
+            [
+                {
+                    "recording": SESSION,
+                    "branchId": "branch-0001",
+                    "frameAndAction": [[78, 7], [99, 10]],
+                    "routePath": "scratch/gate.json",
+                }
+            ],
+        )
+        self.assertNotIn("passed", status)
+        self.assertNotIn("recordedSteps", json.loads(engine.status({"rom": OLDER_SHA})))
+        self.assertFalse(chat_state.binding_points("other", None, BUILD_SHA))
+        self.engine("rom_build", {"success": True, "rom": {"sha256": OLDER_SHA}})
+        self.assertFalse(chat_state.binding_points("s2", None, BUILD_SHA))
+
+    def test_manual_play_after_a_route_keeps_the_ending_and_separates_restores(self):
+        self.played()
+        for branch, frame, index in [("one", 5000, 1590), ("one", 5248, 1660), ("two", 3494, 1661)]:
+            span = {
+                "sessionId": SESSION,
+                "branchId": branch,
+                "toActionIndex": index,
+                "fromActionIndex": {1590: 1196, 1660: 1590, 1661: 1660}[index],
+            }
+            self.engine("emulator_step", {"frame": frame, "recordingSpan": span})
+        points = chat_state.binding_points("s1", None, BUILD_SHA)
+        self.assertEqual([p["frameAndAction"] for p in points], [[[5000, 1590], [5248, 1660]], [[3494, 1661]]])
+
+    def test_successful_wait_positions_are_bounded_and_cleared_on_project_change(self):
+        self.played()
+        for i in range(20):
+            span = {"sessionId": SESSION, "branchId": "branch-0002", "toActionIndex": i + 1}
+            self.engine("emulator_step", {"frame": i + 7, "recordingSpan": span, "stopped": {"until": 0}})
+        points = chat_state.binding_points("s1", None, BUILD_SHA)
+        self.assertEqual(len(points), 16)
+        self.assertEqual(points[-1]["frameAndAction"], [[26, 20]])
+        self.engine("project_inspect", {"projectRoot": "/other"})
+        self.assertFalse(chat_state.binding_points("s1", None, BUILD_SHA))
 
     def test_nothing_is_said_until_a_compaction(self):
         self.played()

@@ -36,7 +36,8 @@ GAME_RULES = (
     f"{DEVELOPMENT['gbstudio']} Use hermretro:game-development. "
     "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. "
     "Import assets with chromatic_asset_import. Build and playtest only with hermretro. "
-    "For a temporary spawn use chromatic_emulator_run testStart. Verify the real opening before delivery."
+    "Use chromatic_emulator_run testStart for diagnosis only. For a requested complete game or finish test, "
+    "record the real opening through the ending on the final ROM. If unverified, show only an unfinished preview."
 )
 C_GAME_RULES = (
     f"{DEVELOPMENT['gbdk']} Use hermretro:from-scratch. "
@@ -84,7 +85,7 @@ PLAN_START = (
 PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan before authoring. "
 PLAN_BUILD = (
     "Mode: Guided. The user completed the reviews. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
-    "finish the whole brief and check the test plan before delivery."
+    "finish the whole brief, bind observed checks as you play and replay on the final ROM before delivery."
 )
 GUIDED_EDIT = (
     "Mode: Guided. Initial reviews complete. Preserve the approved brief, choices and test plan. "

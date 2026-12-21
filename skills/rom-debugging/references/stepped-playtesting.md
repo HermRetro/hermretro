@@ -8,6 +8,20 @@ samples retained in a recording. For nonvisual checks use `includeImages:false` 
 Web previews and scene predicates are GB Studio only. Check for GB Studio source mode before using
 `debug`, `until` or `watch`.
 
+## A trigger or checkpoint seems broken
+
+Before editing, pause just before contact. Use `chromatic_emulator_debug` or step with `debug`
+for live player and actor `pixelX`, `pixelY`. Inspect the specific trigger or actor with
+`chromatic_trigger_inspect` or `chromatic_actor_inspect`. Compare world pixels, using
+`chromatic_sprite_inspect` bounds and 8 pixels per tile. For custom scenes use the actual
+offsets and comparison in the local code. A right edge at 266 still misses a target starting at 267.
+Step one more frame toward it and check the effect. Watch the checkpoint variable if available,
+then lose a life and confirm the respawn. Overlap alone cannot show activation.
+
+For a tight passage use `chromatic_collision_inspect` on a small rectangle around both corners.
+Compare solid faces and clearance with the moving hitbox. One free tile leaves 8 pixels for a
+13-pixel-tall player. Test the approach in motion, including any alternate route.
+
 ## Check several moments in one call
 
 Supply `route` in place of the usual inputs, debug, until and watch. Each step samples its final
