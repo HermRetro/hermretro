@@ -256,11 +256,11 @@ the broker the new files start instead of shutting each one down.
 ## The page half
 
 `page/` is the source: `app/` (the shell), `core/` (the plumbing), `areas/` (the studio-wide features), one folder
-per page under `pages/` with its tabs and areas inside, `shared/` and `frame/`, joined by import aliases (rules in [The page's source](../../hermretro-dev-page/references/source.md#the-pages-source));
-`tools/bundle/bundle.mjs` builds it into two committed files: `desktop/plugin.js` (the page, one ESM file, because
-Hermes's loader evaluates exactly one file that may import only the SDK and React) and `player/frame-shim.js`
-(injected into the emulator frame). Installs run no build step, so the built files are committed and CI proves
-they match the source.
+per page under `pages/` with its tabs and areas inside, `shared/` and `frame/`, joined by import aliases (rules in [The page's source](../../hermretro-dev-page/references/source.md#the-pages-source)).
+`tools/bundle/bundle.mjs` builds `desktop/plugin.js` (the page), `art/page.css` (deferred styles served by
+`page_art`) and `player/frame-shim.js` (injected into the emulator frame). Hermes's loader evaluates one ESM
+file that may import only the SDK and React. Installs run no build step, so the built files are committed
+and CI proves they match the source.
 
 Pages declare themselves: `page/pages/index.js` lists them (one line each), each page's `index.js` is its
 descriptor and front door, and the shell (`page/app/`) builds the nav, routing, tab bars and stylesheet from

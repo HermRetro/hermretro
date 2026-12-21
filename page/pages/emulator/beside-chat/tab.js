@@ -149,7 +149,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
   }, [presentation?.seq])
 
   const note = presentation?.note && noteHidden !== presentation.seq ? presentation.note : null
-  const { pending: artPending, settled: artDone } = usePageArtState(live ? callStudio : null)
+  const { pending: artPending, settled: artDone } = usePageArtState(live)
   const artSettled = useRef(false)
   if (artDone) artSettled.current = true
   const waitingArt = !hasDeferredStyles() && !artSettled.current && artPending

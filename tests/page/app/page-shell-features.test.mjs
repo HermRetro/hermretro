@@ -59,6 +59,45 @@ await runScenarios([
     }
   },
   {
+    name: 'page-art-recovery', liveQueries: ['status', 'page-art'],
+    body: async ({ act, answered, check, click, complete, doctor, dom, mount, page, scenario, settle, until }) => {
+      const key = ['hermretro-session', 'page-art']
+      scenario.queryClient.setQueryDefaults(key, { retryDelay: 0 })
+      scenario.storage = { setup: { onboarded: true }, page: 'games' }
+      scenario.games = answered({ games: [] })
+      scenario.doctor = answered(doctor([]))
+      scenario.byMethod[statusRpc] = complete
+      scenario.byMethod['plugin.hermretro.doctor'] = doctor([])
+      const method = 'plugin.hermretro.page_art'
+      const requests = () => scenario.calls.filter(call => call.includes(method)).length
+      scenario.byMethod[method] = () => { throw new Error('Connection lost') }
+      const styles = () => dom.window.document.getElementById('hermretro-page-style').textContent
+      await mount(page)
+      await until('art retries exhausted', () => scenario.queryClient.getQueryState(key)?.status === 'error')
+      check('the studio can still check its connection after the artwork retries fail', () => {
+        assert.equal(requests(), 3)
+        assert.ok(!styles().includes('.cs-opt{'))
+        assert.ok(dom.window.document.querySelector('.cs-refresh'))
+      })
+      const art = Promise.withResolvers()
+      scenario.byMethod[method] = () => art.promise
+      await click('Check studio connection')
+      await until('art requested again', () => requests() === 4)
+      await click('Check studio connection')
+      await settle()
+      check('checking again lets the pending artwork request finish', () => assert.equal(requests(), 4))
+      await act(async () => { art.resolve(pageArt()) })
+      await until('styles restored', () => styles().includes('.cs-opt{'))
+      check('checking the connection restores page and Settings styles in place', () => {
+        assert.ok(styles().includes('.cs-opt{'))
+        assert.ok(styles().includes('.cs-b-chat{'))
+      })
+      await click('Check studio connection')
+      await settle()
+      check('later connection checks keep the recovered stylesheet cached', () => assert.equal(requests(), 4))
+    }
+  },
+  {
     name: 'page-art-old-gateway', liveQueries: ['status', 'player', 'page-art'],
     body: async ({ check, dom, mount, page, scenario, settle, tab, answered, complete, doctor }) => {
       const PAGE_ART = 'plugin.hermretro.page_art'

@@ -1,3 +1,4 @@
+import { retryMissingPageArt } from '#core/art.js'
 import { doctorQueryOptions, DOCTOR_QUERY, statusMatchesSelection, STATUS_QUERY } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { recoverPlayerOpens } from '#areas/player/index.js'
@@ -18,6 +19,7 @@ export async function refreshStudio(queryClient, status, isCurrentGateway) {
     const { doctorTarget, routeRevision } = refreshed.data
     const routeCurrent = () => current() && routeStillPresent(owner, doctorTarget.route, routeRevision)
       && statusMatchesSelection(owner, doctorTarget)
+    void retryMissingPageArt(queryClient)
     void queryClient.prefetchQuery(doctorQueryOptions(refreshed.data))
     recoverPlayerOpens(queryClient, doctorTarget, routeCurrent)
   }
