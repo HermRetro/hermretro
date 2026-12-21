@@ -77,6 +77,26 @@ async function readReply(response) {
     cancelInput: fields.cancelInput,
   };
 }
+// A page in the back-forward cache resumes with the same player, view ID and recording generation.
+export function onDocumentClose(target, documentId, close) {
+  target.addEventListener("pagehide", (event) => {
+    if (event.persisted) return;
+    close();
+    if (documentId) sendDeparture({ departedDocument: documentId });
+  });
+}
+function sendDeparture(body) {
+  void fetch("./codex-player-control", {
+    method: "POST",
+    mode: "same-origin",
+    referrerPolicy: "origin",
+    credentials: "same-origin",
+    redirect: "error",
+    keepalive: true,
+    headers: { "Content-Type": "application/json", "X-Codex-Preview-State": "1" },
+    body: JSON.stringify(body),
+  }).catch(() => {});
+}
 /** Poll the private preview route; the official player owns every state change. */
 export function connectPlayerControl(options) {
   const { context, player, controls, current } = options;
@@ -202,7 +222,33 @@ export function connectPlayerControl(options) {
       showError(error instanceof Error ? `Automatic save failed: ${error.message}` : "Automatic save failed.");
     }
   }
-  function dispose() {
+  function dispose(departing = false) {
+    // Use the same server-validated retirement as Restart. A lost final request must leave the view protected.
+    if (
+      departing &&
+      !disposed &&
+      initialized &&
+      !retirement &&
+      !inputCommand &&
+      !inputResult &&
+      !inputPromise &&
+      !pendingResult &&
+      !pendingSnapshot &&
+      controls.recordingState
+    ) {
+      const status = controls.recordingState();
+      if (status.owner === null && status.phase === "idle" && !status.pending && !status.closeEpoch) {
+        sendDeparture({
+          viewId,
+          romSha256: context.romSha256,
+          runtimeSha256: context.runtimeSha256,
+          sourceRevision: context.sourceRevision,
+          frame: Math.floor(player.ticks / 70_224),
+          paused: player.isPaused,
+          recordingStatus: { ...status, retireId: crypto.randomUUID() },
+        });
+      }
+    }
     if (retirement) {
       clearTimeout(retirement.timer);
       retirement.reject(new Error("Preview closed before its restart acknowledgment."));
@@ -243,6 +289,7 @@ export function connectPlayerControl(options) {
       const response = await fetch("./codex-player-control", {
         method: "POST",
         mode: "same-origin",
+        referrerPolicy: "origin",
         credentials: "same-origin",
         redirect: "error",
         cache: "no-store",

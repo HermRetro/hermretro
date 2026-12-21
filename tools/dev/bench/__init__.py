@@ -161,11 +161,8 @@ def prepare_studio(profile: str) -> str:
         status = hermes.plugin_rpc(profile, "status", {"sync": False})
     except hermes.GatewayError as error:
         raise BenchError(f"{error}: restart Hermes, then run again") from error
-    selected = status.get(engines.SETTING)
-    if selected in engines.FORMATS:
-        return selected
-    switched = status.get("flags")
-    return engines.SCRATCH if isinstance(switched, list) and "custom_games" in switched else engines.MODRETRO
+    selected = status.get("default_engine")
+    return selected if selected in engines.FORMATS else engines.MODRETRO
 
 
 def run(

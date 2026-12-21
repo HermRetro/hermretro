@@ -8,6 +8,7 @@ from backend import runs
 from backend.benchmark import driver, rpcs
 from backend.runs import batches, kinds, store
 from backend.hermes.workflow import C_GAME_RULES, GAME_RULES, ON_ITS_OWN
+from backend.system import flags as experiments
 from tests.backend.benchmark.driving import DONE, OPUS, PREFIX, SENT, SOL, Gateway
 from tests.backend.benchmark.test_kinds import MAKERS
 from tests.backend.library.kind_words import foreign
@@ -40,12 +41,11 @@ class Switch(unittest.TestCase):
 
     def setUp(self):
         isolated_home(self)
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "benchmark"}))
-        os.environ.pop("HERMRETRO_EVERY_PROFILE", None)
-        self.settings = {}
-        self.ctx = SimpleNamespace(
-            get_config=lambda key, default=None: self.settings.get(key, default), profile_name="hermretro"
+        self.selection = self.enterContext(
+            mock.patch.object(experiments, "read", return_value=experiments.Selection(("benchmark",)))
         )
+        os.environ.pop("HERMRETRO_EVERY_PROFILE", None)
+        self.ctx = SimpleNamespace(profile_name="hermretro")
         self.flip = None
         self.enterContext(mock.patch.object(rpcs, "_announce", lambda _event: None))
         self.enterContext(mock.patch.object(driver, "_complete", return_value=True))
@@ -54,7 +54,7 @@ class Switch(unittest.TestCase):
     def created(self, _session):
         """As a run's chat starts: the switch flipped when the test asks, and the game made as its batch says."""
         if self.flip is not None:
-            self.settings["flag_custom_games"] = self.flip
+            self.select(self.flip)
         batch = batches.read(batches.active()["batch"])
         run = next(run for run in batch["runs"] if run["state"] == "running")
         MAKERS[kinds.made_in(batch)](batches.game_path(batch["id"], run["folder"]).parent)
@@ -77,35 +77,24 @@ class Switch(unittest.TestCase):
         self.assertEqual([run["result"]["kind"] for run in batch["runs"]], [kind, kind])
         self.assertEqual([run["state"] for run in batch["runs"]], ["finished", "finished"])
 
+    def select(self, scratch):
+        self.selection.return_value = experiments.Selection(("benchmark",), "gbdk" if scratch else "gbstudio")
+
     def test_off_at_the_start_every_run_is_made_in_gb_studio(self):
-        for setting in ({}, {"flag_custom_games": False}):
-            with self.subTest(setting=setting):
-                self.settings = dict(setting)
-                self.assertMadeIn("gbstudio", *self.start("b" * 16 if setting else "a" * 16))
+        self.assertMadeIn("gbstudio", *self.start())
 
-    def test_on_at_the_start_every_run_is_made_in_c(self):
-        self.settings["flag_custom_games"] = True
+    def test_one_read_decides_both_benchmark_access_and_engine(self):
+        self.select(True)
         self.assertMadeIn("gbdk", *self.start())
-
-    def test_one_read_of_the_settings_decides_the_benchmark_and_the_kind(self):
-        read = mock.Mock(side_effect=self.ctx.get_config)
-        self.ctx.get_config = read
-        self.settings["flag_custom_games"] = True
-        self.assertMadeIn("gbdk", *self.start())
-        keys = [call.args[0] for call in read.call_args_list]
-        self.assertEqual(keys.count("flag_custom_games"), 1)
-        self.assertEqual(len(keys), len(set(keys)))
-
-    def test_the_environment_form_turns_it_on(self):
-        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "benchmark,custom_games"}):
-            self.assertMadeIn("gbdk", *self.start())
+        self.selection.assert_called_once_with()
 
     def test_flipped_while_a_batch_runs_nothing_changes_for_it_and_the_next_batch_reads_it_again(self):
         for at_start, request, again in ((False, "a" * 16, "b" * 16), (True, "c" * 16, "d" * 16)):
             with self.subTest(at_start=at_start):
-                self.settings["flag_custom_games"], self.flip = at_start, not at_start
+                self.select(at_start)
+                self.flip = not at_start
                 self.assertMadeIn("gbdk" if at_start else "gbstudio", *self.start(request))
-                self.assertIs(self.settings["flag_custom_games"], not at_start)
+                self.assertEqual(self.selection.return_value.engine, "gbstudio" if at_start else "gbdk")
                 self.flip = None
                 self.assertMadeIn("gbstudio" if at_start else "gbdk", *self.start(again))
 

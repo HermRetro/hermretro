@@ -175,6 +175,11 @@ export async function servePlayer(request, response, active, relative) {
     const decoded = JSON.parse(body);
     if (!decoded || typeof decoded !== "object" || Array.isArray(decoded))
       throw new Error("Invalid player-control request.");
+    // Releasing a document never releases a player's independent input, recording or save guards.
+    if (typeof decoded.departedDocument === "string" && Object.keys(decoded).length === 1) {
+      stateResponse(request, response, 200, { departed: active.documents.delete(decoded.departedDocument) });
+      return;
+    }
     const { initialize, freshStart, snapshot, ...poll } = decoded;
     if (
       (initialize !== undefined && typeof initialize !== "boolean") ||

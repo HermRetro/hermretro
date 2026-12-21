@@ -2,7 +2,6 @@
 section and the studio profile's SOUL.md are static text, built and written without reading a flag."""
 
 import ast
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,11 +13,6 @@ from tests.support import isolated_home
 
 ROOT = Path(__file__).resolve().parents[2]
 STATIC = ("backend/hermes/workflow.py", "backend/hermes/prompt.py", "backend/setup/profile/studio_profile.py")
-
-
-class SwitchedOn(Recorder):
-    def get_config(self, key, default=None):
-        return True if key.startswith("flag_") else default
 
 
 def imported(rel: str) -> set[str]:
@@ -45,14 +39,16 @@ class StaticInstructions(unittest.TestCase):
     def test_the_section_registered_is_the_same_with_custom_games_on_and_off(self):
         plugin = load_plugin()
         sections = []
-        for ctx, flags in ((Recorder("hermretro"), ""), (SwitchedOn("hermretro"), "custom_games")):
+        flags = plugin_module(plugin, "backend.system.flags")
+        for engine in ("gbstudio", "gbdk"):
+            ctx = Recorder("hermretro")
             with (
                 tempfile.TemporaryDirectory() as home,
                 plugin_storage(plugin, Path(home)),
                 mock.patch.object(
                     plugin_module(plugin, "backend.setup.profile.studio_profile").hermes_api, "write_profile_config_key"
                 ),
-                mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": flags}),
+                mock.patch.object(flags, "read", return_value=flags.Selection(engine=engine)),
             ):
                 plugin.register(ctx)
             sections.append(ctx.given["section"])

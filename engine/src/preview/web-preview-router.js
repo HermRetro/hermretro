@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import {
   MAX_PATH_SEGMENTS,
   isAuthorizedRequest,
@@ -165,7 +165,19 @@ export async function serveAsset(request, response, active) {
     return;
   }
   if (relative === "index.html" && active.annotations) {
-    serveBufferedAsset(request, response, active.annotations.index);
+    // A background tab may not attach its player until long after it loaded the document.
+    const id = randomUUID();
+    const bytes = active.annotations.render(id);
+    if (request.method === "GET" && active.annotations.players) {
+      if (active.documents.size < 256) active.documents.add(id);
+      else active.untrackedDocument = true;
+    }
+    secureHeaders(response);
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
+    response.setHeader("Content-Length", bytes.length);
+    response.writeHead(200);
+    response.end(request.method === "HEAD" ? undefined : bytes);
     return;
   }
   const contentType = assetContentType(relative);

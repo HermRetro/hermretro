@@ -3,7 +3,7 @@ from __future__ import annotations
 from ..hermes import api as hermes_api
 from ..hermes import finite_chat, host
 from ..hermes.declare import on_studio_start, rpc
-from ..system import engines, flags, profiles
+from ..system import flags, profiles
 from . import driver, removal, report, results, transcript
 from ..runs import batches, store
 
@@ -22,8 +22,8 @@ def _switched_handler(ctx, run):
     def handler(params, **_kwargs):
         if not host.serves_studio(ctx):
             return {"ok": False, "code": "NOT_STUDIO", "error": "The benchmark runs in the hermretro profile only."}
-        switched = flags.enabled(ctx.get_config)
-        if FLAG not in switched:
+        switched = flags.read()
+        if FLAG not in switched.enabled:
             return {"ok": False, "code": "FLAG_OFF", "error": "The benchmark is not turned on."}
         try:
             return {"ok": True, **run(params if isinstance(params, dict) else {}, switched)}
@@ -284,7 +284,7 @@ def _export(params: dict) -> dict:
 
 @rpc("benchmark_run_start")
 def rpc_benchmark_run_start(ctx):
-    return _switched_handler(ctx, lambda params, switched: _start(params, engines.selected(ctx.get_config, switched)))
+    return _switched_handler(ctx, lambda params, switched: _start(params, switched.engine))
 
 
 @rpc("benchmark_run_stop")

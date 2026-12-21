@@ -89,7 +89,7 @@ def make_chat_context(ctx):
             if runs.session_of([session_id]) is not None:
                 return None
             registry, profile = host.registry(), host.profile_identity()
-            made_in = registry.chat_kind(profile, session_id, lambda: bindings.kind(ctx))
+            made_in = registry.chat_kind(profile, session_id, bindings.kind)
         except Exception:
             return None
         if made_in is None:  # Already bound. build_context owns this turn.

@@ -15,7 +15,7 @@ from contextlib import ExitStack, contextmanager
 from unittest import mock
 
 from tests.acceptance.fixture import toolchain_home
-from tests.backend.hermes.test_registration import load_plugin, plugin_storage
+from tests.backend.hermes.test_registration import load_plugin, plugin_module, plugin_storage
 
 STUDIO_PROFILE = "hermretro"
 KINDS = {
@@ -99,16 +99,20 @@ class Studio:
     post hook was told it (``ok``, ``error`` or ``blocked``)."""
 
     def __init__(self, plugin, chat: dict):
+        self.experiments = plugin_module(plugin, "backend.system.flags")
         self.ctx = PluginContext()
         plugin.register(self.ctx)
         self.chat = chat
         self.calls = 0
         self.outcomes: list[tuple[str, str]] = []
 
+    def selection(self, engine):
+        return mock.patch.object(self.experiments, "read", return_value=self.experiments.Selection(engine=engine))
+
     def first_turn(self, engine: str):
         """Plain studio chats capture the engine before their first tool call."""
-        self.ctx.settings["new_game_engine"] = engine
-        self.ctx.hooks["pre_llm_call"](session_id=self.chat["session_id"], is_first_turn=True)
+        with self.selection(engine):
+            self.ctx.hooks["pre_llm_call"](session_id=self.chat["session_id"], is_first_turn=True)
 
     def call(self, name: str, args: dict | None = None) -> dict:
         if name not in self.ctx.tools:

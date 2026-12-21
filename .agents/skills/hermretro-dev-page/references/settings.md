@@ -16,7 +16,7 @@ page/app/options/
                       options.css.js (with the rules of OptionsDialog, which is #shared/ui/options-dialog.js)
   rows.js             every row kind
   hermes-setting.js   useHermesSetting: a toggle row for one of hermretro's plugin settings in Hermes
-  tabs.js             the tab list plus Player, Chromatic and Labs tabs
+  tabs.js             the tab list plus Player and Chromatic tabs
   recorder.jsx        Chromatic’s optional Recorder installation, verification and removal
   build.js            BUILD_TAB, MODEL_SCREEN and PROVIDERS_SCREEN
   studio.js           STUDIO_TAB and its Images, Tools & reset and Reset screens
@@ -45,13 +45,12 @@ A touch leaving a row keeps it. A button the mouse focused gives its focus back 
 leaves its row, whatever key was pressed since; a button the keys focused keeps it.
 A screen opened by a mouse click (`detail > 0`) starts hidden, one opened by a key shown.
 
-The five tabs are:
+The four tabs are:
 
 - **Build** groups First step, New chat model, Reasoning effort and Fast mode when supported, Model providers, and Refresh playable copy after each successful build.
 - **Player** shows Screen scale for Screen only, Device skin and Open skins folder for Chromatic, and the Playtest panel preference for both. The newest game with a picture supplies the preview. Only the Chromatic view requests the demo player for its skins.
 - **Chromatic** has Allow hardware tools, the verified Device software download, the Firmware & activation guide and HermRetro Recorder.
 - **Studio** has the background and its preview, Allow image generation, Hermes image settings when enabled, Studio version and Tools & reset. That screen holds checks, repairs, Remove downloaded tools and Factory reset. Reset uses the studio page's `#app/reset/use-reset.js` with typed confirmation. Its progress and result stay up when the menu closes.
-- **Labs** has Engine for new games (ModRetro, HermRetro, From Scratch, saved as `new_game_engine`), Show Discover and Show Benchmark.
 
 ## Add a setting
 
@@ -83,10 +82,9 @@ by itself (as the Model screen does after a choice); `back` closes only that scr
 
 - **Per browser:** a prefs atom in plugin storage, as `#app/look.js` (`useLook`) or the player's `usePlayerPrefs`;
   the row's `choose` writes it.
-- **In Hermes:** `useHermesSetting({ studio, setting, label, forcedOn, heading, choices })` with the setting's key from
+- **In Hermes:** `useHermesSetting({ studio, setting, label, heading })` with the setting's key from
   `plugin.yaml`. It reads the status answer and writes with `plugin_setting`, then reads the status again; it shows
-  no value and cannot change while the status has none. Use string choices for Engine.
-  For flags enabled by the environment, `forcedOn` locks the control to On. For Engine, `forcedValue` locks From Scratch when the environment sets `custom_games`.
+  no value and cannot change while the status has none.
 
 ## Tests
 
@@ -94,4 +92,4 @@ by itself (as the Model screen does after a choice); `back` closes only that scr
 `page-options-hover.test.mjs` too: the mouse pointing a row, the hidden cursor, the keys that show it and the focus a row's
 button keeps or gives back. The others drive the built
 bundle (`node tools/bundle/bundle.mjs` first): `page-options.test.mjs` (the menu: keys, tabs, values, saving, the
-Player tab and Studio background; the Build tab, Model screen and New Game following them; the Chromatic switch, download consent and guide; and the Labs tab's Hermes setting rows, writes and refusals), `page-options-studio.test.mjs` (the Studio tab, its repairs, removal, Images and Reset screens, typed reset, and studio guards for inert menus, changed reset plans, resets outliving the menu and connection switches), and `page-options-models.test.mjs` (connected provider rows, refreshing the catalog, opening Hermes settings without changing game defaults, and the Model screen's cursor, disallowed effort fallback, clicks and focus). A new tab or screen can add a scenario to one of these files or its own `page-options-<name>.test.mjs`.
+Player tab and Studio background; the Build tab, Model screen and New Game following them; the Chromatic switch, download consent and guide), `page-options-studio.test.mjs` (the Studio tab, its repairs, removal, Images and Reset screens, typed reset, and studio guards for inert menus, changed reset plans, resets outliving the menu and connection switches), and `page-options-models.test.mjs` (connected provider rows, refreshing the catalog, opening Hermes settings without changing game defaults, and the Model screen's cursor, disallowed effort fallback, clicks and focus). A new tab or screen can add a scenario to one of these files or its own `page-options-<name>.test.mjs`.

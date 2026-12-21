@@ -9,6 +9,7 @@ from backend.build.gateway import hooks as workflow_hooks
 from backend.build import plan_stages
 from backend.build.gateway import stage_tools
 from backend.build.gateway import build_rpcs
+from backend.system import flags as experiments
 from tests.support import isolated_home
 
 PROFILE = "/profiles/studio"
@@ -27,7 +28,8 @@ class PlanKind(unittest.TestCase):
     def setUp(self):
         isolated_home(self)
         self.enterContext(mock.patch.object(hermes_host, "profile_identity", lambda: PROFILE))
-        build = build_rpcs.rpc_build(mock.Mock(get_config=lambda key, default=None: key == "flag_custom_games"))
+        self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(engine="gbdk")))
+        build = build_rpcs.rpc_build(mock.Mock())
         self.assertTrue(build({"action": "start", "stored": CHAT, "plan": True})["ok"])
         self.assertEqual(hermes_host.registry().binding_for(PROFILE, [CHAT])[1]["kind"], "gbdk")
 

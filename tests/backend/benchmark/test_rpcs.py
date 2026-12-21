@@ -6,6 +6,7 @@ from unittest import mock
 
 from backend.benchmark import driver, rpcs
 from backend.runs import batches, deletions, store
+from backend.system import flags as experiments
 from tests.support import isolated_home
 
 CTX = SimpleNamespace(get_config=lambda _key, default=None: default, profile_name="hermretro")
@@ -35,7 +36,7 @@ FACTORIES = (
 class BenchmarkRpcs(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self).home
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "benchmark"}))
+        self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(("benchmark",))))
         os.environ.pop("HERMRETRO_EVERY_PROFILE", None)  # a developer's override would make every profile the studio
 
     def test_unavailable_studio_does_not_redirect_benchmark_receipts(self):
@@ -91,7 +92,10 @@ class BenchmarkRpcs(unittest.TestCase):
             self.assertNotIsInstance(unknown.exception, driver.GatewayRefused)
 
     def test_with_the_flag_off_nothing_is_read_or_made(self):
-        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}), mock.patch.object(store, "read") as read:
+        with (
+            mock.patch.object(experiments, "read", return_value=experiments.Selection()),
+            mock.patch.object(store, "read") as read,
+        ):
             for factory in FACTORIES:
                 answer = factory(CTX)({"store": store.store_id(), "name": "One", "text": "a"})
                 self.assertEqual((answer["ok"], answer["code"]), (False, "FLAG_OFF"))
@@ -162,7 +166,7 @@ class RunRpcs(unittest.TestCase):
 
     def setUp(self):
         self.home = isolated_home(self).home
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "benchmark"}))
+        self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(("benchmark",))))
         os.environ.pop("HERMRETRO_EVERY_PROFILE", None)
         self.started = []
         self.enterContext(

@@ -173,3 +173,81 @@ export const cssMinify = ts => ({
     }))
   }
 })
+
+export const CRITICAL_CSS = new Set([
+  'page/shared/styles/base.css.js',
+  'page/shared/styles/responsive.css.js',
+  'page/shared/ui/working.css.js',
+  'page/app/shell.css.js',
+  'page/app/reset/reset.css.js',
+  'page/areas/setup/first-run/first-run.css.js',
+  'page/areas/update/update.css.js',
+  'page/backgrounds/platformer/platformer.css.js'
+])
+
+const CSS_EVAL_MODULES = new Set(['page/pages/index.js', 'page/app/style.js', 'page/shared/styles/tokens.js', 'page/backgrounds/index.js'])
+const isCssEvalModule = rel =>
+  rel.endsWith('.css.js') ||
+  rel.endsWith('.glyphs') ||
+  CSS_EVAL_MODULES.has(rel) ||
+  /^page\/(?:pages|areas|backgrounds)\/[^/]+\/index\.js$/.test(rel)
+
+function stubExports(ts, text, file, value) {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith('.jsx') ? ts.ScriptKind.JSX : ts.ScriptKind.JS)
+  const names = new Set()
+  let hasDefault = false
+
+  for (const st of sf.statements) {
+    if (ts.isExportAssignment(st)) {
+      hasDefault = true
+    } else if (ts.isExportDeclaration(st) && st.exportClause && ts.isNamedExports(st.exportClause)) {
+      st.exportClause.elements.forEach(el => names.add(el.name.text))
+    } else if (st.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) {
+      if (st.modifiers.some(m => m.kind === ts.SyntaxKind.DefaultKeyword)) {
+        hasDefault = true
+      } else if ((ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) && st.name) {
+        names.add(st.name.text)
+      } else if (ts.isVariableStatement(st)) {
+        st.declarationList.declarations.forEach(d => ts.isIdentifier(d.name) && names.add(d.name.text))
+      }
+    }
+  }
+
+  return [...[...names].map(n => `export const ${n} = ${value}`), ...(hasDefault ? [`export default ${value}`] : [])].join('\n')
+}
+
+/** Replaces deferred *.css.js modules with empty strings in desktop/plugin.js (real rules ship in art/page.css). */
+export const stripDeferredCss = (root, ts) => ({
+  name: 'strip-deferred-css',
+  setup(build) {
+    build.onLoad({ filter: CSS_MODULE }, async ({ path: file }) => {
+      const rel = path.relative(root, file).split(path.sep).join('/')
+      if (CRITICAL_CSS.has(rel)) return null
+      return { contents: stubExports(ts, await readFile(file, 'utf8'), file, "''"), loader: 'js' }
+    })
+  }
+})
+
+/** Stubs non-CSS modules when evaluating splitStyles(PAGES).deferred for art/page.css. */
+export const cssOnlyStub = (root, ts) => ({
+  name: 'css-only-stub',
+  setup(build) {
+    build.onResolve({ filter: /^(?:@hermes\/plugin-sdk|react(?:\/jsx-runtime)?)$/ }, ({ path: spec }) => ({ path: spec, namespace: 'css-stub' }))
+    build.onLoad({ filter: /.*/, namespace: 'css-stub' }, () => ({ contents: 'export const jsx = () => null; export const jsxs = () => null; export default null', loader: 'js' }))
+    build.onResolve({ filter: /.*/ }, async args => {
+      if (args.pluginData?.cssCheck || !args.importer?.endsWith('.css.js')) return null
+      const resolved = await build.resolve(args.path, { resolveDir: args.resolveDir, kind: args.kind, importer: args.importer, pluginData: { cssCheck: true } })
+      if (resolved.errors.length || !resolved.path) return null
+      const rel = path.relative(root, resolved.path).split(path.sep).join('/')
+      if (!isCssEvalModule(rel)) {
+        return { errors: [{ text: `${path.relative(root, args.importer)} imports ${args.path} (${rel}), which cssOnlyStub would stub` }] }
+      }
+      return null
+    })
+    build.onLoad({ filter: /\.jsx?$/ }, async ({ path: file }) => {
+      const rel = path.relative(root, file).split(path.sep).join('/')
+      if (isCssEvalModule(rel)) return null
+      return { contents: stubExports(ts, await readFile(file, 'utf8'), file, 'undefined'), loader: 'js' }
+    })
+  }
+})

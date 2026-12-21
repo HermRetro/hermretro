@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { artCss } from './art-fixture.mjs'
 import { findModules, MISSING_HINT } from '../../tools/bundle/node-modules.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -127,6 +128,9 @@ async function loadScenario(workspace, index, liveQueries, activate) {
   const query = index === 0 ? '' : `?s=${index}`
   const sdk = await import(`${stubUrl}${query}`)
   const { emit, host, scenario } = sdk
+  if (!liveQueries.includes('page-art')) {
+    scenario['page-art'] = { data: { ok: true, css: artCss() }, isError: false, isFetching: false }
+  }
   if (liveQueries.length) {
     const { notifyManager, QueryClient, QueryObserver } = queryCore
     const { useCallback, useEffect, useState, useSyncExternalStore } = react
@@ -341,7 +345,7 @@ const answered = data => ({ data, isFetching: false, isPending: false })
 const notLoaded = { isError: true, error: Object.assign(new Error('unknown method'), { code: -32601 }), isFetching: false }
 const cli = state => ({ state, version: state === 'installed' ? '1.2.1' : null, terms: 'https://modretro.com/eula' })
 const status = (extra = {}) => ({
-  ok: true, plugin: { version: '9.9.9' },
+  ok: true, private_experiments: true, plugin: { version: '9.9.9' },
   node: { found: true, version: '26.13.0', required: '22', ok: true }, engine: { present: true, identity: '0123456789ab', verified: true },
   hardware_enabled: false,
   profile: { name: 'hermretro', is_studio: true, studio: { name: 'hermretro', exists: true, installed: true, ours: true } },

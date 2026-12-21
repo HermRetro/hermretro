@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_USERS = {"u", "you"}
 # Vendored or generated files are not ours to change here. The engine is ours, so it is checked, bundle included.
-SKIPPED = ("desktop/plugin.js", "player/frame-shim.js", "player/web/", "tools/npm/")
+SKIPPED = ("desktop/plugin.js", "art/page.css", "player/frame-shim.js", "player/web/", "tools/npm/")
 BINARY_EXTENSIONS = frozenset(
     {
         ".png",

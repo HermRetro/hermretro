@@ -1,6 +1,5 @@
 """An unbound chat keeps the project rules it received on its first turn."""
 
-import os
 import sqlite3
 import unittest
 from contextlib import closing
@@ -13,6 +12,7 @@ from backend.contributions import hooks as contributions_hooks
 from backend.build.gateway import build_rpcs
 from backend.setup.profile import studio_profile
 from backend.setup.reset import parts as reset
+from backend.system import flags as experiments
 from tests.support import isolated_home, make_library_game, registered_hook
 
 IN_C = (
@@ -28,14 +28,13 @@ IN_STUDIO = (
 class ChatKind(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
-        self.settings = {}
-        self.ctx = mock.Mock(get_config=lambda key, default=None: self.settings.get(key, default))
+        self.selection = self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection()))
+        self.ctx = mock.Mock()
         self.hook = registered_hook("pre_llm_call", self.ctx)
 
     def turn(self, chat: str, on: bool | None = None) -> str | None:
         if on is not None:
-            self.settings["flag_custom_games"] = on
+            self.selection.return_value = experiments.Selection(engine="gbdk" if on else "gbstudio")
         return (self.hook(session_id=chat, is_first_turn=True) or {}).get("context")
 
     def kept(self) -> dict:
@@ -50,17 +49,14 @@ class ChatKind(unittest.TestCase):
         self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "gbstudio")
         self.assertNotIn(workflow.GAME_RULES, workflow.SYSTEM_PROMPT_SECTION)
 
-    def test_the_environment_turns_it_on(self):
-        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "custom_games"}):
-            self.assertEqual(self.turn("plain", on=False), IN_C)
-
     def test_the_switch_turned_over_after_the_first_turn_changes_nothing_for_that_chat(self):
         for on in (True, False):
             with self.subTest(on=on):
                 chat = f"plain-{on}"
                 first = self.turn(chat, on=on)
-                self.settings["flag_custom_games"] = not on
-                with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "" if on else "custom_games"}):
+                with mock.patch.object(
+                    experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
+                ):
                     self.assertEqual(self.turn(chat), first)
                     self.assertEqual(self.turn(f"new-{on}"), IN_STUDIO if on else IN_C, "a new chat follows the switch")
 
@@ -81,13 +77,13 @@ class ChatKind(unittest.TestCase):
             with self.subTest(chat):
                 before = contributions_hooks.build_context(session_id=chat)["context"]
                 compacted(session_id=f"{chat}-next", old_session_id=chat, kind="summarize")
-                self.settings["flag_custom_games"] = True
+                self.selection.return_value = experiments.Selection(engine="gbdk")
                 self.assertEqual(self.hook(session_id=f"{chat}-next")["context"], before)
         self.assertEqual(self.kept(), {})
 
     def test_a_game_and_a_new_game_keep_their_own_context_and_no_kind_is_kept_for_them(self):
         make_library_game(self.home, "Bee Run", chat="game-chat")
-        self.settings["flag_custom_games"] = False
+        self.selection.return_value = experiments.Selection(engine="gbstudio")
         self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": "new-game"})["ok"])
         for chat in ("game-chat", "new-game"):
             with self.subTest(chat):
@@ -129,7 +125,7 @@ class ChatKind(unittest.TestCase):
         _, root = make_library_game(self.home, "Bee Run")
         host.registry().upsert(str(root), claim=(host.profile_identity(), "plain", ()))
         registered_hook("post_compaction")(session_id="plain-next", old_session_id="plain", kind="summarize")
-        self.settings["flag_custom_games"] = True
+        self.selection.return_value = experiments.Selection(engine="gbdk")
         self.assertTrue(reset.clear("games", self.home.data, [])["ok"])
         self.assertEqual(self.turn("plain-next"), IN_STUDIO)
         self.assertEqual(list(self.kept()), ["plain"])

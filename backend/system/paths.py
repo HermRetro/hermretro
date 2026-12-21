@@ -91,6 +91,24 @@ def hermretro_home() -> Path:
     return Path(override).expanduser().absolute() if override else _hermes_root() / PLUGIN_ID
 
 
+def development_selection() -> Path | None:
+    """Only a linked studio managed by the companion has a development workspace."""
+    root = _hermes_root()
+    state = root / "hermretro-dev"
+    link = root / "profiles" / STUDIO_PROFILE / "plugins" / PLUGIN_ID
+    if not (root / "plugins/hermretro-dev").is_dir():
+        return None
+    if not link.is_symlink() or link.resolve() != PLUGIN_ROOT:
+        return None
+    config = json.loads((state / "config.json").read_text(encoding="utf-8"))
+    if config["repository"] == str(PLUGIN_ROOT):
+        return state / "dev.json"
+    home = hermretro_home()
+    if PLUGIN_ROOT.parent.parent == state / "snapshots" and home.is_relative_to(state):
+        return home / "dev.json"
+    return None
+
+
 def bench_lock(home: Path | None = None) -> Path:
     """Held by every ``python tools/dev bench run`` for as long as it goes (tools/dev/bench/__init__.py), in the
     ``home`` the gateway's ``status`` names; the studio generates no picture meanwhile

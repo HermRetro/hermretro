@@ -1,8 +1,9 @@
-import os
+import json
 import unittest
 from unittest import mock
 
-from backend.system import flags
+from backend.system import flags, paths
+from tests.support import isolated_home
 
 MANIFEST = """name: hermretro
 config_schema:
@@ -23,26 +24,60 @@ provides_hooks:
 """
 
 
-def settings(**on):
-    return lambda key, default=None: on.get(key, default)
-
-
 class Flags(unittest.TestCase):
-    def environment(self, value):
-        clean = {key: item for key, item in os.environ.items() if key != flags.ENV}
-        self.enterContext(
-            mock.patch.dict(os.environ, {**clean, flags.ENV: value} if value is not None else clean, clear=True)
-        )
+    def setUp(self):
+        self.root = isolated_home(self).base
+        self.assertEqual(paths._hermes_root(), self.root)
+        self.link = self.root / "profiles/hermretro/plugins/hermretro"
+        self.link.parent.mkdir(parents=True)
+        self.state = self.root / "hermretro-dev"
+        self.state.mkdir()
+        self.companion = self.root / "plugins/hermretro-dev"
+        self.companion.mkdir(parents=True)
+        (self.state / "config.json").write_text(json.dumps({"repository": str(paths.PLUGIN_ROOT)}))
 
-    def test_the_environment_names_flags_separated_by_commas(self):
-        for value, expected in ((None, set()), ("", set()), ("one", {"one"}), (" one , two,,", {"one", "two"})):
-            with self.subTest(value=value):
-                self.environment(value)
-                self.assertEqual(flags.from_environment(), expected)
+    def test_only_the_linked_checkout_uses_the_private_selection(self):
+        source = self.state / "dev.json"
+        source.write_text(json.dumps({"engine": "hermretro", "flags": ["benchmark", "retired", "benchmark"]}))
+        self.assertEqual(flags.read(), flags.Selection())
+        self.link.symlink_to(paths.PLUGIN_ROOT)
+        self.assertEqual(flags.read(), flags.Selection(("benchmark",), "hermretro"))
+        self.companion.rename(self.root / "removed")
+        self.assertEqual(flags.read(), flags.Selection())
+        (self.root / "removed").rename(self.companion)
+        for invalid in (
+            "{",
+            "null",
+            '{"flags": [], "engine": "wrong"}',
+            '{"flags": 1, "engine": "gbdk"}',
+            '{"flags": ["benchmark", 1], "engine": "gbdk"}',
+        ):
+            source.write_text(invalid)
+            self.assertEqual(flags.read(), flags.Selection())
 
-    def test_only_config_schema_keys_named_flag_are_switches(self):
-        self.assertEqual(flags.switches(MANIFEST), {"level_editor", "tabs"})
-        self.assertEqual(flags.switches("name: hermretro\n"), frozenset())
+    def test_a_retained_gateway_reads_the_current_catalog(self):
+        self.link.symlink_to(paths.PLUGIN_ROOT)
+        (self.state / "dev.json").write_text('{"engine":"gbdk","flags":["new_flag"]}')
+        catalog = self.root / "experiments.json"
+        self.enterContext(mock.patch.object(flags, "CATALOG", catalog))
+        catalog.write_text('{}')
+        self.assertEqual(flags.read(), flags.Selection((), "gbdk"))
+        catalog.write_text('{"new_flag":"New flag"}')
+        self.assertEqual(flags.read(), flags.Selection(("new_flag",), "gbdk"))
+
+    def test_preview_reads_its_own_workspace_only(self):
+        tree = self.state / "snapshots/revision/plugin"
+        tree.mkdir(parents=True)
+        self.link.symlink_to(tree)
+        self.enterContext(mock.patch.object(paths, "PLUGIN_ROOT", tree))
+        (self.state / "dev.json").write_text('{"engine":"gbdk","flags":["benchmark"]}')
+        for name in ("first", "second"):
+            home = self.state / "ws" / name
+            home.mkdir(parents=True)
+            with mock.patch.object(paths, "hermretro_home", return_value=home):
+                self.assertEqual(flags.read(), flags.Selection())
+                (home / "dev.json").write_text('{"engine":"gbdk","flags":["discover"]}')
+                self.assertEqual(flags.read(), flags.Selection(("discover",), "gbdk"))
 
     def test_each_setting_reads_with_its_properties(self):
         schema = flags.config_schema(MANIFEST)
@@ -62,9 +97,3 @@ class Flags(unittest.TestCase):
         ):
             with self.subTest(schema=schema), self.assertRaises(ValueError):
                 flags.config_schema(schema)
-
-    def test_a_flag_is_on_from_the_environment_or_its_switch(self):
-        self.environment("from_env")
-        self.enterContext(mock.patch.object(flags, "SWITCHES", frozenset({"switched", "left_off"})))
-        self.assertEqual(flags.enabled(settings(flag_switched=True)), ["from_env", "switched"])
-        self.assertEqual(flags.enabled(settings()), ["from_env"])

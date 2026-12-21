@@ -4,7 +4,6 @@ import base64
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 from unittest import mock
 
@@ -12,6 +11,7 @@ from backend.game import game_id, play, release, saves
 from backend.install import discover, install_previous, install_source, install_stage, install_updates
 from backend.install.gateway import install_rpcs, install_steps, install_swap, installs
 from backend.library import shelf
+from backend.system import flags as experiments
 from tests.support import COVER, make_rom
 
 from .test_installs import Base
@@ -24,8 +24,8 @@ def digest(data):
 class DiscoverFixture(Base):
     def setUp(self):
         super().setUp()
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
-        self.ctx = mock.Mock(profile_name="hermretro", get_config={"flag_discover": True}.get)
+        self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(("discover",))))
+        self.ctx = mock.Mock(profile_name="hermretro")
         self.entry = {
             "id": "123",
             "repository": "pilot/space",

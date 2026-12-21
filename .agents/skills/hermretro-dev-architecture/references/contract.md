@@ -211,7 +211,7 @@ Each public pending record has `storedId`, `name` (up to 120 characters or null)
 (finite seconds or null), `exists`, and `stages` (as a game's `stages`, null unless it is a Guided one).
 The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating or resuming a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
-The pending record snapshots Labs → Engine as `engine` and the project format as `kind`.
+The pending record captures the default engine for new games as `engine` and the project format as `kind`.
 ModRetro uses GB Studio with optional local extensions. HermRetro and From Scratch both use GBDK C.
 Only HermRetro exposes editable C pieces. A record without an engine uses its format, defaulting to GB Studio.
 Every later turn and the broker read the record. While the

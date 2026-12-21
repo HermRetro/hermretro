@@ -11,6 +11,7 @@ from backend.setup import rpcs as setup_rpcs
 from backend.system import paths
 
 BRAND_TABLE = paths.PLUGIN_ROOT / "page" / "shared" / "art" / "providers" / "index.js"
+BANNER = re.compile(r"^/\*\*\n(?: \*[^\n]*\n)*? \*/\n")
 
 
 def ask():
@@ -24,11 +25,15 @@ def decoded(url: str, kind: str) -> bytes:
 
 
 class PageArt(unittest.TestCase):
-    def test_the_cartridge_comes_as_its_own_png(self):
+    def test_the_cartridge_hermes_and_deferred_css_come_from_art(self):
         answer = ask()
 
         self.assertTrue(answer["ok"])
         self.assertEqual(decoded(answer["cart"], "image/png"), (paths.ART_DIR / "cart-hermretro.png").read_bytes())
+        self.assertEqual(decoded(answer["hermes"], "image/png"), (paths.ART_DIR / "hermes.png").read_bytes())
+        expected_css = BANNER.sub("", (paths.ART_DIR / "page.css").read_text(encoding="utf-8"), count=1)
+        self.assertEqual(answer["css"], expected_css)
+        self.assertTrue(answer["css"].strip())
 
     def test_every_logo_the_page_names_comes_byte_for_byte_by_its_file_name(self):
         named = set(re.findall(r"\b(?:light|dark): '([\w.-]+)'", BRAND_TABLE.read_text(encoding="utf-8")))
@@ -44,6 +49,8 @@ class PageArt(unittest.TestCase):
         art = Path(tmp) / "art"
         (art / "providers").mkdir(parents=True)
         (art / "cart-hermretro.png").write_bytes(b"cart")
+        (art / "hermes.png").write_bytes(b"hermes")
+        (art / "page.css").write_text(".a{color:red}\n", encoding="utf-8")
         (art / "providers" / "openai.png").write_bytes(b"logo")
         secret = Path(tmp) / "secret.svg"
         secret.write_bytes(b"secret")
@@ -59,8 +66,8 @@ class PageArt(unittest.TestCase):
 
         self.assertEqual(sorted(answer["logos"]), ["openai.png"])
 
-    def test_a_linked_cartridge_logo_folder_or_art_folder_answers_unavailable(self):
-        for linked in ("cart-hermretro.png", "providers", "."):
+    def test_a_linked_cartridge_hermes_css_logo_folder_or_art_folder_answers_unavailable(self):
+        for linked in ("cart-hermretro.png", "hermes.png", "page.css", "providers", "."):
             with self.subTest(linked), tempfile.TemporaryDirectory() as tmp:
                 art = self.art_copy(tmp)
                 link = (art / linked).resolve()
@@ -73,19 +80,20 @@ class PageArt(unittest.TestCase):
                 self.assertEqual((answer["ok"], answer["code"]), (False, "UNAVAILABLE"))
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFOs here")
-    def test_a_fifo_cartridge_answers_unavailable_without_waiting_for_a_writer(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            art = self.art_copy(tmp)
-            (art / "cart-hermretro.png").unlink()
-            os.mkfifo(art / "cart-hermretro.png")
-            answers = []
-            with mock.patch.object(paths, "ART_DIR", art):
-                reader = threading.Thread(target=lambda: answers.append(ask()), daemon=True)
-                reader.start()
-                reader.join(timeout=10)
+    def test_a_fifo_art_file_answers_unavailable_without_waiting_for_a_writer(self):
+        for name in ("cart-hermretro.png", "hermes.png", "page.css"):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                art = self.art_copy(tmp)
+                (art / name).unlink()
+                os.mkfifo(art / name)
+                answers = []
+                with mock.patch.object(paths, "ART_DIR", art):
+                    reader = threading.Thread(target=lambda out=answers: out.append(ask()), daemon=True)
+                    reader.start()
+                    reader.join(timeout=10)
 
-        self.assertFalse(reader.is_alive(), "the reader waits for a writer")
-        self.assertEqual((answers[0]["ok"], answers[0]["code"]), (False, "UNAVAILABLE"))
+                self.assertFalse(reader.is_alive(), "the reader waits for a writer")
+                self.assertEqual((answers[0]["ok"], answers[0]["code"]), (False, "UNAVAILABLE"))
 
     def test_missing_pictures_answer_unavailable(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(paths, "ART_DIR", Path(tmp)):

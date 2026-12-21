@@ -223,8 +223,8 @@ export async function prepareAnnotations(
     .replace(/</gu, "\\u003c")
     .replace(/\u2028/gu, "\\u2028")
     .replace(/\u2029/gu, "\\u2029");
-  const injection =
-    `\n<script type="application/json" id="codex-web-annotations-context">${serialized}</script>\n` +
+  const injection = (documentId) =>
+    `\n<script type="application/json" data-document="${documentId}" id="codex-web-annotations-context">${serialized}</script>\n` +
     `<script type="module" src="./${ANNOTATION_MOUNT}/bridge.js"></script>\n`;
   let html = index.toString("utf8");
   if (bootstrap) {
@@ -233,7 +233,7 @@ export async function prepareAnnotations(
     html = html.slice(0, playerScript.index) + bootstrap + html.slice(playerScript.index);
   }
   const closingBody = [...html.matchAll(/<\/body\s*>/giu)].at(-1)?.index ?? html.length;
-  const bytes = Buffer.from(html.slice(0, closingBody) + injection + html.slice(closingBody));
+  const render = (id) => Buffer.from(html.slice(0, closingBody) + injection(id) + html.slice(closingBody));
   return {
     reuseKey,
     fingerprint,
@@ -255,6 +255,6 @@ export async function prepareAnnotations(
           projectRoot: path.resolve(options.projectRoot),
         }
       : {}),
-    index: { bytes, etag: `"annotations-${fingerprint}"`, contentType: "text/html; charset=utf-8" },
+    render,
   };
 }

@@ -35,22 +35,6 @@ config_schema:
     type: bool
     default: true
     label: Image generation in the studio
-  flag_benchmark:
-    type: bool
-    default: false
-    label: Benchmark page
-  flag_discover:
-    type: bool
-    default: false
-    label: Discover
-  new_game_engine:
-    type: string
-    default: auto
-    label: Engine
-  flag_custom_games:
-    type: bool
-    default: false
-    label: Custom games
 provides_middleware:
   - llm_request
   - tool_execution

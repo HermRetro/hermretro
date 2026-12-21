@@ -27,8 +27,8 @@ its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`
 
 ## Discover
 
-Discover is off by default. The studio reads the effective `discover` flag from the plugin setting
-`flag_discover` and `HERMRETRO_FLAGS` on each request. When Discover is off, requests for its catalogue,
+Discover is off by default. The studio reads the effective `discover` flag from the private
+development workspace on each request. When Discover is off, requests for its catalogue,
 assets, previews, reviewed installs, updates and repairs return `FLAG_OFF` before starting work. Jobs inherit the decision
 at admission. Under the library path lock the update checks both the installed source and the source selected
 by a reviewed choice. Local play, deletion and Go back (including save restoration) work with Discover off.

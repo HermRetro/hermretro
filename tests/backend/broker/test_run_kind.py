@@ -3,7 +3,6 @@ makes its pending record's: a creator of the other kind is refused with the same
 starts, the right one makes the run's game of that kind, which the chat then selects, builds and edits. The switch as
 it stands now never reaches a run."""
 
-import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,6 +12,7 @@ from backend.runs import batches
 from backend.broker.broker import Denied
 from backend.broker.selection import OTHER_KIND
 from backend.game.project import game_kind
+from backend.system import flags as experiments
 from tests.backend.broker.test_new_game_kind import CREATORS, EDITS, OTHER, REFUSAL, SWITCH, BrokerCase
 from tests.support import registered_hook
 
@@ -70,7 +70,12 @@ class RunKind(BrokerCase):
 
     def test_the_switch_as_it_stands_now_never_reaches_a_run(self):
         for made_in, flags in (("gbstudio", "custom_games"), ("gbdk", "")):
-            with self.subTest(made_in=made_in), mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": flags}):
+            with (
+                self.subTest(made_in=made_in),
+                mock.patch.object(
+                    experiments, "read", return_value=experiments.Selection(engine="gbdk" if flags else "gbstudio")
+                ),
+            ):
                 chat = self.run_chat(made_in)
                 self.refused(chat, CREATORS[OTHER[made_in]][0], made_in)
                 self.made(chat, CREATORS[made_in][0], made_in)
@@ -79,7 +84,7 @@ class RunKind(BrokerCase):
         for made_in, on in SWITCH.items():
             with self.subTest(made_in=made_in):
                 chat = self.run_chat(made_in)
-                self.settings["flag_custom_games"] = not on
+                self.selection.return_value = experiments.Selection(engine="gbstudio" if on else "gbdk")
                 self.assertIsNone(registered_hook("pre_llm_call", self.ctx)(session_id=chat, is_first_turn=True))
                 self.refused(chat, CREATORS[OTHER[made_in]][0], made_in)
                 self.made(chat, CREATORS[made_in][0], made_in)

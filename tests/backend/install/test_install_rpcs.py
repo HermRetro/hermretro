@@ -13,6 +13,7 @@ from backend.install.gateway import install_rpcs, install_swap, installs
 from backend.library.gateway import jobs
 from backend.game import release
 from backend.library.gateway import rpcs as library_rpcs
+from backend.system import flags as experiments
 from tests.support import commit_all, isolated_home, make_game_repo, make_installed_game, make_rom
 
 COMMIT = "a" * 40
@@ -33,7 +34,6 @@ def settle():
 class Rpcs(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
         self.enterContext(mock.patch.dict(jobs._jobs, clear=True))
         self.enterContext(mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)))
         self.told = []
@@ -143,9 +143,9 @@ class Rpcs(unittest.TestCase):
             self.assertEqual(jobs.status(), [])
             read.assert_not_called()
 
-    def test_environment_enables_discover_only_for_the_current_request(self):
+    def test_private_selection_enables_discover_only_for_the_current_request(self):
         with mock.patch.object(discover, "browse", return_value={"ok": True, "games": []}) as browse:
-            with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover"}):
+            with mock.patch.object(experiments, "read", return_value=experiments.Selection(("discover",))):
                 self.assertEqual(self.call("game_install", {"action": "discoverList"}), {"ok": True, "games": []})
             self.assertEqual(self.call("game_install", {"action": "discoverList"})["code"], "FLAG_OFF")
             browse.assert_called_once_with(None, cards=False)
@@ -200,7 +200,7 @@ class Rpcs(unittest.TestCase):
         offer = {"commit": COMMIT, "romSha256": "d" * 64}
         params = {"requestId": "request-0005", "updateId": identifier, "advertised": offer}
         self.assertEqual(self.call("game_update", params)["code"], "FLAG_OFF")
-        self.studio.get_config = {"flag_discover": True}.get
+        self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(("discover",))))
         for invalid in ({"commit": COMMIT}, {**offer, "commit": "main"}, {**offer, "romSha256": "bad"}):
             self.assertEqual(self.call("game_update", {**params, "advertised": invalid})["code"], "BAD_PARAMS")
         with mock.patch.object(installs, "update", return_value={"ok": True}) as updated:

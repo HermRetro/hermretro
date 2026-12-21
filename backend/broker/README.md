@@ -29,6 +29,12 @@ cached installation. See `backend/toolchain/README.md`.
 
 After Node discovery, the client bounds broker startup, including replacement. It also bounds handshakes, status and install start and cancel acknowledgements. The gateway checks the boot UUID tied to the Desktop's grant and sends the broker a deadline on the host's monotonic clock. The broker checks it under the install lock and acknowledges the admitted run without reading progress from disk. Install status reports when an installer worker outlives its run so callers can honor the same busy guard as shutdown. Engine tool calls use their own execution budgets.
 
+Brokers advertising `shutdown_if_idle` in the handshake accept that operation as a one-shot shutdown.
+Only an explicit `ok` and `idle` receipt confirms it. It pins workers, checks for active work and delegated
+leases, and asks the engine to close only idle previews. A resident headless emulator must have been
+unused for two minutes and confirm it holds no buttons or ongoing recording. A refusal leaves admission
+open and schedules no shutdown. An already idle listener may have closed before another worker refused.
+
 ## What it adds
 
 - RPCs, tools, hooks: none (the setup RPCs and the engine tool handler call it).

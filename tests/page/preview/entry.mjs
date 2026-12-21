@@ -368,7 +368,7 @@ function setupAnswer({ action = 'status' } = {}) {
   }
   if (action === 'verify') setupState = 'ready'
   return { ok: true, state: setupState, profile_state: setupState === 'welcome' ? 'missing' : 'owned',
-    studio_route: setupState !== 'welcome', player_runtime: true, session: setupState === 'welcome' ? null : 'preview',
+    studio_route: setupState !== 'welcome', player_runtime: true, private_experiments: true, session: setupState === 'welcome' ? null : 'preview',
     snapshot: 'preview', operation: 'preview', admitted: setupState !== 'welcome', completed: setupState === 'ready',
     provider_decision: decision, image_decision: 'skipped', manifest: MANIFEST }
 }

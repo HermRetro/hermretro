@@ -7,7 +7,7 @@ page (`page/`, bundled into `desktop/plugin.js`) and the backend (`backend/`). B
 
 The **HermRetro** entry in the Hermes Desktop sidebar opens `/hermretro`.
 
-`Build · Games · Emulator` are always available. Enabling Discover in Labs adds it after Games. The Benchmark flag adds `Benchmark` after Emulator (`page/pages/benchmark/README.md`). Chromatic and Guide are not designed yet: do not add them. The page opens on
+`Build · Games · Emulator` are always available. Enabling Discover for development adds it after Games. The Benchmark flag adds `Benchmark` after Emulator (`page/pages/benchmark/README.md`). Chromatic and Guide are not designed yet: do not add them. The page opens on
 Build, or on the page the user last chose (a remembered page that no longer exists opens Build).
 
 | Page | Design (details below) |
@@ -63,7 +63,7 @@ for a matching route, session, snapshot and operation. Ambiguous replies require
 
 ### Games
 
-- **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` answer arrives; until then, or when it fails, only the label is drawn.
+- **Cartridge grid**: the HermRetro cartridge (`art/cart-hermretro.png`, 299×340, dark grey, HERMRETRO on its top plate) with the game's title screen filling the label window (`left 13.38%, top 28.82%, width 73.24%, height 56.76%`, `border-radius 1.5cqw`, no border). The shell sets the picture as `--cs-cart` once the `page_art` answer arrives (holding on `Working` until the first answer settles); if it fails, only the label is drawn.
 - Under each (rows line up across the shelf): title (the card's); one line of tagline (failed: the build error in red; none: "No description yet"; description and genres in its tooltip); a status line (coloured dot + Ready / Changed / Build failed / Not built, then "built … ago"; size in its tooltip); a row of actions.
 - The main action is Play (→ Emulator page), Rebuild when changed since the last build (build prompt into its chat, not sent), Fix in chat when failed, Build when never built. Edit opens an editable My games cartridge on Build. On an unbuilt remix, Edit is the main action and Build ROM stays in More.
 - The main action and More form a split button, followed by Edit and Share where eligible. Share defaults to Game + Source as a ZIP for playable projects. Keep the labels as the card narrows, hiding icons first.

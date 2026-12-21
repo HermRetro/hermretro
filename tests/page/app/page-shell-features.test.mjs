@@ -15,24 +15,36 @@ await runScenarios([
     name: 'page-art', liveQueries: ['page-art'],
     body: async ({ act, check, click, dom, mount, page, scenario, settle, answered, status, doctor }) => {
       const PAGE_ART = 'plugin.hermretro.page_art'
-      scenario.storage = { setup: { onboarded: true }, page: 'games' }
+      scenario.storage = { setup: { onboarded: true }, page: 'emulator' }
       scenario.status = answered(status()); scenario.doctor = answered(doctor([]))
       scenario.games = answered({ games: [] })
       const asks = () => scenario.calls.filter(([, method]) => method === PAGE_ART).length
       const cart = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-cart')
+      const hermes = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-hermes')
+      const hermesBg = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-hermes-bg')
+      const styleText = () => dom.window.document.getElementById('hermretro-page-style')?.textContent ?? ''
       let answer
       scenario.byMethod[PAGE_ART] = () => new Promise(resolve => { answer = resolve })
 
       const view = await mount(page)
       await settle()
-      check('the page asks the backend for its pictures, and draws without the cartridge until they arrive', () => {
+      check('the page holds behind Working while page_art is pending, with no stage, cartridge or solid Hermes block', () => {
         assert.equal(asks(), 1)
         assert.equal(cart(), '')
+        assert.equal(hermes(), '')
+        assert.equal(hermesBg(), '')
+        assert.ok(dom.window.document.querySelector('.cs-pad > .cs-watch'))
+        assert.ok(!dom.window.document.querySelector('.cs-rp-stage'))
       })
       await act(async () => { answer(pageArt()) })
       await settle()
-      check('the cartridge picture is set once it arrives', () => {
+      check('the cartridge, Hermes bust, player stage and deferred stylesheet are set once they arrive', () => {
         assert.equal(cart(), `url("${artUrl('cart-hermretro.png')}")`)
+        assert.equal(hermes(), `url("${artUrl('hermes.png')}")`)
+        assert.equal(hermesBg(), 'var(--ui-accent)')
+        assert.ok(styleText().includes('.cs-b-chat{'))
+        assert.ok(!dom.window.document.querySelector('.cs-pad > .cs-watch'))
+        assert.ok(dom.window.document.querySelector('.cs-rp-stage'))
       })
 
       await click('Check studio connection')
@@ -44,6 +56,45 @@ await runScenarios([
         assert.equal(asks(), 1)
         assert.equal(cart(), `url("${artUrl('cart-hermretro.png')}")`)
       })
+    }
+  },
+  {
+    name: 'page-art-recovery', liveQueries: ['status', 'page-art'],
+    body: async ({ act, answered, check, click, complete, doctor, dom, mount, page, scenario, settle, until }) => {
+      const key = ['hermretro-session', 'page-art']
+      scenario.queryClient.setQueryDefaults(key, { retryDelay: 0 })
+      scenario.storage = { setup: { onboarded: true }, page: 'games' }
+      scenario.games = answered({ games: [] })
+      scenario.doctor = answered(doctor([]))
+      scenario.byMethod[statusRpc] = complete
+      scenario.byMethod['plugin.hermretro.doctor'] = doctor([])
+      const method = 'plugin.hermretro.page_art'
+      const requests = () => scenario.calls.filter(call => call.includes(method)).length
+      scenario.byMethod[method] = () => { throw new Error('Connection lost') }
+      const styles = () => dom.window.document.getElementById('hermretro-page-style').textContent
+      await mount(page)
+      await until('art retries exhausted', () => scenario.queryClient.getQueryState(key)?.status === 'error')
+      check('the studio can still check its connection after the artwork retries fail', () => {
+        assert.equal(requests(), 3)
+        assert.ok(!styles().includes('.cs-opt{'))
+        assert.ok(dom.window.document.querySelector('.cs-refresh'))
+      })
+      const art = Promise.withResolvers()
+      scenario.byMethod[method] = () => art.promise
+      await click('Check studio connection')
+      await until('art requested again', () => requests() === 4)
+      await click('Check studio connection')
+      await settle()
+      check('checking again lets the pending artwork request finish', () => assert.equal(requests(), 4))
+      await act(async () => { art.resolve(pageArt()) })
+      await until('styles restored', () => styles().includes('.cs-opt{'))
+      check('checking the connection restores page and Settings styles in place', () => {
+        assert.ok(styles().includes('.cs-opt{'))
+        assert.ok(styles().includes('.cs-b-chat{'))
+      })
+      await click('Check studio connection')
+      await settle()
+      check('later connection checks keep the recovered stylesheet cached', () => assert.equal(requests(), 4))
     }
   },
   {
