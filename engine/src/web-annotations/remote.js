@@ -202,7 +202,41 @@ export function connectPlayerControl(options) {
       showError(error instanceof Error ? `Automatic save failed: ${error.message}` : "Automatic save failed.");
     }
   }
-  function dispose() {
+  function dispose(departing = false) {
+    // Use the same server-validated retirement as Restart. A lost final request must leave the view protected.
+    if (
+      departing &&
+      !disposed &&
+      initialized &&
+      !retirement &&
+      !inputCommand &&
+      !inputResult &&
+      !inputPromise &&
+      !pendingResult &&
+      !pendingSnapshot &&
+      controls.recordingState
+    ) {
+      const status = controls.recordingState();
+      if (status.owner === null && status.phase === "idle" && !status.pending && !status.closeEpoch) {
+        void fetch("./codex-player-control", {
+          method: "POST",
+          mode: "same-origin",
+          credentials: "same-origin",
+          redirect: "error",
+          keepalive: true,
+          headers: { "Content-Type": "application/json", "X-Codex-Preview-State": "1" },
+          body: JSON.stringify({
+            viewId,
+            romSha256: context.romSha256,
+            runtimeSha256: context.runtimeSha256,
+            sourceRevision: context.sourceRevision,
+            frame: Math.floor(player.ticks / 70_224),
+            paused: player.isPaused,
+            recordingStatus: { ...status, retireId: crypto.randomUUID() },
+          }),
+        }).catch(() => {});
+      }
+    }
     if (retirement) {
       clearTimeout(retirement.timer);
       retirement.reject(new Error("Preview closed before its restart acknowledgment."));

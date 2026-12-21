@@ -416,7 +416,7 @@ export class WebPreviewService {
       return this.#active ? this.#stopActive() : (previous ?? this.#stopActive());
     });
   }
-  async stopIfIdle(workerBusy = () => false) {
+  async stopIfIdle(workerBusy = () => false, { requireDeparture = false } = {}) {
     return this.#serialize(async () => {
       if (workerBusy()) return false;
       const active = this.#active;
@@ -434,6 +434,8 @@ export class WebPreviewService {
         players.input.blocking
       )
         return false;
+      // A suspended tab can miss every poll. Its recording view outlives the short input lease.
+      if (requireDeparture && (!players.recording || players.recording.views.size)) return false;
       if (players.recording && !players.recording.forgetIdleViews()) return false;
       // Stop new HTTP requests before the first await in the close, even for routes that only read files.
       active.idleClosing = true;

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 743,
  "symlink_count": 0,
- "total_bytes": 38966801,
+ "total_bytes": 38969640,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "6130246d2f902d5001e2bead38ab59eb6eadbe3ca3c9ade40aac0c7ecf2a5188",
+ "aggregate_sha256": "11d513d7d929befa421ef4734775dc960eeb56a36ba4ab6267af76bc0b41c344",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1889842,
+   "size": 1890307,
    "mode": "0o644",
-   "sha256": "29d057c554b88172bb2d4fc83813c1a0c81bb8fd9d895ff5fa94d92c00195921"
+   "sha256": "d351719bebd6f8abc64d2615b487ea48389b10e22f2cbdf0cdc24601cfc67cf8"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1836,9 +1836,9 @@
   {
    "path": "src/preview/web-preview.js",
    "type": "file",
-   "size": 22274,
+   "size": 22504,
    "mode": "0o644",
-   "sha256": "2e5f04b9a8502c46f031348817517739b3b5a07cfba834706c197fa3a82132ed"
+   "sha256": "de1489f33a6dd249609e015ef1334033caaea1f69c030fd0364815ebb294281d"
   },
   {
    "path": "src/project/inventory.js",
@@ -2207,9 +2207,9 @@
   {
    "path": "src/tool-domains/web.js",
    "type": "file",
-   "size": 21003,
+   "size": 21895,
    "mode": "0o644",
-   "sha256": "eaf4a02cdcc5948a92d5b7b89c1a8165af0e703e7113c2fdb01be5dab8cc073f"
+   "sha256": "2ee45f0cd67bcb7dcdf2d73f0b747fbf9e7cd1be73618044258e59ffb94cea57"
   },
   {
    "path": "src/tool-domains/world-schemas.js",
@@ -2235,9 +2235,9 @@
   {
    "path": "src/web-annotations/bridge.js",
    "type": "file",
-   "size": 22349,
+   "size": 22370,
    "mode": "0o644",
-   "sha256": "5b11379cb61b31085abeeeb852fe210b2651cc0d2fd942cedc7185aa55ea852d"
+   "sha256": "d42006befeb46cbab65495cdc1a8ab5a5f42c9883f5e74b25d6c8cb78abcd6fa"
   },
   {
    "path": "src/web-annotations/canvas-recording.js",
@@ -2424,9 +2424,9 @@
   {
    "path": "src/web-annotations/remote.js",
    "type": "file",
-   "size": 15249,
+   "size": 16480,
    "mode": "0o644",
-   "sha256": "61168d293707ee8f5c7437ef6fe2672fd8a75de6a70eea11b968cb68a67cd0f3"
+   "sha256": "1a059588b70195e5f7ec55f80bc359d361f56a23246ea4747bfecb605bda884b"
   },
   {
    "path": "src/web-annotations/save-state.js",

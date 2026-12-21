@@ -558,10 +558,10 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   document.addEventListener("visibilitychange", syncAttach);
   document.addEventListener("hermretro-playback-change", syncAttach);
   startAttachPoll();
-  window.addEventListener("pagehide", () => {
+  window.addEventListener("pagehide", (event) => {
     active = false;
     stopAttachPoll();
-    disconnectPlayer?.();
+    disconnectPlayer?.(!event.persisted);
     disconnectPlayer = null;
     dispose?.();
     dispose = null;

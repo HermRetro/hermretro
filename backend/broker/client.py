@@ -98,7 +98,7 @@ class BrokerClient:
         op = obj.get("op")
         if op in QUICK_OPS:
             budget = self.control_timeout
-        elif op == "shutdown":
+        elif op in ("shutdown", "shutdown_if_idle"):
             # Setup removal allows longer for older brokers to answer. Replacement has the startup budget.
             budget = 15.0 if self.startup_deadline is None else self.control_timeout
         else:

@@ -76,6 +76,7 @@ class BrokerSocket(unittest.TestCase):
         finally:
             wrong.close()
         self.assertTrue(self.broker.hello["ok"])
+        self.assertIs(self.broker.hello["shutdown_if_idle"], True)
         self.assertEqual(self.broker.hello["protocol"], paths.PROTOCOL)
         self.assertEqual(self.broker.hello["code_fingerprint"], fingerprint.code_fingerprint())
         self.assertEqual(self.broker.hello["loaded_code_fingerprint"], fingerprint.code_fingerprint())
@@ -120,7 +121,7 @@ class BrokerSocket(unittest.TestCase):
         # the old broker cannot idle out, and relies on the new client's shutdown not waiting for it.
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as silent:
             silent.connect(str(self.state / "broker.sock"))
-            self.assertEqual(self.ask({"op": "shutdown"}), {"ok": True})
+            self.assertEqual(self.ask({"op": "shutdown_if_idle"}), {"ok": True, "idle": True})
             self.assertTrue(self.reap(), "the broker did not exit")
         self.assertFalse((self.state / "broker.sock").exists())
         self.assertFalse((self.state / "broker.token").exists())

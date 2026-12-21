@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .. import build
 from . import leases
+from .idle import shutdown_if_idle
 from .engine import EngineError, EngineProcess
 from .lane import Denied, Lane
 
@@ -78,6 +79,8 @@ class BrokerControl:
                 "lanes": lanes,
                 "writer_leases": active_leases,
             }
+        if op == "shutdown_if_idle":
+            return shutdown_if_idle(broker)
         if op == "shutdown":
             # A client of newer code asks with `replace` (retire); Remove downloaded tools and other copies do not.
             return (

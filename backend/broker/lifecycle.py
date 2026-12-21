@@ -17,7 +17,19 @@ from .engine import EngineError
 from .lane import Denied, Lane
 
 # The requests that run work: a tool call, the page's install start, the doctor's throwaway worker.
-WORK_OPS = frozenset({"call", "install_start", "first_run_install", "first_run_doctor", "doctor", "test_build"})
+WORK_OPS = frozenset(
+    {
+        "call",
+        "install_start",
+        "first_run_install",
+        "first_run_doctor",
+        "doctor",
+        "test_build",
+        "hold_game",
+        "grant_lease",
+        "page_flash",
+    }
+)
 
 # What a conversation is told on its first call to the next broker when this one retired while its worker was idle.
 UPDATE_NOTICE = (
@@ -117,6 +129,8 @@ class BrokerLifecycle:
     def admit(self, request: dict) -> bool:
         """A retiring broker admits none: a worker it started would run the engine now on disk against the tool
         contracts this broker loaded."""
+        if request.get("op") == "page_flash" and request.get("action") in ("status", "cancel"):
+            return False
         if request.get("op") not in WORK_OPS:
             return False
         broker = self.broker
@@ -171,7 +185,7 @@ class BrokerLifecycle:
             if not self.retiring:
                 self.retiring, self.retire_started = True, time.monotonic()
                 if self.retirement_waits() == (None, []):
-                    self._stop_retired()
+                    self.stop_retired()
                     return {"ok": True}
                 broker.trace(event="broker_retiring", running=self.running)
                 threading.Thread(target=self._retire, name="hermretro-retire", daemon=True).start()
@@ -211,7 +225,7 @@ class BrokerLifecycle:
                     self.settled.wait(RETIRE_RECHECK)
                     continue
                 if not previews:
-                    self._stop_retired()
+                    self.stop_retired()
                     return
             # Outside the lock: nothing is admitted while retiring, so no call uses these workers meanwhile.
             for lane in previews:
@@ -240,7 +254,7 @@ class BrokerLifecycle:
             lane.preview_url = None
             return None
 
-    def _stop_retired(self) -> None:
+    def stop_retired(self) -> None:
         """Stop now (under broker.lanes.lock, with nothing left to wait for), keeping each conversation's notice for the next
         broker: what it has not been told yet, and that its worker closes with this broker."""
         broker = self.broker
