@@ -11,7 +11,7 @@ metadata:
 
 # Make art for the selected game
 
-Check the game's kind, dimensions, palette and current stage. Keep approved art and source files.
+Match dimensions, palette and current stage. Count 8×8 tiles and hardware sprites, including pieces of larger actors. Keep approved art and source files.
 Run drawing scripts under `art/` or `scratch/` with `chromatic_project_script`.
 For another skill, use its own name and relative path.
 

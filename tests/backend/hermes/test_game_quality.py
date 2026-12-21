@@ -40,6 +40,12 @@ class GameQuality(unittest.TestCase):
     def step(self, *buttons):
         return self.call("emulator_step", {"frame": 20}, {"buttons": list(buttons), "frames": 3}).get("notice")
 
+    def test_scanline_hint_requires_measured_overflow(self):
+        for peak in (10, 11):
+            summary = {"peakObjects": peak, "overLimitScanlines": 4 if peak > 10 else 0}
+            answer = self.call("emulator_inspect", {"view": "oam", "scanlineSummary": summary})
+            self.assertEqual("11/10" in answer.get("notice", ""), peak > 10)
+
     def test_first_action_offer_survives_compile_failure_but_is_not_repeated(self):
         self.assertNotIn("notice", self.call("project_create", {}, {"template": "starter", "select": True}))
         created = self.call("project_create", {"projectRoot": "/game"}, {"template": "c", "select": True})

@@ -162,6 +162,13 @@ def _take(state: dict, tool: str, args: dict, structured: dict) -> None:
         # A fresh boot without a recording, or a session that has none, clears the one known before.
         previous = state.get("emulator") or {}
         _session(state, structured.get("romPath"), structured)
+        if structured.get("testOnly") or (
+            tool == "emulator_status"
+            and previous.get("testOnly")
+            and previous.get("sha256") == structured.get("romSha256")
+        ):
+            state["emulator"]["testOnly"] = True
+            state["emulator"].pop("rom", None)
         if (
             tool == "emulator_status"
             and previous.get("blocked")
@@ -365,6 +372,8 @@ def note_for(state: dict, project: str | None = None) -> str:
             where += f" of {emulator.get('rom') or 'a ROM'}{_sha(emulator.get('sha256'))}"
             if build.get("sha256") and emulator.get("sha256") and build["sha256"] != emulator["sha256"]:
                 where += ", not the last build"
+        if emulator.get("testOnly"):
+            where += ", temporary scene only. Verify the normal ROM from its intended opening"
         parts.append(where + ".")
         if emulator.get("blocked"):
             parts.append("Last condition missed. Check before further input: " + json.dumps(emulator["blocked"]))

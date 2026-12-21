@@ -31,10 +31,7 @@ Poll `chromatic_device {"command":"operation_status","operationId":"<returned ID
 the original attempt settles. If a direct discovery, setup, play, or flash
 reply was lost, use its original caller-supplied `requestId` instead of
 `operationId`. A preview's request ID is not interchangeable; use its copied
-operation ID, or call `chromatic_web_preview` action `install_status` with
-`installationRequestId` set to the original preview UUID. A supplied ID never
-falls back to the latest request; omission inspects the latest request and must
-not substitute for original-attempt recovery. Match the returned request ID and
+operation ID. Match the returned request ID and
 known generation before adopting its result. `requestedOperationUnknown: true`
 leaves the original outcome unconfirmed. If exact public lookup is unavailable,
 that same dialog's **Check status** sends its saved request ID. These reads

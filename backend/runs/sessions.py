@@ -197,14 +197,16 @@ def made_in(ids) -> str | None:
     return workflow(ids)[0]
 
 
-def workflow(ids):
+def workflow(ids) -> tuple[str | None, bool, int | None]:
+    """Return the engine, component access and finite run limit from the same batch snapshot."""
     session = session_of(ids)
     if session:
         try:
-            return kinds.workflow(batches.record(session.batch), session.folder)
+            batch = batches.record(session.batch)
+            return (*kinds.workflow(batch, session.folder), batch.get("turns"))
         except ValueError:
             pass
-    return None, False
+    return None, False, None
 
 
 def destination(ids) -> str | None:

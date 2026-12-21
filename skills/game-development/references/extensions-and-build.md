@@ -69,8 +69,8 @@ uses a temporary starting scene and coordinates. When the project's Run Scene
 selection-only option is enabled, that preview can compile the selected scene
 set. This is a desktop preview, not a full-game regression from the authored
 starting point. The supported CLI exposes no corresponding scene-start or
-reduced-scene flag, so do not rewrite the user's starting scene or claim a
-reduced CLI build. Keep full-game tests on the ordinary native build path.
+reduced-scene flag. For a temporary start, [test a scene](tools/emulator.md)
+with `testStart`. HermRetro compiles a full private copy with the requested spawn. Keep full-game tests on the ordinary native build path.
 See the [upstream desktop build implementation](https://github.com/chrismaltby/gb-studio/blob/ccb891b2670134ba8237416772eea4ed09d34e1e/src/store/features/buildGame/buildGameMiddleware.ts#L54-L72)
 and [CLI commands](https://github.com/chrismaltby/gb-studio/blob/ccb891b2670134ba8237416772eea4ed09d34e1e/src/apps/gb-studio-cli/gb-studio-cli.ts#L123-L158).
 

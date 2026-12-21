@@ -27,9 +27,8 @@ SYSTEM_PROMPT_SECTION = (
 ENGINE = engines.NAMES
 DEVELOPMENT = {
     "gbstudio": (
-        "ModRetro. Plan around the requested mechanics. Use built-in events where they fit. "
-        "When they fall short, plan a project-local extension, including a custom C scene for frame-by-frame "
-        "control. Never simplify gameplay to fit built-in scenes."
+        "ModRetro. Build a playable interaction early. Prefer native events, then a project-local extension "
+        "or custom C scene for precise control. Never simplify gameplay to fit built-in scenes."
     ),
     "hermretro": "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic, chromatic_component_add to edit.",
     "gbdk": "From Scratch. This game is written in C as a standalone GBDK project.",
@@ -37,7 +36,8 @@ DEVELOPMENT = {
 GAME_RULES = (
     f"{DEVELOPMENT['gbstudio']} Use hermretro:game-development. "
     "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. "
-    "Import assets with chromatic_asset_import. Build and playtest only with hermretro."
+    "Import assets with chromatic_asset_import. Build and playtest only with hermretro. "
+    "For a temporary spawn use chromatic_emulator_run testStart. Verify the real opening before delivery."
 )
 C_GAME_RULES = (
     f"{DEVELOPMENT['gbdk']} Use hermretro:from-scratch. "

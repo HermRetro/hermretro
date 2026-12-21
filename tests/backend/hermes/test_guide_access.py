@@ -1,0 +1,64 @@
+"""Exercise the actual skill tree, including Hermes's unfiltered sibling index."""
+
+import json
+import re
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from backend.hermes import catalog, guides, prompt
+from backend.system import engines
+from tests.backend.hermes.test_skills import SKILLS
+
+
+class GuideAccess(unittest.TestCase):
+    def view(self, engine, request, payload, components=True):
+        access = SimpleNamespace(engine=engine, components=components)
+        with patch.object(catalog.scope, "current", return_value=access):
+            return json.loads(catalog.discovery("skill_view", request, lambda _: json.dumps(payload)))
+
+    def test_every_page_has_an_audience_and_only_names_available_tools(self):
+        for file in sorted(SKILLS.rglob("*")):
+            if not file.is_file():
+                continue
+            skill, *relative = file.relative_to(SKILLS).parts
+            args = {"name": f"hermretro:{skill}", "file_path": "/".join(relative)}
+            audience = [e for e in engines.FORMATS if guides.allowed(e, args)]
+            self.assertTrue(audience, file)
+            if file.suffix != ".md":
+                continue
+            for engine in audience:
+                page = self.view(engine, args, {"content": file.read_text()})["content"]
+                tools = set(re.findall(r"\bchromatic_([a-z_]+[a-z])\b", page))
+                self.assertFalse(tools - engines.TOOLS[engine], (engine, file, tools - engines.TOOLS[engine]))
+                for other, name in engines.GUIDES.items():
+                    if engine != other:
+                        self.assertNotIn(f"hermretro:{name}", page, file)
+
+    def test_a_direct_read_cannot_reveal_other_skills_or_sibling_filenames(self):
+        for skill, native, c in (
+            ("pixel-art", "native-pixel-tools", "c-graphics"),
+            ("rom-debugging", "stepped-playtesting", "c-checks"),
+        ):
+            args = {"name": f"hermretro:{skill}"}
+            links = [f"references/{name}.md" for name in (native, c, "future")]
+            page = (SKILLS / skill / "SKILL.md").read_text()
+            banner = "[Bundle context: Sibling skills: " + ", ".join(prompt.SKILL_DESCRIPTIONS) + "]\n"
+            for engine in engines.FORMATS:
+                studio = engine == engines.MODRETRO
+                payload = {"content": banner + page, "linked_files": {"references": links}}
+                shown = self.view(engine, args, payload)
+                self.assertEqual(shown["linked_files"], {"references": [links[0 if studio else 1]]})
+                self.assertNotIn("Sibling skills", shown["content"])
+                self.assertIn(native if studio else c, shown["content"])
+                self.assertNotIn(c if studio else native, shown["content"])
+                self.assertEqual(self.view(engine, {**args, "file_path": "./SKILL.md"}, payload), shown)
+                denied = {**args, "file_path": links[1 if studio else 0]}
+                self.assertIn("error", self.view(engine, denied, payload))
+
+    def test_unknown_shared_page_is_not_implicitly_available(self):
+        with patch.object(guides, "_SHARED", {}):
+            for engine in engines.FORMATS:
+                self.assertFalse(
+                    guides.allowed(engine, {"name": "hermretro:game-design", "file_path": "references/solvability.md"})
+                )

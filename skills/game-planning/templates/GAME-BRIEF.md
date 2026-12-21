@@ -5,7 +5,7 @@
 - Brief revision: 1
 - Status: proposed / approved / superseded
 - Approved by / date:
-- Project kind and file (`.gbsproj` or `gbdk.json`):
+- Selected engine and project file:
 - Current milestone: first build
 
 ## Concept
@@ -15,7 +15,7 @@
 - What makes the first build satisfying:
 
 ## Controls
-- Color intent (GB Studio mono / mixed / color, or C project display and palette settings)
+- Color intent, display mode and palette settings
 - D-pad:
 - A / B:
 - Start / Select:

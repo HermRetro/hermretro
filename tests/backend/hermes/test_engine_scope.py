@@ -49,6 +49,46 @@ class EngineScope(unittest.TestCase):
         for name in ("chromatic_emulator_input_test", "tool_call", "terminal"):
             self.assertEqual(guard([{"name": name}])["message"], engines.REFUSAL)
 
+    def test_shared_schemas_and_nested_dispatch_obey_the_same_engine(self):
+        tools = [contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] in engines.COMMON]
+        for session in ("one", "two", "three"):
+            shown = catalog.request({"tools": tools}, session_id=session)["request"]["tools"]
+            schema = {item["name"]: item["parameters"] for item in shown}
+            run = schema["chromatic_emulator_run"]
+            studio = session == "one"
+            self.assertEqual("testStart" in run["properties"], studio)
+            self.assertEqual("romPath" in run.get("required", []), not studio)
+            self.assertEqual("symbol" in schema["chromatic_emulator_inspect"]["properties"], not studio)
+            for tool, args in [
+                ("emulator_run", {"testStart": {"sceneId": "cellar", "x": 4, "y": 6}}),
+                ("playtest", {"bindings": [{"expect": {"scene": "Outside"}}]}),
+                ("emulator_replay", {"expect": {"scene": "Outside"}}),
+            ]:
+                name = "chromatic_" + tool
+                self.assertEqual(self.allowed(session, name, **args), studio)
+                self.assertEqual(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": args}]), studio)
+            self.assertEqual(self.allowed(session, "chromatic_emulator_inspect", symbol="lives"), not studio)
+            if not studio:
+                for term in ("GB Studio", "emulator_debug", "testStart", ".gbsproj"):
+                    self.assertNotIn(term, str(shown))
+
+    def test_finite_run_notices_use_model_calls_and_do_not_mutate_the_prompt(self):
+        batch = batches.create("1" * 16, {"text": "A game"}, [{"model": "m", "provider": "p"}], "high", 100)
+        batches.set_active(batch["id"], "limited", batch["runs"][0]["folder"])
+        request = {"messages": [{"role": "system", "content": "studio"}, {"role": "user", "content": "game"}]}
+
+        def show(session, count):
+            messages = catalog.request(request, session_id=session, api_call_count=count)["request"]["messages"]
+            self.assertEqual(messages[1], request["messages"][1])
+            return messages[0]["content"]
+
+        self.assertEqual(show("limited", 74), "studio")
+        self.assertIn("three quarters", show("limited", 75))
+        self.assertIn("final ROM", show("limited", 90))
+        self.assertEqual(show("one", 95), "studio")
+        self.assertEqual(show("limited", None), "studio")
+        self.assertEqual(request["messages"][0]["content"], "studio")
+
     def test_early_checks_only_in_c_workflows(self):
         for tool in ("chromatic_c_check", "chromatic_emulator_input_test"):
             self.assertFalse(self.allowed("one", tool))

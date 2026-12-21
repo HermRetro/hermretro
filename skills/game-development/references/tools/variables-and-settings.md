@@ -45,7 +45,8 @@ Deletes a global variable that no script uses.
 
 ## `chromatic_settings_update`
 
-Patches only the project settings you give, keeping the rest.
+Patches only the project settings you give, keeping the rest. Starting position changes persist in
+every build. For a temporary start use [emulator run](emulator.md) with `testStart`.
 
 - **Use it:** after `chromatic_project_inspect`, with its `revision` as `expectedRevision`
   (`chromatic_project_inventory` with `includeSettings: true` shows the current values). `startX` and `startY` are in

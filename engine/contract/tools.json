@@ -703,7 +703,7 @@
     {
       "name": "settings_update",
       "title": "Update game settings",
-      "description": "Change project, player start, palette or compiler settings. Includes color, cartridge, music, start position, direction, move speed and sprite. Guard with the project expectedRevision.",
+      "description": "Change permanent project settings. Use emulator_run testStart for a temporary player start. Includes color, cartridge, music, start position, direction, move speed and sprite. Guard with the project expectedRevision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1655,10 +1655,37 @@
         "type": "object",
         "properties": {
           "romPath": {
+            "description": "Use the exact cartridge path returned by rom_build or rom_inspect.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 4096,
-            "description": "Use the exact cartridge path returned by rom_build or rom_inspect."
+            "maxLength": 4096
+          },
+          "testStart": {
+            "description": "Instead of romPath, build and boot a temporary scene at tile x,y. No recording or source debug. Leaves the real start and release ROM intact.",
+            "type": "object",
+            "properties": {
+              "sceneId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            },
+            "required": [
+              "sceneId",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
           },
           "cgb": {
             "description": "On a fresh boot, omit to follow the cartridge default; false forces monochrome DMG, true requests color hardware.",
@@ -1775,9 +1802,6 @@
             ]
           }
         },
-        "required": [
-          "romPath"
-        ],
         "additionalProperties": false
       },
       "annotations": {

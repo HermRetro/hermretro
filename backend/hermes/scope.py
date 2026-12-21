@@ -7,6 +7,7 @@ from pathlib import Path
 from .. import library
 from ..system import engines, paths
 from . import host, image_access
+from .guides import allowed as skill_allowed
 
 
 def identity(session_id=None, conversation_id=None):
@@ -24,31 +25,6 @@ def current(session_id=None, conversation_id=None):
 
 def visible(engine, name, components):
     return engines.visible(engine, name) and (components or not name.startswith("chromatic_component_"))
-
-
-def skill_allowed(engine, args, components=True):
-    name = args.get("name")
-    if not isinstance(name, str) or not engines.guide(engine, name):
-        return False
-    file = args.get("file_path") or "SKILL.md"
-    if not isinstance(file, str) or Path(file).is_absolute() or ".." in Path(file).parts:
-        return False
-    skill = name.partition(":")[2]
-    folder = (paths.PLUGIN_ROOT / "skills" / skill).resolve()
-    target = (folder / file).resolve()
-    if not target.is_relative_to(folder):
-        return False
-    if not components and skill == "c-game-development":
-        relative = target.relative_to(folder).as_posix().casefold()
-        if relative != "skill.md" and relative not in {
-            f"references/{name}.md"
-            for name in ("game-loop", "art", "banks-and-saves", "building", "cartridge", "playing-and-faults", "sound")
-        }:
-            return False
-    page = (skill, target.name.casefold())
-    if page in {("pixel-art", "c-graphics.md"), ("rom-debugging", "c-checks.md")}:
-        return engine in (engines.SCRATCH, engines.HERMRETRO)
-    return engine == engines.MODRETRO or page not in engines.STUDIO_REFERENCES
 
 
 def _wrapped(args):

@@ -95,7 +95,14 @@ export function registerBuildTools(server, context) {
         await access.noteCommittedPaths([result.outputPath]);
       if (result.success && result.debugArtifacts) emulator.rememberBuildSymbols(result.debugArtifacts);
       const remembered = await emulator.rememberSourceBuild(result, project.projectPath, access);
-      return detail === "full" ? remembered : compactBuildDebug(remembered);
+      const { startSceneId, startX, startY } = inventory.settings;
+      const start = inventory.scenes.find((scene) => scene.id === startSceneId);
+      const report = detail === "full" ? remembered : compactBuildDebug(remembered);
+      if (!result.success || !start) return report;
+      return {
+        ...report,
+        opening: { scene: start.name?.slice(0, 60), sceneId: startSceneId, x: startX, y: startY },
+      };
     });
   }
   server.registerTool(

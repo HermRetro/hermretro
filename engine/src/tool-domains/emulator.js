@@ -4,7 +4,8 @@ import { playStep, stepReport } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
-import { emptyInput, pathSchema } from "./schemas.js";
+import { runSceneTest } from "../build/scene-test.js";
+import { emptyInput, identifier, pathSchema } from "./schemas.js";
 import { registerInputTest } from "./input-test.js";
 import { emulatorSchemas, emulatorColorCorrection } from "./emulator-schemas.js";
 import { changeSession, closeSession, readOnly, replaceSession } from "./annotations.js";
@@ -110,7 +111,20 @@ export function registerEmulatorTools(server, context) {
         "Start or reuse a ROM in the headless PyBoy test emulator. No browser or device required. For missing PyBoy see setup. Unchanged ROMs keep frame and buttons unless restarted. recording starts a clean boot. Use emulator_step to play and emulator_observe to look. Source debug needs this session's matching rom_build artifacts.",
       inputSchema: z
         .object({
-          romPath: boundedPath.describe("Use the exact cartridge path returned by rom_build or rom_inspect."),
+          romPath: boundedPath
+            .optional()
+            .describe("Use the exact cartridge path returned by rom_build or rom_inspect."),
+          testStart: z
+            .object({
+              sceneId: identifier,
+              x: z.number().int().min(0).max(255),
+              y: z.number().int().min(0).max(255),
+            })
+            .strict()
+            .optional()
+            .describe(
+              "Instead of romPath, build and boot a temporary scene at tile x,y. No recording or source debug. Leaves the real start and release ROM intact.",
+            ),
           cgb: z
             .boolean()
             .optional()
@@ -146,7 +160,16 @@ export function registerEmulatorTools(server, context) {
       annotations: replaceSession,
     },
     async (input, extra) =>
-      safely(() => emulator.perform((signal) => runGame(emulator, selectedProject, input, signal), extra.signal)),
+      safely(() => {
+        if (input.testStart) {
+          return emulator.perform(
+            (signal) => context.runProjectArtifact((project) => runSceneTest(project, emulator, input, signal)),
+            extra.signal,
+          );
+        }
+        if (!input.romPath) throw new Error("Provide the exact romPath returned by the build.");
+        return emulator.perform((signal) => runGame(emulator, selectedProject, input, signal), extra.signal);
+      }),
   );
   server.registerTool(
     "emulator_replay",

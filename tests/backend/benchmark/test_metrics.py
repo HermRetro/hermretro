@@ -61,6 +61,23 @@ class Measurements(unittest.TestCase):
         self.assertEqual(self.data()["failures"], 3)
         self.assertFalse(self.data()["unresolved"])
 
+    def test_temporary_boot_clears_release_evidence_even_for_identical_bytes(self):
+        self.build()
+        self.call("chromatic_emulator_run", {"structuredContent": {"romSha256": ROM, "recording": {"sessionId": "r"}}})
+        self.call(
+            "chromatic_emulator_run",
+            {"structuredContent": {"romSha256": ROM, "testOnly": "Temporary scene"}},
+            {"testStart": {}},
+        )
+        self.assertIn("run", self.events[-1]["facts"])
+        self.assertIsNone(self.events[-1]["facts"]["run"])
+        self.call(
+            "chromatic_emulator_step",
+            {"structuredContent": {"route": {"status": "completed"}, "recordingSpan": {"sessionId": "r"}}},
+            {"route": [{"expect": {"scene": "End"}}]},
+        )
+        self.assertIsNone(self.data()["first"]["playable"])
+
     def test_route_needs_an_assertion_and_matching_recording(self):
         self.build()
         self.call("chromatic_emulator_run", {"structuredContent": {"romSha256": ROM, "recording": {"sessionId": "r"}}})

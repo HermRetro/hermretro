@@ -84,13 +84,13 @@ class EngineTrials(DriverCase):
         batch = body["id"]
         folder = body["runs"][3]["folder"]
         batches.set_active(batch, "active", folder)
-        self.assertEqual(runs.workflow(["active"]), ("hermretro", False))
+        self.assertEqual(runs.workflow(["active"]), ("hermretro", False, body["turns"]))
         body["runs"][3]["condition"] = "hermretro"
         (self.home / "benchmark" / "batch" / batch / "batch.json").write_text(json.dumps(body))
         with self.assertRaises(store.StoreError):
             batches.record(batch)
         self.assertFalse(driver.recover_locked(Gateway()))
-        self.assertEqual(runs.workflow(["active"]), (None, False))
+        self.assertEqual(runs.workflow(["active"]), (None, False, None))
         self.assertEqual(runs.session_of(["active"]).folder, folder)
 
     def test_interruption_leaves_unstarted_conditions_unmeasured(self):

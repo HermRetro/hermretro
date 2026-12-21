@@ -1,0 +1,127 @@
+"""Which pages of the studio's shared guides each engine can read."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from ..system import engines, paths
+
+
+# An authoring guide belongs to one engine. Each page added to a shared guide
+# needs an explicit audience, including files listed by Hermes but never linked.
+def _references(*names):
+    return {f"references/{name}.md" for name in names}
+
+
+_SHARED = {
+    "deployment": _references("chromatic-device-testing", "eligibility", "operations", "recovery"),
+    "game-design": _references("difficulty", "game-design", "solvability"),
+    "game-planning": _references("documents", "review")
+    | {f"templates/{name}.md" for name in ("BACKLOG", "DECISIONS", "GAME-BRIEF", "TEST-PLAN")},
+    "hermretro-game-uploading": _references("sharing"),
+    "pixel-art": _references(
+        "genre-art-direction",
+        "hardware",
+        "painted-art",
+        "prompting-grid-animation",
+        "prompting-recoverable-grids",
+        "workflow",
+    )
+    | {"assets/keyed-grid-32x32.png"},
+    "rom-debugging": _references(
+        "finish", "hardware-and-cartridge", "plan-replay", "play", "quality", "recorded-playtesting"
+    ),
+    "setup": _references("dependencies", "setup"),
+}
+_STUDIO = {
+    "pixel-art": _references("native-pixel-tools", "authoring-and-interchange", "hardware-and-imports"),
+    "rom-debugging": _references("emulation-and-regression", "player", "stepped-playtesting"),
+}
+_C = {"pixel-art": _references("c-graphics"), "rom-debugging": _references("c-checks")}
+_CONTROL = _references("game-loop", "art", "banks-and-saves", "building", "cartridge", "playing-and-faults", "sound")
+
+
+_INDEX = _references("authoring", "authoring-index", "tool-map")
+
+
+def allowed(engine, args, components=True):
+    if not isinstance(args, dict):
+        return False
+    name = args.get("name")
+    if not isinstance(name, str) or not engines.guide(engine, name):
+        return False
+    skill = name.partition(":")[2]
+    file = args.get("file_path") or "SKILL.md"
+    if not isinstance(file, str) or Path(file).is_absolute() or ".." in Path(file).parts:
+        return False
+    folder = (paths.PLUGIN_ROOT / "skills" / skill).resolve()
+    target = folder / file
+    if not target.is_file() or target.resolve() != target:
+        return False
+    page = target.relative_to(folder).as_posix()
+    if page == "SKILL.md":
+        return True
+    if skill == engines.GUIDES.get(engine):
+        return components or engine != engines.HERMRETRO or page in _CONTROL
+    if page in _SHARED.get(skill, ()):
+        return True
+    if engine == engines.MODRETRO:
+        return page in _STUDIO.get(skill, ())
+    return engine in (engines.HERMRETRO, engines.SCRATCH) and page in _C.get(skill, ())
+
+
+# Add only the next useful reference. The detailed procedures live in the skills.
+_STUDIO_HINTS = {
+    "pixel-art": "Use references/native-pixel-tools.md for native tiles and references/hardware-and-imports.md for palette and import limits.",
+    "rom-debugging": "See references/stepped-playtesting.md. Use chromatic_emulator_debug for live scene state. For a temporary spawn use chromatic_emulator_run testStart.",
+    "setup": "Verify builds with chromatic_toolchain_doctor tasks [projectBuild] and probes [cli-version, gbdk-version].",
+}
+_C_HINTS = {
+    "pixel-art": "Use references/c-graphics.md to convert artwork with chromatic_graphics_to_c.",
+    "rom-debugging": "Use references/c-checks.md for typed globals and input tests.",
+    "setup": "Verify builds with chromatic_toolchain_doctor tasks [cBuild] and probes [gbdk-version].",
+}
+
+
+def filter_view(guide, args, engine, components):
+    """Remove the host's unscoped sibling banner and index only readable pages."""
+    skill = args["name"].partition(":")[2]
+    if isinstance(links := guide.get("linked_files"), dict):
+        visible = {}
+        for group, files in links.items():
+            if skill == "game-development" and group == "references":
+                # The authoring and tool indexes link every topic. Don't repeat
+                # the entire directory on every load of the short entry page.
+                files = [path for path in files if path in _INDEX]
+            if group == "templates" and skill == "c-game-development":
+                continue  # indexed by the quick reference, still readable individually
+            pages = [p for p in files if allowed(engine, {**args, "file_path": p}, components)]
+            if pages:
+                visible[group] = pages
+        guide["linked_files"] = visible
+    if not isinstance(content := guide.get("content"), str):
+        return guide
+    if Path(args.get("file_path") or "SKILL.md") == Path("SKILL.md"):
+        content = re.sub(r"\A\[Bundle context: [^\]]+\]\s*", "", content)
+        content = re.sub(r"\A---\nname: " + re.escape(skill) + r"\n.*?\n---\n+", "", content, flags=re.DOTALL)
+        hints = _STUDIO_HINTS if engine == engines.MODRETRO else _C_HINTS if engine in engines.FORMATS else {}
+        if skill in hints:
+            content = content.rstrip() + "\n\n" + hints[skill]
+    if skill == "c-game-development" and not components:
+        content = "".join(
+            line
+            for line in content.partition("## Optional editable components")[0].splitlines(keepends=True)
+            if not any(
+                page in line
+                for page in (
+                    "references/components.md",
+                    "references/starting.md",
+                    "references/pieces.md",
+                    "chromatic_component_",
+                )
+            )
+        )
+        content = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
+    guide["content"] = content
+    return guide

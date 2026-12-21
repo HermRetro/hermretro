@@ -11,32 +11,33 @@ metadata:
 
 # Build a GB Studio game
 
-ModRetro uses `.gbsproj`. Respect the current approval stage.
-See [asset import](references/tools/art.md) and hermretro:pixel-art for artwork.
+Keep the creator's editable GB Studio project. Respect review stages.
+If unsure, confirm the selection with `chromatic_session_status`. See hermretro:setup for missing tools.
+See [asset import](references/tools/art.md).
 
-Preserve the requested mechanics. Prefer native scenes and events where they fit.
+Build one playable interaction early. Use native scenes and events where they fit.
+Preserve mechanics, IDs, script branches, collisions and unknown fields.
 Use a [local extension](references/extensions-and-build.md) for gaps. For precise timing, motion or
 rendering beyond built-in scenes, implement a [custom C scene](references/custom-scene-types.md)
 under `plugins/` in this project. Playtest that mechanic in the ROM. Engine ejection requires authorization.
 
 - For an approved new game use `chromatic_project_create {"name":"Lantern","template":"starter","select":true}`
   or `chromatic_project_create_blank`. Inspect the project with `chromatic_project_inspect {}`.
-  After a context gap use `chromatic_project_inspect {"summary":true}` for IDs, diagnostics and open checks.
+  After compaction use `chromatic_project_inspect {"summary":true}` for IDs, diagnostics and open checks.
 - For edits, use `chromatic_project_inventory` to find unknown IDs. Inspect just the resource you
-  need, then use its editor. For instance, pair `chromatic_script_inspect` with `chromatic_script_edit`.
+  need. Pair `chromatic_script_inspect` with `chromatic_script_edit`.
 - Read and edit `.gbsproj` and `.gbsres` only with the chromatic tools. Use the current
   `projectRevision` for `chromatic_scene_apply` and the owner's `resourceRevision` for `chromatic_script_edit`.
   [Inspect again on conflict](references/revisions.md).
   Never write under `build/`. Keep PNG sources in `art/` and import art and audio with `chromatic_asset_import`.
 - See [authoring and common errors](references/authoring.md), the [tool map](references/tool-map.md),
   [scenes](references/tools/scenes.md), [events](references/event-cookbook.md) and [genre guides](references/authoring-index.md).
-  Load individual pages with `skill_view("hermretro:game-development", file_path="references/tools/scenes.md")`.
+  For temporary spawns use `chromatic_emulator_run` with `testStart`.
 
 ## Browser previews
 
-Use the emulator tools for your checks. Present at a safe point, preserving the user's play, saves and
-recordings. Use the [actual player URL](references/studio.md#browser-previews) only when the player is missing.
-A preview cannot prove a ROM works. Open a screenshot the user sent to inspect what they saw.
+Verify the intended opening. Use `chromatic_present_game` at a permitted stage, preserving play, saves and recordings. Use the [actual player URL](references/studio.md#browser-previews) only when the player is missing.
+A preview cannot prove a ROM works. Inspect user screenshots directly.
 
 ## In hermretro
 

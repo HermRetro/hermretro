@@ -1,5 +1,9 @@
 # Build authentic cartridges
 
+Check the returned `opening` against the intended first scene and tile. A deliberate in-game start
+is fine. A debug spawn left in project settings will ship. Use the [temporary scene test](tools/emulator.md)
+for isolated checks. Verify the real opening on the latest cartridge.
+
 Use `chromatic_toolchain_doctor` when compiler readiness is uncertain. A headless Linux
 host needs the official GB Studio CLI and GBDK, not a graphical desktop editor.
 

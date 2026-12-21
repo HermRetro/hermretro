@@ -165,8 +165,13 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
         return (args.get("template") == "c") == (engine != MODRETRO)
     if tool == "rom_build" and "sourcePath" in args:
         return False
-    if engine == MODRETRO and tool == "emulator_run" and "tryInput" in args:
+    if tool == "emulator_run":
+        return ("tryInput" if engine == MODRETRO else "testStart") not in args
+    if engine == MODRETRO and tool == "emulator_inspect" and "symbol" in args:
         return False
+    if engine != MODRETRO and tool in ("emulator_replay", "playtest"):
+        groups = [args, *args.get("bindings", [])]
+        return all(isinstance(group, dict) and "scene" not in group.get("expect", {}) for group in groups)
     if engine != MODRETRO and tool == "emulator_step":
         debug, watch = args.get("debug", {}), args.get("watch", {})
         if (
@@ -197,17 +202,6 @@ SHARED_SKILLS = frozenset(
     }
 )
 GUIDES = {MODRETRO: "game-development", HERMRETRO: "c-game-development", SCRATCH: "from-scratch"}
-# These references describe editor-only operations within otherwise shared topics.
-STUDIO_REFERENCES = frozenset(
-    {
-        ("pixel-art", "native-pixel-tools.md"),
-        ("pixel-art", "authoring-and-interchange.md"),
-        ("rom-debugging", "emulation-and-regression.md"),
-        ("rom-debugging", "player.md"),
-        ("pixel-art", "hardware-and-imports.md"),
-        ("rom-debugging", "stepped-playtesting.md"),
-    }
-)
 HOST_TOOLS = frozenset(
     {
         "skill_view",

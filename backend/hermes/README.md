@@ -17,6 +17,15 @@ or benchmark owns the selection. A delegated session follows its parent through 
 model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
 approval and again at plugin dispatch. The broker checks the saved engine for studio calls.
 
+`guides.py` assigns each shared reference to an audience and filters both direct reads and
+Hermes's sibling and file listings. Keep common pages neutral. Put authoring procedures in
+the selected engine's guide. `test_guide_access.py` checks all pages against the tool policy.
+Benchmark reminders use the run's saved limit and the model call count when Hermes supplies it.
+
+ModRetro's `emulator_run` accepts `testStart` instead of a ROM path. The engine compiles
+a private project copy and boots its ROM without recording. Only ordinary project builds
+update the library. Temporary boots clear active replay evidence and stay labelled across compaction.
+
 The HermRetro C guide groups built-ins by task in its final optional section. Keep the section heading
 and index in sync with the catalog. The component-free trial omits that section. The guide lists reference
 pages instead of all template paths. Explicit source reads still use the same engine policy.

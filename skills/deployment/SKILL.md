@@ -24,4 +24,6 @@ Keep its operation ID.
 
 Read [device operations](references/operations.md) before acting. Select the exact device and inspect the authorized
 ROM. Check eligibility. Explain erasure and possible loss of saves and obtain explicit first-flash consent.
+For capture, check [device testing](references/chromatic-device-testing.md) and preserve evidence separately
+from emulator observations. A successful transfer cannot prove the game plays correctly.
 Stop on uncertain identity or outcome. Never replay a timed-out operation. Use the original operation ID for recovery.

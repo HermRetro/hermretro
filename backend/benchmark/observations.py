@@ -125,6 +125,9 @@ def evidence(name, args, answer, failed):
         if result in ("passed", "failed") and args and args.get("expect"):
             facts.update(check=result, checked=digest(data.get("romSha256")))
     elif name == "emulator_run":
+        if data.get("testOnly") or (args and "testStart" in args):
+            # Clear the previous boot even if the temporary ROM happened to be byte-identical.
+            return {**facts, "run": None}
         facts.update(run=digest(data.get("romSha256")))
         trial = obj(data.get("inputCheck"))
         if (

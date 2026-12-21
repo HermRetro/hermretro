@@ -2,11 +2,11 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 752,
+ "file_count": 753,
  "symlink_count": 0,
- "total_bytes": 39009737,
+ "total_bytes": 39018672,
  "suffix_counts": {
-  ".js": 433,
+  ".js": 434,
   ".h": 60,
   ".c": 53,
   ".json": 47,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "224361849d88801b331e0c3ca9b02dc8d29e02e6cf28fbbfe10e8b0438fcf7ea",
+ "aggregate_sha256": "e6bc54ac81166209d86a75dab6bc5e0f7ee534f52e9aebe55b368c512a0bca9e",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1900235,
+   "size": 1903293,
    "mode": "0o644",
-   "sha256": "9f199e7654e663e43faad5bae66bbba866f995005102563c699bf1825b2a8a92"
+   "sha256": "1ab31993bbf37513cfd513b683c123be87b2e6d1b57ce6a865eed20b87e75d0f"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1034,6 +1034,13 @@
    "size": 4348,
    "mode": "0o644",
    "sha256": "5b6c3ae581d422b1f758eab355564f125240b78d48ae60ac047aac879f1897ae"
+  },
+  {
+   "path": "src/build/scene-test.js",
+   "type": "file",
+   "size": 4217,
+   "mode": "0o644",
+   "sha256": "5e21ef41ff9df64086260ae254e60a4fb13e4c8d3ce1d4eb8f676bcadd4612d7"
   },
   {
    "path": "src/build/toolchain-prepare.js",
@@ -2109,9 +2116,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 11742,
+   "size": 12092,
    "mode": "0o644",
-   "sha256": "f56458c3df11fa0a68ee1af5e19f651c1983116b2253e034706920bcd8af7442"
+   "sha256": "6bd79ac60f5f4265fc7769052a46735a7e696936461271fe551b87e3939dc423"
   },
   {
    "path": "src/tool-domains/chromatic.js",
@@ -2130,9 +2137,9 @@
   {
    "path": "src/tool-domains/editing.js",
    "type": "file",
-   "size": 13546,
+   "size": 13961,
    "mode": "0o644",
-   "sha256": "c9394f0b1ec800072b58704425b1b23df46164bba47f98fdf1a339aa581cfb87"
+   "sha256": "c236ebff7bf06c209b80bdea7714ab12b1eab9d8a3bca674da62d6036889464f"
   },
   {
    "path": "src/tool-domains/emulator-route.js",
@@ -2158,9 +2165,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 25821,
+   "size": 26716,
    "mode": "0o644",
-   "sha256": "a596f9faa46d86e596d5215b44a3c65e43c063853b95a500f19de8f6d6d1241e"
+   "sha256": "864112ff14eef2f61f3556c6c4ac5167e8cd1b286b55497f0c5c89326313f70b"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",

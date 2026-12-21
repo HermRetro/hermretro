@@ -248,7 +248,7 @@ export function registerEditingTools(server, context) {
     {
       title: "Update game settings",
       description:
-        "Change project, player start, palette or compiler settings. Includes color, cartridge, music, start position, direction, move speed and sprite. Guard with the project expectedRevision.",
+        "Change permanent project settings. Use emulator_run testStart for a temporary player start. Includes color, cartridge, music, start position, direction, move speed and sprite. Guard with the project expectedRevision.",
       inputSchema: z
         .object({
           settings: z
@@ -314,7 +314,15 @@ export function registerEditingTools(server, context) {
             }
           }
           const result = await updateSettings(project.projectPath, settings, access);
-          return { ...result, revision: access.revision };
+          const changedStart = ["startSceneId", "startX", "startY", "startDirection"].some((key) => key in settings);
+          return {
+            ...result,
+            revision: access.revision,
+            ...(changedStart && {
+              startReminder:
+                "Permanent starting position saved. Check the intended opening on a fresh ROM boot. Use emulator_run testStart for temporary starts.",
+            }),
+          };
         }),
       ),
   );

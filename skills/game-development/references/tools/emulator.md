@@ -9,6 +9,10 @@ the reading tools (`observe`, `debug`, `inspect`, `audio`, `status`) work from o
 
 Boots a ROM in this chat's emulator session, or reuses the running one when the ROM is unchanged.
 
+- **Test a later room** with `chromatic_emulator_run {"testStart":{"sceneId":"<id>","x":4,"y":9}}`.
+  Choose a safe tile. This builds a private copy and replaces headless play. Finish any recording first.
+  It skips earlier scripts and inventory, so check progression from a normal boot too. For source debugging,
+  recordings and release evidence use the normal ROM.
 - **Use it:** after a build. Boot with `recording:{}` for checkpoints, replays, test-plan bindings and the finishable
   run; leave it out for quick looks. It starts in source mode when a GB Studio build in this session captured debug
   artifacts for this ROM, so `chromatic_emulator_debug` and a step's `debug` work at once; a C game's ROM boots in ROM

@@ -16,8 +16,8 @@ metadata:
 Build with `chromatic_rom_build {}`. Review warnings, fix the first error and rebuild.
 For missing tools see [setup](../setup/SKILL.md). Playtest successful builds.
 
-Start with `chromatic_emulator_run`. Batch inputs in `chromatic_emulator_step`.
-Use a route to sample key frames. Check waiting buttons before diagnosing controls.
+Boot the exact returned ROM with `chromatic_emulator_run`. Verify the intended opening after a fresh restart. Batch inputs in `chromatic_emulator_step`.
+Use a route to sample key frames. Check held buttons, fades and dialogue waits before diagnosing controls.
 Use `includeImages:false` only for nonvisual checks. Inspect frames for visuals, failures and delivery.
 
 `chromatic_rom_build {"replayChecks":true}` replays bound checks and can end headless play.

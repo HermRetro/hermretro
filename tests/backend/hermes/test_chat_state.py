@@ -209,6 +209,17 @@ class ChatState(unittest.TestCase):
         self.assertNotIn("k1", chat_state._chats)
         self.assertNotIn("k1", chat_state._keys)
 
+    def test_temporary_scene_survives_status_and_compaction_until_a_real_boot(self):
+        self.played()
+        self.engine("emulator_run", {"testOnly": "Temporary scene", "romSha256": BUILD_SHA})
+        chat_state.compacted(session_id="s1")
+        note = self.note("emulator_status", {"romPath": "/temporary/test.gbc", "romSha256": BUILD_SHA})
+        self.assertIn("temporary scene", note)
+        self.assertNotIn("/temporary", note)
+        self.engine("emulator_run", {"romPath": ROM, "romSha256": BUILD_SHA})
+        chat_state.compacted(session_id="s1")
+        self.assertNotIn("temporary scene", self.note())
+
     def test_a_fresh_unrecorded_boot_clears_the_recording(self):
         self.played()
         self.engine("emulator_run", {"romPath": ROM, "romSha256": BUILD_SHA, "frame": 120}, args={"restart": True})

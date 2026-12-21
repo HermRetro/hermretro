@@ -1,4 +1,4 @@
-"""Bounded, advisory C diagnostics for one chat. The replay verdict never depends on these."""
+"""Bounded, advisory diagnostics for one chat. The replay verdict never depends on these."""
 
 from __future__ import annotations
 
@@ -150,6 +150,15 @@ class Review:
 
 def observe(state, tool, args, data):
     """Called under the chat lock. Bind every measurement to its actual ROM, including after a rebuild."""
+    if (
+        tool == "emulator_inspect"
+        and (summary := data.get("scanlineSummary"))
+        and summary.get("overLimitScanlines", 0) > 0
+    ):
+        return (
+            f"Sprite peak {summary['peakObjects']}/10 on one scanline. "
+            "Check for missing sprites in motion. Count hardware pieces, including offscreen X positions."
+        )
     review = state.get("quality")
     if tool == "project_create" and args.get("template") == "c" and args.get("select"):
         state["firstPlay"] = True

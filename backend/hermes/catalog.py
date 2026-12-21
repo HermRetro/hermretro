@@ -3,19 +3,18 @@
 from __future__ import annotations
 
 import json
-import re
 from copy import deepcopy
 
 from ..system import engines
-from . import scope, prompt, file_feedback
+from . import scope, prompt, file_feedback, guides, host
 
 
 def _policy(session_id, conversation_id=None):
     try:
         access = scope.current(session_id, conversation_id)
-        return access.engine, access.components
+        return access.engine, access.components, getattr(access, "turn_limit", None)
     except Exception:
-        return None, False
+        return None, False, None
 
 
 def _guide_index(text, engine):
@@ -37,6 +36,10 @@ def _system(content, engine):
 def _schema(name, schema, engine):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
     if name not in (
+        "chromatic_project_inspect",
+        "chromatic_graphics_reduce",
+        "chromatic_graphics_analyze",
+        "chromatic_emulator_inspect",
         "chromatic_project_create",
         "chromatic_rom_build",
         "chromatic_emulator_step",
@@ -48,7 +51,38 @@ def _schema(name, schema, engine):
     result = deepcopy(schema)
     parameters = result.get("parameters", result.get("input_schema", {}))
     properties = parameters.get("properties", {})
-    if name == "chromatic_project_create":
+    studio = engine == engines.MODRETRO
+    if name == "chromatic_project_inspect":
+        summary = "scene and variable IDs with diagnostics" if studio else "source files and build settings"
+        result["description"] = f"Read project settings and health. Use summary:true for {summary}."
+    elif name == "chromatic_graphics_analyze":
+        if studio:
+            result["description"] = (
+                "Check PNG dimensions, tile, palette and viewport budgets for the scene's color mode."
+            )
+        else:
+            properties.pop("colorMode", None)
+    elif name == "chromatic_graphics_reduce":
+        result["description"] = (
+            "Fit art to a new color background PNG. Crops and scales to four colors per tile. No overwrite."
+        )
+        defaults = {
+            "palettes": "Default 7. Reserve one for text unless the scene has none." if studio else "Default 8.",
+            "maxTiles": "Use the scene's tile budget." if studio else "Default 256.",
+            "outputPath": "New PNG under art/. Keep the original.",
+        }
+        for key, value in defaults.items():
+            if key in properties:
+                properties[key]["description"] = value
+    elif name == "chromatic_emulator_inspect":
+        result["description"] = (
+            "Inspect OAM (includeScanlineSummary for sprite limits), VRAM or memory without advancing. "
+            "Use region, offset and length for raw bytes. "
+            + ("Use chromatic_emulator_debug for live scene state." if studio else "Use symbol and length for globals.")
+        )
+        if studio:
+            properties.pop("symbol", None)
+    elif name == "chromatic_project_create":
         template = "starter" if engine == engines.MODRETRO else "c"
         result["description"] = (
             f"Create this {engines.NAMES[engine]} game. Omit destinationPath and select the new project."
@@ -57,12 +91,20 @@ def _schema(name, schema, engine):
         parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "template"]))
     elif name == "chromatic_rom_build":
         result["description"] = "Build the selected game. Use the default project and ROM paths."
-        for key in ("sourcePath", "projectPath", "outputPath"):
+        if studio and "captureDebugArtifacts" in properties:
+            properties["captureDebugArtifacts"]["description"] = (
+                "Keep matching symbols for source debugging (default true)."
+            )
+        if not studio:
+            properties.pop("captureDebugArtifacts", None)
+        for key in ("sourcePath", "projectPath", "outputPath", "colorMode"):
             properties.pop(key, None)
     elif name == "chromatic_emulator_run":
         if engine == engines.MODRETRO:
             properties.pop("tryInput", None)
         else:
+            properties.pop("testStart", None)
+            parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
             result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
     elif engine != engines.MODRETRO:
         _c_checks(name, result, properties)
@@ -141,14 +183,36 @@ def _tools(tools, engine, components):
             yield {**tool, "function": item} if "function" in tool else item
 
 
-def request(request, session_id=None, conversation_id=None, **_kwargs):
-    engine, components = _policy(session_id, conversation_id)
+def _budget(limit, count):
+    # Use the host's own model call count. Tool calls can be batched, and a
+    # delegated chat has its own counter, so never promise exact turns left.
+    if type(limit) is not int or type(count) is not int or not 0 < count <= limit:
+        return ""
+    if count * 10 >= limit * 9:
+        return "Near the run limit. Verify the final ROM, report gaps and deliver the tested work."
+    if count * 4 >= limit * 3:
+        return "At least three quarters of the run budget used. Reserve time for fixes, a fresh boot and delivery."
+    return ""
+
+
+def _remind(content, reminder):
+    if reminder and isinstance(content, str):
+        return content + "\n" + reminder
+    if reminder and isinstance(content, list):
+        return [*content, {"type": "text", "text": reminder}]
+    return content
+
+
+def request(request, session_id=None, conversation_id=None, api_call_count=None, **_kwargs):
+    engine, components, limit = _policy(session_id, conversation_id)
+    reminder = _budget(limit, api_call_count) if limit and not host.is_child(session_id) else ""
     filtered = dict(request)
     if isinstance(request.get("tools"), list):
         filtered["tools"] = list(_tools(request["tools"], engine, components))
     for key in ("instructions", "system"):
         if key in request:
-            filtered[key] = _system(request[key], engine)
+            filtered[key] = _remind(_system(request[key], engine), reminder)
+            reminder = ""
     for key in ("messages", "input"):
         if isinstance(request.get(key), list):
             filtered[key] = [
@@ -157,6 +221,12 @@ def request(request, session_id=None, conversation_id=None, **_kwargs):
                 else msg
                 for msg in request[key]
             ]
+            if reminder:
+                for msg in filtered[key]:
+                    if isinstance(msg, dict) and msg.get("role") in ("system", "developer"):
+                        msg["content"] = _remind(msg.get("content"), reminder)
+                        reminder = ""
+                        break
             if engine == engines.HERMRETRO:
                 filtered[key] = file_feedback.compact(filtered[key])
     return {"request": filtered}
@@ -166,52 +236,13 @@ def _compact(payload):
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
-def _c_guide(args, next_call, engine, components):
-    """The quick reference indexes the templates. Keep explicit file reads available to library users."""
+def _guide(args, next_call, engine, components):
     refused = json.dumps({"error": engines.REFUSAL})
-    if not scope.skill_allowed(engine, args, components):
-        return refused
-    raw = next_call(args)
     try:
-        guide = json.loads(raw)
-        if not args.get("file_path") and isinstance(guide.get("content"), str):
-            # Hermes also embeds the skill listing and YAML metadata in the main page.
-            # Leave explicit file reads and unfamiliar preambles intact.
-            guide["content"] = re.sub(
-                r"\A(?:\[Bundle context: [^\]]+\]\s*)?---\nname: c-game-development\n.*?\n---\n+",
-                "",
-                guide["content"],
-                count=1,
-                flags=re.DOTALL,
-            )
-        if components:
-            if isinstance(guide.get("linked_files"), dict):
-                guide["linked_files"].pop("templates", None)
-            return _compact(guide)
-        if isinstance(guide.get("linked_files"), dict):
-            links = guide["linked_files"].get("references", [])
-            guide["linked_files"] = {
-                "references": [
-                    path for path in links if scope.skill_allowed(engine, {**args, "file_path": path}, False)
-                ]
-            }
-        if isinstance(guide.get("content"), str):
-            content = "".join(
-                line
-                for line in guide["content"].partition("## Optional editable components")[0].splitlines(keepends=True)
-                if not any(
-                    page in line
-                    for page in (
-                        "references/components.md",
-                        "references/starting.md",
-                        "references/pieces.md",
-                        "chromatic_component_",
-                    )
-                )
-            )
-            guide["content"] = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
-        return _compact(guide)
-    except (ValueError, TypeError, AttributeError):
+        if not guides.allowed(engine, args, components):
+            return refused
+        return _compact(guides.filter_view(json.loads(next_call(args)), args, engine, components))
+    except (ValueError, TypeError, AttributeError, OSError, RuntimeError):
         return refused
 
 
@@ -220,12 +251,12 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
         return file_feedback.after_edit(
             next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"
         )
-    guide = tool_name == "skill_view" and isinstance(args, dict) and args.get("name") == "hermretro:c-game-development"
+    guide = tool_name == "skill_view"
     if not guide and tool_name not in ("tool_search", "tool_describe", "skills_list"):
         return next_call(args)
-    engine, components = _policy(session_id, conversation_id)
+    engine, components, _ = _policy(session_id, conversation_id)
     if guide:
-        return _c_guide(args, next_call, engine, components)
+        return _guide(args, next_call, engine, components)
     if tool_name == "skills_list":
         return json.dumps(
             {

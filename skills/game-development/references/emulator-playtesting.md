@@ -4,6 +4,9 @@ Follow [Stepped playtesting](../../rom-debugging/references/stepped-playtesting.
 edit → build → play → diagnose → fix → retest loop. The editing model chooses
 each next input from real emulator frames; no separate player is required.
 
+For later rooms use [a temporary start](tools/emulator.md) or replay a recorded
+approach. Keep the real opening intact. Check the final build from a fresh boot.
+
 PyBoy is installed separately. Check metadata first and explicitly request the
 `emulator-import` probe when executable health matters before promising gameplay
 verification. Authorized packaged setup isolates Python/uv storage in its owned

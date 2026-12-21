@@ -44,7 +44,7 @@ class FileFeedback(unittest.TestCase):
         }
         raw = json.dumps(data)
         messages = pair("patch", raw)
-        with patch.object(catalog, "_policy", return_value=(engines.HERMRETRO, True)):
+        with patch.object(catalog, "_policy", return_value=(engines.HERMRETRO, True, None)):
             model = catalog.request({"messages": messages})["request"]["messages"]
         summary = json.loads(model[1]["content"])
         self.assertEqual(summary["changes"], {"hunks": 1, "startLines": [3]})
@@ -54,7 +54,7 @@ class FileFeedback(unittest.TestCase):
         for change in ({"success": False}, {"files_modified": ["a", "b"]}, {"error": "failed"}, {"warning": "inspect"}):
             original = pair("patch", json.dumps({**data, **change}))
             self.assertEqual(file_feedback.compact(original), original)
-        with patch.object(catalog, "_policy", return_value=(engines.SCRATCH, False)):
+        with patch.object(catalog, "_policy", return_value=(engines.SCRATCH, False, None)):
             self.assertEqual(catalog.request({"messages": messages})["request"]["messages"], messages)
 
     def test_responses_and_content_blocks_keep_unrelated_results(self):
@@ -86,7 +86,7 @@ class SourceFeedback(unittest.TestCase):
         loop = self.write("void main(void) { for (;;) vsync(); }")
         pre = self.write("void draw(void) {}")
         messages = pre + loop + loop
-        with patch.object(catalog, "_policy", return_value=(engines.HERMRETRO, True)):
+        with patch.object(catalog, "_policy", return_value=(engines.HERMRETRO, True, None)):
             result = catalog.request({"messages": messages})["request"]["messages"]
         self.assertIn("chromatic_rom_build", result[3]["content"])
         self.assertIn("chromatic_c_check", result[3]["content"])
