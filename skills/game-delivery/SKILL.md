@@ -6,16 +6,16 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, game-delivery]
-    related_skills: [hermretro:rom-debugging, hermretro:game-planning, hermretro:hermretro-game-uploading]
+    related_skills: [hermretro:rom-debugging, hermretro:hermretro-game-uploading]
 ---
 
 # Deliver the game
 
-Deliver completed work in the main conversation. During Guided reviews follow hermretro:game-planning.
+Deliver completed work in the main conversation.
 
 1. Verify scope. Playtest the latest ROM with hermretro:rom-debugging. Fix defects and honor open checks.
    Describe any unfixable blocker in the report summary and stop without presenting. Use `unfinished` on reports only
-   when required, on presentations only for requested previews or first-level review.
+   when required. For early playable previews follow the active mode and use `unfinished` on presentations.
 2. On first delivery and revisions, use `chromatic_game_info` to supply missing or inaccurate title, tagline,
    description, verified controls and one to three genres. Set `genresFromUser` only for user-named genres.
    Keep existing cover art, approved scope and user documentation unless asked. Supply new art when in scope.

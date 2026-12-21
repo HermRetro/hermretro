@@ -12,7 +12,7 @@ metadata:
 # Plan a game together
 
 Keep the selected engine. Never create projects for questions.
-Use hermretro:game-design for mechanics and progression in either mode.
+Use hermretro:game-design for mechanics and progression throughout the game.
 Before proposing scope, identify mechanics that need custom code. Preserve the requested gameplay
 and plan within the selected engine.
 
@@ -20,7 +20,7 @@ and plan within the selected engine.
 
 In Guided, open [review instructions](references/review.md) with
 `skill_view("hermretro:game-planning", file_path="references/review.md")`.
-Before brief approval, look up only the next Guided tool. Ask unresolved questions with
+See [tool examples](references/review-tools.md) when needed. Before brief approval, look up only the next Guided tool. Ask unresolved questions with
 `chromatic_plan_ask` or show the brief with `chromatic_plan_review`. Keep the plan panel current.
 End the turn after each question set or review card. Follow `nextStep` for empty layouts. Only the user approves on the Build page.
 
@@ -30,12 +30,6 @@ Only the first level review presents an unfinished game. Never submit a report d
 
 ## Workflow
 
-Only after brief approval or in an unattended run, follow [planning documents](references/documents.md) for the brief, backlog, decisions and test plan.
+After brief approval, follow [planning documents](references/documents.md) for the brief, backlog, decisions and test plan.
 After approvals or Finish for me, maintain `chromatic_plan_progress`, finish the entire brief and use
 hermretro:game-delivery.
-
-- **Build It**. Agree a short list without looking up build tools. After approval create the project first. Save `<projectRoot>/docs/game/FIRST-BUILD.md` using its absolute path.
-  Skip staged reviews and the full planning documents.
-- **Existing games**. Keep existing checks current. For a proposed change, wait for approval before implementing it.
-- **Unattended**. Only when explicitly instructed that nobody will answer, decide the design, mark the brief
-  approved by you and follow the full workflow. Silence never grants approval, hardware access or publication.

@@ -72,6 +72,7 @@ WAITS_FOR = {
     **{f"chromatic_{name}": () for name in _AUTHORING},
     **dict.fromkeys(("write_file", "patch", "terminal", "chromatic_project_script"), ()),
     "chromatic_build_report": (*STAGES, "presentation"),
+    "chromatic_present_game": tuple(stage for stage in (*STAGES, "presentation") if stage != "level"),
 }
 
 

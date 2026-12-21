@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from .. import library
@@ -20,11 +21,8 @@ def identity(session_id=None, conversation_id=None):
 
 def current(session_id=None, conversation_id=None):
     ids = identity(session_id, conversation_id)
-    return library.engine_access(host.registry(), host.profile_identity(), ids)
-
-
-def visible(engine, name, components):
-    return engines.visible(engine, name) and (components or not name.startswith("chromatic_component_"))
+    access = library.engine_access(host.registry(), host.profile_identity(), ids)
+    return replace(access, child=True) if host.is_child(session_id) else access
 
 
 def _wrapped(args):
@@ -39,19 +37,13 @@ def _wrapped(args):
 
 def permitted(access, name: str, args: dict, session_id="") -> bool:
     engine = access.engine
-    if host.is_child(session_id) and (
-        name in ("write_file", "patch", "chromatic_project_script") or name.startswith("chromatic_component_")
-    ):
-        return False
-    if not visible(engine, name, access.components):
+    if not access.visible(name):
         return False
     if name == "skill_view":
-        return skill_allowed(engine, args, access.components)
+        return skill_allowed(engine, args, access.components, access.mode)
     if name == "tool_describe":
         names = args.get("names")
-        return isinstance(names, list) and all(
-            isinstance(n, str) and visible(engine, n, access.components) for n in names
-        )
+        return isinstance(names, list) and all(isinstance(n, str) and access.visible(n) for n in names)
     if name == "tool_call":
         wrapped = _wrapped(args)
         return bool(wrapped and wrapped[0] != "tool_call" and permitted(access, *wrapped, session_id))
@@ -117,7 +109,12 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
 
 def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=None, **_kwargs):
     # The host also calls approval hooks without a conversation. The tool handler checks dispatch separately.
-    if not (session_id or conversation_id) and tool_name and tool_name.removeprefix("chromatic_") in engines.COMMON:
+    if (
+        not (session_id or conversation_id)
+        and tool_name
+        and tool_name.removeprefix("chromatic_") in engines.COMMON
+        and not tool_name.startswith("chromatic_plan_")
+    ):
         return None
     if (
         tool_name == "image_generate"

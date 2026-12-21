@@ -6,7 +6,7 @@ import json
 import re
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
+from backend.library import Access
 from unittest.mock import patch
 
 from backend.features import FEATURES
@@ -46,7 +46,7 @@ def section(path: Path, heading: str) -> str:
 class CGameSkillTest(unittest.TestCase):
     def test_quick_reference_indexes_each_helper_and_keeps_source_on_demand(self):
         def read(request, response, components):
-            access = SimpleNamespace(engine="hermretro", components=components)
+            access = Access(engine="hermretro", components=components)
             with patch.object(catalog.scope, "current", return_value=access):
                 return catalog.discovery("skill_view", request, response)
 

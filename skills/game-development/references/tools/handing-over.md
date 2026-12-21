@@ -3,11 +3,9 @@
 These tools hand a built, tested game to the user: the game card the Games page shows, the hermretro emulator
 beside the chat, the build card that ends the turn on the Build page, and publishing it to GitHub. They are
 hermretro's own tools: they read the game's files and the library, never call the engine and never touch a device
-(publishing also reaches GitHub). The three `chromatic_plan_*` tools plan a Guided game with the user and
-work before its project exists. Each runs only in the main conversation (`PARENT_ONLY` from a delegated subagent)
-and only on this chat's own game (`GAME_CHAT_ONLY`, `ONE_GAME_PER_CONVERSATION` for another one).
+(publishing also reaches GitHub). Each runs only in the main conversation on its own game.
 
-For Guided reviews import artwork with `chromatic_asset_import` and render level maps with `chromatic_graphics_preview_scene`.
+For artwork use `chromatic_asset_import`. Render level maps with `chromatic_graphics_preview_scene`.
 
 ## `chromatic_game_info`
 
@@ -30,12 +28,12 @@ at the project root. Publishing requires a complete card.
 Shows the game to the user in the hermretro emulator beside the chat, loading the newest build. Nothing opens for the
 user after a build: this is how the game reaches them.
 
-- **Use it:** after building and testing everything agreed. Only local play allows an incomplete card. For a game
+- **Use it:** for a tested preview with `unfinished` when your mode allows, or after testing everything for delivery. Only local play allows an incomplete card. For a game
   with `docs/game/TEST-PLAN.md`, its bound checks and any planned F1 must pass on this build (`chromatic_playtest {}` after every
   rebuild); again after later changes the user should test.
   Present at a safe point: never during the user's play, saves or recordings. Normally report once afterwards.
   For a replay error requiring evidence or an unbound F1 requiring a passing `finishRun`, report first,
-  then present the same ROM. Never report during an open planning review. You never see that player: do not claim what it shows.
+  then present the same ROM. You never see that player: do not claim what it shows.
 - **Refusals:** `BUILD_FIRST`: the playable copy is not the current build (sources changed, the last build failed, or
   the copy was not refreshed); do what its `nextStep` says, usually `chromatic_rom_build`. `PLAYTEST_FIRST`: a bound
   test-plan check or a planned F1 has not passed on this ROM. Follow `reasons` and `nextStep`.
@@ -53,7 +51,7 @@ Reports what this turn did to the game; the Build page draws it as the build car
 it took on their own evidence and its `finishRun`, whose recording is kept. For an archived run, pass
 the returned `archivePath` (look it up with `chromatic_emulator_recording` action `retrieve`).
 
-- **Use it:** skip open review stages. Phrase `suggestions` as the user's own request. When the report has checks, its `tally` lists them by
+- **Use it:** Phrase `suggestions` as the user's own request. When the report has checks, its `tally` lists them by
   result. Report each open check and any gaps. Use `questions` for player feedback, e.g. whether the
   jumps felt responsive. Difficulty observations are optional. Supply `finishRun` for a played F1.
 - **Refusals:** `INVALID_REPORT`: `problems` lists every bad or missing field (a missing check, a result that
@@ -64,58 +62,6 @@ the returned `archivePath` (look it up with `chromatic_emulator_recording` actio
 - **More:** [delivery](../../../game-delivery/SKILL.md),
   [finishable](../../../rom-debugging/SKILL.md#finishable),
   [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed).
-
-## `chromatic_plan_ask`
-
-Asks the user the questions their idea leaves open, in a Guided session: the Build page shows
-them one at a time, each with a box to type into, and sends every answer back in one message.
-
-- **Use it:** from the main conversation, while a stage is still to approve, as the last call of the turn. One to
-  five questions (up to 300 characters each), with optional `choices` arrays in order (up to five objects with `name` and optional `palette` per question). `plan` is the whole plan so far for the
-  page's plan panel, replacing the last one sent: up to 30 lines `{section, text, by}`, `by` one of `user`, `agent`,
-  `open`. The tools that change the game refuse until the user answers.
-- **Refusals:** `NO_PLAN`: this conversation has no Guided session; carry on without it. `NO_STAGE`: every stage
-  is approved, so nothing is left to ask about. `INVALID`: send the call again as its schema describes.
-  `PARENT_ONLY`: only the main conversation plans with the user.
-- **Example:** `chromatic_plan_ask {"questions": ["What does the player do most of the time?", "How does a run end?"], "plan": [{"section": "Concept", "text": "A fox delivers mail across a snowy town", "by": "user"}, {"section": "Play", "text": "How a run ends", "by": "open"}]}`
-- **More:** [Guided session](../../../game-planning/SKILL.md#guided-session).
-
-## `chromatic_plan_review`
-
-Hands the current stage of a Guided session to the user: the Build page draws it as a card from
-this call's arguments and asks them to approve it.
-
-- **Use it:** from the main conversation, once the current stage's work is done, as the last call of the turn.
-  `stage` is the one your context names. `brief` takes `brief` (`title`, `summary`, `plays`, `controls`, and optionally
-  `details`); `style`, `title` and `cover` take `options` (exactly three for the user to pick from); `levels`
-  takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `levelName` and a `playtest` array of up to five yes/no questions; `art`
-  takes up to 32 cues each in `music` and `effects`. Build the ROM first. Include `name`, `scene` and a `solo` take
-  for each cue, plus an `inGame` take for each effect. Each take requires `frames` and may include `start` and
-  `buttons` measured from power-on. See [sound capture](../../../game-planning/references/review.md).
-  Omit sound previews in older sessions with separate title and cover reviews.
-  `presentation` takes `title` and `cover` arrays of three options each. Older sessions review them separately.
-  Follow `nextStep` when a single level skips the layouts card. An option is
-  `{name, note?, image}`, the image a PNG of up to 512 KB in the project or the frame file a tool result's `images`
-  listed. `plan` as for `chromatic_plan_ask`. The tools that change the game refuse until the user answers.
-- **Refusals:** `WRONG_STAGE`: the error names the stage to show now. `NO_STAGE`: all reviews are complete; carry
-  on. `NO_PLAN`: this conversation has no Guided session; carry on without it. `INVALID`: the message says which
-  argument (a missing brief field, the wrong number of options, an image that is not a PNG in the project or one a
-  tool saved, or too large, or a cover that is not a 160x144 opaque PNG of 3 to 32 colours).
-  `PARENT_ONLY`.
-- **Example:** `chromatic_plan_review {"stage": "style", "options": [{"name": "Dusk", "note": "Purple sky, flat tiles", "image": "docs/game/style/dusk.png"}, {"name": "Noon", "note": "Bright, dithered ground", "image": "docs/game/style/noon.png"}, {"name": "Night", "note": "Deep blues, lit windows", "image": "docs/game/style/night.png"}]}`
-- **More:** [Guided session](../../../game-planning/SKILL.md#guided-session).
-
-## `chromatic_plan_progress`
-
-Lists what is left to build in a Guided game after all reviews are complete or delegated; the Build page shows the list while
-you work.
-
-- **Use it:** when the build starts, and again as each task is done, with the whole list each time: up to 12 tasks
-  `{name, state}`, `state` one of `done`, `now`, `next`, `failed`.
-- **Refusals:** `NOT_BUILDING`: a stage is still to approve; show it with `chromatic_plan_review` first. `NO_PLAN`,
-  `INVALID`, `PARENT_ONLY`: as for `chromatic_plan_ask`.
-- **Example:** `chromatic_plan_progress {"tasks": [{"name": "Level 2", "state": "done"}, {"name": "Level 3", "state": "now"}, {"name": "Ending", "state": "next"}]}`
-- **More:** [Guided session](../../../game-planning/SKILL.md#guided-session).
 
 ## `chromatic_game_publish`
 

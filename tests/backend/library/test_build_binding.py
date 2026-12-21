@@ -146,8 +146,8 @@ class Binding(unittest.TestCase):
             plan_stages.approve(self.registry, session, "brief", shown["review"], stored="st-reopened", rest=True)
             self.registry.present(str(self.root))
             delivered = contributions_hooks.build_context(session_id="st-reopened")["context"]
-            self.assertIn("Change only what was requested", delivered)
-            self.assertNotIn("brief", delivered)
+            self.assertIn(workflow.GUIDED_EDIT, delivered)
+            self.assertNotIn("Build It", delivered)
 
     def test_edit_does_not_treat_an_imported_games_notes_as_a_new_game_brief(self):
         entry = self.registry.bind(self.game, "st-edit", PROFILE)

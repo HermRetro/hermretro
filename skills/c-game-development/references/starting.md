@@ -1,7 +1,7 @@
 # Making a game in C
 
-Follow the selected engine and the current approval stage. A bound chat already has its project.
-For an approved new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
+Follow the selected engine and conversation mode. A bound chat already has its project.
+For a new game use `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
 Use the returned root. Keep the source in this project even if a feature is difficult.
 
 ## Build a playable loop

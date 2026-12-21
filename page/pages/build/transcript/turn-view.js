@@ -83,18 +83,17 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
       onOpenAsset(assets, index, opener)
     }
   }, [onOpenAsset])
-  const inlinePlaying = playerOpen && !chatBusy
   const [turnRef, near] = useNearView()
   const replay = !live && build?.state !== 'failed' && !primary && frame ? jsx(FrameReplay, { frames, onOpen: openAsset }) : null
   // A reply leaves out the pictures its result shows: what a turn without a build drew, or its playtest frames.
   const featuredPaths = primary ? (build ? [] : [primary]) : replay ? frames.map(asset => asset.path) : []
 
-  // The newest build's game rests beside its result; while the agent works, only its line says so.
+  // Only a verified preview offers Play while this turn is running.
   let play = null
   let playLabel = null
 
   if (latestBuild && game && !session) {
-    if (chatBusy) {
+    if (chatBusy && !(live && game.preview && game.state === 'ready')) {
       playLabel = carded ? jsx('span', { children: `Playable again when ${AGENT} finishes` }) : null
     } else if (canPlayInBuild(game)) {
       play = jsx(PlayCard, { ...playtest, ctx, game, hardwareOn, onPlay })
@@ -203,7 +202,7 @@ function TurnView({ turn, live, compacting, turnStartedAt = null, previousModel 
                   })
                 : null,
               nextSteps,
-              inlinePlaying ? jsx(InlinePlayer, {
+              playerOpen ? jsx(InlinePlayer, {
                 ...playtest, onSend, ctx, game, note: parts.note, onClose: onClosePlayer, onFrame, stored,
                 delivery: parts.unfinished ? null : parts.delivery
               }, `player:${game.id}`) : null

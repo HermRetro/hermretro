@@ -66,13 +66,16 @@ class Discovery(unittest.TestCase):
         visible = set()
         for session, guide in (
             (CHAT, "game-development"),
+            ("direct", "game-development"),
             ("gbdk", "from-scratch"),
             ("hermretro", "c-game-development"),
         ):
             payload = apply_llm_request_middleware({"tools": raw}, session_id=session).payload
             offered = {tool["function"]["name"] for tool in payload["tools"]}
-            self.assertEqual("chromatic_graphics_to_c" in offered, session != CHAT)
-            self.assertEqual("chromatic_scene_create" in offered, session == CHAT)
+            self.assertEqual(REVIEW in offered, session == CHAT)
+            self.assertEqual("chromatic_graphics_to_c" in offered, guide != "game-development")
+            held = session == CHAT and build("plan", stored=CHAT)["plan"]["shown"] == "brief"
+            self.assertEqual("chromatic_scene_create" in offered, guide == "game-development" and not held)
             self.assertEqual("chromatic_component_add" in offered, session == "hermretro")
             self.assertNotIn("chromatic_project_discover", offered)
             for name in sorted(offered - visible):
@@ -140,8 +143,7 @@ class Discovery(unittest.TestCase):
             if restricted:
                 self.assertIn("not available in this session", answer["error"], answer)
             else:
-                # A real plugin response proves dispatch, with no Guided session to mutate.
-                self.assertEqual(answer.get("code"), "NO_PLAN", answer)
+                self.assertIn("unavailable for the selected engine", answer["error"], answer)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             list(pool.map(lookup, [True, False]))
@@ -191,8 +193,7 @@ class Discovery(unittest.TestCase):
             (private / "config.json").write_text(json.dumps({"repository": str(ROOT)}))
             for engine in ("gbdk", "hermretro", "gbstudio"):
                 (private / "dev.json").write_text(json.dumps({"engine": engine, "flags": []}))
-                if engine != "gbstudio":
-                    self.assertTrue(build("start", stored=engine, plan=False)["ok"])
+                self.assertTrue(build("start", stored="direct" if engine == "gbstudio" else engine, plan=False)["ok"])
             self.catalog()
             self.concurrent()
             self.reload()

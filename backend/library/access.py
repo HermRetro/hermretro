@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import runs
+from ..build import modes, plan_stages
 from ..game import descriptors
 from ..system import engines
 from . import bindings
@@ -17,6 +18,42 @@ class Access:
     root: Path | None = None
     components: bool = True
     turn_limit: int | None = None
+    mode: str | None = None
+    stages: dict | None = None
+    child: bool = False
+
+    def visible(self, name):
+        if not engines.visible(self.engine, name):
+            return False
+        if name.startswith("chromatic_plan_"):
+            return self.mode == modes.GUIDED and not self.child and bool(self.stages and not self.stages["closed"])
+        if self.refusal(name):
+            return False
+        if name.startswith("chromatic_component_"):
+            return (
+                self.components
+                and not self.child
+                and (name != "chromatic_component_save" or self.mode != modes.UNATTENDED)
+            )
+        return not (
+            self.child
+            and name
+            in (
+                "write_file",
+                "patch",
+                "chromatic_project_script",
+                "chromatic_present_game",
+                "chromatic_build_report",
+            )
+        )
+
+    def guide(self, name):
+        return engines.guide(self.engine, name) and (
+            name != "hermretro:game-planning" or self.mode in (modes.GUIDED, modes.UNATTENDED)
+        )
+
+    def refusal(self, name: str) -> str | None:
+        return plan_stages.refusal(self.stages, name)
 
 
 def compatible(root: Path, engine: str) -> bool:
@@ -45,15 +82,20 @@ def resolve(registry, profile: str, ids) -> Access:
         root = Path(destination)
         if not engine or (root.is_dir() and not compatible(root, engine)):
             return Access()
-        return Access(engine, root if root.is_dir() else None, components, turns)
+        return Access(engine, root if root.is_dir() else None, components, turns, modes.UNATTENDED)
     data = registry.load()
     kind, bound = registry.binding_for(profile, ids, snapshot=data)
-    if kind == "game":
-        root = Path(bound["projectRoot"])
+    if kind in ("pending", "game"):
+        mode = modes.recorded(bound, profile)
+        if not mode:
+            return Access()
+        stages = plan_stages.own(bound, profile)
         engine = engines.recorded(bound)
+        if kind == "pending":
+            return Access(engine, mode=mode, stages=stages)
+        root = Path(bound["projectRoot"])
         if engine and compatible(root, engine):
-            return Access(engine, root)
+            return Access(engine, root, mode=mode, stages=stages)
         return Access()
-    if kind == "pending":
-        return Access(engines.recorded(bound))
-    return Access(bindings.kept_in(data, profile, set(ids)))
+    engine = bindings.kept_in(data, profile, set(ids))
+    return Access(engine, mode=modes.BUILD if engine else None)

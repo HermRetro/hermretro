@@ -11,7 +11,7 @@ metadata:
 
 # From Scratch
 
-Keep the selected project and current review stage. After approval create a new game with
+Keep the selected project. Create a new game with
 `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
 Inspect the selected project with `chromatic_project_inspect {"summary":true}`.
 Read its `gbdk.json` and `src/main.c`. Write the game's own implementation in C under `src/`.

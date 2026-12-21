@@ -101,8 +101,7 @@ one's `recordingSpan.sessionId`, `branchId` and `toActionIndex` where it
 passes, and bind each recording's checks in one call, so the next rebuild
 replays them.
 
-Use `unfinished` with `chromatic_present_game` only for a user-requested preview
-or the first-level review. Give the reason in a few words. The player may show
+Use `unfinished` with `chromatic_present_game` only for early previews allowed by the current mode. Give the reason in a few words. The player may show
 an older playable copy.
 
 If a failure you cannot fix or a turn that built nothing blocks delivery,

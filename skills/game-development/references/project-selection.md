@@ -12,7 +12,7 @@ intended project file. Select only the current game and preserve its kind.
 
 ## Create a project
 
-Wait for approval in interactive chats. Create exactly one project with `select:true`.
+Create exactly one project with `select:true`.
 Omit `destinationPath` unless the user requested a specific new folder inside the Studio games folder.
 Creation never overwrites an existing folder or authorizes sibling folders.
 

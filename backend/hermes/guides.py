@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 
 from ..system import engines, paths
+from ..build import modes
+from ..library import Access
 
 
 # An authoring guide belongs to one engine. Each page added to a shared guide
@@ -17,7 +19,7 @@ def _references(*names):
 _SHARED = {
     "deployment": _references("chromatic-device-testing", "eligibility", "operations", "recovery"),
     "game-design": _references("difficulty", "game-design", "solvability"),
-    "game-planning": _references("documents", "review")
+    "game-planning": _references("documents", "review", "review-tools")
     | {f"templates/{name}.md" for name in ("BACKLOG", "DECISIONS", "GAME-BRIEF", "TEST-PLAN")},
     "hermretro-game-uploading": _references("sharing"),
     "pixel-art": _references(
@@ -45,11 +47,11 @@ _CONTROL = _references("game-loop", "art", "banks-and-saves", "building", "cartr
 _INDEX = _references("authoring", "authoring-index", "tool-map")
 
 
-def allowed(engine, args, components=True):
+def allowed(engine, args, components=True, mode=None):
     if not isinstance(args, dict):
         return False
     name = args.get("name")
-    if not isinstance(name, str) or not engines.guide(engine, name):
+    if not isinstance(name, str) or not Access(engine, mode=mode).guide(name):
         return False
     skill = name.partition(":")[2]
     file = args.get("file_path") or "SKILL.md"
@@ -60,6 +62,12 @@ def allowed(engine, args, components=True):
     if not target.is_file() or target.resolve() != target:
         return False
     page = target.relative_to(folder).as_posix()
+    if (
+        skill == "game-planning"
+        and mode == modes.UNATTENDED
+        and page in ("references/review.md", "references/review-tools.md")
+    ):
+        return False
     if page == "SKILL.md":
         return True
     if skill == engines.GUIDES.get(engine):
@@ -84,7 +92,7 @@ _C_HINTS = {
 }
 
 
-def filter_view(guide, args, engine, components):
+def filter_view(guide, args, engine, components, mode=None):
     """Remove the host's unscoped sibling banner and index only readable pages."""
     skill = args["name"].partition(":")[2]
     if isinstance(links := guide.get("linked_files"), dict):
@@ -96,7 +104,7 @@ def filter_view(guide, args, engine, components):
                 files = [path for path in files if path in _INDEX]
             if group == "templates" and skill == "c-game-development":
                 continue  # indexed by the quick reference, still readable individually
-            pages = [p for p in files if allowed(engine, {**args, "file_path": p}, components)]
+            pages = [p for p in files if allowed(engine, {**args, "file_path": p}, components, mode)]
             if pages:
                 visible[group] = pages
         guide["linked_files"] = visible
@@ -105,6 +113,8 @@ def filter_view(guide, args, engine, components):
     if Path(args.get("file_path") or "SKILL.md") == Path("SKILL.md"):
         content = re.sub(r"\A\[Bundle context: [^\]]+\]\s*", "", content)
         content = re.sub(r"\A---\nname: " + re.escape(skill) + r"\n.*?\n---\n+", "", content, flags=re.DOTALL)
+        if skill == "game-planning" and mode == modes.UNATTENDED:
+            content = "Decide the design and approve your brief. Follow references/documents.md for the brief, backlog, decisions and test plan. Finish and verify the game."
         hints = _STUDIO_HINTS if engine == engines.MODRETRO else _C_HINTS if engine in engines.FORMATS else {}
         if skill in hints:
             content = content.rstrip() + "\n\n" + hints[skill]

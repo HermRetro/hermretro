@@ -6,12 +6,12 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, gb-studio, authoring]
-    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:game-planning, hermretro:pixel-art, hermretro:rom-debugging, hermretro:deployment, hermretro:setup]
+    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:pixel-art, hermretro:rom-debugging, hermretro:deployment, hermretro:setup]
 ---
 
 # Build a GB Studio game
 
-Keep the creator's editable GB Studio project. Respect review stages.
+Keep the creator's editable GB Studio project.
 If unsure, confirm the selection with `chromatic_session_status`. See hermretro:setup for missing tools.
 See [asset import](references/tools/art.md).
 
@@ -21,7 +21,7 @@ Use a [local extension](references/extensions-and-build.md) for gaps. For precis
 rendering beyond built-in scenes, implement a [custom C scene](references/custom-scene-types.md)
 under `plugins/` in this project. Playtest that mechanic in the ROM. Engine ejection requires authorization.
 
-- For an approved new game use `chromatic_project_create {"name":"Lantern","template":"starter","select":true}`
+- For a new game use `chromatic_project_create {"name":"Lantern","template":"starter","select":true}`
   or `chromatic_project_create_blank`. Inspect the project with `chromatic_project_inspect {}`.
   After compaction use `chromatic_project_inspect {"summary":true}` for IDs, diagnostics and open checks.
 - For edits, use `chromatic_project_inventory` to find unknown IDs. Inspect just the resource you

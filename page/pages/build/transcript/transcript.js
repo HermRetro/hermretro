@@ -328,8 +328,8 @@ export function Transcript({ ctx, chat, contributions, stored, game, hardwareOn,
             ),
             chat?.lost?.length && !busy ? jsx(LostTurnCard, { chat, stored }, 'lost') : null,
             // A playable game whose conversation has not built it (it was built elsewhere): play it here, once the
-            // agent is not working.
-            latestBuild < first && (playerOpen || canPlayInBuild(game)) && turns.length && !busy
+            // agent is not working, or once it offers a playable preview.
+            latestBuild < first && turns.length && (playerOpen || (canPlayInBuild(game) && (!busy || (game.preview && game.state === 'ready'))))
               ? jsxs('div', {
                   className: 'cs-b-her',
                   children: [

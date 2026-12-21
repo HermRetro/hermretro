@@ -255,6 +255,12 @@ class EngineScope(unittest.TestCase):
         self.assertEqual(template["enum"], ["starter", "c"])
 
     def test_cover_review_and_recording_paths_are_owned_by_the_chat(self):
+        # Both chats can review images. Ownership still restricts the paths.
+        with self.games.locked():
+            data = self.games.load()
+            for game in data["games"].values():
+                game.update(mode="guided", initialPlan=True, stages={"approved": ["brief"]})
+            self.games.save(data)
         cover = self.custom / "cover.png"
         cover.write_bytes(b"picture")
         for chat in ("three", "two"):

@@ -15,6 +15,8 @@ def snapshot(engine: str) -> dict:
 
 def recorded(record: dict) -> str | None:
     """Legacy records have only a kind. A legacy C project never opts in to the library."""
+    if "mode" in record and "engine" not in record:
+        return None
     kind = record.get("kind", "gbstudio")
     engine = record.get("engine", kind)
     if isinstance(engine, str) and engine in FORMATS and FORMATS[engine] == kind:

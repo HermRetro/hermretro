@@ -203,6 +203,8 @@ class CallDispatcher:
         if origin.get("studio"):
             profile, conversation = lane.owner
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
+            if reason := access.refusal("chromatic_" + tool):
+                raise Denied("REVIEW_REQUIRED", reason)
             if not engines.permits(access.engine, tool, arguments):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         broker.installed.guard_installed(lane, tool, kind, arguments)

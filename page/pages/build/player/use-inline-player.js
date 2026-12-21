@@ -17,13 +17,17 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
 
   useEffect(() => { void capture() }, [capture, fromHistory])
 
+  // A new message returns to chat after the current save. Later preview events in
+  // this same turn must leave a player opened by the user alone.
   useEffect(() => {
-    // Starting a turn dismisses the popup. A presentation refreshes the launch card
-    // but only a click can take the live game from another surface.
-    if (chat?.busy && state.get().openFor === gameId) {
-      state.set({ ...state.get(), openFor: null })
+    if (chat?.busy && gameId && state.get().openFor === gameId) {
+      return leave(() => state.set({ ...state.get(), openFor: null }))
     }
-    if (!gameId || chat?.busy || chat?.opening) {
+  }, [state, gameId, chat?.busy, leave])
+
+  useEffect(() => {
+    // A preview can refresh Play during a turn. Only a click takes the live player.
+    if (!gameId || (chat?.busy && !event?.preview) || chat?.opening) {
       return
     }
     const current = state.get()
@@ -41,8 +45,8 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
   }, [state, gameId, presentations, event, fromHistory, since, selectedAt, chat?.busy, chat?.opening, onLibraryChanged])
 
   const playerReady = selectedAt !== undefined
-  const idle = visible && !chat?.busy && !chat?.opening && !chat?.missing && !chat?.failure
-  const playerOpen = Boolean(playerReady && idle && gameId && openFor === gameId
+  const available = visible && !chat?.opening && !chat?.missing && !chat?.failure
+  const playerOpen = Boolean(playerReady && available && gameId && openFor === gameId
     && canPlayInBuild(game, mounted === gameId))
 
   return {

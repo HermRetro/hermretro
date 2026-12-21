@@ -8,7 +8,7 @@ from ...hermes import api as hermes_api, host
 from ...hermes.declare import rpc
 from ...system import paths
 from .. import games as library, shelf
-from ...build import plan_stages
+from ...build import modes
 from ...game import game_card, game_id, ownership, shelf_reads, thumbnails, valid_id
 from . import jobs
 
@@ -110,7 +110,7 @@ def _route_games(
         item.pop("profile", None)
         item["exists"] = None if existing is None else item["storedId"] in existing
     for game, chat in zip(listed, links, strict=True):
-        if not plan_stages.owned(entries.get(game["id"]), here):
+        if modes.recorded(entries.get(game["id"]) or {}, here) != modes.GUIDED:
             game["stages"] = None
         if game.get("source") is False:
             game["chat"] = game["session"] = None

@@ -61,7 +61,7 @@ def _report_list(key: str, limit: int, item_description: str, description: str) 
 BUILD_REPORT_TOOL = {
     "name": "chromatic_build_report",
     "description": (
-        "Report changes and test results on the Build page. Skip open planning and review stages. Never call "
+        "Report changes and test results on the Build page. Never call "
         "from a subagent. On delivery call once after chromatic_rom_build, playtesting and "
         "chromatic_present_game. For replay error evidence or a passing finishRun for unbound F1, report "
         "first and present the same ROM afterwards. Report every open check on this build. Match "
@@ -117,7 +117,7 @@ BUILD_REPORT_TOOL = {
             "questions": {
                 "type": "array",
                 "maxItems": 6,
-                "description": "Guided playtest for the user. Prioritize checks that need human judgement. "
+                "description": "Playtest questions for the user. Prioritize checks that need human judgement. "
                 "Use the exact untested line or check ID. Give a short question, one positive answer and one "
                 "or two specific problems as reply buttons, e.g. 'Can you hear the fanfare?', 'Clearly', "
                 "['Too quiet', 'No sound']. The page adds Other and Skip.",

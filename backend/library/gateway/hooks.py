@@ -4,7 +4,7 @@ from __future__ import annotations
 from ... import runs
 from ...hermes import host, workflow
 from .. import access, bindings, workspace
-from ...build import plan_stages
+from ...build import modes, plan_stages
 from . import file_guard, studio_commands
 
 
@@ -48,17 +48,23 @@ def game_context(source_guidance):
     def build_context(session_id=None, is_first_turn=False, user_message=None, **_kwargs):
         retry = plan_stages.retry_request(user_message)
         unavailable = {"action": "block", "message": "That Guided review is no longer available."} if retry else None
-        if not isinstance(session_id, str) or not session_id:
+        if not isinstance(session_id, str) or not session_id or host.is_child(session_id):
             return unavailable
         try:
             profile = host.profile_identity()
             registry = host.registry()
             find = bindings.plan_in(profile, ids=[session_id])
-            if retry:
-                return {"context": plan_stages.recover(registry, find, retry)}
             kind, bound = registry.binding_for(profile, [session_id])
+            mode = modes.recorded(bound, profile) if kind else None
+            if kind and not mode:
+                return {"context": "[hermretro] " + modes.INVALID}
+            if retry:
+                if mode != modes.GUIDED:
+                    return unavailable
+                return {"context": plan_stages.recover(registry, find, retry)}
             if kind and plan_stages.owned(bound, profile) and plan_stages.public(bound):
                 plan_stages.answered(registry, find)
+                kind, bound = registry.binding_for(profile, [session_id])
         except Exception:
             return unavailable
         if kind not in ("game", "pending"):
@@ -81,8 +87,11 @@ def make_chat_context(ctx):
             parent_access = access.resolve(host.registry(), host.profile_identity(), [parent])
             if not parent_access.engine:
                 return {"context": "[hermretro] No parent project is available. Stop authoring."}
+            mode = {modes.BUILD: "Build It", modes.GUIDED: "Guided", modes.UNATTENDED: "Unattended"}[parent_access.mode]
+            stage = plan_stages.open_stage(parent_access.stages)
             return {
-                "context": "[hermretro] Assist the parent game chat. "
+                "context": f"[hermretro] Assist the parent game chat. Mode: {mode}. "
+                + (f"Stage: {stage}. Leave decisions to the parent. " if stage else "")
                 + workflow.rules(parent_access.engine, parent_access.components)
             }
         try:
@@ -95,7 +104,9 @@ def make_chat_context(ctx):
         if made_in is None:  # Already bound. build_context owns this turn.
             return None
         return {
-            "context": f"[hermretro] For a new game in this chat, use {bindings.NEW_PROJECT[made_in]} after approval. "
+            "context": f"[hermretro] For a new game in this chat, use {bindings.NEW_PROJECT[made_in]}. "
+            + workflow.BUILD_START
+            + " "
             + workflow.KIND_RULES[made_in]
         }
 

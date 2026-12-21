@@ -356,7 +356,8 @@ class PlanSession(unittest.TestCase):
             stolen = self.build({"action": "approve", "game": self.game, "stage": "style", "review": review, "pick": 0})
             self.assertEqual(stolen["code"], "NO_PLAN")
             self.registry.unbind(self.game, CHAT, PROFILE)
-            self.registry.bind(self.game, "st-other", "/profiles/other")
+            refused = self.build({"action": "bind", "game": self.game, "stored": "st-other"})
+            self.assertEqual(refused["code"], "INVALID_MODE")
             self.assertIsNone(self.build({"action": "plan", "game": self.game})["plan"])
             self.assertIsNone(self.build({"action": "plan", "stored": "st-other"})["plan"])
             taken = {"action": "approve", "stored": "st-other", "stage": "style", "review": review, "pick": 0}

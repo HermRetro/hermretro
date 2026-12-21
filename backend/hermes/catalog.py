@@ -6,36 +6,39 @@ import json
 from copy import deepcopy
 
 from ..system import engines
+from ..library import Access
+from ..build import modes
 from . import scope, prompt, file_feedback, guides, host
 
 
 def _policy(session_id, conversation_id=None):
     try:
-        access = scope.current(session_id, conversation_id)
-        return access.engine, access.components, getattr(access, "turn_limit", None)
+        return scope.current(session_id, conversation_id)
     except Exception:
-        return None, False, None
+        return Access()
 
 
-def _guide_index(text, engine):
+def _guide_index(text, policy):
     if not isinstance(text, str) or "hermretro:" not in text:
         return text
-    hidden = [f"hermretro:{name}" for name in engines.GUIDES.values() if name != engines.GUIDES.get(engine)]
+    hidden = [f"hermretro:{name}" for name in prompt.SKILL_DESCRIPTIONS if not policy.guide(f"hermretro:{name}")]
     return "".join(line for line in text.splitlines(keepends=True) if not any(name in line for name in hidden))
 
 
-def _system(content, engine):
+def _system(content, policy):
     if isinstance(content, list):
         return [
-            {**part, "text": _guide_index(part["text"], engine)} if isinstance(part, dict) and "text" in part else part
+            {**part, "text": _guide_index(part["text"], policy)} if isinstance(part, dict) and "text" in part else part
             for part in content
         ]
-    return _guide_index(content, engine)
+    return _guide_index(content, policy)
 
 
-def _schema(name, schema, engine):
+def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
+    engine = policy.engine
     if name not in (
+        "chromatic_present_game",
         "chromatic_project_inspect",
         "chromatic_graphics_reduce",
         "chromatic_graphics_analyze",
@@ -52,7 +55,16 @@ def _schema(name, schema, engine):
     parameters = result.get("parameters", result.get("input_schema", {}))
     properties = parameters.get("properties", {})
     studio = engine == engines.MODRETRO
-    if name == "chromatic_project_inspect":
+    if name == "chromatic_present_game":
+        if policy.mode == modes.UNATTENDED:
+            properties.pop("unfinished", None)
+        elif "unfinished" in properties:
+            properties["unfinished"]["description"] = (
+                "Reason for the first playable level review."
+                if policy.mode == modes.GUIDED
+                else "Short reason for a playable work-in-progress preview. Continue working after preview."
+            )
+    elif name == "chromatic_project_inspect":
         summary = "scene and variable IDs with diagnostics" if studio else "source files and build settings"
         result["description"] = f"Read project settings and health. Use summary:true for {summary}."
     elif name == "chromatic_graphics_analyze":
@@ -172,14 +184,14 @@ def _c_checks(name, result, fields):
             field.update(properties={"variableNames": names}, required=["variableNames"], description=description)
 
 
-def _tools(tools, engine, components):
+def _tools(tools, policy):
     for tool in tools:
         if not isinstance(tool, dict):
             continue
         function = tool.get("function", tool)
         name = function.get("name") if isinstance(function, dict) else None
-        if isinstance(name, str) and scope.visible(engine, name, components):
-            item = _schema(name, function, engine)
+        if isinstance(name, str) and policy.visible(name):
+            item = _schema(name, function, policy)
             yield {**tool, "function": item} if "function" in tool else item
 
 
@@ -204,19 +216,20 @@ def _remind(content, reminder):
 
 
 def request(request, session_id=None, conversation_id=None, api_call_count=None, **_kwargs):
-    engine, components, limit = _policy(session_id, conversation_id)
+    policy = _policy(session_id, conversation_id)
+    engine, limit = policy.engine, policy.turn_limit
     reminder = _budget(limit, api_call_count) if limit and not host.is_child(session_id) else ""
     filtered = dict(request)
     if isinstance(request.get("tools"), list):
-        filtered["tools"] = list(_tools(request["tools"], engine, components))
+        filtered["tools"] = list(_tools(request["tools"], policy))
     for key in ("instructions", "system"):
         if key in request:
-            filtered[key] = _remind(_system(request[key], engine), reminder)
+            filtered[key] = _remind(_system(request[key], policy), reminder)
             reminder = ""
     for key in ("messages", "input"):
         if isinstance(request.get(key), list):
             filtered[key] = [
-                {**msg, "content": _system(msg.get("content"), engine)}
+                {**msg, "content": _system(msg.get("content"), policy)}
                 if isinstance(msg, dict) and msg.get("role") in ("system", "developer")
                 else msg
                 for msg in request[key]
@@ -236,12 +249,14 @@ def _compact(payload):
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
-def _guide(args, next_call, engine, components):
+def _guide(args, next_call, policy):
     refused = json.dumps({"error": engines.REFUSAL})
     try:
-        if not guides.allowed(engine, args, components):
+        if not guides.allowed(policy.engine, args, policy.components, policy.mode):
             return refused
-        return _compact(guides.filter_view(json.loads(next_call(args)), args, engine, components))
+        return _compact(
+            guides.filter_view(json.loads(next_call(args)), args, policy.engine, policy.components, policy.mode)
+        )
     except (ValueError, TypeError, AttributeError, OSError, RuntimeError):
         return refused
 
@@ -254,16 +269,16 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
     guide = tool_name == "skill_view"
     if not guide and tool_name not in ("tool_search", "tool_describe", "skills_list"):
         return next_call(args)
-    engine, components, _ = _policy(session_id, conversation_id)
+    policy = _policy(session_id, conversation_id)
     if guide:
-        return _guide(args, next_call, engine, components)
+        return _guide(args, next_call, policy)
     if tool_name == "skills_list":
         return json.dumps(
             {
                 "skills": [
                     {"name": f"hermretro:{name}", "description": description}
                     for name, description in prompt.SKILL_DESCRIPTIONS.items()
-                    if engines.guide(engine, f"hermretro:{name}")
+                    if policy.guide(f"hermretro:{name}")
                 ]
             }
         )
@@ -272,19 +287,15 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
         result = json.loads(raw)
         if not isinstance(result.get("tools"), dict):
             return json.dumps({"error": engines.REFUSAL})
-        tools = {
-            key: _schema(key, value, engine)
-            for key, value in result["tools"].items()
-            if scope.visible(engine, key, components)
-        }
+        tools = {key: _schema(key, value, policy) for key, value in result["tools"].items() if policy.visible(key)}
         answer = {"tools": tools}
         if tool_name == "tool_search":
             answer["results"] = []
             for row in result.get("results", []):
                 matches = [name for name in row.get("matches", []) if name in tools]
-                loaded = [name for name in row.get("loaded", []) if scope.visible(engine, name, components)]
+                loaded = [name for name in row.get("loaded", []) if policy.visible(name)]
                 answer["results"].append({"query": row["query"], "matches": matches, "loaded": loaded})
-        return _compact(answer) if engine == engines.HERMRETRO else json.dumps(answer)
+        return _compact(answer) if policy.engine == engines.HERMRETRO else json.dumps(answer)
     except (TypeError, KeyError, AttributeError, ValueError):
         return json.dumps({"error": engines.REFUSAL})
 

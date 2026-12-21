@@ -27,7 +27,7 @@
 If the tools cannot start or a dependency is missing, use the [setup skill](../../setup/SKILL.md) first. Building or iterating a playable game needs `build`; reading or editing source without building needs nothing; add `emulator` for local stepped play. Carry authorized setup through to callable tools, then return to the requested game: do not stop at a doctor report or ask the user to install Node/npm.
 ## Browser previews
 
-Show the game to the user in the **hermretro emulator** beside the chat: once everything agreed with the user is in it and you have tested it, call `chromatic_present_game`, optionally with a short `note` on what to try, at a safe point: do not interrupt human play, saves or recordings, and resolve unknown outcomes first. Do not open `chromatic_web_preview` URLs, including screenshot Open links, yourself, and do not reload the player with `drive_preview` or autoplay it. Only if the user says they cannot see the emulator, open `studio.playerUrl` from that result with `desktop_preview` (`action: "open"`); without desktop tools, give the user that URL. Never launch an external browser yourself.
+Show the game to the user in the **hermretro emulator** beside the chat: for a playable preview allowed by your mode or a tested delivery, call `chromatic_present_game`, optionally with a short `note` on what to try, at a safe point: do not interrupt human play, saves or recordings, and resolve unknown outcomes first. Do not open `chromatic_web_preview` URLs, including screenshot Open links, yourself, and do not reload the player with `drive_preview` or autoplay it. Only if the user says they cannot see the emulator, open `studio.playerUrl` from that result with `desktop_preview` (`action: "open"`); without desktop tools, give the user that URL. Never launch an external browser yourself.
 
 A missing, locked or unreachable browser does not block gameplay checks: keep its state and continue with `chromatic_emulator_run`, `chromatic_emulator_step` and `chromatic_emulator_observe` on the exact ROM ([headless fallback](../../rom-debugging/references/stepped-playtesting.md#when-browser-play-is-unavailable)).
 
@@ -49,9 +49,7 @@ Reuse the active preview URL or emulator session for the same task. When tempora
   open offers a newer build with a banner. You never see that player: do not claim what it shows.
 - In the player the user can mark part of the screen or press **Ask Hermes**: the frame is saved under
   `<project>/captures/` and a message with `Screenshot: <path>` is put into this game's chat. Open that file.
-- For a new game, the approved list (`docs/game/FIRST-BUILD.md`) or, with `hermretro:game-planning`,
-  the brief and `docs/game/TEST-PLAN.md` say what the first build holds; check every item against the
-  exact ROM before presenting, and name anything missing in the build report.
+- Check the requested gameplay against the exact ROM before delivery and report any gaps.
 - Fill in the game card with `chromatic_game_info` (title, tagline, description, genres and any approved cover).
   Present the tested game even when fields are missing. A complete card is required for publishing.
   Pick 1 to 3 genres, the game's categories, best fit first, and change them when the game becomes a different

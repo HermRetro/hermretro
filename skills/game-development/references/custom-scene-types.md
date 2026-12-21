@@ -8,8 +8,7 @@ lists the type with the built-in ones and `chromatic_rom_build` compiles it with
 
 Check the built-in types, events and engine fields during planning ([extensions](extensions-and-build.md#choose-the-smallest-extension)).
 When the mechanic needs its own update loop, plan a new type from the start. For example, use events for a
-swimming game's menus and a custom race scene for stroke timing, stamina and turns. After approval, respect any
-review stages and verify the timing in the ROM. Never replace a built-in type.
+swimming game's menus and a custom race scene for stroke timing, stamina and turns. Verify the timing in the ROM. Never replace a built-in type.
 
 ## The files
 

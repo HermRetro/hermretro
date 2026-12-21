@@ -117,7 +117,7 @@ class ChatState(unittest.TestCase):
         ):
             chat_state.compacted(session_id="s1", kind="summarize")
             _, note = host.engine_call("emulator_observe", {}, {"session_id": "s1", "conversation_id": "c1"})
-        self.assertIn("FIRST-BUILD.md", note)
+        self.assertIn("Continue the requested game", note)
 
     def test_the_note_describes_the_result_that_carries_it(self):
         self.played()

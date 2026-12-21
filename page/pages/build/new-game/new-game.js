@@ -4,7 +4,7 @@ import { newGameDraft } from './new-game-draft.js'
 
 // The two ways to start, as the backend tells the agent (backend/library/gateway/hooks.py build context): keep the words in step.
 const NEW_GAME_MODES = [
-  { id: 'build', title: 'Build it', text: 'Approve a short list before the project is created.', ends: 'Ends with a game you can play' },
+  { id: 'build', title: 'Build it', text: 'Build and refine your game directly in chat.', ends: 'Ends with a game you can play' },
   { id: 'plan', title: 'Guided', text: 'Answer a few questions, then approve each part as it is made.', ends: 'Ends with a game you can play' }
 ]
 

@@ -1,10 +1,9 @@
 """Stable studio rules and the current game's instructions. Skills own the detailed procedures."""
 
 import json
-import stat
 from pathlib import Path
 
-from ..build import plan_stages
+from ..build import modes, plan_stages
 from ..game import project
 from ..system import engines
 from ..library import bindings
@@ -17,8 +16,8 @@ SYSTEM_PROMPT_SECTION = (
     "Reuse context and schemas. Load only essentials after compaction. "
     "If Hermes explicitly reports chromatic_* unknown or missing before execution, tool_search its exact name. "
     "Retry once only on exact match. Report unresolved failures. Never replay after timeout, denial or uncertain execution. "
-    "Answer questions without changing the game. Respect review stops and approvals. "
-    "Only an explicitly unattended run may self-approve designs. Finish agreed work, playtest the latest ROM "
+    "Answer questions without changing the game. Keep the selected mode. "
+    "Finish agreed work, playtest the latest ROM "
     "(hermretro:rom-debugging) and deliver (hermretro:game-delivery). "
     "Never publish or operate hardware without a specific request and approval each time. "
     "Only the user presses Install on Chromatic."
@@ -62,24 +61,19 @@ KIND_RULES = {
     "hermretro": DEVELOPMENT["hermretro"] + " " + C_BUILD,
 }
 
-BUILD_THE_LIST = (
-    "After approval create the project first. Save the list at <projectRoot>/docs/game/FIRST-BUILD.md "
-    "using the returned absolute root. Build everything agreed and check every item."
+CONVERSATION = (
+    "Mode: Build It. Answer questions and discuss ideas without editing. Act on clear requests directly. "
+    "Choose sensible defaults. Ask only when a missing decision materially changes the game. "
 )
-BUILD_START = (
-    "Mode: Build It. Discuss the idea in chat. Propose a short list of gameplay, controls, scope, art and "
-    "exclusions. Choose sensible defaults and stop for approval. " + BUILD_THE_LIST
+PREVIEW = (
+    "Show an early playable build via chromatic_present_game with unfinished after testing it. "
+    "Update at meaningful safe points. Never interrupt play, saves or recordings. "
+    "Continue iterating and verify the latest ROM before final delivery."
 )
-BUILD_CONTINUE = (
-    "Mode: Build It. Discuss and revise the list in chat. Create nothing until the user approves it. " + BUILD_THE_LIST
-)
-BUILD_BOUND = (
-    "Mode: Build It. Finish the approved scope in <projectRoot>/docs/game/FIRST-BUILD.md. If missing, recover the approved "
-    "list from chat or ask for approval, then save it."
-)
+BUILD_START = CONVERSATION + PREVIEW
+BUILD_BOUND = CONVERSATION + "Continue the requested game from chat and existing work. " + PREVIEW
 EDIT_GAME = (
-    "Mode: Build It. Discuss ideas freely. Change only what was requested. "
-    "Preserve existing cover art and the original scope unless asked."
+    CONVERSATION + "Change only what was requested. Preserve existing cover art and scope unless asked. " + PREVIEW
 )
 
 PLAN_START = (
@@ -92,14 +86,15 @@ PLAN_BUILD = (
     "Mode: Guided. The user completed the reviews. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
     "finish the whole brief and check the test plan before delivery."
 )
-PLAN_BOUND = (
-    "Mode: Guided. Check docs/game/GAME-BRIEF.md. If missing or unapproved, follow hermretro:game-planning "
-    "and record the user's explicit approval before authoring. Finish the whole brief and check the test plan."
+GUIDED_EDIT = (
+    "Mode: Guided. Initial reviews complete. Preserve the approved brief, choices and test plan. "
+    "Discuss only decisions affected by the request. Confirm changes to approved choices with the user. "
+    "Keep checks current and verify the revision."
 )
 
 ON_ITS_OWN = (
     "Nobody will answer during this run, so do not ask questions or wait for approval. "
-    "Use the unattended workflow in hermretro:game-planning. Decide the design, "
+    "Use hermretro:game-planning references/documents.md. Decide the design, "
     "approve your own brief and build the entire game. Test controls, visuals, mechanics and recovery. "
     "Fix defects, replay planned checks and follow hermretro:game-delivery for the build report. Do not use hardware tools."
 )
@@ -192,27 +187,32 @@ def choices(stages: dict | None, root: str | None = None) -> str:
 
 def context(kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False) -> str:
     """A normal turn answers the previous hold. A mid-turn restore must preserve it."""
+    mode = modes.recorded(bound, profile)
+    if not mode:
+        return "[hermretro] " + modes.INVALID
     stages = plan_stages.own(bound, profile)
     current = plan_stages.open_stage(stages)
     wait = None
     if resuming and stages and stages["held"] and current:
         wait = f"Mode: Guided. Stage: {current}. End your turn and wait for the user to respond."
     if kind == "pending":
-        engine = bindings.new_game_kind(bound)
+        engine = engines.recorded(bound)
+        if not engine:
+            return "[hermretro] Engine and project disagree. Stop authoring and check the project."
         name = bound.get("name")
         called = f' called "{name}"' if name else ""
         intro = f"[hermretro] New game{called}. Engine: {ENGINE[engine]}. "
-        if bound.get("plan") and stages:
+        if stages:
             if wait:
                 return intro + wait + choices(stages)
             if current == "brief":
                 return intro + DEVELOPMENT[engine] + " " + PLAN_START
             start = PLAN_PROJECT + (stage_guidance(current, guided=stages["guided"]) if current else PLAN_BUILD)
         else:
-            start = BUILD_START if first else BUILD_CONTINUE
+            start = BUILD_START
         return (
             f"{intro}{KIND_RULES[engine]} "
-            f"When approved, create exactly one new project ({bindings.NEW_PROJECT[engine]}). "
+            f"For a new game request create exactly one new project ({bindings.NEW_PROJECT[engine]}). "
             + start
             + choices(stages)
         )
@@ -224,10 +224,13 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         return "[hermretro] Engine and project disagree. Stop authoring and check the project."
     if current:
         guidance = (wait or stage_guidance(current, guided=stages["guided"])) + choices(stages, root)
-    elif stages and stages["finishedAt"] and not stages["closed"] and not plan_stages.delivered(bound, stages):
+    elif stages and (stages["closed"] or plan_stages.delivered(bound, stages)):
+        guidance = GUIDED_EDIT
+    elif stages:
         guidance = PLAN_BUILD + choices(stages, root)
     else:
-        guidance = _game_guidance(bound, root, first)
+        pending = bindings.initial_plan(bound) is False and not bindings.first_build_delivered(bound)
+        guidance = BUILD_BOUND if pending else EDIT_GAME
     if resuming and stages and stages.get("tasks") and not stages.get("closed") and not current:
         guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (
@@ -236,37 +239,3 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         + " "
         + guidance
     )
-
-
-def _game_guidance(game: dict, root: str | None, first: bool) -> str:
-    plan = bindings.initial_plan(game)
-    if plan is False:
-        return EDIT_GAME if bindings.first_build_delivered(game) else BUILD_BOUND
-    presented = game.get("presented")
-    if isinstance(presented, dict) and isinstance(presented.get("t"), (int, float)):
-        return EDIT_GAME
-
-    session = game.get("session")
-    session = session if isinstance(session, dict) else {}
-    if plan is True:
-        return PLAN_BOUND
-    if session.get("edit") is True or first or not root:
-        return EDIT_GAME
-
-    # A legacy New Game bound the chat before writing its plans or making its first build.
-    # Earlier plans or activity belong to an existing game, even if later turns updated its notes.
-    bound_at = session.get("createdAt")
-    activity = (game.get(key) for key in ("lastBuild", "lastWebExport"))
-    if isinstance(bound_at, (int, float)) and not any(
-        isinstance(record, dict) and isinstance(record.get("t"), (int, float)) and record["t"] < bound_at
-        for record in activity
-    ):
-        docs = Path(root, "docs", "game")
-        for name, guidance in (("GAME-BRIEF.md", PLAN_BOUND), ("FIRST-BUILD.md", BUILD_BOUND)):
-            try:
-                info = (docs / name).stat(follow_symlinks=False)
-            except OSError:
-                continue
-            if stat.S_ISREG(info.st_mode) and info.st_mtime >= bound_at:
-                return guidance
-    return EDIT_GAME

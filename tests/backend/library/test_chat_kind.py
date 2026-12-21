@@ -16,12 +16,16 @@ from backend.system import flags as experiments
 from tests.support import isolated_home, make_library_game, registered_hook
 
 IN_C = (
-    '[hermretro] For a new game in this chat, use chromatic_project_create, template "c" after approval. '
+    '[hermretro] For a new game in this chat, use chromatic_project_create, template "c". '
+    + workflow.BUILD_START
+    + " "
     + workflow.C_GAME_RULES
 )
 IN_STUDIO = (
-    "[hermretro] For a new game in this chat, use chromatic_project_create or chromatic_project_create_blank "
-    "after approval. " + workflow.GAME_RULES
+    "[hermretro] For a new game in this chat, use chromatic_project_create or chromatic_project_create_blank. "
+    + workflow.BUILD_START
+    + " "
+    + workflow.GAME_RULES
 )
 
 

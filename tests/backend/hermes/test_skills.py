@@ -188,15 +188,18 @@ class SkillsTest(unittest.TestCase):
                             problems.append(where + " (anchor)")
         self.assertEqual(problems, [])
 
-        def available(engine, page):
+        def available(engine, page, mode):
             skill, *path = page.relative_to(SKILLS).parts
-            return scope.skill_allowed(engine, {"name": f"hermretro:{skill}", "file_path": "/".join(path)})
+            return scope.skill_allowed(engine, {"name": f"hermretro:{skill}", "file_path": "/".join(path)}, mode=mode)
 
         for engine in engines.FORMATS:
             for page, targets in links.items():
-                if available(engine, page):
-                    for target in targets:
-                        self.assertTrue(available(engine, target), f"{engine}: {page} links to blocked {target}")
+                for mode in ("build_it", "guided"):
+                    if available(engine, page, mode):
+                        for target in targets:
+                            self.assertTrue(
+                                available(engine, target, mode), f"{engine}: {page} links to blocked {target}"
+                            )
 
         # Even a pair of pages linking to one another needs a route from an entry page.
         pending = list(SKILLS.glob("*/SKILL.md"))
@@ -212,7 +215,7 @@ class SkillsTest(unittest.TestCase):
 class ReplayGuideTest(unittest.TestCase):
     def test_unfinished_reports_and_previews_have_distinct_reasons(self):
         guide = (SKILLS / "rom-debugging/references/plan-replay.md").read_text().replace("\n", " ")
-        self.assertIn("`chromatic_present_game` only for a user-requested preview or the first-level review", guide)
+        self.assertIn("`chromatic_present_game` only for early previews allowed by the current mode", guide)
         self.assertIn("a failure you cannot fix or a turn that built nothing", guide)
         self.assertIn("use `unfinished` only on `chromatic_build_report`", guide)
 
@@ -263,6 +266,7 @@ class ToolGuideTest(unittest.TestCase):
         studio = sorted((self.GUIDE / "references" / "tools").glob("*.md"))
         for page in [
             *studio,
+            SKILLS / "game-planning/references/review-tools.md",
             SKILLS / "pixel-art/references/c-graphics.md",
             SKILLS / "c-game-development/references/components.md",
             SKILLS / "c-game-development/references/building.md",
@@ -349,6 +353,12 @@ class ToolGuideTest(unittest.TestCase):
         listed.extend(
             (name, "components.md") for name in self.permanent_tools() if name.startswith("chromatic_component_")
         )
+        planning = (SKILLS / "game-planning/SKILL.md").read_text()
+        self.assertIn("](references/review-tools.md)", planning)
+        for name in self.permanent_tools():
+            if name.startswith("chromatic_plan_"):
+                self.assertIn(name, planning)
+                listed.append((name, "review-tools.md"))
         pages = {name: {page for page, _ in found} for name, found in self.cards().items()}
         self.assertEqual(
             sorted(self.permanent_tools() - {name for name, _ in listed}), [], "a tool missing from the map"

@@ -3,7 +3,7 @@
 import json
 import re
 import unittest
-from types import SimpleNamespace
+from backend.library import Access
 from unittest.mock import patch
 
 from backend.hermes import catalog, guides, prompt
@@ -13,7 +13,7 @@ from tests.backend.hermes.test_skills import SKILLS
 
 class GuideAccess(unittest.TestCase):
     def view(self, engine, request, payload, components=True):
-        access = SimpleNamespace(engine=engine, components=components)
+        access = Access(engine=engine, components=components, mode="guided")
         with patch.object(catalog.scope, "current", return_value=access):
             return json.loads(catalog.discovery("skill_view", request, lambda _: json.dumps(payload)))
 
@@ -23,7 +23,7 @@ class GuideAccess(unittest.TestCase):
                 continue
             skill, *relative = file.relative_to(SKILLS).parts
             args = {"name": f"hermretro:{skill}", "file_path": "/".join(relative)}
-            audience = [e for e in engines.FORMATS if guides.allowed(e, args)]
+            audience = [e for e in engines.FORMATS if guides.allowed(e, args, mode="guided")]
             self.assertTrue(audience, file)
             if file.suffix != ".md":
                 continue

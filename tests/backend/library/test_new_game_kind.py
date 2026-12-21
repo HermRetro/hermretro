@@ -36,7 +36,12 @@ def new_context(name: str | None, start: str, kind: str) -> str:
     intro = f"[hermretro] New game{called}. Engine: {workflow.ENGINE[kind]}. "
     if start == workflow.PLAN_START:
         return intro + workflow.DEVELOPMENT[kind] + " " + start
-    return intro + workflow.KIND_RULES[kind] + f" When approved, create exactly one new project ({creator}). " + start
+    return (
+        intro
+        + workflow.KIND_RULES[kind]
+        + f" For a new game request create exactly one new project ({creator}). "
+        + start
+    )
 
 
 def game_context(title: str, root: Path, guidance: str, rules: str) -> str:
@@ -57,7 +62,7 @@ def new_game_cases() -> dict[str, tuple[dict, bool, str]]:
     """Every New Game turn the context builder tells apart: ``(record, first turn, what it says to start)``."""
     cases = {
         "build it, first turn": ({"plan": False}, True, workflow.BUILD_START),
-        "build it, later turn": ({"plan": False}, False, workflow.BUILD_CONTINUE),
+        "build it, later turn": ({"plan": False}, False, workflow.BUILD_START),
         "guided, first turn": ({"plan": True, "stages": {"approved": []}}, True, workflow.PLAN_START),
         "guided, later turn": ({"plan": True, "stages": {"approved": []}}, False, workflow.PLAN_START),
         "guided, every stage approved": (
@@ -104,7 +109,10 @@ class Context(unittest.TestCase):
 
     def told(self, record: dict, case: tuple[dict, bool, str]) -> str:
         fields, first, _start = case
-        return self.context("pending", {**record, **fields}, first)
+        entry = {**record, **fields}
+        if "mode" in entry:
+            entry["mode"] = "guided" if fields["plan"] else "build_it"
+        return self.context("pending", entry, first)
 
 
 class SwitchOff(Context):
@@ -134,7 +142,7 @@ class SwitchOff(Context):
         self.assertIs(workflow.KIND_RULES["gbstudio"], workflow.GAME_RULES)
 
     def test_a_pending_record_from_before_kinds_is_a_gb_studio_game(self):
-        record = {key: value for key, value in self.start(True).items() if key not in ("kind", "engine")}
+        record = {key: value for key, value in self.start(True).items() if key not in ("kind", "engine", "mode")}
         for case_name, case in new_game_cases().items():
             with self.subTest(case=case_name):
                 self.assertEqual(self.told(record, case), new_context("Lily Run", case[2], "gbstudio"))

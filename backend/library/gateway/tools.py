@@ -8,7 +8,7 @@ from ... import runs
 from ... import player as player_server
 from ...hermes import host
 from ...hermes.declare import Tool
-from ...build import pipeline
+from ...build import modes, pipeline, plan_stages
 from .. import games as library
 from . import component_tools, project_script
 from ...game import freshness, game_card, layout, layout_check, licence, organization, play
@@ -33,7 +33,7 @@ PRESENT_TOOL = {
         "chromatic_rom_build and all bound checks and planned F1 passed on this build. Run "
         "chromatic_playtest after rebuilds with a test plan. On delivery submit chromatic_build_report "
         "once after presenting, or first for replay error evidence or a passing finishRun for unbound F1. "
-        "Reserve unfinished for first-level review or explicitly requested "
+        "Use unfinished only for authorized "
         "early previews. Never reload with drive_preview. Only if the player is missing for the user, open "
         "the returned studio.playerUrl with desktop_preview (action open) or share that URL when desktop "
         "tools are unavailable."
@@ -50,7 +50,7 @@ PRESENT_TOOL = {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": pipeline.MAX_OVERRIDE,
-                "description": "Only for the first-level review or a user request to see an early build. "
+                "description": "Only for an early playable preview. "
                 "Give the reason in a few words. The game is shown as it is (the last intact "
                 "playable copy when this build has none), marked unfinished for the user with what is not verified.",
             },
@@ -85,6 +85,14 @@ def present_game_handler(args: dict, **kwargs) -> str:
             return tool_error(why, "INVALID_ARGUMENTS")
         registry = host.registry()
         entry = registry.entry_for(root) or {}
+        profile = host.profile_identity()
+        if not modes.recorded(entry, profile):
+            return tool_error(modes.INVALID, "INVALID_MODE")
+        stages = plan_stages.own(entry, profile)
+        if reason := plan_stages.refusal(stages, "chromatic_present_game"):
+            return tool_error(reason, "REVIEW_REQUIRED")
+        if plan_stages.open_stage(stages) and not unfinished:
+            return tool_error("Use unfinished for the first level review.", "REVIEW_REQUIRED")
         sources = freshness.source_digest(Path(root))  # one walk of the sources for the whole call
         direct = direct_play.playable(Path(root), entry.get("lastBuild"))
         fresh, stale, next_step = (

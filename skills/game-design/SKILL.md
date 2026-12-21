@@ -6,7 +6,7 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, game-design]
-    related_skills: [hermretro:game-planning, hermretro:pixel-art, hermretro:rom-debugging]
+    related_skills: [hermretro:pixel-art, hermretro:rom-debugging]
 ---
 
 # Design for the Game Boy
