@@ -77,6 +77,25 @@ async function readReply(response) {
     cancelInput: fields.cancelInput,
   };
 }
+// A page in the back-forward cache resumes with the same player, view ID and recording generation.
+export function onDocumentClose(target, documentId, close) {
+  target.addEventListener("pagehide", (event) => {
+    if (event.persisted) return;
+    close();
+    if (documentId) sendDeparture({ departedDocument: documentId });
+  });
+}
+function sendDeparture(body) {
+  void fetch("./codex-player-control", {
+    method: "POST",
+    mode: "same-origin",
+    credentials: "same-origin",
+    redirect: "error",
+    keepalive: true,
+    headers: { "Content-Type": "application/json", "X-Codex-Preview-State": "1" },
+    body: JSON.stringify(body),
+  }).catch(() => {});
+}
 /** Poll the private preview route; the official player owns every state change. */
 export function connectPlayerControl(options) {
   const { context, player, controls, current } = options;
@@ -218,23 +237,15 @@ export function connectPlayerControl(options) {
     ) {
       const status = controls.recordingState();
       if (status.owner === null && status.phase === "idle" && !status.pending && !status.closeEpoch) {
-        void fetch("./codex-player-control", {
-          method: "POST",
-          mode: "same-origin",
-          credentials: "same-origin",
-          redirect: "error",
-          keepalive: true,
-          headers: { "Content-Type": "application/json", "X-Codex-Preview-State": "1" },
-          body: JSON.stringify({
-            viewId,
-            romSha256: context.romSha256,
-            runtimeSha256: context.runtimeSha256,
-            sourceRevision: context.sourceRevision,
-            frame: Math.floor(player.ticks / 70_224),
-            paused: player.isPaused,
-            recordingStatus: { ...status, retireId: crypto.randomUUID() },
-          }),
-        }).catch(() => {});
+        sendDeparture({
+          viewId,
+          romSha256: context.romSha256,
+          runtimeSha256: context.runtimeSha256,
+          sourceRevision: context.sourceRevision,
+          frame: Math.floor(player.ticks / 70_224),
+          paused: player.isPaused,
+          recordingStatus: { ...status, retireId: crypto.randomUUID() },
+        });
       }
     }
     if (retirement) {

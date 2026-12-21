@@ -355,6 +355,8 @@ export class WebPreviewService {
         status,
         platform: this.#platform,
         requests: 0,
+        documents: new Set(),
+        untrackedDocument: false,
         stateWrites: new Set(),
         acceptingStateRequests: true,
         flash: this.#flash,
@@ -435,7 +437,11 @@ export class WebPreviewService {
       )
         return false;
       // A suspended tab can miss every poll. Its recording view outlives the short input lease.
-      if (requireDeparture && (!players.recording || players.recording.views.size)) return false;
+      if (
+        requireDeparture &&
+        (active.untrackedDocument || active.documents.size || !players.recording || players.recording.views.size)
+      )
+        return false;
       if (players.recording && !players.recording.forgetIdleViews()) return false;
       // Stop new HTTP requests before the first await in the close, even for routes that only read files.
       active.idleClosing = true;

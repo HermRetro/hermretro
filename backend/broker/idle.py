@@ -40,6 +40,9 @@ def _workers(broker):
             raise _busy()
         if engine is not None and engine.alive():
             workers.append((lane, engine, lane.last_used))
+        elif engine is not None and engine.still_running():
+            # A dead launcher can leave its process group behind. No worker can vouch for those children.
+            raise _busy()
     return workers
 
 

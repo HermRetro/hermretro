@@ -59,6 +59,13 @@ class IdleShutdown(unittest.TestCase):
             with self.assertRaises(Denied):
                 self.broker.lifecycle.admit({"op": op})
 
+    def test_unconfirmed_children_of_dead_launcher_block_shutdown(self):
+        self.lane.engine.closed = True
+        self.lane.engine.still_running = Mock(return_value=True)
+        self.refused()
+        self.lane.engine.still_running.return_value = False
+        self.assertTrue(self.stop()["idle"])
+
     def test_new_listener_has_time_to_receive_its_first_browser_request(self):
         self.lane.engine.status["emulatorActive"] = False
         self.lane.last_used = time.monotonic()

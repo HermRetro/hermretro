@@ -149,6 +149,10 @@ test("idle close protects live work and discards only settled stale recording vi
   await poll({ owner: null, phase: "idle", pending: false });
   assert.equal(await service.stopIfIdle(), false, "a recently polling view must keep the preview open");
   elapsed += 121_000;
+  assert.equal(await service.stopIfIdle(), true, "a stale settled view cannot acknowledge closure");
+  preview = await service.start(folder, annotations);
+  await poll({ owner: null, phase: "idle", pending: false });
+  elapsed += 121_000;
   const switching = () => service.stopIfIdle(() => false, { requireDeparture: true });
   assert.equal(await switching(), false, "a background view may be suspended");
   await poll({ owner: null, phase: "idle", pending: false }, true);
@@ -158,6 +162,51 @@ test("idle close protects live work and discards only settled stale recording vi
   assert.equal(await switching(), false, "the last request is still recent");
   elapsed += 121_000;
   assert.equal(await switching(), true, "the browser acknowledged its departure");
+  preview = await service.start(folder, annotations);
+  await fetch(preview.url, { method: "HEAD" });
+  elapsed += 121_000;
+  assert.equal(await switching(), true, "a HEAD request did not load a document");
+  preview = await service.start(folder, annotations);
+  const openDocument = async () => {
+    const html = await (await fetch(preview.url)).text();
+    return /data-document="([a-f0-9-]+)"/.exec(html)[1];
+  };
+  const hidden = await openDocument();
+  const visible = await openDocument();
+  assert.notEqual(visible, hidden);
+  elapsed += 121_000;
+  assert.equal(await switching(), false, "a hidden page has not attached a player yet");
+  const { onDocumentClose } = await import("../../../engine/src/web-annotations/remote.js");
+  const nativeFetch = globalThis.fetch;
+  const departures = [];
+  t.mock.method(globalThis, "fetch", (url, options) => {
+    assert.equal(options.keepalive, true);
+    const request = nativeFetch(new URL(url, preview.url), {
+      ...options,
+      headers: { ...options.headers, origin: new URL(preview.url).origin },
+    });
+    departures.push(request.then((response) => response.json()));
+    return request;
+  });
+  const tab = new EventTarget();
+  let closed = 0;
+  onDocumentClose(tab, visible, () => closed++);
+  const hide = (persisted) => Object.assign(new Event("pagehide"), { persisted });
+  tab.dispatchEvent(hide(true));
+  tab.dispatchEvent(new Event("pageshow"));
+  assert.equal(closed, 0, "Back resumes the original player and recording generation");
+  assert.equal(departures.length, 0);
+  tab.dispatchEvent(hide(false));
+  assert.equal(closed, 1);
+  assert.deepEqual(await departures[0], { departed: true });
+  elapsed += 121_000;
+  assert.equal(await switching(), false, "the second tab is still open");
+  const other = new EventTarget();
+  onDocumentClose(other, hidden, () => {});
+  other.dispatchEvent(hide(false));
+  assert.deepEqual(await departures[1], { departed: true });
+  elapsed += 121_000;
+  assert.equal(await switching(), true, "all documents departed");
   assert.equal(service.status(), null);
 });
 
@@ -325,7 +374,14 @@ test("a closing browser retires just its own idle view, leaving suspended and re
     });
     await new Promise((resolve) => setImmediate(resolve));
     if (recording) Object.assign(status, { owner: "human", phase: "recording", pending: true });
-    disconnect(departing);
+    const tab = new EventTarget();
+    const { onDocumentClose } = await import("../../../engine/src/web-annotations/remote.js");
+    onDocumentClose(tab, undefined, () => disconnect(true));
+    tab.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+    tab.dispatchEvent(new Event("pageshow"));
+    assert.equal(requests.length, 1);
+    if (departing) tab.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: false }));
+    else disconnect(false);
     assert.equal(requests.length, departing && !recording ? 2 : 1);
     if (requests.length === 2) {
       assert.equal(requests[1].keepalive, true);
