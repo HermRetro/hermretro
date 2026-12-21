@@ -5,4 +5,4 @@ export const FLAGS = Object.freeze({
   benchmark: { hides: 'the Benchmark page' }
 })
 
-export const flagsOn = data => new Set(Array.isArray(data?.flags) ? data.flags : [])
+export const flagsOn = data => new Set(data?.private_experiments && Array.isArray(data.flags) ? data.flags : [])

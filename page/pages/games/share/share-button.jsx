@@ -196,13 +196,11 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   }
 
   useEffect(() => {
-    if (publish && !discoverOn && !request && pending !== 'confirm') {
-      setKind('export')
-      setReport(null)
-      go('home')
-      showChecks(false)
-      setPending(null)
-    }
+    // Leave a failed transfer visible until the user closes it or picks another destination.
+    if (publish && !discoverOn && !request && pending !== 'confirm' && !result && !error) tab('export')
+  }, [publish, discoverOn, request, pending, result, error])
+
+  useEffect(() => {
     if (!request && !intro && (!publish || discoverOn)) void review(false)
     return () => { seq.current += 1 }
   }, [kind, revision, intro, publish && discoverOn])

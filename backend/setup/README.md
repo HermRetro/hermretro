@@ -33,7 +33,9 @@ its marker names the folder that adoption began from (`adopted_from`) and, for a
 the record's session.
 
 The `player_runtime` flag in first-run replies identifies gateways that can load player files from
-the toolchain. A new page with an older studio gateway requests activation before opening the studio.
+the toolchain. `private_experiments` in first-run and status replies identifies gateways that ignore
+old public flags, including the engine switch for new games. A new page with an older studio
+gateway requests activation before opening the studio.
 
 First-run uses passive `restart_only` status reads and `progress_only` installer reads. The latter
 skip disk estimates and download metadata. Admission and verification keep their own checks.

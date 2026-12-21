@@ -71,6 +71,7 @@ class PluginSetting(unittest.TestCase):
             for key, value in self.ctx.settings.items():
                 self.assertEqual(self.set({"key": key, "value": value})["code"], "UNKNOWN_SETTING")
             status = setup_rpcs.rpc_status(self.ctx)({})
+            self.assertIs(status["private_experiments"], True)
             self.assertEqual(status["flags"], [])
             self.assertFalse(set(self.ctx.settings) & status.keys())
             self.assertNotIn("env_flags", status)

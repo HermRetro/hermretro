@@ -46,7 +46,12 @@ def home_isolation():
         runtime = tempfile.mkdtemp(prefix="hrt-", dir="/tmp")
         environ = {key: value for key, value in os.environ.items() if key not in FOLDER_OVERRIDES}
         # A delete a test runs on Linux goes to its own home trash (backend/system/trash.py).
-        environ.update(HERMRETRO_HOME=str(home), HERMRETRO_RUNTIME_DIR=runtime, XDG_DATA_HOME=str(base / "data"))
+        environ.update(
+            HERMES_HOME=str(base),
+            HERMRETRO_HOME=str(home),
+            HERMRETRO_RUNTIME_DIR=runtime,
+            XDG_DATA_HOME=str(base / "data"),
+        )
         try:
             with mock.patch.dict(os.environ, environ, clear=True), throwaway_profile(base):
                 yield SimpleNamespace(base=base, home=home, data=data, runtime=Path(runtime))

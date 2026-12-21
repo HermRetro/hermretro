@@ -118,6 +118,7 @@ def rpc_status(ctx):
                 "deps": prepared_copies.summary(),
                 **_plugin_settings(ctx),
                 # The feature flags that are on (page/app/flags.js): the page shows what they hide.
+                "private_experiments": True,
                 "flags": list(selected.enabled),
                 "default_engine": selected.engine,
                 "profile": studio_profile.describe(host.profile_home()),

@@ -460,6 +460,22 @@ await runScenarios([
         assert.deepEqual(scenario.invalidated.at(-1), ['hermretro', 'status'])
       })
 
+      scenario.byMethod[SETTING] = { ok: false, code: 'NOT_STUDIO', error: 'Not here.' }
+      await press('ArrowRight')
+      check('a refused save leaves the hardware switch on and reports the refusal', () => {
+        assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'hardware_enabled', value: false })
+        assert.deepEqual(scenario.notices.at(-1), { kind: 'error', message: 'Not here.' })
+        assert.equal(rows()[0], 'Allow hardware tools: On')
+      })
+      scenario.byMethod[SETTING] = () => { throw new Error('socket closed') }
+      await press('ArrowLeft')
+      check('a lost connection leaves the hardware switch on and reports the error', () => {
+        assert.deepEqual(scenario.notices.at(-1), { kind: 'error', message: 'socket closed' })
+        assert.equal(rows()[0], 'Allow hardware tools: On')
+      })
+
+      const settingCalls = () => scenario.calls.filter(call => call.includes(SETTING)).length
+      const beforeInstall = settingCalls()
       const requests = []
       scenario.byMethod[SOFTWARE] = params => {
         requests.push(params)
@@ -481,7 +497,7 @@ await runScenarios([
       check('installation is explicit, never opens chat and does not touch the switch', () => {
         assert.deepEqual(requests.at(-1), { action: 'install', reviewed: download, acceptVendorTerms: true })
         assert.deepEqual(scenario.inserted, [])
-        assert.equal(scenario.calls.filter(call => call.includes(SETTING)).length, 1)
+        assert.equal(settingCalls(), beforeInstall)
         assert.ok(!doc.querySelector('.cs-opt-dlg'))
       })
       const opened = []

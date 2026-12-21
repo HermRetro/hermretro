@@ -67,8 +67,9 @@ function legacy(binding, candidates, status) {
 
 export async function readFirstRun(owner, previous) {
   const binding = await readBinding(owner, previous)
-  // A retained gateway may support first_run but still require the removed player files.
-  if (!binding.data.studio_route || binding.data.player_runtime) return binding
+  // Older studios can require removed player files or start games using saved public flags.
+  const { studio_route, player_runtime, private_experiments } = binding.data
+  if (!studio_route || (player_runtime && private_experiments)) return binding
   const status = await requestAt(binding, RPC_STATUS, { sync: false })
   const routes = typeof host.profileRoutes === 'function' ? await host.profileRoutes() : []
   return legacy(binding, routes ?? [], status)

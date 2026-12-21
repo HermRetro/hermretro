@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from . import engines, paths
 
-EXPERIMENTS = json.loads((paths.BACKEND_ROOT / "system/experiments.json").read_text(encoding="utf-8"))
+CATALOG = paths.BACKEND_ROOT / "system/experiments.json"
 
 
 @dataclass(frozen=True)
@@ -22,8 +22,12 @@ def read() -> Selection:
             return Selection()
         value = json.loads(source.read_text(encoding="utf-8"))
         names, engine = value["flags"], value["engine"]
-        if isinstance(names, list) and isinstance(engine, str) and engine in engines.FORMATS:
-            return Selection(tuple(sorted(EXPERIMENTS.keys() & names)), engine)
+        if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+            return Selection()
+        if isinstance(engine, str) and engine in engines.FORMATS:
+            catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+            if isinstance(catalog, dict):
+                return Selection(tuple(sorted(catalog.keys() & names)), engine)
     except (OSError, ValueError, TypeError, KeyError, RuntimeError):
         pass
     return Selection()

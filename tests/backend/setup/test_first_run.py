@@ -467,6 +467,7 @@ class FirstRun(FirstRunFixture):
         self.assertEqual(self.rpc(args)["code"], "STUDIO_REQUIRED")
         with mock.patch.object(paths, "PLUGIN_ROOT", installed):
             self.assertEqual(self.rpc(args)["state"], "ready")
+            self.assertIs(self.rpc({})["private_experiments"], True)
         self.assertEqual(self.rpc({})["state"], "connect")
 
     def test_in_place_tool_change_invalidates_readiness_and_fences_old_probe(self):

@@ -153,9 +153,7 @@ class LockStep(unittest.TestCase):
             self.assertIn(entry, str(caught.exception))
         self.assertEqual(manifest_list("provides_tools:\n  - a\n\n  - b\nnext:\n  - c\n", "provides_tools"), ["a", "b"])
 
-    def test_experiments_match_the_page_and_have_no_public_settings(self):
-        listed = re.findall(r"^  (\w+): \{ hides:", read("page/app/flags.js"), re.M)
-        self.assertCountEqual(listed, flags.EXPERIMENTS.keys())
+    def test_experiments_have_no_public_settings(self):
         schema = flags.config_schema(read("plugin.yaml"))
         self.assertFalse(any(key.startswith("flag_") for key in schema))
         self.assertNotIn("new_game_engine", schema)

@@ -30,6 +30,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
     if (params.action === 'discoverPreview') return stale ? { ...preview, commit: second.commit } : preview
     return { ok: true, job: { id: params.requestId, game: params.identity, kind: 'install', state: 'succeeded', result: { id: 'abc123abc123' } } }
   }
+  scenario.status.data.flag_discover = true
   scenario.storage.page = 'discover'
   await render()
   check('a remembered page and a saved switch alone cannot open Discover', () => {

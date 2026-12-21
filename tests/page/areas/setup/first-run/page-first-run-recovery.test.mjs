@@ -21,6 +21,24 @@ await runScenarios([
     }
   },
   {
+    name: 'page-first-run-retained-flags',
+    body: async ({ scenario, render, check, nav, button, until, buildScenario }) => {
+      buildScenario()
+      scenario.retainedGateway = true
+      scenario.firstRun = { ...scenario.firstRun, player_runtime: true }
+      scenario.byMethod['plugin.hermretro.status'] = {
+        ok: true, restart_needed: true, profile: { is_studio: true },
+        flags: ['discover', 'custom_games'], flag_custom_games: true, env_flags: []
+      }
+      await render()
+      await until('activation required', () => button('Load updated plugin'))
+      check('a gateway with public engine settings cannot start a new game', () => {
+        assert.equal(nav(), null)
+        assert.ok(!button('New Game'))
+      })
+    }
+  },
+  {
     name: 'page-first-run-network',
     body: async ({ act, scenario, render, check, buildScenario, dom, holdTimers, settle }) => {
       buildScenario()

@@ -27,7 +27,7 @@ provides_hooks:
 class Flags(unittest.TestCase):
     def setUp(self):
         self.root = isolated_home(self).base
-        self.enterContext(mock.patch.object(paths, "_hermes_root", return_value=self.root))
+        self.assertEqual(paths._hermes_root(), self.root)
         self.link = self.root / "profiles/hermretro/plugins/hermretro"
         self.link.parent.mkdir(parents=True)
         self.state = self.root / "hermretro-dev"
@@ -45,9 +45,25 @@ class Flags(unittest.TestCase):
         self.companion.rename(self.root / "removed")
         self.assertEqual(flags.read(), flags.Selection())
         (self.root / "removed").rename(self.companion)
-        for invalid in ("{", "null", '{"flags": [], "engine": "wrong"}', '{"flags": 1, "engine": "gbdk"}'):
+        for invalid in (
+            "{",
+            "null",
+            '{"flags": [], "engine": "wrong"}',
+            '{"flags": 1, "engine": "gbdk"}',
+            '{"flags": ["benchmark", 1], "engine": "gbdk"}',
+        ):
             source.write_text(invalid)
             self.assertEqual(flags.read(), flags.Selection())
+
+    def test_a_retained_gateway_reads_the_current_catalog(self):
+        self.link.symlink_to(paths.PLUGIN_ROOT)
+        (self.state / "dev.json").write_text('{"engine":"gbdk","flags":["new_flag"]}')
+        catalog = self.root / "experiments.json"
+        self.enterContext(mock.patch.object(flags, "CATALOG", catalog))
+        catalog.write_text('{}')
+        self.assertEqual(flags.read(), flags.Selection((), "gbdk"))
+        catalog.write_text('{"new_flag":"New flag"}')
+        self.assertEqual(flags.read(), flags.Selection(("new_flag",), "gbdk"))
 
     def test_preview_reads_its_own_workspace_only(self):
         tree = self.state / "snapshots/revision/plugin"

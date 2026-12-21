@@ -306,9 +306,9 @@ Tests: `test_keep.py`.
 
 ## Tests
 
-`tests/backend/benchmark/`: `test_rpcs.py` (the flag and the answers, Run's validation), `test_run_kind.py` (Custom
-games read once as a batch starts, through the run RPC and the real driver: on, off, its environment form, flipped
-while the batch runs; what a run's chat is sent for each kind; a batch from before kinds), `test_kinds.py` (a C batch's
+`tests/backend/benchmark/`: `test_rpcs.py` (the flag and the answers, Run's validation), `test_run_kind.py` (the private
+workspace's engine read once at the start of a batch through the run RPC and the real driver, changes between
+batches; what a run's chat is sent for each kind; a batch from before kinds), `test_kinds.py` (a C batch's
 game and a GB Studio batch's through its result, the page's reads, play, rating, steps, compare, export, keep and
 deletion, and an old batch's results with no kind), `test_driver.py` (driving and Stop with a stand-in for Hermes's
 gateway), `test_driver_recovery.py` (lost answers and recovery), `test_results.py` (what the page reads: one read

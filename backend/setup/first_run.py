@@ -141,6 +141,7 @@ def _view(route, target, profile, record):
         "installation": store.fingerprint([str(paths.hermretro_home().resolve()), str(target)]),
         "studio_route": studio,
         "player_runtime": True,
+        "private_experiments": True,
         "build_ready": bool(
             studio
             and state in ("installing", "repair")

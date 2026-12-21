@@ -385,6 +385,35 @@ await runScenarios([
       assert.match(primary().textContent, /Upload v1.1.0/)
     }
   },
+  ...['refused', 'failed'].map(outcome => ({
+    name: 'page-games-share-discover-' + outcome,
+    body: async h => {
+      const { panel, calls, responses, enable, rights, press, setDiscover, game } = await openShare(h)
+      await enable()
+      await rights()
+      await press('Preview listing')
+      const started = Promise.withResolvers()
+      responses.confirm = started.promise
+      await press('Upload & submit')
+      const job = { id: calls.at(-1).requestId, game: game.id, kind: 'publish' }
+      await setDiscover(false)
+      const error = 'Upload ' + outcome
+      if (outcome === 'refused') {
+        await h.act(async () => started.resolve({ ok: false, error }))
+      } else {
+        await h.act(async () => started.resolve({ ok: true, job: { ...job, state: 'running', step: 'publishing' } }))
+        await h.act(async () => h.emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'failed', error: { error } } }))
+      }
+      h.check('a ' + outcome + ' upload stays visible after disabling Discover', () => {
+        assert.equal(panel.querySelector('[role=alert]').textContent, error)
+        assert.match(panel.textContent, /Cancel/)
+        assert.doesNotMatch(panel.textContent, /Upload & submit|Discover/)
+      })
+      await press('Export')
+      assert.match(panel.textContent, /Review export/)
+      assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
+    }
+  })),
   {
     name: 'page-games-share-discover-job',
     body: async h => {
