@@ -186,8 +186,9 @@ the route or looks for another profile); a setup screen without a picker asks no
 the session under a key outside `[ID]` so a refresh does not invalidate it (`page/core/art.js`). An answer carrying
 `css` is kept for the session (`staleTime: Infinity`). A transient error retries up to twice, and an answer without
 `css` (including an older backend without `page_art`, mapped to `missing` via `describeRequestError(error).notLoaded`)
-becomes stale after 5 s so a gateway restart or reconnect can fetch the stylesheet once available; `missing` does not
-refetch on remount. Never raises.
+becomes stale after 5 s so a gateway restart, reconnect, or a reopen whose status starts checking again can fetch the
+stylesheet once available; `missing` sets `refetchOnMount: false`, so a warm remount when status is already cached `ok`
+does not repeat `-32601`. Never raises.
 
 ```
 { ok: true, cart: "data:image/png;base64,…", hermes: "data:image/png;base64,…", logos: { "openai.png": "data:image/png;base64,…", "xai.svg": "data:image/svg+xml;base64,…" }, css: "…" }

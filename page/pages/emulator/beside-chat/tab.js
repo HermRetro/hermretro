@@ -1,5 +1,5 @@
 import { Codicon, host, jsx, jsxs, useEffect, useQuery, useRef, useState, useValue } from '#sdk'
-import { usePageArt } from '#core/art.js'
+import { usePageArtState } from '#core/art.js'
 import { callBackend, callStudio } from '#core/backend.js'
 import { on } from '#core/events.js'
 import { DEMO_GAME, DEMO_ID, ID } from '#core/ids.js'
@@ -9,7 +9,8 @@ import { EmulatorBar } from '#pages/emulator/emulator-bar.js'
 import { OverPlayer } from '#pages/emulator/over-player.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { claimLive, LIVE_PLAYER, releaseLive } from '#shared/player/live.js'
-import { PageStyle } from '#core/page-style.js'
+import { hasDeferredStyles, PageStyle } from '#core/page-style.js'
+import { Working } from '#shared/ui/working.js'
 import { watchSize } from '#shared/ui/watch-size.js'
 import { ALWAYS_VISIBLE, BUILD_TICK, PRESENTED, sideKey, sideSurface, sideTabs, WAITING } from './state.js'
 
@@ -148,7 +149,10 @@ function SideEmulator({ ctx, initialGame, paneId }) {
   }, [presentation?.seq])
 
   const note = presentation?.note && noteHidden !== presentation.seq ? presentation.note : null
-  usePageArt(live ? callStudio : null)
+  const { pending: artPending, settled: artDone } = usePageArtState(live ? callStudio : null)
+  const artSettled = useRef(false)
+  if (artDone) artSettled.current = true
+  const waitingArt = !hasDeferredStyles() && !artSettled.current && artPending
   const { player, opened } = usePlayerQuery({
     scope: 'side',
     id: gameId,
@@ -172,42 +176,44 @@ function SideEmulator({ ctx, initialGame, paneId }) {
     children: [
       jsx(PageStyle, {}, 'style'),
       ...(live
-        ? [
-            jsx(EmulatorBar, {
-              capturesOpen,
-              ctx,
-              focused: bridge.focused,
-              game,
-              hardwareOn,
-              onAsk: () => askAboutGame(ctx, game, bridge.snap),
-              onFull: () => void stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
-              onToggleCaptures: () => setCapturesOpen(open => !open),
-              player
-            }, 'bar'),
-            note
-              ? jsxs('div', {
-                  className: 'cs-side-note',
-                  role: 'note',
-                  children: [
-                    jsx(Codicon, { name: 'comment', size: 14 }),
-                    jsx('span', { className: 'cs-side-note-text', children: note }),
-                    jsx('button', {
-                      'aria-label': 'Dismiss note',
-                      className: 'cs-side-note-x',
-                      onClick: () => setNoteHidden(presentation.seq),
-                      title: 'Dismiss',
-                      type: 'button',
-                      children: jsx(Codicon, { name: 'close', size: 12 })
-                    })
-                  ]
-                }, 'note')
-              : null,
-            jsx(PlayerNotice, { game, onRefresh: () => setReload(value => value + 1), player, refreshing: player.isFetching }, 'notice'),
-            jsx(PlayerStage, {
-              ctx, frameKey, frameRef, game, player, ready: bridge.frame.ready, stageRef, visible: true,
-              over: jsx(OverPlayer, { game, onLater: () => setDismissed(currentBuild), onReload: () => setReload(value => value + 1), rebuilt }, 'over')
-            }, 'player')
-          ]
+        ? waitingArt
+          ? [jsx(Working, { quiet: true }, 'art-wait')]
+          : [
+              jsx(EmulatorBar, {
+                capturesOpen,
+                ctx,
+                focused: bridge.focused,
+                game,
+                hardwareOn,
+                onAsk: () => askAboutGame(ctx, game, bridge.snap),
+                onFull: () => void stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
+                onToggleCaptures: () => setCapturesOpen(open => !open),
+                player
+              }, 'bar'),
+              note
+                ? jsxs('div', {
+                    className: 'cs-side-note',
+                    role: 'note',
+                    children: [
+                      jsx(Codicon, { name: 'comment', size: 14 }),
+                      jsx('span', { className: 'cs-side-note-text', children: note }),
+                      jsx('button', {
+                        'aria-label': 'Dismiss note',
+                        className: 'cs-side-note-x',
+                        onClick: () => setNoteHidden(presentation.seq),
+                        title: 'Dismiss',
+                        type: 'button',
+                        children: jsx(Codicon, { name: 'close', size: 12 })
+                      })
+                    ]
+                  }, 'note')
+                : null,
+              jsx(PlayerNotice, { game, onRefresh: () => setReload(value => value + 1), player, refreshing: player.isFetching }, 'notice'),
+              jsx(PlayerStage, {
+                ctx, frameKey, frameRef, game, player, ready: bridge.frame.ready, stageRef, visible: true,
+                over: jsx(OverPlayer, { game, onLater: () => setDismissed(currentBuild), onReload: () => setReload(value => value + 1), rebuilt }, 'over')
+              }, 'player')
+            ]
         : [jsx(PlayerAway, { onBring: () => claimLive(surface), where: 'Playing in hermretro' }, 'away')])
     ]
   })
