@@ -2,13 +2,15 @@
 
 import hashlib
 import json
+import re
 import unittest
 from unittest.mock import patch
 
 from backend.build import modes
-from backend.hermes import catalog, contracts, results, scope, workflow
+from backend.hermes import catalog, chromatic, contracts, guides, results, scope, workflow
 from backend.library import Access
 from backend.system import engines, modretro, paths
+from tests.acceptance.studio import schema_problem
 from tests.support import isolated_home
 
 
@@ -51,6 +53,35 @@ class Chromatic(unittest.TestCase):
             else:
                 self.assertEqual(item["parameters"], contracts._resolve(schema, schema), name)
         self.assertIn("route", registry["chromatic_emulator_step"]["parameters"]["properties"])
+
+    def test_examples_in_native_skills_use_the_advertised_parameters(self):
+        root = paths.PLUGIN_ROOT / "skills"
+        seen = set()
+        for page in root.rglob("*.md"):
+            skill, *path = page.relative_to(root).parts
+            args = {"name": f"hermretro:{skill}", "file_path": "/".join(path)}
+            if not guides.allowed(engines.MODRETRO, args, mode=modes.BUILD):
+                continue
+            view = guides.filter_view({"content": page.read_text()}, args, engines.MODRETRO, True, modes.BUILD)
+            text = view["content"]
+            for match in re.finditer(r"\b(chromatic_\w+) (\{)", text):
+                name = match[1]
+                schema = chromatic.schema(name, {})
+                if not schema:
+                    continue  # Studio-owned tools are tested against their own schemas.
+                try:
+                    values, _ = json.JSONDecoder().raw_decode(text[match.start(2) :])
+                except json.JSONDecodeError:
+                    continue  # Some examples use ellipses or a partial object.
+                for field, length in (("expectedRevision", 64), ("expectedSha256", 64), ("sessionId", 32)):
+                    if re.fullmatch(r"<[^>]+>", str(values.get(field))):
+                        values[field] = "a" * length
+                with self.subTest(page=page.name, name=name, values=values):
+                    parameters = {**schema["parameters"], "additionalProperties": False}
+                    self.assertIsNone(schema_problem(parameters, values, name))
+                    self.assertTrue(modretro.accepts(name.removeprefix("chromatic_"), values))
+                    seen.add(name)
+        self.assertTrue({"chromatic_rom_build", "chromatic_emulator_step", "chromatic_project_create"} <= seen)
 
     def test_modes_do_not_change_the_native_engine(self):
         for policy in (self.direct, self.guided):
