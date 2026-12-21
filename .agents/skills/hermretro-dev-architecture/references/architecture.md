@@ -49,7 +49,7 @@ Every folder in the repository.
 | `page/frame/` | The script injected into the emulator frame |
 | `page/backgrounds/` | What pages draw behind them, one folder each (`hermretro-dev-backgrounds`) |
 | `desktop/` | Generated page bundle (plugin.js) that Hermes Desktop loads |
-| `art/` | Pictures the backend sends the page (`page_art`) rather than the bundle carrying them: the cartridge and the provider logos (`art/providers/`) |
+| `art/` | Static assets the backend sends the page (`page_art`) rather than the bundle carrying them: the cartridge, the Hermes bust, the provider logos (`art/providers/`) and the generated deferred stylesheet (`art/page.css`) |
 | `player/` | The browser player served to the page, its device art and the generated frame script |
 | `player/web/` | ModRetro's web player (vendored) |
 | `player/skins/` | The emulator's device skins, one folder each (`skin.webp`, `skin.json`) (`hermretro-dev-skins`) |

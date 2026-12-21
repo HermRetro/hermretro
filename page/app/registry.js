@@ -22,7 +22,7 @@ import { FLAGS } from './flags.js'
 import { createRegistration, PAGE_EVENTS } from '#core/events.js'
 import { PAGE_SLOTS } from '#core/slots.js'
 import { installPageStyles } from '#core/page-style.js'
-import { composeStyles } from './style.js'
+import { splitStyles } from './style.js'
 
 const PAGE_FIELDS = new Set(['id', 'label', 'Page', 'tabs', 'Badge', 'pad', 'BelowPlayer', 'OverPlayer', 'css', 'events', 'listens', 'slots', 'contributes', 'register', 'flag'])
 const TAB_FIELDS = new Set(['id', 'label', 'Page', 'css', 'events', 'listens', 'slots', 'contributes', 'flag'])
@@ -182,7 +182,7 @@ export function wirePages(pages, { events, slots }) {
 
 const REGISTRY = wirePages(PAGES, { events: PAGE_EVENTS, slots: PAGE_SLOTS })
 
-installPageStyles(composeStyles(PAGES))
+installPageStyles(splitStyles(PAGES))
 
 export const NAV_PAGES = REGISTRY.pages
 

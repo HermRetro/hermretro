@@ -50,7 +50,7 @@ export const SHELL_CSS = `
 .cs-tag.bad { background: color-mix(in srgb, var(--ui-red) 13%, transparent); color: var(--ui-red); }
 .cs-tag.quiet { box-shadow: inset 0 0 0 1px var(--ui-stroke-tertiary); color: var(--ui-text-tertiary); }
 .cs-tag.accent { background: var(--ui-bg-secondary); color: var(--ui-accent); }
-.cs-art { aspect-ratio: 3 / 4; background: var(--ui-accent); flex: none; justify-self: center; max-width: 440px; pointer-events: none; width: 100%;
+.cs-art { aspect-ratio: 3 / 4; background: var(--cs-hermes-bg, transparent); flex: none; justify-self: center; max-width: 440px; pointer-events: none; width: 100%;
   -webkit-mask: var(--cs-hermes) center top / contain no-repeat, linear-gradient(currentColor 0 74%, transparent); -webkit-mask-composite: source-in;
   mask: var(--cs-hermes) center top / contain no-repeat, linear-gradient(currentColor 0 74%, transparent); mask-composite: intersect; }
 .cs-page-head { align-items: end; display: grid; gap: 16px 28px; grid-template-columns: minmax(0, 1fr) auto; }
