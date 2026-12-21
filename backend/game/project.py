@@ -27,6 +27,7 @@ __all__ = [
     "has_web_export",
     "identified_game",
     "json_object",
+    "last_delivery",
     "project_exists",
     "project_kind",
     "project_title",
@@ -123,6 +124,18 @@ def file_sha256(path: Path, *, regular: os.stat_result | None = None, memo: bool
             while len(_hash_cache) > _HASH_CACHE_MAX:
                 _hash_cache.popitem(last=False)
     return value
+
+
+def last_delivery(entry: dict) -> float | None:
+    """Before delivery had its own timestamp, only the latest presentation was recorded."""
+    if "lastDeliveredAt" in entry:
+        return timestamp(entry["lastDeliveredAt"], None)
+    if entry.get("firstBuildDelivered") is False:
+        return None
+    shown = entry.get("presented")
+    if not isinstance(shown, dict) or shown.get("preview") or shown.get("unfinished"):
+        return None
+    return timestamp(shown.get("t"), None)
 
 
 def timestamp(value, default=0.0):

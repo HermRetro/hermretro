@@ -13,8 +13,9 @@ from backend.build.gateway import hooks as workflow_hooks
 from backend.build import plan_stages
 from backend.build.gateway import plan_audio, stage_tools
 from backend.library.gateway import rpcs as library_rpcs
+from backend.library.gateway import tools as library_tools
 from backend.build.gateway import build_rpcs
-from tests.support import encode_png, isolated_home, make_project, make_rom
+from tests.support import encode_png, isolated_home, make_project, make_rom, record_build
 
 PROFILE = "/profiles/studio"
 CHAT = "st-plan"
@@ -406,6 +407,45 @@ class PlanSession(unittest.TestCase):
         self.assertIsNotNone(self.build({"action": "plan", "game": self.game})["plan"])
         self.turn()
         self.assertIsNone(self.build({"action": "plan", "game": self.game})["plan"])
+
+    def test_verified_preview_keeps_guided_building_until_normal_delivery(self):
+        self.review("brief", brief=BRIEF)
+        self.approve("brief", rest=True)
+        self.create_project()
+        record_build(self.root)
+        shown = self.call(library_tools.present_game_handler, {"unfinished": "Show me the game now."})
+        self.assertTrue(shown["ok"], shown)
+        self.assertTrue(shown["studio"]["preview"])
+        self.assertNotIn("unfinished", shown)
+        self.assertFalse(self.plan()["delivered"])
+        self.assertIn("completed the reviews", self.turn())
+        self.assertTrue(self.registry.get(self.game)["presented"]["preview"])
+
+        delivered = self.call(library_tools.present_game_handler, {})
+        self.assertTrue(delivered["ok"], delivered)
+        self.assertTrue(self.plan()["delivered"])
+        self.assertNotIn("preview", self.registry.get(self.game)["presented"])
+        preview, final = self.registry.presentations()
+        self.assertTrue(preview["preview"])
+        self.assertNotIn("preview", final)
+        self.turn()
+        self.assertIsNone(self.plan())
+
+    def test_preview_cannot_change_which_approval_cycle_received_a_delivery(self):
+        self.to_style()
+        self.registry.present(str(self.root))
+        self.review("style", options=self.options("Neon", "Sodium", "Dusk"))
+        revisit = {"action": "revisit", "stored": CHAT, "stage": "brief", "review": self.plan()["review"]}
+        self.assertTrue(self.build(revisit)["ok"])
+        self.assertTrue(self.approve("brief", rest=True)["ok"])
+        self.registry.present(str(self.root), preview=True)
+        self.assertFalse(self.plan()["delivered"])
+
+        self.registry.present(str(self.root))
+        self.registry.present(str(self.root), preview=True)
+        self.assertTrue(self.plan()["delivered"])
+        self.turn()
+        self.assertIsNone(self.plan())
 
     def test_a_look_at_an_unfinished_build_keeps_the_session(self):
         self.review("brief", brief=BRIEF)

@@ -172,4 +172,5 @@ open nothing. Setting `live_player` ("Keep the playable copy current", default o
 `rom_build` prepare Desktop playback. `player.mode: "direct"` reports verified direct playback from the canonical
 ROM. Other supported player results use the official web export.
 For a requested preview, `studio.preview` is true even when checks pass and the result omits
-`unfinished`. Build uses it to avoid saving an early frame as permanent shelf art.
+`unfinished`. The library keeps `preview` on both `presented` and `presentations` and preserves the previous
+`lastDeliveredAt`. Build uses the flag to avoid saving an early frame as permanent shelf art.

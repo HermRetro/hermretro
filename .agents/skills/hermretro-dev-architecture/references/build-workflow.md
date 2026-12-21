@@ -86,8 +86,9 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   guidance, not a refusal (a build changes no source, so it is never held: a refused build would read as a failed
   one on the Build page).
 - Once reviews are complete (`finishedAt`), the conversation is guided to build the rest
-  (`workflow.PLAN_BUILD`) until the game is presented as finished (`plan_stages.delivered`: a presentation after
-  `finishedAt` with no `unfinished`). The user's first message after that presentation closes the session
+  (`workflow.PLAN_BUILD`) until `plan_stages.delivered` sees a normal presentation at or after `finishedAt`.
+  Only a presentation without `preview` or `unfinished` advances `lastDeliveredAt`. A later preview preserves
+  that delivery. The user's first message after delivery closes the session
   (`closed`): `stages` is null from then on. A pending Guided conversation from before sessions (`plan` with
   no `stages`) keeps the Build it guidance.
 
