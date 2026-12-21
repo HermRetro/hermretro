@@ -73,7 +73,7 @@ class ImpactEvidence(unittest.TestCase):
         return subprocess.run(
             [sys.executable, "-I", "-B", str(script), *names],
             cwd=root,
-            env={**os.environ, "CI_IMPACT_DIR": str(root)},
+            env={**os.environ, "CI_IMPACT_DIR": str(root), "NO_COLOR": "1"},
             text=True,
             capture_output=True,
             timeout=30,
