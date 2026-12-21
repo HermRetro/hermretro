@@ -43,7 +43,7 @@ The public manifest and settings RPC expose no switches.
 3. Use Dev in the private branch menu to enable a flag for that workspace. In the isolated
    sandbox only, `HERMRETRO_FLAGS=<name> python tools/dev studio up` seeds a test selection.
    The gateway ignores this variable. Status lists enabled names in `flags`.
-4. To ship, remove both entries and the feature's guards. The lockstep test checks the two lists.
+4. To ship, remove both entries and the feature's guards. `tests/page/app/registry.test.mjs` checks the two lists.
 
 A hidden page is out of the nav: the remembered page opens the first one instead (and stays remembered for its
 flag), and `shell.go` to it does nothing. A hidden tab is out of its page's tab bar (a remembered one waits too), and

@@ -31,7 +31,7 @@ async function openShare(h, previous = null, { discover = true, build = false, h
     if (params.action in responses) return responses[params.action]
     if (params.action === 'confirm') {
       return { ok: true, job: { id: params.requestId, state: 'succeeded', game: game.id, kind: 'publish',
-        result: { ...published, url: 'https://github.com/ada/drift', account: 'ada', submission: responses.submission } } }
+        result: { ...published, url: 'https://github.com/ada/drift', account: 'ada', visibility: 'public', submission: responses.submission } } }
     }
     if (params.kind === 'export') return { ok: true, name: 'drift', manifest: [] }
     return {
@@ -272,7 +272,7 @@ await runScenarios([
     name: 'page-games-share-discover-off',
     body: async h => {
       const { check, typeInto } = h
-      const { panel, find, calls, press } = await openShare(h, published, { discover: false, build: true })
+      const { panel, find, calls, press, setDiscover } = await openShare(h, published, { discover: false, build: true })
       check('Build can share a published game with no Discover controls or status read', () => {
         assert.ok(![...panel.querySelectorAll('button')].some(button => button.textContent === 'Publish'))
         assert.doesNotMatch(panel.textContent, /Discover/)
@@ -287,7 +287,14 @@ await runScenarios([
         assert.equal(panel.querySelectorAll('.cs-share-stages li').length, 2)
         assert.doesNotMatch(panel.textContent, /Repository created/)
         assert.match(panel.textContent, /Uploaded.*Open on GitHub/)
-        assert.doesNotMatch(panel.textContent, /Discover/)
+        assert.doesNotMatch(panel.textContent, /Discover|Continue to Publish/)
+      })
+      await setDiscover(true)
+      assert.match(panel.textContent, /Continue to Publish/)
+      await setDiscover(false)
+      check('the public upload link stays when the Publish shortcut is hidden', () => {
+        assert.match(panel.textContent, /Open on GitHub/)
+        assert.doesNotMatch(panel.textContent, /Continue to Publish/)
       })
     }
   },

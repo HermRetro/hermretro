@@ -17,6 +17,7 @@ function SubmissionResult({ ctx, game, result, record, onEdit, fix }) {
 }
 
 export function ShareResult({ ctx, result, close, game, onEdit, transfer, fix }) {
+  const discoverOn = useFlag('discover')
   const record = result.settled || result
   return <div className="cs-share-result">
     {!transfer && <h3>{record.result === 'dropped' ? 'Upload interrupted' : record.url ? 'Uploaded' : 'Exported'}</h3>}
@@ -27,7 +28,7 @@ export function ShareResult({ ctx, result, close, game, onEdit, transfer, fix })
       {record.url ? <ExternalLink ctx={ctx} href={record.url}>Open on GitHub</ExternalLink> :
         <Button variant="outline" onClick={() => void revealOrCopy(ctx, record.path, 'Export path copied.')}>Show in folder</Button>}
       {record.url ? <Button variant="outline" onClick={() => void ctx.os.writeClipboard(record.url)}>Copy link</Button> : null}
-      {record.url && record.visibility === 'public' && !result.submission && <Button variant="outline" onClick={onEdit}>Continue to Publish</Button>}
+      {discoverOn && record.url && record.visibility === 'public' && !result.submission && <Button variant="outline" onClick={onEdit}>Continue to Publish</Button>}
       <Button onClick={close}>Done</Button>
     </div>
   </div>

@@ -446,11 +446,13 @@ await runScenarios([
       const otherKey = JSON.stringify(['hermretro', 'status', 'another-chat', 'default', 'elsewhere'])
       const other = { ok: true, hardware_enabled: false }
       scenario.queryData.set(otherKey, other)
+      const settingCalls = () => scenario.calls.filter(call => call.includes(SETTING)).length
       scenario.byMethod[SETTING] = { ok: true, settings: { hardware_enabled: true } }
       scenario.queryData.set(statusKey, { ...scenario.status.data, polled: true })
       await press('ArrowDown')
       await press('ArrowRight')
       check('the hardware switch writes hardware_enabled into the newest status and reads the status again', () => {
+        assert.equal(settingCalls(), 1)
         assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'hardware_enabled', value: true })
         assert.equal(scenario.queryData.get(statusKey).hardware_enabled, true)
         assert.equal(scenario.queryData.get(statusKey).polled, true, 'the save merges into the newest status')
@@ -463,6 +465,7 @@ await runScenarios([
       scenario.byMethod[SETTING] = { ok: false, code: 'NOT_STUDIO', error: 'Not here.' }
       await press('ArrowRight')
       check('a refused save leaves the hardware switch on and reports the refusal', () => {
+        assert.equal(settingCalls(), 2)
         assert.deepEqual(scenario.paramsByMethod[SETTING], { key: 'hardware_enabled', value: false })
         assert.deepEqual(scenario.notices.at(-1), { kind: 'error', message: 'Not here.' })
         assert.equal(rows()[0], 'Allow hardware tools: On')
@@ -470,11 +473,11 @@ await runScenarios([
       scenario.byMethod[SETTING] = () => { throw new Error('socket closed') }
       await press('ArrowLeft')
       check('a lost connection leaves the hardware switch on and reports the error', () => {
+        assert.equal(settingCalls(), 3)
         assert.deepEqual(scenario.notices.at(-1), { kind: 'error', message: 'socket closed' })
         assert.equal(rows()[0], 'Allow hardware tools: On')
       })
 
-      const settingCalls = () => scenario.calls.filter(call => call.includes(SETTING)).length
       const beforeInstall = settingCalls()
       const requests = []
       scenario.byMethod[SOFTWARE] = params => {
