@@ -16,7 +16,7 @@ from backend.system import fingerprint, node_discovery, paths
 OWNER = {"profile": "socket-test", "conversation_id": "conv-1"}
 
 
-class BrokerSocket(unittest.TestCase):
+class SocketFixture:
     @classmethod
     def setUpClass(cls):
         if not node_discovery.find_node().get("ok"):
@@ -69,6 +69,22 @@ class BrokerSocket(unittest.TestCase):
     def ask(self, payload: dict) -> dict:
         return self.broker.request(payload)
 
+    def check_shutdown(self, operation, expected):
+        # A silent peer must not delay either shutdown path.
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as silent:
+            silent.connect(str(self.state / "broker.sock"))
+            self.assertEqual(self.ask({"op": operation}), expected)
+            self.assertTrue(self.reap(), "the broker did not exit")
+        self.assertFalse((self.state / "broker.sock").exists())
+        self.assertFalse((self.state / "broker.token").exists())
+
+
+class IdleBrokerSocket(SocketFixture, unittest.TestCase):
+    def test_shutdown_if_idle_with_a_silent_peer(self):
+        self.check_shutdown("shutdown_if_idle", {"ok": True, "idle": True})
+
+
+class BrokerSocket(SocketFixture, unittest.TestCase):
     def test_1_the_handshake_refuses_a_wrong_token_and_anything_before_hello(self):
         wrong = client.BrokerClient(self.state, token="0" * 64)
         try:
@@ -76,6 +92,7 @@ class BrokerSocket(unittest.TestCase):
         finally:
             wrong.close()
         self.assertTrue(self.broker.hello["ok"])
+        self.assertIs(self.broker.hello["shutdown_if_idle"], True)
         self.assertEqual(self.broker.hello["protocol"], paths.PROTOCOL)
         self.assertEqual(self.broker.hello["code_fingerprint"], fingerprint.code_fingerprint())
         self.assertEqual(self.broker.hello["loaded_code_fingerprint"], fingerprint.code_fingerprint())
@@ -118,9 +135,4 @@ class BrokerSocket(unittest.TestCase):
     def test_5_an_idle_broker_stops_cleanly_when_asked(self):
         # Even with another connection open and silent: the update check (tools/ci/update_check.py) holds one so
         # the old broker cannot idle out, and relies on the new client's shutdown not waiting for it.
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as silent:
-            silent.connect(str(self.state / "broker.sock"))
-            self.assertEqual(self.ask({"op": "shutdown"}), {"ok": True})
-            self.assertTrue(self.reap(), "the broker did not exit")
-        self.assertFalse((self.state / "broker.sock").exists())
-        self.assertFalse((self.state / "broker.token").exists())
+        self.check_shutdown("shutdown", {"ok": True})

@@ -355,6 +355,8 @@ export class WebPreviewService {
         status,
         platform: this.#platform,
         requests: 0,
+        documents: new Set(),
+        untrackedDocument: false,
         stateWrites: new Set(),
         acceptingStateRequests: true,
         flash: this.#flash,
@@ -416,7 +418,7 @@ export class WebPreviewService {
       return this.#active ? this.#stopActive() : (previous ?? this.#stopActive());
     });
   }
-  async stopIfIdle(workerBusy = () => false) {
+  async stopIfIdle(workerBusy = () => false, { requireDeparture = false } = {}) {
     return this.#serialize(async () => {
       if (workerBusy()) return false;
       const active = this.#active;
@@ -432,6 +434,12 @@ export class WebPreviewService {
         active.captureUpload ||
         players.status().length ||
         players.input.blocking
+      )
+        return false;
+      // A suspended tab can miss every poll. Its recording view outlives the short input lease.
+      if (
+        requireDeparture &&
+        (active.untrackedDocument || active.documents.size || !players.recording || players.recording.views.size)
       )
         return false;
       if (players.recording && !players.recording.forgetIdleViews()) return false;

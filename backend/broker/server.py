@@ -62,6 +62,7 @@ class Handler(socketserver.StreamRequestHandler):
                             # Node or temporary folder no longer works.
                             "node": broker.node,
                             "node_ok": node_discovery.node_usable(broker.node),
+                            "shutdown_if_idle": True,
                             "install_start_deadline": True,
                             "install_start_monotonic": True,
                             "temp_ok": host_os.engine_temp_ready(sanitized_environment()),

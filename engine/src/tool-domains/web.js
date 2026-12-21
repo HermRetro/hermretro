@@ -435,8 +435,26 @@ export function registerWebTools(server, context) {
       safely(async () => {
         // The broker's idle eviction requires a stricter, positively acknowledged close.
         if (extra._meta?.["hermretro/idle-only"] === true) {
+          const switching = extra._meta["hermretro/switch"] === true;
+          const native = switching && extra._meta["hermretro/idle-emulator"] === true;
+          if (native) {
+            if (!emulator.active) return { idleClosed: false };
+            // PyBoy remains loaded between calls. Never end a recording or release held input on a timer.
+            const state = await emulator.service.status({ keepSession: true });
+            if (
+              state.paused !== true ||
+              !Array.isArray(state.activeButtons) ||
+              state.activeButtons.length ||
+              (state.recording !== undefined &&
+                !["stopped", "cancelled", "failed", "interrupted"].includes(state.recording?.status))
+            )
+              return { idleClosed: false };
+          }
           return {
-            idleClosed: await webPreview.stopIfIdle(() => emulator.active || deviceCapture.busy || chromatic.busy),
+            idleClosed: await webPreview.stopIfIdle(
+              () => emulator.active !== native || deviceCapture.busy || chromatic.busy,
+              { requireDeparture: switching },
+            ),
           };
         }
         try {

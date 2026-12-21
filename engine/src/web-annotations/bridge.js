@@ -6,7 +6,7 @@
  */
 import { connectAnnotations } from "./native.js";
 import { mountPlayerControls, playbackHeld } from "./player.js";
-import { connectPlayerControl } from "./remote.js";
+import { connectPlayerControl, onDocumentClose } from "./remote.js";
 import { annotationTargets, targetAt, viewportRect } from "./targets.js";
 const OAM_RUNTIME = "69aa17be45fec5fde585af4f39ed850b5d64107ec094a6482f316fef2fe7c945";
 const OAM_STATE_BYTES = 199_608;
@@ -558,10 +558,11 @@ if (typeof document !== "undefined" && typeof window !== "undefined") {
   document.addEventListener("visibilitychange", syncAttach);
   document.addEventListener("hermretro-playback-change", syncAttach);
   startAttachPoll();
-  window.addEventListener("pagehide", () => {
+  const documentId = document.getElementById("codex-web-annotations-context")?.dataset?.document;
+  onDocumentClose(window, documentId, () => {
     active = false;
     stopAttachPoll();
-    disconnectPlayer?.();
+    disconnectPlayer?.(true);
     disconnectPlayer = null;
     dispose?.();
     dispose = null;

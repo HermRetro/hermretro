@@ -44,7 +44,8 @@ function annotations(rom, project) {
 function imports(source) {
   const found = [];
   for (const node of acorn.parse(source, { ecmaVersion: "latest", sourceType: "module" }).body) {
-    if ((node.type === "ImportDeclaration" || node.type.startsWith("Export")) && node.source) found.push(node.source.value);
+    if ((node.type === "ImportDeclaration" || node.type.startsWith("Export")) && node.source)
+      found.push(node.source.value);
   }
   return found;
 }
@@ -64,7 +65,10 @@ test("the assembled page's scripts, and every module they import, are served", a
     url: new URL(src, preview.url).href,
     module: /\btype="module"/.test(attributes),
   }));
-  assert.ok(scripts.some((script) => script.module), "the page loads the annotation module");
+  assert.ok(
+    scripts.some((script) => script.module),
+    "the page loads the annotation module",
+  );
 
   const seen = new Set();
   const queue = [...scripts];
@@ -117,7 +121,7 @@ test("idle close protects live work and discards only settled stale recording vi
   let elapsed = 0;
   t.mock.method(Date, "now", () => now() + elapsed);
   t.mock.method(performance, "now", () => monotonicNow() + elapsed);
-  const poll = async (recordingStatus) => {
+  const poll = async (recordingStatus, paused = false) => {
     const response = await fetch(new URL("codex-player-control", preview.url), {
       method: "POST",
       headers: {
@@ -129,7 +133,7 @@ test("idle close protects live work and discards only settled stale recording vi
         ...identity,
         viewId,
         frame: 0,
-        paused: false,
+        paused,
         recordingStatus: { generation: 1, available: true, visible: true, ...recordingStatus },
       }),
     });
@@ -146,6 +150,64 @@ test("idle close protects live work and discards only settled stale recording vi
   assert.equal(await service.stopIfIdle(), false, "a recently polling view must keep the preview open");
   elapsed += 121_000;
   assert.equal(await service.stopIfIdle(), true, "a stale settled view cannot acknowledge closure");
+  preview = await service.start(folder, annotations);
+  await poll({ owner: null, phase: "idle", pending: false });
+  elapsed += 121_000;
+  const switching = () => service.stopIfIdle(() => false, { requireDeparture: true });
+  assert.equal(await switching(), false, "a background view may be suspended");
+  await poll({ owner: null, phase: "idle", pending: false }, true);
+  elapsed += 121_000;
+  assert.equal(await switching(), false, "a paused view is protected after polling expires");
+  await poll({ owner: null, phase: "idle", pending: false, retireId: randomUUID() }, true);
+  assert.equal(await switching(), false, "the last request is still recent");
+  elapsed += 121_000;
+  assert.equal(await switching(), true, "the browser acknowledged its departure");
+  preview = await service.start(folder, annotations);
+  await fetch(preview.url, { method: "HEAD" });
+  elapsed += 121_000;
+  assert.equal(await switching(), true, "a HEAD request did not load a document");
+  preview = await service.start(folder, annotations);
+  const openDocument = async () => {
+    const html = await (await fetch(preview.url)).text();
+    return /data-document="([a-f0-9-]+)"/.exec(html)[1];
+  };
+  const hidden = await openDocument();
+  const visible = await openDocument();
+  assert.notEqual(visible, hidden);
+  elapsed += 121_000;
+  assert.equal(await switching(), false, "a hidden page has not attached a player yet");
+  const { onDocumentClose } = await import("../../../engine/src/web-annotations/remote.js");
+  const nativeFetch = globalThis.fetch;
+  const departures = [];
+  t.mock.method(globalThis, "fetch", (url, options) => {
+    assert.equal(options.referrerPolicy, "origin");
+    assert.equal(options.keepalive, true);
+    const request = nativeFetch(new URL(url, preview.url), {
+      ...options,
+      headers: { ...options.headers, origin: new URL(preview.url).origin },
+    });
+    departures.push(request.then((response) => response.json()));
+    return request;
+  });
+  const tab = new EventTarget();
+  let closed = 0;
+  onDocumentClose(tab, visible, () => closed++);
+  const hide = (persisted) => Object.assign(new Event("pagehide"), { persisted });
+  tab.dispatchEvent(hide(true));
+  tab.dispatchEvent(new Event("pageshow"));
+  assert.equal(closed, 0, "Back resumes the original player and recording generation");
+  assert.equal(departures.length, 0);
+  tab.dispatchEvent(hide(false));
+  assert.equal(closed, 1);
+  assert.deepEqual(await departures[0], { departed: true });
+  elapsed += 121_000;
+  assert.equal(await switching(), false, "the second tab is still open");
+  const other = new EventTarget();
+  onDocumentClose(other, hidden, () => {});
+  other.dispatchEvent(hide(false));
+  assert.deepEqual(await departures[1], { departed: true });
+  elapsed += 121_000;
+  assert.equal(await switching(), true, "all documents departed");
   assert.equal(service.status(), null);
 });
 
@@ -236,4 +298,97 @@ test("player scripts are not read until first accessed or an annotated preview s
   await cp(SCRIPTS, scripts, { recursive: true });
   const preview = await service.start(folder, annotations(rom, project));
   assert.equal((await fetch(preview.url)).status, 200);
+});
+
+test("idle shutdown checks PyBoy without terminating an uncertain or recording session", async () => {
+  const { registerWebTools } = await import("../../../engine/src/tool-domains/web.js");
+  let close, state;
+  let checks = 0;
+  const emulator = {
+    active: true,
+    service: {
+      status: async (options) => {
+        assert.deepEqual(options, { keepSession: true });
+        checks++;
+        return state;
+      },
+    },
+  };
+  registerWebTools(
+    {
+      registerTool(name, _, callback) {
+        if (name === "web_preview_close") close = callback;
+      },
+    },
+    {
+      emulator,
+      safely: (action) => action(),
+      deviceCapture: { busy: false },
+      chromatic: { busy: false },
+      webPreview: { stopIfIdle: async (busy) => !busy() },
+    },
+  );
+  const idle = { "hermretro/idle-only": true };
+  const attempt = () => close({}, { _meta: { ...idle, "hermretro/switch": true, "hermretro/idle-emulator": true } });
+  assert.deepEqual(await close({}, { _meta: idle }), { idleClosed: false });
+  assert.equal(checks, 0);
+  for (const fields of [
+    { activeButtons: ["A"] },
+    { recording: { status: "recording" } },
+    { recording: {} },
+    { paused: false },
+  ]) {
+    state = { paused: true, activeButtons: [], ...fields };
+    assert.deepEqual(await attempt(), { idleClosed: false });
+  }
+  state = { paused: true, activeButtons: [] };
+  assert.deepEqual(await attempt(), { idleClosed: true });
+  assert.equal(checks, 5);
+});
+
+test("a closing browser retires just its own idle view, leaving suspended and recording views intact", async (t) => {
+  const { connectPlayerControl } = await import("../../../engine/src/web-annotations/remote.js");
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "./codex-player-control");
+    assert.equal(options.referrerPolicy, "origin");
+    requests.push({ body: JSON.parse(options.body), keepalive: options.keepalive });
+    return Response.json({ initialState: null });
+  });
+  const context = {
+    playerPath: "codex-player-control",
+    romSha256: "a".repeat(64),
+    runtimeSha256: "b".repeat(64),
+    sourceRevision: "source",
+  };
+  for (const [departing, recording] of [
+    [false, false],
+    [true, true],
+    [true, false],
+  ]) {
+    requests.length = 0;
+    const status = { owner: null, phase: "idle", pending: false, generation: 1, visible: true, available: true };
+    const disconnect = connectPlayerControl({
+      context,
+      player: { isPaused: true, ticks: 0 },
+      current: () => true,
+      controls: { recordingState: () => status, show: assert.fail },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    if (recording) Object.assign(status, { owner: "human", phase: "recording", pending: true });
+    const tab = new EventTarget();
+    const { onDocumentClose } = await import("../../../engine/src/web-annotations/remote.js");
+    onDocumentClose(tab, undefined, () => disconnect(true));
+    tab.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+    tab.dispatchEvent(new Event("pageshow"));
+    assert.equal(requests.length, 1);
+    if (departing) tab.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: false }));
+    else disconnect(false);
+    assert.equal(requests.length, departing && !recording ? 2 : 1);
+    if (requests.length === 2) {
+      assert.equal(requests[1].keepalive, true);
+      assert.equal(requests[1].body.viewId, requests[0].body.viewId);
+      assert.match(requests[1].body.recordingStatus.retireId, /^[0-9a-f-]{36}$/);
+    }
+  }
 });
