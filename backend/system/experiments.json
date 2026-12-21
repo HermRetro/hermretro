@@ -1,5 +1,15 @@
 {
-  "discover": "Show Discover",
-  "discover_hosting": "Discover hosting",
-  "benchmark": "Show Benchmark"
+  "engine": {
+    "label": "Engine",
+    "type": "choice",
+    "default": "gbstudio",
+    "options": {
+      "gbstudio": "ModRetro",
+      "hermretro": "HermRetro",
+      "gbdk": "From Scratch"
+    }
+  },
+  "discover": { "label": "Show Discover", "type": "toggle", "default": false },
+  "discover_hosting": { "label": "Discover hosting", "type": "toggle", "default": false },
+  "benchmark": { "label": "Show Benchmark", "type": "toggle", "default": false }
 }

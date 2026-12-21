@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest import mock
 
-from backend.system import flags, paths
+from backend.system import engines, flags, paths
 from tests.support import isolated_home
 
 MANIFEST = """name: hermretro
@@ -54,6 +54,34 @@ class Flags(unittest.TestCase):
         ):
             source.write_text(invalid)
             self.assertEqual(flags.read(), flags.Selection())
+
+    def test_typed_settings_keep_existing_defaults_and_engine_choices(self):
+        catalog = json.loads(flags.CATALOG.read_text())
+        self.assertEqual(catalog["engine"]["options"], engines.NAMES)
+        self.assertEqual(catalog["engine"]["default"], engines.MODRETRO)
+        source = self.state / "dev.json"
+        source.write_text('{"engine":"hermretro","discover":true,"benchmark":true,"retired":true}')
+        self.assertEqual(flags.read(), flags.Selection())
+        self.link.symlink_to(paths.PLUGIN_ROOT)
+        self.assertEqual(flags.read(), flags.Selection(("benchmark", "discover"), "hermretro"))
+        source.write_text('{"engine":"unknown","discover":1,"discover_hosting":"yes","benchmark":true}')
+        self.assertEqual(flags.read(), flags.Selection(("benchmark",)))
+        source.write_text('{"engine":"gbdk","discover":true,"discover_hosting":true}')
+        self.assertEqual(flags.read(), flags.Selection(("discover", "discover_hosting"), "gbdk"))
+
+    def test_choices_use_current_options_and_never_enable_pages(self):
+        self.link.symlink_to(paths.PLUGIN_ROOT)
+        catalog = self.root / "experiments.json"
+        self.enterContext(mock.patch.object(flags, "CATALOG", catalog))
+        field = {"type": "choice", "label": "Mode", "options": {"a": "A", "b": "B"}, "default": "a"}
+        catalog.write_text(json.dumps({"mode": field}))
+        self.assertEqual(flags.values()["mode"], "a")
+        (self.state / "dev.json").write_text('{"mode":"b"}')
+        self.assertEqual(flags.values()["mode"], "b")
+        self.assertEqual(flags.read().enabled, ())
+        del field["options"]["b"]
+        catalog.write_text(json.dumps({"mode": field}))
+        self.assertEqual(flags.values()["mode"], "a")
 
     def test_a_retained_gateway_reads_the_current_catalog(self):
         self.link.symlink_to(paths.PLUGIN_ROOT)
