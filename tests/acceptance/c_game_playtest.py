@@ -1,6 +1,7 @@
 """Editable components and C gameplay assertions against a real build and recording."""
 
-from backend.build import plan_checks, playtest_expectations
+from backend.build import plan_checks
+from backend.system import engines
 from tests.acceptance.studio import Stopped, step, studio_chat
 from tests.support import complete_card
 
@@ -115,7 +116,8 @@ def by_variable(check, studio, root):
     )
     verdict = replayed.get("verdict") or {}
     check(
-        refused.get("problems") == [playtest_expectations.C_EXPECT]
+        # Scene checks stop at the engine guard before the binding handler runs.
+        refused == {"error": engines.REFUSAL}
         and verdict.get("outcome") == "failed"
         and verdict.get("observed", {}).get("variables") == VALUES,
         refused=refused,
