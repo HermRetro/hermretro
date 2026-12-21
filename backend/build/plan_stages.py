@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import time
 
+from ..game import project
 from ..system.errors import CodedError
 
 __all__ = [
@@ -176,11 +177,10 @@ def refusal(plan: dict | None, tool: str) -> str | None:
 
 
 def delivered(bound, plan: dict | None) -> bool:
-    presented = bound.get("presented") if isinstance(bound, dict) else None
-    if not plan or plan["finishedAt"] is None or not isinstance(presented, dict) or presented.get("unfinished"):
+    if not plan or plan["finishedAt"] is None or not isinstance(bound, dict):
         return False
-    shown = presented.get("t")
-    return isinstance(shown, (int, float)) and shown >= plan["finishedAt"]
+    delivery = project.last_delivery(bound)
+    return delivery is not None and delivery >= plan["finishedAt"]
 
 
 def _change(registry, find, change, *, bound: bool = False) -> dict:

@@ -265,20 +265,28 @@ class Registry:
             entry = self._entry_at(data["games"].get(identifier), real, now)
             self._update_project(entry, real, now)
             bindings.record_chat(entry, chat)
+            # Preserve an older game's delivery before a preview replaces its only record.
+            is_delivery = not preview and not unfinished
+            delivery = now if is_delivery else project.last_delivery(entry)
+            if delivery is not None:
+                entry["lastDeliveredAt"] = delivery
             if bindings.initial_plan(entry) is False:
-                # A requested preview can pass the gate. Later previews must not undo delivery either.
-                entry["firstBuildDelivered"] = (not preview and not unfinished) or bindings.first_build_delivered(entry)
-            entry["presented"] = {"t": now, "note": note, **({"unfinished": unfinished} if unfinished else {})}
+                entry["firstBuildDelivered"] = is_delivery or bindings.first_build_delivered(entry)
+            presented = {
+                "t": now,
+                "note": note,
+                **({"preview": True} if preview else {}),
+                **({"unfinished": unfinished} if unfinished else {}),
+            }
+            entry["presented"] = presented
             data["games"][identifier] = entry
             record = {
                 "gameId": identifier,
-                "t": now,
-                "note": note,
+                **presented,
                 "title": entry.get("title") or real.name,
                 "sessionId": (chat or {}).get("sessionId"),
                 "conversationId": (chat or {}).get("conversationId"),
                 "profile": (chat or {}).get("profile"),
-                **({"unfinished": unfinished} if unfinished else {}),
             }
             data["presentations"] = (data["presentations"] + [record])[-MAX_PRESENTATIONS:]
             self.save(data)

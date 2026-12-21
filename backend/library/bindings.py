@@ -55,8 +55,7 @@ def first_build_delivered(entry: dict) -> bool:
     delivered = entry.get("firstBuildDelivered")
     if isinstance(delivered, bool):
         return delivered
-    shown = entry.get("presented")
-    return isinstance(shown, dict) and isinstance(shown.get("t"), (int, float)) and not shown.get("unfinished")
+    return project.last_delivery(entry) is not None
 
 
 def chats_allowed(entry) -> bool:
