@@ -66,38 +66,59 @@ class ImpactEvidence(unittest.TestCase):
         self.assertIn("dynamic Python import", plans[0].reason)
         self.assertEqual(plans[0], plans[1])
 
+    def run_observer(self, root, *names):
+        script = Path("tools/check/impact/observe_unit.py")
+        (root / script).parent.mkdir(parents=True)
+        (root / script).write_bytes((ROOT / script).read_bytes())
+        return subprocess.run(
+            [sys.executable, "-I", "-B", str(script), *names],
+            cwd=root,
+            env={**os.environ, "CI_IMPACT_DIR": str(root)},
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+
     @unittest.skipUnless(hasattr(sys, "monitoring"), "observer needs Python 3.12+")
     def test_observer_attributes_class_and_module_fixtures_to_their_suite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            script = Path("tools/check/impact/observe_unit.py")
-            (root / script).parent.mkdir(parents=True)
-            (root / script).write_bytes((ROOT / script).read_bytes())
             (root / "backend").mkdir()
             (root / "backend/__init__.py").write_text("")
             for name in ("setup", "teardown"):
                 (root / f"backend/{name}.py").write_text("def helper(): pass\n")
             test = "import unittest\nclass Example(unittest.TestCase):\n    def test_ok(self): pass\n"
             (root / "first.py").write_text(test)
+            (root / "third.py").write_text(test)
             (root / "second.py").write_text(
                 test
                 + "    @classmethod\n    def setUpClass(cls):\n        from backend.setup import helper\n        helper()\n"
-                "def tearDownModule():\n    from backend.teardown import helper\n    helper()\n"
+                "    @classmethod\n    def tearDownClass(cls):\n        print('class teardown')\n"
+                "def tearDownModule():\n    from backend.teardown import helper\n    helper()\n    print('module teardown')\n"
             )
-            done = subprocess.run(
-                [sys.executable, "-I", "-B", str(script), "first", "second"],
-                cwd=root,
-                env={**os.environ, "CI_IMPACT_DIR": tmp},
-                text=True,
-                capture_output=True,
-                timeout=30,
-            )
+            done = self.run_observer(root, "first", "second", "third")
             self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertIn("Ran 2 tests", done.stderr)
+            self.assertIn("Ran 3 tests", done.stderr)
+            self.assertEqual(done.stdout.splitlines(), ["class teardown", "module teardown"])
             rows = json.loads(next(root.glob("unit-*.json")).read_text())
             for helper in ("backend/setup.py", "backend/teardown.py"):
                 self.assertNotIn(helper, rows["first.py"])
                 self.assertIn(helper, rows["second.py"])
+                self.assertNotIn(helper, rows["third.py"])
+
+    @unittest.skipUnless(hasattr(sys, "monitoring"), "observer needs Python 3.12+")
+    def test_observer_preserves_failures_and_skips_across_suites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, body in (("broken", "self.fail('first failed')"), ("later", "self.skipTest('later skipped')")):
+                (root / f"{name}.py").write_text(
+                    f"import unittest\nclass Example(unittest.TestCase):\n    def test_case(self): {body}\n"
+                )
+            done = self.run_observer(root, "broken", "later")
+            self.assertEqual(done.returncode, 1, done.stderr)
+            self.assertIn("Ran 2 tests", done.stderr)
+            self.assertIn("first failed", done.stderr)
+            self.assertIn("FAILED (failures=1, skipped=1)", done.stderr)
 
     def test_ui_css_does_not_request_upgrades(self):
         plan = self.select("page/pages/build/chat/history.js", "desktop/plugin.js", "art/page.css")

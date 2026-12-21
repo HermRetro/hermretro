@@ -28,13 +28,25 @@ def observe(names):
                 files.add(code.co_filename)
                 return monitor.DISABLE
 
+            # A top-level suite leaves its last fixture on the result. Reusing
+            # it would make the next suite tear that fixture down a second time.
+            module = unittest.TestResult()
             monitor.register_callback(tool, monitor.events.PY_START, entered)
             monitor.restart_events()
             monitor.set_events(tool, monitor.events.PY_START)
             try:
-                suite(result)
+                suite(module)
             finally:
                 monitor.set_events(tool, 0)
+
+            result.testsRun += module.testsRun
+            result.errors.extend(module.errors)
+            result.failures.extend(module.failures)
+            result.skipped.extend(module.skipped)
+            result.expectedFailures.extend(module.expectedFailures)
+            result.unexpectedSuccesses.extend(module.unexpectedSuccesses)
+            if module.shouldStop:
+                result.stop()
 
     monitor.use_tool_id(tool, "test impact")
     try:
