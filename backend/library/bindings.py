@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from ..system import engines
+from ..system import engines, flags
 from ..system.errors import CodedError
 from ..game import ownership, project
 from ..build import plan_stages
@@ -126,9 +126,9 @@ def binding_for(registry, profile: str | None, ids, snapshot: dict | None = None
     return kind, project.identified_game(identifier, entry) if kind == "game" else entry
 
 
-def kind(ctx) -> str:
+def kind() -> str:
     """The workflow for a new conversation, captured once."""
-    return engines.selected(ctx.get_config)
+    return flags.read().engine
 
 
 def new_game_kind(pending: dict) -> str:

@@ -22,7 +22,7 @@ from . import (
 )
 from .install_conflict import Conflict
 from .installs import InstallError
-from ...library.gateway import answered, answered_with_ctx, bad, broadcast, game_param, game_root, request_id, started
+from ...library.gateway import answered, bad, broadcast, game_param, game_root, request_id, started
 
 MAX_LINK_CHARS = 2048
 
@@ -58,9 +58,9 @@ def rpc_game_inspect(params: dict) -> dict:
 
 
 @rpc("game_install")
-@answered_with_ctx
-def rpc_game_install(params: dict, ctx) -> dict:
-    with discover.install_access("discover" in flags.enabled(ctx.get_config)):
+@answered
+def rpc_game_install(params: dict) -> dict:
+    with discover.install_access("discover" in flags.read().enabled):
         return _install(params)
 
 
@@ -157,9 +157,9 @@ def _install(params: dict) -> dict:
 
 
 @rpc("game_update")
-@answered_with_ctx
-def rpc_game_update(params: dict, ctx) -> dict:
-    with discover.install_access("discover" in flags.enabled(ctx.get_config)):
+@answered
+def rpc_game_update(params: dict) -> dict:
+    with discover.install_access("discover" in flags.read().enabled):
         return _update(params)
 
 
@@ -251,10 +251,10 @@ def rpc_game_go_back(params: dict) -> dict:
 
 
 @rpc("game_check_updates")
-@answered_with_ctx
-def rpc_game_check_updates(_params: dict, ctx) -> dict:
+@answered
+def rpc_game_check_updates(_params: dict) -> dict:
     """Only gateways that check GitHub anonymously handle this request."""
-    with discover.install_access("discover" in flags.enabled(ctx.get_config)):
+    with discover.install_access("discover" in flags.read().enabled):
         return install_updates.start(host.registry(), broadcast=broadcast)
 
 

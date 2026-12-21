@@ -2,26 +2,11 @@
 
 from __future__ import annotations
 
-from . import flags
-
 MODRETRO = "gbstudio"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
 FORMATS = {MODRETRO: "gbstudio", SCRATCH: "gbdk", HERMRETRO: "gbdk"}
 NAMES = {MODRETRO: "ModRetro", HERMRETRO: "HermRetro", SCRATCH: "From Scratch"}
-SETTING = "new_game_engine"
-
-
-def selected(get_config, switched=None) -> str:
-    """Read the old boolean only for a profile that has not made an explicit choice."""
-    if "custom_games" in flags.from_environment():
-        return SCRATCH
-    choice = get_config(SETTING, "auto")
-    if isinstance(choice, str) and choice in FORMATS:
-        return choice
-    if switched is None:
-        switched = flags.enabled(get_config)
-    return SCRATCH if "custom_games" in switched else MODRETRO
 
 
 def snapshot(engine: str) -> dict:

@@ -184,9 +184,12 @@ class Discovery(unittest.TestCase):
             self.assertTrue(build("prepare")["ok"])
             db.sessions.create(NewSession(session_id=CHAT, source="cli"))
             self.assertTrue(build("start", stored=CHAT, plan=True)["ok"])
+            private = Path(os.environ["HERMES_HOME"]).parents[1] / "hermretro-dev"
+            (private.parent / "plugins/hermretro-dev").mkdir(parents=True, exist_ok=True)
+            private.mkdir(exist_ok=True)
+            (private / "config.json").write_text(json.dumps({"repository": str(ROOT)}))
             for engine in ("gbdk", "hermretro", "gbstudio"):
-                answer = rpc("plugin_setting", key="new_game_engine", value=engine)
-                self.assertTrue(answer["ok"], answer)
+                (private / "dev.json").write_text(json.dumps({"engine": engine, "flags": []}))
                 if engine != "gbstudio":
                     self.assertTrue(build("start", stored=engine, plan=False)["ok"])
             self.catalog()

@@ -49,7 +49,6 @@ KEEP_ENV = (
     "TMPDIR",
     "XDG_RUNTIME_DIR",
     "SHELL",
-    "HERMRETRO_FLAGS",
 )
 FLAGS = ("benchmark",)
 # Hermes borrows the Claude Code and Codex logins of the machine it runs on, and lists their sessions. The sandbox's
@@ -97,7 +96,6 @@ def environment(**extra: str) -> dict[str, str]:
         **env,
         "HERMES_HOME": str(HOME),
         "HERMRETRO_RUNTIME_DIR": str(runtime_dir()),
-        "HERMRETRO_FLAGS": flags(),
         "CLAUDE_CONFIG_DIR": str(SANDBOX / "no-logins"),
         "CODEX_HOME": str(SANDBOX / "no-logins"),
         "HERMES_MANAGED_DIR": str(managed()),
@@ -420,6 +418,14 @@ def up(desktop: Path, sync: bool = True) -> None:
     if "token" not in settings():  # never made, or cleared to be made again
         create()
     link_checkout()
+    # Model the private companion only inside this throwaway home.
+    (HOME / "plugins/hermretro-dev").mkdir(parents=True, exist_ok=True)
+    state = HOME / "hermretro-dev"
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "config.json").write_text(json.dumps({"repository": str(TOP)}))
+    names = flags().split(",")
+    engine = "gbdk" if "custom_games" in names else "gbstudio"
+    (state / "dev.json").write_text(json.dumps({"flags": names, "engine": engine}))
     ports = settings()["ports"]
     if settings().get("endpoint") != ENDPOINT:  # a sandbox made before the named endpoint
         stop("gateway")

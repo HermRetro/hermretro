@@ -120,6 +120,7 @@ class UpTest(unittest.TestCase):
         self.stamps, self.moved, self.reload_fails, self.did, self.starts = {}, False, None, [], 0
         fakes = {
             "SANDBOX": self.sandbox,
+            "HOME": self.sandbox / "hermes",
             "PROCESSES": self.sandbox / "processes.json",
             "OLD": self.sandbox / "old",
             "settings": lambda: {"ports": {"model": 1, "webapp": 2}, "token": "token", "endpoint": studio.ENDPOINT},

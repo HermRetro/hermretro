@@ -7,8 +7,7 @@ Declare plugin tools in a feature's tools.py and in plugin.yaml. The page genera
 Tool.step_words, and rpc-names.js from rpcs.py and *_rpcs.py anywhere in each feature.
 Adding a hook: @hook(...) in backend/<feature>/hooks.py; a hook name no feature used before also goes under
 provides_hooks in plugin.yaml.
-Adding a feature flag with a switch (2 places): its line in page/app/flags.js with `setting: true`, and a
-`flag_<name>` bool with `default: false` in plugin.yaml's config_schema.
+Keep experiment names in sync with the page and out of the public settings.
 Tool and skill counts elsewhere in the tests are derived, not typed.
 """
 
@@ -87,24 +86,6 @@ def manifest_list(manifest: str, key: str) -> list[str]:
     return items
 
 
-def page_flags(source: str) -> dict[str, bool]:
-    """Each flag in page/app/flags.js and whether it has a switch, from its one line
-    `  name: { hides: '...', setting: true|false },`: a line in any other form fails here instead of being skipped."""
-    found = re.search(r"^export const FLAGS = Object\.freeze\(\{\n(.*?)^\}\)", source, re.M | re.S)
-    if not found:
-        raise AssertionError("page/app/flags.js has no `export const FLAGS = Object.freeze({` ... `})`")
-    listed = {}
-    for line in found.group(1).splitlines():
-        if line.strip():
-            match = re.fullmatch(r"  ([a-z][a-z0-9_]*): \{ hides: '[^']+', setting: (true|false) \},?", line)
-            if not match:
-                raise AssertionError(
-                    f"page/app/flags.js: {line.strip()!r} is not `  name: {{ hides: '...', setting: true|false }},`"
-                )
-            listed[match[1]] = match[2] == "true"
-    return listed
-
-
 class LockStep(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -172,39 +153,12 @@ class LockStep(unittest.TestCase):
             self.assertIn(entry, str(caught.exception))
         self.assertEqual(manifest_list("provides_tools:\n  - a\n\n  - b\nnext:\n  - c\n", "provides_tools"), ["a", "b"])
 
-    def test_every_flag_with_a_switch_has_its_setting_and_every_setting_a_flag(self):
-        manifest = read("plugin.yaml")
-        listed = page_flags(read("page/app/flags.js"))
-        self.assertEqual(
-            set(flags.switches(manifest)),
-            {name for name, setting in listed.items() if setting},
-            "a flag_<name> in plugin.yaml's config_schema without `setting: true` in page/app/flags.js, or the other way"
-            "\nFIX: give the flag both, or neither (page/app/flags.js says how)",
-        )
-        schema = flags.config_schema(manifest)
-        for name in flags.switches(manifest):
-            entry = schema[f"{flags.SETTING_PREFIX}{name}"]
-            self.assertEqual(
-                (entry.get("type"), entry.get("default")),
-                ("bool", "false"),
-                f"plugin.yaml {flags.SETTING_PREFIX}{name}\nFIX: a flag's switch is `type: bool` and `default: false`",
-            )
-
-    def test_a_flag_line_in_another_form_is_refused_not_skipped(self):
-        frame = "export const FLAGS = Object.freeze({{\n{}\n}})\n"
-        self.assertEqual(
-            page_flags(frame.format("  a: { hides: 'A', setting: true },\n\n  b: { hides: 'B', setting: false }")),
-            {"a": True, "b": False},
-        )
-        self.assertEqual(page_flags(frame.format("")), {})
-        for entry in (
-            "  a: { setting: true },",
-            "  A: { hides: 'A', setting: true },",
-            "  // a: { hides: 'A', setting: true },",
-        ):
-            with self.subTest(entry=entry), self.assertRaises(AssertionError) as caught:
-                page_flags(frame.format(entry))
-            self.assertIn(entry.strip(), str(caught.exception))
+    def test_experiments_match_the_page_and_have_no_public_settings(self):
+        listed = re.findall(r"^  (\w+): \{ hides:", read("page/app/flags.js"), re.M)
+        self.assertCountEqual(listed, flags.EXPERIMENTS.keys())
+        schema = flags.config_schema(read("plugin.yaml"))
+        self.assertFalse(any(key.startswith("flag_") for key in schema))
+        self.assertNotIn("new_game_engine", schema)
 
     def test_every_tool_has_step_words_and_every_step_word_names_a_real_tool(self):
         source = read("page/pages/build/transcript/step-words.js")

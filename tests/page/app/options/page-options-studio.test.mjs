@@ -38,8 +38,8 @@ await runScenarios([
       const sentActions = () => sent.map(params => params.action)
 
       await studioTab()
-      check('the Studio tab comes after Chromatic and before Labs', () => {
-        assert.deepEqual([...doc.querySelectorAll('.cs-opt-tabs button')].map(node => node.textContent).slice(-2), ['Studio', 'Labs'])
+      check('the Studio tab comes last, after Chromatic', () => {
+        assert.deepEqual([...doc.querySelectorAll('.cs-opt-tabs button')].map(node => node.textContent).slice(-2), ['Chromatic', 'Studio'])
       })
       check('Studio groups appearance, artwork and installation', () => {
         assert.deepEqual(rows(), ['Background: Nous Platformer', 'Allow image generation: On', 'Image provider & model:', 'Studio version: 9.9.9', 'Tools & reset:'])
@@ -67,7 +67,7 @@ await runScenarios([
 
       first = { ...first, state: 'repair_profile' }
       await press('Escape')
-      await click('Labs', doc.querySelector('.cs-opt-tabs'))
+      await click('Build', doc.querySelector('.cs-opt-tabs'))
       await studioTab()
       await open('Tools & reset')
       check('a profile repair found while the menu is open adds the Studio profile row', () => {
@@ -78,7 +78,7 @@ await runScenarios([
       check('Enter on it runs the profile repair', () => assert.equal(sentActions().at(-1), 'repair_profile'))
       first = { ...first, state: 'ready' }
       await press('Escape')
-      await click('Labs', doc.querySelector('.cs-opt-tabs'))
+      await click('Build', doc.querySelector('.cs-opt-tabs'))
       await studioTab()
       await open('Tools & reset')
       check('a repaired profile drops the row', () => assert.ok(!row('Studio profile'), 'no Studio profile row'))

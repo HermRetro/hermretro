@@ -274,6 +274,7 @@ await runScenarios([
       const { check, typeInto } = h
       const { panel, find, calls, press } = await openShare(h, published, { discover: false, build: true })
       check('Build can share a published game with no Discover controls or status read', () => {
+        assert.ok(![...panel.querySelectorAll('button')].some(button => button.textContent === 'Publish'))
         assert.doesNotMatch(panel.textContent, /Discover/)
         assert.deepEqual(calls.map(item => item.action), ['review', 'review'])
       })
@@ -347,11 +348,12 @@ await runScenarios([
       await press('Preview listing')
       await setDiscover(false)
       check('disabling Discover retires the listing review without losing the ordinary changelog', () => {
-        assert.match(panel.textContent, /Discover is off/)
+        assert.doesNotMatch(panel.textContent, /Discover|Publish/)
         assert.doesNotMatch(panel.textContent, /My draft|Upload & submit/)
       })
       responses.discoverStatus = submitted
       await setDiscover(true)
+      await press('Publish')
       await act(async () => late.resolve({ ...submitted, status: 'withdrawn' }))
       check('reopening asks for current status and requires a new opt-in', () => {
         assert.match(panel.textContent, /In review/)
@@ -369,7 +371,7 @@ await runScenarios([
       await setDiscover(false)
       await act(async () => review.resolve({ ok: true, review: 'stale' }))
       check('late listing review cannot become either kind of publish confirmation', () => {
-        assert.match(panel.textContent, /Discover is off/)
+        assert.doesNotMatch(panel.textContent, /Discover|Publish/)
         assert.doesNotMatch(panel.textContent, /Upload & submit/)
         assert.ok(!calls.some(item => item.action === 'confirm'))
       })
@@ -668,6 +670,7 @@ await runScenarios([
       await press('Back')
       await setDiscover(false)
       await setDiscover(true)
+      await press('Publish')
       const stale = Promise.withResolvers()
       responses.discoverGallery = stale.promise
       await enable()

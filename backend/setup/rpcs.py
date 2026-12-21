@@ -6,7 +6,7 @@ import time
 from ..broker import BrokerNotRunning, BrokerUnavailable, OtherCopyBusy
 from ..hermes import api, host
 from ..hermes.declare import rpc
-from ..system import engine_check, engines, fingerprint, flags, host_os, node_discovery, paths
+from ..system import engine_check, fingerprint, flags, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import (
     prepared_copies,
@@ -23,14 +23,12 @@ logger = host.logger
 PLUGIN_SETTING_DEFAULTS = {
     key: entry.get("default") == "true"
     for key, entry in flags.config_schema((paths.PLUGIN_ROOT / "plugin.yaml").read_text(encoding="utf-8")).items()
-    if entry.get("type") == "bool"
+    if entry.get("type") == "bool" and not key.startswith("flag_")
 }
 
 
 def _plugin_settings(ctx) -> dict:
-    settings = {key: bool(ctx.get_config(key, default)) for key, default in PLUGIN_SETTING_DEFAULTS.items()}
-    settings[engines.SETTING] = engines.selected(ctx.get_config)
-    return settings
+    return {key: bool(ctx.get_config(key, default)) for key, default in PLUGIN_SETTING_DEFAULTS.items()}
 
 
 # host's helpers are looked up at call time, so one patch of host.<name> reaches every module.
@@ -106,6 +104,7 @@ def rpc_status(ctx):
             if (params or {}).get("activation_only") is True:
                 return identity
             node = node_discovery.find_node()
+            selected = flags.read()
             answer = {
                 **identity,
                 "platform": _platform_report(),
@@ -119,8 +118,8 @@ def rpc_status(ctx):
                 "deps": prepared_copies.summary(),
                 **_plugin_settings(ctx),
                 # The feature flags that are on (page/app/flags.js): the page shows what they hide.
-                "flags": flags.enabled(ctx.get_config),
-                "env_flags": sorted(flags.from_environment()),
+                "flags": list(selected.enabled),
+                "default_engine": selected.engine,
                 "profile": studio_profile.describe(host.profile_home()),
             }
             return answer
@@ -138,10 +137,7 @@ def rpc_plugin_setting(ctx):
         key, value = params.get("key"), params.get("value")
         if ctx.profile_name != STUDIO_PROFILE:
             return {"ok": False, "code": "NOT_STUDIO", "error": "hermretro's settings change in the hermretro profile."}
-        if key == engines.SETTING:
-            if not isinstance(value, str) or value not in engines.FORMATS:
-                return {"ok": False, "code": "BAD_VALUE", "error": "Choose a supported engine."}
-        elif not isinstance(key, str) or key not in PLUGIN_SETTING_DEFAULTS:
+        if not isinstance(key, str) or key not in PLUGIN_SETTING_DEFAULTS:
             return {"ok": False, "code": "UNKNOWN_SETTING", "error": f"{key!r} is not one of hermretro's settings."}
         elif not isinstance(value, bool):
             return {"ok": False, "code": "BAD_VALUE", "error": "value is true or false."}

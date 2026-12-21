@@ -137,7 +137,7 @@ with the CLI, HermRetro can check your account with GitHub. Publishing can creat
 and upload the files you review. Contributions and Discover submissions can create public forks,
 commits and pull requests under your account.
 
-**Discover** is off by default. Enabling it lets HermRetro contact `discover.hermretro.com` for
+**Discover** is limited to development builds. When enabled, it lets HermRetro contact `discover.hermretro.com` for
 listings, artwork, licenses, game downloads and updates.
 
 ### Optional hardware
@@ -225,9 +225,6 @@ project before installing it.
 
 Open **Emulator** to play. To edit a downloaded game, you’ll need its source files. Only use **Build ROM**
 on projects you trust.
-
-Under **Settings → Labs**, you can turn on **Show Discover** to browse the online catalogue and download games.
-This experimental feature is off by default. Turning it off keeps your games and saves.
 
 </details>
 

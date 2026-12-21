@@ -8,6 +8,7 @@ from backend.system import fingerprint, paths
 from backend.toolchain import provision
 from backend.setup.profile import studio_profile
 from backend.setup import rpcs as setup_rpcs
+from backend.system import flags as experiments
 from tests.support import CTX, FakeBrokerClient, HomeCase
 
 
@@ -104,8 +105,8 @@ class UpdatedOnDisk(HomeCase):
 
     def test_status_says_which_feature_flags_are_on(self):
         self.assertEqual(setup_rpcs.rpc_status(CTX)({})["flags"], [])
-        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "level_editor"}):
-            self.assertEqual(setup_rpcs.rpc_status(CTX)({})["flags"], ["level_editor"])
+        with mock.patch.object(experiments, "read", return_value=experiments.Selection(("benchmark",))):
+            self.assertEqual(setup_rpcs.rpc_status(CTX)({})["flags"], ["benchmark"])
 
     def test_status_ignores_legacy_sync_flag(self):
         status = setup_rpcs.rpc_status(CTX)

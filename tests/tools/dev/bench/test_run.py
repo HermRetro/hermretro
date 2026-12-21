@@ -236,7 +236,8 @@ class StudioKind(unittest.TestCase):
 
     def test_run_makes_its_games_in_the_kind_the_gateways_switch_names(self):
         self.assertEqual(self.run_gets({"flags": []}), "gbstudio")
-        self.assertEqual(self.run_gets({"flags": ["benchmark", "custom_games"]}), "gbdk")
+        for engine in ("gbdk", "hermretro", "gbstudio"):
+            self.assertEqual(self.run_gets({"default_engine": engine}), engine)
 
     def test_a_gateway_that_does_not_answer_starts_no_run(self):
         said = self.run_gets(bench.hermes.GatewayError("the gateway did not answer"))

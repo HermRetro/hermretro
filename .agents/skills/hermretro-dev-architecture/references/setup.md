@@ -81,12 +81,8 @@ fingerprint and engine identity are checked. Older gateways receive `sync: false
   "hardware_enabled": false,
   "live_player": true,
   "image_generation": true,
-  "flag_benchmark": false,
-  "new_game_engine": "gbstudio",
-  "flag_custom_games": false,
-  "flag_discover": false,
-  "flags": [],
-  "env_flags": []
+  "default_engine": "gbstudio",
+  "flags": []
 }
 ```
 
@@ -96,8 +92,8 @@ looks for a native replacement when necessary. On repair, setup moves a previous
 `uv.json` to quarantine under the setup lock. The previous receipt cannot authorize replacing native uv.
 
 Every bool in `plugin.yaml`'s `config_schema` is answered by its key, as this profile's Hermes reads it.
-`flags` names the feature flags that are on, sorted (`backend/system/flags.py`; `page/app/flags.js` lists them);
-`env_flags` the ones `HERMRETRO_FLAGS` turns on, whatever their settings say (Labs locks those controls to On or, for Engine, From Scratch).
+`flags` lists enabled experiments, sorted. `default_engine` is the engine for new games.
+Both are read-only and default to an empty list and `gbstudio` outside private development workspaces.
 `plugin.installed_in` names the profile Hermes installed this copy into (the studio profile only links it), where the
 page runs Hermes's `plugins.manage update`; it is `{ "profile": null, "linked": true }` for a checkout linked in from
 elsewhere, which Hermes does not update.
@@ -112,12 +108,12 @@ Status never starts a broker, worker or provider sync.
 Sets one of hermretro's own settings in Hermes, as Hermes's Settings → Plugins → hermretro does:
 `plugins.entries.hermretro.settings.<key>` in this profile's `config.yaml`, through the plugin context's `set_config`,
 the writer Hermes's own settings page uses (its lock, and its refusals of a managed install and of a key an
-administrator manages). `new_game_engine` takes `gbstudio`, `hermretro` or `gbdk`. Every other `key` is a bool in `plugin.yaml`'s `config_schema` (`backend/setup/rpcs.py`),
+administrator manages). Each `key` is a bool in `plugin.yaml`'s `config_schema` (`backend/setup/rpcs.py`),
 `value` true or false. Only in the profile named `hermretro`, `HERMRETRO_EVERY_PROFILE` or not: the studio profile's
 settings are the ones its tools read. Called with `callStudioOnly`.
 
 ```
-{ ok: true, settings: { hardware_enabled, live_player, image_generation, flag_benchmark, flag_custom_games, flag_discover, new_game_engine } }
+{ ok: true, settings: { hardware_enabled, live_player, image_generation } }
 { ok: false, code: "NOT_STUDIO" | "UNKNOWN_SETTING" | "BAD_VALUE", error }
 { ok: false, code: "MANAGED", error }     // Hermes refused it: a managed install or an administrator's key
 { ok: false, code: "DENIED", error }      // the system refused it: no write permission on the profile's files

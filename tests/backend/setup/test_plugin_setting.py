@@ -37,9 +37,6 @@ class PluginSetting(unittest.TestCase):
                 "hardware_enabled": False,
                 "live_player": True,
                 "image_generation": True,
-                "flag_benchmark": False,
-                "flag_discover": False,
-                "flag_custom_games": False,
             },
         )
 
@@ -50,52 +47,35 @@ class PluginSetting(unittest.TestCase):
             answer,
             {
                 "ok": True,
-                "settings": {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "live_player": False, "new_game_engine": "gbstudio"},
+                "settings": {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "live_player": False},
             },
         )
 
     def test_the_status_reads_every_setting(self):
         self.set({"key": "hardware_enabled", "value": True})
-        self.set({"key": "flag_benchmark", "value": True})
         status = setup_rpcs.rpc_status(self.ctx)({"sync": False})
         self.assertEqual(
             {key: status[key] for key in setup_rpcs.PLUGIN_SETTING_DEFAULTS},
-            {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "hardware_enabled": True, "flag_benchmark": True},
+            {**setup_rpcs.PLUGIN_SETTING_DEFAULTS, "hardware_enabled": True},
         )
-        self.assertIn("benchmark", status["flags"])
 
-    def test_engine_choices_round_trip_and_invalid_values_never_reach_hermes(self):
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
-        for engine in ("hermretro", "gbdk", "gbstudio"):
-            answer = self.set({"key": "new_game_engine", "value": engine})
-            self.assertEqual(answer["settings"]["new_game_engine"], engine)
-            self.assertEqual(setup_rpcs.rpc_status(self.ctx)({"sync": False})["new_game_engine"], engine)
-        for invalid in ("auto", "unknown", [], True):
-            self.assertEqual(self.set({"key": "new_game_engine", "value": invalid})["code"], "BAD_VALUE")
-        self.assertEqual(len(self.ctx.written), 3)
-
-    def test_custom_games_is_switched_on_and_off_here(self):
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
-        for value in (True, False):
-            with self.subTest(value=value):
-                answer = self.set({"key": "flag_custom_games", "value": value})
-                self.assertEqual(answer["settings"]["flag_custom_games"], value)
-                status = setup_rpcs.rpc_status(self.ctx)({"sync": False})
-                self.assertEqual("custom_games" in status["flags"], value)
-        self.assertEqual(self.ctx.written, [("flag_custom_games", True), ("flag_custom_games", False)])
-
-    def test_discover_opt_in_is_profile_local_and_environment_can_force_it_on(self):
-        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}):
-            status = setup_rpcs.rpc_status(self.ctx)
-            self.assertNotIn("discover", status({})["flags"])
-            for value in (True, False):
-                self.assertTrue(self.set({"key": "flag_discover", "value": value})["ok"])
-                self.assertEqual("discover" in status({})["flags"], value)
-            with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover"}):
-                forced = status({})
-                self.assertFalse(forced["flag_discover"])
-                self.assertEqual(forced["flags"], ["discover"])
-                self.assertEqual(forced["env_flags"], ["discover"])
+    def test_legacy_and_private_settings_cannot_be_changed_or_reenabled(self):
+        self.ctx.settings = {
+            "flag_custom_games": True,
+            "flag_benchmark": True,
+            "flag_discover": True,
+            "flag_discover_hosting": True,
+            "new_game_engine": "gbdk",
+        }
+        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "benchmark,discover,custom_games"}):
+            for key, value in self.ctx.settings.items():
+                self.assertEqual(self.set({"key": key, "value": value})["code"], "UNKNOWN_SETTING")
+            status = setup_rpcs.rpc_status(self.ctx)({})
+            self.assertEqual(status["flags"], [])
+            self.assertFalse(set(self.ctx.settings) & status.keys())
+            self.assertNotIn("env_flags", status)
+            self.assertEqual(status["default_engine"], "gbstudio")
+        self.assertEqual(self.ctx.written, [])
 
     def test_another_key_is_refused(self):
         for key in ("claude_config_dir", "flags", "", None, ["live_player"], "plugins.entries.other.settings.x"):
@@ -134,20 +114,6 @@ class PluginSetting(unittest.TestCase):
                 "error": "[Errno 13] Permission denied: '/h/profiles/hermretro/.config.yaml.lock'",
             },
         )
-
-    def test_the_status_names_the_flags_the_environment_turns_on_apart(self):
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "benchmark"}))
-        self.set({"key": "flag_benchmark", "value": False})
-        status = setup_rpcs.rpc_status(self.ctx)({"sync": False})
-        self.assertEqual(
-            (status["flag_benchmark"], status["flags"], status["env_flags"]), (False, ["benchmark"], ["benchmark"])
-        )
-
-    def test_a_saved_flag_is_not_named_as_the_environments(self):
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
-        self.set({"key": "flag_benchmark", "value": True})
-        status = setup_rpcs.rpc_status(self.ctx)({"sync": False})
-        self.assertEqual((status["flag_benchmark"], status["flags"], status["env_flags"]), (True, ["benchmark"], []))
 
     def test_any_other_failed_write_is_an_answer(self):
         broken = Context(refusal=OSError("config.yaml does not read"))

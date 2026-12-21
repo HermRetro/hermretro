@@ -534,7 +534,7 @@ after `python tools/dev setup`. This uses no account.
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game
 each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
 chat --query-file <prompt> --oneshot -Q --reasoning high --resume <session>`), on the checkout that profile loads (`python tools/dev
-live`). Each prompt goes as written. Choose ModRetro, HermRetro or From Scratch under Settings → Labs → Engine before
+live`). Each prompt goes as written. Choose ModRetro, HermRetro or From Scratch on the private Dev page before
 starting the benchmark. The launcher creates the sessions and pins the run's engine for each before sending any prompt.
 It receives the corresponding creation and authoring rules, and the broker refuses the other engine
 (`make_chat_context`, `backend/library/gateway/hooks.py`). At startup, `run` reads the gateway's `status` and

@@ -5,7 +5,6 @@ kept, in the same way. A game's own conversation selects, builds and edits its g
 says."""
 
 import json
-import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -17,6 +16,7 @@ from backend.hermes import host
 from backend.build.gateway import build_rpcs
 from backend.game.project import game_kind
 from backend.system import paths
+from backend.system import flags as experiments
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_c_game, make_library_game, make_project, registered_hook
 
@@ -65,7 +65,6 @@ class BrokerCase(unittest.TestCase):
 
     def setUp(self):
         self.home = isolated_home(self)
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
         self.broker = bare_broker(
             games=host.registry(),
             tools={t["name"] for t in PINNED},
@@ -76,8 +75,8 @@ class BrokerCase(unittest.TestCase):
         self.broker.owner_of = lambda request: (host.profile_identity(), request["conversation"])
         self.engines = []
         self.broker.lanes.new_engine = self.new_engine
-        self.settings = {}
-        self.ctx = mock.Mock(get_config=lambda key, default=None: self.settings.get(key, default))
+        self.selection = self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection()))
+        self.ctx = mock.Mock()
         self.chats = 0
 
     def new_engine(self, _name, workspace=None):
@@ -92,10 +91,10 @@ class BrokerCase(unittest.TestCase):
 
 
 class NewGameKind(BrokerCase):
-    def start(self, on: bool) -> str:
+    def start(self, on: bool, *, engine=None) -> str:
         self.chats += 1
         chat = f"new-game-{self.chats}"
-        self.settings["flag_custom_games"] = on
+        self.selection.return_value = experiments.Selection(engine=engine or ("gbdk" if on else "gbstudio"))
         self.assertTrue(build_rpcs.rpc_build(self.ctx)({"action": "start", "stored": chat})["ok"])
         return chat
 
@@ -111,7 +110,7 @@ class NewGameKind(BrokerCase):
         """A studio chat that did not start from New Game, after its first turn with Custom games ``on`` or off."""
         self.chats += 1
         chat = f"plain-{self.chats}"
-        self.settings["flag_custom_games"] = on
+        self.selection.return_value = experiments.Selection(engine="gbdk" if on else "gbstudio")
         registered_hook("pre_llm_call", self.ctx)(session_id=chat, is_first_turn=True)
         return chat
 
@@ -135,8 +134,7 @@ class NewGameKind(BrokerCase):
         self.assertTrue(self.call(chat, "rom_build")["ok"], "and builds it")
 
     def test_studio_dispatch_checks_the_engine_before_starting_a_worker(self):
-        self.settings["new_game_engine"] = "hermretro"
-        chat = self.start(False)
+        chat = self.start(False, engine="hermretro")
         self.assertEqual(self.binding(chat)[1]["engine"], "hermretro")
         with self.assertRaises(Denied) as denied:
             self.broker.call(
@@ -149,8 +147,6 @@ class NewGameKind(BrokerCase):
         for made_in, on in SWITCH.items():
             kind, record = self.binding(self.start(on))
             self.assertEqual((kind, record["kind"]), ("pending", made_in))
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "custom_games"}))
-        self.assertEqual(self.binding(self.start(False))[1]["kind"], "gbdk", "the environment turns it on too")
 
     def test_a_creator_of_the_other_kind_is_refused_before_any_worker(self):
         for made_in, on in SWITCH.items():
@@ -168,8 +164,9 @@ class NewGameKind(BrokerCase):
         for made_in, on in SWITCH.items():
             with self.subTest(made_in=made_in):
                 chat = self.start(on)
-                self.settings["flag_custom_games"] = not on
-                with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "" if on else "custom_games"}):
+                with mock.patch.object(
+                    experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
+                ):
                     self.assertEqual(self.binding(chat)[1]["kind"], made_in)
                     self.refused(chat, CREATORS[OTHER[made_in]][0], made_in)
                     self.made(chat, CREATORS[made_in][0], made_in)
@@ -201,15 +198,18 @@ class NewGameKind(BrokerCase):
         for made_in, on in SWITCH.items():
             with self.subTest(made_in=made_in):
                 chat = self.plain(on)
-                self.settings["flag_custom_games"] = not on
-                with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "" if on else "custom_games"}):
+                with mock.patch.object(
+                    experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
+                ):
                     registered_hook("pre_llm_call", self.ctx)(session_id=chat)
                     self.refused(chat, CREATORS[OTHER[made_in]][0], made_in, bound=None)
                     self.made(chat, CREATORS[made_in][0], made_in)
 
     def test_a_chat_no_turn_kept_a_kind_for_creates_either_kind(self):
         for flags in ("", "custom_games"):
-            with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": flags}):
+            with mock.patch.object(
+                experiments, "read", return_value=experiments.Selection(engine="gbdk" if flags else "gbstudio")
+            ):
                 for made_in, creators in CREATORS.items():
                     for creator in creators:
                         with self.subTest(flags=flags, creator=creator):
@@ -231,7 +231,9 @@ class NewGameKind(BrokerCase):
         }
         chats = {"gbdk": "c-chat", "gbstudio": "gbs-chat"}
         for flags in ("", "custom_games"):
-            with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": flags}):
+            with mock.patch.object(
+                experiments, "read", return_value=experiments.Selection(engine="gbdk" if flags else "gbstudio")
+            ):
                 for kind, (_id, root) in games.items():
                     with self.subTest(flags=flags, kind=kind):
                         project = game.game_project_file(root)

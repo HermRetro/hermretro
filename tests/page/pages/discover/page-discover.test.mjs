@@ -31,7 +31,6 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
     return { ok: true, job: { id: params.requestId, game: params.identity, kind: 'install', state: 'succeeded', result: { id: 'abc123abc123' } } }
   }
   scenario.storage.page = 'discover'
-  scenario.status.data.flag_discover = true
   await render()
   check('a remembered page and a saved switch alone cannot open Discover', () => {
     assert.ok(doc.querySelector('[data-page="build"] .cs-b-head'))

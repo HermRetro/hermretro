@@ -43,9 +43,7 @@ def rpc_build(ctx):
             here = host.profile_identity()
             registry = host.registry()
             if action == "start":
-                record = registry.build_start(
-                    stored, here, params.get("name"), params.get("plan"), lambda: bindings.kind(ctx)
-                )
+                record = registry.build_start(stored, here, params.get("name"), params.get("plan"), bindings.kind)
                 return {"ok": True, "pending": {key: record[key] for key in ("storedId", "name", "createdAt")}}
             if action == "bind":
                 entry = registry.bind(str(params.get("game") or ""), stored, here, replace=params.get("replace"))

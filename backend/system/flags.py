@@ -1,13 +1,32 @@
-"""Which feature flags are on. page/app/flags.js lists them and says how to add, show and ship one."""
+"""Read the active linked studio's private development choices. Installed releases use the defaults."""
 
-import os
+import json
 import re
-from collections.abc import Callable
+from dataclasses import dataclass
 
-from . import paths
+from . import engines, paths
 
-ENV = "HERMRETRO_FLAGS"
-SETTING_PREFIX = "flag_"
+EXPERIMENTS = json.loads((paths.BACKEND_ROOT / "system/experiments.json").read_text(encoding="utf-8"))
+
+
+@dataclass(frozen=True)
+class Selection:
+    enabled: tuple[str, ...] = ()
+    engine: str = engines.MODRETRO
+
+
+def read() -> Selection:
+    try:
+        source = paths.development_selection()
+        if source is None or not source.is_file() or source.is_symlink():
+            return Selection()
+        value = json.loads(source.read_text(encoding="utf-8"))
+        names, engine = value["flags"], value["engine"]
+        if isinstance(names, list) and isinstance(engine, str) and engine in engines.FORMATS:
+            return Selection(tuple(sorted(EXPERIMENTS.keys() & names)), engine)
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+        pass
+    return Selection()
 
 
 def config_schema(manifest: str) -> dict[str, dict[str, str]]:
@@ -37,22 +56,3 @@ def config_schema(manifest: str) -> dict[str, dict[str, str]]:
             entry[prop[1]] = prop[2]
         # anything else is the continuation of a value (a folded description)
     return entries
-
-
-def switches(manifest: str) -> frozenset[str]:
-    return frozenset(
-        key.removeprefix(SETTING_PREFIX) for key in config_schema(manifest) if key.startswith(SETTING_PREFIX)
-    )
-
-
-SWITCHES = switches((paths.PLUGIN_ROOT / "plugin.yaml").read_text(encoding="utf-8"))
-
-
-def from_environment() -> set[str]:
-    return {name.strip() for name in os.environ.get(ENV, "").split(",") if name.strip()}
-
-
-def enabled(get_config: Callable) -> list[str]:
-    """``get_config``: Hermes's plugin-settings getter, handed in because this layer never imports Hermes."""
-    switched = {name for name in SWITCHES if get_config(f"{SETTING_PREFIX}{name}", False)}
-    return sorted(from_environment() | switched)

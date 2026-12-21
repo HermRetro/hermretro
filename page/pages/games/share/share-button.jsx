@@ -197,6 +197,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   useEffect(() => {
     if (publish && !discoverOn && !request && pending !== 'confirm') {
+      setKind('export')
       setReport(null)
       go('home')
       showChecks(false)
@@ -356,13 +357,15 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     setReviewed(null)
   }
 
+  const destinations = [['export', 'Export', 'desktop-download'], ['publish', 'GitHub', 'github']]
+  if (discoverOn) destinations.push(['discover', 'Publish', 'rocket'])
   const navigation = { kind, screen, go, close, tab, checks, showChecks, back, accept, acceptedHere }
   const upload = { draft, change, browse, hasRom, account, visibility, setup, needsSignIn, signedIn, refresh, begin, review, save }
   const discover = { discoverOn, editor, listing, submission, reviewed, edit }
   return <DialogContent className="cs-share-modal cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay" onCloseAutoFocus={restoreFocus}>
     <DialogHeader className="cs-share-header">
       <DialogTitle className="cs-share-heading">Share game</DialogTitle>
-      {!result && !publishing && <Choices label="Destination" value={kind} change={tab} choices={[[ 'export','Export','desktop-download'],['publish','GitHub','github'],['discover','Publish','rocket']]} />}
+      {!result && !publishing && <Choices label="Destination" value={kind} change={tab} choices={destinations} />}
     </DialogHeader>
     {transfer ? <ShareTransfer game={game} github={github} job={job} progress={progress} cancel={cancel} error={error}>{outcome}</ShareTransfer> :
       result ? outcome : publishing ? <div className="cs-share-result" role="status">{!job ? 'Connecting…' : job.step === 'starting' ? 'Starting…' : 'Installing…'}</div> :

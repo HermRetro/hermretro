@@ -65,7 +65,7 @@ the recorded release, account, repository identity and current visibility before
 
 ## Discover submissions
 
-Discover starts off. Settings → Labs → Show Discover sets `flag_discover`. The gateway checks
+Discover is available only in development workspaces. The gateway checks
 the effective flag before local checks, status, submission, withdrawal and listing reviews.
 Confirming an older review also checks the stored listing before admitting a job. Turning
 the flag off leaves admitted jobs and recovery available and ordinary GitHub sharing intact.
@@ -76,7 +76,7 @@ Publish pins the previous public GitHub upload by commit and includes a listing 
 again. The reviewed manifest includes only those images and the generated listing alongside
 the normal public payload. A current playable ROM is required even for a source release.
 
-Hosting is off by default. The gateway requires `discover_hosting` in `HERMRETRO_FLAGS` to
+Hosting is off by default. The gateway requires `discover_hosting` in the private development settings to
 review or confirm a new hosting grant. The Worker independently controls file hosting.
 An existing listing stays readable with either flag off. Only `mirror: true` adds a
 `discover-delivery-v1` grant to the reviewed `discover/listing.json` in the creator’s
