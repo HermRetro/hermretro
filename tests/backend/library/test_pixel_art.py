@@ -118,3 +118,19 @@ for f in (lambda: tiles(blank(8,8),tall=True),lambda: tiles(blank(8,8,4)),lambda
         self.call("remove", name="pixel_art")
         self.assertEqual(list(file.parent.iterdir()), [file])
         self.assertEqual(self.call("list")["installed"], {"input": "clean"})
+
+    def test_fresh_chat_keeps_the_custom_grid_and_restores_only_missing_exporter(self):
+        self.install()
+        art = self.root / "art"
+        (art / "gbart.py").write_text("def theme(): return 17\n")
+        original = (art / "gbexport.py").read_bytes()
+        (art / "gbexport.py").unlink()
+        registry = host.registry()
+        record = registry.entry_for(str(self.root))
+        registry.bind(record["id"], "next", host.profile_identity(), replace="artist")
+        self.call("add", names=["pixel_art"], ok=False)
+        request = {"names": ["pixel_art", "input"]}
+        response = json.loads(component_tools.handle("add", request, session_id="next"))
+        self.assertCountEqual(response["added"], ["art/gbexport.py", "src/input.c", "src/input.h"])
+        self.assertEqual((art / "gbexport.py").read_bytes(), original)
+        self.assertEqual((art / "gbart.py").read_text(), "def theme(): return 17\n")
