@@ -44,7 +44,11 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(schema["parameters"].get("required"), required)
             # hermretro's own arguments (the broker takes them out before the engine sees the call), and the
             # engine's that hermretro fills itself.
-            extra = {"scene_apply": ["operationsPath"], "rom_build": ["replayChecks"]}.get(tool["name"], [])
+            extra = {
+                "scene_apply": ["operationsPath"],
+                "rom_build": ["replayChecks"],
+                "emulator_step": ["routePath", "routeSteps"],
+            }.get(tool["name"], [])
             filled = {"graphics_reduce": ["sourcePng"]}.get(tool["name"], [])
             self.assertEqual(
                 sorted([*schema["parameters"].get("properties", {}), *filled]),

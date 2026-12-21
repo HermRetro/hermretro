@@ -14,13 +14,12 @@ metadata:
 ## Build and choose the right evidence
 
 Build with `chromatic_rom_build {}`. Review warnings, fix the first error and rebuild.
-For missing tools see [setup](../setup/SKILL.md). Playtest successful builds.
+Missing tools? See [setup](../setup/SKILL.md).
 
-Boot the exact returned ROM with `chromatic_emulator_run`. Verify the intended opening after a fresh restart. Batch inputs in `chromatic_emulator_step`.
-For repeated tests save the route array (e.g. `[{"inputs":"start:2 -:8"}]`) in `scratch/run.json`.
-Boot the rebuilt ROM at the same start,
-then step with `{"routePath":"scratch/run.json"}`. Use bounded `until` waits for timing changes and
-`expect` for checkpoints. Add `routeSteps` to retry a prefix and branch from there. Check held buttons, fades and dialogue waits before diagnosing controls.
+Restart the returned ROM with `chromatic_emulator_run`. Verify the opening. Batch `chromatic_emulator_step` inputs.
+Save route arrays in `scratch/run.json`. After rebuilding, restart and step with `{"routePath":"scratch/run.json"}`.
+Use `until` for timing changes, `expect` for checks, `routeSteps` for prefixes.
+Check held buttons, fades and dialogue waits before diagnosing controls.
 Use `includeImages:false` only for nonvisual checks. Inspect frames for visuals, failures and delivery.
 
 `chromatic_rom_build {"replayChecks":true}` replays bound checks and can end headless play.
