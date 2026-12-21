@@ -1,5 +1,6 @@
 /**
- * Builds desktop/plugin.js (entry page/index.js) and player/frame-shim.js (entry page/frame/index.js).
+ * Builds desktop/plugin.js (entry page/index.js), art/page.css (deferred CSS from page/app/style.js + page/pages/)
+ * and player/frame-shim.js (entry page/frame/index.js).
  *
  *   node tools/bundle/bundle.mjs                  build (writes only when the bytes change)
  *   node tools/bundle/bundle.mjs --watch          rebuild on every source save; a linked checkout hot-reloads
@@ -17,7 +18,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { cssMinify } from './css-minify.mjs'
+import { CRITICAL_CSS, cssMinify, cssOnlyStub, stripDeferredCss } from './css-minify.mjs'
 import { lineCount, lintSources, sourceFiles } from './lint.mjs'
 import { findModules, MISSING_HINT } from './node-modules.mjs'
 import { pageDeclarations } from './page-declarations.mjs'
@@ -90,13 +91,13 @@ const TARGETS = [
     about: [
       'hermretro \u2014 Hermes Desktop half. GENERATED FILE, do not edit.',
       `Source: ${SOURCE}/ (one folder per page). Rebuild: node tools/bundle/bundle.mjs`,
-      'Minified ESM (functions and classes keep their names); imports only @hermes/plugin-sdk, react and react/jsx-runtime.',
-      'Shows provider logos from art/providers/, asked of the backend and not embedded: each belongs to its company, is',
-      'used only to name its provider and is not covered by the MIT licence; its source is in page/shared/art/providers/index.js.'
+      'Minified ESM; imports only @hermes/plugin-sdk, react and react/jsx-runtime.',
+      'Deferred CSS (art/page.css), cartridge, Hermes bust and provider logos (art/) are served by the backend; each',
+      'provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence',
+      '(source: page/shared/art/providers/index.js).'
     ],
-    // keepNames, so a stack's frames are named as in the source. The line limit keeps lines short for the install
-    // scanner, which reads line by line.
-    esbuild: { format: 'esm', external: EXTERNAL, jsx: 'automatic', jsxImportSource: '#sdk', minify: true, keepNames: true, lineLimit: 200 },
+    // The line limit keeps lines under MAX_LINE for the install scanner, which reads line by line.
+    esbuild: { format: 'esm', external: EXTERNAL, jsx: 'automatic', jsxImportSource: '#sdk', minify: true, keepNames: false, lineLimit: 200 },
     minifyCss: true,
     // Hermes's install scanner notes any single file over 1024 KB (MAX_PLUGIN_SINGLE_FILE_KB).
     maxBytes: 1_000_000,
@@ -113,6 +114,27 @@ const TARGETS = [
         existsSync(abs('desktop/plugin.js')) && lstatSync(abs('desktop/plugin.js')).isSymbolicLink() ? 'desktop/plugin.js must be the generated file itself, not a symlink: the app copies desktop/ as it stands' : null,
         existsSync(abs('plugin.js')) ? 'a plugin.js at the repository root would replace desktop/plugin.js as the desktop half' : null,
         ...Object.entries(REFUSED).map(([what, pattern]) => (pattern.test(text) ? `the bundle holds ${what}, which the app refuses to load` : null))
+      ]
+    }
+  },
+  {
+    output: 'art/page.css',
+    entry: `${SOURCE}/app/style.js`,
+    sources: [SOURCE],
+    kind: 'css',
+    about: [
+      'hermretro \u2014 deferred page stylesheet. GENERATED FILE, do not edit.',
+      `Source: ${SOURCE}/ (non-critical page and area CSS). Rebuild: node tools/bundle/bundle.mjs`,
+      'Served by the backend (page_art) once per session so desktop/plugin.js stays well under the install-scanner cap.'
+    ],
+    esbuild: { format: 'esm', external: [] },
+    minifyCss: true,
+    maxBytes: 400_000,
+    warnBytes: 300_000,
+    problems(text) {
+      return [
+        text.trim() ? null : 'art/page.css is empty',
+        existsSync(abs('art/page.css')) && lstatSync(abs('art/page.css')).isSymbolicLink() ? 'art/page.css must be the generated file itself, not a symlink' : null
       ]
     }
   },
@@ -170,7 +192,9 @@ export const artDataUrl = {
 
 const options = (target, tools) => ({
   absWorkingDir: ROOT,
-  entryPoints: [target.entry],
+  ...(target.kind === 'css'
+    ? { stdin: { contents: "import { PAGES } from './page/pages/index.js'; import { splitStyles } from './page/app/style.js'; export default splitStyles(PAGES).deferred", resolveDir: ROOT, loader: 'js' } }
+    : { entryPoints: [target.entry] }),
   bundle: true,
   ...target.esbuild,
   platform: 'browser',
@@ -182,7 +206,12 @@ const options = (target, tools) => ({
   metafile: true,
   logLevel: 'warning',
   alias: Object.fromEntries(Object.entries(ALIASES).map(([alias, target]) => [alias, `./${target}`])),
-  plugins: [artDataUrl, ...(target.minifyCss ? [cssMinify(tools.ts)] : [])]
+  plugins: [
+    artDataUrl,
+    ...(target.output === 'desktop/plugin.js' ? [stripDeferredCss(ROOT, tools.ts)] : []),
+    ...(target.kind === 'css' ? [cssOnlyStub(ROOT, tools.ts)] : []),
+    ...(target.minifyCss ? [cssMinify(tools.ts)] : [])
+  ]
 })
 
 const buildAll = tools => Promise.all(TARGETS.map(target => tools.esbuild.build(options(target, tools))))
@@ -211,7 +240,7 @@ const readOutput = target => (existsSync(abs(target.output)) ? readFileSync(abs(
 
 const unhashed = (target, result) =>
   Object.keys(result.metafile.inputs)
-    .filter(file => !target.sources.some(folder => file.startsWith(`${folder}/`)))
+    .filter(file => !file.startsWith('css-stub:') && !file.startsWith('<stdin>') && !target.sources.some(folder => file.startsWith(`${folder}/`)))
     .map(file => `${target.output} bundles ${file}, outside the folders its banner hashes (${target.sources.join(', ')})\nFIX: add the folder to that target's sources in tools/bundle/bundle.mjs`)
 
 function outputProblems(target, text, ts) {
@@ -227,20 +256,36 @@ function outputProblems(target, text, ts) {
     longest > MAX_LINE ? `${target.output} has a line of ${longest} characters; the limit is ${MAX_LINE}` : null,
     INVISIBLE.test(text) ? `${target.output} holds an invisible unicode character (write it as a visible alternative in the source)` : null,
     text.includes(CLIMBS_TWICE) ? `${target.output} holds a relative path that climbs two folders` : null,
-    ...target.problems(text, ts ? importsOf(ts, text) : null)
+    ...target.problems(text, target.kind === 'css' ? null : ts ? importsOf(ts, text) : null)
   ].filter(Boolean)
 }
 
-function finish(results, tools) {
-  const texts = TARGETS.map((target, index) => {
+async function finish(results, tools) {
+  const texts = await Promise.all(TARGETS.map(async (target, index) => {
     const sources = sourcesHash(target)
-    // Replace after each build (including watch rebuilds) so the executing page can identify itself.
-    const body = loaderImports(tools.ts, results[index].outputFiles[0].text)
-      .replace('__HERMRETRO_DESKTOP_BUILD__', `${tools.esbuild.version}:${sources}`)
+    let body
+    if (target.kind === 'css') {
+      const mod = await import(`data:text/javascript;base64,${Buffer.from(results[index].outputFiles[0].text).toString('base64')}`)
+      const wrapped = await tools.esbuild.transform(mod.default, { loader: 'css', minifyWhitespace: true, lineLimit: 200, charset: 'utf8', logLevel: 'silent' })
+      body = wrapped.code
+    } else {
+      // Replace after each build (including watch rebuilds) so the executing page can identify itself.
+      body = loaderImports(tools.ts, results[index].outputFiles[0].text)
+        .replace('__HERMRETRO_DESKTOP_BUILD__', `${tools.esbuild.version}:${sources}`)
+    }
 
     return banner(target, { esbuild: tools.esbuild.version, sources, body: sha256(body) }) + body
-  })
-  const inputs = Object.assign({}, ...results.map(result => result.metafile.inputs))
+  }))
+  // Combine real (non-stubbed) inputs: desktop/plugin.js + frame-shim.js for JS, art/page.css for deferred *.css.js.
+  const inputs = {}
+  for (const [index, target] of TARGETS.entries()) {
+    for (const [file, info] of Object.entries(results[index].metafile.inputs)) {
+      if (file.startsWith('css-stub:') || file.startsWith('<stdin>')) continue
+      if (target.kind === 'css' && !file.endsWith('.css.js')) continue
+      if (target.output === 'desktop/plugin.js' && file.endsWith('.css.js') && !CRITICAL_CSS.has(file)) continue
+      inputs[file] = info
+    }
+  }
 
   return {
     texts,
@@ -303,7 +348,7 @@ async function check(tools, strict) {
   } else if (skipped) {
     console.log(`${skipped} skipped`)
   } else {
-    const built = finish(await buildAll(tools), tools)
+    const built = await finish(await buildAll(tools), tools)
 
     problems.push(...built.problems.filter(problem => !problems.includes(problem)))
 
@@ -336,8 +381,8 @@ function fail(problems) {
   return problems.length ? 1 : 0
 }
 
-function emit(results, tools) {
-  const { texts, problems } = finish(results, tools)
+async function emit(results, tools) {
+  const { texts, problems } = await finish(results, tools)
 
   if (!problems.length) {
     TARGETS.forEach((target, index) => console.log(`${target.output}: ${Buffer.byteLength(texts[index])} bytes, ${write(target.output, texts[index]) ? 'written' : 'unchanged'}`))
@@ -355,7 +400,7 @@ async function watch(tools) {
       latest[index] = result.errors.length ? null : result
 
       if (latest.every(Boolean)) {
-        emit(latest, tools)
+        void emit(latest, tools)
       }
     }
     const buildOptions = options(target, tools)
@@ -404,7 +449,7 @@ async function main(flags) {
     return 0
   }
 
-  return emit(results, tools)
+  return await emit(results, tools)
 }
 
 // Node runs this file by its real path but keeps argv as typed: compare real paths, or a checkout

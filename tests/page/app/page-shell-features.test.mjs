@@ -20,6 +20,8 @@ await runScenarios([
       scenario.games = answered({ games: [] })
       const asks = () => scenario.calls.filter(([, method]) => method === PAGE_ART).length
       const cart = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-cart')
+      const hermes = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-hermes')
+      const styleText = () => dom.window.document.getElementById('hermretro-page-style')?.textContent ?? ''
       let answer
       scenario.byMethod[PAGE_ART] = () => new Promise(resolve => { answer = resolve })
 
@@ -28,11 +30,14 @@ await runScenarios([
       check('the page asks the backend for its pictures, and draws without the cartridge until they arrive', () => {
         assert.equal(asks(), 1)
         assert.equal(cart(), '')
+        assert.equal(hermes(), '')
       })
       await act(async () => { answer(pageArt()) })
       await settle()
-      check('the cartridge picture is set once it arrives', () => {
+      check('the cartridge, Hermes bust and deferred stylesheet are set once they arrive', () => {
         assert.equal(cart(), `url("${artUrl('cart-hermretro.png')}")`)
+        assert.equal(hermes(), `url("${artUrl('hermes.png')}")`)
+        assert.ok(styleText().includes('.cs-b-chat{'))
       })
 
       await click('Check studio connection')

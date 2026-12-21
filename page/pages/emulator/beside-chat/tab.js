@@ -1,4 +1,5 @@
 import { Codicon, host, jsx, jsxs, useEffect, useQuery, useRef, useState, useValue } from '#sdk'
+import { usePageArt } from '#core/art.js'
 import { callBackend, callStudio } from '#core/backend.js'
 import { on } from '#core/events.js'
 import { DEMO_GAME, DEMO_ID, ID } from '#core/ids.js'
@@ -147,6 +148,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
   }, [presentation?.seq])
 
   const note = presentation?.note && noteHidden !== presentation.seq ? presentation.note : null
+  usePageArt(live ? callStudio : null)
   const { player, opened } = usePlayerQuery({
     scope: 'side',
     id: gameId,

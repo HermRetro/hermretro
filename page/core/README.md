@@ -3,7 +3,7 @@
 **Holds:** what pages, areas and the shell all use, one small module each. Hubs: `events.js` (`on`, `emit`,
 `createRegistration`), `slots.js` (`Slot`), `page-style.js` (`PageStyle`: the one `<style>` tag the shell's
 stylesheet goes in), `background.js` (`Background`: a background behind the page, drawn by the shell's
-`app/background-layer.js`), `art.js` (`usePageArt`, the pictures the backend sends once per session, `page_art`;
+`app/background-layer.js`), `art.js` (`usePageArt`, the pictures and deferred CSS the backend sends once per session, `page_art`;
 `useProviderLogo`, a provider's logo from them). Talking to the backend: `backend.js` (RPC queries), `rpc.js` (RPC
 names from the generated `rpc-names.js`), `routing.js` (the hermretro profile), `returning.js` (a studio confirmed
 by its first-run record), `workspace.js` (per-studio storage keys). Chats and tools: `chat-insert.js` (prompts into

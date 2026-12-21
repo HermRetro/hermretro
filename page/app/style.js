@@ -8,19 +8,26 @@ import { OPTIONS_CSS } from './options/menu/options.css.js'
 import { RESET_CSS } from './reset/reset.css.js'
 import { SHELL_CSS } from './shell.css.js'
 
-export function composeStyles(pages) {
+/** Splits critical first-paint CSS (inline in desktop/plugin.js) from deferred page CSS (built into art/page.css). */
+export function splitStyles(pages) {
   const chunks = page => [...(page.css ?? []), ...(page.tabs ?? []).flatMap(tab => tab.css ?? [])]
 
-  return [
-    BASE_CSS,
-    SHELL_CSS,
-    FIRST_RUN_CSS,
-    RESET_CSS,
-    UPDATE_CSS,
-    OPTIONS_CSS,
-    WORKING_CSS,
-    ...BACKGROUNDS.flatMap(background => background.css ?? []),
-    ...pages.flatMap(chunks),
-    RESPONSIVE_CSS
-  ].join('')
+  return {
+    before: [
+      BASE_CSS,
+      SHELL_CSS,
+      FIRST_RUN_CSS,
+      RESET_CSS,
+      WORKING_CSS,
+      ...BACKGROUNDS.flatMap(background => background.css ?? [])
+    ].join(''),
+    deferred: [UPDATE_CSS, OPTIONS_CSS, ...pages.flatMap(chunks)].join(''),
+    after: RESPONSIVE_CSS
+  }
+}
+
+export function composeStyles(pages) {
+  const { before, deferred, after } = splitStyles(pages)
+
+  return before + deferred + after
 }

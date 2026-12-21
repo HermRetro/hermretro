@@ -1,14 +1,29 @@
 import { jsx, useLayoutEffect } from '#sdk'
+import { usePageArt } from './art.js'
 
-let stylesheet = ''
+let beforeStyle = ''
+let deferredStyle = ''
+let afterStyle = ''
 const mountedStyles = new WeakMap()
 const STYLE_ID = 'hermretro-page-style'
 
-export function installPageStyles(css) {
-  stylesheet = css
+export function installPageStyles(styles) {
+  if (typeof styles === 'string') {
+    beforeStyle = styles
+    deferredStyle = ''
+    afterStyle = ''
+    return
+  }
+
+  beforeStyle = styles?.before ?? ''
+  deferredStyle = styles?.deferred ?? ''
+  afterStyle = styles?.after ?? ''
 }
 
 export function PageStyle() {
+  const deferred = usePageArt()?.css ?? deferredStyle
+  const stylesheet = beforeStyle + deferred + afterStyle
+
   useLayoutEffect(() => {
     const doc = typeof document !== 'undefined' ? document : null
 
@@ -31,10 +46,6 @@ export function PageStyle() {
       mountedStyles.set(doc, entry)
     }
 
-    if (entry.node.textContent !== stylesheet) {
-      entry.node.textContent = stylesheet
-    }
-
     entry.count += 1
 
     return () => {
@@ -46,6 +57,14 @@ export function PageStyle() {
       }
     }
   }, [])
+
+  useLayoutEffect(() => {
+    const entry = typeof document !== 'undefined' ? mountedStyles.get(document) : null
+
+    if (entry && entry.node.textContent !== stylesheet) {
+      entry.node.textContent = stylesheet
+    }
+  }, [stylesheet])
 
   if (typeof document === 'undefined' || !document.head) {
     return jsx('style', { children: stylesheet })

@@ -10,6 +10,7 @@ VERSION_LINE = re.compile(r"^version:[ \t]*[\"']?([^\"'\s#]+)[\"']?.*$", re.MULT
 # Generated files paired with source prefixes for impact narrowing.
 PAIRED_GENERATED: dict[str, str | tuple[str, ...]] = {
     "desktop/plugin.js": "page/",
+    "art/page.css": "page/",
     "player/frame-shim.js": ("page/frame/", "page/shared/player/"),
     "engine/dist/server.js": "engine/src/",
     "engine/contract/manifest.json": "engine/",

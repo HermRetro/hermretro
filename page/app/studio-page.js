@@ -10,7 +10,6 @@ import {
   useState,
   useValue
 } from '#sdk'
-import { ART_DATA } from '#shared/art/index.js'
 import { remember, stored } from '#shared/storage.js'
 import { claimLive } from '#shared/player/live.js'
 import { Footer } from '#shared/ui/page.js'
@@ -167,7 +166,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     running: studioActive,
     status
   })
-  const art = usePageArt(running ? callStudio : null)
+  const art = usePageArt(running || canDraft(flow.data) ? callStudio : null)
   useInstallVerification({ doctor, install, setPolling, studioActive, toolchainStep })
 
   const goRef = useRef(null)
@@ -317,7 +316,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       inert: flow.reconciling || flow.awaiting || undefined,
       style: {
         visibility: flow.reconciling ? 'hidden' : undefined,
-        '--cs-hermes': `url("${ART_DATA.hermes}")`,
+        '--cs-hermes': art?.hermes ? `url("${art.hermes}")` : undefined,
         '--cs-cart': art ? `url("${art.cart}")` : undefined
       },
       children: [

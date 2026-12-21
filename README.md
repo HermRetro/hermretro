@@ -401,7 +401,7 @@ This lets Hermes use your local changes.
 
 ### Working on the page
 
-Edit files in `page/`. The bundler generates `desktop/plugin.js`, `player/frame-shim.js` and the RPC
+Edit files in `page/`. The bundler generates `desktop/plugin.js`, `art/page.css`, `player/frame-shim.js` and the RPC
 names. Commit the generated files with their sources.
 
 ```sh
