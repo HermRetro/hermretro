@@ -21,14 +21,7 @@ _TOOLS = str(Path(__file__).resolve().parents[1])
 if _TOOLS not in sys.path:
     sys.path.insert(0, _TOOLS)
 
-from check.paths import (
-    CONTRACT_GENERATED,
-    DOC_PREFIXES,
-    INTEGRATION_TESTS,
-    PAGE_UI_PREFIXES,
-    ROOT_DOCS,
-    VERSION_LINE,
-)
+from check.paths import VERSION_LINE, hermes_for
 
 ENGINE = re.compile(
     r"^(backend/|engine/|player/|tests/integration/|tests/acceptance/|__init__\.py$|plugin\.yaml$|tools/check(\.py$|/)|tools/ci/"
@@ -45,7 +38,7 @@ COMPARISON = {
     "tools/ci/changes.py",
     "tools/ci/selection.py",
     "tools/ci/verify_selection.py",
-    "tools/check/impact.py",
+    "tools/check/paths.py",
     "tools/ci/coverage_ids.py",
     ".github/workflows/integration.yml",
     ".github/workflows/ci.yml",
@@ -88,37 +81,17 @@ def hermes_checks(old: str, new: str) -> str:
     records = git("diff", "--no-renames", "--raw", "-z", old, new).split("\0")
     if records == [""]:
         return "full"
-    page = bundle = False
+    names = set()
     for header, name in zip(records[:-1:2], records[1::2], strict=True):
         before, after, _, _, status = header.split()
         if (before, after, status) not in {(":000000", "100644", "A"), (":100644", "100644", "M")}:
             return "full"
-        if not name.isprintable():
-            return "full"
-        if name in ROOT_DOCS or (name.startswith(DOC_PREFIXES) and name.endswith(".md")):
-            continue
-        if name.startswith("page/") and name.endswith("/README.md"):
-            continue
-        if name.startswith(INTEGRATION_TESTS):
-            return "full"
-        if name.startswith("tests/") and name.endswith((".py", ".test.mjs")):
-            continue
-        if name == "desktop/plugin.js":
-            bundle = True
-            continue
-        if name in CONTRACT_GENERATED:
-            return "full"
-        if name.startswith(PAGE_UI_PREFIXES) and name.endswith((".js", ".jsx")):
-            page = True
-            continue
-        return "full"
-    if bundle and not page:
-        return "full"
-    return "install" if page else "scan"
+        names.add(name)
+    return hermes_for(names)
 
 
 def needs_comparison(names: list[str]) -> bool:
-    return not COMPARISON.isdisjoint(names)
+    return not COMPARISON.isdisjoint(names) or any(n.startswith("tools/check/impact/") for n in names)
 
 
 def main(argv: list[str]) -> int:

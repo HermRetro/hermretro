@@ -10,12 +10,15 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check.impact.partition import PARTS, batches
+
 
 SYSTEMS = {
     "ubuntu-latest": ["linux", "x86_64"],
     "macos-latest": ["darwin", "arm64"],
 }
-GROUPS = ("author", "compiler", "repeat", "play")
+GROUPS = PARTS
 
 
 def comparison_manifest():
@@ -115,6 +118,8 @@ def main(args: list[str]) -> None:
         (folder / "coverage.json").write_text(json.dumps(report))
     else:
         system, *parts = args
+        if parts == ["--scheduled"]:
+            parts = batches(PARTS, pr=True)
 
         attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
         sources = dict.fromkeys(["whole", *parts], 1)

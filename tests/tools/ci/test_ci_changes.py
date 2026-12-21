@@ -61,6 +61,20 @@ class Changes(unittest.TestCase):
         )
         self.assertEqual(self.hermes({"backend/library/core.py": ""}), "hermes=full")
 
+    def test_harness_inputs_keep_clean_installs_without_authorizing_generated_outputs(self):
+        for name in ("harness", "art-fixture", "sdk-stub"):
+            self.base = git(self.repo, "rev-parse", "HEAD")
+            self.assertEqual(self.hermes({f"tests/page/{name}.mjs": "changed"}), "hermes=install")
+        self.assertEqual(self.hermes({"art/page.css": "stamp"}), "hermes=full")
+
+    def test_generated_css_follows_only_eligible_page_sources(self):
+        self.assertEqual(self.hermes({"art/page.css": "stamp"}), "hermes=full")
+        self.assertEqual(
+            self.hermes({"art/page.css": "next", "page/pages/games/view.js": "new", "desktop/plugin.js": "bundle"}),
+            "hermes=install",
+        )
+        self.assertEqual(self.hermes({"backend/extra.py": "new"}), "hermes=full")
+
     def test_uncertain_inputs_and_shipped_contracts_keep_all_hermes_jobs(self):
         for name in (
             "desktop/plugin.js",

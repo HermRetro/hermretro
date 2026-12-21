@@ -212,6 +212,11 @@ def display(value):
 
 
 def render(rows, created):
+    queues = sorted(r["queue"] for r in rows if r["queue"] is not None)
+    if queues:
+        print(
+            f"Runner minutes {sum(r['runtime'] or 0 for r in rows) / 60:.1f} · queue median {statistics.median(queues):g}s · p95 {queues[(95 * len(queues) - 1) // 100]}s\n"
+        )
     path = timeline(rows, created)
     elapsed = seconds(created, path[-1]["end"]) if path else None
     heading = f"Last upstream completion at {display(elapsed)} s · " + " → ".join(

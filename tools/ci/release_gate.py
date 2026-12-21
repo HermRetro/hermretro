@@ -7,6 +7,10 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check.impact.partition import PARTS
 
 CANDIDATE = re.compile(
     r"release-candidates/(?P<tag>v[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[0-9]+)?)/(?P<baseline>[a-f0-9]{40})/"
@@ -17,7 +21,7 @@ MAC_SUMMARY = "Mac checks pass"
 MAC_PARTIAL = "Selected Mac checks pass"
 LINUX_PARTIAL = "Selected tests (Python 3.14)"
 REHEARSAL = "Rehearsal / "
-LINUX = ("author", "compiler", "repeat", "play")
+LINUX = PARTS
 REPOSITORY = "HermRetro/hermretro"
 
 

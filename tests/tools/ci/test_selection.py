@@ -159,7 +159,7 @@ class Scheduling(unittest.TestCase):
             self.assertEqual(spec["mac"], ["macos-latest"])
             self.assertFalse(spec["rehearsal"])
             self.assertTrue(spec["apple"])
-        spec = self.schedule("tools/check/impact.py")
+        spec = self.schedule("tools/check/impact/features.py")
         self.assertTrue(spec["rehearsal"])
         self.assertEqual(spec["mac"], [])
         self.assertTrue(spec["compare"])
@@ -181,14 +181,18 @@ class Scheduling(unittest.TestCase):
         self.assertIn("Integration / Broker acceptance (ubuntu-latest, play)", names)
         self.assertNotIn("Integration / Broker acceptance (ubuntu-latest, compiler)", names)
         with (
-            patch.object(selection.changes, "changed", return_value=["tools/check/impact.py"]),
+            patch.object(selection.changes, "changed", return_value=["tools/check/impact/features.py"]),
             self.assertRaises(ValueError),
         ):
             selection.schedule(impact.select(self.root, {"AGENTS.md"}, {"AGENTS.md"}), "old", self.env)
 
     def test_fork_rehearsal_uses_the_original_merge_paths_and_keeps_full_coverage(self):
         env = {**self.env, "HEAD_REPO": "fork"}
-        for names, rehearse in ((["tests/acceptance/fixture.py"], True), (["README.md"], False), (None, True)):
+        for names, rehearse in (
+            (["tests/acceptance/fixture.py"], True),
+            (["backend/player/server.py"], False),
+            (None, True),
+        ):
             with (
                 self.subTest(names=names),
                 patch.object(selection, "fork_paths", return_value=names),
@@ -216,6 +220,78 @@ class Scheduling(unittest.TestCase):
             with patch.object(selection, "fork_paths", return_value=None), self.assertRaises(ValueError):
                 selection.bound(env, narrow)
 
+    def test_only_verified_documentation_and_ui_sources_can_reduce_a_fork(self):
+        env = {**self.env, "HEAD_REPO": "fork"}
+        for names, expected in [
+            (["README.md"], "scan"),
+            (["page/pages/build/chat/history.js", "art/page.css"], "install"),
+            (["page/core/tool-words.js"], "full"),
+            (["desktop/plugin.js"], "full"),
+            (["page/pages/build/chat/history.js", "tools/check/impact/planner.py"], "full"),
+            (["tests/page/harness.mjs"], "full"),
+            (["page/pages/build/secret.js", "tests/page/x.test.mjs"], "full"),
+        ]:
+            with (
+                self.subTest(names=names),
+                patch.object(selection, "fork_paths", return_value=names),
+                patch.object(selection.changes, "hermes_checks", return_value=expected),
+                patch.object(impact, "plan", side_effect=AssertionError("untrusted code")),
+                patch.object(impact, "git", return_value=env["BASE_SHA"]),
+            ):
+                spec = selection.schedule(selection.choose("", env), "", env)
+                selection.bound(env, spec)
+                self.assertEqual(spec["hermes"], expected)
+                self.assertTrue(verify.expected("ci", spec, env)["finish"])
+                self.assertEqual(bool(spec["parts"]), expected == "full")
+                self.assertEqual(spec["page"], expected != "scan")
+                if expected != "full":
+                    with (
+                        patch.object(selection.changes, "changed", return_value=["engine/dist/server.js"]),
+                        self.assertRaises(ValueError),
+                    ):
+                        selection.execute("unit", {**env, "TEST_PLAN": json.dumps(spec)})
+        with (
+            patch.object(selection, "fork_paths", return_value=["README.md"]),
+            patch.object(selection.changes, "hermes_checks", return_value="full"),
+        ):
+            self.assertEqual(selection.choose("", env).areas, ["full"])
+
+    def test_finished_fork_rechecks_original_and_amended_commits(self):
+        from tests.support import git, commit_all
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git(root, "init")
+            (root / "README.md").write_text("before")
+            base = commit_all(root, "base")
+            source = root / "page/pages/build/view.js"
+            source.parent.mkdir(parents=True)
+            source.write_text("export const name = 'test'")
+            original = commit_all(root, "change")
+            env = {**self.env, "HEAD_REPO": "fork", "BASE_SHA": base, "GITHUB_SHA": original}
+            with (
+                patch.object(impact, "ROOT", root),
+                patch.object(selection.changes, "git", side_effect=lambda *args: git(root, *args, strip=False)),
+                patch("check.cli.main", return_value=0) as run,
+            ):
+                spec = selection.schedule(selection.choose("", env), "", env)
+                self.assertEqual(spec["hermes"], "install")
+                env["TEST_PLAN"] = json.dumps(spec)
+                output = root / "art/page.css"
+                output.parent.mkdir()
+                output.write_text("/* regenerated */")
+                git(root, "add", "-A")
+                git(root, "commit", "--amend", "--no-edit")
+                self.assertEqual(selection.execute("page", env), 0)
+                self.assertEqual(run.call_args.args[0], ["bundle", "lint", "page", "--strict"])
+                self.assertIsNone(run.call_args.kwargs["selection"].page)
+                (root / "plugin.yaml").write_text("unexpected")
+                git(root, "add", "-A")
+                git(root, "commit", "--amend", "--no-edit")
+                with self.assertRaises(ValueError):
+                    selection.execute("unit", env)
+                run.assert_called_once()
+
     def test_fork_paths_are_bound_to_the_event_base(self):
         with patch.object(impact, "git", return_value="wrong"), patch.object(impact, "paths") as changed:
             self.assertIsNone(selection.fork_paths(self.env))
@@ -241,7 +317,7 @@ class Scheduling(unittest.TestCase):
                 self.assertTrue("finished: " in block or "uses: ./.github/actions/finished" in block)
 
     def test_fork_requires_the_patch_full_coverage_and_no_contributor_planner(self):
-        paths = patch.object(selection, "fork_paths", return_value=["README.md"])
+        paths = patch.object(selection, "fork_paths", return_value=["backend/library/unknown.py"])
         paths.start()
         self.addCleanup(paths.stop)
         env = {**self.env, "HEAD_REPO": "fork"}

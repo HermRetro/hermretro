@@ -39,13 +39,17 @@ def left(tmp: str | Path) -> list[str]:
 def test_modules(root: Path) -> list[str]:
     """By unittest discovery's own rules: a file matching test*.py with an importable name, in a folder that is a
     package all the way down from tests/."""
+    return discover((p.relative_to(root) for p in (root / "tests").rglob("test*.py")), lambda p: (root / p).is_file())
+
+
+def discover(paths, exists):
     found = []
-    for path in (root / "tests").rglob("test*.py"):
-        parts = path.relative_to(root).parts
+    for path in paths:
+        parts = path.parts
         if not re.fullmatch(r"[_a-z]\w*\.py", path.name, re.IGNORECASE):
             continue
-        if all((root.joinpath(*parts[:depth]) / "__init__.py").is_file() for depth in range(1, len(parts))):
-            found.append(".".join(path.relative_to(root).with_suffix("").parts))
+        if all(exists(Path(*parts[:depth]) / "__init__.py") for depth in range(1, len(parts))):
+            found.append(".".join(path.with_suffix("").parts))
     return sorted(found)
 
 

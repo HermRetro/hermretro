@@ -62,7 +62,7 @@ jobs:
       - uses: ./.github/actions/toolchain
         with:
           restore: ${{ inputs.restore }}
-          save: ${{ !matrix.part || matrix.part == 'author' }}
+          save: ${{ !matrix.part || startsWith(matrix.part, 'author') }}
       # The engine's tests that CG1 runs (tests/acceptance/c_games.py) load zod, pngjs and the MCP SDK from
       # tools/npm's pinned packages (tests/engine/resolve.mjs).
       - name: Install the Node dev tools
