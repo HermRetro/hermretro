@@ -1,12 +1,12 @@
 """An edit can invalidate one assertion after every replay passed."""
 
 import json
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend.build import pipeline, playtest
 from backend.build.gateway import playtest_tools
 from backend.hermes import catalog, host, playtesting, scope
+from backend.library import Access
 from backend.system import engines
 from tests.backend.build.playtest_fakes import FakeEngine, PlaytestCase, replayed
 from tests.backend.build.test_pipeline import built
@@ -38,7 +38,10 @@ class Recovery(PlaytestCase):
     def test_edit_to_presentation_and_replay_of_only_the_changed_check(self):
         plan = str(self.root / "docs/game/TEST-PLAN.md")
         response = json.dumps({"success": True, "files_modified": [plan]})
-        access = SimpleNamespace(root=self.root, engine=engines.MODRETRO)
+        direct = Access(engines.MODRETRO, self.root, mode="build_it")
+        with patch.object(scope, "current", return_value=direct):
+            self.assertEqual(catalog.discovery("patch", {}, lambda _: response), response)
+        access = Access(engines.MODRETRO, self.root, mode="guided")
         with patch.object(scope, "current", return_value=access):
             for tool in ("patch", "write_file"):
                 answer = catalog.discovery(tool, {"path": plan}, lambda _: response, session_id="main")

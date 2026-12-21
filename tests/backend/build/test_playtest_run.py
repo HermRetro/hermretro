@@ -565,7 +565,8 @@ class BuildReplay(PlaytestCase):
             emulator_replay=[replayed()],
         )
         client = FakeBrokerClient(lambda owner, name, args, **options: engine(name, args))
-        entry = {"projectRoot": str(self.root), "initialPlan": False}
+        # Build-time replay is a C workflow. Native Guided runs its plan separately.
+        entry = {"projectRoot": str(self.root), "kind": "gbdk", "initialPlan": False}
         with (
             mock.patch.object(hermes_host, "_chat_binding", return_value=("game", entry)),
             mock.patch.object(hermes_host, "ensure_broker", lambda **_: client),

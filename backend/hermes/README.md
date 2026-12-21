@@ -34,7 +34,7 @@ still has its own independent contract. Keep additions there out of ModRetro.
   selection and the canonical ROM. Cross-project discovery, the optional Wrecklight sample
   and its atlas tool, and standalone C builds are outside this workflow. The worker requires
   a UUID if the caller supplies an asset ID.
-- `system/modretro.py` limits calls to the native options and restores full responses,
+- `backend/system/modretro.py` limits calls to the native options and restores full responses,
   opt-in source debugging and four samples per held-button step. The broker selects
   those defaults from the chat binding. Guided can replay its checks internally.
 - The two native shared-skill entry pages live at `references/chromatic.md` under
