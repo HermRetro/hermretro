@@ -1,7 +1,6 @@
 # Discover
 
-Discover starts off. Settings → Labs → Show Discover saves `flag_discover`. The gateway's
-`HERMRETRO_FLAGS=discover` forces the switch on and locks it. The shell uses the effective
+Discover is disabled outside private development workspaces. The shell uses the effective
 `flags` from status for navigation, Share and the Games shelf. A remembered or open Discover
 page falls back to Build when the flag is off. Opening Discover loads the catalogue and browsing images.
 While open, Discover refreshes on return to Hermes and checks again after 30–36 seconds while visible.
@@ -24,4 +23,4 @@ Only verified ROMs and covers are installed. Hardware remains a separate action 
 - **Tabs, events and slots** — none.
 - **Tests** — `tests/page/pages/discover/page-discover.test.mjs` for browsing, routing and installation,
   `tests/page/pages/discover/page-discover-cards.test.mjs` for lazy detail, search and cover batching,
-  `tests/page/app/options/page-options.test.mjs` for Labs and `tests/backend/install/test_discover.py` for the gateway.
+  `tests/backend/install/test_discover.py` for the gateway.

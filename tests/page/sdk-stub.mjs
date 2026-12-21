@@ -35,10 +35,10 @@ const identity = (name, fallback) => {
 const connectionId = identity('connectionId', null)
 const profile = identity('appProfile', 'default')
 
-// Current first-run replies advertise player support. A retained gateway can omit it.
+// A retained gateway can omit current first-run capabilities.
 function reply(method, value) {
   if (method !== 'plugin.hermretro.first_run' || scenario.retainedGateway) return value
-  return Promise.resolve(value).then(data => data?.ok ? { player_runtime: true, ...data } : data)
+  return Promise.resolve(value).then(data => data?.ok ? { player_runtime: true, private_experiments: true, ...data } : data)
 }
 
 export const host = {

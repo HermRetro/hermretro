@@ -31,7 +31,7 @@ async function openShare(h, previous = null, { discover = true, build = false, h
     if (params.action in responses) return responses[params.action]
     if (params.action === 'confirm') {
       return { ok: true, job: { id: params.requestId, state: 'succeeded', game: game.id, kind: 'publish',
-        result: { ...published, url: 'https://github.com/ada/drift', account: 'ada', submission: responses.submission } } }
+        result: { ...published, url: 'https://github.com/ada/drift', account: 'ada', visibility: 'public', submission: responses.submission } } }
     }
     if (params.kind === 'export') return { ok: true, name: 'drift', manifest: [] }
     return {
@@ -272,8 +272,9 @@ await runScenarios([
     name: 'page-games-share-discover-off',
     body: async h => {
       const { check, typeInto } = h
-      const { panel, find, calls, press } = await openShare(h, published, { discover: false, build: true })
+      const { panel, find, calls, press, setDiscover } = await openShare(h, published, { discover: false, build: true })
       check('Build can share a published game with no Discover controls or status read', () => {
+        assert.ok(![...panel.querySelectorAll('button')].some(button => button.textContent === 'Publish'))
         assert.doesNotMatch(panel.textContent, /Discover/)
         assert.deepEqual(calls.map(item => item.action), ['review', 'review'])
       })
@@ -286,7 +287,14 @@ await runScenarios([
         assert.equal(panel.querySelectorAll('.cs-share-stages li').length, 2)
         assert.doesNotMatch(panel.textContent, /Repository created/)
         assert.match(panel.textContent, /Uploaded.*Open on GitHub/)
-        assert.doesNotMatch(panel.textContent, /Discover/)
+        assert.doesNotMatch(panel.textContent, /Discover|Continue to Publish/)
+      })
+      await setDiscover(true)
+      assert.match(panel.textContent, /Continue to Publish/)
+      await setDiscover(false)
+      check('the public upload link stays when the Publish shortcut is hidden', () => {
+        assert.match(panel.textContent, /Open on GitHub/)
+        assert.doesNotMatch(panel.textContent, /Continue to Publish/)
       })
     }
   },
@@ -347,11 +355,12 @@ await runScenarios([
       await press('Preview listing')
       await setDiscover(false)
       check('disabling Discover retires the listing review without losing the ordinary changelog', () => {
-        assert.match(panel.textContent, /Discover is off/)
+        assert.doesNotMatch(panel.textContent, /Discover|Publish/)
         assert.doesNotMatch(panel.textContent, /My draft|Upload & submit/)
       })
       responses.discoverStatus = submitted
       await setDiscover(true)
+      await press('Publish')
       await act(async () => late.resolve({ ...submitted, status: 'withdrawn' }))
       check('reopening asks for current status and requires a new opt-in', () => {
         assert.match(panel.textContent, /In review/)
@@ -369,7 +378,7 @@ await runScenarios([
       await setDiscover(false)
       await act(async () => review.resolve({ ok: true, review: 'stale' }))
       check('late listing review cannot become either kind of publish confirmation', () => {
-        assert.match(panel.textContent, /Discover is off/)
+        assert.doesNotMatch(panel.textContent, /Discover|Publish/)
         assert.doesNotMatch(panel.textContent, /Upload & submit/)
         assert.ok(!calls.some(item => item.action === 'confirm'))
       })
@@ -383,6 +392,35 @@ await runScenarios([
       assert.match(primary().textContent, /Upload v1.1.0/)
     }
   },
+  ...['refused', 'failed'].map(outcome => ({
+    name: 'page-games-share-discover-' + outcome,
+    body: async h => {
+      const { panel, calls, responses, enable, rights, press, setDiscover, game } = await openShare(h)
+      await enable()
+      await rights()
+      await press('Preview listing')
+      const started = Promise.withResolvers()
+      responses.confirm = started.promise
+      await press('Upload & submit')
+      const job = { id: calls.at(-1).requestId, game: game.id, kind: 'publish' }
+      await setDiscover(false)
+      const error = 'Upload ' + outcome
+      if (outcome === 'refused') {
+        await h.act(async () => started.resolve({ ok: false, error }))
+      } else {
+        await h.act(async () => started.resolve({ ok: true, job: { ...job, state: 'running', step: 'publishing' } }))
+        await h.act(async () => h.emit({ type: 'plugin.hermretro.job', payload: { ...job, state: 'failed', error: { error } } }))
+      }
+      h.check('a ' + outcome + ' upload stays visible after disabling Discover', () => {
+        assert.equal(panel.querySelector('[role=alert]').textContent, error)
+        assert.match(panel.textContent, /Cancel/)
+        assert.doesNotMatch(panel.textContent, /Upload & submit|Discover/)
+      })
+      await press('Export')
+      assert.match(panel.textContent, /Review export/)
+      assert.equal(calls.filter(item => item.action === 'confirm').length, 1)
+    }
+  })),
   {
     name: 'page-games-share-discover-job',
     body: async h => {
@@ -668,6 +706,7 @@ await runScenarios([
       await press('Back')
       await setDiscover(false)
       await setDiscover(true)
+      await press('Publish')
       const stale = Promise.withResolvers()
       responses.discoverGallery = stale.promise
       await enable()

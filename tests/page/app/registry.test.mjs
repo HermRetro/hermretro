@@ -259,7 +259,13 @@ test('visible pages: what the flags that are on show, each page unchanged unless
   assert.deepEqual(visiblePages(new Set(Object.keys(FLAGS))), NAV_PAGES, 'every real page and tab shows with every flag on')
 
   assert.deepEqual([...flagsOn(undefined)], [], 'nothing is on until status answers')
-  assert.deepEqual([...flagsOn({ flags: ['editor'] })], ['editor'])
+  assert.deepEqual([...flagsOn({ flags: ['editor'], env_flags: [] })], [], 'ignore a retained gateway’s public flags')
+  assert.deepEqual([...flagsOn({ private_experiments: true, flags: ['editor'] })], ['editor'])
+})
+
+test('page flags match the private experiment catalog', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../../backend/system/experiments.json', import.meta.url), 'utf8'))
+  assert.deepEqual(Object.keys(FLAGS).sort(), Object.keys(catalog).sort())
 })
 
 test('a page with tabs gets a tab bar; the chosen tab is shown and remembered', async () => {

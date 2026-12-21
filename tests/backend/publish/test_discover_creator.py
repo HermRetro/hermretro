@@ -3,7 +3,6 @@
 import base64
 import hashlib
 import json
-import os
 import subprocess
 from datetime import datetime, UTC
 from unittest import mock
@@ -12,6 +11,7 @@ from backend.game import file_sha256, release
 from backend.hermes import host as hermes_host
 from backend.publish import publish_github
 from backend.publish.gateway import discover, discover_fork, discover_listing, share_rpcs
+from backend.system import flags as experiments
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
 from tests.support import encode_png, git
 
@@ -21,9 +21,10 @@ class DiscoverPublish(PublishBase):
         super().setUp()
         self.github_repo()
         self.enterContext(mock.patch("backend.hermes.host.serves_studio", return_value=True))
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
-        self.settings = {"flag_discover": True}
-        self.rpc = share_rpcs.rpc_game_share(mock.Mock(get_config=self.settings.get))
+        self.selection = self.enterContext(
+            mock.patch.object(experiments, "read", return_value=experiments.Selection(("discover",)))
+        )
+        self.rpc = share_rpcs.rpc_game_share(mock.Mock())
         self.report = {
             "ok": True,
             "title": "Space Game",
@@ -84,19 +85,19 @@ class DiscoverPublish(PublishBase):
         self.assertNotEqual(self.creator("Status")["code"], "REPO_RENAMED")
 
     def test_disabled_blocks_creator_actions_before_reading_a_game_or_contacting_github(self):
-        self.settings["flag_discover"] = False
+        self.selection.return_value = experiments.Selection()
         with mock.patch.object(share_rpcs, "game_root") as read:
             for action in ("Check", "Gallery", "Submit", "Status", "Withdraw"):
                 self.assertEqual(self.creator(action)["code"], "FLAG_OFF")
             self.assertEqual(self.review()["code"], "FLAG_OFF")
             read.assert_not_called()
         self.assertFalse(self.api.writes)
-        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover"}):
+        with mock.patch.object(experiments, "read", return_value=experiments.Selection(("discover",))):
             self.assertEqual(self.creator("Check"), self.report)
 
     def test_disabled_refuses_a_stale_listing_review_even_without_submit(self):
         reviews = [self.review()["review"] for _ in range(2)]
-        self.settings["flag_discover"] = False
+        self.selection.return_value = experiments.Selection()
         for index, key in enumerate(reviews):
             result = self.rpc(
                 {
@@ -136,7 +137,9 @@ class DiscoverPublish(PublishBase):
 
     def test_hosting_needs_its_own_flag_at_review_and_confirmation(self):
         self.assertEqual(self.review(mirror=True)["code"], "FLAG_OFF")
-        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover_hosting"}):
+        with mock.patch.object(
+            experiments, "read", return_value=experiments.Selection(("discover", "discover_hosting"))
+        ):
             key = self.review(mirror=True)["review"]
         result = self.rpc({**self.params, "action": "confirm", "review": key, "requestId": "oldhosting"})
         self.assertEqual(result.get("code"), "FLAG_OFF", result)
@@ -144,8 +147,8 @@ class DiscoverPublish(PublishBase):
         self.assertEqual(self.refs(), {})
         self.assertTrue(self.review(mirror=False)["ok"])
 
-    @mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "discover_hosting"})
     def test_hosting_is_optional_release_specific_and_never_inferred_from_rights(self):
+        self.selection.return_value = experiments.Selection(("discover", "discover_hosting"))
         legacy = self.upload()
         self.assertNotIn("mirror", json.loads(self.api.listing(legacy["commit"])))
         record = self.upload(mirror=True)

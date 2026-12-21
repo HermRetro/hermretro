@@ -78,12 +78,11 @@ def check(suite):
 def started(custom_games: bool, session: str, plays, request: str) -> tuple[str, str, str]:
     """A batch of one run, started as the page starts it with Custom games ``custom_games``."""
     gateway = RunChat(session, plays)
-    ctx = SimpleNamespace(
-        get_config=lambda key, default=None: {"flag_custom_games": custom_games}.get(key, default),
-        profile_name="hermretro",
-    )
+    ctx = SimpleNamespace(profile_name="hermretro")
+    selected = rpcs.flags.Selection(("benchmark",), "gbdk" if custom_games else "gbstudio")
     with (
-        mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "benchmark"}),
+        mock.patch.dict(os.environ),
+        mock.patch.object(rpcs.flags, "read", return_value=selected),
         mock.patch.object(rpcs, "_Gateway", lambda: gateway),
         mock.patch.object(rpcs, "_announce", lambda _event: None),
     ):

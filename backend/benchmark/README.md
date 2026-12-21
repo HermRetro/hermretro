@@ -1,7 +1,6 @@
 # backend/benchmark
 
-The Benchmark page's state, behind the `benchmark` flag (`backend/system/flags.py`; off until its setting,
-`flag_benchmark`, or `HERMRETRO_FLAGS=benchmark` turns it on): the prompts and lineups saved by name, the setup the page was left with, and the
+The Benchmark page's state, behind the `benchmark` flag in private development workspaces: the prompts and lineups saved by name, the setup the page was left with, and the
 batches: one prompt run on each chosen model, one after another, each as its own finite Hermes chat in the studio
 profile, with everything about each run, and the game it made, in the batch's own folder. Nothing is uploaded.
 
@@ -307,9 +306,9 @@ Tests: `test_keep.py`.
 
 ## Tests
 
-`tests/backend/benchmark/`: `test_rpcs.py` (the flag and the answers, Run's validation), `test_run_kind.py` (Custom
-games read once as a batch starts, through the run RPC and the real driver: on, off, its environment form, flipped
-while the batch runs; what a run's chat is sent for each kind; a batch from before kinds), `test_kinds.py` (a C batch's
+`tests/backend/benchmark/`: `test_rpcs.py` (the flag and the answers, Run's validation), `test_run_kind.py` (the private
+workspace's engine read once at the start of a batch through the run RPC and the real driver, changes between
+batches; what a run's chat is sent for each kind; a batch from before kinds), `test_kinds.py` (a C batch's
 game and a GB Studio batch's through its result, the page's reads, play, rating, steps, compare, export, keep and
 deletion, and an old batch's results with no kind), `test_driver.py` (driving and Stop with a stand-in for Hermes's
 gateway), `test_driver_recovery.py` (lost answers and recovery), `test_results.py` (what the page reads: one read

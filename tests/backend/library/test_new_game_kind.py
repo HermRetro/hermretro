@@ -1,7 +1,6 @@
 """A new game's recorded kind decides its instructions. Existing games use their own kind regardless of settings."""
 
 import json
-import os
 import re
 import tempfile
 import unittest
@@ -16,6 +15,7 @@ from backend.library import bindings
 from backend.contributions import hooks as contributions_hooks
 from backend.build import plan_stages
 from backend.build.gateway import build_rpcs
+from backend.system import flags as experiments
 from tests.backend.library.kind_words import foreign
 from tests.support import isolated_home, make_c_game, make_project
 
@@ -80,16 +80,15 @@ def new_game_cases() -> dict[str, tuple[dict, bool, str]]:
 class Context(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
-        self.enterContext(mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
-        self.settings = {}
+        self.selection = self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection()))
         self.chats = 0
 
     def start(self, on: bool, name: str | None = "Lily Run") -> dict:
         """A New Game conversation as the Build page starts it, with Custom games ``on`` or off."""
         self.chats += 1
         chat = f"new-{self.chats}"
-        self.settings["flag_custom_games"] = on
-        ctx = mock.Mock(get_config=lambda key, default=None: self.settings.get(key, default))
+        self.selection.return_value = experiments.Selection(engine="gbdk" if on else "gbstudio")
+        ctx = mock.Mock()
         self.assertTrue(build_rpcs.rpc_build(ctx)({"action": "start", "stored": chat, "name": name})["ok"])
         return hermes_host.registry().binding_for(hermes_host.profile_identity(), [chat])[1]
 
@@ -177,31 +176,25 @@ class SwitchOn(Context):
         self.assertIn("chromatic_graphics_to_c", graphics)
         self.assertIn("capture the running level or draw its map as a PNG", graphics)
 
-    def test_the_environment_turns_it_on(self):
-        with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "custom_games"}):
-            record = self.start(False)
-        self.assertEqual(record["kind"], "gbdk")
-        case = new_game_cases()["build it, first turn"]
-        self.assertEqual(self.told(record, case), new_context("Lily Run", case[2], "gbdk"))
-
     def test_flipping_it_after_the_start_changes_nothing_for_that_game(self):
         for on in (True, False):
             with self.subTest(on=on):
                 record = self.start(on)
                 before = {name: self.told(record, case) for name, case in new_game_cases().items()}
-                self.settings["flag_custom_games"] = not on
-                with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": "" if on else "custom_games"}):
+                with mock.patch.object(
+                    experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
+                ):
                     after = {name: self.told(record, case) for name, case in new_game_cases().items()}
                 self.assertEqual(after, before)
                 self.assertEqual(next(iter(before.values())).count("chromatic_project_create, template"), int(on))
 
     def test_a_second_start_of_the_conversation_keeps_its_kind_and_plan(self):
-        read = mock.Mock(side_effect=lambda key, default=None: self.settings.get(key, default))
-        build = build_rpcs.rpc_build(mock.Mock(get_config=read))
-        self.settings["flag_custom_games"] = True
+        read = self.selection
+        build = build_rpcs.rpc_build(mock.Mock())
+        self.selection.return_value = experiments.Selection(engine="gbdk")
         first = build({"action": "start", "stored": "again", "name": "Lily Run", "plan": True})
         before = hermes_host.registry().binding_for(hermes_host.profile_identity(), ["again"])[1]
-        self.settings["flag_custom_games"] = False
+        self.selection.return_value = experiments.Selection(engine="gbstudio")
         read.reset_mock()
         second = build({"action": "start", "stored": "again", "name": "Bee Garden", "plan": False})
         read.assert_not_called()
@@ -221,10 +214,12 @@ class ExistingGame(Context):
         self.base = Path(tmp.name)
 
     def game(self, root: Path, first: bool = True, **entry) -> dict[str, str]:
-        """The game's context with the switch off, on in the settings and on in the environment."""
+        """The game's context under each new game default."""
         found = {}
         for flags in ("", "custom_games"):
-            with mock.patch.dict(os.environ, {"HERMRETRO_FLAGS": flags}):
+            with mock.patch.object(
+                experiments, "read", return_value=experiments.Selection(engine="gbdk" if flags else "gbstudio")
+            ):
                 found[flags] = self.context("game", {"title": "Dot Run", "projectRoot": str(root), **entry}, first)
         self.assertEqual(found[""], found["custom_games"], "the switch is not read for a game that exists")
         return found[""]

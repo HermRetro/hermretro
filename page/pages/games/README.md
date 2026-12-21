@@ -32,7 +32,7 @@ in-memory return draft never restores a review, rights confirmation or hosting c
 card action still inserts its build-error draft without sending.
 After confirmation the cartridge points to the export or GitHub. Job steps drive the checklist and animation.
 Only a new repository gets a creation step. Cancel is available during startup and file checks.
-When Discover is on in Labs, Publish offers a listing preview and submission. Published games
+When Discover is enabled for development, Publish offers a listing preview and submission. Published games
 can read their submission status and withdraw a pending submission, including one awaiting check approval.
 The visible Share panel checks pending submissions on return and after 30 seconds. Unchanged checks
 and errors back off to four minutes. A merged version absent after 15 minutes is Not live. It pauses during confirmation and never retries a submission or withdrawal.

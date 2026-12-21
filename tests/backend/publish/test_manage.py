@@ -12,7 +12,10 @@ class Management(PublishBase):
     def setUp(self):
         super().setUp()
         self.enterContext(mock.patch("backend.hermes.host.serves_studio", return_value=True))
-        self.rpc = share_rpcs.rpc_game_share(mock.Mock(get_config=lambda *_: True))
+        self.enterContext(
+            mock.patch.object(share_rpcs.flags, "read", return_value=share_rpcs.flags.Selection(("discover",)))
+        )
+        self.rpc = share_rpcs.rpc_game_share(mock.Mock())
         self.params = {"id": self.game_id, "kind": "publish", "repo": REPO, "account": ACCOUNT["login"]}
 
     def review(self, **kwargs):

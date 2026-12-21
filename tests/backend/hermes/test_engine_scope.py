@@ -10,6 +10,7 @@ from backend.hermes import catalog, contracts, declare, host, image_access, scop
 from backend.library.gateway import hooks
 from backend.runs import kinds
 from backend.system import engines
+from backend.system import flags as experiments
 from tests.support import isolated_home, make_c_game, make_library_game, registered_hook
 
 
@@ -17,7 +18,6 @@ class EngineScope(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
         self.enterContext(patch.object(host, "profile_identity", return_value="studio"))
-        self.enterContext(patch.dict(os.environ, {"HERMRETRO_FLAGS": ""}))
         self.games = host.registry()
         _, self.studio = make_library_game(self.home, "Studio", chat="one")
         _, self.scratch = make_library_game(self.home, "Scratch", chat="two", c=True)
@@ -39,7 +39,7 @@ class EngineScope(unittest.TestCase):
     def test_engine_survives_claim_reopen_rotation_and_global_changes(self):
         self.games.upsert(str(self.custom))
         hooks.follow_rotation(old_session_id="three", session_id="resumed")
-        with patch.dict(os.environ, {"HERMRETRO_FLAGS": "custom_games"}):
+        with patch.object(experiments, "read", return_value=experiments.Selection(engine="gbdk")):
             for chat, expected in (
                 ("one", "gbstudio"),
                 ("two", "gbdk"),
