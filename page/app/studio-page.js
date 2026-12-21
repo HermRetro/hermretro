@@ -15,7 +15,7 @@ import { claimLive } from '#shared/player/live.js'
 import { Footer } from '#shared/ui/page.js'
 import { Working } from '#shared/ui/working.js'
 import { usePageArtState } from '#core/art.js'
-import { callStudio, PlayerRouteConfirmed, useBackend } from '#core/backend.js'
+import { PlayerRouteConfirmed, useBackend } from '#core/backend.js'
 import { BackgroundLayer } from './background-layer.js'
 import { lendGo } from '#core/chat-insert.js'
 import { FeatureFlags } from '#core/feature-flags.js'
@@ -167,7 +167,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     running: studioActive,
     status
   })
-  const { art, pending: artPending, settled: artDone } = usePageArtState(running || canDraft(flow.data) ? callStudio : null)
+  const { art, pending: artPending, settled: artDone } = usePageArtState(running || Boolean(canDraft(flow.data)))
   const artSettled = useRef(false)
   if (artDone) artSettled.current = true
   useInstallVerification({ doctor, install, setPolling, studioActive, toolchainStep })

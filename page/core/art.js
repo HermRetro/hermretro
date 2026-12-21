@@ -1,17 +1,25 @@
 import { useQuery } from '#sdk'
 import { providerBrand } from '#shared/art/providers/index.js'
-import { describeRequestError } from './backend.js'
+import { callStudio, describeRequestError } from './backend.js'
 import { ID } from './ids.js'
 import { RPC_PAGE_ART } from './rpc.js'
 
 const PAGE_ART_QUERY = [`${ID}-session`, 'page-art']
 
-export function usePageArtState(request = null) {
+export function retryMissingPageArt(queryClient) {
+  return queryClient.invalidateQueries({
+    queryKey: PAGE_ART_QUERY,
+    exact: true,
+    predicate: query => !query.state.data?.css && query.state.fetchStatus === 'idle'
+  })
+}
+
+export function usePageArtState(enabled = false) {
   const { data, isPending, isError } = useQuery({
     queryKey: PAGE_ART_QUERY,
     queryFn: async () => {
       try {
-        const answer = await request(RPC_PAGE_ART, {}, 30_000)
+        const answer = await callStudio(RPC_PAGE_ART, {}, 30_000)
         if (!answer?.ok) {
           throw new Error(answer?.error ?? 'page_art unavailable')
         }
@@ -23,7 +31,7 @@ export function usePageArtState(request = null) {
         throw error
       }
     },
-    enabled: Boolean(request),
+    enabled,
     staleTime: query => (query.state.data?.css ? Infinity : 5_000),
     gcTime: Infinity,
     refetchOnMount: query => !query.state.data?.css && !query.state.data?.missing,
@@ -33,14 +41,14 @@ export function usePageArtState(request = null) {
   })
 
   const art = data?.ok ? data : null
-  const pending = Boolean(request) && Boolean(isPending) && !isError && !data
+  const pending = enabled && Boolean(isPending) && !isError && !data
   const settled = Boolean(data) || Boolean(isError)
 
   return { art, pending, settled }
 }
 
-export function usePageArt(request = null) {
-  return usePageArtState(request).art
+export function usePageArt() {
+  return usePageArtState().art
 }
 
 export function useProviderLogo(slug) {
