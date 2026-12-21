@@ -89,6 +89,7 @@ function sendDeparture(body) {
   void fetch("./codex-player-control", {
     method: "POST",
     mode: "same-origin",
+    referrerPolicy: "origin",
     credentials: "same-origin",
     redirect: "error",
     keepalive: true,
@@ -288,6 +289,7 @@ export function connectPlayerControl(options) {
       const response = await fetch("./codex-player-control", {
         method: "POST",
         mode: "same-origin",
+        referrerPolicy: "origin",
         credentials: "same-origin",
         redirect: "error",
         cache: "no-store",

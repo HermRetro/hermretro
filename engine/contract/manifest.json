@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 743,
  "symlink_count": 0,
- "total_bytes": 38971600,
+ "total_bytes": 38971664,
  "suffix_counts": {
   ".js": 427,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "389549fb8c284387087f6ae9636c88efb41468d43f119bcd4fb68240f44eeb1c",
+ "aggregate_sha256": "bd598a7c1310c81872f77d0572a07f75148f9122af3ac1eb4b3001f70ca6b559",
  "entries": [
   {
    "path": "LICENSE",
@@ -2424,9 +2424,9 @@
   {
    "path": "src/web-annotations/remote.js",
    "type": "file",
-   "size": 16807,
+   "size": 16871,
    "mode": "0o644",
-   "sha256": "f957f052e3c873d09c2dbd91e49ca252bc6eb9ea3e224e50b30df2a715e82b51"
+   "sha256": "d9dc750221c216d4527118dd036b7c5a90a6afcd1c90e80a27192c7178c22f8f"
   },
   {
    "path": "src/web-annotations/save-state.js",

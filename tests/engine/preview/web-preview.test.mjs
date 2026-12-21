@@ -180,6 +180,7 @@ test("idle close protects live work and discards only settled stale recording vi
   const nativeFetch = globalThis.fetch;
   const departures = [];
   t.mock.method(globalThis, "fetch", (url, options) => {
+    assert.equal(options.referrerPolicy, "origin");
     assert.equal(options.keepalive, true);
     const request = nativeFetch(new URL(url, preview.url), {
       ...options,
@@ -350,6 +351,7 @@ test("a closing browser retires just its own idle view, leaving suspended and re
   const requests = [];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, "./codex-player-control");
+    assert.equal(options.referrerPolicy, "origin");
     requests.push({ body: JSON.parse(options.body), keepalive: options.keepalive });
     return Response.json({ initialState: null });
   });
