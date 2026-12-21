@@ -170,6 +170,8 @@ def run_suite(root: Path, run: Callable, temp_base: str, *, selected: list[str] 
         def one(index: int):
             home, tmp, bytecode = folders[index]
             env = unit_home.unit_env(home, bytecode, tmp)
+            if env.get("CI_IMPACT_DIR") and sys.version_info >= (3, 12):
+                return run([sys.executable, "-B", "tools/check/impact/observe_unit.py", *shards[index]], env=env)
             return run([sys.executable, "-B", "-m", "unittest", *shards[index], *durations], env=env)
 
         with ThreadPoolExecutor(max_workers=len(shards)) as pool:

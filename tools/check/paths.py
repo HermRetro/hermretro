@@ -38,3 +38,48 @@ PAGE_UI_PREFIXES: tuple[str, ...] = (
     "page/shared/",
     "page/backgrounds/",
 )
+
+PAGE_OUTPUTS = frozenset(path for path, source in PAIRED_GENERATED.items() if source == "page/")
+
+
+def documentation(name):
+    return (
+        name in ROOT_DOCS
+        or name.startswith(DOC_PREFIXES)
+        and name.endswith(".md")
+        or name.startswith("page/")
+        and name.endswith("/README.md")
+    )
+
+
+def tool_area(name):
+    if name.startswith("tools/dev/studio/states/") and name.endswith(".json"):
+        return "studio"
+    if name.startswith(("tools/dev/studio/", "tools/dev/bench/", "tools/dev/mockup/")) and name.endswith(
+        (".py", ".mjs")
+    ):
+        return name.split("/")[2]
+    if name.startswith("tests/page/") and name.endswith(".mjs") and not name.endswith(".test.mjs"):
+        return "page-fixtures"
+    return None
+
+
+def hermes_for(names):
+    """Classify regular files only. A generated output cannot authorize its own skip."""
+    page = False
+    if not names:
+        return "full"
+    for name in names:
+        if not name.isprintable() or name in CONTRACT_GENERATED or name.startswith(INTEGRATION_TESTS):
+            return "full"
+        if documentation(name) or tool_area(name) or name in PAGE_OUTPUTS:
+            continue
+        if name.startswith("tests/") and name.endswith((".py", ".test.mjs")):
+            continue
+        if name.startswith(PAGE_UI_PREFIXES) and name.endswith((".js", ".jsx")):
+            page = True
+            continue
+        return "full"
+    if PAGE_OUTPUTS.intersection(names) and not page:
+        return "full"
+    return "install" if page else "scan"

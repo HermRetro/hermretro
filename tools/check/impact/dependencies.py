@@ -7,6 +7,7 @@ import posixpath
 import re
 from collections import defaultdict
 from pathlib import Path
+from functools import lru_cache
 
 ALIASES = {
     "#sdk/jsx-runtime": "page/sdk.js",
@@ -41,28 +42,59 @@ def python(path: str, source: str):
                 yield "/".join([*base, item.name])
 
 
-def consumers(root: Path, changed: set[str], files: set[str]) -> set[str]:
+@lru_cache(maxsize=4096)
+def imports(path, text):
+    return tuple(python(path, text) if path.endswith(".py") else javascript(path, text))
+
+
+def consumers(root: Path, changed: set[str], files: set[str], *, edges=None, read=None) -> set[str]:
     """Follow re-exports, relative imports and the page bundler's aliases without executing the change."""
-    reverse = defaultdict(set)
+    if read is None:
+
+        def read(path):
+            return (root / path).read_text(encoding="utf-8")
+
     py = any(name.endswith(".py") for name in changed)
-    js = any(name.endswith(JS) for name in changed)
+    js = bool(edges) or any(name.endswith(JS) for name in changed)
+    return reachable(changed, reverse_imports(files, read, py=py, js=js, edges=edges, changed=changed))
+
+
+# The browser loads the generated player frame, outside the module graph.
+FRAME_INPUTS = {"engine/src/web-annotations/input-owner.js", "engine/src/web-annotations/input-protocol.js"}
+
+
+def reverse_imports(files, read, *, py, js, edges=None, changed=frozenset()):
+    reverse = defaultdict(set)
+    if js and "tests/page/frame/player-bootstrap.test.mjs" in files:
+        for source in FRAME_INPUTS:
+            reverse[source].add("tests/page/frame/player-bootstrap.test.mjs")
+    for source, targets in (edges or {}).items():
+        reverse[source].update(targets)
     for path in files:
-        if path in changed and path.endswith(JS):
-            text = (root / path).read_text(encoding="utf-8")
+        if (
+            path in changed
+            and path.endswith(JS)
+            and not (path.startswith("tests/page/") and not path.endswith(".test.mjs"))
+        ):
+            text = read(path)
             if re.search(r"""\b(?:import|require)\s*\(\s*[^\s'")]""", text):
-                raise ValueError("computed JavaScript import")
+                raise ValueError(f"computed JavaScript import in {path}")
         if py and path.endswith(".py") and path.startswith(("tests/", "backend/", "tools/")):
-            text = (root / path).read_text(encoding="utf-8")
+            text = read(path)
             if path in changed and re.search(r"\b(?:__import__|import_module)\s*\(", text):
-                raise ValueError("dynamic Python import")
-            for name in python(path, text):
+                raise ValueError(f"dynamic Python import in {path}")
+            for name in imports(path, text):
                 for prefix in ("", "tools/"):
                     for suffix in (".py", "/__init__.py"):
                         reverse[prefix + name + suffix].add(path)
-        elif js and path.endswith(JS) and path.startswith(("engine/src/", "page/", "tests/")):
-            for name in javascript(path, (root / path).read_text(encoding="utf-8")):
+        elif js and path.endswith(JS) and path.startswith(("engine/src/", "engine/scripts/", "page/", "tests/")):
+            for name in imports(path, read(path)):
                 for suffix in ("", *JS, "/index.js"):
                     reverse[name + suffix].add(path)
+    return reverse
+
+
+def reachable(changed, reverse):
     seen = changed.copy()
     pending = list(changed)
     while pending:

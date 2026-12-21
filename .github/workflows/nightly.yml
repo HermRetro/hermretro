@@ -93,6 +93,30 @@ jobs:
       # Sunday proves the pinned downloads still exist; routine runs use the same acceptance with a warm cache.
       restore: ${{ !inputs.cold }}
 
+  capacity:
+    name: CI demand
+    if: inputs.nightly && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read recent workflow timings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: PYTHONPATH=tools python3 -m ci.capacity | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: capacity-${{ github.run_attempt }}
+          path: notes/performance/capacity.json
+          retention-days: 30
+
   checks:
     name: Unit, bundle, engine, lint and page
     runs-on: ubuntu-latest
@@ -117,7 +141,20 @@ jobs:
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned repository test tools from tools/npm/package-lock.json"; exit 1; }
           python tools/py/setup.py
       - name: python tools/check.py unit bundle engine lint page
+        env:
+          CI_IMPACT_DIR: ${{ inputs.nightly && github.ref == 'refs/heads/dev' && 'notes/impact' || '' }}
         run: python tools/check.py unit bundle engine lint page --strict
+      - name: Audit observed dependencies against static selection
+        if: inputs.nightly && github.ref == 'refs/heads/dev'
+        continue-on-error: true
+        run: PYTHONPATH=tools python -m check.impact.evidence | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.nightly && github.ref == 'refs/heads/dev'
+        continue-on-error: true
+        with:
+          name: impact-${{ github.run_attempt }}
+          path: notes/impact/impact.json
+          retention-days: 30
 
   # The schedule on main dispatches the night on dev with the workflow token.
   # Only that bot dispatch on dev may prune caches with actions: write.

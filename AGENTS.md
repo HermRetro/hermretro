@@ -59,6 +59,8 @@ bundler also refuses a page JavaScript/JSX source file above 400 (`page/` suppor
 python tools/dev setup           # once per checkout, again when a tools/ lockfile changes (Node 22 or newer)
 python tools/check.py            # fast checks: unit, bundle, engine, lint, page, credentials, scan
 python tools/check.py plan       # affected tests and CI groups (--json for scripts, --base REF to change origin/dev)
+python tools/check.py plan --explain   # paths, fallback reasons and feature consumers
+python tools/check.py plan --replay 100 # model recent first-parent changes with today's rules
 python tools/check.py affected   # run that selection, including any real-engine parts
 python tools/check.py capture    # focused tests without devices, also emulator or compiler
 python tools/check.py credentials # check credential handling without Hermes
@@ -84,7 +86,9 @@ python tools/dev remote <host>   # the unit tests of this commit on another mach
 CI uses the shared test plan for pull requests and pushes to `dev`. Python 3.14 runs the selected unit
 and engine tests. Compatibility checks add Python 3.11. The install scan, credential probes and repository
 tests always run. Page-only changes keep clean installs. CLI and Desktop use separate temporary homes.
-A fork gets full checks after CI finishes its patch. A cancelled push stays in the next comparison.
+On forks, the trusted base can select a smaller plan for documentation or page modules. The workers
+verify the finished patch and run all Linux unit tests. Other forks get full checks.
+A cancelled push stays in the next comparison.
 The required **All checks pass** gate checks the selected jobs, matrix members and intentional skips.
 Capture pull requests test the client on Apple Silicon. [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
 jobs when shared workflows, CI helpers, Hermes integration tests or acceptance coverage change. Nightly runs on a pull request only
@@ -95,7 +99,9 @@ A new release rehearsal cancels the previous automatic rehearsal of the same pul
 and manual retries run independently. Each acceptance group checks its IDs against `tools/ci/acceptance_ids.json`.
 Update that list with intentional coverage changes. On pull requests, Linux CI compares
 parallel and sequential runs when the grouping, runner or coverage checks change.
-The performance report is advisory. Qualification checks
+Full PR acceptance pairs author with play and compiler with repeat. Expensive fork jobs queue by
+kind and automatic PR rehearsals share a queue. Nightly records module use and recent runner demand.
+The performance and dependency reports are advisory. Qualification checks
 the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use
 `--tag TAG --expected-sha SHA` in place of `--github`.

@@ -48,7 +48,7 @@ def matrix_jobs(spec, pr, baseline):
     if "3.11" in spec["python"]:
         names.add("Unit tests (Python 3.11)")
     names.update(f"Mac tests ({system})" for system in spec["mac"])
-    names.update(f"Integration / Broker acceptance (ubuntu-latest, {part})" for part in spec["parts"])
+    names.update(f"Integration / Broker acceptance (ubuntu-latest, {part})" for part in spec["batches"])
     if spec["compare"]:
         names.add("Sequential comparison / Broker acceptance (ubuntu-latest)")
     if spec["rehearsal"]:

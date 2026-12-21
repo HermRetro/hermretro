@@ -8,7 +8,7 @@ const tests = run({
   files,
   concurrency: true,
   timeout: 120_000,
-  execArgv: ['--import', './tests/engine/register.mjs'],
+  execArgv: ['--import', './tests/engine/register.mjs', ...(process.env.CI_IMPACT_DIR ? ['--import', './tools/check/impact/observe-node.mjs'] : [])],
   signal: stop.signal,
 })
 tests.on('test:dequeue', ({ name, nesting }) => nesting === 0 && files.includes(name) && running.add(name))
