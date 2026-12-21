@@ -53,9 +53,14 @@ def build(action, **params):
 
 
 class Discovery(unittest.TestCase):
+    @staticmethod
+    def request(session, payload, **context):
+        from hermes_cli.middleware import apply_llm_request_middleware
+
+        return apply_llm_request_middleware(payload, session_id=session, **context).payload
+
     def catalog(self):
         import hermes_yaml
-        from hermes_cli.middleware import apply_llm_request_middleware
         from tools.schemas import get_tool_definitions
 
         expected = set(hermes_yaml.safe_load((ROOT / "plugin.yaml").read_text())["provides_tools"])
@@ -72,7 +77,7 @@ class Discovery(unittest.TestCase):
             ("hermretro", "c-game-development"),
             ("guided-hermretro", "c-game-development"),
         ):
-            payload = apply_llm_request_middleware({"tools": raw}, session_id=session).payload
+            payload = self.request(session, {"tools": raw})
             offered = {tool["function"]["name"] for tool in payload["tools"]}
             guided = session == CHAT or session.startswith("guided-")
             self.assertEqual(REVIEW in offered, guided)
@@ -229,13 +234,9 @@ class Discovery(unittest.TestCase):
             self.delivery_budget(plan["review"])
 
     def delivery_budget(self, review):
-        from hermes_cli.middleware import apply_llm_request_middleware
-
         def prompt(session, count):
-            result = apply_llm_request_middleware(
-                {"system": "studio"}, session_id=session, turn_id="delivery", api_call_count=count
-            )
-            return result.payload["system"]
+            result = self.request(session, {"system": "studio"}, turn_id="delivery", api_call_count=count)
+            return result["system"]
 
         self.assertEqual(prompt(CHAT, 270), "studio")
         self.assertTrue(build("approve", stored=CHAT, stage="brief", review=review, rest=True)["ok"])
