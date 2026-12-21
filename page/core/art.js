@@ -1,10 +1,10 @@
 import { useQuery } from '#sdk'
 import { providerBrand } from '#shared/art/providers/index.js'
+import { describeRequestError } from './backend.js'
 import { ID } from './ids.js'
 import { RPC_PAGE_ART } from './rpc.js'
 
 const PAGE_ART_QUERY = [`${ID}-session`, 'page-art']
-const isMissingMethod = error => error?.code === -32601 || /unknown method/i.test(String(error?.message ?? ''))
 
 export function usePageArtState(request = null) {
   const { data, isPending, isError } = useQuery({
@@ -17,25 +17,26 @@ export function usePageArtState(request = null) {
         }
         return answer
       } catch (error) {
-        if (isMissingMethod(error)) {
+        if (describeRequestError(error).notLoaded) {
           return { ok: false, missing: true }
         }
         throw error
       }
     },
     enabled: Boolean(request),
-    staleTime: query => (query.state.data?.css || query.state.data?.missing ? Infinity : 5_000),
+    staleTime: query => (query.state.data?.css ? Infinity : 5_000),
     gcTime: Infinity,
     refetchOnMount: query => !query.state.data?.css && !query.state.data?.missing,
     refetchOnWindowFocus: false,
     refetchOnReconnect: query => !query.state.data?.css,
-    retry: (count, error) => count < 2 && !isMissingMethod(error)
+    retry: (count, error) => count < 2 && !describeRequestError(error).notLoaded
   })
 
   const art = data?.ok ? data : null
   const pending = Boolean(request) && Boolean(isPending) && !isError && !data
+  const settled = Boolean(data) || Boolean(isError)
 
-  return { art, pending }
+  return { art, pending, settled }
 }
 
 export function usePageArt(request = null) {

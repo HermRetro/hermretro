@@ -167,7 +167,9 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     running: studioActive,
     status
   })
-  const { art, pending: artPending } = usePageArtState(running || canDraft(flow.data) ? callStudio : null)
+  const { art, pending: artPending, settled: artDone } = usePageArtState(running || canDraft(flow.data) ? callStudio : null)
+  const artSettled = useRef(false)
+  if (artDone) artSettled.current = true
   useInstallVerification({ doctor, install, setPolling, studioActive, toolchainStep })
 
   const goRef = useRef(null)
@@ -283,7 +285,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const showPage = !gated && (running || retainingPage)
   const playerTargetValue = useMemo(() => ({ key: continuity.playerTarget, actionsReady, canUseBackend }), [continuity.playerTarget, actionsReady, canUseBackend])
   const statusPanel = running ? null : jsx(NotRunning, { backend, gateway, onRefresh: refresh, refreshing, status }, 'off')
-  const waitingArt = !hasDeferredStyles() && artPending && (showPage || preparing)
+  const waitingArt = !hasDeferredStyles() && !artSettled.current && artPending && (showPage || preparing)
   const body = waitingArt
     ? jsx(Working, { quiet: true }, 'art-wait')
     : showPage
@@ -368,10 +370,10 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
               jsx(BackgroundLayer, { ctx }, 'background'),
               broken ? jsx(RepairBanner, { step: broken }, 'repair') : null,
               jsx(FeatureFlags.Provider, { value: fetchedFlags.current, children: body }),
-              gated ? null : stage,
-              !gated && pad && canHandoff && emulator.selected && currentPage.BelowPlayer ? jsx(currentPage.BelowPlayer, { shell, canMovePlayer }, 'side') : null,
+              gated || waitingArt ? null : stage,
+              !(gated || waitingArt) && pad && canHandoff && emulator.selected && currentPage.BelowPlayer ? jsx(currentPage.BelowPlayer, { shell, canMovePlayer }, 'side') : null,
               !gated && retainingPage ? statusPanel : null,
-              pad ? null : jsx(Footer, { ctx }, 'foot')
+              pad || waitingArt ? null : jsx(Footer, { ctx }, 'foot')
             ]
           },
           'pad'

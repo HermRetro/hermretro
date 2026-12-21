@@ -15,7 +15,7 @@ await runScenarios([
     name: 'page-art', liveQueries: ['page-art'],
     body: async ({ act, check, click, dom, mount, page, scenario, settle, answered, status, doctor }) => {
       const PAGE_ART = 'plugin.hermretro.page_art'
-      scenario.storage = { setup: { onboarded: true }, page: 'games' }
+      scenario.storage = { setup: { onboarded: true }, page: 'emulator' }
       scenario.status = answered(status()); scenario.doctor = answered(doctor([]))
       scenario.games = answered({ games: [] })
       const asks = () => scenario.calls.filter(([, method]) => method === PAGE_ART).length
@@ -28,21 +28,23 @@ await runScenarios([
 
       const view = await mount(page)
       await settle()
-      check('the page holds behind Working while page_art is pending, with no cartridge or solid Hermes block', () => {
+      check('the page holds behind Working while page_art is pending, with no stage, cartridge or solid Hermes block', () => {
         assert.equal(asks(), 1)
         assert.equal(cart(), '')
         assert.equal(hermes(), '')
         assert.equal(hermesBg(), '')
-        assert.ok(dom.window.document.querySelector('.cs-watch'))
+        assert.ok(dom.window.document.querySelector('.cs-pad > .cs-watch'))
+        assert.ok(!dom.window.document.querySelector('.cs-rp-stage'))
       })
       await act(async () => { answer(pageArt()) })
       await settle()
-      check('the cartridge, Hermes bust and deferred stylesheet are set once they arrive', () => {
+      check('the cartridge, Hermes bust, player stage and deferred stylesheet are set once they arrive', () => {
         assert.equal(cart(), `url("${artUrl('cart-hermretro.png')}")`)
         assert.equal(hermes(), `url("${artUrl('hermes.png')}")`)
         assert.equal(hermesBg(), 'var(--ui-accent)')
         assert.ok(styleText().includes('.cs-b-chat{'))
-        assert.ok(!dom.window.document.querySelector('.cs-watch'))
+        assert.ok(!dom.window.document.querySelector('.cs-pad > .cs-watch'))
+        assert.ok(dom.window.document.querySelector('.cs-rp-stage'))
       })
 
       await click('Check studio connection')
