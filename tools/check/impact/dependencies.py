@@ -68,9 +68,13 @@ def reverse_imports(files, read, *, py, js, edges=None, changed=frozenset()):
     if js and "tests/page/frame/player-bootstrap.test.mjs" in files:
         for source in FRAME_INPUTS:
             reverse[source].add("tests/page/frame/player-bootstrap.test.mjs")
+    if js and "tests/page/harness.mjs" in files:
+        # The harness copies this module into the sandbox using readFileSync.
+        reverse["tests/page/sdk-stub.mjs"].add("tests/page/harness.mjs")
     for source, targets in (edges or {}).items():
         reverse[source].update(targets)
-    for path in files:
+    # A fallback includes the first offending path in the plan digest.
+    for path in sorted(files):
         if (
             path in changed
             and path.endswith(JS)
@@ -83,11 +87,18 @@ def reverse_imports(files, read, *, py, js, edges=None, changed=frozenset()):
             text = read(path)
             if path in changed and re.search(r"\b(?:__import__|import_module)\s*\(", text):
                 raise ValueError(f"dynamic Python import in {path}")
+            roots = (
+                ("", "tools/", "tools/dev/") if path.startswith(("tools/dev/", "tests/tools/dev/")) else ("", "tools/")
+            )
             for name in imports(path, text):
-                for prefix in ("", "tools/"):
+                for prefix in roots:
                     for suffix in (".py", "/__init__.py"):
                         reverse[prefix + name + suffix].add(path)
-        elif js and path.endswith(JS) and path.startswith(("engine/src/", "engine/scripts/", "page/", "tests/")):
+        elif (
+            js
+            and path.endswith(JS)
+            and path.startswith(("engine/src/", "engine/scripts/", "page/", "tests/", "tools/ci/"))
+        ):
             for name in imports(path, read(path)):
                 for suffix in ("", *JS, "/index.js"):
                     reverse[name + suffix].add(path)

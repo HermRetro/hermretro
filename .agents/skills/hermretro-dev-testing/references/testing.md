@@ -201,7 +201,8 @@ Keep a feature's tests in the matching folder. Add file readers and runtime rela
 selector with a regression test whenever a dependency is invisible to imports. Narrow page and engine
 plans retain bundled scenarios, readers, consumer features and fixtures. Only isolated module tests
 outside the affected features can drop out of those suites. Shared backend services keep broad checks.
-A page source can account for both the bundle and its generated CSS fingerprint.
+A page source can account for both the bundle and its generated CSS fingerprint. The page harness,
+its art fixture and SDK stub also run clean installs to exercise Desktop activation.
 A deleted file, unpaired generated file, unknown area or uncertain history selects the full suite.
 All plans keep the repository checks, credentials and install scan. Partial runs leave unit timings alone.
 Keep `fast` and `full` for independent verification before opening a pull request.

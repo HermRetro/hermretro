@@ -1,6 +1,8 @@
 """Small fixtures for selection boundaries plus real repository cross-feature contracts."""
 
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -22,7 +24,7 @@ class ImpactEvidence(unittest.TestCase):
     def setUpClass(cls):
         cls.files = {
             p.relative_to(ROOT).as_posix()
-            for folder in ("backend", "tests", "page", "art", "desktop", "tools/dev", "engine/src")
+            for folder in ("backend", "tests", "page", "art", "desktop", "tools/dev", "tools/ci", "engine/src")
             for p in (ROOT / folder).rglob("*")
             if p.is_file() and "__pycache__" not in p.parts
         }
@@ -44,6 +46,58 @@ class ImpactEvidence(unittest.TestCase):
         self.assertIsNone(page.page)
         self.assertEqual(page.engine, [])
         self.assertEqual(page.parts, [])
+
+    def test_desktop_install_follows_harness_inputs(self):
+        for name in ("harness", "art-fixture", "sdk-stub"):
+            source = f"tests/page/{name}.mjs"
+            self.assertIn("install", self.select(source).jobs)
+            self.assertIn("tools/ci/desktop-install.mjs", ownership.observe(ROOT, {source}, self.files)["consumers"])
+
+    def test_dev_imports_reach_mockup(self):
+        report = ownership.observe(ROOT, {"tools/dev/studio/snapshots.py"}, self.files)
+        self.assertIn("tools/dev/mockup/__init__.py", report["consumers"])
+
+    def test_dynamic_fallback_reason_is_independent_of_file_order(self):
+        names = {"tests/backend/benchmark/test_driver.py", "tests/backend/benchmark/test_driver_recovery.py"}
+        plans = []
+        for order in (sorted(names), sorted(names, reverse=True)):
+            files = dict.fromkeys(order).keys()
+            plans.append(impact.select(ROOT, names, files, read=lambda path: '__import__("os")'))
+        self.assertIn("dynamic Python import", plans[0].reason)
+        self.assertEqual(plans[0], plans[1])
+
+    @unittest.skipUnless(hasattr(sys, "monitoring"), "observer needs Python 3.12+")
+    def test_observer_attributes_class_and_module_fixtures_to_their_suite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = Path("tools/check/impact/observe_unit.py")
+            (root / script).parent.mkdir(parents=True)
+            (root / script).write_bytes((ROOT / script).read_bytes())
+            (root / "backend").mkdir()
+            (root / "backend/__init__.py").write_text("")
+            for name in ("setup", "teardown"):
+                (root / f"backend/{name}.py").write_text("def helper(): pass\n")
+            test = "import unittest\nclass Example(unittest.TestCase):\n    def test_ok(self): pass\n"
+            (root / "first.py").write_text(test)
+            (root / "second.py").write_text(
+                test
+                + "    @classmethod\n    def setUpClass(cls):\n        from backend.setup import helper\n        helper()\n"
+                "def tearDownModule():\n    from backend.teardown import helper\n    helper()\n"
+            )
+            done = subprocess.run(
+                [sys.executable, "-I", "-B", str(script), "first", "second"],
+                cwd=root,
+                env={**os.environ, "CI_IMPACT_DIR": tmp},
+                text=True,
+                capture_output=True,
+                timeout=30,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("Ran 2 tests", done.stderr)
+            rows = json.loads(next(root.glob("unit-*.json")).read_text())
+            for helper in ("backend/setup.py", "backend/teardown.py"):
+                self.assertNotIn(helper, rows["first.py"])
+                self.assertIn(helper, rows["second.py"])
 
     def test_ui_css_does_not_request_upgrades(self):
         plan = self.select("page/pages/build/chat/history.js", "desktop/plugin.js", "art/page.css")

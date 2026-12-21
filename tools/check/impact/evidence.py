@@ -1,6 +1,8 @@
 """Aggregate observed module use and audit the proposed mirror/import selection on full runs."""
 
 import json
+import subprocess
+import sys
 from collections import defaultdict
 from functools import cache
 from pathlib import Path
@@ -78,4 +80,7 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(Path("notes/impact"))
+    try:
+        main(Path("notes/impact"))
+    except (OSError, ValueError, KeyError, TypeError, SyntaxError, subprocess.SubprocessError) as exc:
+        sys.exit(f"{exc}\nFIX: run unit, engine and page with CI_IMPACT_DIR=notes/impact in a Git checkout")

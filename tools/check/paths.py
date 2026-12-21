@@ -64,6 +64,10 @@ def tool_area(name):
     return None
 
 
+# Desktop installation exercises the harness with a separate activation callback.
+DESKTOP_FIXTURES = {"tests/page/harness.mjs", "tests/page/art-fixture.mjs", "tests/page/sdk-stub.mjs"}
+
+
 def hermes_for(names):
     """Classify regular files only. A generated output cannot authorize its own skip."""
     page = False
@@ -82,4 +86,4 @@ def hermes_for(names):
         return "full"
     if PAGE_OUTPUTS.intersection(names) and not page:
         return "full"
-    return "install" if page else "scan"
+    return "install" if page or DESKTOP_FIXTURES.intersection(names) else "scan"

@@ -163,6 +163,8 @@ def select(root, names, files, focus=None, *, read=None, modules=None):
         checks.add("acceptance")
     if not focus:
         policy = hermes_for(names)
+        if "tools/ci/desktop-install.mjs" in related:
+            jobs.add("install")
         if policy == "full":
             jobs.update(("validate", "install", "update"))
         elif policy == "install":

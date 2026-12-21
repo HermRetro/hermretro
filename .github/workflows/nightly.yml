@@ -229,7 +229,7 @@ jobs:
           # incomplete, but not passed.
           asked=true
           cancelled=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.conclusion == "cancelled" and (.name | endswith("Performance report") | not)) | .name') || asked=false
+            --jq '.jobs[] | select(.conclusion == "cancelled" and .name != "CI demand" and (.name | endswith("Performance report") | not)) | .name') || asked=false
           if [ "$FAILED" = true ]; then
             since=""
             if [ "$NIGHT" = true ]; then

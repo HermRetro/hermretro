@@ -115,8 +115,13 @@ CHECKS = {
 }
 
 
+class CheckParser(argparse.ArgumentParser):
+    def error(self, message):
+        super().error(f"{message}\nFIX: run python tools/check.py --help for valid checks and options")
+
+
 def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").strip().splitlines()[0])
+    parser = CheckParser(description=(__doc__ or "").strip().splitlines()[0])
     parser.add_argument(
         "checks",
         nargs="*",
