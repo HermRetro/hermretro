@@ -7,8 +7,9 @@ import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { ALIASES, EXTERNAL, artDataUrl, importsOf, loaderImports } from '../../../tools/bundle/bundle.mjs'
-import { cssMinify, minifyCssModule } from '../../../tools/bundle/css-minify.mjs'
+import { CRITICAL_CSS, cssMinify, cssOnlyStub, minifyCssModule } from '../../../tools/bundle/css-minify.mjs'
 import { MISSING_HINT, findModules } from '../../../tools/bundle/node-modules.mjs'
+import { registerAliases } from '../aliases.mjs'
 
 // --- bundle-css ---
 await (async () => {
@@ -131,28 +132,45 @@ await (async () => {
     assert.ok(strings >= files.length)
   })
 
-  test('the built bundle and deferred stylesheet carry minified CSS matching the composed sources', async () => {
+  test('the built bundle and deferred stylesheet carry minified CSS matching the unstubbed composed sources', async () => {
+    registerAliases()
+    const [{ PAGES }, { splitStyles }] = await Promise.all([import('#pages/index.js'), import('#app/style.js')])
+    const expected = splitStyles(PAGES).deferred
     const bundle = readFileSync(path.join(root, 'desktop/plugin.js'), 'utf8')
     const deferred = readFileSync(path.join(root, 'art/page.css'), 'utf8')
-    const built = await esbuild.build({
-      absWorkingDir: root,
-      stdin: { contents: "import { PAGES } from './page/pages/index.js'; import { splitStyles } from './page/app/style.js'; export default splitStyles(PAGES).deferred", resolveDir: root, loader: 'js' },
-      bundle: true,
-      format: 'esm',
-      write: false,
-      logLevel: 'silent',
-      alias,
-      plugins: [artDataUrl, (await import('../../../tools/bundle/css-minify.mjs')).cssOnlyStub(root, ts)]
-    })
-    const expected = (await evaluate(built.outputFiles[0].text)).default
 
+    for (const file of CRITICAL_CSS) {
+      assert.ok(readFileSync(path.join(root, file), 'utf8').length > 0, `CRITICAL_CSS entry exists: ${file}`)
+    }
     assert.match(bundle, /\.cs-mono\{font-family:\$\{/)
     assert.doesNotMatch(bundle, /\.cs-mono \{ font-family: /)
     assert.doesNotMatch(bundle, /\.cs-fr \{ color:var\(--ui-text-primary\); /)
     assert.doesNotMatch(bundle, /\.cs-b-chat\{display:flex/)
     assert.match(deferred, /\.cs-b-chat\{display:flex/)
     assert.doesNotMatch(deferred, /\.cs-b-chat \{ display: flex; /)
+    assert.doesNotMatch(deferred, /\bundefined\b/)
     assert.equal(await canonical(deferred), await canonical(expected))
+  })
+
+  test('cssOnlyStub fails if a CSS module imports a non-CSS module it would stub', async () => {
+    await assert.rejects(
+      esbuild.build({
+        absWorkingDir: root,
+        stdin: {
+          contents: "import { ID } from '#core/ids.js'; export const BAD = `.x{content:'${ID}'}`",
+          resolveDir: path.join(root, 'page/app'),
+          sourcefile: path.join(root, 'page/app/bad.css.js'),
+          loader: 'js'
+        },
+        bundle: true,
+        format: 'esm',
+        write: false,
+        logLevel: 'silent',
+        alias,
+        plugins: [cssOnlyStub(root, ts)]
+      }),
+      /cssOnlyStub would stub/
+    )
   })
 
   test('CSS minification does not insert inner line breaks before the outer bundle pass', async () => {

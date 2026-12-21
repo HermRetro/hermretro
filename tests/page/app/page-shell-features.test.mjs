@@ -21,23 +21,28 @@ await runScenarios([
       const asks = () => scenario.calls.filter(([, method]) => method === PAGE_ART).length
       const cart = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-cart')
       const hermes = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-hermes')
+      const hermesBg = () => dom.window.document.querySelector('.cs-page')?.style.getPropertyValue('--cs-hermes-bg')
       const styleText = () => dom.window.document.getElementById('hermretro-page-style')?.textContent ?? ''
       let answer
       scenario.byMethod[PAGE_ART] = () => new Promise(resolve => { answer = resolve })
 
       const view = await mount(page)
       await settle()
-      check('the page asks the backend for its pictures, and draws without the cartridge until they arrive', () => {
+      check('the page holds behind Working while page_art is pending, with no cartridge or solid Hermes block', () => {
         assert.equal(asks(), 1)
         assert.equal(cart(), '')
         assert.equal(hermes(), '')
+        assert.equal(hermesBg(), '')
+        assert.ok(dom.window.document.querySelector('.cs-watch'))
       })
       await act(async () => { answer(pageArt()) })
       await settle()
       check('the cartridge, Hermes bust and deferred stylesheet are set once they arrive', () => {
         assert.equal(cart(), `url("${artUrl('cart-hermretro.png')}")`)
         assert.equal(hermes(), `url("${artUrl('hermes.png')}")`)
+        assert.equal(hermesBg(), 'var(--ui-accent)')
         assert.ok(styleText().includes('.cs-b-chat{'))
+        assert.ok(!dom.window.document.querySelector('.cs-watch'))
       })
 
       await click('Check studio connection')

@@ -181,7 +181,7 @@ export const CRITICAL_CSS = new Set([
   'page/app/shell.css.js',
   'page/app/reset/reset.css.js',
   'page/areas/setup/first-run/first-run.css.js',
-  'page/areas/setup/setup.css.js',
+  'page/areas/update/update.css.js',
   'page/backgrounds/platformer/platformer.css.js'
 ])
 
@@ -234,6 +234,16 @@ export const cssOnlyStub = (root, ts) => ({
   setup(build) {
     build.onResolve({ filter: /^(?:@hermes\/plugin-sdk|react(?:\/jsx-runtime)?)$/ }, ({ path: spec }) => ({ path: spec, namespace: 'css-stub' }))
     build.onLoad({ filter: /.*/, namespace: 'css-stub' }, () => ({ contents: 'export const jsx = () => null; export const jsxs = () => null; export default null', loader: 'js' }))
+    build.onResolve({ filter: /.*/ }, async args => {
+      if (args.pluginData?.cssCheck || !args.importer?.endsWith('.css.js')) return null
+      const resolved = await build.resolve(args.path, { resolveDir: args.resolveDir, kind: args.kind, importer: args.importer, pluginData: { cssCheck: true } })
+      if (resolved.errors.length || !resolved.path) return null
+      const rel = path.relative(root, resolved.path).split(path.sep).join('/')
+      if (!isCssEvalModule(rel)) {
+        return { errors: [{ text: `${path.relative(root, args.importer)} imports ${args.path} (${rel}), which cssOnlyStub would stub` }] }
+      }
+      return null
+    })
     build.onLoad({ filter: /\.jsx?$/ }, async ({ path: file }) => {
       const rel = path.relative(root, file).split(path.sep).join('/')
       if (isCssEvalModule(rel)) return null

@@ -20,6 +20,10 @@ export function installPageStyles(styles) {
   afterStyle = styles?.after ?? ''
 }
 
+export function hasDeferredStyles() {
+  return Boolean(deferredStyle)
+}
+
 export function PageStyle() {
   const deferred = usePageArt()?.css ?? deferredStyle
   const stylesheet = beforeStyle + deferred + afterStyle

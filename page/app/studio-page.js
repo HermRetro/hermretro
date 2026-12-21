@@ -13,7 +13,8 @@ import {
 import { remember, stored } from '#shared/storage.js'
 import { claimLive } from '#shared/player/live.js'
 import { Footer } from '#shared/ui/page.js'
-import { usePageArt } from '#core/art.js'
+import { Working } from '#shared/ui/working.js'
+import { usePageArtState } from '#core/art.js'
 import { callStudio, PlayerRouteConfirmed, useBackend } from '#core/backend.js'
 import { BackgroundLayer } from './background-layer.js'
 import { lendGo } from '#core/chat-insert.js'
@@ -52,7 +53,7 @@ import {
 } from '#areas/setup/index.js'
 import { refreshStudio } from './studio-refresh.js'
 import { workspaceKey } from '#core/workspace.js'
-import { PageStyle } from '#core/page-style.js'
+import { hasDeferredStyles, PageStyle } from '#core/page-style.js'
 import { UpdateDialog, usePluginUpdate } from '#areas/update/index.js'
 
 function pageVisit(page, visit, workspace, selection = null) {
@@ -166,7 +167,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     running: studioActive,
     status
   })
-  const art = usePageArt(running || canDraft(flow.data) ? callStudio : null)
+  const { art, pending: artPending } = usePageArtState(running || canDraft(flow.data) ? callStudio : null)
   useInstallVerification({ doctor, install, setPolling, studioActive, toolchainStep })
 
   const goRef = useRef(null)
@@ -282,15 +283,18 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const showPage = !gated && (running || retainingPage)
   const playerTargetValue = useMemo(() => ({ key: continuity.playerTarget, actionsReady, canUseBackend }), [continuity.playerTarget, actionsReady, canUseBackend])
   const statusPanel = running ? null : jsx(NotRunning, { backend, gateway, onRefresh: refresh, refreshing, status }, 'off')
-  const body = showPage
-    ? jsx(StudioPlayerTarget.Provider, {
-        value: playerTargetValue,
-        children: jsx(PageView, { page: currentPage, shell }, page === 'build' ? page + buildCtx.workspace : page)
-      }, 'page')
-    : preparing ? demo
-      ? jsx(SetupDemo, { flow, ctx }, flow.data.session)
-      : jsx(PageView, { page: pageById('build'), shell }, 'draft')
-    : gated ? jsx(FirstRunScreen, { flow, ctx }, 'first-run') : statusPanel
+  const waitingArt = !hasDeferredStyles() && artPending && (showPage || preparing)
+  const body = waitingArt
+    ? jsx(Working, { quiet: true }, 'art-wait')
+    : showPage
+      ? jsx(StudioPlayerTarget.Provider, {
+          value: playerTargetValue,
+          children: jsx(PageView, { page: currentPage, shell }, page === 'build' ? page + buildCtx.workspace : page)
+        }, 'page')
+      : preparing ? demo
+        ? jsx(SetupDemo, { flow, ctx }, flow.data.session)
+        : jsx(PageView, { page: pageById('build'), shell }, 'draft')
+      : gated ? jsx(FirstRunScreen, { flow, ctx }, 'first-run') : statusPanel
 
   const pad = preparing ? (demo ? 'flush' : 'build') : gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
   // After onboarding a broken game step is a banner, not the onboarding again.
@@ -317,6 +321,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       style: {
         visibility: flow.reconciling ? 'hidden' : undefined,
         '--cs-hermes': art?.hermes ? `url("${art.hermes}")` : undefined,
+        '--cs-hermes-bg': art?.hermes ? 'var(--ui-accent)' : undefined,
         '--cs-cart': art ? `url("${art.cart}")` : undefined
       },
       children: [
