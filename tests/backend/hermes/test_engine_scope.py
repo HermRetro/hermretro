@@ -56,8 +56,8 @@ class EngineScope(unittest.TestCase):
             schema = {item["name"]: item["parameters"] for item in shown}
             run = schema["chromatic_emulator_run"]
             studio = session == "one"
-            self.assertEqual("testStart" in run["properties"], studio)
-            self.assertEqual("romPath" in run.get("required", []), not studio)
+            self.assertNotIn("testStart", run["properties"])
+            self.assertIn("romPath", run["required"])
             self.assertEqual("symbol" in schema["chromatic_emulator_inspect"]["properties"], not studio)
             for tool, args in [
                 ("emulator_run", {"testStart": {"sceneId": "cellar", "x": 4, "y": 6}}),
@@ -65,8 +65,8 @@ class EngineScope(unittest.TestCase):
                 ("emulator_replay", {"expect": {"scene": "Outside"}}),
             ]:
                 name = "chromatic_" + tool
-                self.assertEqual(self.allowed(session, name, **args), studio)
-                self.assertEqual(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": args}]), studio)
+                self.assertFalse(self.allowed(session, name, **args))
+                self.assertFalse(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": args}]))
             self.assertEqual(self.allowed(session, "chromatic_emulator_inspect", symbol="lives"), not studio)
             if not studio:
                 for term in ("GB Studio", "emulator_debug", "testStart", ".gbsproj"):
@@ -421,8 +421,11 @@ class EngineScope(unittest.TestCase):
         for session in ("one", "two", "three"):
             for tool in engines.COMPONENTS:
                 self.assertEqual(self.allowed(session, "chromatic_" + tool), session == "three")
-            self.assertTrue(self.allowed(session, "chromatic_emulator_step", until=[{"variable": "hp", "equals": 0}]))
-            self.assertEqual(self.allowed(session, "chromatic_emulator_step", watch={"scene": True}), session == "one")
+            self.assertEqual(
+                self.allowed(session, "chromatic_emulator_step", until=[{"variable": "hp", "equals": 0}]),
+                session != "one",
+            )
+            self.assertFalse(self.allowed(session, "chromatic_emulator_step", watch={"scene": True}))
 
     def test_denial_wins_even_after_an_approval(self):
         callback = declare.chain([lambda: {"action": "approve"}, lambda: {"action": "block", "message": "denied"}])

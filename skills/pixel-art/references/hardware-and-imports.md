@@ -4,7 +4,30 @@ Use this reference when selecting a compatibility mode, designing palette-safe
 artwork, diagnosing tile overflow, or explaining sprite flicker. Separate physical
 hardware behavior from editor import formats and engine-specific allocations.
 
-See [hardware limits](hardware.md) for the display and sprite constraints.
+## Hardware: actual cartridge and display constraints
+
+- Screen: 160 × 144 pixels, or 20 × 18 background tiles.
+- Background/window tiles: 8 × 8 pixels, two bits per pixel, four color indices.
+- CGB background palettes: eight independent palettes of four colors each.
+- CGB object palettes: eight additional palettes of four entries each. Object
+  color index zero is transparent, so each hardware object has three opaque colors.
+- Color encoding: little-endian RGB555 with five bits each for red, green, blue.
+  Quantize an 8-bit channel to a five-bit value before comparing the final palette.
+  Nearby desktop RGB colors may collapse to the same hardware color.
+- Hardware objects: either 8 × 8 or 8 × 16 pixels. OAM has 40 entries, and the
+  PPU selects no more than 10 objects on any single horizontal scanline.
+- A 16 × 16 character is commonly composed of two 8 × 16 hardware objects. Five
+  such characters aligned on one scanline can consume its entire object allowance.
+  Wider bosses, projectiles, particles, and overlapping effects increase pressure.
+- An object hidden only by moving its X coordinate off-screen may still consume a
+  scanline slot because selection uses its Y coordinate.
+- CGB background attributes select one palette and can flip an individual tile.
+  Hardware capability does not mean every editor mode exposes or enables it.
+
+Sources: [Pan Docs: tile data](https://gbdev.io/pandocs/Tile_Data.html),
+[Pan Docs: palettes](https://gbdev.io/pandocs/Palettes.html),
+[Pan Docs: OAM](https://github.com/gbdev/pandocs/blob/master/src/OAM.md), and
+[Pan Docs: background attributes](https://gbdev.io/pandocs/Tile_Maps.html).
 
 ## Native source images
 
@@ -24,7 +47,7 @@ both source and destination must be confined to the selected distributed GB
 Studio project. Palette indices are stored in the background's native
 hexadecimal byte-run `tileColors` field. For an unbound background, use
 `chromatic_palette_paint` rather than guessing an encoding or replacing unrelated tile
-attributes. For a [bound native tilemap](../../game-development/references/tilemaps.md#replace-selected-cells),
+attributes. For a [bound native tilemap](../../game-development/references/tilemaps.md#replace-explicitly-selected-pixels-and-palette-bytes),
 use `chromatic_tilemap_inspect`, then `chromatic_tilemap_edit` with revisioned `replace_cells` and
 unchanged pixel hashes for a palette-only edit. Resolve the
 actual displayed colors with `chromatic_graphics_analyze_scene`; a monochrome-looking
@@ -61,73 +84,27 @@ source images. Preserve the project's established alpha/chroma-key convention.
 Regardless of source encoding, actual hardware object palette index zero remains
 transparent and only three opaque indices remain available per hardware object.
 
-#### Sprite palette mapping
+Common simple sheet layouts:
 
-In color mode each sprite tile draws through one of the scene's eight sprite
-palette slots, and GB Studio compiles a sprite palette as entries `[0, 0, 1, 3]`:
-
-| Source shade | Palette entry shown |
-| --- | --- |
-| `#e0f8cf` lightest | entry 0 |
-| `#86c06c` middle | entry 1 |
-| `#071821` darkest | entry 3 |
-| `#65ff00` | transparent |
-
-Entry 2 never shows on a sprite. Create sprite palettes with three colors
-(`chromatic_palette_create {"name":"Hero","colors":["#f8f8f8","#e08040","#202020"]}`):
-they are stored as entries 0, 1 and 3, with a blend in the unused entry 2 (three colors in
-`chromatic_palette_update` keep the palette's entry 2, which backgrounds may use).
-`chromatic_palette_assign` to a sprite slot returns the three colors sprites show
-and warns when entry 2 holds a color you may have expected to see. Choose the
-slot at import with `sprite.paletteIndex` (0–7, every tile; default 0), then
-assign the palette to that slot in each scene where the sprite appears. An actor
-has no palette of its own: GB Studio never reads an actor's `paletteId`, and the
-actor tools refuse one.
-
-Import profiles (`chromatic_asset_import` `sprite.profile`):
-
-| Profile | Sheet | Layout |
+| Asset | Dimensions | Layout |
 | --- | --- | --- |
-| `static` | 16 × 16 | One frame. |
-| `directional` | 48 × 16 | Down, up, right; left is mirrored. |
-| `directional_animated` | 96 × 16 | Two down, two up, two right frames. |
-| `metasprite` | one row of `frameWidth` × `frameHeight` frames | Larger sprites, e.g. 32 × 32: one frame is static, several play in order. Frames are built from 8 × 16 tiles (width a multiple of 8, height of 16, up to 128 × 128); fully transparent tiles are left out. |
-| `template` | as the template | Copies an existing compatible sprite's layout. |
+| Static item | 16 × 16 | One frame. |
+| Animated item | 32 × 16 through 400 × 16 | Two through 25 horizontal frames. |
+| Directional actor | 48 × 16 | Down, up, right; left is mirrored. |
+| Animated player | 96 × 16 | Two down, two up, two right frames. |
 
-A metasprite frame may use at most 40 hardware objects, and more than 10 drawn
-tiles side by side in one row warns: the hardware draws at most 10 objects per
-scanline. A larger directional character still needs a compatible existing `template`.
+The Sprite Editor supports more complex canvas sizes, metasprites, animation
+states, pivots, and collision bounds. Do not assume every valid actor uses the
+simple-sheet convention.
 
-`numTiles` counts distinct 8 × 16 tiles after flip deduplication, as GB Studio's
-compiler does (a mirrored half costs nothing), and the analysis's `tileBudget`
-counts their 8 × 8 halves. A sprite needing more 8 × 16 tiles than a scene can
-load (96, or 192 in Color Only) is refused.
-The generated profiles build 8 × 16 objects, so they need the project's default
-8 × 16 sprite mode; an 8 × 8 project refuses them (`SPRITE_MODE_UNSUPPORTED`).
-
-The import's collision box: `static` and `directional` 16 × 16 (`boundsY -8`),
-`directional_animated` 16 × 8 at the bottom, a metasprite its whole frame. When
-the project's top-down grid is 16 px (`topdown_grid`), TOPDOWN sprites from the
-16-pixel profiles get the full 16 × 16 cell: `sprite.sceneType` names the scene
-type a sprite is for (default the project's default scene type), so pass e.g.
-`PLATFORM` for one that is not. Change the box afterwards with `chromatic_sprite_edit`.
-
-Several assets import in one call with `assets` (up to 32, checked before any is
-written; native_metadata imports alone). Every import runs the graphics analysis
-for its kind and the project's color mode and returns it as `analysis` (status,
-palette families, violations). The asset is written even when that analysis is
-`invalid`, and the destination cannot be imported again (`ASSET_ALREADY_EXISTS`)
-except by a redraw of the same size with `replace: true` (a sprite's redraw inside the tiles its frames
-already use),
-so check a new PNG with `chromatic_graphics_analyze` first and import it once it
-passes. Preserve the generated
-states, eight animation slots, frame IDs, metasprite fields, SHA-1 checksum, and
-native source-transparency convention.
-
-`chromatic_sprite_preview` / `chromatic_sprite_contact_sheet` are authored-source
-composites, not running-game frames. They are enlarged by default (a preview to
-about 128 pixels, sheet frames to about 64); `paletteId` draws them in that
-palette's sprite colors.
+For supported imports, explicitly select a `static` 16 × 16, `directional`
+48 × 16, `directional_animated` 96 × 16, or compatible existing `template`
+profile. The established native metadata uses respectively 2, 5, and 10
+`numTiles`; PNG slice counts and `chromatic_graphics_analyze.uniqueTiles` are not
+substitutes. Preserve the generated states, eight animation slots, frame IDs,
+metasprite fields, SHA-1 checksum, and native source-transparency convention.
+`chromatic_sprite_preview` / `chromatic_sprite_contact_sheet` are authored-source composites, not
+running-game frames.
 
 ### Other imported art
 
@@ -149,6 +126,11 @@ edit the actual resources/assignments; preserve the configured UI/font slot
 unless an explicit supported override was requested. Distinguish configured
 slots from palette indices actually consumed by decoded background tiles.
 
+Sources: [GB Studio: backgrounds](https://www.gbstudio.dev/docs/assets/backgrounds/),
+[sprites](https://www.gbstudio.dev/docs/assets/sprites/),
+[UI elements](https://www.gbstudio.dev/docs/assets/ui-elements/), and
+[project settings](https://www.gbstudio.dev/docs/settings/).
+
 ## Native engine budgets
 
 ### Monochrome or Color + Monochrome
@@ -169,17 +151,23 @@ slots from palette indices actually consumed by decoded background tiles.
 - Automatic horizontal/vertical background tile deduplication is available only
   when the applicable project and scene flip settings enable it.
 
-`chromatic_graphics_analyze_scene` sums raw sprite `numTiles` metadata against the
-8×16-pair ranges above; it is not normalized for 8×8 or mixed sprite modes, and
-compiled usage can differ. A metadata overage is a warning, not confirmed
-overflow, and a count below the range is not proof of fit: check the build
-before reducing art.
+`chromatic_graphics_analyze_scene` sums raw sprite `numTiles` metadata and retains the
+nominal 8×16-pair range above. Its remaining-capacity and overage comparisons
+are not normalized for 8×8 or mixed sprite modes. Compiled usage can also differ
+after content removal or reuse; dynamic reservations are unverified. A metadata
+overage is a warning, not confirmed overflow. Check compiled payloads and
+reservations before reducing art or changing metadata. Below-range metadata
+is not proof of fit.
 
 These figures describe GB Studio's allocations, not universal hardware maxima.
 Its Logo scene allows unusually detailed 160 × 144 images because normal player
 and actor behavior is unavailable. Its 20 actors per scene and recommendation of
 at most 10 actors visible are additional engine limits; they are distinct from
 the hardware's 40 OAM objects and 10 objects per scanline.
+
+Sources: [GB Studio: scene limits](https://www.gbstudio.dev/docs/project-editor/scenes/limits/),
+[background requirements](https://www.gbstudio.dev/docs/assets/backgrounds/), and
+[color and automatic-flip settings](https://www.gbstudio.dev/docs/settings/).
 
 ## Diagnosis order
 
@@ -194,21 +182,6 @@ the hardware's 40 OAM objects and 10 objects per scanline.
 6. For disappearing sprites, distinguish actor count, OAM object count, and
    objects sharing one scanline; reproduce the specific failure in the emulator.
 7. Inspect monochrome fallbacks, UI palette conflicts, and color correction.
-
-## Display colors: the Chromatic is the reference
-
-Judge colors as the Chromatic shows them. ModRetro builds its screen to match the
-Game Boy Color's color balance, so palette colors look darker and less saturated
-there than their raw RGB555 values. The hermretro player approximates this with
-GB Studio's default color correction. Pass `colorCorrection: "chromatic"` to
-`chromatic_sprite_preview`, `chromatic_sprite_contact_sheet` or
-`chromatic_graphics_preview_scene` to see art with the player's correction, and
-to `chromatic_emulator_step`, `chromatic_emulator_observe` or
-`chromatic_emulator_replay` to see running frames with it (their sample hashes
-stay those of the uncorrected frames). The correction applies to color-hardware
-(CGB) sessions only: a DMG session, including a dual-mode cartridge run as DMG,
-keeps the emulator's colors. Keep enough value separation between a palette's
-colors after it.
 
 `chromatic_graphics_preview_scene` is a static authored-color projection. Confirm actual
 colorization, sprite overlays, UI, flicker, and movement through a freshly

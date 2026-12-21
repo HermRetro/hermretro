@@ -10,6 +10,8 @@ from ...hermes import host
 from ...hermes.declare import Tool
 from ...build import modes, pipeline, plan_stages
 from .. import games as library
+from ..access import Access
+from ...system import engines
 from . import component_tools, project_script
 from ...game import freshness, game_card, layout, layout_check, licence, organization, play
 from ...game import direct_play
@@ -86,7 +88,8 @@ def present_game_handler(args: dict, **kwargs) -> str:
         registry = host.registry()
         entry = registry.entry_for(root) or {}
         profile = host.profile_identity()
-        if not modes.recorded(entry, profile):
+        mode = modes.recorded(entry, profile)
+        if not mode:
             return tool_error(modes.INVALID, "INVALID_MODE")
         stages = plan_stages.own(entry, profile)
         if reason := plan_stages.refusal(stages, "chromatic_present_game"):
@@ -107,6 +110,14 @@ def present_game_handler(args: dict, **kwargs) -> str:
         held = pipeline.gate(
             "chromatic_present_game", Path(root), entry.get("lastBuild"), sources=sources, benchmark=benchmark
         )
+        # Older Build It games may still have a plan. Native chat has no plan tools.
+        if (
+            held
+            and held["code"] == "PLAYTEST_FIRST"
+            and not benchmark
+            and Access(engines.recorded(entry), mode=mode).native_chat
+        ):
+            held = None
         if held and not unfinished:
             return json.dumps(held)
         shown_unfinished = None

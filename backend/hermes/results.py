@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from . import image_access
+from . import chromatic, image_access
 from ..system.locks import file_lock
 from ..toolchain import recorder
 
@@ -186,6 +186,8 @@ def encode(
     if tool == "chromatic_session_status" and isinstance(structured, dict) and not recorder.available():
         # The broker still needs the original flag for idle retirement.
         structured = {key: value for key, value in structured.items() if key != "deviceCaptureActive"}
+    if response.get("modretro") and isinstance(structured, dict):
+        structured = chromatic.structured(tool, structured, result.get("isError"))
     if result.get("isError"):
         payload["isError"] = True
         payload["error"] = (structured or {}).get("error") if isinstance(structured, dict) else None
@@ -201,7 +203,12 @@ def encode(
         # Keep the reference ahead of verbose diagnostics in any leading preview.
         payload["buildRef"] = uuid4().hex
     payload.update(extra or {})
-    if isinstance(structured, dict) and not result.get("isError") and tool.startswith("chromatic_emulator_"):
+    if (
+        not response.get("modretro")
+        and isinstance(structured, dict)
+        and not result.get("isError")
+        and tool.startswith("chromatic_emulator_")
+    ):
         # The engine's plain completion line repeats the frame. Keep every other message, including missed waits.
         if "frame" in structured and text == f"Completed (frame: {structured['frame']}).":
             text = ""

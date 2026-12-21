@@ -107,7 +107,9 @@ def engine_result(
             if isinstance(structured, dict) and not result.get("isError"):
                 options = args if isinstance(args, dict) else {}
                 _take(state, tool, options, structured)
-                if tip := game_quality.observe(state, tool, options, structured):
+                state["modretro"] = bool(response.get("modretro"))
+                state["nativeChat"] = bool(response.get("nativeChat"))
+                if not response.get("modretro") and (tip := game_quality.observe(state, tool, options, structured)):
                     response["notice"] = " ".join(filter(None, (response.get("notice"), tip)))
             if not state.get("due") or not isinstance(result, dict):
                 return None
@@ -350,7 +352,10 @@ def note_for(state: dict, project: str | None = None) -> str:
                 "Last observed edit context (refresh before writing): "
                 + json.dumps(state["authoring"], separators=(",", ":"))
             )
-        parts.append("Use chromatic_project_inspect with summary:true for current IDs, diagnostics or C sources.")
+        if state.get("modretro"):
+            parts.append("Use chromatic_project_inspect for current project information.")
+        else:
+            parts.append("Use chromatic_project_inspect with summary:true for current IDs, diagnostics or C sources.")
     build = state.get("build") or {}
     if build.get("path"):
         parts.append(f"Last build: {build['path']}{_sha(build.get('sha256'))}.")
@@ -372,7 +377,7 @@ def note_for(state: dict, project: str | None = None) -> str:
             recording[name] for name in ("branch", "status") if name in recording
         ]
         parts.append(f"Recording: {recording.get('path') or 'path unknown'} ({', '.join(details)}).")
-    if state.get("recordedSteps") and project == state.get("project"):
+    if not state.get("nativeChat") and state.get("recordedSteps") and project == state.get("project"):
         parts.append(
             "Recent recording positions (frame, toActionIndex). Bind only observed checks: "
             + json.dumps(state["recordedSteps"][-2:], separators=(",", ":"))

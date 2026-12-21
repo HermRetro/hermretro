@@ -22,9 +22,25 @@ Hermes's sibling and file listings. Keep common pages neutral. Put authoring pro
 the selected engine's guide. `test_guide_access.py` checks all pages against the tool policy.
 Benchmark reminders use the run's saved limit and the model call count when Hermes supplies it.
 
-ModRetro's `emulator_run` accepts `testStart` instead of a ROM path. The engine compiles
-a private project copy and boots its ROM without recording. Only ordinary project builds
-update the library. Temporary boots clear active replay evidence and stay labelled across compaction.
+### ModRetro Chromatic compatibility
+
+The native catalog uses the 1.0.35 MCP `tools/list` snapshot in
+[`chromatic-1.0.35.json`](../system/chromatic-1.0.35.json). Keep each tool's name,
+description and inputSchema in server order. Verify updates against the published server,
+the native skill pages and `tests/backend/hermes/test_chromatic.py`. The shared worker
+still has its own independent contract. Keep additions there out of ModRetro.
+
+- `chromatic.py` adapts the tool prefix, references and player. The studio owns project
+  selection and the canonical ROM. Cross-project discovery, the optional Wrecklight sample
+  and its atlas tool, and standalone C builds are outside this workflow. The worker requires
+  a UUID if the caller supplies an asset ID.
+- `system/modretro.py` limits calls to the native options and restores full responses,
+  opt-in source debugging and four samples per held-button step. The broker selects
+  those defaults from the chat binding. Guided can replay its checks internally.
+- The two native shared-skill entry pages live at `references/chromatic.md` under
+  pixel-art and rom-debugging. Build It uses the player and ordinary chat for delivery.
+  Guided and benchmarks keep their own review and reporting procedures. Studio file access,
+  project ownership, hardware approval, toolchain preparation and recording retention still apply.
 
 The HermRetro C guide groups built-ins by task in its final optional section. Keep the section heading
 and index in sync with the catalog. The component-free trial omits that section. The guide lists reference

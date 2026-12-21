@@ -183,15 +183,6 @@ def observe(state, tool, args, data):
         )
     if tool == "rom_build" and data.get("success"):
         sha = (data.get("rom") or {}).get("sha256")
-        if sha and data.get("builder") == "gb-studio-cli" and not state.get("nativeBuildTip"):
-            state.pop("quality", None)
-            state["nativeBuildTip"] = True
-            return (
-                "Follow hermretro:rom-debugging. Inspect this cartridge with chromatic_rom_inspect, "
-                "playtest and show an early playable preview when permitted. "
-                "testStart checks one location. Verify requested progression from a normal boot on the final ROM. "
-                "Missed trigger? Compare live player bounds with the target before editing."
-            )
         if not sha or data.get("builder") != "gbdk" or not data.get("budget"):
             state.pop("quality", None)
             return None

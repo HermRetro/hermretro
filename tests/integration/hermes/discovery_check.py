@@ -90,6 +90,15 @@ class Discovery(unittest.TestCase):
             self.assertEqual("chromatic_scene_create" in offered, guide == "game-development" and not held)
             self.assertEqual("chromatic_component_add" in offered, guide == "c-game-development")
             self.assertNotIn("chromatic_project_discover", offered)
+            if guide == "game-development" and not held:
+                self.assertNotIn("chromatic_emulator_replay", offered)
+                self.assertEqual("chromatic_playtest" in offered, guided)
+                step = "chromatic_emulator_step"
+                live = next(t["function"] for t in payload["tools"] if t["function"]["name"] == step)
+                deferred = self.lookup("tool_describe", {"names": [step]}, session)["tools"][step]
+                self.assertEqual(live["parameters"], deferred["parameters"])
+                self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
+                self.assertNotIn("route", live["parameters"]["properties"])
             for name in sorted(offered - visible):
                 self.exact(name, session)
             visible.update(offered)
@@ -101,7 +110,9 @@ class Discovery(unittest.TestCase):
                     name in self.lookup("tool_describe", {"names": [name]}, session)["tools"], name in offered
                 )
             self.check_guides(session, guide)
-        self.assertEqual(visible, expected - {"chromatic_project_discover"})
+        self.assertEqual(
+            visible, expected - {"chromatic_project_discover", "chromatic_event_describe", "chromatic_music_compose"}
+        )
         print(
             f"ok: searched and described {len(visible)} visible studio tools across all six mode and engine pairs",
             flush=True,

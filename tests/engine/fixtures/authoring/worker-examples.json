@@ -1,0 +1,841 @@
+{
+  "chromatic_graphics_analyze": [
+    {
+      "assetPath": "art/backgrounds/town.png",
+      "kind": "background",
+      "colorMode": "color"
+    }
+  ],
+  "chromatic_asset_import": [
+    {
+      "assets": [
+        {
+          "assetPath": "assets/backgrounds/town.png",
+          "kind": "background",
+          "sourcePath": "art/backgrounds/town.png"
+        },
+        {
+          "assetPath": "assets/sprites/cat.png",
+          "kind": "sprite",
+          "sourcePath": "art/sprites/cat.png",
+          "sprite": {
+            "profile": "directional_animated",
+            "paletteIndex": 1
+          }
+        }
+      ]
+    }
+  ],
+  "chromatic_graphics_preview_scene": [
+    {
+      "sceneIds": [
+        "<scene id>",
+        "<scene id>"
+      ],
+      "columns": 2,
+      "outputPath": "artifacts/previews/overworld.png",
+      "colorCorrection": "chromatic"
+    }
+  ],
+  "chromatic_asset_inspect": [
+    {
+      "assetPath": "assets/sprites/cat.png"
+    }
+  ],
+  "chromatic_asset_update": [
+    {
+      "assetPath": "assets/backgrounds/town-v2.png",
+      "copyTileColorsFrom": "<town background id>",
+      "expectedRevision": "<project revision>",
+      "dryRun": true
+    }
+  ],
+  "chromatic_asset_delete": [
+    {
+      "assetId": "<background id>"
+    }
+  ],
+  "chromatic_rom_build": [
+    {}
+  ],
+  "chromatic_rom_inspect": [
+    {
+      "romPath": "build/game.gbc"
+    }
+  ],
+  "chromatic_web_build": [
+    {}
+  ],
+  "chromatic_web_preview": [
+    {
+      "action": "list_states"
+    }
+  ],
+  "chromatic_web_preview_close": [
+    {}
+  ],
+  "chromatic_collision_inspect": [
+    {
+      "sceneId": "<scene id>",
+      "x": 0,
+      "y": 0,
+      "width": 20,
+      "height": 18
+    }
+  ],
+  "chromatic_collision_edit": [
+    {
+      "sceneId": "<scene id>",
+      "edits": [
+        {
+          "shape": "rectangle",
+          "x": 0,
+          "y": 17,
+          "width": 20,
+          "height": 1,
+          "value": 15
+        },
+        {
+          "shape": "tile",
+          "x": 9,
+          "y": 17,
+          "value": 0
+        }
+      ],
+      "expectedRevision": "<revision from chromatic_collision_inspect>"
+    }
+  ],
+  "chromatic_tilemap_atlas_create": [
+    {
+      "atlasPath": "project/tilemaps/materials-v1.atlas.json",
+      "sourcePath": "project/tilemaps/materials-v1.png",
+      "name": "Materials v1",
+      "tiles": [
+        {
+          "id": "floor",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "wall",
+          "x": 1,
+          "y": 0
+        }
+      ],
+      "primitives": [
+        {
+          "id": "floor",
+          "role": "decoration",
+          "width": 1,
+          "height": 1,
+          "anchor": {
+            "x": 0,
+            "y": 0
+          },
+          "cells": [
+            {
+              "tileId": "floor"
+            }
+          ]
+        },
+        {
+          "id": "wall",
+          "role": "surface",
+          "width": 1,
+          "height": 1,
+          "anchor": {
+            "x": 0,
+            "y": 0
+          },
+          "cells": [
+            {
+              "tileId": "wall",
+              "collision": {
+                "mask": 15,
+                "value": 15
+              }
+            }
+          ]
+        }
+      ],
+      "expectedRevision": "<project revision>"
+    }
+  ],
+  "chromatic_tilemap_create": [
+    {
+      "recipePath": "project/tilemaps/room-v1.room.json",
+      "atlasPath": "project/tilemaps/materials-v1.atlas.json",
+      "sceneId": "<scene id>",
+      "backgroundPath": "assets/backgrounds/room-v1.png",
+      "name": "Room v1",
+      "base": {
+        "type": "fill",
+        "tileId": "floor",
+        "paletteSlot": 0
+      },
+      "maxUniqueTiles": 128,
+      "expectedRevision": "<project revision>"
+    }
+  ],
+  "chromatic_tilemap_inspect": [
+    {
+      "recipePath": "project/tilemaps/room-v1.room.json",
+      "x": 8,
+      "y": 6,
+      "width": 4,
+      "height": 4
+    }
+  ],
+  "chromatic_tilemap_edit": [
+    {
+      "recipePath": "project/tilemaps/room-v1.room.json",
+      "operations": [
+        {
+          "type": "fill",
+          "primitiveId": "wall",
+          "x": 0,
+          "y": 0,
+          "width": 20,
+          "height": 1
+        },
+        {
+          "type": "stamp",
+          "primitiveId": "wall-block",
+          "x": 8,
+          "y": 6
+        }
+      ],
+      "dryRun": true,
+      "expectedRevision": "<revision from chromatic_tilemap_inspect>"
+    }
+  ],
+  "chromatic_tilemap_compile": [
+    {
+      "recipePath": "project/tilemaps/room-v1.room.json",
+      "expectedRevision": "<project revision>",
+      "dryRun": true
+    }
+  ],
+  "chromatic_graphics_reduce": [
+    {
+      "sourcePath": "scratch/title-painting.png",
+      "outputPath": "art/backgrounds/title.png"
+    }
+  ],
+  "chromatic_emulator_run": [
+    {
+      "romPath": "build/game.gbc",
+      "restart": true,
+      "recording": {}
+    }
+  ],
+  "chromatic_emulator_step": [
+    {
+      "inputs": [
+        {
+          "buttons": [
+            "right"
+          ],
+          "frames": 20,
+          "sample": true
+        },
+        {
+          "buttons": [],
+          "frames": 1
+        }
+      ],
+      "debug": {
+        "variableNames": [
+          "Keys"
+        ]
+      }
+    },
+    {
+      "inputs": [
+        {
+          "buttons": [
+            "right"
+          ],
+          "frames": 600
+        }
+      ],
+      "until": [
+        {
+          "scene": "changes"
+        },
+        {
+          "variable": "Lives",
+          "below": 3
+        }
+      ],
+      "watch": {
+        "variableNames": [
+          "Score"
+        ]
+      }
+    }
+  ],
+  "chromatic_emulator_observe": [
+    {
+      "scale": 2
+    }
+  ],
+  "chromatic_emulator_debug": [
+    {
+      "variableNames": [
+        "has_oil"
+      ],
+      "actors": [
+        "Guard"
+      ]
+    }
+  ],
+  "chromatic_emulator_inspect": [
+    {
+      "view": "oam",
+      "visibleOnly": true,
+      "includeScanlineSummary": true
+    }
+  ],
+  "chromatic_emulator_audio": [
+    {}
+  ],
+  "chromatic_emulator_status": [
+    {}
+  ],
+  "chromatic_emulator_close": [
+    {}
+  ],
+  "chromatic_studio_device_cli": [
+    {
+      "action": "install",
+      "acceptVendorTerms": true
+    }
+  ],
+  "chromatic_device": [
+    {
+      "command": "list_devices",
+      "requestId": "discover-2026-11-28-1"
+    }
+  ],
+  "chromatic_setup": [
+    {
+      "command": "detect_cartridge",
+      "deviceToken": "<token from list_devices>",
+      "requestId": "detect-1",
+      "confirm": true
+    }
+  ],
+  "chromatic_play": [
+    {
+      "deviceToken": "<token from list_devices>",
+      "romPath": "build/game.gb",
+      "expectedSizeBytes": 65536,
+      "expectedSha256": "<sha256 from rom_inspect>",
+      "durationSeconds": 120,
+      "requestId": "demo-1",
+      "confirm": true
+    }
+  ],
+  "chromatic_flash": [
+    {
+      "deviceToken": "<token from list_devices>",
+      "romPath": "build/game.gb",
+      "expectedSizeBytes": 65536,
+      "expectedSha256": "<sha256 from rom_inspect>",
+      "requestId": "flash-1",
+      "confirm": true
+    }
+  ],
+  "chromatic_palette_inspect": [
+    {
+      "limit": 50
+    }
+  ],
+  "chromatic_palette_create": [
+    {
+      "name": "Meadow sprites",
+      "colors": [
+        "#F8F8E0",
+        "#D07838",
+        "#302010"
+      ]
+    }
+  ],
+  "chromatic_palette_update": [
+    {
+      "paletteId": "<palette id>",
+      "colors": [
+        "#E8F0D0",
+        "#90B860",
+        "#406838",
+        "#102018"
+      ]
+    }
+  ],
+  "chromatic_palette_assign": [
+    {
+      "sceneId": "<scene id>",
+      "target": "sprite",
+      "slot": 1,
+      "paletteId": "<palette id>"
+    }
+  ],
+  "chromatic_palette_paint": [
+    {
+      "backgroundId": "<background id>",
+      "sceneId": "<scene id>",
+      "edits": [
+        {
+          "x": 0,
+          "y": 12,
+          "width": 20,
+          "height": 6,
+          "slot": 2
+        }
+      ]
+    }
+  ],
+  "chromatic_graphics_analyze_scene": [
+    {
+      "sceneId": "<scene id>",
+      "includeStaticOam": true
+    }
+  ],
+  "chromatic_session_status": [
+    {}
+  ],
+  "chromatic_project_script": [
+    {
+      "script": "art/draw.py"
+    }
+  ],
+  "chromatic_project_create_blank": [
+    {
+      "name": "Tabby Meadow",
+      "gameType": "TOPDOWN",
+      "colorMode": "color",
+      "select": true
+    }
+  ],
+  "chromatic_project_create": [
+    {
+      "name": "Tabby Meadow",
+      "template": "starter",
+      "select": true
+    }
+  ],
+  "chromatic_project_select": [
+    {
+      "projectPath": "/absolute/path/to/games/Tabby Meadow/project.gbsproj"
+    }
+  ],
+  "chromatic_project_inspect": [
+    {}
+  ],
+  "chromatic_project_inventory": [
+    {
+      "resourceTypes": [
+        "scene",
+        "actor"
+      ],
+      "detail": "summary"
+    }
+  ],
+  "chromatic_world_dependencies": [
+    {
+      "node": {
+        "type": "variable",
+        "id": "0"
+      },
+      "direction": "incoming",
+      "depth": 2,
+      "limit": 25
+    }
+  ],
+  "chromatic_project_refresh": [
+    {
+      "mode": "strong"
+    }
+  ],
+  "chromatic_emulator_recording": [
+    {
+      "action": "stop",
+      "outcome": "failed",
+      "reason": "The player cannot pass through the opened door."
+    }
+  ],
+  "chromatic_emulator_checkpoint": [
+    {
+      "action": "save",
+      "label": "Before the jump"
+    }
+  ],
+  "chromatic_emulator_replay": [
+    {
+      "romPath": "build/game.gbc",
+      "recordingPath": "artifacts/playtests/<recording>",
+      "toActionIndex": 42
+    }
+  ],
+  "chromatic_playtest": [
+    {
+      "action": "bind",
+      "recording": "artifacts/playtests/<recording>",
+      "bindings": [
+        {
+          "check": "T3",
+          "branchId": "branch-0001",
+          "toActionIndex": 31
+        },
+        {
+          "check": "T4",
+          "branchId": "branch-0001",
+          "toActionIndex": 57,
+          "expect": {
+            "scene": "Cellar",
+            "variables": {
+              "Oil": 2
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "chromatic_emulator_review": [
+    {
+      "sessionId": "<recordingSpan.sessionId>",
+      "branchId": "branch-0001",
+      "fromActionIndex": 0,
+      "toActionIndex": 3,
+      "maxImages": 8,
+      "imageLayout": "contact-sheet"
+    }
+  ],
+  "chromatic_emulator_clip": [
+    {
+      "recordingPath": "artifacts/playtests/<recording>",
+      "branchId": "branch-0001",
+      "outputPath": "artifacts/clips/door-before.gif",
+      "startFrame": 120,
+      "endFrame": 156
+    }
+  ],
+  "chromatic_scene_inspect": [
+    {
+      "sceneId": "<scene id>"
+    }
+  ],
+  "chromatic_scene_create": [
+    {
+      "name": "East Meadow",
+      "type": "TOPDOWN",
+      "width": 20,
+      "height": 18,
+      "backgroundId": "<background id>"
+    }
+  ],
+  "chromatic_scene_update": [
+    {
+      "sceneId": "<scene id>",
+      "backgroundId": "<new background id>"
+    }
+  ],
+  "chromatic_scene_apply": [
+    {
+      "sceneId": "<scene id>",
+      "expectedRevision": "<revision>",
+      "dryRun": true,
+      "operations": [
+        {
+          "type": "actor.create",
+          "name": "Butterfly",
+          "x": 6,
+          "y": 4,
+          "spriteSheetId": "<sprite id>"
+        },
+        {
+          "type": "collision.edit",
+          "edits": [
+            {
+              "shape": "rectangle",
+              "x": 0,
+              "y": 0,
+              "width": 20,
+              "height": 1,
+              "value": 15
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "chromatic_scene_delete": [
+    {
+      "sceneId": "<scene id>",
+      "expectedRevision": "<revision>",
+      "dryRun": true
+    }
+  ],
+  "chromatic_actor_inspect": [
+    {
+      "sceneId": "<scene id>",
+      "actorId": "<actor id>"
+    }
+  ],
+  "chromatic_actor_create": [
+    {
+      "sceneId": "<scene id>",
+      "name": "Old Tortoise",
+      "x": 8,
+      "y": 7,
+      "direction": "down",
+      "spriteSheetId": "<sprite id>",
+      "dialogue": "Slow and steady, little cat."
+    }
+  ],
+  "chromatic_actor_update": [
+    {
+      "sceneId": "<scene id>",
+      "actorId": "<actor id>",
+      "x": 9,
+      "y": 7,
+      "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_actor_delete": [
+    {
+      "sceneId": "<scene id>",
+      "actorId": "<actor id>",
+      "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_trigger_inspect": [
+    {
+      "sceneId": "<scene id>",
+      "triggerId": "<trigger id>"
+    }
+  ],
+  "chromatic_trigger_create": [
+    {
+      "sceneId": "<scene id>",
+      "name": "East Gate",
+      "x": 19,
+      "y": 8,
+      "width": 1,
+      "height": 2,
+      "expectedRevision": "<sceneRevision>"
+    }
+  ],
+  "chromatic_trigger_update": [
+    {
+      "sceneId": "<scene id>",
+      "triggerId": "<trigger id>",
+      "y": 7,
+      "height": 3,
+      "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_trigger_delete": [
+    {
+      "sceneId": "<scene id>",
+      "triggerId": "<trigger id>",
+      "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_event_describe": [
+    {
+      "events": [
+        "EVENT_IF",
+        "EVENT_SET_VALUE"
+      ]
+    }
+  ],
+  "chromatic_script_inspect": [
+    {
+      "sceneId": "<scene id>",
+      "actorId": "<actor id>"
+    }
+  ],
+  "chromatic_script_edit": [
+    {
+      "action": "insert",
+      "target": {
+        "sceneId": "<scene id>",
+        "actorId": "<actor id>"
+      },
+      "event": {
+        "command": "EVENT_SET_VALUE",
+        "args": {
+          "variable": "0",
+          "value": {
+            "type": "number",
+            "value": 1
+          }
+        }
+      },
+      "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_script_transition": [
+    {
+      "target": {
+        "sceneId": "<scene id>",
+        "triggerId": "<trigger id>"
+      },
+      "destinationSceneId": "<destination id>",
+      "x": 1,
+      "y": 8,
+      "direction": "right",
+      "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_dialogue_update": [
+    {
+      "sceneId": "<scene id>",
+      "actorId": "<actor id>",
+      "text": [
+        "The gate opens",
+        "at sunrise."
+      ],
+      "validation": "reject",
+      "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_dialogue_analyze": [
+    {
+      "sceneId": "<scene id>",
+      "actorId": "<actor id>",
+      "includeSuggestion": true
+    }
+  ],
+  "chromatic_dialogue_preview": [
+    {
+      "sceneId": "<scene id>",
+      "actorId": "<actor id>",
+      "outputPath": "scratch/tortoise-text.png"
+    }
+  ],
+  "chromatic_music_compose": [
+    {
+      "assetPath": "assets/music/village.uge",
+      "name": "Village",
+      "ticksPerRow": 8,
+      "sections": [
+        {
+          "name": "A",
+          "pulse1": "B4:4 D5:4 G5:6 F#5:2",
+          "wave": "G2:6 G2:2 D3:8",
+          "noise": "kick:4 hat:2 hat:2 snare:4 hat:4"
+        },
+        {
+          "name": "B",
+          "pulse1": "E5:4 G5:4 C6:8",
+          "wave": "C3:8 G2:8"
+        }
+      ],
+      "order": [
+        "A",
+        "A",
+        "B",
+        "A"
+      ]
+    }
+  ],
+  "chromatic_sprite_inspect": [
+    {
+      "assetPath": "assets/sprites/cat.png"
+    }
+  ],
+  "chromatic_sprite_edit": [
+    {
+      "assetPath": "assets/sprites/cat.png",
+      "boundsX": 2,
+      "boundsY": 0,
+      "boundsWidth": 12,
+      "boundsHeight": 8
+    }
+  ],
+  "chromatic_sprite_preview": [
+    {
+      "assetPath": "assets/sprites/cat.png",
+      "stateIndex": 0,
+      "animationIndex": 1,
+      "frameIndex": 0,
+      "paletteId": "<palette id>",
+      "colorCorrection": "chromatic"
+    }
+  ],
+  "chromatic_sprite_contact_sheet": [
+    {
+      "assetPath": "assets/sprites/cat.png",
+      "outputPath": "artifacts/previews/cat-walk.png",
+      "stateIndex": 0,
+      "paletteId": "<palette id>"
+    }
+  ],
+  "chromatic_toolchain_doctor": [
+    {
+      "tasks": [
+        "projectBuild",
+        "play"
+      ],
+      "probes": [
+        "cli-version",
+        "gbdk-version",
+        "emulator-import"
+      ]
+    }
+  ],
+  "chromatic_toolchain_prepare": [
+    {
+      "components": [
+        "build",
+        "emulator"
+      ]
+    }
+  ],
+  "chromatic_variable_inspect": [
+    {}
+  ],
+  "chromatic_variable_set": [
+    {
+      "name": "coins"
+    }
+  ],
+  "chromatic_variable_delete": [
+    {
+      "variableId": "5",
+      "expectedRevision": "<revision>"
+    }
+  ],
+  "chromatic_settings_update": [
+    {
+      "settings": {
+        "startSceneId": "<scene id>",
+        "startX": 4,
+        "startY": 9,
+        "startDirection": "right"
+      }
+    }
+  ],
+  "chromatic_engine_field_inspect": [
+    {
+      "fieldIds": [
+        "plat_jump_vel",
+        "plat_walk_vel"
+      ]
+    }
+  ],
+  "chromatic_engine_field_update": [
+    {
+      "updates": [
+        {
+          "id": "plat_jump_vel",
+          "value": 20000
+        }
+      ],
+      "expectedRevision": "<revision>"
+    }
+  ]
+}

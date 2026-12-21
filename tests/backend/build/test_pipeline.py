@@ -8,7 +8,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.hermes import results
 from backend.game import freshness, project
-from backend.build import finish_run, pipeline, plan_checks, playtest, playtest_run
+from backend.build import finish_run, pipeline, plan_checks, plan_stages, playtest, playtest_run
 from backend.build.gateway import playtest_tools, report_tools
 from backend.library import games as library
 from backend.library.gateway import tools as library_tools
@@ -277,6 +277,12 @@ class Tools(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
         self.game, self.root = make_library_game(self.home, "Lantern", chat="c1")
+        registry = hermes_host.registry()
+        data = registry.load()
+        data["games"][self.game].update(
+            mode="guided", initialPlan=True, stages={"guided": True, "approved": list(plan_stages.GUIDED)}
+        )
+        registry.save(data)
         self.sha = finish_run.current_rom(self.root)[1]
         self.plan("| T1 | the lamp lights | not run |\n")
         write_recording(self.root / "artifacts" / "playtests" / "t1")
@@ -309,6 +315,17 @@ class Tools(unittest.TestCase):
 
     def presented(self):
         return (hermes_host.registry().get(self.game) or {}).get("presented")
+
+    def test_native_chat_can_present_a_fresh_rom_with_an_old_plan(self):
+        registry = hermes_host.registry()
+        data = registry.load()
+        entry = data["games"][self.game]
+        entry.pop("stages")
+        entry.update(mode="build_it", initialPlan=False)
+        registry.save(data)
+        self.assertTrue(self.present()["ok"])
+        (self.root / "build/game.gbc").write_bytes(b"changed")
+        self.assertEqual(self.present()["code"], "BUILD_FIRST")
 
     def test_last_minute_edit_invalidates_both_presentation_and_report(self):
         self.passed()

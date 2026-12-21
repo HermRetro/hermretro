@@ -9,7 +9,7 @@ from functools import lru_cache
 from ..system import engines
 from ..library import Access
 from ..build import modes, plan_stages
-from . import api, scope, prompt, file_feedback, guides, host
+from . import api, chromatic, scope, prompt, file_feedback, guides, host
 
 
 def _policy(session_id, conversation_id=None):
@@ -38,6 +38,12 @@ def _system(content, policy):
 def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
     engine = policy.engine
+    if engine == engines.MODRETRO:
+        native = chromatic.schema(name, schema)
+        if native is not None:
+            return native
+        if name != "chromatic_present_game":
+            return schema
     if name not in (
         "chromatic_present_game",
         "chromatic_project_inspect",
@@ -55,8 +61,12 @@ def _schema(name, schema, policy):
     result = deepcopy(schema)
     parameters = result.get("parameters", result.get("input_schema", {}))
     properties = parameters.get("properties", {})
-    studio = engine == engines.MODRETRO
     if name == "chromatic_present_game":
+        if engine == engines.MODRETRO and policy.mode == modes.BUILD:
+            result["description"] = (
+                "Show the current playable ROM in the studio player. Use unfinished for an early preview. "
+                "Update after meaningful builds without interrupting play, saves or recordings."
+            )
         if policy.mode == modes.UNATTENDED:
             properties.pop("unfinished", None)
         elif "unfinished" in properties:
@@ -66,22 +76,18 @@ def _schema(name, schema, policy):
                 else "Short reason for a playable work-in-progress preview. Continue working after preview."
             )
     elif name == "chromatic_project_inspect":
-        summary = "scene and variable IDs with diagnostics" if studio else "source files and build settings"
-        result["description"] = f"Read project settings and health. Use summary:true for {summary}."
+        result["description"] = (
+            "Read project settings and health. Use summary:true for source files and build settings."
+        )
     elif name == "chromatic_graphics_analyze":
-        if studio:
-            result["description"] = (
-                "Check PNG dimensions, tile, palette and viewport budgets for the scene's color mode."
-            )
-        else:
-            properties.pop("colorMode", None)
+        properties.pop("colorMode", None)
     elif name == "chromatic_graphics_reduce":
         result["description"] = (
             "Fit art to a new color background PNG. Crops and scales to four colors per tile. No overwrite."
         )
         defaults = {
-            "palettes": "Default 7. Reserve one for text unless the scene has none." if studio else "Default 8.",
-            "maxTiles": "Use the scene's tile budget." if studio else "Default 256.",
+            "palettes": "Default 8.",
+            "maxTiles": "Default 256.",
             "outputPath": "New PNG under art/. Keep the original.",
         }
         for key, value in defaults.items():
@@ -91,12 +97,10 @@ def _schema(name, schema, policy):
         result["description"] = (
             "Inspect OAM (includeScanlineSummary for sprite limits), VRAM or memory without advancing. "
             "Use region, offset and length for raw bytes. "
-            + ("Use chromatic_emulator_debug for live scene state." if studio else "Use symbol and length for globals.")
+            "Use symbol and length for globals."
         )
-        if studio:
-            properties.pop("symbol", None)
     elif name == "chromatic_project_create":
-        template = "starter" if engine == engines.MODRETRO else "c"
+        template = "c"
         result["description"] = (
             f"Create this {engines.NAMES[engine]} game. Omit destinationPath and select the new project."
         )
@@ -104,22 +108,14 @@ def _schema(name, schema, policy):
         parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "template"]))
     elif name == "chromatic_rom_build":
         result["description"] = "Build the selected game. Use the default project and ROM paths."
-        if studio and "captureDebugArtifacts" in properties:
-            properties["captureDebugArtifacts"]["description"] = (
-                "Keep matching symbols for source debugging (default true)."
-            )
-        if not studio:
-            properties.pop("captureDebugArtifacts", None)
+        properties.pop("captureDebugArtifacts", None)
         for key in ("sourcePath", "projectPath", "outputPath", "colorMode"):
             properties.pop(key, None)
     elif name == "chromatic_emulator_run":
-        if engine == engines.MODRETRO:
-            properties.pop("tryInput", None)
-        else:
-            properties.pop("testStart", None)
-            parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
-            result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
-    elif engine != engines.MODRETRO:
+        properties.pop("testStart", None)
+        parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
+        result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
+    else:
         _c_checks(name, result, properties)
     return result
 
@@ -266,7 +262,7 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         msg["content"] = _remind(msg.get("content"), reminder)
                         reminder = ""
                         break
-            if engine:
+            if engine and engine != engines.MODRETRO:
                 filtered[key] = file_feedback.compact(filtered[key], engine=engine)
     return {"request": filtered}
 

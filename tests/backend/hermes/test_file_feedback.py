@@ -183,7 +183,10 @@ class RequestFeedback(unittest.TestCase):
                 result = catalog.request({"messages": first + second})["request"]["messages"]
                 reply = json.loads(result[-1]["content"])
                 self.assertEqual(reply["results"], search["results"])
-                self.assertIn("unchanged", reply["tools"]["a"])
+                if engine == engines.MODRETRO:
+                    self.assertEqual(reply, search)
+                else:
+                    self.assertIn("unchanged", reply["tools"]["a"])
                 self.assertEqual(reply["tools"]["b"], changed)
                 self.assertEqual(reply["tools"]["c"], schema)
                 alone = catalog.request({"messages": second})["request"]["messages"]
@@ -209,7 +212,7 @@ class RequestFeedback(unittest.TestCase):
         messages[0]["tool_calls"][0]["function"]["arguments"] = {"path": path, "content": "void main(void) {}" * 800}
         with patch.object(catalog, "_policy", return_value=catalog.Access(engines.MODRETRO)):
             result = catalog.request({"messages": messages})["request"]["messages"]
-        self.assertEqual(json.loads(result[-1]["content"]), {"modified": True, "verified": True})
+        self.assertEqual(result, messages)
 
     def test_only_routine_compilation_lines_on_success_with_full_log(self):
         warning = "Compiling: src/bad.c warning near line 3\n"

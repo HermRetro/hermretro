@@ -24,7 +24,7 @@ def after_edit(raw, session_id, conversation_id, *, script=False):
         if not isinstance(files, list) or host.is_child(session_id):
             return raw
         access = scope.current(session_id, conversation_id)
-        if not access.root or not access.engine:
+        if not access.root or not access.engine or access.native_chat:
             return raw
         path = access.root / "docs/game/TEST-PLAN.md"
         target = str(path.relative_to(access.root)) if script else str(path)

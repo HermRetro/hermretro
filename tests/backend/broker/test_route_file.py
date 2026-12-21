@@ -15,10 +15,10 @@ class RouteFile(unittest.TestCase):
     def setUp(self):
         self.base = isolated_home(self).base
         self.root = make_project(self.base, "Run")
-        self.access = Access(engines.MODRETRO, self.root)
+        self.access = Access(engines.HERMRETRO, self.root)
         self.path = self.root / "scratch/run.json"
         self.path.parent.mkdir(exist_ok=True)
-        self.steps = [{"inputs": "a:2 -:8"}, {"inputs": "right:60", "until": {"scene": "End"}}]
+        self.steps = [{"inputs": "a:2 -:8"}, {"inputs": "right:60", "until": {"variable": "hp", "equals": 0}}]
         self.path.write_text(json.dumps(self.steps))
 
     def expand(self, **options):
@@ -40,7 +40,11 @@ class RouteFile(unittest.TestCase):
                 step_arguments(root, access, {"routePath": "scratch/run.json"})
         for engine in (engines.SCRATCH, engines.HERMRETRO):
             self.access = Access(engine, self.root)
-            for step in (self.steps[1], {"expect": {"scene": "End"}}, {"until": {"variable": "x", "scene": "End"}}):
+            for step in (
+                {"until": {"scene": "End"}},
+                {"expect": {"scene": "End"}},
+                {"until": {"variable": "x", "scene": "End"}},
+            ):
                 self.path.write_text(json.dumps([step]))
                 with self.assertRaises(Denied) as denied:
                     self.expand()

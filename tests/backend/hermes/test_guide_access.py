@@ -32,7 +32,11 @@ class GuideAccess(unittest.TestCase):
                 tools = set(re.findall(r"\bchromatic_([a-z_]+[a-z])\b", page))
                 self.assertFalse(tools - engines.TOOLS[engine], (engine, file, tools - engines.TOOLS[engine]))
                 if skill != "game-planning":
-                    direct = self.view(engine, args, {"content": file.read_text()}, mode="build_it")["content"]
+                    reply = self.view(engine, args, {"content": file.read_text()}, mode="build_it")
+                    if not guides.allowed(engine, args, mode="build_it"):
+                        self.assertIn("error", reply)
+                        continue
+                    direct = reply["content"]
                     self.assertNotRegex(
                         direct, r"chromatic_plan_|hermretro:game-planning|FIRST-BUILD|Guided review", file
                     )
@@ -56,6 +60,9 @@ class GuideAccess(unittest.TestCase):
                 self.assertEqual(shown["linked_files"], {"references": [links[0 if studio else 1]]})
                 self.assertNotIn("Sibling skills", shown["content"])
                 self.assertIn(native if studio else c, shown["content"])
+                if studio:
+                    self.assertIn(f"](references/{native}.md", shown["content"])
+                    self.assertNotIn("](../../", shown["content"])
                 self.assertNotIn(c if studio else native, shown["content"])
                 self.assertEqual(self.view(engine, {**args, "file_path": "./SKILL.md"}, payload), shown)
                 denied = {**args, "file_path": links[1 if studio else 0]}

@@ -25,7 +25,7 @@ class Engine:
         self.notices: list[str] = []
 
     def __call__(self, tool: str, arguments: dict) -> dict:
-        response, context = host.engine_call(tool, arguments, self.kwargs)
+        response, context = host.engine_call(tool, arguments, self.kwargs, {"plan_replay": True})
         self.context = context or self.context
         if response.get("notice") and response["notice"] not in self.notices:
             self.notices.append(response["notice"])

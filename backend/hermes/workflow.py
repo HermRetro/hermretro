@@ -13,31 +13,30 @@ SYSTEM_PROMPT_SECTION = (
     "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
     "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or game.json. Use chromatic_game_info. "
     "Run Python script files from scratch/ or art/ with chromatic_project_script. No terminal. Never change skills unless asked. "
-    "Reuse context and schemas. Load only essentials after compaction. "
+    "Check the active selection after compaction. "
     "If Hermes explicitly reports chromatic_* unknown or missing before execution, tool_search its exact name. "
     "Retry once only on exact match. Report unresolved failures. Never replay after timeout, denial or uncertain execution. "
     "Answer questions without changing the game. Keep the selected mode. "
-    "Finish agreed work, playtest the latest ROM "
-    "(hermretro:rom-debugging) and deliver (hermretro:game-delivery). "
+    "Finish agreed work. Use hermretro:rom-debugging for gameplay checks.\n"
+    "Follow hermretro:game-delivery for delivery.\n"
     "Never publish or operate hardware without a specific request and approval each time. "
     "Only the user presses Install on Chromatic."
 )
 
 ENGINE = engines.NAMES
 DEVELOPMENT = {
-    "gbstudio": (
-        "ModRetro. Build a playable interaction early. Prefer native events, then a project-local extension "
-        "or custom C scene for precise control. Never simplify gameplay to fit built-in scenes."
-    ),
+    "gbstudio": "ModRetro. Work in the creator's genuine, editable GB Studio project. Use native events where they fit, or a project-local extension such as a custom C scene.",
     "hermretro": "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic, chromatic_component_add to edit.",
     "gbdk": "From Scratch. This game is written in C as a standalone GBDK project.",
 }
 GAME_RULES = (
     f"{DEVELOPMENT['gbstudio']} Use hermretro:game-development. "
     "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. "
-    "Import assets with chromatic_asset_import. Build and playtest only with hermretro. "
-    "Use chromatic_emulator_run testStart for diagnosis only. For a requested complete game or finish test, "
-    "record the real opening through the ending on the final ROM. If unverified, show only an unfinished preview."
+    "Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. "
+    "Select the project before editing. Build with chromatic_rom_build. "
+    "If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run "
+    "on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. "
+    "Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own."
 )
 C_GAME_RULES = (
     f"{DEVELOPMENT['gbdk']} Use hermretro:from-scratch. "

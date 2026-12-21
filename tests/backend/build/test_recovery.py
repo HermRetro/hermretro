@@ -59,7 +59,8 @@ class Recovery(PlaytestCase):
         self.assertEqual((option["requirement"], option["at"]), ("pull around 2000", 6))
         previous = playtest.read(self.root)["results"]["T2"]
 
-        def replay(tool, args, kwargs):
+        def replay(tool, args, kwargs, policy):
+            self.assertEqual(policy, {"plan_replay": True})
             self.assertEqual(args["toActionIndex"], 6)
             return replayed(), None
 

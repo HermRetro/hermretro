@@ -22,8 +22,14 @@ class Access:
     stages: dict | None = None
     child: bool = False
 
+    @property
+    def native_chat(self):
+        return self.engine == engines.MODRETRO and self.mode == modes.BUILD
+
     def visible(self, name):
         if not engines.visible(self.engine, name):
+            return False
+        if self.native_chat and name in ("chromatic_playtest", "chromatic_build_report"):
             return False
         if name.startswith("chromatic_plan_"):
             return self.mode == modes.GUIDED and not self.child and bool(self.stages and not self.stages["closed"])
@@ -48,6 +54,8 @@ class Access:
         )
 
     def guide(self, name):
+        if self.native_chat and name in ("hermretro:game-design", "hermretro:game-delivery"):
+            return False
         return engines.guide(self.engine, name) and (
             name != "hermretro:game-planning" or self.mode in (modes.GUIDED, modes.UNATTENDED)
         )

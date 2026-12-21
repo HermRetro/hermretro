@@ -21,7 +21,7 @@ at the project root. Publishing requires a complete card.
   the genres (`genresByUser`); leave `genres` out, or pass the ones the user asked for with `genresFromUser: true`. `NO_PROJECT`: create or select the
   game first.
 - **Example:** `chromatic_game_info {"title": "Tabby Meadow", "tagline": "Walk a tabby through a sunny meadow.", "description": "Guide a curious cat across four meadow screens, pouncing on butterflies and dodging the garden hose to reach home before dusk.", "genres": ["Adventure"], "controls": {"D-pad": "walk", "A": "pounce"}, "cover": "art/cover/cover.png"}`
-- **More:** [cover art](../../../pixel-art/SKILL.md#in-hermretro), [In hermretro](../../SKILL.md#in-hermretro).
+
 
 ## `chromatic_present_game`
 
@@ -42,8 +42,7 @@ user after a build: this is how the game reaches them.
   `game.json`. Preserve the selected kind and never edit `game.json` directly or anything in
   `.hermretro/`.
 - **Example:** `chromatic_present_game {"note": "Try the locked gate with only two seeds."}`
-- **More:** [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed),
-  [browser previews](../../SKILL.md#browser-previews).
+
 
 ## `chromatic_build_report`
 
@@ -59,9 +58,7 @@ the returned `archivePath` (look it up with `chromatic_emulator_recording` actio
   `BUILD_FIRST`, `PLAYTEST_FIRST`: as for `chromatic_present_game`; follow `nextStep`, or pass `unfinished` when one
   of its cases applies.
 - **Example:** `chromatic_build_report {"title": "Gate and seeds", "summary": "The gate opens at three seeds.", "checks": [{"id": "M1", "text": "Gate locked at two, open at three", "result": "passed"}], "questions": [{"check":"M1","question":"Was the unlock cue clear?","works":"Yes","issues":["Hard to see","Confusing"]}]}`
-- **More:** [delivery](../../../game-delivery/SKILL.md),
-  [finishable](../../../rom-debugging/SKILL.md#finishable),
-  [the test plan, replayed](../../../rom-debugging/references/recorded-playtesting.md#the-test-plan-replayed).
+
 
 ## `chromatic_game_publish`
 

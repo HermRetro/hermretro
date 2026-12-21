@@ -4,7 +4,7 @@
 
 1. Prefer existing scene types, actor/trigger scripts, variables, custom events, assets, and project settings.
 2. Add a project-local JavaScript script-event plugin when creators need a reusable event in the visual scripting UI; custom commands belong to that extension and must not become privileged global event types.
-3. Add an engine plugin when a behavior requires C/assembly runtime changes, configurable engine fields, or a genuinely new scene type: [custom scene types in C](custom-scene-types.md) gives the exact files and a worked example.
+3. Add an engine plugin when a behavior requires C/assembly runtime changes, configurable engine fields, or a genuinely new scene type.
 4. Eject the engine only when authorized and necessary; it increases maintenance and upgrade cost.
 
 Examples: a tactics combat scene can be its own plugin-defined scene type; an RPG shop transaction can often be expressed as existing events plus variables; a new camera/runtime behavior may require a targeted engine plugin. Prefer registering a new scene type over replacing a built-in one because overriding upstream behavior makes upgrades harder.
@@ -22,7 +22,7 @@ Useful official references:
 The normal creative loop is:
 
 ```text
-GB Studio desktop editor ↔ real project resources ↔ hermretro tools
+GB Studio desktop editor ↔ real project resources ↔ studio tools
                                               ↓
                                     GB Studio CLI / GBDK
                                               ↓
@@ -34,120 +34,26 @@ GB Studio desktop editor ↔ real project resources ↔ hermretro tools
 Use `chromatic_toolchain_doctor` to inspect the official CLI, GBDK, runtime, and optional
 editor/emulator components. Default readiness is compatible metadata, not
 executable proof. Request `tasks:["projectBuild"]` for the native project path;
-a ready standalone `cBuild` does not establish it. Named opt-in `cli-version`,
+Named opt-in `cli-version`,
 `gbdk-version`, and `emulator-import` probes execute only those bounded checks,
 not a game build or ROM boot. Honor the reported roots and provenance; never
 infer CLI availability from an app bundle or PyBoy health from a compiler check.
 
-For missing dependencies, follow the [setup skill](../../setup/SKILL.md)
-and [Packaged setup](../../setup/references/setup.md).
-Prepare them with `chromatic_toolchain_prepare`: `build` to compile, `emulator`
-for local play. Authoring needs nothing prepared (the engine is bundled), and the
-tool does not prepare the visual editor. Reuse existing setup permission; ask only
-for missing scope. Do not write into the immutable cache or change shared active
-toolchains. New preparation is not registration, installation, or rebind.
+For missing dependencies follow hermretro:setup. Build the selected `.gbsproj` with
+`chromatic_rom_build {}` and inspect the returned cartridge with `chromatic_rom_inspect`.
 
-hermretro runs on Linux and macOS only; it does not support Windows.
-
-The official upstream CLI documents the commands below. In hermretro, never run
-them yourself: `chromatic_rom_build` and `chromatic_web_preview` run them, and
-`chromatic_present_game` shows only a playable copy those tools made.
-
-```text
-gb-studio-cli make:rom path/to/project.gbsproj out/game.gb
-gb-studio-cli make:pocket path/to/project.gbsproj out/game.pocket
-gb-studio-cli make:web path/to/project.gbsproj out/
-gb-studio-cli export path/to/project.gbsproj out/
-gb-studio-cli export -d path/to/project.gbsproj out/
-```
-
-`export` produces a GBDK source project; `export -d` exports generated project data. `make:rom` is the appropriate genuine Game Boy/Game Boy Color build path. `make:pocket` and `make:web` are separate exports, not proof that a native GB/GBC cartridge was built.
-
-The official desktop editor's **Run Scene** is the user's own quick check in
-GB Studio, never yours: you playtest with the `chromatic_emulator_*` tools. It
+For a quick scene-local check, the official desktop editor's **Run Scene**
 uses a temporary starting scene and coordinates. When the project's Run Scene
 selection-only option is enabled, that preview can compile the selected scene
 set. This is a desktop preview, not a full-game regression from the authored
 starting point. The supported CLI exposes no corresponding scene-start or
-reduced-scene flag. For a temporary start, [test a scene](tools/emulator.md)
-with `testStart`. HermRetro compiles a full private copy with the requested spawn. Keep full-game tests on the ordinary native build path.
+reduced-scene flag, so do not rewrite the user's starting scene or claim a
+reduced CLI build. Keep full-game tests on the ordinary native build path.
 See the [upstream desktop build implementation](https://github.com/chrismaltby/gb-studio/blob/ccb891b2670134ba8237416772eea4ed09d34e1e/src/store/features/buildGame/buildGameMiddleware.ts#L54-L72)
 and [CLI commands](https://github.com/chrismaltby/gb-studio/blob/ccb891b2670134ba8237416772eea4ed09d34e1e/src/apps/gb-studio-cli/gb-studio-cli.ts#L123-L158).
 
-For interactive browser play, prefer the first-class cached official export:
-
-```text
-chromatic_web_preview {}
-chromatic_web_build {"outputPath":"build/browser-preview"}
-chromatic_web_preview {"outputPath":"build/browser-preview"}
-chromatic_web_preview_close {}
-```
-
-Show the game to the user as [browser previews](../SKILL.md#browser-previews) says.
-
-The preview runs official `make:web` and serves the genuine Binjgb/WebAssembly
-player with its actual cartridge at a private capability-authenticated
-localhost URL. Reuse that URL while iterating; unchanged authenticated exports
-do not recreate HTML or assets, including across MCP sessions, and source
-changes refresh the same active preview. `force: true` explicitly requests an
-authoritative refresh/rebuild. `chromatic_web_build` produces the export without a server;
-`chromatic_web_preview_close` closes the server without deleting the cached build. Never
-generate a substitute HTML emulator. PyBoy is the separate
-[headless gameplay fallback](../../rom-debugging/references/stepped-playtesting.md#when-browser-play-is-unavailable)
-when the browser is unavailable; its frames do not verify browser playback.
-
-Prefer the bundled build tool:
-
-```text
-chromatic_rom_build {"projectPath":"<path-to-project.gbsproj>"}
-chromatic_rom_inspect {"romPath":"<returned-rom-path>"}
-```
-
-An official project build captures authenticated same-build debug information
-by default (`captureDebugArtifacts:false` skips it). The returned
-`debugArtifacts` name the folder holding the generated `symbols.noi` and
-`globals.i`; with `detail:"full"` they also give the SHA-256 digests for both
-files and their exact ROM. When the default capture fails (for example the
-folder cannot be written), the build still succeeds, without `debugArtifacts`,
-and `sourceDebug` says why; with `captureDebugArtifacts:true` missing, malformed,
-or mismatched artifacts fail the build. Neither reuses another build. A direct GBDK C-source probe cannot capture project-build artifacts.
-`chromatic_emulator_run` uses those artifacts by itself for the source-aware mode described
-in [Stepped playtesting](../../rom-debugging/references/stepped-playtesting.md). ROM-only
-testing remains available without them. With `detail:"full"`, supported build layouts additionally
-return `sourceProvenance` and `sourceDebugAbi`; otherwise inspect
-`sourceDebugUnavailableReason` instead of guessing an engine layout.
-
-The build tool may also support a direct GBDK C source path. A successful C compilation proves the local compiler works, but it does not prove that a `.gbsproj` or the user's actual scenes compiled. Report which path ran.
-
-Builds return bounded actionable `diagnostics`, errors first; `diagnosticsTruncated`
-reports when more diagnostic records exist. Every build writes its whole output to
-`logPath` (`build/logs/<ROM file name>.log`, for example `build/logs/game.gbc.log`,
-replaced by the next build of that ROM): read it only when the returned lines are
-not enough. A successful build returns the last 20 lines of compiler stdout
-(`stdoutOmittedLines` counts the rest) and its stderr; a failed build returns all
-of both, and so does a build whose log could not be written (`logError` says why). A `DEPRECATED_EVENT` warning names a GB Studio event (`event`) that
-still compiles but that GB Studio will remove, for example `EVENT_IF_VALUE`, with
-its replacement (`EVENT_IF`), how often the project uses it and where first; the
-ROM is fine. The build also warns about scripts that build but misbehave in play:
-`TEXT_IN_LOGO_SCENE`, `TEXT_VARIABLE_TOKEN`, `ACTORS_OVER_MENU`, `LOOP_WITHOUT_WAIT`,
-`ENDLESS_LOOP_IN_START_SCRIPT`, `SOUND_BEFORE_FADE_IN`, `NO_FADE_IN`, `PLAYER_HALF_HEIGHT_COLLISION`,
-`UNUSED_SPRITE_PALETTE_SLOTS`, `TEXT_OVERFLOW` and `PLAYER_WRAPS_AT_EDGE` (see [GB Studio behaviours](gb-studio-behaviours.md)).
-For `TEXT_OVERFLOW`, shorten the quoted line or break it with a newline; for `PLAYER_WRAPS_AT_EDGE`, set the sprite's
-`boundsX` to 0 with `chromatic_sprite_edit`.
-Node's `[DEP0190]` notice from the official CLI is left out. A nonzero compiler
-exit, missing output ROM, invalid cartridge header, or bad Nintendo logo remains a
-failure, and so does a script event GB Studio has no compiler for
-(`UNKNOWN_EVENT_COMMAND`, with the nearest real events): GB Studio leaves it out
-and still writes a ROM. An event whose compile fails stops the build with one
-`SCRIPT_EVENT_COMPILE_FAILED` naming the innermost failing event and the cause,
-and for one GB Studio deprecates its replacement, in place of its deprecation
-warning. A failed build leaves the previous ROM in place and returns `rom: null`.
-
-Build commands must write generated cartridges only to authorized output
-locations and leave authored resources plus existing tracked ROMs unchanged.
-Replacing a tracked playable cartridge is a separate destructive operation that
-requires explicit authorization. Runtime validation should preserve snapshots
-of authored resources and existing cartridges before and after execution.
+Use `chromatic_present_game` for the studio player and hermretro:rom-debugging
+for direct checks on the returned cartridge. A web export is separate evidence.
 
 ## Color and compatibility
 

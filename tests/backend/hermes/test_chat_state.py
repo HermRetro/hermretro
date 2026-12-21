@@ -60,23 +60,15 @@ class ChatState(unittest.TestCase):
             },
         )
 
-    def test_native_inspection_tip_once_per_project_after_success(self):
-        build = {"projectRoot": "/one", "builder": "gb-studio-cli", "rom": {"sha256": BUILD_SHA}}
-
-        def notice(**fields):
-            response = answered({**build, **fields})
-            self.engine("rom_build", response=response)
-            return response.get("notice", "")
-
-        self.assertFalse(notice(success=False))
-        self.assertFalse(notice(success=True, builder="gbdk"))
-        tip = notice(success=True)
-        for word in ("hermretro:rom-debugging", "chromatic_rom_inspect", "testStart", "normal boot"):
-            self.assertIn(word, tip)
-        self.assertNotIn("plan_", tip)
+    def test_native_recovery_keeps_evidence_without_extended_tool_suggestions(self):
+        build = {"success": True, "projectRoot": "/one", "builder": "gb-studio-cli", "rom": {"sha256": BUILD_SHA}}
+        response = {**answered(build), "modretro": True}
+        self.engine("rom_build", response=response)
+        self.assertFalse(response.get("notice"))
         chat_state.compacted(session_id="s2", old_session_id="s1")
-        self.assertFalse(notice(success=True, rom={"sha256": OLDER_SHA}))
-        self.assertEqual(notice(success=True, projectRoot="/two"), tip)
+        note = self.note(session="s2", response=response)
+        self.assertNotIn("testStart", note)
+        self.assertNotIn("summary:true", note)
 
     def test_recover_recorded_positions_without_assigning_test_results(self):
         self.played()

@@ -315,7 +315,8 @@ class Tool(PlaytestCase):
         return json.loads(playtest_tools.playtest_handler(args, session_id=session_id, conversation_id="c1"))
 
     def engine(self, engine, context=None, notice=None):
-        def engine_call(tool, arguments, kwargs):
+        def engine_call(tool, arguments, kwargs, policy):
+            self.assertEqual(policy, {"plan_replay": True})
             response = engine(tool, arguments)
             return ({**response, "notice": notice} if notice else response), context
 

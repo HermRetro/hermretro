@@ -182,7 +182,7 @@ def changes(root, base, local=True):
 
 
 def area(name):
-    if name.startswith("skills/"):
+    if name.startswith(("skills/", "tests/engine/fixtures/authoring/")):
         return "skills"
     if name.startswith(INTEGRATION_TESTS):
         return "full"
@@ -339,9 +339,9 @@ def select(root, names, files, focus=None):
     ):
         parts.add("compiler")
     if names & {
-        "skills/game-development/references/custom-scene-types.md",
-        "skills/game-development/references/event-cookbook.md",
-        "skills/game-development/references/shooting.md",
+        "tests/engine/fixtures/authoring/custom-scene-types.md",
+        "tests/engine/fixtures/authoring/event-cookbook.md",
+        "tests/engine/fixtures/authoring/shooting.md",
     }:
         parts.add("author")
     if "skills/rom-debugging/references/plan-replay.md" in names:

@@ -130,7 +130,7 @@ class SwitchOff(Context):
             told = self.told(record, case)
             self.assertIn("ModRetro.", told, case_name)
             self.assertIn("custom C scene", told, case_name)
-            self.assertIn("Never simplify gameplay", told, case_name)
+            self.assertIn("project-local extension", told, case_name)
             if case[2] == workflow.PLAN_START:
                 self.assertNotIn("hermretro:game-development", told)
                 self.assertNotIn("chromatic_project_create", told)

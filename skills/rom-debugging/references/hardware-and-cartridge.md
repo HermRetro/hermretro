@@ -49,12 +49,12 @@ chromatic_emulator_inspect {"view":"vram","region":"vram","offset":0,"length":64
 ```
 
 OAM reads inspect at most 40 genuine objects; named VRAM/WRAM/OAM/HRAM reads are
-limited to 2,048 bytes. Cartridge ROM, boot ROM, arbitrary I/O, host memory,
+limited by the active tool schema. Cartridge ROM, boot ROM, arbitrary I/O, host memory,
 and target writes are not exposed. This ROM-only hardware surface does not
 infer high-level gameplay state or named variables. For the user's own project,
 the separate explicit source-debugging mode can resolve supported names from
 authenticated same-build artifacts; see
-[Stepped playtesting](play.md). Do not promise a
+hermretro:rom-debugging. Do not promise a
 universal engine tile count without checking the installed release and selected
 mode.
 

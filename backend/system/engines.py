@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import modretro
+
 MODRETRO = "gbstudio"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
@@ -140,7 +142,11 @@ COMPONENTS = frozenset(
         "component_save",
     ]
 )
-TOOLS = {MODRETRO: COMMON | STUDIO, HERMRETRO: COMMON | C_TOOLS | COMPONENTS, SCRATCH: COMMON | C_TOOLS}
+TOOLS = {
+    MODRETRO: (COMMON | STUDIO) - modretro.EXTENSIONS,
+    HERMRETRO: COMMON | C_TOOLS | COMPONENTS,
+    SCRATCH: COMMON | C_TOOLS,
+}
 UNBOUND = frozenset({"session_status", "toolchain_prepare", "toolchain_doctor", "studio_device_cli"})
 REFUSAL = "This operation is unavailable for the selected engine. Use this game's tools and project only."
 
@@ -156,18 +162,18 @@ def _variable_wait(condition) -> bool:
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     if tool not in TOOLS.get(engine, UNBOUND):
         return False
+    if engine == MODRETRO:
+        return modretro.accepts(tool, args)
     if tool == "project_create":
-        return (args.get("template") == "c") == (engine != MODRETRO)
+        return args.get("template") == "c"
     if tool == "rom_build" and "sourcePath" in args:
         return False
     if tool == "emulator_run":
-        return ("tryInput" if engine == MODRETRO else "testStart") not in args
-    if engine == MODRETRO and tool == "emulator_inspect" and "symbol" in args:
-        return False
-    if engine != MODRETRO and tool in ("emulator_replay", "playtest"):
+        return "testStart" not in args
+    if tool in ("emulator_replay", "playtest"):
         groups = [args, *args.get("bindings", [])]
         return all(isinstance(group, dict) and "scene" not in group.get("expect", {}) for group in groups)
-    if engine != MODRETRO and tool == "emulator_step":
+    if tool == "emulator_step":
         debug, watch = args.get("debug", {}), args.get("watch", {})
         if (
             not isinstance(debug, dict)

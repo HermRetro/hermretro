@@ -141,7 +141,7 @@ class Impact(unittest.TestCase):
         self.assertIn(real, skill.engine)
         self.assertEqual(skill.parts, ["compiler"])
         for page in ("event-cookbook", "shooting", "custom-scene-types"):
-            self.assertEqual(self.choice(f"skills/game-development/references/{page}.md").parts, ["author"])
+            self.assertEqual(self.choice(f"tests/engine/fixtures/authoring/{page}.md").parts, ["author"])
         self.assertEqual(self.choice("skills/rom-debugging/references/plan-replay.md").parts, ["play"])
         focused = impact.select(self.root, set(), self.files, "emulator")
         self.assertEqual(focused.parts, ["author", "compiler", "repeat", "play"])

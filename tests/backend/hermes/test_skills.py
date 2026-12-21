@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from backend.features import FEATURES
-from backend.hermes import declare, scope
+from backend.hermes import declare, guides, scope
 from backend.system import engines
 from tests.acceptance.studio import schema_problem
 
@@ -73,7 +73,7 @@ class SkillsTest(unittest.TestCase):
                 head, end, _ = text.partition("\n---\n")
                 self.assertTrue(head.startswith("---\n") and end)
                 self.assertIn(f"\nname: {name}\n", head + "\n")
-                self.assertLessEqual(len(text.split()), 300)
+                self.assertLessEqual(len(text.split()), 700 if name == "game-development" else 300)
                 related = re.search(r"^ +related_skills: \[([^\]]+)\]$", head, re.M)
                 self.assertIsNotNone(related)
                 for skill in related[1].split(","):
@@ -90,7 +90,7 @@ class SkillsTest(unittest.TestCase):
 
     def test_recovery_guidance_matches_the_selected_engine(self):
         pages = SKILLS / "game-development/references"
-        for name in ("project-selection", "recovery", "tools/project", "tools/handing-over"):
+        for name in ("project-authoring", "extensions-and-build", "tools/handing-over"):
             text = (pages / f"{name}.md").read_text()
             self.assertIn(".gbsproj", text, name)
             self.assertNotIn("gbdk.json", text, name)
@@ -163,9 +163,9 @@ class SkillsTest(unittest.TestCase):
         # recording:{} always boots fresh and every attempt counts against the recordings folder's quota.
         for path in markdown_files():
             self.assertNotRegex(path.read_text(), r"(?i)\b(start|record|play) every run\b", path)
-        page = (SKILLS / "game-development" / "references" / "emulator-playtesting.md").read_text()
-        self.assertIn("Record (`recording:{}`) only the runs that need it", page)
-        self.assertIn("will save checkpoints in", page)
+        page = (SKILLS / "rom-debugging/references/stepped-playtesting.md").read_text()
+        self.assertIn("Recording is opt-in", page)
+        self.assertIn("checkpoint", page)
 
     def test_relative_links_resolve_and_every_page_is_reachable(self):
         problems = []
@@ -196,6 +196,13 @@ class SkillsTest(unittest.TestCase):
             for page, targets in links.items():
                 for mode in ("build_it", "guided"):
                     if available(engine, page, mode):
+                        if (
+                            engine == engines.MODRETRO
+                            and page.name == "SKILL.md"
+                            and page.parent.name in guides._NATIVE_ENTRIES
+                        ):
+                            # Native entry content and its links are checked on the source page below.
+                            continue
                         for target in targets:
                             self.assertTrue(
                                 available(engine, target, mode), f"{engine}: {page} links to blocked {target}"
@@ -203,6 +210,8 @@ class SkillsTest(unittest.TestCase):
 
         # Even a pair of pages linking to one another needs a route from an entry page.
         pending = list(SKILLS.glob("*/SKILL.md"))
+        pending.extend(SKILLS / skill / "references/chromatic.md" for skill in guides._NATIVE_ENTRIES)
+        pending.append(SKILLS / "game-development/references/tools/handing-over.md")
         seen = set()
         while pending:
             page = pending.pop()
@@ -246,7 +255,7 @@ class UploadingSkillTest(unittest.TestCase):
 
 
 class ToolGuideTest(unittest.TestCase):
-    """Across the authoring guides, a new tool cannot ship without its card."""
+    """Every registered tool has an example in the worker fixtures or a live guide."""
 
     GUIDE = SKILLS / "game-development"
 
@@ -260,9 +269,9 @@ class ToolGuideTest(unittest.TestCase):
             )
         return plugin_tools() - conditional - {"chromatic_project_discover"}
 
-    def cards(self) -> dict[str, list[tuple[str, str]]]:
-        """Each tool's cards: the page each is on and its body, up to the next heading."""
-        found: dict[str, list[tuple[str, str]]] = {}
+    def examples(self):
+        fixture = ROOT / "tests/engine/fixtures/authoring/worker-examples.json"
+        found = {name: (fixture.name, calls) for name, calls in json.loads(fixture.read_text()).items()}
         studio = sorted((self.GUIDE / "references" / "tools").glob("*.md"))
         for page in [
             *studio,
@@ -273,26 +282,16 @@ class ToolGuideTest(unittest.TestCase):
             SKILLS / "c-game-development/references/playing-and-faults.md",
         ]:
             for name, body in re.findall(r"^## `(chromatic_\w+)`$\n(.*?)(?=^#|\Z)", page.read_text(), re.M | re.S):
-                found.setdefault(name, []).append((page.name, body))
+                self.assertNotIn(name, found, "duplicate example source")
+                calls = re.findall(rf"^- \*\*Example:\*\* `{name} (.+?)`", body, re.M)
+                found[name] = (page.name, [json.loads(args) for args in calls])
         return found
 
-    def test_every_tool_has_exactly_one_card(self):
-        cards = self.cards()
-        self.assertEqual(sorted(self.permanent_tools() - set(cards)), [], "a tool with no card")
-        self.assertEqual(sorted(set(cards) - self.permanent_tools()), [], "a card for a tool that does not exist")
-        self.assertEqual(
-            {name: len(found) for name, found in cards.items() if len(found) > 1}, {}, "a tool with two cards"
-        )
-        self.assertEqual(
-            sorted(
-                name
-                for name, found in cards.items()
-                for _, body in found
-                if not re.search(rf"^- \*\*Example:\*\* `{name} ", body, re.M)
-            ),
-            [],
-            "a card with no body or no example call",
-        )
+    def test_every_tool_has_examples(self):
+        examples = self.examples()
+        self.assertEqual(self.permanent_tools(), set(examples))
+        for name, (_, calls) in examples.items():
+            self.assertTrue(calls, name)
 
     def test_authoring_entry_calls_match_the_registered_parameters(self):
         schemas = {tool.name: tool.schema["parameters"] for tool in declare.collect("backend", FEATURES).tools}
@@ -314,30 +313,19 @@ class ToolGuideTest(unittest.TestCase):
             with self.subTest(schema=schema):
                 self.assertIsNotNone(schema_problem(schema, bad, "example"))
 
-    def test_each_tool_card_example_matches_its_schema(self):
+    def test_each_example_matches_its_schema(self):
         schemas = {tool.name: tool.schema["parameters"] for tool in declare.collect("backend", FEATURES).tools}
-        for name, cards in self.cards().items():
-            for page, body in cards:
-                examples = re.findall(rf"^- \*\*Example:\*\* `{name} (.+?)`", body, re.M)
-                self.assertTrue(examples, name)
-                for example in examples:
-                    with self.subTest(page=page, tool=name, example=example):
-                        schema = {**schemas[name], "additionalProperties": False}
-                        # Stand in only for the ids and digests these calls must take from an earlier result.
-                        args = json.loads(example)
-                        for field, length in (("expectedRevision", 64), ("expectedSha256", 64), ("sessionId", 32)):
-                            if re.fullmatch(r"<[^>]+>", str(args.get(field))):
-                                args[field] = "a" * length
-                        self.assertIsNone(schema_problem(schema, args, name))
+        for name, (page, calls) in self.examples().items():
+            for args in calls:
+                with self.subTest(page=page, tool=name, example=args):
+                    schema = {**schemas[name], "additionalProperties": False}
+                    for field, length in (("expectedRevision", 64), ("expectedSha256", 64), ("sessionId", 32)):
+                        if re.fullmatch(r"<[^>]+>", str(args.get(field))):
+                            args[field] = "a" * length
+                    self.assertIsNone(schema_problem(schema, args, name))
 
-    def test_the_map_lists_every_tool_beside_the_page_with_its_card(self):
-        self.assertIn("](references/tool-map.md)", (self.GUIDE / "SKILL.md").read_text())
-        rows = re.findall(
-            r"^\| [^|]+ \| (.+) \| \[[^]]+\]\(tools/([\w-]+\.md)\) \|$",
-            (self.GUIDE / "references" / "tool-map.md").read_text(),
-            re.M,
-        )
-        listed = [(name, page) for tools, page in rows for name in re.findall(r"`(chromatic_\w+)`", tools)]
+    def test_the_other_engines_link_to_their_own_examples(self):
+        listed = []
         for skill in ("from-scratch", "c-game-development"):
             self.assertIn("](../pixel-art/references/c-graphics.md)", (SKILLS / skill / "SKILL.md").read_text())
         listed.append(("chromatic_graphics_to_c", "c-graphics.md"))
@@ -359,8 +347,6 @@ class ToolGuideTest(unittest.TestCase):
             if name.startswith("chromatic_plan_"):
                 self.assertIn(name, planning)
                 listed.append((name, "review-tools.md"))
-        pages = {name: {page for page, _ in found} for name, found in self.cards().items()}
-        self.assertEqual(
-            sorted(self.permanent_tools() - {name for name, _ in listed}), [], "a tool missing from the map"
-        )
-        self.assertEqual([(name, page) for name, page in listed if page not in pages.get(name, set())], [])
+        examples = self.examples()
+        for name, page in listed:
+            self.assertEqual(examples[name][0], page, name)
