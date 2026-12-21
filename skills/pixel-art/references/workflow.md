@@ -32,6 +32,5 @@ Step one animation cycle and watch it at speed. Look for foot sliding, flashing 
 lost contrast and a visible loop seam. See [art direction](genre-art-direction.md) when choosing a style.
 
 Use `colorCorrection:"chromatic"` where supported. For existing art show the actual file on its own line
-as `MEDIA:<absolute path>`. Check motion in the running game, even when the Build page animates a sprite. During a staged review use the requested
-assets or captures with `chromatic_plan_review` and stop. For final delivery verify the running game in
+as `MEDIA:<absolute path>`. Check motion in the running game, even when the Build page animates a sprite. For final delivery verify the running game in
 the emulator and follow `hermretro:rom-debugging`.

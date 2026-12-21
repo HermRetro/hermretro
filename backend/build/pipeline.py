@@ -22,8 +22,8 @@ OVERRIDE = "unfinished"
 MAX_OVERRIDE = 160
 FINISH_KEY = plan_checks.check_key(plan_checks.FINISH_CHECK)
 OVERRIDE_STEP = (
-    f"Only when the user asked for the game as it is now, before it passes, call again with {OVERRIDE}: their "
-    "request in a few words."
+    f"For a preview allowed by the current mode, pass {OVERRIDE} with a short reason. "
+    "Keep final delivery pending until the checks pass."
 )
 REPORT_OVERRIDE_REASONS = (
     "a user request to see the game as it is, a failure you could not fix, or a turn that built nothing"
@@ -221,8 +221,6 @@ def _refusal(tool: str, code: str, reasons: list[str], steps: list[str], where: 
             f"If the turn must end now, retry chromatic_build_report with {OVERRIDE} only for "
             f"{REPORT_OVERRIDE_REASONS}. Give the reason in a few words."
         )
-    elif tool == "chromatic_present_game":
-        override = f"For a first-level review, pass {OVERRIDE} with that reason. Outside that review: " + OVERRIDE_STEP
     return {
         "ok": False,
         "code": code,

@@ -3,17 +3,17 @@
 import json
 import re
 import unittest
-from backend.library import Access
 from unittest.mock import patch
 
+from backend.library import Access
 from backend.hermes import catalog, guides, prompt
 from backend.system import engines
 from tests.backend.hermes.test_skills import SKILLS
 
 
 class GuideAccess(unittest.TestCase):
-    def view(self, engine, request, payload, components=True):
-        access = Access(engine=engine, components=components, mode="guided")
+    def view(self, engine, request, payload, components=True, mode="guided"):
+        access = Access(engine=engine, components=components, mode=mode)
         with patch.object(catalog.scope, "current", return_value=access):
             return json.loads(catalog.discovery("skill_view", request, lambda _: json.dumps(payload)))
 
@@ -31,6 +31,11 @@ class GuideAccess(unittest.TestCase):
                 page = self.view(engine, args, {"content": file.read_text()})["content"]
                 tools = set(re.findall(r"\bchromatic_([a-z_]+[a-z])\b", page))
                 self.assertFalse(tools - engines.TOOLS[engine], (engine, file, tools - engines.TOOLS[engine]))
+                if skill != "game-planning":
+                    direct = self.view(engine, args, {"content": file.read_text()}, mode="build_it")["content"]
+                    self.assertNotRegex(
+                        direct, r"chromatic_plan_|hermretro:game-planning|FIRST-BUILD|Guided review", file
+                    )
                 for other, name in engines.GUIDES.items():
                     if engine != other:
                         self.assertNotIn(f"hermretro:{name}", page, file)

@@ -6,9 +6,9 @@ import json
 import re
 import unittest
 from pathlib import Path
-from backend.library import Access
 from unittest.mock import patch
 
+from backend.library import Access
 from backend.features import FEATURES
 from backend.hermes import catalog, declare
 from backend.library.components.shipped import SHIPPED

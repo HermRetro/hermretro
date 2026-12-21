@@ -372,8 +372,8 @@ class BuildReport(unittest.TestCase):
             },
         )
         self.assertFalse(parameters["properties"]["changes"]["items"]["additionalProperties"])
+        self.assertNotIn("review stages", schema["description"])
         for needed in (
-            "Skip open planning and review stages",
             "On delivery call once",
             "report first",
             "chromatic_rom_build",

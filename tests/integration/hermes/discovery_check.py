@@ -68,20 +68,27 @@ class Discovery(unittest.TestCase):
             (CHAT, "game-development"),
             ("direct", "game-development"),
             ("gbdk", "from-scratch"),
+            ("guided-gbdk", "from-scratch"),
             ("hermretro", "c-game-development"),
+            ("guided-hermretro", "c-game-development"),
         ):
             payload = apply_llm_request_middleware({"tools": raw}, session_id=session).payload
             offered = {tool["function"]["name"] for tool in payload["tools"]}
-            self.assertEqual(REVIEW in offered, session == CHAT)
+            guided = session == CHAT or session.startswith("guided-")
+            self.assertEqual(REVIEW in offered, guided)
+            planning = bridge(
+                "skill_view", {"name": "hermretro:game-planning", "file_path": "references/review.md"}, session
+            )
+            self.assertEqual("error" not in planning, guided, (session, planning.get("error")))
             self.assertEqual("chromatic_graphics_to_c" in offered, guide != "game-development")
             held = session == CHAT and build("plan", stored=CHAT)["plan"]["shown"] == "brief"
             self.assertEqual("chromatic_scene_create" in offered, guide == "game-development" and not held)
-            self.assertEqual("chromatic_component_add" in offered, session == "hermretro")
+            self.assertEqual("chromatic_component_add" in offered, guide == "c-game-development")
             self.assertNotIn("chromatic_project_discover", offered)
             for name in sorted(offered - visible):
                 self.exact(name, session)
             visible.update(offered)
-            for name in ("chromatic_graphics_to_c", "chromatic_scene_create", "chromatic_component_save"):
+            for name in (REVIEW, "chromatic_graphics_to_c", "chromatic_scene_create", "chromatic_component_save"):
                 self.assertEqual(
                     name in self.lookup("tool_search", {"queries": [name]}, session)["tools"], name in offered
                 )
@@ -90,7 +97,10 @@ class Discovery(unittest.TestCase):
                 )
             self.check_guides(session, guide)
         self.assertEqual(visible, expected - {"chromatic_project_discover"})
-        print(f"ok: searched and described {len(visible)} visible studio tools across three engines", flush=True)
+        print(
+            f"ok: searched and described {len(visible)} visible studio tools across all six mode and engine pairs",
+            flush=True,
+        )
 
     def check_guides(self, session, guide):
         for name in ("game-development", "from-scratch", "c-game-development"):
@@ -193,6 +203,8 @@ class Discovery(unittest.TestCase):
             (private / "config.json").write_text(json.dumps({"repository": str(ROOT)}))
             for engine in ("gbdk", "hermretro", "gbstudio"):
                 (private / "dev.json").write_text(json.dumps({"engine": engine, "flags": []}))
+                if engine != "gbstudio":
+                    self.assertTrue(build("start", stored=f"guided-{engine}", plan=True)["ok"])
                 self.assertTrue(build("start", stored="direct" if engine == "gbstudio" else engine, plan=False)["ok"])
             self.catalog()
             self.concurrent()
