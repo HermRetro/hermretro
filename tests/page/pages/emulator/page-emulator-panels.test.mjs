@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 
+import { pageArt } from '../../art-fixture.mjs'
 import { gamesStudio } from '../../games-fixture.mjs'
 import { runScenarios } from '../../harness.mjs'
 
@@ -482,6 +483,50 @@ await runScenarios([
         assert.deepEqual(actions, ['prepare', 'install'])
       })
       await studio.close()
+    }
+  },
+  {
+    name: 'page-emulator-side-art', liveQueries: ['page-art'],
+    body: async ({ act, check, dom, emit, mount, scenario, settle, answered }) => {
+      const PAGE_ART = 'plugin.hermretro.page_art'
+      const game = { id: 'aaa111aaa111', title: 'Comet Drift', source: true, state: 'ready', webExport: true }
+      scenario.gameBuildStatus = answered({ ok: true, game, device: { hardwareEnabled: false } })
+      scenario.player = answered({ url: 'http://127.0.0.1:4567/tok/aaa111aaa111/index.html', romSha256: 'sha-one', title: 'Comet Drift' })
+      let answer
+      scenario.byMethod[PAGE_ART] = () => new Promise(resolve => { answer = resolve })
+      await act(async () => {
+        emit({
+          type: 'tool.complete',
+          session_id: 'rt-side-art',
+          payload: {
+            tool_id: 't-side-art',
+            name: 'chromatic_present_game',
+            args: {},
+            result: { ok: true, studio: { gameId: game.id, playerUrl: 'http://127.0.0.1:4567/tok/aaa111aaa111/index.html', title: game.title, note: 'Check the jump.', presentedAt: 200 } }
+          }
+        })
+      })
+      await settle()
+      assert.equal(scenario.workspaces.length, 1)
+      const side = await mount({ render: scenario.workspaces[0].options.render })
+      await settle()
+      check('the side emulator holds behind Working while page_art is pending', () => {
+        assert.equal(scenario.calls.filter(([, method]) => method === PAGE_ART).length, 1)
+        assert.ok(side.node.querySelector('.cs-side > .cs-watch'))
+        assert.ok(!side.node.querySelector('.cs-rp-bar'))
+        assert.ok(!side.node.querySelector('.cs-side-note'))
+        assert.ok(!side.node.querySelector('.cs-rp-stage'))
+      })
+      await act(async () => { answer(pageArt()) })
+      await settle()
+      check('the side emulator draws its bar, note, stage and deferred stylesheet once page_art arrives', () => {
+        assert.ok(!side.node.querySelector('.cs-side > .cs-watch'))
+        assert.ok(side.node.querySelector('.cs-rp-bar'))
+        assert.ok(side.node.querySelector('.cs-side-note'))
+        assert.ok(side.node.querySelector('.cs-rp-stage'))
+        assert.ok((dom.window.document.getElementById('hermretro-page-style')?.textContent ?? '').includes('.cs-side{'))
+      })
+      await side.close()
     }
   }
 ])

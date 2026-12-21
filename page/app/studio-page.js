@@ -10,11 +10,11 @@ import {
   useState,
   useValue
 } from '#sdk'
-import { ART_DATA } from '#shared/art/index.js'
 import { remember, stored } from '#shared/storage.js'
 import { claimLive } from '#shared/player/live.js'
 import { Footer } from '#shared/ui/page.js'
-import { usePageArt } from '#core/art.js'
+import { Working } from '#shared/ui/working.js'
+import { usePageArtState } from '#core/art.js'
 import { callStudio, PlayerRouteConfirmed, useBackend } from '#core/backend.js'
 import { BackgroundLayer } from './background-layer.js'
 import { lendGo } from '#core/chat-insert.js'
@@ -53,7 +53,7 @@ import {
 } from '#areas/setup/index.js'
 import { refreshStudio } from './studio-refresh.js'
 import { workspaceKey } from '#core/workspace.js'
-import { PageStyle } from '#core/page-style.js'
+import { hasDeferredStyles, PageStyle } from '#core/page-style.js'
 import { UpdateDialog, usePluginUpdate } from '#areas/update/index.js'
 
 function pageVisit(page, visit, workspace, selection = null) {
@@ -167,7 +167,9 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     running: studioActive,
     status
   })
-  const art = usePageArt(running ? callStudio : null)
+  const { art, pending: artPending, settled: artDone } = usePageArtState(running || canDraft(flow.data) ? callStudio : null)
+  const artSettled = useRef(false)
+  if (artDone) artSettled.current = true
   useInstallVerification({ doctor, install, setPolling, studioActive, toolchainStep })
 
   const goRef = useRef(null)
@@ -283,15 +285,18 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const showPage = !gated && (running || retainingPage)
   const playerTargetValue = useMemo(() => ({ key: continuity.playerTarget, actionsReady, canUseBackend }), [continuity.playerTarget, actionsReady, canUseBackend])
   const statusPanel = running ? null : jsx(NotRunning, { backend, gateway, onRefresh: refresh, refreshing, status }, 'off')
-  const body = showPage
-    ? jsx(StudioPlayerTarget.Provider, {
-        value: playerTargetValue,
-        children: jsx(PageView, { page: currentPage, shell }, page === 'build' ? page + buildCtx.workspace : page)
-      }, 'page')
-    : preparing ? demo
-      ? jsx(SetupDemo, { flow, ctx }, flow.data.session)
-      : jsx(PageView, { page: pageById('build'), shell }, 'draft')
-    : gated ? jsx(FirstRunScreen, { flow, ctx }, 'first-run') : statusPanel
+  const waitingArt = !hasDeferredStyles() && !artSettled.current && artPending && (showPage || preparing)
+  const body = waitingArt
+    ? jsx(Working, { quiet: true }, 'art-wait')
+    : showPage
+      ? jsx(StudioPlayerTarget.Provider, {
+          value: playerTargetValue,
+          children: jsx(PageView, { page: currentPage, shell }, page === 'build' ? page + buildCtx.workspace : page)
+        }, 'page')
+      : preparing ? demo
+        ? jsx(SetupDemo, { flow, ctx }, flow.data.session)
+        : jsx(PageView, { page: pageById('build'), shell }, 'draft')
+      : gated ? jsx(FirstRunScreen, { flow, ctx }, 'first-run') : statusPanel
 
   const pad = preparing ? (demo ? 'flush' : 'build') : gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
   // After onboarding a broken game step is a banner, not the onboarding again.
@@ -317,7 +322,8 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       inert: flow.reconciling || flow.awaiting || undefined,
       style: {
         visibility: flow.reconciling ? 'hidden' : undefined,
-        '--cs-hermes': `url("${ART_DATA.hermes}")`,
+        '--cs-hermes': art?.hermes ? `url("${art.hermes}")` : undefined,
+        '--cs-hermes-bg': art?.hermes ? 'var(--ui-accent)' : undefined,
         '--cs-cart': art ? `url("${art.cart}")` : undefined
       },
       children: [
@@ -364,10 +370,10 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
               jsx(BackgroundLayer, { ctx }, 'background'),
               broken ? jsx(RepairBanner, { step: broken }, 'repair') : null,
               jsx(FeatureFlags.Provider, { value: fetchedFlags.current, children: body }),
-              gated ? null : stage,
-              !gated && pad && canHandoff && emulator.selected && currentPage.BelowPlayer ? jsx(currentPage.BelowPlayer, { shell, canMovePlayer }, 'side') : null,
+              gated || waitingArt ? null : stage,
+              !(gated || waitingArt) && pad && canHandoff && emulator.selected && currentPage.BelowPlayer ? jsx(currentPage.BelowPlayer, { shell, canMovePlayer }, 'side') : null,
               !gated && retainingPage ? statusPanel : null,
-              pad ? null : jsx(Footer, { ctx }, 'foot')
+              pad || waitingArt ? null : jsx(Footer, { ctx }, 'foot')
             ]
           },
           'pad'

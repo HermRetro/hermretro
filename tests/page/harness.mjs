@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { artCss } from './art-fixture.mjs'
 import { findModules, MISSING_HINT } from '../../tools/bundle/node-modules.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -127,6 +128,9 @@ async function loadScenario(workspace, index, liveQueries, activate) {
   const query = index === 0 ? '' : `?s=${index}`
   const sdk = await import(`${stubUrl}${query}`)
   const { emit, host, scenario } = sdk
+  if (!liveQueries.includes('page-art')) {
+    scenario['page-art'] = { data: { ok: true, css: artCss() }, isError: false, isFetching: false }
+  }
   if (liveQueries.length) {
     const { notifyManager, QueryClient, QueryObserver } = queryCore
     const { useCallback, useEffect, useState, useSyncExternalStore } = react

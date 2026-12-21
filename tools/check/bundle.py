@@ -21,7 +21,7 @@ def check_bundle(args) -> str:
         raise Skip(output.splitlines()[-1])
     if result.returncode:
         raise AssertionError(
-            tail(output) + "\nFIX: node tools/bundle/bundle.mjs, then commit desktop/plugin.js, player/frame-shim.js "
-            "page/core/rpc-names.js and page/core/tool-words.js with your sources (never edit them by hand)"
+            tail(output) + "\nFIX: node tools/bundle/bundle.mjs, then commit desktop/plugin.js, art/page.css, "
+            "player/frame-shim.js, page/core/rpc-names.js and page/core/tool-words.js with your sources (never edit them by hand)"
         )
     return output.splitlines()[-1] if output else "ok"
