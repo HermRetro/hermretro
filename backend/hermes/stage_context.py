@@ -6,7 +6,7 @@ import json
 
 _CARD = "chromatic_plan_review"
 _KEPT = {"skill_view", "tool_describe", "tool_search", "chromatic_plan_ask", _CARD}
-_CLEARED = "[Cleared once the user settled this stage. Read or run it again if needed.]"
+_CLEARED = "[Cleared: this stage is settled. Run it again if needed, or read the file with another limit.]"
 _LONG = 160
 _IMAGE = 9000
 
