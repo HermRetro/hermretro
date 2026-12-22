@@ -137,6 +137,7 @@ class Measurements(unittest.TestCase):
         files = ["art/gbart.py", "art/gbtiles.py", "art/gbexport.py"]
         self.call("chromatic_component_add", {"ok": True, "added": files, "use": {"pixel_art": ""}})
         self.call("write_file", "done", {"path": "art/other.py"})
+        self.call("chromatic_project_script", {"ok": True, "changed": ["src/pixel_art.c", "src/pixel_art.h"]})
         self.assertEqual(self.data()["components"]["modified"], 0)
         self.call("patch", "done", {"path": "/game/art/gbtiles.py"})
         self.assertEqual(self.data()["components"]["modified"], 1)

@@ -43,7 +43,8 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
 The library owns game operations, RPCs, tools and the `library.*` events. `backend.library` exports the registry
 (`Registry`, and `reset_places`: the library's thumbnails, saves and update cache, for the factory
 reset), what the broker observes (`SELECTORS`), the Build binding (`bindings`, with its own `__all__`, `BindingError`,
-`public_session`) and engine access (`engine_access`, `compatible_engine`, `workspace`).
+`public_session`), engine access (`engine_access`, `compatible_engine`, `workspace`) and the art toolkit's
+owned paths (`COMPONENT_ART_FILES`) for benchmark measurements.
 `backend.library.gateway` exports what the features above it use: the studio RPC helpers (`answered`,
 `answered_with_ctx`, `bad`, `broadcast`, `game_param`, `game_root`, `registered_root`, `request_id`, `started`), the
 errors (`DeleteError`, `InstallError`, `JobError`), `game_context`, and the modules `announce`, `delete_rpcs`,

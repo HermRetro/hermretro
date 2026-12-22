@@ -56,7 +56,8 @@ def area(name):
 
 def component_source(path):
     if match := SOURCE.search(path):
-        return match[1]
+        # The toolkit owns only Python modules. A generated C file can share its name.
+        return None if match[1] == "pixel_art" else match[1]
     if any(path == file or path.endswith("/" + file) for file in COMPONENT_ART_FILES):
         return "pixel_art"
     return None
