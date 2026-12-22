@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "2d63b8601aea42bf550fd40b977c933c482cbae7aa73df658a1c0d97a310d51c",
+ "aggregate_sha256": "e8c723cefcb643d92c5bfe6bf273e6a4cb13eac0d736f19decc8f30a700f917b",
  "entries": [
   {
    "path": "LICENSE",
@@ -620,7 +620,7 @@
    "type": "file",
    "size": 42089,
    "mode": "0o644",
-   "sha256": "5b21042f98261c93180519ef10f9e3b074d393a51294cf7ae17cb41956c69d69"
+   "sha256": "96b695568effbf2be196fcd8b1dfc857d2a464f36edfbc5761fcb0170b59f366"
   },
   {
    "path": "scripts/runtime-package.json",
