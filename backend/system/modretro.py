@@ -11,6 +11,7 @@ from pathlib import Path
 # The studio owns project selection and ships no Wrecklight template.
 OMITTED = {"project_discover", "native_graphics_update"}
 EXTENSIONS = {"emulator_audio", "emulator_replay", "event_describe", "graphics_reduce", "music_compose"}
+_UNOFFERED = {"project_create": {"templateSourcePath"}, "rom_build": {"sourcePath", "colorMode"}}
 _FULL = {"asset_import", "rom_build", "emulator_step", "emulator_observe", "emulator_debug"}
 
 
@@ -20,19 +21,19 @@ def tools():
     return {row["name"]: row for row in rows if row["name"] not in OMITTED}
 
 
+def lacks(name, options):
+    """The worker-only options, and the published ones the studio does not offer."""
+    if name not in tools():
+        return set()  # Studio tools have their own contracts.
+    return (options - tools()[name]["inputSchema"]["properties"].keys()) | (options & _UNOFFERED.get(name, set()))
+
+
 def accepts(name, args):
-    """Reject worker-only options even for hand-written or nested calls."""
+    """Reject worker-only values even for hand-written or nested calls."""
     if name in EXTENSIONS:
         return False
-    if name not in tools():
-        return True  # Studio tools have their own contracts.
-    schema = tools()[name]["inputSchema"]
-    if args.keys() - schema["properties"].keys():
-        return False
     if name == "project_create":
-        return args.get("template") == "starter" and "templateSourcePath" not in args
-    if name == "rom_build":
-        return not args.keys() & {"sourcePath", "colorMode"}
+        return args.get("template") == "starter"
     if name == "emulator_inspect" and isinstance(args.get("length"), int):
         return args["length"] <= 256
     if name == "asset_import":

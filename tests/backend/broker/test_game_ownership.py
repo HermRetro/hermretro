@@ -25,7 +25,7 @@ class Engine(EngineStub):
         self.closed, self.selects = False, selects
         self.project_path = project.project_file(self.root)
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         if tool == "project_select":
             if self.selects is not None:
                 self.root = self.selects
@@ -286,7 +286,7 @@ class Ownership(unittest.TestCase):
 
         with ThreadPoolExecutor(max_workers=1) as executor:
 
-            def status(tool, arguments, timeout=None):
+            def status(tool, arguments, timeout=None, meta=None):
                 self.assertFalse(executor.submit(can_select).result(timeout=5))
                 return original(tool, arguments, timeout)
 
@@ -304,7 +304,7 @@ class Ownership(unittest.TestCase):
         preparing, finish = threading.Event(), threading.Event()
         original = engine.call_tool
 
-        def dispatch(tool, arguments, timeout=None):
+        def dispatch(tool, arguments, timeout=None, meta=None):
             if tool == "toolchain_prepare":
                 preparing.set()
                 self.assertTrue(finish.wait(5), "setup must not hold the diagnostic lane lock")

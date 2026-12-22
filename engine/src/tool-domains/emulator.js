@@ -260,7 +260,7 @@ export function registerEmulatorTools(server, context) {
           expect.variables === undefined &&
           expect.audio === undefined
         )
-          throw new EmulatorError("expect checks nothing: give a scene, variables or audio, or leave frames as match");
+          throw new EmulatorError("expect checks nothing: give variables or audio, or leave frames as match");
         if (
           expect?.variables !== undefined &&
           !(

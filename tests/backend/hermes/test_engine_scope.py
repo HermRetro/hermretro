@@ -72,6 +72,19 @@ class EngineScope(unittest.TestCase):
                 for term in ("GB Studio", "emulator_debug", "testStart", ".gbsproj"):
                     self.assertNotIn(term, str(shown))
 
+    def test_the_worker_hears_of_every_option_an_agent_is_not_shown(self):
+        contract = {tool["name"]: tool["inputSchema"]["properties"].keys() for tool in contracts.agent_tools()}
+        tools = [contracts.hermes_schema(tool) for tool in contracts.agent_tools()]
+        for session, engine in (("one", engines.MODRETRO), ("two", engines.SCRATCH), ("three", engines.HERMRETRO)):
+            shown = {
+                item["name"].removeprefix(contracts.PREFIX): item["parameters"]["properties"].keys()
+                for item in catalog.request({"tools": tools}, session_id=session)["request"]["tools"]
+            }
+            unseen = {f"{name}.{option}" for name in shown for option in contract[name] - shown[name]}
+            heard = engines.withheld(engine, {tool["name"]: tool for tool in contracts.agent_tools()})
+            with self.subTest(engine=engine):
+                self.assertEqual(set(heard), (contract.keys() - shown.keys()) | unseen)
+
     def test_finite_run_notices_use_model_calls_and_do_not_mutate_the_prompt(self):
         batch = batches.create("1" * 16, {"text": "A game"}, [{"model": "m", "provider": "p"}], "high", 100)
         batches.set_active(batch["id"], "limited", batch["runs"][0]["folder"])

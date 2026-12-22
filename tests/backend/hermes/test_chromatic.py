@@ -79,7 +79,7 @@ class Chromatic(unittest.TestCase):
                 with self.subTest(page=page.name, name=name, values=values):
                     parameters = {**schema["parameters"], "additionalProperties": False}
                     self.assertIsNone(schema_problem(parameters, values, name))
-                    self.assertTrue(modretro.accepts(name.removeprefix("chromatic_"), values))
+                    self.assertTrue(engines.permits(engines.MODRETRO, name.removeprefix("chromatic_"), values))
                     seen.add(name)
         self.assertTrue({"chromatic_rom_build", "chromatic_emulator_step", "chromatic_project_create"} <= seen)
 

@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { EmulatorError, EmulatorTimelineError } from "../../../engine/src/emulator/emulator-errors.js";
+import { withhold } from "../../../engine/src/shared/offered.js";
 import { emulatorWithStandIn } from "./emulator-fixture.mjs";
 
 const SCENARIOS = [
@@ -121,7 +122,11 @@ test("a worker's other errors carry what is known of their execution", async (t)
     message: "The PyBoy emulator reported an unknown error",
   });
   const finalized = await refusal(status(emulator, root, "finalized"));
-  assert.match(finalized.message, /^This recording is finalized; restart the ROM before advancing or changing inputs\. A finalized recording/);
+  assert.match(finalized.message, /^This recording is finalized; restart the ROM before advancing or changing inputs\. A finalized recording.* emulator_replay/);
+  t.after(() => withhold([]));
+  withhold(["emulator_replay"]);
+  const without = await refusal(status(emulator, root, "finalized"));
+  assert.match(without.message, /boot again with emulator_run.*to record a new attempt\)$/);
 });
 
 test("a worker that stops fails what was waiting with its last stderr, and the next request starts another", async (t) => {

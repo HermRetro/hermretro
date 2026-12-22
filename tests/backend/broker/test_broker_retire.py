@@ -49,7 +49,7 @@ class Worker:
         time.sleep(0.2)  # its grace: main() still holds the socket and the election meanwhile
         self.closed = True
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         self.asked.append(tool)
         if tool == "web_preview_close":
             return self.previews.pop(0) if self.previews else CLOSED

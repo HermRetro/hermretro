@@ -110,6 +110,7 @@ test("all budgets and selectors are checked before input", async () => {
   ]) {
     await assert.rejects(playStep(emulator, { route }));
   }
+  await assert.rejects(playStep(emulator, { route: [{ ...leg(), expect: {} }] }), /needs a scene or 1–8 named variables/);
   await assert.rejects(playStep(emulator, { route: [leg()], ...leg() }));
   assert.equal(emulator.calls.length, 0);
 });

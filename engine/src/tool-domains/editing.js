@@ -3,6 +3,7 @@ import { utf16Max } from "../zod-validation.js";
 import { analyzeDialogue } from "../authoring/dialogue.js";
 import { customProperties, direction, identifier, revision, tileCoordinate } from "./schemas.js";
 import { GameStudioProjectError } from "../project/project-error.js";
+import { offered } from "../shared/offered.js";
 import { createOnly, updateExisting } from "./annotations.js";
 import { createScene, updateScene, updateSettings } from "../authoring/scene-edits.js";
 import { updateDialogue } from "../authoring/dialogue-edits.js";
@@ -319,8 +320,7 @@ export function registerEditingTools(server, context) {
             ...result,
             revision: access.revision,
             ...(changedStart && {
-              startReminder:
-                "Permanent starting position saved. Check the intended opening on a fresh ROM boot. Use emulator_run testStart for temporary starts.",
+              startReminder: `Permanent starting position saved. Check the intended opening on a fresh ROM boot.${offered("emulator_run.testStart") ? " Use emulator_run testStart for temporary starts." : ""}`,
             }),
           };
         }),

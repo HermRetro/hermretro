@@ -22,7 +22,8 @@ holds a copy of what a ModRetro chat gets, so work on another engine cannot chan
 The current game, pending chat
 or benchmark owns the selection. A delegated session follows its parent through compaction. `catalog.py` filters
 model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
-approval and again at plugin dispatch. The broker checks the saved engine for studio calls.
+approval and again at plugin dispatch. The broker checks the saved engine for studio calls, and tells the worker what
+that chat's agent lacks (`engines.withheld`), so the worker's advice names only what it can call.
 
 `guides.py` assigns each shared reference to an audience and filters both direct reads and
 Hermes's sibling and file listings. Keep common pages neutral. Put authoring procedures in

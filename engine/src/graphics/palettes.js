@@ -93,7 +93,7 @@ function spritePaletteView(palette) {
     spriteColors: [colors[0], colors[1], colors[3]],
     warnings: unused
       ? [
-          `Sprites draw palette entries 0, 1 and 3 (lightest, middle, darkest source shades); entry 2 (#${colors[2]}) never shows on a sprite. Give sprite palettes three colors.`,
+          `Sprites draw palette entries 0, 1 and 3 (lightest, middle, darkest source shades); entry 2 (#${colors[2]}) never shows on a sprite. Put the colors it needs in entries 0, 1 and 3.`,
         ]
       : [],
   };

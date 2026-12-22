@@ -41,9 +41,10 @@ EDITS = {"gbdk": ("graphics_to_c", {"sourcePath": "assets/title.png"}), "gbstudi
 class Maker(EngineStub):
     """A worker whose creators make the project they were asked for, of the kind its template is."""
 
-    pid, ready_seconds = 0, 0.0
+    pid, ready_seconds, meta = 0, 0.0, None
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
+        self.meta = meta
         if tool == "project_select":
             self.root = Path(arguments["projectPath"]).parent
         if tool not in ("project_create", "project_create_blank"):
@@ -67,7 +68,7 @@ class BrokerCase(unittest.TestCase):
         self.home = isolated_home(self)
         self.broker = bare_broker(
             games=host.registry(),
-            tools={t["name"] for t in PINNED},
+            tools={t["name"]: t for t in PINNED},
             read_only=READ_ONLY,
             pinned_hash=canonical_hash([]),
             writer_handoff_idle=60.0,
@@ -142,6 +143,19 @@ class NewGameKind(BrokerCase):
             )
         self.assertEqual(denied.exception.code, "ENGINE_MISMATCH")
         self.assertFalse(self.engines)
+
+    def test_the_worker_hears_what_the_chats_agent_lacks_and_nothing_for_the_studios_own_calls(self):
+        for engine in engines.ENGINES:
+            with self.subTest(engine):
+                chat = self.start(False, engine=engine)
+                call = {"conversation": chat, "tool": "toolchain_doctor", "arguments": {}}
+                self.broker.call({**call, "origin": {"studio": True}})
+                worker = self.engines[-1]
+                self.assertEqual(
+                    worker.meta, {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}, "an agent's call"
+                )
+                self.broker.call(call)
+                self.assertIsNone(worker.meta, "the page's call")
 
     def test_the_start_records_the_kind_the_switch_says(self):
         for made_in, on in SWITCH.items():

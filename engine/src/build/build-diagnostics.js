@@ -2,6 +2,7 @@ import path from "node:path";
 import { resolveOutputWithinRoot, samePlatformPath } from "./build-paths.js";
 import { mkdir, lstat, realpath, writeFile, rename, rm } from "node:fs/promises";
 import { deprecatedEventGuidance, unavailableEventMessage, unknownEventMessage } from "../events/event-definitions.js";
+import { offered } from "../shared/offered.js";
 const SUCCESS_STDOUT_TAIL_LINES = 20;
 const BUILD_LOG_DIRECTORY = path.join("build", "logs");
 export function readCommandFailure(error) {
@@ -185,7 +186,7 @@ export function summarizeBuildDiagnostics(input) {
       event,
       suggestedAction:
         unavailableEventMessage(event, "The project") ??
-        `GB Studio stopped on ${event}: ${cause.replace(/\.$/, "")}. Fix that event in the script the message names (event_describe gives its args), then rebuild.${failureGuidance ? ` ${event} is deprecated: ${failureGuidance}` : ""}`,
+        `GB Studio stopped on ${event}: ${cause.replace(/\.$/, "")}. Fix that event in the script the message names${offered("event_describe") ? " (event_describe gives its args)" : ""}, then rebuild.${failureGuidance ? ` ${event} is deprecated: ${failureGuidance}` : ""}`,
     });
   }
   for (const raw of input.cProject ? [] : `${input.stderr}\n${input.stdout}`.split(/\r?\n/)) {

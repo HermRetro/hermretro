@@ -29,7 +29,7 @@ CARD = {
 
 def check(suite):
     in_chat(suite, C_CHAT, lambda studio: build_and_present(suite, studio, make_in_c(suite, studio)))
-    in_chat(suite, GB_STUDIO_CHAT, lambda studio: make_in_gb_studio(suite, studio))
+    in_chat(suite, GB_STUDIO_CHAT, lambda studio: (make_in_gb_studio(suite, studio), correct_an_event(suite, studio)))
 
 
 def in_chat(suite, chat: dict, script) -> None:
@@ -166,6 +166,27 @@ def make_in_gb_studio(check, studio):
         named=named,
         refused=refused,
         made=made.get("error") or root,
+    )
+
+
+@step(
+    "NK4",
+    "The GB Studio game's agent hears the nearest events to one GB Studio does not have, and of no tool it lacks",
+)
+def correct_an_event(check, studio):
+    scene = studio.engine("chromatic_project_inventory")["scenes"][0]["id"]
+    event = {"command": "EVENT_MUSIC_PLAYS", "args": {}}
+    edit = {"action": "insert", "target": {"sceneId": scene}, "event": event}
+    refused = studio.engine("chromatic_script_edit", edit)
+    advice = refused.get("error", "")
+    lacked = refusal(studio, "chromatic_event_describe", {})
+    check(
+        refused.get("isError") is True
+        and "Nearest events: EVENT_MUSIC_PLAY," in advice
+        and "event_describe" not in advice
+        and lacked == "blocked",
+        advice=advice,
+        lacked=lacked,
     )
 
 

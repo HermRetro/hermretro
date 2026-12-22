@@ -15,7 +15,7 @@ from tests.support import make_installed_game
 class CEngine(Engine):
     """Its ``rom_build`` reports the digest of the sources it compiled, as the engine's C build does."""
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         answer = super().call_tool(tool, arguments, timeout)
         if tool == "rom_build":
             answer["structuredContent"]["builder"] = "gbdk"

@@ -239,4 +239,5 @@ test("typed C checks use fixed WRAM, preflight every route step and reject stale
   const inputs = [{ buttons:[],frames:3 }];
   await refusal(playRoute(emulator,[{inputs},{inputs,until:{variable:"small",equals:333}}]),"INVALID_INPUT");
   await refusal(playRoute(emulator,[{inputs},{inputs,expect:{variables:{unknown:1}}}]),"SYMBOL_NOT_FOUND");
+  await assert.rejects(playRoute(emulator,[{inputs,expect:{}}]),{ message:"A route expectation needs 1–8 named variables." });
 });

@@ -30,7 +30,7 @@ class CEngine(EngineStub):
         super().__init__(root)
         self.reported = None
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         if tool == "project_select":
             self.root = Path(arguments["projectPath"]).parent
         if tool != "rom_build":
@@ -113,7 +113,7 @@ class CGameBroker(unittest.TestCase):
     def test_a_result_that_only_carries_the_digest_loses_its_meta(self):
         engine_call = CEngine.call_tool
 
-        def only_digest(engine, tool, arguments, timeout=None):
+        def only_digest(engine, tool, arguments, timeout=None, meta=None):
             result = engine_call(engine, tool, arguments, timeout)
             if tool == "rom_build":
                 del result["_meta"]["other"]

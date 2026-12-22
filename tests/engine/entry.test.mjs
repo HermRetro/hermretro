@@ -216,3 +216,30 @@ test("batch results distinguish a door's script owner and variable update action
   });
   assert.equal(deletion.operationResults?.[0].action, "delete", JSON.stringify(deletion));
 });
+
+test("advice leaves out what the calling chat's agent lacks", async (t) => {
+  const project = await copyStarter(t);
+  const client = await connected(t, { projectRoot: project });
+  const said = async (name, args, lacks) => {
+    const _meta = lacks && { "hermretro/withheld": lacks };
+    const { structuredContent } = await client.callTool({ name, arguments: args, _meta });
+    return structuredContent;
+  };
+  const { scenes } = await said("project_inventory", {});
+  const wrongEvent = {
+    action: "insert",
+    target: { sceneId: scenes[0].id },
+    event: { command: "EVENT_MUSIC_PLAYS", args: {} },
+  };
+  const moved = { settings: { startX: 5 } };
+
+  assert.match((await said("script_edit", wrongEvent)).error, /Nearest events: EVENT_MUSIC_PLAY,.* \(event_describe describes them\)\./);
+  assert.match((await said("settings_update", moved)).startReminder, /testStart/);
+
+  const lacks = ["emulator_run.testStart", "event_describe"];
+  assert.match((await said("script_edit", wrongEvent, lacks)).error, /Nearest events: EVENT_MUSIC_PLAY,[^(]*\. GB Studio/);
+  assert.doesNotMatch((await said("settings_update", moved, lacks)).startReminder, /testStart/);
+
+  assert.doesNotMatch((await said("script_edit", wrongEvent)).error, /event_describe/, "a call of the studio's own changes nothing");
+  assert.match((await said("script_edit", wrongEvent, [])).error, /event_describe/, "an agent that has it hears of it");
+});

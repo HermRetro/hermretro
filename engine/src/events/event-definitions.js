@@ -1,6 +1,7 @@
 import path from "node:path";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { engineUrl } from "../engine-root.js";
+import { offered } from "../shared/offered.js";
 import { isObject } from "../shared/values.js";
 
 // "../src/" reaches the catalog from this module and from the bundle in dist/ alike.
@@ -110,7 +111,7 @@ function nearestEvents(command, limit = 3) {
 }
 export function unknownEventMessage(command, where) {
   if (typeof command !== "string" || command.length === 0) return `${where} has no command.`;
-  return `${where} uses ${command}, which is not a GB Studio ${eventCatalog().gbStudioVersion} event or one of the project's plugin events. Nearest events: ${nearestEvents(command).join(", ")} (event_describe describes them).`;
+  return `${where} uses ${command}, which is not a GB Studio ${eventCatalog().gbStudioVersion} event or one of the project's plugin events. Nearest events: ${nearestEvents(command).join(", ")}${offered("event_describe") ? " (event_describe describes them)" : ""}.`;
 }
 // GB Studio's legacy migration (migrateLegacyProjectVersions.ts) turns EVENT_WEAPON_ATTACK into EVENT_LAUNCH_PROJECTILE
 // when it loads a single-file project from before 2.0.0 r14, so such a project builds it. As in its migrateProject,
@@ -127,7 +128,7 @@ export function deprecatedEventGuidance(command) {
   const entry = Object.hasOwn(eventCatalog().events, command) ? eventCatalog().events[command] : undefined;
   if (!entry?.deprecated) return undefined;
   return entry.replacement
-    ? `Use ${entry.replacement} instead (event_describe describes it): ${entry.migration}`
+    ? `Use ${entry.replacement} instead${offered("event_describe") ? " (event_describe describes it)" : ""}: ${entry.migration}`
     : entry.migration;
 }
 export function unavailableEventMessage(command, where) {

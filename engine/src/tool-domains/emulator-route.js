@@ -4,10 +4,10 @@ import { compileStepWatch, resolveStepScene } from "../debug/step-watch.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 
-function expectedVariables(expect) {
+function expectedVariables(expect, symbols) {
   const names = Object.keys(expect.variables ?? {});
   if ((!expect.scene && !names.length) || names.length > 8)
-    throw new EmulatorError("A route expectation needs a scene or 1–8 named variables.");
+    throw new EmulatorError(`A route expectation needs ${symbols.scenes ? "a scene or " : ""}1–8 named variables.`);
   return names;
 }
 
@@ -24,7 +24,7 @@ async function prepare(emulator, route) {
     if (expect?.scene === "changes")
       throw new EmulatorError("Use scene changes with until, or expect an exact scene name.");
     const sceneId = expect?.scene ? resolveStepScene(symbols.scenes, expect.scene).id : undefined;
-    const names = expect ? expectedVariables(expect) : [];
+    const names = expect ? expectedVariables(expect, symbols) : [];
     const addresses = new Set(names.map((name) => symbols.variable(name).address));
     if (addresses.size !== names.length) throw new EmulatorError("Name each expected variable only once.");
     return { sceneId, names, plan: until ? compileStepWatch({ until: [until] }, symbols) : undefined };
