@@ -1,0 +1,56 @@
+{
+  "shows": "a Guided card open while the agent works ahead (ends with `studio release`)",
+  "from": "plan",
+  "steps": [
+    "say Show me those again and carry on meanwhile. --no-wait",
+    "wait Working… --timeout 120",
+    "wait Night --timeout 120"
+  ],
+  "scripts": [
+    {
+      "match": "carry on meanwhile",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "style",
+                "options": [
+                  {
+                    "name": "Morning",
+                    "note": "Bright greens, clear water",
+                    "image": "art/plan-style-morning.png"
+                  },
+                  {
+                    "name": "Dusk",
+                    "note": "Warm sky, long shadows",
+                    "image": "art/plan-style-dusk.png"
+                  },
+                  {
+                    "name": "Night",
+                    "note": "Deep blues, glowing pads",
+                    "image": "art/plan-style-night.png"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Setting up the pond.",
+          "hold": true,
+          "call": [
+            {
+              "tool": "chromatic_project_inspect",
+              "args": {}
+            }
+          ]
+        },
+        {
+          "say": "The pond is set up."
+        }
+      ]
+    }
+  ]
+}

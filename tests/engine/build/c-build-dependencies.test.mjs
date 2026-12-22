@@ -305,6 +305,7 @@ for (const [stop, code, cancelled, options] of [
     const files = {
       "src/a.s": '\t.include "inc/b.inc"\n',
       "src/inc/b.inc": `\t.incbin "${pipe}"\n`,
+      "src/main.c": "SLEEP 5000\n",
       "src/s1.c": "SLEEP 5000\n",
       "src/s2.c": "SLEEP 5000\n",
       "src/s3.c": "SLEEP 5000\n",

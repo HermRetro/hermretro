@@ -67,6 +67,24 @@ def allowed(engine, args, components=True, mode=None):
     return mode in (modes.GUIDED, modes.UNATTENDED) and page in chosen.planned_pages.get(skill, ())
 
 
+# Guided plays each level on its own. A whole run is only for a user who asks for one, or a plan that lists it.
+_GUIDED_FINISH = {
+    "Use F1 for a requested finish, even without a plan.": "Without a plan, use F1 only for a requested run from "
+    "power-on to the ending. Report levels played separately in tested.",
+    "For a requested finish, report F1 with a continuous final-ROM run.": "For a requested run from power-on to the "
+    "ending, report F1 with it. Report levels played separately in `tested`.",
+    "For a requested complete game or finish\ntest, [record one run]": "For a requested run from start to\n"
+    "end, [record one run]",
+    "For a requested finish, use check F1.": "For a requested run from power-on to the ending, use check F1.",
+}
+
+
+def guided_finish(text):
+    for whole, own in _GUIDED_FINISH.items():
+        text = text.replace(whole, own)
+    return text
+
+
 def filter_view(guide, args, engine, components, mode=None):
     """Remove the host's unscoped sibling banner and index only readable pages."""
     skill = args["name"].partition(":")[2]
@@ -109,5 +127,5 @@ def filter_view(guide, args, engine, components, mode=None):
             )
         )
         content = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
-    guide["content"] = content
+    guide["content"] = guided_finish(content) if mode == modes.GUIDED else content
     return guide

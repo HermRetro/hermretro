@@ -76,7 +76,7 @@ on retry even if the installer has since exited. Resuming keeps the saved model 
 Params name the session `stored`, never `session_id` (the gateway would authorize it as live):
 `{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Guided: the record gets a
 Guided session); `{action: "plan", game | stored}` → `{ok, plan}` (the session with its cards, or null) and
-`{action: "approve" | "revisit", game?, stored, stage, review, pick?, rest?, skip?, delegate?, audio?}` → `{ok, stages}` (the contract's "Guided session"; `STALE`, `NO_PICK`, `NO_PLAN`); `{action: "bind", game, stored,
+`{action: "approve" | "revisit", game?, stored, stage, review, pick?, rest?, skip?, delegate?, audio?}` → `{ok, stages}` (the contract's "Guided session"; `STALE`, `NO_PICK`, `NO_PLAN`); `{action: "withdraw", game?, stored, review}` → `{ok, stages}` (a card answered with a message during a turn); `{action: "bind", game, stored,
 replace?}` → `{ok, game, session}` (`replace` is the stored id of the conversation the page saw was
 removed, and the swap happens only while the game is still bound to exactly that one; omit it otherwise);
 `{action: "cancel", stored}` → `{ok, cancelled}`; `{action: "unbind", game, stored}` → `{ok, unbound}`
@@ -369,6 +369,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   its place. An unconfirmed delivery waits for an explicit retry. Other replies go through
   `prompt.submit` in order when idle, including after reopening the conversation. Messages already
   held by Hermes (`pending` rows with status `queued`) wait for their own `message.start` as before.
+  An answer to an open Guided card is queued, takes the card back (`withdraw`) and goes into the turn at once. A refused
+  withdrawal removes it again. Playtest feedback goes the same way without the queue: the player keeps it until it lands.
   Stop interrupts; a stopped reply says so and offers Carry on.
   A failed build offers "Ask HermRetro to fix it"; a failed send offers Try again.
 - **A lost turn** (the gateway restarted mid-turn; `pending` row with status `unknown`, from

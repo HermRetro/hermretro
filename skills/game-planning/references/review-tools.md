@@ -22,23 +22,23 @@ them one at a time, each with a box to type into, and sends every answer back in
 Hands the current stage of a Guided session to the user: the Build page draws it as a card from
 this call's arguments and asks them to approve it.
 
-- **Use it:** from the main conversation, once the current stage's work is done, as the last call of the turn.
+- **Use it:** from the main conversation, as soon as the current stage's work is done. Then follow `nextStep`.
   `stage` is the one your context names. `brief` takes `brief` (`title`, `summary`, `plays`, `controls`, and optionally
   `details`); `style`, `title` and `cover` take `options` (exactly three for the user to pick from); `levels`
-  takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `levelName` and a `playtest` array of up to five yes/no questions; `art`
-  takes up to 32 cues each in `music` and `effects`. Build the ROM first. Include `name`, `scene` and a `solo` take
-  for each cue, plus an `inGame` take for each effect. Each take requires `frames` and may include `start` and
+  takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `levelName`, a `playtest` array of up to five yes/no questions and
+  up to 32 cues each in `music` and `effects`. Present the ROM first. Include `name`, `scene` and a `solo` take
+  for music or an `inGame` take for an effect. Each take requires `frames` and may include `start` and
   `buttons` measured from power-on. See [sound capture](review.md).
   Omit sound previews in older sessions with separate title and cover reviews.
   `presentation` takes `title` and `cover` arrays of three options each. Older sessions review them separately.
   Follow `nextStep` when a single level skips the layouts card. An option is
   `{name, note?, image}`, the image a PNG of up to 512 KB in the project or the frame file a tool result's `images`
-  listed. `plan` as for `chromatic_plan_ask`. The tools that change the game refuse until the user answers.
+  listed. `plan` as for `chromatic_plan_ask`.
 - **Refusals:** `WRONG_STAGE`: the error names the stage to show now. `NO_STAGE`: all reviews are complete; carry
   on. `NO_PLAN`: this conversation has no Guided session; carry on without it. `INVALID`: the message says which
   argument (a missing brief field, the wrong number of options, an image that is not a PNG in the project or one a
   tool saved, or too large, or a cover that is not a 160x144 opaque PNG of 3 to 32 colours).
-  `PARENT_ONLY`.
+  `WAITING`: the user is still reviewing the open card. `PARENT_ONLY`.
 - **Example:** `chromatic_plan_review {"stage": "style", "options": [{"name": "Dusk", "note": "Purple sky, flat tiles", "image": "docs/game/style/dusk.png"}, {"name": "Noon", "note": "Bright, dithered ground", "image": "docs/game/style/noon.png"}, {"name": "Night", "note": "Deep blues, lit windows", "image": "docs/game/style/night.png"}]}`
 - **More:** [Guided session](../SKILL.md#guided-session).
 

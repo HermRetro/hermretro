@@ -8,6 +8,7 @@ from pathlib import Path
 
 TOP = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(TOP / "tools" / "dev"))
+from backend.system import engines
 from studio import state_files
 
 SCRIPT = {"match": "make it brighter", "steps": [{"say": "Done."}]}
@@ -47,6 +48,7 @@ class StateFilesTest(unittest.TestCase):
                 "turn-error",
                 "plan",
                 "plan-working",
+                "guided-ahead",
                 "guided-complete",
             },
         )
@@ -273,8 +275,8 @@ class PlanStatesTest(unittest.TestCase):
             [card["stage"] for card in cards], ["brief", "style", "art", "level", "levels", "presentation"]
         )
         self.assertEqual([item["name"] for item in cards[1]["options"]], ["Morning", "Dusk", "Night"])
-        self.assertTrue(cards[2]["music"] and cards[2]["effects"])
-        self.assertTrue(cards[3]["playtest"])
+        self.assertEqual(cards[2], {"stage": "art"})
+        self.assertTrue(cards[3]["playtest"] and cards[3]["music"] and cards[3]["effects"])
         previews = [call["args"] for call in calls if call["tool"] == "chromatic_present_game"]
         self.assertTrue(previews[0]["unfinished"])
         self.assertNotIn("unfinished", previews[1])
@@ -308,24 +310,40 @@ class PlanStatesTest(unittest.TestCase):
         self.assertNotIn("chromatic_project_create", tools)
         self.assertNotIn("chromatic_plan_review", tools)
 
+    def test_the_guided_game_calls_only_tools_its_engine_offers(self):
+        scripts = state_files.read()["plan"]["scripts"]
+        calls = [call for script in scripts for step in script["steps"] for call in step.get("call", [])]
+        for call in calls:
+            if call["tool"].startswith("chromatic_"):
+                with self.subTest(call["tool"]):
+                    self.assertTrue(engines.permits(engines.MODRETRO, call["tool"][10:], call["args"]))
+
     def test_saved_brief_in_context_does_not_repeat_project_creation(self):
         calls = self.calls('Approved: brief={"summary":"The pond"}. Approved: style (Dusk).')
+        self.assertEqual([call["tool"] for call in calls], ["chromatic_rom_build", "chromatic_plan_review"])
+
+    def test_the_first_level_presents_the_sounds_it_was_built_with(self):
+        calls = self.calls("Approved: art.")
         self.assertEqual(
             [call["tool"] for call in calls],
             [
-                "chromatic_music_compose",
-                "chromatic_music_compose",
                 "chromatic_scene_apply",
                 "chromatic_rom_build",
+                "chromatic_present_game",
                 "chromatic_plan_review",
             ],
         )
         card = calls[-1]["args"]
-        self.assertEqual(card["stage"], "art")
-        self.assertEqual(len(card["music"]), 2)
+        self.assertEqual(card["stage"], "level")
         self.assertTrue(all(cue["solo"]["frames"] for cue in card["music"]))
         effect = card["effects"][0]
         self.assertLess(effect["solo"]["start"] + effect["solo"]["frames"], effect["inGame"]["start"])
+
+    def test_the_card_of_the_working_ahead_state_is_shown_before_the_held_step(self):
+        state = state_files.read()["guided-ahead"]
+        card, held, _end = self.script(state["steps"][0])["steps"]
+        self.assertEqual([call["tool"] for call in card["call"]], ["chromatic_plan_review"])
+        self.assertTrue(held["hold"])
 
     def test_the_scripted_game_keeps_the_cover_the_user_approved(self):
         self.assertEqual(

@@ -7,6 +7,8 @@ from ..game import project
 from ..system.errors import CodedError
 
 __all__ = [
+    "DRAWINGS",
+    "KEPT",
     "answered",
     "begin",
     "carry",
@@ -14,10 +16,13 @@ __all__ = [
     "open_stage",
     "own",
     "owned",
+    "playing",
     "public",
     "refusal",
     "retry_request",
     "recover",
+    "sound_stage",
+    "upcoming",
 ]
 
 STAGES = ("brief", "style", "art", "title", "cover", "level", "levels")
@@ -66,11 +71,14 @@ _AUTHORING = (
     "component_remove",
     "component_save",
 )
+_SOURCES = ("write_file", "patch", "chromatic_project_script")
+DRAWINGS = ("art", "docs", "scratch")
+KEPT = "The user is playing the first level. Until they answer, write only in art/, docs/ or scratch/."
 WAITS_FOR = {
     "chromatic_project_create": ("brief",),
     "chromatic_project_create_blank": ("brief",),
     **{f"chromatic_{name}": () for name in _AUTHORING},
-    **dict.fromkeys(("write_file", "patch", "terminal", "chromatic_project_script"), ()),
+    **dict.fromkeys((*_SOURCES, "terminal", "chromatic_rom_build"), ()),
     "chromatic_build_report": (*STAGES, "presentation"),
     "chromatic_present_game": tuple(stage for stage in (*STAGES, "presentation") if stage != "level"),
 }
@@ -163,11 +171,29 @@ def public(bound) -> dict | None:
     }
 
 
+def upcoming(plan: dict) -> str | None:
+    """The stage to work on once the shown card is approved."""
+    return open_stage({**plan, "approved": [*plan["approved"], plan["shown"]]})
+
+
+def playing(plan: dict | None) -> bool:
+    return bool(plan and plan["guided"] and plan["held"] and plan["shown"] == "level")
+
+
+def _ahead(plan: dict, tool: str) -> bool:
+    """Work a waiting card's decision cannot undo. The first level's build stays as the user plays it."""
+    if not plan["guided"] or plan["shown"] in (None, "brief") or WAITS_FOR[tool]:
+        return False
+    return not playing(plan) or tool in _SOURCES
+
+
 def refusal(plan: dict | None, tool: str) -> str | None:
     current = open_stage(plan)
     if current is None or tool not in WAITS_FOR:
         return None
     if plan["held"]:
+        if _ahead(plan, tool):
+            return None
         return f"The user has not answered yet, so {tool} changed nothing. End your turn and wait for them."
     if current not in WAITS_FOR[tool]:
         return None
@@ -208,16 +234,24 @@ def ask(registry, find, questions, sheet, choices=None) -> dict:
             raise StageError("NO_STAGE", "All reviews are complete: there is nothing left to ask about.")
         if plan.get("retryTool") and (plan["held"] or plan["retryTool"] != "chromatic_plan_ask"):
             raise StageError("WRONG_STAGE", "That Guided question is no longer missing.")
+        _answered_first(plan)
         plan.update(questions=asked, choices=choices or [], held=True, shown=None, review=plan["review"] + 1)
         _note(plan, noted)
 
     return _change(registry, find, change)
 
 
+def _answered_first(plan: dict) -> None:
+    if plan["guided"] and plan["held"]:
+        waiting = f"the {plan['shown']} card" if plan["shown"] else "your questions"
+        raise StageError("WAITING", f"The user has not answered {waiting} yet.")
+
+
 def _current(plan: dict, stage) -> None:
     current = open_stage(plan)
     if current is None:
         raise StageError("NO_STAGE", "All reviews are complete: there is nothing left to review.")
+    _answered_first(plan)
     if stage != current:
         raise StageError("WRONG_STAGE", f"The stage to show now is {current}.")
 
@@ -230,12 +264,19 @@ def expect(registry, find, stage, sheet):
     return plan, _sheet(sheet)
 
 
+def sound_stage(plan: dict) -> str | None:
+    """The approved card the chosen sounds belong to. An older session may still have some on its art."""
+    approved = (stage for stage in ("level", "art") if stage in plan["approved"])
+    return next((stage for stage in approved if plan["cards"].get(stage, {}).get("sounds")), None)
+
+
 def sound_card(bound, review, stored):
     plan = state(bound)
-    if not plan or not plan["guided"] or plan["closed"] or plan["shown"] != "art":
+    card = plan["cards"].get(plan["shown"], {}) if plan else {}
+    if not plan or not plan["guided"] or plan["closed"] or not card.get("sounds"):
         raise StageError("STALE", "That sound review is no longer open.")
     _guard(plan, review, stored, bound)
-    return plan["cards"]["art"]
+    return card
 
 
 def show(registry, find, stage, card: dict, noted, *, revision=None) -> dict:
@@ -271,10 +312,24 @@ def retry_request(text):
     return _RETRY.fullmatch(text) if isinstance(text, str) else None
 
 
+def _release(plan):
+    plan.pop("retryTool", None)
+    plan.update(held=False, questions=[], choices=[], shown=None)
+
+
+def withdraw(registry, find, review, stored):
+    """Take back a card or questions the user answers with a message while the agent still works."""
+
+    def change(plan, bound):
+        _guard(plan, review, stored, bound)
+        _release(plan)
+
+    return _change(registry, find, change, bound=True)
+
+
 def answered(registry, find) -> None:
     def change(plan, bound):
-        plan.pop("retryTool", None)
-        plan.update(held=False, questions=[], choices=[], shown=None)
+        _release(plan)
         if delivered(bound, plan):
             plan["closed"] = True
 
@@ -352,17 +407,17 @@ def revisit(registry, find, stage, review, stored):
         if not plan["guided"] or stage not in plan["approved"] or not plan["shown"] or not plan["held"]:
             raise StageError("STALE", "Choose an earlier decision during a review.")
         card = plan["cards"].get(stage)
-        if not card or stage == "levels" and not card.get("options"):
+        if card is None or stage == "levels" and not card.get("options"):
             raise StageError("INVALID", "This stage has no saved review.")
         if stage == "style" and stage in plan["picked"]:
             card["previous"] = card["options"][plan["picked"][stage]]
         before = GUIDED[: GUIDED.index(stage)]
+        if sound_stage(plan) not in before:
+            plan["audio"] = {}
         plan["approved"] = [key for key in before if key in plan["approved"]]
         plan["delegated"] = [key for key in before if key in plan["delegated"]]
         plan["cards"] = {k: v for k, v in plan["cards"].items() if k in before or k == stage}
         plan["picked"] = {k: v for k, v in plan["picked"].items() if k in before}
-        if "art" not in before:
-            plan["audio"] = {}
         plan.update(shown=stage, review=review + 1, tasks=[], finishedAt=None, sheet=[], questions=[], choices=[])
 
     return _change(registry, find, change, bound=True)
@@ -390,10 +445,10 @@ def approve(
             if stage == "presentation":
                 indices = pick if isinstance(pick, dict) else {}
                 plan["picked"][stage] = {k: _pick(card[k], indices.get(k)) for k in ("title", "cover")}
-            if plan["guided"] and stage == "art" and card.get("sounds"):
+            if plan["guided"] and card.get("sounds"):
                 selected = audio if isinstance(audio, dict) else {}
                 for kind, options in card["sounds"].items():
-                    choice = selected.get(kind)
+                    choice = selected.get(kind, list(range(len(options))) if stage == "level" else None)
                     if any("notes" in option for option in options):
                         plan["audio"][kind] = "off" if choice == "off" else _pick(options, choice)
                     elif isinstance(choice, list):
@@ -411,7 +466,7 @@ def approve(
                 plan["delegated"] = [key for key in sequence if key not in plan["approved"]]
             else:
                 plan["approved"] = list(sequence)
-        plan.update(shown=None, held=False)
+        _release(plan)
         _finish(plan)
 
     return _change(registry, find, change, bound=True)

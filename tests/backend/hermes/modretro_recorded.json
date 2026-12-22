@@ -367,6 +367,7 @@
     "build_it",
     "guided",
     "unattended",
+    "first review",
     "reviews approved"
    ]
   },
@@ -375,6 +376,7 @@
     "build_it",
     "guided",
     "unattended",
+    "first review",
     "reviews approved"
    ]
   },
@@ -1077,6 +1079,7 @@
    ],
    "fabfb0cd812d3bbd": [
     "guided",
+    "first review",
     "reviews approved"
    ],
    "5b93696187b64611": [
@@ -1119,10 +1122,13 @@
    ]
   },
   "chromatic_build_report": {
-   "f4930dda906478e7": [
+   "a74040317a63ce91": [
     "guided",
-    "unattended",
+    "first review",
     "reviews approved"
+   ],
+   "f4930dda906478e7": [
+    "unattended"
    ]
   },
   "chromatic_plan_ask": {
@@ -1132,7 +1138,7 @@
    ]
   },
   "chromatic_plan_review": {
-   "4092a63218c1bcac": [
+   "46efe29bfa0e21d7": [
     "first review",
     "reviews approved"
    ]

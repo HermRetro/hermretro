@@ -194,6 +194,7 @@ HOOKS = [
         "post_tool_call",
         [
             ("remember", False),
+            ("keep_brief", False),
             ("keep_inspected_images", False),
             ("snapshot_after_build", False),
             ("record_tool_call", False),

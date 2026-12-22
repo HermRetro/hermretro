@@ -22,14 +22,15 @@ In Guided, open [review instructions](references/review.md) with
 `skill_view("hermretro:game-planning", file_path="references/review.md")`.
 See [tool examples](references/review-tools.md) when needed. Before brief approval, look up only the next Guided tool. Ask unresolved questions with
 `chromatic_plan_ask` or show the brief with `chromatic_plan_review`. Keep the plan panel current.
-End the turn after each question set or review card. Follow `nextStep` for empty layouts. Only the user approves on the Build page.
+Follow `nextStep` after each question set or review card. Only the user approves on the Build page.
 
-Create nothing until brief approval. Then create one project, record the approved scope and work on the
-current stage and preceding delegated work. Preserve selected art and tuning. Use hermretro:pixel-art for artwork.
+Create nothing until brief approval. Then create one project and work on the current stage and any delegated
+stage before it. HermRetro keeps the approved brief and choices in `docs/game/GAME-BRIEF.md`. Preserve selected
+art and tuning. Use hermretro:pixel-art for artwork.
 Only the first level review presents an unfinished game. Never submit a report during review.
 
 ## Workflow
 
-After brief approval, follow [planning documents](references/documents.md) for the brief, backlog, decisions and test plan.
+Show each card as soon as its own work is ready, then do what `nextStep` allows while the user decides.
 After approvals or Finish for me, maintain `chromatic_plan_progress`, finish the entire brief and use
 hermretro:game-delivery.

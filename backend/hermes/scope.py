@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from .. import library
+from ..build import plan_stages
 from ..system import engines, paths
 from . import host, image_access
 from .guides import allowed as skill_allowed
@@ -37,7 +38,7 @@ def _wrapped(args):
 
 def permitted(access, name: str, args: dict, session_id="") -> bool:
     engine = access.engine
-    if not access.visible(name):
+    if not access.visible(name) or access.refusal(name):
         return False
     if name == "skill_view":
         return skill_allowed(engine, args, access.components, access.mode)
@@ -69,7 +70,9 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
             return False
         if name == "search_files":
             return library.workspace.searchable(access.root, engine, path)
-        return library.workspace.allowed(access.root, engine, path, write=name == "write_file")
+        if name == "write_file":
+            return access.writable(path)
+        return library.workspace.allowed(access.root, engine, path)
     if not name.startswith("chromatic_"):
         return True
     tool = name.removeprefix("chromatic_")
@@ -115,6 +118,8 @@ def _retry(access, name, args):
         name, args = _wrapped(args)
     if not access.visible(name):
         return engines.REFUSAL
+    if reason := access.refusal(name):
+        return reason
     if name == "tool_describe":
         names = args.get("names")
         if isinstance(names, list):
@@ -141,6 +146,8 @@ def _retry(access, name, args):
             return "This path is a file. Use read_file here or search_files on a readable subfolder."
         return "Search a game subfolder containing only readable files. For one file use read_file."
     if name == "write_file":
+        if library.workspace.allowed(root, access.engine, value, write=True):
+            return plan_stages.KEPT
         return "Write a regular source file or use scratch/ for temporary files. Avoid managed paths, links and nested games."
     if path == root or library.workspace.allowed(root, access.engine, value, directory=True):
         return "This path is a folder. Choose a file for read_file or use search_files on a readable subfolder."

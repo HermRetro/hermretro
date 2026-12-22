@@ -27,7 +27,12 @@ function approvalMessage(plan, { pick, rest, audio }, builds) {
   }
   if (plan.guided && plan.shown === 'level') {
     const build = builds.findLast((entry) => entry.state === 'built')
-    choice = [card.name, build && 'Build ' + String(build.n).padStart(2, '0')].filter(Boolean).join(' · ')
+    const muted = Object.entries(audio ?? {}).flatMap(([key, kept]) =>
+      card.sounds[key].filter((_, index) => kept === 'off' || (Array.isArray(kept) && !kept.includes(index))).map((cue) => cue.name)
+    )
+    choice = [card.name, build && 'Build ' + String(build.n).padStart(2, '0'), muted.length && 'Muted: ' + muted.join(', ')]
+      .filter(Boolean)
+      .join(' · ')
   }
   if (plan.shown === 'presentation') {
     const { title, cover } = pick
@@ -121,7 +126,8 @@ function usePlan(target, busy, steps, failedEnd) {
 }
 
 export function usePlanSession({
-  builds = [],
+  builds: settled = [],
+  liveBuilds,
   onShowGames,
   stop,
   ctx,
@@ -150,6 +156,7 @@ export function usePlanSession({
   const [notes, setNotes] = useState({})
   const [decisions, setDecisions] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const [replied, setReplied] = useState(null)
   const sending = useRef(new Set())
   const shown = found?.shown ?? null
   const revision = JSON.stringify([found?.key, found?.review, shown])
@@ -164,6 +171,11 @@ export function usePlanSession({
     setWork(false)
   }, [found?.key])
 
+  // A card shown mid-turn needs the project, art and build made since the turn began.
+  useEffect(() => {
+    if (shown && busy) onLibraryChanged()
+  }, [revision])
+
   const wasBusy = useRef(busy)
   useEffect(() => {
     if (wasBusy.current && !busy && target) onLibraryChanged()
@@ -173,9 +185,29 @@ export function usePlanSession({
   const plan = found
   if (!plan) return null
   const guided = Boolean(plan.guided)
-  const reviewing = Boolean(shown) && !busy && (shown === 'brief' || Boolean(game))
+  const open = !busy || (Boolean(plan.ahead) && revision !== replied)
+  const reviewing = Boolean(shown) && open && (shown === 'brief' || Boolean(game))
+  const builds = busy && reviewing ? liveBuilds : settled
   const stored = game?.session?.storedId ?? pending?.storedId
-  const asking = !busy && plan.questions.length > 0
+  const asking = open && plan.questions.length > 0
+  const withdraw = async () => {
+    await buildRpc({ action: 'withdraw', ...target, stored, review: plan.review })
+    setReplied(revision)
+  }
+  const answer = async (text, attachments, shownText, options) => {
+    if (!reviewing && !asking) return send(text, attachments, shownText, options)
+    if (sending.current.has(revision)) return false
+    sending.current.add(revision)
+    if (!busy) setReplied(revision)
+    try {
+      const sent = await send(text, attachments, shownText, { ...options, now: true, first: withdraw })
+      if (sent === false) setReplied(null)
+      return sent
+    } finally {
+      sending.current.delete(revision)
+      void load()
+    }
+  }
   const mutate = async (action, values) => {
     if (sending.current.has(revision)) return
     sending.current.add(revision)
@@ -186,7 +218,7 @@ export function usePlanSession({
         const text = values.delegate
           ? 'Decide the ' + STAGE_NAMES[shown].toLowerCase() + ' for me and continue.'
           : approvalMessage(plan, values, builds)
-        if ((await send(text)) === false) host.notify({ kind: 'error', message: 'Decision saved. Send a message to continue.' })
+        if ((await send(text, [], text, { now: true })) === false) host.notify({ kind: 'error', message: 'Decision saved. Send a message to continue.' })
       }
     } catch (error) {
       host.notify({ kind: 'error', message: error.message })
@@ -220,7 +252,7 @@ export function usePlanSession({
       onWork: () => setWork(!work)
     })
   } else if (plan && guided && asking) {
-    tail = jsx(GuidedQuestions, { plan, send })
+    tail = jsx(GuidedQuestions, { plan, send: answer })
   } else if (plan && guided && reviewing) {
     tail = jsx(GuidedReview, {
       plan,
@@ -232,7 +264,7 @@ export function usePlanSession({
       builds,
       onPlay,
       since,
-      send,
+      send: answer,
       decisions,
       closeDecisions: () => setDecisions(false),
       onStale: load,
@@ -248,6 +280,7 @@ export function usePlanSession({
   const noting = reviewing && shown === 'art'
   const noted = Object.keys(notes).length
   return {
+    answer,
     ask: !guided && asking ? jsx(QuestionForm, { onSend: send, questions: plan.questions }, revision) : null,
     notes: noting ? notes : null,
     onNotes: noting ? setNotes : null,

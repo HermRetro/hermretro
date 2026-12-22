@@ -58,6 +58,7 @@ export function levelReport(card) {
   const prompts = card?.playtest
   if (!prompts?.length) return null
   return {
+    level: true,
     untested: prompts,
     questions: prompts.map(question => ({ check: question, question, works: 'Yes', issues: ['No'] }))
   }
@@ -68,7 +69,7 @@ export function playtestChecks(ctx, gameId, build, report) {
   // Keep past drafts in Review when a revised report reuses the same check ID.
   const items = checklist(report, build, saved).map(item => {
     const prompt = promptFor(item, report)
-    return { ...item, prompt, draftKey: JSON.stringify([item.key, prompt]) }
+    return { ...item, prompt, draftKey: JSON.stringify([item.key, prompt]), level: report?.level }
   })
   return { items, pending: items.filter(item => ['fixed', 'failed', 'untested', 'review'].includes(item.state)) }
 }
@@ -117,7 +118,8 @@ export function usePlaytest({ ctx, game, build, report, sessionKey, onSend, canU
       session.set({ entries: [], sending: false })
       if (build) {
         const currentKeys = new Set(items.map(item => item.draftKey))
-        remember(ctx, game.id, build, answers.filter(answer => currentKeys.has(answer.item?.draftKey)))
+        // Sending an answer closes the level's card, so a retry no longer finds its question listed.
+        remember(ctx, game.id, build, answers.filter(({ item }) => item?.level || currentKeys.has(item?.draftKey)))
       }
       return true
     } finally {
