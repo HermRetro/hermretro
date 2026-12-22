@@ -139,6 +139,13 @@ class GuidedTest(Fixture):
         card = next(event for event in guided.events(self.folder) if event["type"] == "card")
         self.assertEqual((card["name"], card["during"]), ("questions", True))
 
+    def test_a_run_cut_off_before_its_prompt_says_so(self):
+        self.session()
+        for ending in ([], [{"at": 1001.0, "type": "done", "error": "lost the gateway"}]):
+            self.record(IDEA[0], *ending)
+            with self.assertRaisesRegex(bench.BenchError, "ended before its prompt was sent"):
+                guided.report(self.home, self.folder)
+
     def test_a_folder_of_another_kind_or_without_a_chat_is_refused(self):
         with self.assertRaisesRegex(bench.BenchError, "not a Guided run"):
             guided.report(self.home, self.folder)
