@@ -21,6 +21,7 @@ __all__ = [
     "refusal",
     "retry_request",
     "recover",
+    "sound_stage",
     "upcoming",
 ]
 
@@ -261,6 +262,11 @@ def expect(registry, find, stage, sheet):
         raise StageError("NO_PLAN", "This game has no Guided session.")
     _current(plan, stage)
     return plan, _sheet(sheet)
+
+
+def sound_stage(plan: dict) -> str | None:
+    """The card the chosen sounds belong to. An older session may still have some on its art."""
+    return next((stage for stage in ("level", "art") if plan["cards"].get(stage, {}).get("sounds")), None)
 
 
 def sound_card(bound, review, stored):

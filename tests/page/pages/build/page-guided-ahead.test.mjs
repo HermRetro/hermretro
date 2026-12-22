@@ -31,7 +31,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   scenario.byMethod['plugin.hermretro.build'] = params => {
     if (params.action === 'plan') return { ok: true, plan }
     if (params.action !== 'approve' && params.action !== 'withdraw') return { ok: true }
-    if (refusal) return { ok: false, code: 'STALE', error: refusal }
+    if (refusal) return refusal
     log.push([params.action, params.review])
     plan = session({ approved: plan.approved, cards: plan.cards })
     return { ok: true }
@@ -77,10 +77,18 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
     assert.equal(find('.cs-gd-review textarea').value, 'Add a pond')
     assert.ok(!find('.cs-b-queued'))
   }
-  refusal = 'That review is no longer current.'
+  const stale = { ok: false, code: 'STALE', error: 'That review is no longer current.' }
+  let refuse
+  refusal = new Promise(resolve => { refuse = () => resolve(stale) })
   await press('Send')
+  await event('message.complete', { text: 'Maps drawn.' })
+  await settle(50)
+  check('nothing is sent while the card is being taken back, even as the turn ends', () => assert.deepEqual(log, []))
+  await act(async () => refuse())
+  await settle(50)
   check('a change to a card that moved on is not sent and stays written', kept)
   refusal = null
+  await event('message.start', { turn_id: 'T1' })
   const { set } = ctx.storage
   ctx.storage.set = () => { throw new Error('full') }
   await press('Send')
@@ -180,32 +188,48 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   const written = []
   ctx.storage.set = (key, value) => { written.push([key, JSON.stringify(value)]); set(key, value) }
   scenario.byMethod['prompt.submit'] = () => { throw new Error('connection lost') }
-  for (const reason of [undefined, 'session_idle']) {
-    scenario.byMethod['session.steer'] = () => { throw Object.assign(new Error('connection lost'), { data: { reason } }) }
+  const send = async () => {
+    log.length = 0
     await tap('Review (1)')
     await tap('Send feedback')
-    check(`playtest feedback stays with the player alone when it is ${reason ? 'refused' : 'unconfirmed'}`, () => {
-      assert.match(player().textContent, /Is the jump right\?.*No/)
-      assert.equal(scenario.storage.playtest, undefined)
-      assert.deepEqual(written.filter(([key]) => key.startsWith('buildQueue')), [])
-    })
-    await event('message.start', { turn_id: 'T1' })
+  }
+  const again = async () => {
     await show(level)
     if (!player()) {
       await press('Play Test', invite())
       await settle(100)
     }
     await ready()
-    if (find('.cs-pt-answer')) await tap('Back to free play')
   }
-  scenario.byMethod['session.steer'] = steer
+  for (const reason of ['session_idle', undefined]) {
+    scenario.byMethod['session.steer'] = () => { throw Object.assign(new Error('connection lost'), { data: { reason } }) }
+    await send()
+    check(`playtest feedback stays with the player alone when it is ${reason ? 'refused' : 'unconfirmed'}`, () => {
+      assert.match(player().textContent, /Review \(1\)|1 *Is the jump right\?No/)
+      assert.equal(scenario.storage.playtest, undefined)
+      assert.deepEqual(written.filter(([key]) => key.startsWith('buildQueue')), [])
+    })
+    if (!reason) continue
+    await event('message.start', { turn_id: 'T1' })
+    await again()
+  }
+  scenario.byMethod['prompt.submit'] = params => { log.push(['submit', params.text]); return { status: 'queued' } }
   log.length = 0
-  await tap('Review (1)')
   await tap('Send feedback')
+  const recorded = () => Object.values(scenario.storage.playtest[frog.id])
+  check('a retry after the card closed still records what was reported', () => {
+    assert.deepEqual(log.map(([kind]) => kind), ['submit'])
+    assert.match(log[0][1], /jump.png.*Is the jump right\?/s)
+    assert.deepEqual(recorded().map(build => build.reported), [{ 'is the jump right?': 'Is the jump right?' }])
+  })
+  scenario.byMethod['session.steer'] = steer
+  await tool('chromatic_rom_build', {}, { structuredContent: { success: true } })
+  await again()
+  await tap('Yes')
+  await send()
   check('playtest feedback reaches the running turn once', () => {
     assert.deepEqual(log.map(([kind]) => kind), ['withdraw', 'steer'])
-    assert.match(log[1][1], /jump.png.*Is the jump right\?/s)
-    assert.ok(scenario.storage.playtest[frog.id])
+    assert.deepEqual(recorded().at(-1).ticks, { 'is the jump right?': true })
   })
   delete globalThis.getComputedStyle
   await view.close()

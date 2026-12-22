@@ -104,6 +104,7 @@ class GuidedTest(Fixture):
     def test_a_saved_run_keeps_its_numbers_and_names_what_the_log_lacks(self):
         self.session()
         self.session("helper", parent=SESSION, config={"_delegate_from": SESSION})
+        self.session("later", started=1600.0, parent=SESSION, config={"_delegate_from": SESSION})
         self.record(*IDEA, *STYLE, {"at": 1500.0, "type": "done", "delivered": True})
         calls = [(1030, SESSION, 1), (1200, "helper", 1), (1400, SESSION, 3), (1600, SESSION, 4)]
         lines = [line(at, session, number, 10_000, 1000, read=0, write=0) for at, session, number in calls]

@@ -217,7 +217,7 @@ def choices(stages: dict | None, root: str | None = None) -> str:
         elif stage == "presentation":
             decision += "=" + json.dumps(_selection(card, stages["picked"].get(stage), ("title", "cover")))
         elif stage in ("art", "level"):
-            if card.get("sounds") and stages.get("audio"):
+            if stages.get("audio") and stage == plan_stages.sound_stage(stages):
                 if card.get("audioRom"):
                     prefix += " Retain the approved audio assets and playback code exactly, omit muted cues and remove any preview-only triggers."
                 decision += "=" + json.dumps(

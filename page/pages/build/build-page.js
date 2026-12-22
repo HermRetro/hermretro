@@ -1,5 +1,5 @@
 import { Slot } from '#core/slots.js'
-import { Button, jsx, jsxs, useEffect, useState, useValue } from '#sdk'
+import { Button, jsx, jsxs, useEffect, useRef, useState, useValue } from '#sdk'
 import { Background } from '#core/background.js'
 import { AGENT } from '#core/ids.js'
 import { Working } from '#shared/ui/working.js'
@@ -66,7 +66,10 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
   })
   const plan = usePlanSession({ builds, liveBuilds: turnBuilds, onShowGames, stop: () => void stopBuildChat(shownStored), chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send })
   const reply = plan?.answer ?? send
-  const sendFromTurn = (text, shown, attachments, options) => reply(text, attachments ?? [], shown ?? text, options)
+  // A turn that has not changed keeps the handler it was drawn with.
+  const latest = useRef(reply)
+  latest.current = reply
+  const sendFromTurn = (text, shown, attachments, options) => latest.current(text, attachments ?? [], shown ?? text, options)
   const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
   const header =
     selected === 'new'

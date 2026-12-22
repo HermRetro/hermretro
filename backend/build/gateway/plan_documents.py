@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...hermes import host
+from .. import plan_stages
 from ...system.safe_io import atomic_write_bytes, read_nofollow
 
 _FILE = Path("docs", "game", "GAME-BRIEF.md")
@@ -30,7 +31,8 @@ def _choice(plan, stage):
     picks = pick if isinstance(pick, dict) else {"options": pick}
     chosen = [card[key][index]["name"] for key, index in picks.items() if index is not None]
     chosen += [f"{row['name']} {row['value']}" for row in card.get("tuning", [])]
-    chosen += _sounds(plan, card)
+    if stage == plan_stages.sound_stage(plan):
+        chosen += _sounds(plan, card)
     return ", ".join([stage, *chosen])
 
 

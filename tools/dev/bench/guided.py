@@ -75,7 +75,9 @@ def report(home: Path, folder: Path) -> str:
     logged = bench_usage.api_calls(home / "logs")
     with snapshot(home / "state.db") as db:
         own, helpers, _delegations = family(db, session["stored"])
-    made = {part: [call for call in logged.get(part, []) if call.at <= rows[-1].ended] for part in [*own, *helpers]}
+        begun = {row[0] for row in db.execute("SELECT id FROM sessions WHERE started_at <= ?", (rows[-1].ended,))}
+    parts = [part for part in [*own, *helpers] if part in begun]
+    made = {part: [call for call in logged.get(part, []) if call.at <= rows[-1].ended] for part in parts}
     gaps = [
         f"{part}: {why}, so its numbers are too low" for part, kept in made.items() if (why := bench_usage.gap(kept))
     ]

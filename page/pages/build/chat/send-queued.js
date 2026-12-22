@@ -37,20 +37,23 @@ async function allowed(first) {
   }
 }
 
-// The reply is kept before `first` takes the open card back, so neither is lost when the other is refused.
-// One that Hermes cannot take during this turn stays queued for the next.
+// The reply is kept as one being delivered before `first` takes the open card back: nothing else sends it meanwhile,
+// and neither is lost when the other is refused. One Hermes cannot take during this turn stays queued for the next.
 async function replyNow(ctx, id, text, attachments, { first, onAccepted }) {
-  if (!queueReply(ctx, id, text, attachments)) return false
-  const item = BUILD_CHATS.get()[id].outbox.rows.at(-1)
+  restoreQueue(ctx, id)
+  const chat = BUILD_CHATS.get()[id]
+  if (!ready(chat)) {
+    host.notify({ kind: 'warning', message: 'Could not send now.' })
+    return false
+  }
+  const item = { submission: newId(), text, attachments, uncertain: true }
+  if (!saveQueue(id, [...chat.outbox.rows, item], state => ({ ...state, delivering: item }))) return false
   if (!(await allowed(first))) {
-    const { items, outbox } = BUILD_CHATS.get()[id]
-    if (outbox.rows.includes(item)) {
-      finishDelivery(id, item, items)
-      return false
-    }
+    finishDelivery(id, item, BUILD_CHATS.get()[id].items)
+    return false
   }
   onAccepted?.()
-  await sendQueued(id, item)
+  await steerQueued(id, item)
   return true
 }
 
@@ -107,13 +110,18 @@ export async function sendQueued(id, item) {
   const marked = { ...item, uncertain: true }
   const rows = chat.outbox.rows.map(row => row === item ? marked : row)
   if (!saveQueue(id, rows, state => ({ ...state, delivering: marked }))) return
-  const outcome = await steer(chat, item)
+  await steerQueued(id, marked)
+}
 
+async function steerQueued(id, marked) {
+  const chat = BUILD_CHATS.get()[id]
+  const item = { ...marked, uncertain: false }
+  const outcome = await steer(chat, item)
   const current = BUILD_CHATS.get()[id]
   if (current?.delivering !== marked) return
   if (outcome === 'sent') return finishDelivery(id, marked, steered(chat, item, current))
   if (outcome === 'missed') {
-    saveQueue(id, current.outbox.rows.map(row => row === marked ? { ...item, uncertain: false } : row))
+    saveQueue(id, current.outbox.rows.map(row => row === marked ? item : row))
     host.notify({ kind: 'warning', message: 'Could not send now. Message still queued.' })
   } else {
     host.notify({ kind: 'warning', message: UNCONFIRMED })

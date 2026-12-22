@@ -438,6 +438,10 @@ class PlanSession(unittest.TestCase):
             ({"music": 0}, "level, Dawn"),
         ):
             self.assertEqual(plan_documents._choice({**plan, "audio": audio}, "level"), expected)
+        plan["cards"]["art"] = {"sounds": {"effects": [{"name": "Old hop"}]}}
+        self.assertEqual(plan_documents._choice({**plan, "audio": {"effects": [0, 1]}}, "art"), "art")
+        del plan["cards"]["level"]["sounds"]
+        self.assertEqual(plan_documents._choice({**plan, "audio": {"effects": [0]}}, "art"), "art, Old hop")
 
     def test_a_linked_documents_folder_is_left_alone(self):
         self.to_style()
