@@ -42,6 +42,8 @@ def schema(name, advertised):
         fields["id"] = {"type": "string", "format": "uuid", "description": "Optional UUID. Omit to generate."}
     elif name == "chromatic_toolchain_doctor":
         fields["tasks"]["items"]["enum"].remove("cBuild")
+    elif name == "chromatic_emulator_step":
+        description += " Hermes drops a call identical to another in the same response, so give a repeated hold a different sampleCount."
     elif name in ("chromatic_web_preview", "chromatic_device_capture"):
         description = description.replace("Codex's built-in browser", "the studio player")
     description = _tool_names().sub(lambda match: contracts.hermes_name(match[0]), description)

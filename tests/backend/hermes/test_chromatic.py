@@ -109,6 +109,13 @@ class Chromatic(unittest.TestCase):
         for engine in (engines.SCRATCH, engines.HERMRETRO):
             self.assertTrue(engines.permits(engine, "emulator_step", {"route": []}))
 
+    def test_every_mode_is_told_how_to_repeat_a_hold(self):
+        published = modretro.tools()["emulator_step"]["description"]
+        for policy in (self.direct, self.guided):
+            step = catalog._schema("chromatic_emulator_step", {}, policy)["description"]
+            self.assertTrue(step.startswith(published))
+            self.assertIn("different sampleCount", step.removeprefix(published))
+
     def test_native_defaults_allow_explicit_overrides(self):
         for tool, key, default, override in (
             ("rom_build", "captureDebugArtifacts", False, True),
