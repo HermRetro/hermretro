@@ -1,4 +1,4 @@
-"""Capture real Guided cues from the project's ROM before offering the art review."""
+"""Capture real Guided cues from the project's ROM before offering the first level review."""
 
 from __future__ import annotations
 
@@ -161,7 +161,7 @@ def _capture(root, groups, requests, previous):
     files = _record(rom, pending)
     if groups.get("music"):
         for cue in groups.get("effects", []):
-            if cue["solo"]["digest"] == cue["inGame"]["digest"]:
+            if cue.get("solo") and cue["solo"]["digest"] == cue["inGame"]["digest"]:
                 raise _invalid(f"{cue['name']}: trigger the effect alone and again over its scene music.")
     if files:
         if _rom(root) != rom:
@@ -173,6 +173,12 @@ def _capture(root, groups, requests, previous):
     return {"sounds": groups, "audioRom": rom_hash}
 
 
+def _modes(key, cue):
+    if key == "music":
+        return ("solo",)
+    return ("solo", "inGame") if "solo" in cue else ("inGame",)
+
+
 def card(args, root, previous):
     groups = {}
     requests = []
@@ -180,7 +186,7 @@ def card(args, root, previous):
         raw = args.get(key, [])
         rows = plan_stages.rows(raw, 32, {"name": 40, "scene": 40}, key)
         for source, row in zip(raw, rows, strict=True):
-            for mode in ("solo", "inGame") if key == "effects" else ("solo",):
+            for mode in _modes(key, source):
                 take = _take(source.get(mode), f"{row['name']} ({mode})")
                 requests.append((row, mode, take))
         if rows:

@@ -41,6 +41,8 @@ export const selectedOption = (plan, stage) =>
     ? plan.cards.presentation?.[stage]?.[plan.picked.presentation[stage]]
     : (plan.cards[stage]?.options?.[plan.picked?.[stage]] ?? null)
 
+export const soundStage = plan => ['level', 'art'].find(stage => Object.keys(plan.cards[stage]?.sounds ?? {}).length)
+
 export function PlanTrack({ plan, work, onWork, decisions, onDecisions, onSheet, sheet }) {
   const steps = plan.guided
     ? ['questions', ...plan.all, 'build']

@@ -5,7 +5,7 @@ import { canPlayInBuild } from '#pages/build/player/play-card.js'
 import { levelReport, playtestChecks } from '#pages/build/player/use-playtest.js'
 import { selectedOption } from './plan-view.js'
 
-export function PlaytestInvite({ ctx, game, builds, plan, onPlay, approve, send, chat }) {
+export function PlaytestInvite({ ctx, game, builds, plan, onPlay, onSounds, approve, send, chat }) {
   const build = builds.findLast((b) => b.state === 'built')
   const image = useGameImage(game, !build?.thumb)
   const preview = (!image?.cover && image?.thumb) || selectedOption(plan, 'style')?.image
@@ -31,6 +31,11 @@ export function PlaytestInvite({ ctx, game, builds, plan, onPlay, approve, send,
       </div>
       {playable ? (
         <>
+          {onSounds && (
+            <button className="cs-b-pm-quiet" onClick={onSounds}>
+              Sound studio
+            </button>
+          )}
           {(started || feedback) && (
             <button className="cs-b-pm-quiet" onClick={() => approve()}>
               Approve level

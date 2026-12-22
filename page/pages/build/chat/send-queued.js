@@ -14,11 +14,21 @@ export function useReplyQueue(ctx, id, runtime) {
   return (text, shown, attachments, options) => {
     const chat = BUILD_CHATS.get()[id]
     if (isUpdating()) return false
+    if (options?.now && chat?.runtime && chat.busy && !chat.lost?.length) {
+      return sendNow(ctx, id, text, attachments, options.onAccepted)
+    }
     if (options?.onAccepted && chat?.runtime && (nextReply(chat) || (chat.busy && !chat.lost?.length))) {
       return queueReply(ctx, id, text, attachments, options.onAccepted)
     }
     return id ? sendBuildChat(id, text, shown, attachments, options) : false
   }
+}
+
+// A reply Hermes cannot take during this turn stays queued for the next one.
+async function sendNow(ctx, id, text, attachments, accepted) {
+  if (!queueReply(ctx, id, text, attachments, accepted)) return false
+  await sendQueued(id, BUILD_CHATS.get()[id].outbox.rows.at(-1))
+  return true
 }
 
 function ready(chat) {

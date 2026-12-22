@@ -1,7 +1,7 @@
 import { Codicon, useState } from '#sdk'
 import { ArtCard, notesMessage } from './art-card.js'
 import { BriefCard, Palette, OptionsCard } from './plan-cards.js'
-import { STAGE_NAMES, selectedOption } from './plan-view.js'
+import { STAGE_NAMES, selectedOption, soundStage } from './plan-view.js'
 import { PlaytestInvite } from './playtest-invite.jsx'
 import { Decision, SoundList, labels } from './game-design.jsx'
 import { Sound } from './sound.jsx'
@@ -14,10 +14,10 @@ const soundNames = { music: 'Music', effects: 'Sound effects' }
 
 export function Decisions({ plan, game, change, back, onRevisit }) {
   const [confirm, setConfirm] = useState(null)
-  const stage = confirm === 'sound' ? 'art' : confirm
+  const stage = confirm === 'sound' ? soundStage(plan) : confirm
   const decisions = plan.approved
     .filter((key) => key !== 'levels' || plan.cards.levels?.options?.length)
-    .flatMap((k) => (k === 'art' && Object.keys(plan.audio).length ? ['art', 'sound'] : [k]))
+    .flatMap((k) => (k === soundStage(plan) && Object.keys(plan.audio).length ? [k, 'sound'] : [k]))
   const previous = plan.cards.style?.previous
   const current = selectedOption(plan, 'style')
   const later = decisions.slice(decisions.indexOf(stage))
@@ -174,7 +174,7 @@ export function GuidedReview({
   const [asset, inspect] = useState(null)
   const [audio, selectAudio] = useState({})
   const [changes, revise] = useState({})
-  const [tab, setTab] = useState(stage === 'presentation' ? 'title' : 'art')
+  const [tab, setTab] = useState(stage === 'presentation' ? 'title' : stage)
   const [draft, edit] = useState('')
   const back = () => setPanel('')
   const later = plan.all.slice(plan.all.indexOf(stage) + 1)
@@ -190,6 +190,10 @@ export function GuidedReview({
   const ready = choices.every((k) => picks[k] != null) && sounds.every((k) => audio[k] != null)
   const noted = Object.keys(notes).length
   const approve = (rest = false, delegate = false, selection = audio) => onApprove({ pick, rest, delegate, audio: selection })
+  const keepSounds = (_rest, _delegate, selection) => {
+    selectAudio(selection)
+    setTab(stage)
+  }
   if (decisions) return <Decisions game={game} plan={plan} change={!noted} back={closeDecisions} onRevisit={onRevisit} />
   if (panel === 'preferences') return <Preferences {...{ later, skip, back }} save={onSave} />
   if (panel === 'finish')
@@ -238,20 +242,22 @@ export function GuidedReview({
       </Card>
     )
   const change = () => setPanel('change')
-  if (level) return <PlaytestInvite {...{ ctx, game, builds, plan, onPlay, approve, send, chat }} />
-  if (art && tab !== 'art')
+  if (sounds.includes(tab))
     return (
       <Sound
         key={tab}
-        {...{ plan, game, sounds, audio, selectAudio, changes, revise, send, approve }}
+        {...{ plan, game, sounds, audio, selectAudio, changes, revise, send }}
+        approve={level ? keepSounds : approve}
         kind={tab}
         onTab={setTab}
-        finish={remaining.length ? () => setPanel('finish') : null}
+        finish={!level && remaining.length ? () => setPanel('finish') : null}
       />
     )
+  if (level)
+    return <PlaytestInvite {...{ ctx, game, builds, plan, onPlay, approve, send, chat }} onSounds={sounds.length ? () => setTab(sounds[0]) : null} />
   const next = presentation ? choices.find((k) => k !== tab && picks[k] == null) : art ? sounds[0] : null
   const canAdvance = !presentation || picks[tab] != null
-  const option = tab === 'art' ? stage : tab
+  const option = tab
   const body = brief ? (
     <BriefCard brief={card} inline />
   ) : stage === 'levels' ? (

@@ -33,8 +33,6 @@ class Access:
             return False
         if name.startswith("chromatic_plan_"):
             return self.mode == modes.GUIDED and not self.child and bool(self.stages and not self.stages["closed"])
-        if self.refusal(name):
-            return False
         if name.startswith("chromatic_component_"):
             return (
                 self.components

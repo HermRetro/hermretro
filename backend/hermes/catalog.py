@@ -9,7 +9,7 @@ from functools import lru_cache
 from ..system import engines
 from ..library import Access
 from ..build import modes, plan_stages
-from . import api, chromatic, scope, prompt, file_feedback, guides, host
+from . import api, chromatic, scope, prompt, file_feedback, guides, host, stage_context
 
 
 def _policy(session_id, conversation_id=None):
@@ -262,6 +262,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         msg["content"] = _remind(msg.get("content"), reminder)
                         reminder = ""
                         break
+            if policy.mode == modes.GUIDED and policy.stages:
+                filtered[key] = stage_context.trim(filtered[key], policy.stages)
             if engine and engine != engines.MODRETRO:
                 filtered[key] = file_feedback.compact(filtered[key], engine=engine)
     return {"request": filtered}

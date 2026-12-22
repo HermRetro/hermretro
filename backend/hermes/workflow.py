@@ -86,6 +86,13 @@ PLAN_BUILD = (
     "Mode: Guided. The user completed the reviews. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
     "finish the whole brief, bind observed checks as you play and replay on the final ROM before delivery."
 )
+GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
+GUIDED_BUILD = (
+    "Mode: Guided. The user completed the reviews. Keep chromatic_plan_progress current and finish the whole brief, "
+    "with the chosen title and the chosen cover set by chromatic_game_info. Test each remaining level once in a temporary build that starts there, and retry only what you fix. "
+    "Then restore the real start, build, confirm the levels connect and the ending returns to play, and deliver. "
+    "Report what you played. Recorded checks and a full run from power-on are only for a TEST-PLAN.md or a user who asks."
+)
 GUIDED_EDIT = (
     "Mode: Guided. Initial reviews complete. Preserve the approved brief, choices and test plan. "
     "Discuss only decisions affected by the request. Confirm changes to approved choices with the user. "
@@ -100,16 +107,55 @@ ON_ITS_OWN = (
 )
 
 
+_GUIDED_STAGES = {
+    "style": "Draw three 160x144 PNG mockups of one gameplay screen in distinct styles, within the hardware's tile and palette limits. Change no scenes, code or ROM for them.",
+    "art": "Make the art the first level needs in the approved style, and check it in the game. Leave later levels' art, music and effects for their stages.",
+    "level": "Finish the first level with its music and effects, play it once and present that ROM as unfinished. Pass levelName, short yes/no playtest questions, and a capture of each music track and effect.",
+    "levels": "Draw one PNG map per remaining level. Build none of them yet.",
+    "presentation": "Draw three title screens and three covers. Build only the chosen title.",
+}
+_MEANWHILE = {
+    "style": "set up the first level's controls, movement and rules with placeholder art",
+    "art": "build the first level's gameplay, music and effects",
+    "level": "draw the remaining level maps, title screens and covers with scripts, and leave the project and ROM as they are",
+    "levels": "draw the title screens and covers",
+    "presentation": "build the remaining levels",
+}
+
+
+def meanwhile(stages: dict) -> str | None:
+    """What to do while a card waits, and what follows an approval that arrives mid-turn without a new context."""
+    if stages["shown"] not in _MEANWHILE or not stages["guided"] or stages.get("retryTool"):
+        return None
+    following = plan_stages.upcoming(stages)
+    return (
+        f"The user is reviewing this card. Meanwhile {_MEANWHILE[stages['shown']]}, then end your turn. "
+        "Show nothing else until they answer. Their approval may arrive as a message while you work. "
+        "Then: " + (stage_guidance(following, guided=True) if following else GUIDED_BUILD)
+    )
+
+
 def stage_guidance(stage: str, *, guided: bool = False) -> str:
+    if guided and stage in _GUIDED_STAGES:
+        return (
+            f"Mode: Guided. Stage: {stage}. {_GUIDED_STAGES[stage]} Follow hermretro:game-planning references/review.md "
+            "for this stage only. Show the card with chromatic_plan_review as soon as its work is ready and follow nextStep. "
+            "No build report. Only the user approves a stage, on the Build page."
+        )
     art = " Use hermretro:pixel-art." if stage in {"art", "style", "cover", "title", "presentation"} else ""
-    if stage == "art" and guided:
-        art += " Implement all tracks and effects now. Build the ROM and provide solo captures plus inGame captures for effects by scene. Preserve unchanged cues when revising."
     if stage == "level":
         art += " Present the playable test build as unfinished. Supply levelName and short yes/no playtest questions. Apply feedback, rebuild and offer the level again before continuing."
     return (
         f"Mode: Guided. Stage: {stage}. Follow hermretro:game-planning references/review.md for this stage only.{art} "
         "Call chromatic_plan_review and follow nextStep. Stop for a card with no build report. Only the user approves a stage, on the Build page."
     )
+
+
+def _stage_or_build(stages):
+    current, guided = plan_stages.open_stage(stages), stages["guided"]
+    if current:
+        return stage_guidance(current, guided=guided)
+    return GUIDED_BUILD if guided else PLAN_BUILD
 
 
 def _cue(option):
@@ -160,16 +206,17 @@ def choices(stages: dict | None, root: str | None = None) -> str:
                 decision += "=" + json.dumps(card["summary"][:600], ensure_ascii=False)
         elif stage == "presentation":
             decision += "=" + json.dumps(_selection(card, stages["picked"].get(stage), ("title", "cover")))
-        elif stage == "art" and stages.get("audio"):
-            if card.get("audioRom"):
-                prefix += " Retain the approved audio assets and playback code exactly, omit muted cues and remove any preview-only triggers."
-            decision += "=" + json.dumps(
-                _selection(card.get("sounds"), stages["audio"], ("music", "effects"), sound=True)
-            )
-        elif stage == "level" and isinstance(card.get("tuning"), list):
+        elif stage in ("art", "level"):
+            if card.get("sounds") and stages.get("audio"):
+                if card.get("audioRom"):
+                    prefix += " Retain the approved audio assets and playback code exactly, omit muted cues and remove any preview-only triggers."
+                decision += "=" + json.dumps(
+                    _selection(card["sounds"], stages["audio"], ("music", "effects"), sound=True)
+                )
+            rows = card.get("tuning")
             tuning = [
                 (row["name"][:30], row["value"][:30])
-                for row in card["tuning"][:8]
+                for row in (rows if isinstance(rows, list) else [])[:8]
                 if isinstance(row, dict) and all(isinstance(row.get(k), str) for k in ("name", "value"))
             ]
             if tuning:
@@ -194,7 +241,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
     current = plan_stages.open_stage(stages)
     wait = None
     if resuming and stages and stages["held"] and current:
-        wait = f"Mode: Guided. Stage: {current}. End your turn and wait for the user to respond."
+        wait = meanwhile(stages) or f"Mode: Guided. Stage: {current}. End your turn and wait for the user to respond."
     if kind == "pending":
         engine = engines.recorded(bound)
         if not engine:
@@ -207,7 +254,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
                 return intro + wait + choices(stages)
             if current == "brief":
                 return intro + DEVELOPMENT[engine] + " " + PLAN_START
-            start = PLAN_PROJECT + (stage_guidance(current, guided=stages["guided"]) if current else PLAN_BUILD)
+            start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages)
         else:
             start = BUILD_START
         return (
@@ -222,12 +269,10 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
     engine = engines.recorded({**bound, "kind": kind_on_disk})
     if engine is None:
         return "[hermretro] Engine and project disagree. Stop authoring and check the project."
-    if current:
-        guidance = (wait or stage_guidance(current, guided=stages["guided"])) + choices(stages, root)
-    elif stages and (stages["closed"] or plan_stages.delivered(bound, stages)):
+    if stages and not current and (stages["closed"] or plan_stages.delivered(bound, stages)):
         guidance = GUIDED_EDIT
     elif stages:
-        guidance = PLAN_BUILD + choices(stages, root)
+        guidance = (wait or _stage_or_build(stages)) + choices(stages, root)
     else:
         pending = bindings.initial_plan(bound) is False and not bindings.first_build_delivered(bound)
         guidance = BUILD_BOUND if pending else EDIT_GAME

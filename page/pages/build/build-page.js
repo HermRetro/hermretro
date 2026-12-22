@@ -52,7 +52,6 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
 
   useEffect(() => setPopup(null), [shownStored, game?.id])
 
-  const sendFromTurn = (text, shown, attachments, options) => send(text, attachments ?? [], shown ?? text, options)
   const switcher = jsx(BuildSwitcher, {
     entries,
     library,
@@ -65,7 +64,8 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     selected,
     title
   })
-  const plan = usePlanSession({ builds, onShowGames, stop: () => void stopBuildChat(shownStored), chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send: text => send(text) })
+  const plan = usePlanSession({ builds, liveBuilds: turnBuilds, onShowGames, stop: () => void stopBuildChat(shownStored), chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send })
+  const sendFromTurn = plan?.answer ?? ((text, shown, attachments, options) => send(text, attachments, shown, options))
   const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
   const header =
     selected === 'new'

@@ -37,7 +37,7 @@ def _wrapped(args):
 
 def permitted(access, name: str, args: dict, session_id="") -> bool:
     engine = access.engine
-    if not access.visible(name):
+    if not access.visible(name) or access.refusal(name):
         return False
     if name == "skill_view":
         return skill_allowed(engine, args, access.components, access.mode)
@@ -115,6 +115,8 @@ def _retry(access, name, args):
         name, args = _wrapped(args)
     if not access.visible(name):
         return engines.REFUSAL
+    if reason := access.refusal(name):
+        return reason
     if name == "tool_describe":
         names = args.get("names")
         if isinstance(names, list):

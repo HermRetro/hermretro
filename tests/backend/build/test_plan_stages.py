@@ -234,7 +234,7 @@ class PlanSession(unittest.TestCase):
             del data["games"][self.game]["stages"]["guided"]
             self.registry.save(data)
         self.assertFalse(self.plan()["soundCapture"])
-        self.assertNotIn("solo captures", self.turn())
+        self.assertNotIn("capture of each music track", self.turn())
         self.assertTrue(self.review("art", music=[{"name": "Tune", "notes": "C4:1"}])["ok"])
         self.assertNotIn("sounds", self.plan()["cards"]["art"])
         self.assertTrue(self.approve("art")["ok"])
@@ -245,7 +245,6 @@ class PlanSession(unittest.TestCase):
         self.review("style", options=self.options("A", "B", "C"))
         self.approve("style", pick=0)
         self.assertTrue(self.plan()["soundCapture"])
-        self.assertIn("solo captures", self.turn())
         self.assertTrue(self.review("art")["ok"])
         with self.registry.locked():
             data = self.registry.load()
@@ -316,21 +315,96 @@ class PlanSession(unittest.TestCase):
         self.assertIn('"cover": {"option": 3, "name": "F"}', restored)
         self.assertTrue(self.plan()["building"])
 
-    def test_a_waiting_review_holds_every_way_of_changing_the_game(self):
-        self.to_style()
-        self.review("style", options=self.options("Neon", "Sodium", "Dusk"))
-        for tool in (
-            "chromatic_settings_update",
-            "chromatic_game_info",
-            "chromatic_collision_edit",
-            "write_file",
-            "terminal",
-        ):
+    def to_level(self):
+        self.review("brief", brief=BRIEF)
+        self.approve("brief", skip=["style", "art"])
+        self.create_project()
+        self.turn()
+
+    def waits(self, *tools):
+        for tool in tools:
             self.assertIn("has not answered", self.blocked(tool), tool)
+
+    def test_a_waiting_brief_or_question_holds_every_way_of_changing_the_game(self):
+        tools = "chromatic_settings_update", "chromatic_game_info", "chromatic_rom_build", "write_file", "terminal"
+        self.review("brief", brief=BRIEF)
+        self.waits(*tools)
+        self.approve("brief")
+        self.create_project()
+        self.turn()
+        self.ask("Which hill?")
+        self.waits(*tools)
         self.assertIsNone(self.blocked("chromatic_emulator_observe"))
         self.turn()
         self.assertIsNone(self.blocked("write_file"))
-        self.assertIsNone(self.blocked("terminal"))
+
+    def test_safe_work_continues_while_a_card_waits_and_cannot_replace_it(self):
+        self.to_style()
+        answer = self.review("style", options=self.options("Neon", "Sodium", "Dusk"))
+        self.assertIn("placeholder art", answer["nextStep"])
+        self.assertIn("Stage: art", answer["nextStep"])
+        for tool in ("chromatic_scene_apply", "chromatic_rom_build", "write_file"):
+            self.assertIsNone(self.blocked(tool), tool)
+        self.waits("chromatic_present_game", "chromatic_build_report", "chromatic_project_create")
+        shown = self.plan()
+        self.assertEqual(self.review("art")["code"], "WAITING")
+        self.assertEqual(self.ask("Which hill?")["code"], "WAITING")
+        self.assertEqual(self.plan(), shown)
+        self.assertTrue(self.approve("style", pick=0)["ok"])
+        self.assertTrue(self.review("art")["ok"])
+
+    def test_the_first_level_stays_as_the_user_plays_it(self):
+        self.to_level()
+        self.review("level", levelName="Home Pond")
+        self.waits("chromatic_rom_build", "chromatic_scene_apply", "chromatic_asset_import", "chromatic_present_game")
+        for tool in ("write_file", "patch", "chromatic_project_script"):
+            self.assertIsNone(self.blocked(tool), tool)
+
+    def test_a_message_sent_while_the_agent_works_withdraws_the_card(self):
+        self.to_style()
+        self.review("style", options=self.options("Neon", "Sodium", "Dusk"))
+        withdraw = {"action": "withdraw", "stored": CHAT, "review": self.plan()["review"]}
+        self.assertEqual(self.build({**withdraw, "review": 0})["code"], "STALE")
+        self.assertEqual(self.build({**withdraw, "game": self.game, "stored": "other"})["code"], "STALE")
+        self.assertTrue(self.build(withdraw)["ok"])
+        self.assertIsNone(self.plan()["shown"])
+        self.assertEqual(self.plan()["approved"], ["brief"])
+        self.assertTrue(self.review("style", options=self.options("Red", "Blue", "Green"))["ok"])
+
+    def test_the_last_card_continues_into_the_final_build(self):
+        self.to_level()
+        self.review("level")
+        self.approve("level")
+        self.review("levels", options=[])
+        with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
+            answer = self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("D", "E", "F"))
+        self.assertIn("build the remaining levels", answer["nextStep"])
+        self.assertIn("completed the reviews", answer["nextStep"])
+
+    def test_the_approved_brief_is_kept_with_the_game(self):
+        self.to_style()
+        path = self.root / "docs/game/GAME-BRIEF.md"
+        self.assertFalse(path.exists())
+        sheet = [{"section": "Play", "text": "No lives", "by": "agent"}]
+        self.review("style", options=self.options("Neon", "Sodium", "Dusk"), plan=sheet)
+        self.assertIn("# Night Shift", path.read_text())
+        self.assertIn("- A: Throw", path.read_text())
+        self.assertIn("- Play: No lives", path.read_text())
+        self.approve("style", pick=1)
+        self.assertIn("- style, Sodium", path.read_text())
+        path.write_text("My own brief")
+        self.review("art")
+        self.approve("art")
+        self.assertEqual(path.read_text(), "My own brief")
+
+    def test_a_linked_documents_folder_is_left_alone(self):
+        self.to_style()
+        outside = self.home.base / "outside"
+        outside.mkdir()
+        (self.root / "docs").mkdir(exist_ok=True)
+        (self.root / "docs/game").symlink_to(outside)
+        self.assertTrue(self.review("style", options=self.options("Neon", "Sodium", "Dusk"))["ok"])
+        self.assertEqual(list(outside.iterdir()), [])
 
     def test_every_engine_tool_that_writes_the_game_waits(self):
         runs_or_shows = {
@@ -480,16 +554,16 @@ class PlanSession(unittest.TestCase):
         self.assertEqual(self.plan()["choices"][0][0]["name"], "Ice")
         self.turn()
         self.review("brief", brief=BRIEF)
-        self.assertTrue(self.approve("brief", skip=["style", "levels"])["ok"])
+        self.assertTrue(self.approve("brief", skip=["style", "art", "levels"])["ok"])
         self.create_project()
-        self.assertIn("Stage: art", self.turn())
-        self.assertEqual(self.review("art", music=[{"name": "A", "notes": "oops"}])["code"], "INVALID")
+        self.assertIn("Stage: level", self.turn())
+        self.assertEqual(self.review("level", music=[{"name": "A", "notes": "oops"}])["code"], "INVALID")
         self.recordings()
-        self.assertTrue(self.review("art", music=[self.cue()])["ok"])
-        self.assertEqual(self.approve("art")["code"], "NO_PICK")
-        self.assertTrue(self.approve("art", audio={"music": "off"})["ok"])
+        self.assertTrue(self.review("level", music=[self.cue()])["ok"])
+        self.assertTrue(self.approve("level", audio={"music": "off"})["ok"])
         self.assertIn('"music": "off"', self.turn())
-        self.review("level")
+        with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
+            self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("D", "E", "F"))
         params = {"action": "revisit", "game": self.game, "stage": "brief", "review": self.plan()["review"]}
         self.assertEqual(self.build(params)["code"], "STALE")
         self.assertTrue(self.build({**params, "stored": CHAT})["ok"])
@@ -509,12 +583,12 @@ class PlanSession(unittest.TestCase):
     def test_delegation_retains_the_work_and_sound_decisions_for_delivery(self):
         self.review("brief", brief=BRIEF)
         self.assertEqual(self.approve("brief", delegate=True)["code"], "INVALID")
-        self.assertTrue(self.approve("brief", skip=["style", "level", "levels"])["ok"])
+        self.assertTrue(self.approve("brief", skip=["style", "art", "levels"])["ok"])
         self.create_project()
         self.turn()
         self.recordings()
-        self.review("art", effects=[self.cue()])
-        self.assertTrue(self.approve("art", audio={"effects": 0})["ok"])
+        self.review("level", effects=[self.cue()])
+        self.assertTrue(self.approve("level", audio={"effects": 0})["ok"])
         context = self.turn()
         self.assertIn("Hop", context)
         self.assertNotIn("peaks", context)
@@ -523,7 +597,7 @@ class PlanSession(unittest.TestCase):
         with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
             self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("D", "E", "F"))
         self.assertTrue(self.approve("presentation", delegate=True)["ok"])
-        self.assertIn("style, level, levels, presentation", self.turn())
+        self.assertIn("style, art, levels, presentation", self.turn())
         self.assertIsNone(self.blocked("chromatic_build_report"))
 
     def test_soundtrack_keeps_multiple_cues_and_playtest_questions_before_reporting(self):
@@ -531,21 +605,25 @@ class PlanSession(unittest.TestCase):
         self.review("style", options=self.options("Day", "Dusk", "Night"))
         self.approve("style", pick=1)
         self.turn()
+        self.review("art")
+        self.approve("art")
+        self.turn()
         self.recordings()
         cues = [self.cue(f"Cue {i}", f"Event {i}", i * 2) for i in range(5)]
-        self.assertTrue(self.review("art", music=cues[:2], effects=cues)["ok"])
+        level = {"levelName": "Home Pond", "music": cues[:2], "effects": cues}
+        self.assertFalse(self.review("level", **level, playtest=[""])["ok"])
+        self.assertTrue(self.review("level", **level, playtest=["Did the hop work?"])["ok"])
+        self.assertEqual(self.plan()["cards"]["level"]["playtest"], ["Did the hop work?"])
         for bad in [[], [1, 1], [True], [0, 5]]:
-            self.assertFalse(self.approve("art", audio={"music": "off", "effects": bad})["ok"])
+            self.assertFalse(self.approve("level", audio={"music": "off", "effects": bad})["ok"])
             self.assertEqual(self.plan()["audio"], {})
-        self.assertTrue(self.approve("art", audio={"music": [0, 1], "effects": [4, 0]})["ok"])
+        self.assertTrue(self.approve("level", audio={"effects": [4, 0]})["ok"])
         self.assertEqual(self.plan()["audio"], {"music": [0, 1], "effects": [0, 4]})
         context = self.turn()
         self.assertIn("Event 4", context)
         self.assertNotIn("Event 3", context)
         self.assertIsNotNone(self.blocked("chromatic_build_report"))
-        self.assertFalse(self.review("level", playtest=[""])["ok"])
-        self.assertTrue(self.review("level", levelName="Home Pond", playtest=["Did the hop work?"])["ok"])
-        self.assertEqual(self.plan()["cards"]["level"]["playtest"], ["Did the hop work?"])
+        self.review("levels", options=self.options("Marsh"))
         params = {"action": "revisit", "stored": CHAT, "stage": "style", "review": self.plan()["review"]}
         self.assertTrue(self.build(params)["ok"])
         self.assertFalse(self.plan()["audio"])
@@ -557,29 +635,20 @@ class PlanSession(unittest.TestCase):
         self.assertTrue(previous["image"].startswith("data:image/png;base64,"))
 
     def test_delegating_music_does_not_drop_the_effect_selection(self):
-        self.review("brief", brief=BRIEF)
-        self.approve("brief", skip=["style"])
-        self.create_project()
-        self.turn()
+        self.to_level()
         self.recordings()
         cue = self.cue()
-        self.review("art", music=[cue], effects=[cue])
-        self.assertTrue(self.approve("art", audio={"music": "auto", "effects": [0]})["ok"])
+        self.review("level", music=[cue], effects=[cue])
+        self.assertTrue(self.approve("level", audio={"music": "auto", "effects": [0]})["ok"])
         context = self.turn()
         self.assertIn("choose and implement for the user", context)
         self.assertIn("Hop", context)
 
-    def to_audio(self):
-        self.review("brief", brief=BRIEF)
-        self.approve("brief", skip=["style"])
-        self.create_project()
-        self.turn()
-
     def test_sound_snapshots_are_bound_to_the_card_and_reused_only_for_matching_inputs_and_rom(self):
-        self.to_audio()
+        self.to_level()
         render = self.recordings()
         cue = self.cue()
-        self.assertTrue(self.review("art", effects=[cue])["ok"])
+        self.assertTrue(self.review("level", effects=[cue])["ok"])
         params = dict(
             action="sound",
             game=self.game,
@@ -596,27 +665,27 @@ class PlanSession(unittest.TestCase):
         for bad in [{"stored": "other"}, {"review": 0}, {"index": True}, {"mode": "../file"}, {"offset": -1}]:
             self.assertFalse(self.build({**params, **bad})["ok"])
         self.turn()
-        self.assertTrue(self.review("art", effects=[cue])["ok"])
+        self.assertTrue(self.review("level", effects=[cue])["ok"])
         self.assertEqual(render.call_count, 1)
         self.assertEqual(self.build(params)["code"], "STALE")
         self.turn()
         cue["inGame"]["buttons"] = "-:2 Right+A:4"
-        self.assertTrue(self.review("art", effects=[cue])["ok"])
+        self.assertTrue(self.review("level", effects=[cue])["ok"])
         self.assertEqual(len(render.call_args.args[1]), 1)
         self.assertEqual(render.call_args.args[1][0]["input"], [([], 2), (["right", "A"], 4)])
         (self.root / "build/game.gbc").write_bytes(make_rom(fill=2))
         self.assertEqual(self.build({**params, "review": self.plan()["review"]}), solo)
         self.turn()
-        self.assertTrue(self.review("art", effects=[cue])["ok"])
+        self.assertTrue(self.review("level", effects=[cue])["ok"])
         self.assertEqual(len(render.call_args.args[1]), 2)
-        clip = self.plan()["cards"]["art"]["sounds"]["effects"][0]["solo"]
+        clip = self.plan()["cards"]["level"]["sounds"]["effects"][0]["solo"]
         (self.root / ".hermretro/plan" / (clip["digest"] + ".pcm")).write_bytes(b"bad")
         self.assertFalse(self.build({**params, "review": self.plan()["review"]})["ok"])
 
     def test_invalid_captures_leave_chat_open(self):
-        self.to_audio()
+        self.to_level()
         cue = self.cue()
-        self.assertFalse(self.review("art", effects=[cue])["ok"])
+        self.assertFalse(self.review("level", effects=[cue])["ok"])
         render = self.recordings()
         for take in [
             None,
@@ -625,11 +694,11 @@ class PlanSession(unittest.TestCase):
             {"frames": 1, "start": 1801},
             {"frames": 1, "buttons": "X:5"},
         ]:
-            self.assertEqual(self.review("art", effects=[{**cue, "inGame": take}])["code"], "INVALID")
+            self.assertEqual(self.review("level", effects=[{**cue, "inGame": take}])["code"], "INVALID")
         render.assert_not_called()
-        self.assertFalse(self.review("art", music=[cue], effects=[{**cue, "inGame": cue["solo"]}])["ok"])
+        self.assertFalse(self.review("level", music=[cue], effects=[{**cue, "inGame": cue["solo"]}])["ok"])
         render.side_effect = lambda rom, takes: bytes(sum(2 * t["samples"] for t in takes))
-        self.assertFalse(self.review("art", effects=[cue])["ok"])
+        self.assertFalse(self.review("level", effects=[cue])["ok"])
         self.assertIsNone(self.plan()["shown"])
 
     def test_real_player_captures_each_route_from_power_on_and_serves_stereo_in_chunks(self):
@@ -637,7 +706,7 @@ class PlanSession(unittest.TestCase):
         if not installed:
             self.skipTest("Real player tests run with the prepared toolchain")
         self.enterContext(mock.patch.dict(os.environ, GB_STUDIO_SETUP_ROOT=installed))
-        self.to_audio()
+        self.to_level()
         # Two pulse tones. Keep the second muted unless A is down.
         rom = bytearray(make_rom(kind=0, ram=0))
         rom[0x100:0x104] = bytes.fromhex("00 c3 50 01")
@@ -652,7 +721,7 @@ class PlanSession(unittest.TestCase):
         (self.root / "build/game.gbc").write_bytes(rom)
         take = {"start": 10, "frames": 260}
         cue = {**self.cue(), "solo": take, "inGame": {**take, "buttons": "A:300"}}
-        answer = self.review("art", effects=[cue])
+        answer = self.review("level", effects=[cue])
         self.assertTrue(answer["ok"], answer)
 
         def audio(mode):

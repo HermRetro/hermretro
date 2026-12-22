@@ -148,6 +148,25 @@ class ModeScope(unittest.TestCase):
             self.assertIsNotNone(scope.authorize("tool_call", {"calls": [{"name": name}]}, chat, None))
         self.assertIsNone(scope.authorize("chromatic_emulator_observe", {}, chat, None))
 
+    def test_a_card_never_changes_the_tool_list_and_a_refused_call_says_why(self):
+        chat = self.start(engines.MODRETRO, True)
+        names = [REVIEW, SCENE, "chromatic_project_create", "chromatic_present_game", "write_file"]
+        raw = {"tools": [{"name": name} for name in names]}
+
+        def listed():
+            return catalog.request(raw, session_id=chat)["request"]["tools"]
+
+        before = listed()
+        self.assertEqual([tool["name"] for tool in before], names)
+        find = bindings.plan_in("studio", ids=[chat])
+        plan_stages.show(self.registry, find, "brief", {}, None)
+        self.assertEqual(listed(), before)
+        for tool, args in ((SCENE, {}), ("tool_call", {"calls": [{"name": SCENE, "arguments": {}}]})):
+            self.assertIn("has not answered", scope.authorize(tool, args, chat, None)["message"])
+        self.assertIsNone(scope.authorize("tool_describe", {"names": [SCENE]}, chat, None))
+        plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
+        self.assertEqual(listed(), before)
+
     def test_a_missing_engine_cannot_convert_a_component_game_to_scratch(self):
         chat = self.start(engines.HERMRETRO, False)
         data = self.registry.load()

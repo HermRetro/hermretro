@@ -33,7 +33,7 @@ export function queueReply(ctx, id, text, attachments, accepted) {
   const { rows } = BUILD_CHATS.get()[id].outbox
   const item = { submission: newId(), text, attachments }
   if (!saveQueue(id, [...rows, item])) return false
-  accepted()
+  accepted?.()
   return true
 }
 
