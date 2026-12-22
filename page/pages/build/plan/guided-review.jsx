@@ -168,6 +168,7 @@ export function GuidedReview({
   send
 }) {
   const stage = plan.shown
+  const [played, setPlayed] = useState(false)
   const [panel, setPanel] = useState('')
   const [picks, choose] = useState({})
   const skip = plan.delegated
@@ -254,7 +255,16 @@ export function GuidedReview({
       />
     )
   if (level)
-    return <PlaytestInvite {...{ ctx, game, builds, plan, onPlay, approve, send, chat }} onSounds={sounds.length ? () => setTab(sounds[0]) : null} />
+    return (
+      <PlaytestInvite
+        {...{ ctx, game, builds, plan, played, approve, send, chat }}
+        onPlay={() => {
+          setPlayed(true)
+          onPlay()
+        }}
+        onSounds={sounds.length ? () => setTab(sounds[0]) : null}
+      />
+    )
   const next = presentation ? choices.find((k) => k !== tab && picks[k] == null) : art ? sounds[0] : null
   const canAdvance = !presentation || picks[tab] != null
   const option = tab

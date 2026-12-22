@@ -76,7 +76,7 @@ on retry even if the installer has since exited. Resuming keeps the saved model 
 Params name the session `stored`, never `session_id` (the gateway would authorize it as live):
 `{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Guided: the record gets a
 Guided session); `{action: "plan", game | stored}` → `{ok, plan}` (the session with its cards, or null) and
-`{action: "approve" | "revisit", game?, stored, stage, review, pick?, rest?, skip?, delegate?, audio?}` → `{ok, stages}` (the contract's "Guided session"; `STALE`, `NO_PICK`, `NO_PLAN`); `{action: "bind", game, stored,
+`{action: "approve" | "revisit", game?, stored, stage, review, pick?, rest?, skip?, delegate?, audio?}` → `{ok, stages}` (the contract's "Guided session"; `STALE`, `NO_PICK`, `NO_PLAN`); `{action: "withdraw", game?, stored, review}` → `{ok, stages}` (a card answered with a message during a turn); `{action: "bind", game, stored,
 replace?}` → `{ok, game, session}` (`replace` is the stored id of the conversation the page saw was
 removed, and the swap happens only while the game is still bound to exactly that one; omit it otherwise);
 `{action: "cancel", stored}` → `{ok, cancelled}`; `{action: "unbind", game, stored}` → `{ok, unbound}`

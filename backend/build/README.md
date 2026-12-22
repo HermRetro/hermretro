@@ -20,9 +20,9 @@ in `gateway/`.
   `backend/build/plan_checks.py`, its finishable run's recording read by `backend/build/finish_run.py`),
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` (`gateway/stage_tools.py`: a Guided
   game's Guided session, its questions, its current review stage and the build's tasks; `gateway/plan_cards.py`
-  checks the visual cards. `gateway/plan_audio.py` captures the sound card through the pinned Desktop player in
+  checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures the first level's sounds through the pinned Desktop player in
   `gateway/sound_capture.cjs` and serves its stereo samples through the `build` RPC's `sound` action).
-- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds authoring, file writes and terminal calls while a Guided session waits for the user,
+- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds the tools a Guided session's open card does not leave available,
   project creation until the brief is approved and the build report until every stage is
   (`backend/build/plan_stages.py`).
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card

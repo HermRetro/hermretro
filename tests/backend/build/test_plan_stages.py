@@ -682,6 +682,19 @@ class PlanSession(unittest.TestCase):
         (self.root / ".hermretro/plan" / (clip["digest"] + ".pcm")).write_bytes(b"bad")
         self.assertFalse(self.build({**params, "review": self.plan()["review"]})["ok"])
 
+    def test_an_effect_recorded_only_as_heard_in_play_is_enough_and_music_needs_its_own_take(self):
+        self.to_level()
+        render = self.recordings()
+        cue = self.cue()
+        del cue["solo"]
+        self.assertEqual(self.review("level", music=[cue])["code"], "INVALID")
+        render.assert_not_called()
+        self.assertTrue(self.review("level", effects=[cue])["ok"])
+        self.assertEqual(len(render.call_args.args[1]), 1)
+        sound = self.plan()["cards"]["level"]["sounds"]["effects"][0]
+        self.assertIn("inGame", sound)
+        self.assertNotIn("solo", sound)
+
     def test_invalid_captures_leave_chat_open(self):
         self.to_level()
         cue = self.cue()

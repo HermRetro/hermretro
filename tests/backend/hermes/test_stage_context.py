@@ -66,6 +66,22 @@ class StageContext(unittest.TestCase):
         later = stage_context.trim([*sent, *turn("more", "read_file"), {"role": "user", "content": "Go on"}], STAGES)
         self.assertEqual(later[: len(first)], first)
 
+    def test_a_stage_that_frees_little_waits_for_one_that_makes_resending_worth_it(self):
+        read = [message for index in range(4) for message in turn(f"read{index}", "skill_view", name="hermretro:x")]
+        read = [{key: value for key, value in message.items() if key != "reasoning_details"} for message in read]
+        style = [*read, *HISTORY[4:8], APPROVED]
+        self.assertEqual(stage_context.trim(style, STAGES), style)
+        pictures = [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + LONG * 100}}]
+        looked = [*turn("look", "vision_analyze")[:1], {"role": "tool", "tool_call_id": "look", "content": pictures}]
+        self.assertEqual(stage_context.trim([*read, *looked, *HISTORY[6:8], APPROVED], STAGES)[9:10], looked[1:])
+        both = {**STAGES, "approved": ["brief", "style", "art"]}
+        work = [message for index in range(4) for message in turn(f"work{index}", "write_file", content=LONG)]
+        card = turn("art", "chromatic_plan_review", stage="art")
+        art = stage_context.trim([*style, *work, *card, {"role": "user", "content": "Approved: art."}], both)
+        self.assertEqual(art[:2], style[:2])
+        self.assertLess(len(json.dumps(art[8:10])), 1500)
+        self.assertEqual(art[-3:-1], card)
+
     def test_responses_items_keep_their_reasoning(self):
         history = [
             {"type": "reasoning", "encrypted_content": LONG},

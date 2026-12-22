@@ -97,4 +97,4 @@ as each task is done and build the rest in one go. Test each remaining level onc
 there. When a fix changes one place, retry that place. Then restore the real start, build, confirm that the levels
 connect and the ending returns to play, and deliver it as in the [workflow](../SKILL.md#workflow). Report what you
 played and what you did not. Bind recordings, or make one run from power-on to the ending, only when the user
-asks or the game already has a `TEST-PLAN.md`.
+asks or the game already has a `TEST-PLAN.md`, as in the [planning documents](documents.md).

@@ -65,7 +65,8 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     title
   })
   const plan = usePlanSession({ builds, liveBuilds: turnBuilds, onShowGames, stop: () => void stopBuildChat(shownStored), chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send })
-  const sendFromTurn = plan?.answer ?? ((text, shown, attachments, options) => send(text, attachments, shown, options))
+  const reply = plan?.answer ?? send
+  const sendFromTurn = (text, shown, attachments, options) => reply(text, attachments ?? [], shown ?? text, options)
   const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
   const header =
     selected === 'new'
@@ -201,7 +202,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     disabled: Boolean(blocked || shownChat?.opening || (!fresh && !shownChat?.runtime)),
     awaitingModel: fresh && !modelReady,
     draftOnly: Boolean(!blocked && shownStored && opening && game?.session?.exists !== false),
-    onSend: send,
+    onSend: reply,
     onStop: () => void stopBuildChat(shownStored),
     picker: elsewhere || shownChat?.missing
       ? null

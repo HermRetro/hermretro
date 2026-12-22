@@ -156,6 +156,7 @@ export function usePlanSession({
   const [notes, setNotes] = useState({})
   const [decisions, setDecisions] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const [replied, setReplied] = useState(null)
   const sending = useRef(new Set())
   const shown = found?.shown ?? null
   const revision = JSON.stringify([found?.key, found?.review, shown])
@@ -184,18 +185,21 @@ export function usePlanSession({
   const plan = found
   if (!plan) return null
   const guided = Boolean(plan.guided)
-  const open = !busy || Boolean(plan.ahead)
+  const open = !busy || (Boolean(plan.ahead) && revision !== replied)
   const reviewing = Boolean(shown) && open && (shown === 'brief' || Boolean(game))
   const builds = busy && reviewing ? liveBuilds : settled
   const stored = game?.session?.storedId ?? pending?.storedId
   const asking = open && plan.questions.length > 0
-  const answer = async (text, shownText, attachments, options) => {
+  const answer = async (text, attachments, shownText, options) => {
     const waiting = reviewing || asking
+    if (waiting) setReplied(revision)
     if (busy && waiting) {
       await buildRpc({ action: 'withdraw', ...target, stored, review: plan.review }).catch(() => {})
       void load()
     }
-    return send(text, attachments, shownText, { ...options, now: waiting })
+    const sent = await send(text, attachments, shownText, { ...options, now: waiting })
+    if (sent === false) setReplied(null)
+    return sent
   }
   const mutate = async (action, values) => {
     if (sending.current.has(revision)) return

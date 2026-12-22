@@ -8,6 +8,7 @@ _CARD = "chromatic_plan_review"
 _KEPT = {"skill_view", "tool_describe", "tool_search", "chromatic_plan_ask", _CARD}
 _CLEARED = "[Cleared once the user settled this stage. Read or run it again if needed.]"
 _LONG = 160
+_IMAGE = 9000
 
 
 def _parts(item):
@@ -44,26 +45,34 @@ def _target(call):
     return name, arguments
 
 
-def _shows(item, settled):
-    for _, call in _calls(item):
-        name, arguments = _target(call)
-        if name == _CARD and isinstance(arguments, dict) and arguments.get("stage") in settled:
-            return True
-    return False
-
-
 def _said(item):
     parts = _parts(item)
     return item.get("role") == "user" and (not parts or any(part.get("type") != "tool_result" for part in parts))
 
 
-def _boundary(messages, settled):
-    """The last settled card the user has answered. Work since that card stays whole."""
-    answered = False
-    for index in range(len(messages) - 1, -1, -1):
-        if answered and _shows(messages[index], settled):
-            return index
-        answered = answered or _said(messages[index])
+def _answered(messages, settled):
+    """The last card of each settled stage and the reply it got, as positions in order."""
+    cards = {}
+    for index, item in enumerate(messages):
+        for _, call in _calls(item):
+            name, arguments = _target(call)
+            if name == _CARD and isinstance(arguments, dict) and arguments.get("stage") in settled:
+                cards[arguments["stage"]] = index
+    replies = [index for index, item in enumerate(messages) if _said(item)]
+    for card in sorted(cards.values()):
+        reply = next((index for index in replies if index > card), None)
+        if reply is not None:
+            yield card, reply
+
+
+def _size(value):
+    """About how many characters the model reads. A picture costs the same whatever its file."""
+    if isinstance(value, str):
+        return _IMAGE if value.startswith("data:image/") else len(value)
+    if isinstance(value, list):
+        return sum(map(_size, value))
+    if isinstance(value, dict):
+        return _IMAGE if value.get("type") == "image" else sum(map(_size, value.values()))
     return 0
 
 
@@ -113,13 +122,21 @@ def _shorten(item, kept):
     return short
 
 
+def _cleared(messages, card):
+    kept = {identifier for item in messages[:card] for identifier, call in _calls(item) if _target(call)[0] in _KEPT}
+    return [_shorten(item, kept) for item in messages[:card]] + messages[card:]
+
+
 def trim(messages: list, stages: dict) -> list:
-    """Change only when a card is settled, so the prompt cache holds in between."""
+    """A change makes the provider read the conversation again without its cache, so change only when a settled stage
+    frees half as much as that. The choice uses nothing after the reply, so later requests repeat it."""
     if not all(isinstance(item, dict) for item in messages):
         return messages
-    settled = {*stages["approved"], *stages["delegated"]} - {"brief"}
-    boundary = _boundary(messages, settled)
-    kept = {
-        identifier for item in messages[:boundary] for identifier, call in _calls(item) if _target(call)[0] in _KEPT
-    }
-    return [_shorten(item, kept) for item in messages[:boundary]] + messages[boundary:]
+    start = next((index for index, item in enumerate(messages) if item.get("role") != "system"), 0)
+    sent = messages
+    for card, reply in _answered(messages, {*stages["approved"], *stages["delegated"]} - {"brief"}):
+        shorter = _cleared(messages, card)
+        resent = _size(shorter[start:reply])
+        if (_size(sent[start:reply]) - resent) * 2 >= resent:
+            sent = shorter
+    return sent

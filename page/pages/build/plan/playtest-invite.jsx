@@ -1,18 +1,17 @@
-import { Codicon, useState } from '#sdk'
+import { Codicon } from '#sdk'
 import { useGameImage } from '#areas/games/index.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { canPlayInBuild } from '#pages/build/player/play-card.js'
 import { levelReport, playtestChecks } from '#pages/build/player/use-playtest.js'
 import { selectedOption } from './plan-view.js'
 
-export function PlaytestInvite({ ctx, game, builds, plan, onPlay, onSounds, approve, send, chat }) {
+export function PlaytestInvite({ ctx, game, builds, plan, played, onPlay, onSounds, approve, send, chat }) {
   const build = builds.findLast((b) => b.state === 'built')
   const image = useGameImage(game, !build?.thumb)
   const preview = (!image?.cover && image?.thumb) || selectedOption(plan, 'style')?.image
   const level = plan.cards.level
   const { pending } = playtestChecks(ctx, game.id, build?.n, levelReport(level))
   const feedback = chat?.items?.some((item) => item.kind === 'user' && item.text?.startsWith('Playtest feedback · '))
-  const [started, start] = useState(false)
   const playable = canPlayInBuild(game)
   const follow = feedback || pending.some((item) => item.state === 'fixed')
   return (
@@ -36,18 +35,12 @@ export function PlaytestInvite({ ctx, game, builds, plan, onPlay, onSounds, appr
               Sound studio
             </button>
           )}
-          {(started || feedback) && (
+          {(played || feedback) && (
             <button className="cs-b-pm-quiet" onClick={() => approve()}>
               Approve level
             </button>
           )}
-          <button
-            className="cs-b-pm-btn go"
-            onClick={() => {
-              start(true)
-              onPlay()
-            }}
-          >
+          <button className="cs-b-pm-btn go" onClick={onPlay}>
             <Codicon name="play" size={15} />
             Play Test
           </button>

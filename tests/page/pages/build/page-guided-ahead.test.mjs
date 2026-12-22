@@ -25,7 +25,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   const resume = resumeConversation(() => [{ role: 'user', content: 'a frog delivers the post', timestamp: 1000 }])
   scenario.byMethod['session.resume'] = params => ({ ...resume(params), running: true })
   scenario.byMethod['prompt.submit'] = params => { log.push(['submit', params.text]); return { status: 'streaming' } }
-  scenario.byMethod['session.steer'] = params => { log.push(['steer', params.text]); return { status: 'queued' } }
+  const steer = params => { log.push(['steer', params.text]); return { status: 'queued' } }
+  scenario.byMethod['session.steer'] = steer
   scenario.byMethod['plugin.hermretro.build'] = params => {
     if (params.action === 'plan') return { ok: true, plan }
     if (params.action !== 'approve' && params.action !== 'withdraw') return { ok: true }
@@ -84,6 +85,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await show({ shown: 'level', approved: ['brief', 'style', 'art'], cards: { brief, level: { name: 'Home Pond', playtest: [], sounds } } })
   const invite = () => find('.cs-gd-invite')
   check('the first level names the build made in this turn', () => assert.match(invite().textContent, /Build 01.*Home Pond.*Sound studio/))
+  await press('Play Test', invite())
   await press('Sound studio', invite())
   await press('Keep all music')
   check('an effect without a solo recording plays as heard in the game', () => {
@@ -92,11 +94,10 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   })
   await act(async () => find('[aria-label="Mute Dive"]').click())
   await press('Keep selected')
-  check('choosing sounds returns to the level without approving it', () => {
-    assert.ok(invite())
+  check('choosing sounds returns to the played level without approving it', () => {
+    assert.match(invite().textContent, /Approve level/)
     assert.deepEqual(log, [])
   })
-  await press('Play Test', invite())
   await press('Approve level', invite())
   check('the approval names the build and what was muted', () => {
     assert.deepEqual(log.at(-1), ['steer', 'Approved: first level (Home Pond · Build 01 · Muted: Dive).'])
@@ -111,6 +112,29 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   check('an approval that misses the turn starts the next one', () => {
     assert.deepEqual(log.map(([kind]) => kind), ['approve', 'submit'])
     assert.equal(log[1][1], 'Approved: levels.')
+  })
+
+  log.length = 0
+  await show({ shown: 'style', cards: { brief, style: { options } } })
+  await event('message.complete', { text: 'Three styles.' })
+  await settle(50)
+  await press('New options')
+  await event('message.start', { turn_id: 'T1' })
+  check('a card answered with a message closes before the agent takes it back', () => {
+    assert.deepEqual(log, [['submit', 'Show new style options for this review.']])
+    assert.ok(!find('.cs-gd-review'))
+  })
+  await show({ shown: 'style', cards: { brief, style: { options } } })
+  check('the next card of that stage opens during the turn', () => assert.ok(find('.cs-gd-review')))
+
+  log.length = 0
+  scenario.byMethod['session.steer'] = steer
+  await typeInto(find('.cs-b-comp textarea'), 'Make the sky darker')
+  await act(async () => find('.cs-b-send').click())
+  await settle(50)
+  check('the message box answers an open card during the turn', () => {
+    assert.deepEqual(log, [['withdraw', review - 1], ['steer', 'Make the sky darker']])
+    assert.ok(!find('.cs-gd-review'))
   })
   await view.close()
 })
