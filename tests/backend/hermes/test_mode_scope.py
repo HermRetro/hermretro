@@ -79,7 +79,7 @@ class ModeScope(unittest.TestCase):
                 ):
                     shown = catalog.request({"instructions": ""}, turn_id="turn", api_call_count=80)["request"]
                     self.assertEqual("chromatic_playtest" in shown["instructions"], replays)
-                    self.assertEqual("each level you have not tested" in shown["instructions"], not replays)
+                    self.assertEqual("Play once each level you have not tested" in shown["instructions"], not replays)
 
     def check_catalog(self, chat, engine, guided):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]

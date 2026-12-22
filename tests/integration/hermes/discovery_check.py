@@ -255,7 +255,7 @@ class Discovery(unittest.TestCase):
 
         self.assertEqual(prompt(CHAT, 270), "studio")
         self.assertTrue(build("approve", stored=CHAT, stage="brief", review=review, rest=True)["ok"])
-        self.assertIn("chromatic_playtest", prompt(CHAT, 225))
+        self.assertIn("Play once each level you have not tested", prompt(CHAT, 225))
         self.assertIn("final ROM", prompt(CHAT, 270))
         self.assertEqual(prompt("direct", 270), "studio")
 
