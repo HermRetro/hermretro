@@ -78,6 +78,7 @@ python tools/engine/package_compiler.py SETUP_ROOT OUTPUT_DIRECTORY  # package a
 python tools/engine/manifest.py write   # record the engine's files after any change under engine/
 "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py  # Desktop Git install of HEAD (--github for the public URL)
 python tools/dev studio scenario timed-setup  # reset the sandbox for a fresh first visit
+python tools/dev bench guided    # one real Guided game with a scripted user, timed per card
 python tools/dev ui time-setup   # time that visit through the first scripted playable game
 python tools/dev ui time-reopen  # time returning to that game with the gateway open
 python tools/dev remote <host>   # the unit tests of this commit on another machine over ssh (macOS from Linux)

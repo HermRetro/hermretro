@@ -1,5 +1,5 @@
 import { Slot } from '#core/slots.js'
-import { Button, jsx, jsxs, useEffect, useState, useValue } from '#sdk'
+import { Button, jsx, jsxs, useEffect, useRef, useState, useValue } from '#sdk'
 import { Background } from '#core/background.js'
 import { AGENT } from '#core/ids.js'
 import { Working } from '#shared/ui/working.js'
@@ -52,7 +52,6 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
 
   useEffect(() => setPopup(null), [shownStored, game?.id])
 
-  const sendFromTurn = (text, shown, attachments, options) => send(text, attachments ?? [], shown ?? text, options)
   const switcher = jsx(BuildSwitcher, {
     entries,
     library,
@@ -65,7 +64,12 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     selected,
     title
   })
-  const plan = usePlanSession({ builds, onShowGames, stop: () => void stopBuildChat(shownStored), chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send: text => send(text) })
+  const plan = usePlanSession({ builds, liveBuilds: turnBuilds, onShowGames, stop: () => void stopBuildChat(shownStored), chat: shownChat, ctx, game, hardwareOn, onLibraryChanged, onPlay, pending: pendingItem, playing: playerOpen, send })
+  const reply = plan?.answer ?? send
+  // A turn that has not changed keeps the handler it was drawn with.
+  const latest = useRef(reply)
+  latest.current = reply
+  const sendFromTurn = (text, shown, attachments, options) => latest.current(text, attachments ?? [], shown ?? text, options)
   const contributions = useContributions(ctx, !elsewhere && backendReady && !updating ? game : null, shownStored, shownChat?.busy)
   const header =
     selected === 'new'
@@ -201,7 +205,7 @@ export function BuildPage({ ctx, onShowGames, draftFocus, games, selection, onSe
     disabled: Boolean(blocked || shownChat?.opening || (!fresh && !shownChat?.runtime)),
     awaitingModel: fresh && !modelReady,
     draftOnly: Boolean(!blocked && shownStored && opening && game?.session?.exists !== false),
-    onSend: send,
+    onSend: reply,
     onStop: () => void stopBuildChat(shownStored),
     picker: elsewhere || shownChat?.missing
       ? null

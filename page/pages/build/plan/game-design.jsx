@@ -3,7 +3,7 @@ import { useProjectAssets } from '#pages/build/composer/mentions.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { Pin } from '#pages/build/player/pin-editor.jsx'
-import { isApproval, selectedOption, STAGE_NAMES } from './plan-view.js'
+import { isApproval, selectedOption, soundStage, STAGE_NAMES } from './plan-view.js'
 import { Palette } from './plan-cards.js'
 
 export const labels = {
@@ -17,7 +17,7 @@ export const labels = {
 }
 function kept(plan, key) {
   const value = plan.audio?.[key]
-  const options = plan.cards.art?.sounds?.[key] ?? []
+  const options = plan.cards[soundStage(plan)]?.sounds[key] ?? []
   return (Array.isArray(value) ? value : [value]).map((i) => options[i]).filter(Boolean)
 }
 function soundCount(plan) {

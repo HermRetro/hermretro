@@ -118,7 +118,453 @@
         ]
       }
     ],
+    "art-review": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_rom_build",
+            "args": {}
+          }
+        ]
+      },
+      {
+        "call": [
+          {
+            "tool": "chromatic_plan_review",
+            "args": {
+              "stage": "art"
+            }
+          }
+        ]
+      }
+    ],
     "round-1": [
+      {
+        "call": [
+          {
+            "tool": "chromatic_scene_apply",
+            "args": {
+              "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a",
+              "operations": [
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 0,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 60
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 1,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 5,
+                      "duration": 0.25,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 2,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 60
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 3,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 3,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 4,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 5,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 5,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 6,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 7,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 7,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 8,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 9,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 5,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 10,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 11,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 3,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 12,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 13,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 7,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 14,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 15,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 5,
+                      "duration": 0.25,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 16,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 10
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 17,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 3,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 18,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 19,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 5,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 20,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 21,
+                  "event": {
+                    "command": "EVENT_SOUND_PLAY_EFFECT",
+                    "args": {
+                      "type": "beep",
+                      "pitch": 7,
+                      "duration": 0.2,
+                      "wait": false,
+                      "priority": "medium"
+                    }
+                  }
+                },
+                {
+                  "type": "script.edit",
+                  "action": "insert",
+                  "target": {
+                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
+                  },
+                  "index": 22,
+                  "event": {
+                    "command": "EVENT_WAIT",
+                    "args": {
+                      "units": "frames",
+                      "frames": {
+                        "type": "number",
+                        "value": 15
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
       {
         "call": [
           {
@@ -148,6 +594,30 @@
               "playtest": [
                 "Could you reach the mailbox?",
                 "Did you have time to dodge the heron?"
+              ],
+              "music": [
+                {
+                  "name": "Pond song",
+                  "scene": "Home Pond",
+                  "solo": {
+                    "start": 130,
+                    "frames": 100
+                  }
+                }
+              ],
+              "effects": [
+                {
+                  "name": "Hop",
+                  "scene": "Player",
+                  "solo": {
+                    "start": 70,
+                    "frames": 40
+                  },
+                  "inGame": {
+                    "start": 215,
+                    "frames": 80
+                  }
+                }
               ]
             }
           }
@@ -261,254 +731,6 @@
       },
       {
         "say": "**Frog Post** is ready."
-      }
-    ],
-    "sound-review": [
-      {
-        "call": [
-          {
-            "tool": "chromatic_music_compose",
-            "args": {
-              "assetPath": "assets/music/pond-song.uge",
-              "name": "Pond song",
-              "id": "9bff15ee-594c-47a9-9f41-cccd1e5efe27",
-              "ticksPerRow": 8,
-              "sections": [
-                {
-                  "name": "A",
-                  "pulse1": "G4:2 C5:2 E5:1 G5:1 E5:2",
-                  "wave": "C3:4 G2:4"
-                }
-              ],
-              "order": [
-                "A"
-              ],
-              "overwrite": true
-            }
-          }
-        ]
-      },
-      {
-        "call": [
-          {
-            "tool": "chromatic_music_compose",
-            "args": {
-              "assetPath": "assets/music/dusk.uge",
-              "name": "Dusk",
-              "id": "8958aa55-be8a-4a29-89e1-41eee25b8a48",
-              "ticksPerRow": 8,
-              "sections": [
-                {
-                  "name": "A",
-                  "pulse1": "A3:4 E4:2 C4:2 B3:4",
-                  "wave": "A2:8 E2:8"
-                }
-              ],
-              "order": [
-                "A"
-              ],
-              "overwrite": true
-            }
-          }
-        ]
-      },
-      {
-        "call": [
-          {
-            "tool": "chromatic_scene_apply",
-            "args": {
-              "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a",
-              "operations": [
-                {
-                  "type": "script.edit",
-                  "action": "insert",
-                  "target": {
-                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
-                  },
-                  "index": 0,
-                  "event": {
-                    "command": "EVENT_WAIT",
-                    "args": {
-                      "units": "frames",
-                      "frames": {
-                        "type": "number",
-                        "value": 60
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "script.edit",
-                  "action": "insert",
-                  "target": {
-                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
-                  },
-                  "index": 1,
-                  "event": {
-                    "command": "EVENT_SOUND_PLAY_EFFECT",
-                    "args": {
-                      "type": "beep",
-                      "pitch": 5,
-                      "duration": 0.25,
-                      "wait": false,
-                      "priority": "medium"
-                    }
-                  }
-                },
-                {
-                  "type": "script.edit",
-                  "action": "insert",
-                  "target": {
-                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
-                  },
-                  "index": 2,
-                  "event": {
-                    "command": "EVENT_WAIT",
-                    "args": {
-                      "units": "frames",
-                      "frames": {
-                        "type": "number",
-                        "value": 60
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "script.edit",
-                  "action": "insert",
-                  "target": {
-                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
-                  },
-                  "index": 3,
-                  "event": {
-                    "command": "EVENT_MUSIC_PLAY",
-                    "args": {
-                      "musicId": "9bff15ee-594c-47a9-9f41-cccd1e5efe27"
-                    }
-                  }
-                },
-                {
-                  "type": "script.edit",
-                  "action": "insert",
-                  "target": {
-                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
-                  },
-                  "index": 4,
-                  "event": {
-                    "command": "EVENT_WAIT",
-                    "args": {
-                      "units": "frames",
-                      "frames": {
-                        "type": "number",
-                        "value": 180
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "script.edit",
-                  "action": "insert",
-                  "target": {
-                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
-                  },
-                  "index": 5,
-                  "event": {
-                    "command": "EVENT_SOUND_PLAY_EFFECT",
-                    "args": {
-                      "type": "beep",
-                      "pitch": 5,
-                      "duration": 0.25,
-                      "wait": false,
-                      "priority": "medium"
-                    }
-                  }
-                },
-                {
-                  "type": "script.edit",
-                  "action": "insert",
-                  "target": {
-                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
-                  },
-                  "index": 6,
-                  "event": {
-                    "command": "EVENT_WAIT",
-                    "args": {
-                      "units": "frames",
-                      "frames": {
-                        "type": "number",
-                        "value": 90
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "script.edit",
-                  "action": "insert",
-                  "target": {
-                    "sceneId": "12f07015-0a42-504a-8d39-3f689e13ad3a"
-                  },
-                  "index": 7,
-                  "event": {
-                    "command": "EVENT_MUSIC_PLAY",
-                    "args": {
-                      "musicId": "8958aa55-be8a-4a29-89e1-41eee25b8a48"
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        ]
-      },
-      {
-        "call": [
-          {
-            "tool": "chromatic_rom_build",
-            "args": {}
-          }
-        ]
-      },
-      {
-        "call": [
-          {
-            "tool": "chromatic_plan_review",
-            "args": {
-              "stage": "art",
-              "music": [
-                {
-                  "name": "Pond song",
-                  "scene": "Home Pond",
-                  "solo": {
-                    "start": 178,
-                    "frames": 115
-                  }
-                },
-                {
-                  "name": "Dusk",
-                  "scene": "Reed Bend",
-                  "solo": {
-                    "start": 455,
-                    "frames": 226
-                  }
-                }
-              ],
-              "effects": [
-                {
-                  "name": "Hop",
-                  "scene": "Player",
-                  "solo": {
-                    "start": 70,
-                    "frames": 40
-                  },
-                  "inGame": {
-                    "start": 280,
-                    "frames": 105
-                  }
-                }
-              ]
-            }
-          }
-        ]
       }
     ]
   },
@@ -715,7 +937,7 @@
     {
       "match": "Approved: style",
       "steps": [
-        "sound-review",
+        "art-review",
         {
           "say": "The art is in."
         }
@@ -859,7 +1081,7 @@
     {
       "match": "Decide the style for me",
       "steps": [
-        "sound-review",
+        "art-review",
         {
           "say": "The art is in."
         }

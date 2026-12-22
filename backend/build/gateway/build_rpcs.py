@@ -5,7 +5,7 @@ from ...hermes.declare import rpc
 from ... import library
 from ...library import bindings
 from .. import plan_stages
-from . import plan_audio, plan_cards
+from . import plan_audio, plan_cards, plan_documents
 
 logger = host.logger
 
@@ -23,6 +23,7 @@ def rpc_build(ctx):
       {action: "sound", game, stored, review, kind, index, mode, offset?}    stereo samples for one Guided preview
       {action: "approve", game?, stored, stage, review, pick?, rest?, delegate?, skip?, audio?}   settle a review
       {action: "preferences", game?, stored, review, skip}   save later review choices during the brief
+      {action: "withdraw", game?, stored, review}   take back a card before answering it with a message
       {action: "revisit", game?, stored, stage, review}   reopen an earlier Guided decision"""
 
     def build(params, **_kwargs):
@@ -52,7 +53,7 @@ def rpc_build(ctx):
                 return {"ok": True, "cancelled": registry.build_cancel(stored, here)}
             if action == "unbind":
                 return {"ok": True, "unbound": registry.unbind(str(params.get("game") or ""), stored, here)}
-            if action in ("plan", "sound", "approve", "revisit", "preferences"):
+            if action in ("plan", "sound", "approve", "revisit", "preferences", "withdraw"):
                 game = params.get("game")
                 find = bindings.plan_in(here, game=str(game)) if game else bindings.plan_in(here, ids=[str(stored)])
                 if action == "sound":
@@ -61,6 +62,9 @@ def rpc_build(ctx):
                     return {"ok": True, "plan": plan_cards.detail(find(registry.load()))}
                 if action == "preferences":
                     stages = plan_stages.preferences(registry, find, params.get("review"), stored, params.get("skip"))
+                    return {"ok": True, "stages": plan_stages.public({"stages": stages})}
+                if action == "withdraw":
+                    stages = plan_stages.withdraw(registry, find, params.get("review"), stored)
                     return {"ok": True, "stages": plan_stages.public({"stages": stages})}
                 if action == "revisit":
                     stages = plan_stages.revisit(registry, find, params.get("stage"), params.get("review"), stored)
@@ -77,6 +81,8 @@ def rpc_build(ctx):
                     rest=params.get("rest") is True,
                     pick=params.get("pick"),
                 )
+                bound = find(registry.load()) or {}
+                plan_documents.write(bound.get("projectRoot"), stages)
                 return {"ok": True, "stages": plan_stages.public({"stages": stages})}
             return {"ok": False, "code": "INVALID", "error": "Unknown action."}
         except (library.BindingError, plan_stages.StageError) as error:

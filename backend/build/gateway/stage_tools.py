@@ -3,11 +3,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ...hermes import host
+from ...hermes import host, workflow
 from ...hermes.declare import Tool
 from ...library import bindings
 from .. import plan_stages
-from . import plan_audio, plan_cards
+from . import plan_audio, plan_cards, plan_documents
 from ...hermes.tool_args import tool_error
 
 logger = host.logger
@@ -109,7 +109,7 @@ def _sounds(effect=False):
         "maxItems": 32,
         "items": {
             "type": "object",
-            "required": ["name", "scene", "solo"] + (["inGame"] if effect else []),
+            "required": ["name", "scene", "inGame" if effect else "solo"],
             "additionalProperties": False,
             "properties": {
                 "name": {"type": "string", "maxLength": 40},
@@ -118,9 +118,9 @@ def _sounds(effect=False):
                     "maxLength": 40,
                     "description": "Level, character or event using this cue.",
                 },
-                "solo": {**_TAKE, "description": "Capture just this cue from the current ROM."},
+                "solo": {**_TAKE, "description": "Capture this cue by itself from the presented ROM."},
                 **(
-                    {"inGame": {**_TAKE, "description": "Capture the effect with its scene music from the same ROM."}}
+                    {"inGame": {**_TAKE, "description": "Capture the effect as heard in play from the same ROM."}}
                     if effect
                     else {}
                 ),
@@ -134,8 +134,8 @@ _PICTURES = {"type": "array", "minItems": 3, "maxItems": 3, "items": _OPTION}
 PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
-        "Show the current Guided review. Stop unless nextStep says continue. Use brief "
-        "for brief, three options for style, title or cover, levelName and playtest questions for level and all music and effects for art. "
+        "Show the current Guided review and follow nextStep. Use brief "
+        "for brief, three options for style, title or cover, and levelName, playtest questions, music and effects for level. "
         "For levels, pass up to 12 labelled maps in options (group levels as needed). For a single level, pass options: []. "
         "For presentation, pass three title and three cover images. Wait for the user's decision on the Build page."
     ),
@@ -258,6 +258,7 @@ NEXT_STEPS = {
     "NO_PLAN": "Carry on without it: this conversation is not a Guided game.",
     "NO_STAGE": "Carry on: all reviews are complete.",
     "WRONG_STAGE": "Show the stage the error names, once its work is done.",
+    "WAITING": "Leave that card open and keep the finished work for later. End your turn.",
     "NOT_BUILDING": "Show the current stage with chromatic_plan_review first.",
     "INVALID": "Send the call again with the arguments its schema describes.",
 }
@@ -296,18 +297,18 @@ def _ask(registry, find, args, _root) -> dict:
 def _review(registry, find, args, root) -> dict:
     stage = args.get("stage")
     snapshot, sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
-    if stage == "art" and snapshot["guided"]:
-        card = plan_audio.card(args, root, snapshot["cards"].get("art", {}))
-    else:
-        card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
+    card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
+    if stage == "level" and snapshot["guided"]:
+        card.update(plan_audio.card(args, root, snapshot["cards"].get(stage, {})))
     plan = plan_stages.show(registry, find, stage, card, sheet, revision=snapshot["review"])
+    plan_documents.write(root, plan)
     if plan["shown"] is None:
         stage = plan_stages.open_stage(plan)
         return {
             "stage": stage,
             "nextStep": "Continue now with " + (stage or "the final build") + ". No other layouts to review.",
         }
-    return {"stage": stage, "nextStep": WAIT}
+    return {"stage": stage, "nextStep": workflow.meanwhile(plan) or WAIT}
 
 
 def _progress(registry, find, args, _root) -> dict:

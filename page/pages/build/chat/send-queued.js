@@ -4,7 +4,10 @@ import { isUpdating, UPDATE_LOCK } from '#areas/update/index.js'
 import { sendBuildChat } from './actions.js'
 import { messageWithAttachments } from './attachments.js'
 import { automaticReplies, queueReply, restoreQueue, saveQueue } from './queue.js'
-import { BUILD_CHATS, chatRequest, nextReply, patchChat } from './store.js'
+import { BUILD_CHATS, chatRequest, newId, nextReply, patchChat } from './store.js'
+
+const NOT_TAKEN = ['session_idle', 'stale_generation', 'execution_not_ready', 'unsupported_control']
+const UNCONFIRMED = 'Delivery unconfirmed. Check the conversation before retrying.'
 
 export function useReplyQueue(ctx, id, runtime) {
   useEffect(() => {
@@ -14,11 +17,75 @@ export function useReplyQueue(ctx, id, runtime) {
   return (text, shown, attachments, options) => {
     const chat = BUILD_CHATS.get()[id]
     if (isUpdating()) return false
+    if (options?.now && chat?.runtime && chat.busy && !chat.lost?.length) {
+      return options.mustLand ? feedbackNow(id, text, shown, attachments, options) : replyNow(ctx, id, text, attachments, options)
+    }
     if (options?.onAccepted && chat?.runtime && (nextReply(chat) || (chat.busy && !chat.lost?.length))) {
       return queueReply(ctx, id, text, attachments, options.onAccepted)
     }
     return id ? sendBuildChat(id, text, shown, attachments, options) : false
   }
+}
+
+async function allowed(first) {
+  try {
+    await first?.()
+    return true
+  } catch (error) {
+    host.notify({ kind: 'error', message: error.message })
+    return false
+  }
+}
+
+// The reply is kept as one being delivered before `first` takes the open card back: nothing else sends it meanwhile,
+// and neither is lost when the other is refused. One Hermes cannot take during this turn stays queued for the next.
+async function replyNow(ctx, id, text, attachments, { first, onAccepted }) {
+  restoreQueue(ctx, id)
+  const chat = BUILD_CHATS.get()[id]
+  if (!ready(chat)) {
+    host.notify({ kind: 'warning', message: 'Could not send now.' })
+    return false
+  }
+  const item = { submission: newId(), text, attachments, uncertain: true }
+  if (!saveQueue(id, [...chat.outbox.rows, item], state => ({ ...state, delivering: item }))) return false
+  if (!(await allowed(first))) {
+    finishDelivery(id, item, BUILD_CHATS.get()[id].items)
+    return false
+  }
+  onAccepted?.()
+  await steerQueued(id, item)
+  return true
+}
+
+// The player keeps its feedback and frames until Hermes has them, so nothing here is queued.
+async function feedbackNow(id, text, shown, attachments, options) {
+  if (!(await allowed(options.first))) return false
+  const chat = BUILD_CHATS.get()[id]
+  const item = { submission: newId(), text, attachments }
+  const outcome = await steer(chat, item)
+  if (outcome === 'missed') return sendBuildChat(id, text, shown, attachments, options)
+  if (outcome === 'sent') patchChat(id, current => ({ ...current, items: steered(chat, item, current) }))
+  else host.notify({ kind: 'warning', message: UNCONFIRMED })
+  return outcome === 'sent'
+}
+
+async function steer(chat, { text, attachments }) {
+  try {
+    const reply = await chatRequest('session.steer', { session_id: chat.runtime, text: messageWithAttachments(text, attachments) })
+    if (reply?.status === 'queued') return 'sent'
+    return reply?.delivered === false ? 'missed' : 'unconfirmed'
+  } catch (error) {
+    return NOT_TAKEN.includes(error?.data?.reason) ? 'missed' : 'unconfirmed'
+  }
+}
+
+// The turn can finish while the acknowledgement is on the wire.
+function steered(chat, item, current) {
+  if (current.openId !== chat.openId) return current.items
+  const end = current.items.findIndex((entry, index) => index >= chat.items.length && entry.kind === 'end')
+  const items = [...current.items]
+  items.splice(end < 0 ? items.length : end, 0, { ...item, kind: 'user', followup: true, at: Date.now() })
+  return items
 }
 
 function ready(chat) {
@@ -42,36 +109,22 @@ export async function sendQueued(id, item) {
   // unconfirmed steer into a second, automatic prompt.
   const marked = { ...item, uncertain: true }
   const rows = chat.outbox.rows.map(row => row === item ? marked : row)
-  const position = chat.items.length
   if (!saveQueue(id, rows, state => ({ ...state, delivering: marked }))) return
-  let reply
-  try {
-    reply = await chatRequest('session.steer', {
-      session_id: chat.runtime, text: messageWithAttachments(item.text, item.attachments)
-    })
-  } catch (error) {
-    if (['session_idle', 'stale_generation', 'execution_not_ready', 'unsupported_control'].includes(error?.data?.reason)) {
-      reply = { delivered: false }
-    }
-  }
+  await steerQueued(id, marked)
+}
 
+async function steerQueued(id, marked) {
+  const chat = BUILD_CHATS.get()[id]
+  const item = { ...marked, uncertain: false }
+  const outcome = await steer(chat, item)
   const current = BUILD_CHATS.get()[id]
   if (current?.delivering !== marked) return
-  const waiting = current.outbox.rows
-  if (reply?.status === 'queued') {
-    if (current.openId !== chat.openId) return finishDelivery(id, marked, current.items)
-    const user = { ...item, kind: 'user', followup: true, at: Date.now() }
-    // The turn can finish while the acknowledgement is on the wire.
-    const end = current.items.findIndex((entry, index) => index >= position && entry.kind === 'end')
-    const items = [...current.items]
-    items.splice(end < 0 ? items.length : end, 0, user)
-    finishDelivery(id, marked, items)
-    return
-  } else if (reply?.delivered === false) {
-    saveQueue(id, waiting.map(row => row === marked ? { ...item, uncertain: false } : row))
+  if (outcome === 'sent') return finishDelivery(id, marked, steered(chat, item, current))
+  if (outcome === 'missed') {
+    saveQueue(id, current.outbox.rows.map(row => row === marked ? item : row))
     host.notify({ kind: 'warning', message: 'Could not send now. Message still queued.' })
   } else {
-    host.notify({ kind: 'warning', message: 'Delivery unconfirmed. Check the conversation before retrying.' })
+    host.notify({ kind: 'warning', message: UNCONFIRMED })
   }
   patchChat(id, state => ({ ...state, delivering: null }))
 }

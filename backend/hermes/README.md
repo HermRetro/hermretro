@@ -48,6 +48,9 @@ pages instead of all template paths. Explicit source reads still use the same en
 
 For HermRetro, `file_feedback.py` shortens successful single-file patch diffs and exact repeated reads in the outgoing model request. Each read still runs. A duplicate needs the original arguments and full result in the same context. The stored transcript stays intact.
 
+In a Guided chat, `stage_context.py` shortens the work behind settled stages in the same outgoing request. See the
+[Guided session](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md).
+
 File tools use the current project only. The studio blocks unrestricted shell and code tools.
 `chromatic_project_script` runs a Python helper from `scratch/` or `art/` on a temporary copy, offline, using
 bubblewrap at `/usr/bin/bwrap` with user namespaces on Linux or `/usr/bin/sandbox-exec` on macOS.

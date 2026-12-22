@@ -4,6 +4,7 @@ import { AssetImage } from '#pages/build/assets/images.js'
 import { useProjectAssets } from '#pages/build/composer/mentions.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { Card, Primary, Tabs } from './review-card.jsx'
+import { labels } from './game-design.jsx'
 import { selectedOption } from './plan-view.js'
 import { sampleRate, usePreview } from './sound-preview.js'
 
@@ -27,7 +28,7 @@ function Wave({ clip, position }) {
 }
 
 export function Sound(props) {
-  const options = props.plan.cards.art.sounds[props.kind]
+  const options = props.plan.cards[props.plan.shown].sounds[props.kind]
   return options.some((o) => o.notes) ? <SoundAlternatives {...props} options={options} /> : <Recordings {...props} />
 }
 
@@ -62,13 +63,15 @@ function SoundAlternatives({ plan, game, sounds, kind, options, audio, selectAud
 }
 
 function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, revise, send, approve, onTab, finish }) {
-  const groups = plan.cards.art.sounds
+  const groups = plan.cards[plan.shown].sounds
   const options = groups[kind]
   const [current, select] = useState(0)
   const [editing, edit] = useState(null)
-  const [mode, setMode] = useState('solo')
+  const [chosen, setMode] = useState('solo')
   const preview = usePreview(game, plan.review, kind)
   const cue = options[current]
+  const heard = (option) => (option[chosen] ? chosen : option.inGame ? 'inGame' : 'solo')
+  const mode = heard(cue)
   const clip = cue[mode]
   const image = selectedOption(plan, 'style')?.image
   const assets = useProjectAssets(game.id, game.sourceDigest)
@@ -88,7 +91,7 @@ function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, rev
   const choose = (indices) => selectAudio({ ...audio, [kind]: indices.length ? indices : 'off' })
   const play = (i) => {
     select(i)
-    void preview.play(i, mode, options[i][mode])
+    void preview.play(i, heard(options[i]), options[i][heard(options[i])])
   }
   const switchMode = (nextMode) => {
     if (nextMode === mode) return
@@ -130,7 +133,7 @@ function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, rev
       actions={
         <>
           {!requests.length && <button onClick={() => accept('auto')}>Decide for me</button>}
-          <button onClick={() => onTab('art')}>Game art</button>
+          <button onClick={() => onTab(plan.shown)}>{labels[plan.shown]}</button>
           <span className="cs-grow" />
           {finish && !next && !requests.length && audio[kind] != null && <button onClick={finish}>Finish for me</button>}
           <button
@@ -154,7 +157,7 @@ function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, rev
             onPick={onTab}
           />
           <span className="cs-grow" />
-          {kind === 'effects' && cue.inGame && (
+          {cue.solo && cue.inGame && (
             <div className="cs-gd-toggle">
               <button aria-pressed={mode === 'solo'} onClick={() => switchMode('solo')}>Solo</button>
               <button aria-pressed={mode === 'inGame'} onClick={() => switchMode('inGame')}>In game</button>
@@ -216,7 +219,7 @@ function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, rev
             return (
               <div key={i}>
                 <div className={'cs-gd-cue' + (i === current ? ' current' : '')}>
-                  <button disabled={!o[mode]} aria-label={(active ? 'Stop ' : 'Play ') + o.name} onClick={() => play(i)}>
+                  <button disabled={!o[heard(o)]} aria-label={(active ? 'Stop ' : 'Play ') + o.name} onClick={() => play(i)}>
                     <Codicon name={active ? 'debug-stop' : 'play'} size={15} />
                     {artwork(o)}
                     {o.name}
@@ -224,7 +227,7 @@ function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, rev
                   <span>{o.scene}</span>
                   <span className="cs-grow" />
                   <em>{note}</em>
-                  <b>{length(o[mode])}</b>
+                  <b>{length(o[heard(o)])}</b>
                   <button
                     aria-label={'Change ' + o.name}
                     onClick={() => {

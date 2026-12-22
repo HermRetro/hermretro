@@ -87,10 +87,14 @@ class Discovery(unittest.TestCase):
             self.assertEqual("error" not in planning, guided, (session, planning.get("error")))
             self.assertEqual("chromatic_graphics_to_c" in offered, guide != "game-development")
             held = session == CHAT and build("plan", stored=CHAT)["plan"]["shown"] == "brief"
-            self.assertEqual("chromatic_scene_create" in offered, guide == "game-development" and not held)
+            self.assertEqual("chromatic_scene_create" in offered, guide == "game-development")
+            if held:
+                call = {"name": "chromatic_scene_create", "arguments": {"name": "Stage"}}
+                refused = bridge("tool_call", {"calls": [call]}, session)
+                self.assertIn("has not answered", refused["error"], refused)
             self.assertEqual("chromatic_component_add" in offered, guide == "c-game-development")
             self.assertNotIn("chromatic_project_discover", offered)
-            if guide == "game-development" and not held:
+            if guide == "game-development":
                 self.assertNotIn("chromatic_emulator_replay", offered)
                 self.assertEqual("chromatic_playtest" in offered, guided)
                 step = "chromatic_emulator_step"
@@ -235,7 +239,7 @@ class Discovery(unittest.TestCase):
             self.exact(REVIEW)
             call = {"name": REVIEW, "arguments": {"stage": "art"}}
             answer = bridge("tool_call", {"calls": [call]})
-            self.assertEqual(answer.get("code"), "WRONG_STAGE", answer)
+            self.assertEqual(answer.get("code"), "WAITING", answer)
         plan = build("plan", stored=CHAT)["plan"]
         self.assertEqual(plan["shown"], "brief", plan)
         self.assertEqual(plan["review"], 1, plan)

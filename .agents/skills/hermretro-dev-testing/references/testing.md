@@ -476,7 +476,7 @@ share a temporary Studio profile with lazy installs off. The first loads this ch
 description for every regular tool, and checks concurrent chats with different toolsets. It calls Guided review
 during a forced plugin reload, when Hermes may temporarily withdraw the tool. Only the explicit unknown-name
 error before any review permits one exact lookup and retry. A second process reopens the saved chat and asks
-for a later stage. The Guided handler must reject it with `WRONG_STAGE`. The check requires one pending brief,
+for a later stage. The Guided handler must reject it with `WAITING`, since that brief is still open. The check requires one pending brief,
 no approval and the full catalog after reload and restart. It needs no model or device.
 
 ## The clean install and update checks
@@ -553,6 +553,18 @@ the copy and prompt only. Build the copy, then run the toolchain's PyBoy Python 
 To build and score the broken, partially fixed and clean examples together, run
 `GB_STUDIO_TOOLCHAIN_ROOT=<setup root>/toolchain node --import ./tests/engine/register.mjs --test tests/tools/dev/bench/repair-real.mjs`
 after `python tools/dev setup`. This uses no account.
+
+### Guided
+
+`python tools/dev bench guided [GAME]` makes **one real Guided game** with a scripted user and says how long each card
+took. `tools/dev/bench/guided.mjs` answers over the gateway as the Build page does: it takes the first option of every
+card after `--think` seconds (60), during the turn when the agent is still working, and asks the agent to continue when
+a turn ends with no card (three times at most). The chat uses the profile's own model and effort. `--prompt FILE` makes
+another game than a benchmark one. The run keeps `run.json` and `events.jsonl` in `notes/bench-guided/<time>/`, and
+`--run FOLDER` reports it again from the same studio home. Each row runs from an answer to the next card; its model
+calls and tokens include the work done while that card was open. Compare runs with the same prompt, model, effort and
+`--think`, and only in a separate Hermes home when another chat could be using the studio. One run is one sample.
+`tests/tools/dev/bench/test_guided.py` covers the report without a gateway.
 
 ### New games
 
