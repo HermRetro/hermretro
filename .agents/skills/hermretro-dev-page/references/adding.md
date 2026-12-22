@@ -28,12 +28,20 @@ player (`PlayerStage` in `app/studio-page.js`, shown on the Emulator page) full 
 which needs `pad`) or over the foot of its stage, taking no room (`OverPlayer`); content beside the player needs a change to that shell. Add the page to the registry (`page/pages/index.js`) and to
 the registry test's nav list (`tests/page/app/registry.test.mjs`) in the same place.
 
-## Behind a flag
+## Development settings
+
+The private Dev menu renders the active build's `backend/system/experiments.json` in order. Each key has a
+`label`, `type` and `default`. A `toggle` takes a boolean. A `choice` takes a string ID and an `options` map
+of IDs to labels. Keep `flags` reserved for older saves. The linked workspace supplies overrides.
+Read a choice with `flags.values()` in the backend. Existing engine and visibility checks use `flags.read()`
+for a single snapshot. Keep choices out of the page flag registry.
+
+### Behind a flag
 
 Feature flags default to off. The studio reads the private development workspace's selection.
 The public manifest and settings RPC expose no switches.
 
-1. Add the key and its short label to `backend/system/experiments.json` and a description to
+1. Add the toggle with a short label and a false default to `backend/system/experiments.json` and a description to
    `FLAGS` in `page/app/flags.js`. The private Dev page uses those labels automatically.
 2. Hide a page or a tab: `flag: '<snake_name>'` in its descriptor. The registry refuses a name `flags.js` does not
    list, a first page that could be hidden (a hidden page falls back to it, so it needs no flag and its own `Page`

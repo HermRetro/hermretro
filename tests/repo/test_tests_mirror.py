@@ -140,13 +140,13 @@ ENGINE_FIX = (
     "FIX: git mv each test, with a helper or expected-copy folder only its tests use, to tests/engine/<the part of the "
     "engine whose behaviour it asserts>/ (a folder of engine/src/, or one ENGINE_FOLDERS in tests/repo/"
     "test_tests_mirror.py names with why), point its relative paths one folder deeper, give a folder of Python tests an "
-    "empty __init__.py, and update tools/check/impact.py where it names the old path"
+    "empty __init__.py, and update tools/check/impact/features.py where it names the old path"
 )
 
 
 FIX = (
     "FIX: move each test file to tests/backend/<the feature whose behaviour it asserts>/ (git mv; its module name "
-    "changes, so update tools/check/impact.py if it names it), and give a feature "
+    "changes, so update tools/check/impact/features.py if it names it), and give a feature "
     "without tests its folder with an empty __init__.py"
 )
 

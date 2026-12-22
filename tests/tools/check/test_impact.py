@@ -15,7 +15,8 @@ from tests.support import commit_all, git
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from check import cli, common, dependencies, impact, paths as repo_paths, unit_shards
+from check.impact import dependencies
+from check import cli, common, impact, paths as repo_paths, unit_shards
 from tools.review import tier
 
 

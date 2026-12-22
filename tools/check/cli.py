@@ -29,6 +29,7 @@ import argparse
 import hashlib
 import shlex
 import shutil
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -114,8 +115,13 @@ CHECKS = {
 }
 
 
+class CheckParser(argparse.ArgumentParser):
+    def error(self, message):
+        super().error(f"{message}\nFIX: run python tools/check.py --help for valid checks and options")
+
+
 def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").strip().splitlines()[0])
+    parser = CheckParser(description=(__doc__ or "").strip().splitlines()[0])
     parser.add_argument(
         "checks",
         nargs="*",
@@ -130,7 +136,18 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
     )
     parser.add_argument("--base", help="compare plan or affected with the merge base of REF (default origin/dev)")
     parser.add_argument("--json", action="store_true", help="print the plan as JSON")
+    parser.add_argument(
+        "--explain", action="store_true", help="show the paths, dependencies and fallback behind a plan"
+    )
+    parser.add_argument(
+        "--replay", type=int, metavar="N", help="model the last N changes ending at --base, default origin/dev"
+    )
     args = parser.parse_args(argv)
+    if args.explain or args.replay is not None:
+        if args.checks != ["plan"] or (args.explain and args.replay is not None):
+            parser.error("use plan with either --explain or --replay N")
+        if args.replay is not None and args.replay < 1:
+            parser.error("replay requires a positive count")
     args.selection = selection
     if args.json and args.checks != ["plan"]:
         parser.error("--json requires plan")
@@ -143,15 +160,31 @@ def main(argv: list[str] | None = None, *, selection: impact.Plan | None = None)
             (["--strict"] if args.strict else [])
             + ([f"--hermes-source={args.hermes_source}"] if args.hermes_source is not None else [])
             + ([f"--base={args.base}"] if args.base is not None else [])
+            + (["--explain"] if args.explain else [])
+            + ([f"--replay={args.replay}"] if args.replay else [])
             + (["--json"] if args.json else [])
             + [f"--part={part}" for part in args.part]
         )
         return check_resources.run_bounded(ROOT, check_args + args.checks)
     names = args.checks or ["fast"]
+    if args.replay:
+        from check.impact.replay import report
+
+        try:
+            print(report(args.base or "origin/dev", args.replay, args.json))
+            return 0
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            print(f"{error}\nFIX: check --base and the local Git history", file=sys.stderr)
+            return 1
     if names[0] in ("plan", "affected", *impact.FOCUS):
         focus = names[0] if names[0] in impact.FOCUS else None
         choice = impact.plan(args.base or "origin/dev", focus=focus)
-        print(choice.report(args.json), flush=True)
+        if args.explain:
+            from check.impact.report import explanation
+
+            print(explanation(choice, args.base or "origin/dev", args.json), flush=True)
+        else:
+            print(choice.report(args.json), flush=True)
         if names == ["plan"]:
             return 0
         args.selection = choice

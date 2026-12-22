@@ -15,6 +15,8 @@ from urllib.request import urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check import impact
+from check.impact.partition import batches
+from check.paths import PAGE_OUTPUTS, documentation, hermes_for
 from ci import changes, release_gate
 
 REPO = release_gate.REPOSITORY
@@ -101,8 +103,10 @@ REHEARSE = (
     "tools/check/engine.py",
     "tools/check/engine-runner.mjs",
     "tools/check/unit_shards.py",
-    "tools/check/impact.py",
-    "tools/check/dependencies.py",
+    "tools/check/unit_home.py",
+    "tools/check/page-runner.mjs",
+    "tools/check/impact/",
+    "tools/check/paths.py",
     *(
         f".github/workflows/{name}.yml"
         for name in ("ci", "macos", "release", "integration", "performance", "compatibility", "advisories")
@@ -125,7 +129,56 @@ REHEARSE = (
 )
 
 
+def fork_scope(names):
+    """Allow only documentation and page sources with known generated outputs."""
+    if not names or any(not name.isprintable() or name.startswith(REHEARSE) for name in names):
+        return None
+    if all(documentation(n) for n in names):
+        return "docs"
+    if (
+        all(
+            documentation(n) or n in PAGE_OUTPUTS or (n.startswith("page/pages/") and n.endswith((".js", ".jsx")))
+            for n in names
+        )
+        and hermes_for(names) == "install"
+    ):
+        return "page"
+    return None
+
+
+def fork_plan(scope):
+    # No contributor-provided test list. Even a docs fork runs the full Linux unit suite.
+    page = scope == "page"
+    return impact.Plan(
+        [scope],
+        "verified fork paths",
+        ["unit", "credentials", "scan"] + (["bundle", "lint", "page"] if page else []),
+        ["unit", "scan"] + (["lint", "page", "install"] if page else []),
+        [],
+        None,
+        [],
+        None if page else [],
+    )
+
+
+def version_plan(plan):
+    return replace(plan, checks=[c for c in plan.checks if c != "acceptance"], parts=[], reason="version only")
+
+
+def hermes_mode(plan, mode):
+    if "validate" in plan.jobs or "update" in plan.jobs:
+        return "full"
+    if "install" in plan.jobs and mode == "scan":
+        return "install"
+    return mode
+
+
 def choose(base, env):
+    if fork(env):
+        names = fork_paths(env)
+        scope = fork_scope(names)
+        if scope and changes.hermes_checks(env["BASE_SHA"], env["GITHUB_SHA"]) != "full":
+            return fork_plan(scope)
     if not base:
         return impact.full("fork, manual run or no verified history")
     plan = impact.plan(base, local=False)
@@ -135,7 +188,7 @@ def choose(base, env):
         and changes.changed(base, "HEAD") == ["plugin.yaml"]
         and not changes.needs_engine(base, "HEAD")
     ):
-        return replace(plan, checks=[c for c in plan.checks if c != "acceptance"], parts=[], reason="version only")
+        return version_plan(plan)
     return plan
 
 
@@ -158,6 +211,8 @@ def schedule(plan, base, env, *, fork_fallback=False):
     if fork(env):
         # A recovered fetch must not narrow the full schedule already selected by the trusted gate.
         names = None if fork_fallback else fork_paths(env)
+    if fork(env) and plan.areas != ["full"] and (not names or plan.areas != [fork_scope(names)]):
+        raise ValueError("fork paths no longer match selection")
     rehearsal = names is None or any(path.startswith(REHEARSE) for path in names)
     compare = pr and (names is None or changes.needs_comparison(names))
     partial = plan.areas != ["full"]
@@ -168,10 +223,9 @@ def schedule(plan, base, env, *, fork_fallback=False):
     mac = ["macos-latest"] if pr and not rehearsal and "macos" in plan.jobs else []
     # Preserve the install policy for shipped files that have additional non-import dependencies.
     hermes = changes.hermes_checks(base, "HEAD") if base and partial else "full"
-    if "validate" in plan.jobs or "update" in plan.jobs:
-        hermes = "full"
-    elif "install" in plan.jobs and hermes == "scan":
-        hermes = "install"
+    if fork(env) and partial:
+        hermes = hermes_for(names)
+    hermes = hermes_mode(plan, hermes)
     payload = json.dumps(asdict(plan), sort_keys=True).encode()
     return dict(
         head=env["GITHUB_SHA"],
@@ -183,6 +237,7 @@ def schedule(plan, base, env, *, fork_fallback=False):
         page=bool({"lint", "page", "bundle"} & set(plan.checks)),
         hermes=hermes,
         parts=plan.parts,
+        batches=batches(plan.parts, pr=pr),
         compare=compare,
         rehearsal=rehearsal,
         mac=mac,
@@ -204,7 +259,10 @@ def bound(env, spec):
         or base not in impact.git(impact.ROOT, "rev-list", "--first-parent", "-32", "HEAD").splitlines()[1:]
     ):
         raise ValueError("unexpected comparison base")
-    plan = choose(base, env)
+    if fork(env) and spec.get("fork_fallback") is True:
+        plan = impact.full("fork, manual run or no verified history")
+    else:
+        plan = choose(base, env)
     if schedule(plan, base, env, fork_fallback=spec.get("fork_fallback") is True) != spec:
         raise ValueError("test plan changed")
     return plan
@@ -213,7 +271,25 @@ def bound(env, spec):
 def execute(group, env):
     from check import cli
 
-    plan = bound(env, json.loads(env["TEST_PLAN"]))
+    spec = json.loads(env["TEST_PLAN"])
+    if fork(env):
+        # The gate and verifier run on the trusted base. Workers have the amended merge.
+        # Recheck both the original and finished trees before running a reduced profile.
+        scope = fork_scope(fork_paths(env))
+        base = env["BASE_SHA"]
+        finished = changes.changed(base, "HEAD")
+        if (
+            not scope
+            or fork_scope(finished) != scope
+            or impact.git(impact.ROOT, "rev-parse", "HEAD^1").strip() != base
+            or changes.hermes_checks(base, "HEAD") == "full"
+        ):
+            raise ValueError("finished fork exceeds the selected profile")
+        plan = fork_plan(scope)
+        if schedule(plan, "", env) != spec:
+            raise ValueError("fork schedule changed")
+    else:
+        plan = bound(env, spec)
     wanted = {"unit": ("unit", "engine"), "compatibility": ("unit",), "page": ("bundle", "lint", "page")}[group]
     checks = [name for name in wanted if name in plan.checks]
     if not checks:
@@ -225,7 +301,13 @@ def main(workflow, env):
     base = comparison_base(workflow, env)
     plan = choose(base, env)
     spec = schedule(plan, base, env)
-    report = plan.report()
+    if base and env["GITHUB_EVENT_NAME"] == "pull_request":
+        from check.impact.report import explanation
+
+        report = explanation(plan, base, local=False)
+    else:
+        report = plan.report()
+    report += "\nRunner groups: " + (", ".join(spec["batches"]) or "none")
     print(report)
     with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print("plan=" + json.dumps(spec, separators=(",", ":")), file=output)

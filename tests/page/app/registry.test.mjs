@@ -263,9 +263,10 @@ test('visible pages: what the flags that are on show, each page unchanged unless
   assert.deepEqual([...flagsOn({ private_experiments: true, flags: ['editor'] })], ['editor'])
 })
 
-test('page flags match the private experiment catalog', () => {
+test('page flags match the toggles in the private experiment catalog', () => {
   const catalog = JSON.parse(readFileSync(new URL('../../../backend/system/experiments.json', import.meta.url), 'utf8'))
-  assert.deepEqual(Object.keys(FLAGS).sort(), Object.keys(catalog).sort())
+  const toggles = Object.keys(catalog).filter(key => catalog[key].type === 'toggle')
+  assert.deepEqual(Object.keys(FLAGS).sort(), toggles.sort())
 })
 
 test('a page with tabs gets a tab bar; the chosen tab is shown and remembered', async () => {

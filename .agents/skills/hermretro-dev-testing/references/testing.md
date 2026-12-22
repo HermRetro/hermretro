@@ -190,18 +190,41 @@ The emulator and compiler groups need the acceptance toolchain. All four accepta
 the shared emulator worker, including the collision check in repeat. Changes to executable skill
 examples select their consumers, including author for custom scenes and compiler for C templates. `--strict` fails on missing prerequisites.
 
-`tools/check/impact.py` maps shared data, RPCs, generated files and worker boundaries. Reverse imports
-add tests. The page bundle shares navigation and storage, so a page source change keeps all page tests.
+Add `--explain` to a plan for paths, fallback reasons and feature consumers. With `--json`, the selected
+tests and the advisory import, event and RPC relationships are separate. Use
+`python tools/check.py plan --replay 100 --base origin/dev` to model the last 100 first-parent changes
+as internal pull requests under the current rules. This reads Git objects without executing old code.
+The totals describe suite selections, not actual timings or historical retries.
+
+`tools/check/impact/features.py` maps shared data, RPCs, generated files and worker boundaries.
+Keep a feature's tests in the matching folder. Add file readers and runtime relationships to the
+selector with a regression test whenever a dependency is invisible to imports. Narrow page and engine
+plans retain bundled scenarios, readers, consumer features and fixtures. Only isolated module tests
+outside the affected features can drop out of those suites. Shared backend services keep broad checks.
+A page source can account for both the bundle and its generated CSS fingerprint. The page harness,
+its art fixture and SDK stub also run clean installs to exercise Desktop activation.
 A deleted file, unpaired generated file, unknown area or uncertain history selects the full suite.
 All plans keep the repository checks, credentials and install scan. Partial runs leave unit timings alone.
 Keep `fast` and `full` for independent verification before opening a pull request.
 
 Linux and Mac jobs use the same plan. The summary lists the checks and test counts. Selection uses the
-tested merge commit's first parent on a pull request. Forks, manual runs and forced pushes get full plans.
+tested merge commit's first parent on a pull request. Manual runs and forced pushes get full plans.
 Each dev workflow compares against its own last successful push with a verified summary in the 32 most
 recent first-parent commits. Missing evidence selects everything. A partial job checks the plan digest
 and commit before running tests. CI can widen local coverage for shipped files and release rehearsals.
-Use the existing performance report for actual runner time, queue and setup measurements.
+Use the performance report for actual runner time, queue and setup measurements. Nightly on dev
+samples up to 30 completed single-attempt runs of CI. The capacity artifact includes runner minutes,
+peak concurrent jobs, cancellations and queue percentiles. A PR p95 over two minutes gets a warning.
+Expensive fork jobs queue independently by job and update target. Automatic release rehearsals share
+one queue across PRs. A newer automatic run still supersedes older work on the same PR.
+
+The nightly impact artifact maps executed Python and JavaScript sources to test files and lists gaps
+in direct imports and mirrored folders. It compares each source against the active plan separately.
+Investigate any `selection_gaps` first and inspect the advisory gaps before narrowing coverage. A bundled scenario
+can identify only the bundle. Subprocesses and unexecuted paths can be missing. Observations never
+authorize a skip. To reproduce on Python 3.14, use a fresh output directory and run
+`CI_IMPACT_DIR=notes/impact python tools/check.py --bounded unit engine page --strict` followed by
+`PYTHONPATH=tools python -m check.impact.evidence`.
 
 ## CI tiers
 
@@ -215,7 +238,7 @@ Use the existing performance report for actual runner time, queue and setup meas
   an update from the `dev` base (`HEAD^1`) on a pull request.
   The shared plan and `tools/ci/changes.py --hermes` together select the broader coverage. Documentation
   can keep the scan alone. Page changes keep clean installs. Shipped backend code keeps validation and
-  upgrades. Forks and manual runs keep full checks. For changes to processes, locks or paths, run
+  upgrades. Manual runs keep full checks. For changes to processes, locks or paths, run
   `python tools/dev remote <ssh host>` on a Mac first.
 - **A pull request into `main`** has no checks: `ci.yml` runs for pull requests into `dev` alone. `retarget.yml`
   moves one opened into `main` (GitHub's choice for a fork) to `dev` and comments with the commands that bring the
@@ -228,8 +251,11 @@ Use the existing performance report for actual runner time, queue and setup meas
   `.github/actions/finished` applies it and puts it in the checkout's commit, which keeps its parents; it refuses a
   patch that touches anything but the generated files and the files the pull request itself changes, so the
   checks a job runs are the checkout's. A change that works is green with or without its generated files
-  committed. The gate uses the trusted base on forks and requires full checks, including Apple Silicon.
-  The trusted planner reads the merge paths as Git data to select release rehearsals. Missing paths
+  committed. The gate reads the merge paths as Git data on the trusted base. Documentation alone
+  keeps Linux unit tests, credentials and the scan. JavaScript or JSX under `page/pages/`, optionally
+  with docs and its generated bundle and CSS, adds lint, bundle, all page tests and clean installs.
+  The workers check the finished tree against that same scope. Other forks require full checks,
+  including Apple Silicon. Missing paths
   force a full rehearsal and the Linux comparison, even if the paths become available on retry.
   Each test runner verifies the merge commit before applying the finished patch. Desktop checks the
   resulting commit. The Linux comparison runs trusted code with the merge's acceptance IDs
@@ -240,10 +266,9 @@ Use the existing performance report for actual runner time, queue and setup meas
   be run again.
 - **Integration** (`integration.yml`): toolchain install (cached), the engine's pinned packages (`tools/npm`,
   for the engine test CG1 runs) and the selected Linux acceptance groups. A version-line-only pull
-  request skips acceptance. A sequential comparison always needs all four groups. The groups
-  (`author`, `compiler`, `repeat`, `play`) run as separate
-  jobs side by side, each from its own broker and its own two games; the night runs the suite whole on each
-  system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 install Node test packages.
+  request skips acceptance. A sequential comparison always needs all four groups. When all four groups are selected,
+  PRs use two jobs (`author+play` and `compiler+repeat`). Smaller selections, dev pushes and release
+  qualification keep separate groups. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 install Node test packages.
   The toolchain action keys the installed tree by platform, Python and Node ABI, installer inputs and engine
   contract. Only trusted dev and main runs save it. The digest covers files, links and modes, and detects corruption.
   A bad restore uses a separate clean directory. The installer still checks readiness. Main warms missing Mac
@@ -769,7 +794,7 @@ that (it only stops writing `.pyc` files), the fresh, empty `PYTHONPYCACHEPREFIX
 
 ## Moving or splitting tests
 
-A move or split must not lose a test, and a moved module's name changes wherever it is written: `tools/check/impact.py`
+A move or split must not lose a test, and a moved module's name changes wherever it is written: `tools/check/impact/features.py`
 (its focused groups) and the READMEs that list it. From the repository root, list every Python test id before and
 after, then compare the two lists (their counts too: `s.countTestCases()` on the same `discover(...)`):
 

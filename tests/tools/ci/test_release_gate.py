@@ -132,7 +132,7 @@ class ReleaseGate(unittest.TestCase):
         from ci import selection
 
         linux = (ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertIn("parts: ${{ toJSON(fromJSON(needs.gate.outputs.plan).parts) }}", linux)
+        self.assertIn("parts: ${{ toJSON(fromJSON(needs.gate.outputs.plan).batches) }}", linux)
         self.assertEqual(selection.impact.PARTS, gate.LINUX)
         release = (ROOT / ".github/workflows/release.yml").read_text()
         self.assertNotIn("parts:", release)
