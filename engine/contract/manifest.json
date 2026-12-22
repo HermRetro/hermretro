@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 754,
  "symlink_count": 0,
- "total_bytes": 39025620,
+ "total_bytes": 39025602,
  "suffix_counts": {
   ".js": 435,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "aeb66dc216c9cf56121cff4ef89d68c9026c301e7f7e7c54689d058721c95e19",
+ "aggregate_sha256": "e5fdc84af711791e92e7d6eb9a0625bedfc7c4345b8e756308787cbe34e6de83",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1904778,
+   "size": 1904771,
    "mode": "0o644",
-   "sha256": "b4535f56355b0a8c806b12e8a462910160bf3bfe7c6fb7d89495bf7c01524ee1"
+   "sha256": "40b6ce97d2fad15e98a13cee2c2f47010f4c40103f4812f24c4814f3cedbabef"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -2053,9 +2053,9 @@
   {
    "path": "src/shared/offered.js",
    "type": "file",
-   "size": 392,
+   "size": 381,
    "mode": "0o644",
-   "sha256": "540eba2f99c7b4f58258c04426a21088afd9a3a49ddcbb3d19c93a82d2d44677"
+   "sha256": "850ba123f640f9ed41b632c299420f2938c3bbea1ca9ebc0b90ee87681830666"
   },
   {
    "path": "src/shared/values.js",
