@@ -11,6 +11,7 @@ __all__ = [
     "after_build",
     "check_summary",
     "gate",
+    "has_plan",
     "override",
     "rom_state",
     "state",
@@ -125,6 +126,10 @@ def _results(plan, state, rom_sha256, shown=()):
         unbound=cover["unbound"], stale=cover["stale"], finish=finish, finishUnbound=waiting and FINISH_KEY not in shown
     )
     return checks
+
+
+def has_plan(root: Path) -> bool:
+    return plan_checks.plan_path(root).is_file()
 
 
 def plan_edit(root: Path):

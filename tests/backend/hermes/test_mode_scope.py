@@ -51,7 +51,6 @@ class ModeScope(unittest.TestCase):
             read.assert_not_called()
             self.assertEqual(prompt(224), "studio")
             self.assertIn("25%", prompt(225))
-            self.assertIn("chromatic_playtest", prompt(260))
             self.assertIn("10%", prompt(270))
             self.assertEqual(prompt(301), "studio")
             read.assert_called_once()
@@ -60,6 +59,27 @@ class ModeScope(unittest.TestCase):
             read.side_effect = ValueError("unavailable")
             self.assertEqual(prompt(295, turn="later"), "studio")
         self.assertEqual(raw, {"instructions": "studio"})
+
+    def test_the_call_reminder_names_the_playtest_tool_only_for_a_game_with_a_test_plan(self):
+        older = {"guided": False, "closed": False, "approved": list(plan_stages.STAGES)}
+        recent = {"guided": True, "closed": False, "approved": list(plan_stages.GUIDED)}
+        _, planned = make_library_game(self.home, "Planned")
+        _, unplanned = make_library_game(self.home, "Unplanned")
+        plan = planned / "docs/game/TEST-PLAN.md"
+        plan.parent.mkdir(parents=True, exist_ok=True)
+        plan.write_text("| ID | Check | Status |\n|---|---|---|\n| T1 | the lamp lights | not run |\n")
+        config = {"agent": {"max_turns": 100}}
+        for stages in (older, recent):
+            for root, replays in ((planned, True), (unplanned, False), (None, False)):
+                policy = Access(engines.MODRETRO, root, mode=modes.GUIDED, stages=stages)
+                with (
+                    self.subTest(guided=stages["guided"], root=root),
+                    patch.object(catalog.api, "read_profile_config", return_value=config),
+                    patch.object(scope, "current", return_value=policy),
+                ):
+                    shown = catalog.request({"instructions": ""}, turn_id="turn", api_call_count=80)["request"]
+                    self.assertEqual("chromatic_playtest" in shown["instructions"], replays)
+                    self.assertEqual("Play once each level you have not tested" in shown["instructions"], not replays)
 
     def check_catalog(self, chat, engine, guided):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]
