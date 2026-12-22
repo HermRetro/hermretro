@@ -44,7 +44,7 @@ show it as soon as it is ready. Never report during review.
 | `brief` | The brief, from the idea and the answers | `brief`: `title`, `summary` (what will be built, 2-3 sentences), `plays` (how the game plays, a line each), `controls` (each `{action, button}`, the button one of D-pad, Up, Down, Left, Right, A, B, Start, Select; the page adds the keyboard keys), `details` (each `{name, text}`: every level, how it is won, what is left out) |
 | `style` | One gameplay screen drawn in three styles (a palette and tile treatment each) as 160x144 PNGs with a script. Check them with `chromatic_graphics_analyze`. No scenes, plugins or builds | `options`: the drawings |
 | `art` | The player, enemies, objects and tiles of the first level in the approved style, prepared for the selected engine and checked in the game | The page lists project assets for notes |
-| `level` | The first level, complete: final art, controls, hazards, its way out, its music and effects. Build it, play it yourself and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `levelName`, `playtest` with one to five short yes/no questions about this build (yes means it worked), `music` and `effects`. Omit silent categories. After feedback rebuild and present the updated level for approval |
+| `level` | The first level, complete: final art, controls, hazards, its way out, its music and effects. Build it, play it to its exit once and show it with `chromatic_present_game` (`unfinished`: "the first level's review") | `levelName`, `playtest` with one to five short yes/no questions about this build (yes means it worked), `music` and `effects`. Omit silent categories. After feedback rebuild and present the updated level for approval |
 | `levels` | A drawn PNG map of every other level | `options`: one map per remaining level, up to 12 images. For more levels group maps into labelled sheets covering every level. Use an empty list for a single level and continue immediately as directed |
 | `presentation` | Three drawn title screens and three original 160x144 opaque, non-interlaced PNG covers of 3 to 32 colours distinct from the title and existing assets | `title` and `cover` arrays of three options each. Implement the chosen title and set the selected cover with `chromatic_game_info` |
 
@@ -93,8 +93,13 @@ other level uses.
 
 After the last stage, list what is left to build with
 `chromatic_plan_progress` (each task `done`, `now`, `next` or `failed`), call it again
-as each task is done and build the rest in one go. Test each remaining level once in a temporary build that starts
-there. When a fix changes one place, retry that place. Then restore the real start, build, confirm that the levels
-connect and the ending returns to play, and deliver it as in the [workflow](../SKILL.md#workflow). Report what you
-played and what you did not. Bind recordings, or make one run from power-on to the ending, only when the user
-asks or the game already has a `TEST-PLAN.md`, as in the [planning documents](documents.md).
+as each task is done and build the rest in one go. Play each remaining level to its exit once in a temporary build that
+starts there. When a fix changes one place, retry that place. Then restore the real start, build, confirm that the levels
+connect and the ending returns to play, and deliver it as in the [workflow](../SKILL.md#workflow). Replay no level that
+passed or that the user approved. Report what you played and what you did not. Bind recordings, or make one run from
+power-on to the ending, only when the user asks for that or the game already has a `TEST-PLAN.md`, as in the
+[planning documents](documents.md).
+
+**Play forward.** Boot with `recording:{}` and save `chromatic_emulator_checkpoint` at each safe spot, with no button
+held. A press you missed is not a defect. Go on from where the character stands or restore the last spot. Never start
+again from power-on for it.

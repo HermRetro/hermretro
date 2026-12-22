@@ -87,11 +87,17 @@ PLAN_BUILD = (
     "finish the whole brief, bind observed checks as you play and replay on the final ROM before delivery."
 )
 GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
+_ONWARD = (
+    "Boot the ROM with recording:{} and save chromatic_emulator_checkpoint at each safe spot. A press you missed is not a defect: "
+    "go on from where you are or restore the last spot, and never start again from power-on for it. "
+)
 GUIDED_BUILD = (
     "Mode: Guided. The user completed the reviews. Keep chromatic_plan_progress current and finish the whole brief, "
-    "with the chosen title and the chosen cover set by chromatic_game_info. Test each remaining level once in a temporary build that starts there, and retry only what you fix. "
-    "Then restore the real start, build, confirm the levels connect and the ending returns to play, and deliver. "
-    "Report what you played. Recorded checks and a full run from power-on are only for a TEST-PLAN.md or a user who asks."
+    "with the chosen title and the chosen cover set by chromatic_game_info. Play each remaining level to its exit once in a temporary build that starts there. "
+    + _ONWARD
+    + "After a fix, retry only what it changed. Then restore the real start, build, confirm the levels connect and the ending returns to play, and deliver. "
+    "This is enough when the user asked you to test the game to its finish: replay no level that passed or that they approved. "
+    "The continuous final-ROM run in hermretro:game-delivery is only for a TEST-PLAN.md or a user who asks for one run from start to end. Report what you played."
 )
 GUIDED_EDIT = (
     "Mode: Guided. Initial reviews complete. Preserve the approved brief, choices and test plan. "
@@ -110,7 +116,9 @@ ON_ITS_OWN = (
 _GUIDED_STAGES = {
     "style": "Draw three 160x144 PNG mockups of one gameplay screen in distinct styles, within the hardware's tile and palette limits. Change no scenes, code or ROM for them.",
     "art": "Make the art the first level needs in the approved style, and check it in the game. Leave later levels' art, music and effects for their stages.",
-    "level": "Finish the first level with its music and effects, play it once and present that ROM as unfinished. Pass levelName, short yes/no playtest questions, and a capture of each music track and effect.",
+    "level": "Finish the first level with its music and effects and play it to its exit once. "
+    + _ONWARD
+    + "Then present that ROM as unfinished for the user to play. Pass levelName, short yes/no playtest questions, and a capture of each music track and effect.",
     "levels": "Draw one PNG map per remaining level. Build none of them yet.",
     "presentation": "Draw three title screens and three covers. Build only the chosen title.",
 }
