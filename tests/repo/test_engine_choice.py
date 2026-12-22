@@ -74,11 +74,12 @@ class EngineChoice(unittest.TestCase):
             "if access.engine == engines.MODRETRO: pass",
             "ok = engine in (engines.HERMRETRO, engines.SCRATCH)",
             "if access.engine == 'hermretro': pass",
-            "ok = record.get('engine') in ('hermretro', 'gbdk') or record['engine'] != 'gbstudio'",
+            "ok = record.get('engine') in ('hermretro', 'gbdk')",
+            "ok = record['engine'] != 'gbstudio'",
             "TEXT = {engines.MODRETRO: 'a'}",
             "TEXT = {'gbstudio': 'a', 'hermretro': 'b', 'gbdk': 'c'}",
         ):
-            self.assertEqual(set(scattered(source)), {1}, source)
+            self.assertEqual(scattered(source), [1], source)
         for source in (
             "engine = engines.MODRETRO",
             "NAMES = {'gbstudio': 'GB Studio', 'gbdk': 'GBDK'}",
