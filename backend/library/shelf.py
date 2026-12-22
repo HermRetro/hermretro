@@ -23,7 +23,7 @@ from ..game import (
 )
 from ..device import device_records, flash_rules
 from ..install import install_build, install_previous, install_updates
-from ..build import pipeline, plan_stages
+from ..build import modes, pipeline, plan_stages
 
 # A failed build's error, as recorded in lastBuild and answered by the games RPC.
 ERROR_CHARS = 240
@@ -180,6 +180,8 @@ def describe(
         presented_at = project.timestamp(shown.get("t"), None) if isinstance(shown, dict) else None
         if presented_at is not None and presented_at >= project.timestamp(last.get("t")):
             image["presentedAt"] = presented_at
+            if shown.get("preview") and modes.recorded(entry, None) == modes.BUILD:
+                image["preview"] = True
         if card:
             card = {
                 key: card[key]

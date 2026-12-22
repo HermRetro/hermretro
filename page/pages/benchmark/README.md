@@ -2,6 +2,15 @@
 
 Behind the `benchmark` flag (`page/app/flags.js`): out of the nav until the status answer lists it.
 
+**Compare engines** is opt-in for each setup visit. Pick a brief from `setup/briefs.js`, edit it or use
+any prompt. Run shows four chats per model. The original lineup goes to the driver on launch and Run
+again. Switching modes changes the retry key. A comparison leaves the studio engine setting alone.
+
+`batches/trial-tables.js` groups repeats by exact brief text, effort, turn limit, provider and model.
+Each column is one condition. Medians include all attempts that reported the value, including failures.
+A fraction gives the contributing sample size when some measurements are missing. An empty sample is
+a dash. Ordinary batches keep their separate model averages.
+
 **Shows:** the setup over the `platformer` background (`jsx(Background, { id: 'platformer' })`, `page/backgrounds/`),
 with its own padding and no footer (`pad: 'flush'`). Under the title, centred, one glass box at most 780px wide with
 what a benchmark is set up with (`setup/setup.js`): the prompt (`setup/prompt-box.js`: the saved prompts' menu, then the text) and
@@ -56,7 +65,7 @@ provider's name, its own id and last the run's place, until no two are alike).
 state, and its numbers large (Time, Cost, Model calls, Tool calls, Mistakes, Builds; Mistakes red when not zero; and
 Made with, the game's kind as the Games page names it, once a result names one; they wrap when the row has no room), what
 Hermes said when it failed under that row, and under it its chat in a box that fills the height left of the pane (never
-under 160 px), with a narrow column beside it (under it in a pane narrower than 640 px): its tokens, its tools and its mistakes by tool (`errors` of `benchmark_timeline`). While it runs the
+under 160 px), with a narrow column beside it (under it in a pane narrower than 640 px): its tokens, tools and mistakes by tool (`errors` of `benchmark_timeline`). While it runs the
 numbers are the ones so far (`live` of `benchmark_run`, read again with the batch every two seconds; its row in
 the batch shows its numbers so far). The chat (`run/live-chat.js`) is Hermes's stored transcript of the run
 (`session.transcript` on `watch`, which never attaches), read every two seconds from where the last read ended,
@@ -64,6 +73,10 @@ scrolling inside its box and following the newest step while the reader is at th
 Simple / Technical in its header (Simple opens; one Tab stop, arrows switch). Simple (`run/simple-chat.js`) is the prompt as the user's message and the
 turn as the Build chat draws it (`historyItems`, `deriveTurns`, `turnParts`, `Worked` and `AgentText` from its front
 door): its words, its steps and the notes between them, without the steps Build hides or the model's thoughts.
+For an instrumented run, `run/measurements.js` adds milestones, execution time by activity, recovery,
+repeats, component counts when used and estimated reply text tokens by tool. The stored Technical view
+shows the estimate beside each matched exchange. Definitions are in `backend/benchmark/README.md`.
+
 Technical (`run/technical-chat.js`) is the same trace open with every step, also those Build hides, each followed by what
 it exchanged (`run/exchange.js`): the tool's name, how long it took, how many characters came back, what was sent (the
 arguments, or a terminal command as the command) and what came back, each clamped to its first lines until Show all.

@@ -33,6 +33,10 @@ binaries, capturing a real Chromatic's video on Linux reports itself unavailable
 Its Node dependencies are installed from the engine's pinned lock file. Known advisories in them, and why each is
 accepted for now, are listed in `.github/SECURITY.md`.
 
+The native tool descriptions and schemas in `backend/system/chromatic-1.0.35.json` and
+the adapted native authoring, pixel art and ROM debugging guides also use ModRetro Chromatic
+1.0.35 (MIT, Copyright (c) 2026 Eric Provencher, same license as the engine).
+
 ## ModRetro Chromatic CLI 1.2.1 (proprietary, not bundled)
 
 hermretro does not contain ModRetro's closed-source Chromatic CLI executables, its streaming FPGA image or its

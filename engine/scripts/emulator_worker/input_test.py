@@ -1,0 +1,132 @@
+"""Measure tap responses in a private emulator. Never step the live recording."""
+
+from __future__ import annotations
+
+import io
+from typing import Any
+
+from . import frame_profile
+from .protocol import BUTTONS, RequestValidationError, SessionCancelled, bounded_integer
+from .watch import StepWatch, create_pyboy
+
+
+def validate(params: dict[str, Any]) -> None:
+    if set(params) != {"button", "probe", "expected", "offsets", "hold", "within"}:
+        raise RequestValidationError("Invalid input test fields")
+    button = params["button"]
+    if not isinstance(button, str) or button not in BUTTONS:
+        raise RequestValidationError("Choose one Game Boy button")
+    probe = StepWatch.probe(params["probe"], 0)
+    if probe["length"] > 2 or probe["address"] + probe["length"] > 0xD000:
+        raise RequestValidationError("Use a byte or word in fixed work RAM")
+    try:
+        bounded_integer(params["offsets"], "offsets", 1, 64)
+        hold = bounded_integer(params["hold"], "hold", 1, 8)
+        bounded_integer(params["within"], "within", hold, 60)
+        if params["expected"] is not None:
+            limit = 1 << (8 * probe["length"] - int(probe["signed"]))
+            bounded_integer(params["expected"], "expected", -limit if probe["signed"] else 0, limit - 1)
+    except ValueError as error:
+        raise RequestValidationError(str(error)) from error
+
+
+def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
+    profiling = set(params) == {"frames", "hooks"}
+    if profiling:
+        frame_profile.validate(**params)
+    else:
+        params = params.copy()
+        hooks = params.pop("hooks", {})
+        validate(params)
+        frame_profile.validate(params["offsets"], hooks)
+    if worker.active_buttons or worker.sampled_buttons or worker.controller_dirty:
+        raise RequestValidationError("Step one frame with buttons:[] before testing taps")
+    snapshot = io.BytesIO()
+    worker.require_emulator().save_state(snapshot)
+    candidate = create_pyboy(worker.rom_bytes, worker.cgb, worker.runtime["soundEmulated"])
+    try:
+        candidate.set_emulation_speed(0)
+        if profiling:
+            return {"profile": frame_profile.measure(candidate, snapshot, worker.cancel_event, **params)}
+        result = measure(candidate, snapshot, worker.cancel_event, **params)
+        # Install breakpoints only after all tap trials. Never instrument the measured button response.
+        if hooks and result["missedOffsets"]:
+            try:
+                result["profile"] = frame_profile.measure(candidate, snapshot, worker.cancel_event, params["offsets"], hooks)
+            except SessionCancelled:
+                raise
+            except Exception:
+                result["profileError"] = "Frame probes unavailable. Tap results stand."
+        return result
+    finally:
+        candidate.stop(save=False)
+
+
+def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, within):
+    def rewind():
+        snapshot.seek(0)
+        game.load_state(snapshot)
+
+    def advance():
+        if cancel.is_set():
+            raise SessionCancelled("Input test cancelled")
+        if not game.tick(1, True, False):
+            raise RuntimeError("Emulator stopped during the input test")
+
+    def sample():
+        address = probe["address"]
+        return int.from_bytes(bytes(game.memory[address:address + probe["length"]]), "little", signed=probe["signed"])
+
+    # PyBoy 2.7 omits the window line counter. Prime the renderer as for checkpoint restore.
+    rewind()
+    advance()
+    rewind()
+    neutral = [sample()]
+    for _ in range(offsets - 1 + within):
+        advance()
+        neutral.append(sample())
+
+    misses, ambiguous, latency = [], [], []
+    comparison = None
+    for offset in range(offsets):
+        if expected is not None and expected in neutral[offset:offset + within + 1]:
+            ambiguous.append(offset)
+            continue
+        rewind()
+        for _ in range(offset):
+            advance()
+        game.button_press(button)
+        response = None
+        for frame in range(1, within + 1):
+            advance()
+            value = sample()
+            if frame == hold:
+                game.button_release(button)
+            if response is None and value != neutral[offset + frame] and (expected is None or value == expected):
+                response = frame
+                if offsets == 1:
+                    comparison = {"neutral": neutral[frame], "pressed": value}
+            if response and frame >= hold:
+                break
+        # A queued release survives load_state. Consume it before the next rewind.
+        if frame == hold:
+            advance()
+        if response is None:
+            misses.append(offset)
+        else:
+            latency.append(response)
+
+    result = {
+        "offsets": offsets,
+        "responded": len(latency),
+        "missedOffsets": misses,
+        "passed": len(latency) == offsets,
+    }
+    if comparison is not None:
+        result["values"] = comparison
+    if latency:
+        result["responseFrames"] = {"min": min(latency), "max": max(latency)}
+    if ambiguous:
+        result["inconclusiveOffsets"] = ambiguous
+        result["reason"] = "Expected value already present or reached without input. Choose a different state or variable."
+    return result

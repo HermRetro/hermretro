@@ -8,6 +8,8 @@ const PLAYER_POSITION_OFFSETS = { x: 1, y: 3 };
 const COMPARISONS = { equals: "eq", notEquals: "ne", below: "lt", above: "gt" };
 
 export function compileStepWatch({ until = [], watch = {} }, symbols) {
+  if (symbols.validate && (watch.scene || until.some((item) => !item.variable)))
+    fail("INVALID_INPUT", "C waits and watches require variable names.");
   const probes = probeSet();
   const reads = watchReads(probes, symbols);
   const stops = until.map((condition) => stopFor(condition, reads, symbols.scenes));
@@ -60,9 +62,10 @@ function watchReads(probes, symbols) {
   return {
     live: (key, length = 1) => probes.at(liveAddress(key), length),
     scene: () => probes.at(symbols.sceneAddress, 3),
-    variable: (selector) => {
-      const { name, symbol, address } = symbols.variable(selector);
-      return { name, symbol, index: probes.at(address, 2, true) };
+    variable: (selector, expected) => {
+      const { name, symbol, address, length = 2, signed = true } = symbols.variable(selector, expected);
+      if (!symbols.validate && expected > 32767) fail("SOURCE_DEBUG_INVALID_QUERY", "Use a signed 16-bit comparison.");
+      return { name, symbol, index: probes.at(address, length, signed) };
     },
     player: (axis) => probes.at(liveAddress("actors") + PLAYER_POSITION_OFFSETS[axis], 2),
   };
@@ -92,7 +95,10 @@ function dialogueShown(reads) {
 }
 
 function variableStop(condition, reads) {
-  const { index } = reads.variable(condition.variable);
+  const { index } = reads.variable(
+    condition.variable,
+    condition.equals ?? condition.notEquals ?? condition.above ?? condition.below,
+  );
   if (condition.changes) return { terms: [{ probe: index, op: "changed" }] };
   const [comparison, value] = Object.entries(condition).find(([key]) => key in COMPARISONS);
   return { terms: [{ probe: index, op: COMPARISONS[comparison], value }] };

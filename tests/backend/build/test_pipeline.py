@@ -8,7 +8,7 @@ from unittest import mock
 from backend.hermes import host as hermes_host
 from backend.hermes import results
 from backend.game import freshness, project
-from backend.build import finish_run, pipeline, plan_checks, playtest, playtest_run
+from backend.build import finish_run, pipeline, plan_checks, plan_stages, playtest, playtest_run
 from backend.build.gateway import playtest_tools, report_tools
 from backend.library import games as library
 from backend.library.gateway import tools as library_tools
@@ -142,7 +142,8 @@ class Gate(PlaytestCase):
         self.assertIn(f"{pipeline.FINISH_WORDS} is bound to none.", held["reasons"])
         self.assertIn('"check":"F1"', held["nextStep"])
         self.assertIn("as the test plan says", held["nextStep"], "F1 is not always a run to an ending")
-        self.assertIn("first-level review", held["nextStep"])
+        self.assertNotIn("first-level review", held["nextStep"])
+        self.assertIn("preview allowed by the current mode", held["nextStep"])
         report = pipeline.gate("chromatic_build_report", self.root, built(self.root))
         self.assertEqual(report["code"], "PLAYTEST_FIRST")
         self.assertNotIn("first-level review", report["nextStep"])
@@ -158,6 +159,9 @@ class Gate(PlaytestCase):
         )  # an unbound check other than F1 waits for no one
         self.play(FakeEngine(emulator_replay=[replayed("failed", status="diverged"), finished("failed")]))
         self.assertIn("T1, F1 failed on this ROM.", self.gate()["error"])
+        advice = pipeline.check_summary(self.root, full=True)["nextStep"]
+        self.assertIn("chromatic_playtest {}", advice)
+        self.assertNotIn("replayChecks", advice)
         self.play(FakeEngine(emulator_replay=[replayed(coverage="retained-frames"), finished()]))
         self.assertIsNone(self.gate())  # sampled counts, as the build report takes it
         (self.root / "build" / "game.gbc").write_bytes(ROM + b"rebuilt")
@@ -214,7 +218,7 @@ class AfterBuild(PlaytestCase):
             (nothing_bound["staleResults"], nothing_bound["notRun"], nothing_bound["unbound"]), ([], [], ["T1", "T2"])
         )
         self.assertIn("recording:{}", nothing_bound["nextStep"])
-        self.assertIn("in place of playing the route again by hand", nothing_bound["nextStep"])
+        self.assertTrue(nothing_bound["finishUnbound"])
         self.recording()
         self.bind("T1")
         mixed = self.after()
@@ -228,11 +232,22 @@ class AfterBuild(PlaytestCase):
         self.play(FakeEngine(emulator_replay=[replayed(), replayed()]), only=["T1"])
         self.assertEqual(self.after()["notRun"], ["T2"])
         self.play(FakeEngine(emulator_replay=[replayed(), replayed()]))
-        self.assertIsNone(self.after())  # a rebuild to the same bytes leaves every result
+        self.assertTrue(self.after()["finishUnbound"])  # only the unbound finish remains
         (self.root / "build" / "game.gbc").write_bytes(ROM + b"rebuilt")
         left = self.after(sha=finish_run.current_rom(self.root)[1])
         self.assertEqual((left["staleResults"], left["notRun"]), (["T1", "T2"], []))
         self.assertIn("chromatic_playtest {}", left["nextStep"])
+
+    def test_same_rom_still_reports_failures_errors_and_changed_bindings(self):
+        self.recording()
+        self.bind("T1")
+        self.bind("T2")
+        self.play(FakeEngine(emulator_replay=[replayed("failed"), replayed("needs-review")]))
+        self.assertEqual(self.after()["failed"], ["T1"])
+        self.assertEqual(self.after()["error"], ["T2"])
+        self.plan("T2 | changed | not run")
+        self.assertEqual(self.after()["stale"], ["T2"])
+        self.assertNotIn("error", self.after())
 
     def test_only_a_build_that_made_the_games_rom_says_so(self):
         self.recording()
@@ -265,6 +280,12 @@ class Tools(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self)
         self.game, self.root = make_library_game(self.home, "Lantern", chat="c1")
+        registry = hermes_host.registry()
+        data = registry.load()
+        data["games"][self.game].update(
+            mode="guided", initialPlan=True, stages={"guided": True, "approved": list(plan_stages.GUIDED)}
+        )
+        registry.save(data)
         self.sha = finish_run.current_rom(self.root)[1]
         self.plan("| T1 | the lamp lights | not run |\n")
         write_recording(self.root / "artifacts" / "playtests" / "t1")
@@ -297,6 +318,27 @@ class Tools(unittest.TestCase):
 
     def presented(self):
         return (hermes_host.registry().get(self.game) or {}).get("presented")
+
+    def test_native_chat_can_present_a_fresh_rom_with_an_old_plan(self):
+        registry = hermes_host.registry()
+        data = registry.load()
+        entry = data["games"][self.game]
+        entry.pop("stages")
+        entry.update(mode="build_it", initialPlan=False)
+        registry.save(data)
+        self.assertTrue(self.present()["ok"])
+        (self.root / "build/game.gbc").write_bytes(b"changed")
+        self.assertEqual(self.present()["code"], "BUILD_FIRST")
+
+    def test_last_minute_edit_invalidates_both_presentation_and_report(self):
+        self.passed()
+        self.plan("| T1 | the lamp lights | passed |\n")
+        self.assertTrue(self.present()["ok"])
+        self.plan("| T1 | a different lamp | passed |\n")
+        for response in (self.present(), self.report()):
+            self.assertEqual(response["code"], "PLAYTEST_FIRST", response)
+            self.assertIn("T1", response["error"])
+        self.assertIn("T1", self.present(unfinished=UNFINISHED)["unfinished"]["notVerified"][0])
 
     def test_present_waits_for_the_checks_unless_the_user_asked_for_it_unfinished(self):
         held = self.present()
@@ -358,6 +400,16 @@ class Tools(unittest.TestCase):
         self.assertTrue(taken["ok"], taken)
         self.assertNotIn("unfinished", taken["report"])
         self.assertNotIn("notVerified", taken["report"])
+
+    def test_unverified_progression_keeps_the_preview_label_even_after_automatic_checks_pass(self):
+        self.passed()
+        gap = "Final stage only tested in isolation"
+        shown = self.present(unfinished=gap)
+        self.assertEqual(self.presented()["unfinished"], {"request": gap, "notVerified": []})
+        self.assertTrue(shown["studio"]["preview"])
+        self.assertEqual(self.report(unfinished=gap)["report"]["unfinished"], gap)
+        self.assertNotIn("unfinished", self.present())
+        self.assertNotIn("unfinished", self.report()["report"])
 
     def test_a_library_game_with_no_rom_is_reported_only_as_unfinished(self):
         (self.root / "build" / "game.gbc").unlink()

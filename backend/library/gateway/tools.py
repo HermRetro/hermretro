@@ -8,9 +8,11 @@ from ... import runs
 from ... import player as player_server
 from ...hermes import host
 from ...hermes.declare import Tool
-from ...build import pipeline
+from ...build import modes, pipeline, plan_stages
 from .. import games as library
-from . import project_script
+from ..access import Access
+from ...system import engines
+from . import component_tools, project_script
 from ...game import freshness, game_card, layout, layout_check, licence, organization, play
 from ...game import direct_play
 from ...hermes.tool_args import tool_error, tool_project
@@ -33,7 +35,7 @@ PRESENT_TOOL = {
         "chromatic_rom_build and all bound checks and planned F1 passed on this build. Run "
         "chromatic_playtest after rebuilds with a test plan. On delivery submit chromatic_build_report "
         "once after presenting, or first for replay error evidence or a passing finishRun for unbound F1. "
-        "Reserve unfinished for first-level review or explicitly requested "
+        "Use unfinished for unverified requested progression or "
         "early previews. Never reload with drive_preview. Only if the player is missing for the user, open "
         "the returned studio.playerUrl with desktop_preview (action open) or share that URL when desktop "
         "tools are unavailable."
@@ -50,7 +52,7 @@ PRESENT_TOOL = {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": pipeline.MAX_OVERRIDE,
-                "description": "Only for the first-level review or a user request to see an early build. "
+                "description": "Only for an early playable preview. "
                 "Give the reason in a few words. The game is shown as it is (the last intact "
                 "playable copy when this build has none), marked unfinished for the user with what is not verified.",
             },
@@ -85,6 +87,15 @@ def present_game_handler(args: dict, **kwargs) -> str:
             return tool_error(why, "INVALID_ARGUMENTS")
         registry = host.registry()
         entry = registry.entry_for(root) or {}
+        profile = host.profile_identity()
+        mode = modes.recorded(entry, profile)
+        if not mode:
+            return tool_error(modes.INVALID, "INVALID_MODE")
+        stages = plan_stages.own(entry, profile)
+        if reason := plan_stages.refusal(stages, "chromatic_present_game"):
+            return tool_error(reason, "REVIEW_REQUIRED")
+        if plan_stages.open_stage(stages) and not unfinished:
+            return tool_error("Use unfinished for the first level review.", "REVIEW_REQUIRED")
         sources = freshness.source_digest(Path(root))  # one walk of the sources for the whole call
         direct = direct_play.playable(Path(root), entry.get("lastBuild"))
         fresh, stale, next_step = (
@@ -95,11 +106,23 @@ def present_game_handler(args: dict, **kwargs) -> str:
         # Asked for as it is, an intact copy of an earlier build is shown, marked as not the sources as they stand.
         if not fresh and not (unfinished and play.playable_intact(Path(root))):
             return tool_error(stale or "The playable copy is not this build.", "BUILD_FIRST", next_step)
-        held = pipeline.gate("chromatic_present_game", Path(root), entry.get("lastBuild"), sources=sources)
+        benchmark = runs.session_of([conversation_id, session_id]) is not None
+        held = pipeline.gate(
+            "chromatic_present_game", Path(root), entry.get("lastBuild"), sources=sources, benchmark=benchmark
+        )
+        # Older Build It games may still have a plan. Native chat has no plan tools.
+        if (
+            held
+            and held["code"] == "PLAYTEST_FIRST"
+            and not benchmark
+            and Access(engines.recorded(entry), mode=mode).native_chat
+        ):
+            held = None
         if held and not unfinished:
             return json.dumps(held)
         shown_unfinished = None
-        if unfinished and (held or not fresh):
+        # Freshness and automatic checks cannot establish every requested gameplay goal.
+        if unfinished:
             shown_unfinished = {
                 "request": unfinished,
                 "notVerified": held["reasons"] if held else [],
@@ -119,7 +142,6 @@ def present_game_handler(args: dict, **kwargs) -> str:
                 "call chromatic_present_game again. Never edit the id in game.json or anything in .hermretro/.",
             )
         card = game_card.status(Path(root), strict=True)
-        benchmark = runs.session_of([conversation_id, session_id]) is not None
         if benchmark and not card["complete"]:
             return json.dumps(
                 {
@@ -349,6 +371,7 @@ def game_info_handler(args: dict, **kwargs) -> str:
 
 
 TOOLS = (
+    *component_tools.TOOLS,
     Tool(project_script.SCHEMA, project_script.handle),
     Tool(PRESENT_TOOL, present_game_handler, step_words=("Handing you the game", "Handed you the game")),
     Tool(GAME_INFO_TOOL, game_info_handler, step_words=("Writing the game card", "Wrote the game card")),

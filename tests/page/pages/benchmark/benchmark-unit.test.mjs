@@ -76,9 +76,9 @@ await (async () => {
         asset_delete sprite_inspect sprite_edit sprite_preview sprite_contact_sheet palette_inspect
         palette_create palette_update palette_assign palette_paint graphics_analyze_scene graphics_preview_scene`,
       'Builds and playtests': `
-        present_game playtest build_report web_build web_preview web_preview_close rom_build rom_inspect
+        present_game playtest build_report web_build web_preview web_preview_close c_check rom_build rom_inspect
         toolchain_prepare toolchain_doctor emulator_run emulator_replay emulator_step emulator_observe
-        emulator_inspect emulator_audio emulator_status emulator_close emulator_review emulator_checkpoint
+        emulator_input_test emulator_inspect emulator_audio emulator_status emulator_close emulator_review emulator_checkpoint
         emulator_recording emulator_clip emulator_debug`,
       Other: 'studio_device_cli game_publish game_contribute device_capture device setup flash play'
     }
@@ -113,3 +113,41 @@ await (async () => {
     ])
   })
 })()
+
+const { trialGroups, trialColumn } = await import('#pages/benchmark/batches/trial-tables.js')
+const { modelRows } = await import('#pages/benchmark/batches/compare-view.js')
+
+test('engine trials pool only identical settings and keep ordinary batches separate', () => {
+  const run = { provider: 'a', model: 'b', condition: 'gbdk', state: 'failed' }
+  const batch = { trial: true, prompt: { text: 'A' }, effort: 'high', turns: 200, runs: [run] }
+  const batches = [batch, { ...batch, prompt: { name: 'Same words', text: 'A' } },
+    { ...batch, prompt: { text: 'B' } }, { ...batch, effort: 'low' }, { ...batch, turns: 201 },
+    { ...batch, runs: [{ ...run, provider: 'c' }, { ...run, model: 'd' }, { ...run, condition: 'hermretro_no_components' }] },
+    { ...batch, trial: false }]
+  const groups = trialGroups(batches)
+
+  assert.equal(groups.length, 6)
+  assert.equal(groups[0].columns.get('gbdk').length, 2)
+  assert.equal(groups[0].columns.get('hermretro_no_components').length, 1)
+  assert.equal(groups[0].columns.get('hermretro').length, 0)
+  assert.equal(modelRows(batches)[0].runs, 1)
+})
+
+test('trial medians include failures, keep zeros and expose missing evidence', () => {
+  const column = trialColumn([
+    { state: 'failed', result: { seconds: 0, metrics: { partial: true, first: { build: 0 } } } },
+    { state: 'finished', result: { seconds: 10, metrics: { first: { build: 6 } } } },
+    { state: 'incomplete', result: { seconds: 40 } },
+    { state: 'not_run' }, { state: 'waiting' }
+  ])
+
+  assert.equal(column.Attempted, '3')
+  assert.equal(column['Not started'], '2')
+  assert.equal(column.Failed, '1')
+  assert.equal(column.Incomplete, '1')
+  assert.equal(column['Total time'], '10 s')
+  assert.equal(column['First build'], '3 s (2/3)')
+  assert.equal(column['First playable'], '—')
+  assert.equal(column['Partial measurements'], '1')
+  assert.equal(column['No measurements'], '1')
+})

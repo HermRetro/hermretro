@@ -26,6 +26,8 @@ sys.path.append(str(Path(__file__).resolve().parents[3]))
 import local_hermes as hermes
 from backend.system import engines
 from backend.system import paths
+from bench import activity
+from bench.activity import Drops, duplicate_drops
 from bench import chat as bench_chat
 from bench import evidence as bench_evidence
 from bench import usage as bench_usage
@@ -64,10 +66,7 @@ def reads_source(arguments: dict) -> bool:
 
 
 NORMAL_ENDS = {"cli_close", "agent_close"}
-DUPLICATE_DROP = "Removed duplicate tool call"
 SESSION_LINE = re.compile(r"^session_id: (\S+)\s*$", re.MULTILINE)
-# How Hermes's logs start each line (hermes_logging.py: logging's `asctime`, local time).
-LOG_TIME = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+ ", re.MULTILINE)
 # Set, `hermes chat` talks to the gateway it names instead of this machine's (Hermes's hermes_cli/gateway_client.py).
 REMOTE_GATEWAY = "HERMES_TUI_GATEWAY_URL"
 
@@ -310,6 +309,7 @@ def prompt_session(db: sqlite3.Connection, prompt: str, since: float, until: flo
 @dataclass
 class Report:
     session: str
+    metrics: dict | None = None
     wall: float = 0.0
     running: bool = False
     cost: float = 0.0
@@ -363,6 +363,7 @@ def report(
     exit_code: int | None = None,
     logged: list[bench_usage.ApiCall] | None = None,
     trial: bench_evidence.Trial | None = None,
+    durations=None,
 ) -> Report:
     found = Report(session=session)
     if db.execute("SELECT 1 FROM sessions WHERE id = ?", (session,)).fetchone() is None:
@@ -390,13 +391,16 @@ def report(
     )
     found.cost += found.subagent_cost
     sessions = (*own, *theirs)
+    collisions = list(bench_evidence.legacy_collisions(db, sessions))
+    tracker = activity.Tracker(collisions)
     if trial:
-        trial.check_legacy_ids(db, sessions)
+        trial.check_legacy_ids(collisions)
     # Stored messages, not the session's counts: those count only what is still active after a compaction.
     for slot, origin, tool_calls in unique(
         db, sessions, "assistant", "slot, origin, tool_calls", "tool_calls IS NOT NULL"
     ):
         for call_id, tool, arguments in identified_calls(tool_calls):
+            tracker.request(slot, origin, call_id, tool, arguments)
             if trial and tool == "chromatic_emulator_recording":
                 trial.request(origin, call_id, slot, arguments)
             source = reads_source(arguments)
@@ -404,11 +408,12 @@ def report(
             found.source_commands += tool == "terminal" and source
             found.source_reads += tool in SOURCE_READERS and source
             found.restores += tool == "chromatic_emulator_checkpoint" and arguments.get("action") == "restore"
-    for slot, origin, tool, content, call_id in unique(
-        db, sessions, "tool", "slot, origin, tool_name, content, tool_call_id"
+    for slot, origin, tool, content, call_id, at in unique(
+        db, sessions, "tool", "slot, origin, tool_name, content, tool_call_id, first_at"
     ):
         found.tool_calls += 1
         result = tool_result(content)
+        tracker.result(slot, origin, call_id, tool, content, at)
         code = error_code(tool, result)
         if code:
             found.errors[code] += 1
@@ -446,6 +451,7 @@ def report(
     if trial:
         found.kind = trial.kind
         found.repair = trial.summary(found.builds, found.last_build == "ok" and exit_code == 0)
+    found.metrics = tracker.summary(started, durations)
     found.compactions = len(unique(db, sessions, "user", "id", "_compressed_summary = 1"))
     found.ended = ending(db, own[-1], row["end_reason"], found.running, exited_cleanly=exit_code == 0)
     main = db.execute(
@@ -482,29 +488,6 @@ def ending(
     if reason is None:
         return "no (still open)" if running else "no (chat exited, session left open)"
     return f"no ({reason}{'' if answered else ', no final answer'})"
-
-
-class Drops(NamedTuple):
-    """The identical tool calls Hermes dropped in each session, as far as the retained logs go back: ``since`` is the
-    time of their first line (None when they hold none, so none rotated out)."""
-
-    counts: Counter
-    since: float | None
-
-    def of(self, session: str, started: float) -> int | None:
-        return self.counts[session] if self.since is None or self.since <= started else None
-
-
-def duplicate_drops(logs: Path) -> Drops:
-    drops, firsts = Counter(), []
-    for log in sorted(logs.glob("errors.log*")):
-        text = log.read_text(encoding="utf-8", errors="replace")
-        if first := LOG_TIME.search(text):
-            firsts.append(time.mktime(time.strptime(first.group(1), "%Y-%m-%d %H:%M:%S")))
-        for line in text.splitlines():
-            if DUPLICATE_DROP in line and (match := re.search(r"\[([^\]\s]+)\]", line)):
-                drops[match.group(1)] += 1
-    return Drops(drops, min(firsts, default=None))
 
 
 def shown(value: int | None) -> str:
@@ -568,13 +551,15 @@ def table(reports: dict[str, Report]) -> str:
         lines.append("")
         lines.append(f"{name}: {found.session}")
         lines += [f"  {code} x{count}" for code, count in found.errors.most_common()] or ["  no tool errors"]
+        lines += activity.lines(found.metrics)
         lines += bench_usage.where_it_went(found.usage, found.unsplit)
     return "\n".join(lines)
 
 
 def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | None = None) -> dict[str, Report]:
     drops = duplicate_drops(profile_home / "logs")
-    logged = bench_usage.api_calls(profile_home / "logs")
+    durations = {}
+    logged = bench_usage.api_calls(profile_home / "logs", durations)
     with snapshot(profile_home / "state.db") as db:
         found = {session[:14]: Game(session) for session in ids} if ids else run_sessions(folder, db)
         return {
@@ -588,6 +573,7 @@ def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | Non
                 bench_evidence.Trial(folder.resolve() / "game")
                 if folder and name in ("repair-gbdk", "repair-gbstudio", "repair-hermretro")
                 else None,
+                durations,
             )
             if game.session
             else Report(session="none found", ended="no session")

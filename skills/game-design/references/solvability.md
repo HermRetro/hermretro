@@ -16,8 +16,7 @@ risky placements, especially overlaps and resets. Separate estimates from observ
   that jump clears both.
 - **Hazard lanes leave a way through.** Compare the safe window with the
   time needed to cross, collect an item or escape. Check risky overlaps on
-  the ROM. In GB Studio keep moving hazards at least two tiles from the exit
-  trigger so a scene switch cannot cut a hit short.
+  the ROM. Check that a transition cannot cut a hit short. Leave a safe approach to exit triggers.
 - **Jumps fit the player's jump.** In a platformer, check every gap, ledge
   and hazard the player must jump against the jump's height and length.
   Measure the actual arc in a build and

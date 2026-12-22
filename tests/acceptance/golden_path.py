@@ -3,9 +3,11 @@ from pathlib import Path
 
 from backend import game
 from backend.hermes import host
+from backend.system import paths
 from backend.history import snapshots
 from backend.game import layout_check
-from backend.build import plan_checks
+from backend.build import plan_checks, plan_stages
+from tests.acceptance.fixture import BrokerClient, structured
 from tests.acceptance.art import coin
 from tests.acceptance.audio import wav
 from tests.acceptance.studio import Stopped, step, studio_chat
@@ -60,13 +62,18 @@ def exercise_game(suite, studio, root):
     try:
         create(suite, studio, root)
         sprite = import_art(suite, studio, root)
-        song, chime = import_audio(suite, studio, root)
+        # The installed studio uses its own broker. Standalone acceptance sets the runtime to suite.state.
+        broker = paths.runtime_dir()
+        # The worker still supports audio fixtures and replay, outside the agent catalog.
+        with BrokerClient(broker) as client:
+            song, chime = import_audio(suite, client, root)
         author(suite, studio, root, sprite, song, chime)
         first = build(suite, studio, root)
         played = play(suite, studio, first)
         bind_plan(suite, studio, first, played)
-        finish = replay_on_rebuild(suite, studio, root, first, played)
-        check_audio(suite, studio)
+        with BrokerClient(broker) as client:
+            finish = replay_on_rebuild(suite, studio, client, root, first, played)
+            check_audio(suite, studio, client)
         present_unfinished(suite, studio, root, finish)
         replay_plan(suite, studio, root)
         present(suite, studio, root)
@@ -94,6 +101,15 @@ def create(check, studio, root):
             "select": True,
         },
     )
+    # Seed the approved Guided state before exercising plan binding and delivery.
+    registry = host.registry()
+    with registry.locked():
+        data = registry.load()
+        game_record = data["games"][game.game_id(root)]
+        game_record.update(
+            mode="guided", initialPlan=True, stages={"guided": True, "approved": list(plan_stages.GUIDED)}
+        )
+        registry.save(data)
     (root / plan_checks.PLAN_FILE).parent.mkdir(parents=True, exist_ok=True)
     (root / plan_checks.PLAN_FILE).write_text(PLAN)  # the agent's own file write, as game-planning has it
     entry = host.registry().get(game.game_id(root)) or {}
@@ -110,7 +126,7 @@ def create(check, studio, root):
     )
 
 
-@step("GP2", "Golden path, art: a drawn sprite imports with its palette slot")
+@step("GP2", "Golden path, art: a drawn sprite imports with its default palette slot")
 def import_art(check, studio, root):
     (root / "art").mkdir()
     (root / "art" / "door.png").write_bytes(encode_png(16, 16, coin))
@@ -120,7 +136,7 @@ def import_art(check, studio, root):
             "assetPath": "assets/sprites/door.png",
             "kind": "sprite",
             "sourcePath": "art/door.png",
-            "sprite": {"profile": "static", "paletteIndex": 2},
+            "sprite": {"profile": "static"},
         },
     )
     sidecar_path = root / "assets/sprites/door.png.gbsres"
@@ -133,7 +149,7 @@ def import_art(check, studio, root):
         for tile in frame.get("tiles", [])
     }
     check(
-        imported.get("paletteIndex") == 2 and imported.get("analysis", {}).get("status") == "valid" and slots == {2},
+        imported.get("analysis", {}).get("status") == "valid" and slots == {0},
         imported=imported.get("error") or imported.get("analysis"),
         slots=sorted(slots, key=str),
     )
@@ -144,12 +160,13 @@ def import_art(check, studio, root):
     "GP3",
     "Golden path, audio: a song composed from note lists and an imported sound effect, each with how to play it",
 )
-def import_audio(check, studio, root):
-    song = studio.engine("chromatic_music_compose", SONG)
+def import_audio(check, client, root):
+    song = worker(client, "music_compose", SONG)
     (root / "sounds").mkdir()
     (root / "sounds" / "chime.wav").write_bytes(wav(0.25))
-    chime = studio.engine(
-        "chromatic_asset_import",
+    chime = worker(
+        client,
+        "asset_import",
         {"assetPath": "assets/sounds/chime.wav", "kind": "sound", "sourcePath": "sounds/chime.wav"},
     )
     check(
@@ -165,12 +182,12 @@ def import_audio(check, studio, root):
 
 @step(
     "GP4",
-    "Golden path, scenes: a second scene, and each scene's edits applied from an operations file in the game, read "
+    "Golden path, scenes: a second scene, and each scene's edits applied as native operations, read "
     "back: the door actor wears the imported sprite and the goal scene's script plays the chime",
 )
 def author(check, studio, root, sprite, song, chime):
     """The start scene plays the song and has a door two tiles right of the player that leads to the goal scene,
-    which plays the chime: each scene's edits in an operations file in the game's scratch/ folder."""
+    which plays the chime: each scene's edits in one native batch."""
     settings = studio.engine("chromatic_project_inspect")["settings"]
     start, x, y = settings["startSceneId"], settings["startX"], settings["startY"]
     background = studio.engine("chromatic_project_inventory")["scenes"][0]["backgroundId"]
@@ -190,7 +207,7 @@ def author(check, studio, root, sprite, song, chime):
              "event": {"id": "golden-chime", **chime.get("playEvent", {})}},
         ],
     }  # fmt: skip
-    applied = {scene: apply(studio, root, scene, edits) for scene, edits in operations.items()}
+    applied = {scene: apply(studio, scene, edits) for scene, edits in operations.items()}
     created = (applied[start].get("operationResults") or [{}])[-1].get("resourceId")
     door = studio.engine("chromatic_actor_inspect", {"sceneId": start, "actorId": created}).get("actor") or {}
     script = studio.engine("chromatic_script_inspect", {"target": {"sceneId": goal.get("id")}}).get("events") or []
@@ -211,11 +228,13 @@ def author(check, studio, root, sprite, song, chime):
     )
 
 
-def apply(studio, root, scene, operations):
-    """``chromatic_scene_apply`` with its operations written to a file in the game's scratch/ folder first."""
-    (root / "scratch").mkdir(exist_ok=True)
-    (root / "scratch" / "ops.json").write_text(json.dumps({"operations": operations}))
-    return studio.engine("chromatic_scene_apply", {"sceneId": scene, "operationsPath": "scratch/ops.json"})
+def worker(client, tool, args):
+    owner = {"profile": host.profile_identity(), "conversation_id": CHAT["conversation_id"]}
+    return structured(client.call(owner, tool, args))
+
+
+def apply(studio, scene, operations):
+    return studio.engine("chromatic_scene_apply", {"sceneId": scene, "operations": operations})
 
 
 @step(
@@ -224,7 +243,7 @@ def apply(studio, root, scene, operations):
     "the build with its ROM's hash and the sources it was built from, and the build hook keeps its snapshot",
 )
 def build(check, studio, root):
-    built = studio.engine("chromatic_rom_build")
+    built = studio.engine("chromatic_rom_build", {"captureDebugArtifacts": True})
     rom = built.get("outputPath")
     library_id = game.game_id(root)
     entry = host.registry().get(library_id) or {}
@@ -247,31 +266,32 @@ def build(check, studio, root):
 
 @step(
     "GP6",
-    "Golden path, play: a recorded run from power-on walks the route given as one inputs list into the goal scene, "
-    "which the step's watch reports, and is stopped as passed",
+    "Golden path, play: a recorded run from power-on walks with exact held-button steps into the goal scene, "
+    "which source debugging confirms, and is stopped as passed",
 )
 def play(check, studio, rom):
-    """One recorded run from power-on, the route as one inputs list, stopped as passed once the goal scene shows:
+    """One recorded run from power-on, one held set per step, stopped as passed once the goal scene shows:
     the finish run of this ROM."""
     booted = studio.engine(
         "chromatic_emulator_run",
-        {"romPath": rom["path"], "restart": True, "initialFrames": BOOT_FRAMES, "recording": {}},
+        {"romPath": rom["path"], "restart": True, "initialFrames": BOOT_FRAMES, "recording": {}, "debugMode": "source"},
     )
-    stepped = studio.engine("chromatic_emulator_step", {"inputs": ROUTE, "watch": {"scene": True}})
+    steps = [studio.engine("chromatic_emulator_step", item) for item in ROUTE]
+    stepped = steps[-1]
     there = studio.engine("chromatic_emulator_debug", {"includeScene": True, "variableIds": []})
     stopped = studio.engine("chromatic_emulator_recording", {"action": "stop", "outcome": "passed"})
     recording = booted.get("recording") or {}
     check(
         booted.get("romSha256") == rom["sha256"]
-        and stepped.get("advancedFrames") == sum(item["frames"] for item in ROUTE)
+        and [item.get("advancedFrames") for item in steps] == [item["frames"] for item in ROUTE]
         and bool(recording.get("recordingPath") and recording.get("sessionId"))
         and (stepped.get("recordingSpan") or {}).get("sessionId") == recording["sessionId"]
         and scene_name(there) == "Goal"
-        and (stepped.get("events") or [{}])[-1].get("scene") == "Goal"
+        and all(len(step.get("samples", [])) == 4 and step.get("genuineEmulatorFrames") for step in steps)
         and stopped.get("status") == "stopped",
         frame=stepped.get("frame"),
         scene=scene_name(there),
-        events=stepped.get("events"),
+        samples=[len(step.get("samples", [])) for step in steps],
         player=(there.get("live") or {}).get("player"),
         stopped=stopped.get("error") or stopped.get("status"),
     )
@@ -309,17 +329,15 @@ def bind_plan(check, studio, rom, played):
     "Golden path, rebuild: after a fix that changes nothing on screen, the build names the checks whose results it "
     "left on the earlier ROM, and the recorded run replays onto the new ROM frame for frame and is recorded again there",
 )
-def replay_on_rebuild(check, studio, root, first, played):
+def replay_on_rebuild(check, studio, client, root, first, played):
     """A fix that changes nothing on screen (the door's name), a rebuild, and the recorded run replayed onto it:
     the replay is recorded as a run of its own, from power-on of the new ROM."""
     start = studio.engine("chromatic_project_inspect")["settings"]["startSceneId"]
-    renamed = apply(studio, root, start, [{"type": "trigger.update", "triggerId": DOOR, "name": "Goal Door"}])
+    renamed = apply(studio, start, [{"type": "trigger.update", "triggerId": DOOR, "name": "Goal Door"}])
     answer = studio.call("chromatic_rom_build")
     rebuilt = answer.get("structuredContent") or {}
     rom = {"path": rebuilt.get("outputPath"), "sha256": (rebuilt.get("rom") or {}).get("sha256")}
-    replayed = studio.engine(
-        "chromatic_emulator_replay", {"romPath": rom["path"], "recordingPath": played["recording"]}
-    )
+    replayed = worker(client, "emulator_replay", {"romPath": rom["path"], "recordingPath": played["recording"]})
     replay = replayed.get("replay") or {}
     check(
         not renamed.get("isError")
@@ -345,9 +363,9 @@ def replay_on_rebuild(check, studio, root, first, played):
     "Golden path, audio: at the end of the replayed run the sound hardware is on and playing the song, and the "
     "run is stopped as passed",
 )
-def check_audio(check, studio):
+def check_audio(check, studio, client):
     """The song the start scene began still plays where the run ends; then the replayed run is stopped as passed."""
-    audio = studio.engine("chromatic_emulator_audio")
+    audio = worker(client, "emulator_audio", {})
     stopped = studio.engine("chromatic_emulator_recording", {"action": "stop", "outcome": "passed"})
     active = [channel.get("channel") for channel in audio.get("channels") or [] if channel.get("active")]
     check(

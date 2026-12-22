@@ -264,7 +264,28 @@ await runScenarios([
         await settle()
         await typeInto(view.node.querySelector('textarea[aria-label="Message Hermes"]'), 'show me the game')
         await click('Send', view.node.querySelector('.cs-b-comp'))
+        const preview = presentation(frog, runtime, 99.5)
+        preview.payload.tool_id = 'early-preview'
+        preview.payload.result.studio.preview = true
+        preview.payload.args.unfinished = 'Try jumping'
+        scenario.games = answered({ games: [{ ...frog, preview: true, presentedAt: 99.5 }, comet], device: { hardwareEnabled: false, skipped: true } })
+        await act(async () => { emit(preview) })
+        await settle()
+        check('a live preview offers Play without taking the player', () => {
+          build.assertBusy(true)
+          build.assertClosed()
+          assert.ok(view.node.querySelector('.cs-b-pc-go'))
+        })
+        await build.play()
+        await settle()
+        build.assertPlaying(frog)
+        const frame = view.node.querySelector('.cs-ip iframe')
         await act(async () => { emit(shown) })
+        await settle()
+        check('a later presentation keeps the same playing frame', () => {
+          assert.ok(view.node.querySelector('.cs-ip iframe') === frame, 'preview iframe retained')
+        })
+        await build.closePlayer()
         check('Frog Post receives a presentation while its turn is busy', () => {
           build.assertSelected(frog.id, frog.title)
           build.assertBusy(true)

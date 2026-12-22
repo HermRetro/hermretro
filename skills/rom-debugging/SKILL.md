@@ -14,10 +14,12 @@ metadata:
 ## Build and choose the right evidence
 
 Build with `chromatic_rom_build {}`. Review warnings, fix the first error and rebuild.
-For missing tools see [setup](../setup/SKILL.md). Playtest successful builds.
+Missing tools? See [setup](../setup/SKILL.md).
 
-Start with `chromatic_emulator_run`. Batch inputs in `chromatic_emulator_step`.
-Use a route to sample key frames. Check waiting buttons before diagnosing controls.
+Restart the returned ROM with `chromatic_emulator_run`. Verify the opening. Batch `chromatic_emulator_step` inputs.
+Save route arrays in `scratch/run.json`. After rebuilding, restart and step with `{"routePath":"scratch/run.json"}`.
+Use `until` for timing changes, `expect` for checks, `routeSteps` for prefixes.
+Check held buttons, fades and dialogue waits before diagnosing controls.
 Use `includeImages:false` only for nonvisual checks. Inspect frames for visuals, failures and delivery.
 
 `chromatic_rom_build {"replayChecks":true}` replays bound checks and can end headless play.
@@ -35,9 +37,9 @@ See [direct play and diagnostics](references/play.md). Follow hermretro:game-del
 
 ## Finishable
 
-Prove completion only on request or for an open F1. On request add F1, creating a plan if needed.
-Agree on a traversal for endless games. Follow [finish proof](references/finish.md) for a continuous
-recorded run, binding and replay. Never claim a win from separate checks.
+Prove completion only on request or for an open F1. For a requested complete game or finish
+test, [record one run](references/finish.md) from the real opening through the ending on the
+final ROM. If unverified, mark the preview and report `unfinished`.
 
 ## In hermretro
 

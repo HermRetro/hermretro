@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SKILL = ROOT / "skills" / "game-development" / "references"
+FIXTURES = ROOT / "tests" / "engine" / "fixtures" / "authoring"
 CATALOG = ROOT / "engine" / "src" / "events" / "gb-studio-events.json"
 CALL_BINDING = re.compile(r"^\$(?:actor|variable)\[[^\]]+\]\$$")
 
@@ -17,7 +17,7 @@ def recipe_lists(*pages: str) -> list[list[dict]]:
     return [
         json.loads(recipe)
         for page in pages
-        for recipe in re.findall(r"```json\n(.*?)```", (SKILL / page).read_text(), re.S)
+        for recipe in re.findall(r"```json\n(.*?)```", (FIXTURES / page).read_text(), re.S)
     ]
 
 
@@ -121,13 +121,13 @@ class CookbookTests(unittest.TestCase):
                 self.check_event(event, f"recipe {number}[{index}]")
 
     def test_a_sound_sequence_waits_before_the_next_sound(self):
-        text = (SKILL / "event-cookbook.md").read_text()
+        text = (FIXTURES / "event-cookbook.md").read_text()
         section = text.split("## Sound effects", 1)[1].split("\n## ", 1)[0]
         sounds = json.loads(re.search(r"```json\n(.*?)```", section, re.S).group(1))
         self.assertTrue(all(sound["args"]["wait"] for sound in sounds[:-1]))
 
     def test_lives_are_set_before_play_not_in_the_hazards_scene(self):
-        text = (SKILL / "event-cookbook.md").read_text()
+        text = (FIXTURES / "event-cookbook.md").read_text()
         menu = text.split("## Menu that stores a choice", 1)[1].split("\n## ", 1)[0]
         start = json.loads(re.search(r"```json\n(.*?)```", menu, re.S).group(1))[1]["children"]["true0"]
         self.assertIn(
@@ -154,15 +154,8 @@ class CookbookTests(unittest.TestCase):
         self.assertGreaterEqual(len(drawing), 4)
 
     def test_the_pages_name_only_real_events(self):
-        for page in (
-            "event-cookbook.md",
-            "gb-studio-behaviours.md",
-            "project-authoring.md",
-            "platformer.md",
-            "top-down.md",
-            "shoot-em-up.md",
-            "shooting.md",
-        ):
-            for command in set(re.findall(r"\bEVENT_[A-Z0-9_]*[A-Z0-9]", (SKILL / page).read_text())):
+        references = ROOT / "skills" / "game-development" / "references"
+        for page in [*FIXTURES.glob("*.md"), *references.rglob("*.md")]:
+            for command in set(re.findall(r"\bEVENT_[A-Z0-9_]*[A-Z0-9]", page.read_text())):
                 with self.subTest(page=page, command=command):
                     self.assertIn(command, self.events)

@@ -53,9 +53,14 @@ def build(action, **params):
 
 
 class Discovery(unittest.TestCase):
+    @staticmethod
+    def request(session, payload, **context):
+        from hermes_cli.middleware import apply_llm_request_middleware
+
+        return apply_llm_request_middleware(payload, session_id=session, **context).payload
+
     def catalog(self):
         import hermes_yaml
-        from hermes_cli.middleware import apply_llm_request_middleware
         from tools.schemas import get_tool_definitions
 
         expected = set(hermes_yaml.safe_load((ROOT / "plugin.yaml").read_text())["provides_tools"])
@@ -66,18 +71,38 @@ class Discovery(unittest.TestCase):
         visible = set()
         for session, guide in (
             (CHAT, "game-development"),
+            ("direct", "game-development"),
             ("gbdk", "from-scratch"),
+            ("guided-gbdk", "from-scratch"),
             ("hermretro", "c-game-development"),
+            ("guided-hermretro", "c-game-development"),
         ):
-            payload = apply_llm_request_middleware({"tools": raw}, session_id=session).payload
+            payload = self.request(session, {"tools": raw})
             offered = {tool["function"]["name"] for tool in payload["tools"]}
-            self.assertEqual("chromatic_graphics_to_c" in offered, session != CHAT)
-            self.assertEqual("chromatic_scene_create" in offered, session == CHAT)
+            guided = session == CHAT or session.startswith("guided-")
+            self.assertEqual(REVIEW in offered, guided)
+            planning = bridge(
+                "skill_view", {"name": "hermretro:game-planning", "file_path": "references/review.md"}, session
+            )
+            self.assertEqual("error" not in planning, guided, (session, planning.get("error")))
+            self.assertEqual("chromatic_graphics_to_c" in offered, guide != "game-development")
+            held = session == CHAT and build("plan", stored=CHAT)["plan"]["shown"] == "brief"
+            self.assertEqual("chromatic_scene_create" in offered, guide == "game-development" and not held)
+            self.assertEqual("chromatic_component_add" in offered, guide == "c-game-development")
             self.assertNotIn("chromatic_project_discover", offered)
+            if guide == "game-development" and not held:
+                self.assertNotIn("chromatic_emulator_replay", offered)
+                self.assertEqual("chromatic_playtest" in offered, guided)
+                step = "chromatic_emulator_step"
+                live = next(t["function"] for t in payload["tools"] if t["function"]["name"] == step)
+                deferred = self.lookup("tool_describe", {"names": [step]}, session)["tools"][step]
+                self.assertEqual(live["parameters"], deferred["parameters"])
+                self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
+                self.assertNotIn("route", live["parameters"]["properties"])
             for name in sorted(offered - visible):
                 self.exact(name, session)
             visible.update(offered)
-            for name in ("chromatic_graphics_to_c", "chromatic_scene_create"):
+            for name in (REVIEW, "chromatic_graphics_to_c", "chromatic_scene_create", "chromatic_component_save"):
                 self.assertEqual(
                     name in self.lookup("tool_search", {"queries": [name]}, session)["tools"], name in offered
                 )
@@ -85,8 +110,13 @@ class Discovery(unittest.TestCase):
                     name in self.lookup("tool_describe", {"names": [name]}, session)["tools"], name in offered
                 )
             self.check_guides(session, guide)
-        self.assertEqual(visible, expected - {"chromatic_project_discover"})
-        print(f"ok: searched and described {len(visible)} visible studio tools across three engines", flush=True)
+        self.assertEqual(
+            visible, expected - {"chromatic_project_discover", "chromatic_event_describe", "chromatic_music_compose"}
+        )
+        print(
+            f"ok: searched and described {len(visible)} visible studio tools across all six mode and engine pairs",
+            flush=True,
+        )
 
     def check_guides(self, session, guide):
         for name in ("game-development", "from-scratch", "c-game-development"):
@@ -139,8 +169,7 @@ class Discovery(unittest.TestCase):
             if restricted:
                 self.assertIn("not available in this session", answer["error"], answer)
             else:
-                # A real plugin response proves dispatch, with no Guided session to mutate.
-                self.assertEqual(answer.get("code"), "NO_PLAN", answer)
+                self.assertIn("unavailable for the selected engine", answer["error"], answer)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             list(pool.map(lookup, [True, False]))
@@ -191,7 +220,8 @@ class Discovery(unittest.TestCase):
             for engine in ("gbdk", "hermretro", "gbstudio"):
                 (private / "dev.json").write_text(json.dumps({"engine": engine, "flags": []}))
                 if engine != "gbstudio":
-                    self.assertTrue(build("start", stored=engine, plan=False)["ok"])
+                    self.assertTrue(build("start", stored=f"guided-{engine}", plan=True)["ok"])
+                self.assertTrue(build("start", stored="direct" if engine == "gbstudio" else engine, plan=False)["ok"])
             self.catalog()
             self.concurrent()
             self.reload()
@@ -211,6 +241,19 @@ class Discovery(unittest.TestCase):
         self.assertEqual(plan["review"], 1, plan)
         self.assertEqual(plan["approved"], [], plan)
         self.assertEqual(plan["cards"]["brief"]["title"], BRIEF["title"])
+        if phase == "resume":
+            self.delivery_budget(plan["review"])
+
+    def delivery_budget(self, review):
+        def prompt(session, count):
+            result = self.request(session, {"system": "studio"}, turn_id="delivery", api_call_count=count)
+            return result["system"]
+
+        self.assertEqual(prompt(CHAT, 270), "studio")
+        self.assertTrue(build("approve", stored=CHAT, stage="brief", review=review, rest=True)["ok"])
+        self.assertIn("chromatic_playtest", prompt(CHAT, 225))
+        self.assertIn("final ROM", prompt(CHAT, 270))
+        self.assertEqual(prompt("direct", 270), "studio")
 
 
 def main():
@@ -222,7 +265,7 @@ def main():
         home = Path(tmp).resolve() / ".hermes/profiles/hermretro"
         (home / "plugins").mkdir(parents=True)
         (home / "plugins/hermretro").symlink_to(ROOT, target_is_directory=True)
-        (home / "config.yaml").write_text("plugins:\n  enabled: [hermretro]\n")
+        (home / "config.yaml").write_text("plugins:\n  enabled: [hermretro]\nagent:\n  max_turns: 300\n")
         for phase in ("fresh", "resume"):
             print(f"Checking {phase} Studio discovery", flush=True)
             env = dict(

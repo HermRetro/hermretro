@@ -1,13 +1,12 @@
 # Which cartridge the player uses
 
-C games always play `build/game.gbc`. Installed games also play a cartridge directly.
+Installed games play a cartridge directly.
 For authored GB Studio games check the build's `player` when present. If automatic preparation
 is off and the player needs an export, use `chromatic_web_preview`. Report `player.ready:false`
 and its cause. Never claim a player holds a new build before it does.
 
-Use the current native build for `finishRun`, replay bindings and report evidence. Compare the web and
-native cartridge hashes. When batteryless saves or a different web build makes the hashes differ, check
-both versions. The web-only recording cannot satisfy the native report.
+Compare the web and native cartridge hashes. If batteryless saves or a different web build
+make the hashes differ, check both versions. A web recording verifies only the web version.
 
 - Playtest the ROM the user will play when you test right before presenting, and pass its path to
   `chromatic_emulator_run`. Which file that is:

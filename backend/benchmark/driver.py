@@ -19,10 +19,11 @@ import time
 import uuid
 from collections.abc import Callable
 from .. import build, game, library
-from ..hermes.workflow import KIND_RULES, ON_ITS_OWN
+from ..hermes.workflow import rules, ON_ITS_OWN
 from ..system import paths
 from ..runs import batches, kinds, store
 from ..runs import StoreError
+from . import metrics
 
 POLL_SECONDS = 2.0
 # A gateway that stops answering is asked again this many times (two seconds apart) before the run is given up.
@@ -38,12 +39,12 @@ MAX_TURNS = 2000
 logger = logging.getLogger(__name__)
 
 
-def kind_context(kind: str) -> str:
-    return f"Create its project with {library.bindings.NEW_PROJECT[kind]}. {KIND_RULES[kind]}"
+def kind_context(kind: str, components=True) -> str:
+    return f"Create its project with {library.bindings.NEW_PROJECT[kind]}. {rules(kind, components)}"
 
 
-def sent(batch: dict) -> str:
-    return batch["prompt"]["text"].rstrip() + "\n\n" + ON_ITS_OWN + " " + kind_context(kinds.made_in(batch))
+def sent(batch: dict, folder=None) -> str:
+    return batch["prompt"]["text"].rstrip() + "\n\n" + ON_ITS_OWN + " " + kind_context(*kinds.workflow(batch, folder))
 
 
 class GatewayError(Exception):
@@ -71,7 +72,17 @@ def find_request(request: str) -> dict | None:
 
 
 def start(
-    request: str, prompt: dict, models: list[dict], effort: str, turns: int, kind: str, gateway, announce, asked_of=None
+    request: str,
+    prompt: dict,
+    models: list[dict],
+    effort: str,
+    turns: int,
+    kind: str,
+    gateway,
+    announce,
+    asked_of=None,
+    *,
+    trial=False,
 ) -> dict:
     """The batch is driven in a copy of the caller's context, where Hermes keeps the profile. ``asked_of``: the store
     id the caller read; under the run lock a store reset since is refused (``STORE_CHANGED``)."""
@@ -90,7 +101,7 @@ def start(
             return again
         if not recover_locked(gateway):  # an earlier batch's turn is not confirmed ended
             raise StoreError("BATCH_RUNNING", "A benchmark batch is already running.")
-        batch = batches.create(request, prompt, models, effort, turns, kind)
+        batch = batches.create(request, prompt, models, effort, turns, kind, trial=trial)
         batches.set_active(batch["id"])
         context = contextvars.copy_context()
         thread = threading.Thread(
@@ -147,11 +158,12 @@ def _one_run(batch: dict, run: dict, gateway, announce, pause) -> str:
         "session": None,
         # The prompt's name at Hermes, on record before it is sent: asked again under it, Hermes answers the
         # admission it already made.
+        **({"condition": run["condition"], "engine": run["engine"]} if batch.get("trial") else {}),
         "submission": uuid.uuid4().hex,
         "admission": None,
         "started": started,
     }
-    text = sent(batch)
+    text = sent(batch, folder)
     batches.write_prompt(batch_id, folder, text)
     batches.write_run(batch_id, folder, batches.RUN, record)
     _set_run(batch_id, place, "running")
@@ -283,6 +295,14 @@ def result_of(
     told = result or {}
     ended = time.time() if ended is None else ended
     tools, mistakes = batches.tool_counts(batch_id, folder)
+    batch = batches.record(batch_id)
+    summary = {}
+    if batch.get("trial"):
+        events, partial = batches.event_log(batch_id, folder)
+        measured = metrics.summarize(events, started, partial=partial)
+        if measured:
+            measured.pop("response_tokens")
+            summary["metrics"] = measured
     root = batches.game_path(batch_id, folder)
     project = _project(batch_id, folder)
     rom = root / game.project.canonical_rom(root) if project is not None else None
@@ -306,7 +326,8 @@ def result_of(
         },
         "calls": _number(told.get("api_calls")),
         "cost": {"usd": _number(told.get("estimated_cost_usd")), "status": told.get("cost_status")},
-        "kind": kinds.made_in(batches.record(batch_id)) if project is not None else None,
+        **summary,
+        "kind": kinds.made_in(batch, folder) if project is not None else None,
         "tools": tools,
         "tool_errors": mistakes,
         "game": {
@@ -347,12 +368,7 @@ def _complete(batch_id: str, folder: str) -> bool:
     except Exception:  # a game that cannot be read is not shown to be complete
         logger.debug("hermretro: a benchmark run's game was not judged", exc_info=True)
         return False
-    checks = where["checks"]
-    if not where["ready"] or not checks:
-        return False
-    # Delivery allows unbound checks. Benchmarks need evidence for every open check.
-    gaps = set(checks["unbound"] + checks["stale"]) - set(checks["verified"])
-    return not gaps and bool(checks["passed"] or checks["sampled"] or checks["verified"])
+    return build.pipeline.benchmark_ready(where)
 
 
 def _finish(batch_id: str, run: dict, started: float, state: str, receipt, announce, error=None) -> str:
@@ -446,6 +462,8 @@ def recover_locked(gateway, pause=time.sleep) -> bool:
     try:
         body = batches.read(batch_id)
     except StoreError:
+        if active and active.get("sessions"):
+            return False
         batches.clear_active()
         return True
     if body["state"] != "running":
@@ -465,7 +483,7 @@ def recover_locked(gateway, pause=time.sleep) -> bool:
             if session and not admission and record.get("submission"):
                 # The driver went between making the session and hearing of the prompt: Hermes is asked whether
                 # it holds it, and nothing is submitted.
-                admission = _reconcile(gateway, record, sent(body), pause, lambda: False, patient=False)
+                admission = _reconcile(gateway, record, sent(body, folder), pause, lambda: False, patient=False)
                 if admission:
                     batches.write_run(batch_id, folder, batches.RUN, {**record, "admission": admission})
                 else:  # looked for, not proven gone: its chat stays under this run's rules

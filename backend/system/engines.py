@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import modretro
+
 MODRETRO = "gbstudio"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
@@ -15,6 +17,8 @@ def snapshot(engine: str) -> dict:
 
 def recorded(record: dict) -> str | None:
     """Legacy records have only a kind. A legacy C project never opts in to the library."""
+    if "mode" in record and "engine" not in record:
+        return None
     kind = record.get("kind", "gbstudio")
     engine = record.get("engine", kind)
     if isinstance(engine, str) and engine in FORMATS and FORMATS[engine] == kind:
@@ -126,24 +130,67 @@ STUDIO = frozenset(
         "world_dependencies",
     ]
 )
-C_TOOLS = frozenset({"graphics_to_c"})
-TOOLS = {MODRETRO: COMMON | STUDIO, HERMRETRO: COMMON | C_TOOLS, SCRATCH: COMMON | C_TOOLS}
+C_TOOLS = frozenset({"graphics_to_c", "c_check", "emulator_input_test"})
+COMPONENTS = frozenset(
+    [
+        "component_search",
+        "component_inspect",
+        "component_add",
+        "component_list",
+        "component_validate",
+        "component_remove",
+        "component_save",
+    ]
+)
+TOOLS = {
+    MODRETRO: (COMMON | STUDIO) - modretro.EXTENSIONS,
+    HERMRETRO: COMMON | C_TOOLS | COMPONENTS,
+    SCRATCH: COMMON | C_TOOLS,
+}
 UNBOUND = frozenset({"session_status", "toolchain_prepare", "toolchain_doctor", "studio_device_cli"})
 REFUSAL = "This operation is unavailable for the selected engine. Use this game's tools and project only."
+
+
+def _variable_wait(condition) -> bool:
+    return (
+        isinstance(condition, dict)
+        and "variable" in condition
+        and not condition.keys() & {"scene", "player", "dialogue"}
+    )
 
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     if tool not in TOOLS.get(engine, UNBOUND):
         return False
+    if engine == MODRETRO:
+        return modretro.accepts(tool, args)
     if tool == "project_create":
-        return (args.get("template") == "c") == (engine != MODRETRO)
+        return args.get("template") == "c"
     if tool == "rom_build" and "sourcePath" in args:
         return False
-    # Shared playtests and replays already diagnose unsupported C assertions and never read a scene.
-    if engine != MODRETRO and tool == "emulator_step":
-        return not ({"until", "watch", "debug"} & args.keys()) and all(
-            not ({"until", "expect"} & step.keys()) for step in args.get("route", []) if isinstance(step, dict)
-        )
+    if tool == "emulator_run":
+        return "testStart" not in args
+    if tool in ("emulator_replay", "playtest"):
+        groups = [args, *args.get("bindings", [])]
+        return all(isinstance(group, dict) and "scene" not in group.get("expect", {}) for group in groups)
+    if tool == "emulator_step":
+        debug, watch = args.get("debug", {}), args.get("watch", {})
+        if (
+            not isinstance(debug, dict)
+            or not isinstance(watch, dict)
+            or (debug.keys() | watch.keys()) - {"variableNames"}
+        ):
+            return False
+        for step in args.get("route", []):
+            if (
+                not isinstance(step, dict)
+                or not isinstance(step.get("expect", {}), dict)
+                or "scene" in step.get("expect", {})
+            ):
+                return False
+            if "until" in step and not _variable_wait(step["until"]):
+                return False
+        return all(_variable_wait(item) for item in args.get("until", []))
     return True
 
 
@@ -160,17 +207,6 @@ SHARED_SKILLS = frozenset(
     }
 )
 GUIDES = {MODRETRO: "game-development", HERMRETRO: "c-game-development", SCRATCH: "from-scratch"}
-# These references describe editor-only operations within otherwise shared topics.
-STUDIO_REFERENCES = frozenset(
-    {
-        ("pixel-art", "native-pixel-tools.md"),
-        ("pixel-art", "authoring-and-interchange.md"),
-        ("rom-debugging", "emulation-and-regression.md"),
-        ("rom-debugging", "player.md"),
-        ("pixel-art", "hardware-and-imports.md"),
-        ("rom-debugging", "stepped-playtesting.md"),
-    }
-)
 HOST_TOOLS = frozenset(
     {
         "skill_view",

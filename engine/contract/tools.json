@@ -703,7 +703,7 @@
     {
       "name": "settings_update",
       "title": "Update game settings",
-      "description": "Change project, player start, palette or compiler settings. Includes color, cartridge, music, start position, direction, move speed and sprite. Guard with the project expectedRevision.",
+      "description": "Change permanent project settings. Use emulator_run testStart for a temporary player start. Includes color, cartridge, music, start position, direction, move speed and sprite. Guard with the project expectedRevision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1433,6 +1433,38 @@
       }
     },
     {
+      "name": "c_check",
+      "title": "Check C sources",
+      "description": "Check the selected C game without replacing the ROM. Omit files to link and measure each ROM bank in bytes (negative remaining means overflow). Pass files to compile only, even before main exists.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "files": {
+            "description": "Exact src/ paths, e.g. ['src/player.c'].",
+            "minItems": 1,
+            "maxItems": 64,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
       "name": "rom_build",
       "title": "Build an actual Game Boy ROM",
       "description": "Compile a GB Studio or GBDK project into a ROM. For a selected project including gbdk.json omit sourcePath. Use sourcePath only for a single C file. GBDK builds all .c and .s under src/ with assets/ includes and writes symbols beside the ROM. Bank, RAM or stack overlap fails without replacing outputs. Check diagnostics and warnings. GB Studio builds capture source debug artifacts. Pass outputPath to rom_inspect or emulator_run.",
@@ -1623,14 +1655,85 @@
         "type": "object",
         "properties": {
           "romPath": {
+            "description": "Use the exact cartridge path returned by rom_build or rom_inspect.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 4096,
-            "description": "Use the exact cartridge path returned by rom_build or rom_inspect."
+            "maxLength": 4096
+          },
+          "testStart": {
+            "description": "Instead of romPath, build and boot a temporary scene at tile x,y. No recording or source debug. Leaves the real start and release ROM intact.",
+            "type": "object",
+            "properties": {
+              "sceneId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            },
+            "required": [
+              "sceneId",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
           },
           "cgb": {
             "description": "On a fresh boot, omit to follow the cartridge default; false forces monochrome DMG, true requests color hardware.",
             "type": "boolean"
+          },
+          "tryInput": {
+            "description": "C only. Test a button against neutral on a booted copy. Fixed WRAM global, e.g. x:i16. Default hold 2, within 30.",
+            "type": "object",
+            "properties": {
+              "button": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b",
+                  "up",
+                  "down",
+                  "left",
+                  "right",
+                  "start",
+                  "select"
+                ]
+              },
+              "variable": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "hold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "within": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60
+              },
+              "expected": {
+                "type": "integer",
+                "minimum": -32768,
+                "maximum": 65535
+              }
+            },
+            "required": [
+              "button",
+              "variable"
+            ],
+            "additionalProperties": false
           },
           "initialFrames": {
             "description": "Frames to advance on a fresh boot only; defaults to 120. Reusing a running ROM does not advance it.",
@@ -1699,9 +1802,6 @@
             ]
           }
         },
-        "required": [
-          "romPath"
-        ],
         "additionalProperties": false
       },
       "annotations": {
@@ -1812,12 +1912,41 @@
             "type": "object",
             "properties": {
               "frames": {
-                "description": "match (default): a frame that differs from the recording fails; ignore: only the scene and variables decide (replay with onDivergence:'continue').",
+                "description": "match (default): a frame that differs from the recording fails; ignore: only state and audio decide (replay with onDivergence:'continue').",
                 "type": "string",
                 "enum": [
                   "match",
                   "ignore"
                 ]
+              },
+              "audio": {
+                "description": "Require changing mixed PCM in minFrames (default 1) of the last frames, optionally while channel is active. Does not judge quality.",
+                "type": "object",
+                "properties": {
+                  "frames": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
+                  },
+                  "minFrames": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "pulse1",
+                      "pulse2",
+                      "wave",
+                      "noise"
+                    ]
+                  }
+                },
+                "required": [
+                  "frames"
+                ],
+                "additionalProperties": false
               },
               "scene": {
                 "description": "The scene's name or symbol where the replay ends, read in source debug mode.",
@@ -1928,46 +2057,56 @@
           },
           "inputs": {
             "description": "Ordered sequence instead of top-level buttons and frames. Use a neutral input between presses.",
-            "maxItems": 64,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "buttons": {
-                  "maxItems": 8,
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "a",
-                      "b",
-                      "up",
-                      "down",
-                      "left",
-                      "right",
-                      "start",
-                      "select"
-                    ]
+            "anyOf": [
+              {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "buttons": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "a",
+                          "b",
+                          "up",
+                          "down",
+                          "left",
+                          "right",
+                          "start",
+                          "select"
+                        ]
+                      },
+                      "description": "The complete set of held buttons for this input; [] is neutral."
+                    },
+                    "frames": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3600,
+                      "description": "Native frames to hold this set, at least 1."
+                    },
+                    "sample": {
+                      "description": "Also sample this input's last frame; the last input is always sampled.",
+                      "type": "boolean"
+                    }
                   },
-                  "description": "The complete set of held buttons for this input; [] is neutral."
-                },
-                "frames": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 3600,
-                  "description": "Native frames to hold this set, at least 1."
-                },
-                "sample": {
-                  "description": "Also sample this input's last frame; the last input is always sampled.",
-                  "type": "boolean"
+                  "required": [
+                    "buttons",
+                    "frames"
+                  ],
+                  "additionalProperties": false
                 }
               },
-              "required": [
-                "buttons",
-                "frames"
-              ],
-              "additionalProperties": false
-            }
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096,
+                "description": "Also accepts \"a:2 -:8 right+b:20\". Each set replaces held buttons. - releases all."
+              }
+            ]
           },
           "route": {
             "description": "Instead of other inputs, debug, until or watch. Sample each step. GB Studio source mode: stop each step early on its until condition, then verify its ending scene and up to 8 variables. A miss stops the route. 64 inputs and 3600 frames total.",
@@ -1978,41 +2117,51 @@
               "type": "object",
               "properties": {
                 "inputs": {
-                  "minItems": 1,
-                  "maxItems": 64,
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "buttons": {
-                        "maxItems": 8,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "enum": [
-                            "a",
-                            "b",
-                            "up",
-                            "down",
-                            "left",
-                            "right",
-                            "start",
-                            "select"
-                          ]
-                        }
-                      },
-                      "frames": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 3600
+                  "anyOf": [
+                    {
+                      "minItems": 1,
+                      "maxItems": 64,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "buttons": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "a",
+                                "b",
+                                "up",
+                                "down",
+                                "left",
+                                "right",
+                                "start",
+                                "select"
+                              ]
+                            }
+                          },
+                          "frames": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3600
+                          }
+                        },
+                        "required": [
+                          "buttons",
+                          "frames"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "buttons",
-                      "frames"
-                    ],
-                    "additionalProperties": false
-                  }
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096,
+                      "description": "Same syntax as inputs, e.g. \"a:2 -:8\"."
+                    }
+                  ]
                 },
                 "until": {
                   "type": "object",
@@ -2041,22 +2190,22 @@
                     "equals": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "notEquals": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "below": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "above": {
                       "type": "integer",
                       "minimum": -32768,
-                      "maximum": 32767
+                      "maximum": 65535
                     },
                     "changes": {
                       "type": "boolean",
@@ -2176,22 +2325,22 @@
                 "equals": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "notEquals": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "below": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "above": {
                   "type": "integer",
                   "minimum": -32768,
-                  "maximum": 32767
+                  "maximum": 65535
                 },
                 "changes": {
                   "type": "boolean",
@@ -2306,6 +2455,112 @@
               "compact",
               "full"
             ]
+          },
+          "layout": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -2048,
+                  "maximum": 2048
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -2048,
+                  "maximum": 2048
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[^\\r\\n]+$"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2048
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2048
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Check declared 160x144 pixel boxes for clipping and overlap. Use text for 8px glyphs or width in pixels. Height defaults to 8. No OCR."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "emulator_input_test",
+      "title": "Test tap response",
+      "description": "Profile frame pacing or test tap response on a neutral C game copy. Pass profileFrames alone for joypad, vsync and render calls. Or test button + fixed WRAM variable (u8 or x:i16) against neutral or expected. Defaults: 16 offsets, hold 1, within 6. No live advance.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "profileFrames": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "button": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b",
+              "up",
+              "down",
+              "left",
+              "right",
+              "start",
+              "select"
+            ]
+          },
+          "variable": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "expected": {
+            "type": "integer",
+            "minimum": -32768,
+            "maximum": 65535
+          },
+          "offsets": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "hold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "within": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
           }
         },
         "additionalProperties": false

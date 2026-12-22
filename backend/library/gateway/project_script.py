@@ -5,8 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import secrets
-import stat
 import subprocess
 import tempfile
 from pathlib import Path
@@ -14,8 +12,8 @@ from pathlib import Path
 from ...build import plan_stages
 from ...hermes import host
 from ...hermes.tool_args import tool_error
-from ...system import capture_staging, safe_io, script_runner
-from .. import access, workspace
+from ...system import script_runner
+from .. import access, workspace, source_files
 from . import file_guard
 
 NAME = "chromatic_project_script"
@@ -36,26 +34,8 @@ SCHEMA = {
         },
     },
 }
-MAX_FILE = 16 << 20
 MAX_TOTAL = 64 << 20
 MAX_FILES = 2048
-
-
-def _read(path: Path) -> bytes:
-    with capture_staging.open_path(path.parent) as folder:
-        return _read_at(folder, path.name)
-
-
-def _read_at(folder, name):
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-    with os.fdopen(os.open(name, flags, dir_fd=folder), "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_FILE:
-            raise ValueError("A project script needs ordinary files of at most 16 MiB.")
-        data = stream.read(MAX_FILE + 1)
-        if len(data) > MAX_FILE:
-            raise ValueError("A project file grew during the copy.")
-        return data
 
 
 def _files(base: Path):
@@ -87,42 +67,24 @@ def _stage(scope, work: Path) -> dict:
         source = scope.root / relative
         if not workspace.allowed(scope.root, scope.engine, str(source)):
             continue
-        data = _read(source)
+        data = source_files.read(source)
         (work / relative).parent.mkdir(parents=True, exist_ok=True)
         (work / relative).write_bytes(data)
         before[relative] = hashlib.sha256(data).digest()
     return before
 
 
-def _write(path, data, original):
-    """Pin every parent before making a sibling. A new file can never replace a concurrent edit."""
-    with capture_staging.open_path(path.parent, create=True) as folder:
-        temporary = ".script-" + secrets.token_hex(16)
-        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=folder)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(data)
-            if original is None:
-                safe_io.rename_unoccupied(temporary, path.name, source_dir=folder, target_dir=folder)
-            else:
-                if hashlib.sha256(_read_at(folder, path.name)).digest() != original:
-                    raise ValueError("A source changed while the helper was running.")
-                os.replace(temporary, path.name, src_dir_fd=folder, dst_dir_fd=folder)
-        finally:
-            capture_staging.unlink(folder, temporary)
-
-
 def _publish(scope, work, before, registry, profile, ids):
     changes = {}
     for relative in _files(work):
-        data = _read(work / relative)
+        data = source_files.read(work / relative)
         if before.get(relative) == hashlib.sha256(data).digest():
             continue
         target = scope.root / relative
         if not workspace.allowed(scope.root, scope.engine, str(target), write=True):
             raise ValueError("A script output is outside the editable project.")
         if relative in before:
-            if hashlib.sha256(_read(target)).digest() != before[relative]:
+            if hashlib.sha256(source_files.read(target)).digest() != before[relative]:
                 raise ValueError("A source changed while the helper was running.")
         elif target.exists():
             raise ValueError("Another writer created a script output.")
@@ -132,7 +94,7 @@ def _publish(scope, work, before, registry, profile, ids):
     if message:
         raise ValueError(message)
     for path, data in changes.items():
-        _write(path, data, before.get(path.relative_to(scope.root)))
+        source_files.write(path, data, before.get(path.relative_to(scope.root)))
     return [str(path.relative_to(scope.root)) for path in changes]
 
 

@@ -50,6 +50,13 @@ provides_tools:
   - chromatic_studio_device_cli
   - chromatic_present_game
   - chromatic_game_info
+  - chromatic_component_search
+  - chromatic_component_inspect
+  - chromatic_component_add
+  - chromatic_component_list
+  - chromatic_component_validate
+  - chromatic_component_remove
+  - chromatic_component_save
   - chromatic_project_script
   - chromatic_playtest
   - chromatic_build_report
@@ -78,6 +85,7 @@ provides_tools:
   - chromatic_web_preview
   - chromatic_device_capture
   - chromatic_web_preview_close
+  - chromatic_c_check
   - chromatic_rom_build
   - chromatic_rom_inspect
   - chromatic_toolchain_prepare
@@ -86,6 +94,7 @@ provides_tools:
   - chromatic_emulator_replay
   - chromatic_emulator_step
   - chromatic_emulator_observe
+  - chromatic_emulator_input_test
   - chromatic_emulator_inspect
   - chromatic_emulator_audio
   - chromatic_emulator_status

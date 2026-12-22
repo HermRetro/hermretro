@@ -17,6 +17,37 @@ or benchmark owns the selection. A delegated session follows its parent through 
 model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
 approval and again at plugin dispatch. The broker checks the saved engine for studio calls.
 
+`guides.py` assigns each shared reference to an audience and filters both direct reads and
+Hermes's sibling and file listings. Keep common pages neutral. Put authoring procedures in
+the selected engine's guide. `test_guide_access.py` checks all pages against the tool policy.
+Benchmark reminders use the run's saved limit and the model call count when Hermes supplies it.
+
+### ModRetro Chromatic compatibility
+
+The native catalog uses the 1.0.35 MCP `tools/list` snapshot in
+[`chromatic-1.0.35.json`](../system/chromatic-1.0.35.json). Keep each tool's name,
+description and inputSchema in server order. Verify updates against the published server,
+the native skill pages and `tests/backend/hermes/test_chromatic.py`. The shared worker
+still has its own independent contract. Keep additions there out of ModRetro.
+
+- `chromatic.py` adapts the tool prefix, references and player. The studio owns project
+  selection and the canonical ROM. Cross-project discovery, the optional Wrecklight sample
+  and its atlas tool, and standalone C builds are outside this workflow. The worker requires
+  a UUID if the caller supplies an asset ID.
+- `backend/system/modretro.py` limits calls to the native options and restores full responses,
+  opt-in source debugging and four samples per held-button step. The broker selects
+  those defaults from the chat binding. Guided can replay its checks internally.
+- The two native shared-skill entry pages live at `references/chromatic.md` under
+  pixel-art and rom-debugging. Build It uses the player and ordinary chat for delivery.
+  Guided and benchmarks keep their own review and reporting procedures. Studio file access,
+  project ownership, hardware approval, toolchain preparation and recording retention still apply.
+
+The HermRetro C guide groups built-ins by task in its final optional section. Keep the section heading
+and index in sync with the catalog. The component-free trial omits that section. The guide lists reference
+pages instead of all template paths. Explicit source reads still use the same engine policy.
+
+For HermRetro, `file_feedback.py` shortens successful single-file patch diffs and exact repeated reads in the outgoing model request. Each read still runs. A duplicate needs the original arguments and full result in the same context. The stored transcript stays intact.
+
 File tools use the current project only. The studio blocks unrestricted shell and code tools.
 `chromatic_project_script` runs a Python helper from `scratch/` or `art/` on a temporary copy, offline, using
 bubblewrap at `/usr/bin/bwrap` with user namespaces on Linux or `/usr/bin/sandbox-exec` on macOS.

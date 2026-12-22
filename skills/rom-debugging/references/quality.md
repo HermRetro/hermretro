@@ -1,5 +1,9 @@
 # Check the game in play
 
+When sprites disappear in busy scenes, sample the crowded frame with
+`chromatic_emulator_inspect {"view":"oam","includeScanlineSummary":true,"limit":1}`.
+Count hardware sprites, including pieces of the same actor. Inspect the actual frame before changing art or pacing.
+
 Use the latest ROM. Predict what should happen from the approved design. Combine checks on a short
 representative route. Branch at a decision or use a checkpoint to reach a later state. Stop once the
 relevant behavior is clear. Record the parts needed for replay.

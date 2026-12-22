@@ -125,6 +125,19 @@ class FakeEngine:
         return response(arguments) if callable(response) else response
 
 
+def passing_plan(root: Path):
+    """Give a benchmark fixture a current, replayed check before final presentation."""
+    plan = plan_checks.plan_path(root)
+    plan.parent.mkdir(parents=True, exist_ok=True)
+    plan.write_text("T1: Game starts")
+    rom = (root / "build/game.gbc").read_bytes()
+    folder = write_recording(root / "artifacts/playtests/session-1", rom=rom)
+    bindings, problems = playtest.bind_many(root, FakeEngine(), str(folder), [{"check": "T1"}])
+    if problems:
+        raise AssertionError(problems)
+    playtest.keep(root, {"T1": {**bindings[0], "result": "passed"}})
+
+
 class PlaytestCase(unittest.TestCase):
     """A game with a ROM, a three-check test plan and helpers to record, bind and run."""
 

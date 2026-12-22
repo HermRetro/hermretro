@@ -169,7 +169,9 @@ class RunRpcs(unittest.TestCase):
         self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(("benchmark",))))
         os.environ.pop("HERMRETRO_EVERY_PROFILE", None)
         self.started = []
-        self.enterContext(mock.patch.object(driver, "start", lambda *args: self.started.append(args) or {"id": "b"}))
+        self.enterContext(
+            mock.patch.object(driver, "start", lambda *args, trial: self.started.append((args, trial)) or {"id": "b"})
+        )
 
     def start(self, **change):
         return rpcs.rpc_benchmark_run_start(CTX)({"store": store.store_id(), **self.ASK, **change})
@@ -177,10 +179,16 @@ class RunRpcs(unittest.TestCase):
     def test_run_hands_the_driver_what_was_asked_and_the_default_turn_limit(self):
         answer = self.start()
         self.assertEqual((answer["ok"], answer["batch"]), (True, {"id": "b"}))
-        (request, prompt, models, effort, turns, kind, _gateway, _announce, asked_of) = self.started[0]
+        (request, prompt, models, effort, turns, kind, _gateway, _announce, asked_of) = self.started[0][0]
         self.assertEqual((request, prompt, models, effort, turns), ("a" * 16, *list(self.ASK.values())[1:], 300))
         self.assertEqual(asked_of, store.store_id())  # the driver refuses a store reset since, under its lock
         self.assertEqual(kind, "gbstudio")  # Custom games is off
+
+    def test_trial_is_explicit_and_passes_the_unexpanded_lineup(self):
+        self.assertTrue(self.start(trial=True)["ok"])
+        args, trial = self.started[0]
+        self.assertTrue(trial)
+        self.assertEqual(args[2], self.ASK["models"])
 
     def test_a_batch_that_cannot_be_run_starts_nothing(self):
         many = [{"provider": "p", "model": f"m{number}"} for number in range(25)]
@@ -198,6 +206,7 @@ class RunRpcs(unittest.TestCase):
             {"turns": 2001},
             {"turns": True},
             {"turns": "300"},
+            {"trial": 1},
         ):
             answer = self.start(**change)
             self.assertEqual((answer["ok"], answer.get("code")), (False, "INVALID_ARGUMENTS"), change)
@@ -209,7 +218,7 @@ class RunRpcs(unittest.TestCase):
         self.assertEqual((answer["ok"], self.started), (False, []))
 
     def test_hermes_being_away_is_an_answer(self):
-        def away(*_args):
+        def away(*_args, **_kwargs):
             raise driver.GatewayError("connection refused")
 
         with mock.patch.object(driver, "start", away), mock.patch.object(driver, "stop", away):

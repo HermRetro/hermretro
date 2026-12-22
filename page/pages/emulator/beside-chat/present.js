@@ -26,7 +26,7 @@ function presentedGame(payload) {
 }
 
 /** A game's Build conversation (or the game the Build page is showing) plays in the Build page's own pane instead. */
-function presentGame(ctx, { gameId, title, note, presentedAt }, { fromBuild = false, fromHistory = false, sessionId, conversationId } = {}) {
+function presentGame(ctx, { gameId, title, note, presentedAt, preview }, { fromBuild = false, fromHistory = false, sessionId, conversationId } = {}) {
   const mark = `${gameId}:${presentedAt ?? ''}`
 
   if (presentedAt != null && presentationsSeen.has(mark)) {
@@ -44,7 +44,7 @@ function presentGame(ctx, { gameId, title, note, presentedAt }, { fromBuild = fa
   const presentation = { seq, note: typeof note === 'string' && note.trim() ? note.trim() : null, t: presentedAt ?? null }
 
   PRESENTED.set({ ...shown, [gameId]: presentation })
-  emit('emulator.presented', { gameId, ...presentation, fromHistory, sessionId, conversationId })
+  emit('emulator.presented', { gameId, ...presentation, preview: preview === true, fromHistory, sessionId, conversationId })
   BUILD_TICK.set(BUILD_TICK.get() + 1)
 
   if (fromBuild || buildShowing() === gameId) {

@@ -234,7 +234,7 @@ test("fade: out to black, back to the colours given, through levels between", { 
         "fade_colors(colors, 2, colors, 0);",
         "fade_set(FADE_FULL);",
       ].join("\n"),
-      loop: "input_update(); if (input_pressed & J_A) fade_out(); if (input_pressed & J_B) fade_in(); fade_update();",
+      loop: "input_update(); if (input_pressed & J_A) fade_out(); if (input_pressed & J_B) fade_in(); fade_update(); if (input_held & J_SELECT) fade_palette(1, colors);",
     }),
   });
   await studio.run(await studio.build());
@@ -255,4 +255,47 @@ test("fade: out to black, back to the colours given, through levels between", { 
   await studio.step(["b"], 1);
   await studio.step([], 20);
   assert.deepEqual(await halves(), [["31,16,8"], ["4,24,31"]]);
+  await studio.step(["select"], 4);
+  assert.deepEqual(await halves(), [["31,16,8"], ["31,16,8"]]);
+  await studio.step(["a"], 20);
+  assert.deepEqual(await halves(), [["0,0,0"], ["0,0,0"]]);
+  await studio.step(["b"], 20);
+  assert.deepEqual(await halves(), [["31,16,8"], ["31,16,8"]]);
+});
+
+test("input: VBlank captures taps between updates and clears queued edges on screen changes", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t);
+  await studio.writeAll({
+    ...(await pieces("input")),
+    "src/main.c": harness({
+      includes: ["input.h"],
+      top: "uint8_t presses, releases, held;",
+      setup: "input_buffer(1); input_buffer(1);",
+      loop: [
+        "vsync(); vsync(); input_update();",
+        "if (input_pressed & J_START) input_clear();",
+        "if (input_pressed & J_SELECT) input_buffer(0);",
+        "if (input_pressed & J_A) presses++;",
+        "if (input_released & J_A) releases++;",
+        "held = input_held & J_A;",
+      ].join("\n"),
+    }),
+  });
+  await studio.run(await studio.build());
+  const sweep = () => studio.call("emulator_input_test", {
+    button: "a", variable: "presses", expected: 1, offsets: 12, within: 6,
+  });
+  assert.equal((await sweep()).responded, 12);
+  await studio.step(["a", "start"], 1);
+  await studio.step([], 7);
+  assert.equal(await studio.value("presses"), 0);
+  await studio.step(["a"], 1);
+  await studio.step([], 9);
+  assert.deepEqual(await Promise.all(["presses","releases","held"].map(k => studio.value(k))), [1,1,0]);
+  await studio.step(["select"], 5);
+  await studio.step([], 5);
+  const direct = await studio.call("emulator_input_test", {
+    button: "a", variable: "presses", expected: 2, offsets: 12, within: 6,
+  });
+  assert.equal(direct.responded, 4);
 });

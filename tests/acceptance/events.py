@@ -8,7 +8,7 @@ from tests.acceptance.fixture import OWNER_E, structured
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPE_PAGES = [
-    ROOT / "skills" / "game-development" / "references" / page for page in ("event-cookbook.md", "shooting.md")
+    ROOT / "tests" / "engine" / "fixtures" / "authoring" / page for page in ("event-cookbook.md", "shooting.md")
 ]
 WARNINGS = {"TEXT_IN_LOGO_SCENE", "TEXT_VARIABLE_TOKEN", "ACTORS_OVER_MENU", "DEPRECATED_EVENT"}
 TIMING_WARNINGS = {"LOOP_WITHOUT_WAIT", "ENDLESS_LOOP_IN_START_SCRIPT", "SOUND_BEFORE_FADE_IN", "NO_FADE_IN"}

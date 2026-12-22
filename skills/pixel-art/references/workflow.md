@@ -10,12 +10,11 @@ probe. Explain the fallback once if the user requested generation.
 
 ## In hermretro
 
-Keep sources and scripts under `art/`. Mirror asset paths in GB Studio games. In C games you can group
-sources by purpose, such as `art/title/`. Keep covers in `art/cover/`. Use lowercase dashed filenames.
+Keep sources and scripts under `art/`. Mirror asset paths or group by purpose, such as `art/title/`. Keep covers in `art/cover/`. Use lowercase dashed filenames.
 Give file and image inspection tools absolute paths from `projectRoot`.
 Check [hardware limits](hardware.md) with
 `chromatic_graphics_analyze`. Fix colour and tile violations
-before importing. Specify `kind:"sprite"` for sprites and `kind:"background"` for backgrounds in both engines.
+before importing. Specify `kind:"sprite"` for sprites and `kind:"background"` for backgrounds for this project.
 Use the tool's tile count, which accounts for flips and hardware colour conversion.
 
 Use the import or conversion directions in the active authoring guide. Recheck the result in the running ROM.
@@ -33,6 +32,5 @@ Step one animation cycle and watch it at speed. Look for foot sliding, flashing 
 lost contrast and a visible loop seam. See [art direction](genre-art-direction.md) when choosing a style.
 
 Use `colorCorrection:"chromatic"` where supported. For existing art show the actual file on its own line
-as `MEDIA:<absolute path>`. The Build page animates GB Studio sprites with frame metadata. Check C motion in the running game. During a staged review use the requested
-assets or captures with `chromatic_plan_review` and stop. For final delivery verify the running game in
+as `MEDIA:<absolute path>`. Check motion in the running game, even when the Build page animates a sprite. For final delivery verify the running game in
 the emulator and follow `hermretro:rom-debugging`.

@@ -334,7 +334,7 @@ class PlanSession(unittest.TestCase):
 
     def test_every_engine_tool_that_writes_the_game_waits(self):
         runs_or_shows = {
-            "project_select", "web_build", "web_preview", "web_preview_close", "device_capture", "rom_build",
+            "project_select", "web_build", "web_preview", "web_preview_close", "device_capture", "rom_build", "c_check",
             "toolchain_prepare", "sprite_preview", "sprite_contact_sheet", "graphics_preview_scene",
             "dialogue_preview", "setup", "flash", "play",
         }  # fmt: skip
@@ -356,7 +356,8 @@ class PlanSession(unittest.TestCase):
             stolen = self.build({"action": "approve", "game": self.game, "stage": "style", "review": review, "pick": 0})
             self.assertEqual(stolen["code"], "NO_PLAN")
             self.registry.unbind(self.game, CHAT, PROFILE)
-            self.registry.bind(self.game, "st-other", "/profiles/other")
+            refused = self.build({"action": "bind", "game": self.game, "stored": "st-other"})
+            self.assertEqual(refused["code"], "INVALID_MODE")
             self.assertIsNone(self.build({"action": "plan", "game": self.game})["plan"])
             self.assertIsNone(self.build({"action": "plan", "stored": "st-other"})["plan"])
             taken = {"action": "approve", "stored": "st-other", "stage": "style", "review": review, "pick": 0}
@@ -416,7 +417,7 @@ class PlanSession(unittest.TestCase):
         shown = self.call(library_tools.present_game_handler, {"unfinished": "Show me the game now."})
         self.assertTrue(shown["ok"], shown)
         self.assertTrue(shown["studio"]["preview"])
-        self.assertNotIn("unfinished", shown)
+        self.assertEqual(shown["unfinished"]["request"], "Show me the game now.")
         self.assertFalse(self.plan()["delivered"])
         self.assertIn("completed the reviews", self.turn())
         self.assertTrue(self.registry.get(self.game)["presented"]["preview"])

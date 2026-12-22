@@ -2,7 +2,7 @@
 
 - **C**. Put runtime PNGs under `assets/sprites/` or `assets/backgrounds/`. Omit `colorMode` in analysis.
   Use `chromatic_graphics_to_c` and its returned drawing instructions.
-  Reconvert after edits and check the running ROM. For Guided level maps, capture the running level or draw its map as a PNG.
+  Reconvert after edits and check the running ROM. For level maps, capture the running level or draw its map as a PNG.
 
 - **C background.** Keep the painting and reduced source together in a folder such as `art/backgrounds/`
   or `art/title/`. Copy only the checked, reduced PNG into `assets/backgrounds/`, analyze with

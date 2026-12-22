@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from .. import library
 from ..system import engines, paths
 from . import host, image_access
+from .guides import allowed as skill_allowed
 
 
 def identity(session_id=None, conversation_id=None):
@@ -19,49 +21,32 @@ def identity(session_id=None, conversation_id=None):
 
 def current(session_id=None, conversation_id=None):
     ids = identity(session_id, conversation_id)
-    return library.engine_access(host.registry(), host.profile_identity(), ids)
+    access = library.engine_access(host.registry(), host.profile_identity(), ids)
+    return replace(access, child=True) if host.is_child(session_id) else access
 
 
-def skill_allowed(engine, args):
-    name = args.get("name")
-    if not isinstance(name, str) or not engines.guide(engine, name):
-        return False
-    file = args.get("file_path") or "SKILL.md"
-    if not isinstance(file, str) or Path(file).is_absolute() or ".." in Path(file).parts:
-        return False
-    skill = name.partition(":")[2]
-    folder = (paths.PLUGIN_ROOT / "skills" / skill).resolve()
-    target = (folder / file).resolve()
-    if not target.is_relative_to(folder):
-        return False
-    page = (skill, target.name.casefold())
-    if page == ("pixel-art", "c-graphics.md"):
-        return engine in (engines.SCRATCH, engines.HERMRETRO)
-    return engine == engines.MODRETRO or page not in engines.STUDIO_REFERENCES
+def _wrapped(args):
+    calls = args.get("calls") if isinstance(args, dict) else None
+    if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
+        return None
+    name, arguments = calls[0].get("name"), calls[0].get("arguments", {})
+    if not isinstance(name, str) or not name or not isinstance(arguments, dict):
+        return None
+    return name, arguments
 
 
 def permitted(access, name: str, args: dict, session_id="") -> bool:
     engine = access.engine
-    if host.is_child(session_id) and name in ("write_file", "patch", "chromatic_project_script"):
-        return False
-    if not engines.visible(engine, name):
+    if not access.visible(name):
         return False
     if name == "skill_view":
-        return skill_allowed(engine, args)
+        return skill_allowed(engine, args, access.components, access.mode)
     if name == "tool_describe":
         names = args.get("names")
-        return isinstance(names, list) and all(isinstance(n, str) and engines.visible(engine, n) for n in names)
+        return isinstance(names, list) and all(isinstance(n, str) and access.visible(n) for n in names)
     if name == "tool_call":
-        calls = args.get("calls")
-        if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
-            return False
-        target, arguments = calls[0].get("name"), calls[0].get("arguments", {})
-        return (
-            isinstance(target, str)
-            and target != "tool_call"
-            and isinstance(arguments, dict)
-            and permitted(access, target, arguments, session_id)
-        )
+        wrapped = _wrapped(args)
+        return bool(wrapped and wrapped[0] != "tool_call" and permitted(access, *wrapped, session_id))
 
     def local_image(value):
         return isinstance(value, str) and (
@@ -80,6 +65,8 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         if name == "patch":
             return True  # the library guard checks every V4A patch target
         path = args.get("path")
+        if not isinstance(path, str) or not path:
+            return False
         if name == "search_files":
             return library.workspace.searchable(access.root, engine, path)
         return library.workspace.allowed(access.root, engine, path, write=name == "write_file")
@@ -122,9 +109,52 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     return True
 
 
+def _retry(access, name, args):
+    """Explain a rejected argument without inspecting external paths or naming hidden tools."""
+    if name == "tool_call":
+        name, args = _wrapped(args)
+    if not access.visible(name):
+        return engines.REFUSAL
+    if name == "tool_describe":
+        names = args.get("names")
+        if isinstance(names, list):
+            visible = [n for n in names if isinstance(n, str) and access.visible(n)]
+            if visible:
+                return "Some tools are unavailable. Retry tool_describe with only " + ", ".join(visible) + "."
+        return "Use tool_search first, then pass only available names to tool_describe."
+    if name not in ("search_files", "read_file", "write_file"):
+        return engines.REFUSAL
+    root = access.root
+    if not root or not access.engine:
+        return "No game folder is bound. Check chromatic_session_status before using file tools."
+    value = args.get("path")
+    path = Path(value) if isinstance(value, str) else None
+    if path is None or not path.is_relative_to(root) or ".." in path.parts:
+        return f"Use an absolute path inside {root} without '..'."
+    parts = path.relative_to(root).parts
+    if any(part.startswith(".") for part in parts):
+        return "Hidden paths are private. Use a visible game file or a temporary file under scratch/."
+    if access.engine == engines.MODRETRO and path.suffix.lower() in (".gbsproj", ".gbsres"):
+        return "Use chromatic_project_inspect for project resources and the game tools to edit them."
+    if name == "search_files":
+        if library.workspace.allowed(root, access.engine, value):
+            return "This path is a file. Use read_file here or search_files on a readable subfolder."
+        return "Search a game subfolder containing only readable files. For one file use read_file."
+    if name == "write_file":
+        return "Write a regular source file or use scratch/ for temporary files. Avoid managed paths, links and nested games."
+    if path == root or library.workspace.allowed(root, access.engine, value, directory=True):
+        return "This path is a folder. Choose a file for read_file or use search_files on a readable subfolder."
+    return "Use an existing regular game file. Check spelling and avoid links and nested games."
+
+
 def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=None, **_kwargs):
     # The host also calls approval hooks without a conversation. The tool handler checks dispatch separately.
-    if not (session_id or conversation_id) and tool_name and tool_name.removeprefix("chromatic_") in engines.COMMON:
+    if (
+        not (session_id or conversation_id)
+        and tool_name
+        and tool_name.removeprefix("chromatic_") in engines.COMMON
+        and not tool_name.startswith("chromatic_plan_")
+    ):
         return None
     if (
         tool_name == "image_generate"
@@ -139,6 +169,12 @@ def guard_engine(tool_name=None, args=None, session_id=None, conversation_id=Non
 
 def authorize(tool_name, args, session_id, conversation_id):
     try:
+        if tool_name == "tool_call" and not _wrapped(args):
+            return {
+                "action": "block",
+                "message": 'Nothing ran. Use one call in an array: {"calls":[{"name":"TOOL","arguments":{}}]}. '
+                'Pass calls and arguments directly, without JSON string encoding.',
+            }
         if tool_name in ("terminal", "execute_code", "process_manage"):
             return {"action": "block", "message": "Run a project helper with chromatic_project_script."}
         if (tool_name or "").removeprefix("chromatic_") in engines.UNBOUND:
@@ -146,6 +182,7 @@ def authorize(tool_name, args, session_id, conversation_id):
         access = current(session_id, conversation_id)
         if permitted(access, tool_name or "", args or {}, session_id):
             return None
+        return {"action": "block", "message": _retry(access, tool_name or "", args or {})}
     except Exception:
         host.logger.warning("Cannot establish the studio engine", exc_info=True)
     return {"action": "block", "message": engines.REFUSAL}

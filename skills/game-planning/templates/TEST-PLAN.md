@@ -15,7 +15,7 @@ Put human feedback in the report's questions.
 | M1 | Gate needs three seeds | Approach with two, collect the third and return | Gate refuses two and opens at three | PyBoy frames | not run |
 | R1 | Seed collected | Take damage, retry and revisit | Safe spawn, no duplicate seed | PyBoy frames | not run |
 
-Only add F1 for requested proof from power-on to the ending (or agreed traversal) on the final ROM.
+Include F1 for a requested complete game or finish test from power-on to the ending (or agreed traversal).
 Use one uninterrupted recording without restores or memory changes. Keep existing open checks.
 
 IDs ignore case. Use 1–4 letters, optional hyphen, 1–3 digits and an optional letter.

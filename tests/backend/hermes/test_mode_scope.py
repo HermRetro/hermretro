@@ -1,0 +1,200 @@
+"""Exercise the same chat through discovery, authorization, project claim and restoration."""
+
+import json
+import unittest
+from unittest.mock import patch
+
+from backend.build import modes, plan_stages
+from backend.build.gateway import build_rpcs, stage_tools
+from backend.hermes import catalog, host, scope, workflow
+from backend.library import Access, bindings
+from backend.library.gateway import hooks
+from backend.system import engines, flags
+from tests.support import isolated_home, make_library_game
+
+PLAN = "hermretro:game-planning"
+REVIEW = "chromatic_plan_review"
+COMPONENT = "chromatic_component_add"
+SCENE = "chromatic_scene_create"
+
+
+class ModeScope(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+        self.enterContext(patch.object(host, "profile_identity", return_value="studio"))
+        self.registry = host.registry()
+        self.build = build_rpcs.rpc_build(None)
+
+    def start(self, engine, guided):
+        chat = f"{engine}-{guided}"
+        with patch.object(flags, "read", return_value=flags.Selection(engine=engine)):
+            result = self.build({"action": "start", "stored": chat, "plan": guided, "engine": "ignored"})
+        self.assertTrue(result["ok"], result)
+        return chat
+
+    def test_call_reminders_only_during_finite_guided_delivery(self):
+        stages = {"guided": True, "closed": False, "approved": list(plan_stages.GUIDED)}
+        final = Access(engines.MODRETRO, mode=modes.GUIDED, stages=stages)
+        raw = {"instructions": "studio"}
+
+        def prompt(count, policy=final, turn="first"):
+            with patch.object(scope, "current", return_value=policy):
+                return catalog.request(raw, session_id="session", turn_id=turn, api_call_count=count)["request"][
+                    "instructions"
+                ]
+
+        with patch.object(catalog.api, "read_profile_config", return_value={"agent": {"max_turns": 300}}) as read:
+            self.assertEqual(prompt(299, Access(engines.MODRETRO, mode=modes.BUILD)), "studio")
+            self.assertEqual(prompt(299, Access(mode=modes.GUIDED, stages=stages, child=True)), "studio")
+            self.assertEqual(prompt(299, Access(mode=modes.GUIDED, stages={**stages, "approved": []})), "studio")
+            read.assert_not_called()
+            self.assertEqual(prompt(224), "studio")
+            self.assertIn("25%", prompt(225))
+            self.assertIn("chromatic_playtest", prompt(260))
+            self.assertIn("10%", prompt(270))
+            self.assertEqual(prompt(301), "studio")
+            read.assert_called_once()
+            read.return_value = {"agent": {"max_turns": None}}
+            self.assertEqual(prompt(295, turn="next"), "studio")
+            read.side_effect = ValueError("unavailable")
+            self.assertEqual(prompt(295, turn="later"), "studio")
+        self.assertEqual(raw, {"instructions": "studio"})
+
+    def check_catalog(self, chat, engine, guided):
+        names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]
+        expected = {SCENE} if engine == engines.MODRETRO else {"chromatic_graphics_to_c"}
+        if engine == engines.HERMRETRO:
+            expected.add(COMPONENT)
+        if guided:
+            expected.update(names[:3])
+        system = "\n".join([PLAN, *(f"hermretro:{g}" for g in engines.GUIDES.values())])
+        raw = {"system": system, "tools": [{"name": name} for name in names]}
+        filtered = catalog.request(raw, session_id=chat)["request"]
+        self.assertEqual({item["name"] for item in filtered["tools"]}, expected)
+        self.assertEqual(
+            filtered["system"].splitlines(), ([PLAN] if guided else []) + [f"hermretro:{engines.GUIDES[engine]}"]
+        )
+        payload = json.dumps(
+            {"tools": dict.fromkeys(names, {}), "results": [{"matches": names, "loaded": names, "query": "all"}]}
+        )
+        for tool in ("tool_search", "tool_describe"):
+            reply = json.loads(catalog.discovery(tool, {}, lambda _: payload, session_id=chat))
+            self.assertEqual(set(reply["tools"]), expected)
+            if tool == "tool_search":
+                self.assertEqual(set(reply["results"][0]["loaded"]), expected)
+        listed = json.loads(catalog.discovery("skills_list", {}, None, session_id=chat))
+        self.assertEqual(PLAN in {s["name"] for s in listed["skills"]}, guided)
+        for name in names:
+            for tool, args in [
+                (name, {}),
+                ("tool_describe", {"names": [name]}),
+                ("tool_call", {"calls": [{"name": name}]}),
+            ]:
+                self.assertEqual(scope.authorize(tool, args, chat, None) is None, name in expected, (chat, tool, name))
+        for page in ("SKILL.md", "references/review.md", "references/review-tools.md", "templates/GAME-BRIEF.md"):
+            args = {"name": PLAN, "file_path": page}
+            self.assertEqual(scope.authorize("skill_view", args, chat, None) is None, guided)
+            result = catalog.discovery("skill_view", args, lambda _: '{"content":"allowed"}', session_id=chat)
+            self.assertEqual("allowed" in result, guided)
+
+    def test_all_six_pairs_survive_a_changed_default_claim_rotation_and_reopening(self):
+        for engine in engines.FORMATS:
+            for guided in (False, True):
+                with self.subTest(engine=engine, guided=guided):
+                    chat = self.start(engine, guided)
+                    expected = modes.selected(guided)
+                    kind, pending = self.registry.binding_for("studio", [chat])
+                    self.assertEqual((pending["engine"], pending["mode"]), (engine, expected))
+                    text = workflow.context(kind, pending, "studio")
+                    self.assertEqual("Mode: Guided" in text, guided)
+                    self.assertEqual("Mode: Build It" in text, not guided)
+                    self.check_catalog(chat, engine, guided)
+                    if guided:
+                        self.assertIsNotNone(
+                            scope.authorize(
+                                "tool_call",
+                                {
+                                    "calls": [
+                                        {
+                                            "name": "chromatic_project_create",
+                                            "arguments": {"template": "starter" if engine == engines.MODRETRO else "c"},
+                                        }
+                                    ]
+                                },
+                                chat,
+                                None,
+                            )
+                        )
+                    else:
+                        self.assertEqual(
+                            json.loads(stage_tools.plan_ask_handler({"questions": ["Why?"]}, session_id=chat))["code"],
+                            "NO_PLAN",
+                        )
+                    game, _ = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
+                    self.registry.claim_pending(game, "studio", [chat])
+                    rotated = chat + "-rotated"
+                    hooks.follow_rotation(old_session_id=chat, session_id=rotated)
+                    self.check_catalog(rotated, engine, guided)
+                    self.registry.unbind(game, chat, "studio")
+                    entry = self.registry.bind(game, chat + "-reopened", "studio")
+                    self.assertEqual((entry["engine"], entry["mode"]), (engine, expected))
+                    self.check_catalog(chat + "-reopened", engine, guided)
+
+    def test_a_held_review_blocks_nested_edits_and_early_presentation(self):
+        chat = self.start(engines.HERMRETRO, True)
+        asked = stage_tools.plan_ask_handler({"questions": ["What is the objective?"]}, session_id=chat)
+        self.assertTrue(json.loads(asked)["ok"])
+        for name in (COMPONENT, "chromatic_present_game", "chromatic_project_create", "chromatic_build_report"):
+            self.assertIsNotNone(scope.authorize("tool_call", {"calls": [{"name": name}]}, chat, None))
+        self.assertIsNone(scope.authorize("chromatic_emulator_observe", {}, chat, None))
+
+    def test_a_missing_engine_cannot_convert_a_component_game_to_scratch(self):
+        chat = self.start(engines.HERMRETRO, False)
+        data = self.registry.load()
+        del data["pending"][chat]["engine"]
+        self.registry.save(data)
+        self.assertIsNone(scope.current(chat).engine)
+        self.assertIn("Stop authoring", workflow.context("pending", data["pending"][chat], "studio"))
+
+    def test_a_closed_review_is_still_guided(self):
+        for engine in engines.FORMATS:
+            bound = {**engines.snapshot(engine), "mode": modes.GUIDED, "initialPlan": True, "presented": {"t": 3}}
+            plan_stages.begin(bound, "studio")
+            bound["stages"].update(approved=["brief"], delegated=list(plan_stages.GUIDED[1:]), finishedAt=2)
+            for closed in (False, True):
+                bound["stages"]["closed"] = closed
+                context = workflow.context("game", bound, "studio", resuming=True)
+                self.assertIn(workflow.GUIDED_EDIT, context)
+                self.assertNotIn("Build It", context)
+
+    def test_missing_or_conflicting_authority_cannot_grant_tools(self):
+        chat = self.start(engines.HERMRETRO, True)
+        data = self.registry.load()
+        record = data["pending"][chat]
+        for bad in (
+            {"mode": "build_it"},
+            {"mode": "unattended"},
+            {"stages": None},
+            {"stages": {"approved": [], "profile": "other"}},
+        ):
+            data["pending"][chat] = {**record, **bad}
+            self.registry.save(data)
+            self.assertIsNone(scope.current(chat).engine)
+            self.assertIsNone(bindings.plan_in("studio", ids=[chat])(data))
+            self.assertIn("Stop authoring", workflow.context("pending", data["pending"][chat], "studio"))
+            self.assertIsNotNone(scope.authorize(COMPONENT, {}, chat, None))
+
+    def test_nested_helpers_inherit_mode_without_approval_authority(self):
+        for guided in (True, False):
+            chat = self.start(engines.SCRATCH, guided)
+            for parent, child in ((chat, "helper"), ("helper", "nested")):
+                host.on_subagent_start(child, parent)
+                self.addCleanup(host.on_subagent_stop, child)
+            hooks.follow_rotation(old_session_id="nested", session_id="continued")
+            for child in ("helper", "nested", "continued"):
+                context = hooks.make_chat_context(None)(session_id=child)["context"]
+                self.assertIn("Mode: Guided" if guided else "Mode: Build It", context)
+                self.assertIn("From Scratch", context)
+                self.assertIsNotNone(scope.authorize("tool_describe", {"names": [REVIEW]}, child, None))
+                self.assertIsNotNone(scope.authorize(COMPONENT, {}, child, None))
+                self.assertIsNotNone(scope.authorize(SCENE, {}, child, None))

@@ -2,15 +2,18 @@
 Delete are its Hermes side, gateway/."""
 
 from . import bindings, workspace
-from .access import resolve as engine_access
+from .access import Access, resolve as engine_access
 from .access import compatible as compatible_engine
 from .bindings import BindingError
+from .components.catalog import ART_FILES as COMPONENT_ART_FILES
 from .games import Registry, reset_places
 from .observe import SELECTORS
 from .shelf import public_session
 
 __all__ = [
+    "Access",
     "BindingError",
+    "COMPONENT_ART_FILES",
     "Registry",
     "SELECTORS",
     "bindings",

@@ -14,4 +14,8 @@ void input_update(void);
 /* On changing screens: a button still down from the last screen is not a new press on this one. */
 void input_clear(void);
 
+/* Optional: input_buffer(1) samples every VBlank. Call before play, then input_update as usual.
+   A short tap may set both edges in one update. Repeated taps coalesce. Pass 0 to stop and clear. */
+void input_buffer(uint8_t enabled);
+
 #endif

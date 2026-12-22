@@ -358,7 +358,7 @@ export function unusedSpritePaletteDiagnostic(scene, unused, spriteAnalysis) {
     code: "UNUSED_SPRITE_PALETTE_SLOTS",
     message: `Scene ${scene.name || scene.id} assigns sprite palette slot${unused.length === 1 ? "" : "s"} ${unused.join(", ")}, but no sprite tile in it uses ${unused.length === 1 ? "that slot" : "them"}; its sprites use slot${used.length === 1 ? "" : "s"} ${used.join(", ")}.`,
     suggestedAction:
-      "Each sprite tile's paletteIndex picks its slot (an actor has no palette of its own). Import the sprite with asset_import sprite.paletteIndex set to the slot, or assign the palette to a slot the sprites use with palette_assign target sprite.",
+      "Each sprite tile's paletteIndex picks its slot (an actor has no palette of its own). Use palette_assign target sprite to assign the palette to a slot the sprites already use.",
     ...(typeof scene.resourcePath === "string" ? { resourcePath: scene.resourcePath } : {}),
   };
 }

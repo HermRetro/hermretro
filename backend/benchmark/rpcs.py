@@ -169,7 +169,8 @@ def _start(params: dict, kind: str) -> dict:
     turns = params.get("turns", driver.DEFAULT_TURNS)
     name = prompt.get("name") if isinstance(prompt, dict) else None
     if (
-        not isinstance(request, str)
+        type(params.get("trial", False)) is not bool
+        or not isinstance(request, str)
         or not store.ID.fullmatch(request)
         or not isinstance(prompt, dict)
         or not store.is_text(prompt.get("text"), least=1, most=store.MAX_TEXT)
@@ -192,6 +193,7 @@ def _start(params: dict, kind: str) -> dict:
             _Gateway(),
             _announce,
             params.get("store"),
+            trial=params.get("trial", False),
         )
     except driver.GatewayError as error:
         raise _unreachable(error) from error

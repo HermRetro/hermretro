@@ -18,7 +18,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import inspect_hw, media
+from . import frame_profile, input_test, inspect_hw, media
+from .replay_audio import AudioWindow
 from .protocol import (
     BUTTONS,
     FRAME_DOTS,
@@ -136,7 +137,7 @@ class EmulatorWorker:
             raise ValueError(f"Frame counts must be between {minimum} and {MAX_FRAMES}")
         return value
 
-    def advance(self, frames: int, *, initial: bool = False, on_frame: Any = None, until: Any = None) -> None:
+    def advance(self, frames: int, *, initial: bool = False, on_frame: Any = None, until: Any = None, audio: AudioWindow | None = None) -> None:
         """`on_frame(frame, pixels)` sees each frame with its RGBA SHA-256; True stops after it."""
         if frames == 0:
             return
@@ -163,7 +164,8 @@ class EmulatorWorker:
                     before = getattr(emulator, "frame_count", None)
                     if isinstance(before, bool) or not isinstance(before, int):
                         raise RuntimeError("The native starting frame counter is unavailable")
-                    alive = emulator.tick(1, True, False)
+                    sample_audio = audio is not None and self.frame >= audio.start
+                    alive = emulator.tick(1, True, sample_audio)
                     after = getattr(emulator, "frame_count", None)
                 except Exception as error:
                     raise NativeFrameAccountingError(
@@ -176,6 +178,8 @@ class EmulatorWorker:
                         start_frame=start_frame, confirmed_frame=self.frame, sampled_buttons=self.sampled_buttons,
                     )
                 self.frame += after - before
+                if sample_audio:
+                    audio.sample(self)
                 self.total_frames += after - before
                 self.sampled_buttons = set(self.active_buttons)
                 self.controller_dirty = False
@@ -316,9 +320,9 @@ class EmulatorWorker:
     def replay(self, params: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(params, dict) or not {"romPath", "recordingPath"} <= set(params) or set(params) - {
                 "romPath", "recordingPath", "sessionId", "branchId", "toActionIndex", "onDivergence", "recording",
-                "symbols"}:
+                "symbols", "audioFrames"}:
             raise RequestValidationError("Replay requires romPath and recordingPath, with optional sessionId, "
-                                         "branchId, toActionIndex, onDivergence, recording and symbols")
+                                         "branchId, toActionIndex, onDivergence, recording, audioFrames and symbols")
         on_divergence = params.get("onDivergence", "stop")
         if on_divergence not in {"stop", "continue"}:
             raise RequestValidationError("onDivergence must be stop or continue")
@@ -360,6 +364,10 @@ class EmulatorWorker:
             }, frames=sum(action["frames"] for action in actions if action["type"] == "step"))
             # The APU as the attempt ran it: recordings without soundEmulated predate it and ran with it off.
             plan["soundEmulated"] = source["runtime"].get("soundEmulated") is True
+            audio = None
+            if "audioFrames" in params:
+                last = condition["initialFrames"] + sum(a["frames"] for a in actions if a["type"] == "step")
+                audio = AudioWindow(params["audioFrames"], last, plan["soundEmulated"])
         except (OSError, ValueError, RuntimeError) as error:
             raise RequestValidationError(str(error)) from error
         # The session this replay ends, so the caller can say so: an attempt still recording is finished by it.
@@ -377,7 +385,7 @@ class EmulatorWorker:
 
         stopped = comparison.compare(0, 0, self.current_image()) and stop
         if not stopped:
-            self.advance(condition["initialFrames"], initial=self.recording is not None, on_frame=compare(0))
+            self.advance(condition["initialFrames"], initial=self.recording is not None, on_frame=compare(0), audio=audio)
             stopped = stop and comparison.divergence is not None
         self.boot(self.frame)
         replayed = 0
@@ -386,7 +394,7 @@ class EmulatorWorker:
                 break
             if action["type"] == "step":
                 target = self.frame + action["frames"]
-                self.advance(action["frames"], on_frame=compare(index))
+                self.advance(action["frames"], on_frame=compare(index), audio=audio)
                 if self.frame == target:
                     replayed = index
             else:
@@ -397,6 +405,7 @@ class EmulatorWorker:
         nondeterminism = sorted(set(source["rom"].get("knownNondeterminism", []))
                                 | ({"host-clock-rtc"} if host_clock_rtc(rom) else set()))
         report: dict[str, Any] = {
+            **({"audio": audio.report()} if audio else {}),
             "status": "diverged" if comparison.divergence else "matched",
             "source": {"recordingPath": source["recordingPath"], "sessionId": source["sessionId"],
                        "branchId": branch_id, "romSha256": source["rom"]["sha256"],
@@ -447,7 +456,7 @@ class EmulatorWorker:
 
     @staticmethod
     def step_inputs(params: object) -> list[dict[str, Any]]:
-        if not isinstance(params, dict) or "inputs" not in params or set(params) - {"inputs", "watch"}:
+        if not isinstance(params, dict) or "inputs" not in params or set(params) - {"inputs", "watch", "joypad"}:
             raise RequestValidationError("A play step accepts only an ordered inputs list and a watch")
         inputs = params["inputs"]
         if not isinstance(inputs, list) or not 1 <= len(inputs) <= MAX_STEP_INPUTS:
@@ -476,6 +485,8 @@ class EmulatorWorker:
     def play_step(self, params: dict[str, Any]) -> dict[str, Any]:
         # The whole request is checked before any event, tick, encoding or journal write; unknown fields never play.
         inputs = self.step_inputs(params)
+        if "joypad" in params:
+            frame_profile.validate(1, {"joypad": params["joypad"]})
         watch = StepWatch(params["watch"], cgb=self.cgb) if "watch" in params else None
         frames = sum(item["frames"] for item in inputs)
         try:
@@ -490,6 +501,7 @@ class EmulatorWorker:
             def watched() -> bool:
                 return watch.frame(memory, self.frame, input_index)
         start_frame = self.frame
+        snapshot = frame_profile.capture(self, frames, params.get("joypad"))
         original_buttons = set(self.active_buttons)
         applied_buttons: set[str] | None = None
         input_index = 0
@@ -546,6 +558,7 @@ class EmulatorWorker:
         return {**self.state(), "startFrame": start_frame,
                 "advancedFrames": self.frame - start_frame,
                 "appliedButtons": sorted(inputs[input_index]["buttons"]), "samples": samples,
+                **frame_profile.step_gaps(self, snapshot, inputs, start_frame, params.get("joypad")),
                 **({"watch": watch.result()} if watch is not None else {})}
 
     def observe(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -974,6 +987,8 @@ class EmulatorWorker:
             return self.replay(params)
         if method == "observe":
             return self.observe(params)
+        if method == "input_test":
+            return input_test.test_input(self, params)
         if method == "inspect":
             return self.inspect(params)
         if method == "audio":
@@ -1082,7 +1097,7 @@ def main() -> int:
                     respond({"id": request_id, "error": unknown})
                     break
                 # Invalid steps and read-only reads never change the recording; real cancellation cleans up fail-closed.
-                if not isinstance(error, RequestValidationError) and (method not in {"recording_review", "observe", "clip"} or isinstance(error, SessionCancelled)):
+                if not isinstance(error, RequestValidationError) and (method not in {"recording_review", "observe", "clip", "input_test"} or isinstance(error, SessionCancelled)):
                     worker.handle_failure(error, method=method)
                 if method == "open":
                     worker.stop()

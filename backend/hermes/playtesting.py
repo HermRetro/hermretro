@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from .. import build, game
-from . import host, results
+from . import chat_state, host, results
 from .tool_args import tool_error, tool_project
 
 
@@ -25,7 +25,7 @@ class Engine:
         self.notices: list[str] = []
 
     def __call__(self, tool: str, arguments: dict) -> dict:
-        response, context = host.engine_call(tool, arguments, self.kwargs)
+        response, context = host.engine_call(tool, arguments, self.kwargs, {"plan_replay": True})
         self.context = context or self.context
         if response.get("notice") and response["notice"] not in self.notices:
             self.notices.append(response["notice"])
@@ -35,10 +35,28 @@ class Engine:
         """``payload`` as the tool answers it: the note first, as an engine result has it, and the notices."""
         leading = {results.CONTEXT_KEY: self.context} if self.context else {}
         notices = {"notice": " ".join(self.notices)} if self.notices else {}
+        rom = payload.get("rom")
+        sha = rom.get("sha256") if isinstance(rom, dict) else rom
+        if sha and (
+            review := chat_state.quality(self.kwargs.get("session_id"), self.kwargs.get("conversation_id"), sha)
+        ):
+            payload = {**payload, "sessionDiagnostics": review}
         return {**leading, **payload, **notices}
 
+    def status(self, summary: dict) -> str:
+        points = chat_state.binding_points(
+            self.kwargs.get("session_id"), self.kwargs.get("conversation_id"), summary.get("rom")
+        )
+        if points:
+            summary = {
+                **summary,
+                "recordedSteps": points,
+                "bindingHint": "Pairs are [frame,toActionIndex]. Bind only observed checks. F1 needs a whole run.",
+            }
+        return self.answer({"ok": True, **summary})
+
     def answer(self, payload: dict) -> str:
-        return json.dumps(self.payload(payload))
+        return json.dumps(self.payload(payload), separators=(",", ":"))
 
 
 def with_replay(response: dict, kwargs: dict, extra: dict | None) -> dict | None:

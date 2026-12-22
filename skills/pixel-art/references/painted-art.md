@@ -2,7 +2,7 @@
 
 Use this route for a picture seen whole: a **title screen, an ending, a story still or the cover**. Image
 Generation paints it, and `chromatic_graphics_reduce` redraws it within the Game Boy Color's limits (four colours
-in each 8 × 8 tile, seven palettes by default in GB Studio or eight in C, and the tile budget). It needs [image generation](../SKILL.md#check-for-image-generation)
+in each 8 × 8 tile, the available palettes, and the tile budget). It needs [image generation](../SKILL.md#check-for-image-generation)
 and a color project; without either, draw the picture natively.
 
 Not for gameplay rooms (build them from tiles: they need
@@ -20,7 +20,7 @@ matters near the edges.
 
 ## 2. Prompt for a picture that survives
 
-Each tile keeps four colours and the whole picture up to 28 in GB Studio or 32 in C by default, so ask for what reduces well and name it:
+Each tile keeps four colours and the whole picture up to four colours per available palette, so ask for what reduces well and name it:
 
 ```text
 [Subject and place], 16-bit console pixel art. Large flat areas of colour, bold shapes, dark outlines, a strong

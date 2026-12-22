@@ -110,7 +110,7 @@ JOBS = ("unit", "compatibility", "engine", "page", "lint", "scan", "validate", "
 
 
 def area(name):
-    if name.startswith("skills/"):
+    if name.startswith(("skills/", "tests/engine/fixtures/authoring/")):
         return "skills"
     if name.startswith(INTEGRATION_TESTS):
         return "full"

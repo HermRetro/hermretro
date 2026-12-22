@@ -77,7 +77,7 @@ def _project_refusal(where: Path, root: Path | None) -> str | None:
     if where.name.lower() == "first-build.md" and (
         parts != ("docs", "game", "FIRST-BUILD.md") or not root or not ownership.editable(root)
     ):
-        return "After approval create the project first. Save the list at <projectRoot>/docs/game/FIRST-BUILD.md using the returned absolute root."
+        return "Keep legacy notes at <projectRoot>/docs/game/FIRST-BUILD.md using the returned absolute root."
     if parts and parts[0].lower() in ("build", "license", "game.json"):
         return "Leave build/, LICENSE and game.json to the studio. Use chromatic_game_info for card changes and chromatic_rom_build for builds."
     return None

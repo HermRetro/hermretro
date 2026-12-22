@@ -8,7 +8,7 @@ from pathlib import Path
 from ..system import engines, flags
 from ..system.errors import CodedError
 from ..game import ownership, project
-from ..build import plan_stages
+from ..build import modes, plan_stages
 
 __all__ = ["NEW_PROJECT", "first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
 
@@ -151,7 +151,10 @@ def build_start(
             raise BindingError("BOUND", "This conversation already belongs to a game.")
         if bound == "pending":
             return existing
+        if plan is not None and type(plan) is not bool:
+            raise BindingError("INVALID", "Choose a valid game mode.")
         record = {
+            "mode": modes.selected(plan is True),
             "storedId": stored,
             "profile": profile,
             "createdAt": time.time(),
@@ -196,6 +199,7 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
                 "storedId": stored,
                 "profile": profile,
                 "createdAt": time.time(),
+                "mode": modes.BUILD,
                 **engines.snapshot(kind()),
                 "aliases": [],
             }
@@ -266,14 +270,18 @@ def bind(registry, identifier: str, stored: str, profile: str | None, *, replace
             _let_go(entry, current)
         entry["session"] = {"storedId": stored, "profile": profile, "createdAt": time.time(), "aliases": []}
         if kind == "pending":
-            entry.setdefault("initialPlan", other.get("plan") is True)
-            plan_stages.carry(entry, other)
+            _adopt(entry, other)
         elif isinstance(current, dict) and current.get("plan") is True:
             entry.setdefault("initialPlan", True)
         if entry.get("initialPlan") is True:
             entry["session"]["plan"] = True
         elif kind != "pending" and entry.get("initialPlan") is None:
             entry["session"]["edit"] = True
+        mode = modes.recorded(entry, profile)
+        if mode is None:
+            raise BindingError("INVALID_MODE", modes.INVALID)
+        entry.setdefault("engine", new_game_kind(entry))
+        entry["mode"] = mode
         _chat_follows_session(entry)
         data["pending"].pop(stored, None)
         registry.save(data)
@@ -316,19 +324,29 @@ def claim_pending(registry, identifier: str, profile: str | None, ids) -> dict |
         return project.identified_game(identifier, entry)
 
 
-def _claim_new(data: dict, entry: dict, record: dict) -> None:
+def _adopt(entry: dict, record: dict) -> None:
+    """Both the page and broker can finish a claim. Transfer the same pair under the registry lock."""
+    mode = modes.recorded(record, record.get("profile"))
+    if not mode or entry.get("mode", mode) != mode:
+        raise BindingError("INVALID_MODE", modes.INVALID)
     engine = new_game_kind(record)
     if engines.FORMATS[engine] != entry["kind"] or entry.get("engine", engine) != engine:
         raise BindingError("ENGINE_MISMATCH", "The project cannot be claimed by this engine.")
+    entry.update(engine=engine, mode=mode)
+    entry.setdefault("initialPlan", mode == modes.GUIDED)
+    plan_stages.carry(entry, record)
+    if modes.recorded(entry, record.get("profile")) != mode:
+        raise BindingError("INVALID_MODE", modes.INVALID)
+
+
+def _claim_new(data: dict, entry: dict, record: dict) -> None:
+    _adopt(entry, record)
     entry["session"] = {
         "storedId": record["storedId"],
         "profile": record.get("profile"),
         "createdAt": time.time(),
         "aliases": record.get("aliases", []),
     }
-    entry["engine"] = engine
-    entry.setdefault("initialPlan", record.get("plan") is True)
-    plan_stages.carry(entry, record)
     if entry["initialPlan"] is True:
         entry["session"]["plan"] = True
     _chat_follows_session(entry)
@@ -356,6 +374,7 @@ def claim_in(
     kept = _kept_in(data, profile, wanted)
     if created and kept and engines.FORMATS[new_game_kind(kept)] == entry.get("kind"):
         entry.setdefault("engine", new_game_kind(kept))
+        entry.setdefault("mode", modes.BUILD)
     aliases = [value for value in sessions_seen if isinstance(value, str) and value and value != conversation_id]
     entry["session"] = {
         "storedId": conversation_id,
@@ -425,7 +444,7 @@ def _aliased(binding: dict, ids) -> bool:
 def plan_in(profile: str | None, *, game: str | None = None, ids=()):
     def find(data: dict):
         bound = data["games"].get(game) if game else _binding_in(data, profile, set(ids))[2]
-        return bound if plan_stages.owned(bound, profile) else None
+        return bound if bound and modes.recorded(bound, profile) == modes.GUIDED else None
 
     return find
 
@@ -452,7 +471,7 @@ def pending(registry, profile: str | None = None, *, snapshot: dict | None = Non
             "name": _pending_name(r.get("name")),
             "createdAt": project.timestamp(r.get("createdAt"), None),
             "profile": r.get("profile"),
-            "stages": plan_stages.public(r),
+            "stages": plan_stages.public(r) if modes.recorded(r, r.get("profile")) == modes.GUIDED else None,
         }
         for r in data["pending"].values()
         if isinstance(r, dict)

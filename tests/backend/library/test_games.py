@@ -437,7 +437,7 @@ class GamesRpc(unittest.TestCase):
         [summary] = library_rpcs.rpc_games(self.ctx)({"summary": True})["games"]
         self.assertNotIn("presentedAt", summary)
 
-    def test_build_it_keeps_its_list_through_previews_until_the_first_handover(self):
+    def test_build_it_keeps_its_scope_through_previews_until_the_first_handover(self):
         root = make_project(self.base)
         hermes_host.registry().build_start("conv", self.identity, plan=False)
         self.own(root)
@@ -448,24 +448,24 @@ class GamesRpc(unittest.TestCase):
         preview = {"unfinished": "The user asked to see it as it is."}
         scene = root / "project" / "scene.gbsres"
         original, modified = scene.read_text(), scene.stat().st_mtime_ns
-        self.assertIn("FIRST-BUILD.md", context())
+        self.assertIn("Continue the requested game", context())
         scene.write_text('{"changed": true}')
         self.assertIn("unfinished", self.present(preview))
-        self.assertIn("FIRST-BUILD.md", context())
+        self.assertIn("Continue the requested game", context())
         scene.write_text(original)
         os.utime(scene, ns=(modified, modified))
         shown = self.present(preview)
         self.assertTrue(shown["ok"], shown)
-        self.assertNotIn("unfinished", shown, "the playable copy passed all automatic checks")
+        self.assertEqual(shown["unfinished"], {"request": preview["unfinished"], "notVerified": []})
         self.assertTrue(shown["studio"]["preview"])
-        self.assertIn("FIRST-BUILD.md", context())
+        self.assertIn("Continue the requested game", context())
         delivered = self.present()
         self.assertTrue(delivered["ok"])
         self.assertNotIn("preview", delivered["studio"])
-        self.assertNotIn("FIRST-BUILD.md", context())
+        self.assertNotIn("Continue the requested game", context())
         scene.write_text('{"changed": "again"}')
         self.assertIn("unfinished", self.present(preview))
-        self.assertNotIn("FIRST-BUILD.md", context(), "a later preview must not reopen the original checklist")
+        self.assertNotIn("Continue the requested game", context(), "a later preview must not reopen the first build")
 
     def test_present_requires_a_fresh_web_export(self):
         root = make_project(self.base)

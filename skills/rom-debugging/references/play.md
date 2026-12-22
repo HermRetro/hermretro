@@ -1,5 +1,11 @@
 # Play the current ROM
 
+For a repeatable start, save the steps alone (e.g. `[{"inputs":"start:2 -:8"}]`) in `scratch/run.json`.
+After a rebuild, boot the new ROM from the same start and use
+`chromatic_emulator_step {"routePath":"scratch/run.json"}`. Add `routeSteps:2` on a longer route
+to play its first two steps and branch. Waits run again. Inspect the first miss before continuing.
+A route file stores instructions only. Keep recordings for proof.
+
 ## Direct play and regression checks
 
 Sample frames 11 and 12, add A, then release.

@@ -16,23 +16,21 @@ def guard_plan_stage(tool_name=None, conversation_id=None, session_id=None, args
     profile = host.profile_identity()
     kind, bound = host.registry().binding_for(profile, ids)
     plan = plan_stages.own(bound, profile) if kind else None
-    if plan and plan["retryTool"]:
+    target = tool_name
+    if tool_name == "tool_call":
         # Deferred calls can reach the hook wrapped, individually, or both.
-        target = tool_name
-        if tool_name == "tool_call":
-            calls = args.get("calls") if isinstance(args, dict) else None
-            target = (
-                calls[0].get("name")
-                if isinstance(calls, list) and len(calls) == 1 and isinstance(calls[0], dict)
-                else None
-            )
+        calls = args.get("calls") if isinstance(args, dict) else None
+        target = (
+            calls[0].get("name") if isinstance(calls, list) and len(calls) == 1 and isinstance(calls[0], dict) else None
+        )
+    if plan and plan["retryTool"]:
         lookup = isinstance(target, str) and target in _READ_ONLY
         if not lookup and (target != plan["retryTool"] or plan["held"]):
             return {
                 "action": "block",
                 "message": "Only the missing Guided card can be retried. Leave the game unchanged.",
             }
-    message = plan_stages.refusal(plan, tool_name)
+    message = plan_stages.refusal(plan, target)
     return {"action": "block", "message": message} if message else None
 
 

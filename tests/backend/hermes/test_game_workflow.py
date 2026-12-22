@@ -27,7 +27,7 @@ class OneWorkflow(unittest.TestCase):
         for rule in (
             "Never batch local tools in tool_call",
             "Keep that kind even when blocked",
-            "Only an explicitly unattended run",
+            "Keep the selected mode",
             "after compaction",
             "unknown or missing before execution, tool_search its exact name",
             "Retry once only on exact match. Report unresolved failures",
@@ -86,7 +86,7 @@ class OneWorkflow(unittest.TestCase):
         context = self.planning()
         self.assertLess(context.index("chromatic_plan_ask"), context.index("show the brief with chromatic_plan_review"))
         self.assertIn("Create no project until they approve the brief", context)
-        self.assertNotIn(workflow.BUILD_THE_LIST, context)
+        self.assertNotIn(workflow.CONVERSATION, context)
 
     def test_only_a_mid_turn_restore_waits_for_a_held_brief_or_questions(self):
         for hold in ({"shown": "brief"}, {"questions": ["Which world?"]}):
@@ -127,18 +127,14 @@ class OneWorkflow(unittest.TestCase):
         self.assertIn('["speed","2 px"]', note)
         self.assertIn('["timer","45s"]', note)
 
-    def test_build_it_agrees_scope_in_chat_before_creating_anything(self):
-        first = self.context("pending", {"name": "Robin", "plan": False})
-        self.assertIn("short list", first)
-        self.assertIn("stop for approval", first)
-        later = self.context("pending", {"name": "Robin"}, first=False)
-        self.assertIn("Create nothing until the user approves", later)
-        for context in (first, later):
-            self.assertLess(
-                context.index("create the project first"), context.index("<projectRoot>/docs/game/FIRST-BUILD.md")
-            )
-            self.assertIn("check every item", context)
-            self.assertNotIn("chromatic_plan_", context)
+    def test_build_it_responds_directly_and_previews_without_a_checklist(self):
+        for first in (True, False):
+            context = self.context("pending", {"name": "Robin", "plan": False}, first)
+            self.assertIn("Act on clear requests directly", context)
+            self.assertIn("without editing", context)
+            self.assertIn("early playable build", context)
+            for unwanted in ("stop for approval", "FIRST-BUILD", "chromatic_plan_", "game-planning"):
+                self.assertNotIn(unwanted, context)
 
     def test_planning_consults_design_without_starting_authoring(self):
         for kind in workflow.KIND_RULES:
@@ -175,23 +171,19 @@ class OneWorkflow(unittest.TestCase):
         self.assertIn("Create no project until they approve the brief", context)
         self.assertNotIn("approve the brief", self.context("pending", {"name": "Robin"}, first=False))
 
-    def test_a_checkpoint_does_not_clear_guided_guidance_but_a_presentation_does(self):
-        game = {"projectRoot": "/g/robin", "initialPlan": True, "lastBuild": {"ok": True}, "lastWebExport": {"t": 1}}
-        self.assertIn(workflow.PLAN_BOUND, self.context("game", game))
-        self.assertNotIn(workflow.EDIT_GAME, self.context("game", game))
+    def test_missing_guided_state_never_becomes_a_direct_build(self):
+        for kind in ("pending", "game"):
+            game = {"initialPlan": True, "presented": {"t": 2}}
+            self.assertIn("Stop authoring", self.context(kind, game))
 
-        after = self.context("game", {**game, "presented": {"t": 2}})
-        self.assertIn(workflow.EDIT_GAME, after)
-        self.assertNotIn("brief", after)
-
-    def test_an_old_binding_recovers_guided_from_its_brief_until_presentation(self):
+    def test_project_documents_cannot_select_a_mode(self):
         with tempfile.TemporaryDirectory() as directory:
             brief = Path(directory, "docs", "game", "GAME-BRIEF.md")
             brief.parent.mkdir(parents=True)
             brief.write_text("Awaiting approval")
             bound_at = brief.stat().st_mtime - 1
             game = {"projectRoot": directory, "session": {"createdAt": bound_at}, "lastBuild": {"ok": True}}
-            self.assertIn(workflow.PLAN_BOUND, self.context("game", game, first=False))
+            self.assertIn(workflow.EDIT_GAME, self.context("game", game, first=False))
             self.assertIn(workflow.EDIT_GAME, self.context("game", game, first=True))
             self.assertIn(workflow.EDIT_GAME, self.context("game", {**game, "presented": {"t": 2}}, first=False))
             self.assertIn(workflow.BUILD_BOUND, self.context("game", {**game, "initialPlan": False}, first=False))

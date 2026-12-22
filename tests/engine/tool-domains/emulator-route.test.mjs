@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { playStep } from "../../../engine/src/tool-domains/emulator-route.js";
+import { playStep, stepReport } from "../../../engine/src/tool-domains/emulator-route.js";
 import { emulatorSchemas } from "../../../engine/src/tool-domains/emulator-schemas.js";
 
 const leg = (buttons = [], frames = 6) => ({ inputs: [{ buttons, frames }] });
@@ -75,6 +75,30 @@ test("route captures each endpoint and stops on a wrong final value", async () =
   assert.equal(observation.recordingSpan.fromActionIndex, 0);
   assert.equal(observation.recordingSpan.toActionIndex, 2);
 });
+test("compact routes retain recording endpoints and leave full details available", async () => {
+  const route = [{ ...leg(), until: { scene: "Results" } }, leg(["a"])];
+  const { watchResult } = await playStep(player(), { route });
+  const compact = stepReport(watchResult, "compact");
+  assert.deepEqual(compact.route.steps, [
+    { frame: 6, toActionIndex: 1 },
+    { frame: 12, toActionIndex: 2 },
+  ]);
+  assert.ok(JSON.stringify(compact).length < JSON.stringify(watchResult).length * 0.6);
+  assert.equal(stepReport(watchResult, "full"), watchResult);
+  assert.equal(watchResult.route.steps[0].stopped.frame, 6);
+  const miss = await playStep(player(), { route: [{ ...leg(), until: { scene: "Jump 1" } }] });
+  assert.equal(stepReport(miss.watchResult, "compact"), miss.watchResult);
+});
+test("only a completed route that executed an expectation reports an assertion", async () => {
+  const route = [leg(), { ...leg(), expect: { scene: "Results" } }];
+  for (const count of [1, 2]) {
+    const { watchResult } = await playStep(player(), { route: route.slice(0, count) });
+    for (const detail of ["compact", "full"]) {
+      assert.equal(stepReport(watchResult, detail).route.asserted, count === 2 ? true : undefined);
+    }
+  }
+});
+
 test("all budgets and selectors are checked before input", async () => {
   const emulator = player();
   for (const route of [
@@ -121,4 +145,23 @@ test("a missed wait keeps an explicit variable-only debug request", async () => 
   };
   const result = await playStep(emulator, { ...leg(), until: [{ scene: "Jump 1" }], debug });
   assert.equal(result.liveState.variables[0].value, 0);
+});
+
+test("short inputs expand to the same actions, including neutral sets and multiple buttons", async () => {
+  const emulator = player();
+  const route = [{ inputs: "start:2 -:4" }, { inputs: "right+a:6" }];
+  await playStep(emulator, { route });
+  assert.deepEqual(emulator.calls, [
+    { inputs: [{ buttons: ["start"], frames: 2 }, { buttons: [], frames: 4 }] },
+    { inputs: [{ buttons: ["right", "a"], frames: 6 }] },
+  ]);
+  assert.equal(route[0].inputs, "start:2 -:4");
+});
+
+test("short inputs validate every leg and combined budgets before playing", async () => {
+  for (const inputs of [" ", "a", "a:0", "a:1.5", "unknown:2", "right+right:2", "b:3600", "a:1 ".repeat(64)]) {
+    const emulator = player();
+    await assert.rejects(playStep(emulator, { route: [leg(), { inputs }] }));
+    assert.deepEqual(emulator.calls, []);
+  }
 });

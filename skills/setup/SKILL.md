@@ -21,7 +21,7 @@ Read the first failure. Check the selected project
 and code diagnostics first. Run `chromatic_toolchain_doctor {}` for passive diagnostics.
 Before preparing or repairing anything follow [dependencies and probes](references/dependencies.md)
 and [setup troubleshooting](references/setup.md). Use only the requested task's missing components.
-Never start a second installer or manually replace an installation. Verify the result with the relevant probe.
+Never start a second installer or manually replace an installation. Verify the result with the relevant probe and retry the requested build or playtest. Readiness alone cannot prove success.
 
 ## In hermretro
 

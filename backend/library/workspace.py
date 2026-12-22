@@ -8,8 +8,9 @@ from pathlib import Path
 
 from ..game import descriptors, ownership
 from ..system import engines
+from . import source_files
 
-__all__ = ["allowed", "searchable"]
+__all__ = ["allowed", "searchable", "read_route"]
 
 PRIVATE = frozenset({".hermretro", ".git", ".hg", ".svn"})
 MANAGED = frozenset({"build", "license", "game.json"})
@@ -66,3 +67,13 @@ def searchable(root: Path, engine: str, value: str) -> bool:
             if not allowed(root, engine, str(Path(parent, name)), directory=name in dirs):
                 return False
     return True
+
+
+def read_route(root: Path, engine: str, value: str) -> bytes:
+    """Route files are editable project inputs. Never accept external or managed paths."""
+    if not isinstance(value, str) or not value.startswith("scratch/") or not value.endswith(".json"):
+        raise ValueError("Expected scratch/*.json")
+    path = root / value
+    if not allowed(root, engine, str(path)):
+        raise ValueError("Invalid route path")
+    return source_files.read(path, 64 * 1024)

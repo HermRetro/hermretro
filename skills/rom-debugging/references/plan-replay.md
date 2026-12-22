@@ -40,7 +40,21 @@ chromatic_playtest {"action":"bind","check":"T5","recording":"<recordingSpan.ses
   and bind the new recording. The answer lists the open checks still `stale`
   or `unbound`.
 
-After every rebuild, run them all instead of choosing what to replay:
+For playback, end a step just after each cue. Bind each one separately, e.g.
+`"expect":{"audio":{"frames":20,"minFrames":3,"channel":"pulse1"}}`.
+This requires changing stereo PCM on at least three of the final 20 frames while pulse 1 is active.
+Choose 1–120 frames. The minimum defaults to one. Omit channel for any mixed signal.
+Channel activity can coincide with another sound. Listen to judge the instrument and quality.
+Set `"frames":"match"` alongside audio to require matching pictures too.
+
+Bind observed checks as you play, before rebuilding. `chromatic_playtest {"action":"status"}`
+lists gaps and recent recorded positions on the current ROM without playing.
+`recordedSteps` gives [frame, toActionIndex] pairs for each step in order. Review before binding.
+A completed input sequence alone does not prove the outcome.
+`staleResults` need replay, `stale` bindings need a new recording. Fix failed checks and inspect errors.
+Use `chromatic_rom_build {"replayChecks":true}` for full replay on rebuild. Check the nested playtest result.
+For a focused retry select checks. Request `detail:true` for full evidence on clean passes.
+Replay all checks on the final ROM.
 
 ```text
 chromatic_playtest {}
@@ -84,14 +98,13 @@ way on the same ROM: for such a check, report first, then present. A build
 counts only when hermretro recorded what it was built from: rebuild after a
 file changed while it ran. After each `chromatic_rom_build` that left results
 on an earlier ROM, its `testPlan` names them (`staleResults`, and `notRun` for
-bound checks never replayed): run `chromatic_playtest {}` next. The build summary omits unbound F1. Check the plan and full playtest results for it.
+bound checks never replayed): run `chromatic_playtest {}` next. An unbound F1 appears as `finishUnbound` in the build summary.
 For other `unbound` checks, play them recorded, note each
 one's `recordingSpan.sessionId`, `branchId` and `toActionIndex` where it
 passes, and bind each recording's checks in one call, so the next rebuild
 replays them.
 
-Use `unfinished` with `chromatic_present_game` only for a user-requested preview
-or the first-level review. Give the reason in a few words. The player may show
+Use `unfinished` with `chromatic_present_game` only for early previews allowed by the current mode. Give the reason in a few words. The player may show
 an older playable copy.
 
 If a failure you cannot fix or a turn that built nothing blocks delivery,

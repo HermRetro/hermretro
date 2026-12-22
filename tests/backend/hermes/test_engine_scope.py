@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from backend.build.gateway.playtest_tools import PLAYTEST_TOOL
 from backend.hermes import catalog, contracts, declare, host, image_access, scope, results
-from backend.library.gateway import hooks
-from backend.runs import kinds
+from backend.library.gateway import component_tools, hooks
+from backend.runs import batches, kinds
 from backend.system import engines
 from backend.system import flags as experiments
 from tests.support import isolated_home, make_c_game, make_library_game, registered_hook
@@ -33,8 +33,109 @@ class EngineScope(unittest.TestCase):
             profile="studio",
         )
 
-    def allowed(self, session, name, **args):
-        return scope.guard_engine(tool_name=name, args=args, session_id=session) is None
+    def allowed(self, session, tool, **args):
+        return scope.guard_engine(tool_name=tool, args=args, session_id=session) is None
+
+    def test_malformed_wrappers_explain_shape_without_weakening_scope(self):
+        def guard(calls):
+            return scope.guard_engine(tool_name="tool_call", session_id="one", args={"calls": calls})
+
+        item = {"name": "chromatic_emulator_status", "arguments": {}}
+        for calls in [json.dumps([item]), [], [item, item], [{**item, "arguments": "{}"}], [None]]:
+            blocked = guard(calls)
+            self.assertEqual(blocked["action"], "block")
+            self.assertIn('"calls":[{', blocked["message"])
+        self.assertIsNone(guard([item]))
+        for name in ("chromatic_emulator_input_test", "tool_call", "terminal"):
+            self.assertEqual(guard([{"name": name}])["message"], engines.REFUSAL)
+
+    def test_shared_schemas_and_nested_dispatch_obey_the_same_engine(self):
+        tools = [contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] in engines.COMMON]
+        for session in ("one", "two", "three"):
+            shown = catalog.request({"tools": tools}, session_id=session)["request"]["tools"]
+            schema = {item["name"]: item["parameters"] for item in shown}
+            run = schema["chromatic_emulator_run"]
+            studio = session == "one"
+            self.assertNotIn("testStart", run["properties"])
+            self.assertIn("romPath", run["required"])
+            self.assertEqual("symbol" in schema["chromatic_emulator_inspect"]["properties"], not studio)
+            for tool, args in [
+                ("emulator_run", {"testStart": {"sceneId": "cellar", "x": 4, "y": 6}}),
+                ("playtest", {"bindings": [{"expect": {"scene": "Outside"}}]}),
+                ("emulator_replay", {"expect": {"scene": "Outside"}}),
+            ]:
+                name = "chromatic_" + tool
+                self.assertFalse(self.allowed(session, name, **args))
+                self.assertFalse(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": args}]))
+            self.assertEqual(self.allowed(session, "chromatic_emulator_inspect", symbol="lives"), not studio)
+            if not studio:
+                for term in ("GB Studio", "emulator_debug", "testStart", ".gbsproj"):
+                    self.assertNotIn(term, str(shown))
+
+    def test_finite_run_notices_use_model_calls_and_do_not_mutate_the_prompt(self):
+        batch = batches.create("1" * 16, {"text": "A game"}, [{"model": "m", "provider": "p"}], "high", 100)
+        batches.set_active(batch["id"], "limited", batch["runs"][0]["folder"])
+        request = {"messages": [{"role": "system", "content": "studio"}, {"role": "user", "content": "game"}]}
+
+        def show(session, count):
+            messages = catalog.request(request, session_id=session, api_call_count=count)["request"]["messages"]
+            self.assertEqual(messages[1], request["messages"][1])
+            return messages[0]["content"]
+
+        self.assertEqual(show("limited", 74), "studio")
+        self.assertIn("three quarters", show("limited", 75))
+        self.assertIn("final ROM", show("limited", 90))
+        self.assertEqual(show("one", 95), "studio")
+        self.assertEqual(show("limited", None), "studio")
+        self.assertEqual(request["messages"][0]["content"], "studio")
+
+    def test_early_checks_only_in_c_workflows(self):
+        for tool in ("chromatic_c_check", "chromatic_emulator_input_test"):
+            self.assertFalse(self.allowed("one", tool))
+            self.assertTrue(self.allowed("two", tool))
+            self.assertTrue(self.allowed("three", tool))
+
+    def test_control_chat_retains_c_without_components_after_delegation_and_compaction(self):
+        batch = batches.create("0" * 16, {"text": "A game"}, [{"model": "m", "provider": "p"}], "high", 100, trial=True)
+        for run in batch["runs"]:
+            batches.set_active(batch["id"], run["condition"], run["folder"])
+        control = "hermretro_no_components"
+        name = "chromatic_component_search"
+        guide = {"name": "hermretro:c-game-development"}
+        self.assertTrue(self.allowed("hermretro", name))
+        hooks.follow_rotation(old_session_id=control, session_id="continued")
+        host.on_subagent_start(child_session_id="assistant", parent_session_id="continued")
+        self.addCleanup(host.on_subagent_stop, "assistant")
+        for session in (control, "continued", "assistant"):
+            self.assertEqual(scope.current(session).engine, "hermretro")
+            self.assertTrue(self.allowed(session, "chromatic_graphics_to_c"))
+            self.assertFalse(self.allowed(session, name))
+            self.assertFalse(self.allowed(session, "tool_describe", names=[name]))
+            self.assertFalse(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": {}}]))
+            self.assertFalse(self.allowed(session, "skill_view", **guide, file_path="templates/pieces/body.c"))
+            self.assertFalse(self.allowed(session, "skill_view", **guide, file_path="references/components.md"))
+            self.assertTrue(self.allowed(session, "skill_view", **guide, file_path="references/game-loop.md"))
+            self.assertEqual(catalog.request({"tools": [{"name": name}]}, session_id=session)["request"]["tools"], [])
+            raw = json.dumps({"tools": {name: {}}, "results": [{"query": "game", "matches": [name], "loaded": [name]}]})
+            self.assertNotIn(
+                name, catalog.discovery("tool_search", {}, lambda _, answer=raw: answer, session_id=session)
+            )
+            source = json.dumps(
+                {
+                    "content": "C help\n" + name,
+                    "linked_files": {
+                        "references": ["references/starting.md", "references/game-loop.md"],
+                        "templates": ["body.c"],
+                    },
+                }
+            )
+            filtered = json.loads(
+                catalog.discovery("skill_view", guide, lambda _, answer=source: answer, session_id=session)
+            )
+            self.assertEqual(filtered["linked_files"], {"references": ["references/game-loop.md"]})
+            self.assertEqual(filtered["content"], "C help\n")
+        with self.assertRaises(ValueError):
+            component_tools.dispatch("search", {}, control, None)
 
     def test_engine_survives_claim_reopen_rotation_and_global_changes(self):
         self.games.upsert(str(self.custom))
@@ -112,6 +213,39 @@ class EngineScope(unittest.TestCase):
             self.assertFalse(self.allowed(child, "chromatic_project_script", script="scratch/test.py"))
             self.assertFalse(self.allowed(child, "chromatic_scene_apply"))
 
+    def test_recovery_explains_file_arguments_and_only_visible_tools(self):
+        for name, path, hint in [
+            ("read_file", "src/main.c", "absolute path"),
+            ("read_file", self.custom / "src/main.c", "absolute path"),
+            ("read_file", self.studio / ".hermretro/settings.json", "Hidden"),
+            ("read_file", self.studio / "project.gbsproj", "chromatic_project_inspect"),
+            ("write_file", self.studio / "build/game.gbc", "managed"),
+            ("search_files", self.studio, "subfolder"),
+            ("search_files", self.studio / "audio.bin", "read_file"),
+        ]:
+            args = {"path": str(path)}
+            for tool, options in [(name, args), ("tool_call", {"calls": [{"name": name, "arguments": args}]})]:
+                result = scope.authorize(tool, options, "one", None)
+                self.assertEqual(result["action"], "block")
+                self.assertIn(hint, result["message"])
+                self.assertNotIn(str(self.custom), result["message"])
+        for tool, path, reason in [
+            ("search_files", self.scratch / "src/main.c", "is a file"),
+            ("read_file", self.scratch / "src", "is a folder"),
+        ]:
+            blocked = scope.authorize(tool, {"path": str(path)}, "two", None)
+            self.assertIn(reason, blocked["message"])
+        names = ["chromatic_project_inspect", "chromatic_component_add"]
+        mixed = scope.authorize("tool_describe", {"names": names}, "one", None)
+        self.assertEqual(mixed["action"], "block")
+        self.assertIn(names[0], mixed["message"])
+        self.assertNotIn(names[1], mixed["message"])
+        self.assertIsNone(scope.authorize("tool_describe", {"names": names[:1]}, "one", None))
+        self.assertNotIn(
+            "chromatic_project_inspect",
+            scope.authorize("read_file", {"path": str(self.scratch / "x.gbsproj")}, "two", None)["message"],
+        )
+
     def test_files_stay_inside_the_game(self):
         owner = self.scratch / "src/main.c"
         self.assertTrue(self.allowed("two", "read_file", path=str(owner)))
@@ -154,6 +288,12 @@ class EngineScope(unittest.TestCase):
         self.assertEqual(template["enum"], ["starter", "c"])
 
     def test_cover_review_and_recording_paths_are_owned_by_the_chat(self):
+        # Both chats can review images. Ownership still restricts the paths.
+        with self.games.locked():
+            data = self.games.load()
+            for game in data["games"].values():
+                game.update(mode="guided", initialPlan=True, stages={"approved": ["brief"]})
+            self.games.save(data)
         cover = self.custom / "cover.png"
         cover.write_bytes(b"picture")
         for chat in ("three", "two"):
@@ -240,7 +380,17 @@ class EngineScope(unittest.TestCase):
         self.assertTrue(self.allowed("trial", "chromatic_project_select", projectPath=str(game / "gbdk.json")))
         self.assertFalse(self.allowed("trial", "chromatic_project_select", projectPath=str(self.custom)))
 
-    def test_c_schemas_remove_scene_and_variable_assertions(self):
+    def test_startup_probe_is_only_exposed_in_c_workflows(self):
+        tool = next(contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] == "emulator_run")
+        for session in ("one", "two", "three"):
+            shown = catalog.request({"tools": [tool]}, session_id=session)["request"]["tools"][0]
+            self.assertEqual("tryInput" in shown["parameters"]["properties"], session != "one")
+            self.assertEqual(
+                self.allowed(session, "chromatic_emulator_run", tryInput={"button": "a", "variable": "x"}),
+                session != "one",
+            )
+
+    def test_c_schemas_offer_only_variable_assertions(self):
         tools = [
             contracts.hermes_schema(t)
             for t in contracts.agent_tools()
@@ -254,16 +404,28 @@ class EngineScope(unittest.TestCase):
             if "route" in fields:
                 item = fields["route"]["items"]["properties"]
                 self.assertIn("inputs", item)
-                self.assertNotIn("expect", item)
-                self.assertNotIn("until", item)
+                self.assertEqual(set(item["expect"]["properties"]), {"variables"})
+                self.assertEqual(item["until"]["required"], ["variable"])
+                self.assertNotIn("scene", fields["until"]["items"]["properties"])
+                for name in ("watch", "debug"):
+                    self.assertEqual(set(fields[name]["properties"]), {"variableNames"})
             else:
                 groups = [fields]
                 if "bindings" in fields:
                     groups.append(fields["bindings"]["items"]["properties"])
                 for group in groups:
                     checks = group["expect"]["properties"]
-                    self.assertEqual(set(checks), {"frames"})
-                    self.assertEqual(checks["frames"]["enum"], ["match"])
+                    self.assertEqual(set(checks), {"frames", "variables", "audio"})
+
+    def test_components_are_exclusive_but_c_checks_are_shared(self):
+        for session in ("one", "two", "three"):
+            for tool in engines.COMPONENTS:
+                self.assertEqual(self.allowed(session, "chromatic_" + tool), session == "three")
+            self.assertEqual(
+                self.allowed(session, "chromatic_emulator_step", until=[{"variable": "hp", "equals": 0}]),
+                session != "one",
+            )
+            self.assertFalse(self.allowed(session, "chromatic_emulator_step", watch={"scene": True}))
 
     def test_denial_wins_even_after_an_approval(self):
         callback = declare.chain([lambda: {"action": "approve"}, lambda: {"action": "block", "message": "denied"}])

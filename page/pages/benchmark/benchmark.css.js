@@ -29,6 +29,11 @@ export const BENCHMARK_CSS = `
 .cs-bm-compared { display: flex; flex-direction: column; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .cs-bm-compared li { align-items: baseline; display: flex; gap: 10px; }
 .cs-bm-compared b { color: var(--ui-text-primary); font-size: 14px; }
+.cs-bm-trial { min-width: 0; }
+.cs-bm-trial summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; padding: 6px 0; }
+.cs-bm-trial table { width: 100%; }
+.cs-bm-trial thead th:not(:first-child) { text-align: right; }
+.cs-bm-trial tbody th[colspan] { color: var(--ui-text-primary); font-weight: 600; padding-top: 14px; }
 .cs-bm-models tbody th { font: inherit; white-space: normal; }
 .cs-bm-models .cs-bm-run-col { padding: 2px 0; }
 .cs-bm-models td.best { color: var(--ui-accent); font-weight: 700; }

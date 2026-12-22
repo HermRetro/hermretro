@@ -22,8 +22,7 @@ A requested build or playtest includes its necessary dependencies. Give one prog
 a second installer while the first is running. Respect refusal or a separately configured root. Never
 install through scripts, package managers or manual downloads.
 
-After a build install check `chromatic_toolchain_doctor {"tasks":["projectBuild"],"probes":["cli-version","gbdk-version"]}`.
-For C use `cBuild` with `gbdk-version`. For play use `play` with `emulator-import`.
+Use the build probe for the selected engine. For play use `play` with `emulator-import`.
 For an existing ROM check the emulator probe itself. The combined `play` readiness also requires the CLI
 and GBDK. If the probe passes, play the ROM without installing compilers just to change that flag.
 Continue the requested build or emulator run and verify its real result. For setup alone report the probes.

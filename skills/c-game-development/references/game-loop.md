@@ -36,10 +36,10 @@ The sample game's loop, from [templates/game/src/main.c](../templates/game/src/m
 [input.c](../templates/pieces/input.c):
 
 ```c
-void input_update(void) {
+static void poll_buttons(void) {
     uint8_t now = joypad();
-    input_pressed = (uint8_t)(now & (uint8_t)~input_held);
-    input_released = (uint8_t)(input_held & (uint8_t)~now);
+    input_pressed = (uint8_t)(now & ~input_held);
+    input_released = (uint8_t)(input_held & ~now);
     input_held = now;
 }
 ```

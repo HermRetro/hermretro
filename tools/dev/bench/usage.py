@@ -22,6 +22,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
+from backend.benchmark.observations import CHARS_PER_TOKEN
 from bench.sessions import MULTIPART, SCREENSHOT, calls, decoded, fuller, identity, tool_result
 
 READ, WRITE, UNCACHED, OUTPUT = 1, 40, 20, 100
@@ -29,7 +30,6 @@ PROMPT_TOKENS = 250  # the benchmark prompt, which the first call carries beside
 # An attached emulator frame weighs as this many characters of text: about 350 tokens, what a 160x144 frame costs
 # the model.
 IMAGE_CHARS = 1200
-CHARS_PER_TOKEN = 3.5  # about what Claude's tokenizer makes of this context's JSON and prose
 API_CALL = re.compile(
     r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+ \w+ \[([^\]\s]+)\] agent\.conversation_loop: API call #(\d+): .*? "
     r"in=(\d+|\?) out=(\d+|\?) "
@@ -84,13 +84,21 @@ class Usage:
         return max((call.input for call in self.calls), default=0)
 
 
-def api_calls(logs: Path) -> dict[str, list[ApiCall]]:
+TOOL_TIME = re.compile(
+    r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ \w+ \[([^\]\s]+)\] agent\.tool_executor: "
+    r"[Tt]ool (\S+) (?:completed|returned error|failed|cancelled) \((\d+(?:\.\d+)?)s[,)]"
+)
+
+
+def api_calls(logs: Path, durations=None) -> dict[str, list[ApiCall]]:
     found = defaultdict(list)
     rotated = sorted(logs.glob("agent.log.*"), key=lambda log: -int(log.suffix[1:]) if log.suffix[1:].isdigit() else 0)
     for log in [*rotated, logs / "agent.log"]:
         if not log.is_file():
             continue
         for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            if durations is not None and (tool := TOOL_TIME.match(line)):
+                durations.setdefault((tool[1], tool[2]), []).append(float(tool[3]))
             if match := API_CALL.match(line):
                 at = time.mktime(time.strptime(match.group(1), "%Y-%m-%d %H:%M:%S"))
                 cached = [int(hit.group(1)) if (hit := band.search(line)) else 0 for band in (CACHE_READ, CACHE_WRITE)]

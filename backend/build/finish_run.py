@@ -160,6 +160,15 @@ def unfinished(manifest: dict, value: str, field: str = "finishRun") -> str | No
             f"{field}: {value} restored a checkpoint, so it is no single run from power-on: {NEW_RUN} with no "
             "restores, and name that recording."
         )
+    if manifest.get("outcome") == "passed" and (
+        manifest.get("status") != "stopped"
+        or len(branches) != 1
+        or not isinstance(branches[0], dict)
+        or branches[0].get("parentBranchId")
+        or type(branches[0].get("frame")) is not int
+        or branches[0]["frame"] <= 0
+    ):
+        return f"{field}: {value} needs a single stopped run from power-on with recorded frames: {NEW_RUN}."
     return None
 
 

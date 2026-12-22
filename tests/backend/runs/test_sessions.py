@@ -26,6 +26,7 @@ from backend.toolchain import provision
 from backend.setup import tools as setup_tools
 from backend.system import paths
 from tests.backend.broker.bare import bare_broker
+from tests.backend.build.playtest_fakes import passing_plan
 from tests.support import FakeBrokerClient, isolated_home, make_project, recorded_build
 
 PROFILE = "/profiles/studio"
@@ -347,6 +348,9 @@ class TheTools(SessionCase):
         self.registry.upsert(str(project), build=recorded_build(project))
         kwargs = {"conversation_id": "bench-chat", "session_id": "bench-chat"}
         with mock.patch.object(hermes_host, "try_connect", lambda _dir: (None, None)):
+            held = json.loads(library_tools.present_game_handler({}, **kwargs))
+            self.assertEqual(held["code"], "PLAYTEST_FIRST")
+            passing_plan(project)
             answer = json.loads(library_tools.present_game_handler({}, **kwargs))
         self.assertEqual((answer["ok"], answer.get("recorded"), "url" in answer), (True, True, False))
         self.assertEqual(self.registry.presentations(), [])
@@ -369,7 +373,9 @@ class TheTools(SessionCase):
             {key: event[key] for key in ("id", "tool", "status", "seconds")},
             {"id": "call-1", "tool": "chromatic_rom_build", "status": "error", "seconds": 1.5},
         )
-        self.assertEqual(set(event), {"at", "id", "tool", "status", "seconds"})
+        self.assertEqual(set(event), {"at", "id", "tool", "status", "seconds", "facts"})
+        self.assertNotIn("never kept", json.dumps(event))
+        self.assertEqual(event["facts"]["build"], "failed")
 
     def test_a_plugin_tools_project_is_the_runs_game_and_only_that(self):
         kwargs = {"conversation_id": "bench-chat", "session_id": "bench-chat"}

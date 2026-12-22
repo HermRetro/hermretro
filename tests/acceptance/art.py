@@ -82,6 +82,7 @@ def check_art_import(suite, client_b):
         grid.get("count") == 1
         and imported.get("count") == 3
         and results["coin"]["bounds"] == {"x": 0, "y": -8, "width": 16, "height": 16}
+        and results["coin"]["paletteIndex"] == 3
         and {tile["paletteIndex"] for tile in tiles(coin_meta)} == {3}
         and results["boss"]["canvas"] == {"width": 32, "height": 32}
         and results["boss"]["bounds"] == {"x": -8, "y": -24, "width": 32, "height": 32}
@@ -251,7 +252,11 @@ def check_sprite_palette_slots(suite, client_b, scene_id, hero_id, placed, built
         and "slot 4," in analyzed[0]["message"]
         and len(warned) == 1
         and warned[0]["message"] == analyzed[0]["message"]
-        and "paletteIndex" in warned[0].get("suggestedAction", ""),
+        and "paletteIndex" in warned[0].get("suggestedAction", "")
+        and all(
+            "palette_assign" in advice and "sprite.paletteIndex" not in advice
+            for advice in [warned[0]["suggestedAction"], *(str(r.get("error")) for r in refusals)]
+        ),
         refusals=refusals,
         kept=kept,
         cleared=cleared,

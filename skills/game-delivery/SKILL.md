@@ -6,20 +6,20 @@ license: MIT
 metadata:
   hermes:
     tags: [chromatic, modretro, game-boy, game-delivery]
-    related_skills: [hermretro:rom-debugging, hermretro:game-planning, hermretro:hermretro-game-uploading]
+    related_skills: [hermretro:rom-debugging, hermretro:hermretro-game-uploading]
 ---
 
 # Deliver the game
 
-Deliver completed work in the main conversation. During Guided reviews follow hermretro:game-planning.
+Deliver completed work in the main conversation.
 
 1. Verify scope. Playtest the latest ROM with hermretro:rom-debugging. Fix defects and honor open checks.
-   Describe any unfixable blocker in the report summary and stop without presenting. Use `unfinished` on reports only
-   when required, on presentations only for requested previews or first-level review.
-2. On first delivery and revisions, use `chromatic_game_info` to supply missing or inaccurate title, tagline,
+   For a requested finish, report F1 with a continuous final-ROM run. If unverified, name the gap
+   and mark report and preview `unfinished`. For broken builds, describe the blocker in the report summary and stop without presenting.
+2. Use `chromatic_game_info` to correct title, tagline,
    description, verified controls and one to three genres. Set `genresFromUser` only for user-named genres.
    Keep existing cover art, approved scope and user documentation unless asked. Supply new art when in scope.
-   Without a cover, save the other fields separately. Studio can capture a local thumbnail.
+   Without cover art, save other fields separately.
    Replace missing or starter README.md with the objective, controls and how to play.
 3. Show the tested game with `chromatic_present_game` even with incomplete cards. Benchmarks require complete cards including cover.
    Submit one `chromatic_build_report`. If replay errors require evidence or unbound F1 needs a passing finishRun,

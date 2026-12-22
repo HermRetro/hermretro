@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import build, game, library, runs
-from ..system import paths, profiles
+from ..system import engines, paths, profiles
 from ..toolchain import recorder
 from . import api as hermes_api, chat_state, contracts, results, workflow
 
@@ -307,7 +307,8 @@ def _with_guidance(context: str | None, conversation_id: str, session_id: str) -
             kind, bound = _chat_binding(conversation_id, session_id)
             if kind in ("game", "pending") and bound:
                 context += " " + workflow.context(kind, bound, profile_identity(), resuming=True)
-                if kind == "game" and bound.get("projectRoot"):
+                access = library.Access(engines.recorded(bound), mode=build.modes.recorded(bound, profile_identity()))
+                if kind == "game" and bound.get("projectRoot") and not access.native_chat:
                     checks = build.pipeline.check_summary(Path(bound["projectRoot"]))
                     if checks:
                         context += " Test plan on disk: " + json.dumps(checks, separators=(",", ":"))
@@ -398,6 +399,8 @@ def _summary_extra(response: dict, conversation_id: str, session_id: str) -> dic
 def _build_extra(response: dict, args: dict, conversation_id: str, session_id: str) -> dict | None:
     """The test plan's checks whose results this build left on an earlier ROM. Never raises: the build has already
     run."""
+    if response.get("nativeChat"):
+        return None
     try:
         result = response.get("result") if response.get("ok") else None
         structured = (result or {}).get("structuredContent")

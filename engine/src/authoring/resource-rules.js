@@ -142,7 +142,7 @@ export function assertNoActorPalette(actor, previous, properties) {
   if (given(actor.paletteId) && (actor.paletteId !== previous?.paletteId || given(properties?.paletteId))) {
     throw new GameStudioProjectError(
       "ACTOR_PALETTE_UNSUPPORTED",
-      "GB Studio never reads an actor's paletteId, so it would change nothing. In color, each sprite tile's paletteIndex picks one of the scene's eight sprite palette slots: import the sprite with asset_import sprite.paletteIndex (0-7), then put the palette in that slot with palette_assign target sprite. Actors that share one sprite share its slot.",
+      "GB Studio never reads an actor's paletteId, so it would change nothing. In color, each sprite tile's paletteIndex picks one of the scene's eight sprite palette slots. Use palette_assign target sprite to put the palette in a slot the sprite already uses (0-7). Actors that share one sprite share its slot.",
     );
   }
 }

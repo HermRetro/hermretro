@@ -1,7 +1,7 @@
 """The machine, shared by every feature and the broker. Stdlib only; imports nothing of ours outside itself.
 
 Features may import ``capture_lock``, ``capture_staging``, ``engine_check``, ``engine_tree``, ``engines``, ``errors``,
-``events``, ``file_identity``, ``fingerprint``, ``flags``, ``hermes_home``, ``host_os``, ``locks``, ``node_discovery``,
+``events``, ``file_identity``, ``fingerprint``, ``flags``, ``hermes_home``, ``host_os``, ``locks``, ``modretro``, ``node_discovery``,
 ``paths``, ``profiles``, ``safe_io``, ``script_runner`` and ``trash``.
 """
 
@@ -19,6 +19,7 @@ __all__ = [
     "hermes_home",
     "host_os",
     "locks",
+    "modretro",
     "node_discovery",
     "paths",
     "profiles",

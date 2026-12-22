@@ -13,75 +13,6 @@ Start with a request like:
 > Find my Chromatic and check what setup it needs. Inspect `build/game.gbc`,
 > but ask me before changing drivers or writing the cartridge.
 
-## Flash from the browser preview
-
-This is the engine's own preview page (a `chromatic_web_preview` URL). The hermretro
-emulator does not install to a device: the Studio's **Install on Chromatic** is the user's own
-button, with hermretro's own confirm dialog and no chat. In a chat, the agent uses
-`chromatic_flash` as described below.
-
-Only for a user already operating the engine preview, these are the user’s steps. Never open its URL or operate the panel for them. **Install on Chromatic** appears beneath the
-player and keyboard controls. Device checks start when you open that panel,
-so browser play does not need access to the device status files. A saved pending
-request still recovers its original status without repeating the operation.
-
-After you use the panel, visible previews check the connection about every five
-seconds while it is closed. If no device is found, the button reads **Connect
-your Chromatic to install**. These checks only list devices; they never install
-drivers, detect a cartridge, or write a game.
-
-Run the plugin on the computer connected to the Chromatic. A forwarded preview
-does not give a remote server access to your local USB devices. Set up any
-[required drivers](#driver-setup-depends-on-the-platform) with Hermes first.
-
-1. Connect your Chromatic with a compatible homebrew cartridge, then choose
-   **Install on Chromatic**. Opening the panel refreshes its device list.
-2. Choose the intended device; none is selected automatically.
-3. Choose **Install**, review the warning that the current game will be erased,
-   saved progress may be lost, and no backup is made, then choose **Confirm
-   Install**. Cancel from either step sends no write. Every new installation
-   requires confirmation; a remembered browser preference cannot authorize a
-   different device.
-4. Keep the device connected until the operation finishes. Closing the panel
-   does not cancel the write; reopen it to recover the original status.
-
-If discovery fails, **Check device connection** opens the diagnostic. Automatic
-scans pause after a failure. Resolve the cause, then close and reopen the panel
-to request another scan. Successful background scans retain only the latest
-record; failed scans and explicit device actions remain recoverable by their
-original operation IDs. Unresolved operations keep their reservation.
-
-**Preview connection lost** means the local preview server could not be reached,
-not that a USB device was detected. If **Chromatic installation unavailable**
-reports inaccessible local status files, browser play remains available. Ask
-Hermes to diagnose the required access to `~/.codex-gb-studio/chromatic`; do not
-delete, move, or replace the journal to work around a pending operation.
-
-This writes the cartridge, unlike the `chromatic_play` tool’s host-streamed demo. For a
-lost or in-progress write result, use **Check status**, never another Install.
-Status recovery controls apply to unresolved operations, failed status reads,
-or discovery recovery. A finished installation failure shows its cause separately
-from whether cartridge data changed; it does not offer **Refresh status**.
-Use **Copy error** and paste its report into Hermes. The report retains the original
-operation ID and bounded structured diagnostics for reading that same operation;
-it does not copy raw vendor output. If clipboard access fails, the selectable
-report expands for manual copying. Copying does not retry the write or
-automatically send a chat message.
-
-For a fully closed failed installation, **Dismiss** acknowledges the failure
-and closes the panel. The original failure and its unverified cartridge effect
-remain recorded. Reopen **Install on Chromatic** to choose a device and confirm
-a new installation. Stale bindings, journal failures, unconfirmed closure and
-retained ownership still block dismissal.
-
-Through MCP, call `chromatic_web_preview` with `action:"install_status"`, then use
-`action:"dismiss_install_failure"` with its exact `installationBinding`
-(`generation`, `requestId`, `operationId`). Dismissal itself does not discover
-devices or write a ROM. The browser can then reopen fresh device selection.
-Vendor success still needs a separate manual boot/gameplay check. See
-local preview testing for fixture and
-hardware verification boundaries.
-
 ## Public tools
 
 hermretro exposes these engine tools:
@@ -247,7 +178,7 @@ commercial game eligible: wrapping, patching, or rebuilding it from leaked or
 decompiled source does not qualify. For a supplied ROM of unknown origin, try to
 boot that exact inspected file locally with `chromatic_emulator_run` and inspect the
 title, credits, or opening gameplay with `chromatic_emulator_step` or `chromatic_emulator_observe`
-([emulator workflow](../../rom-debugging/references/play.md)). Use credible project,
+([emulator workflow](../../rom-debugging/SKILL.md)). Use credible project,
 creator, or release evidence already available that identifies this exact file as
 homebrew or the user’s own game, such as a creator-published checksum that matches
 the inspected ROM.

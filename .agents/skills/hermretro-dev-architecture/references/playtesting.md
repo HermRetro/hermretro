@@ -4,11 +4,17 @@
 
 The host consumes `rom_build.replayChecks` before dispatch. A successful selected build may run the
 same checks under the recordings lock, pinned to its ROM hash. Its result keeps the build and adds
-`playtest`. Binding and replay echo the first 300 characters of the requirement and the verdict fields
+`playtest`. Binding and detailed replay echo the first 300 characters of the requirement and the verdict fields
 in `judgedBy`. The overview (`project_inspect` with `summary:true`) and compaction recovery read the
 current plan and ROM through `pipeline.check_summary`. No extra project files are written.
 
 ## The test plan, replayed (`chromatic_playtest`)
+
+A successful plan edit can return `playtest` with stale IDs and a suggested recheck. Status returns up to three
+options under `recovery`. Only after comparing the changed requirement with the old recording and expectation
+may an author submit the suggested `{action:"recheck", check, reviewed}`. The token identifies the definition
+and binding. Under the recordings lock the handler validates and rebinds that one check and runs a targeted
+replay. A failed replay still blocks delivery. A changed recording or unsuitable assertion needs a fresh bind.
 
 A check of `docs/game/TEST-PLAN.md` can be bound to a recorded attempt; `chromatic_playtest` replays every bound check
 whose recording is in the game on the game's ROM as it is now (`backend/build/playtest.py`, `backend/build/playtest_run.py`, `backend/build/gateway/playtest_tools.py`). It calls the
@@ -21,7 +27,7 @@ notices (joined) as `notice`.
 bind   args   { action: "bind", branchId? /* default for bindings */, recording (1–4096: a recordingPath or 32-hex session id), project?,
                 and either ITEM's fields or bindings: [ITEM] (1–100) /* all bound or none */ }
        ITEM   { check (1–9), branchId? ("branch-NNNN"), toActionIndex? (≥ 0), expect?: { frames?: match|ignore,
-                scene? (1–256), variables?: { name: integer -32768–65535 } (1–8) } }
+                audio?: { frames: 1–120, minFrames?: 1–frames, channel?: pulse1|pulse2|wave|noise }, scene? (1–256), variables?: { name: integer -32768–65535 } (1–8) } }
        result { ok: true, binding: BINDING /* recording absolute */ | bindings: [BINDING] /* given bindings */,
                 bound[], stale[], unbound[], retired[], nextStep }
             | { ok: false, code: "INVALID_BINDING", problems[] /* with bindings, an item's led by the check it names; the recording's alone */, error,
@@ -30,9 +36,11 @@ bind   args   { action: "bind", branchId? /* default for bindings */, recording 
 unbind args   { action: "unbind", check, project? }
        result { ok: true, removed /* bool */, bound[], stale[], unbound[], retired[],
                 cleared?: { check, result: failed|error } /* the result on this ROM it took away */, nextStep? }
-run    args   { action?: "run", checks?: [id] (≤100), project? }
+status args   { action: "status", project? }
+       result { ok: true, rom, passed, verified, review, nextStep } /* no emulator call */
+run    args   { action?: "run", detail?: boolean, checks?: [id] (≤100), project? }
        result { ok: true, project, rom: { path, sha256 }, ranAt /* ms */,
-                counts: { passed, sampled, failed, error, stale, unbound }, checks: [CHECK], stale[], unbound[],
+                counts: { passed, sampled, failed, error, stale, unbound }, checks: [CHECK], review, stale[], unbound[],
                 unrecorded[], retired[], finishRun /* F1's recorded replay when it passed or failed, else null */,
                 endedSession?: { romSha256, frame, recording?: { recordingPath, sessionId, branchId, status } },
                 nextStep }
@@ -42,10 +50,10 @@ CHECK  { id, requirement, judgedBy[], result: passed|sampled|failed|error, recor
          replay: { status: matched|diverged, replayedActions, toActionIndex, actionCount, comparedFrames,
                    coverage, deterministic, frame } /* or null when the replay was refused */,
          divergence: { frame, actionIndex, lastMatchedFrame, differingFrames? } /* or null */,
-         observed: { scene?, variables? } /* or null */, problems[], notes[],
+         observed: { scene?, variables?, audio? } /* or null */, problems[], notes[],
          evidence: { expected?, actual?, end? /* saved image paths */, recordingPath? /* F1's recorded replay */ } }
 BINDING { id, check /* digest of the check's words */, recording, sessionId, branchId, toActionIndex /* or null */,
-          expect: { frames, scene?, variables? }, romSha256 /* the ROM the recording played */, boundAt /* ms */,
+          expect: { frames, scene?, variables?, audio? }, romSha256 /* the ROM the recording played */, boundAt /* ms */,
           revision /* digest of the fields above but romSha256 */ }
 ```
 
@@ -58,16 +66,19 @@ the project (`finish_run.find_recording`: its manifest and journal agree), the b
 `toActionIndex` while the recording still has `status: "recording"`; such a recording's branches and session come from
 the engine (`emulator_recording {action: "status"}`), since its `recording.json` lists only the branches it started
 with. F1 (`plan_checks.FINISH_CHECK`) binds only a whole run (no `toActionIndex`) that ended, restored no checkpoint
-and was stopped with outcome `passed`. `expect.frames` defaults to `match` without `scene` or `variables`, else
-`ignore`; `ignore` alone is refused, and so is a `scene` or `variables` in a game written in C
-(`project.written_in_c`), which no replay can read (`playtest.C_EXPECT` says to bind frames and read a variable by
-`symbol`). Binding again or unbinding drops the check's result; an unbind that drops a
+and was stopped with outcome `passed`. Bindings default to matching frames unless checking audio, scene or variables.
+A C game accepts typed fixed WRAM globals and rejects scenes. Audio requires varying mixed PCM in at least
+`minFrames` (default one) of the final `audio.frames` ticks. The optional channel must be active on those ticks.
+It establishes coincidence only. Old recordings without sound emulation and incomplete windows cannot pass.
+Clean passes return id, result, judgedBy and observed when present. Use `detail:true` for full CHECK entries.
+Exceptions retain the full entry. `review` reflects all outstanding checks even after a partial replay.
+Binding again or unbinding drops the check's result; an unbind that drops a
 `failed` or `error` result on the current ROM names it (`cleared`) with a `nextStep` to report its true result.
 
 A check whose recording folder is no longer in the game (a kept game is copied without `artifacts/`) is not replayed
 and keeps its result: the run names it in `unrecorded`. A run replays the other bound open checks in plan order, F1
 last, each with one `emulator_replay` `{ romPath, recordingPath, sessionId, branchId, toActionIndex?, onDivergence,
-expect, recording: false }` (`onDivergence: "stop"` for frames alone, `continue` when a scene or variables decide). The engine refuses a replay whose folder holds another attempt
+expect, recording: false }` (`onDivergence: "stop"` for frames alone, `continue` when a scene, variables or audio decide). The engine refuses a replay whose folder holds another attempt
 than `sessionId` (an older build's recording of that attempt is fine), and judges `expect` in the same queued emulator
 operation (`verdict { outcome: passed|failed|needs-review, problems[], observed?, unreadable? }`: failed when `frames:
 match` and a frame differs, fewer actions than asked were played, or the scene ID or a variable,
@@ -129,3 +140,49 @@ anything that is not an attempt the engine made holding only its own entries. A 
 there under such a name. A game with no `artifacts/` is done. Not a library game, a game without its source (its chat
 cannot archive), a Benchmark game, or unreadable state, mappings or a reference that cannot be resolved: nothing is
 removed. `chromatic_playtest` (bind, run) and `chromatic_build_report` hold the recordings lock for their whole call.
+
+## Frame layout and C diagnostics
+
+`chromatic_emulator_observe` optionally takes `layout`, 1–12 boxes in native screen pixels with x, y, either
+width or single-line text (8 pixels per code point), and optional height (default 8). The tool checks
+declared extents against 160×144 and returns zero-based clipped indices with edge distances and overlapping
+pairs inside the viewport. It does no text recognition. Layout and input diagnostics include the live ROM hash.
+
+The Hermes chat keeps advisory counts per C build hash. Playtest status, run and embedded replay include
+`sessionDiagnostics` only on a matching hash. Rebuilding different bytes resets counts. Restarting the gateway
+loses them. Bank warnings at 256 bytes or less describe the fixed and tightest switchable bank on builds.
+Staged link checks can also warn without changing live evidence. Timing and route suggestions appear once
+per project in chat memory. None changes recording actions, plan checks or delivery policy.
+
+## C input diagnostics
+
+For a C game, `chromatic_emulator_run` accepts `tryInput` with a button, a typed fixed WRAM variable,
+and optionally expected, hold (default 2) and within (default 30). It compares one button trial with
+neutral on a copy at the returned frame. Check `inputCheck.passed`. A refused trial after boot leaves
+the boot result intact. Reuse follows normal emulator rules. The trial needs neutral buttons.
+
+The broker expands `chromatic_emulator_step`'s `routePath` only inside the bound game's `scratch/`.
+Save a UTF-8 JSON route array (64 KiB maximum). Optional `routeSteps` takes its first N steps.
+The engine preflights and executes that prefix as an inline route on the current session. Waits
+are evaluated afresh. This does not restore state or replace a recording or replay verdict.
+
+Steps and route entries also accept compact `inputs` strings like `"start:2 -:8 right+a:20"`.
+Each token specifies all held buttons and a duration. Expand the entire route before validation.
+The same budgets and assertions apply. Recording actions stay unchanged.
+
+For C steps of at least 12 executed frames, replay up to the first 120 frames on a private copy
+when matching fixed-bank joypad symbols are available. Skip dirty controller state. Report gaps only
+if the copy called joypad at least once. Keep the worst route sample by longest interruption and
+then missing fraction. Chat reports interruptions of four or more frames once, separately from short gaps of increasing length on that build. Custom input,
+intentional delays and save-state differences are possible. These samples never change a verdict.
+
+`chromatic_emulator_input_test` takes a button, a typed fixed WRAM variable and optionally an expected integer.
+Alternatively pass only `profileFrames` (1–600) for a neutral frame profile. Tap misses automatically include a
+profile over the offset window. It counts fixed-ROM GBDK joypad and vsync calls by frame, first gap offsets,
+and up to three rendering routines by gap overlap and peak calls. Offsets start at zero. Custom routines and
+direct register access can bypass those probes. These observations do not measure CPU time.
+It requires neutral controls and matching ROM symbols. An isolated PyBoy instance compares offsets 0 through
+`offsets - 1` (1–64, default 16) with a no-input trace. Hold for `hold` frames (1–8, default 1) and look
+for a response within `within` frames including the press (hold through 60, default at least 6).
+Returns the response count and latency range, missed offsets and any offsets inconclusive because the neutral
+trace also reached the target. Only all responses pass. The diagnostic never supplies replay evidence.

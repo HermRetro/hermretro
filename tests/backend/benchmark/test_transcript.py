@@ -71,6 +71,21 @@ class Transcript(unittest.TestCase):
             call(*args)
         return raised.exception.code
 
+    def test_reply_estimates_follow_the_occurrence_and_omit_ambiguous_ids(self):
+        self.end()
+        self.messages[2]["tool_calls"][0]["id"] = "w1"
+        self.messages[3]["tool_call_id"] = "w1"
+        batches.write_run(
+            self.id, self.folder, batches.TRANSCRIPT, {"version": 1, "partial": False, "messages": self.messages}
+        )
+        for tokens in (712, 913):
+            batches.append_event(self.id, self.folder, {"id": "w1", "tool": "x", "facts": {"tokens": tokens}})
+            received = transcript.read(self.id, self.folder)["transcript"].get("replyTokens")
+            if tokens == 712:
+                self.assertEqual(received, {"1:w1": 712})
+            else:
+                self.assertIsNone(received)
+
     def test_multipart_text_and_reasoning_keep_a_prefix(self):
         self.messages[-1].update(
             content=[{"type": "text", "text": "x" * 21000}], reasoning_details=[{"summary": 'a"b' * 10000}]

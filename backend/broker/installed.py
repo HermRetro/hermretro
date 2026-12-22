@@ -64,7 +64,7 @@ class InstalledGameGuard:
                 "project's settings can carry its author's script). Tell the user to press Play on the hermretro Games "
                 "page. Nothing was changed.",
             )
-        if tool == "rom_build" and selected is not None and not install.install_build.allowed(selected):
+        if tool in ("rom_build", "c_check") and selected is not None and not install.install_build.allowed(selected):
             raise Denied("BUILD_NOT_ALLOWED", NOT_ALLOWED)
         if not rom_only:
             return

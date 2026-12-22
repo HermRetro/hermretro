@@ -1,0 +1,60 @@
+"""Pinned, single-link file access shared by project helpers and component copies."""
+
+import hashlib
+import os
+import secrets
+import stat
+from pathlib import Path
+
+from ..system import capture_staging, safe_io
+
+MAX_FILE = 16 << 20
+
+
+def read(path: Path, limit=MAX_FILE) -> bytes:
+    with capture_staging.open_path(path.parent) as folder:
+        return _read_at(folder, path.name, limit)
+
+
+def _read_at(folder, name, limit=MAX_FILE):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(name, flags, dir_fd=folder), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > limit:
+            raise ValueError("Expected an ordinary single-link file within the size limit.")
+        data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("A project file grew during the copy.")
+        return data
+
+
+def write(path, data, original=None):
+    """Pin every parent before making a sibling. A new file can never replace a concurrent edit."""
+    with capture_staging.open_path(path.parent, create=True) as folder:
+        temporary = ".source-" + secrets.token_hex(16)
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=folder)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+            if original is None:
+                safe_io.rename_unoccupied(temporary, path.name, source_dir=folder, target_dir=folder)
+            else:
+                if hashlib.sha256(_read_at(folder, path.name)).digest() != original:
+                    raise ValueError("A file changed before it could be written.")
+                os.replace(temporary, path.name, src_dir_fd=folder, dst_dir_fd=folder)
+        finally:
+            capture_staging.unlink(folder, temporary)
+
+
+def remove(path, expected):
+    """Move aside first so a concurrent replacement is never deleted by name."""
+    with capture_staging.open_path(path.parent) as folder:
+        temporary = ".remove-" + secrets.token_hex(16)
+        safe_io.rename_unoccupied(path.name, temporary, source_dir=folder, target_dir=folder)
+        try:
+            if _read_at(folder, temporary) != expected:
+                raise ValueError(f"{path.name} changed before removal.")
+            os.unlink(temporary, dir_fd=folder)
+        except Exception:
+            safe_io.rename_unoccupied(temporary, path.name, source_dir=folder, target_dir=folder)
+            raise

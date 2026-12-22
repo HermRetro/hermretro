@@ -43,7 +43,8 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
 The library owns game operations, RPCs, tools and the `library.*` events. `backend.library` exports the registry
 (`Registry`, and `reset_places`: the library's thumbnails, saves and update cache, for the factory
 reset), what the broker observes (`SELECTORS`), the Build binding (`bindings`, with its own `__all__`, `BindingError`,
-`public_session`) and engine access (`engine_access`, `compatible_engine`, `workspace`).
+`public_session`), engine access (`engine_access`, `compatible_engine`, `workspace`) and the art toolkit's
+owned paths (`COMPONENT_ART_FILES`) for benchmark measurements.
 `backend.library.gateway` exports what the features above it use: the studio RPC helpers (`answered`,
 `answered_with_ctx`, `bad`, `broadcast`, `game_param`, `game_root`, `registered_root`, `request_id`, `started`), the
 errors (`DeleteError`, `InstallError`, `JobError`), `game_context`, and the modules `announce`, `delete_rpcs`,
@@ -75,18 +76,17 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
     precedence over an older export. Unsupported settings use `web_preview`, which remains available explicitly.
   - `lastWebExport`: `{t, sources}` of the last successful `web_preview` open into the game's own `build/web` (the engine may reuse an export without rewriting it); `sources` is `freshness.source_digest` of the game's sources (`freshness.source_files`) at that moment, which `export_freshness` compares with the current one. When the exporter keeps the compiler's own batteryless-safe ROM, the record also binds that ROM's digest to the source snapshot.
   - `presented` records the latest `chromatic_present_game` as `{t, note, preview?, unfinished?}`. The note may be null.
-    A requested preview carries `preview: true` even if all checks passed. Only a build shown before passing its checks
-    carries `unfinished` with `{request, notVerified[], notCurrent?}`.
+    Every requested preview carries `preview: true` and `unfinished` with `{request, notVerified[], notCurrent?}`.
+    When all checks passed, `notVerified` is empty. Older previews may have only the preview flag.
   - `lastDeliveredAt` records the time of the latest presentation without a preview request or unfinished checks.
     A later preview leaves it intact. Older games use the last presentation when it has no preview or unfinished
     marker and Build It has no explicit record that delivery is pending. Older verified previews can look like deliveries.
   - `firstBuildDelivered`: Build It keeps the approved list active through early previews, even ones that pass all
     checks. The first normal presentation sets this to true permanently for that game. Older entries use the last
     presentation. An unfinished one cannot establish whether there was an earlier delivery.
-  - `initialPlan`: the mode recorded when New Game first bound the project. True for Guided, false for Build it.
-    Kept across conversation changes. An older entry can still carry the mode in its session. For an older
-    conversation without a saved mode, Studio looks for planning files written after it was bound and checks
-    for activity that predates it.
+  - `mode` (`build_it` or `guided`) follows the game across chat changes. Older records keep the
+    `initialPlan` flag or the session's `plan`. A review ending never changes the mode. Only the run
+    store can identify an unattended benchmark. Game files cannot select a mode.
   - `stages`: a Guided session, `{profile, guided, delegated, audio, choices, approved, shown, review, held, closed, finishedAt,
     questions, sheet, cards, picked, tasks}` (`backend/build/plan_stages.py`; the contract's "Guided session"), carried over from
     the pending record. Absent for a game started without one.
@@ -102,9 +102,9 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   A game without its source (`ownership.chat_allowed`) gets no `session` and no `chat`: `bind` refuses it
   (`NO_SOURCE`), the claims and the chat link take nothing for it; a binding an earlier hermretro made stays, hidden.
 - `presentations`: the last 100 presentations, oldest first: `{gameId, t, note, title, sessionId, conversationId, profile, preview?, unfinished?}`.
-- `pending`: pending builds, the Build page's New Game conversations whose project does not exist yet, stored id → `{storedId, profile, createdAt, name, plan, kind, engine, stages?}`. The engine is captured once on start, then claimed with the game and its Guided session under the registry lock. The newest `games.MAX_PENDING` are kept.
+- `pending`: pending builds, the Build page's New Game conversations whose project does not exist yet, stored id → `{storedId, profile, createdAt, name, plan, mode, kind, engine, stages?}`. The engine is captured once on start, then claimed with the game and its Guided session under the registry lock. The newest `games.MAX_PENDING` are kept.
 - A game records its project format (`kind`) independently of its workflow (`engine`). ModRetro uses `gbstudio`. HermRetro and From Scratch use the same `gbdk` format with `hermretro` and `gbdk` engines respectively. Legacy games use their format as their engine. An ambiguous project or conflicting record cannot authorize authoring.
-- `chatKinds`: the kind of game a studio chat with no game and no pending record makes, stored id → `{storedId, profile, createdAt, kind, engine, aliases}`: read from Engine on its first turn (`Registry.chat_kind`, from `pre_llm_call`; never for a benchmark run's chat or a subagent's) and kept, so the switch turned over later changes nothing for that chat; `aliases` as a `session`'s (`note_alias` adds the conversation id and later session ids). The broker reads it (`Registry.kept_kind`) to refuse a creator of the other kind. The newest `games.MAX_CHAT_KINDS` are kept; the factory reset drops those of deleted chats and keeps the others when it deletes Games (`Registry.forget_games`). Absent from registries written before it.
+- `chatKinds`: the kind of game a studio chat with no game and no pending record makes, stored id → `{storedId, profile, createdAt, kind, engine, mode, aliases}`: read from Engine on its first turn (`Registry.chat_kind`, from `pre_llm_call`; never for a benchmark run's chat or a subagent's) and kept, so the switch turned over later changes nothing for that chat; `aliases` as a `session`'s (`note_alias` adds the conversation id and later session ids). The broker reads it (`Registry.kept_kind`) to refuse a creator of the other kind. The newest `games.MAX_CHAT_KINDS` are kept; the factory reset drops those of deleted chats and keeps the others when it deletes Games (`Registry.forget_games`). Absent from registries written before it.
 
 `Registry.load()["games"]` holds raw entries, including games whose folders are gone. The registry key determines
 the game id used by the shelf, chat bindings, and thumbnails. The `games` RPC reads one snapshot for seeding,

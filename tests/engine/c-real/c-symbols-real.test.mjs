@@ -162,9 +162,136 @@ test("a C game asking for source debugging is told it does not apply, and what d
   const told = async (tool, input, code) => says((await studio.attempt(tool, input)).structuredContent, code);
   await told("emulator_run", { romPath: build.rom.path, debugMode: "source" }, "SOURCE_DEBUG_UNAVAILABLE");
   await studio.call("emulator_run", { romPath: build.rom.path });
-  await told("emulator_step", { buttons: [], frames: 2, until: [{ variable: "x", changes: true }] }, "SOURCE_DEBUG_DISABLED");
-  await told("emulator_step", { buttons: [], frames: 2, watch: { scene: true } }, "SOURCE_DEBUG_DISABLED");
+  const missing = await studio.attempt("emulator_step", { buttons: [], frames: 2, until: [{ variable: "missing_global", changes: true }] });
+  assert.equal(missing.structuredContent.code,"SYMBOL_NOT_FOUND");
+  const scene = await studio.attempt("emulator_step",{buttons:[],frames:2,watch:{scene:true}});
+  assert.equal(scene.structuredContent.code,"INVALID_INPUT");
   await told("emulator_debug", {}, "SOURCE_DEBUG_DISABLED");
   says((await studio.call("emulator_step", { buttons: [], frames: 2, debug: {} })).debug, "SOURCE_DEBUG_DISABLED");
+  await studio.call("emulator_close");
+});
+
+test("C waits, change logs, final reads and missed route conditions agree on the paused frame", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t, "Wait");
+  await studio.write("src/main.c", cMain(["volatile uint16_t points;"], "points = 50000;", "if (joypad() & J_RIGHT) points++;"));
+  await shown(studio);
+  const variable = "points:u16";
+  const read = { variableNames: [variable] };
+  const step = await studio.call("emulator_step", {
+    buttons: ["right"], frames: 60, until: [{variable, equals: 50003}], watch: read, debug: read, includeImages: false,
+  });
+  assert.equal(step.stopped.frame, step.frame);
+  assert.equal(step.events.at(-1).value, 50003);
+  assert.equal(step.debug.variables[0].value, 50003);
+  const inputs = [{ buttons: [], frames: 4 }];
+  const route = [{ inputs, expect: { variables: { [variable]: 50003 } } }, { inputs }];
+  const compact = await studio.call("emulator_step", { route, includeImages: false });
+  assert.deepEqual(compact.route.steps, compact.samples.map(({ frame }) => ({ frame })));
+  assert.equal(compact.route.status, "completed");
+  const full = await studio.call("emulator_step", { route, detail: "full", includeImages: false });
+  assert.equal(full.route.steps[0].observed.variables[0].value, 50003);
+  assert.equal(full.route.steps[1].startFrame, full.route.steps[0].frame);
+  const missed = await studio.call("emulator_step", {
+    route: [{inputs,until:{variable,equals:50012}},{inputs}], includeImages: false,
+  });
+  assert.equal(missed.route.status, "stopped");
+  assert.equal(missed.route.steps.length, 1);
+  assert.equal(missed.route.steps[0].observed.variables[0].value, 50003);
+  await studio.call("emulator_close");
+});
+
+test("tap trials detect ignored, intermittent and spontaneous changes without moving the live game", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t);
+  await studio.write("src/main.c", cMain(
+    ["volatile int16_t hit;", "volatile uint8_t count;"],
+    "hit = 0; count = 0;",
+    "++count; if ((count & 1) && (joypad() & J_A)) hit = -300; if (!(count & 1)) set_bkg_tile_xy(0, 0, count);",
+  ));
+  const build = await studio.call("rom_build");
+  await studio.call("emulator_run", { romPath: build.rom.path, recording: {} });
+  const step = (buttons) => studio.call("emulator_step", { buttons, frames: 4, includeImages: false });
+  await step([]);
+  const tap = { button: "a", variable: "hit:i16", expected: -300, offsets: 8 };
+  const probe = (extra) => studio.call("emulator_input_test", { ...tap, ...extra });
+  const status = () => studio.call("emulator_status");
+  const before = await status();
+  const recording = () => studio.call("emulator_recording", { action: "status" });
+  const original = await recording();
+  const observed = await studio.call("emulator_observe", {
+    layout: [{ x: 88, y: 88, text: "LEAD BALLOON" }], includeImages: false,
+  });
+  assert.deepEqual(observed.layout, { boxes: 1, clipped: [{ index: 0, right: 24 }], overlaps: [] });
+  assert.equal(observed.romSha256, build.rom.sha256);
+  assert.equal(observed.frame, before.frame);
+  const profile = await studio.call("emulator_input_test", {profileFrames: 60});
+  assert.equal(profile.frame, before.frame);
+  assert.equal(profile.romSha256, build.rom.sha256);
+  assert.equal(profile.profile.joypad.activeFrames,30);
+  assert.equal(profile.profile.joypad.longestGap,1);
+  assert.equal(profile.profile.vsync.activeFrames,60);
+  assert.equal(profile.profile.joypad.firstGaps.length,4);
+  assert.deepEqual(profile.profile.render.find(r=>r.routine==="set_bkg_tile_xy"),
+    {routine:"set_bkg_tile_xy",calls:30,peak:1,gapFrames:30});
+  const single = await probe();
+  assert.equal(single.romSha256, build.rom.sha256);
+  assert.equal(single.responded, 4);
+  assert.equal(single.profile.joypad.activeFrames, 4);
+  assert.equal(single.passed, false);
+  assert.equal(single.missedOffsets.length, 4);
+  assert.equal((await probe({ hold: 2 })).passed, true);
+  assert.equal((await probe({ button: "b" })).responded, 0);
+  assert.equal((await probe({ variable: "count", expected: undefined })).responded, 0);
+  assert.equal((await probe({ expected: 0 })).inconclusiveOffsets.length, 8);
+  const after = await status();
+  assert.equal(after.frame, before.frame);
+  assert.deepEqual(after.activeButtons, []);
+  assert.deepEqual(await recording(), original);
+  assert.equal((await studio.call("emulator_inspect", { view: "memory", symbol: "hit", length: 2 })).value, 0);
+  const refused = async (extra) => assert.equal((await studio.attempt("emulator_input_test", { ...tap, ...extra })).isError, true);
+  await refused({ variable: "hit" });
+  await refused({ offsets: 65 });
+  await refused({profileFrames: 10});
+  await refused({ within: 1, hold: 2 });
+  await step(["a"]);
+  await refused({});
+});
+
+test("one-call mechanic check and automatic input gaps leave the live recording intact", { skip: MISSING }, async (t) => {
+  const studio = await cStudio(t, "Tempo");
+  await studio.write("src/main.c", cMain(
+    ["volatile int16_t x;", "volatile uint8_t ticks;"],
+    "x = 0; ticks = 0;",
+    "if ((++ticks & 1) && (joypad() & J_RIGHT)) x -= 2;",
+  ));
+  const build = await studio.call("rom_build");
+  const romPath = build.rom.path;
+  const tryInput = {button:"right",variable:"x:i16",expected:-2};
+  const boot = await studio.call("emulator_run", {romPath, recording:{}, tryInput, initialFrames:200});
+  assert.equal(boot.inputCheck.passed,true);
+  assert.equal(boot.inputCheck.responded,1);
+  assert.deepEqual(boot.inputCheck.values,{neutral:0,pressed:-2});
+  const status = () => studio.call("emulator_status");
+  const original = await status();
+  assert.equal(original.frame,200);
+  const refused = await studio.attempt("emulator_run",{romPath,restart:true,tryInput:{...tryInput,variable:"missing"}});
+  assert.ok(refused.isError);
+  assert.deepEqual((await status()).recording,original.recording);
+  const start = await studio.call("emulator_observe",{includeImages:false});
+  const play = options => studio.call("emulator_step",{...options,includeImages:false});
+  const neutral = await play({inputs:"-:16",debug:{variableNames:["x:i16"]}});
+  assert.equal(neutral.debug.variables[0].value,0);
+  assert.equal(neutral.inputGaps.skipped,8);
+  assert.equal(neutral.inputGaps.longestGap,1);
+  assert.equal(neutral.inputGaps.startFrame,start.frame);
+  const invalid = await studio.attempt("emulator_step",{route:[{inputs:"right:16"},{inputs:"a+a:2"}]});
+  assert.ok(invalid.isError);
+  assert.equal((await status()).frame,neutral.frame);
+  const route = await play({route:[{inputs:"right+a:16 -:4", expect:{variables:{"x:i16":-16}}},{inputs:"-:4"}]});
+  assert.equal(route.route.status,"completed");
+  assert.equal(route.inputGaps.skipped,10);
+  assert.equal(route.frame,neutral.frame+24);
+  const reused = await studio.call("emulator_run",{romPath,tryInput:{button:"b",variable:"ticks"}});
+  assert.equal(reused.inputCheck.passed,false);
+  assert.equal(reused.frame,route.frame);
   await studio.call("emulator_close");
 });

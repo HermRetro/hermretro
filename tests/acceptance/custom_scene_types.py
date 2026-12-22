@@ -10,7 +10,7 @@ from backend.game.game_cover import decode_png
 from tests.acceptance.fixture import structured
 
 OWNER_O = {"profile": "s01-profile", "conversation_id": "conv-orbit"}
-PAGE = Path(__file__).resolve().parents[2] / "skills" / "game-development" / "references" / "custom-scene-types.md"
+PAGE = Path(__file__).resolve().parents[2] / "tests" / "engine" / "fixtures" / "authoring" / "custom-scene-types.md"
 
 
 def plugin_files() -> dict[str, str]:
