@@ -98,7 +98,8 @@ GUIDED_BUILD = (
     + _ONWARD
     + "After a fix, retry only what it changed. Then restore the real start, build, confirm the levels connect and the ending returns to play, and deliver. "
     "This is enough when the user asked you to test the game to its finish: replay no level that passed or that they approved. "
-    "The continuous final-ROM run in hermretro:game-delivery is only for a TEST-PLAN.md or a user who asks for one run from start to end. Report what you played."
+    "F1 and its continuous final-ROM run are only for a TEST-PLAN.md or a user who asks for one run from start to end. "
+    "Report the levels you played in tested and any gap in untested."
 )
 GUIDED_EDIT = (
     "Mode: Guided. Initial reviews complete. Preserve the approved brief, choices and test plan. "
@@ -126,7 +127,7 @@ _GUIDED_STAGES = {
 _MEANWHILE = {
     "style": "set up the first level's controls, movement and rules with placeholder art",
     "art": "build the first level's gameplay, music and effects",
-    "level": "draw the remaining level maps, title screens and covers with scripts, and leave the project and ROM as they are",
+    "level": "draw the remaining level maps, title screens and covers with scripts that write only in art/, docs/ or scratch/, and leave the rest of the project and the ROM as they are",
     "levels": "draw the title screens and covers",
     "presentation": "build the remaining levels",
 }

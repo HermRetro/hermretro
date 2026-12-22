@@ -11,7 +11,7 @@ from backend.hermes import host as hermes_host
 from backend.contributions import hooks as contributions_hooks
 from backend.build.gateway import hooks as workflow_hooks
 from backend.build import plan_stages
-from backend.build.gateway import plan_audio, stage_tools
+from backend.build.gateway import plan_audio, plan_documents, stage_tools
 from backend.library.gateway import rpcs as library_rpcs
 from backend.library.gateway import tools as library_tools
 from backend.build.gateway import build_rpcs
@@ -348,10 +348,31 @@ class PlanSession(unittest.TestCase):
         self.waits("chromatic_present_game", "chromatic_build_report", "chromatic_project_create")
         shown = self.plan()
         self.assertEqual(self.review("art")["code"], "WAITING")
+        self.assertEqual(self.review("style", options=self.options("Red", "Blue", "Green"))["code"], "WAITING")
         self.assertEqual(self.ask("Which hill?")["code"], "WAITING")
         self.assertEqual(self.plan(), shown)
         self.assertTrue(self.approve("style", pick=0)["ok"])
         self.assertTrue(self.review("art")["ok"])
+
+    def test_open_questions_cannot_be_replaced(self):
+        self.ask("Which hill?")
+        asked = self.plan()
+        self.assertEqual(self.ask("Which pond?")["code"], "WAITING")
+        self.assertEqual(self.review("brief", brief=BRIEF)["code"], "WAITING")
+        self.assertEqual(self.plan(), asked)
+        self.turn()
+        self.assertTrue(self.review("brief", brief=BRIEF)["ok"])
+
+    def test_approved_art_can_be_opened_again(self):
+        self.to_style()
+        self.review("style", options=self.options("Neon", "Sodium", "Dusk"))
+        self.approve("style", pick=0)
+        self.review("art")
+        self.approve("art")
+        self.review("level", levelName="Home Pond")
+        again = self.build({"action": "revisit", "stored": CHAT, "stage": "art", "review": self.plan()["review"]})
+        self.assertTrue(again["ok"], again)
+        self.assertEqual((self.plan()["shown"], self.plan()["approved"]), ("art", ["brief", "style"]))
 
     def test_the_first_level_stays_as_the_user_plays_it(self):
         self.to_level()
@@ -396,6 +417,27 @@ class PlanSession(unittest.TestCase):
         self.review("art")
         self.approve("art")
         self.assertEqual(path.read_text(), "My own brief")
+
+    def test_a_brief_approved_with_everything_delegated_joins_the_new_project(self):
+        self.review("brief", brief=BRIEF)
+        self.approve("brief", rest=True)
+        self.create_project()
+        path = self.root / "docs/game/GAME-BRIEF.md"
+        workflow_hooks.keep_brief(tool_name="chromatic_rom_build", conversation_id=CHAT, session_id=CHAT)
+        self.assertFalse(path.exists())
+        workflow_hooks.keep_brief(tool_name="chromatic_project_create", conversation_id=CHAT, session_id=CHAT)
+        self.assertIn("# Night Shift", path.read_text())
+        self.assertIn("## Decided by HermRetro\n\n- style\n- art\n- level", path.read_text())
+
+    def test_the_brief_names_the_sounds_the_user_kept(self):
+        sounds = {"music": [{"name": "Dawn"}, {"name": "Dusk"}], "effects": [{"name": "Hop"}, {"name": "Dive"}]}
+        plan = {"cards": {"level": {"tuning": [], "sounds": sounds}}, "picked": {}}
+        for audio, expected in (
+            ({"music": [1], "effects": [0, 1]}, "level, Dusk, Hop, Dive"),
+            ({"music": "off", "effects": "auto"}, "level, music off, effects decided by HermRetro"),
+            ({"music": 0}, "level, Dawn"),
+        ):
+            self.assertEqual(plan_documents._choice({**plan, "audio": audio}, "level"), expected)
 
     def test_a_linked_documents_folder_is_left_alone(self):
         self.to_style()

@@ -127,16 +127,21 @@ def _cleared(messages, card):
     return [_shorten(item, kept) for item in messages[:card]] + messages[card:]
 
 
-def trim(messages: list, stages: dict) -> list:
+def trim(messages: list, stages: dict, shorten=None) -> list:
     """A change makes the provider read the conversation again without its cache, so change only when a settled stage
-    frees half as much as that. The choice uses nothing after the reply, so later requests repeat it."""
+    frees half as much as that. The choice uses nothing after the reply, so later requests repeat it. ``shorten`` is
+    what the request goes through next, so text it removes anyway is no saving."""
     if not all(isinstance(item, dict) for item in messages):
         return messages
     start = next((index for index, item in enumerate(messages) if item.get("role") != "system"), 0)
+
+    def read(candidate, reply):
+        return _size((shorten(candidate[:reply]) if shorten else candidate[:reply])[start:])
+
     sent = messages
     for card, reply in _answered(messages, {*stages["approved"], *stages["delegated"]} - {"brief"}):
         shorter = _cleared(messages, card)
-        resent = _size(shorter[start:reply])
-        if (_size(sent[start:reply]) - resent) * 2 >= resent:
+        resent = read(shorter, reply)
+        if (read(sent, reply) - resent) * 2 >= resent:
             sent = shorter
     return sent

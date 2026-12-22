@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ...hermes import host
 from .. import plan_stages
+from . import plan_documents
 
 
 _READ_ONLY = {"tool_describe", "tool_search", "skill_view", "skills_list", "read_file", "search_files"}
@@ -34,4 +35,18 @@ def guard_plan_stage(tool_name=None, conversation_id=None, session_id=None, args
     return {"action": "block", "message": message} if message else None
 
 
-HOOKS = (("pre_tool_call", guard_plan_stage, False),)
+def keep_brief(tool_name=None, conversation_id=None, session_id=None, **_kwargs):
+    if tool_name not in ("chromatic_project_create", "chromatic_project_create_blank"):
+        return
+    try:
+        profile = host.profile_identity()
+        kind, bound = host.registry().binding_for(
+            profile, [str(value) for value in (conversation_id, session_id) if value]
+        )
+        if kind == "game" and (plan := plan_stages.own(bound, profile)):
+            plan_documents.write(bound.get("projectRoot"), plan)
+    except Exception:
+        host.logger.warning("Could not keep the approved brief with its new game", exc_info=True)
+
+
+HOOKS = (("pre_tool_call", guard_plan_stage, False), ("post_tool_call", keep_brief, False))

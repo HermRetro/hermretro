@@ -89,7 +89,9 @@ def _publish(scope, work, before, registry, profile, ids):
         elif target.exists():
             raise ValueError("Another writer created a script output.")
         changes[target] = data
-    _check(scope, registry, profile, ids)
+    current = _check(scope, registry, profile, ids)
+    if not all(current.writable(str(path)) for path in changes):
+        raise ValueError(plan_stages.KEPT)
     message = file_guard.refusal([(str(path), False) for path in changes], registry, profile, ids)
     if message:
         raise ValueError(message)
@@ -99,11 +101,12 @@ def _publish(scope, work, before, registry, profile, ids):
 
 
 def _check(scope, registry, profile, ids):
-    if not scope.root or access.resolve(registry, profile, ids) != scope:
+    current = access.resolve(registry, profile, ids)
+    if not scope.root or current != scope:
         raise ValueError("Select the current game first.")
-    _, bound = registry.binding_for(profile, ids)
-    if message := plan_stages.refusal(plan_stages.own(bound, profile), NAME):
+    if message := current.refusal(NAME):
         raise ValueError(message)
+    return current
 
 
 def handle(args, session_id=None, conversation_id=None, **_kwargs):

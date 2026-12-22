@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.build import modes
-from backend.hermes import catalog, scope, stage_context
+from backend.hermes import catalog, file_feedback, scope, stage_context
 from backend.library import Access
 from backend.system import engines
 
@@ -124,6 +124,26 @@ class StageContext(unittest.TestCase):
         self.assertEqual([part["type"] for part in short[1]["content"]], ["tool_use"])
         self.assertLess(len(json.dumps(short[1:3])), 500)
         self.assertEqual(short[3:], history[3:])
+
+    def test_text_a_request_drops_anyway_is_no_reason_to_send_it_again(self):
+        path = "/game/src/main.c"
+        result = {
+            "success": True,
+            "files_modified": [path],
+            "diff": f"--- a{path}\n+++ b{path}\n@@ -1,2 +1,1 @@\n" + f"-{LONG}\n" * 4,
+        }
+        history = [
+            {"role": "user", "content": LONG},
+            {"role": "assistant", "content": "", "tool_calls": [call("edit", "patch", path=path)]},
+            {"role": "tool", "tool_call_id": "edit", "content": json.dumps(result)},
+            *HISTORY[6:8],
+            APPROVED,
+        ]
+        self.assertNotEqual(stage_context.trim(history, STAGES), history)
+        self.assertEqual(stage_context.trim(history, STAGES, file_feedback.compact), history)
+        self.assertNotEqual(
+            stage_context.trim([*HISTORY, APPROVED], STAGES, file_feedback.compact), [*HISTORY, APPROVED]
+        )
 
     def test_only_a_guided_chat_is_trimmed(self):
         request = {"messages": [*HISTORY, APPROVED]}

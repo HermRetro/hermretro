@@ -9,7 +9,7 @@ const brief = { title: 'Frog Post', summary: 'Deliver letters.', plays: ['Hop'],
 const options = ['Dusk', 'Noon', 'Night'].map(name => ({ name, image: PIXEL }))
 const clip = digest => ({ digest, samples: 2, peaks: [25, 100] })
 
-await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
+await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom, emit, holdTimers, mount, page, scenario, settle, typeInto }) => {
   holdTimers()
   let review = 1
   const session = fields => ({
@@ -22,6 +22,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   const shelf = fields => answered({ games: [{ ...frog, ...fields }], device: { hardwareEnabled: false, skipped: true } })
   scenario.games = shelf()
   const log = []
+  let refusal = null
   const resume = resumeConversation(() => [{ role: 'user', content: 'a frog delivers the post', timestamp: 1000 }])
   scenario.byMethod['session.resume'] = params => ({ ...resume(params), running: true })
   scenario.byMethod['prompt.submit'] = params => { log.push(['submit', params.text]); return { status: 'streaming' } }
@@ -30,6 +31,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   scenario.byMethod['plugin.hermretro.build'] = params => {
     if (params.action === 'plan') return { ok: true, plan }
     if (params.action !== 'approve' && params.action !== 'withdraw') return { ok: true }
+    if (refusal) return { ok: false, code: 'STALE', error: refusal }
     log.push([params.action, params.review])
     plan = session({ approved: plan.approved, cards: plan.cards })
     return { ok: true }
@@ -70,6 +72,20 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
   await show({ shown: 'levels', approved: ['brief', 'style', 'art', 'level'], cards: { brief, levels: { options: options.slice(0, 1) } } })
   await press('Request changes')
   await typeInto(find('.cs-gd-review textarea'), 'Add a pond')
+  const kept = () => {
+    assert.deepEqual(log, [])
+    assert.equal(find('.cs-gd-review textarea').value, 'Add a pond')
+    assert.ok(!find('.cs-b-queued'))
+  }
+  refusal = 'That review is no longer current.'
+  await press('Send')
+  check('a change to a card that moved on is not sent and stays written', kept)
+  refusal = null
+  const { set } = ctx.storage
+  ctx.storage.set = () => { throw new Error('full') }
+  await press('Send')
+  check('a change that cannot be kept leaves the card open', kept)
+  ctx.storage.set = set
   await press('Send')
   check('a change takes the card back before it reaches the agent', () => {
     assert.deepEqual(log, [['withdraw', review - 1], ['steer', 'Add a pond']])
@@ -136,5 +152,61 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, emit
     assert.deepEqual(log, [['withdraw', review - 1], ['steer', 'Make the sky darker']])
     assert.ok(!find('.cs-gd-review'))
   })
+
+  log.length = 0
+  await tool('chromatic_rom_build', {}, { structuredContent: { success: true } })
+  const level = { shown: 'level', approved: ['brief', 'style', 'art'], cards: { brief, level: { name: 'Home Pond', playtest: ['Is the jump right?'] } } }
+  await show(level)
+  scenario.player = answered({ url: 'http://127.0.0.1:4567/tok/frog/index.html', romSha256: 'frog1', skins: [] })
+  await press('Play Test', invite())
+  await settle(100)
+  const player = () => find('.cs-ip')
+  globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+  const ready = async () => {
+    const frame = player().querySelector('iframe').contentWindow
+    const post = data => dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: frame, data }))
+    frame.postMessage = command => { if (command.type === 'snap') post({ cs: 'snap', id: command.id, url: PIXEL }) }
+    await act(async () => post({ cs: 'state' }))
+  }
+  scenario.byMethod['plugin.hermretro.capture_image'] = () => ({ path: '/captures/jump.png' })
+  await ready()
+  const tap = async label => {
+    const button = [...player().querySelectorAll('button')].find(node => [node.getAttribute('aria-label'), node.textContent.trim()].includes(label))
+    assert.ok(button && !button.disabled, label)
+    await act(async () => button.click())
+    await settle()
+  }
+  for (const label of ['No', 'Pinpoint', 'Place pin', 'Use frame']) await tap(label)
+  const written = []
+  ctx.storage.set = (key, value) => { written.push([key, JSON.stringify(value)]); set(key, value) }
+  scenario.byMethod['prompt.submit'] = () => { throw new Error('connection lost') }
+  for (const reason of [undefined, 'session_idle']) {
+    scenario.byMethod['session.steer'] = () => { throw Object.assign(new Error('connection lost'), { data: { reason } }) }
+    await tap('Review (1)')
+    await tap('Send feedback')
+    check(`playtest feedback stays with the player alone when it is ${reason ? 'refused' : 'unconfirmed'}`, () => {
+      assert.match(player().textContent, /Is the jump right\?.*No/)
+      assert.equal(scenario.storage.playtest, undefined)
+      assert.deepEqual(written.filter(([key]) => key.startsWith('buildQueue')), [])
+    })
+    await event('message.start', { turn_id: 'T1' })
+    await show(level)
+    if (!player()) {
+      await press('Play Test', invite())
+      await settle(100)
+    }
+    await ready()
+    if (find('.cs-pt-answer')) await tap('Back to free play')
+  }
+  scenario.byMethod['session.steer'] = steer
+  log.length = 0
+  await tap('Review (1)')
+  await tap('Send feedback')
+  check('playtest feedback reaches the running turn once', () => {
+    assert.deepEqual(log.map(([kind]) => kind), ['withdraw', 'steer'])
+    assert.match(log[1][1], /jump.png.*Is the jump right\?/s)
+    assert.ok(scenario.storage.playtest[frog.id])
+  })
+  delete globalThis.getComputedStyle
   await view.close()
 })

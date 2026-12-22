@@ -74,8 +74,12 @@ def report(home: Path, folder: Path) -> str:
     rows = waits(found)
     logged = bench_usage.api_calls(home / "logs")
     with snapshot(home / "state.db") as db:
-        own = family(db, session["stored"])[0]
-    for call in sorted(call for part in own for call in logged.get(part, [])):
+        own, helpers, _delegations = family(db, session["stored"])
+    made = {part: [call for call in logged.get(part, []) if call.at <= rows[-1].ended] for part in [*own, *helpers]}
+    gaps = [
+        f"{part}: {why}, so its numbers are too low" for part, kept in made.items() if (why := bench_usage.gap(kept))
+    ]
+    for call in sorted(call for kept in made.values() for call in kept):
         row = next((row for row in reversed(rows) if row.began <= call.at), None)
         if row and bench_usage.UNLOGGED not in (call.input, call.output):
             row.calls.append(call)
@@ -90,7 +94,7 @@ def report(home: Path, folder: Path) -> str:
     model = f"{session.get('model')}, {session.get('reasoning')} reasoning"
     outcome = "delivered" if found[-1].get("delivered") else "not delivered"
     took = bench.minutes(rows[-1].ended - rows[0].began)
-    return "\n".join([f"{session['stored']}: {model}, {outcome}, {took} in all", *text])
+    return "\n".join([f"{session['stored']}: {model}, {outcome}, {took} in all", *text, *gaps])
 
 
 def line(row: Wait, wait: float) -> list[str]:

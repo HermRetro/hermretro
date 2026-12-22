@@ -369,6 +369,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   its place. An unconfirmed delivery waits for an explicit retry. Other replies go through
   `prompt.submit` in order when idle, including after reopening the conversation. Messages already
   held by Hermes (`pending` rows with status `queued`) wait for their own `message.start` as before.
+  An answer to an open Guided card is queued, takes the card back (`withdraw`) and goes into the turn at once. A refused
+  withdrawal removes it again. Playtest feedback goes the same way without the queue: the player keeps it until it lands.
   Stop interrupts; a stopped reply says so and offers Carry on.
   A failed build offers "Ask HermRetro to fix it"; a failed send offers Try again.
 - **A lost turn** (the gateway restarted mid-turn; `pending` row with status `unknown`, from

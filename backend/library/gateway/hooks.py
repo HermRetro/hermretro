@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ... import runs
 from ...hermes import host, workflow
-from .. import access, bindings, workspace
+from .. import access, bindings
 from ...build import modes, plan_stages
 from . import file_guard, studio_commands
 
@@ -29,19 +29,18 @@ def guard_game_record(tool_name=None, args=None, conversation_id=None, session_i
 def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None, **_kwargs):
     if tool_name != "patch":
         return None
+    message = "Patch only regular source files in this game."
     try:
         ids = [str(value) for value in (conversation_id, session_id) if value]
         scope = access.resolve(host.registry(), host.profile_identity(), ids)
         named = file_guard.targets(args)
-        if (
-            scope.root
-            and named
-            and all(workspace.allowed(scope.root, scope.engine, path, write=True, entry=entry) for path, entry in named)
-        ):
+        if named and all(scope.writable(path, entry=entry) for path, entry in named):
             return None
+        if plan_stages.playing(scope.stages):
+            message = plan_stages.KEPT
     except Exception:
         host.logger.warning("Could not establish patch ownership", exc_info=True)
-    return {"action": "block", "message": "Patch only regular source files in this game."}
+    return {"action": "block", "message": message}
 
 
 def game_context(source_guidance):

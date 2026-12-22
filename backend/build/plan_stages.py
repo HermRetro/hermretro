@@ -7,6 +7,8 @@ from ..game import project
 from ..system.errors import CodedError
 
 __all__ = [
+    "DRAWINGS",
+    "KEPT",
     "answered",
     "begin",
     "carry",
@@ -14,6 +16,7 @@ __all__ = [
     "open_stage",
     "own",
     "owned",
+    "playing",
     "public",
     "refusal",
     "retry_request",
@@ -68,6 +71,8 @@ _AUTHORING = (
     "component_save",
 )
 _SOURCES = ("write_file", "patch", "chromatic_project_script")
+DRAWINGS = ("art", "docs", "scratch")
+KEPT = "The user is playing the first level. Until they answer, write only in art/, docs/ or scratch/."
 WAITS_FOR = {
     "chromatic_project_create": ("brief",),
     "chromatic_project_create_blank": ("brief",),
@@ -170,11 +175,15 @@ def upcoming(plan: dict) -> str | None:
     return open_stage({**plan, "approved": [*plan["approved"], plan["shown"]]})
 
 
+def playing(plan: dict | None) -> bool:
+    return bool(plan and plan["guided"] and plan["held"] and plan["shown"] == "level")
+
+
 def _ahead(plan: dict, tool: str) -> bool:
     """Work a waiting card's decision cannot undo. The first level's build stays as the user plays it."""
     if not plan["guided"] or plan["shown"] in (None, "brief") or WAITS_FOR[tool]:
         return False
-    return plan["shown"] != "level" or tool in _SOURCES
+    return not playing(plan) or tool in _SOURCES
 
 
 def refusal(plan: dict | None, tool: str) -> str | None:
@@ -232,16 +241,17 @@ def ask(registry, find, questions, sheet, choices=None) -> dict:
 
 
 def _answered_first(plan: dict) -> None:
-    if plan["held"] and plan["shown"]:
-        raise StageError("WAITING", f"The user is still reviewing the {plan['shown']} card.")
+    if plan["guided"] and plan["held"]:
+        waiting = f"the {plan['shown']} card" if plan["shown"] else "your questions"
+        raise StageError("WAITING", f"The user has not answered {waiting} yet.")
 
 
 def _current(plan: dict, stage) -> None:
     current = open_stage(plan)
     if current is None:
         raise StageError("NO_STAGE", "All reviews are complete: there is nothing left to review.")
+    _answered_first(plan)
     if stage != current:
-        _answered_first(plan)
         raise StageError("WRONG_STAGE", f"The stage to show now is {current}.")
 
 
@@ -390,7 +400,7 @@ def revisit(registry, find, stage, review, stored):
         if not plan["guided"] or stage not in plan["approved"] or not plan["shown"] or not plan["held"]:
             raise StageError("STALE", "Choose an earlier decision during a review.")
         card = plan["cards"].get(stage)
-        if not card or stage == "levels" and not card.get("options"):
+        if card is None or stage == "levels" and not card.get("options"):
             raise StageError("INVALID", "This stage has no saved review.")
         if stage == "style" and stage in plan["picked"]:
             card["previous"] = card["options"][plan["picked"][stage]]

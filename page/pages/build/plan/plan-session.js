@@ -190,16 +190,23 @@ export function usePlanSession({
   const builds = busy && reviewing ? liveBuilds : settled
   const stored = game?.session?.storedId ?? pending?.storedId
   const asking = open && plan.questions.length > 0
+  const withdraw = async () => {
+    await buildRpc({ action: 'withdraw', ...target, stored, review: plan.review })
+    setReplied(revision)
+  }
   const answer = async (text, attachments, shownText, options) => {
-    const waiting = reviewing || asking
-    if (waiting) setReplied(revision)
-    if (busy && waiting) {
-      await buildRpc({ action: 'withdraw', ...target, stored, review: plan.review }).catch(() => {})
+    if (!reviewing && !asking) return send(text, attachments, shownText, options)
+    if (sending.current.has(revision)) return false
+    sending.current.add(revision)
+    if (!busy) setReplied(revision)
+    try {
+      const sent = await send(text, attachments, shownText, { ...options, now: true, first: withdraw })
+      if (sent === false) setReplied(null)
+      return sent
+    } finally {
+      sending.current.delete(revision)
       void load()
     }
-    const sent = await send(text, attachments, shownText, { ...options, now: waiting })
-    if (sent === false) setReplied(null)
-    return sent
   }
   const mutate = async (action, values) => {
     if (sending.current.has(revision)) return

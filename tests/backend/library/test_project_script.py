@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from backend.build import plan_stages
 from backend.hermes import host
 from backend.library.gateway import project_script
 from backend.system import script_runner
@@ -69,6 +70,31 @@ class Helpers(unittest.TestCase):
         with patch.object(script_runner, "run", side_effect=revoke):
             self.assertIn("error", self.helper())
         self.assertEqual(source.read_text(), original)
+
+    def test_a_drawing_survives_an_approval_and_leaves_a_played_level_alone(self):
+        def held(shown):
+            with host.registry().locked():
+                data = host.registry().load()
+                stages = {"guided": True, "approved": ["brief", "style", "art"], "held": True, "shown": shown}
+                data["games"][self.identifier].update(stages=stages, mode="guided", initialPlan=True)
+                host.registry().save(data)
+
+        def draw(folder, approve=False):
+            def run(work, *_args):
+                (work / folder).mkdir(exist_ok=True)
+                (work / folder / "map.png").write_bytes(b"map")
+                if approve:
+                    held("levels")
+                return 0, ""
+
+            held("level")
+            with patch.object(script_runner, "run", side_effect=run):
+                return self.helper()
+
+        self.assertEqual(draw("src")["error"], plan_stages.KEPT)
+        self.assertFalse((self.root / "src/map.png").exists())
+        self.assertEqual(draw("art")["changed"], ["art/map.png"])
+        self.assertEqual(draw("docs", approve=True)["changed"], ["docs/map.png"])
 
     def test_reject_link_outputs_and_concurrent_edits(self):
         def linked(work, *_args):

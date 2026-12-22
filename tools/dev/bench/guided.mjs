@@ -14,6 +14,7 @@ const SETTLE = 5000
 const attach = JSON.parse(execFileSync('hermes', ['-p', profile, 'gateway', 'attach', '--json'], { encoding: 'utf8' }))
 const socket = new WebSocket(attach.url, attach.protocols)
 const calls = new Map()
+const cards = new Set()
 let runtime, stored, answered, generation
 let busy = false
 let nudges = 3
@@ -26,6 +27,8 @@ function rpc(method, params) {
   socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
   return new Promise((resolve, reject) => calls.set(id, { resolve, reject }))
 }
+
+const inner = ({ name, args }) => (name === 'tool_call' ? args?.calls?.[0]?.name : name)
 
 async function build(action, params) {
   const reply = await rpc('plugin.hermretro.build', { action, stored, ...params })
@@ -98,7 +101,8 @@ socket.onmessage = ({ data }) => {
   if (!runtime || ![runtime, stored].includes(session)) return
   generation = turn ?? payload?.execution_generation ?? generation
   if (type === 'message.start') busy = true
-  if (type === 'tool.complete' && CARD_TOOLS.has(payload.name) && !payload.is_error) void next(false)
+  if (type === 'tool.start' && CARD_TOOLS.has(inner(payload))) cards.add(payload.tool_id)
+  if (type === 'tool.complete' && cards.delete(payload.tool_id) && !payload.is_error) void next(false)
   if (type === 'message.complete') {
     busy = false
     record('turn', { status: payload.status })

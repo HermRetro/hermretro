@@ -1,5 +1,8 @@
 import io
 import json
+import os
+import shutil
+import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -26,6 +29,30 @@ STYLE = [
     {"at": 1300.0, "type": "card", "name": "style", "during": True},
     {"at": 1360.0, "type": "sent", "name": "style", "during": True},
 ]
+
+GATEWAY = """
+const events = [
+  ['message.start', {}],
+  ['tool.start', { tool_id: 'a', name: 'tool_call', args: { calls: [{ name: 'chromatic_plan_ask' }] } }],
+  ['tool.complete', { tool_id: 'a', name: 'tool_call' }],
+]
+const plan = { questions: ['Which hill?'], review: 1 }
+globalThis.WebSocket = class extends EventTarget {
+  constructor() {
+    super()
+    setTimeout(() => this.dispatchEvent(new Event('open')))
+  }
+  send(text) {
+    const { id, method, params } = JSON.parse(text)
+    const answer = { ok: true, plan, session_id: 'runtime', stored_session_id: 'stored', status: 'queued' }
+    const say = message => setTimeout(() => this.onmessage({ data: JSON.stringify(message) }))
+    say({ id, result: answer })
+    if (method === 'session.steer') setTimeout(() => this.onclose(), 20)
+    if (method !== 'prompt.submit') return
+    for (const [type, payload] of events) say({ params: { type, payload, session_id: 'runtime' } })
+  }
+}
+"""
 
 
 class GuidedTest(Fixture):
@@ -73,6 +100,35 @@ class GuidedTest(Fixture):
                 ["total", "6m20s", "4", "15k", "40k", "54k"],
             ],
         )
+
+    def test_a_saved_run_keeps_its_numbers_and_names_what_the_log_lacks(self):
+        self.session()
+        self.session("helper", parent=SESSION, config={"_delegate_from": SESSION})
+        self.record(*IDEA, *STYLE, {"at": 1500.0, "type": "done", "delivered": True})
+        calls = [(1030, SESSION, 1), (1200, "helper", 1), (1400, SESSION, 3), (1600, SESSION, 4)]
+        lines = [line(at, session, number, 10_000, 1000, read=0, write=0) for at, session, number in calls]
+        (self.home / "logs" / "agent.log").write_text("\n".join(lines), encoding="utf-8")
+        *_, total, gap = guided.report(self.home, self.folder).splitlines()
+        self.assertEqual(total.split()[2:4], ["3", "3k"])
+        self.assertEqual(gap, f"{SESSION}: agent.log misses its call #2, so its numbers are too low")
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_a_card_sent_through_tool_call_is_seen_while_the_agent_works(self):
+        gateway = self.folder / "gateway.mjs"
+        gateway.write_text(GATEWAY, encoding="utf-8")
+        hermes = self.folder / "hermes"
+        hermes.write_text('#!/bin/sh\necho \'{"url": "ws://studio", "protocols": []}\'\n', encoding="utf-8")
+        hermes.chmod(0o755)
+        prompt, log = self.folder / "prompt.txt", self.folder / "events.jsonl"
+        prompt.write_text("Make a game.", encoding="utf-8")
+        subprocess.run(
+            ["node", "--import", gateway.as_uri(), guided.DRIVER, "studio", prompt, log, "0", self.folder],
+            env={**os.environ, "PATH": f"{self.folder}{os.pathsep}{os.environ['PATH']}"},
+            check=False,
+            timeout=30,
+        )
+        card = next(event for event in guided.events(self.folder) if event["type"] == "card")
+        self.assertEqual((card["name"], card["during"]), ("questions", True))
 
     def test_a_folder_of_another_kind_or_without_a_chat_is_refused(self):
         with self.assertRaisesRegex(bench.BenchError, "not a Guided run"):

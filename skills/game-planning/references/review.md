@@ -24,7 +24,7 @@ all requested content. Only the user can approve a review.
    you decided and `open` for what is still undecided.
 
 For a large game group related levels in up to 12 brief details and up to 12 progress tasks.
-Keep every level and win condition in the approved scope and the project's backlog.
+Keep every level and win condition in the approved scope.
 
 Before showing the brief, check how the selected engine can deliver the controls, timing and visuals.
 Plan the mechanics with the active authoring guide. Keep this assessment internal.
@@ -81,8 +81,8 @@ a tool result's `images` listed (a leading `MEDIA:` is accepted).
 - **A message without an approval withdraws the review.** Answer questions without editing. Make only requested changes and show the stage again. A note left on assets in the `art` stage arrives as such a
   message, naming the assets.
 - **While a card is open**, do the work `nextStep` names. It holds whatever the user picks. The tools that
-  present or report the game refuse, and one card stays open at a time. While the user plays the first
-  level, its project and ROM stay as they are: only scripts and files may be written.
+  present or report the game refuse, and an open card or question cannot be replaced. While the user plays the first
+  level, its project and ROM stay as they are: scripts and files write only in `art/`, `docs/` and `scratch/`.
   Before the brief is approved, or while questions wait, every tool that changes the game refuses.
   Never work around a refusal with another tool.
 - **An approval can arrive while you work.** Finish the current step, keep what fits the choice and go to the
@@ -96,9 +96,9 @@ After the last stage, list what is left to build with
 as each task is done and build the rest in one go. Play each remaining level to its exit once in a temporary build that
 starts there. When a fix changes one place, retry that place. Then restore the real start, build, confirm that the levels
 connect and the ending returns to play, and deliver it as in the [workflow](../SKILL.md#workflow). Replay no level that
-passed or that the user approved. Report what you played and what you did not. Bind recordings, or make one run from
-power-on to the ending, only when the user asks for that or the game already has a `TEST-PLAN.md`, as in the
-[planning documents](documents.md).
+passed or that the user approved. Report the levels you played in `tested` and any gap in `untested`. Bind recordings, or
+make one run from power-on to the ending and report it as F1, only when the user asks for that or the game already has a
+`TEST-PLAN.md`, as in the [planning documents](documents.md).
 
 **Play forward.** Boot with `recording:{}` and save `chromatic_emulator_checkpoint` at each safe spot, with no button
 held. A press you missed is not a defect. Go on from where the character stands or restore the last spot. Never start

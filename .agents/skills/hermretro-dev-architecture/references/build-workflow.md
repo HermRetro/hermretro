@@ -94,11 +94,12 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   cannot be read), `picked` (`{stage: index}`) and `tasks`; null without an open session, and in a profile other than
   the session's own (the `games` RPC gives such a game no `stages` either).
 - `pre_tool_call` blocks the tools in `plan_stages.WAITS_FOR` in the bound conversation while a stage is left to
-  approve: while `held`, all of them that the open card does not leave available (the authoring tools, `chromatic_game_info`, and Hermes's `write_file`,
-  `patch` and `terminal`); `chromatic_project_create` and `chromatic_project_create_blank` until `brief`
-  is approved; `chromatic_build_report` until the sequence is complete. The order of the later stages is the agent's
-  guidance, not a refusal (a build changes no source, so it is never held: a refused build would read as a failed
-  one on the Build page).
+  approve: while `held`, all of them that the open card does not leave available (the authoring tools, `chromatic_rom_build`,
+  `chromatic_game_info`, and Hermes's `write_file`, `patch` and `terminal`); `chromatic_project_create` and `chromatic_project_create_blank` until `brief`
+  is approved; `chromatic_build_report` until the sequence is complete. Questions, the brief and the first level hold
+  builds too. While the first level is played, `Access.writable` leaves file tools and scripts only `plan_stages.DRAWINGS`.
+  The order of the later stages is the agent's guidance, not a refusal.
+- `post_tool_call` writes the approved brief into a project created after the approval (`plan_documents.write`).
 - Once reviews are complete (`finishedAt`), the conversation is guided to build the rest
   (`workflow.GUIDED_BUILD`) until `plan_stages.delivered` sees a normal presentation at or after `finishedAt`.
   Only a presentation without `preview` or `unfinished` advances `lastDeliveredAt`. A later preview preserves

@@ -6,10 +6,11 @@ from unittest.mock import patch
 
 from backend.build import modes, plan_stages
 from backend.build.gateway import build_rpcs, stage_tools
-from backend.hermes import catalog, host, scope, workflow
+from backend.build.gateway.report_tools import BUILD_REPORT_TOOL
+from backend.hermes import catalog, guides, host, scope, workflow
 from backend.library import Access, bindings
 from backend.library.gateway import hooks
-from backend.system import engines, flags
+from backend.system import engines, flags, paths
 from tests.support import isolated_home, make_library_game
 
 PLAN = "hermretro:game-planning"
@@ -166,6 +167,54 @@ class ModeScope(unittest.TestCase):
         self.assertIsNone(scope.authorize("tool_describe", {"names": [SCENE]}, chat, None))
         plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
         self.assertEqual(listed(), before)
+
+    def test_a_level_being_played_leaves_only_drawings_to_write(self):
+        chat = self.start(engines.HERMRETRO, True)
+        find = bindings.plan_in("studio", ids=[chat])
+        plan_stages.show(self.registry, find, "brief", {}, None)
+        plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["style", "art"])
+        game, root = make_library_game(self.home, chat, c=True)
+        self.registry.claim_pending(game, "studio", [chat])
+
+        def write(name):
+            return scope.authorize("write_file", {"path": str(root / name)}, chat, None)
+
+        def patched(line):
+            args = {"patch": f"*** Begin Patch\n*** {line}\n*** End Patch"}
+            return hooks.guard_patch(tool_name="patch", session_id=chat, args=args)
+
+        moved = f"Move File: {root}/art/map.png -> {root}/src/map.png"
+        source = f"Update File: {root}/src/main.c"
+        self.assertEqual([write("src/new.c"), patched(moved), patched(source)], [None] * 3)
+        plan_stages.show(self.registry, find, "level", {}, None)
+        for name in ("art/map.py", "docs/maps.md", "scratch/map.py"):
+            self.assertIsNone(write(name), name)
+        self.assertIsNone(patched(f"Add File: {root}/art/map.py"))
+        for refused in (write("src/new.c"), write("README.md"), patched(moved), patched(source)):
+            self.assertEqual(refused["message"], plan_stages.KEPT)
+        plan_stages.approve(self.registry, find, "level", 2, stored=chat)
+        self.assertEqual([write("src/new.c"), patched(moved), patched(source)], [None] * 3)
+
+    def test_guided_reports_a_whole_run_only_when_asked_and_build_it_reads_as_before(self):
+        described = {"name": "chromatic_build_report", "description": BUILD_REPORT_TOOL["description"]}
+
+        def report(mode):
+            return catalog._schema(described["name"], described, Access(engines.HERMRETRO, mode=mode))["description"]
+
+        def guide(mode, skill, page="SKILL.md"):
+            text = (paths.PLUGIN_ROOT / "skills" / skill / page).read_text(encoding="utf-8")
+            args = {"name": f"hermretro:{skill}", "file_path": page}
+            return guides.filter_view({"content": text}, args, engines.HERMRETRO, True, mode)["content"]
+
+        for whole, read in (
+            ("Use F1 for a requested finish", report),
+            ("For a requested finish, report F1", lambda mode: guide(mode, "game-delivery")),
+            ("For a requested complete game", lambda mode: guide(mode, "rom-debugging")),
+            ("For a requested finish, use", lambda mode: guide(mode, "rom-debugging", "references/finish.md")),
+        ):
+            self.assertIn(whole, read(modes.BUILD))
+            self.assertNotIn(whole, read(modes.GUIDED))
+            self.assertIn("or a requested run from", read(modes.GUIDED))
 
     def test_a_missing_engine_cannot_convert_a_component_game_to_scratch(self):
         chat = self.start(engines.HERMRETRO, False)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
-from functools import lru_cache
+from functools import lru_cache, partial
 
 from ..system import engines
 from ..library import Access
@@ -38,6 +38,8 @@ def _system(content, policy):
 def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
     engine = policy.engine
+    if name == "chromatic_build_report" and policy.mode == modes.GUIDED:
+        return {**schema, "description": guides.guided_finish(schema.get("description", ""))}
     if engine == engines.MODRETRO:
         native = chromatic.schema(name, schema)
         if native is not None:
@@ -262,10 +264,11 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         msg["content"] = _remind(msg.get("content"), reminder)
                         reminder = ""
                         break
+            shorten = partial(file_feedback.compact, engine=engine) if engine and engine != engines.MODRETRO else None
             if policy.mode == modes.GUIDED and policy.stages:
-                filtered[key] = stage_context.trim(filtered[key], policy.stages)
-            if engine and engine != engines.MODRETRO:
-                filtered[key] = file_feedback.compact(filtered[key], engine=engine)
+                filtered[key] = stage_context.trim(filtered[key], policy.stages, shorten)
+            if shorten:
+                filtered[key] = shorten(filtered[key])
     return {"request": filtered}
 
 

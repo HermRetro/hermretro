@@ -24,7 +24,7 @@ in `gateway/`.
   `gateway/sound_capture.cjs` and serves its stereo samples through the `build` RPC's `sound` action).
 - Hooks (`gateway/hooks.py`): `pre_tool_call` — holds the tools a Guided session's open card does not leave available,
   project creation until the brief is approved and the build report until every stage is
-  (`backend/build/plan_stages.py`).
+  (`backend/build/plan_stages.py`); `post_tool_call` — keeps the approved brief with the project created for it.
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card
   was accepted). Listens to: none.
 

@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import runs
 from ..build import modes, plan_stages
 from ..game import descriptors
 from ..system import engines
-from . import bindings
+from . import bindings, workspace
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,7 @@ class Access:
     components: bool = True
     turn_limit: int | None = None
     mode: str | None = None
-    stages: dict | None = None
+    stages: dict | None = field(default=None, compare=False)
     child: bool = False
 
     @property
@@ -60,6 +60,13 @@ class Access:
 
     def refusal(self, name: str) -> str | None:
         return plan_stages.refusal(self.stages, name)
+
+    def writable(self, path: str, *, entry=False) -> bool:
+        if not self.root or not workspace.allowed(self.root, self.engine, path, write=True, entry=entry):
+            return False
+        return (
+            not plan_stages.playing(self.stages) or Path(path).relative_to(self.root).parts[0] in plan_stages.DRAWINGS
+        )
 
 
 def compatible(root: Path, engine: str) -> bool:
