@@ -72,6 +72,8 @@ def report(home: Path, folder: Path) -> str:
     if session is None:
         raise BenchError(f"{folder} started no chat")
     rows = waits(found)
+    if not rows:
+        raise BenchError(f"{folder} ended before its prompt was sent")
     logged = bench_usage.api_calls(home / "logs")
     with snapshot(home / "state.db") as db:
         own, helpers, _delegations = family(db, session["stored"])
