@@ -62,7 +62,7 @@ class ChatState(unittest.TestCase):
 
     def test_native_recovery_keeps_evidence_without_extended_tool_suggestions(self):
         build = {"success": True, "projectRoot": "/one", "builder": "gb-studio-cli", "rom": {"sha256": BUILD_SHA}}
-        response = {**answered(build), "modretro": True}
+        response = {**answered(build), "engine": "gbstudio"}
         self.engine("rom_build", response=response)
         self.assertFalse(response.get("notice"))
         chat_state.compacted(session_id="s2", old_session_id="s1")

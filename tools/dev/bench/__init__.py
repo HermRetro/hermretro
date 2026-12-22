@@ -162,7 +162,7 @@ def prepare_studio(profile: str) -> str:
     except hermes.GatewayError as error:
         raise BenchError(f"{error}: restart Hermes, then run again") from error
     selected = status.get("default_engine")
-    return selected if selected in engines.FORMATS else engines.MODRETRO
+    return selected if selected in engines.ENGINES else engines.MODRETRO
 
 
 def run(

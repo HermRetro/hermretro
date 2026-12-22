@@ -9,7 +9,7 @@ from . import trials, store
 
 __all__ = ["game_kind", "made_in", "workflow"]
 
-KINDS = tuple(engines.FORMATS)
+KINDS = tuple(engines.ENGINES)
 
 
 def workflow(batch: dict, folder: str | None = None) -> tuple[str, bool]:

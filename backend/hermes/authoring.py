@@ -1,0 +1,137 @@
+"""What the agent of each studio engine reads: ``backend/system/engines.py`` holds what it may call. To change one
+engine's prompt, guides, tool text or replies, change its entry here or the adapter the entry names."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+
+from ..system import engines
+from . import c_tools, chromatic
+
+
+def _references(*names):
+    return frozenset(f"references/{name}.md" for name in names)
+
+
+@dataclass(frozen=True)
+class Authoring:
+    development: str = ""
+    rules: str = ""
+    # Pages of the skills this engine reads besides the shared ones, and those only a planned game needs.
+    pages: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    planned_pages: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    whole_guide: bool = False
+    # Shared skills whose first page is replaced, because the ordinary one is about C.
+    entry_pages: Mapping[str, str] = field(default_factory=dict)
+    # Added to a skill's first page: only the next useful reference. The detailed procedures live in the skills.
+    hints: Mapping[str, str] = field(default_factory=dict)
+    schema: Callable = lambda name, advertised, policy: advertised
+    reply: Callable = lambda tool, data, text, error: (data, text)
+    inspect: str = "Use chromatic_project_inspect with summary:true for current IDs, diagnostics or C sources."
+    # Tips drawn from builds and play, and what a repeated result in one model request is shortened to.
+    quality_tips: bool = False
+    shortens_results: bool = False
+    shortens_files: bool = False
+
+
+C_BUILD = (
+    "Try one visible mechanic with temporary art before large assets. Test via chromatic_emulator_run tryInput. "
+    "Iterate in small modules. Patch existing code and generate repeated data locally. Optional chromatic_c_check for bank space. "
+    "Build only with chromatic_rom_build {}. Omit sourcePath."
+)
+C_PAGES = {
+    "pixel-art": _references("c-graphics", "painted-art"),
+    "rom-debugging": _references("c-checks", "finish", "plan-replay", "play", "quality", "recorded-playtesting"),
+}
+C = Authoring(
+    pages=C_PAGES,
+    whole_guide=True,
+    hints={
+        "pixel-art": "Use references/c-graphics.md to convert artwork with chromatic_graphics_to_c.",
+        "rom-debugging": "Use references/c-checks.md for typed globals and input tests.",
+        "setup": "Verify builds with chromatic_toolchain_doctor tasks [cBuild] and probes [gbdk-version].",
+    },
+    schema=c_tools.schema,
+    reply=c_tools.reply,
+    quality_tips=True,
+    shortens_results=True,
+)
+
+MODRETRO_DEVELOPMENT = (
+    "ModRetro. Work in the creator's genuine, editable GB Studio project. Use native events where they fit, "
+    "or a project-local extension such as a custom C scene."
+)
+HERMRETRO_DEVELOPMENT = (
+    "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic, "
+    "chromatic_component_add to edit."
+)
+SCRATCH_DEVELOPMENT = "From Scratch. This game is written in C as a standalone GBDK project."
+
+AUTHORING = {
+    engines.MODRETRO: Authoring(
+        development=MODRETRO_DEVELOPMENT,
+        rules=f"{MODRETRO_DEVELOPMENT} Use hermretro:game-development. "
+        "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. "
+        "Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. "
+        "Select the project before editing. Build with chromatic_rom_build. "
+        "If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run "
+        "on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. "
+        "Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own.",
+        pages={
+            "game-development": _references("project-authoring", "extensions-and-build", "tilemaps"),
+            "pixel-art": _references(
+                "chromatic", "native-pixel-tools", "authoring-and-interchange", "hardware-and-imports"
+            ),
+            "rom-debugging": _references(
+                "chromatic", "chromatic-recordings", "emulation-and-regression", "player", "stepped-playtesting"
+            ),
+        },
+        planned_pages={
+            "game-development": _references("tools/handing-over"),
+            "rom-debugging": _references("finish"),
+        },
+        entry_pages={
+            "pixel-art": "references/chromatic.md",
+            "rom-debugging": "references/chromatic.md",
+        },
+        hints={
+            "setup": "Verify builds with chromatic_toolchain_doctor tasks [projectBuild] and probes [cli-version, gbdk-version].",
+        },
+        schema=chromatic.schema,
+        reply=chromatic.reply,
+        inspect="Use chromatic_project_inspect for current project information.",
+    ),
+    engines.HERMRETRO: replace(
+        C,
+        development=HERMRETRO_DEVELOPMENT,
+        rules=f"{HERMRETRO_DEVELOPMENT} {C_BUILD}",
+        shortens_files=True,
+    ),
+    engines.SCRATCH: replace(
+        C,
+        development=SCRATCH_DEVELOPMENT,
+        rules=f"{SCRATCH_DEVELOPMENT} Use hermretro:from-scratch. "
+        "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath.",
+    ),
+}
+UNCHOSEN = Authoring()
+# The benchmark's HermRetro game made without its component library.
+WITHOUT_COMPONENTS = {
+    engines.HERMRETRO: replace(
+        AUTHORING[engines.HERMRETRO],
+        rules=f"HermRetro. Use hermretro:c-game-development. Write original C without the component library. {C_BUILD}",
+        pages={
+            **C_PAGES,
+            "c-game-development": _references(
+                "game-loop", "art", "banks-and-saves", "building", "cartridge", "playing-and-faults", "sound"
+            ),
+        },
+        whole_guide=False,
+    )
+}
+
+
+def of(engine: str | None, components=True) -> Authoring:
+    chosen = AUTHORING.get(engine, UNCHOSEN)
+    return chosen if components else WITHOUT_COMPONENTS.get(engine, chosen)

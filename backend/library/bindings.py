@@ -10,17 +10,11 @@ from ..system.errors import CodedError
 from ..game import ownership, project
 from ..build import modes, plan_stages
 
-__all__ = ["NEW_PROJECT", "first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
+__all__ = ["first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
 
 MAX_FORMER = 32
 CHAT_KINDS = "chatKinds"
 NO_SOURCE = "This game was installed without its source, so it has no chat."
-# How a New Game conversation creates its project, by the kind of game it makes.
-NEW_PROJECT = {
-    "gbstudio": "chromatic_project_create or chromatic_project_create_blank",
-    "hermretro": 'chromatic_project_create, template "c"',
-    "gbdk": 'chromatic_project_create, template "c"',
-}
 
 
 def _pending_name(name) -> str | None:
@@ -330,7 +324,7 @@ def _adopt(entry: dict, record: dict) -> None:
     if not mode or entry.get("mode", mode) != mode:
         raise BindingError("INVALID_MODE", modes.INVALID)
     engine = new_game_kind(record)
-    if engines.FORMATS[engine] != entry["kind"] or entry.get("engine", engine) != engine:
+    if engines.of(engine).format != entry["kind"] or entry.get("engine", engine) != engine:
         raise BindingError("ENGINE_MISMATCH", "The project cannot be claimed by this engine.")
     entry.update(engine=engine, mode=mode)
     entry.setdefault("initialPlan", mode == modes.GUIDED)
@@ -372,7 +366,7 @@ def claim_in(
             _claim_new(data, entry, record)
         return created
     kept = _kept_in(data, profile, wanted)
-    if created and kept and engines.FORMATS[new_game_kind(kept)] == entry.get("kind"):
+    if created and kept and engines.of(new_game_kind(kept)).format == entry.get("kind"):
         entry.setdefault("engine", new_game_kind(kept))
         entry.setdefault("mode", modes.BUILD)
     aliases = [value for value in sessions_seen if isinstance(value, str) and value and value != conversation_id]

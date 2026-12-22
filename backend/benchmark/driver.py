@@ -20,7 +20,7 @@ import uuid
 from collections.abc import Callable
 from .. import build, game, library
 from ..hermes.workflow import rules, ON_ITS_OWN
-from ..system import paths
+from ..system import engines, paths
 from ..runs import batches, kinds, store
 from ..runs import StoreError
 from . import metrics
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 
 def kind_context(kind: str, components=True) -> str:
-    return f"Create its project with {library.bindings.NEW_PROJECT[kind]}. {rules(kind, components)}"
+    return f"Create its project with {engines.of(kind).new_project}. {rules(kind, components)}"
 
 
 def sent(batch: dict, folder=None) -> str:

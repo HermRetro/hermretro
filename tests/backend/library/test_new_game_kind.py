@@ -7,14 +7,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend.broker.selection import OTHER_KIND
 from backend.features import FEATURES
-from backend.hermes import declare, workflow
+from backend.hermes import authoring, declare, workflow
 from backend.hermes import host as hermes_host
-from backend.library import bindings
 from backend.contributions import hooks as contributions_hooks
 from backend.build import plan_stages
 from backend.build.gateway import build_rpcs
+from backend.system import engines
 from backend.system import flags as experiments
 from tests.backend.library.kind_words import foreign
 from tests.support import isolated_home, make_c_game, make_project
@@ -33,19 +32,16 @@ def new_context(name: str | None, start: str, kind: str) -> str:
         else "chromatic_project_create or chromatic_project_create_blank"
     )
     called = f' called "{name}"' if name else ""
-    intro = f"[hermretro] New game{called}. Engine: {workflow.ENGINE[kind]}. "
+    intro = f"[hermretro] New game{called}. Engine: {engines.of(kind).name}. "
     if start == workflow.PLAN_START:
-        return intro + workflow.DEVELOPMENT[kind] + " " + start
+        return intro + authoring.of(kind).development + " " + start
     return (
-        intro
-        + workflow.KIND_RULES[kind]
-        + f" For a new game request create exactly one new project ({creator}). "
-        + start
+        intro + workflow.rules(kind) + f" For a new game request create exactly one new project ({creator}). " + start
     )
 
 
 def game_context(title: str, root: Path, guidance: str, rules: str) -> str:
-    engine = "From Scratch" if rules == workflow.C_GAME_RULES else "ModRetro"
+    engine = "From Scratch" if rules == workflow.rules("gbdk") else "ModRetro"
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engine}. Do not create or open another project. '
         + rules
@@ -137,9 +133,6 @@ class SwitchOff(Context):
             for word in C_WORDS:
                 self.assertNotIn(word, told, case_name)
             self.assertEqual(foreign("gbstudio", told), [], case_name)
-
-    def test_the_review_stages_say_the_studio_rules(self):
-        self.assertIs(workflow.KIND_RULES["gbstudio"], workflow.GAME_RULES)
 
     def test_a_pending_record_from_before_kinds_is_a_gb_studio_game(self):
         record = {key: value for key, value in self.start(True).items() if key not in ("kind", "engine", "mode")}
@@ -258,7 +251,7 @@ class ExistingGame(Context):
         for name, (entry, first, guidance) in self.cases().items():
             with self.subTest(case=name):
                 told = self.game(root, first, **entry)
-                self.assertEqual(told, game_context("Dot Run", root, guidance, workflow.GAME_RULES))
+                self.assertEqual(told, game_context("Dot Run", root, guidance, workflow.rules("gbstudio")))
                 for word in C_WORDS:
                     self.assertNotIn(word, told)
 
@@ -267,23 +260,25 @@ class ExistingGame(Context):
         for name, (entry, first, guidance) in self.cases().items():
             with self.subTest(case=name):
                 told = self.game(root, first, **entry)
-                self.assertEqual(told, game_context("Dot Run", root, guidance, workflow.C_GAME_RULES))
+                self.assertEqual(told, game_context("Dot Run", root, guidance, workflow.rules("gbdk")))
                 self.assertEqual(foreign("gbdk", told), [])
 
     def test_a_game_without_its_source_hears_the_rules_of_the_kind_its_card_records(self):
         older = self.without_source("older", {})
-        self.assertEqual(self.game(older), game_context("Dot Run", older, workflow.EDIT_GAME, workflow.GAME_RULES))
+        self.assertEqual(
+            self.game(older), game_context("Dot Run", older, workflow.EDIT_GAME, workflow.rules("gbstudio"))
+        )
         c_game = self.without_source("c", {"kind": "gbdk"})
-        self.assertEqual(self.game(c_game), game_context("Dot Run", c_game, workflow.EDIT_GAME, workflow.C_GAME_RULES))
+        self.assertEqual(self.game(c_game), game_context("Dot Run", c_game, workflow.EDIT_GAME, workflow.rules("gbdk")))
 
     def test_the_c_rules_keep_a_game_in_its_kind(self):
         for word in ("src/", "gbdk.json", "chromatic_rom_build", "chromatic_graphics_to_c", "build/game.gbc"):
-            self.assertIn(word, workflow.C_GAME_RULES + C_SKILL)
+            self.assertIn(word, workflow.rules("gbdk") + C_SKILL)
         self.assertIn("Keep that kind even when blocked", workflow.SYSTEM_PROMPT_SECTION)
 
     def test_shared_guidance_needs_no_engine_override(self):
         planning = (ROOT / "skills" / "game-planning" / "SKILL.md").read_text(encoding="utf-8")
-        for kind in workflow.KIND_RULES:
+        for kind in engines.ENGINES:
             self.assertEqual(foreign(kind, workflow.SYSTEM_PROMPT_SECTION), [])
             self.assertEqual(foreign(kind, planning.split("\n---\n", 1)[1]), [])
             for entry, _first, guidance in self.cases().values():
@@ -304,10 +299,10 @@ class TrueNames(unittest.TestCase):
     what graphics_to_c's use and a failed build's diagnostics give."""
 
     TEXTS = (
-        workflow.C_GAME_RULES,
+        workflow.rules("gbdk"),
         C_SKILL,
-        *bindings.NEW_PROJECT.values(),
-        *(message for _code, message in OTHER_KIND.values()),
+        *(engine.new_project for engine in engines.ENGINES.values()),
+        *(engine.other_format[1] for engine in engines.ENGINES.values()),
     )
 
     def test_every_tool_argument_template_and_skill_named_exists(self):

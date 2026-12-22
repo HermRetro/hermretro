@@ -13,26 +13,6 @@ from .engine import EngineError, EngineProcess
 from .lane import WRITE_PATH_KEYS, Denied, Lane, canonical_descriptor, confirmed_selection
 
 
-# A chat with no game of its own creates a game of the kind ``_made_in`` names, and is refused the other kind.
-OTHER_KIND = {
-    "gbstudio": (
-        "CUSTOM_GAMES_OFF",
-        "ModRetro uses GB Studio. Create the project with "
-        'chromatic_project_create_blank or chromatic_project_create, template "starter". '
-        "Use a local engine plugin for custom C scenes. Nothing was changed.",
-    ),
-    "hermretro": (
-        "MADE_IN_C",
-        'HermRetro uses C with GBDK. Use chromatic_project_create, template "c". Nothing was changed.',
-    ),
-    "gbdk": (
-        "MADE_IN_C",
-        'From Scratch uses a C project with GBDK. Create the project with chromatic_project_create, template "c". '
-        "Keep the game in C if a build fails. Nothing was changed.",
-    ),
-}
-
-
 def _created_kind(tool: str, arguments: dict) -> str:
     return "gbdk" if tool == "project_create" and arguments.get("template") == "c" else "gbstudio"
 
@@ -130,8 +110,8 @@ class SelectionGuard:
             )
         if tool != "project_select":
             made_in = self._made_in(profile, ids, kind, bound)
-            if made_in and engines.FORMATS[made_in] != _created_kind(tool, arguments):
-                raise Denied(*OTHER_KIND[made_in])
+            if made_in and engines.of(made_in).format != _created_kind(tool, arguments):
+                raise Denied(*engines.of(made_in).other_format)
             holder = self._project_holding(target) if target else None
             if holder is not None:
                 where = os.path.realpath(paths.games_dir())
@@ -154,7 +134,7 @@ class SelectionGuard:
             raise Denied(
                 "NEW_GAME_ONLY",
                 "This conversation is for a new game, so it opens no existing project. Create the new game's "
-                f"project with {library.bindings.NEW_PROJECT[library.bindings.new_game_kind(bound)]}. To work on an existing "
+                f"project with {engines.of(library.bindings.new_game_kind(bound)).new_project}. To work on an existing "
                 "game, tell the user to open it on the hermretro Build page. Nothing was changed.",
             )
         # The game itself, or the game whose folder holds it (a project inside a game's folder is that game's files).

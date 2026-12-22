@@ -12,7 +12,14 @@ presentation and report. Successful builds return evidence and player state. Fai
 
 ## Engine isolation
 
-[The engine policy](../system/engines.py) lists each engine's tools, arguments and authoring guide. The current game, pending chat
+An engine is described in two places, one entry each. [`engines.py`](../system/engines.py) holds what its chats may
+call: tools, accepted arguments, worker defaults, project format. [`authoring.py`](authoring.py) holds what their agent
+reads: rules, guide pages, tool text, replies and tips. Change an engine there, or in the adapter its entry names
+(`chromatic.py` for ModRetro, `c_tools.py` for the C engines). Other code asks for a property of the chat's engine and
+never compares which one it is (`tests/repo/test_engine_choice.py`). `tests/backend/hermes/test_modretro_recorded.py`
+holds a copy of what a ModRetro chat gets, so work on another engine cannot change it unnoticed.
+
+The current game, pending chat
 or benchmark owns the selection. A delegated session follows its parent through compaction. `catalog.py` filters
 model requests and deferred discovery without mutating the shared tool registry. `scope.py` checks calls before
 approval and again at plugin dispatch. The broker checks the saved engine for studio calls.
@@ -30,7 +37,7 @@ description and inputSchema in server order. Verify updates against the publishe
 the native skill pages and `tests/backend/hermes/test_chromatic.py`. The shared worker
 still has its own independent contract. Keep additions there out of ModRetro.
 
-- `chromatic.py` adapts the tool prefix, references and player. The studio owns project
+- `chromatic.py` adapts the tool prefix, references, player and replies. The studio owns project
   selection and the canonical ROM. Cross-project discovery, the optional Wrecklight sample
   and its atlas tool, and standalone C builds are outside this workflow. The worker requires
   a UUID if the caller supplies an asset ID.

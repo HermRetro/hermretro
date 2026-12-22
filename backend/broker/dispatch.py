@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from .. import game, library, toolchain
-from ..system import engines, modretro
+from ..system import engines
 from . import leases
 from .engine import EngineError
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection, take_build_meta
@@ -207,11 +207,10 @@ class CallDispatcher:
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
             if reason := access.refusal("chromatic_" + tool):
                 raise Denied("REVIEW_REQUIRED", reason)
-            # Guided check replay is an internal operation, never a ModRetro agent tool.
+            # Guided check replay is an internal operation, whether or not the agent has the tool.
             replay = (
-                tool == "emulator_replay"
+                tool in engines.of(access.engine).studio_tools
                 and policy.get("plan_replay") is True
-                and access.engine == engines.MODRETRO
                 and not delegated
                 and access.visible("chromatic_playtest")
             )
@@ -239,8 +238,8 @@ class CallDispatcher:
         )  # again: the game may only now be selected (or reselected)
         if kind in ("project-write", "runtime"):
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
-        if access and access.engine == engines.MODRETRO:
-            arguments = modretro.worker_arguments(tool, arguments)
+        if access:
+            arguments = engines.of(access.engine).worker_arguments(tool, arguments)
         if tool == "emulator_step":
             arguments = step_arguments(lane.selected_root, access, arguments)
         if tool == "rom_build" and lane.selected_root:
@@ -405,9 +404,8 @@ class CallDispatcher:
             "notice": notice,
             "lane": broker.lanes.lane_info(lane),
         }
-        if access and access.engine == engines.MODRETRO:
-            answer["modretro"] = True
-            answer["nativeChat"] = access.native_chat
+        if access:
+            answer.update(engine=access.engine, nativeChat=access.native_chat)
         if player is not None:
             answer["player"] = player
         return answer

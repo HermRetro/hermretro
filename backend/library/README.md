@@ -15,9 +15,9 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
 - Hooks (`gateway/hooks.py`): `pre_llm_call` — `make_chat_context` tells a studio chat with no game the kind of game it
   makes (the creator and rules for either kind). `game_context` builds the Build conversation's context, which
   contributions declares with its guidance for a downloaded game's source (`backend/contributions/hooks.py`): it tells a
-  game's Build conversation which game it works on and the rules of its kind (`workflow.KIND_RULES`, by
-  `project.written_in_c`), a New Game conversation how to start the kind its pending record names
-  (`bindings.NEW_PROJECT`), and the current stage of a Guided game (it also notes the user's answer
+  game's Build conversation which game it works on and the rules of its engine
+  (`workflow.rules`), a New Game conversation how to start the kind its pending record names
+  (`new_project` in `backend/system/engines.py`), and the current stage of a Guided game (it also notes the user's answer
   there); `post_compaction` — a conversation that moved into a new session keeps its game or New Game record and its
   kept kind there (`note_alias`), before that session's first turn; `pre_tool_call` — blocks Hermes's `write_file` and
   `patch` (`gateway/file_guard.py`) from writing into a game's `.hermretro/` (wherever a link takes it), into a library

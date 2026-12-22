@@ -30,7 +30,7 @@ def _saved(source) -> dict:
     names, engine = saved["flags"], saved.get("engine")
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
         return {}
-    if not isinstance(engine, str) or engine not in engines.FORMATS:
+    if not isinstance(engine, str) or engine not in engines.ENGINES:
         return {}
     return {**dict.fromkeys(names, True), "engine": engine}
 
@@ -64,7 +64,7 @@ def values() -> dict[str, bool | str]:
         else:
             result = {key: _setting(field, saved.get(key)) for key, field in catalog.items()}
         engine = result.get("engine")
-        if not isinstance(engine, str) or engine not in engines.FORMATS:
+        if not isinstance(engine, str) or engine not in engines.ENGINES:
             result["engine"] = engines.MODRETRO
         return result
     except (OSError, ValueError, TypeError, KeyError, RuntimeError):

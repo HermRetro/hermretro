@@ -134,7 +134,7 @@ def _retry(access, name, args):
     parts = path.relative_to(root).parts
     if any(part.startswith(".") for part in parts):
         return "Hidden paths are private. Use a visible game file or a temporary file under scratch/."
-    if access.engine == engines.MODRETRO and path.suffix.lower() in (".gbsproj", ".gbsres"):
+    if engines.of(access.engine).format == "gbstudio" and path.suffix.lower() in (".gbsproj", ".gbsres"):
         return "Use chromatic_project_inspect for project resources and the game tools to edit them."
     if name == "search_files":
         if library.workspace.allowed(root, access.engine, value):

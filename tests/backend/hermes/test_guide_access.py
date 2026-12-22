@@ -23,14 +23,14 @@ class GuideAccess(unittest.TestCase):
                 continue
             skill, *relative = file.relative_to(SKILLS).parts
             args = {"name": f"hermretro:{skill}", "file_path": "/".join(relative)}
-            audience = [e for e in engines.FORMATS if guides.allowed(e, args, mode="guided")]
+            audience = [e for e in engines.ENGINES if guides.allowed(e, args, mode="guided")]
             self.assertTrue(audience, file)
             if file.suffix != ".md":
                 continue
             for engine in audience:
                 page = self.view(engine, args, {"content": file.read_text()})["content"]
                 tools = set(re.findall(r"\bchromatic_([a-z_]+[a-z])\b", page))
-                self.assertFalse(tools - engines.TOOLS[engine], (engine, file, tools - engines.TOOLS[engine]))
+                self.assertFalse(tools - engines.of(engine).tools, (engine, file, tools - engines.of(engine).tools))
                 if skill != "game-planning":
                     reply = self.view(engine, args, {"content": file.read_text()}, mode="build_it")
                     if not guides.allowed(engine, args, mode="build_it"):
@@ -42,9 +42,9 @@ class GuideAccess(unittest.TestCase):
                     self.assertNotRegex(
                         direct, r"chromatic_plan_|hermretro:game-planning|FIRST-BUILD|Guided review", file
                     )
-                for other, name in engines.GUIDES.items():
+                for other, chosen in engines.ENGINES.items():
                     if engine != other:
-                        self.assertNotIn(f"hermretro:{name}", page, file)
+                        self.assertNotIn(f"hermretro:{chosen.guide}", page, file)
 
     def test_a_direct_read_cannot_reveal_other_skills_or_sibling_filenames(self):
         for skill, native, c in (
@@ -55,7 +55,7 @@ class GuideAccess(unittest.TestCase):
             links = [f"references/{name}.md" for name in (native, c, "future")]
             page = (SKILLS / skill / "SKILL.md").read_text()
             banner = "[Bundle context: Sibling skills: " + ", ".join(prompt.SKILL_DESCRIPTIONS) + "]\n"
-            for engine in engines.FORMATS:
+            for engine in engines.ENGINES:
                 studio = engine == engines.MODRETRO
                 payload = {"content": banner + page, "linked_files": {"references": links}}
                 shown = self.view(engine, args, payload)
@@ -72,7 +72,7 @@ class GuideAccess(unittest.TestCase):
 
     def test_unknown_shared_page_is_not_implicitly_available(self):
         with patch.object(guides, "_SHARED", {}):
-            for engine in engines.FORMATS:
+            for engine in engines.ENGINES:
                 self.assertFalse(
                     guides.allowed(engine, {"name": "hermretro:game-design", "file_path": "references/solvability.md"})
                 )

@@ -67,12 +67,12 @@ class ModeScope(unittest.TestCase):
             expected.add(COMPONENT)
         if guided:
             expected.update(names[:3])
-        system = "\n".join([PLAN, *(f"hermretro:{g}" for g in engines.GUIDES.values())])
+        system = "\n".join([PLAN, *(f"hermretro:{e.guide}" for e in engines.ENGINES.values())])
         raw = {"system": system, "tools": [{"name": name} for name in names]}
         filtered = catalog.request(raw, session_id=chat)["request"]
         self.assertEqual({item["name"] for item in filtered["tools"]}, expected)
         self.assertEqual(
-            filtered["system"].splitlines(), ([PLAN] if guided else []) + [f"hermretro:{engines.GUIDES[engine]}"]
+            filtered["system"].splitlines(), ([PLAN] if guided else []) + [f"hermretro:{engines.of(engine).guide}"]
         )
         payload = json.dumps(
             {"tools": dict.fromkeys(names, {}), "results": [{"matches": names, "loaded": names, "query": "all"}]}
@@ -98,7 +98,7 @@ class ModeScope(unittest.TestCase):
             self.assertEqual("allowed" in result, guided)
 
     def test_all_six_pairs_survive_a_changed_default_claim_rotation_and_reopening(self):
-        for engine in engines.FORMATS:
+        for engine in engines.ENGINES:
             for guided in (False, True):
                 with self.subTest(engine=engine, guided=guided):
                     chat = self.start(engine, guided)
@@ -157,7 +157,7 @@ class ModeScope(unittest.TestCase):
         self.assertIn("Stop authoring", workflow.context("pending", data["pending"][chat], "studio"))
 
     def test_a_closed_review_is_still_guided(self):
-        for engine in engines.FORMATS:
+        for engine in engines.ENGINES:
             bound = {**engines.snapshot(engine), "mode": modes.GUIDED, "initialPlan": True, "presented": {"t": 3}}
             plan_stages.begin(bound, "studio")
             bound["stages"].update(approved=["brief"], delegated=list(plan_stages.GUIDED[1:]), finishedAt=2)

@@ -7,14 +7,14 @@ from unittest import mock
 from backend import runs
 from backend.benchmark import driver, rpcs
 from backend.runs import batches, kinds, store
-from backend.hermes.workflow import C_GAME_RULES, GAME_RULES, ON_ITS_OWN
+from backend.hermes.workflow import ON_ITS_OWN, rules
 from backend.system import flags as experiments
 from tests.backend.benchmark.driving import DONE, OPUS, PREFIX, SENT, SOL, Gateway
 from tests.backend.benchmark.test_kinds import MAKERS
 from tests.backend.library.kind_words import foreign
 from tests.support import isolated_home
 
-C_SENT = PREFIX + ' Create its project with chromatic_project_create, template "c". ' + C_GAME_RULES
+C_SENT = PREFIX + ' Create its project with chromatic_project_create, template "c". ' + rules("gbdk")
 ASK = {
     "request": "a" * 16,
     "prompt": {"name": None, "text": "Make a game."},
@@ -108,13 +108,13 @@ class Context(unittest.TestCase):
                 self.assertEqual(driver.sent(batch), SENT)
                 self.assertIn("custom C scene", driver.sent(batch))
                 self.assertEqual(foreign("gbstudio", driver.sent(batch)), [])
-        self.assertIn(GAME_RULES, driver.kind_context("gbstudio"))
+        self.assertIn(rules("gbstudio"), driver.kind_context("gbstudio"))
 
     def test_a_c_runs_context_names_template_c_and_the_c_skill_and_no_gb_studio_creator(self):
         sent = driver.sent({"prompt": {"text": "Make a game."}, "kind": "gbdk"})
         self.assertEqual(sent, C_SENT)
         self.assertTrue(sent.startswith(PREFIX + " "))
-        for words in ('chromatic_project_create, template "c"', "hermretro:from-scratch", C_GAME_RULES):
+        for words in ('chromatic_project_create, template "c"', "hermretro:from-scratch", rules("gbdk")):
             self.assertIn(words, sent)
         self.assertEqual(foreign("gbdk", sent), [])
         self.assertIn("do not ask questions or wait for approval", ON_ITS_OWN)

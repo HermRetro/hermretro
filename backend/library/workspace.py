@@ -35,12 +35,13 @@ def allowed(root: Path, engine: str, value: str, *, write=False, directory=False
         return False
     if write and (top in MANAGED or not ownership.editable(root)):
         return False
-    if engine != engines.MODRETRO and top in ("plugins", "project"):
+    studio_project = engines.of(engine).format == "gbstudio"
+    if not studio_project and top in ("plugins", "project"):
         return False
     if path.suffix.lower() in (".gbsproj", ".gbsres"):
         return False
     if path.name.lower() == "gbdk.json" and (
-        engine == engines.MODRETRO or entry or len(parts) != 1 or path.name not in descriptors.project_entries(root)[0]
+        studio_project or entry or len(parts) != 1 or path.name not in descriptors.project_entries(root)[0]
     ):
         return False
     here = root

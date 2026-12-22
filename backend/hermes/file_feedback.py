@@ -6,7 +6,6 @@ import json
 import re
 
 from .. import build, library
-from ..system import engines
 from . import scope, host, source_context
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.MULTILINE)
@@ -174,7 +173,7 @@ def _shorter(call, raw, seen, source):
     return raw
 
 
-def _call(function, engine):
+def _call(function, files):
     name = function.get("name")
     if name not in (*_FILES, *_REFERENCES, "chromatic_rom_build", "tool_call"):
         return None
@@ -193,20 +192,21 @@ def _call(function, engine):
         return name, {}
     if name in _REFERENCES and isinstance(args, dict):
         return name, args
-    if engine != engines.SCRATCH and name in _FILES and isinstance(args, dict) and isinstance(args.get("path"), str):
+    if files and name in _FILES and isinstance(args, dict) and isinstance(args.get("path"), str):
         return name, args
     return None
 
 
-def compact(messages: list, *, engine=engines.HERMRETRO) -> list:
-    """Match calls to results in chat, Responses and native content-block formats. Never cache across requests."""
+def compact(messages: list, *, files=True) -> list:
+    """Match calls to results in chat, Responses and native content-block formats. Never cache across requests.
+    ``files``: shorten file reads and edits too, with tips on the sources they show."""
     calls = {}
     seen = {}
-    source = source_context.SourceContext(hints=engine == engines.HERMRETRO)
+    source = source_context.SourceContext(hints=files)
 
     def remember(identifier, function):
         if isinstance(identifier, str) and identifier and isinstance(function, dict):
-            calls[identifier] = _call(function, engine)
+            calls[identifier] = _call(function, files)
 
     def shorten(item, identifier, field):
         if not isinstance(identifier, str) or item.get("is_error"):

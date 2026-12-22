@@ -1,0 +1,959 @@
+{
+ "rules": "ModRetro. Work in the creator's genuine, editable GB Studio project. Use native events where they fit, or a project-local extension such as a custom C scene. Use hermretro:game-development. Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. Select the project before editing. Build with chromatic_rom_build. If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own.",
+ "newProject": "chromatic_project_create or chromatic_project_create_blank",
+ "otherFormat": [
+  "CUSTOM_GAMES_OFF",
+  "ModRetro uses GB Studio. Create the project with chromatic_project_create_blank or chromatic_project_create, template \"starter\". Use a local engine plugin for custom C scenes. Nothing was changed."
+ ],
+ "calls": [
+  [
+   "rom_build",
+   {
+    "captureDebugArtifacts": false,
+    "detail": "full"
+   }
+  ],
+  [
+   "emulator_run",
+   {
+    "debugMode": "rom"
+   }
+  ],
+  [
+   "emulator_step",
+   {
+    "sampleCount": 4,
+    "detail": "full"
+   }
+  ],
+  [
+   "emulator_observe",
+   {
+    "detail": "full"
+   }
+  ],
+  [
+   "emulator_debug",
+   {
+    "detail": "full"
+   }
+  ],
+  [
+   "asset_import",
+   {
+    "kind": "sprite",
+    "detail": "full"
+   }
+  ],
+  [
+   "scene_create",
+   {
+    "name": "Moth"
+   }
+  ]
+ ],
+ "replies": [
+  [
+   "emulator_step",
+   {
+    "result": "Done.",
+    "structuredContent": {
+     "frame": 5
+    }
+   }
+  ],
+  [
+   "rom_build",
+   {
+    "result": "Done.",
+    "structuredContent": {
+     "success": true,
+     "rom": {
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    }
+   }
+  ],
+  [
+   "rom_build",
+   {
+    "result": "Done.",
+    "structuredContent": {
+     "success": false,
+     "diagnostics": [
+      {
+       "code": "ROM_BANK_OVERFLOW"
+      }
+     ],
+     "builder": "gbdk"
+    }
+   }
+  ],
+  [
+   "script_inspect",
+   {
+    "result": "Done.",
+    "structuredContent": {
+     "revision": "r"
+    }
+   }
+  ],
+  [
+   "script_edit",
+   {
+    "isError": true,
+    "error": "Bad event.",
+    "code": "INVALID_EVENT",
+    "structuredContent": {
+     "error": "Bad event.",
+     "code": "INVALID_EVENT"
+    }
+   }
+  ],
+  [
+   "emulator_debug",
+   {
+    "isError": true,
+    "error": "Source debugging is unavailable in ROM-only mode. Build with captureDebugArtifacts:true and explicitly run with debugMode:'source'.",
+    "code": "SOURCE_DEBUG_DISABLED",
+    "structuredContent": {
+     "error": "Source debugging is unavailable in ROM-only mode. Build with captureDebugArtifacts:true and explicitly run with debugMode:'source'.",
+     "code": "SOURCE_DEBUG_DISABLED"
+    }
+   }
+  ]
+ ],
+ "pages": {
+  "deployment/SKILL.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "deployment/references/chromatic-device-testing.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "deployment/references/eligibility.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "deployment/references/operations.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "deployment/references/recovery.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "game-development/SKILL.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "game-development/references/extensions-and-build.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "game-development/references/project-authoring.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "game-development/references/tilemaps.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "hermretro-game-uploading/SKILL.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "hermretro-game-uploading/references/sharing.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/SKILL.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/assets/keyed-grid-32x32.png": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/authoring-and-interchange.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/chromatic.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/genre-art-direction.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/hardware-and-imports.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/hardware.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/native-pixel-tools.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/prompting-grid-animation.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/prompting-recoverable-grids.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/workflow.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/SKILL.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/references/chromatic-recordings.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/references/chromatic.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/references/emulation-and-regression.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/references/hardware-and-cartridge.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/references/player.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/references/stepped-playtesting.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "setup/SKILL.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "setup/references/dependencies.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "setup/references/setup.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "game-delivery/SKILL.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-design/SKILL.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-design/references/difficulty.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-design/references/game-design.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-design/references/solvability.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-development/references/tools/handing-over.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-planning/SKILL.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-planning/references/documents.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-planning/references/review-tools.md": [
+   "guided"
+  ],
+  "game-planning/references/review.md": [
+   "guided"
+  ],
+  "game-planning/templates/BACKLOG.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-planning/templates/DECISIONS.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-planning/templates/GAME-BRIEF.md": [
+   "guided",
+   "unattended"
+  ],
+  "game-planning/templates/TEST-PLAN.md": [
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/references/finish.md": [
+   "guided",
+   "unattended"
+  ]
+ },
+ "tools": {
+  "chromatic_session_status": {
+   "c150055ca68e624a": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_project_select": {
+   "c632416b8af82866": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_project_create": {
+   "178f1f1d53937ef3": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_project_create_blank": {
+   "10ac2a90fd814e45": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_project_inspect": {
+   "0382b1df656fd684": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_project_inventory": {
+   "9827270b054d2ae7": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_project_refresh": {
+   "76980dd946a8534b": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_scene_create": {
+   "60dad2f86ea42e29": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_scene_update": {
+   "9fa4d3c79b3a4a66": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_actor_create": {
+   "51d260ae527a0a5a": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_dialogue_update": {
+   "88d367ca278632fe": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_settings_update": {
+   "33625666998a759c": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_graphics_analyze": {
+   "a40789a7a8a47a07": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_web_build": {
+   "8f232a8a63f0f758": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_web_preview": {
+   "bf8039751a4ddaa4": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_device_capture": {
+   "7d678c1c51dd607f": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_web_preview_close": {
+   "d5a1ce77918a4e05": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_rom_build": {
+   "1f3e7f39a1f530da": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_rom_inspect": {
+   "a0f8be27a81863e4": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_toolchain_prepare": {
+   "8ab55c1f4337a0d7": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_toolchain_doctor": {
+   "4d50e2f56d48fe90": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_run": {
+   "ccbebe07208a31a0": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_step": {
+   "9b9fd81f9bf92f53": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_observe": {
+   "54a40aaa272d484f": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_inspect": {
+   "a9625e642ea9ade2": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_status": {
+   "5b227f01a17f9584": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_close": {
+   "1169e4e852cedac2": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_review": {
+   "631bc4603278e1f7": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_checkpoint": {
+   "2a8b8fb189ef5910": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_recording": {
+   "d1f9a8e16b7cf818": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_clip": {
+   "00883713e5e8d2d7": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_emulator_debug": {
+   "b48e1414d2c59a87": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_tilemap_atlas_create": {
+   "bdac3d5695810d79": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_tilemap_create": {
+   "119d81db308ff7eb": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_tilemap_inspect": {
+   "3d5ecbcd97c8b219": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_tilemap_edit": {
+   "4277fc7909173cbb": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_tilemap_compile": {
+   "23b15868caad2457": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_scene_inspect": {
+   "e1a1cef85b9080bf": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_scene_delete": {
+   "b9932b07f7f9c572": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_scene_apply": {
+   "e4048aa21b979c16": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_actor_inspect": {
+   "815351b5d3c61df7": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_actor_update": {
+   "2c43297f9fcf4bae": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_actor_delete": {
+   "91a93b449a5cb999": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_trigger_inspect": {
+   "8612ba9b5baa9bb3": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_trigger_create": {
+   "6e837c32866909af": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_trigger_update": {
+   "494426250b54a9de": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_trigger_delete": {
+   "8224dafee8f4ad44": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_asset_import": {
+   "e51a7522d8edbb1f": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_asset_inspect": {
+   "a55bf145295163c4": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_asset_update": {
+   "b81033a5792224ab": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_asset_delete": {
+   "32e204bdaac8d953": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_sprite_inspect": {
+   "05b35801cda2022f": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_sprite_edit": {
+   "f176ff7eb9a51de7": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_sprite_preview": {
+   "b67f2ed6df1fa639": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_sprite_contact_sheet": {
+   "57298c4aa8282083": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_palette_inspect": {
+   "511abce7a1940ea6": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_palette_create": {
+   "6c641b9ba831d63a": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_palette_update": {
+   "293c39aa909fad18": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_palette_assign": {
+   "b3d7696dc95a507a": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_palette_paint": {
+   "828737926dfe2cf4": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_graphics_analyze_scene": {
+   "be23956b28e8cc9f": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_graphics_preview_scene": {
+   "3bf5a0a9226c53f0": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_script_inspect": {
+   "819c2b377f41f4bb": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_script_edit": {
+   "c81fbc8e1535b73b": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_script_transition": {
+   "975626eb81bf9f8e": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_variable_inspect": {
+   "855e4573d73b9d54": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_variable_set": {
+   "5c5ff32f1f78ba88": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_variable_delete": {
+   "ad2085f0af033443": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_engine_field_inspect": {
+   "05437ec3e260a612": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_engine_field_update": {
+   "f767d776bd072a6f": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_collision_inspect": {
+   "830826b458671e8d": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_collision_edit": {
+   "694f6df6ae3fbcd6": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_dialogue_analyze": {
+   "18cdc063ac63f123": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_dialogue_preview": {
+   "af580f489680d6af": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_world_dependencies": {
+   "2583bb414b10a33d": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_device": {
+   "2ea1675b8d549988": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_setup": {
+   "2721e927c3bcd765": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_flash": {
+   "8762c8432197387d": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_play": {
+   "ced58057522fdb04": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_studio_device_cli": {
+   "e0983c3bcb92ab19": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_project_script": {
+   "9414477a98132f4c": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_present_game": {
+   "e149c014510ab6b0": [
+    "build_it"
+   ],
+   "fabfb0cd812d3bbd": [
+    "guided"
+   ],
+   "5b93696187b64611": [
+    "unattended"
+   ]
+  },
+  "chromatic_game_info": {
+   "263f54fa7e10e08c": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_game_publish": {
+   "f867105fb1c396fa": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_game_contribute": {
+   "5761115b5755279e": [
+    "build_it",
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_playtest": {
+   "9d1f6e6bae13356f": [
+    "guided",
+    "unattended"
+   ]
+  },
+  "chromatic_build_report": {
+   "f4930dda906478e7": [
+    "guided",
+    "unattended"
+   ]
+  }
+ }
+}

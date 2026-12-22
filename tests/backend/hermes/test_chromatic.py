@@ -127,7 +127,7 @@ class Chromatic(unittest.TestCase):
                 "content": [{"type": "text", "text": "Completed (frame: 8)."}],
                 "isError": error,
             }
-            response = {"ok": True, "result": result, "modretro": native}
+            response = {"ok": True, "result": result, "engine": "gbstudio" if native else "hermretro"}
             return json.loads(results.encode(response, contracts.hermes_name(name), None, False))
 
         step = {"frame": 8, "samples": [1, 2, 3, 4]}
