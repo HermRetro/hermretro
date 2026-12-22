@@ -111,7 +111,7 @@ class Chromatic(unittest.TestCase):
 
     def test_every_mode_is_told_how_to_repeat_a_hold(self):
         published = modretro.tools()["emulator_step"]["description"]
-        for policy in (self.direct, self.guided):
+        for policy in (self.direct, self.guided, Access(engines.MODRETRO, mode=modes.UNATTENDED)):
             step = catalog._schema("chromatic_emulator_step", {}, policy)["description"]
             self.assertTrue(step.startswith(published))
             self.assertIn("different sampleCount", step.removeprefix(published))
