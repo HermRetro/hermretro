@@ -115,7 +115,7 @@ AUTHORING = {
         "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath.",
     ),
 }
-UNCHOSEN = Authoring()
+UNCHOSEN = Authoring(reply=c_tools.reply, quality_tips=True)
 # The benchmark's HermRetro game made without its component library.
 WITHOUT_COMPONENTS = {
     engines.HERMRETRO: replace(

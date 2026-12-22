@@ -12,7 +12,7 @@ presentation and report. Successful builds return evidence and player state. Fai
 
 ## Engine isolation
 
-An engine is described in two places, one entry each. [`engines.py`](../system/engines.py) holds what its chats may
+An engine is described in two places, one entry each. [`backend/system/engines.py`](../system/engines.py) holds what its chats may
 call: tools, accepted arguments, worker defaults, project format. [`authoring.py`](authoring.py) holds what their agent
 reads: rules, guide pages, tool text, replies and tips. Change an engine there, or in the adapter its entry names
 (`chromatic.py` for ModRetro, `c_tools.py` for the C engines). Other code asks for a property of the chat's engine and

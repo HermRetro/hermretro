@@ -66,7 +66,7 @@ class Chromatic(unittest.TestCase):
             text = view["content"]
             for match in re.finditer(r"\b(chromatic_\w+) (\{)", text):
                 name = match[1]
-                schema = chromatic.schema(name, {})
+                schema = chromatic.schema(name, {}, None)
                 if not schema:
                     continue  # Studio-owned tools are tested against their own schemas.
                 try:

@@ -10,6 +10,7 @@ from unittest import mock
 from backend.features import FEATURES
 from backend.hermes import authoring, declare, workflow
 from backend.hermes import host as hermes_host
+from backend.library import bindings
 from backend.contributions import hooks as contributions_hooks
 from backend.build import plan_stages
 from backend.build.gateway import build_rpcs
@@ -136,6 +137,7 @@ class SwitchOff(Context):
 
     def test_a_pending_record_from_before_kinds_is_a_gb_studio_game(self):
         record = {key: value for key, value in self.start(True).items() if key not in ("kind", "engine", "mode")}
+        self.assertEqual(bindings.new_game_kind(record), "gbstudio")
         for case_name, case in new_game_cases().items():
             with self.subTest(case=case_name):
                 self.assertEqual(self.told(record, case), new_context("Lily Run", case[2], "gbstudio"))
