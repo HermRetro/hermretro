@@ -51,7 +51,10 @@ class ModeScope(unittest.TestCase):
             read.assert_not_called()
             self.assertEqual(prompt(224), "studio")
             self.assertIn("25%", prompt(225))
-            self.assertIn("chromatic_playtest", prompt(260))
+            self.assertIn("Play once each level you have not tested", prompt(260))
+            self.assertNotIn("chromatic_playtest", prompt(260))
+            older = {"guided": False, "closed": False, "approved": list(plan_stages.STAGES)}
+            self.assertIn("chromatic_playtest", prompt(260, Access(engines.MODRETRO, mode=modes.GUIDED, stages=older)))
             self.assertIn("10%", prompt(270))
             self.assertEqual(prompt(301), "studio")
             read.assert_called_once()

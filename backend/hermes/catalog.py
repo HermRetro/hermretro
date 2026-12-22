@@ -103,8 +103,13 @@ def _turn_reminder(policy, count, turn_id):
         left = f"About 10% or less of this turn's {limit} configured calls remain." if guided else "Near the run limit."
         return left + " Verify the final ROM, report gaps and deliver the tested work."
     if guided:
-        return (
-            f"About 25% or less of this turn's {limit} configured calls remain. "
+        left = f"About 25% or less of this turn's {limit} configured calls remain. "
+        if stages["guided"]:
+            return left + (
+                "Play once each level you have not tested. "
+                "Reserve time for a build from the real start and delivery. Report any gap in untested."
+            )
+        return left + (
             "Bind observed checks now. Use chromatic_playtest action status for gaps and recorded steps. "
             "Reserve time for replay and delivery."
         )
