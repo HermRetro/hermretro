@@ -23,7 +23,10 @@ await esbuild.build({
   },
   bundle: true,
   platform: 'node',
-  alias: { 'js-yaml': path.join(modules, 'js-yaml') },
+  alias: {
+    'js-yaml': path.join(modules, 'js-yaml'),
+    fflate: path.join(modules, 'fflate')
+  },
   outfile: helpers
 })
 const { probePluginRepo, reconcileDesktopHalvesReport, PACKAGE_MARKER } = require(helpers)
