@@ -17,25 +17,26 @@ CONTRACTS = {
 }
 # What names a tool out of a ModRetro chat's reach: the worker's tool descriptions, which its catalog replaces with
 # ModRetro's own; the module of a tool it lacks; what only a C game reaches; and a next step its replies leave out.
+# Each with how many times, so that one more is noticed.
 UNREAD = {
-    "assets/picture-reduce.js": {"graphics_to_c"},
-    "build/c-diagnostics.js": {"graphics_to_c"},
-    "build/c-memory.js": {"graphics_to_c"},
-    "events/event-catalog.js": {"event_describe"},
-    "graphics/c-picture-output.js": {"graphics_to_c"},
-    "graphics/c-picture.js": {"graphics_reduce"},
-    "project/project-session.js": {"graphics_to_c"},
-    "tool-domains/assets.js": {"asset_import.replace", "music_compose"},
-    "tool-domains/build.js": {"c_check"},
-    "tool-domains/editing.js": {"emulator_run.testStart"},
-    "tool-domains/emulator-smoke.js": {"emulator_smoke"},
-    "tool-domains/emulator.js": {"emulator_audio", "emulator_replay"},
-    "tool-domains/graphics.js": {"graphics_reduce", "graphics_to_c"},
-    "tool-domains/input-test.js": {"emulator_input_test"},
-    "tool-domains/playtest.js": {"emulator_replay", "emulator_step.debug"},
-    "tool-domains/results.js": {"event_describe"},
-    "tool-domains/scripts.js": {"event_describe"},
-    "tool-domains/session.js": {"project_discover", "project_inspect.summary"},
+    "assets/picture-reduce.js": {"graphics_to_c": 1},
+    "build/c-diagnostics.js": {"graphics_to_c": 1},
+    "build/c-memory.js": {"graphics_to_c": 1},
+    "events/event-catalog.js": {"event_describe": 1},
+    "graphics/c-picture-output.js": {"graphics_to_c": 1},
+    "graphics/c-picture.js": {"graphics_reduce": 3},
+    "project/project-session.js": {"graphics_to_c": 1},
+    "tool-domains/assets.js": {"asset_import.replace": 1, "music_compose": 2},
+    "tool-domains/build.js": {"c_check": 1},
+    "tool-domains/editing.js": {"emulator_run.testStart": 1},
+    "tool-domains/emulator-smoke.js": {"emulator_smoke": 1},
+    "tool-domains/emulator.js": {"emulator_audio": 1, "emulator_replay": 2},
+    "tool-domains/graphics.js": {"graphics_reduce": 2, "graphics_to_c": 2},
+    "tool-domains/input-test.js": {"emulator_input_test": 1},
+    "tool-domains/playtest.js": {"emulator_replay": 1, "emulator_step.debug": 1},
+    "tool-domains/results.js": {"event_describe": 2},
+    "tool-domains/scripts.js": {"event_describe": 1},
+    "tool-domains/session.js": {"project_discover": 1, "project_inspect.summary": 1},
 }
 
 
@@ -46,14 +47,14 @@ def mentions(name: str, source: str) -> int:
     return len(re.findall(pattern, source))
 
 
-def unasked(source: str) -> set[str]:
-    """What a ModRetro chat lacks and this module names more often than it asks whether it is offered."""
+def unasked(source: str) -> dict[str, int]:
+    """What a ModRetro chat lacks and this module names more often than it asks whether it is offered, and by how many."""
     source = re.sub(r"^\s*(?://|/?\*).*$", "", source, flags=re.MULTILINE)
-    found = set()
+    found = {}
     for name in engines.withheld(engines.MODRETRO, CONTRACTS):
         source, asked = re.subn(rf'offered\("{re.escape(name)}"\)', "", source)
-        if mentions(name, source) > asked:
-            found.add(name)
+        if (extra := mentions(name, source) - asked) > 0:
+            found[name] = extra
     return found
 
 
@@ -68,7 +69,7 @@ class EngineAdvice(unittest.TestCase):
             found,
             UNREAD,
             'FIX: put the words behind offered("<name>") from engine/src/shared/offered.js, or list the module in '
-            "UNREAD when no ModRetro chat can read them (and drop a row nothing needs).",
+            "UNREAD when no ModRetro chat can read them (and lower a count nothing needs).",
         )
 
     def test_the_check_sees_each_form(self):
@@ -78,17 +79,15 @@ class EngineAdvice(unittest.TestCase):
             '"Use emulator_step with debug."': "emulator_step.debug",
             '"Pass replace:true with sourcePath."': "asset_import.replace",
         }.items():
-            self.assertEqual(unasked(source), {name}, source)
-            self.assertEqual(unasked(f'offered("{name}") ? {source} : ""'), set(), source)
+            self.assertEqual(unasked(source), {name: 1}, source)
+            self.assertEqual(unasked(f"{source}\n{source}"), {name: 2}, source)
+            self.assertEqual(unasked(f'offered("{name}") ? {source} : ""'), {}, source)
+            self.assertEqual(unasked(f'offered("{name}") ? {source} : ""\n{source}'), {name: 1}, source)
         for source in ("// event_describe lists them", "access.replace:true", '"Use script_edit."'):
-            self.assertEqual(unasked(source), set(), source)
+            self.assertEqual(unasked(source), {}, source)
 
     def test_every_question_names_something_an_agent_can_lack(self):
         lacked = {name for engine in engines.ENGINES for name in engines.withheld(engine, CONTRACTS)}
         for path in sorted(SOURCE.rglob("*.js")):
             for name in re.findall(r'offered\("([^"]+)"\)', path.read_text(encoding="utf-8")):
                 self.assertIn(name, lacked, path.name)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -4,7 +4,7 @@ A project's format describes its files, never its permissions."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from dataclasses import dataclass
 
 from . import modretro
@@ -23,12 +23,12 @@ class Engine:
     # How a New Game conversation creates its project, and the refusal of a project in the other format.
     new_project: str = ""
     other_format: tuple[str, str] = ("", "")
+    # Which of a tool's options this engine's chats do not have, and whether the values of the rest fit it.
+    lacks: Callable[[str, Set[str]], Set[str]] = lambda tool, options: set()
     accepts: Callable[[str, dict], bool] = lambda tool, args: True
     worker_arguments: Callable[[str, dict], dict] = lambda tool, args: args
     # The studio runs these for a chat whose own agent cannot.
     studio_tools: frozenset[str] = frozenset()
-    # As ``tool.option``: what the worker's tools take and this engine's do not.
-    withheld_options: Callable[[dict], set] = lambda contracts: set()
     # Build It delivers in ordinary chat, without the playtest and build report tools.
     native_chat: bool = False
 
@@ -180,14 +180,14 @@ def _variable_wait(condition) -> bool:
     )
 
 
+def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
+    return options & {"rom_build": {"sourcePath"}, "emulator_run": {"testStart"}}.get(tool, set())
+
+
 def _accepts_c(tool: str, args: dict) -> bool:
     """A C game has no GB Studio scenes, actors or dialogue to create, wait for or check."""
     if tool == "project_create":
         return args.get("template") == "c"
-    if tool == "rom_build" and "sourcePath" in args:
-        return False
-    if tool == "emulator_run":
-        return "testStart" not in args
     if tool in ("emulator_replay", "playtest"):
         groups = [args, *args.get("bindings", [])]
         return all(isinstance(group, dict) and "scene" not in group.get("expect", {}) for group in groups)
@@ -226,10 +226,10 @@ ENGINES = {
             'chromatic_project_create_blank or chromatic_project_create, template "starter". '
             "Use a local engine plugin for custom C scenes. Nothing was changed.",
         ),
+        lacks=modretro.lacks,
         accepts=modretro.accepts,
         worker_arguments=modretro.worker_arguments,
         studio_tools=frozenset({"emulator_replay"}),
-        withheld_options=modretro.withheld_options,
         native_chat=True,
     ),
     HERMRETRO: Engine(
@@ -242,6 +242,7 @@ ENGINES = {
             "MADE_IN_C",
             'HermRetro uses C with GBDK. Use chromatic_project_create, template "c". Nothing was changed.',
         ),
+        lacks=_c_lacks,
         accepts=_accepts_c,
     ),
     SCRATCH: Engine(
@@ -255,6 +256,7 @@ ENGINES = {
             "From Scratch uses a C project with GBDK. Create the project with chromatic_project_create, "
             'template "c". Keep the game in C if a build fails. Nothing was changed.',
         ),
+        lacks=_c_lacks,
         accepts=_accepts_c,
     ),
 }
@@ -262,14 +264,19 @@ ENGINES = {
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
-    return tool in chosen.tools and chosen.accepts(tool, args)
+    return tool in chosen.tools and not chosen.lacks(tool, args.keys()) and chosen.accepts(tool, args)
 
 
 def withheld(engine: str | None, contracts: dict) -> list[str]:
     """What the worker's advice must not name to a chat's agent: the tools, and as ``tool.option`` the options, of
     ``contracts`` that it does not have."""
     chosen = of(engine)
-    return sorted((contracts.keys() - chosen.tools) | chosen.withheld_options(contracts))
+    options = {
+        f"{tool}.{option}"
+        for tool in contracts.keys() & chosen.tools
+        for option in chosen.lacks(tool, contracts[tool]["inputSchema"]["properties"].keys())
+    }
+    return sorted((contracts.keys() - chosen.tools) | options)
 
 
 SHARED_SKILLS = frozenset(

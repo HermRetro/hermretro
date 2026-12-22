@@ -102,6 +102,13 @@ test("an ambiguous or unknown replay selector needs review and still finishes th
   }
 });
 
+test("a replay that checks nothing is refused without naming a scene, which only a C game's agent would read", async () => {
+  const { replay } = replayTool("Title", { format: "c" });
+  const result = await replay({ romPath: "game.gb", expect: { frames: "ignore" }, includeImages: false });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /expect checks nothing: give variables or audio, or leave frames as match/);
+});
+
 test("audio replay distinguishes silence, missing samples, mixed playback and channel activity", async () => {
   const { replayVerdict } = await import("../../../engine/src/tool-domains/replay-verdict.js");
   const observed = { frames: 10, signalFrames: 8, activeDuringSignal: { noise: 2, wave: 0 } };

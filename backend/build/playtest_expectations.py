@@ -80,6 +80,7 @@ def checked(expect, problems: list[str], in_c: bool) -> dict:
     if frames not in FRAMES:
         problems.append(f"expect.frames must be one of {', '.join(FRAMES)}.")
     elif frames == "ignore" and not result:
-        problems.append("expect checks nothing: give a scene, variables or audio, or leave frames as match.")
+        checks = "variables" if in_c else "a scene, variables"
+        problems.append(f"expect checks nothing: give {checks} or audio, or leave frames as match.")
     result["frames"] = frames
     return result

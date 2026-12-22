@@ -42,7 +42,12 @@ class Binding(PlaytestCase):
             ("T1", "artifacts/playtests/session-1", {"branchId": "branch-0002"}, "branchId must be one of"),
             ("T1", "artifacts/playtests/session-1", {"toActionIndex": -1}, "toActionIndex must be"),
             ("T1", "artifacts/playtests/live", {}, "still being made"),
-            ("T1", "artifacts/playtests/session-1", {"expect": {"frames": "ignore"}}, "expect checks nothing"),
+            (
+                "T1",
+                "artifacts/playtests/session-1",
+                {"expect": {"frames": "ignore"}},
+                "give a scene, variables or audio",
+            ),
             ("T1", "artifacts/playtests/session-1", {"expect": {"scene": ""}}, "expect.scene must be"),
             ("T1", "artifacts/playtests/session-1", {"expect": {"variables": {"Oil": 1.5}}}, "expect.variables"),
             ("T1", "artifacts/playtests/session-1", {"expect": {"hp": 3}}, "unknown field 'hp'"),
@@ -158,6 +163,8 @@ class Binding(PlaytestCase):
         self.assertEqual((problems, binding["expect"]), ([], {"variables": variables, "frames": "ignore"}))
         binding, problems = self.bind("T2", expect={"frames": "match"})
         self.assertEqual((problems, binding["expect"]), ([], {"frames": "match"}))
+        _, problems = self.bind("T2", expect={"frames": "ignore"})
+        self.assertEqual(problems, ["expect checks nothing: give variables or audio, or leave frames as match."])
 
 
 class Results(PlaytestCase):
