@@ -44,6 +44,14 @@ class Withheld(unittest.TestCase):
                         permitted = any(engines.permits(engine, tool, call) for call in calls)
                         self.assertEqual(permitted, f"{tool}.{option}" not in refused(engine))
 
+    def test_an_option_is_refused_for_being_there_whatever_its_value(self):
+        for engine in engines.ENGINES:
+            for tool, option in (name.split(".") for name in refused(engine)):
+                with self.subTest(engine=engine, tool=tool, option=option):
+                    call = NEEDED.get((engine, tool), {})
+                    self.assertTrue(engines.permits(engine, tool, call))
+                    self.assertFalse(engines.permits(engine, tool, {**call, option: None}))
+
     def test_the_options_the_studio_itself_leaves_out(self):
         for engine in (engines.HERMRETRO, engines.SCRATCH):
             self.assertEqual(refused(engine), {"emulator_run.testStart", "rom_build.sourcePath"})
