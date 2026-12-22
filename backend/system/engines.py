@@ -26,6 +26,9 @@ class Engine:
     # Which of a tool's options this engine's chats do not have, and whether the values of the rest fit it.
     lacks: Callable[[str, Set[str]], Set[str]] = lambda tool, options: set()
     accepts: Callable[[str, dict], bool] = lambda tool, args: True
+    # As ``tool.option``: what its chats are not shown but a call may carry. The studio fills it in, or the worker says
+    # why it does not apply.
+    hidden: frozenset[str] = frozenset()
     worker_arguments: Callable[[str, dict], dict] = lambda tool, args: args
     # The studio runs these for a chat whose own agent cannot.
     studio_tools: frozenset[str] = frozenset()
@@ -180,6 +183,15 @@ def _variable_wait(condition) -> bool:
     )
 
 
+_HIDDEN_PATHS = frozenset({"rom_build.projectPath", "rom_build.outputPath"})
+_C_HIDDEN = _HIDDEN_PATHS | {
+    "graphics_analyze.colorMode",
+    "graphics_reduce.sourcePng",
+    "rom_build.captureDebugArtifacts",
+    "rom_build.colorMode",
+}
+
+
 def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
     return options & {"rom_build": {"sourcePath"}, "emulator_run": {"testStart"}}.get(tool, set())
 
@@ -228,6 +240,7 @@ ENGINES = {
         ),
         lacks=modretro.lacks,
         accepts=modretro.accepts,
+        hidden=_HIDDEN_PATHS | {"project_create.destinationPath", "project_create_blank.destinationPath"},
         worker_arguments=modretro.worker_arguments,
         studio_tools=frozenset({"emulator_replay"}),
         native_chat=True,
@@ -244,6 +257,7 @@ ENGINES = {
         ),
         lacks=_c_lacks,
         accepts=_accepts_c,
+        hidden=_C_HIDDEN,
     ),
     SCRATCH: Engine(
         "From Scratch",
@@ -258,6 +272,7 @@ ENGINES = {
         ),
         lacks=_c_lacks,
         accepts=_accepts_c,
+        hidden=_C_HIDDEN,
     ),
 }
 
@@ -269,14 +284,14 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
 
 def withheld(engine: str | None, contracts: dict) -> list[str]:
     """What the worker's advice must not name to a chat's agent: the tools, and as ``tool.option`` the options, of
-    ``contracts`` that it does not have."""
+    ``contracts`` that it is not shown."""
     chosen = of(engine)
-    options = {
+    lacked = {
         f"{tool}.{option}"
         for tool in contracts.keys() & chosen.tools
         for option in chosen.lacks(tool, contracts[tool]["inputSchema"]["properties"].keys())
     }
-    return sorted((contracts.keys() - chosen.tools) | options)
+    return sorted((contracts.keys() - chosen.tools) | lacked | chosen.hidden)
 
 
 SHARED_SKILLS = frozenset(
