@@ -66,7 +66,7 @@ class Chromatic(unittest.TestCase):
             text = view["content"]
             for match in re.finditer(r"\b(chromatic_\w+) (\{)", text):
                 name = match[1]
-                schema = chromatic.schema(name, {})
+                schema = chromatic.schema(name, {}, None)
                 if not schema:
                     continue  # Studio-owned tools are tested against their own schemas.
                 try:
@@ -134,7 +134,7 @@ class Chromatic(unittest.TestCase):
                 "content": [{"type": "text", "text": "Completed (frame: 8)."}],
                 "isError": error,
             }
-            response = {"ok": True, "result": result, "modretro": native}
+            response = {"ok": True, "result": result, "engine": "gbstudio" if native else "hermretro"}
             return json.loads(results.encode(response, contracts.hermes_name(name), None, False))
 
         step = {"frame": 8, "samples": [1, 2, 3, 4]}

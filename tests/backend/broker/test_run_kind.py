@@ -10,8 +10,8 @@ from unittest import mock
 from backend import game
 from backend.runs import batches
 from backend.broker.broker import Denied
-from backend.broker.selection import OTHER_KIND
 from backend.game.project import game_kind
+from backend.system import engines
 from backend.system import flags as experiments
 from tests.backend.broker.test_new_game_kind import CREATORS, EDITS, OTHER, REFUSAL, SWITCH, BrokerCase
 from tests.support import registered_hook
@@ -42,7 +42,7 @@ class RunKind(BrokerCase):
         calls = self.worker_calls()
         with self.assertRaises(Denied) as denied:
             self.create(chat, creator)
-        self.assertEqual((denied.exception.code, str(denied.exception)), OTHER_KIND[made_in])
+        self.assertEqual((denied.exception.code, str(denied.exception)), engines.of(made_in).other_format)
         for message in REFUSAL[made_in][1:]:
             self.assertIn(message, str(denied.exception))
         self.assertEqual(self.worker_calls(), calls, "no worker ran it")

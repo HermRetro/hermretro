@@ -16,7 +16,7 @@ from unittest import mock
 from backend.benchmark import results, rpcs
 from backend.runs import batches, store
 from backend.broker.client import ensure_broker
-from backend.hermes.workflow import GAME_RULES, ON_ITS_OWN
+from backend.hermes.workflow import ON_ITS_OWN, rules
 from backend.game import game_card
 from backend.system import paths
 from tests.acceptance.fixture import structured, toolchain_home
@@ -218,7 +218,7 @@ def gb_studio_run(suite, batch: str, folder: str, text: str, seen: dict) -> None
         + "\n\n"
         + ON_ITS_OWN
         + " Create its project with chromatic_project_create or chromatic_project_create_blank. "
-        + GAME_RULES
+        + rules("gbstudio")
         and "custom C scene" in text
         and not any(word in text for word in ("gbdk", 'template "c"', "c-game-development", "graphics_to_c"))
         and seen.get("refused") == "CUSTOM_GAMES_OFF"

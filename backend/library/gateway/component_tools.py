@@ -41,7 +41,7 @@ def dispatch(action, args, session_id, conversation_id):
     ids = [value for value in (conversation_id, session_id) if value]
     registry, profile = host.registry(), host.profile_identity()
     scope = access.resolve(registry, profile, ids)
-    if scope.engine != engines.HERMRETRO or not scope.components:
+    if "component_search" not in engines.of(scope.engine).tools or not scope.components:
         raise ValueError(engines.REFUSAL)
     local = None if runs.destination(ids) else host.data_dir() / "components"
     catalog = Catalog(local)

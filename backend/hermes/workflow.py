@@ -5,8 +5,9 @@ from pathlib import Path
 
 from ..build import modes, plan_stages
 from ..game import project
-from ..system import engines
 from ..library import bindings
+from ..system import engines
+from . import authoring
 
 SYSTEM_PROMPT_SECTION = (
     "Use chromatic_* for Game Boy, one project per chat. Never batch local tools in tool_call. "
@@ -23,43 +24,10 @@ SYSTEM_PROMPT_SECTION = (
     "Only the user presses Install on Chromatic."
 )
 
-ENGINE = engines.NAMES
-DEVELOPMENT = {
-    "gbstudio": "ModRetro. Work in the creator's genuine, editable GB Studio project. Use native events where they fit, or a project-local extension such as a custom C scene.",
-    "hermretro": "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic, chromatic_component_add to edit.",
-    "gbdk": "From Scratch. This game is written in C as a standalone GBDK project.",
-}
-GAME_RULES = (
-    f"{DEVELOPMENT['gbstudio']} Use hermretro:game-development. "
-    "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. "
-    "Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. "
-    "Select the project before editing. Build with chromatic_rom_build. "
-    "If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run "
-    "on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. "
-    "Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own."
-)
-C_GAME_RULES = (
-    f"{DEVELOPMENT['gbdk']} Use hermretro:from-scratch. "
-    "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath."
-)
-
 
 def rules(engine, components=True):
-    if engine == engines.HERMRETRO and not components:
-        return "HermRetro. Use hermretro:c-game-development. Write original C without the component library. " + C_BUILD
-    return KIND_RULES[engine]
+    return authoring.of(engine, components).rules
 
-
-C_BUILD = (
-    "Try one visible mechanic with temporary art before large assets. Test via chromatic_emulator_run tryInput. "
-    "Iterate in small modules. Patch existing code and generate repeated data locally. Optional chromatic_c_check for bank space. "
-    "Build only with chromatic_rom_build {}. Omit sourcePath."
-)
-KIND_RULES = {
-    "gbdk": C_GAME_RULES,
-    "gbstudio": GAME_RULES,
-    "hermretro": DEVELOPMENT["hermretro"] + " " + C_BUILD,
-}
 
 CONVERSATION = (
     "Mode: Build It. Answer questions and discuss ideas without editing. Act on clear requests directly. "
@@ -258,18 +226,18 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
             return "[hermretro] Engine and project disagree. Stop authoring and check the project."
         name = bound.get("name")
         called = f' called "{name}"' if name else ""
-        intro = f"[hermretro] New game{called}. Engine: {ENGINE[engine]}. "
+        intro = f"[hermretro] New game{called}. Engine: {engines.of(engine).name}. "
         if stages:
             if wait:
                 return intro + wait + choices(stages)
             if current == "brief":
-                return intro + DEVELOPMENT[engine] + " " + PLAN_START
+                return intro + authoring.of(engine).development + " " + PLAN_START
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages)
         else:
             start = BUILD_START
         return (
-            f"{intro}{KIND_RULES[engine]} "
-            f"For a new game request create exactly one new project ({bindings.NEW_PROJECT[engine]}). "
+            f"{intro}{rules(engine)} "
+            f"For a new game request create exactly one new project ({engines.of(engine).new_project}). "
             + start
             + choices(stages)
         )
@@ -289,8 +257,8 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
     if resuming and stages and stages.get("tasks") and not stages.get("closed") and not current:
         guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (
-        f'[hermretro] Selected game: "{title}" ({root}). Engine: {ENGINE[engine]}. Do not create or open another project. '
-        + KIND_RULES[engine]
+        f'[hermretro] Selected game: "{title}" ({root}). Engine: {engines.of(engine).name}. Do not create or open another project. '
+        + rules(engine)
         + " "
         + guidance
     )

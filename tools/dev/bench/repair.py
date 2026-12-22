@@ -55,7 +55,7 @@ def seed_workshop(game: Path) -> None:
 
 
 def prepare(folder: Path, kind: str) -> list[Path]:
-    engine, kind = kind, engines.FORMATS[kind]
+    engine, kind = kind, engines.of(kind).format
     brief = BRIEFS[kind]
     game = folder.resolve() / "game"
     if kind == "gbdk":
@@ -125,7 +125,7 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Prepare a repair trial without a model or gateway.")
-    parser.add_argument("kind", choices=engines.FORMATS)
+    parser.add_argument("kind", choices=engines.ENGINES)
     parser.add_argument("folder", type=Path, help="a new folder for the prompt and editable game")
     args = parser.parse_args()
     args.folder.mkdir(parents=True)

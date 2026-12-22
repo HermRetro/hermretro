@@ -9,13 +9,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend import game, library
+from backend import game
 from backend.broker.broker import Denied
 from backend.broker.lane import canonical_hash
 from backend.hermes import host
 from backend.build.gateway import build_rpcs
 from backend.game.project import game_kind
-from backend.system import paths
+from backend.system import engines, paths
 from backend.system import flags as experiments
 from tests.backend.broker.bare import EngineStub, bare_broker
 from tests.support import isolated_home, make_c_game, make_library_game, make_project, registered_hook
@@ -222,7 +222,7 @@ class NewGameKind(BrokerCase):
             with self.assertRaises(Denied) as denied:
                 self.call(self.start(on), "project_select", {"projectPath": str(loose)})
             self.assertEqual(denied.exception.code, "NEW_GAME_ONLY")
-            self.assertIn(f"project with {library.bindings.NEW_PROJECT[made_in]}.", str(denied.exception))
+            self.assertIn(f"project with {engines.of(made_in).new_project}.", str(denied.exception))
 
     def test_a_games_own_conversation_selects_builds_and_edits_it_whatever_the_switch(self):
         games = {

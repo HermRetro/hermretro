@@ -178,7 +178,7 @@ class RequestFeedback(unittest.TestCase):
             "tools": {"a": schema, "b": changed, "c": schema},
         }
         second = pair("tool_search", json.dumps(search))
-        for engine in engines.FORMATS:
+        for engine in engines.ENGINES:
             with patch.object(catalog, "_policy", return_value=catalog.Access(engine)):
                 result = catalog.request({"messages": first + second})["request"]["messages"]
                 reply = json.loads(result[-1]["content"])

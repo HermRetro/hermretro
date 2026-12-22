@@ -57,7 +57,7 @@ class Flags(unittest.TestCase):
 
     def test_typed_settings_keep_existing_defaults_and_engine_choices(self):
         catalog = json.loads(flags.CATALOG.read_text())
-        self.assertEqual(catalog["engine"]["options"], engines.NAMES)
+        self.assertEqual(catalog["engine"]["options"], {key: engine.name for key, engine in engines.ENGINES.items()})
         self.assertEqual(catalog["engine"]["default"], engines.MODRETRO)
         source = self.state / "dev.json"
         source.write_text('{"engine":"hermretro","discover":true,"benchmark":true,"retired":true}')

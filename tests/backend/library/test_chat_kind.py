@@ -19,13 +19,13 @@ IN_C = (
     '[hermretro] For a new game in this chat, use chromatic_project_create, template "c". '
     + workflow.BUILD_START
     + " "
-    + workflow.C_GAME_RULES
+    + workflow.rules("gbdk")
 )
 IN_STUDIO = (
     "[hermretro] For a new game in this chat, use chromatic_project_create or chromatic_project_create_blank. "
     + workflow.BUILD_START
     + " "
-    + workflow.GAME_RULES
+    + workflow.rules("gbstudio")
 )
 
 
@@ -51,7 +51,7 @@ class ChatKind(unittest.TestCase):
     def test_switch_off_a_chat_gets_the_gb_studio_rules(self):
         self.assertEqual(self.turn("plain", on=False), IN_STUDIO)
         self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "gbstudio")
-        self.assertNotIn(workflow.GAME_RULES, workflow.SYSTEM_PROMPT_SECTION)
+        self.assertNotIn(workflow.rules("gbstudio"), workflow.SYSTEM_PROMPT_SECTION)
 
     def test_the_switch_turned_over_after_the_first_turn_changes_nothing_for_that_chat(self):
         for on in (True, False):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ... import runs
 from ...hermes import host, workflow
+from ...system import engines
 from .. import access, bindings
 from ...build import modes, plan_stages
 from . import file_guard, studio_commands
@@ -103,10 +104,10 @@ def make_chat_context(ctx):
         if made_in is None:  # Already bound. build_context owns this turn.
             return None
         return {
-            "context": f"[hermretro] For a new game in this chat, use {bindings.NEW_PROJECT[made_in]}. "
+            "context": f"[hermretro] For a new game in this chat, use {engines.of(made_in).new_project}. "
             + workflow.BUILD_START
             + " "
-            + workflow.KIND_RULES[made_in]
+            + workflow.rules(made_in)
         }
 
     return chat_context

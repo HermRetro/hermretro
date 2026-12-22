@@ -152,9 +152,9 @@ class EngineScope(unittest.TestCase):
         self.assertEqual(kinds.made_in(engines.snapshot("hermretro")), "hermretro")
 
     def test_guides_and_templates_are_per_engine(self):
-        for engine in engines.FORMATS:
-            for key, guide in engines.GUIDES.items():
-                self.assertEqual(scope.skill_allowed(engine, {"name": f"hermretro:{guide}"}), engine == key)
+        for engine in engines.ENGINES:
+            for key, other in engines.ENGINES.items():
+                self.assertEqual(scope.skill_allowed(engine, {"name": f"hermretro:{other.guide}"}), engine == key)
             self.assertTrue(scope.skill_allowed(engine, {"name": "hermretro:game-design"}))
             self.assertFalse(
                 scope.skill_allowed(

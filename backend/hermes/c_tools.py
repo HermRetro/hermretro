@@ -1,0 +1,142 @@
+"""Present the shared engine contract to a chat that writes its game in C."""
+
+from copy import deepcopy
+
+from ..system import engines
+
+_ADAPTED = frozenset(
+    {
+        "chromatic_project_inspect",
+        "chromatic_graphics_reduce",
+        "chromatic_graphics_analyze",
+        "chromatic_emulator_inspect",
+        "chromatic_project_create",
+        "chromatic_rom_build",
+        "chromatic_emulator_step",
+        "chromatic_emulator_run",
+        "chromatic_playtest",
+        "chromatic_emulator_replay",
+    }
+)
+
+
+def schema(name, advertised, policy):
+    if name not in _ADAPTED:
+        return advertised
+    result = deepcopy(advertised)
+    parameters = result.get("parameters", result.get("input_schema", {}))
+    properties = parameters.get("properties", {})
+    if name == "chromatic_project_inspect":
+        result["description"] = (
+            "Read project settings and health. Use summary:true for source files and build settings."
+        )
+    elif name == "chromatic_graphics_analyze":
+        properties.pop("colorMode", None)
+    elif name == "chromatic_graphics_reduce":
+        result["description"] = (
+            "Fit art to a new color background PNG. Crops and scales to four colors per tile. No overwrite."
+        )
+        defaults = {
+            "palettes": "Default 8.",
+            "maxTiles": "Default 256.",
+            "outputPath": "New PNG under art/. Keep the original.",
+        }
+        for key, value in defaults.items():
+            if key in properties:
+                properties[key]["description"] = value
+    elif name == "chromatic_emulator_inspect":
+        result["description"] = (
+            "Inspect OAM (includeScanlineSummary for sprite limits), VRAM or memory without advancing. "
+            "Use region, offset and length for raw bytes. "
+            "Use symbol and length for globals."
+        )
+    elif name == "chromatic_project_create":
+        name_shown = engines.of(policy.engine).name
+        result["description"] = f"Create this {name_shown} game. Omit destinationPath and select the new project."
+        properties["template"] = {"type": "string", "enum": ["c"]}
+        parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "template"]))
+    elif name == "chromatic_rom_build":
+        result["description"] = "Build the selected game. Use the default project and ROM paths."
+        properties.pop("captureDebugArtifacts", None)
+        for key in ("sourcePath", "projectPath", "outputPath", "colorMode"):
+            properties.pop(key, None)
+    elif name == "chromatic_emulator_run":
+        properties.pop("testStart", None)
+        parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
+        result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
+    else:
+        _c_checks(name, result, properties)
+    return result
+
+
+def _c_checks(name, result, fields):
+    """Expose only the C selectors on the shared play and replay tools."""
+    types = "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
+
+    def expectation(group):
+        if expect := group.get("expect"):
+            expect["description"] = (
+                "Check final variables, playback or matching frames."
+                if "audio" in expect.get("properties", {})
+                else "Check final variables or matching frames."
+            )
+            checks = expect.get("properties", {})
+            checks.pop("scene", None)
+            if "variables" in checks:
+                checks["variables"]["description"] = types
+            if "frames" in checks:
+                checks["frames"]["description"] = (
+                    "Match by default unless binding variables or audio."
+                    if name == "chromatic_playtest"
+                    else "Match by default."
+                )
+
+    if name != "chromatic_emulator_step":
+        result["description"] = (
+            "Bind TEST-PLAN.md checks to recordings or replay them after builds."
+            if name == "chromatic_playtest"
+            else "Replay inputs. Use expect.frames ignore and onDivergence continue for state or audio alone."
+        )
+        expectation(fields)
+        expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
+        return
+    result["description"] = (
+        "Batch inputs (e.g. a:2 -:8 right+b:20) or use route for checks. "
+        + types
+        + " For state only set includeImages:false."
+    )
+    route = fields.get("route", {})
+    route["description"] = (
+        "Up to 8 steps, 64 inputs, 3600 frames. Use route alone with image options or detail. Stops on a miss."
+    )
+    if "detail" in fields:
+        fields["detail"]["description"] = (
+            "Compact gives route endpoints. Full adds step observations and recording metadata. Misses always include details."
+        )
+    step = route.get("items", {}).get("properties", {})
+    expectation(step)
+    until = fields.get("until", {})
+    until["description"] = "Stop on a newly true comparison or change. Frames bound the wait."
+    for condition in (until.get("items", {}), step.get("until", {})):
+        for selector in ("scene", "dialogue", "player"):
+            condition.get("properties", {}).pop(selector, None)
+        condition["required"] = ["variable"]
+    for key, description in (("watch", "Report changes by frame."), ("debug", "Read final values.")):
+        if key in fields:
+            field = fields[key]
+            names = field["properties"]["variableNames"]
+            names.pop("description", None)
+            names["minItems"] = 1
+            field.update(properties={"variableNames": names}, required=["variableNames"], description=description)
+
+
+def reply(tool, data, text, error):
+    """The engine's plain completion line repeats the frame. Keep every other message, including missed waits."""
+    if error or not tool.startswith("chromatic_emulator_"):
+        return data, text
+    if "frame" in data and text == f"Completed (frame: {data['frame']}).":
+        text = ""
+    if tool == "chromatic_emulator_input_test":
+        # Used to match diagnostics to a build in chat_state. The live ROM is already identified on boot.
+        data = {key: value for key, value in data.items() if key != "romSha256"}
+    return data, text

@@ -1,18 +1,42 @@
-"""Studio engine choices. A project's format describes its files, never its permissions."""
+"""Studio engine choices: ``ENGINES`` holds what a chat of each may call. ``backend/hermes/authoring.py`` holds what
+its agent reads. Code elsewhere asks for a property of the choice (``of(engine).format``), never which one it is.
+A project's format describes its files, never its permissions."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from . import modretro
 
 MODRETRO = "gbstudio"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
-FORMATS = {MODRETRO: "gbstudio", SCRATCH: "gbdk", HERMRETRO: "gbdk"}
-NAMES = {MODRETRO: "ModRetro", HERMRETRO: "HermRetro", SCRATCH: "From Scratch"}
+
+
+@dataclass(frozen=True)
+class Engine:
+    name: str
+    format: str | None
+    tools: frozenset[str]
+    guide: str | None = None
+    # How a New Game conversation creates its project, and the refusal of a project in the other format.
+    new_project: str = ""
+    other_format: tuple[str, str] = ("", "")
+    accepts: Callable[[str, dict], bool] = lambda tool, args: True
+    worker_arguments: Callable[[str, dict], dict] = lambda tool, args: args
+    # The studio runs these for a chat whose own agent cannot.
+    studio_tools: frozenset[str] = frozenset()
+    # Build It delivers in ordinary chat, without the playtest and build report tools.
+    native_chat: bool = False
+
+
+def of(engine: str | None) -> Engine:
+    return ENGINES.get(engine, UNCHOSEN)
 
 
 def snapshot(engine: str) -> dict:
-    return {"engine": engine, "kind": FORMATS[engine]}
+    return {"engine": engine, "kind": ENGINES[engine].format}
 
 
 def recorded(record: dict) -> str | None:
@@ -21,7 +45,7 @@ def recorded(record: dict) -> str | None:
         return None
     kind = record.get("kind", "gbstudio")
     engine = record.get("engine", kind)
-    if isinstance(engine, str) and engine in FORMATS and FORMATS[engine] == kind:
+    if isinstance(engine, str) and engine in ENGINES and ENGINES[engine].format == kind:
         return engine
     return None
 
@@ -142,11 +166,6 @@ COMPONENTS = frozenset(
         "component_save",
     ]
 )
-TOOLS = {
-    MODRETRO: (COMMON | STUDIO) - modretro.EXTENSIONS,
-    HERMRETRO: COMMON | C_TOOLS | COMPONENTS,
-    SCRATCH: COMMON | C_TOOLS,
-}
 UNBOUND = frozenset({"session_status", "toolchain_prepare", "toolchain_doctor", "studio_device_cli"})
 REFUSAL = "This operation is unavailable for the selected engine. Use this game's tools and project only."
 
@@ -159,11 +178,8 @@ def _variable_wait(condition) -> bool:
     )
 
 
-def permits(engine: str | None, tool: str, args: dict) -> bool:
-    if tool not in TOOLS.get(engine, UNBOUND):
-        return False
-    if engine == MODRETRO:
-        return modretro.accepts(tool, args)
+def _accepts_c(tool: str, args: dict) -> bool:
+    """A C game has no GB Studio scenes, actors or dialogue to create, wait for or check."""
     if tool == "project_create":
         return args.get("template") == "c"
     if tool == "rom_build" and "sourcePath" in args:
@@ -194,6 +210,58 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
     return True
 
 
+UNCHOSEN = Engine("", None, UNBOUND)
+ENGINES = {
+    MODRETRO: Engine(
+        "ModRetro",
+        "gbstudio",
+        (COMMON | STUDIO) - modretro.EXTENSIONS,
+        guide="game-development",
+        new_project="chromatic_project_create or chromatic_project_create_blank",
+        other_format=(
+            "CUSTOM_GAMES_OFF",
+            "ModRetro uses GB Studio. Create the project with "
+            'chromatic_project_create_blank or chromatic_project_create, template "starter". '
+            "Use a local engine plugin for custom C scenes. Nothing was changed.",
+        ),
+        accepts=modretro.accepts,
+        worker_arguments=modretro.worker_arguments,
+        studio_tools=frozenset({"emulator_replay"}),
+        native_chat=True,
+    ),
+    HERMRETRO: Engine(
+        "HermRetro",
+        "gbdk",
+        COMMON | C_TOOLS | COMPONENTS,
+        guide="c-game-development",
+        new_project='chromatic_project_create, template "c"',
+        other_format=(
+            "MADE_IN_C",
+            'HermRetro uses C with GBDK. Use chromatic_project_create, template "c". Nothing was changed.',
+        ),
+        accepts=_accepts_c,
+    ),
+    SCRATCH: Engine(
+        "From Scratch",
+        "gbdk",
+        COMMON | C_TOOLS,
+        guide="from-scratch",
+        new_project='chromatic_project_create, template "c"',
+        other_format=(
+            "MADE_IN_C",
+            "From Scratch uses a C project with GBDK. Create the project with chromatic_project_create, "
+            'template "c". Keep the game in C if a build fails. Nothing was changed.',
+        ),
+        accepts=_accepts_c,
+    ),
+}
+
+
+def permits(engine: str | None, tool: str, args: dict) -> bool:
+    chosen = of(engine)
+    return tool in chosen.tools and chosen.accepts(tool, args)
+
+
 SHARED_SKILLS = frozenset(
     {
         "deployment",
@@ -206,7 +274,6 @@ SHARED_SKILLS = frozenset(
         "setup",
     }
 )
-GUIDES = {MODRETRO: "game-development", HERMRETRO: "c-game-development", SCRATCH: "from-scratch"}
 HOST_TOOLS = frozenset(
     {
         "skill_view",
@@ -231,7 +298,7 @@ HOST_TOOLS = frozenset(
 
 def visible(engine: str | None, name: str) -> bool:
     if name.startswith("chromatic_"):
-        return name[10:] in TOOLS.get(engine, UNBOUND)
+        return name[10:] in of(engine).tools
     return name in HOST_TOOLS
 
 
@@ -239,4 +306,4 @@ def guide(engine: str | None, name: str) -> bool:
     if not name.startswith("hermretro:"):
         return False
     skill = name.partition(":")[2]
-    return skill in SHARED_SKILLS or skill == GUIDES.get(engine)
+    return skill in SHARED_SKILLS or skill == of(engine).guide

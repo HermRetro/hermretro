@@ -24,7 +24,7 @@ class Access:
 
     @property
     def native_chat(self):
-        return self.engine == engines.MODRETRO and self.mode == modes.BUILD
+        return self.mode == modes.BUILD and engines.of(self.engine).native_chat
 
     def visible(self, name):
         if not engines.visible(self.engine, name):
@@ -70,7 +70,7 @@ class Access:
 
 
 def compatible(root: Path, engine: str) -> bool:
-    if not root.is_absolute() or root.resolve() != root or engine not in engines.FORMATS:
+    if not root.is_absolute() or root.resolve() != root or engine not in engines.ENGINES:
         return False
     names = descriptors.project_entries(root)[0]
     if len(names) != 1:
@@ -78,7 +78,7 @@ def compatible(root: Path, engine: str) -> bool:
     descriptor = root / names[0]
     kind = "gbdk" if descriptor.name.lower() == descriptors.C_PROJECT_FILE else "gbstudio"
     return (
-        engines.FORMATS[engine] == kind
+        engines.of(engine).format == kind
         and not descriptor.is_symlink()
         and descriptor.is_file()
         and descriptor.stat().st_nlink == 1

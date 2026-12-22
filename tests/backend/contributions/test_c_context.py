@@ -26,16 +26,16 @@ class CGameContext(unittest.TestCase):
 
     def test_a_c_games_chat_hears_the_rules_for_c(self):
         context = self.context(make_c_game(self.base))
-        self.assertIn(workflow.C_GAME_RULES, context)
-        self.assertNotIn(workflow.GAME_RULES, context)
+        self.assertIn(workflow.rules("gbdk"), context)
+        self.assertNotIn(workflow.rules("gbstudio"), context)
         self.assertNotIn(".gbsres", context)
 
     def test_a_gb_studio_game_or_a_game_gone_from_its_folder_hears_the_rules_it_always_did(self):
         for root in (make_project(self.base), self.base / "gone"):
             with self.subTest(root.name):
                 context = self.context(root)
-                self.assertIn(workflow.GAME_RULES, context)
-                self.assertNotIn(workflow.C_GAME_RULES, context)
+                self.assertIn(workflow.rules("gbstudio"), context)
+                self.assertNotIn(workflow.rules("gbdk"), context)
 
     def test_the_rules_for_c_keep_the_game_in_its_folder_and_its_build_tool(self):
         for rule in (
@@ -45,11 +45,11 @@ class CGameContext(unittest.TestCase):
             "playtest only with hermretro",
             "hermretro:from-scratch",
         ):
-            self.assertIn(rule, workflow.C_GAME_RULES)
+            self.assertIn(rule, workflow.rules("gbdk"))
         self.assertIn("one project per chat", workflow.SYSTEM_PROMPT_SECTION)
         self.assertIn("Never edit build/", workflow.SYSTEM_PROMPT_SECTION)
-        self.assertNotIn(workflow.C_GAME_RULES, workflow.SYSTEM_PROMPT_SECTION)
-        self.assertNotIn(workflow.GAME_RULES, workflow.SYSTEM_PROMPT_SECTION)
+        self.assertNotIn(workflow.rules("gbdk"), workflow.SYSTEM_PROMPT_SECTION)
+        self.assertNotIn(workflow.rules("gbstudio"), workflow.SYSTEM_PROMPT_SECTION)
 
 
 if __name__ == "__main__":

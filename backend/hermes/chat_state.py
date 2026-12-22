@@ -16,7 +16,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable
 
-from . import game_quality, recorded_steps
+from . import authoring, game_quality, recorded_steps
 
 logger = logging.getLogger(__name__)
 
@@ -107,9 +107,11 @@ def engine_result(
             if isinstance(structured, dict) and not result.get("isError"):
                 options = args if isinstance(args, dict) else {}
                 _take(state, tool, options, structured)
-                state["modretro"] = bool(response.get("modretro"))
+                state["engine"] = response.get("engine")
                 state["nativeChat"] = bool(response.get("nativeChat"))
-                if not response.get("modretro") and (tip := game_quality.observe(state, tool, options, structured)):
+                if authoring.of(state["engine"]).quality_tips and (
+                    tip := game_quality.observe(state, tool, options, structured)
+                ):
                     response["notice"] = " ".join(filter(None, (response.get("notice"), tip)))
             if not state.get("due") or not isinstance(result, dict):
                 return None
@@ -352,10 +354,7 @@ def note_for(state: dict, project: str | None = None) -> str:
                 "Last observed edit context (refresh before writing): "
                 + json.dumps(state["authoring"], separators=(",", ":"))
             )
-        if state.get("modretro"):
-            parts.append("Use chromatic_project_inspect for current project information.")
-        else:
-            parts.append("Use chromatic_project_inspect with summary:true for current IDs, diagnostics or C sources.")
+        parts.append(authoring.of(state.get("engine")).inspect)
     build = state.get("build") or {}
     if build.get("path"):
         parts.append(f"Last build: {build['path']}{_sha(build.get('sha256'))}.")

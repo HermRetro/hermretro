@@ -9,7 +9,7 @@ from functools import lru_cache, partial
 from ..system import engines
 from ..library import Access
 from ..build import modes, plan_stages
-from . import api, chromatic, scope, prompt, file_feedback, guides, host, stage_context
+from . import api, authoring, file_feedback, guides, host, prompt, scope, stage_context
 
 
 def _policy(session_id, conversation_id=None):
@@ -35,152 +35,32 @@ def _system(content, policy):
     return _guide_index(content, policy)
 
 
-def _schema(name, schema, policy):
-    """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
-    engine = policy.engine
-    if name == "chromatic_build_report" and policy.mode == modes.GUIDED:
-        return {**schema, "description": guides.guided_finish(schema.get("description", ""))}
-    if engine == engines.MODRETRO:
-        native = chromatic.schema(name, schema)
-        if native is not None:
-            return native
-        if name != "chromatic_present_game":
-            return schema
-    if name not in (
-        "chromatic_present_game",
-        "chromatic_project_inspect",
-        "chromatic_graphics_reduce",
-        "chromatic_graphics_analyze",
-        "chromatic_emulator_inspect",
-        "chromatic_project_create",
-        "chromatic_rom_build",
-        "chromatic_emulator_step",
-        "chromatic_emulator_run",
-        "chromatic_playtest",
-        "chromatic_emulator_replay",
-    ):
-        return schema
+def _present_game(schema, policy):
     result = deepcopy(schema)
-    parameters = result.get("parameters", result.get("input_schema", {}))
-    properties = parameters.get("properties", {})
-    if name == "chromatic_present_game":
-        if engine == engines.MODRETRO and policy.mode == modes.BUILD:
-            result["description"] = (
-                "Show the current playable ROM in the studio player. Use unfinished for an early preview. "
-                "Update after meaningful builds without interrupting play, saves or recordings."
-            )
-        if policy.mode == modes.UNATTENDED:
-            properties.pop("unfinished", None)
-        elif "unfinished" in properties:
-            properties["unfinished"]["description"] = (
-                "Reason for the first playable level review."
-                if policy.mode == modes.GUIDED
-                else "Short reason for a playable work-in-progress preview. Continue working after preview."
-            )
-    elif name == "chromatic_project_inspect":
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    if policy.native_chat:
         result["description"] = (
-            "Read project settings and health. Use summary:true for source files and build settings."
+            "Show the current playable ROM in the studio player. Use unfinished for an early preview. "
+            "Update after meaningful builds without interrupting play, saves or recordings."
         )
-    elif name == "chromatic_graphics_analyze":
-        properties.pop("colorMode", None)
-    elif name == "chromatic_graphics_reduce":
-        result["description"] = (
-            "Fit art to a new color background PNG. Crops and scales to four colors per tile. No overwrite."
+    if policy.mode == modes.UNATTENDED:
+        fields.pop("unfinished", None)
+    elif "unfinished" in fields:
+        fields["unfinished"]["description"] = (
+            "Reason for the first playable level review."
+            if policy.mode == modes.GUIDED
+            else "Short reason for a playable work-in-progress preview. Continue working after preview."
         )
-        defaults = {
-            "palettes": "Default 8.",
-            "maxTiles": "Default 256.",
-            "outputPath": "New PNG under art/. Keep the original.",
-        }
-        for key, value in defaults.items():
-            if key in properties:
-                properties[key]["description"] = value
-    elif name == "chromatic_emulator_inspect":
-        result["description"] = (
-            "Inspect OAM (includeScanlineSummary for sprite limits), VRAM or memory without advancing. "
-            "Use region, offset and length for raw bytes. "
-            "Use symbol and length for globals."
-        )
-    elif name == "chromatic_project_create":
-        template = "c"
-        result["description"] = (
-            f"Create this {engines.NAMES[engine]} game. Omit destinationPath and select the new project."
-        )
-        properties["template"] = {"type": "string", "enum": [template]}
-        parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "template"]))
-    elif name == "chromatic_rom_build":
-        result["description"] = "Build the selected game. Use the default project and ROM paths."
-        properties.pop("captureDebugArtifacts", None)
-        for key in ("sourcePath", "projectPath", "outputPath", "colorMode"):
-            properties.pop(key, None)
-    elif name == "chromatic_emulator_run":
-        properties.pop("testStart", None)
-        parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
-        result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
-    else:
-        _c_checks(name, result, properties)
     return result
 
 
-def _c_checks(name, result, fields):
-    """Expose only the C selectors on the shared play and replay tools."""
-    types = "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
-
-    def expectation(group):
-        if expect := group.get("expect"):
-            expect["description"] = (
-                "Check final variables, playback or matching frames."
-                if "audio" in expect.get("properties", {})
-                else "Check final variables or matching frames."
-            )
-            checks = expect.get("properties", {})
-            checks.pop("scene", None)
-            if "variables" in checks:
-                checks["variables"]["description"] = types
-            if "frames" in checks:
-                checks["frames"]["description"] = (
-                    "Match by default unless binding variables or audio."
-                    if name == "chromatic_playtest"
-                    else "Match by default."
-                )
-
-    if name != "chromatic_emulator_step":
-        result["description"] = (
-            "Bind TEST-PLAN.md checks to recordings or replay them after builds."
-            if name == "chromatic_playtest"
-            else "Replay inputs. Use expect.frames ignore and onDivergence continue for state or audio alone."
-        )
-        expectation(fields)
-        expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
-        return
-    result["description"] = (
-        "Batch inputs (e.g. a:2 -:8 right+b:20) or use route for checks. "
-        + types
-        + " For state only set includeImages:false."
-    )
-    route = fields.get("route", {})
-    route["description"] = (
-        "Up to 8 steps, 64 inputs, 3600 frames. Use route alone with image options or detail. Stops on a miss."
-    )
-    if "detail" in fields:
-        fields["detail"]["description"] = (
-            "Compact gives route endpoints. Full adds step observations and recording metadata. Misses always include details."
-        )
-    step = route.get("items", {}).get("properties", {})
-    expectation(step)
-    until = fields.get("until", {})
-    until["description"] = "Stop on a newly true comparison or change. Frames bound the wait."
-    for condition in (until.get("items", {}), step.get("until", {})):
-        for selector in ("scene", "dialogue", "player"):
-            condition.get("properties", {}).pop(selector, None)
-        condition["required"] = ["variable"]
-    for key, description in (("watch", "Report changes by frame."), ("debug", "Read final values.")):
-        if key in fields:
-            field = fields[key]
-            names = field["properties"]["variableNames"]
-            names.pop("description", None)
-            names["minItems"] = 1
-            field.update(properties={"variableNames": names}, required=["variableNames"], description=description)
+def _schema(name, schema, policy):
+    """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
+    if name == "chromatic_present_game":
+        return _present_game(schema, policy)
+    if name == "chromatic_build_report" and policy.mode == modes.GUIDED:
+        return {**schema, "description": guides.guided_finish(schema.get("description", ""))}
+    return authoring.of(policy.engine).schema(name, schema, policy)
 
 
 def _tools(tools, policy):
@@ -241,7 +121,7 @@ def _remind(content, reminder):
 
 def request(request, session_id=None, conversation_id=None, api_call_count=None, turn_id=None, **_kwargs):
     policy = _policy(session_id, conversation_id)
-    engine = policy.engine
+    chosen = authoring.of(policy.engine)
     reminder = "" if policy.child or host.is_child(session_id) else _turn_reminder(policy, api_call_count, turn_id)
     filtered = dict(request)
     if isinstance(request.get("tools"), list):
@@ -264,7 +144,7 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         msg["content"] = _remind(msg.get("content"), reminder)
                         reminder = ""
                         break
-            shorten = partial(file_feedback.compact, engine=engine) if engine and engine != engines.MODRETRO else None
+            shorten = partial(file_feedback.compact, files=chosen.shortens_files) if chosen.shortens_results else None
             if policy.mode == modes.GUIDED and policy.stages:
                 filtered[key] = stage_context.trim(filtered[key], policy.stages, shorten)
             if shorten:

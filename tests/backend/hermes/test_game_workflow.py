@@ -15,6 +15,7 @@ from backend.build import plan_stages
 from backend.contributions import hooks as contributions_hooks
 from backend.library.gateway import tools as library_tools
 from backend.setup.profile import studio_profile
+from backend.system import engines
 
 SKILLS = Path(__file__).resolve().parents[3] / "skills"
 
@@ -41,8 +42,8 @@ class OneWorkflow(unittest.TestCase):
             "hermretro:game-delivery",
         ):
             self.assertIn(rule, text)
-        for rules in workflow.KIND_RULES.values():
-            self.assertNotIn(rules, text)
+        for engine in engines.ENGINES:
+            self.assertNotIn(workflow.rules(engine), text)
         for context in (text, workflow.EDIT_GAME, workflow.BUILD_START, workflow.PLAN_START):
             self.assertNotIn("chromatic_build_report", context)
             self.assertNotIn("finishRun", context)
@@ -137,7 +138,7 @@ class OneWorkflow(unittest.TestCase):
                 self.assertNotIn(unwanted, context)
 
     def test_planning_consults_design_without_starting_authoring(self):
-        for kind in workflow.KIND_RULES:
+        for kind in engines.ENGINES:
             note = workflow.context(
                 "pending",
                 {
@@ -164,7 +165,7 @@ class OneWorkflow(unittest.TestCase):
         context = self.context("game", {"title": "Robin", "projectRoot": "/g/robin"})
         self.assertIn(workflow.EDIT_GAME, context)
         self.assertNotIn("create the project", context)
-        self.assertIn(workflow.GAME_RULES, context)
+        self.assertIn(workflow.rules("gbstudio"), context)
 
     def test_a_planned_game_keeps_waiting_for_approval_on_later_turns(self):
         context = self.planning(first=False)
@@ -194,7 +195,7 @@ class OneWorkflow(unittest.TestCase):
             self.assertIn(workflow.EDIT_GAME, self.context("game", game, first=False))
 
     def test_art_instructions_live_with_the_art(self):
-        self.assertIn("chromatic_asset_import", workflow.GAME_RULES)
+        self.assertIn("chromatic_asset_import", workflow.rules("gbstudio"))
         self.assertIn("MEDIA:<absolute path>", (SKILLS / "pixel-art/SKILL.md").read_text())
         self.assertNotIn("MEDIA:", self.context("game", {"projectRoot": "/game"}))
 

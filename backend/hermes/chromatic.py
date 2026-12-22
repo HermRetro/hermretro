@@ -13,10 +13,10 @@ def _tool_names():
     return re.compile(r"\b(?:" + "|".join(names) + r")\b")
 
 
-def schema(name, advertised):
+def schema(name, advertised, policy):
     tool = modretro.tools().get(name.removeprefix(contracts.PREFIX))
     if not tool or not name.startswith(contracts.PREFIX):
-        return None
+        return advertised
     description = tool["description"]
     parameters = contracts._resolve(tool["inputSchema"], tool["inputSchema"])
     fields = parameters["properties"]
@@ -51,7 +51,7 @@ def schema(name, advertised):
     return {**advertised, "description": description, key: parameters}
 
 
-def structured(tool, data, error):
+def reply(tool, data, text, error):
     """Translate shared-worker additions without changing the broker's copy."""
     data = data.copy()
     if error:
@@ -77,4 +77,4 @@ def structured(tool, data, error):
             data.pop("projectRevision", None)
         elif data.get("projectRevision") == revision:
             data.pop("projectRevision")
-    return data
+    return data, text

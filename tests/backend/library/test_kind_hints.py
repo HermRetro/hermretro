@@ -107,8 +107,8 @@ class KindHints(unittest.TestCase):
         c_game, gb_studio = self.hints("gbdk"), self.hints("gbstudio")
         self.assertIn("gbdk.json, its src/ folder", c_game["present, layout"])
         self.assertIn(".gbsproj, its project/ folder", gb_studio["present, layout"])
-        self.assertIn(workflow.C_GAME_RULES, c_game["context, first turn"])
-        self.assertIn(workflow.GAME_RULES, gb_studio["context, first turn"])
+        self.assertIn(workflow.rules("gbdk"), c_game["context, first turn"])
+        self.assertIn(workflow.rules("gbstudio"), gb_studio["context, first turn"])
         for stage in ("art", "levels"):
             for hints in (c_game, gb_studio):
                 self.assertIn(f"Stage: {stage}", hints[f"context, {stage} review"])
