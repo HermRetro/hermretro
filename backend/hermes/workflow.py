@@ -90,6 +90,7 @@ GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. W
 _ONWARD = (
     "Boot the ROM with recording:{} and save chromatic_emulator_checkpoint at each safe spot. A press you missed is not a defect: "
     "go on from where you are or restore the last spot, and never start again from power-on for it. "
+    "Hermes drops a call identical to another in the same response, so give a repeated hold a different sampleCount. "
 )
 GUIDED_BUILD = (
     "Mode: Guided. The user completed the reviews. Keep chromatic_plan_progress current and finish the whole brief, "

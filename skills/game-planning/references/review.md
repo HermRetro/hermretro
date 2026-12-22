@@ -102,4 +102,5 @@ power-on to the ending, only when the user asks for that or the game already has
 
 **Play forward.** Boot with `recording:{}` and save `chromatic_emulator_checkpoint` at each safe spot, with no button
 held. A press you missed is not a defect. Go on from where the character stands or restore the last spot. Never start
-again from power-on for it.
+again from power-on for it. Hermes drops a call identical to another in the same response without a word. When a route
+repeats a hold, give the repeat a different `sampleCount`, or send it in the next response.
