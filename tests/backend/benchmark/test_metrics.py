@@ -96,6 +96,26 @@ class Measurements(unittest.TestCase):
         step("r", route)
         self.assertEqual(self.data()["first"]["playable"], 9)
 
+    def test_saved_route_recovery_requires_an_executed_assertion(self):
+        self.build()
+        self.call("chromatic_emulator_run", {"structuredContent": {"romSha256": ROM, "recording": {"sessionId": "r"}}})
+
+        def step(result, **options):
+            self.call(
+                "chromatic_emulator_step",
+                {"structuredContent": {"route": result, "recordingSpan": {"sessionId": "r"}}},
+                {"routePath": "scratch/gate.json", **options},
+            )
+
+        step({"status": "stopped"})
+        step({"status": "completed"}, routeSteps=1)
+        self.assertTrue(self.data()["unresolved"])
+        self.assertIsNone(self.data()["first"]["playable"])
+        step({"status": "completed", "asserted": True})
+        self.assertEqual(self.data()["first"]["playable"], 9)
+        self.assertEqual(self.data()["recovery_seconds"], 4)
+        self.assertFalse(self.data()["unresolved"])
+
     def test_wrapped_tools_text_only_and_repeated_exchanges(self):
         for text in ("one two", "one two", "updated"):
             self.call(
@@ -112,6 +132,17 @@ class Measurements(unittest.TestCase):
         self.assertIsNone(data["tool_seconds"]["implementation"])
         self.assertNotIn("private", json.dumps(self.events))
         self.assertNotIn("one two", json.dumps(self.events))
+
+    def test_pixel_art_counts_as_one_component_across_modules(self):
+        files = ["art/gbart.py", "art/gbtiles.py", "art/gbexport.py"]
+        self.call("chromatic_component_add", {"ok": True, "added": files, "use": {"pixel_art": ""}})
+        self.call("write_file", "done", {"path": "art/other.py"})
+        self.assertEqual(self.data()["components"]["modified"], 0)
+        self.call("patch", "done", {"path": "/game/art/gbtiles.py"})
+        self.assertEqual(self.data()["components"]["modified"], 1)
+        self.call("chromatic_project_script", {"ok": True, "changed": files})
+        self.call("chromatic_component_remove", {"ok": True, "removed": "pixel_art"})
+        self.assertEqual(self.data()["components"], {"discovered": 0, "installed": 1, "modified": 1, "removed": 1})
 
     def test_components_count_unique_copies_and_observed_edits(self):
         def component(action, **reply):

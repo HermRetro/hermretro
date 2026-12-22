@@ -721,13 +721,12 @@ state is, and into `play` when it uses what `play`'s stages leave in game B. `au
 `events.py` the event catalog (against the toolchain's GB Studio), `event_describe`, the game-development skill's cookbook
 recipes and `rom_build`'s authoring warnings on a fourth, with `unknown_events.py` (events GB Studio does not have,
 refused on write and failing a build). `golden_path.py` makes one game of its own from a blank project to a presented
-build with its report, in the order of the studio's workflow, as a studio chat with no model (`studio.py`: the
-plugin registered into a plugin ctx as Hermes does, in an isolated home with Hermes's scratch folder in the run; each
-call through the `pre_tool_call` directives, the registered schema, Hermes's result contract and the
-`post_tool_call` outcome):
-create, art, audio, scenes from an operations file, build, a recorded run played as one `inputs` list, the test plan's
-checks bound to it and replayed with `chromatic_playtest`, a rebuild that names their stale results and the run is
-replayed onto, the sound hardware, the game card, the pipeline gate holding `chromatic_present_game` and
+build with its report. The model-free chat in `studio.py` registers the plugin in an isolated home and exercises
+the `pre_tool_call` directives, registered schema, Hermes result contract and `post_tool_call` outcome.
+The audio fixtures, replay onto the rebuilt ROM and sound hardware inspection call the broker directly.
+The chat creates the project, imports art, applies inline scene operations, builds, plays one recorded step per
+held button set, binds checks and runs them with `chromatic_playtest`. The rebuild identifies stale results.
+The remaining steps check the game card, the pipeline gate holding `chromatic_present_game` and
 `chromatic_build_report` until the checks pass on the rebuild (and `unfinished` passing it), and
 `chromatic_build_report` naming the replay as its `finishRun`. A tool or gate that joins the pipeline joins it there, as a named step of its
 own (one `@step` function and its `GP` check) or in the step that uses it. A call that never reaches its tool (a

@@ -159,6 +159,9 @@ class Gate(PlaytestCase):
         )  # an unbound check other than F1 waits for no one
         self.play(FakeEngine(emulator_replay=[replayed("failed", status="diverged"), finished("failed")]))
         self.assertIn("T1, F1 failed on this ROM.", self.gate()["error"])
+        advice = pipeline.check_summary(self.root, full=True)["nextStep"]
+        self.assertIn("chromatic_playtest {}", advice)
+        self.assertNotIn("replayChecks", advice)
         self.play(FakeEngine(emulator_replay=[replayed(coverage="retained-frames"), finished()]))
         self.assertIsNone(self.gate())  # sampled counts, as the build report takes it
         (self.root / "build" / "game.gbc").write_bytes(ROM + b"rebuilt")

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 753,
  "symlink_count": 0,
- "total_bytes": 39023535,
+ "total_bytes": 39023589,
  "suffix_counts": {
   ".js": 434,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "9530214b52b13fa2742e4d7cab88a3c90571d1cf5ee0619dfbd8bc00d16167e7",
+ "aggregate_sha256": "4284b318607e2b28d10260b009740d7f747c3997d85170fbcbc853b42a0523ef",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1904259,
+   "size": 1904217,
    "mode": "0o644",
-   "sha256": "50a9481c23813c3596312f91a779ce39d325668566374a510fa7abee438515e6"
+   "sha256": "6dcde32b6090ead44489b3b06542df2f36ab2ee6a51532ab0ed4fc567e3ddb9c"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -842,9 +842,9 @@
   {
    "path": "src/authoring/resource-rules.js",
    "type": "file",
-   "size": 10413,
+   "size": 10374,
    "mode": "0o644",
-   "sha256": "03ac71a02bedc8e4ad573f0c518144470de2756d63046ec06105ff47774985d3"
+   "sha256": "cade59e86e518797f23e0f4ff664972d7fd5ef127b43c183f13969a8375f474b"
   },
   {
    "path": "src/authoring/scene-batch-common.js",
@@ -1738,9 +1738,9 @@
   {
    "path": "src/graphics/sprite-analysis.js",
    "type": "file",
-   "size": 20656,
+   "size": 20590,
    "mode": "0o644",
-   "sha256": "151a8f7aa88618e87acf7067d7f4da17ebacc9190b33a029c6424fd1abefdf96"
+   "sha256": "b3930ea69acb13bb22e256cbf261e37d54e7398a004aee05a303ad24dcf93988"
   },
   {
    "path": "src/graphics/sprite-preview.js",
@@ -2144,9 +2144,9 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 7162,
+   "size": 7363,
    "mode": "0o644",
-   "sha256": "1454192445bf278e59a8bd99dd1f228d32c953fa62c6555f8ae61fe75122bbe8"
+   "sha256": "c81eaa2abdddb19b6b73fd69b6c4ad8e48d823b0da1f414c17c1864bbe7ced09"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",

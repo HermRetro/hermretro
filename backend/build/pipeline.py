@@ -269,8 +269,8 @@ def _pending(root: Path, plan: plan_checks.Plan, sha: str | None) -> dict:
 def _next_steps(review: dict) -> str:
     steps = []
     if review.get("failed") or review.get("error"):
-        steps.append("Inspect failed/error evidence, fix and rebuild. Use replayChecks:true for full replay.")
-    if review.get("staleResults") or review.get("notRun"):
+        steps.append("Inspect the failed checks, fix the game and rebuild. Run chromatic_playtest {} again.")
+    elif review.get("staleResults") or review.get("notRun"):
         steps.append("For pending results run chromatic_playtest {} on this ROM.")
     if review.get("stale"):
         steps.append("Review changed checks via chromatic_playtest action status for targeted rechecks.")

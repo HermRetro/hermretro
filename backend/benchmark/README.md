@@ -235,7 +235,8 @@ Hermes's terminal and file tools are not hermretro's: as for every game, a shell
     Optional `mechanic` records a positive `tryInput` response versus neutral on the current build, separately
     from recorded play. Missing evidence leaves it absent.
     Playable requires a passed check on that build, either a retained playtest (all checks in that call
-    passed), an explicit replay verdict or an asserted route in a matching recording. Review means a
+    passed), an explicit replay verdict or an asserted route in a matching recording. A saved route
+    counts only when the executed steps include an expectation, even with a shorter prefix. Review means a
     successful presentation without an unfinished override, preview or missing metadata. These are first
     observations. They say nothing about the quality of the final ROM.
   - `failures` counts failed builds and gameplay checks by call. `recovery_seconds` is elapsed time from
@@ -252,8 +253,9 @@ Hermes's terminal and file tools are not hermretro's: as for every game, a shell
     reads of the same path. `repeated_operations` counts identical tool, arguments and text exchanges.
     Either may be intentional.
   - `components` counts distinct names per action. Search results and inspections count as discoveries,
-    newly copied source pairs as installations (including dependencies), successful writes, script
+    newly copied source files as installations (including dependencies), successful writes, script
     changes and observed edited statuses as modifications, and successful removals as removals.
+    The three Python art modules count as one `pixel_art` component.
     These measurements never open a game or the personal catalog.
 - `benchmark_transcript` (`transcript.py`) answers an ended run's `transcript.json` for the page's Technical reading.
   The run is found, and its state read, in the batch's own records (`batches.read`: `batch.json` with each run's

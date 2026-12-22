@@ -6,6 +6,8 @@ import hashlib
 import json
 import re
 
+from ..library import COMPONENT_ART_FILES
+
 CHARS_PER_TOKEN = 3.5  # Same text estimate as the CLI context report. Excludes image parts.
 COMPONENT = re.compile(r"[a-z][a-z0-9_-]{0,47}")
 SOURCE = re.compile(r"(?:^|/)src/([a-z][a-z0-9_-]*)\.[ch]$")
@@ -52,6 +54,14 @@ def area(name):
     return "other"
 
 
+def component_source(path):
+    if match := SOURCE.search(path):
+        return match[1]
+    if any(path == file or path.endswith("/" + file) for file in COMPONENT_ART_FILES):
+        return "pixel_art"
+    return None
+
+
 def components(action, answer):
     if action == "search":
         return "discovered", obj(answer.get("matches")).keys()
@@ -64,7 +74,8 @@ def components(action, answer):
     if action == "add":
         # A dependency already present appears in use, but has no newly copied files.
         added = answer.get("added") or []
-        return "installed", [k for k in obj(answer.get("use")) if any(f"src/{k}.{ext}" in added for ext in ("c", "h"))]
+        copied = {component_source(path) for path in added if isinstance(path, str)}
+        return "installed", [k for k in obj(answer.get("use")) if k in copied]
     return None, []
 
 
@@ -149,8 +160,7 @@ def evidence(name, args, answer, failed):
             facts["miss"] = True
         elif (
             route.get("status") == "completed"
-            and args
-            and any(obj(s).get("expect") for s in args.get("route") or [])
+            and (route.get("asserted") is True or any(obj(s).get("expect") for s in (args or {}).get("route") or []))
             and (session := obj(data.get("recordingSpan")).get("sessionId"))
         ):
             facts["asserted"] = fingerprint(session)
@@ -168,7 +178,7 @@ def evidence(name, args, answer, failed):
             for p in paths
         ):
             facts["area"] = "artwork"
-        changed = {fingerprint(m[1]) for p in paths if (m := SOURCE.search(p))}
+        changed = {fingerprint(component) for p in paths if (component := component_source(p))}
         if changed:
             facts["writes"] = sorted(changed)[:48]
     return facts

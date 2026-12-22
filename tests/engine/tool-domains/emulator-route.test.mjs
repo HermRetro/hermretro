@@ -89,6 +89,16 @@ test("compact routes retain recording endpoints and leave full details available
   const miss = await playStep(player(), { route: [{ ...leg(), until: { scene: "Jump 1" } }] });
   assert.equal(stepReport(miss.watchResult, "compact"), miss.watchResult);
 });
+test("only a completed route that executed an expectation reports an assertion", async () => {
+  const route = [leg(), { ...leg(), expect: { scene: "Results" } }];
+  for (const count of [1, 2]) {
+    const { watchResult } = await playStep(player(), { route: route.slice(0, count) });
+    for (const detail of ["compact", "full"]) {
+      assert.equal(stepReport(watchResult, detail).route.asserted, count === 2 ? true : undefined);
+    }
+  }
+});
+
 test("all budgets and selectors are checked before input", async () => {
   const emulator = player();
   for (const route of [

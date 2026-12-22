@@ -78,6 +78,22 @@ class Binding(unittest.TestCase):
             game["presented"] = {"t": 3, "preview": True}
             self.assertIn(workflow.BUILD_BOUND, workflow.context("game", game, PROFILE, resuming=True))
 
+    def test_reopening_a_legacy_chat_shows_the_preview_only_for_build_it(self):
+        for guided in (False, True):
+            with self.subTest(guided=guided):
+                with self.registry.locked():
+                    data = self.registry.load()
+                    game = data["games"][self.game]
+                    game.update(initialPlan=guided, session={"storedId": "st-old", "profile": PROFILE, "plan": guided})
+                    if guided:
+                        plan_stages.begin(game, PROFILE)
+                    self.registry.save(data)
+                self.registry.bind(self.game, "st-old", PROFILE)
+                self.registry.present(str(self.root), preview=True)
+                cards, _ = self.registry.library_listing(summary=True)
+                self.assertIn("presentedAt", cards[0])
+                self.assertEqual(cards[0].get("preview"), None if guided else True)
+
     def test_preview_preserves_an_older_build_it_record_of_pending_delivery(self):
         self.registry.build_start("st-new", PROFILE, plan=False)
         self.registry.bind(self.game, "st-new", PROFILE)

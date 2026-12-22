@@ -75,8 +75,8 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
     precedence over an older export. Unsupported settings use `web_preview`, which remains available explicitly.
   - `lastWebExport`: `{t, sources}` of the last successful `web_preview` open into the game's own `build/web` (the engine may reuse an export without rewriting it); `sources` is `freshness.source_digest` of the game's sources (`freshness.source_files`) at that moment, which `export_freshness` compares with the current one. When the exporter keeps the compiler's own batteryless-safe ROM, the record also binds that ROM's digest to the source snapshot.
   - `presented` records the latest `chromatic_present_game` as `{t, note, preview?, unfinished?}`. The note may be null.
-    A requested preview carries `preview: true` even if all checks passed. Only a build shown before passing its checks
-    carries `unfinished` with `{request, notVerified[], notCurrent?}`.
+    Every requested preview carries `preview: true` and `unfinished` with `{request, notVerified[], notCurrent?}`.
+    When all checks passed, `notVerified` is empty. Older previews may have only the preview flag.
   - `lastDeliveredAt` records the time of the latest presentation without a preview request or unfinished checks.
     A later preview leaves it intact. Older games use the last presentation when it has no preview or unfinished
     marker and Build It has no explicit record that delivery is pending. Older verified previews can look like deliveries.

@@ -111,7 +111,10 @@ export async function playRoute(emulator, route, signal, joypad) {
       }
     }
   }
-  return combined(last, steps, samples, span);
+  const result = combined(last, steps, samples, span);
+  // A saved route may have been shortened before dispatch. Report only executed assertions.
+  if (route.some((step) => step.expect)) result.watchResult.route.asserted = true;
+  return result;
 }
 
 function combined(last, steps, samples, span, liveState) {

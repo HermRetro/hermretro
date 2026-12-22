@@ -180,7 +180,7 @@ def describe(
         presented_at = project.timestamp(shown.get("t"), None) if isinstance(shown, dict) else None
         if presented_at is not None and presented_at >= project.timestamp(last.get("t")):
             image["presentedAt"] = presented_at
-            if shown.get("preview") and entry.get("mode") == modes.BUILD:
+            if shown.get("preview") and modes.recorded(entry, None) == modes.BUILD:
                 image["preview"] = True
         if card:
             card = {

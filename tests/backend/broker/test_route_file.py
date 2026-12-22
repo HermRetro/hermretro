@@ -18,7 +18,10 @@ class RouteFile(unittest.TestCase):
         self.access = Access(engines.HERMRETRO, self.root)
         self.path = self.root / "scratch/run.json"
         self.path.parent.mkdir(exist_ok=True)
-        self.steps = [{"inputs": "a:2 -:8"}, {"inputs": "right:60", "until": {"variable": "hp", "equals": 0}}]
+        self.steps = [
+            {"inputs": "a:2 -:8"},
+            {"inputs": "right:60", "until": {"variable": "hp", "equals": 0}, "expect": {"variables": {"hp": 0}}},
+        ]
         self.path.write_text(json.dumps(self.steps))
 
     def expand(self, **options):

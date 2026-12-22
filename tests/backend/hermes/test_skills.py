@@ -73,6 +73,8 @@ class SkillsTest(unittest.TestCase):
                 head, end, _ = text.partition("\n---\n")
                 self.assertTrue(head.startswith("---\n") and end)
                 self.assertIn(f"\nname: {name}\n", head + "\n")
+                # Keep Chromatic's native authoring sequence and tool-selection rules together
+                # in the ModRetro entry. Other skills still load their details on demand.
                 self.assertLessEqual(len(text.split()), 700 if name == "game-development" else 300)
                 related = re.search(r"^ +related_skills: \[([^\]]+)\]$", head, re.M)
                 self.assertIsNotNone(related)
