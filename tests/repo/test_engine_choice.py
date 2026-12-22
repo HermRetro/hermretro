@@ -27,10 +27,27 @@ def names_engine(node) -> bool:
     )
 
 
+def reads_engine(node) -> bool:
+    """``engine``, ``access.engine``, ``record["engine"]`` or ``record.get("engine")``."""
+    if isinstance(node, ast.Subscript):
+        keys = [node.slice]
+    elif isinstance(node, ast.Call):
+        keys = node.args
+    else:
+        return getattr(node, "attr", getattr(node, "id", None)) == "engine"
+    return any(isinstance(key, ast.Constant) and key.value == "engine" for key in keys)
+
+
+def compares_engine(node) -> bool:
+    sides = [node.left, *node.comparators]
+    literal = {part.value for side in sides for part in ast.walk(side) if isinstance(part, ast.Constant)}
+    return names_engine(node) or (any(map(reads_engine, sides)) and not literal.isdisjoint(engines.ENGINES))
+
+
 def scattered(source: str) -> list[int]:
     lines = []
     for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Compare) and names_engine(node):
+        if isinstance(node, ast.Compare) and compares_engine(node):
             lines.append(node.lineno)
         if isinstance(node, ast.Dict):
             keys = [key for key in node.keys if key is not None]
@@ -56,11 +73,17 @@ class EngineChoice(unittest.TestCase):
         for source in (
             "if access.engine == engines.MODRETRO: pass",
             "ok = engine in (engines.HERMRETRO, engines.SCRATCH)",
+            "if access.engine == 'hermretro': pass",
+            "ok = record.get('engine') in ('hermretro', 'gbdk') or record['engine'] != 'gbstudio'",
             "TEXT = {engines.MODRETRO: 'a'}",
             "TEXT = {'gbstudio': 'a', 'hermretro': 'b', 'gbdk': 'c'}",
         ):
-            self.assertEqual(scattered(source), [1], source)
-        for source in ("engine = engines.MODRETRO", "NAMES = {'gbstudio': 'GB Studio', 'gbdk': 'GBDK'}"):
+            self.assertEqual(set(scattered(source)), {1}, source)
+        for source in (
+            "engine = engines.MODRETRO",
+            "NAMES = {'gbstudio': 'GB Studio', 'gbdk': 'GBDK'}",
+            "ok = engines.of(access.engine).format == 'gbstudio'",
+        ):
             self.assertEqual(scattered(source), [], source)
 
     def test_every_engine_is_described_in_both(self):

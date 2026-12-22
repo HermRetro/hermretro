@@ -10,7 +10,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from backend.build import modes
+from backend.build import modes, plan_stages
 from backend.features import FEATURES
 from backend.hermes import catalog, chat_state, declare, guides, results, workflow
 from backend.library import Access
@@ -39,6 +39,17 @@ REPLIES = [
 ]
 
 
+def chats():
+    """Each mode, and a Guided chat at its first review and with every review approved."""
+    for mode in MODES:
+        yield mode, Access(engines.MODRETRO, mode=mode)
+    for name, approved in (("first review", ()), ("reviews approved", plan_stages.GUIDED)):
+        record = {}
+        plan_stages.begin(record, None)
+        record["stages"]["approved"] = list(approved)
+        yield name, Access(engines.MODRETRO, mode=modes.GUIDED, stages=plan_stages.own(record, None))
+
+
 class ModRetroRecorded(unittest.TestCase):
     maxDiff = None
 
@@ -47,9 +58,9 @@ class ModRetroRecorded(unittest.TestCase):
         chat_state.reset()
         self.addCleanup(chat_state.reset)
 
-    def tools(self, mode):
+    def tools(self, policy):
         tools = [{"name": tool.name, **tool.schema} for tool in declare.collect("backend", FEATURES).tools]
-        with patch.object(catalog, "_policy", return_value=Access(engines.MODRETRO, mode=mode)):
+        with patch.object(catalog, "_policy", return_value=policy):
             for tool in catalog.request({"tools": tools})["request"]["tools"]:
                 text = json.dumps(tool, sort_keys=True).replace(str(self.home.base), "<home>")
                 yield tool["name"], hashlib.sha256(text.encode()).hexdigest()[:16]
@@ -73,9 +84,10 @@ class ModRetroRecorded(unittest.TestCase):
 
     def now(self):
         tools, pages = {}, {}
+        for chat, policy in chats():
+            for name, digest in self.tools(policy):
+                tools.setdefault(name, {}).setdefault(digest, []).append(chat)
         for mode in MODES:
-            for name, digest in self.tools(mode):
-                tools.setdefault(name, {}).setdefault(digest, []).append(mode)
             for page in self.pages(mode):
                 pages.setdefault(page, []).append(mode)
         chosen = engines.of(engines.MODRETRO)
