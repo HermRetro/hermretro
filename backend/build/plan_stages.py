@@ -265,8 +265,9 @@ def expect(registry, find, stage, sheet):
 
 
 def sound_stage(plan: dict) -> str | None:
-    """The card the chosen sounds belong to. An older session may still have some on its art."""
-    return next((stage for stage in ("level", "art") if plan["cards"].get(stage, {}).get("sounds")), None)
+    """The approved card the chosen sounds belong to. An older session may still have some on its art."""
+    approved = (stage for stage in ("level", "art") if stage in plan["approved"])
+    return next((stage for stage in approved if plan["cards"].get(stage, {}).get("sounds")), None)
 
 
 def sound_card(bound, review, stored):
@@ -411,12 +412,12 @@ def revisit(registry, find, stage, review, stored):
         if stage == "style" and stage in plan["picked"]:
             card["previous"] = card["options"][plan["picked"][stage]]
         before = GUIDED[: GUIDED.index(stage)]
+        if sound_stage(plan) not in before:
+            plan["audio"] = {}
         plan["approved"] = [key for key in before if key in plan["approved"]]
         plan["delegated"] = [key for key in before if key in plan["delegated"]]
         plan["cards"] = {k: v for k, v in plan["cards"].items() if k in before or k == stage}
         plan["picked"] = {k: v for k, v in plan["picked"].items() if k in before}
-        if not any(plan["cards"].get(key, {}).get("sounds") for key in before):
-            plan["audio"] = {}
         plan.update(shown=stage, review=review + 1, tasks=[], finishedAt=None, sheet=[], questions=[], choices=[])
 
     return _change(registry, find, change, bound=True)

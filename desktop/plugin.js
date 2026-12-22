@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 fff2e541fcacf2bc7f5153d2706dad77319b57b4115dcd3e5283d343b54122e4
- * body: sha256 505fb7bda75a706741fdf767b5c6b1cb83d37d9db1f7d94dfd17cbc12098069c
+ * sources: sha256 40bd632a4f7e22dd87c0ae206b6c25717f46cbdcbe993e71c1ae1f67380e3109
+ * body: sha256 2e475f92ca732652a39d9c13cf0c0c5c8a3fd95800d6f29d73804593cf303580
  */
 import{atom as ke,Button as H,Codicon as P,CopyButton as Yl,Dialog as At,DialogContent as kt,DialogFooter as Yt,DialogHeader as gt,DialogTitle as bt,host as L,Input as Vl,ListRow as Qh,MessageTextContent as ua,
 PALETTE_AREA as Jh,randomUuid as Br,ROUTES_AREA as Jd,SandboxedFrame as Zh,ScrollArea as xT,SegmentedControl as Xh,SIDEBAR_NAV_AREA as eg,Tip as Vt,ToolsetConfigPanel as tg,useQuery as Ne,useQueryClient as Ue,
@@ -410,7 +410,7 @@ ot save update progress."}}if(a&&a!==he())return{kind:"partial",error:"The activ
 offer??c?.offer,_=w.length>0,G=v.external??sp(K,C.sha??c?.sha,c?c.expected:i);return y({result:"updated",restart:_,gateways:w,processes:k,at:Date.now(),...G}),{kind:"updated",restart:_}}async function za({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:i=()=>{},onWaiting:l,waitMs:a,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await hy({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:a,checkTries:c});
-return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Re,process:d.process}:{kind:"failed",error:d.error}}var cp="0.28.2:fff2e541fcacf2bc7f5153d2706dad77319b57b4115dcd3e5283d343b54122e4";async function gy(e,t,n){let r=he(),o=await Cs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Re,process:d.process}:{kind:"failed",error:d.error}}var cp="0.28.2:40bd632a4f7e22dd87c0ae206b6c25717f46cbdcbe993e71c1ae1f67380e3109";async function gy(e,t,n){let r=he(),o=await Cs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 Re?await Cs({profile:Re},r):null;if(n&&e.profile!==Re&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[a,c,u]=await Promise.all([Ic(o),i&&Ic(i),l&&ja(o)]);if(r!==he())throw new Error(
 "The Hermes profile changed.");let d=[[a,e.profile]];if(i&&d.push([c,Re]),l){if(!u)return{restartFor:"manager"};if(ip(t,u)){let h=py(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -1848,16 +1848,16 @@ className:"cs-ip-btn",onClick:t,children:"Cancel"}),s("button",{type:"button",cl
 s"],["build","Build"]],tn={...Object.fromEntries(Tm),presentation:"Presentation"},Xi=["style","title","cover"],Ju="Approved: ",ER=new RegExp(`^${Ju}(presentation|${Tm.slice(1,-1).map(([,e])=>e.toLowerCase()).
 join("|")})( \\(.*\\))?\\.( Skip the rest of the reviews and build the game\\.)?$`),Zu=e=>ER.test(e);function CR(e){if(e.building)return"build";let t=e.all.find(n=>!e.approved.includes(n)&&!e.delegated?.
 includes(n));return t==="brief"&&e.shown!=="brief"?"questions":t}var xn=(e,t)=>e.picked?.presentation?.[t]!=null?e.cards.presentation?.[t]?.[e.picked.presentation[t]]:e.cards[t]?.options?.[e.picked?.[t]]??
-null,xl=e=>["level","art"].find(t=>Object.keys(e.cards[t]?.sounds??{}).length);function qA({plan:e,work:t,onWork:n,decisions:r,onDecisions:o,onSheet:i,sheet:l}){let a=e.guided?["questions",...e.all,"b\
-uild"].filter(u=>!e.delegated.includes(u)&&!(u==="levels"&&e.approved.includes(u)&&!e.cards.levels?.options.length)).map(u=>[u,u==="level"?"Playtest":tn[u]]):Tm,c=e.delivered?a.length:a.findIndex(([u])=>u===
-CR(e));return f("div",{className:"cs-b-pm-head",children:[s("span",{className:"cs-b-pm-tag",children:"Guided"}),s("ol",{"aria-label":"Guided steps",className:"cs-b-pm-track",children:a.map(([u,d],m)=>f(
-"li",{"aria-current":m===c?"step":void 0,className:m<c?"done":m===c?"now":"",children:[m<c?s(P,{name:"check",size:10}):s("i",{}),d]},u))}),o?s("button",{className:"cs-b-pm-quiet",onClick:o,"aria-press\
-ed":r,children:"Decisions"}):null,s("button",{className:"cs-b-pm-quiet cs-gd-sheet-toggle"+(e.guided?" guided":""),onClick:i,"aria-pressed":l,children:e.guided?"Game design":"The plan"}),s("button",{"\
-aria-pressed":t,className:"cs-b-pm-quiet",onClick:n,type:"button",children:t?"Hide work":"Show work"})]})}function NR(e){let t=new Map;for(let n of e)t.set(n.section,[...t.get(n.section)??[],n]);return[
-...t]}function YA({plan:e,open:t}){let n=Xi.map(r=>[r,xn(e,r)]).filter(([,r])=>r?.image);return f("aside",{"aria-label":"The plan",className:"cs-b-pm-sheet"+(t?" open":""),children:[s("h3",{children:"\
-The plan"}),...NR(e.sheet).map(([r,o])=>f("div",{className:"cs-b-pm-sec",children:[s("span",{className:"cs-b-pm-eyebrow",children:r}),...o.map((i,l)=>s("p",{className:i.by,children:i.text},l))]},r)),...n.
-map(([r,o])=>f("div",{className:"cs-b-pm-sec",children:[s("span",{className:"cs-b-pm-eyebrow",children:tn[r]}),s("img",{alt:o.name,src:o.image}),s("p",{className:"user",children:o.name})]},r)),f("div",
-{className:"cs-b-pm-key",children:[s("span",{children:"From you"}),s("span",{children:`Decided by ${Ie}`})]})]})}function Xu(e,t){let n=qe(an),[r,o]=N(null);return I(()=>{if(!e){o(null);return}let i=!0;return xe(ig,{path:e,root:n},2e4).then(l=>i&&o(l?.ok?{path:e,root:n,refresh:t,answer:l}:null)).catch(()=>i&&o(null)),
+null,xl=e=>["level","art"].find(t=>e.approved.includes(t)&&Object.keys(e.cards[t]?.sounds??{}).length);function qA({plan:e,work:t,onWork:n,decisions:r,onDecisions:o,onSheet:i,sheet:l}){let a=e.guided?
+["questions",...e.all,"build"].filter(u=>!e.delegated.includes(u)&&!(u==="levels"&&e.approved.includes(u)&&!e.cards.levels?.options.length)).map(u=>[u,u==="level"?"Playtest":tn[u]]):Tm,c=e.delivered?a.
+length:a.findIndex(([u])=>u===CR(e));return f("div",{className:"cs-b-pm-head",children:[s("span",{className:"cs-b-pm-tag",children:"Guided"}),s("ol",{"aria-label":"Guided steps",className:"cs-b-pm-tra\
+ck",children:a.map(([u,d],m)=>f("li",{"aria-current":m===c?"step":void 0,className:m<c?"done":m===c?"now":"",children:[m<c?s(P,{name:"check",size:10}):s("i",{}),d]},u))}),o?s("button",{className:"cs-b\
+-pm-quiet",onClick:o,"aria-pressed":r,children:"Decisions"}):null,s("button",{className:"cs-b-pm-quiet cs-gd-sheet-toggle"+(e.guided?" guided":""),onClick:i,"aria-pressed":l,children:e.guided?"Game de\
+sign":"The plan"}),s("button",{"aria-pressed":t,className:"cs-b-pm-quiet",onClick:n,type:"button",children:t?"Hide work":"Show work"})]})}function NR(e){let t=new Map;for(let n of e)t.set(n.section,[...t.
+get(n.section)??[],n]);return[...t]}function YA({plan:e,open:t}){let n=Xi.map(r=>[r,xn(e,r)]).filter(([,r])=>r?.image);return f("aside",{"aria-label":"The plan",className:"cs-b-pm-sheet"+(t?" open":""),
+children:[s("h3",{children:"The plan"}),...NR(e.sheet).map(([r,o])=>f("div",{className:"cs-b-pm-sec",children:[s("span",{className:"cs-b-pm-eyebrow",children:r}),...o.map((i,l)=>s("p",{className:i.by,
+children:i.text},l))]},r)),...n.map(([r,o])=>f("div",{className:"cs-b-pm-sec",children:[s("span",{className:"cs-b-pm-eyebrow",children:tn[r]}),s("img",{alt:o.name,src:o.image}),s("p",{className:"user",
+children:o.name})]},r)),f("div",{className:"cs-b-pm-key",children:[s("span",{children:"From you"}),s("span",{children:`Decided by ${Ie}`})]})]})}function Xu(e,t){let n=qe(an),[r,o]=N(null);return I(()=>{if(!e){o(null);return}let i=!0;return xe(ig,{path:e,root:n},2e4).then(l=>i&&o(l?.ok?{path:e,root:n,refresh:t,answer:l}:null)).catch(()=>i&&o(null)),
 ()=>{i=!1}},[e,n,t]),r&&r.path===e&&r.root===n&&r.refresh===t?r.answer:null}function VA(e,t){let n=qe(an),r=Wa(),[o,i]=N({}),l=e.join(`
 `);return I(()=>{let a=!0;i({});let c=e.map(u=>np(u,t,n,({asset:d})=>{if(!d)return;let m=document.createElement("img");m.onload=()=>a&&i(p=>({...p,[u]:m})),m.src=d.dataUrl}));return()=>{a=!1;for(let u of c)
 u()}},[l,t,n,r]),o}var ao=Lt(()=>{}),QA=[1,2,3,4,6,8,12,16],ed=e=>QA.find(t=>t>e)??16,td=e=>[...QA].reverse().find(t=>t<e)??1;function JA(e){let[t,n]=N({width:0,height:0});return de(()=>{let r=e.current;if(!r)return;let o=()=>n(

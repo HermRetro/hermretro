@@ -75,12 +75,14 @@ def report(home: Path, folder: Path) -> str:
     logged = bench_usage.api_calls(home / "logs")
     with snapshot(home / "state.db") as db:
         own, helpers, _delegations = family(db, session["stored"])
-        begun = {row[0] for row in db.execute("SELECT id FROM sessions WHERE started_at <= ?", (rows[-1].ended,))}
-    parts = [part for part in [*own, *helpers] if part in begun]
+        started = dict(db.execute("SELECT id, started_at FROM sessions"))
+    parts = [part for part in [*own, *helpers] if started.get(part, 0) <= rows[-1].ended]
     made = {part: [call for call in logged.get(part, []) if call.at <= rows[-1].ended] for part in parts}
     gaps = [
         f"{part}: {why}, so its numbers are too low" for part, kept in made.items() if (why := bench_usage.gap(kept))
     ]
+    if session["stored"] not in started:
+        gaps.insert(0, f"{session['stored']}: its chat was deleted, so its numbers may be too low")
     for call in sorted(call for kept in made.values() for call in kept):
         row = next((row for row in reversed(rows) if row.began <= call.at), None)
         if row and bench_usage.UNLOGGED not in (call.input, call.output):

@@ -113,6 +113,14 @@ class GuidedTest(Fixture):
         self.assertEqual(total.split()[2:4], ["3", "3k"])
         self.assertEqual(gap, f"{SESSION}: agent.log misses its call #2, so its numbers are too low")
 
+    def test_a_run_whose_chat_was_deleted_says_so_and_counts_what_the_log_kept(self):
+        self.record(*IDEA, {"at": 1500.0, "type": "done", "delivered": True})
+        kept = line(1030, SESSION, 1, 10_000, 1000, read=0, write=0)
+        (self.home / "logs" / "agent.log").write_text(kept, encoding="utf-8")
+        *_, total, gap = guided.report(self.home, self.folder).splitlines()
+        self.assertEqual(total.split()[2:4], ["1", "1k"])
+        self.assertEqual(gap, f"{SESSION}: its chat was deleted, so its numbers may be too low")
+
     @unittest.skipUnless(shutil.which("node"), "needs Node")
     def test_a_card_sent_through_tool_call_is_seen_while_the_agent_works(self):
         gateway = self.folder / "gateway.mjs"

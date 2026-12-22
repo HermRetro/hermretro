@@ -431,17 +431,37 @@ class PlanSession(unittest.TestCase):
 
     def test_the_brief_names_the_sounds_the_user_kept(self):
         sounds = {"music": [{"name": "Dawn"}, {"name": "Dusk"}], "effects": [{"name": "Hop"}, {"name": "Dive"}]}
-        plan = {"cards": {"level": {"tuning": [], "sounds": sounds}}, "picked": {}}
+        plan = {"approved": ["art", "level"], "cards": {"level": {"tuning": [], "sounds": sounds}}, "picked": {}}
         for audio, expected in (
             ({"music": [1], "effects": [0, 1]}, "level, Dusk, Hop, Dive"),
             ({"music": "off", "effects": "auto"}, "level, music off, effects decided by HermRetro"),
             ({"music": 0}, "level, Dawn"),
         ):
             self.assertEqual(plan_documents._choice({**plan, "audio": audio}, "level"), expected)
-        plan["cards"]["art"] = {"sounds": {"effects": [{"name": "Old hop"}]}}
-        self.assertEqual(plan_documents._choice({**plan, "audio": {"effects": [0, 1]}}, "art"), "art")
-        del plan["cards"]["level"]["sounds"]
-        self.assertEqual(plan_documents._choice({**plan, "audio": {"effects": [0]}}, "art"), "art, Old hop")
+
+    def test_sounds_an_older_session_approved_with_its_art_stand_until_the_level_is_approved(self):
+        self.to_style()
+        self.review("style", options=self.options("A", "B", "C"))
+        self.approve("style", pick=0)
+        self.review("art")
+        sounds = {"art": {"effects": [{"name": "Old hop"}]}, "level": {"effects": [{"name": "Hop"}, {"name": "Dive"}]}}
+
+        def saved(approved, shown, audio):
+            with self.registry.locked():
+                data = self.registry.load()
+                stages = data["games"][self.game]["stages"]
+                stages["cards"].update({stage: {"sounds": found} for stage, found in sounds.items()})
+                stages.update(approved=["brief", "style", *approved], shown=shown, held=True, audio=audio)
+                self.registry.save(data)
+            return self.plan()
+
+        plan = saved(["art"], "level", {"effects": [0]})
+        self.assertEqual(plan_documents._choice(plan, "art"), "art, Old hop")
+        self.assertIn("Old hop", self.turn())
+        plan = saved(["art", "level"], "levels", {"effects": [0, 1]})
+        self.assertEqual([plan_documents._choice(plan, stage) for stage in sounds], ["art", "level, Hop, Dive"])
+        self.build({"action": "revisit", "stored": CHAT, "stage": "level", "review": plan["review"]})
+        self.assertEqual(plan_documents._choice(self.plan(), "art"), "art")
 
     def test_a_linked_documents_folder_is_left_alone(self):
         self.to_style()
