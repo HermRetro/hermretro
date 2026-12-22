@@ -8,7 +8,7 @@ from functools import lru_cache, partial
 
 from ..system import engines
 from ..library import Access
-from ..build import modes, plan_stages
+from ..build import modes, pipeline, plan_stages
 from . import api, authoring, file_feedback, guides, host, prompt, scope, stage_context
 
 
@@ -104,14 +104,14 @@ def _turn_reminder(policy, count, turn_id):
         return left + " Verify the final ROM, report gaps and deliver the tested work."
     if guided:
         left = f"About 25% or less of this turn's {limit} configured calls remain. "
-        if stages["guided"]:
+        if policy.root and pipeline.has_plan(policy.root):
             return left + (
-                "Play once each level you have not tested. "
-                "Reserve time for a build from the real start and delivery. Report any gap in untested."
+                "Bind observed checks now. Use chromatic_playtest action status for gaps and recorded steps. "
+                "Reserve time for replay and delivery."
             )
         return left + (
-            "Bind observed checks now. Use chromatic_playtest action status for gaps and recorded steps. "
-            "Reserve time for replay and delivery."
+            "Play once each level you have not tested. "
+            "Reserve time for a build from the real start and delivery. Report any gap in untested."
         )
     return "At least three quarters of the run budget used. Reserve time for fixes, a fresh boot and delivery."
 
