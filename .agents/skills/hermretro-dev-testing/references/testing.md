@@ -554,6 +554,18 @@ To build and score the broken, partially fixed and clean examples together, run
 `GB_STUDIO_TOOLCHAIN_ROOT=<setup root>/toolchain node --import ./tests/engine/register.mjs --test tests/tools/dev/bench/repair-real.mjs`
 after `python tools/dev setup`. This uses no account.
 
+### Guided
+
+`python tools/dev bench guided [GAME]` makes **one real Guided game** with a scripted user and says how long each card
+took. `tools/dev/bench/guided.mjs` answers over the gateway as the Build page does: it takes the first option of every
+card after `--think` seconds (60), during the turn when the agent is still working, and asks the agent to continue when
+a turn ends with no card (three times at most). The chat uses the profile's own model and effort. `--prompt FILE` makes
+another game than a benchmark one. The run keeps `run.json` and `events.jsonl` in `notes/bench-guided/<time>/`, and
+`--run FOLDER` reports it again from the same studio home. Each row runs from an answer to the next card; its model
+calls and tokens include the work done while that card was open. Compare runs with the same prompt, model, effort and
+`--think`, and only in a separate Hermes home when another chat could be using the studio. One run is one sample.
+`tests/tools/dev/bench/test_guided.py` covers the report without a gateway.
+
 ### New games
 
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game

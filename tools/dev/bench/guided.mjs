@@ -9,11 +9,12 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const [profile, prompt, log, seconds, cwd] = process.argv.slice(2)
 const CARD_TOOLS = new Set(['chromatic_plan_ask', 'chromatic_plan_review'])
+const UNDELIVERED = new Set(['session_idle', 'stale_generation', 'execution_not_ready', 'unsupported_control'])
 const SETTLE = 5000
 const attach = JSON.parse(execFileSync('hermes', ['-p', profile, 'gateway', 'attach', '--json'], { encoding: 'utf8' }))
 const socket = new WebSocket(attach.url, attach.protocols)
 const calls = new Map()
-let runtime, stored, answered
+let runtime, stored, answered, generation
 let busy = false
 let nudges = 3
 let work = Promise.resolve()
@@ -34,9 +35,10 @@ async function build(action, params) {
 
 async function steered(text) {
   try {
-    return (await rpc('session.steer', { session_id: runtime, text })).status === 'queued'
+    const reply = await rpc('session.steer', { session_id: runtime, execution_generation: generation, text })
+    return reply.status === 'queued'
   } catch (error) {
-    if (error.data?.reason === 'session_idle') return false
+    if (UNDELIVERED.has(error.data?.reason)) return false
     throw error
   }
 }
@@ -92,8 +94,9 @@ socket.onmessage = ({ data }) => {
     calls.delete(message.id)
     return message.error ? call.reject(Object.assign(new Error(message.error.message), message.error)) : call.resolve(message.result)
   }
-  const { type, session_id: session, payload } = message.params ?? {}
+  const { type, session_id: session, payload, execution_generation: turn } = message.params ?? {}
   if (!runtime || ![runtime, stored].includes(session)) return
+  generation = turn ?? payload?.execution_generation ?? generation
   if (type === 'message.start') busy = true
   if (type === 'tool.complete' && CARD_TOOLS.has(payload.name) && !payload.is_error) void next(false)
   if (type === 'message.complete') {
