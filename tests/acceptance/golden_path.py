@@ -3,6 +3,7 @@ from pathlib import Path
 
 from backend import game
 from backend.hermes import host
+from backend.system import paths
 from backend.history import snapshots
 from backend.game import layout_check
 from backend.build import plan_checks, plan_stages
@@ -61,14 +62,16 @@ def exercise_game(suite, studio, root):
     try:
         create(suite, studio, root)
         sprite = import_art(suite, studio, root)
+        # The installed studio uses its own broker. Standalone acceptance sets the runtime to suite.state.
+        broker = paths.runtime_dir()
         # The worker still supports audio fixtures and replay, outside the agent catalog.
-        with BrokerClient(suite.state) as client:
+        with BrokerClient(broker) as client:
             song, chime = import_audio(suite, client, root)
         author(suite, studio, root, sprite, song, chime)
         first = build(suite, studio, root)
         played = play(suite, studio, first)
         bind_plan(suite, studio, first, played)
-        with BrokerClient(suite.state) as client:
+        with BrokerClient(broker) as client:
             finish = replay_on_rebuild(suite, studio, client, root, first, played)
             check_audio(suite, studio, client)
         present_unfinished(suite, studio, root, finish)
