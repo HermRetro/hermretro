@@ -41,7 +41,7 @@ class FakeDevice:
     def close(self, grace: float = 8.0):
         self.closed, self.living = True, False
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         with self.lock:
             self.calls.append((tool, dict(arguments)))
             if tool == "flash":

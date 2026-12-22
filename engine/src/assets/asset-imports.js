@@ -33,10 +33,16 @@ import {
   validateBackgroundDimensions,
 } from "./png.js";
 import { projectColorMode } from "../graphics/sprite-analysis.js";
-import { RESIZED_ART, prepareReplacement, restoreReplacement, writeReplacement } from "./asset-replace.js";
+import { NEW_ASSET, RESIZED_ART, prepareReplacement, restoreReplacement, writeReplacement } from "./asset-replace.js";
+import { offered } from "../shared/offered.js";
 const MAX_BATCH_IMPORTS = 32;
 const IMPORT_ANALYSIS_VIOLATIONS = 8;
-const REPLACE_ART = `To replace art with a PNG of the same size, pass replace:true with sourcePath: the asset keeps its ID, so its scenes and actors keep using it. ${RESIZED_ART} A scene bound to a tilemap room keeps its background: pointing it at another leaves the room's recipe stale, so change that room through the tilemap tools (tilemap_inspect reads its binding).`;
+const TILEMAP_ROOM =
+  "A scene bound to a tilemap room keeps its background: pointing it at another leaves the room's recipe stale, so change that room through the tilemap tools (tilemap_inspect reads its binding).";
+const changeArt = () =>
+  offered("asset_import.replace")
+    ? `To replace art with a PNG of the same size, pass replace:true with sourcePath: the asset keeps its ID, so its scenes and actors keep using it. ${RESIZED_ART}`
+    : `To change art, ${NEW_ASSET}`;
 export function assetResult(metadata, relativeAssetPath, profile) {
   const kind = metadata._resourceType === "background" ? "background" : "sprite";
   const width = Number(kind === "background" ? metadata.imageWidth : metadata.width);
@@ -172,14 +178,14 @@ async function prepareNewImage(target, input, context, access) {
   if (input.sourcePath && (await projectPathExists(root, destination))) {
     assetError(
       "ASSET_ALREADY_EXISTS",
-      `Refusing to overwrite existing PNG ${relativeDestination}. ${REPLACE_ART}`,
+      `Refusing to overwrite existing PNG ${relativeDestination}. ${changeArt()} ${TILEMAP_ROOM}`,
       destination,
     );
   }
   if (await projectPathExists(root, sidecar)) {
     assetError(
       "ASSET_ALREADY_EXISTS",
-      `Refusing to overwrite existing metadata ${relativeDestination}.gbsres. ${REPLACE_ART}`,
+      `Refusing to overwrite existing metadata ${relativeDestination}.gbsres. ${changeArt()} ${TILEMAP_ROOM}`,
       sidecar,
     );
   }

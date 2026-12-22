@@ -27,6 +27,8 @@ class Engine:
     worker_arguments: Callable[[str, dict], dict] = lambda tool, args: args
     # The studio runs these for a chat whose own agent cannot.
     studio_tools: frozenset[str] = frozenset()
+    # As ``tool.option``: what the worker's tools take and this engine's do not.
+    withheld_options: Callable[[dict], set] = lambda contracts: set()
     # Build It delivers in ordinary chat, without the playtest and build report tools.
     native_chat: bool = False
 
@@ -227,6 +229,7 @@ ENGINES = {
         accepts=modretro.accepts,
         worker_arguments=modretro.worker_arguments,
         studio_tools=frozenset({"emulator_replay"}),
+        withheld_options=modretro.withheld_options,
         native_chat=True,
     ),
     HERMRETRO: Engine(
@@ -260,6 +263,13 @@ ENGINES = {
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
     return tool in chosen.tools and chosen.accepts(tool, args)
+
+
+def withheld(engine: str | None, contracts: dict) -> list[str]:
+    """What the worker's advice must not name to a chat's agent: the tools, and as ``tool.option`` the options, of
+    ``contracts`` that it does not have."""
+    chosen = of(engine)
+    return sorted((contracts.keys() - chosen.tools) | chosen.withheld_options(contracts))
 
 
 SHARED_SKILLS = frozenset(

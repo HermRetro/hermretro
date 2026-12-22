@@ -20,6 +20,16 @@ def tools():
     return {row["name"]: row for row in rows if row["name"] not in OMITTED}
 
 
+def withheld_options(contracts):
+    """As ``tool.option``: what the worker's tools take and this contract does not have."""
+    return {
+        f"{name}.{option}"
+        for name, tool in tools().items()
+        if name in contracts
+        for option in contracts[name]["inputSchema"]["properties"].keys() - tool["inputSchema"]["properties"].keys()
+    }
+
+
 def accepts(name, args):
     """Reject worker-only options even for hand-written or nested calls."""
     if name in EXTENSIONS:

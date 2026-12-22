@@ -39,7 +39,9 @@ function validateStepStop(stop, context) {
     context.addIssue({
       code: "custom",
       message:
-        "An until condition is {scene}, {dialogue:'shown'}, {variable, and one of equals, notEquals, below, above, changes:true} or {player:'x'|'y', and below or above}.",
+        subjects.length === 1 && "variable" in stop
+          ? "A variable wait takes one of equals, notEquals, below, above or changes:true."
+          : "An until condition is {scene}, {dialogue:'shown'}, {variable, and one of equals, notEquals, below, above, changes:true} or {player:'x'|'y', and below or above}.",
     });
   } else if (stop.variable && stop[compared[0]] > 32767 && !stop.variable.endsWith(":u16")) {
     context.addIssue({

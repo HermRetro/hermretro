@@ -238,8 +238,10 @@ class CallDispatcher:
         )  # again: the game may only now be selected (or reselected)
         if kind in ("project-write", "runtime"):
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
+        meta = None
         if access:
             arguments = engines.of(access.engine).worker_arguments(tool, arguments)
+            meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
         if tool == "emulator_step":
             arguments = step_arguments(lane.selected_root, access, arguments)
         if tool == "rom_build" and lane.selected_root:
@@ -298,7 +300,7 @@ class CallDispatcher:
         try:
             try:
                 result = engine.call_tool(
-                    tool, arguments, timeout=float(request.get("timeout") or DEFAULT_CALL_TIMEOUT)
+                    tool, arguments, timeout=float(request.get("timeout") or DEFAULT_CALL_TIMEOUT), meta=meta
                 )
                 if tool in ("flash", "device"):  # the flash receipts the Games page's Install dialog reads
                     broker.device_flash.receipts.note_device_call(lane, tool, arguments, result, started)
@@ -310,7 +312,7 @@ class CallDispatcher:
                     broker.trace(event="stale_lease_check", **reclaimed, **base)
                     if reclaimed.get("cleared"):
                         result = engine.call_tool(
-                            tool, arguments, timeout=float(request.get("timeout") or DEFAULT_CALL_TIMEOUT)
+                            tool, arguments, timeout=float(request.get("timeout") or DEFAULT_CALL_TIMEOUT), meta=meta
                         )
                         written = time.strftime("%Y-%m-%d %H:%M", time.localtime(reclaimed["written"]))
                         cleared = (

@@ -9,6 +9,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { PNG } from "pngjs";
 
 import { createGbStudioServer } from "../../../engine/src/entry.js";
+import { withhold } from "../../../engine/src/shared/offered.js";
 import { copyStarter, projectFiles } from "../support.mjs";
 
 const SCENE = "12f07015-0a42-504a-8d39-3f689e13ad3a";
@@ -387,5 +388,16 @@ test("without replace an existing destination is still refused, and told how to 
     { assetPath: BACKGROUND, kind: "background", sourcePath: NEW_BACKGROUND, replace: false },
     "ASSET_ALREADY_EXISTS",
     howTo,
+  );
+});
+
+test("an agent without replace is told to import the new art beside the old", async (t) => {
+  const { refuses } = await studio(t);
+  t.after(() => withhold([]));
+  withhold(["asset_import.replace"]);
+  await refuses(
+    { assetPath: BACKGROUND, kind: "background", sourcePath: NEW_BACKGROUND },
+    "ASSET_ALREADY_EXISTS",
+    /^(?!.*replace).*import the new PNG at a new assetPath.*tilemap tools/,
   );
 });

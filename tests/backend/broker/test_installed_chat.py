@@ -30,7 +30,7 @@ class Engine(EngineStub):
         super().__init__(root)
         self.workspace, self.closed = workspace, False
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         if tool == "project_select":
             self.root = Path(arguments["projectPath"]).parent
         result = super().call_tool(tool, arguments, timeout)
@@ -116,7 +116,7 @@ class WithoutSource(Base):
         answers = [{"content": [], "structuredContent": conflict, "isError": True}]
         real_call = Engine.call_tool
 
-        def call_tool(engine, tool, arguments, timeout=None):
+        def call_tool(engine, tool, arguments, timeout=None, meta=None):
             if tool == "emulator_run" and answers:
                 return answers.pop()
             return real_call(engine, tool, arguments, timeout)

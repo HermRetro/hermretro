@@ -24,7 +24,7 @@ class Builder(EngineStub):
         self.save = save
         self.attest = attest
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         if tool != "rom_build":
             return super().call_tool(tool, arguments, timeout)
         self.calls.append((tool, arguments))

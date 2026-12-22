@@ -55,7 +55,7 @@ class EngineStub:
     def close(self, grace=None):
         self.closed = True
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         self.calls.append((tool, arguments))
         if tool == "session_status":
             return {"structuredContent": {"projectRoot": str(self.root), "projectPath": arguments}}

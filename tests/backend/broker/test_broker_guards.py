@@ -289,7 +289,7 @@ class ScriptedEngine:
     def __init__(self, *answers):
         self.answers, self.calls = list(answers), []
 
-    def call_tool(self, tool, arguments, timeout=None):
+    def call_tool(self, tool, arguments, timeout=None, meta=None):
         self.calls.append(tool)
         return self.answers.pop(0)
 

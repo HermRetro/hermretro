@@ -3,13 +3,14 @@ import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { EmulatorError, EmulatorTimelineError } from "./emulator-errors.js";
 import { EMULATOR_BUTTONS } from "./emulator-limits.js";
+import { offered } from "../shared/offered.js";
 const FINALIZED_RECORDING = "This recording is finalized; restart the ROM before advancing or changing inputs";
-const FINALIZED_RECORDING_RECOVERY =
-  "A finalized recording (stopped, or failed at a recording limit) ends its session's play: boot again with emulator_run (restart:true, or recording:{} to record a new attempt), or continue from where it ended with emulator_replay, passing the recordingPath and branchId that emulator_recording returned for it";
+const finalizedRecordingRecovery = () =>
+  `A finalized recording (stopped, or failed at a recording limit) ends its session's play: boot again with emulator_run (restart:true, or recording:{} to record a new attempt)${offered("emulator_replay") ? ", or continue from where it ended with emulator_replay, passing the recordingPath and branchId that emulator_recording returned for it" : ""}`;
 export function workerError(details) {
   const reported =
     typeof details.message === "string" ? details.message : "The PyBoy emulator reported an unknown error";
-  const message = reported === FINALIZED_RECORDING ? `${reported}. ${FINALIZED_RECORDING_RECOVERY}` : reported;
+  const message = reported === FINALIZED_RECORDING ? `${reported}. ${finalizedRecordingRecovery()}` : reported;
   if (
     typeof details.failedActionIndex === "number" &&
     typeof details.advancedFrames === "number" &&

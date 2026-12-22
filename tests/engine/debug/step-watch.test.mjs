@@ -245,6 +245,12 @@ test("a step takes each kind of until condition and watch, and refuses any other
   }
 });
 
+test("a refused wait hears about its own subject, so a C game's agent is not told of scenes", () => {
+  const told = (stop) => emulatorSchemas.emulatorStep.safeParse({ buttons: [], frames: 60, until: [stop] }).error.message;
+  assert.match(told({ variable: "lives" }), /A variable wait takes one of equals, notEquals, below, above or changes:true\./);
+  assert.match(told({}), /\{scene\}, \{dialogue:'shown'\}/);
+});
+
 test("the listed step schema gives until and watch one flat object each", () => {
   const { until, watch } = tools.find((tool) => tool.name === "emulator_step").inputSchema.properties;
   for (const schema of [until.items, watch]) {

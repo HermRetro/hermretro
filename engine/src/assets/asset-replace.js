@@ -16,8 +16,9 @@ import {
 } from "../graphics/sprites.js";
 import { recipeBoundToBackground } from "../tilemaps/tilemap-files.js";
 // Art of another size cannot replace: scenes hold collisions and sizes, and sprites frames, for the old dimensions.
-export const RESIZED_ART =
-  "For art of another size, import the new PNG at a new assetPath, then point the scene (scene_update backgroundId) or the actor (actor_update spriteSheetId) at it.";
+export const NEW_ASSET =
+  "import the new PNG at a new assetPath, then point the scene (scene_update backgroundId) or the actor (actor_update spriteSheetId) at it.";
+export const RESIZED_ART = `For art of another size, ${NEW_ASSET}`;
 function assertReplaceInput(input) {
   if (!input.sourcePath) {
     assetError("INVALID_INPUT", "replace needs sourcePath: the new PNG, somewhere else in the project.");
