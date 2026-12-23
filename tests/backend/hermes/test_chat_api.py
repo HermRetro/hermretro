@@ -328,6 +328,50 @@ class DeleteChat(unittest.TestCase):
         self.assertIn("busy", str(refused.exception))
 
 
+class SDKLookup(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self).base
+        self.db = self.home / "state.db"
+        self.db.touch()
+        self.get = mock.Mock()
+        self.services = types.SimpleNamespace(profile_home=self.home, sessions=types.SimpleNamespace(get=self.get))
+        self.enterContext(mock.patch.object(api, "_services", self.services))
+
+    def test_exact_ids_once_across_both_sets(self):
+        self.get.side_effect = lambda key: None if key == "gone" else types.SimpleNamespace(session_id=key, title=key)
+        result = api.session_lookup(self.home, {"a", "b"}, {"a", "c", "gone"})
+        self.assertEqual(result, ({"a": "a", "b": "b"}, {"a", "c"}))
+        self.assertEqual(self.get.call_count, 4)
+
+    def test_incomplete_or_wrong_answers_never_report_absence(self):
+        for error in (RuntimeError(), types.SimpleNamespace(session_id="other", title="wrong")):
+            self.get.side_effect = [None, error]
+            self.assertEqual(api.session_lookup(self.home, {"b"}, {"a"}), ({}, None))
+
+    def test_linked_and_missing_stores_are_unavailable(self):
+        for folder in ("missing", "linked"):
+            home = self.home / folder
+            home.mkdir()
+            if folder == "linked":
+                (home / "state.db").symlink_to(self.db)
+            self.services.profile_home = home
+            self.assertEqual(api.session_lookup(home, set(), {"a"}), ({}, None))
+        self.get.assert_not_called()
+
+    def test_bulk_foreign_and_older_readers_use_the_requested_snapshot(self):
+        with closing(sqlite3.connect(self.db)) as connection:
+            connection.executescript("CREATE TABLE sessions(id, title); INSERT INTO sessions VALUES ('0', 'Game');")
+        for size, profile, sessions in (
+            (9, self.home, self.services.sessions),
+            (1, self.home / "other", self.services.sessions),
+            (1, self.home, object()),
+        ):
+            self.services.profile_home, self.services.sessions = profile, sessions
+            ids = {str(i) for i in range(size)}
+            self.assertEqual(api.session_lookup(self.home, ids, ids), ({"0": "Game"}, {"0"}))
+        self.get.assert_not_called()
+
+
 class SDKDeletion(unittest.TestCase):
     def setUp(self):
         self.home = isolated_home(self).base

@@ -77,6 +77,7 @@ python tools/engine/reconcile_schemas.py --write  # refresh engine/contract/tool
 python tools/engine/package_compiler.py SETUP_ROOT OUTPUT_DIRECTORY  # package a fresh source build (hermretro-dev-testing)
 python tools/engine/manifest.py write   # record the engine's files after any change under engine/
 "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py  # Desktop Git install of HEAD (--github for the public URL)
+"$HERMES_RUNTIME_PY" -I tests/integration/hermes/catalog_check.py --update-from REF  # two public SDK commits
 python tools/dev studio scenario timed-setup  # reset the sandbox for a fresh first visit
 python tools/dev bench guided    # one real Guided game with a scripted user, timed per card
 python tools/dev ui time-setup   # time that visit through the first scripted playable game

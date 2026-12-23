@@ -509,6 +509,19 @@ the official stable tag contains the SDK and its commit matches the CI baseline.
 exercises SDK registration without a local Hermes installation.
 
 Run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_admission.py` to compare both packages.
+Newest-Hermes CI checks both manifests in strict mode and runs the SDK isolation, dispatch
+and gateway checks alongside the original profile checks. The history probe uses exact session
+IDs where the serving SDK supports them. Bulk reads, other profiles and older SDKs keep the
+profile-scoped read-only query.
+
+For a Marketplace rehearsal, run
+`"$HERMES_RUNTIME_PY" -I tests/integration/hermes/catalog_check.py --update-from REF`.
+Both REF and HEAD (or `--to REF`) must be distinct public HermRetro commits with the SDK studio.
+Only the catalog response is simulated. An isolated home installs by name from GitHub,
+creates a studio and game, disables and enables the plugin, attempts an unavailable pin,
+then retries with the second commit. It checks the installed revision, catalog metadata,
+profile link, settings, game files, library and pending build after each transition.
+Keep the ordinary release upgrade check for older Git installs.
 Run `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --studio` for installation,
 a scripted game through real Hermes tool dispatch, play, rebuild and restart. The default starts with an
 empty home and a cold setup process. Repeat with `--preflight` to run Desktop's local default plugin

@@ -1,5 +1,6 @@
 """Exercise Hermes adapters on a disposable profile, before starting any gateway."""
 
+import importlib
 import json
 import os
 import subprocess
@@ -97,7 +98,8 @@ class Compatibility(unittest.TestCase):
             self.assertFalse(api.same_route(route, {"provider": "anthropic", "model": "first"}))
         # A receipt can report a fallback selected before any model-request hook.
         # Keep native alias handling and refuse stale routes after a malformed edit.
-        driver = module("benchmark_driver")
+        # These features load on demand. Resolve them in the installed package.
+        driver = importlib.import_module("..benchmark.driver", api.__package__)
 
         requested = {"provider": "openai", "model": "first"}
         receipt = {"provider": "opencode", "model": "First"}
@@ -121,7 +123,7 @@ class Compatibility(unittest.TestCase):
         (plugin.parent / ".install-metadata.json").write_text(json.dumps({plugin.name: record}))
         self.assertFalse(api.follows_catalog(plugin))
         self.assertEqual((root / "config.yaml").read_text(), original)
-        self.check_history(api, root, module("delete_chats"))
+        self.check_history(api, root, importlib.import_module("..library.gateway.delete_chats", api.__package__))
 
     def check_profile_stores(self, api, root):
         from hermes_constants import (
@@ -176,6 +178,10 @@ class Compatibility(unittest.TestCase):
                 delta = UsageDelta(api_call_count=count, cost_status="estimated", estimated_cost_usd=count * 0.25)
                 store.usage.queue_usage(identifier, delta)
             self.assertTrue(store.usage.flush_usage())
+        with mock.patch.object(api, "_lookup_local", wraps=api._lookup_local) as local:
+            self.assertEqual(api.session_lookup(root, set(), {"original", "missing"}), ({}, {"original"}))
+            if callable(getattr(api._services.sessions, "get", None)):
+                local.assert_not_called()
         usage = api.chat_usage(root, "original")
         self.assertEqual(usage["calls"], 7)
         self.assertEqual(usage["cost"]["usd"], 1.75)

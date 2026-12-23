@@ -24,7 +24,7 @@ from .api_chats import (  # noqa: F401 - re-exported
     listed_chat_count,
     root_chat_ids,
     run_profile_command,
-    session_lookup,
+    session_lookup as _lookup_local,
 )
 
 USED = (
@@ -73,6 +73,41 @@ def plugin_data_dir(plugin_id: str) -> Path:
     if _services is None or plugin_id != "hermretro":
         raise RuntimeError("HermRetro storage is unavailable.")
     return _services.data_dir
+
+
+def session_lookup(
+    profile_home: Path, title_ids: set[str], check_ids: set[str]
+) -> tuple[dict[str, str], set[str] | None]:
+    """Read exact IDs on the serving profile. Unknown availability must never orphan a game."""
+    ids = title_ids | check_ids
+    if not ids:
+        return {}, set()
+    try:
+        database = profile_home / "state.db"
+        if database.is_symlink() or not database.is_file():
+            return {}, None if check_ids else set()
+        services = _services
+        # Older SDKs lack get(). A full shelf needs one snapshot instead of
+        # an unbounded number of round trips through the isolated plugin host.
+        if len(ids) > 8 or services is None or services.profile_home.resolve() != profile_home.resolve():
+            return _lookup_local(profile_home, title_ids, check_ids)
+        get = getattr(services.sessions, "get", None)
+        if not callable(get):
+            return _lookup_local(profile_home, title_ids, check_ids)
+        titles, existing = {}, set()
+        for identifier in sorted(ids):
+            row = get(identifier)
+            if row is None:
+                continue
+            if row.session_id != identifier:
+                return {}, None if check_ids else set()
+            if identifier in title_ids and row.title:
+                titles[identifier] = row.title
+            if identifier in check_ids:
+                existing.add(identifier)
+        return titles, existing
+    except Exception:
+        return {}, None if check_ids else set()
 
 
 def delete_chat(profile_home: Path, session_id: str) -> None:
