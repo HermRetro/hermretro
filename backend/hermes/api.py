@@ -31,18 +31,13 @@ from .api_chats import (  # noqa: F401 - re-exported
 
 # (module, attribute) for every Hermes name used below, in api_chats.py; a dotted attribute is a
 # class's method.
-BENCHMARK = (
-    ("hermes_cli.fallback_config", "get_fallback_chain"),
-    ("hermes_cli.config_effective", "load_user_config_effective"),
-)
+BENCHMARK = (("hermes_cli.fallback_config", "get_fallback_chain"),)
 
 USED = (
-    ("hermes_constants", "get_hermes_home"),
+    ("hermes_cli.config", "ConfigStore"),
     ("hermes_cli.default_plugins", "wait_out_other_pass"),
     ("hermes_cli.plugins_cmd_catalog", "catalog_install_record"),
-    ("hermes_constants", "get_default_hermes_root"),
     ("hermes_cli.config", "get_config_backend"),
-    ("hermes_cli.config_backend", "write_config_keys"),
     ("hermes_cli.gateway_multiplex_served", "notify_multiplexer_profiles_changed"),
     ("persistence_assembly", "open_persistence_reader"),
     *BENCHMARK,
@@ -59,16 +54,30 @@ def _lacking(names) -> list[str]:
     return gone
 
 
+def _store_members(*names):
+    return tuple(("hermes_cli.config", f"ConfigStore.{name}") for name in names)
+
+
 def missing() -> list[str]:
     """The names above that this Hermes does not have (empty when everything is there)."""
-    return _lacking(USED)
+    return _lacking(
+        USED
+        + _store_members("active", "root", "home", "for_home", "read_unbuffered", "read", "cas_version", "patch_keys")
+    )
+
+
+def _stores():
+    """Hermes binds the active home per request and the installation root per process.
+    Both are needed during declaration, before SDK services are available.
+    """
+    from hermes_cli.config import ConfigStore
+
+    return ConfigStore
 
 
 def active_profile_home() -> Path:
     """The serving home, including the current task's override on a shared gateway."""
-    from hermes_constants import get_hermes_home
-
-    return Path(get_hermes_home())
+    return _stores().active().home
 
 
 # Hermes loads one package namespace per serving home. Setup runs before callbacks.
@@ -97,6 +106,8 @@ def plugin_data_dir(plugin_id: str) -> Path:
 
 def delete_chat(profile_home: Path, session_id: str) -> None:
     """The SDK acts on the serving profile only. Never retry an ambiguous delete."""
+    if (profile_home / "state.db").is_symlink():
+        raise ChatDeleteError("Cannot verify the Hermes session database.")
     services = _services
     if services is None or services.profile_home.resolve() != profile_home.resolve():
         _delete_with_cli(profile_home, session_id)
@@ -105,7 +116,7 @@ def delete_chat(profile_home: Path, session_id: str) -> None:
         removed = services.sessions.delete(session_id)
     except Exception as error:
         raise ChatDeleteError(str(error)) from error
-    if session_id not in removed:
+    if not isinstance(removed, (list, tuple)) or session_id not in removed:
         raise ChatDeleteError("Hermes did not confirm deletion of the selected session.")
 
 
@@ -118,9 +129,7 @@ def tool_results_take_images() -> bool:
 
 def _profile_root() -> Path:
     """Profile operations must distinguish a missing Hermes from an invalid home."""
-    from hermes_constants import get_default_hermes_root
-
-    return Path(get_default_hermes_root())
+    return _stores().root().home
 
 
 def default_hermes_root() -> Path | None:
@@ -171,9 +180,9 @@ def _fallback_chain(config):
 
 def fallback_routes(profile_home: Path) -> list[dict]:
     """Read effective routes in order. Only provider and model leave this adapter."""
-    from hermes_cli.config_effective import load_user_config_effective
-
-    chain = _fallback_chain(load_user_config_effective(profile_home / "config.yaml", fail_closed=True))
+    # Bind expansion to the studio even when a different profile requested the benchmark.
+    config = _stores().for_home(profile_home).read("effective", on_error="raise")
+    chain = _fallback_chain(config)
     return [{"provider": entry["provider"], "model": entry["model"]} for entry in chain]
 
 
@@ -193,32 +202,43 @@ def _config_backend():
 
 def read_profile_config(profile_home: Path) -> dict:
     """A profile's config.yaml exactly as written: no defaults filled in (empty when it has none)."""
-    backend = _config_backend()
-    try:
-        data = backend.read_user_doc(profile_home)
-    except FileNotFoundError:
-        return {}
-    return data if isinstance(data, dict) else {}
+    return _stores().for_home(profile_home).read_unbuffered()
 
 
 class ConfigWriterUnavailable(ImportError):
     """No write has been attempted. Staged setup may use the CLI."""
 
 
-def _config_writer():
+def _writable_store(home: Path):
+    if (home / "config.yaml").is_symlink():
+        raise ValueError("Expected a private studio configuration.")
     try:
-        from hermes_cli.config_backend import write_config_keys
-    except ImportError as error:
+        store = _stores().for_home(home)
+        if callable(store.patch_keys):
+            return store
+    except (ImportError, AttributeError) as error:
         raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.") from error
-    if not callable(write_config_keys):
-        raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.")
-    return write_config_keys
+    raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.")
 
 
-def write_profile_config_key(profile_home: Path, key: str, value) -> None:
-    """None removes it. Hermes reads the file afresh and changes only that key, keeping its comments; a config.yaml that
-    is a link is written through to its target."""
-    _config_writer()(profile_home / "config.yaml", {key: value})
+def write_profile_config_key(profile_home: Path, key: str, value, *, expected: dict | None = None) -> bool:
+    """Refresh only a setting we still own. Reset writes are explicit. None removes a key."""
+    store = _writable_store(profile_home)
+    changes = {"unset_keys": (key,)} if value is None else {"set_keys": {key: value}}
+    if expected is not None:
+        # Take the version BEFORE rechecking ownership. Hermes compares it under the
+        # file lock. Remote backends enforce their own write preconditions.
+        if _config_backend().supports_file_tooling():
+            changes["expected_version"] = store.cas_version()
+        if read_profile_config(profile_home) != expected or (profile_home / "config.yaml").is_symlink():
+            return False
+    try:
+        store.patch_keys(**changes)
+    except RuntimeError as error:
+        if expected is not None and getattr(error, "code", None) == "config_version_conflict":
+            return False
+        raise
+    return True
 
 
 def wait_for_plugin_install() -> tuple[bool, bool]:
@@ -246,7 +266,10 @@ def follows_catalog(root: Path) -> bool:
         record = catalog_install_record(root)
     except Exception:  # keep the installed row available for recovery, without an update offer
         return False
-    pin = record.get("pin") if isinstance(record, dict) else None
+    name = record.get("catalog_name") if isinstance(record, dict) else None
+    if not isinstance(name, str) or not name.strip():
+        return False
+    pin = record.get("pin")
     return isinstance(pin, str) and re.fullmatch(r"[0-9a-fA-F]{40}", pin) is not None
 
 
@@ -254,11 +277,8 @@ def seed_profile_config(staging: Path, defaults: dict) -> bool:
     """Use Hermes's grouped writer only on an unpublished, file-backed profile.
     An older Hermes or a managed key needs the CLI's own checks and diagnostics.
     """
-    config = staging / "config.yaml"
-    if config.is_symlink():
-        raise ValueError("Expected a private studio configuration.")
     try:
-        write = _config_writer()
+        store = _writable_store(staging)
         backend = _config_backend()
         # Policy also covers parent and child pins. Only group the write when
         # the host explicitly permits every key and the target has no lock.
@@ -267,7 +287,7 @@ def seed_profile_config(staging: Path, defaults: dict) -> bool:
             return False
     except (ImportError, AttributeError):
         return False
-    write(config, defaults)
+    store.patch_keys(set_keys=defaults)
     return True
 
 
@@ -359,7 +379,7 @@ GATEWAY_TIMEOUT = 60
 
 def require_benchmark_api() -> None:
     """Check only at launch. A missing routing helper must not strand an existing receipt."""
-    missing_names = _lacking(BENCHMARK)
+    missing_names = _lacking(BENCHMARK + _store_members("for_home", "read"))
     if missing_names:
         raise GatewayRefused("Hermes lacks benchmark support: " + ", ".join(missing_names))
     # Hermes can degrade to literal matching if its alias resolver cannot load.

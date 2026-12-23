@@ -65,6 +65,23 @@ class ChatFootprints(unittest.TestCase):
         self.assertEqual(found["root"], {"targets": ["root", "continued", "delegate"], "busy": False})
         self.assertEqual(found["lone"], {"targets": ["lone"], "busy": False})
 
+    def test_unverifiable_targets_never_authorize_a_delete(self):
+        for targets in ([], ["other"], ["root", None], ["root", ""]):
+            with self.subTest(targets=targets):
+                self.assertIsNone(self.read(FakeStore({"root"}, {"root": targets}), ["root"]))
+
+    def test_linked_or_replaced_database_invalidates_review(self):
+        database = self.profile / "state.db"
+        store = FakeStore({"root"}, {"root": ["root"]})
+        original = database.lstat()
+        elsewhere = self.home.base / "other.db"
+        elsewhere.touch()
+        with mock.patch.object(Path, "lstat", side_effect=[original, elsewhere.lstat()]):
+            self.assertIsNone(self.read(store, ["root"]))
+        database.rename(self.profile / "owned.db")
+        database.symlink_to(self.profile / "owned.db")
+        self.assertIsNone(self.read(store, ["root"]))
+
     def test_work_on_any_target_makes_it_busy(self):
         walk = {"root": ["root", "delegate"]}
         found = self.read(FakeStore({"root", "delegate"}, walk, pending={"delegate"}), ["root"])
@@ -104,7 +121,7 @@ class ChatFootprints(unittest.TestCase):
         self.assertEqual(api.chat_footprints(self.profile, ["a"]), {"a": {"absent": True}})
 
     def test_a_store_that_cannot_be_looked_at_or_is_not_a_file_proves_nothing(self):
-        with mock.patch.object(Path, "stat", side_effect=PermissionError):
+        with mock.patch.object(Path, "lstat", side_effect=PermissionError):
             self.assertIsNone(api.chat_footprints(self.profile, ["a"]))
         (self.profile / "state.db").unlink()
         (self.profile / "state.db").mkdir()
@@ -156,6 +173,11 @@ class ChatUsage(unittest.TestCase):
         rows = {"run": segment(6, 0.25), "continued": segment(4, 0.5, tokens=10), "stale": segment(99, 9.0)}
         usage = self.read(rows, chain={"run": ("run", "continued")})
         self.assertEqual((usage["calls"], usage["cost"]["usd"], usage["tokens"]["input"]), (10, 0.75, 11))
+
+    def test_a_missing_or_repeated_segment_cannot_give_a_reliable_total(self):
+        for chain in ((), ("other",), ("run", "missing"), ("run", "run")):
+            with self.subTest(chain=chain):
+                self.assertIsNone(self.read({"run": segment(3, 0.25)}, chain={"run": chain}))
 
     def test_a_cost_hermes_could_not_price_is_not_known_and_a_priced_zero_is_zero(self):
         self.assertEqual(
@@ -245,14 +267,25 @@ class SDKDeletion(unittest.TestCase):
         self.services.sessions.delete.assert_called_once_with("chat")
         self.cli.assert_called_once_with(other, "chat")
 
+    def test_linked_database_protects_both_deletion_paths(self):
+        (self.home / "state.db").symlink_to(self.home / "other.db")
+        for profile in (self.home, self.home / "other"):
+            self.services.profile_home = profile
+            with self.assertRaises(api.ChatDeleteError):
+                api.delete_chat(self.home, "chat")
+        self.services.sessions.delete.assert_not_called()
+        self.cli.assert_not_called()
+
     def test_busy_ambiguous_or_missing_never_retries(self):
         self.services.sessions.delete.side_effect = [
             PermissionError("busy"),
             TimeoutError(),
             (),
             ("other",),
+            "chat-prefix",
+            None,
         ]
-        for _ in range(4):
+        for _ in range(6):
             with self.assertRaises(api.ChatDeleteError):
                 api.delete_chat(self.home, "chat")
         self.cli.assert_not_called()

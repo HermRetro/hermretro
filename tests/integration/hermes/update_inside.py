@@ -99,6 +99,7 @@ LAYOUTS = {
     "project": (".backend.game.project", ".backend.catalog.project", ".backend.library.project"),
     "asset_versions": (".backend.assets.versions",),
     "history": (".backend.history.rpcs",),
+    "benchmark_driver": (".backend.benchmark.driver",),
     "studio_profile": (".backend.setup.profile.studio_profile", ".backend.setup.studio_profile"),
 }
 

@@ -77,7 +77,9 @@ def fake_profile_config(test, api=hermes_api) -> list[tuple[str, object]]:
         except FileNotFoundError:
             return {}
 
-    def write_key(home, key, value):
+    def write_key(home, key, value, *, expected=None):
+        if expected is not None and read(home) != expected:
+            return False
         written.append((key, value))
         config = section = read(home)
         *parents, last = key.split(".")
@@ -90,6 +92,7 @@ def fake_profile_config(test, api=hermes_api) -> list[tuple[str, object]]:
         else:
             section[last] = value
         (home / "config.yaml").write_text(json.dumps(config))
+        return True
 
     for name, effect in (("read_profile_config", read), ("write_profile_config_key", write_key)):
         patch = mock.patch.object(api, name, side_effect=effect)

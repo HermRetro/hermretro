@@ -179,7 +179,8 @@ def chat_footprints(profile_home: Path, ids) -> dict[str, dict] | None:
     file. A profile with no store has no chats."""
     database = Path(profile_home) / "state.db"
     try:
-        if not stat.S_ISREG(database.stat().st_mode):
+        initial = database.lstat()
+        if not stat.S_ISREG(initial.st_mode):
             return None
     except FileNotFoundError:
         return {identifier: {"absent": True} for identifier in ids}
@@ -192,11 +193,16 @@ def chat_footprints(profile_home: Path, ids) -> dict[str, dict] | None:
                 if reader.sessions.get(identifier) is None:
                     found[identifier] = {"absent": True}
                     continue
-                targets = [str(target) for target in reader.runtime.delete_footprint(identifier, None).targets]
+                targets = list(reader.runtime.delete_footprint(identifier, None).targets)
+                if identifier not in targets or any(not isinstance(target, str) or not target for target in targets):
+                    return None
                 busy = any(reader.runtime.pending_ledger_status(target) is not None for target in targets)
                 found[identifier] = {"targets": targets, "busy": busy}
         present = [footprint for footprint in found.values() if not footprint.get("absent")]
         guarded = _guarded(database, {target for footprint in present for target in footprint["targets"]})
+        # A profile reset or replacement during preflight invalidates the earlier read.
+        if not os.path.samestat(initial, database.lstat()):
+            return None
         for footprint in present:
             footprint["busy"] = footprint["busy"] or bool(guarded & set(footprint["targets"]))
         return found
@@ -223,10 +229,14 @@ def chat_usage(profile_home: Path, session_id: str) -> dict | None:
         with _history_reader(database) as reader:
             if reader.sessions.get(session_id) is None:
                 return None
-            segments = [reader.sessions.get(segment) for segment in reader.lineage.chain(session_id) or (session_id,)]
+            chain = reader.lineage.chain(session_id)
+            if not chain or chain[0] != session_id or len(set(chain)) != len(chain):
+                return None
+            segments = [reader.sessions.get(segment) for segment in chain]
     except Exception:  # numbers that cannot be read are numbers not known
         return None
-    segments = [segment for segment in segments if segment is not None]
+    if any(segment is None for segment in segments):
+        return None  # never quote partial totals for a changing chain
     statuses = [segment.cost_status for segment in segments if segment.cost_status]
     amounts = [segment.estimated_cost_usd for segment in segments if segment.estimated_cost_usd is not None]
     unpriced = "unknown" in statuses or not amounts

@@ -35,7 +35,9 @@ class StudioAccounts(unittest.TestCase):
         api.prepare_profile(staging, description="test", soul="test")
         self.assertFalse(api.is_default_soul(b"test"))
         defaults = studio_settings.first_defaults(api.read_profile_config(staging), self.home / "workspace")
-        self.assertTrue(api.seed_profile_config(staging, defaults))
+        with mock.patch.object(api, "_services") as services:
+            services.policy.is_managed.return_value = False
+            self.assertTrue(api.seed_profile_config(staging, defaults))
         studio_settings.refresh_memory(staging)
         studio_settings.verify_defaults(staging, defaults)
 

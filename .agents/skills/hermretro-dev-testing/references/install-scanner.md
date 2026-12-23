@@ -21,9 +21,11 @@ The studio manifest must pass strict validation. The root must pass ordinary val
 Strict validation also scans the shared backend in the root. The only remaining findings
 allowed there are the individual host imports in `api.USED`, one occurrence per name in
 its adapter. The check reports them and fails on new findings or a stale inventory.
-The current 10 imports include two for profile discovery before activation, two for configuration,
-three for installation and routing, two for benchmark routes and one for session history. The SDK
-can delete a single segment and report its usage. Preflight and total cost still need the full chain.
+The root has seven reviewed imports. Three use public Hermes surfaces outside the SDK.
+The config module exposes `ConfigStore` for homes and settings and `get_config_backend` for
+file support and locks. The persistence reader supplies complete deletion footprints and costs.
+The four private imports below cover installer readiness, update provenance, profile discovery
+and benchmark aliases.
 A passing inventory check does not confer full SDK admission.
 
 ## Marketplace rule 9
@@ -55,17 +57,30 @@ latency. Keep the current adapter until the replacement passes.
 
 ### Runtime dependencies
 
-The inventory covers 6 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
+The private inventory covers 4 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
 The integration checks account for 24 more imports and one attribute in a separate report.
 
 | Capability | Why the private access remains and what a replacement must preserve |
 |---|---|
-| Studio creation | The studio stages its own template and profile description, uses Hermes CLI skill opt-out and verifies the marker and empty skills directory before publication. A local file backend is required. The setup check must preserve profile ownership, personal edits and the installing profile's model. |
 | Profile visibility | `notify_multiplexer_profiles_changed` makes a published studio discoverable. A retry can notify again without creating a second studio. If delivery fails the gateway discovers the studio on its periodic rescan. A replacement must work after atomic publication. |
-| Settings | SDK `services.policy.is_managed` checks pins, including parents and descendants. The target backend also checks its own locks. `write_config_keys` groups initial defaults and accepts a single owned change. Preserve comments, deletion with `None` and reset with `{}`. Staged setup uses the CLI for managed defaults or missing writer support and verifies the result before publication. A live write failure never triggers a second writer. A replacement must target a specific profile. |
 | Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. A tool listing can be transient during activation. Require an explicit readiness signal or leave the conversation available for retry. |
 | Updates | `catalog_install_record` distinguishes a reviewed catalog pin from a manual ref. The public list alone cannot do this. An unknown pin suppresses the offer while retaining the installed row for recovery. |
-| Benchmark routing | `load_user_config_effective` and `get_fallback_chain` identify the studio's fallback routes. Compare the two provider/model pairs using Hermes's fallback deduplication. The SDK picker treats some aliases differently, including Kimi. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
+| Benchmark routing | `get_fallback_chain` merges current and legacy routes. A provider switch can precede the first SDK model request or survive a restart. Compare the two provider/model pairs using Hermes's fallback deduplication. The SDK picker treats some aliases differently, including Kimi. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
+
+### Public Hermes surfaces outside the SDK
+
+- `ConfigStore.active().home` follows serving-profile overrides during declaration. The root store
+  preserves the installation root even when a shared gateway switches profiles. Keep the SDK
+  activation cross-check and the distinction between an absent host and an invalid profile.
+- Read saved choices with `read_unbuffered` and benchmark routes with the studio's effective
+  layer in strict mode. Check file support, SDK policy and target locks before grouped setup.
+  `patch_keys` writes typed defaults together, preserves comments and distinguishes unsets
+  from empty mappings. Refresh checks the saved choices and the local version under the host's
+  write lock. Leave concurrent edits for the next registration. Only staging can use the CLI
+  when the writer is unavailable, before any attempted write. Verify the result before publication.
+- The SDK exposes per-session usage and deletion. The persistence reader supplies the full
+  compression chain, pending ledgers and deletion targets. A replacement must cover shared
+  continuations, busy rows and unpriced costs. Reject linked or changing databases during review.
 
 ### Public benchmark transport
 

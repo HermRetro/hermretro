@@ -194,16 +194,10 @@ def cwd_is_the_plugins(config: dict, marker: dict | None, workspace: Path) -> bo
 
 
 def _update_config(profile_home: Path, due: Callable[[dict], dict]) -> bool:
-    """Set the dotted keys ``due`` answers for the config as written in the profile's config.yaml (a value of None
-    removes its key; an empty answer writes nothing). Never through a link (Hermes would write its target, maybe
-    another profile's config) nor over a change made meanwhile: Hermes has no lock on the file, so it is read again
-    just before the write and, if it changed, left for the next time."""
+    """Refresh a single owned key. A concurrent edit leaves it for the next registration."""
     read = hermes_api.read_profile_config(profile_home)
     values = due(read)
-    if not values:
+    if not values or (profile_home / "config.yaml").is_symlink():
         return False
-    if hermes_api.read_profile_config(profile_home) != read or (profile_home / "config.yaml").is_symlink():
-        return False
-    for key, value in values.items():
-        hermes_api.write_profile_config_key(profile_home, key, value)
-    return True
+    ((key, value),) = values.items()
+    return hermes_api.write_profile_config_key(profile_home, key, value, expected=read)

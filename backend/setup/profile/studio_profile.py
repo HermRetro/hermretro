@@ -474,7 +474,7 @@ def _configure(
         if session and not finished:
             check()
             (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
-            grouped = hermes_api.seed_profile_config(target, defaults)
+            grouped = hermes_api.seed_profile_config(target, expected)
     if set_toolsets and not grouped:
         configure(
             "config",

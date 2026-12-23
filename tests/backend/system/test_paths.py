@@ -63,7 +63,7 @@ class HermretroHome(unittest.TestCase):
 
     def test_without_an_override_it_is_the_hermes_root_even_from_a_profile(self):
         hermes = self.base / "dot-hermes"
-        no_hermes = {"hermes_constants": None}  # importing it then fails, as in CI and in the broker
+        no_hermes = {"hermes_cli.config": None}  # importing it then fails, as in CI and in the broker
         with (
             mock.patch.dict(sys.modules, no_hermes),
             mock.patch.dict(os.environ, {**CLEAN, "HERMES_HOME": str(hermes / "profiles" / "hermretro")}, clear=True),
@@ -123,11 +123,14 @@ class HermesHomeHandOver(unittest.TestCase):
     HERMRETRO_HOME when set, HERMES_HOME otherwise."""
 
     def run_plugin(self, env: dict) -> dict:
-        """Load the plugin as Hermes does, with a stand-in hermes_constants naming ``<tmp>/hroot``."""
+        """Load the plugin as Hermes does, with a stand-in config store naming ``<tmp>/hroot``."""
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp).resolve()
-            (fake / "hermes_constants.py").write_text(
-                f"def get_default_hermes_root():\n    return {str(fake / 'hroot')!r}\n"
+            (fake / "hermes_cli").mkdir()
+            (fake / "hermes_cli/__init__.py").touch()
+            (fake / "hermes_cli/config.py").write_text(
+                "from pathlib import Path\nfrom types import SimpleNamespace\n"
+                f"ConfigStore = SimpleNamespace(root=lambda: SimpleNamespace(home=Path({str(fake / 'hroot')!r})))\n"
             )
             code = (
                 "import json, sys; sys.path[:0] = [sys.argv[2], sys.argv[1]]; "

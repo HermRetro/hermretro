@@ -437,9 +437,9 @@ exist in both supported versions and still need review. The isolated studio test
 `tests/backend/hermes/test_image_api.py` also checks profile preparation, template access and saved defaults.
 
 The same two CI jobs run `tests/integration/hermes/compatibility_check.py`. It starts an isolated Python
-process with a disposable home before importing Hermes. It checks staged defaults, single-key deletion and
-reset, preservation of user values and comments, the root profile, fallback route ordering and aliases,
-installer readiness and both manual and catalog-pinned installations. It needs no gateway, provider calls or hardware.
+process with a disposable home before importing Hermes. It checks shared and relocated profile homes,
+staged defaults, concurrent edits, single-key deletion and reset, user values and comments, benchmark
+aliases and invalid route settings, installer readiness, catalog provenance and compressed history. It needs no gateway, provider calls or hardware.
 The scan reports newly public imports for review. The [inventory](install-scanner.md#marketplace-rule-9)
 still rejects unreviewed dependencies.
 

@@ -111,7 +111,6 @@ class FirstRun(FirstRunFixture):
         notify = mock.Mock(side_effect=OSError("multiplexer offline"))
         modules = {
             "hermes_cli.config": SimpleNamespace(get_config_backend=mock.Mock()),
-            "hermes_cli.config_backend": SimpleNamespace(),
             "hermes_cli.gateway_multiplex_served": SimpleNamespace(notify_multiplexer_profiles_changed=notify),
         }
         api = studio_profile.hermes_api
@@ -178,18 +177,10 @@ class FirstRun(FirstRunFixture):
         self.assertEqual(outside.read_text(), "{}")
 
     def test_missing_public_backend_uses_cli_before_any_grouped_write(self):
-        backend = mock.Mock()
-        backend.get_config_backend.return_value.locked.return_value = False
-        with mock.patch.dict(
-            "sys.modules",
-            {
-                "hermes_cli.config": SimpleNamespace(),
-                "hermes_cli.config_backend": backend,
-            },
-        ):
+        stores = mock.Mock()
+        with mock.patch.dict("sys.modules", {"hermes_cli.config": SimpleNamespace(ConfigStore=stores)}):
             self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, {"curator.enabled": False}))
-        backend.get_config_backend.assert_not_called()
-        backend.write_config_keys.assert_not_called()
+        stores.for_home.return_value.patch_keys.assert_not_called()
 
     def test_failed_grouped_write_does_not_publish(self):
         with self.assertRaisesRegex(OSError, "failed write"):
@@ -202,22 +193,20 @@ class FirstRun(FirstRunFixture):
         self.enterContext(mock.patch.object(studio_profile.hermes_api, "_services", SimpleNamespace(policy=managed)))
         backend = mock.Mock()
         defaults = {"curator.enabled": False}
-        with mock.patch.dict(
-            "sys.modules",
-            {
-                "hermes_cli.config": SimpleNamespace(get_config_backend=backend.get_config_backend),
-                "hermes_cli.config_backend": SimpleNamespace(write_config_keys=backend.write_config_keys),
-            },
-        ):
+        stores = mock.Mock()
+        patch = stores.for_home.return_value.patch_keys
+        config = SimpleNamespace(get_config_backend=backend.get_config_backend, ConfigStore=stores)
+        with mock.patch.dict("sys.modules", {"hermes_cli.config": config}):
             for scoped, locked in ((True, False), (None, False), (False, True)):
                 managed.is_managed.return_value = scoped
                 backend.get_config_backend.return_value.locked.return_value = locked
                 self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
-            backend.write_config_keys.assert_not_called()
+            patch.assert_not_called()
             backend.get_config_backend.return_value.locked.return_value = False
             self.assertTrue(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
-            backend.write_config_keys.assert_called_once_with(self.target / "config.yaml", defaults)
-            backend.write_config_keys.side_effect = ImportError("inside a write")
+            stores.for_home.assert_called_with(self.target)
+            patch.assert_called_once_with(set_keys=defaults)
+            patch.side_effect = ImportError("inside a write")
             with self.assertRaisesRegex(ImportError, "inside a write"):
                 studio_profile.hermes_api.seed_profile_config(self.target, defaults)
 

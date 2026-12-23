@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -33,6 +34,7 @@ class Compatibility(unittest.TestCase):
         studio_settings = module("studio_profile").studio_settings
         from hermes_constants import PROFILE_ID_RE, named_profile_home, get_scratch_dir
 
+        self.check_profile_stores(api, root)
         scratch = get_scratch_dir(prune=False)
         self.assertEqual(api.scratch_dir(), scratch)
         for name in ("default", "hermretro", "a-b_2", "a" * 64, "a" * 65, ".tmp", "Bad", "../escape", "a/b"):
@@ -81,6 +83,7 @@ class Compatibility(unittest.TestCase):
         studio_settings.verify_defaults(staged, expected)
         self.assertTrue(api.read_profile_config(staged)["memory"]["memory_enabled"])
         self.assertIn("# Keep this comment", file.read_text())
+        self.check_owned_write(api, studio)
         api.require_benchmark_api()
         self.assertEqual(
             api.fallback_routes(studio),
@@ -91,10 +94,23 @@ class Compatibility(unittest.TestCase):
             self.assertTrue(api.same_route(route, {"provider": canonical, "model": "first"}))
             self.assertFalse(api.same_route(route, {"provider": canonical, "model": "other"}))
             self.assertFalse(api.same_route(route, {"provider": "anthropic", "model": "first"}))
+        # A receipt can report a fallback selected before any model-request hook.
+        # Keep native alias handling and refuse stale routes after a malformed edit.
+        driver = module("benchmark_driver")
+
+        requested = {"provider": "openai", "model": "first"}
+        receipt = {"provider": "opencode", "model": "First"}
+        routes = api.fallback_routes(studio)
+        self.assertTrue(driver._fell_back(api, receipt, requested, routes))
+        self.assertFalse(driver._fell_back(api, receipt, routes[0], routes))
+        config.write_text("[wrong, shape]\n")
+        with self.assertRaises(TypeError):
+            api.fallback_routes(studio)
         self.assertEqual(api.wait_for_plugin_install(), (True, False))
         # A failed lookup also answers False. Prove the same installation can become pinned.
         plugin = root / "plugins" / "catalog-probe"
         plugin.mkdir()
+        (plugin / ".hermes-catalog.json").write_text(json.dumps({"name": plugin.name, "pin": "a" * 40}))
         self.assertFalse(api.follows_catalog(plugin))
         record = {"catalog": {"name": plugin.name, "pin": "a" * 40, "sha": "b" * 40}}
         (plugin.parent / ".install-metadata.json").write_text(json.dumps({plugin.name: record}))
@@ -105,6 +121,47 @@ class Compatibility(unittest.TestCase):
         self.assertFalse(api.follows_catalog(plugin))
         self.assertEqual((root / "config.yaml").read_text(), original)
         self.check_history(api, root, module("delete_chats"))
+
+    def check_profile_stores(self, api, root):
+        from hermes_constants import (
+            get_default_hermes_root,
+            get_hermes_home,
+            reset_hermes_home_override,
+            set_hermes_home_override,
+        )
+
+        custom = root.parent / "custom root"
+        custom.mkdir()
+        relocated = root.parent / "relocated"
+        relocated.mkdir()
+        (custom / "profiles").symlink_to(relocated)
+        studio = custom / "profiles/hermretro"
+        for base in (root, root / "nested", custom, custom / "profiles/work"):
+            with mock.patch.dict(os.environ, HERMES_HOME=str(base)):
+                for override in (None, studio, root):
+                    token = set_hermes_home_override(override)
+                    try:
+                        self.assertEqual(api.active_profile_home(), get_hermes_home())
+                        self.assertEqual(api.default_hermes_root(), get_default_hermes_root())
+                    finally:
+                        reset_hermes_home_override(token)
+        self.assertEqual(api.active_profile_home(), root)
+
+    def check_owned_write(self, api, studio):
+        # A personal edit arriving after the last read must win even inside the write window.
+        read = api.read_profile_config
+        original = read(studio)
+        key = "compression.threshold_tokens"
+
+        def concurrent_edit(home):
+            seen = read(home)
+            api.write_profile_config_key(home, key, 123456)
+            return seen
+
+        with mock.patch.object(api, "read_profile_config", side_effect=concurrent_edit):
+            self.assertFalse(api.write_profile_config_key(studio, key, 200000, expected=original))
+        self.assertEqual(read(studio)["compression"]["threshold_tokens"], 123456)
+        self.assertIn("# Keep this comment", (studio / "config.yaml").read_text())
 
     def check_history(self, api, root, delete_chats):
         """Use the actual SDK delete and the same compression chain used for cost and preflight."""

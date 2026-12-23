@@ -1,4 +1,3 @@
-import sys
 from types import SimpleNamespace
 import json
 import shutil
@@ -32,9 +31,9 @@ class StudioProfile(StudioFixture):
         self.assertEqual(sp.profile_name(self.base), "default")
 
     def profile_api(self):
-        constants = SimpleNamespace(get_default_hermes_root=lambda: self.base)
-        self.enterContext(unittest.mock.patch.dict(sys.modules, {"hermes_constants": constants}))
-        return constants
+        stores = self.enterContext(unittest.mock.patch.object(sp.hermes_api, "_stores"))
+        stores.return_value.root.return_value.home = self.base
+        return stores.return_value.root.return_value
 
     def test_relocated_profiles_keep_the_installing_home_on_reset(self):
         self.profile_api()
@@ -73,7 +72,7 @@ class StudioProfile(StudioFixture):
                 self.assertEqual(reset_rpcs._homes(), [self.target])
 
     def test_profile_lookup_keeps_the_lexical_path_and_rejects_ambiguous_homes(self):
-        constants = self.profile_api()
+        root = self.profile_api()
         self.assertEqual(sp.hermes_api.profile_dir("default"), self.base)
         self.assertEqual(sp.studio_dir(), self.target)
         for name in ("", ".", "../escape", "work/other", "Default", "work\n", None):
@@ -86,7 +85,7 @@ class StudioProfile(StudioFixture):
         active = SimpleNamespace(profile="hermretro", profile_home=self.home)
         with unittest.mock.patch.object(sp.hermes_api, "_services", active), self.assertRaises(ValueError):
             sp.studio_dir()
-        with unittest.mock.patch.object(constants, "get_default_hermes_root", return_value=self.base / ".."):
+        with unittest.mock.patch.object(root, "home", self.base / ".."):
             with self.assertRaises(ValueError):
                 sp.studio_dir()
         self.target.symlink_to(self.home)
@@ -147,8 +146,8 @@ class StudioProfile(StudioFixture):
 
         write = sp.hermes_api.write_profile_config_key
 
-        def wrong_type(target, key, value):
-            write(target, key, 0 if key == "memory.user_profile_enabled" else value)
+        def wrong_type(target, key, value, **kwargs):
+            return write(target, key, 0 if key == "memory.user_profile_enabled" else value, **kwargs)
 
         with unittest.mock.patch.object(sp.hermes_api, "write_profile_config_key", wrong_type):
             with self.assertRaisesRegex(sp.StudioProfileError, "memory.user_profile_enabled"):
