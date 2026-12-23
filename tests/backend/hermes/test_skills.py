@@ -210,7 +210,11 @@ class SkillsTest(unittest.TestCase):
         pending = list(SKILLS.glob("*/SKILL.md"))
         for chosen in authoring.AUTHORING.values():
             pending.extend(SKILLS / skill / page for skill, page in chosen.entry_pages.items())
-        pending.append(SKILLS / "game-development/references/tools/handing-over.md")
+        for page in (
+            "game-development/references/tools/handing-over.md",
+            "game-planning/references/gb-studio-sound.md",
+        ):
+            pending.append(SKILLS / page)
         seen = set()
         while pending:
             page = pending.pop()

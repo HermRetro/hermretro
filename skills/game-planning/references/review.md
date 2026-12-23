@@ -67,8 +67,8 @@ channel assignments. Every cue plays where the game plays it.
   from power-on, including the skipped time, then release). Use short excerpts, at most five
   minutes together. For example, if Start begins the level and A hops, an effect might be
   `{"name":"Hop","scene":"Pond","inGame":{"start":90,"frames":90,"buttons":"-:60 Start:4 -:56 A:4"}}`.
-- Take `buttons` from holds you already played, by the shortest route from power-on that reaches the sound.
-  Rehearse a route again only when a fix changed it.
+- Take `buttons` from holds you already played, by the shortest route from power-on that reaches the sound. Never
+  play the level again for a capture. Leave out a sound when a later fix changed the way to it.
 - For a revision keep unaffected cues, rebuild and resend the set. On approval omit muted cues.
 
 Each option is `{name, note, image}`: `note` one line on what sets it apart,

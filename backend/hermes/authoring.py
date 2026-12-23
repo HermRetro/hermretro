@@ -34,6 +34,8 @@ class Authoring:
         "Boot the ROM with recording:{} and save chromatic_emulator_checkpoint at each safe spot. A press you missed is not a defect: "
         "go on from where you are or restore the last spot, and never start again from power-on for it."
     )
+    # Where a Guided game reads how to write its music and effects.
+    sound: str = ""
     # Tips drawn from builds and play, and what a repeated result in one model request is shortened to.
     quality_tips: bool = False
     shortens_results: bool = False
@@ -94,6 +96,7 @@ AUTHORING = {
         },
         planned_pages={
             "game-development": _references("tools/handing-over"),
+            "game-planning": _references("gb-studio-sound"),
             "rom-debugging": _references("finish"),
         },
         entry_pages={
@@ -106,10 +109,13 @@ AUTHORING = {
         schema=chromatic.schema,
         reply=chromatic.reply,
         inspect="Use chromatic_project_inspect for current project information.",
-        playing="Boot the ROM without recording, which keeps replies short, and send the holds for a whole stretch in one response. "
+        playing="Boot the ROM without recording, which keeps replies short. Send the holds for a whole stretch in one response, "
+        "up to ten chromatic_emulator_step entries in the calls of each tool_call, the one batch allowed. "
         "A press you missed is not a defect: go on from where you are or where the game puts you back, "
-        "and never start again from power-on for it. To begin at a later spot or just before a fix, set startSceneId, startX and startY "
-        "with chromatic_settings_update for a temporary build, and restore them afterwards.",
+        "and never start again from power-on for it. Check a fix in a temporary build that starts just before it, "
+        "with startSceneId, startX and startY in chromatic_settings_update, not by playing up to it again. "
+        "Putting the real start back takes a build and no second run.",
+        sound="Write them as hermretro:game-planning references/gb-studio-sound.md shows. ",
     ),
     engines.HERMRETRO: replace(
         C,

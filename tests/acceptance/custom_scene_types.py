@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from backend.game.game_cover import decode_png
+from tests.acceptance import sound_page
 from tests.acceptance.fixture import structured
 
 OWNER_O = {"profile": "s01-profile", "conversation_id": "conv-orbit"}
@@ -63,6 +64,7 @@ def check(suite, client):
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text)
+    song = sound_page.write(root, "plugins/orbit/engine")
     inventory = call(client, "project_inventory", {"includeSettings": True})
     start = (inventory.get("scenes") or [{}])[0].get("id")
     sprite = ((inventory.get("settings") or {}).get("defaultPlayerSprites") or {}).get("TOPDOWN")
@@ -83,6 +85,7 @@ def check(suite, client):
             },
         ),
         call(client, "engine_field_update", {"updates": [{"id": "orbit_speed", "value": 2}]}),
+        call(client, "script_edit", {"action": "insert", "target": {"sceneId": start}, "event": song, "index": 0}),
     ]
     problems = [item.get("code") for item in call(client, "project_inventory").get("diagnostics", [])]
     built = call(client, "rom_build")
@@ -90,6 +93,7 @@ def check(suite, client):
     above, before = player(client), screen(client)
     call(client, "emulator_step", {"inputs": [{"buttons": ["right"], "frames": 32}]})
     right, after = player(client), screen(client)
+    played = call(client, "emulator_audio")
     warnings = [item for item in built.get("diagnostics", []) if "ORBIT" in str(item) or "orbit" in str(item)]
     suite.check(
         "C9",
@@ -116,3 +120,4 @@ def check(suite, client):
         diagnostics=built.get("diagnostics", [])[:5],
         log=built.get("logPath"),
     )
+    sound_page.check(suite, played, built)

@@ -84,8 +84,7 @@ ON_ITS_OWN = (
 _GUIDED_STAGES = {
     "style": "Draw three 160x144 PNG mockups of one gameplay screen in distinct styles, within the hardware's tile and palette limits. Change no scenes, code or ROM for them.",
     "art": "Make the art the first level needs in the approved style, and check it in the game. Leave later levels' art, music and effects for their stages.",
-    "level": "Finish the first level with its music and effects and play it to its exit once. "
-    "{onward}Then present that ROM as unfinished for the user to play. Pass levelName, short yes/no playtest questions, and a capture of each music track and effect.",
+    "level": "Finish the first level with its music and effects. {sound}Play it to its exit once. {onward}Then present that ROM as unfinished for the user to play. Pass levelName, short yes/no playtest questions, and a capture of each music track and effect.",
     "levels": "Draw one PNG map per remaining level. Build none of them yet.",
     "presentation": "Draw three title screens and three covers. Build only the chosen title.",
 }
@@ -99,7 +98,8 @@ _MEANWHILE = {
 
 
 def _played(text, engine):
-    return text.format(onward=f"{authoring.of(engine).playing} {_ONWARD}")
+    chosen = authoring.of(engine)
+    return text.format(sound=chosen.sound, onward=f"{chosen.playing} {_ONWARD}")
 
 
 def guided_build(engine: str | None) -> str:

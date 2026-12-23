@@ -248,9 +248,12 @@ class ModeScope(unittest.TestCase):
             for text in (while_waiting, level, workflow.guided_build(engine)):
                 with self.subTest(engine=engine, text=text[:60]):
                     self.assertEqual("recording:{}" in text, engine != engines.MODRETRO)
-                    self.assertEqual("chromatic_settings_update" in text, engine == engines.MODRETRO)
+                    self.assertEqual("startX and startY" in text, engine == engines.MODRETRO)
+                    self.assertEqual("up to ten chromatic_emulator_step entries" in text, engine == engines.MODRETRO)
                     self.assertIn("never start again from power-on", text)
-                    self.assertNotIn("{onward}", text)
+                    self.assertNotRegex(text, r"\{(onward|sound)\}")
+            for text in (while_waiting, level):
+                self.assertEqual("references/gb-studio-sound.md" in text, engine == engines.MODRETRO)
 
     def test_a_guided_chat_is_offered_only_the_tools_its_engine_has(self):
         rows = [
