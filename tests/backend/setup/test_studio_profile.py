@@ -634,8 +634,10 @@ class StudioProfile(StudioFixture):
         marker = self.interrupted_publication()
         moved = self.target.with_name("moved")
         self.target.rename(moved)
-        shutil.copytree(moved, self.target, symlinks=True)
-        (self.target / "SOUL.md").write_text("someone else's edits")
+        replacement = self.target.with_name("replacement")
+        shutil.copytree(moved, replacement, symlinks=True)
+        (replacement / "SOUL.md").write_text("someone else's edits")
+        replacement.rename(self.target)
         with self.assertRaises(sp.StudioProfileError) as raised:
             self.finish(create=True)
         self.assertEqual(raised.exception.code, "NAME_TAKEN")
