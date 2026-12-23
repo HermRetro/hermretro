@@ -1,38 +1,4 @@
 {
   "version": 1,
-  "exceptions": [
-    {
-      "ref": "main@7d3a8134fed44bee3c6deb4c526197126c9171cc",
-      "lock": "engine/scripts/runtime-package-lock.json",
-      "lockDigest": "5b21042f98261c93180519ef10f9e3b074d393a51294cf7ae17cb41956c69d69",
-      "package": "hono",
-      "ghsa": "GHSA-FCHQ-XXFC-3C5M",
-      "range": "<4.13.26",
-      "affected": [
-        {
-          "path": "node_modules/hono",
-          "version": "4.13.23"
-        }
-      ],
-      "chains": [
-        [
-          {
-            "package": "hono",
-            "path": "node_modules/hono",
-            "version": "4.13.23"
-          }
-        ]
-      ],
-      "reachable": false,
-      "rationale": "The flaw is in hono's AWS Lambda adapters. The engine imports only the MCP SDK's stdio server, and its bundle holds no hono code. dev has hono 4.13.26. Remove this once the next release moves main.",
-      "upstream": "https://github.com/advisories/GHSA-fchq-xxfc-3c5m",
-      "reviewBy": "2026-12-29",
-      "sourceDependent": true,
-      "evidencePaths": [
-        "engine/dist/server.js",
-        "engine/src/entry.js"
-      ],
-      "sourceTreeDigest": "5dda5604651783250df459b10e36058bbfc361f7f076f8a6b754d6984e8495b3"
-    }
-  ]
+  "exceptions": []
 }
