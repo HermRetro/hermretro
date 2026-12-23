@@ -43,7 +43,7 @@ latency. Keep the current adapter until the replacement passes.
 ### Runtime dependencies
 
 The inventory covers 15 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
-The integration checks account for 13 more imports and one attribute in a separate report.
+The integration checks account for 19 more imports and one attribute in a separate report.
 
 | Capability | Why the private access remains and what a replacement must preserve |
 |---|---|
@@ -73,6 +73,7 @@ These files ship with the repository. They run separately from plugin registrati
 | `tests/integration/hermes/build_session_check.py` | Gateway endpoint discovery, real client connections, RPC errors and session recovery. |
 | `tests/integration/hermes/desktop_agent.py` | The Desktop Git installer in a temporary home. |
 | `tests/integration/hermes/discovery_check.py` | Hermes YAML, tool schemas, dispatch, RPC handling and discovery through the request and tool execution middleware for all three engines. The isolated test temporarily observes the manager’s `_discover_and_load_inner` between unload and reload. A replacement needs to exercise dispatch in that window. |
+| `tests/integration/hermes/sdk_check.py` | The SDK prototype drives real RPC, request middleware and tool dispatch and forces a reload during simulated approval. The isolated worker fails if those host operations are missing. Only the test driver needs them. Both disposable packages must pass strict SDK validation. |
 | `tests/integration/hermes/update_inside.py` | RPC dispatch and the default installer during a live update. |
 | `tools/engine/capture_approval.py` | The manual Mac comparison creates a temporary plugin manager and manifest to request native approval. Never run hardware actions in CI. |
 

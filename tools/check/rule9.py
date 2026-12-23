@@ -48,6 +48,12 @@ INTEGRATION = {
         "hermes_cli.plugins.get_plugin_manager",
         "hermes_cli.plugins.discover_plugins",
     ),
+    "tests/integration/hermes/sdk_check.py": (
+        "hermes_cli.middleware.apply_llm_request_middleware",
+        "hermes_cli.plugin_rpc.plugin_rpc_handler",
+        "tools.calls.handle_function_call",
+        "hermes_cli.plugins.get_plugin_manager",
+    ),
     "tests/integration/hermes/update_inside.py": (
         "hermes_cli.plugin_rpc.plugin_rpc_handler",
         "hermes_cli.default_plugins.install_and_record",

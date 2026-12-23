@@ -479,6 +479,24 @@ error before any review permits one exact lookup and retry. A second process reo
 for a later stage. The Guided handler must reject it with `WAITING`, since that brief is still open. The check requires one pending brief,
 no approval and the full catalog after reload and restart. It needs no model or device.
 
+### Python SDK prototype
+
+Run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_check.py` with an SDK-capable Hermes
+(tested with `c080d34966`). This optional check assembles two disposable packages from
+`tests/integration/hermes/sdk/` and validates each with `hermes plugins validate --require-sdk`.
+The default profile has the page RPCs. Its setup RPC stages a fresh profile using Hermes CLI
+commands, reads back the defaults and publishes without replacing an occupied directory.
+The studio links the second entry point in the same checkout. Both use the `hermretro` ID.
+
+The check runs in both isolation modes, checks the serving process and switches profiles in
+one process after a restart. It exercises one tool, one skill, a prompt section and tool filtering.
+The approval gate returns scripted decisions. The tool increments a counter in the disposable
+studio without contacting hardware. A reload during approval must refuse
+the pending call, even when Hermes selects the replacement handler. The prototype adds an
+optional generation argument that Hermes overwrites before approval. A shipping migration
+would also need to preserve the existing tool schemas, handle existing profiles, and check
+gateway discovery and updates. The installed plugin still uses its original registration.
+
 ## The clean install and update checks
 
 `tools/ci/clean_install_check.py` installs the committed checkout into a throwaway Hermes home (the `hermretro`
