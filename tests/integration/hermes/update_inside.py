@@ -90,7 +90,6 @@ LAYOUTS = {
     "fingerprint": (".backend.system.fingerprint", ".backend.system.paths"),
     "client": (".backend.broker.client",),
     "host": (".backend.hermes.host",),
-    "delete_chats": (".backend.library.gateway.delete_chats",),
     "install_swap": (
         ".backend.install.gateway.install_swap",
         ".backend.library.install.install_swap",
@@ -99,15 +98,18 @@ LAYOUTS = {
     "project": (".backend.game.project", ".backend.catalog.project", ".backend.library.project"),
     "asset_versions": (".backend.assets.versions",),
     "history": (".backend.history.rpcs",),
-    "benchmark_driver": (".backend.benchmark.driver",),
     "studio_profile": (".backend.setup.profile.studio_profile", ".backend.setup.studio_profile"),
 }
 
 
-def rpc(name: str, params: dict | None = None) -> dict:
+def rpc_handler(name: str):
     from hermes_cli.plugin_rpc import plugin_rpc_handler  # type: ignore[import-not-found]
 
-    handler = plugin_rpc_handler(f"plugin.hermretro.{name}")
+    return plugin_rpc_handler(f"plugin.hermretro.{name}")
+
+
+def rpc(name: str, params: dict | None = None) -> dict:
+    handler = rpc_handler(name)
     if handler is None:
         raise SystemExit(f"the plugin registered no {name} RPC in this profile")
     answer = handler(dict(params or {}), session_id=None)

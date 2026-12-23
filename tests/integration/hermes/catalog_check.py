@@ -50,12 +50,10 @@ def cli(root, pin):
 
 def exercise(root, action):
     sys.path.insert(0, str(Path(__file__).parent))
-    from update_inside import module, rpc
+    from update_inside import module, rpc, rpc_handler
 
     if action == "disabled":
-        from hermes_cli.plugin_rpc import plugin_rpc_handler
-
-        require(plugin_rpc_handler("plugin.hermretro.status") is None, "disabled package still serves RPCs")
+        require(rpc_handler("status") is None, "disabled package still serves RPCs")
         return
     status = rpc("status")
     plugin = root / "plugins/hermretro"
