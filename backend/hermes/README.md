@@ -1,6 +1,6 @@
 # backend/hermes
 
-The Hermes layer: the one door to Hermes itself (`api.py`, every Hermes name in `USED`; `api.broadcast(event, payload)` tells the page's windows `plugin.hermretro.<event>`, Hermes's plugin event bridge; `api.chat_footprints` reads what deleting a chat reaches and whether Hermes's idle rule refuses it with Hermes's own reader (and its turn leases and compression locks read-only), `api.delete_chat` deletes one exact chat with `hermes sessions delete`, `api.chat_usage` reads what a chat has spent so far (its tokens, model calls and cost) with the same reader; those three are in `api_chats.py`, part of the same door, and `api.py` answers them; `api.on_gateway` runs calls on a profile's gateway over its own interface, and `finite_chat.py` drives one finite chat over it: make the session, submit a prompt, ask for its receipt, cancel it), how features declare what they add (`declare.py`), the helpers every feature's Hermes side shares and the engine tool handler (`host.py`), the engine's pinned tool contracts (`contracts.py`), result shaping (`results.py`), shared replay handling (`playtesting.py`), where a chat stands after a compaction (`chat_state.py`) and the helpers any feature's tool uses (`tool_args.py`: `tool_error`, `tool_project`). Importing it hands Hermes's answer for its home to `backend.system` (`__init__.py`).
+The Hermes layer: the one door to Hermes itself (`api.py`, every Hermes name in `USED`; `api.broadcast(event, payload)` tells the page's windows `plugin.hermretro.<event>`, Hermes's plugin event bridge; `api.chat_footprints` reads what deleting a chat reaches and whether Hermes's idle rule refuses it with Hermes's own reader (and its turn leases and compression locks read-only), `api.delete_chat` deletes one exact chat with the SDK or the targeted CLI for another profile, `api.chat_usage` reads what a chat has spent so far (its tokens, model calls and cost) with the same reader; those three are in `api_chats.py`, part of the same door, and `api.py` answers them; `api.on_gateway` runs calls on a profile's gateway over its own interface, and `finite_chat.py` drives one finite chat over it: make the session, submit a prompt, ask for its receipt, cancel it), how features declare what they add (`declare.py`), the helpers every feature's Hermes side shares and the engine tool handler (`host.py`), the engine's pinned tool contracts (`contracts.py`), result shaping (`results.py`), shared replay handling (`playtesting.py`), where a chat stands after a compaction (`chat_state.py`) and the helpers any feature's tool uses (`tool_args.py`: `tool_error`, `tool_project`). Importing it hands Hermes's answer for its home to `backend.system` (`__init__.py`).
 
 The shared studio profile supplies the voice. `workflow.py` holds universal rules and renders a game's engine,
 scope, active review and approved choices from the library. A benchmark gets the same engine rules from
@@ -14,6 +14,12 @@ presentation and report. Successful builds return evidence and player state. Fai
 
 `sdk.py` translates the existing declarations into Hermes SDK tools, hooks, middleware,
 skills, the system prompt and page RPCs. Only the studio gets the agent declarations.
+The Desktop package lives at the repository root. Setup links `skills/` into the studio
+as a second SDK package sharing the same backend. Legacy studio links still resolve
+through the root. Both packages use the same settings schema and installation.
+The SDK provides storage, inline image checks, event delivery and same-profile deletion.
+The host reader remains authoritative for compaction totals and the complete set of
+chats and active leases affected by deletion.
 The setup callback owns the handlers for that activation. `dispatch.py` matches an approval
 request to Hermes's continuation by session, call ID, tool and arguments. The matching
 handler can consume that continuation once. No token goes into a public tool schema.

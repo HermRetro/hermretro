@@ -232,7 +232,7 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   tests on Linux with Python 3.14. Compatibility work adds Python 3.11. Both use Node for broker tests.
   Only the 3.14 job runs selected engine tests. Bundle, lint and page checks share a job when selected.
   The install scan and credential check run separately so no test of the change can reach the scanner.
-  The oldest supported Hermes runs `plugins validate`, CLI and Desktop Git installs and the update from the
+  The pinned Hermes runtime runs `plugins validate`, CLI and Desktop Git installs and the update from the
   newest release. The Clean install job runs `python3 tools/ci/install_matrix.py --clean-only` for CLI and
   Desktop in parallel in separate temporary homes. Both must pass. Updates run in separate jobs, including
   an update from the `dev` base (`HEAD^1`) on a pull request.
@@ -430,7 +430,7 @@ with the `FIX:` line that reruns it.
 
 `tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`. CI runs
 it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tests/integration/hermes/hermes_runtime.py`
-in `.github/actions/hermes`). The `validate` job runs it at `HERMES_REF` (the oldest supported Hermes) for the
+in `.github/actions/hermes`). The `validate` job runs it at `HERMES_REF` (the SDK development baseline) for the
 `full` Hermes checks. Nightly and release qualification run it against the newest Hermes.
 The [rule 9 check](install-scanner.md#marketplace-rule-9) separately tracks private dependencies. A name can
 exist in both supported versions and still need review. The isolated studio test in
@@ -503,7 +503,14 @@ The discovery check covers both turn modes on all three engines, including reloa
 
 The first stable Hermes release with the Python SDK will set the new minimum. At that point
 update `requires_hermes` and the CI revision together and run the checks on the release tag.
-Until then the existing native entry serves released hosts and the offline test recorder.
+This development branch requires the Python SDK already. Do not release it with the
+temporary manifest floor. Both manifests must be pinned together. The offline recorder
+exercises SDK registration without a local Hermes installation.
+
+Run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_admission.py` to compare both packages.
+Run `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --studio` for installation,
+a scripted game through real Hermes tool dispatch, play, rebuild and restart. On Linux
+set `HERMRETRO_DESKTOP_TMP=/var/tmp` if the memory-backed temporary directory is too small.
 The full package still has the separate admission limits in the [scanner guide](install-scanner.md).
 
 ## The clean install and update checks

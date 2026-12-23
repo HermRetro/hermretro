@@ -43,7 +43,6 @@ def load_plugin():
         sdk = importlib.import_module(prefix + ".hermes.sdk")
 
     def record(ctx):
-        studio = sdk.profiles.is_studio(ctx.profile_name)
         home = Path("/offline/profiles") / (ctx.profile_name or "default")
         host = OfflineHost(ctx, sdk, home)
         with (
@@ -53,8 +52,6 @@ def load_plugin():
         ):
             sdk.bind(host, prefix, features)
             host.initialize(host.context)
-        if studio:
-            sdk.catalog.register(ctx)
 
     package.register = record
     return package
@@ -66,7 +63,8 @@ class OfflineHost:
         self.sdk = sdk
         settings = SimpleNamespace(get=lambda *args: ctx.get_config(*args), set=getattr(ctx, "set_config", None))
         services = SimpleNamespace(profile=ctx.profile_name, profile_home=home, settings=settings)
-        self.context = SimpleNamespace(services=services, session_id="", on_cleanup=lambda callback: None)
+        self.ctx.cleanups = []
+        self.context = SimpleNamespace(services=services, session_id="", on_cleanup=self.ctx.cleanups.append)
 
     def setup(self, callback):
         self.initialize = callback
@@ -91,19 +89,23 @@ class OfflineHost:
         return bind
 
     def middleware(self, target):
-        return lambda fn: fn
+        def bind(fn):
+            if hasattr(self.ctx, "register_middleware"):
+                name = "llm_request" if target is self.sdk.middleware.llm_request else "tool_execution"
+                self.ctx.register_middleware(name, fn)
+            return fn
+
+        return bind
 
     def tool(self, fn, *, toolset, emoji, available):
         def handler(args, **kwargs):
-            if registration is not None and not registration.active:
-                return self.sdk.dispatch.changed()
             call = SimpleNamespace(
                 services=self.context.services,
                 **{key: kwargs.get(key) for key in ("session_id", "conversation_id", "task_id", "user_task")},
             )
             return fn(call, SimpleNamespace(model_dump=lambda **options: args))
 
-        registration = self.ctx.register_tool(
+        self.ctx.register_tool(
             name=fn.__name__,
             toolset=toolset,
             handler=handler,

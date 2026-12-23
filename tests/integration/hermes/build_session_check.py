@@ -24,9 +24,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-sys.path.insert(
-    0, str(Path(__file__).resolve().parents[3] / "tools/ci")
-)  # python -I leaves the script's folder out
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/ci"))  # python -I leaves the script's folder out
 
 from clean_install_check import work_parent
 
@@ -52,7 +50,7 @@ CLEANUP_FIX = (
 )
 IMPORT_FIX = (
     "FIX: run with a Python that imports Hermes and its dependencies (the Python of your Hermes install; "
-    ".agents/skills/hermretro-dev-testing/references/testing.md#the-hermes-names-check)"
+    '.agents/skills/hermretro-dev-testing/references/testing.md#the-hermes-names-check)'
 )
 
 
@@ -84,40 +82,22 @@ def problems(gateway: str, answers: list[dict]) -> list[str]:
             found.append(f"{where}: session.create was refused: {answer['error']}")
             continue
         result = answer.get("result") or {}
-        runtime, stored = (
-            result.get("session_id"),
-            result.get("stored_session_id") or result.get("session_id"),
-        )
+        runtime, stored = result.get("session_id"), result.get("stored_session_id") or result.get("session_id")
         if not runtime or not stored:
-            found.append(
-                f"{where}: no session_id / stored_session_id in {sorted(result)}"
-            )
+            found.append(f"{where}: no session_id / stored_session_id in {sorted(result)}")
             continue
         if ("runtime", runtime) in seen:
-            found.append(
-                f"{where}: returned the runtime session {runtime} an earlier create already returned"
-            )
+            found.append(f"{where}: returned the runtime session {runtime} an earlier create already returned")
         if ("stored", stored) in seen:
-            found.append(
-                f"{where}: returned the stored session {stored} an earlier create already returned"
-            )
+            found.append(f"{where}: returned the stored session {stored} an earlier create already returned")
         seen.update((("runtime", runtime), ("stored", stored)))
         if result.get("message_count") or result.get("messages"):
-            found.append(
-                f"{where}: a new conversation came back with history ({result.get('message_count')})"
-            )
+            found.append(f"{where}: a new conversation came back with history ({result.get('message_count')})")
         history = answer.get("history")
-        if history is not None and (
-            history.get("message_count") or history.get("messages")
-        ):
-            found.append(
-                f"{where}: the stored conversation has history ({history.get('message_count')})"
-            )
+        if history is not None and (history.get("message_count") or history.get("messages")):
+            found.append(f"{where}: the stored conversation has history ({history.get('message_count')})")
         info = result.get("info") or {}
-        if pick and (info.get("model"), info.get("provider")) != (
-            pick["model"],
-            pick["provider"],
-        ):
+        if pick and (info.get("model"), info.get("provider")) != (pick["model"], pick["provider"]):
             found.append(
                 f"{where}: info has model={info.get('model')!r} provider={info.get('provider')!r}, "
                 f"not the pick {pick['model']!r} ({pick['provider']!r})"
@@ -128,19 +108,12 @@ def problems(gateway: str, answers: list[dict]) -> list[str]:
 def evidence(gateway: str, answers: list[dict]) -> str:
     rows = []
     for (label, _page, _pick), answer in zip(requests(), answers, strict=True):
-        result, info = (
-            answer.get("result") or {},
-            (answer.get("result") or {}).get("info") or {},
-        )
+        result, info = answer.get("result") or {}, (answer.get("result") or {}).get("info") or {}
         history = answer.get("history") or {}
         rows.append(
             f"  {gateway}, {label}: session {result.get('session_id')} stored {result.get('stored_session_id')} "
             f"messages {result.get('message_count')}"
-            + (
-                f" (stored {history.get('message_count')})"
-                if "history" in answer
-                else ""
-            )
+            + (f" (stored {history.get('message_count')})" if "history" in answer else "")
             + f", model {info.get('model')!r} provider {info.get('provider')!r}"
         )
     return "\n".join(rows)
@@ -158,22 +131,16 @@ async def _canonical_answers(*, sdk=False) -> list[dict]:
         if found.state == "ready" and found.endpoint is not None:
             break
         if time.monotonic() > deadline:
-            raise RuntimeError(
-                f"the throwaway gateway did not come up: {found.state} ({found.reason_code})"
-            )
+            raise RuntimeError(f"the throwaway gateway did not come up: {found.state} ({found.reason_code})")
         await asyncio.sleep(0.25)
 
     answers = []
     async with connect_gateway(found.endpoint) as client:
         if sdk:
-            await _check_studio(
-                client, home, connect_gateway, discover_gateway_endpoint
-            )
+            await _check_studio(client, home, connect_gateway, discover_gateway_endpoint)
         for _label, page, _pick in requests():
             try:
-                result = await client.rpc(
-                    "session.create", _timeout=120, **canonical_params(page)
-                )
+                result = await client.rpc("session.create", _timeout=120, **canonical_params(page))
             except GatewayRPCError as error:
                 answers.append({"error": f"{error} {error.data}"})
                 continue
@@ -190,14 +157,10 @@ async def _check_studio(client, home, connect, discover):
     async def status(connection, expected):
         result = await connection.rpc("plugin.hermretro.status", _timeout=30)
         if result.get("profile", {}).get("name") != expected:
-            raise RuntimeError(
-                f"Expected {expected} profile, got {result.get('profile') or result.get('error')}"
-            )
+            raise RuntimeError(f"Expected {expected} profile, got {result.get('profile') or result.get('error')}")
 
     await status(client, "default")
-    created = await client.rpc(
-        "plugin.hermretro.studio_profile", _timeout=90, create=True
-    )
+    created = await client.rpc("plugin.hermretro.studio_profile", _timeout=90, create=True)
     if not created.get("ok"):
         raise RuntimeError(f"Studio setup failed: {created}")
     studio = home / "profiles/hermretro"
@@ -205,9 +168,7 @@ async def _check_studio(client, home, connect, discover):
     try:
         found = await asyncio.to_thread(discover, studio)
         if found.state != "ready" or found.endpoint is None:
-            raise RuntimeError(
-                f"Studio was not served: {found.state} ({found.reason_code})"
-            )
+            raise RuntimeError(f"Studio was not served: {found.state} ({found.reason_code})")
         async with connect(found.endpoint) as agent:
             await status(agent, "hermretro")
 
@@ -227,11 +188,7 @@ async def _check_studio(client, home, connect, discover):
 
 def environment(base: Path) -> dict[str, str]:
     """Keep only process basics; the gateway cannot see the caller's secrets or profile settings."""
-    kept = {
-        key: os.environ[key]
-        for key in ("PATH", "LANG", "LC_ALL", "LC_CTYPE")
-        if key in os.environ
-    }
+    kept = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL", "LC_CTYPE") if key in os.environ}
     if (base / "hermes-home/plugins/hermretro").is_symlink():
         kept.update(
             PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
@@ -274,9 +231,7 @@ def stop(child: subprocess.Popen) -> None:
         os.killpg(child.pid, signal.SIGTERM)
     with suppress(subprocess.TimeoutExpired):
         child.wait(15)
-    with suppress(
-        ProcessLookupError, PermissionError
-    ):  # the group outlives its leader while a member runs
+    with suppress(ProcessLookupError, PermissionError):  # the group outlives its leader while a member runs
         os.killpg(child.pid, signal.SIGKILL)
     child.wait()
 
@@ -284,11 +239,7 @@ def stop(child: subprocess.Popen) -> None:
 def marked() -> set[int]:
     if sys.platform == "darwin":
         listing = subprocess.run(
-            ["ps", "-axww", "-E", "-o", "pid=,command="],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=30,
+            ["ps", "-axww", "-E", "-o", "pid=,command="], capture_output=True, text=True, check=True, timeout=30
         )
         rows = (line.strip().partition(" ") for line in listing.stdout.splitlines())
         return {int(pid) for pid, _, command in rows if MARK in command.split()}
@@ -303,17 +254,11 @@ def marked() -> set[int]:
 def holders(base: Path) -> set[int]:
     """The processes with a file or their working folder open under ``base``: macOS hides a system binary's
     environment from ps -E (Hermes's shutdown diagnostic runs /bin/bash), not its open files."""
-    lsof = shutil.which("lsof") or (
-        "/usr/sbin/lsof" if Path("/usr/sbin/lsof").exists() else None
-    )
+    lsof = shutil.which("lsof") or ("/usr/sbin/lsof" if Path("/usr/sbin/lsof").exists() else None)
     if lsof is None:
         return set()
-    listing = subprocess.run(
-        [lsof, "-t", "+D", str(base)], capture_output=True, text=True, timeout=60
-    )
-    return {
-        int(pid) for pid in listing.stdout.split()
-    }  # lsof exits 1 when nothing holds a file there
+    listing = subprocess.run([lsof, "-t", "+D", str(base)], capture_output=True, text=True, timeout=60)
+    return {int(pid) for pid in listing.stdout.split()}  # lsof exits 1 when nothing holds a file there
 
 
 def sweep(base: Path) -> str | None:
@@ -346,13 +291,7 @@ def canonical(base: Path, *, sdk=False) -> list[dict]:
     log = base / "canonical.log"
     with run_hermes(base, log, ["gateway", "run"]):
         child = subprocess.run(
-            [
-                sys.executable,
-                "-I",
-                __file__,
-                "--canonical",
-                *(["--sdk"] if sdk else []),
-            ],
+            [sys.executable, "-I", __file__, "--canonical", *(["--sdk"] if sdk else [])],
             env=environment(base),
             cwd=base,
             stdin=subprocess.DEVNULL,
@@ -361,39 +300,24 @@ def canonical(base: Path, *, sdk=False) -> list[dict]:
             timeout=160,
         )
         if child.returncode:
-            raise RuntimeError(
-                f"the canonical gateway run failed:\n{child.stderr}\n{log.read_text()[-2000:]}"
-            )
+            raise RuntimeError(f"the canonical gateway run failed:\n{child.stderr}\n{log.read_text()[-2000:]}")
         return json.loads(child.stdout.strip().splitlines()[-1])
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     sdk = "--sdk" in argv
-    if argv in (
-        ["--canonical"],
-        ["--canonical", "--sdk"],
-    ):  # internal: never attach this probe to a user's gateway
+    if argv in (["--canonical"], ["--canonical", "--sdk"]):  # internal: never attach this probe to a user's gateway
         home = Path(os.environ.get("HERMES_HOME", "")).resolve()
-        if (
-            home.name != "hermes-home"
-            or not home.parent.name.startswith(PREFIX)
-            or Path.home() != home.parent / "home"
-        ):
-            print(
-                "FIX: run this check without --canonical so it creates its own throwaway home",
-                file=sys.stderr,
-            )
+        if home.name != "hermes-home" or not home.parent.name.startswith(PREFIX) or Path.home() != home.parent / "home":
+            print("FIX: run this check without --canonical so it creates its own throwaway home", file=sys.stderr)
             return 1
         print(json.dumps(asyncio.run(_canonical_answers(sdk=sdk))))
         return 0
     try:
         import hermes_cli.gateway_client  # noqa: F401 - only proves this Python imports Hermes
     except Exception as error:
-        print(
-            f"this Python ({sys.executable}) cannot import Hermes: {type(error).__name__}: {error}",
-            file=sys.stderr,
-        )
+        print(f"this Python ({sys.executable}) cannot import Hermes: {type(error).__name__}: {error}", file=sys.stderr)
         print(IMPORT_FIX, file=sys.stderr)
         return 1
     real_root = Path.home() / ".hermes"
@@ -403,16 +327,11 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
     found, shown = [], []
-    base = Path(
-        tempfile.mkdtemp(prefix=PREFIX, dir=str(parent))
-    )  # as made: never a link it was replaced with
+    base = Path(tempfile.mkdtemp(prefix=PREFIX, dir=str(parent)))  # as made: never a link it was replaced with
     try:
         home = base / "hermes-home"
         if home.is_relative_to(real_root.resolve()):
-            print(
-                f"refusing to use {home}: it is inside the real Hermes home",
-                file=sys.stderr,
-            )
+            print(f"refusing to use {home}: it is inside the real Hermes home", file=sys.stderr)
             return 1
         home.mkdir()
         (base / "home").mkdir()
@@ -420,9 +339,7 @@ def main(argv: list[str] | None = None) -> int:
         if sdk:
             (base / "empty").mkdir()
             (home / "plugins").mkdir()
-            (home / "plugins/hermretro").symlink_to(
-                Path(__file__).resolve().parents[3], target_is_directory=True
-            )
+            (home / "plugins/hermretro").symlink_to(Path(__file__).resolve().parents[3], target_is_directory=True)
             config += "plugins:\n  enabled: [hermretro]\n"
         (home / "config.yaml").write_text(config)
         try:
@@ -442,9 +359,7 @@ def main(argv: list[str] | None = None) -> int:
     if found or left:
         return 1
     if sdk:
-        print(
-            "ok: the running gateway served the new studio and kept the default profile"
-        )
+        print("ok: the running gateway served the new studio and kept the default profile")
     print(
         f"ok: {len(requests())} untitled Build creates on the canonical gateway: fresh sessions, no history, "
         "the picked model and provider confirmed"

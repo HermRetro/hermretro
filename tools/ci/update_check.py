@@ -132,7 +132,7 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
         ):
             problems.append(
                 report + "\nFIX: after the update `hermes plugins validate` no longer matches plugin.yaml; "
-                "check __init__.register and provides_tools / provides_hooks"
+                "check the studio SDK declarations against skills/plugin.yaml"
             )
         after = drive_holding(held, before["broker_pid"], alive, lambda: _drive(args, tmp, root, "new", brokers), fix)
         problems += _compare(before, after, fix)

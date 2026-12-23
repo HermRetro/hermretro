@@ -3,10 +3,10 @@
 Backend features declare what they add in their own folder (backend/hermes/declare.py); registration, counts and
 order follow from those declarations. What is left to keep in step by hand:
 
-Declare plugin tools in a feature's tools.py and in plugin.yaml. The page generates tool-words.js from
+Declare plugin tools in a feature's tools.py and in skills/plugin.yaml. The page generates tool-words.js from
 Tool.step_words, and rpc-names.js from rpcs.py and *_rpcs.py anywhere in each feature.
 Adding a hook: @hook(...) in backend/<feature>/hooks.py; a hook name no feature used before also goes under
-provides_hooks in plugin.yaml.
+provides_hooks in skills/plugin.yaml.
 Keep experiment names in sync with the page and out of the public settings.
 Tool and skill counts elsewhere in the tests are derived, not typed.
 """

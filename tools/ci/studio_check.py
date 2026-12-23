@@ -36,6 +36,9 @@ def setup():
 
 
 def play():
+    from unittest.mock import patch
+
+    installed_host = module("host")
     sys.path.insert(0, str(AGENT))
     from backend.system import paths
     from tests.acceptance import golden_path
@@ -50,7 +53,10 @@ def play():
     root.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     try:
-        golden_path.exercise_game(suite, studio, root)
+        # Fixture-only broker calls and snapshot reads must use the same activated
+        # profile as Hermes. The standalone acceptance imports have no SDK services.
+        with patch.object(golden_path, "host", installed_host):
+            golden_path.exercise_game(suite, studio, root)
         if not suite.checks or not all(item["passed"] for item in suite.checks) or suite.checks[-1]["id"] != "GP10":
             raise SystemExit(f"installed game failed: {[item for item in suite.checks if not item['passed']]}")
         print(f"Installed studio built, played and rebuilt in {time.monotonic() - started:.1f}s", flush=True)
@@ -109,6 +115,8 @@ def lifecycle(action, session):
             path.write_text(json.dumps(identity))
         elif json.loads(path.read_text()) != identity:
             raise SystemExit("the library changed after restarting")
+        else:
+            print("Reopened the saved game with the same chat, ROM digest and installation.", flush=True)
     finally:
         client, _ = module("client").try_connect(module("paths").runtime_dir())
         if client:

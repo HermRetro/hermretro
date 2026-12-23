@@ -38,7 +38,7 @@ Everything an outside contributor, or their agent, needs:
 
 | Path | What it is |
 |---|---|
-| `__init__.py`, `plugin.yaml` | The plugin's entry point and manifest (tools, hooks, RPCs, version) |
+| `__init__.py`, `plugin.yaml` | Desktop SDK entry and release manifest. The linked studio entry and its sorted tool, hook and middleware lists live in `skills/__init__.py` and `skills/plugin.yaml` |
 | `backend/` | Python backend, one folder per feature (what needs Hermes in a feature the broker loads sits in its `gateway/`): `broker/` (the broker process, engine workers), `hermes/` (everything that touches Hermes; a shared layer, like `system/`), `toolchain/` (stdlib-only toolchain provisioning, prepared copies, install recovery, first-run store), `setup/`, `game/` (one game on disk), `library/` (the registry and the shelf; the Games page, the game tools, game workers, Delete), `install/`, `build/` (planning, playtests, build reports), `publish/`, `contributions/`, `device/` (Install on Chromatic), `runs/` (benchmark storage and policy), `assets/`, `history/`, `benchmark/` (the flagged Benchmark page's state), `player/` (the browser player server and player RPCs), `system/` (locations, locking, safe I/O, Linux/macOS differences) |
 | `engine/` | hermretro's engine, started from ModRetro's 1.0.34: its source is the `src/` modules (`src/entry.js` the server's own), `dist/server.js` the bundle built from them, and `contract/` its tool contracts and file manifest |
 | `page/` | Source of the Hermes Desktop page and the player frame script: `app/` (the shell), `core/` (the plumbing), `areas/` (features behind doors), one folder per page under `pages/`, `shared/`, `frame/` |

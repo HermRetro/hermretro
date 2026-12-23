@@ -210,9 +210,3 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
         return _compact(answer)
     except (TypeError, KeyError, AttributeError, ValueError):
         return json.dumps({"error": engines.REFUSAL})
-
-
-def register(ctx):
-    if hasattr(ctx, "register_middleware"):
-        ctx.register_middleware("llm_request", request)
-        ctx.register_middleware("tool_execution", discovery)

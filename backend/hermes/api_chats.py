@@ -32,9 +32,7 @@ _CHAT_ENV = {
 }
 
 
-def run_profile_command(
-    profile_home: Path, *arguments: str
-) -> subprocess.CompletedProcess[str]:
+def run_profile_command(profile_home: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
     """Run the local Hermes CLI in the requested profile, even with a different saved active profile."""
     env = {
         key: value
@@ -46,18 +44,11 @@ def run_profile_command(
     found = shutil.which("hermes")
     command = [found] if found else [sys.executable, "-m", "hermes_cli.main"]
     return subprocess.run(
-        [*command, *arguments],
-        env=env,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=180,
+        [*command, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180
     )
 
 
-def _open_state_db_ro(
-    profile_home: Path, *, reject_symlink: bool = False
-) -> sqlite3.Connection | None:
+def _open_state_db_ro(profile_home: Path, *, reject_symlink: bool = False) -> sqlite3.Connection | None:
     """Open a profile's ``state.db`` read-only via proper file URI, or None when absent."""
     database = Path(profile_home) / "state.db"
     if reject_symlink:
@@ -99,9 +90,7 @@ def session_lookup(
         return {}, (set() if not check_ids else None)
 
 
-def lineage_tool_messages(
-    profile_home: Path, stored: str, tool_call_ids: set[str]
-) -> list[tuple]:
+def lineage_tool_messages(profile_home: Path, stored: str, tool_call_ids: set[str]) -> list[tuple]:
     """Tool message rows ``(tool_call_id, timestamp, tool_name, content_prefix)`` across a session's lineage."""
     if not tool_call_ids:
         return []
@@ -136,12 +125,7 @@ def root_chat_ids(profile_home: Path) -> list[str]:
         if connection is None:
             return []
         with contextlib.closing(connection):
-            return [
-                row[0]
-                for row in connection.execute(
-                    "SELECT id FROM sessions WHERE parent_session_id IS NULL"
-                )
-            ]
+            return [row[0] for row in connection.execute("SELECT id FROM sessions WHERE parent_session_id IS NULL")]
     except sqlite3.Error as error:
         raise ChatStoreError(str(error)) from error
 
@@ -153,7 +137,9 @@ def listed_chat_count(profile_home: Path) -> int:
         if connection is None:
             return 0
         with contextlib.closing(connection):
-            query = "SELECT COUNT(*) FROM sessions WHERE parent_session_id IS NULL OR model_config LIKE '%_branched_from%'"
+            query = (
+                "SELECT COUNT(*) FROM sessions WHERE parent_session_id IS NULL OR model_config LIKE '%_branched_from%'"
+            )
             return connection.execute(query).fetchone()[0]
     except sqlite3.Error as error:
         raise ChatStoreError(str(error)) from error
@@ -206,32 +192,15 @@ def chat_footprints(profile_home: Path, ids) -> dict[str, dict] | None:
                 if reader.sessions.get(identifier) is None:
                     found[identifier] = {"absent": True}
                     continue
-                targets = [
-                    str(target)
-                    for target in reader.runtime.delete_footprint(
-                        identifier, None
-                    ).targets
-                ]
-                busy = any(
-                    reader.runtime.pending_ledger_status(target) is not None
-                    for target in targets
-                )
+                targets = [str(target) for target in reader.runtime.delete_footprint(identifier, None).targets]
+                busy = any(reader.runtime.pending_ledger_status(target) is not None for target in targets)
                 found[identifier] = {"targets": targets, "busy": busy}
-        present = [
-            footprint for footprint in found.values() if not footprint.get("absent")
-        ]
-        guarded = _guarded(
-            database,
-            {target for footprint in present for target in footprint["targets"]},
-        )
+        present = [footprint for footprint in found.values() if not footprint.get("absent")]
+        guarded = _guarded(database, {target for footprint in present for target in footprint["targets"]})
         for footprint in present:
-            footprint["busy"] = footprint["busy"] or bool(
-                guarded & set(footprint["targets"])
-            )
+            footprint["busy"] = footprint["busy"] or bool(guarded & set(footprint["targets"]))
         return found
-    except (
-        Exception
-    ):  # a store that cannot be read makes every chat busy for the caller
+    except Exception:  # a store that cannot be read makes every chat busy for the caller
         return None
 
 
@@ -254,31 +223,19 @@ def chat_usage(profile_home: Path, session_id: str) -> dict | None:
         with _history_reader(database) as reader:
             if reader.sessions.get(session_id) is None:
                 return None
-            segments = [
-                reader.sessions.get(segment)
-                for segment in reader.lineage.chain(session_id) or (session_id,)
-            ]
+            segments = [reader.sessions.get(segment) for segment in reader.lineage.chain(session_id) or (session_id,)]
     except Exception:  # numbers that cannot be read are numbers not known
         return None
     segments = [segment for segment in segments if segment is not None]
     statuses = [segment.cost_status for segment in segments if segment.cost_status]
-    amounts = [
-        segment.estimated_cost_usd
-        for segment in segments
-        if segment.estimated_cost_usd is not None
-    ]
+    amounts = [segment.estimated_cost_usd for segment in segments if segment.estimated_cost_usd is not None]
     unpriced = "unknown" in statuses or not amounts
     return {
-        "tokens": {
-            key: sum(getattr(segment, field) or 0 for segment in segments)
-            for key, field in TOKENS
-        },
+        "tokens": {key: sum(getattr(segment, field) or 0 for segment in segments) for key, field in TOKENS},
         "calls": sum(segment.api_call_count or 0 for segment in segments),
         "cost": {
             "usd": None if unpriced else sum(amounts),
-            "status": "unknown"
-            if "unknown" in statuses
-            else (statuses[-1] if statuses else None),
+            "status": "unknown" if "unknown" in statuses else (statuses[-1] if statuses else None),
         },
     }
 
@@ -291,9 +248,7 @@ def _guarded(database: Path, targets: set[str]) -> set[str]:
     if not targets:
         return set()
     marks = ",".join("?" * len(targets))
-    with contextlib.closing(
-        sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
-    ) as connection:
+    with contextlib.closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as connection:
         now = time.time()
         leased = connection.execute(
             f"SELECT conversation_id FROM session_turn_leases WHERE conversation_id IN ({marks}) AND expires_at > ?",
@@ -309,15 +264,9 @@ def _guarded(database: Path, targets: set[str]) -> set[str]:
 def delete_chat(profile_home: Path, session_id: str) -> None:
     """Under Hermes's own refusal of a busy chat, as the factory reset does."""
     try:
-        done = run_profile_command(
-            profile_home, "sessions", "delete", session_id, "--yes"
-        )
+        done = run_profile_command(profile_home, "sessions", "delete", session_id, "--yes")
     except (OSError, subprocess.TimeoutExpired) as error:
-        raise ChatDeleteError(
-            f"Hermes could not be run ({type(error).__name__})."
-        ) from error
+        raise ChatDeleteError(f"Hermes could not be run ({type(error).__name__}).") from error
     if done.returncode != 0:
         tail = " ".join((done.stderr or done.stdout or "").strip().splitlines()[-2:])
-        raise ChatDeleteError(
-            tail or f"hermes sessions delete answered {done.returncode}."
-        )
+        raise ChatDeleteError(tail or f"hermes sessions delete answered {done.returncode}.")

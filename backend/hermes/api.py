@@ -63,9 +63,7 @@ def _lacking(names) -> list[str]:
     gone = []
     for module, attribute in names:
         try:
-            functools.reduce(
-                getattr, attribute.split("."), importlib.import_module(module)
-            )
+            functools.reduce(getattr, attribute.split("."), importlib.import_module(module))
         except Exception:  # a module that fails to import is as good as missing
             gone.append(f"{module}.{attribute}")
     return gone
@@ -118,9 +116,7 @@ def delete_chat(profile_home: Path, session_id: str) -> None:
     except Exception as error:
         raise ChatDeleteError(str(error)) from error
     if session_id not in removed:
-        raise ChatDeleteError(
-            "Hermes did not confirm deletion of the selected session."
-        )
+        raise ChatDeleteError("Hermes did not confirm deletion of the selected session.")
 
 
 def tool_results_take_images() -> bool:
@@ -155,12 +151,7 @@ def profile_dir(name: str, *, inspect_leaf: bool = False) -> Path:
     from hermes_constants import PROFILE_ID_RE, named_profile_home
 
     root = default_hermes_root()
-    if (
-        root is None
-        or not root.is_absolute()
-        or not isinstance(name, str)
-        or not PROFILE_ID_RE.fullmatch(name)
-    ):
+    if root is None or not root.is_absolute() or not isinstance(name, str) or not PROFILE_ID_RE.fullmatch(name):
         raise ValueError("Invalid Hermes profile location.")
     if name == "default":
         return root
@@ -178,13 +169,8 @@ def fallback_routes(profile_home: Path) -> list[dict]:
     from hermes_cli.fallback_config import get_fallback_chain
 
     # The effective config, as Hermes's own fallback refresh reads it (overlays and ${VAR} applied).
-    chain = get_fallback_chain(
-        load_user_config_effective(profile_home / "config.yaml", fail_closed=True)
-    )
-    return [
-        {"provider": provider_id(entry["provider"]), "model": entry["model"]}
-        for entry in chain
-    ]
+    chain = get_fallback_chain(load_user_config_effective(profile_home / "config.yaml", fail_closed=True))
+    return [{"provider": provider_id(entry["provider"]), "model": entry["model"]} for entry in chain]
 
 
 def provider_id(name: str) -> str:
@@ -209,9 +195,7 @@ def _config_writer():
     try:
         from hermes_cli.config_backend import write_config_keys
     except ImportError as error:
-        raise ConfigWriterUnavailable(
-            "Hermes configuration writer is unavailable."
-        ) from error
+        raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.") from error
     if not callable(write_config_keys):
         raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.")
     return write_config_keys
@@ -246,9 +230,7 @@ def follows_catalog(root: Path) -> bool:
         from hermes_cli.plugins_cmd_catalog import catalog_install_record
 
         record = catalog_install_record(root)
-    except (
-        Exception
-    ):  # keep the installed row available for recovery, without an update offer
+    except Exception:  # keep the installed row available for recovery, without an update offer
         return False
     pin = record.get("pin") if isinstance(record, dict) else None
     return isinstance(pin, str) and re.fullmatch(r"[0-9a-fA-F]{40}", pin) is not None
@@ -267,10 +249,7 @@ def seed_profile_config(staging: Path, defaults: dict) -> bool:
 
         write = _config_writer()
         backend = get_config_backend()
-        if any(
-            managed_scope.is_key_managed(key) or backend.locked(staging, key)
-            for key in defaults
-        ):
+        if any(managed_scope.is_key_managed(key) or backend.locked(staging, key) for key in defaults):
             return False
     except (ImportError, AttributeError):
         return False
@@ -283,26 +262,17 @@ def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
     from hermes_cli.config import supports_file_tooling
 
     if not supports_file_tooling():
-        raise ValueError(
-            "Creating the studio profile requires Hermes's local file configuration backend."
-        )
+        raise ValueError("Creating the studio profile requires Hermes's local file configuration backend.")
     if staging.is_symlink():
         raise ValueError("Expected a private studio directory.")
     staging.mkdir(mode=0o700, exist_ok=True)
     if any(staging.iterdir()):
         raise ValueError("Expected an empty studio directory.")
     (staging / "SOUL.md").write_text(soul, encoding="utf-8")
-    (staging / "profile.yaml").write_text(
-        "description: " + json.dumps(description) + "\n", encoding="utf-8"
-    )
+    (staging / "profile.yaml").write_text("description: " + json.dumps(description) + "\n", encoding="utf-8")
     done = run_profile_command(staging, "skills", "opt-out")
     marker = staging / ".no-bundled-skills"
-    if (
-        done.returncode
-        or marker.is_symlink()
-        or not marker.is_file()
-        or any((staging / "skills").iterdir())
-    ):
+    if done.returncode or marker.is_symlink() or not marker.is_file() or any((staging / "skills").iterdir()):
         raise ValueError("Hermes could not opt the studio out of bundled skills.")
 
 
@@ -317,18 +287,8 @@ def is_default_soul(data: bytes | None) -> bool:
 
 def profile_has_identity(profile_home: Path) -> bool:
     # Include dangling links, since even an incomplete profile owns its name.
-    markers = (
-        "config.yaml",
-        ".env",
-        "SOUL.md",
-        "profile.yaml",
-        "auth.json",
-        "state.db",
-    )
-    return any(
-        (profile_home / name).is_file() or (profile_home / name).is_symlink()
-        for name in markers
-    )
+    markers = ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db")
+    return any((profile_home / name).is_file() or (profile_home / name).is_symlink() for name in markers)
 
 
 def profile_is_deleted(profile_home: Path) -> bool:
@@ -341,9 +301,7 @@ def profile_tombstone(profile_home: Path) -> Path:
 
 def notify_profile_created(profile_home: Path) -> None:
     try:
-        from hermes_cli.gateway_multiplex_served import (
-            notify_multiplexer_profiles_changed,
-        )
+        from hermes_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
 
         notify_multiplexer_profiles_changed(profile_home.name)
     except Exception:
@@ -391,9 +349,7 @@ def require_benchmark_api() -> None:
     """Check only at launch. A missing routing helper must not strand an existing receipt."""
     missing_names = _lacking(BENCHMARK)
     if missing_names:
-        raise GatewayRefused(
-            "Hermes lacks benchmark support: " + ", ".join(missing_names)
-        )
+        raise GatewayRefused("Hermes lacks benchmark support: " + ", ".join(missing_names))
 
 
 def on_gateway(profile_home: Path, work):
@@ -401,17 +357,12 @@ def on_gateway(profile_home: Path, work):
     its own with its own event loop (a plugin RPC may be answered on Hermes's loop), in that profile's Hermes home."""
     try:
         from hermes_cli.gateway_client import GatewayRPCError, connect_gateway
-        from hermes_constants import (
-            reset_hermes_home_override,
-            set_hermes_home_override,
-        )
+        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
     except ImportError as error:
         raise GatewayError("Hermes gateway support is unavailable.") from error
 
     if os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip():
-        raise GatewayError(
-            "HERMES_TUI_GATEWAY_URL sends Hermes's clients to another gateway."
-        )
+        raise GatewayError("HERMES_TUI_GATEWAY_URL sends Hermes's clients to another gateway.")
     outcome: dict = {}
 
     async def connected():
@@ -423,17 +374,11 @@ def on_gateway(profile_home: Path, work):
 
         token = set_hermes_home_override(str(profile_home))
         try:
-            outcome["value"] = asyncio.run(
-                asyncio.wait_for(connected(), GATEWAY_TIMEOUT)
-            )
+            outcome["value"] = asyncio.run(asyncio.wait_for(connected(), GATEWAY_TIMEOUT))
         except GatewayRPCError as error:
-            kind = (
-                GatewayRefused if str(error) in _REFUSED_BEFORE_COMMIT else GatewayError
-            )
+            kind = GatewayRefused if str(error) in _REFUSED_BEFORE_COMMIT else GatewayError
             outcome["error"] = kind(f"{type(error).__name__}: {error}"[:300])
-        except (
-            Exception
-        ) as error:  # a transport's own errors (WebSocket) are not importable here
+        except Exception as error:  # a transport's own errors (WebSocket) are not importable here
             outcome["error"] = GatewayError(f"{type(error).__name__}: {error}"[:300])
         finally:
             reset_hermes_home_override(token)

@@ -15,12 +15,13 @@ For a pending page update the user can select **Reload desktop plugins** from th
 
 ## Python SDK admission
 
-The SDK fixtures test strict admission. For the full checkout, check the complete report with
-`hermes plugins validate . --require-sdk` on a clean copy of the shipped tree. Hermes currently
-sees the transitional native entry, reports non-SDK imports in the host adapters and tooling,
-and compares the studio manifest with a default profile that exposes only page RPCs.
-Keep the studio declarations and profile isolation intact. The regular install scanner and
-Desktop checks are separate from this report.
+Run `tests/integration/hermes/sdk_admission.py` with the SDK runtime and `-I`.
+It validates the shipped tree and its studio package separately in a disposable home.
+The studio manifest must pass strict validation. The root must pass ordinary validation.
+Strict validation also scans the shared backend in the root. The only remaining findings
+allowed there are the individual host imports in `api.USED`, one occurrence per name in
+its adapter. The check reports them and fails on new findings or a stale inventory.
+A passing inventory check does not confer full SDK admission.
 
 ## Marketplace rule 9
 
@@ -51,17 +52,16 @@ latency. Keep the current adapter until the replacement passes.
 
 ### Runtime dependencies
 
-The inventory covers 15 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
-The integration checks account for 19 more imports and one attribute in a separate report.
+The inventory covers 10 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
+The integration checks account for 23 more imports and one attribute in a separate report.
 
 | Capability | Why the private access remains and what a replacement must preserve |
 |---|---|
-| Studio creation | `_bootstrap_profile_dir`, `finish_profile_layout`, `NO_BUNDLED_SKILLS_MARKER` and `seed_profile_skills` prepare a private directory without copying credentials or a model. Failure to prepare the profile or verify its skill policy and settings stops publication. Desktop profile creation publishes the named profile too early for this sequence. CLI creation can target a gateway and start default plugin installation. Recheck isolation and time the complete operation before switching. |
+| Studio creation | The studio stages its own template and profile description, uses Hermes CLI skill opt-out and verifies the marker and empty skills directory before publication. A local file backend is required. The setup check must preserve profile ownership, personal edits and the installing profile's model. |
 | Profile visibility | `notify_multiplexer_profiles_changed` makes a published studio discoverable. A retry can notify again without creating a second studio. If delivery fails the gateway discovers the studio on its periodic rescan. A replacement must work after atomic publication. |
 | Settings | `managed_scope` checks administrator policy. `write_config_keys` groups initial defaults and accepts a single owned change. Preserve comments, deletion with `None` and reset with `{}`. Staged setup uses the CLI for managed defaults or missing writer support and verifies the result before publication. A live write failure never triggers a second writer. A replacement must target a specific profile. |
 | Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. A tool listing can be transient during activation. Require an explicit readiness signal or leave the conversation available for retry. |
 | Updates | `catalog_install_record` distinguishes a reviewed catalog pin from a manual ref. The public list alone cannot do this. An unknown pin suppresses the offer while retaining the installed row for recovery. |
-| Vision | `_should_use_native_vision_fast_path` checks whether the active route accepts tool images. A configured model name cannot establish support on the active route. Without a positive result, builds continue and screenshots remain on disk. |
 | Benchmark routing | `load_user_config_effective`, `get_fallback_chain` and `normalize_provider` identify the studio's actual fallback providers. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
 | Benchmark transport | `connect_gateway` and `GatewayRPCError` support finite turns on the studio gateway even after the page closes. A page session cannot own a background turn. Only documented pre-commit refusals establish that nothing was written. Reconcile other failures using the original admission identity. |
 
@@ -82,6 +82,8 @@ These files ship with the repository. They run separately from plugin registrati
 | `tests/integration/hermes/build_session_check.py` | Gateway endpoint discovery, real client connections, RPC errors and session recovery. |
 | `tests/integration/hermes/desktop_agent.py` | The Desktop Git installer in a temporary home. |
 | `tests/integration/hermes/discovery_check.py` | Hermes YAML, tool schemas, dispatch, RPC handling and discovery through the request and tool execution middleware for all three engines. The isolated test temporarily observes the manager’s `_discover_and_load_inner` between unload and reload. A replacement needs to exercise dispatch in that window. |
+| `tests/integration/hermes/sdk_admission.py` | Hermes's strict validator compares both real manifests and reports the remaining compatibility imports. |
+| `tests/integration/hermes/installed_game.py` | The Desktop install check exercises a scripted game through the actual Hermes tool dispatcher. |
 | `tests/integration/hermes/sdk_check.py` | The SDK check drives real RPCs, request middleware and tool dispatch and forces a reload during simulated approval. The isolated worker fails if those host operations are missing. Only the test driver needs them. Both disposable packages must pass strict SDK validation. |
 | `tests/integration/hermes/update_inside.py` | RPC dispatch and the default installer during a live update. |
 | `tests/integration/hermes/capture_approval.py` | The manual Mac comparison creates a temporary plugin manager and manifest to request native approval. Never run hardware actions in CI. |

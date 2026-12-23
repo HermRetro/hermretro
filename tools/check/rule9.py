@@ -26,6 +26,7 @@ RUNTIME = {
 }
 
 INTEGRATION = {
+    "tests/integration/hermes/sdk_admission.py": ("hermes_cli.plugin_validate.validate_plugin_dir",),
     "tests/integration/hermes/installed_game.py": (
         "hermes_cli.plugins.get_plugin_manager",
         "tools.calls.handle_function_call",
