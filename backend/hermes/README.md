@@ -10,6 +10,14 @@ presentation and report. Successful builds return evidence and player state. Fai
 `OUTCOME_UNKNOWN` with `dispatched: null`. Only a confirmed refusal or failure before dispatch can report
 `dispatched: false`. Check an interrupted hardware operation using its original request ID.
 
+## SDK registration
+
+`sdk.py` translates the existing declarations into Hermes SDK tools, hooks, middleware,
+skills, the system prompt and page RPCs. Only the studio gets the agent declarations.
+The setup callback owns the handlers for that activation. `dispatch.py` matches an approval
+request to Hermes's continuation by session, call ID, tool and arguments. The matching
+handler can consume that continuation once. No token goes into a public tool schema.
+
 ## Engine isolation
 
 An engine is described in two places, one entry each. [`backend/system/engines.py`](../system/engines.py) holds what its chats may

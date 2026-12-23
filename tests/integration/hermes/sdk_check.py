@@ -1,4 +1,4 @@
-"""Exercise two SDK entry points with real Hermes and simulated decisions.
+"""Exercise the checkout and two small SDK fixtures with real Hermes and simulated decisions.
 
     "$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_check.py
 
@@ -32,8 +32,8 @@ config_schema:
     default: false
 """
 STUDIO = """provides_tools: [chromatic_sdk_probe]
-provides_hooks: [pre_tool_call]
-provides_middleware: [llm_request]
+provides_hooks: [post_tool_call, pre_tool_call]
+provides_middleware: [llm_request, tool_execution]
 """
 
 
@@ -47,6 +47,7 @@ def assemble(package, mode):
         (folder / "plugin.yaml").write_text(MANIFEST + extra)
         shutil.copyfile(FIXTURES / f"{entry}.py", folder / "__init__.py")
         shutil.copyfile(FIXTURES / "page.py", folder / "page.py")
+    shutil.copyfile(ROOT / "backend/hermes/dispatch.py", studio / "dispatch.py")
     shutil.copyfile(ROOT / "backend/system/safe_io.py", package / "safe_io.py")
     shutil.copyfile(ROOT / "profile/SOUL.md", package / "SOUL.md")
     guide = Path("skills/game-design/SKILL.md")
@@ -78,7 +79,7 @@ def invoke():
     return json.loads(
         handle_function_call(
             TOOL,
-            {"label": "test", "generation": "caller-supplied"},
+            {"label": "test"},
             session_id="probe",
             tool_call_id=uuid4().hex,
             enabled_toolsets=["chromatic"],
@@ -101,6 +102,9 @@ class Probe(unittest.TestCase):
         self.addCleanup(manager.unload)
         manager.discover_and_load(force=True)
         self.assertFalse(manager.failed_loads())
+        if os.environ["PROBE_PHASE"] == "installed":
+            self.check_installed(root, manager, get_plugin_manager, registry)
+            return
         status = rpc("status")
         self.assertEqual(status["profile"], "hermretro" if studio else "default")
         self.assertEqual(status["pid"] != os.getpid(), os.environ["PROBE_MODE"] == "host")
@@ -129,6 +133,74 @@ class Probe(unittest.TestCase):
             return
 
         self.check_dispatch(manager, registry)
+
+    def check_installed(self, root, manager, get_plugin_manager, registry):
+        """The real checkout, including private staging, upgrade and profile routing."""
+        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+
+        sys.path.insert(0, str(ROOT))
+        from backend.features import FEATURES
+        from backend.hermes import api, declare
+
+        mode = os.environ["PROBE_MODE"]
+        status = rpc("status")
+        self.assertTrue(status.get("ok"), status)
+        self.assertEqual(status["profile"]["name"], "default")
+        self.assertEqual(status["process"] != os.getpid(), mode == "host")
+        self.assertEqual(rpc("plugin_setting", key="hardware_enabled", value=True)["code"], "NOT_STUDIO")
+        self.assertFalse(manager.list_plugin_skills("hermretro"))
+        self.assertIsNone(registry.get_entry("chromatic_flash"))
+        if mode == "in_process":
+            from hermes_sdk import Plugin
+
+            package = next(
+                m
+                for m in list(sys.modules.values())
+                if getattr(m, "__file__", None) and Path(m.__file__).resolve() == ROOT / "__init__.py"
+            )
+            self.assertIsInstance(package.plugin, Plugin)
+            self.assertFalse(callable(getattr(package, "register", None)))
+        created = rpc("studio_profile", create=True)
+        self.assertTrue(created.get("ok"), created)
+        studio = root / "profiles/hermretro"
+        self.assertEqual((studio / "plugins/hermretro").resolve(), ROOT)
+        self.assertEqual((studio / "SOUL.md").read_bytes(), (ROOT / "profile/SOUL.md").read_bytes())
+        self.assertNotIn("root-only", (studio / "config.yaml").read_text())
+        personal = "Personal studio instructions"
+        (studio / "SOUL.md").write_text(personal)
+        api.write_profile_config_key(studio, "plugins.isolation", mode)
+        api.write_profile_config_key(studio, "agent.max_turns", 73)
+        manager.discover_and_load(force=True)
+        self.assertFalse(manager.failed_loads())
+        self.assertTrue(rpc("studio_profile", create=True)["already"])
+        repaired = rpc("studio_profile")
+        self.assertTrue(repaired.get("ok"), repaired)
+        token = set_hermes_home_override(studio)
+        try:
+            agent = get_plugin_manager()
+            self.addCleanup(agent.unload)
+            agent.discover_and_load(force=True)
+            self.assertFalse(agent.failed_loads())
+            here = rpc("status")
+            self.assertEqual(here["profile"]["name"], "hermretro")
+            self.assertEqual(here["process"] != os.getpid(), mode == "host")
+            self.assertIn("game-design", agent.list_plugin_skills("hermretro"))
+            self.assertTrue(rpc("plugin_setting", key="live_player", value=False)["ok"])
+            self.assertIs(rpc("status")["live_player"], False)
+            declared = declare.collect("backend", FEATURES)
+            for item in declared.tools:
+                entry = registry.get_entry(item.name)
+                # SDK registration stores the name separately and materializes empty required lists.
+                expected = {**item.schema, "parameters": {"required": [], **item.schema["parameters"]}}
+                self.assertEqual({"name": entry.name, **entry.schema}, expected, item.name)
+        finally:
+            reset_hermes_home_override(token)
+        self.assertEqual((studio / "SOUL.md").read_text(), personal)
+        self.assertEqual(api.read_profile_config(studio)["agent"]["max_turns"], 73)
+        back = rpc("status")
+        self.assertEqual(back["profile"]["name"], "default")
+        self.assertIs(back["live_player"], True)
+        self.assertIsNone(registry.get_entry("chromatic_flash"))
 
     def check_shared_process(self, root, status, get_plugin_manager, registry):
         # A gateway can serve both profiles in the same process. Only the
@@ -193,17 +265,21 @@ class Probe(unittest.TestCase):
             self.assertEqual(len(set(keys)), 6)
 
 
-def exercise(tmp, mode):
+def exercise(tmp, mode, *, installed=False):
     root = tmp / ".hermes"
     root.mkdir()
     (root / ".sdk-test").touch()
     (tmp / "empty").mkdir()
     package = root / "plugins/hermretro"
-    assemble(package, mode)
+    if installed:
+        package.parent.mkdir()
+        package.symlink_to(ROOT, target_is_directory=True)
+    else:
+        assemble(package, mode)
     config = f"plugins:\n  enabled: [hermretro]\n  isolation: {mode}\nmodel: root-only\n"
     (root / "config.yaml").write_text(config)
     env = dict(
-        PATH=os.environ["PATH"],
+        PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
         HOME=str(tmp),
         TMPDIR=str(tmp),
         HERMES_HOME=str(root),
@@ -213,7 +289,7 @@ def exercise(tmp, mode):
         PROBE_MODE=mode,
     )
     command = [sys.executable, "-I", "-B"]
-    if mode == "in_process":
+    if not installed and mode == "in_process":
         for path in (package, package / "studio"):
             subprocess.run(
                 [*command, "-m", "hermes_cli.main", "plugins", "validate", str(path), "--require-sdk"],
@@ -224,7 +300,8 @@ def exercise(tmp, mode):
                 stdin=subprocess.DEVNULL,
             )
     studio = root / "profiles/hermretro"
-    for phase, home in (("create", root), ("studio", studio), ("reopen", root)):
+    phases = [("installed", root)] if installed else [("create", root), ("studio", studio), ("reopen", root)]
+    for phase, home in phases:
         print(f"Checking {mode} {phase}", flush=True)
         subprocess.run(
             [*command, __file__, "--worker"],
@@ -236,7 +313,7 @@ def exercise(tmp, mode):
         )
         if "root-only" in (studio / "config.yaml").read_text() or (root / "config.yaml").read_text() != config:
             raise AssertionError("Studio settings escaped their profile")
-        if (studio / "SOUL.md").read_bytes() != (package / "SOUL.md").read_bytes():
+        if not installed and (studio / "SOUL.md").read_bytes() != (package / "SOUL.md").read_bytes():
             raise AssertionError("Studio template changed")
 
 
@@ -246,8 +323,9 @@ def main():
 
     parent = work_parent(os.environ, Path.home() / ".hermes")
     for mode in ("in_process", "host"):
-        with tempfile.TemporaryDirectory(prefix="hr-sdk-", dir=parent) as folder:
-            exercise(Path(folder).resolve(), mode)
+        for installed in (True, False):
+            with tempfile.TemporaryDirectory(prefix="hr-sdk-", dir=parent) as folder:
+                exercise(Path(folder).resolve(), mode, installed=installed)
     print("ok: SDK validation, profile setup and isolation, simulated approvals and reload in both modes")
 
 

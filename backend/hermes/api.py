@@ -38,6 +38,7 @@ BENCHMARK = (
 )
 
 USED = (
+    ("hermes_constants", "get_hermes_home"),
     ("hermes_cli.default_plugins", "wait_out_other_pass"),
     ("hermes_cli.plugins_cmd_catalog", "catalog_install_record"),
     ("plugins.plugin_storage", "plugin_data_dir"),
@@ -82,6 +83,13 @@ def _lacking(names) -> list[str]:
 def missing() -> list[str]:
     """The names above that this Hermes does not have (empty when everything is there)."""
     return _lacking(USED)
+
+
+def active_profile_home() -> Path:
+    """The serving home, including the current task's override on a shared gateway."""
+    from hermes_constants import get_hermes_home
+
+    return Path(get_hermes_home())
 
 
 def plugin_data_dir(plugin_id: str) -> Path:

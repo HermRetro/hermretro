@@ -3,8 +3,9 @@
 from uuid import uuid4
 
 from hermes_sdk import Plugin, ToolCall, middleware, tool
-from hermes_sdk.hooks import ModifyArgs, RequestApproval, ToolBlock
+from hermes_sdk.hooks import RequestApproval, ToolBlock
 
+from .dispatch import Approvals, changed
 from .page import page
 
 plugin = Plugin()
@@ -13,9 +14,7 @@ plugin.skill("game-design", "skills/game-design/SKILL.md", "Game design")
 plugin.system_prompt_section("hermretro.guide", "SDK studio probe", max_chars=2000)
 
 
-# An unchanged module can be reused across reloads. Each setup has its own
-# Services object. Its generation identifies a load, never an approval.
-generations: dict[int, str] = {}
+approvals: dict[int, Approvals] = {}
 
 
 @plugin.setup
@@ -23,8 +22,8 @@ def studio_only(ctx):
     if ctx.services.profile != "hermretro":
         raise RuntimeError("The agent package requires the studio profile")
     key = id(ctx.services)
-    generations[key] = uuid4().hex
-    ctx.on_cleanup(lambda: generations.pop(key, None))
+    approvals[key] = Approvals()
+    ctx.on_cleanup(lambda: approvals.pop(key, None))
 
 
 @plugin.rpc("plugin_setting")
@@ -52,26 +51,30 @@ def confirm(ctx, event):
         return None
     if not enabled(ctx.services):
         return ToolBlock("Probe disabled")
-    if not event.args.get("generation") or event.args["generation"] != generations.get(id(ctx.services)):
-        return ToolBlock("Studio changed before approval")
+    approvals[id(ctx.services)].proposed(event)
     return RequestApproval("Simulate " + event.args["label"], rule_key=f"hermretro:probe:request:{uuid4().hex}")
 
 
-# Register after the decision hook so it is removed first on unload.
-@plugin.on(tool.edit_args)
-def stamp(ctx, event):
-    if event.tool_name == "chromatic_sdk_probe":
-        return ModifyArgs({"generation": generations[id(ctx.services)]})
+@plugin.on(tool.finished)
+def finished(ctx, event):
+    approvals[id(ctx.services)].finished(event)
+
+
+@plugin.middleware(middleware.tool_execution)
+def execute(ctx, event, next_call):
+    if event.tool_name != "chromatic_sdk_probe":
+        return next_call()
+    with approvals[id(ctx.services)].executing(event) as allowed:
+        return next_call() if allowed else middleware.Return(changed())
 
 
 @plugin.tool(toolset="chromatic")
-def chromatic_sdk_probe(call: ToolCall, label: str, generation: str = "") -> dict:
+def chromatic_sdk_probe(call: ToolCall, label: str):
     """Record a simulated operation in the studio."""
-    # Services belong to the activation, even when Hermes reuses this module.
     if not enabled(call.services):
         return {"error": "Probe disabled"}
-    if not generation or generation != generations.get(id(call.services)):
-        return {"error": "Studio changed during approval", "code": "TOOL_CHANGED", "dispatched": False}
+    if not approvals[id(call.services)].consume("chromatic_sdk_probe", {"label": label}, call.session_id):
+        return changed()
     state = call.services.state
     count = state.get("dispatches", 0) + 1
     state.set("dispatches", count)

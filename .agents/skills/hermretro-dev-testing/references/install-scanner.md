@@ -13,6 +13,15 @@ The Linux scan treats both Desktop admission failures and reviewer warnings from
 Use SDK actions and components with HermRetro's own class names. The Desktop copy is refreshed by Hermes.
 For a pending page update the user can select **Reload desktop plugins** from the command palette.
 
+## Python SDK admission
+
+The SDK fixtures test strict admission. For the full checkout, check the complete report with
+`hermes plugins validate . --require-sdk` on a clean copy of the shipped tree. Hermes currently
+sees the transitional native entry, reports non-SDK imports in the host adapters and tooling,
+and compares the studio manifest with a default profile that exposes only page RPCs.
+Keep the studio declarations and profile isolation intact. The regular install scanner and
+Desktop checks are separate from this report.
+
 ## Marketplace rule 9
 
 [Hermes catalog rule 9](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md)
@@ -73,7 +82,7 @@ These files ship with the repository. They run separately from plugin registrati
 | `tests/integration/hermes/build_session_check.py` | Gateway endpoint discovery, real client connections, RPC errors and session recovery. |
 | `tests/integration/hermes/desktop_agent.py` | The Desktop Git installer in a temporary home. |
 | `tests/integration/hermes/discovery_check.py` | Hermes YAML, tool schemas, dispatch, RPC handling and discovery through the request and tool execution middleware for all three engines. The isolated test temporarily observes the manager’s `_discover_and_load_inner` between unload and reload. A replacement needs to exercise dispatch in that window. |
-| `tests/integration/hermes/sdk_check.py` | The SDK prototype drives real RPC, request middleware and tool dispatch and forces a reload during simulated approval. The isolated worker fails if those host operations are missing. Only the test driver needs them. Both disposable packages must pass strict SDK validation. |
+| `tests/integration/hermes/sdk_check.py` | The SDK check drives real RPCs, request middleware and tool dispatch and forces a reload during simulated approval. The isolated worker fails if those host operations are missing. Only the test driver needs them. Both disposable packages must pass strict SDK validation. |
 | `tests/integration/hermes/update_inside.py` | RPC dispatch and the default installer during a live update. |
 | `tools/engine/capture_approval.py` | The manual Mac comparison creates a temporary plugin manager and manifest to request native approval. Never run hardware actions in CI. |
 

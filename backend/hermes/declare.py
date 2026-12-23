@@ -52,6 +52,7 @@ class Tool:
     make: Callable | None = None
     emoji: str = "🎮"
     check_fn: Callable | None = None
+    approval_actions: tuple[str, ...] = ()
 
     @property
     def name(self) -> str:

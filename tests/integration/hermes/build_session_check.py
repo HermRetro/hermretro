@@ -119,7 +119,7 @@ def evidence(gateway: str, answers: list[dict]) -> str:
     return "\n".join(rows)
 
 
-async def _canonical_answers() -> list[dict]:
+async def _canonical_answers(*, sdk=False) -> list[dict]:
     """Attach to the disposable gateway owned by the parent process; discovery never starts another."""
     from hermes_cli.gateway_client import GatewayRPCError, connect_gateway
     from hermes_cli.gateway_runtime import discover_gateway_endpoint
@@ -136,6 +136,8 @@ async def _canonical_answers() -> list[dict]:
 
     answers = []
     async with connect_gateway(found.endpoint) as client:
+        if sdk:
+            await _check_studio(client, home, connect_gateway, discover_gateway_endpoint)
         for _label, page, _pick in requests():
             try:
                 result = await client.rpc("session.create", _timeout=120, **canonical_params(page))
@@ -148,9 +150,41 @@ async def _canonical_answers() -> list[dict]:
     return answers
 
 
+async def _check_studio(client, home, connect, discover):
+    """Check the same default gateway before and after the page publishes the studio."""
+    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
+
+    async def status(connection, expected):
+        result = await connection.rpc("plugin.hermretro.status", _timeout=30)
+        if result.get("profile", {}).get("name") != expected:
+            raise RuntimeError(f"Expected {expected} profile, got {result.get('profile') or result.get('error')}")
+
+    await status(client, "default")
+    created = await client.rpc("plugin.hermretro.studio_profile", _timeout=90, create=True)
+    if not created.get("ok"):
+        raise RuntimeError(f"Studio setup failed: {created}")
+    studio = home / "profiles/hermretro"
+    token = set_hermes_home_override(studio)
+    try:
+        found = await asyncio.to_thread(discover, studio)
+        if found.state != "ready" or found.endpoint is None:
+            raise RuntimeError(f"Studio was not served: {found.state} ({found.reason_code})")
+        async with connect(found.endpoint) as agent:
+            await status(agent, "hermretro")
+    finally:
+        reset_hermes_home_override(token)
+    await status(client, "default")
+
+
 def environment(base: Path) -> dict[str, str]:
     """Keep only process basics; the gateway cannot see the caller's secrets or profile settings."""
     kept = {key: os.environ[key] for key in ("PATH", "LANG", "LC_ALL", "LC_CTYPE") if key in os.environ}
+    if (base / "hermes-home/plugins/hermretro").is_symlink():
+        kept.update(
+            PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
+            HERMES_DISABLE_LAZY_INSTALLS="1",
+            HERMES_BUNDLED_PLUGINS=str(base / "empty"),
+        )
     marker, _, run = MARK.partition("=")
     return {
         **kept,
@@ -243,11 +277,11 @@ def remove(base: Path) -> str | None:
     return None
 
 
-def canonical(base: Path) -> list[dict]:
+def canonical(base: Path, *, sdk=False) -> list[dict]:
     log = base / "canonical.log"
     with run_hermes(base, log, ["gateway", "run"]):
         child = subprocess.run(
-            [sys.executable, "-I", __file__, "--canonical"],
+            [sys.executable, "-I", __file__, "--canonical", *(["--sdk"] if sdk else [])],
             env=environment(base),
             cwd=base,
             stdin=subprocess.DEVNULL,
@@ -262,12 +296,13 @@ def canonical(base: Path) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if argv == ["--canonical"]:  # internal: never attach this probe to a user's gateway
+    sdk = "--sdk" in argv
+    if argv in (["--canonical"], ["--canonical", "--sdk"]):  # internal: never attach this probe to a user's gateway
         home = Path(os.environ.get("HERMES_HOME", "")).resolve()
         if home.name != "hermes-home" or not home.parent.name.startswith(PREFIX) or Path.home() != home.parent / "home":
             print("FIX: run this check without --canonical so it creates its own throwaway home", file=sys.stderr)
             return 1
-        print(json.dumps(asyncio.run(_canonical_answers())))
+        print(json.dumps(asyncio.run(_canonical_answers(sdk=sdk))))
         return 0
     try:
         import hermes_cli.gateway_client  # noqa: F401 - only proves this Python imports Hermes
@@ -290,9 +325,15 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         home.mkdir()
         (base / "home").mkdir()
-        (home / "config.yaml").write_text(CONFIG)
+        config = CONFIG
+        if sdk:
+            (base / "empty").mkdir()
+            (home / "plugins").mkdir()
+            (home / "plugins/hermretro").symlink_to(Path(__file__).resolve().parents[3], target_is_directory=True)
+            config += "plugins:\n  enabled: [hermretro]\n"
+        (home / "config.yaml").write_text(config)
         try:
-            answers = canonical(base)
+            answers = canonical(base, sdk=sdk)
         except Exception as error:
             found.append(f"canonical gateway: {type(error).__name__}: {error}")
         else:
@@ -307,6 +348,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{left}\n{CLEANUP_FIX}", file=sys.stderr)
     if found or left:
         return 1
+    if sdk:
+        print("ok: the running gateway served the new studio and kept the default profile")
     print(
         f"ok: {len(requests())} untitled Build creates on the canonical gateway: fresh sessions, no history, "
         "the picked model and provider confirmed"

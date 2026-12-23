@@ -479,23 +479,32 @@ error before any review permits one exact lookup and retry. A second process reo
 for a later stage. The Guided handler must reject it with `WAITING`, since that brief is still open. The check requires one pending brief,
 no approval and the full catalog after reload and restart. It needs no model or device.
 
-### Python SDK prototype
+### Python SDK migration
 
-Run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_check.py` with an SDK-capable Hermes
-(tested with `c080d34966`). This optional check assembles two disposable packages from
-`tests/integration/hermes/sdk/` and validates each with `hermes plugins validate --require-sdk`.
-The default profile has the page RPCs. Its setup RPC stages a fresh profile using Hermes CLI
-commands, reads back the defaults and publishes without replacing an occupied directory.
-The studio links the second entry point in the same checkout. Both use the `hermretro` ID.
+Use an SDK checkout (tested with `c080d34966`) in its own environment.
 
-The check runs in both isolation modes, checks the serving process and switches profiles in
-one process after a restart. It exercises one tool, one skill, a prompt section and tool filtering.
-The approval gate returns scripted decisions. The tool increments a counter in the disposable
-studio without contacting hardware. A reload during approval must refuse
-the pending call, even when Hermes selects the replacement handler. The prototype adds an
-optional generation argument that Hermes overwrites before approval. A shipping migration
-would also need to preserve the existing tool schemas, handle existing profiles, and check
-gateway discovery and updates. The installed plugin still uses its original registration.
+```sh
+"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_check.py
+"$HERMES_RUNTIME_PY" -I tests/integration/hermes/build_session_check.py --sdk
+"$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_check.py
+```
+
+The first check loads this checkout with both in-process and hosted plugins. It creates and
+repairs a studio through the page RPC, preserves personal settings and the studio template
+edits, switches profiles on one process and compares every registered schema. Hermes stores
+the name separately and supplies an empty required list for tools with no required arguments.
+
+Two small disposable packages also run through `hermes plugins validate --require-sdk`.
+Their simulated tool uses the shipping approval guard. A scripted gate denies, times out,
+allows and reloads during approval. Only a fresh request can run after a reload. The tool
+increments a counter without contacting hardware. The gateway check with `--sdk` also creates
+the studio on a running gateway and verifies both profiles through its live connections.
+The discovery check covers both turn modes on all three engines, including reload and restart.
+
+The first stable Hermes release with the Python SDK will set the new minimum. At that point
+update `requires_hermes` and the CI revision together and run the checks on the release tag.
+Until then the existing native entry serves released hosts and the offline test recorder.
+The full package still has the separate admission limits in the [scanner guide](install-scanner.md).
 
 ## The clean install and update checks
 

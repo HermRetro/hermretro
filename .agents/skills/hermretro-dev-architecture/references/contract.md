@@ -54,7 +54,7 @@ on Chromatic own their records in their features' root halves. `backend/runs/` o
 
 - Plugin id: `hermretro`. Display name: `hermretro`.
 - Toolset: `chromatic`.
-- Where things register (`__init__.register`): the tools, skills, hooks and the `hermretro.guide` prompt section only
+- Where things register (`backend/hermes/sdk.py` and the native entry): the tools, skills, hooks and the `hermretro.guide` prompt section only
   in the profile named `hermretro` (`profiles.is_studio` in `backend/system/profiles.py`; `HERMRETRO_EVERY_PROFILE=1` for plugin development);
   the page's RPCs in every profile the plugin is on. Registering in the `hermretro` profile also replaces a `SOUL.md`
   an earlier release shipped (`studio_profile.refresh_soul`: its hash is in `OLDER_SOULS`, every entry of

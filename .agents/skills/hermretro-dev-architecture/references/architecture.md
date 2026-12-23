@@ -8,7 +8,7 @@ hermretro page in Hermes Desktop. Underneath both is the **engine**, hermretro's
 
 ```
 Hermes gateway (one process, every profile)                 per user, ~/.hermes/hermretro/
- ├─ __init__.register()  tools / skills / hooks / prompt     ├─ games/      the user's projects
+ ├─ Hermes SDK           tools / skills / hooks / prompt     ├─ games/      the user's projects
  │   (only in the "hermretro" profile)  + page RPCs          ├─ library/    the Games shelf
  └─ backend/hermes/host  ── Unix socket ──►  broker ─────────┼─ .cache/    toolchain + pinned runtime
                                               (one per user) └─ run/       socket, token, lock, logs
@@ -119,12 +119,20 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 | `backend/broker/` | nothing (a separate process) | the client (`LOG_FILES`, `ensure_broker`, `try_connect`, `game_hold`, `test_build`, `page_flash_request`, `BrokerUnavailable`, `BrokerNotRunning`, `BrokerRestarting`, `OtherCopyBusy`) |
 | `backend/system/` | nothing | a shared layer, its `__all__` the modules features may import (all of them): `paths.py`, `node_discovery.py`, `engine_tree.py`, `engine_check.py`, `fingerprint.py`, `host_os.py`, `events.py`, `hermes_home.py`, `trash.py` (the system trash) and the rest |
 
-`__init__.register()` collects every feature's declarations (`backend/hermes/declare.py`) in `features.py` order:
+Both entry points collect every feature's declarations (`backend/hermes/declare.py`) in `features.py` order:
 the page's RPCs in every profile; tools, skills, hooks and the prompt section only in the `hermretro` profile. A
 hook several features declare is registered once and calls each in feature order (`declare.chain`).
 `tests/backend/hermes/test_registration.py` checks what each profile gets and that what Hermes runs is usable
 (callable handlers, each hook once, skills under their folder names, the guide within its limit);
 `tests/repo/test_lockstep.py` checks the manifest names the tools and hooks that register.
+
+SDK hosts receive one `Plugin` from the root. `backend/hermes/sdk.py` binds the features
+for the serving home, checks the profile again during setup and drops handlers on unload.
+The model sees the pinned tool schemas. Use `Tool.approval_actions` for operations within a
+tool that require an approval, keeping the same actions as its hook. The engine's hardware
+policy lives in `host.py`. The SDK checks the request again in execution middleware and
+at dispatch. Keep the check local to each activation so a reload cannot resume an old approval.
+The native entry remains for pre-SDK releases while the first stable SDK tag is pending.
 
 How features may connect is checked by `tests/repo/test_boundaries.py`: a module imports the standard library,
 its own feature, the shared layers, and another feature only through its front door's `__all__`;
@@ -153,7 +161,7 @@ through a front door (`from ...library.gateway import JobError`). The halves, bo
 `game`, `install`, `build`, `device`, `library`), then `broker`, `hermes`, `player`, then the gateways
 (`library.gateway`, `publish.gateway`, `install.gateway`, `build.gateway`, `contributions`, `device.gateway`), then
 `benchmark` and `setup`. A feature with nothing the broker loads (`contributions`, `assets`, `history`) has no
-`gateway/`. `__init__.register()` reads a feature's `tools.py`, `hooks.py` and `prompt.py`, and events its
+`gateway/`. Registration reads a feature's `tools.py`, `hooks.py` and `prompt.py`, and events its
 `listeners.py`, from its `gateway/` when it has one (`features.declarations`); RPC files anywhere under the feature.
 `backend/system/` imports nothing above it (Hermes's answer for its home is handed down through
 `system/hermes_home.py` when `backend.hermes` is imported); events are declared once by their owner, emitted only

@@ -1,5 +1,5 @@
 """A studio chat as Hermes runs it, without Hermes or a model: the plugin loaded from its folder and registered
-into a plugin ctx as Hermes does (``register(ctx)`` in the studio profile), and each tool call dispatched the way
+into a plugin ctx as Hermes does (the native recorder for the studio profile), and each tool call dispatched the way
 Hermes dispatches it (hermes-agent ``model_tools.handle_function_call`` and ``tools/registry.py``): the
 ``pre_tool_call`` hook's directives, the arguments checked against the registered schema, the handler's result held
 to Hermes's result contract, and the ``post_tool_call`` hook told the call's outcome. It runs on the acceptance run's
@@ -101,7 +101,7 @@ class Studio:
     def __init__(self, plugin, chat: dict):
         self.experiments = plugin_module(plugin, "backend.system.flags")
         self.ctx = PluginContext()
-        plugin.register(self.ctx)
+        plugin.register_native(self.ctx)
         self.chat = chat
         self.calls = 0
         self.outcomes: list[tuple[str, str]] = []

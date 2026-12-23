@@ -199,7 +199,7 @@ class LockStep(unittest.TestCase):
         self.assertEqual(used - self.tools, set())
 
     def test_hermes_is_reached_only_through_hermes_api(self):
-        hermes_modules = r"(hermes_cli|hermes_constants|hermes_state|plugins|tools|agent|gateway)\b"
+        hermes_modules = r"(hermes_cli|hermes_constants|hermes_state|hermes_sdk|plugins|tools|agent|gateway)\b"
         outside = []
         sqlite_outside = []
         for source in [*(ROOT / "backend").rglob("*.py"), ROOT / "__init__.py"]:
@@ -208,6 +208,10 @@ class LockStep(unittest.TestCase):
                 "api_chats.py",
             )
             for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
+                if source in (ROOT / "__init__.py", ROOT / "backend/hermes/sdk.py") and re.match(
+                    r"\s*(from|import) hermes_sdk\b", line
+                ):
+                    continue
                 if not is_api and re.match(rf"\s*(from|import) {hermes_modules}", line):
                     outside.append(f"{source.relative_to(ROOT)}:{number}")
                 if source != ROOT / "backend" / "hermes" / "api_chats.py" and re.match(

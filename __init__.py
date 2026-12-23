@@ -21,7 +21,7 @@ if not _UNSUPPORTED:
     from .backend.system import profiles
 
 
-def register(ctx):
+def register_native(ctx):
     if _UNSUPPORTED:
         raise RuntimeError(_UNSUPPORTED)
     profile = ctx.profile_name
@@ -84,3 +84,22 @@ def _register_tool(ctx, tool):
         emoji=tool.emoji,
         check_fn=tool.check_fn,
     )
+
+
+# Keep the existing entry until the first SDK release can be pinned. A callable register
+# would override the declaration on SDK hosts, so never export both.
+if not _UNSUPPORTED:
+    try:
+        import hermes_sdk
+    except ModuleNotFoundError as error:
+        if error.name != "hermes_sdk":
+            raise
+        hermes_sdk = None
+
+if _UNSUPPORTED or hermes_sdk is None:
+    register = register_native
+else:
+    from .backend.hermes import sdk
+
+    plugin = hermes_sdk.Plugin()
+    sdk.bind(plugin, f"{__name__}.backend", FEATURES)

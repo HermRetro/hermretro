@@ -1,0 +1,199 @@
+"""Translate the feature declarations into one Hermes SDK package for the serving profile."""
+
+import json
+from copy import deepcopy
+from dataclasses import fields
+from types import SimpleNamespace
+from typing import Any
+
+from hermes_sdk import ToolCall, ToolParams, hooks, middleware
+from pydantic import Field, create_model
+
+from ..system import paths, profiles
+from . import api, catalog, contracts, declare, dispatch, host, image_access, prompt, scope
+
+_HOOKS = (
+    hooks.tool.before_call,
+    hooks.tool.finished,
+    hooks.subagent.started,
+    hooks.subagent.stopped,
+    hooks.session.compacted,
+    hooks.turn.before_start,
+    hooks.turn.reply_ready,
+)
+_TYPES = {"string": str, "boolean": bool, "integer": int, "number": float, "array": list, "object": dict}
+
+
+def _params(tool):
+    """Keep the full engine schema, including unions and nested arguments, on the wire.
+    Validate the outer fields through ToolParams. Domain validation stays with each tool.
+    """
+    schema = tool.schema["parameters"]
+    required = schema.get("required", ())
+
+    class Parameters(ToolParams):
+        @classmethod
+        def model_json_schema(cls, **kwargs):
+            return deepcopy(schema)
+
+    definitions = {}
+    for index, (name, spec) in enumerate(schema["properties"].items()):
+        kind = _TYPES.get(spec.get("type"), Any)
+        default = ... if name in required else None
+        if default is None and kind is not Any:
+            kind = kind | None
+        definitions[f"arg_{index}"] = kind, Field(default, alias=name, description=spec.get("description"))
+    return create_model(tool.name, __base__=Parameters, **definitions)
+
+
+class Activation:
+    def __init__(self, services, declared):
+        settings = services.settings
+        ctx = SimpleNamespace(profile_name=services.profile, get_config=settings.get, set_config=settings.set)
+        self.rpcs = {name: factory(ctx) for name, factory in declared.rpcs}
+        self.tools = {item.name: item.handler_for(ctx) for item in declared.tools}
+        self.hooks = {name: declared.hook(name, ctx) for name in declared.hook_names()}
+        self.approvals = dispatch.Approvals()
+        self.actions = {item.name: item.approval_actions for item in declared.tools if item.approval_actions}
+
+    def guarded(self, name, args):
+        return host.needs_hardware_approval(name, args) or args.get("action") in self.actions.get(name, ())
+
+
+def _rpc(active, name):
+    def invoke(ctx, params):
+        return active(ctx).rpcs[name](params, session_id=ctx.session_id or None)
+
+    return invoke
+
+
+def _tool(active, item):
+    name = item.name
+    params = _params(item)
+
+    def invoke(call: ToolCall, arguments: params):
+        args = arguments.model_dump(by_alias=True, exclude_unset=True)
+        activation = active(call)
+        if activation.guarded(name, args) and not activation.approvals.consume(name, args, call.session_id):
+            return dispatch.changed()
+        refusal = scope.authorize(name, args, call.session_id, call.conversation_id)
+        if refusal:
+            return json.dumps({"error": refusal["message"], "code": "ENGINE_MISMATCH", "dispatched": False})
+        with image_access.delivering(call.session_id):
+            return activation.tools[name](
+                args,
+                session_id=call.session_id,
+                conversation_id=call.conversation_id,
+                task_id=call.task_id,
+                user_task=call.user_task,
+            )
+
+    invoke.__name__ = name
+    invoke.__doc__ = item.schema["description"]
+    return invoke
+
+
+def _hook(active, name):
+    def receive(ctx, event):
+        activation = active(ctx)
+        data = {f.name: getattr(event, f.name) for f in fields(event) if f.name not in ("present", "empty_ids")}
+        if name == "post_tool_call":
+            activation.approvals.finished(event)
+        if (
+            name == "pre_tool_call"
+            and host.needs_hardware_approval(event.tool_name, event.args)
+            and ctx.services.settings.get("hardware_enabled", False) is not True
+        ):
+            return hooks.ToolBlock("Chromatic hardware tools are turned off.")
+        result = activation.hooks[name](**data)
+        if not result:
+            return None
+        if name == "pre_tool_call":
+            if result.get("action") == "block":
+                return hooks.ToolBlock(result["message"])
+            if result.get("action") == "approve":
+                activation.approvals.proposed(event)
+                return hooks.RequestApproval(result["message"], rule_key=result["rule_key"])
+        if name == "pre_llm_call":
+            if result.get("action") == "block":
+                return hooks.BlockTurn(result["message"])
+            if result.get("context"):
+                return hooks.AddContext(result["context"])
+        return None
+
+    return receive
+
+
+def _request(ctx, event):
+    answer = catalog.request(
+        event.request, session_id=event.session_id, api_call_count=event.api_call_count, turn_id=event.turn_id
+    )
+    return middleware.ReplaceRequest(answer["request"])
+
+
+def _discovery(event, next_call):
+    forwarded = None
+
+    def downstream(_args):
+        nonlocal forwarded
+        forwarded = next_call()
+        return forwarded.value
+
+    value = catalog.discovery(event.tool_name, event.args, downstream, event.session_id, event.conversation_id)
+    if forwarded is not None and value is forwarded.value:
+        return forwarded
+    return middleware.Return(value)
+
+
+def bind(plugin, package, features):
+    # Hermes scopes module names to the serving home. A reload can reuse the module,
+    # but every activation has distinct services, handlers and outstanding approvals.
+    home = api.active_profile_home().resolve()
+    root = api.default_hermes_root()
+    named = root is not None and home.parent == (root / "profiles").resolve()
+    studio = profiles.is_studio(home.name if named else None)
+    declared = declare.collect(package, features, include_agent=studio)
+    activations = {}
+
+    def active(ctx):
+        activation = activations.get(id(ctx.services))
+        if activation is None:
+            raise RuntimeError("HermRetro reloaded before the call ran.")
+        return activation
+
+    @plugin.setup
+    def activate(ctx):
+        services = ctx.services
+        if profiles.is_studio(services.profile) != studio or services.profile_home.resolve() != home:
+            raise RuntimeError("The Hermes profile changed while loading HermRetro.")
+        key = id(services)
+        activations[key] = Activation(services, declared)
+        ctx.on_cleanup(lambda: activations.pop(key, None))
+        if services.profile == profiles.STUDIO_PROFILE:
+            for start in declared.studio_start:
+                start()
+
+    for name, _factory in declared.rpcs:
+        plugin.rpc(name)(_rpc(active, name))
+    if not studio:
+        return
+
+    targets = {hook.name: hook for hook in _HOOKS}
+    for name in declared.hook_names():
+        plugin.on(targets[name])(_hook(active, name))
+    plugin.middleware(middleware.llm_request)(_request)
+
+    @plugin.middleware(middleware.tool_execution)
+    def execute(ctx, event, next_call):
+        activation = active(ctx)
+        if activation.guarded(event.tool_name, event.args):
+            with activation.approvals.executing(event) as allowed:
+                return next_call() if allowed else middleware.Return(dispatch.changed())
+        return _discovery(event, next_call)
+
+    for item in declared.tools:
+        plugin.tool(_tool(active, item), toolset=contracts.TOOLSET, emoji=item.emoji, available=item.check_fn)
+    for name, path in declared.skills:
+        plugin.skill(name, path.resolve().relative_to(paths.PLUGIN_ROOT.resolve()), prompt.SKILL_DESCRIPTIONS[name])
+    for name, text, options in declared.sections:
+        plugin.system_prompt_section(name, text, max_chars=options["max_chars"])
