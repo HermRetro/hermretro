@@ -34,15 +34,12 @@ def trace(label):
     monitor = sys.monitoring
     tool = monitor.PROFILER_ID
     events = monitor.events
-    owner = get_ident()
     totals = {}
     tracked = set()
     starts = {}
     started = time.monotonic()
 
     def enter(code, offset):
-        if get_ident() != owner:
-            return None
         key = os.path.basename(code.co_filename), code.co_name
         if key == ("plugins_cmd.py", "cmd_enable"):
             totals["CLI to enable dispatch"] = time.monotonic() - started
@@ -51,12 +48,15 @@ def trace(label):
             return monitor.DISABLE
         tracked.add(code)
         monitor.set_local_events(tool, code, events.PY_RETURN)
-        starts[code] = phase, time.monotonic()
+        # Hermes may dispatch SDK setup on a worker. Pair each return with
+        # the start on that thread, including nested calls to the same function.
+        starts.setdefault((get_ident(), code), []).append((phase, time.monotonic()))
 
     def leave(code, offset, value):
-        if get_ident() != owner or code not in starts:
+        stack = starts.get((get_ident(), code))
+        if not stack:
             return
-        phase, at = starts.pop(code)
+        phase, at = stack.pop()
         totals[phase] = totals.get(phase, 0.0) + time.monotonic() - at
 
     monitor.use_tool_id(tool, "studio timings")

@@ -1,6 +1,7 @@
 """The local catalog rehearsal and release packet must describe one exact revision."""
 
 import io
+from concurrent.futures import ThreadPoolExecutor
 import json
 import sys
 import unittest
@@ -14,6 +15,7 @@ from tools.ci import marketplace
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tests/integration/hermes"))
+import activation_trace
 import studio_timings
 
 SHA = "a" * 40
@@ -96,6 +98,20 @@ class Marketplace(unittest.TestCase):
 
 
 class Performance(unittest.TestCase):
+    @unittest.skipUnless(hasattr(sys, "monitoring"), "timing diagnostics require Python 3.12+")
+    def test_trace_includes_worker_registration_without_recording_arguments(self):
+        def bind(value):
+            return value
+
+        key = Path(bind.__code__.co_filename).name, bind.__name__
+        output = io.StringIO()
+        with patch.dict(activation_trace.PHASES, {key: "SDK binding"}), redirect_stdout(output):
+            with ThreadPoolExecutor(max_workers=1) as pool, activation_trace.trace("test"):
+                self.assertEqual(pool.submit(bind, "private argument").result(), "private argument")
+        self.assertIn('"SDK binding"', output.getvalue())
+        self.assertNotIn("private argument", output.getvalue())
+        self.assertIsNone(sys.monitoring.get_tool(sys.monitoring.PROFILER_ID))
+
     def test_each_clock_has_a_warning_and_a_hard_limit(self):
         for phase, (target, limit) in studio_timings.LIMITS.items():
             with self.subTest(phase=phase), redirect_stdout(io.StringIO()) as log:
