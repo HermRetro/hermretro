@@ -20,7 +20,7 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
 
 - The Build conversation's context names the current stage and approved choices each turn (`workflow.PLAN_START`,
   `workflow.stage_guidance`); the planning skill’s `references/review.md` describes the work. Once all reviews are complete,
-  `workflow.GUIDED_BUILD` guides the remaining work (`PLAN_BUILD` in an older session).
+  `workflow.guided_build` guides the remaining work (`PLAN_BUILD` in an older session).
 - Style options, level maps and title screens are drawn PNGs. Art covers the first level only. That level's review is
   the first playable build and brings its sounds.
 - While a card of a `guided` session is open (any but the brief and questions) the agent works ahead
@@ -34,6 +34,11 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   that frees at least half of what the provider must then read again. Guides, tool descriptions, questions and cards
   stay whole, and the stored transcript does not change. The agent reads each ModRetro playtest reply as the engine
   wrote it. Once Hermes archives one, the request keeps its frames, buttons, picture files and recording position.
+- How a level is played is the engine's own (`Authoring.playing`). A ModRetro reply is long while a recording runs, so
+  a Guided ModRetro game plays without one and starts near a fix in a temporary build. The C engines record and return to
+  checkpoints.
+- A Guided chat is offered only the tools its engine has: `catalog.py` filters Hermes's list of deferred tools, looks up
+  the rest of a request that names one it lacks, and answers a call that does not fit with the engine's own schema.
 - The three tools run in the main conversation only (`PARENT_ONLY`), on the session this conversation is bound to
   (`NO_PLAN` when it has none or it has closed), and are not steps in the Build page's step list. Ask and review
   take an optional `plan`, the plan panel's lines `[{ section, text, by: "user" | "agent" | "open" }]` (up to 30),
@@ -102,7 +107,7 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   The order of the later stages is the agent's guidance, not a refusal.
 - `post_tool_call` writes the approved brief into a project created after the approval (`plan_documents.write`).
 - Once reviews are complete (`finishedAt`), the conversation is guided to build the rest
-  (`workflow.GUIDED_BUILD`) until `plan_stages.delivered` sees a normal presentation at or after `finishedAt`.
+  (`workflow.guided_build`) until `plan_stages.delivered` sees a normal presentation at or after `finishedAt`.
   Only a presentation without `preview` or `unfinished` advances `lastDeliveredAt`. A later preview preserves
   that delivery. The user's first message after delivery closes the session
   (`closed`): `stages` is null from then on. A pending Guided conversation from before sessions (`plan` with

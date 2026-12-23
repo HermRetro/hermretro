@@ -29,6 +29,11 @@ class Authoring:
     schema: Callable = lambda name, advertised, policy: advertised
     reply: Callable = lambda tool, data, text, error: (data, text)
     inspect: str = "Use chromatic_project_inspect with summary:true for current IDs, diagnostics or C sources."
+    # How a Guided game plays a level without starting it over.
+    playing: str = (
+        "Boot the ROM with recording:{} and save chromatic_emulator_checkpoint at each safe spot. A press you missed is not a defect: "
+        "go on from where you are or restore the last spot, and never start again from power-on for it."
+    )
     # Tips drawn from builds and play, and what a repeated result in one model request is shortened to.
     quality_tips: bool = False
     shortens_results: bool = False
@@ -101,6 +106,10 @@ AUTHORING = {
         schema=chromatic.schema,
         reply=chromatic.reply,
         inspect="Use chromatic_project_inspect for current project information.",
+        playing="Boot the ROM without recording, which keeps replies short, and send the holds for a whole stretch in one response. "
+        "A press you missed is not a defect: go on from where you are or where the game puts you back, "
+        "and never start again from power-on for it. To begin at a later spot or just before a fix, set startSceneId, startX and startY "
+        "with chromatic_settings_update for a temporary build, and restore them afterwards.",
     ),
     engines.HERMRETRO: replace(
         C,
