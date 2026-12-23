@@ -96,7 +96,7 @@ AUTHORING = {
         },
         planned_pages={
             "game-development": _references("tools/handing-over"),
-            "game-planning": _references("gb-studio-sound"),
+            "game-planning": _references("gb-studio-routes", "gb-studio-sound"),
             "rom-debugging": _references("finish"),
         },
         entry_pages={
@@ -109,7 +109,8 @@ AUTHORING = {
         schema=chromatic.schema,
         reply=chromatic.reply,
         inspect="Use chromatic_project_inspect for current project information.",
-        playing="Boot the ROM without recording, which keeps replies short. Send the holds for a whole stretch in one response, "
+        playing="Where jumps need timing, find the holds with the script in hermretro:game-planning references/gb-studio-routes.md before you build. "
+        "Boot the ROM without recording, which keeps replies short. Send the holds for a whole stretch in one response, "
         "up to ten chromatic_emulator_step entries in the calls of each tool_call, the one batch allowed. "
         "A press you missed is not a defect: go on from where you are or where the game puts you back, "
         "and never start again from power-on for it. Check a fix in a temporary build that starts just before it, "

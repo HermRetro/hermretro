@@ -212,6 +212,7 @@ class SkillsTest(unittest.TestCase):
             pending.extend(SKILLS / skill / page for skill, page in chosen.entry_pages.items())
         for page in (
             "game-development/references/tools/handing-over.md",
+            "game-planning/references/gb-studio-routes.md",
             "game-planning/references/gb-studio-sound.md",
         ):
             pending.append(SKILLS / page)

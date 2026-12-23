@@ -36,7 +36,8 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   wrote it. Once Hermes archives one, the request keeps its frames, buttons, picture files and recording position.
 - How a level is played is the engine's own (`Authoring.playing`). A ModRetro reply is long while a recording runs, so
   a Guided ModRetro game plays without one, up to ten holds in a `tool_call` (Hermes splits a batch of two to ten), and
-  checks a fix in a temporary build that starts beside it. The C engines record and return to checkpoints.
+  checks a fix in a temporary build that starts beside it. `game-planning/references/gb-studio-routes.md` has a script that
+  finds the holds from the game's own movement code. The C engines record and return to checkpoints.
 - `Authoring.sound` names the page a level's music and effects are written from. ModRetro's is
   `game-planning/references/gb-studio-sound.md`, whose script writes them as C for GB Studio's own player.
 - A Guided chat is offered only the tools its engine has: `catalog.py` filters Hermes's list of deferred tools, looks up

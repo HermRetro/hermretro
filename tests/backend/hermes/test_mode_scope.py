@@ -250,6 +250,7 @@ class ModeScope(unittest.TestCase):
                     self.assertEqual("recording:{}" in text, engine != engines.MODRETRO)
                     self.assertEqual("startX and startY" in text, engine == engines.MODRETRO)
                     self.assertEqual("up to ten chromatic_emulator_step entries" in text, engine == engines.MODRETRO)
+                    self.assertEqual("references/gb-studio-routes.md" in text, engine == engines.MODRETRO)
                     self.assertIn("never start again from power-on", text)
                     self.assertNotRegex(text, r"\{(onward|sound)\}")
             for text in (while_waiting, level):
