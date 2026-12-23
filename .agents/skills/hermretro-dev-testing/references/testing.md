@@ -517,11 +517,32 @@ profile-scoped read-only query.
 For a Marketplace rehearsal, run
 `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/catalog_check.py --update-from REF`.
 Both REF and HEAD (or `--to REF`) must be distinct public HermRetro commits with the SDK studio.
-Only the catalog response is simulated. An isolated home installs by name from GitHub,
-creates a studio and game, disables and enables the plugin, attempts an unavailable pin,
-then retries with the second commit. It checks the installed revision, catalog metadata,
-profile link, settings, game files, library and pending build after each transition.
-Keep the ordinary release upgrade check for older Git installs.
+The rehearsal reads each commit's manifests and generates the same YAML as the submission packet.
+Only the catalog response and deliberate failure conditions are simulated. In separate homes for
+in-process and hosted plugins, the Hermes CLI installs by name from GitHub, disables and enables the plugin,
+tries a missing pin, then interrupts a real staged checkout before publication. It retries, returns to the
+older pin, upgrades again and removes and reinstalls the plugin. The checks cover the installed revision,
+catalog metadata, process isolation, studio link, preference, project, library and pending build.
+Use `--isolation host` or `--isolation in_process` to repeat one case. Keep the ordinary release upgrade
+check for older Git installs. The interruption models cancellation before publication, not power loss.
+
+Run `"$HERMES_RUNTIME_PY" -I tools/ci/marketplace.py` with `HERMES_SOURCE` set to the Hermes checkout.
+The command validates the listing and builds a local, commit-specific draft ZIP under `notes/` with
+screenshots, disclosures from the pinned README and the studio inventory. Supply `--ref REF` for another
+commit and `--pinned` for a full public SHA rehearsal. Use `--final` only for the published stable
+HermRetro commit, with the official minimum Hermes checkout and its runtime. This verifies the SDK release,
+CI pin, manifest floors, plugin tag and published commit and requires the full upstream gate.
+All modes write local review files only. Check the bundle before any separately authorized submission.
+
+The shared `studio.yml` workflow runs the complete installed game on native Linux x64, Linux arm64 and
+Apple silicon. A release requires three individual successes. Branch pushes and manual Nightly runs on
+`chore/sdk-prototype` exercise this matrix while the default schedule continues checking dev. A manual
+Nightly dispatch with both inputs false runs the newest-Hermes checks without scheduled maintenance.
+`tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
+first contact, installer admission, profile publication, setup, reopening a saved game and tool discovery.
+Cold setup includes network transfers. Default-plugin preflight is timed separately.
+The parallel setup and download tests inject disk, network, checksum and cancellation failures and check retry.
+
 Run `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --studio` for installation,
 a scripted game through real Hermes tool dispatch, play, rebuild and restart. The default starts with an
 empty home and a cold setup process. Repeat with `--preflight` to run Desktop's local default plugin

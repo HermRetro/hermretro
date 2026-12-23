@@ -1,6 +1,6 @@
 """Rehearse a catalog update between two public SDK commits, without publishing a listing.
 
-Only the published catalog response is synthetic. Hermes resolves the name, fetches
+The published catalog response is synthetic. Hermes resolves the name, fetches
 both commits from GitHub, scans, installs, toggles and updates the real packages.
 """
 
@@ -18,7 +18,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
-REPO = "https://github.com/HermRetro/hermretro"
+sys.path.insert(0, str(ROOT / "tools/ci"))
+import marketplace
+
 MISSING = "deadcafe" * 5
 
 
@@ -27,10 +29,29 @@ def require(condition, message):
         raise SystemExit(f"FIX: {message}")
 
 
+def interrupt_staging(root):
+    """Inject Ctrl-C after Git has placed the new checkout and before Hermes publishes it."""
+
+    def on_open(event, args):
+        if event != "open" or not isinstance(args[0], str):
+            return
+        path = Path(args[0])
+        if (
+            path.name == ".hermes-catalog.json"
+            and path.parent.name == "plugin"
+            and path.parents[1].name.startswith(".update-")
+            and path.parents[2] == root / "plugins"
+        ):
+            (root.parent / "interrupted").write_text("staged")
+            raise KeyboardInterrupt
+
+    sys.addaudithook(on_open)
+
+
 def cli(root, pin):
     import httpx
 
-    entry = {"name": "hermretro", "repo": REPO, "sha": pin, "tier": "community", "category": "tools"}
+    entry = json.loads((root.parent / "listings.json").read_text())[pin]
     payload = json.dumps({"entries": [entry], "removed": []}).encode()
     cache = root / "cache/plugin-catalog.json"
     cache.parent.mkdir(exist_ok=True)
@@ -48,14 +69,15 @@ def cli(root, pin):
         runpy.run_module("hermes_cli.main", run_name="__main__")
 
 
-def exercise(root, action):
+def exercise(root, action, mode):
     sys.path.insert(0, str(Path(__file__).parent))
-    from update_inside import module, rpc, rpc_handler
+    from update_inside import rpc, rpc_handler
 
     if action == "disabled":
         require(rpc_handler("status") is None, "disabled package still serves RPCs")
         return
     status = rpc("status")
+    require((status["process"] != os.getpid()) == (mode == "host"), f"expected {mode} isolation")
     plugin = root / "plugins/hermretro"
     if action == "setup":
         rpc("studio_profile", {"create": True})
@@ -73,7 +95,12 @@ def exercise(root, action):
         rpc("plugin_setting", {"key": "live_player", "value": False})
         project.mkdir(parents=True)
         progress.write_bytes(content)
-        game = module("host").registry().upsert(str(project))
+        # Populate the fixture through the installed registry. A hosted RPC
+        # lives in another process and does not expose its modules here.
+        sys.path.insert(0, str(plugin))
+        from backend.library import Registry
+
+        game = Registry(root / "hermretro/library").upsert(str(project))
         marker.write_text(game["id"])
         rpc("build", {"action": "start", "stored": "catalog-chat", "name": "New Game"})
     require(rpc("status")["live_player"] is False, "studio preference lost")
@@ -88,26 +115,36 @@ def worker():
     root = tmp / "hermes-home"
     require(tmp.name.startswith("hermretro-clean-install-") and Path.home() == tmp / "home", "use a disposable home")
     require(Path(os.environ["HERMES_HOME"]) in (root, root / "profiles/hermretro"), "unexpected profile")
-    action, pin = sys.argv[2:4]
-    del sys.argv[1:4]
-    if action == "cli":
+    action, pin, mode = sys.argv[2:5]
+    del sys.argv[1:5]
+    if action == "interrupt":
+        interrupt_staging(root)
+    if action in ("cli", "interrupt"):
         cli(root, pin)
     else:
-        exercise(root, action)
+        exercise(root, action, mode)
 
 
-def rehearse(tmp, old, new):
+def rehearse(tmp, old, new, mode):
+    from ruamel.yaml import YAML
+
+    listings = {}
+    for pin in (old, new):
+        entry = marketplace.listing(pin, *marketplace.manifests(pin))
+        listings[pin] = YAML(typ="safe").load(marketplace.yaml_bytes(entry))
+    listings[MISSING] = {**listings[new], "sha": MISSING}
+    (tmp / "listings.json").write_text(json.dumps(listings))
     root = tmp / "hermes-home"
     studio = root / "profiles/hermretro"
     (tmp / "home").mkdir()
     root.mkdir()
-    (root / "config.yaml").write_text("plugins: {isolation: in_process}\n")
+    (root / "config.yaml").write_text(f"plugins: {{isolation: {mode}}}\n")
 
     def run(action, pin, *args):
         home = studio if action in ("seed", "verify") else root
-        print(action, *args, pin[:10], flush=True)
+        print(mode, action, *args, pin[:10], flush=True)
         done = subprocess.run(
-            [sys.executable, "-I", "-B", __file__, "--worker", action, pin, *args],
+            [sys.executable, "-I", "-B", __file__, "--worker", action, pin, mode, *args],
             cwd=tmp,
             env=dict(
                 PATH=os.environ["PATH"],
@@ -123,7 +160,11 @@ def rehearse(tmp, old, new):
             timeout=420,
         )
         output = done.stdout + done.stderr
-        if pin == MISSING:
+        if action == "interrupt":
+            require(
+                done.returncode != 0 and (tmp / "interrupted").is_file(), f"missed the staging interruption: {output}"
+            )
+        elif pin == MISSING:
             require(done.returncode != 0 and pin[:8] in output, f"expected a failed fetch of {pin}: {output}")
         else:
             require(done.returncode == 0, output)
@@ -132,12 +173,20 @@ def rehearse(tmp, old, new):
         plugin = root / "plugins/hermretro"
         block = json.loads((plugin.parent / ".install-metadata.json").read_text())["hermretro"]["catalog"]
         require(block["name"] == "hermretro" and block["pin"] == block["sha"] == pin, f"wrong provenance {block}")
-        require(revision(plugin, "HEAD") == pin, "checkout differs from its catalog pin")
+        require(
+            subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=plugin, text=True, timeout=15).strip() == pin,
+            "checkout differs from its catalog pin",
+        )
         run("root", pin)
         run("verify", pin)
 
     run("cli", old, "plugins", "install", "hermretro", "--enable", "--yes-deps")
     run("setup", old)
+    config = studio / "config.yaml"
+    yaml = YAML()
+    settings = yaml.load(config)
+    settings.setdefault("plugins", {})["isolation"] = mode
+    yaml.dump(settings, config)
     run("seed", old)
     run("cli", old, "plugins", "disable", "hermretro")
     run("disabled", old)
@@ -145,29 +194,36 @@ def rehearse(tmp, old, new):
     check(old)
     run("cli", MISSING, "plugins", "update", "hermretro")
     check(old)
-    run("cli", new, "plugins", "update", "hermretro")
+    run("interrupt", new, "plugins", "update", "hermretro")
+    check(old)
+    for pin in (new, old, new):
+        run("cli", pin, "plugins", "update", "hermretro")
+        check(pin)
+
+    plugin = root / "plugins/hermretro"
+    require(plugin.is_dir() and not plugin.is_symlink() and (plugin / "plugin.yaml").is_file(), "unexpected install")
+    print("Removing disposable install", sorted(p.name for p in plugin.iterdir()), flush=True)
+    run("cli", new, "plugins", "remove", "hermretro")
+    require(not plugin.exists(), "uninstall left the package behind")
+    run("disabled", new)
+    run("cli", new, "plugins", "install", "hermretro", "--enable", "--yes-deps")
     check(new)
-    print("ok: catalog install, disable, enable, unavailable pin, retry, studio settings, game and pending build")
-
-
-def revision(folder, ref):
-    return subprocess.check_output(
-        ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"], cwd=folder, text=True, timeout=15
-    ).strip()
+    print(f"ok: {mode} catalog install, toggle, unavailable pin, interruption, rollback, reinstall and saved state")
 
 
 def main():
-    sys.path.insert(0, str(ROOT / "tools/ci"))
     from clean_install_check import PREFIX, work_parent
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update-from", required=True)
     parser.add_argument("--to", default="HEAD")
+    parser.add_argument("--isolation", choices=("in_process", "host"))
     args = parser.parse_args()
-    old, new = (revision(ROOT, ref) for ref in (args.update_from, args.to))
+    old, new = (marketplace.revision(ref) for ref in (args.update_from, args.to))
     require(old != new, "choose two distinct GitHub commits")
-    with tempfile.TemporaryDirectory(prefix=PREFIX, dir=work_parent(os.environ, Path.home() / ".hermes")) as folder:
-        rehearse(Path(folder).resolve(), old, new)
+    for mode in [args.isolation] if args.isolation else ["in_process", "host"]:
+        with tempfile.TemporaryDirectory(prefix=PREFIX, dir=work_parent(os.environ, Path.home() / ".hermes")) as folder:
+            rehearse(Path(folder).resolve(), old, new, mode)
 
 
 if __name__ == "__main__":

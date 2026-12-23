@@ -78,6 +78,7 @@ python tools/engine/package_compiler.py SETUP_ROOT OUTPUT_DIRECTORY  # package a
 python tools/engine/manifest.py write   # record the engine's files after any change under engine/
 "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py  # Desktop Git install of HEAD (--github for the public URL)
 "$HERMES_RUNTIME_PY" -I tests/integration/hermes/catalog_check.py --update-from REF  # two public SDK commits
+"$HERMES_RUNTIME_PY" -I tools/ci/marketplace.py --pinned  # local draft and public SHA validation, no submission
 python tools/dev studio scenario timed-setup  # reset the sandbox for a fresh first visit
 python tools/dev bench guided    # one real Guided game with a scripted user, timed per card
 python tools/dev ui time-setup   # time that visit through the first scripted playable game
@@ -104,7 +105,9 @@ parallel and sequential runs when the grouping, runner or coverage checks change
 Full PR acceptance pairs author with play and compiler with repeat. Expensive fork jobs queue by
 kind and automatic PR rehearsals share a queue. Nightly records module use and recent runner demand.
 The performance and dependency reports are advisory. Qualification checks
-the installed studio from setup to a playable game and restart, and verifies every required job on a frozen candidate.
+the installed studio from setup to a playable game and restart on native Linux x64, Linux arm64 and Apple silicon,
+and verifies every required job on a frozen candidate. The SDK migration branch also runs this matrix on pushes
+and manual Nightly dispatches. The testing guide covers the timing checks and local-only catalog packet.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use
 `--tag TAG --expected-sha SHA` in place of `--github`.
 Apple Silicon runs selected checks after merges (see `hermretro-dev-testing`, "CI tiers"). Every failure ends with a `FIX:` line.

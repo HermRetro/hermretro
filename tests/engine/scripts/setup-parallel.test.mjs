@@ -115,6 +115,40 @@ test("a failed installer only blocks its own dependent", async t => {
   assert.deepEqual(result.components.map(c => c.status), ["prepared", "prepared", "failed", "blocked"]);
 });
 
+for (const code of ["ENOSPC", "ENETUNREACH", "CHECKSUM_MISMATCH"]) {
+  test("setup resumes just the unfinished chain after " + code, async t => {
+    const { options, root, stage } = await fixture(t);
+    const failed = await applySetup({
+      ...options,
+      installComponent: async (id, context) => {
+        if (id !== "uv") return stage(id, context);
+        await writeFile(path.join(context.stageRoot, "incomplete"), "discard this payload");
+        throw Object.assign(new Error("injected staging failure"), { code });
+      },
+    });
+    assert.equal(failed.status, "partial");
+    const journal = JSON.parse(await readFile(path.join(root, "last-run.json")));
+    assert.equal(journal.components.find(c => c.id === "uv").error.code, code);
+    assert.equal(journal.components.find(c => c.id === "emulator").status, "blocked");
+    assert.ok(!(await readdir(root)).includes(".setup-lock"));
+    const receipt = path.join(root, "receipts/gbdk.json");
+    const original = await readFile(receipt);
+    const retried = [];
+    const repaired = await applySetup({
+      ...options,
+      environment: { HERMRETRO_INSTALL_OPERATION: "bb66bb66bb66bb66" },
+      installComponent: async (id, context) => {
+        assert.ok(!(await readdir(context.stageRoot)).includes("incomplete"));
+        retried.push(id);
+        return stage(id, context);
+      },
+    });
+    assert.equal(repaired.status, "complete", JSON.stringify(repaired.components));
+    assert.deepEqual(retried, ["uv", "emulator"]);
+    assert.deepEqual(await readFile(receipt), original);
+  });
+}
+
 test("cancellation reaches both concurrent installers and awaits both exits", { timeout: 5000 }, async t => {
   const { options, root, controller } = await fixture(t);
   const entered = new Set(), exited = new Set();
