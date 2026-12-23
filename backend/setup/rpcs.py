@@ -14,7 +14,7 @@ from ..toolchain import (
     provision,
     recovery,
 )
-from . import desktop, downloads, first_run, page_art, releases
+from . import desktop, downloads, page_art, releases
 from .profile import studio_profile
 from .broker_stop import broker_stopped
 
@@ -67,11 +67,6 @@ def _platform_report() -> dict:
 # The backend code this gateway process loaded. When the files on disk change (a plugin update), the running
 # Hermes keeps the old code until it restarts: the page says so.
 LOADED_FINGERPRINT = fingerprint.code_fingerprint()
-
-
-@rpc("first_run")
-def rpc_first_run(ctx):
-    return first_run.handler(ctx, rpc_doctor(ctx, first_run=True), host.ensure_broker)
 
 
 @rpc("status")

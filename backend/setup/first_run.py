@@ -5,7 +5,7 @@ from __future__ import annotations
 import stat
 from pathlib import Path
 
-from ..hermes import api as hermes_api, host
+from ..hermes import api as hermes_api
 from ..system import file_identity, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import first_run_store as store, progress, recovery
@@ -289,6 +289,8 @@ def _handle(route, params, doctor, ensure_broker):
     if action == "begin":
         return _begin(route, target, params)
     if action == "repair_profile":
+        from ..hermes import host
+
         with profile_publication.profiles_directory(target) as (pinned, profiles):
             profile_publication.lock_profiles(profiles)
             current = _profile(pinned)
@@ -316,6 +318,8 @@ def _handle(route, params, doctor, ensure_broker):
                 first_run_profile.adopt(pinned, profiles, _profile(pinned), store.read(), params)
         return _view(route, target, _profile(target), store.read())
     if action == "profile":
+        from ..hermes import host
+
         first_run_profile.create(host.profile_home(), studio_profile.studio_dir(), params.get("session"))
         return _view(route, target, _profile(target), store.read())
     if action in ("install", "retry_install"):

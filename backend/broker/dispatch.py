@@ -7,18 +7,17 @@ import sys
 import time
 from pathlib import Path
 
-from .. import game, library, toolchain
+from .. import toolchain
 from ..system import engines
 from . import leases
 from .engine import EngineError
 from .lane import DEFAULT_CALL_TIMEOUT, Denied, Lane, confirmed_selection, take_build_meta
 from .operations_file import scene_apply_arguments
-from .route_file import step_arguments
 
 HARDWARE = frozenset({"device", "setup", "flash", "play", "device_capture"})
 PREPARE = frozenset({"toolchain_prepare"})
 PROJECT_DIAGNOSTICS = frozenset({"session_status", "toolchain_doctor", "toolchain_prepare"})
-SELECTORS = library.SELECTORS
+SELECTORS = engines.PROJECT_SELECTORS
 PARENT_ONLY = frozenset({"emulator_close", "web_preview_close"}) | SELECTORS | PREPARE | HARDWARE
 RUNTIME_PREFIXES = ("emulator_", "web_preview")
 
@@ -42,6 +41,8 @@ def game_rom_arguments(root: str, arguments: dict) -> dict:
     """A project build writes the game's one ROM (``game.project.canonical_rom``) from the game's own project file (its
     ``.gbsproj`` or ``gbdk.json``): its ``outputPath`` is set here, and a build naming another ROM or another project
     file is refused, so ``build/`` never collects ROMs nobody knows to be the game."""
+    from .. import game
+
     rom = game.project.canonical_rom(Path(root))
     if "sourcePath" in arguments:
         return standalone_rom_arguments(root, arguments)
@@ -59,6 +60,8 @@ def game_rom_arguments(root: str, arguments: dict) -> dict:
 def standalone_rom_arguments(root: str, arguments: dict) -> dict:
     """A standalone C build (``sourcePath``) may write any ROM but the game's own: its output, as given or the
     engine's default (``build/<source name>.gb``, ``.gbc`` for a colour build), must not be ``build/game.gb[c]``."""
+    from .. import game
+
     stem = Path(str(arguments["sourcePath"])).stem
     default = f"build/{stem}.{'gbc' if arguments.get('colorMode') in ('gbc', 'gbc-only') else 'gb'}"
     output = arguments.get("outputPath", default)
@@ -181,6 +184,8 @@ class CallDispatcher:
         request: dict,
     ) -> dict:
         """Keep the worker reserved through selection, the call, and any automatic player refresh."""
+        from .. import game
+
         broker = self.broker
         session_id = origin.get("session_id")
         if isinstance(session_id, str) and session_id and not delegated and session_id not in lane.sessions_seen:
@@ -203,6 +208,8 @@ class CallDispatcher:
 
         access = None
         if origin.get("studio"):
+            from .. import library
+
             profile, conversation = lane.owner
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
             if reason := access.refusal("chromatic_" + tool):
@@ -243,6 +250,8 @@ class CallDispatcher:
             arguments = engines.of(access.engine).worker_arguments(tool, arguments)
             meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
         if tool == "emulator_step":
+            from .route_file import step_arguments
+
             arguments = step_arguments(lane.selected_root, access, arguments)
         if tool == "rom_build" and lane.selected_root:
             arguments = game_rom_arguments(lane.selected_root, arguments)

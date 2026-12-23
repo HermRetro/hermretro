@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 from . import modretro
 
+PROJECT_SELECTORS = frozenset({"project_select", "project_create", "project_create_blank"})
+
 MODRETRO = "gbstudio"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"

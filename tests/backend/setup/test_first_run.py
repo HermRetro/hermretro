@@ -6,10 +6,11 @@ from types import SimpleNamespace
 from unittest import mock
 
 from backend import toolchain
+from backend.setup.first_run_rpcs import rpc_first_run
 from backend.broker.client import ConnectionLost
 from backend.broker.lane import Denied
 from backend.hermes import host
-from backend.setup import first_run, rpcs
+from backend.setup import first_run
 from backend.setup.profile import first_run_profile, studio_profile
 from backend.toolchain import first_run_store as store
 from backend.system import paths
@@ -625,7 +626,7 @@ class FirstRun(FirstRunFixture):
 
         client = FakeBrokerClient(request)
         with mock.patch.object(host, "ensure_broker", return_value=client):
-            return rpcs.rpc_first_run(self.ctx)({"action": "verify", **args})
+            return rpc_first_run(self.ctx)({"action": "verify", **args})
 
     def test_verification_waits_for_an_install_that_predates_first_run(self):
         self.finish(create=True)
@@ -674,7 +675,7 @@ class FirstRun(FirstRunFixture):
         before = store.read()
         client = FakeBrokerClient(mock.Mock(side_effect=ConnectionLost("connection closed")))
         with mock.patch.object(host, "ensure_broker", return_value=client):
-            reply = rpcs.rpc_first_run(self.ctx)(
+            reply = rpc_first_run(self.ctx)(
                 {"action": "verify", "snapshot": view["snapshot"], "session": view["session"]}
             )
         self.assertEqual(reply["code"], "VERIFY_UNAVAILABLE")
@@ -693,7 +694,7 @@ class FirstRun(FirstRunFixture):
         }
         broker = FakeBrokerClient({"ok": True, "result": {"structuredContent": reply}})
         with mock.patch.object(host, "ensure_broker", return_value=broker):
-            rpc = rpcs.rpc_first_run(self.ctx)
+            rpc = rpc_first_run(self.ctx)
             self.assertEqual(rpc({"action": "verify", "snapshot": rpc({})["snapshot"]})["state"], "repair")
             self.assertEqual(rpc({})["state"], "repair")
 

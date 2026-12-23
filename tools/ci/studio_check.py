@@ -23,6 +23,7 @@ def setup():
     welcome = json.loads(Path("welcome.json").read_text())
     start = time.monotonic()
     started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
+    begun = time.monotonic()
     session, operation = started["session"], started["operation"]
     if not started["prepare_tools"] or not session or not operation:
         raise SystemExit("fresh setup did not offer early installation")
@@ -31,6 +32,15 @@ def setup():
     admitted = time.monotonic()
     if download["install"]["run_id"] != operation or download["install"]["state"] != "running":
         raise SystemExit("setup did not start its download before activation")
+    loaded = [name for name in sys.modules if ".backend." in name]
+    modules = len(loaded)
+    if any(name.endswith((".backend.library", ".backend.publish", ".backend.hermes.host")) for name in loaded):
+        raise SystemExit("first-run installation loaded studio-only code")
+    print(
+        f"Cold first_run through begin {(begun - start) * 1000:.1f} ms, "
+        f"installer admission {(admitted - begun) * 1000:.1f} ms, {modules} backend modules",
+        flush=True,
+    )
     created = rpc("first_run", {**params, "action": "profile"})
     if (
         created["studio_route"]

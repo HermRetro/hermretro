@@ -137,6 +137,7 @@ await runScenarios([
       const install = { state: 'running', run_id: 'one', fraction: .1 }
       scenario.byMethod['plugin.hermretro.first_run'] = params => {
         if (params.action) actions.push(params.action)
+        else if (actions.at(-1) === 'begin') actions.push('redundant status')
         if (params.action === 'begin') Object.assign(data, { state: 'installing', session: 'new', operation: 'one',
           prepare_tools: true, provider_decision: 'pending', image_decision: 'skipped' })
         if (params.action === 'install') {

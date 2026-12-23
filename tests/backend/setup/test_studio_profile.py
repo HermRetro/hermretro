@@ -6,6 +6,7 @@ import unittest
 import unittest.mock
 from functools import partial
 
+from backend.setup.first_run_rpcs import rpc_first_run
 from backend.system import paths
 from backend.setup import rpcs
 from backend.setup.profile import studio_profile as sp
@@ -99,7 +100,7 @@ class StudioProfile(StudioFixture):
             unittest.mock.patch.object(sp.hermes_api, "run_profile_command") as run,
         ):
             self.assertTrue(sp.describe(self.home)["studio"]["conflict"])
-            self.assertEqual(rpcs.rpc_first_run(ctx)({})["profile_state"], "conflict")
+            self.assertEqual(rpc_first_run(ctx)({})["profile_state"], "conflict")
             for create in (False, True):
                 self.assertEqual(rpcs.rpc_studio_profile(ctx)({"create": create})["code"], "NAME_TAKEN")
         self.assertFalse((self.home / "plugins/hermretro").exists())

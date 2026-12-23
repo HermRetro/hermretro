@@ -7,7 +7,6 @@ from .access import compatible as compatible_engine
 from .bindings import BindingError
 from .components.catalog import ART_FILES as COMPONENT_ART_FILES
 from .games import Registry, reset_places
-from .observe import SELECTORS
 from .shelf import public_session
 
 __all__ = [
@@ -15,7 +14,6 @@ __all__ = [
     "BindingError",
     "COMPONENT_ART_FILES",
     "Registry",
-    "SELECTORS",
     "bindings",
     "workspace",
     "engine_access",

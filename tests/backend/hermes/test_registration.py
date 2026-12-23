@@ -96,8 +96,42 @@ class Registration(unittest.TestCase):
 
     def test_sdk_and_feature_handlers_share_the_isolated_host(self):
         sdk = plugin_module(self.plugin, "backend.hermes.sdk")
-        self.assertIs(sdk.host, plugin_module(self.plugin, "backend.hermes.host"))
-        self.assertEqual(sdk.scope.host.profile_home(), self.profile_home)
+        host = plugin_module(self.plugin, "backend.hermes.host")
+        scope = plugin_module(self.plugin, "backend.hermes.scope")
+        self.assertIs(scope.host, host)
+        self.assertEqual(scope.host.profile_home(), self.profile_home)
+        with mock.patch.object(host, "needs_hardware_approval", return_value=True) as guarded:
+            self.assertTrue(sdk.Activation.guarded(None, "flash", {}))
+            guarded.assert_called_once_with("flash", {})
+
+    def test_page_handlers_load_once_per_activation_and_expire_on_cleanup(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        with mock.patch.object(sdk, "import_module", wraps=sdk.import_module) as load:
+            first = self.recorded("default")
+            second = self.recorded("default")
+            load.assert_not_called()
+            method = dict(first.given["rpc"])["first_run"]
+            method({})
+            method({})
+            load.assert_called_once_with(self.plugin.__name__ + ".backend.setup.first_run_rpcs")
+            for close in reversed(first.cleanups):
+                close()
+            with self.assertRaisesRegex(RuntimeError, "reloaded"):
+                method({})
+            dict(second.given["rpc"])["first_run"]({})
+            self.assertEqual(load.call_count, 2)
+
+    def test_page_does_not_bind_a_factory_from_a_replacement_install(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        ctx = self.recorded("default")
+        handlers = dict(ctx.given["rpc"])
+        with (
+            mock.patch.object(sdk.fingerprint, "code_fingerprint", return_value="new build"),
+            mock.patch.object(sdk, "import_module") as load,
+        ):
+            self.assertTrue(handlers["status"]({"restart_only": True})["restart_needed"])
+            self.assertFalse(handlers["first_run"]({"action": "begin"})["ok"])
+            load.assert_not_called()
 
     def test_the_studio_profile_gets_everything(self):
         calls = self.register("hermretro")

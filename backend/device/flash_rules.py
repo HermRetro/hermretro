@@ -20,8 +20,6 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from ..game import cartridge, layout, play, release
-from ..build import pipeline
 
 __all__ = ["advisory", "checked"]
 
@@ -56,6 +54,8 @@ def provenance(record: dict) -> bool:
 def _recorded(root: Path) -> dict | None:
     """For a game whose ROM is a record's (installed, or kept from a game-only install): ``{relative, sha256, code}``
     (``code`` a refusal, else None). None for a game of the user's own, which builds its ROM."""
+    from ..game import play, release
+
     record = release.installed(root)
     if record is not None:
         refused = "NO_PROVENANCE" if record["mode"] == "game+source" and not provenance(record) else None
@@ -94,6 +94,8 @@ def checked(root: Path, last_build: dict | None) -> dict:
     """The ROM Install on Chromatic puts on the cartridge, read once (``play.read_rom``: a regular file in the game's
     own folder, reached through no link): its ``relative`` path, ``sha256`` and ``sizeBytes``, and the game as it is
     now (``identity``, ``version``, the installed ``commit`` or None). Refused (``REASONS``) otherwise."""
+    from ..game import cartridge, layout, play, release
+
     root = Path(root)
     recorded = _recorded(root)
     if recorded is not None:
@@ -101,6 +103,8 @@ def checked(root: Path, last_build: dict | None) -> dict:
             return _refused(recorded["code"])
         relative, expected = recorded["relative"], recorded["sha256"]
     else:
+        from ..build import pipeline
+
         current = pipeline.rom_state(root, last_build)
         if current["path"] is None:
             return _refused("NOT_BUILT")

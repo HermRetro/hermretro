@@ -113,6 +113,14 @@ class LockStep(unittest.TestCase):
             "page/core/rpc-names.js is stale\nFIX: " + generator.FIX,
         )
 
+    def test_page_factories_match_studio_registration_in_order(self):
+        from backend.hermes.rpc_index import RPC_FACTORIES
+
+        studio = collect().rpcs
+        self.assertEqual(list(RPC_FACTORIES), [name for name, _ in studio])
+        for name, factory in studio:
+            self.assertEqual(RPC_FACTORIES[name], (factory.__module__.removeprefix("backend."), factory.__name__))
+
     def test_nested_rpc_sources_and_duplicate_names(self):
         spec = importlib.util.spec_from_file_location("rpc_names", ROOT / "tools" / "bundle" / "rpc_names.py")
         generator = importlib.util.module_from_spec(spec)

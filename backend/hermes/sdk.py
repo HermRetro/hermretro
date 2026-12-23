@@ -1,6 +1,8 @@
 """Translate the feature declarations into one Hermes SDK package for the serving profile."""
 
 import json
+import threading
+from importlib import import_module
 from copy import deepcopy
 from dataclasses import fields
 from types import SimpleNamespace
@@ -9,8 +11,9 @@ from typing import Any
 from hermes_sdk import ToolCall, ToolParams, hooks, middleware
 from pydantic import Field, create_model
 
-from ..system import paths, profiles
-from . import api, catalog, contracts, declare, dispatch, host, image_access, prompt, scope
+from ..system import fingerprint, paths, profiles
+from . import api, declare, dispatch
+from .rpc_index import RPC_FACTORIES
 
 _HOOKS = (
     hooks.tool.before_call,
@@ -46,28 +49,75 @@ def _params(tool):
     return create_model(tool.name, __base__=Parameters, **definitions)
 
 
+def _context(services):
+    settings = services.settings
+    return SimpleNamespace(profile_name=services.profile, get_config=settings.get, set_config=settings.set)
+
+
+class PageActivation:
+    """One handler cache per SDK activation. A replaced package must never supply new code to an old context."""
+
+    def __init__(self, services, package, revision):
+        self.ctx = _context(services)
+        self.package = package
+        self.revision = revision
+        self.lock = threading.Lock()
+        self.handlers = {}
+
+    def rpc(self, name):
+        with self.lock:
+            if name not in self.handlers:
+                if fingerprint.code_fingerprint() != self.revision:
+                    return _restart_status if name == "status" else _reloaded
+                module, symbol = RPC_FACTORIES[name]
+                factory = getattr(import_module(f"{self.package}.{module}"), symbol)
+                if getattr(factory, "_hermretro_rpc", None) != name:
+                    raise RuntimeError(f"Invalid HermRetro RPC declaration for {name}")
+                handler = factory(self.ctx)
+                if fingerprint.code_fingerprint() != self.revision:
+                    return _restart_status if name == "status" else _reloaded
+                self.handlers[name] = handler
+            return self.handlers[name]
+
+
+def _restart_status(params, **kwargs):
+    if params.get("restart_only") is True:
+        return {"ok": True, "restart_needed": True}
+    return _reloaded(params)
+
+
+def _reloaded(params, **kwargs):
+    return {"ok": False, "restart_needed": True, "code": "SETUP_CHANGED", "error": "Reload HermRetro after the update."}
+
+
 class Activation:
     def __init__(self, services, declared):
-        settings = services.settings
-        ctx = SimpleNamespace(profile_name=services.profile, get_config=settings.get, set_config=settings.set)
+        ctx = _context(services)
         self.rpcs = {name: factory(ctx) for name, factory in declared.rpcs}
         self.tools = {item.name: item.handler_for(ctx) for item in declared.tools}
         self.hooks = {name: declared.hook(name, ctx) for name in declared.hook_names()}
         self.approvals = dispatch.Approvals()
         self.actions = {item.name: item.approval_actions for item in declared.tools if item.approval_actions}
 
+    def rpc(self, name):
+        return self.rpcs[name]
+
     def guarded(self, name, args):
+        from . import host
+
         return host.needs_hardware_approval(name, args) or args.get("action") in self.actions.get(name, ())
 
 
 def _rpc(active, name):
     def invoke(ctx, params):
-        return active(ctx).rpcs[name](params, session_id=ctx.session_id or None)
+        return active(ctx).rpc(name)(params, session_id=ctx.session_id or None)
 
     return invoke
 
 
 def _tool(active, item):
+    from . import image_access, scope
+
     name = item.name
     params = _params(item)
 
@@ -94,6 +144,8 @@ def _tool(active, item):
 
 
 def _hook(active, name):
+    from . import host
+
     def receive(ctx, event):
         activation = active(ctx)
         data = {f.name: getattr(event, f.name) for f in fields(event) if f.name not in ("present", "empty_ids")}
@@ -125,6 +177,8 @@ def _hook(active, name):
 
 
 def _request(ctx, event):
+    from . import catalog
+
     answer = catalog.request(
         event.request, session_id=event.session_id, api_call_count=event.api_call_count, turn_id=event.turn_id
     )
@@ -132,6 +186,8 @@ def _request(ctx, event):
 
 
 def _discovery(event, next_call):
+    from . import catalog
+
     forwarded = None
 
     def downstream(_args):
@@ -149,7 +205,8 @@ def bind(plugin, package, features, *, studio_package=False):
     # Hermes scopes module names to the serving home. A reload can reuse the module,
     # but every activation has distinct services, handlers and outstanding approvals.
     studio = studio_package or profiles.is_studio(None)
-    declared = declare.collect(package, features, include_agent=studio)
+    declared = declare.collect(package, features) if studio else None
+    revision = None if studio else fingerprint.code_fingerprint()
     activations = {}
 
     def active(ctx):
@@ -172,19 +229,21 @@ def bind(plugin, package, features, *, studio_package=False):
             raise RuntimeError("The Hermes profile changed while loading HermRetro.")
         api.attach(ctx)
         key = id(services)
-        activations[key] = Activation(services, declared)
+        activations[key] = Activation(services, declared) if studio else PageActivation(services, package, revision)
         ctx.on_cleanup(lambda: activations.pop(key, None))
         if services.profile == profiles.STUDIO_PROFILE:
             for start in declared.studio_start:
                 start()
 
-    for name, _factory in declared.rpcs:
+    for name in RPC_FACTORIES:
         plugin.rpc(name)(_rpc(active, name))
     if studio:
         _bind_agent(plugin, active, declared, studio_package)
 
 
 def _bind_agent(plugin, active, declared, studio_package):
+    from . import contracts, prompt
+
     targets = {hook.name: hook for hook in _HOOKS}
     for name in declared.hook_names():
         plugin.on(targets[name])(_hook(active, name))

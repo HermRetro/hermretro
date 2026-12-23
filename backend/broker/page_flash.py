@@ -19,7 +19,6 @@ import threading
 import time
 from pathlib import Path
 
-from ..game import valid_id
 from ..device import device_records, flash_rules
 from .flash_follow import FlashFollower
 from .flash_receipts import NO_DEVICE, WORKER, FlashReceipts, location
@@ -102,6 +101,8 @@ class PageFlashCoordinator:
         raise Denied("INVALID_ARGUMENTS", "page_flash takes devices, confirm, flash, status, cancel or check.")
 
     def _devices(self, request: dict) -> dict:
+        from ..game import valid_id
+
         broker = self.broker
         if not request.get("hardware_enabled"):
             raise Denied("HARDWARE_DISABLED", "Chromatic hardware is turned off in hermretro's settings.")

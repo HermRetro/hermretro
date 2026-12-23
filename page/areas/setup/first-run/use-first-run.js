@@ -47,6 +47,7 @@ export function useFirstRun(ctx) {
   const owner = useValue(activeVisit)
   const tools = useValue(toolChanges)
   const live = useRef(null)
+  const begun = useRef(null)
   const [choice, setChoice] = useState(null)
   const workspace = useRef(null)
   const [snapshot, setSnapshot] = useState(null)
@@ -56,7 +57,14 @@ export function useFirstRun(ctx) {
     const binding = live.current
     if (!binding || binding.owner !== owner) throw new Error('Reconnect to the current studio.')
     const { session, operation, snapshot: identity } = binding.data
-    return requestAt(binding, RPC_FIRST_RUN, { session, operation, snapshot: identity, ...args, action }, timeout)
+    const data = await requestAt(binding, RPC_FIRST_RUN, { session, operation, snapshot: identity, ...args, action }, timeout)
+    // Use this consent response once, only on the same local route. Admission still checks the live record.
+    if (action === 'begin' && !binding.route && binding === live.current && data.prepare_tools &&
+        data.session && data.operation && data.state === 'installing' && data.profile_state === 'missing' &&
+        data.snapshot === identity && data.installation === binding.data.installation) {
+      begun.current = { ...binding, data }
+    }
+    return data
   }, [owner])
   const stale = useCallback(async () => {
     if (live.current?.owner !== owner) throw new Error('Reconnect to the current studio.')
@@ -193,9 +201,12 @@ export function useFirstRun(ctx) {
       let verifying = false, deferring = false, earlyError
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
+        const fresh = begun.current
+        begun.current = null
         let binding = uncertainVerification
           ? { ...uncertainVerification, data: await requestAt(uncertainVerification, RPC_FIRST_RUN) }
-          : await readFirstRun(owner, previous)
+          : fresh && fresh.owner === owner && fresh.revision === revision && bindingCurrent(fresh)
+            ? fresh : await readFirstRun(owner, previous)
         if (!mounted) return
         const before = binding.data
         if (!uncertainVerification && (before.state === 'recover' ||
