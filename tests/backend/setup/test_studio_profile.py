@@ -1,4 +1,3 @@
-import re
 import sys
 from types import SimpleNamespace
 import json
@@ -33,11 +32,7 @@ class StudioProfile(StudioFixture):
         self.assertEqual(sp.profile_name(self.base), "default")
 
     def profile_api(self):
-        constants = SimpleNamespace(
-            get_default_hermes_root=lambda: self.base,
-            PROFILE_ID_RE=re.compile(r"[a-z0-9][a-z0-9_-]{0,63}"),
-            named_profile_home=lambda home: home,
-        )
+        constants = SimpleNamespace(get_default_hermes_root=lambda: self.base)
         self.enterContext(unittest.mock.patch.dict(sys.modules, {"hermes_constants": constants}))
         return constants
 
@@ -84,10 +79,16 @@ class StudioProfile(StudioFixture):
         for name in ("", ".", "../escape", "work/other", "Default", "work\n", None):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 sp.hermes_api.profile_dir(name)
-        constants.named_profile_home = lambda _path: self.home
-        with self.assertRaises(ValueError):
+        for name in ("-bad", "_bad", "a" * 65, "é", ".staging"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                sp.hermes_api.profile_dir(name)
+        self.assertEqual(sp.hermes_api.profile_dir("a" * 64), self.base / "profiles" / ("a" * 64))
+        active = SimpleNamespace(profile="hermretro", profile_home=self.home)
+        with unittest.mock.patch.object(sp.hermes_api, "_services", active), self.assertRaises(ValueError):
             sp.studio_dir()
-        constants.named_profile_home = lambda path: path
+        with unittest.mock.patch.object(constants, "get_default_hermes_root", return_value=self.base / ".."):
+            with self.assertRaises(ValueError):
+                sp.studio_dir()
         self.target.symlink_to(self.home)
         with self.assertRaises(ValueError):
             sp.studio_dir()

@@ -70,16 +70,27 @@ class BenchmarkRpcs(unittest.TestCase):
     def test_missing_routing_support_refuses_launch_but_preserves_receipt_lookup(self):
         gateway = rpcs._Gateway()
         with (
-            mock.patch.dict("sys.modules", {"hermes_cli.providers": None}),
+            mock.patch.dict("sys.modules", {"hermes_cli.fallback_config": None}),
             mock.patch.object(gateway, "_home", return_value=self.home),
             mock.patch.object(rpcs.finite_chat, "start_finite_chat") as launch,
             mock.patch.object(rpcs.finite_chat, "chat_receipt", return_value={"status": "terminal"}) as receipt,
         ):
-            with self.assertRaisesRegex(driver.GatewayRefused, "normalize_provider"):
+            with self.assertRaisesRegex(driver.GatewayRefused, "get_fallback_chain"):
                 gateway.start()
             launch.assert_not_called()
             self.assertEqual(gateway.receipt("session", "original"), {"status": "terminal"})
             receipt.assert_called_once_with(self.home, "session", "original")
+
+    def test_degraded_alias_resolution_refuses_launch_before_submitting(self):
+        with (
+            mock.patch.object(rpcs.hermes_api, "_lacking", return_value=[]),
+            mock.patch.object(rpcs.hermes_api, "same_route", side_effect=[False, ImportError()]),
+            mock.patch.object(rpcs.finite_chat, "start_finite_chat") as launch,
+        ):
+            for _ in range(2):
+                with self.assertRaisesRegex(driver.GatewayRefused, "aliases"):
+                    rpcs._Gateway().start()
+            launch.assert_not_called()
 
     def test_missing_gateway_does_not_establish_a_refusal_of_an_earlier_submission(self):
         gateway = rpcs._Gateway()

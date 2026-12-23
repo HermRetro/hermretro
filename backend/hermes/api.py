@@ -35,7 +35,6 @@ BENCHMARK = (
     ("hermes_cli.gateway_client", "GatewayRPCError"),
     ("hermes_cli.fallback_config", "get_fallback_chain"),
     ("hermes_cli.config_effective", "load_user_config_effective"),
-    ("hermes_cli.providers", "normalize_provider"),
 )
 
 USED = (
@@ -43,16 +42,10 @@ USED = (
     ("hermes_cli.default_plugins", "wait_out_other_pass"),
     ("hermes_cli.plugins_cmd_catalog", "catalog_install_record"),
     ("hermes_constants", "get_default_hermes_root"),
-    ("hermes_constants", "get_scratch_dir"),
-    ("hermes_constants", "PROFILE_ID_RE"),
-    ("hermes_constants", "named_profile_home"),
-    ("hermes_cli.config", "read_user_config_raw"),
     ("hermes_constants", "set_hermes_home_override"),
     ("hermes_constants", "reset_hermes_home_override"),
     ("hermes_cli.config", "get_config_backend"),
-    ("hermes_cli.managed_scope", "is_key_managed"),
     ("hermes_cli.config_backend", "write_config_keys"),
-    ("hermes_cli.config", "supports_file_tooling"),
     ("hermes_cli.gateway_multiplex_served", "notify_multiplexer_profiles_changed"),
     ("persistence_assembly", "open_persistence_reader"),
     *BENCHMARK,
@@ -139,52 +132,71 @@ def default_hermes_root() -> Path | None:
 def scratch_dir() -> Path | None:
     """Also the ``TMPDIR`` Hermes gives the agent's commands."""
     try:
-        from hermes_constants import get_scratch_dir
-
-        return Path(get_scratch_dir(prune=False))
+        # Only an existing operations file is read here. Hermes owns directory
+        # creation and permissions. TMPDIR can belong to another gateway profile.
+        home = _services.profile_home
+        scratch = home / "cache" / "scratch"
+        return scratch if scratch.is_dir() else None
     except Exception:  # no Hermes here: tests, CI, the broker's own process
         return None
 
 
 def profile_dir(name: str, *, inspect_leaf: bool = False) -> Path:
     """Resolve only canonical disk IDs. Keep the lexical profiles/ parent for Hermes commands."""
-    from hermes_constants import PROFILE_ID_RE, named_profile_home
-
     root = default_hermes_root()
-    if root is None or not root.is_absolute() or not isinstance(name, str) or not PROFILE_ID_RE.fullmatch(name):
+    # Always construct from the host's trusted root and a single disk ID.
+    # Never infer the root from a path supplied by an installation or a chat.
+    if root is None or not root.is_absolute() or ".." in root.parts:
+        raise ValueError("Invalid Hermes profile root.")
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name):
         raise ValueError("Invalid Hermes profile location.")
-    if name == "default":
-        return root
-    home = root / "profiles" / name
-    # Setup inspects the directory entry itself to distinguish an occupied name from a missing studio.
-    if named_profile_home(home) != home or (not inspect_leaf and home.is_symlink()):
+    home = root if name == "default" else root / "profiles" / name
+    if name != "default" and not inspect_leaf and home.is_symlink():
         raise ValueError("Cannot verify the Hermes profile directory.")
+    # A shared gateway can serve a different profile from its process home.
+    # Refuse a disagreement with the SDK before touching the serving profile.
+    services = _services
+    if services is not None and services.profile == name and home.resolve() != services.profile_home.resolve():
+        raise ValueError("Hermes profile location changed.")
     return home
 
 
-def fallback_routes(profile_home: Path) -> list[dict]:
-    """What a profile's Hermes turns to when a model's sign-in fails, each provider under its canonical id. Raises when
-    the config cannot be read."""
-    from hermes_cli.config_effective import load_user_config_effective
+def _fallback_chain(config):
     from hermes_cli.fallback_config import get_fallback_chain
 
-    # The effective config, as Hermes's own fallback refresh reads it (overlays and ${VAR} applied).
-    chain = get_fallback_chain(load_user_config_effective(profile_home / "config.yaml", fail_closed=True))
-    return [{"provider": provider_id(entry["provider"]), "model": entry["model"]} for entry in chain]
+    return get_fallback_chain(config)
 
 
-def provider_id(name: str) -> str:
-    """A provider's canonical id: Hermes's aliases of one provider answer the same."""
-    from hermes_cli.providers import normalize_provider
+def fallback_routes(profile_home: Path) -> list[dict]:
+    """Read effective routes in order. Only provider and model leave this adapter."""
+    from hermes_cli.config_effective import load_user_config_effective
 
-    return normalize_provider(name)
+    chain = _fallback_chain(load_user_config_effective(profile_home / "config.yaml", fail_closed=True))
+    return [{"provider": entry["provider"], "model": entry["model"]} for entry in chain]
+
+
+def same_route(first: dict, second: dict) -> bool:
+    """A receipt names a provider and model, not an endpoint. Let Hermes merge
+    equivalent fallback routes, including aliases its model picker treats differently.
+    """
+    routes = [{"provider": item["provider"], "model": item["model"]} for item in (first, second)]
+    return len(_fallback_chain({"fallback_providers": routes})) == 1
+
+
+def _config_backend():
+    from hermes_cli.config import get_config_backend
+
+    return get_config_backend()
 
 
 def read_profile_config(profile_home: Path) -> dict:
     """A profile's config.yaml exactly as written: no defaults filled in (empty when it has none)."""
-    from hermes_cli.config import read_user_config_raw
-
-    return read_user_config_raw(profile_home / "config.yaml")
+    backend = _config_backend()
+    try:
+        data = backend.read_user_doc(profile_home)
+    except FileNotFoundError:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 class ConfigWriterUnavailable(ImportError):
@@ -244,12 +256,12 @@ def seed_profile_config(staging: Path, defaults: dict) -> bool:
     if config.is_symlink():
         raise ValueError("Expected a private studio configuration.")
     try:
-        from hermes_cli import managed_scope
-        from hermes_cli.config import get_config_backend
-
         write = _config_writer()
-        backend = get_config_backend()
-        if any(managed_scope.is_key_managed(key) or backend.locked(staging, key) for key in defaults):
+        backend = _config_backend()
+        # Policy also covers parent and child pins. Only group the write when
+        # the host explicitly permits every key and the target has no lock.
+        policy = _services.policy
+        if any(policy.is_managed(key) is not False or backend.locked(staging, key) for key in defaults):
             return False
     except (ImportError, AttributeError):
         return False
@@ -259,9 +271,7 @@ def seed_profile_config(staging: Path, defaults: dict) -> bool:
 
 def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
     """Initialize only an empty, unpublished directory. No profile clone or model seed."""
-    from hermes_cli.config import supports_file_tooling
-
-    if not supports_file_tooling():
+    if not _config_backend().supports_file_tooling():
         raise ValueError("Creating the studio profile requires Hermes's local file configuration backend.")
     if staging.is_symlink():
         raise ValueError("Expected a private studio directory.")
@@ -350,6 +360,13 @@ def require_benchmark_api() -> None:
     missing_names = _lacking(BENCHMARK)
     if missing_names:
         raise GatewayRefused("Hermes lacks benchmark support: " + ", ".join(missing_names))
+    # Hermes can degrade to literal matching if its alias resolver cannot load.
+    try:
+        aliases = same_route({"provider": "claude", "model": "check"}, {"provider": "anthropic", "model": "check"})
+    except Exception as error:
+        raise GatewayRefused("Hermes could not check benchmark provider aliases.") from error
+    if not aliases:
+        raise GatewayRefused("Hermes cannot compare benchmark provider aliases.")
 
 
 def on_gateway(profile_home: Path, work):

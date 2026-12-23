@@ -110,7 +110,6 @@ class FirstRun(FirstRunFixture):
     def test_missing_writer_and_failed_notification_still_publish_once(self):
         notify = mock.Mock(side_effect=OSError("multiplexer offline"))
         modules = {
-            "hermes_cli": SimpleNamespace(managed_scope=mock.Mock()),
             "hermes_cli.config": SimpleNamespace(get_config_backend=mock.Mock()),
             "hermes_cli.config_backend": SimpleNamespace(),
             "hermes_cli.gateway_multiplex_served": SimpleNamespace(notify_multiplexer_profiles_changed=notify),
@@ -181,12 +180,9 @@ class FirstRun(FirstRunFixture):
     def test_missing_public_backend_uses_cli_before_any_grouped_write(self):
         backend = mock.Mock()
         backend.get_config_backend.return_value.locked.return_value = False
-        managed = mock.Mock()
-        managed.is_key_managed.return_value = False
         with mock.patch.dict(
             "sys.modules",
             {
-                "hermes_cli": SimpleNamespace(managed_scope=managed),
                 "hermes_cli.config": SimpleNamespace(),
                 "hermes_cli.config_backend": backend,
             },
@@ -203,18 +199,18 @@ class FirstRun(FirstRunFixture):
 
     def test_managed_defaults_fall_back_to_cli_before_writing(self):
         managed = mock.Mock()
+        self.enterContext(mock.patch.object(studio_profile.hermes_api, "_services", SimpleNamespace(policy=managed)))
         backend = mock.Mock()
         defaults = {"curator.enabled": False}
         with mock.patch.dict(
             "sys.modules",
             {
-                "hermes_cli": SimpleNamespace(managed_scope=managed),
                 "hermes_cli.config": SimpleNamespace(get_config_backend=backend.get_config_backend),
                 "hermes_cli.config_backend": SimpleNamespace(write_config_keys=backend.write_config_keys),
             },
         ):
-            for scoped, locked in ((True, False), (False, True)):
-                managed.is_key_managed.return_value = scoped
+            for scoped, locked in ((True, False), (None, False), (False, True)):
+                managed.is_managed.return_value = scoped
                 backend.get_config_backend.return_value.locked.return_value = locked
                 self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
             backend.write_config_keys.assert_not_called()

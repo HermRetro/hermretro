@@ -197,9 +197,8 @@ class Rule9(unittest.TestCase):
             exports = [
                 "hermes_cli.config_effective:load_root_config",
                 "hermes_cli.gateway_client:connect_gateway",
-                "hermes_cli.managed_scope:is_key_managed",
                 "hermes_cli.plugins_cmd_catalog:catalog_metadata",
-                "sdk:is_key_managed",
+                "sdk:catalog_install_record",
                 "sdk:wait_out_other_pass",
                 "sdk:unrelated",
             ]

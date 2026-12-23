@@ -90,6 +90,7 @@ LAYOUTS = {
     "fingerprint": (".backend.system.fingerprint", ".backend.system.paths"),
     "client": (".backend.broker.client",),
     "host": (".backend.hermes.host",),
+    "delete_chats": (".backend.library.gateway.delete_chats",),
     "install_swap": (
         ".backend.install.gateway.install_swap",
         ".backend.library.install.install_swap",

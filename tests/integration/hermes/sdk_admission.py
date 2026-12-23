@@ -17,16 +17,11 @@ def inspect(root):
     sys.path.insert(0, str(root))
     from backend.hermes.api import USED
 
-    # The generic CLI reports a module import for managed_scope, whose specific
-    # capability is tested separately. Each adapter import is allowed only once.
     remaining = {
-        (
-            "api_chats.py" if module == "persistence_assembly" else "api.py",
-            module if module == "hermes_cli.managed_scope" else f"{module}.{attribute}",
-        )
+        ("api_chats.py" if module == "persistence_assembly" else "api.py", f"{module}.{attribute}")
         for module, attribute in USED
     }
-    if len(remaining) > 21:
+    if len(remaining) > 14:
         raise SystemExit("FIX: remove the new non-SDK dependency")
     for package in (root / "skills", root):
         report = validate_plugin_dir(package, require_sdk=True)

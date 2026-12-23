@@ -118,8 +118,8 @@ class _Gateway:
         return hermes_api.fallback_routes(self._home())
 
     @staticmethod
-    def provider(name: str) -> str:
-        return hermes_api.provider_id(name)
+    def same_route(first: dict, second: dict) -> bool:
+        return hermes_api.same_route(first, second)
 
     def receipt(self, session: str, admission: str) -> dict:
         return self._call(finite_chat.chat_receipt, session, admission)

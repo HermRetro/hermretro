@@ -163,7 +163,7 @@ A failed run does not end the batch. The turn limit is 300 unless the request sa
   only when planned. Manual evidence can still count after unbinding a replay. The game card is not judged. Otherwise
   it is `incomplete`, with that said. The run's time ends before the game is judged.
 - **A fallback.** A turn that Hermes served with one of the profile's fallback routes (the chain of its effective config,
-  with providers under their canonical ids), and not the pair asked for, is `failed` with that said: it is not a run of the model picked. Its tokens and cost are kept.
+  with aliases compared by Hermes's fallback deduplication), and not the pair asked for, is `failed` with that said: it is not a run of the model picked. Its tokens and cost are kept.
 
 - **Stop** sets `stop` in `batch.json` and cancels the running admission from its own connection; the driver cancels
   again each time it asks while `stop` is set, so a cancel that did not arrive, or a Stop that came while the prompt

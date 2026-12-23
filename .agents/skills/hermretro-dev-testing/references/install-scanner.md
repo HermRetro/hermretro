@@ -21,6 +21,9 @@ The studio manifest must pass strict validation. The root must pass ordinary val
 Strict validation also scans the shared backend in the root. The only remaining findings
 allowed there are the individual host imports in `api.USED`, one occurrence per name in
 its adapter. The check reports them and fails on new findings or a stale inventory.
+The current 14 imports include two for profile discovery before activation, two for configuration,
+three for installation and routing, six for benchmark turns and one for session history. The SDK
+can delete a single segment and report its usage. Preflight and total cost still need the full chain.
 A passing inventory check does not confer full SDK admission.
 
 ## Marketplace rule 9
@@ -52,23 +55,24 @@ latency. Keep the current adapter until the replacement passes.
 
 ### Runtime dependencies
 
-The inventory covers 10 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
-The integration checks account for 23 more imports and one attribute in a separate report.
+The inventory covers 8 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
+The integration checks account for 24 more imports and one attribute in a separate report.
 
 | Capability | Why the private access remains and what a replacement must preserve |
 |---|---|
 | Studio creation | The studio stages its own template and profile description, uses Hermes CLI skill opt-out and verifies the marker and empty skills directory before publication. A local file backend is required. The setup check must preserve profile ownership, personal edits and the installing profile's model. |
 | Profile visibility | `notify_multiplexer_profiles_changed` makes a published studio discoverable. A retry can notify again without creating a second studio. If delivery fails the gateway discovers the studio on its periodic rescan. A replacement must work after atomic publication. |
-| Settings | `managed_scope` checks administrator policy. `write_config_keys` groups initial defaults and accepts a single owned change. Preserve comments, deletion with `None` and reset with `{}`. Staged setup uses the CLI for managed defaults or missing writer support and verifies the result before publication. A live write failure never triggers a second writer. A replacement must target a specific profile. |
+| Settings | SDK `services.policy.is_managed` checks pins, including parents and descendants. The target backend also checks its own locks. `write_config_keys` groups initial defaults and accepts a single owned change. Preserve comments, deletion with `None` and reset with `{}`. Staged setup uses the CLI for managed defaults or missing writer support and verifies the result before publication. A live write failure never triggers a second writer. A replacement must target a specific profile. |
 | Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. A tool listing can be transient during activation. Require an explicit readiness signal or leave the conversation available for retry. |
 | Updates | `catalog_install_record` distinguishes a reviewed catalog pin from a manual ref. The public list alone cannot do this. An unknown pin suppresses the offer while retaining the installed row for recovery. |
-| Benchmark routing | `load_user_config_effective`, `get_fallback_chain` and `normalize_provider` identify the studio's actual fallback providers. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
+| Benchmark routing | `load_user_config_effective` and `get_fallback_chain` identify the studio's fallback routes. Compare the two provider/model pairs using Hermes's fallback deduplication. The SDK picker treats some aliases differently, including Kimi. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
 | Benchmark transport | `connect_gateway` and `GatewayRPCError` support finite turns on the studio gateway even after the page closes. A page session cannot own a background turn. Only documented pre-commit refusals establish that nothing was written. Reconcile other failures using the original admission identity. |
 
 ### Public profile lookup
 
-Resolve disk IDs through `hermes_constants` using the host root, `PROFILE_ID_RE` and
-`named_profile_home`. Retain the lexical path for commands even when the shared profiles directory
+Construct paths from the host root and a single validated disk ID. Match the SDK home for the serving
+profile. Check IDs, named homes and the profile scratch location against Hermes in the isolated
+compatibility test. Retain the lexical path for commands even when the shared profiles directory
 is a link. A linked studio leaf or a mismatched root must not redirect work. Check the physical
 installation against the home before attributing it to a named or default profile. Benchmark must
 not send work to a missing or deleted studio.
@@ -79,6 +83,7 @@ These files ship with the repository. They run separately from plugin registrati
 
 | File | What the integration must still exercise after replacement |
 |---|---|
+| `tests/integration/hermes/compatibility_check.py` | Seed call counts and cost in a disposable compressed chat with `UsageDelta`. Check total usage, shared conversation protection and the actual SDK deletion loop. |
 | `tests/integration/hermes/build_session_check.py` | Gateway endpoint discovery, real client connections, RPC errors and session recovery. |
 | `tests/integration/hermes/desktop_agent.py` | The Desktop Git installer in a temporary home. |
 | `tests/integration/hermes/discovery_check.py` | Hermes YAML, tool schemas, dispatch, RPC handling and discovery through the request and tool execution middleware for all three engines. The isolated test temporarily observes the manager’s `_discover_and_load_inner` between unload and reload. A replacement needs to exercise dispatch in that window. |

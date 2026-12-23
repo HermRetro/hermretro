@@ -17,12 +17,33 @@ class Compatibility(unittest.TestCase):
         self.assertEqual(root, Path.cwd() / ".hermes")
         self.assertEqual(Path.home(), Path.cwd())
         root.mkdir()  # Never reuse an existing Hermes home, even on a direct worker invocation.
-        sys.path.insert(0, str(ROOT))
-        from backend.hermes import api
-        from backend.setup.profile import studio_settings
+        sys.path.insert(0, str(Path(__file__).parent))
+        from update_inside import module, rpc
 
-        original = "fallback_providers: [{provider: openai, model: root-only}]\n"
+        original = (
+            "plugins: {enabled: [hermretro], isolation: in_process}\n"
+            "fallback_providers: [{provider: openai, model: root-only}]\n"
+        )
         (root / "config.yaml").write_text(original)
+        package = root / "plugins" / "hermretro"
+        package.parent.mkdir()
+        package.symlink_to(ROOT, target_is_directory=True)
+        self.assertEqual(rpc("status")["profile"]["name"], "default")
+        api = module("host").hermes_api
+        studio_settings = module("studio_profile").studio_settings
+        from hermes_constants import PROFILE_ID_RE, named_profile_home, get_scratch_dir
+
+        scratch = get_scratch_dir(prune=False)
+        self.assertEqual(api.scratch_dir(), scratch)
+        for name in ("default", "hermretro", "a-b_2", "a" * 64, "a" * 65, ".tmp", "Bad", "../escape", "a/b"):
+            if not PROFILE_ID_RE.fullmatch(name):
+                with self.assertRaises(ValueError):
+                    api.profile_dir(name)
+            elif name == "default":
+                self.assertEqual(api.profile_dir(name), root)
+            else:
+                expected = root / "profiles" / name
+                self.assertEqual(api.profile_dir(name), named_profile_home(expected))
         studio = root / "profiles" / ".studio"
         studio.parent.mkdir()
         api.prepare_profile(studio, description="test", soul="test")
@@ -49,17 +70,66 @@ class Compatibility(unittest.TestCase):
         api.require_benchmark_api()
         self.assertEqual(
             api.fallback_routes(studio),
-            [{"provider": "opencode", "model": "first"}, {"provider": "deepseek", "model": "second"}],
+            [{"provider": "zen", "model": "first"}, {"provider": "deep-seek", "model": "second"}],
         )
+        for alias, canonical in (("zen", "opencode"), ("deep-seek", "deepseek"), ("kimi", "kimi-for-coding")):
+            route = {"provider": alias, "model": "First"}
+            self.assertTrue(api.same_route(route, {"provider": canonical, "model": "first"}))
+            self.assertFalse(api.same_route(route, {"provider": canonical, "model": "other"}))
+            self.assertFalse(api.same_route(route, {"provider": "anthropic", "model": "first"}))
         self.assertEqual(api.wait_for_plugin_install(), (True, False))
         # A failed lookup also answers False. Prove the same installation can become pinned.
-        plugin = root / "plugins" / "hermretro"
-        plugin.mkdir(parents=True)
+        plugin = root / "plugins" / "catalog-probe"
+        plugin.mkdir()
         self.assertFalse(api.follows_catalog(plugin))
         record = {"catalog": {"name": plugin.name, "pin": "a" * 40, "sha": "b" * 40}}
         (plugin.parent / ".install-metadata.json").write_text(json.dumps({plugin.name: record}))
         self.assertTrue(api.follows_catalog(plugin))
+        # A catalog name and installed SHA alone can also describe a manual ref.
+        del record["catalog"]["pin"]
+        (plugin.parent / ".install-metadata.json").write_text(json.dumps({plugin.name: record}))
+        self.assertFalse(api.follows_catalog(plugin))
         self.assertEqual((root / "config.yaml").read_text(), original)
+        self.check_history(api, root, module("delete_chats"))
+
+    def check_history(self, api, root, delete_chats):
+        """Use the actual SDK delete and the same compression chain used for cost and preflight."""
+        from persistence.conversation.sessions import NewSession
+        from persistence.conversation.usage import UsageDelta
+        from persistence_assembly import open_persistence, profile_scope
+
+        with open_persistence(profile_scope(home=root), eager=True) as store:
+            store.sessions.create(NewSession("original", "cli"))
+            store.sessions.end("original", "compression")
+            store.sessions.create(NewSession("continuation", "cli", parent_session_id="original"))
+            store.sessions.create(NewSession("unrelated", "cli"))
+            for identifier, count in (("original", 3), ("continuation", 4)):
+                delta = UsageDelta(api_call_count=count, cost_status="estimated", estimated_cost_usd=count * 0.25)
+                store.usage.queue_usage(identifier, delta)
+            self.assertTrue(store.usage.flush_usage())
+        usage = api.chat_usage(root, "original")
+        self.assertEqual(usage["calls"], 7)
+        self.assertEqual(usage["cost"]["usd"], 1.75)
+        before = api.chat_footprints(root, ["original"])["original"]
+        self.assertFalse(before["busy"])
+        self.assertCountEqual(before["targets"], ["original", "continuation"])
+        # The SDK can remove only the selected row. Exercise the actual game
+        # deletion loop, including protection for another game's continuation.
+        registry = {"games": {"game": {"session": {"storedId": "original"}}}}
+        registry["pending"] = {"other": {"storedId": "continuation"}}
+        protected = delete_chats.reviewed(registry, "game", lambda _: root)
+        self.assertFalse(protected["chats"])
+        self.assertEqual(len(protected["kept"]), 1)
+        registry["pending"].clear()
+        reviewed = delete_chats.reviewed(registry, "game", lambda _: root)
+        self.assertFalse(reviewed["busy"])
+        removed, left = delete_chats.delete(reviewed["chats"])
+        self.assertCountEqual(removed, before["targets"])
+        self.assertFalse(left)
+        after = api.chat_footprints(root, [*before["targets"], "unrelated"])
+        for target in before["targets"]:
+            self.assertTrue(after[target].get("absent"), after)
+        self.assertEqual(after["unrelated"]["targets"], ["unrelated"])
 
 
 def main():
@@ -75,7 +145,10 @@ def main():
             TMPDIR=str(home),
             HERMES_HOME=str(home / ".hermes"),
             HERMES_DISABLE_LAZY_INSTALLS="1",
+            HERMES_GATEWAY_PROFILE_PIN="1",
+            HERMES_BUNDLED_PLUGINS=str(home / "empty"),
         )
+        (home / "empty").mkdir()
         try:
             subprocess.run(
                 [sys.executable, "-I", "-B", __file__, "--studio"],

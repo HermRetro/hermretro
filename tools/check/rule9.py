@@ -13,11 +13,9 @@ from pathlib import Path
 RUNTIME = {
     "backend/hermes/api.py": (
         "hermes_cli.config_backend.write_config_keys",
-        "hermes_cli.managed_scope",
         "hermes_cli.gateway_multiplex_served.notify_multiplexer_profiles_changed",
         "hermes_cli.config_effective.load_user_config_effective",
         "hermes_cli.fallback_config.get_fallback_chain",
-        "hermes_cli.providers.normalize_provider",
         "hermes_cli.gateway_client.GatewayRPCError",
         "hermes_cli.gateway_client.connect_gateway",
         "hermes_cli.default_plugins.wait_out_other_pass",
@@ -26,6 +24,7 @@ RUNTIME = {
 }
 
 INTEGRATION = {
+    "tests/integration/hermes/compatibility_check.py": ("persistence.conversation.usage.UsageDelta",),
     "tests/integration/hermes/sdk_admission.py": ("hermes_cli.plugin_validate.validate_plugin_dir",),
     "tests/integration/hermes/installed_game.py": (
         "hermes_cli.plugins.get_plugin_manager",
@@ -93,8 +92,6 @@ _REVIEWED_EXPORTS = {
 def public_candidates(source: Path, promoted: list[str]) -> str:
     """Flag nearby exports for human review, without assuming they have compatible semantics."""
     targets = set(reviewed_imports().values())
-    # The classifier sees a module import here. Look for the policy function we use as well.
-    targets.add(("hermes_cli.managed_scope", "is_key_managed"))
     modules = {module for module, name in targets}
     symbols = {name.lstrip("_") for module, name in targets if name}
     try:

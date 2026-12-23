@@ -4,6 +4,7 @@ import unittest
 from unittest import mock
 
 from backend.hermes import api
+from tests.support import isolated_home
 
 
 class HermesNames(unittest.TestCase):
@@ -42,6 +43,29 @@ class HermesNames(unittest.TestCase):
             self.assertTrue(api.follows_catalog("installed"))  # annotated tag
             read.side_effect = OSError("unavailable")
             self.assertFalse(api.follows_catalog("installed"))
+
+    def test_operations_files_use_the_serving_profiles_scratch_only(self):
+        home = isolated_home(self)
+        profile = home.base / "profiles/other"
+        scratch = profile / "cache/scratch"
+        with mock.patch.object(api, "_services", types.SimpleNamespace(profile_home=profile)):
+            self.assertIsNone(api.scratch_dir())
+            self.assertFalse(scratch.exists())
+            scratch.mkdir(parents=True)
+            self.assertEqual(api.scratch_dir(), scratch)
+        with mock.patch.object(api, "_services", None):
+            self.assertIsNone(api.scratch_dir())
+
+    def test_raw_settings_do_not_mask_read_errors_or_supply_host_defaults(self):
+        profile = isolated_home(self).base
+        with mock.patch.object(api, "_config_backend") as backend:
+            reader = backend.return_value.read_user_doc
+            reader.side_effect = (FileNotFoundError(), None, [], {"custom": False}, PermissionError())
+            for expected in ({}, {}, {}, {"custom": False}):
+                self.assertEqual(api.read_profile_config(profile), expected)
+                reader.assert_called_with(profile)
+            with self.assertRaises(PermissionError):
+                api.read_profile_config(profile)
 
     def test_only_confirmed_native_vision_accepts_images(self):
         probe = mock.Mock()

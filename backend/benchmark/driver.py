@@ -1,9 +1,9 @@
 """A ``gateway`` has ``start(model=, provider=, reasoning=, max_turns=, cwd=, text=, submission=, created=)`` answering
 ``{session, admission}``, ``reconcile(session, submission, text, may_submit)`` answering ``{admission, busy}`` for
 a prompt whose submit got no answer, ``receipt(session, admission)`` and ``cancel(session, admission)`` answering
-Hermes's receipt, ``fallbacks()``, the pairs Hermes turns to when a model's sign-in fails, and ``provider(name)``, a
-provider's canonical id. Each raises ``GatewayError`` when Hermes cannot be reached (what it did is then not known)
-and ``GatewayRefused`` when it answered no.
+Hermes's receipt, ``fallbacks()``, the pairs Hermes turns to when a model's sign-in fails, and
+``same_route(first, second)``, whether two pairs identify the same model. Each raises ``GatewayError`` when Hermes
+cannot be reached (what it did is then not known) and ``GatewayRefused`` when it answered no.
 
 The driver keeps nothing that Stop or recovery need: they work from the files and Hermes's own admission, so a
 reloaded plugin still controls a batch an older copy of this code is driving.
@@ -255,20 +255,19 @@ def _fallbacks(gateway) -> list[dict]:
         return []
 
 
-def _route(gateway, pair: dict) -> tuple[str, str] | None:
-    provider, model = pair.get("provider"), pair.get("model")
-    if not isinstance(provider, str) or not isinstance(model, str):
-        return None
-    try:
-        provider = gateway.provider(provider)
-    except Exception:  # a name Hermes cannot place is compared as written
-        pass
-    return str(provider).strip().lower(), model.strip().lower()
-
-
 def _fell_back(gateway, result: dict, run: dict, fallbacks: list[dict]) -> bool:
-    served = _route(gateway, result)
-    return served is not None and served != _route(gateway, run) and served in {_route(gateway, p) for p in fallbacks}
+    def complete(pair):
+        return all(isinstance(pair.get(key), str) and pair[key].strip() for key in ("model", "provider"))
+
+    def matches(pair):
+        if not complete(pair) or pair["model"].strip().lower() != result["model"].strip().lower():
+            return False
+        try:
+            return gateway.same_route(result, pair)
+        except Exception:  # A receipt is still recoverable when Hermes's alias service is unavailable.
+            return pair["provider"].strip().lower() == result["provider"].strip().lower()
+
+    return bool(fallbacks) and complete(result) and not matches(run) and any(matches(pair) for pair in fallbacks)
 
 
 def _state(gateway, receipt: dict, batch_id: str, run: dict, fallbacks: list[dict]) -> tuple[str, str | None]:

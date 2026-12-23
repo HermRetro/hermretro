@@ -54,8 +54,8 @@ class RunChat:
         return []
 
     @staticmethod
-    def provider(name):
-        return name
+    def same_route(first, second):
+        return first == second
 
 
 def check(suite):
