@@ -11,7 +11,8 @@ from tests.acceptance.studio import Studio, observed, payload
 class InstalledStudio:
     engine = Studio.engine
 
-    def __init__(self, chat):
+    def __init__(self, chat, rpc):
+        self.rpc = rpc
         self.chat = chat
         self.calls = 0
         self.outcomes = []

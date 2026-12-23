@@ -106,6 +106,9 @@ class Studio:
         self.calls = 0
         self.outcomes: list[tuple[str, str]] = []
 
+    def rpc(self, name, params):
+        return self.ctx.rpcs[name](params)
+
     def selection(self, engine):
         return mock.patch.object(self.experiments, "read", return_value=self.experiments.Selection(engine=engine))
 

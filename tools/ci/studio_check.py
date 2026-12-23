@@ -47,7 +47,7 @@ def play():
 
     if AGENT.resolve() != paths.PLUGIN_ROOT or not Path(golden_path.__file__).resolve().is_relative_to(AGENT.resolve()):
         raise SystemExit("the game checks must load the installed backend and acceptance suite")
-    studio = InstalledStudio(golden_path.CHAT)
+    studio = InstalledStudio(golden_path.CHAT, rpc)
     suite = BrokerRun(WORK, "installed")
     root = HOME / "hermretro/games/golden"
     root.parent.mkdir(parents=True, exist_ok=True)
