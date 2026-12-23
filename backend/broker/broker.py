@@ -94,6 +94,7 @@ class Broker:
         if paths.engine_identity() != paths.ENGINE_IDENTITY:
             self.code_fingerprint = self.release_fingerprint = None
         self.engine_check = engine_check.verify_engine()
+        self.library_dir = paths.library_dir_for(state_dir)
         self.trace_path = state_dir / "trace.jsonl"
         self.trace_lock = threading.Lock()
         self._trace_ref: list = [None]
@@ -126,7 +127,7 @@ class Broker:
     def games(self):
         from .. import library
 
-        return library.Registry(paths.library_dir_for(self.state_dir))
+        return library.Registry(self.library_dir)
 
     @cached_property
     def installed(self):
