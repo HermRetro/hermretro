@@ -109,7 +109,7 @@ REHEARSE = (
     "tools/check/paths.py",
     *(
         f".github/workflows/{name}.yml"
-        for name in ("ci", "macos", "release", "integration", "performance", "compatibility", "advisories")
+        for name in ("ci", "macos", "release", "studio", "integration", "performance", "compatibility", "advisories")
     ),
     *(
         f"tools/ci/{name}.py"

@@ -31,13 +31,19 @@ class ReleaseGate(unittest.TestCase):
         for broken in (BRANCH + "/other", BRANCH.replace(OLD, "main"), "dev", BRANCH.replace("fresh", "0")):
             self.assertIsNone(gate.CANDIDATE.fullmatch(broken))
 
+    def test_native_studio_jobs_match_the_release_gate(self):
+        workflow = (ROOT / ".github/workflows/studio.yml").read_text()
+        jobs = {"Installed studio / " + line.split()[-1] for line in workflow.splitlines() if "- os: " in line}
+        self.assertEqual(jobs, {name for name in gate.required_release("fresh") if name.startswith("Installed studio")})
+
     def test_every_required_job_must_be_present_once_and_successful(self):
         names = gate.required_release("fresh")
         self.assertIn("Audit / Dependency advisories", names)
         self.assertIn("Apple unit and engine", names)
         self.assertIn("Apple / Broker acceptance (macos-latest)", names)
         self.assertIn("Compatibility / Newest Hermes (macos-latest)", names)
-        self.assertIn("Installed studio", names)
+        for system in ("ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"):
+            self.assertIn(f"Installed studio / {system}", names)
         report = jobs(names)
         self.assertEqual(set(gate.require(report, names, SHA, 2)), names)
         for replacement in (

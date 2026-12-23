@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests/integration/hermes"))
+from studio_timings import measure
 from update_inside import module, rpc
 
 WORK = Path.cwd()
@@ -65,6 +66,7 @@ def setup():
     started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
     begun = time.monotonic()
     session, operation = started["session"], started["operation"]
+    measure(f"{mode.lower()} begin", begun - start)
     if not started["prepare_tools"] or not session or not operation:
         raise SystemExit("fresh setup did not offer early installation")
     params = {"session": session, "operation": operation, "snapshot": started["snapshot"]}
@@ -85,6 +87,8 @@ def setup():
         if download["install"]["run_id"] != operation or download["install"]["state"] != "running":
             raise SystemExit("setup did not start its download")
         created, published = pending.result()
+    measure("installer admission", admitted - begun)
+    measure("profile publication", published - start)
     if not created["admitted"]:
         created = rpc("first_run")
     print(
@@ -109,7 +113,10 @@ def setup():
     env = {**os.environ, "HERMES_HOME": str(PROFILE)}
     env["HERMRETRO_TEST_CONSENT"] = str(start)
     for action in ("play", "reopen"):
+        opened = time.monotonic()
         subprocess.run([sys.executable, "-I", __file__, action, session], env=env, check=True)
+        if action == "reopen":
+            measure("reopen saved game", time.monotonic() - opened)
 
 
 def play():
@@ -176,6 +183,7 @@ def lifecycle(action, session):
         if status["state"] != "ready" or not status["completed"]:
             raise SystemExit(f"setup did not stay ready: {status['state']}")
         if action == "play":
+            measure("setup through verification", time.monotonic() - consent)
             print(f"Installed studio verified at {time.monotonic() - consent:.2f}s", flush=True)
             play()
         saved = rpc("games")["games"]

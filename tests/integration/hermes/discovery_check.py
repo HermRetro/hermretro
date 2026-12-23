@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -20,6 +21,9 @@ from threading import Barrier
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from studio_timings import measure
+
 REVIEW = "chromatic_plan_review"
 CHAT = "discovery-plan"
 BRIEF = {
@@ -65,7 +69,9 @@ class Discovery(unittest.TestCase):
 
         expected = set(hermes_yaml.safe_load((ROOT / "skills/plugin.yaml").read_text())["provides_tools"])
         expected.remove("chromatic_device_capture")  # optional recorder absent in this home
+        started = time.monotonic()
         raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
+        measure("tool discovery", time.monotonic() - started)
         names = {tool["function"]["name"] for tool in raw}
         self.assertEqual({name for name in names if name.startswith("chromatic_")}, expected)
         visible = set()

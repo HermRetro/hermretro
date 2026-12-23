@@ -550,7 +550,7 @@ class Rehearsal(unittest.TestCase):
     def test_only_the_first_runner_setup_failure_is_eligible_for_retry(self):
         item = dict(id=10, conclusion="failure", run_attempt=1)
         step = {"name": "Set up job", "conclusion": "failure"}
-        job = {"name": "Installed studio", "conclusion": "failure", "steps": [step]}
+        job = {"name": "Installed studio / ubuntu-latest", "conclusion": "failure", "steps": [step]}
         with mock.patch.object(release.gate, "jobs", return_value=[job]):
             self.assertTrue(release.checks.setup_failure(item))
             self.assertFalse(release.checks.setup_failure(dict(item, run_attempt=2)))
@@ -635,7 +635,7 @@ class Qualification(unittest.TestCase):
 
     def test_qualification_failure_blocks_green_linux(self):
         self.candidate["conclusion"] = "failure"
-        self.extra_jobs = [dict(name="Installed studio", conclusion="failure", steps=[])]
+        self.extra_jobs = [dict(name="Installed studio / ubuntu-latest", conclusion="failure", steps=[])]
         with self.assertRaisesRegex(release.Stop, "qualification failed"):
             release.checks.verified(self.state, True, retry=True)
         release.checks.run.assert_not_called()
@@ -682,7 +682,7 @@ class Qualification(unittest.TestCase):
                 self.candidate.update(status="completed", conclusion="failure")
                 self.extra_jobs = [
                     dict(
-                        name="Installed studio",
+                        name="Installed studio / ubuntu-latest",
                         conclusion="failure",
                         steps=[dict(name="Set up job", conclusion="failure")],
                     )
