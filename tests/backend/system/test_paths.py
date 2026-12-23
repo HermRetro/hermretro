@@ -130,10 +130,8 @@ class HermesHomeHandOver(unittest.TestCase):
                 f"def get_default_hermes_root():\n    return {str(fake / 'hroot')!r}\n"
             )
             code = (
-                "import importlib.util, json, sys; sys.path.insert(0, sys.argv[2]); "
-                "spec = importlib.util.spec_from_file_location('hr', sys.argv[1] + '/__init__.py', "
-                "submodule_search_locations=[sys.argv[1]]); m = importlib.util.module_from_spec(spec); "
-                "sys.modules['hr'] = m; spec.loader.exec_module(m); p = sys.modules['hr.backend.system.paths']; "
+                "import json, sys; sys.path[:0] = [sys.argv[2], sys.argv[1]]; "
+                "import backend.hermes; from backend.system import paths as p; "
                 "print(json.dumps([str(p.hermretro_home()), str(p.DEPS_ROOT)]))"
             )
             done = subprocess.run(

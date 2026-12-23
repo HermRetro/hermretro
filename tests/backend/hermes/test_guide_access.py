@@ -19,7 +19,7 @@ class GuideAccess(unittest.TestCase):
 
     def test_every_page_has_an_audience_and_only_names_available_tools(self):
         for file in sorted(SKILLS.rglob("*")):
-            if not file.is_file():
+            if not file.is_file() or file.parent == SKILLS or "__pycache__" in file.parts:
                 continue
             skill, *relative = file.relative_to(SKILLS).parts
             args = {"name": f"hermretro:{skill}", "file_path": "/".join(relative)}

@@ -18,12 +18,22 @@ class InstalledStudio:
         self.manager = get_plugin_manager()
 
     def first_turn(self, engine):
-        self.manager.invoke_hook("pre_llm_call", **self.chat, is_first_turn=True)
+        self.manager.invoke_hook(
+            "pre_llm_call",
+            **self.chat,
+            user_message="Build Golden Path",
+            conversation_history=[],
+            is_first_turn=True,
+        )
 
     def call(self, name, args=None):
         self.calls += 1
         result = handle_function_call(
-            name, args or {}, **self.chat, tool_call_id=uuid4().hex, enabled_toolsets=["chromatic"]
+            name,
+            args or {},
+            **self.chat,
+            tool_call_id=uuid4().hex,
+            enabled_toolsets=["chromatic"],
         )
         self.outcomes.append((name, observed(result)[0]))
         return payload(result) or {}

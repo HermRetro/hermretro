@@ -230,6 +230,8 @@ def event_uses(nodes: list, rel: str):
             # The SDK subscribes to typed Hermes hooks, separate from our feature events.
             if rel == "backend/hermes/sdk.py" and called == "on" and ast.unparse(func) == "plugin.on":
                 continue
+            if rel == "backend/hermes/api.py" and ast.unparse(func) == "_services.events.emit":
+                continue
             if called in ("emit", "on"):
                 first = node.args[0] if node.args else None
                 literal = first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else None

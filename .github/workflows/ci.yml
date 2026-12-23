@@ -275,8 +275,11 @@ jobs:
         run: '"$HERMES_RUNTIME_PY" -I tools/ci/hermes_api_check.py'
       - name: Check Hermes behavior in an isolated studio
         run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/compatibility_check.py'
-      - name: python tests/integration/hermes/build_session_check.py
-        run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/build_session_check.py'
+      - name: Verify SDK setup, isolation and tool dispatch
+        run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_check.py'
+      - name: Verify SDK studio routing on a live gateway
+        run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/build_session_check.py --sdk'
+
       - name: Check fresh and resumed studio discovery
         run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_check.py'
 
