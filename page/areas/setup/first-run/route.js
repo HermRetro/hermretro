@@ -75,6 +75,31 @@ export async function readFirstRun(owner, previous) {
   return legacy(binding, routes ?? [], status)
 }
 
+export const DISCOVERY_WINDOW = 35_000
+const rosters = new WeakMap()
+
+// Desktop refreshes all profiles for this call. Share a slow read across progress ticks,
+// but retire a stuck read after one scan. A descriptor still requires a live studio reply.
+async function startupRoutes(owner) {
+  let read = rosters.get(owner)
+  if (!read || Date.now() >= read.until) {
+    read = { result: host.profileRoutes(), until: Date.now() + DISCOVERY_WINDOW }
+    rosters.set(owner, read)
+  }
+  let timer
+  try {
+    const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000) })
+    const routes = await Promise.race([read.result, timeout])
+    if (routes !== null && rosters.get(owner) === read) rosters.delete(owner)
+    return routes
+  } catch (error) {
+    if (rosters.get(owner) === read) rosters.delete(owner)
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function readBinding(owner, previous) {
   const revision = routeRevisions.get()
   const local = { owner, revision, route: null }
@@ -82,7 +107,11 @@ async function readBinding(owner, previous) {
   let ambient
   try {
     ambient = await requestAt(local, RPC_FIRST_RUN)
-    if (ambient.studio_route || ['welcome', 'conflict'].includes(ambient.state)) return { ...local, data: ambient }
+    // Publication and initial admission use the consenting installation without a roster scan.
+    if (ambient.studio_route || ['welcome', 'conflict', 'recover'].includes(ambient.state) ||
+        (ambient.state === 'installing' && ambient.profile_state === 'missing')) {
+      return { ...local, data: ambient }
+    }
   } catch (error) {
     if (!describeRequestError(error).notLoaded) throw error
   }
@@ -92,7 +121,16 @@ async function readBinding(owner, previous) {
         ['installation', 'session', 'operation', 'snapshot'].every(key =>
           ambient[key] === studio.data[key] && ambient[key] === previous.data[key])) return studio
   }
-  const routes = typeof host.profileRoutes === 'function' ? await host.profileRoutes() : []
+  // Hermes can advertise the new profile before it serves the plugin. Keep the installing
+  // connection available for progress and drafting, never for models or verification.
+  const starting = ambient?.state === 'installing' && !ambient.completed && ambient.session && ambient.profile_state === 'owned'
+  let routes = []
+  try {
+    if (typeof host.profileRoutes === 'function') routes = starting ? await startupRoutes(owner) : await host.profileRoutes()
+  } catch (error) {
+    if (!starting || !bindingCurrent(local)) throw error
+    return { ...local, data: ambient }
+  }
   const candidates = (routes ?? []).filter(route => !route?.connectionId || route.connectionId === (owner.connectionId ?? 'local'))
     .sort((a, b) => Number(routeProfile(b) === STUDIO_PROFILE) - Number(routeProfile(a) === STUDIO_PROFILE))
   let stale = false
@@ -101,12 +139,14 @@ async function readBinding(owner, previous) {
     const binding = { owner, revision, route }
     let data
     try {
-      data = await requestAt(binding, RPC_FIRST_RUN)
+      data = await requestAt(binding, RPC_FIRST_RUN, {}, starting ? 2_000 : undefined)
     } catch (error) {
       if (describeRequestError(error).notLoaded) continue
+      if (starting && !error.answered && !error.code && bindingCurrent(binding)) continue
       throw error
     }
     if (ambient && data.installation !== ambient.installation) continue
+    if (starting && ['session', 'operation', 'snapshot'].some(key => data[key] !== ambient[key])) continue
     // A studio answering off its own route still serves the folder it registered with, before a restore was adopted.
     if (data.studio_route || !ambient) return { ...binding, data, stale: !data.studio_route && routeProfile(route) === STUDIO_PROFILE }
     stale ||= data.session === ambient.session
@@ -128,9 +168,12 @@ async function readBinding(owner, previous) {
 }
 
 // The installing profile is a valid setup host. Its model catalog is never a studio catalog.
-export async function studioModels(session, refresh = false) {
-  const binding = await readFirstRun(routingVisit())
-  if (!binding.data.studio_route || binding.data.session !== session) throw new Error('Reconnect to HermRetro to load models.')
+export async function studioModels(source, refresh = false) {
+  const binding = refresh ? await readFirstRun(source.owner) : source
+  if (!bindingCurrent(source) || !binding.data.studio_route ||
+      ['installation', 'session', 'snapshot'].some(key => binding.data[key] !== source.data[key])) {
+    throw new Error('Reconnect to HermRetro to load models.')
+  }
   const data = await readAt(binding, 'model.options', refresh ? { refresh: true } : {}, 30_000)
   if (!Array.isArray(data?.providers)) throw new Error('Studio models are unavailable.')
   return data

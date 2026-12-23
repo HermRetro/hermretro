@@ -133,7 +133,7 @@ class StudioProfile(StudioFixture):
         self.assertEqual(reply["code"], "HERMES_COMMAND_FAILED")
         self.assertEqual(reply["error"], "Hermes did not save the studio setting curator.enabled.")
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
         self.assertTrue(self.finish(create=True)["ok"])
 
     def test_creation_preserves_explicit_memory_choices_and_verifies_only_missing_keys(self):
@@ -151,7 +151,7 @@ class StudioProfile(StudioFixture):
             with self.assertRaisesRegex(sp.StudioProfileError, "memory.user_profile_enabled"):
                 self.finish(create=True, run=configure)
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
         self.assertTrue(self.finish(create=True, run=configure)["ok"])
         memory = self.read_config(self.target)["memory"]
@@ -226,7 +226,7 @@ class StudioProfile(StudioFixture):
                 "terminal": {"cwd": str((self.target / "workspace").resolve())},
             },
         )
-        self.assertEqual(self.notifications, [self.target])
+        self.profile_command.assert_not_called()
         self.assertTrue((self.target / "workspace").is_dir())
         self.assertEqual(list((self.target / "workspace").iterdir()), [])
         self.assertEqual(result["workspace"], str((self.target / "workspace").resolve()))
@@ -479,12 +479,34 @@ class StudioProfile(StudioFixture):
             self.finish(create=True, run=interrupted)
         self.assertFalse(self.target.exists())
         self.assertEqual(list(self.target.parent.iterdir()), [self.home])
-        self.assertEqual(self.notifications, [])
+        self.profile_command.assert_not_called()
         self.assertTrue(self.finish(create=True)["ok"])
         self.assertNotIn("max_turns", self.read_config(self.target)["agent"])
 
+    def test_fresh_build_profile_groups_settings_without_waiting_for_discovery(self):
+        def seed(target, defaults):
+            self.assertFalse(self.target.exists())
+            for key, value in defaults.items():
+                sp.hermes_api.write_profile_config_key(target, key, value)
+            return True
+
+        with unittest.mock.patch.object(sp.hermes_api, "seed_profile_config", seed):
+            self.assertTrue(self.finish(create=True)["ok"])
+        self.assertEqual([args for _, args in self.commands], [("plugins", "enable", "hermretro")])
+        self.profile_command.assert_not_called()
+        marker = json.loads((self.target / sp.MARKER).read_text())
+        self.assertNotIn("setup_session", marker)
+        self.assertEqual(marker["from_profile"], "work")
+        self.assertEqual(self.read_config(self.target)["terminal"]["cwd"], str(self.target / sp.WORKSPACE))
+
     def test_retry_after_publication_keeps_a_cleared_limit_and_an_edited_soul(self):
-        with unittest.mock.patch.object(sp.hermes_api, "notify_profile_created", side_effect=OSError("lost reply")):
+        publish = sp.profile_publication.publish
+
+        def lose_reply(*args):
+            publish(*args)
+            raise OSError("lost reply")
+
+        with unittest.mock.patch.object(sp.profile_publication, "publish", lose_reply):
             with self.assertRaises(OSError):
                 self.finish(create=True)
         self.assertTrue((self.target / sp.MARKER).is_file())
@@ -533,7 +555,7 @@ class StudioProfile(StudioFixture):
         with self.assertRaises(sp.StudioProfileError) as raised:
             self.finish(create=True, run=race)
         self.assertEqual(raised.exception.code, "NAME_TAKEN")
-        self.assertEqual(self.notifications, [])
+        self.profile_command.assert_not_called()
         self.assertEqual(self.read_config(self.target), {"agent": {"max_turns": 61}})
         self.assertEqual((self.target / "SOUL.md").read_text(), "default soul")
 
@@ -553,7 +575,7 @@ class StudioProfile(StudioFixture):
         [archive] = self.target.parent.glob(".hermretro-deleted-*")
         self.assertEqual((archive / self.target.name / "logs" / "old.log").read_text(), "old runtime data")
         self.assertNotIn("max_turns", self.read_config(self.target)["agent"])
-        self.assertEqual(self.notifications, [self.target])
+        self.profile_command.assert_not_called()
 
     def interrupted_publication(self):
         marker = sp.hermes_api.profile_tombstone(self.target)
@@ -579,7 +601,7 @@ class StudioProfile(StudioFixture):
         self.assertFalse(marker.exists())
         self.assertTrue(sp.describe(self.home, self.target)["studio"]["installed"])
         self.assertEqual(self.commands, [])
-        self.assertEqual(self.notifications, [self.target])
+        self.profile_command.assert_not_called()
         self.assertEqual((self.target / "SOUL.md").read_text(), "my edits")
         self.assertEqual(self.read_config(self.target), {"agent": {}})
 
@@ -596,7 +618,7 @@ class StudioProfile(StudioFixture):
         self.assertTrue(sp.describe(self.home, self.target)["studio"]["conflict"])
         self.assertTrue(marker.exists())
         self.assertEqual(self.commands, [])
-        self.assertEqual(self.notifications, [])
+        self.profile_command.assert_not_called()
 
     def test_retry_does_not_adopt_a_replacement_even_if_it_contains_a_copied_receipt(self):
         marker = self.interrupted_publication()

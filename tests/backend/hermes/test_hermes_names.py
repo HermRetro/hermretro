@@ -99,10 +99,6 @@ class HermesNames(unittest.TestCase):
             callbacks[1]()
             self.assertIsNone(api._services)
 
-    def test_a_missing_discovery_notification_leaves_periodic_discovery_available(self):
-        with mock.patch.object(api, "run_profile_command", side_effect=OSError):
-            api.notify_profile_created(isolated_home(self).base / "profiles/hermretro")
-
     def test_a_missing_name_in_the_plain_list_is_reported(self):
         names = (("hermes_yaml", "safe_load"), ("hermes_yaml", "gone"))
         module = types.SimpleNamespace(safe_load=print)

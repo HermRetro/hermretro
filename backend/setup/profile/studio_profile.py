@@ -361,7 +361,6 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int) -
         if not ready or not deleted.matches_receipt(expected):
             raise _name_taken()
         deleted.clear(expected)
-        hermes_api.notify_profile_created(target)
         return {"ok": True, "profile": STUDIO_PROFILE, "already": True}
 
     with profile_publication.open_profile(target, profiles, expected) as directory:
@@ -438,7 +437,6 @@ def _create(
         check_staging()
         deleted.record(staging)
         (publish or profile_publication.publish)(staging, target, expected, profiles, deleted)
-    hermes_api.notify_profile_created(target)
     return {**answer, "soul_written": True}
 
 
@@ -459,7 +457,7 @@ def _configure(
     check()
     plugin = _link(paths.PLUGIN_ROOT / "skills", target / "plugins" / paths.PLUGIN_ID)
     finished = studio_settings.read_marker(target)
-    # Both first-run and Build create staged profiles. Only first-run uses the grouped writer.
+    # Only an unpublished profile can use the grouped writer.
     session = session or (finished or {}).get("setup_session")
     configure("plugins", "enable", paths.PLUGIN_ID)
     # A finished profile keeps its own toolset and workspace choices during repair.
@@ -471,7 +469,7 @@ def _configure(
         defaults = studio_settings.first_defaults(config, workspace)
         # Snapshot before either writer runs. Only missing memory keys belong to setup.
         expected = defaults | dict.fromkeys(studio_settings.memory_keys_due(config), False)
-        if session and not finished:
+        if not finished:
             check()
             (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
             grouped = hermes_api.seed_profile_config(target, expected)
@@ -499,7 +497,10 @@ def _configure(
         # No Hermes default skills, only the essential hermes-agent one (Hermes always keeps it) and the
         # plugin's own. The profile is created with no_skills; this keeps `hermes update` from seeding
         # them later even when the profile was made some other way. Nothing on disk is deleted.
-        configure("skills", "opt-out")
+        # prepare_profile already opted out and verified the marker before activation.
+        marker = target / ".no-bundled-skills"
+        if not staged or marker.is_symlink() or not marker.is_file():
+            configure("skills", "opt-out")
         # No automatic post-turn self-improvement review: it would write its own skills and memories next
         # to the plugin's (`/refine` still works on request).
         configure("config", "set", "auxiliary.background_review.enabled", "false")

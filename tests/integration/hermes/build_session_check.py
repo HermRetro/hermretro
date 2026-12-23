@@ -119,21 +119,24 @@ def evidence(gateway: str, answers: list[dict]) -> str:
     return "\n".join(rows)
 
 
+async def _wait_for_gateway(home, discover, timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+        found = await asyncio.to_thread(discover, home)
+        if found.state == "ready" and found.endpoint is not None:
+            return found
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"the {home.name} gateway did not come up: {found.state} ({found.reason_code})")
+        await asyncio.sleep(0.25)
+
+
 async def _canonical_answers(*, sdk=False) -> list[dict]:
     """Attach to the disposable gateway owned by the parent process; discovery never starts another."""
     from hermes_cli.gateway_client import GatewayRPCError, connect_gateway
     from hermes_cli.gateway_runtime import discover_gateway_endpoint
 
     home = Path(os.environ["HERMES_HOME"])
-    deadline = time.monotonic() + 40
-    while True:
-        found = await asyncio.to_thread(discover_gateway_endpoint, home)
-        if found.state == "ready" and found.endpoint is not None:
-            break
-        if time.monotonic() > deadline:
-            raise RuntimeError(f"the throwaway gateway did not come up: {found.state} ({found.reason_code})")
-        await asyncio.sleep(0.25)
-
+    found = await _wait_for_gateway(home, discover_gateway_endpoint, 40)
     answers = []
     async with connect_gateway(found.endpoint) as client:
         if sdk:
@@ -160,17 +163,21 @@ async def _check_studio(client, home, connect, discover):
             raise RuntimeError(f"Expected {expected} profile, got {result.get('profile') or result.get('error')}")
 
     await status(client, "default")
+    start = time.monotonic()
     created = await client.rpc("plugin.hermretro.studio_profile", _timeout=90, create=True)
     if not created.get("ok"):
         raise RuntimeError(f"Studio setup failed: {created}")
+    published = time.monotonic()
+    await status(client, "default")
     studio = home / "profiles/hermretro"
     token = set_hermes_home_override(studio)
     try:
-        found = await asyncio.to_thread(discover, studio)
-        if found.state != "ready" or found.endpoint is None:
-            raise RuntimeError(f"Studio was not served: {found.state} ({found.reason_code})")
+        found = await _wait_for_gateway(studio, discover, 35)
         async with connect(found.endpoint) as agent:
             await status(agent, "hermretro")
+            print(
+                f"Studio published in {published - start:.2f}s, served after another {time.monotonic() - published:.2f}s"
+            )
     finally:
         reset_hermes_home_override(token)
 
@@ -321,6 +328,9 @@ def canonical(base: Path, *, sdk=False) -> list[dict]:
         )
         if child.returncode:
             raise RuntimeError(f"the canonical gateway run failed:\n{child.stderr}\n{log.read_text()[-2000:]}")
+        for line in child.stdout.splitlines():
+            if line.startswith("Studio published in "):
+                print(line)
         return json.loads(child.stdout.strip().splitlines()[-1])
 
 

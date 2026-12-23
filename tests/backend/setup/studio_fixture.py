@@ -18,15 +18,11 @@ class StudioFixture(unittest.TestCase):
         (self.home / "plugins" / "other").mkdir()
         (self.home / "plugins" / "other" / "plugin.yaml").write_text("name: other\nkind: tool\n")
         self.commands = []
-        self.notifications = []
+        self.profile_command = self.enterContext(
+            unittest.mock.patch.object(sp.hermes_api, "run_profile_command", wraps=sp.hermes_api.run_profile_command)
+        )
         self.written = fake_profile_config(self, sp.hermes_api)
-        for name, effect in (
-            ("prepare_profile", self.prepare_profile),
-            ("notify_profile_created", self.notifications.append),
-        ):
-            patch = unittest.mock.patch.object(sp.hermes_api, name, side_effect=effect)
-            patch.start()
-            self.addCleanup(patch.stop)
+        self.enterContext(unittest.mock.patch.object(sp.hermes_api, "prepare_profile", self.prepare_profile))
 
     @staticmethod
     def prepare_profile(staging, *, description, soul):

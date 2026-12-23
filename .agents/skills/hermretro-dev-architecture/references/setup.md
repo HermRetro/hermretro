@@ -10,7 +10,11 @@ The projection also includes `completed`, `admitted`, `profile_state`, `repair_p
 Only `welcome` checks free space, the host and Node. Its nullable `blocker` gives a code and error.
 Consent rechecks these before saving the session. Install admission still checks space independently.
 `welcome` requires an explicit `begin` with the displayed snapshot and session. `profile` publishes
-the session's studio. `install` and `retry_install` name both the session and operation. Inspect progress
+the session's studio and returns its new snapshot without waiting for gateway discovery.
+Desktop can admit the download on the installing profile and keep the draft in the same workspace.
+It checks SDK profile routes during setup and slows discovery after 35 seconds if the download
+has finished. Models and verification require a confirmed studio route.
+`install` and `retry_install` name both the session and operation. Inspect progress
 and cancel a known run through `install`. Its `status` action accepts `progress_only: true` to omit
 the manifest, root and free space. A supplied verification operation must match the recorded install.
 When creating a fresh studio, Hermes activates the plugin and writes typed defaults to the unpublished
@@ -146,7 +150,8 @@ instead of throwing.
 ## `studio_profile` — params `{ create? }`
 
 Finishes an existing `hermretro` profile, or with `create: true` prepares a new one and publishes it after its
-initial preferences and finish marker have been written. If a deleted profile left a directory with no identity
+initial preferences and finish marker have been written. Both creation paths group permitted defaults
+only in staging. Publication does not imply the gateway is serving the studio yet. If a deleted profile left a directory with no identity
 and no gateway owner, creation keeps that directory under a hidden sibling in `profiles/` and publishes the new
 profile under the studio name. Returns
 `{ ok, profile, plugin, disabled_toolsets[], soul_written, workspace }` or

@@ -8,7 +8,6 @@ import json
 import os
 import re
 import threading
-import time
 from pathlib import Path
 
 from ..system import locks, safe_io
@@ -295,30 +294,6 @@ def profile_is_deleted(profile_home: Path) -> bool:
 
 def profile_tombstone(profile_home: Path) -> Path:
     return profile_home.parent / ".deleted" / profile_home.name
-
-
-def notify_profile_created(profile_home: Path) -> None:
-    """Wait at most one gateway discovery cycle. Never start, restart or unpark a gateway."""
-
-    def discover(home):
-        result = run_profile_command(home, "gateway", "attach", "--json", "--timeout", "2", timeout=6)
-        if not result.returncode:
-            return True
-        if json.loads(result.stdout).get("state") not in ("absent", "starting"):
-            raise GatewayRefused("Gateway unavailable.")
-        return False
-
-    try:
-        if not discover(profile_home.parent.parent) or (profile_home / "gateway.parked").exists():
-            return
-        deadline = time.monotonic() + 35
-        for interval in (1, 2, 4, 5, 5, 5, 5, 5, 5):
-            if discover(profile_home) or time.monotonic() >= deadline:
-                return
-            time.sleep(min(interval, max(0, deadline - time.monotonic())))
-    except Exception:
-        # Publication succeeded. A later connection can still discover the profile.
-        return
 
 
 def broadcast(event: str, payload: dict) -> None:

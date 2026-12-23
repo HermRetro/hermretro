@@ -9,7 +9,6 @@ from backend import toolchain
 from backend.broker.client import ConnectionLost
 from backend.broker.lane import Denied
 from backend.hermes import host
-from backend.hermes.api import notify_profile_created
 from backend.setup import first_run, rpcs
 from backend.setup.profile import first_run_profile, studio_profile
 from backend.toolchain import first_run_store as store
@@ -108,16 +107,11 @@ class FirstRun(FirstRunFixture):
         marker = json.loads((self.target / studio_profile.MARKER).read_text())
         self.assertEqual(marker["setup_session"], start["session"])
 
-    def test_missing_writer_and_failed_notification_still_publish_once(self):
-        notify = mock.Mock(side_effect=OSError("multiplexer offline"))
+    def test_missing_writer_still_publishes_without_waiting_for_gateway_discovery(self):
         api = studio_profile.hermes_api
-        with (
-            mock.patch.object(api, "_services", None),
-            mock.patch.object(api, "run_profile_command", notify),
-            mock.patch.object(api, "notify_profile_created", notify_profile_created),
-        ):
+        with mock.patch.object(api, "_services", None):
             start = self.fresh_profile(api.seed_profile_config)
-        notify.assert_called_once_with(self.base, "gateway", "attach", "--json", "--timeout", "2", timeout=6)
+        self.profile_command.assert_not_called()
         self.assertEqual(
             self.read_config(self.target)["memory"], {"memory_enabled": False, "user_profile_enabled": False}
         )
@@ -139,14 +133,14 @@ class FirstRun(FirstRunFixture):
         with self.assertRaisesRegex(studio_profile.StudioProfileError, "agent.disabled_toolsets"):
             self.fresh_profile(lambda *_: True)
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
     def test_cli_fallback_also_checks_persisted_settings(self):
         with mock.patch.dict(self.KEPT_SETTINGS, {**self.KEPT_SETTINGS, "curator.enabled": lambda _: True}):
             with self.assertRaisesRegex(studio_profile.StudioProfileError, "curator.enabled"):
                 self.fresh_profile(lambda *_: False)
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
     def test_memory_settings_due_before_seeding_require_boolean_false(self):
         def write(target, defaults):
@@ -158,7 +152,7 @@ class FirstRun(FirstRunFixture):
         with self.assertRaisesRegex(studio_profile.StudioProfileError, "memory.memory_enabled"):
             self.fresh_profile(write)
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
     def test_linked_staging_config_stops_before_the_first_command(self):
         outside = self.base / "outside"
@@ -186,7 +180,7 @@ class FirstRun(FirstRunFixture):
         with self.assertRaisesRegex(OSError, "failed write"):
             self.fresh_profile(OSError("failed write"))
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
     def test_managed_defaults_fall_back_to_cli_before_writing(self):
         managed = mock.Mock()

@@ -23,10 +23,23 @@ def setup():
     welcome = json.loads(Path("welcome.json").read_text())
     started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
     session = started["session"]
+    start = time.monotonic()
     created = rpc("first_run", {"action": "profile", "session": session})
     if created["profile_state"] != "owned" or not session:
         raise SystemExit("the installed plugin did not create its studio")
+    published = time.monotonic()
+    if created["studio_route"]:
+        raise SystemExit("expected to install from the original profile")
     params = {"session": session, "snapshot": created["snapshot"]}
+    operation = created["operation"]
+    download = rpc("first_run", {**params, "action": "install", "operation": operation})
+    if not operation or download["install"]["run_id"] != operation:
+        raise SystemExit("setup started a different download")
+    print(
+        f"Studio published in {published - start:.2f}s, install acknowledged after another "
+        f"{time.monotonic() - published:.2f}s on the original profile",
+        flush=True,
+    )
     finished = rpc("first_run", {**params, "action": "finish_models", "operation": created["operation"]})
     if finished["provider_decision"] == "pending" or finished["image_decision"] == "pending":
         raise SystemExit("clean setup still requires provider configuration")
@@ -64,13 +77,12 @@ def play():
         studio.close()
 
 
-def install(status):
+def finish_install(status):
     from install_progress import wait_for_completion
 
     session, operation = status["session"], status["operation"]
-    started = rpc("first_run", {"action": "install", "session": session, "operation": operation})
-    if not operation or started["install"]["run_id"] != operation:
-        raise SystemExit("setup started a different download")
+    if not status["admitted"] or not operation:
+        raise SystemExit("studio did not inherit the running download")
 
     def progress():
         result = rpc("install", {"action": "status"})
@@ -94,7 +106,7 @@ def lifecycle(action, session):
         raise SystemExit("lost the new studio's session or loaded the wrong plugin")
     try:
         if action == "play":
-            install(status)
+            finish_install(status)
             status = rpc("first_run", {"action": "verify", "session": session, "snapshot": status["snapshot"]})
         if status["state"] != "ready" or not status["completed"]:
             raise SystemExit(f"setup did not stay ready: {status['state']}")

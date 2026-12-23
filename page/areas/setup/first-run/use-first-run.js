@@ -4,7 +4,7 @@ import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#co
 
 import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_FIRST_RUN, RPC_INSTALL } from '#core/rpc.js'
-import { bindingCurrent, readFirstRun, requestAt, restartNeeded } from './route.js'
+import { bindingCurrent, DISCOVERY_WINDOW, readFirstRun, requestAt, restartNeeded } from './route.js'
 
 const terminal = new Set(['failed', 'cancelled', 'interrupted'])
 const RESTART = 'Restart Hermes to finish.'
@@ -66,6 +66,7 @@ export function useFirstRun(ctx) {
   const repaired = useRef(null)
   const checkedBuild = useRef(null)
   const burst = useRef({})
+  const discovery = useRef(null)
   // The gateway can reopen or a provider choice can refresh the poll between
   // an online event and this operation's terminal status.
   const reconnect = useRef(null)
@@ -151,10 +152,27 @@ export function useFirstRun(ctx) {
       let verifying = false, deferring = false
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
-        const binding = uncertainVerification
+        let binding = uncertainVerification
           ? { ...uncertainVerification, data: await requestAt(uncertainVerification, RPC_FIRST_RUN) }
           : await readFirstRun(owner, previous)
         if (!mounted) return
+        const before = binding.data
+        if (!uncertainVerification && (before.state === 'recover' ||
+            (before.state === 'installing' && before.profile_state === 'missing'))) {
+          confirmed = null
+          live.current = binding
+          workspace.current = null
+          publish({ data: before, state: 'profile' })
+          const { session, operation, snapshot } = before
+          const created = await requestAt(binding, RPC_FIRST_RUN, { action: 'profile', session, operation, snapshot })
+          if (!mounted) return
+          if (!sameOperation(before, created) || created.state !== 'installing' || created.profile_state !== 'owned' ||
+              created.completed || created.studio_route) {
+            later(0)
+            return
+          }
+          binding = { ...binding, data: created }
+        }
         live.current = binding
         workspace.current = studioWorkspace(binding)
         restoreWorkspace({ storage: ctx.storage, workspace: workspace.current })
@@ -174,6 +192,11 @@ export function useFirstRun(ctx) {
           uncertainVerification = null
         }
         const state = data.state
+        // One gateway scan plus slack. A slow scan never stops downloads, retries installation
+        // or invalidates the draft. Keep looking at a lower rate once only discovery remains.
+        if (data.studio_route || state !== 'installing' || data.completed) discovery.current = null
+        else if (!sameOperation(discovery.current, data)) discovery.current = { ...lastOperation.current, until: Date.now() + DISCOVERY_WINDOW }
+        const discovering = discovery.current && Date.now() < discovery.current.until
         if (state !== 'ready' || !data.studio_route) confirmed = null
         if (state === 'ready' && data.studio_route) {
           ready(data)
@@ -186,12 +209,6 @@ export function useFirstRun(ctx) {
           return
         }
         if (!data.completed && data.session && data.provider_decision !== 'legacy') visited.current = data.session
-        if (state === 'recover' || (state === 'installing' && data.profile_state === 'missing')) {
-          publish({ data, state: 'profile' })
-          await request('profile')
-          later(0)
-          return
-        }
         if (state === 'verify' || state === 'connect') {
           if (binding.stale) {
             publish({ data, state: 'error', error: RESTART })
@@ -240,7 +257,7 @@ export function useFirstRun(ctx) {
           if (!mounted) return
         }
         const retry = !applying && (terminal.has(progress.state) || state === 'repair')
-        if (binding.stale && progress.state === 'done' && !applying && !retry && !stepPending(data)) {
+        if (!discovering && binding.stale && progress.state === 'done' && !applying && !retry && !stepPending(data)) {
           publish({ data, state: 'error', error: RESTART })
           later(1500)
           return
@@ -265,6 +282,8 @@ export function useFirstRun(ctx) {
         if (progress.state === 'done' && data.studio_route && !stepPending(data) && !applying) {
           verifying = true
           await verify(binding)
+        } else if (discovery.current && progress.state === 'done') {
+          later(discovering ? 1500 : 4000)
         } else later(nextDelay(data, progress, burst.current))
       } catch (error) {
         if (error.code === 'SETUP_CHANGED' || error.code === 'INSTALL_IN_PROGRESS') later(1500)

@@ -59,8 +59,8 @@ every local file format. When updating the Hermes baseline, check the following 
 - Setup groups local defaults only when the SDK policy permits every key. Preserve YAML
   comments and value types. Check ownership under the configuration lock before an atomic
   replacement. An unset differs from an empty mapping. Verify staged choices before publication.
-- After publication, use discovery-only gateway attach while the running gateway picks up
-  the studio on its periodic scan. Keep the profile even if discovery is unavailable.
+- Return after publication. Never wait for gateway discovery in a profile writer. Test the
+  original profile during discovery and the public studio route after the periodic scan.
 - Before Build, observe the default installer lock without creating it. Only a valid pin in the
   installing profile’s metadata establishes a Marketplace update. Ignore repository sidecars.
 - Compare studio fallback settings from the CLI with benchmark receipts. Check current
