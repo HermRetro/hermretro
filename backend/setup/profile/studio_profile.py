@@ -372,7 +372,12 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int, *
                 raise _name_taken()
 
         check()
-        if serving and ready and _current_studio(target, marker):
+        if (
+            serving
+            and ready
+            and studio_settings.current_studio(target, marker, target / WORKSPACE)
+            and not _shipped_before(target / "SOUL.md")
+        ):
             check()
             return {"ok": True, "profile": STUDIO_PROFILE, "already": True}
         if create and ready:
@@ -394,44 +399,6 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int, *
                 profile_publication.discard_generated_file(
                     soul, directory, lambda path, parent: hermes_api.is_default_soul(_read_soul(path, parent))
                 )
-
-
-def _current_studio(target: Path, marker: dict | None) -> bool:
-    """Prove a no-op repair. Any uncertainty keeps the full activation and repair path."""
-    workspace = target / WORKSPACE
-    link = target / "plugins" / paths.PLUGIN_ID
-    package = paths.PLUGIN_ROOT / "skills"
-    try:
-        if not (
-            marker
-            and marker.get("made_by") == paths.PLUGIN_ID
-            and marker.get("version") == paths.PLUGIN_VERSION
-            and file_identity.same(marker.get("incarnation"), file_identity.inode(target.stat()))
-            and marker.get("workspace") == str(workspace)
-            and marker.get("disabled_toolsets") == list(DISABLED_TOOLSETS)
-            and workspace.is_dir()
-            and not workspace.is_symlink()
-            and link.is_symlink()
-            and link.resolve(strict=True) == package.resolve(strict=True)
-            and not _shipped_before(target / "SOUL.md")
-            and hermes_api.serving_plugin_enabled(target, paths.PLUGIN_ID, paths.studio_package_version())
-        ):
-            return False
-        hermes_api.verify_profile_skills(target)
-        config = hermes_api.read_profile_config(target)
-        selection = config.get("plugins")
-        if (
-            not isinstance(selection, dict)
-            or selection.get("enabled") != [paths.PLUGIN_ID]
-            or selection.get("disabled") != []
-        ):
-            return False
-        if studio_settings.turn_limit_due(config) or studio_settings.compaction_cap_due(config.get("compression")):
-            return False
-        studio_settings.verify_defaults(target, studio_settings.first_defaults(config, workspace), config=config)
-        return True
-    except (OSError, ValueError, TypeError, RuntimeError, ImportError):
-        return False
 
 
 def _not_created() -> StudioProfileError:

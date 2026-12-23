@@ -546,8 +546,13 @@ The parallel setup and download tests inject disk, network, checksum and cancell
 Run `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --studio` for installation,
 a scripted game through real Hermes tool dispatch, play, rebuild and restart. The default starts with an
 empty home and a cold setup process. Repeat with `--preflight` to run Desktop's local default plugin
-preflight before installation. Add `--warm-welcome` to either run to serve the welcome screen and consent
-in the same process. Preflight and welcome are timed separately from consent. Profile publication,
+preflight before the gateway install. Use `--existing-home` instead to finish the entire default plugin
+pass in a disposable home. Repeat that run with `--warm-welcome` to serve welcome and consent in one
+process. All four cases run on each native runner and check that a verified studio repair launches no CLI.
+Preflight and welcome have separate timers. The review-to-verification clock includes both.
+For a cold diagnostic, `--trace-activation` (Python 3.12+) measures inclusive CLI and SDK phases using
+Python monitoring in the test processes. A missing phase cannot establish zero cost. Compare like modes
+on the same host and Hermes revision, and keep the uninstrumented command for baseline measurements. Profile publication,
 first installed studio RPC and build/play verification are distinct milestones. On Linux
 set `HERMRETRO_DESKTOP_TMP=/var/tmp` if the memory-backed temporary directory is too small.
 Both packages must have zero findings under [strict admission](install-scanner.md#python-sdk-admission).

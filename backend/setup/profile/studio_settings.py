@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ...hermes import api as hermes_api
-from ...system import paths
+from ...system import file_identity, paths
 
 MARKER = Path("plugin-data") / paths.PLUGIN_ID / "studio-profile.json"
 # Toolsets the studio profile does without. Everything else keeps Hermes's defaults. code_execution: one-shot chats
@@ -85,6 +85,42 @@ def verify_defaults(staging: Path, defaults: dict, *, config: dict | None = None
         raise ValueError(f"Hermes did not save the studio setting {key}.")
     if memory_keys_due(config):
         raise ValueError("Hermes did not save the studio memory settings.")
+
+
+def current_studio(target: Path, marker: dict | None, workspace: Path) -> bool:
+    """Prove a no-op repair. Any uncertainty keeps the full activation and repair path."""
+    link = target / "plugins" / paths.PLUGIN_ID
+    package = paths.PLUGIN_ROOT / "skills"
+    try:
+        if not (
+            marker
+            and marker.get("made_by") == paths.PLUGIN_ID
+            and marker.get("version") == paths.PLUGIN_VERSION
+            and file_identity.same(marker.get("incarnation"), file_identity.inode(target.stat()))
+            and marker.get("workspace") == str(workspace)
+            and marker.get("disabled_toolsets") == list(DISABLED_TOOLSETS)
+            and workspace.is_dir()
+            and not workspace.is_symlink()
+            and link.is_symlink()
+            and link.resolve(strict=True) == package.resolve(strict=True)
+            and hermes_api.serving_plugin_enabled(target, paths.PLUGIN_ID, paths.studio_package_version())
+        ):
+            return False
+        hermes_api.verify_profile_skills(target)
+        config = hermes_api.read_profile_config(target)
+        selection = config.get("plugins")
+        if (
+            not isinstance(selection, dict)
+            or selection.get("enabled") != [paths.PLUGIN_ID]
+            or selection.get("disabled") != []
+        ):
+            return False
+        if turn_limit_due(config) or compaction_cap_due(config.get("compression")):
+            return False
+        verify_defaults(target, first_defaults(config, workspace), config=config)
+        return True
+    except (OSError, ValueError, TypeError, RuntimeError, ImportError):
+        return False
 
 
 def refresh_compaction_cap(profile_home: Path) -> bool:

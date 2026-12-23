@@ -73,6 +73,11 @@ class Activation(FirstRunFixture):
                 self.repair()
                 self.assertEqual(self.commands[0][1], ("plugins", "enable", "hermretro"))
 
+    def test_changed_code_cannot_reuse_the_running_registration(self):
+        with patch("backend.setup.rpcs.LOADED_FINGERPRINT", "previous"):
+            self.repair()
+        self.assertEqual(self.commands[0][1], ("plugins", "enable", "hermretro"))
+
     def test_repair_still_restores_changed_defaults(self):
         self.config["curator"]["enabled"] = True
         self.save()

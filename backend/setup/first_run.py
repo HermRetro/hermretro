@@ -300,6 +300,8 @@ def _handle(route, params, doctor, ensure_broker):
         return _view(route, target, profile, record)
     if action == "repair_profile":
         from ..hermes import host
+        from ..system import fingerprint
+        from .rpcs import LOADED_FINGERPRINT
 
         with profile_publication.profiles_directory(target) as (pinned, profiles):
             profile_publication.lock_profiles(profiles)
@@ -320,7 +322,7 @@ def _handle(route, params, doctor, ensure_broker):
                 ),
                 False,
                 profiles,
-                serving=_studio_route(route, pinned, current),
+                serving=_studio_route(route, pinned, current) and fingerprint.code_fingerprint() == LOADED_FINGERPRINT,
             )
     if action == "adopt":
         with profile_publication.profiles_directory(target) as (pinned, profiles):

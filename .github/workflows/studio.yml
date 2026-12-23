@@ -16,10 +16,14 @@ permissions:
 
 jobs:
   native:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.mode == 'all' && matrix.os || format('{0} ({1})', matrix.os, matrix.mode) }}
     strategy:
       fail-fast: false
       matrix:
+        # Keep a single mandatory job per platform for pinned qualification. Split
+        # branch measurements so network variance cannot block the other samples.
+        mode: ${{ fromJSON(inputs.hermes && '["all"]' || '["cold","preflight","initialized","warm"]') }}
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
         include:
           - os: ubuntu-latest
             arch: Linux x86_64
@@ -54,6 +58,16 @@ jobs:
       - name: Setup, build, play and reopen
         env:
           EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}
+          MODE: ${{ matrix.mode }}
         run: |
           npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
-          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$EXPECTED" --studio
+          run_studio() {
+            echo "::group::Studio $1"
+            shift
+            "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$EXPECTED" --studio "$@"
+            echo "::endgroup::"
+          }
+          if [[ "$MODE" == all || "$MODE" == cold ]]; then run_studio cold --trace-activation; fi
+          if [[ "$MODE" == all || "$MODE" == preflight ]]; then run_studio preflight --preflight; fi
+          if [[ "$MODE" == all || "$MODE" == initialized ]]; then run_studio initialized --existing-home; fi
+          if [[ "$MODE" == all || "$MODE" == warm ]]; then run_studio warm --existing-home --warm-welcome; fi

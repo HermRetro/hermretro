@@ -10,6 +10,7 @@ import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from threading import get_ident
 from unittest.mock import patch
 
 # Observe the normal CLI entry point without importing Hermes early. These are inclusive
@@ -33,18 +34,28 @@ def trace(label):
     monitor = sys.monitoring
     tool = monitor.PROFILER_ID
     events = monitor.events
+    owner = get_ident()
     totals = {}
+    tracked = set()
     starts = {}
     started = time.monotonic()
 
     def enter(code, offset):
-        phase = PHASES.get((os.path.basename(code.co_filename), code.co_name))
+        if get_ident() != owner:
+            return None
+        key = os.path.basename(code.co_filename), code.co_name
+        if key == ("plugins_cmd.py", "cmd_enable"):
+            totals["CLI to enable dispatch"] = time.monotonic() - started
+        phase = PHASES.get(key)
         if not phase:
             return monitor.DISABLE
+        tracked.add(code)
         monitor.set_local_events(tool, code, events.PY_RETURN)
         starts[code] = phase, time.monotonic()
 
     def leave(code, offset, value):
+        if get_ident() != owner or code not in starts:
+            return
         phase, at = starts.pop(code)
         totals[phase] = totals.get(phase, 0.0) + time.monotonic() - at
 
@@ -56,6 +67,10 @@ def trace(label):
         yield
     finally:
         monitor.set_events(tool, 0)
+        for code in tracked:
+            monitor.set_local_events(tool, code, 0)
+        monitor.register_callback(tool, events.PY_START, None)
+        monitor.register_callback(tool, events.PY_RETURN, None)
         monitor.free_tool_id(tool)
         totals["elapsed"] = time.monotonic() - started
         print(f"Studio trace {label} (inclusive ms) " + json.dumps({k: round(v * 1000, 1) for k, v in totals.items()}))
@@ -85,8 +100,12 @@ def trace_command(studio):
 
 if __name__ == "__main__":
     work = Path.cwd()
+    home = Path(os.environ.get("HERMES_HOME", "")).resolve()
     if (
         not work.name.startswith("hermretro-desktop-")
+        or work.parent not in {Path("/tmp").resolve(), Path("/var/tmp").resolve()}
+        or home.parent != work / ".hermes/profiles"
+        or not home.name.startswith(".hermretro-")
         or Path.home() != work
         or sys.argv[1:] != ["plugins", "enable", "hermretro"]
     ):

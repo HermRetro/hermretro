@@ -23,7 +23,11 @@ has finished. Models and verification require a confirmed studio route.
 and cancel a known run through `install`. Its `status` action accepts `progress_only: true` to omit
 the manifest, root and free space. A supplied verification operation must match the recorded install.
 The empty private staging directory starts with Hermes's documented bundled-skill opt-out marker.
-Check it and the empty skills folder again after activation. Repairs use the CLI.
+Check it and the empty skills folder again after activation. A repeated begin can read the committed
+operation for an unchanged absent destination while activation holds the profiles lock. Writes still
+require both locks. A studio may skip a no-op repair only when its bound route, current code, marker,
+linked package, SDK inventory, local settings, workspace and skill opt-out all agree. Other repairs
+use the CLI.
 When creating a fresh studio, Hermes activates the plugin and writes typed defaults to the unpublished
 profile. Managed keys and older config backends use the usual CLI. Hermes owns approval settings.
 Creation, repair and update leave them untouched. Profile commands target the requested Hermes home

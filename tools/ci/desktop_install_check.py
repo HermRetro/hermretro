@@ -118,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--trace-activation", action="store_true", help="time Hermes activation phases (Python 3.12+)")
     parser.add_argument(
-        "--existing-home", action="store_true", help="fully initialize a disposable Hermes home before review"
+        "--existing-home", action="store_true", help="finish installing default plugins before the gateway install"
     )
     args = parser.parse_args(argv)
     if args.existing_home and (args.preflight or not args.studio):

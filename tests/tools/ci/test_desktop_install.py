@@ -27,6 +27,23 @@ class DesktopInstall(unittest.TestCase):
         self.assertEqual(review.kwargs["cwd"], studio.kwargs["cwd"])
         self.assertEqual(review.kwargs["env"]["HOME"], str(studio.kwargs["cwd"]))
 
+    def test_initialized_home_and_tracing_are_explicit(self):
+        flags = ["--studio", "--existing-home", "--warm-welcome"]
+        if hasattr(sys, "monitoring"):
+            flags.append("--trace-activation")
+        with patch.object(subprocess, "run") as run:
+            self.assertEqual(desktop.main(flags), 0)
+        review, studio = run.call_args_list
+        self.assertEqual(review.kwargs["env"]["HERMRETRO_TEST_INITIALIZED"], "1")
+        self.assertIn("HERMRETRO_TEST_START", review.kwargs["env"])
+        self.assertNotIn("HERMRETRO_TEST_DESKTOP_PREFLIGHT", review.kwargs["env"])
+        self.assertEqual("HERMRETRO_TEST_TRACE" in studio.kwargs["env"], hasattr(sys, "monitoring"))
+        with patch("sys.stderr", new_callable=io.StringIO), patch.object(subprocess, "run") as run:
+            for args in (["--existing-home"], ["--studio", "--existing-home", "--preflight"], ["--trace-activation"]):
+                with self.assertRaises(SystemExit):
+                    desktop.main(args)
+            run.assert_not_called()
+
     def test_public_link_runs_anonymously_outside_the_checkout(self):
         inherited = {
             "GH_TOKEN": "unused",
@@ -36,6 +53,8 @@ class DesktopInstall(unittest.TestCase):
             "HERMRETRO_HOME": "unused",
             "HERMRETRO_EVERY_PROFILE": "1",
             "HERMRETRO_TEST_DESKTOP_PREFLIGHT": "1",
+            "HERMRETRO_TEST_INITIALIZED": "1",
+            "HERMRETRO_TEST_TRACE": "1",
         }
         with patch.dict(os.environ, inherited), patch.object(subprocess, "run") as run:
             self.assertEqual(desktop.main(["--github"]), 0)
