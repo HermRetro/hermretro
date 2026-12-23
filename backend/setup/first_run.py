@@ -109,7 +109,10 @@ def _state(record, profile):
 
 
 def _served_copy(target):
-    return (target / "plugins" / paths.PLUGIN_ID).resolve() == paths.PLUGIN_ROOT.resolve()
+    return (target / "plugins" / paths.PLUGIN_ID).resolve() in {
+        paths.PLUGIN_ROOT.resolve(),
+        (paths.PLUGIN_ROOT / "skills").resolve(),
+    }
 
 
 def _studio_route(route, target, profile):

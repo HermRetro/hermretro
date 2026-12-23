@@ -40,7 +40,7 @@ def main() -> None:
     from approval.gate import request_tool_approval
     from hermes_cli.plugins import PluginContext, PluginManager, PluginManifest
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
     context = PluginContext(PluginManifest(name="hermretro"), PluginManager())
     require_approval(context, json.loads(sys.argv[1]) if len(sys.argv) > 1 else None, request_tool_approval)
 

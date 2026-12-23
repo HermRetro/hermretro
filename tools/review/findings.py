@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from tools.review import pr as review_pr
+from . import pr as review_pr
 
 # Each label and the answers it takes: (answer, needs a reason).
 ANSWERS = {

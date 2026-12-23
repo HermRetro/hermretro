@@ -124,7 +124,9 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
         # without the install: Hermes counts an enabled plugin's tools as built-in, so they would collide with themselves.
         bare = tmp / "bare-home"
         bare.mkdir()
-        report = runner(hermes, tmp, {"HERMRETRO_EVERY_PROFILE": "1"}, fix)(bare, "plugins", "validate", str(plugin))
+        report = runner(hermes, tmp, {"HERMRETRO_EVERY_PROFILE": "1"}, fix)(
+            bare, "plugins", "validate", str(plugin / "skills")
+        )
         if "matches registrations" not in report or re.search(
             r"register\(\) did not|declared (tools|hooks) .*(undeclared|not)", report
         ):

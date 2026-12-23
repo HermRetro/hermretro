@@ -429,7 +429,7 @@ with the `FIX:` line that reruns it.
 ## The Hermes names check
 
 `tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`. CI runs
-it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tools/ci/hermes_runtime.py`
+it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tests/integration/hermes/hermes_runtime.py`
 in `.github/actions/hermes`). The `validate` job runs it at `HERMES_REF` (the oldest supported Hermes) for the
 `full` Hermes checks. Nightly and release qualification run it against the newest Hermes.
 The [rule 9 check](install-scanner.md#marketplace-rule-9) separately tracks private dependencies. A name can

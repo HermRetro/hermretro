@@ -11,11 +11,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from check import dev_toolchain
 
 import bench
 from backend.system import engines, paths
 from bench import evidence as bench_evidence
-from tools.check import dev_toolchain
+
 
 TOP = Path(__file__).resolve().parents[3]
 EXAMPLES = TOP / "engine" / "examples"

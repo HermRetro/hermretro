@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import importlib
+import json
 import os
 import re
 import threading
@@ -41,8 +42,6 @@ USED = (
     ("hermes_constants", "get_hermes_home"),
     ("hermes_cli.default_plugins", "wait_out_other_pass"),
     ("hermes_cli.plugins_cmd_catalog", "catalog_install_record"),
-    ("plugins.plugin_storage", "plugin_data_dir"),
-    ("tools.vision_tools", "_should_use_native_vision_fast_path"),  # private: no public helper yet
     ("hermes_constants", "get_default_hermes_root"),
     ("hermes_constants", "get_scratch_dir"),
     ("hermes_constants", "PROFILE_ID_RE"),
@@ -50,21 +49,11 @@ USED = (
     ("hermes_cli.config", "read_user_config_raw"),
     ("hermes_constants", "set_hermes_home_override"),
     ("hermes_constants", "reset_hermes_home_override"),
-    ("hermes_cli.config", "DEFAULT_SOUL_MD"),
     ("hermes_cli.config", "get_config_backend"),
     ("hermes_cli.managed_scope", "is_key_managed"),
     ("hermes_cli.config_backend", "write_config_keys"),
-    ("hermes_cli.profiles", "_bootstrap_profile_dir"),
-    ("hermes_cli.profiles", "seed_profile_skills"),
-    ("hermes_cli.profiles", "NO_BUNDLED_SKILLS_MARKER"),
-    ("hermes_cli.profiles_initialization", "finish_profile_layout"),
     ("hermes_cli.config", "supports_file_tooling"),
-    ("hermes_constants", "named_profile_has_identity"),
-    ("hermes_constants", "named_profile_is_deleted"),
-    ("hermes_constants", "profile_tombstone_path"),
     ("hermes_cli.gateway_multiplex_served", "notify_multiplexer_profiles_changed"),
-    ("hermes_cli.plugin_events", "broadcast_plugin_event"),
-    ("hermes_cli.plugins", "PluginContext.set_config"),  # the plugin_setting RPC's ctx.set_config
     ("persistence_assembly", "open_persistence_reader"),
     *BENCHMARK,
 )
@@ -92,18 +81,34 @@ def active_profile_home() -> Path:
     return Path(get_hermes_home())
 
 
-def plugin_data_dir(plugin_id: str) -> Path:
-    from plugins.plugin_storage import plugin_data_dir as data_dir
+# Hermes loads one package namespace per serving home. Setup runs before callbacks.
+# Cleanup from a previous activation must never clear the replacement.
+_services = None
 
-    return Path(data_dir(plugin_id))
+
+def attach(ctx):
+    global _services
+    services = ctx.services
+
+    def clear():
+        global _services
+        if _services is services:
+            _services = None
+
+    ctx.on_cleanup(clear)
+    _services = services
+
+
+def plugin_data_dir(plugin_id: str) -> Path:
+    if _services is None or plugin_id != "hermretro":
+        raise RuntimeError("HermRetro storage is unavailable.")
+    return _services.data_dir
 
 
 def tool_results_take_images() -> bool:
     try:
-        from tools.vision_tools import _should_use_native_vision_fast_path
-
-        return _should_use_native_vision_fast_path() is True
-    except Exception:  # any failure means the route takes no images
+        return _services.media.accepts_images() is True
+    except Exception:
         return False
 
 
@@ -239,56 +244,45 @@ def seed_profile_config(staging: Path, defaults: dict) -> bool:
 
 
 def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
-    """Build a private profile without inheriting credentials or a model from the caller."""
+    """Initialize only an empty, unpublished directory. No profile clone or model seed."""
     from hermes_cli.config import supports_file_tooling
-    from hermes_cli.profiles import _bootstrap_profile_dir, seed_profile_skills
-    from hermes_cli.profiles_initialization import finish_profile_layout
 
     if not supports_file_tooling():
         raise ValueError("Creating the studio profile requires Hermes's local file configuration backend.")
-    _bootstrap_profile_dir(staging, None, seed_model=False)
-    finish_profile_layout(staging, no_skills=True, clone_all=False, description=description, soul=soul)
-    from hermes_cli.profiles import NO_BUNDLED_SKILLS_MARKER
+    if staging.is_symlink():
+        raise ValueError("Expected a private studio directory.")
+    staging.mkdir(mode=0o700, exist_ok=True)
+    if any(staging.iterdir()):
+        raise ValueError("Expected an empty studio directory.")
+    (staging / "SOUL.md").write_text(soul, encoding="utf-8")
+    (staging / "profile.yaml").write_text("description: " + json.dumps(description) + "\n", encoding="utf-8")
+    done = run_profile_command(staging, "skills", "opt-out")
+    marker = staging / ".no-bundled-skills"
+    if done.returncode or marker.is_symlink() or not marker.is_file() or any((staging / "skills").iterdir()):
+        raise ValueError("Hermes could not opt the studio out of bundled skills.")
 
-    marker = staging / NO_BUNDLED_SKILLS_MARKER
-    if marker.is_symlink() or not marker.is_file():
-        raise ValueError("Hermes could not mark the studio as opted out of bundled skills.")
-    seed_profile_skills(staging, quiet=True)
 
-
-def default_soul() -> bytes | None:
-    """The template Hermes CLI commands seed on first use of a home."""
+def is_default_soul(data: bytes | None) -> bool:
     try:
-        from hermes_cli.config import DEFAULT_SOUL_MD
-    except ImportError:
-        return None
-    return DEFAULT_SOUL_MD.encode("utf-8") if isinstance(DEFAULT_SOUL_MD, str) and DEFAULT_SOUL_MD else None
+        from hermes_sdk.services import is_default_soul as matches
+
+        return bool(data) and matches(data.decode("utf-8"))
+    except (ImportError, UnicodeError):
+        return False
 
 
 def profile_has_identity(profile_home: Path) -> bool:
-    try:
-        from hermes_constants import named_profile_has_identity
-    except ImportError:
-        # Older Hermes and callers outside the host use the same identity checks.
-        markers = ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db")
-        return any((profile_home / name).is_file() or (profile_home / name).is_symlink() for name in markers)
-    return named_profile_has_identity(profile_home)
+    # Include dangling links, since even an incomplete profile owns its name.
+    markers = ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db")
+    return any((profile_home / name).is_file() or (profile_home / name).is_symlink() for name in markers)
 
 
 def profile_is_deleted(profile_home: Path) -> bool:
-    try:
-        from hermes_constants import named_profile_is_deleted
-    except ImportError:
-        return profile_tombstone(profile_home).exists()
-    return named_profile_is_deleted(profile_home)
+    return profile_tombstone(profile_home).exists()
 
 
 def profile_tombstone(profile_home: Path) -> Path:
-    try:
-        from hermes_constants import profile_tombstone_path
-    except ImportError:
-        return profile_home.parent / ".deleted" / profile_home.name
-    return profile_tombstone_path(profile_home)
+    return profile_home.parent / ".deleted" / profile_home.name
 
 
 def notify_profile_created(profile_home: Path) -> None:
@@ -302,14 +296,10 @@ def notify_profile_created(profile_home: Path) -> None:
 
 
 def broadcast(event: str, payload: dict) -> None:
-    """Delivery is per process. Nothing happens where Hermes cannot be reached: the page reads again on its own."""
-    from ..system.paths import PLUGIN_ID  # here, not at import: backend.hermes hands Hermes's home over first
-
+    """An event prompts a fresh read. The page also refreshes when delivery is unavailable."""
     try:
-        from hermes_cli.plugin_events import broadcast_plugin_event
-
-        broadcast_plugin_event(PLUGIN_ID, event, payload)
-    except Exception:  # an event is a prompt to read again, never the outcome itself
+        _services.events.emit(event, payload)
+    except Exception:
         pass
 
 

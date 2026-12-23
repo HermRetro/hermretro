@@ -84,7 +84,7 @@ These files ship with the repository. They run separately from plugin registrati
 | `tests/integration/hermes/discovery_check.py` | Hermes YAML, tool schemas, dispatch, RPC handling and discovery through the request and tool execution middleware for all three engines. The isolated test temporarily observes the manager’s `_discover_and_load_inner` between unload and reload. A replacement needs to exercise dispatch in that window. |
 | `tests/integration/hermes/sdk_check.py` | The SDK check drives real RPCs, request middleware and tool dispatch and forces a reload during simulated approval. The isolated worker fails if those host operations are missing. Only the test driver needs them. Both disposable packages must pass strict SDK validation. |
 | `tests/integration/hermes/update_inside.py` | RPC dispatch and the default installer during a live update. |
-| `tools/engine/capture_approval.py` | The manual Mac comparison creates a temporary plugin manager and manifest to request native approval. Never run hardware actions in CI. |
+| `tests/integration/hermes/capture_approval.py` | The manual Mac comparison creates a temporary plugin manager and manifest to request native approval. Never run hardware actions in CI. |
 
 The Mac comparison is an interactive developer command, separate from the integration suite.
 Missing approval support must stop the comparison. Exercise the gate with simulated decisions only. Packaging it separately

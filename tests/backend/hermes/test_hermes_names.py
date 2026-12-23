@@ -45,8 +45,8 @@ class HermesNames(unittest.TestCase):
 
     def test_only_confirmed_native_vision_accepts_images(self):
         probe = mock.Mock()
-        module = types.SimpleNamespace(_should_use_native_vision_fast_path=probe)
-        with mock.patch.dict(sys.modules, {"tools.vision_tools": module}):
+        module = types.SimpleNamespace(media=types.SimpleNamespace(accepts_images=probe))
+        with mock.patch.object(api, "_services", module):
             for result in (False, None, "unknown", True):
                 probe.return_value = result
                 self.assertIs(api.tool_results_take_images(), result is True)
@@ -54,17 +54,23 @@ class HermesNames(unittest.TestCase):
             self.assertFalse(api.tool_results_take_images())
 
     def test_optional_integrations_fail_independently(self):
-        modules = {
-            "tools.vision_tools": None,
-            "hermes_cli.plugins_cmd_catalog": None,
-            "hermes_cli.config": types.SimpleNamespace(DEFAULT_SOUL_MD="template"),
-        }
-        with mock.patch.dict(sys.modules, modules):
+        with mock.patch.object(api, "_services", None):
             self.assertFalse(api.tool_results_take_images())
-            self.assertFalse(api.follows_catalog("installed"))
-            self.assertEqual(api.default_soul(), b"template")
-        with mock.patch.dict(sys.modules, {"hermes_cli.config": None}):
-            self.assertIsNone(api.default_soul())
+            self.assertFalse(api.is_default_soul(b"personal"))
+            self.assertFalse(api.is_default_soul(None))
+
+    def test_cleanup_only_releases_the_activation_that_installed_it(self):
+        callbacks = []
+        with mock.patch.object(api, "_services", None):
+            first, second = mock.Mock(), mock.Mock()
+            for service in (first, second):
+                api.attach(types.SimpleNamespace(services=service, on_cleanup=callbacks.append))
+            callbacks[0]()
+            api.broadcast("changed", {"game": 1})
+            second.events.emit.assert_called_once_with("changed", {"game": 1})
+            self.assertIs(api.plugin_data_dir("hermretro"), second.data_dir)
+            callbacks[1]()
+            self.assertIsNone(api._services)
 
     def test_a_missing_discovery_notification_leaves_periodic_discovery_available(self):
         with mock.patch.dict(sys.modules, {"hermes_cli.gateway_multiplex_served": None}):

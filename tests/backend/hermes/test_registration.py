@@ -6,26 +6,15 @@ import importlib.util
 import json
 import os
 import re
-import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from .sdk_recorder import load_plugin as load_plugin
 from tests.support import fake_profile_config, isolated_home
 
 ROOT = Path(__file__).resolve().parents[3]
-DECLARED_TOOLS = re.findall(r"^  - (chromatic_\w+)$", (ROOT / "plugin.yaml").read_text(encoding="utf-8"), re.M)
-
-
-def load_plugin():
-    spec = importlib.util.spec_from_file_location(
-        "hermretro_registration", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+DECLARED_TOOLS = re.findall(r"^  - (chromatic_\w+)$", (ROOT / "skills/plugin.yaml").read_text(encoding="utf-8"), re.M)
 
 
 def plugin_module(plugin, dotted: str):

@@ -388,9 +388,9 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int) -
             )
         finally:
             # Every CLI subprocess can seed Hermes's own SOUL while initializing its home.
-            if keep_missing and (seed := hermes_api.default_soul()) is not None:
+            if keep_missing:
                 profile_publication.discard_generated_file(
-                    soul, directory, lambda path, parent: _read_soul(path, parent) == seed
+                    soul, directory, lambda path, parent: hermes_api.is_default_soul(_read_soul(path, parent))
                 )
 
 
@@ -457,7 +457,7 @@ def _configure(
         run(target, *args)
 
     check()
-    plugin = _link(paths.PLUGIN_ROOT, target / "plugins" / paths.PLUGIN_ID)
+    plugin = _link(paths.PLUGIN_ROOT / "skills", target / "plugins" / paths.PLUGIN_ID)
     finished = studio_settings.read_marker(target)
     # Both first-run and Build create staged profiles. Only first-run uses the grouped writer.
     session = session or (finished or {}).get("setup_session")

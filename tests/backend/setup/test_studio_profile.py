@@ -186,7 +186,9 @@ class StudioProfile(StudioFixture):
                 ["tts", "connections", "computer_use", "cronjob", "code_execution", "memory", "browser"],
             ),
         )
-        self.assertEqual((self.target / "plugins" / paths.PLUGIN_ID).resolve(), paths.PLUGIN_ROOT.resolve())
+        self.assertEqual(
+            (self.target / "plugins" / paths.PLUGIN_ID).resolve(), (paths.PLUGIN_ROOT / "skills").resolve()
+        )
         self.assertFalse((self.target / "plugins" / "my-provider").exists())
         self.assertFalse((self.target / "plugins" / "other").exists())  # not a model provider
         # Config is changed only through the hermes command, in the new profile.
@@ -256,7 +258,9 @@ class StudioProfile(StudioFixture):
             (self.target / "plugins").mkdir(exist_ok=True)
             (self.target / "plugins" / name).symlink_to(gone / "plugins" / name)
         self.assertTrue(self.finish()["ok"])
-        self.assertEqual((self.target / "plugins" / paths.PLUGIN_ID).resolve(), paths.PLUGIN_ROOT.resolve())
+        self.assertEqual(
+            (self.target / "plugins" / paths.PLUGIN_ID).resolve(), (paths.PLUGIN_ROOT / "skills").resolve()
+        )
         self.assertEqual((self.target / "plugins" / "my-provider").readlink(), gone / "plugins" / "my-provider")
         # A folder that is still there and holds no plugin is not this plugin's to replace.
         elsewhere = self.base / "profiles" / "other" / "plugins" / "my-provider"
@@ -515,7 +519,9 @@ class StudioProfile(StudioFixture):
             if not soul.exists():
                 soul.write_bytes(b"Hermes default")
 
-        with unittest.mock.patch.object(sp.hermes_api, "default_soul", return_value=b"Hermes default"):
+        with unittest.mock.patch.object(
+            sp.hermes_api, "is_default_soul", side_effect=lambda data: data == b"Hermes default"
+        ):
             self.assertTrue(self.finish(run=run)["ok"])
         self.assertFalse(soul.exists())
 
@@ -635,7 +641,9 @@ class StudioProfile(StudioFixture):
             self.created(description="my own profile")
             (self.target / "SOUL.md").write_text("Hermes default")
 
-        with unittest.mock.patch.object(sp.hermes_api, "default_soul", return_value=b"Hermes default"):
+        with unittest.mock.patch.object(
+            sp.hermes_api, "is_default_soul", side_effect=lambda data: data == b"Hermes default"
+        ):
             with self.assertRaises(sp.StudioProfileError) as raised:
                 self.finish(run=replace_during_first_command)
         self.assertEqual(raised.exception.code, "NAME_TAKEN")

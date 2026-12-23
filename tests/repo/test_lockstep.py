@@ -132,13 +132,13 @@ class LockStep(unittest.TestCase):
                         generator.declared(root)
 
     def test_the_manifest_declares_exactly_the_tools_hooks_and_middleware_registered(self):
-        manifest = read("plugin.yaml")
+        manifest = read("skills/plugin.yaml")
+        self.assertNotIn("provides_", read("plugin.yaml"))
+        self.assertEqual(flags.config_schema(manifest), flags.config_schema(read("plugin.yaml")))
         # Every entry, whatever its form: an unregistered one in the list must fail as much as a missing one.
         listed = manifest_list(manifest, "provides_tools")
         self.assertEqual(set(listed), self.tools, "plugin.yaml provides_tools")
-        engine = [tool.name for tool in hermes_tools.TOOLS()]
-        # plugin-owned tools first, then the engine's in pinned order: the registration order Hermes sees.
-        self.assertEqual(listed[-len(engine) :], engine, "plugin.yaml's tail is not the engine's pinned order")
+        self.assertEqual(listed, sorted(listed))
         self.assertEqual(len(set(listed)), len(listed), "plugin.yaml names a tool twice")
         self.assertEqual(
             set(manifest_list(manifest, "provides_hooks")), set(self.calls["hook"]), "plugin.yaml provides_hooks"

@@ -63,7 +63,7 @@ class Discovery(unittest.TestCase):
         import hermes_yaml
         from tools.schemas import get_tool_definitions
 
-        expected = set(hermes_yaml.safe_load((ROOT / "plugin.yaml").read_text())["provides_tools"])
+        expected = set(hermes_yaml.safe_load((ROOT / "skills/plugin.yaml").read_text())["provides_tools"])
         expected.remove("chromatic_device_capture")  # optional recorder absent in this home
         raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
         names = {tool["function"]["name"] for tool in raw}

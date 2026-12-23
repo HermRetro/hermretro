@@ -14,10 +14,6 @@ RUNTIME = {
     "backend/hermes/api.py": (
         "hermes_cli.config_backend.write_config_keys",
         "hermes_cli.managed_scope",
-        "hermes_cli.profiles._bootstrap_profile_dir",
-        "hermes_cli.profiles.seed_profile_skills",
-        "hermes_cli.profiles.NO_BUNDLED_SKILLS_MARKER",
-        "hermes_cli.profiles_initialization.finish_profile_layout",
         "hermes_cli.gateway_multiplex_served.notify_multiplexer_profiles_changed",
         "hermes_cli.config_effective.load_user_config_effective",
         "hermes_cli.fallback_config.get_fallback_chain",
@@ -26,11 +22,14 @@ RUNTIME = {
         "hermes_cli.gateway_client.connect_gateway",
         "hermes_cli.default_plugins.wait_out_other_pass",
         "hermes_cli.plugins_cmd_catalog.catalog_install_record",
-        "tools.vision_tools._should_use_native_vision_fast_path",
     ),
 }
 
 INTEGRATION = {
+    "tests/integration/hermes/installed_game.py": (
+        "hermes_cli.plugins.get_plugin_manager",
+        "tools.calls.handle_function_call",
+    ),
     "tests/integration/hermes/build_session_check.py": (
         "hermes_cli.gateway_runtime.discover_gateway_endpoint",
         "hermes_cli.gateway_client.GatewayRPCError",
@@ -61,7 +60,7 @@ INTEGRATION = {
 }
 
 TOOLING = {
-    "tools/engine/capture_approval.py": (
+    "tests/integration/hermes/capture_approval.py": (
         "approval.gate.request_tool_approval",
         "hermes_cli.plugins.PluginManager",
         "hermes_cli.plugins.PluginManifest",

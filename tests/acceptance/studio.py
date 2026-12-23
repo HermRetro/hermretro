@@ -101,7 +101,7 @@ class Studio:
     def __init__(self, plugin, chat: dict):
         self.experiments = plugin_module(plugin, "backend.system.flags")
         self.ctx = PluginContext()
-        plugin.register_native(self.ctx)
+        plugin.register(self.ctx)
         self.chat = chat
         self.calls = 0
         self.outcomes: list[tuple[str, str]] = []

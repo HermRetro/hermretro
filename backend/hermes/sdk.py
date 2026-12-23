@@ -145,13 +145,13 @@ def _discovery(event, next_call):
     return middleware.Return(value)
 
 
-def bind(plugin, package, features):
+def bind(plugin, package, features, *, studio_package=False):
     # Hermes scopes module names to the serving home. A reload can reuse the module,
     # but every activation has distinct services, handlers and outstanding approvals.
     home = api.active_profile_home().resolve()
     root = api.default_hermes_root()
     named = root is not None and home.parent == (root / "profiles").resolve()
-    studio = profiles.is_studio(home.name if named else None)
+    studio = studio_package or profiles.is_studio(home.name if named else None)
     declared = declare.collect(package, features, include_agent=studio)
     activations = {}
 
@@ -166,6 +166,7 @@ def bind(plugin, package, features):
         services = ctx.services
         if profiles.is_studio(services.profile) != studio or services.profile_home.resolve() != home:
             raise RuntimeError("The Hermes profile changed while loading HermRetro.")
+        api.attach(ctx)
         key = id(services)
         activations[key] = Activation(services, declared)
         ctx.on_cleanup(lambda: activations.pop(key, None))
@@ -193,7 +194,8 @@ def bind(plugin, package, features):
 
     for item in declared.tools:
         plugin.tool(_tool(active, item), toolset=contracts.TOOLSET, emoji=item.emoji, available=item.check_fn)
+    package_root = paths.PLUGIN_ROOT / "skills" if studio_package else paths.PLUGIN_ROOT
     for name, path in declared.skills:
-        plugin.skill(name, path.resolve().relative_to(paths.PLUGIN_ROOT.resolve()), prompt.SKILL_DESCRIPTIONS[name])
+        plugin.skill(name, path.resolve().relative_to(package_root.resolve()), prompt.SKILL_DESCRIPTIONS[name])
     for name, text, options in declared.sections:
         plugin.system_prompt_section(name, text, max_chars=options["max_chars"])

@@ -7,8 +7,8 @@ import re
 import subprocess
 from pathlib import Path
 
-from tools.review import findings, tier
-from tools.review import pr as review_pr
+from . import findings, tier
+from . import pr as review_pr
 
 CAP = 3
 BASE = "origin/dev"

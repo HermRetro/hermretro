@@ -38,7 +38,9 @@ def isolated_env(work: Path) -> dict[str, str]:
 def check(github: bool, expected: str | None, tag: str | None, studio: bool) -> None:
     source_root = Path(os.environ.get("HERMES_SOURCE", Path.home() / ".hermes/hermes-agent"))
     desktop = source_root.resolve() / "apps" / "desktop"
-    with tempfile.TemporaryDirectory(prefix="hermretro-desktop-", dir="/tmp") as folder:
+    with tempfile.TemporaryDirectory(
+        prefix="hermretro-desktop-", dir=os.environ.get("HERMRETRO_DESKTOP_TMP", "/tmp")
+    ) as folder:
         work = Path(folder).resolve()
         if work.is_relative_to((Path.home() / ".hermes").resolve()):
             sys.exit("FIX: run with /tmp outside your Hermes home")

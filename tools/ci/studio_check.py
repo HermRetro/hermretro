@@ -40,23 +40,22 @@ def play():
     from backend.system import paths
     from tests.acceptance import golden_path
     from tests.acceptance.fixture import BrokerRun
-    from tests.acceptance.studio import Studio, close_player
-    from tests.backend.hermes.test_registration import load_plugin, plugin_module
+    from installed_game import InstalledStudio
 
     if AGENT.resolve() != paths.PLUGIN_ROOT or not Path(golden_path.__file__).resolve().is_relative_to(AGENT.resolve()):
         raise SystemExit("the game checks must load the installed backend and acceptance suite")
-    plugin = load_plugin()
+    studio = InstalledStudio(golden_path.CHAT)
     suite = BrokerRun(WORK, "installed")
     root = HOME / "hermretro/games/golden"
     root.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     try:
-        golden_path.exercise_game(suite, Studio(plugin, golden_path.CHAT), root)
+        golden_path.exercise_game(suite, studio, root)
         if not suite.checks or not all(item["passed"] for item in suite.checks) or suite.checks[-1]["id"] != "GP10":
             raise SystemExit(f"installed game failed: {[item for item in suite.checks if not item['passed']]}")
         print(f"Installed studio built, played and rebuilt in {time.monotonic() - started:.1f}s", flush=True)
     finally:
-        close_player(plugin_module(plugin, "backend.player.server"))
+        studio.close()
 
 
 def install(status):
@@ -120,7 +119,7 @@ def lifecycle(action, session):
 if __name__ == "__main__":
     expected = PROFILE if len(sys.argv) > 1 else HOME
     if (
-        WORK.parent != Path("/tmp").resolve()
+        WORK.parent not in {Path("/tmp").resolve(), Path("/var/tmp").resolve()}
         or not WORK.name.startswith("hermretro-desktop-")
         or Path.home() != WORK
         or os.environ.get("HERMES_HOME") != str(expected)

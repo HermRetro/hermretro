@@ -65,7 +65,7 @@ def installed_hermes_root() -> Path | None:
     # HERMRETRO_HOME can move independently. The studio still links to the installed plugin.
     studio = root / "profiles" / STUDIO_PROFILE / "plugins" / PLUGIN_ID
     try:
-        return root if studio.samefile(PLUGIN_ROOT) else None
+        return root if studio.samefile(PLUGIN_ROOT) or studio.samefile(PLUGIN_ROOT / "skills") else None
     except OSError:
         return None
 

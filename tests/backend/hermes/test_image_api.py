@@ -19,13 +19,12 @@ class StudioAccounts(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("hermes_cli"), "requires the Hermes runtime")
     def test_bootstrap_does_not_seed_the_installing_profiles_model(self):
-        from hermes_cli import profiles
-
         staging = self.home / "hermes" / "profiles" / "studio"
         staging.parent.mkdir(parents=True)
-        with mock.patch.object(profiles, "_bootstrap_profile_dir", wraps=profiles._bootstrap_profile_dir) as bootstrap:
-            api.prepare_profile(staging, description="test", soul="test")
-        bootstrap.assert_called_once_with(staging, None, seed_model=False)
+        api.prepare_profile(staging, description="test", soul="test")
+        self.assertTrue((staging / ".no-bundled-skills").is_file())
+        self.assertEqual((staging / "SOUL.md").read_text(), "test")
+        self.assertFalse(api.read_profile_config(staging).get("model"))
 
     @unittest.skipUnless(importlib.util.find_spec("hermes_cli"), "requires the Hermes runtime")
     def test_public_config_exports_work_on_an_unpublished_studio(self):
@@ -34,7 +33,7 @@ class StudioAccounts(unittest.TestCase):
         staging = self.home / "hermes" / "profiles" / ".studio"
         staging.parent.mkdir(parents=True)
         api.prepare_profile(staging, description="test", soul="test")
-        self.assertTrue(api.default_soul())
+        self.assertFalse(api.is_default_soul(b"test"))
         defaults = studio_settings.first_defaults(api.read_profile_config(staging), self.home / "workspace")
         self.assertTrue(api.seed_profile_config(staging, defaults))
         studio_settings.refresh_memory(staging)

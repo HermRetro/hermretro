@@ -163,7 +163,7 @@ class Probe(unittest.TestCase):
         created = rpc("studio_profile", create=True)
         self.assertTrue(created.get("ok"), created)
         studio = root / "profiles/hermretro"
-        self.assertEqual((studio / "plugins/hermretro").resolve(), ROOT)
+        self.assertEqual((studio / "plugins/hermretro").resolve(), ROOT / "skills")
         self.assertEqual((studio / "SOUL.md").read_bytes(), (ROOT / "profile/SOUL.md").read_bytes())
         self.assertNotIn("root-only", (studio / "config.yaml").read_text())
         personal = "Personal studio instructions"
