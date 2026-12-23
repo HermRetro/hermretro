@@ -481,9 +481,13 @@ def _configure(
             json.dumps(list(DISABLED_TOOLSETS)),
         )
     check()
-    studio_settings.refresh_turn_limit(target)  # the limit earlier releases seeded
+    if not grouped or studio_settings.turn_limit_due(config):
+        studio_settings.refresh_turn_limit(target)
     try:
-        studio_settings.refresh_memory(target)
+        # The grouped write already includes missing memory settings. verify_defaults
+        # reads them back together with the rest of the new profile below.
+        if not grouped:
+            studio_settings.refresh_memory(target)
     except hermes_api.ConfigWriterUnavailable:
         if not staged:
             raise
@@ -497,9 +501,7 @@ def _configure(
         # No Hermes default skills, only the essential hermes-agent one (Hermes always keeps it) and the
         # plugin's own. The profile is created with no_skills; this keeps `hermes update` from seeding
         # them later even when the profile was made some other way. Nothing on disk is deleted.
-        # prepare_profile already opted out and verified the marker before activation.
-        marker = target / ".no-bundled-skills"
-        if not staged or marker.is_symlink() or not marker.is_file():
+        if not staged:
             configure("skills", "opt-out")
         # No automatic post-turn self-improvement review: it would write its own skills and memories next
         # to the plugin's (`/refine` still works on request).
@@ -518,6 +520,7 @@ def _configure(
     check()
     if staged:
         try:
+            hermes_api.verify_profile_skills(target)
             studio_settings.verify_defaults(target, expected)
         except ValueError as error:
             raise StudioProfileError("HERMES_COMMAND_FAILED", str(error)) from error

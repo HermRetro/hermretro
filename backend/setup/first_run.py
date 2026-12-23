@@ -280,14 +280,15 @@ def _begin(route, target, params):
 def _handle(route, params, doctor, ensure_broker):
     action = params.get("action", "status")
     target = _target()
+    if action == "begin":
+        # Re-read the destination and record together under the publication lock.
+        return _begin(route, target, params)
     profile = _profile(target)
     record = store.read()
     if record and record["profile_path"] != str(target):
         raise store.FirstRunError("SETUP_CHANGED", "This setup belongs to another Hermes installation.")
     if action == "status":
         return _view(route, target, profile, record)
-    if action == "begin":
-        return _begin(route, target, params)
     if action == "repair_profile":
         from ..hermes import host
 

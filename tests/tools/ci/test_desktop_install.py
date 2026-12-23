@@ -18,6 +18,14 @@ class DesktopInstall(unittest.TestCase):
     def setUp(self):
         isolated_home(self)
 
+    def test_preflight_is_explicit_and_uses_the_disposable_home(self):
+        with patch.object(subprocess, "run") as run:
+            self.assertEqual(desktop.main(["--studio", "--preflight"]), 0)
+        review, studio = run.call_args_list
+        self.assertEqual(review.kwargs["env"]["HERMRETRO_TEST_DESKTOP_PREFLIGHT"], "1")
+        self.assertEqual(review.kwargs["cwd"], studio.kwargs["cwd"])
+        self.assertEqual(review.kwargs["env"]["HOME"], str(studio.kwargs["cwd"]))
+
     def test_public_link_runs_anonymously_outside_the_checkout(self):
         inherited = {
             "GH_TOKEN": "unused",
@@ -26,6 +34,7 @@ class DesktopInstall(unittest.TestCase):
             "SSH_AUTH_SOCK": "unused",
             "HERMRETRO_HOME": "unused",
             "HERMRETRO_EVERY_PROFILE": "1",
+            "HERMRETRO_TEST_DESKTOP_PREFLIGHT": "1",
         }
         with patch.dict(os.environ, inherited), patch.object(subprocess, "run") as run:
             self.assertEqual(desktop.main(["--github"]), 0)

@@ -17,6 +17,17 @@ class StudioAccounts(unittest.TestCase):
             mock.patch.dict(os.environ, {"HOME": str(self.home), "HERMES_HOME": str(self.home / "hermes")})
         )
 
+    def test_fresh_studio_opts_out_before_activation_without_starting_hermes(self):
+        staging = self.home / ".studio"
+        with mock.patch.object(api, "run_profile_command") as command:
+            api.prepare_profile(staging, description="test", soul="test")
+            command.assert_not_called()
+        api.verify_profile_skills(staging)
+        self.assertFalse((staging / "config.yaml").exists())
+        with self.assertRaises(ValueError):
+            api.prepare_profile(staging, description="test", soul="changed")
+        self.assertEqual((staging / "SOUL.md").read_text(), "test")
+
     @unittest.skipUnless(importlib.util.find_spec("hermes_cli"), "requires the Hermes runtime")
     def test_bootstrap_does_not_seed_the_installing_profiles_model(self):
         staging = self.home / "hermes" / "profiles" / "studio"

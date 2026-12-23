@@ -15,6 +15,16 @@ from tests.backend.setup.studio_fixture import StudioFixture
 
 
 class StudioProfile(StudioFixture):
+    def test_unexpected_skills_during_activation_block_publication(self):
+        def seed(target, *args):
+            if args[:2] == ("plugins", "enable"):
+                (target / "skills" / "unexpected").touch()
+            self.run_command(target, *args)
+
+        with self.assertRaisesRegex(sp.StudioProfileError, "bundled skills"):
+            self.finish(create=True, run=seed)
+        self.assertFalse(self.target.exists())
+
     def test_the_page_is_told_which_profile_answers_and_whether_the_studio_exists(self):
         told = sp.describe(self.home, self.target)
         self.assertEqual((told["name"], told["is_studio"]), ("work", False))
@@ -208,7 +218,6 @@ class StudioProfile(StudioFixture):
                         '["tts", "connections", "computer_use", "cronjob", "code_execution", "memory", "browser"]',
                     ),
                 ),
-                (staging, ("skills", "opt-out")),
                 (staging, ("config", "set", "auxiliary.background_review.enabled", "false")),
                 (staging, ("config", "set", "curator.enabled", "false")),
                 (staging, ("config", "set", "compression.threshold_tokens", "300000")),

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -34,4 +36,17 @@ if __name__ == "__main__":
     ):
         raise SystemExit("run desktop_install_check.py in a disposable home")
     home.mkdir()  # Never install into an existing home.
+    if os.environ.get("HERMRETRO_TEST_DESKTOP_PREFLIGHT") == "1":
+        # Match Desktop's local backend launch. Keep this time outside the
+        # plugin timer and surface an incomplete preflight as a failed sample.
+        start = time.monotonic()
+        subprocess.run(
+            [sys.executable, "-I", "-m", "hermes_cli.default_plugins", "ensure", "--json", "--timeout", "120"],
+            check=True,
+            timeout=145,
+            stdin=subprocess.DEVNULL,
+        )
+        print(f"Desktop default plugins preflight {time.monotonic() - start:.2f}s", flush=True)
+    else:
+        print("Fresh home without Desktop preflight", flush=True)
     install(*sys.argv[1:])

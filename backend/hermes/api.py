@@ -267,9 +267,16 @@ def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
         raise ValueError("Expected an empty studio directory.")
     (staging / "SOUL.md").write_text(soul, encoding="utf-8")
     (staging / "profile.yaml").write_text("description: " + json.dumps(description) + "\n", encoding="utf-8")
-    done = run_profile_command(staging, "skills", "opt-out")
+    # Hermes documents the presence of this file as the opt-out for bundled skills.
+    # Only initialize it in the empty private home. Repairs still use the CLI.
+    (staging / "skills").mkdir(mode=0o700)
+    (staging / ".no-bundled-skills").touch(mode=0o600, exist_ok=False)
+
+
+def verify_profile_skills(staging: Path) -> None:
     marker = staging / ".no-bundled-skills"
-    if done.returncode or marker.is_symlink() or not marker.is_file() or any((staging / "skills").iterdir()):
+    skills = staging / "skills"
+    if marker.is_symlink() or not marker.is_file() or skills.is_symlink() or any(skills.iterdir()):
         raise ValueError("Hermes could not opt the studio out of bundled skills.")
 
 

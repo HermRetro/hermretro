@@ -351,6 +351,25 @@ class FirstRun(FirstRunFixture):
         self.assertFalse(self.rpc({"action": "profile", "session": start["session"]})["ok"])
         self.assertFalse(self.target.exists())
 
+    def test_install_is_admitted_while_profile_activation_is_outstanding(self):
+        start = self.begin()
+        args = {key: start[key] for key in ("session", "operation", "snapshot")}
+        self.ensure.side_effect = None
+        self.ensure.return_value = FakeBrokerClient(bare_broker(None).control)
+
+        def activate(target, *commands):
+            if commands[:2] == ("plugins", "enable"):
+                self.assertFalse(self.target.exists())
+                reply = self.rpc({"action": "install", **args})
+                self.assertEqual(reply["install"]["run_id"], start["operation"])
+            self.run_command(target, *commands)
+
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
+            first_run_profile.create(self.home, self.target, start["session"], run=activate)
+            self.assertTrue(self.rpc({})["admitted"])
+            self.assertEqual(self.rpc({"action": "install", **args})["install"]["run_id"], start["operation"])
+            launch.assert_called_once()
+
     def test_early_worker_survives_activation_failure_and_profile_publication(self):
         start = self.begin()
         self.assertTrue(start["prepare_tools"])

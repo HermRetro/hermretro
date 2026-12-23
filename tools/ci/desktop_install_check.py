@@ -35,7 +35,7 @@ def isolated_env(work: Path) -> dict[str, str]:
     }
 
 
-def check(github: bool, expected: str | None, tag: str | None, studio: bool) -> None:
+def check(github: bool, expected: str | None, tag: str | None, studio: bool, preflight: bool = False) -> None:
     source_root = Path(os.environ.get("HERMES_SOURCE", Path.home() / ".hermes/hermes-agent"))
     desktop = source_root.resolve() / "apps" / "desktop"
     with tempfile.TemporaryDirectory(
@@ -46,6 +46,8 @@ def check(github: bool, expected: str | None, tag: str | None, studio: bool) -> 
             sys.exit("FIX: run with /tmp outside your Hermes home")
         source = PUBLIC
         env = isolated_env(work)
+        if preflight:
+            env["HERMRETRO_TEST_DESKTOP_PREFLIGHT"] = "1"
         if tag:
             # Desktop reviews the tip of the default branch. For an RC, give it a detached public clone.
             subprocess.run(
@@ -90,6 +92,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--expected-sha", help="require this exact reviewed and installed Git commit")
     parser.add_argument("--tag", help="clone a public RC tag into the disposable home before Desktop review")
     parser.add_argument("--studio", action="store_true", help="exercise first-run profile creation and reopen")
+    parser.add_argument(
+        "--preflight", action="store_true", help="run Desktop's default plugin preflight before installation"
+    )
     args = parser.parse_args(argv)
     if args.expected_sha is not None and not re.fullmatch("[a-f0-9]{40}", args.expected_sha):
         parser.error("--expected-sha must be a full commit ID")
@@ -99,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--tag requires an RC tag and --expected-sha, without --github")
 
     try:
-        check(args.github, args.expected_sha, args.tag, args.studio)
+        check(args.github, args.expected_sha, args.tag, args.studio, args.preflight)
     except (OSError, subprocess.SubprocessError) as exc:
         print(
             f"{exc}\nFIX: check the failed Desktop step or filesystem operation above and repeat with the same Hermes Python "

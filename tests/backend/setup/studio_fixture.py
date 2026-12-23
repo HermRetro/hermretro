@@ -26,6 +26,8 @@ class StudioFixture(unittest.TestCase):
 
     @staticmethod
     def prepare_profile(staging, *, description, soul):
+        (staging / "skills").mkdir()
+        (staging / ".no-bundled-skills").touch()
         (staging / "profile.yaml").write_text(f"description: '{description}'\n")
         (staging / "SOUL.md").write_text(soul)
         (staging / "config.yaml").write_text('{"model": {"provider": "example"}}')
