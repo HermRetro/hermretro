@@ -36,7 +36,18 @@ if __name__ == "__main__":
     ):
         raise SystemExit("run desktop_install_check.py in a disposable home")
     home.mkdir()  # Never install into an existing home.
-    if os.environ.get("HERMRETRO_TEST_DESKTOP_PREFLIGHT") == "1":
+    if os.environ.get("HERMRETRO_TEST_INITIALIZED") == "1":
+        # A returning Hermes user has already finished the full default plugin pass.
+        # Run it in its own interpreter so it cannot warm the gateway's module cache.
+        start = time.monotonic()
+        subprocess.run(
+            [sys.executable, "-I", "-m", "hermes_cli.default_plugins"],
+            check=True,
+            timeout=240,
+            stdin=subprocess.DEVNULL,
+        )
+        print(f"Initializing disposable Hermes home {time.monotonic() - start:.2f}s", flush=True)
+    elif os.environ.get("HERMRETRO_TEST_DESKTOP_PREFLIGHT") == "1":
         # Match Desktop's local backend launch. Keep this time outside the
         # plugin timer and surface an incomplete preflight as a failed sample.
         start = time.monotonic()

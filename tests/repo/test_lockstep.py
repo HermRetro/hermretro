@@ -113,6 +113,18 @@ class LockStep(unittest.TestCase):
             "page/core/rpc-names.js is stale\nFIX: " + generator.FIX,
         )
 
+    def test_lazy_studio_keeps_startup_order_and_profile_binding(self):
+        from backend.hermes.rpc_index import STARTUP_MODULES
+
+        eager = collect()
+        indexed = declare.collect("backend", FEATURES, startup_modules=STARTUP_MODULES)
+        self.assertEqual(indexed.studio_start, eager.studio_start)
+        self.assertEqual(indexed.hooks, eager.hooks)
+        self.assertEqual([t.schema for t in indexed.tools], [t.schema for t in eager.tools])
+        names = {name for name, factory in indexed.rpcs}
+        self.assertTrue({"first_run", "status"} <= names)
+        self.assertNotIn("game_share", names)
+
     def test_page_factories_match_studio_registration_in_order(self):
         from backend.hermes.rpc_index import RPC_FACTORIES
 

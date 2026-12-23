@@ -279,6 +279,27 @@ def follows_catalog(root: Path) -> bool:
     )
 
 
+def serving_plugin_enabled(target: Path, plugin_id: str, version: str) -> bool:
+    """A repair may reuse only the serving SDK's own live registration and local selection."""
+    services = _services
+    if services is None or not profile_config.local():
+        return False
+    try:
+        if services.profile != target.name or services.profile_home.resolve() != target:
+            return False
+        if any(services.policy.is_managed(key) is not False for key in ("plugins.enabled", "plugins.disabled")):
+            return False
+        inventory = services.inventory()
+        matches = [item for item in inventory.plugins if plugin_id in (item.key, item.name)]
+        if len(matches) != 1:
+            return False
+        plugin = matches[0]
+        return plugin.enabled is True and plugin.key == plugin.name == plugin_id and plugin.version == version
+    except Exception:
+        # Older or disconnected hosts cannot attest this profile. Use the ordinary CLI.
+        return False
+
+
 def seed_profile_config(staging: Path, defaults: dict) -> bool:
     """Only group explicitly permitted local settings, before publishing the studio."""
     if not profile_config.local() or _services is None:

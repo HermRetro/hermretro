@@ -6,14 +6,14 @@ from importlib import import_module
 from copy import deepcopy
 from dataclasses import fields
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, ClassVar
 
 from hermes_sdk import ToolCall, ToolParams, hooks, middleware
 from pydantic import Field, create_model
 
 from ..system import fingerprint, paths, profiles
 from . import api, declare, dispatch
-from .rpc_index import RPC_FACTORIES
+from .rpc_index import RPC_FACTORIES, STARTUP_MODULES
 
 _HOOKS = (
     hooks.tool.before_call,
@@ -27,17 +27,20 @@ _HOOKS = (
 _TYPES = {"string": str, "boolean": bool, "integer": int, "number": float, "array": list, "object": dict}
 
 
+class Parameters(ToolParams):
+    wire_schema: ClassVar[dict]
+
+    @classmethod
+    def model_json_schema(cls, **kwargs):
+        return deepcopy(cls.wire_schema)
+
+
 def _params(tool):
     """Keep the full engine schema, including unions and nested arguments, on the wire.
     Validate the outer fields through ToolParams. Domain validation stays with each tool.
     """
     schema = tool.schema["parameters"]
     required = schema.get("required", ())
-
-    class Parameters(ToolParams):
-        @classmethod
-        def model_json_schema(cls, **kwargs):
-            return deepcopy(schema)
 
     definitions = {}
     for index, (name, spec) in enumerate(schema["properties"].items()):
@@ -46,7 +49,9 @@ def _params(tool):
         if default is None and kind is not Any:
             kind = kind | None
         definitions[f"arg_{index}"] = kind, Field(default, alias=name, description=spec.get("description"))
-    return create_model(tool.name, __base__=Parameters, **definitions)
+    model = create_model(tool.name, __base__=Parameters, **definitions)
+    model.wire_schema = schema
+    return model
 
 
 def _context(services):
@@ -90,17 +95,17 @@ def _reloaded(params, **kwargs):
     return {"ok": False, "restart_needed": True, "code": "SETUP_CHANGED", "error": "Reload HermRetro after the update."}
 
 
-class Activation:
-    def __init__(self, services, declared):
-        ctx = _context(services)
-        self.rpcs = {name: factory(ctx) for name, factory in declared.rpcs}
+class Activation(PageActivation):
+    def __init__(self, services, package, revision, declared):
+        super().__init__(services, package, revision)
+        ctx = self.ctx
+        # Bind the serving directory and update fingerprint now. Other page handlers
+        # use the same revision-checked lazy lookup as the installer.
+        self.handlers.update((name, factory(ctx)) for name, factory in declared.rpcs)
         self.tools = {item.name: item.handler_for(ctx) for item in declared.tools}
         self.hooks = {name: declared.hook(name, ctx) for name in declared.hook_names()}
         self.approvals = dispatch.Approvals()
         self.actions = {item.name: item.approval_actions for item in declared.tools if item.approval_actions}
-
-    def rpc(self, name):
-        return self.rpcs[name]
 
     def guarded(self, name, args):
         from . import host
@@ -205,8 +210,8 @@ def bind(plugin, package, features, *, studio_package=False):
     # Hermes scopes module names to the serving home. A reload can reuse the module,
     # but every activation has distinct services, handlers and outstanding approvals.
     studio = studio_package or profiles.is_studio(None)
-    declared = declare.collect(package, features) if studio else None
-    revision = None if studio else fingerprint.code_fingerprint()
+    revision = fingerprint.code_fingerprint()
+    declared = declare.collect(package, features, startup_modules=STARTUP_MODULES) if studio else None
     activations = {}
 
     def active(ctx):
@@ -222,14 +227,16 @@ def bind(plugin, package, features, *, studio_package=False):
         # Older installations link the entire package into the studio. The SDK
         # supplies the serving profile at setup, before binding the handlers.
         if not studio and profiles.is_studio(services.profile):
-            declared = declare.collect(package, features, include_agent=True)
+            declared = declare.collect(package, features, startup_modules=STARTUP_MODULES)
             _bind_agent(plugin, active, declared, studio_package)
             studio = True
         if profiles.is_studio(services.profile) != studio:
             raise RuntimeError("The Hermes profile changed while loading HermRetro.")
         api.attach(ctx)
         key = id(services)
-        activations[key] = Activation(services, declared) if studio else PageActivation(services, package, revision)
+        activations[key] = (
+            Activation(services, package, revision, declared) if studio else PageActivation(services, package, revision)
+        )
         ctx.on_cleanup(lambda: activations.pop(key, None))
         if services.profile == profiles.STUDIO_PROFILE:
             for start in declared.studio_start:

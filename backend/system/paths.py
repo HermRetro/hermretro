@@ -32,6 +32,11 @@ def _manifest_version(manifest: Path) -> str:
     return match.group(1)
 
 
+def studio_package_version() -> str:
+    """The internal studio manifest has a separate version from the Desktop release."""
+    return _manifest_version(PLUGIN_ROOT / "skills" / "plugin.yaml")
+
+
 PLUGIN_VERSION = _manifest_version(PLUGIN_ROOT / "plugin.yaml")
 ENGINE_ROOT = PLUGIN_ROOT / "engine"
 

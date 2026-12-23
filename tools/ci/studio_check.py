@@ -10,14 +10,16 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests/integration/hermes"))
+from activation_trace import trace, trace_command
 from studio_timings import measure
 from update_inside import module, rpc
 
+TRACE = os.environ.get("HERMRETRO_TEST_TRACE") == "1"
 WORK = Path.cwd()
 HOME = WORK / ".hermes"
 PROFILE = HOME / "profiles/hermretro"
@@ -29,18 +31,23 @@ def profile_timings():
     """Time the installed code without adding instrumentation to the plugin."""
     studio = module("studio_profile")
 
-    def measure(label, call):
+    def timer(label, call):
         def timed(*args, **kwargs):
             start = time.monotonic()
             try:
                 return call(*args, **kwargs)
             finally:
                 phase = args[1] if label == "run_hermes" else label
-                print(f"Studio {phase} {(time.monotonic() - start) * 1000:.1f} ms", flush=True)
+                elapsed = time.monotonic() - start
+                print(f"Studio {phase} {elapsed * 1000:.1f} ms", flush=True)
+                if phase == "plugins" and os.environ.get("HERMRETRO_TEST_INITIALIZED") == "1":
+                    measure("initialized activation", elapsed)
 
         return timed
 
     with ExitStack() as stack:
+        if TRACE:
+            stack.enter_context(trace_command(studio))
         for owner, name in (
             (studio.hermes_api, "prepare_profile"),
             (studio, "run_hermes"),
@@ -48,7 +55,7 @@ def profile_timings():
             (studio.studio_settings, "verify_defaults"),
             (studio.profile_publication, "publish"),
         ):
-            stack.enter_context(patch.object(owner, name, measure(name, getattr(owner, name))))
+            stack.enter_context(patch.object(owner, name, timer(name, getattr(owner, name))))
         yield
 
 
@@ -63,7 +70,8 @@ def setup():
         print(f"Opening welcome in the setup process {time.monotonic() - opened:.2f}s", flush=True)
         mode = "Warm"
     start = time.monotonic()
-    started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
+    with trace("begin") if TRACE else nullcontext():
+        started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
     begun = time.monotonic()
     session, operation = started["session"], started["operation"]
     measure(f"{mode.lower()} begin", begun - start)
@@ -171,7 +179,8 @@ def finish_install(status):
 
 
 def lifecycle(action, session):
-    status = rpc("first_run")
+    with trace(action) if TRACE else nullcontext():
+        status = rpc("first_run")
     if status["session"] != session or not status["studio_route"]:
         raise SystemExit("lost the new studio's session or loaded the wrong plugin")
     try:
@@ -183,8 +192,24 @@ def lifecycle(action, session):
         if status["state"] != "ready" or not status["completed"]:
             raise SystemExit(f"setup did not stay ready: {status['state']}")
         if action == "play":
-            measure("setup through verification", time.monotonic() - consent)
+            verified = time.monotonic()
+            measure("setup through verification", verified - consent)
+            print(
+                f"Desktop review through verification including host preparation {verified - float(os.environ['HERMRETRO_TEST_START']):.2f}s",
+                flush=True,
+            )
             print(f"Installed studio verified at {time.monotonic() - consent:.2f}s", flush=True)
+            # Exercise a real no-op repair after verification, outside its timing window.
+            started = time.monotonic()
+            with patch.object(
+                module("studio_profile"), "run_hermes", side_effect=AssertionError("redundant repair CLI")
+            ):
+                repaired = rpc(
+                    "first_run", {"action": "repair_profile", "session": session, "snapshot": status["snapshot"]}
+                )
+            if repaired.get("already") is not True:
+                raise SystemExit("active studio was not recognized")
+            measure("verified repair", time.monotonic() - started)
             play()
         saved = rpc("games")["games"]
         if len(saved) != 1:

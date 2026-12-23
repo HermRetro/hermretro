@@ -68,9 +68,10 @@ def first_defaults(config: dict, workspace: Path) -> dict:
     return defaults
 
 
-def verify_defaults(staging: Path, defaults: dict) -> None:
+def verify_defaults(staging: Path, defaults: dict, *, config: dict | None = None) -> None:
     """Both Hermes writers must persist the initial settings before we mark the studio finished."""
-    config = hermes_api.read_profile_config(staging)
+    if config is None:
+        config = hermes_api.read_profile_config(staging)
     for key, expected in defaults.items():
         if key == "agent.disabled_toolsets":
             if _disabled_toolsets(config) == frozenset(expected):

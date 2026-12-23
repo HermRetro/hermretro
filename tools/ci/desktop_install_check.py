@@ -13,6 +13,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -42,6 +43,8 @@ def check(
     studio: bool,
     preflight: bool = False,
     warm_welcome: bool = False,
+    trace_activation: bool = False,
+    existing_home: bool = False,
 ) -> None:
     source_root = Path(os.environ.get("HERMES_SOURCE", Path.home() / ".hermes/hermes-agent"))
     desktop = source_root.resolve() / "apps" / "desktop"
@@ -53,6 +56,10 @@ def check(
             sys.exit("FIX: run with /tmp outside your Hermes home")
         source = PUBLIC
         env = isolated_env(work)
+        if studio:
+            env["HERMRETRO_TEST_START"] = str(time.monotonic())
+        if existing_home:
+            env["HERMRETRO_TEST_INITIALIZED"] = "1"
         if preflight:
             env["HERMRETRO_TEST_DESKTOP_PREFLIGHT"] = "1"
         if tag:
@@ -82,6 +89,8 @@ def check(
             command.append(expected)
         subprocess.run(command, check=True, env=env, cwd=work, stdin=subprocess.DEVNULL, timeout=600)
         if studio:
+            if trace_activation:
+                env["HERMRETRO_TEST_TRACE"] = "1"
             if warm_welcome:
                 env["HERMRETRO_TEST_WARM_WELCOME"] = "1"
             env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env["PATH"]])
@@ -107,7 +116,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--warm-welcome", action="store_true", help="read welcome and begin setup in the same studio process"
     )
+    parser.add_argument("--trace-activation", action="store_true", help="time Hermes activation phases (Python 3.12+)")
+    parser.add_argument(
+        "--existing-home", action="store_true", help="fully initialize a disposable Hermes home before review"
+    )
     args = parser.parse_args(argv)
+    if args.existing_home and (args.preflight or not args.studio):
+        parser.error("--existing-home requires --studio without --preflight")
+    if args.trace_activation and (not args.studio or not hasattr(sys, "monitoring")):
+        parser.error("--trace-activation requires --studio and Python 3.12+")
     if args.warm_welcome and not args.studio:
         parser.error("--warm-welcome requires --studio")
     if args.expected_sha is not None and not re.fullmatch("[a-f0-9]{40}", args.expected_sha):
@@ -118,7 +135,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--tag requires an RC tag and --expected-sha, without --github")
 
     try:
-        check(args.github, args.expected_sha, args.tag, args.studio, args.preflight, args.warm_welcome)
+        check(
+            args.github,
+            args.expected_sha,
+            args.tag,
+            args.studio,
+            args.preflight,
+            args.warm_welcome,
+            args.trace_activation,
+            args.existing_home,
+        )
     except (OSError, subprocess.SubprocessError) as exc:
         print(
             f"{exc}\nFIX: check the failed Desktop step or filesystem operation above and repeat with the same Hermes Python "

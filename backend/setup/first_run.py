@@ -257,6 +257,15 @@ def handler(ctx, doctor, ensure_broker):
 
 
 def _begin(route, target, params):
+    # A lost begin reply can be retried while the activation subprocess holds the
+    # profiles lock. Only replay a durable, unchanged missing destination. All
+    # mutations still revalidate under both locks in publication order below.
+    if not target.is_symlink() and not target.exists():
+        current = store.read()
+        if current and current["profile_path"] == str(target) and current["origin"] == params.get("snapshot"):
+            profile = _profile(target)
+            if _fresh_destination(profile, current) and _state(current, profile) == "installing":
+                return _view(route, target, profile, current)
     target.parent.mkdir(parents=True, exist_ok=True)
     with profile_publication.profiles_directory(target) as (target, profiles):
         profile_publication.lock_profiles(profiles)
@@ -311,6 +320,7 @@ def _handle(route, params, doctor, ensure_broker):
                 ),
                 False,
                 profiles,
+                serving=_studio_route(route, pinned, current),
             )
     if action == "adopt":
         with profile_publication.profiles_directory(target) as (pinned, profiles):

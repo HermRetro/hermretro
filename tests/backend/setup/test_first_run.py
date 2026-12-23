@@ -219,6 +219,13 @@ class FirstRun(FirstRunFixture):
         self.assertNotIn("provider_import", current)
         self.assertNotIn("provider_visit", current)
 
+    def test_replayed_begin_does_not_queue_behind_activation(self):
+        started = self.begin()
+        with mock.patch.object(first_run.profile_publication, "lock_profiles", side_effect=AssertionError("blocked")):
+            self.assertEqual(self.begin(), started)
+        self.created()
+        self.assertFalse(self.rpc({"action": "begin", "snapshot": started["snapshot"]})["ok"])
+
     def test_status_has_no_side_effects_and_begin_is_replayable(self):
         opened = self.rpc({})
         self.assertEqual(opened["state"], "welcome")

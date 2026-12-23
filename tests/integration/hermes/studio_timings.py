@@ -10,9 +10,11 @@ LIMITS = {
     "cold begin": (1, 10),
     "warm begin": (0.2, 3),
     "installer admission": (1, 10),
+    "initialized activation": (5, 90),
+    "verified repair": (1, 10),
     "profile publication": (10, 90),
-    "setup through verification": (90, 600),
-    "reopen saved game": (5, 30),
+    "setup through verification": (30, 600),
+    "reopen saved game": (2, 30),
     "tool discovery": (1, 10),
 }
 

@@ -61,3 +61,8 @@ RPC_FACTORIES = {
     "captures": ("player.rpcs", "rpc_captures"),
     "capture_image": ("player.rpcs", "rpc_capture_image"),
 }
+STARTUP_MODULES = {
+    "setup": ["setup.rpcs", "setup.first_run_rpcs"],
+    "install": ["install.gateway.install_rpcs"],
+    "benchmark": ["benchmark.rpcs"],
+}
