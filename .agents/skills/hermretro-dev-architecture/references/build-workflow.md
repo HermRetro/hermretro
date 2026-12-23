@@ -32,7 +32,8 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   the file has lost its marker line or its folder is a link. Guided asks for no other planning document.
 - `backend/hermes/stage_context.py` shortens the work before a settled stage's last card in the outgoing request when
   that frees at least half of what the provider must then read again. Guides, tool descriptions, questions and cards
-  stay whole, and the stored transcript does not change.
+  stay whole, and the stored transcript does not change. The agent reads each ModRetro playtest reply as the engine
+  wrote it. Once Hermes archives one, the request keeps its frames, buttons, picture files and recording position.
 - The three tools run in the main conversation only (`PARENT_ONLY`), on the session this conversation is bound to
   (`NO_PLAN` when it has none or it has closed), and are not steps in the Build page's step list. Ask and review
   take an optional `plan`, the plan panel's lines `[{ section, text, by: "user" | "agent" | "open" }]` (up to 30),

@@ -151,7 +151,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         break
             shorten = partial(file_feedback.compact, files=chosen.shortens_files) if chosen.shortens_results else None
             if policy.mode == modes.GUIDED and policy.stages:
-                filtered[key] = stage_context.trim(filtered[key], policy.stages, shorten)
+                played = stage_context.shorten_playtests(filtered[key])
+                filtered[key] = stage_context.trim(played, policy.stages, shorten)
             if shorten:
                 filtered[key] = shorten(filtered[key])
     return {"request": filtered}
