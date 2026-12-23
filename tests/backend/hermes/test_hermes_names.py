@@ -44,6 +44,17 @@ class HermesNames(unittest.TestCase):
             read.side_effect = OSError("unavailable")
             self.assertFalse(api.follows_catalog("installed"))
 
+    def test_standalone_cleanup_can_distinguish_missing_hermes_from_a_broken_home(self):
+        with mock.patch.dict(sys.modules, {"hermes_constants": None}):
+            self.assertIsNone(api.default_hermes_root())
+            with self.assertRaises(ImportError):
+                api.profile_dir("hermretro")
+        with mock.patch.dict(
+            sys.modules, {"hermes_constants": types.SimpleNamespace(get_default_hermes_root=lambda: "relative")}
+        ):
+            with self.assertRaises(ValueError):
+                api.profile_dir("hermretro")
+
     def test_operations_files_use_the_serving_profiles_scratch_only(self):
         home = isolated_home(self)
         profile = home.base / "profiles/other"

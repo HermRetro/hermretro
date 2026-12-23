@@ -119,12 +119,17 @@ def tool_results_take_images() -> bool:
         return False
 
 
-def default_hermes_root() -> Path | None:
-    """The home that holds every profile."""
-    try:
-        from hermes_constants import get_default_hermes_root
+def _profile_root() -> Path:
+    """Profile operations must distinguish a missing Hermes from an invalid home."""
+    from hermes_constants import get_default_hermes_root
 
-        return Path(get_default_hermes_root())
+    return Path(get_default_hermes_root())
+
+
+def default_hermes_root() -> Path | None:
+    """Optional root for paths also used outside Hermes."""
+    try:
+        return _profile_root()
     except Exception:  # no Hermes here: tests, CI, the broker's own process
         return None
 
@@ -143,10 +148,10 @@ def scratch_dir() -> Path | None:
 
 def profile_dir(name: str, *, inspect_leaf: bool = False) -> Path:
     """Resolve only canonical disk IDs. Keep the lexical profiles/ parent for Hermes commands."""
-    root = default_hermes_root()
+    root = _profile_root()
     # Always construct from the host's trusted root and a single disk ID.
     # Never infer the root from a path supplied by an installation or a chat.
-    if root is None or not root.is_absolute() or ".." in root.parts:
+    if not root.is_absolute() or ".." in root.parts:
         raise ValueError("Invalid Hermes profile root.")
     if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name):
         raise ValueError("Invalid Hermes profile location.")
