@@ -1,4 +1,6 @@
-import { jsx, jsxs, useState } from '#sdk'
+import { jsx, jsxs, useState, useValue } from '#sdk'
+import { newGameDraft } from '#areas/models/index.js'
+import { stored } from '#shared/storage.js'
 import { Background } from '#core/background.js'
 import { formatBytes } from '#core/format.js'
 import cartridge from '#shared/art/setup-cartridge.png'
@@ -29,20 +31,34 @@ function Welcome({ manifest, blocker, begin, busy }) {
   ] })
 }
 
+// Use the New Game draft itself. No chat, upload or submit handler exists here.
+function SetupIdea({ ctx }) {
+  const draft = newGameDraft(ctx)
+  const { idea } = useValue(draft.value)
+  return jsxs('label', { className: 'cs-fr-idea', children: [
+    'Your game idea',
+    jsx('textarea', { value: idea, rows: 5, onChange: event => draft.edit({ idea: event.target.value }),
+      onKeyDown: event => event.stopPropagation() })
+  ] })
+}
+
 export function FirstRunScreen({ flow, ctx }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const act = async fn => {
+  const act = async (fn, reload = true) => {
     if (busy) return
     setBusy(true)
     setError('')
-    try { await fn(); flow.reload() } catch (err) { setError(err.message) } finally { setBusy(false) }
+    try { await fn(); if (reload) flow.reload() } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
   const { state, data, progress } = flow
   const activity = installActivity(progress)
   const percent = progress?.run?.staged ? activity?.percent ?? null : Number.isFinite(progress?.fraction) ? Math.round(progress.fraction * 100) : null
   const parts = progress?.active?.length ? progress.active : progress?.current ? [progress.current] : []
   const installing = state === 'installing'
+  // Leave an unscoped draft untouched until ownership is confirmed and it can be migrated.
+  const drafting = ctx.workspace && !data?.completed && data?.provider_decision === 'pending' &&
+    (data.profile_state === 'owned' || (data.prepare_tools && stored(ctx, 'buildNewGame') == null))
   if (state === 'checking') {
     return jsx('main', { className: 'cs-fr', 'data-scene': state, children: jsx(Working, { quiet: true, children: message.checking }) })
   }
@@ -53,7 +69,7 @@ export function FirstRunScreen({ flow, ctx }) {
       className: 'cs-fr-manual', children: [
         jsxs('h1', { className: 'cs-fr-title', children: ['Setup ', jsx('span', { role: 'img', 'aria-label': 'HermRetro', style: { maskImage: `url("${wordmark}")` } })] }),
         jsxs('div', { className: 'cs-fr-columns', children: [
-          jsx('img', { src: cartridge, alt: '', className: 'cs-fr-cart' }),
+          drafting ? jsx(SetupIdea, { ctx }, ctx.workspace) : jsx('img', { src: cartridge, alt: '', className: 'cs-fr-cart' }),
           state === 'welcome' ? jsx(Welcome, { manifest: data.manifest, blocker: data.blocker, busy, begin: () => act(() => flow.request('begin')) }) :
           state === 'legacy' ? jsx(LegacyGateway, { binding: flow.binding, reload: flow.reload }) :
           installing && data.provider_decision === 'pending' ? jsx(ProviderPicker, { ctx, request: flow.request, selectModel: flow.selectModel, binding: flow.binding, onDone: flow.reload }, data.session) :
@@ -71,14 +87,14 @@ export function FirstRunScreen({ flow, ctx }) {
           jsx('div', { role: 'alert', children: flow.error }),
           jsx('button', { type: 'button', onClick: flow.reload, children: 'Check again' })
         ] }),
-        installing && progress && jsxs('footer', { className: 'cs-fr-progress', children: [
+        (installing || state === 'profile') && progress && jsxs('footer', { className: 'cs-fr-progress', children: [
           jsxs('div', { children: [
-            jsx('span', { role: 'status', children: flow.retry ? progress.state === 'cancelled' ? 'Paused' : progress.error || 'Installation paused' : activity ? activity.label : parts.length ? `Installing ${parts.map(id => component[id] ?? id).join(' + ')}` : progress.state === 'done' ? 'Game tools installed' : 'Installing game tools' }),
+            jsx('span', { role: 'status', children: progress.state === 'cancelled' ? 'Paused' : flow.retry || progress.state === 'failed' || progress.state === 'interrupted' ? progress.error || 'Installation paused' : activity ? activity.label : parts.length ? `Installing ${parts.map(id => component[id] ?? id).join(' + ')}` : progress.state === 'done' ? 'Game tools installed' : 'Installing game tools' }),
             jsx('b', { children: activity?.detail ?? (percent === null ? '' : `${percent}%`) }),
             jsx('progress', { max: 100, value: percent ?? undefined, 'aria-label': activity?.label ?? 'Game tools installed' })
           ] }),
           flow.retry ? jsx('button', { disabled: busy, onClick: () => act(() => flow.request('retry_install')), children: 'Resume install' }) :
-          progress.state === 'running' && progress.run_id === data.operation && jsx('button', { disabled: busy || !!progress.cancel_requested_at, onClick: () => act(flow.cancel), children: 'Pause' })
+          progress.state === 'running' && progress.run_id === data.operation && jsx('button', { disabled: busy || !!progress.cancel_requested_at, onClick: () => act(flow.cancel, false), children: 'Pause' })
         ] })
       ] })
   ] })

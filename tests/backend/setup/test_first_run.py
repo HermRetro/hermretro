@@ -350,6 +350,45 @@ class FirstRun(FirstRunFixture):
         self.assertFalse(self.rpc({"action": "profile", "session": start["session"]})["ok"])
         self.assertFalse(self.target.exists())
 
+    def test_early_worker_survives_activation_failure_and_profile_publication(self):
+        start = self.begin()
+        self.assertTrue(start["prepare_tools"])
+        args = {key: start[key] for key in ("session", "operation", "snapshot")}
+        install = {"action": "install", **args}
+        for key in args:
+            self.assertEqual(self.rpc({**install, key: "different"})["code"], "SETUP_CHANGED")
+        self.ensure.assert_not_called()
+        broker = bare_broker(None)
+        self.ensure.side_effect = None
+        self.ensure.return_value = FakeBrokerClient(broker.control)
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
+            self.assertEqual(self.rpc(install)["install"]["run_id"], start["operation"])
+            self.assertFalse(self.target.exists())
+            self.assertEqual(self.rpc({"action": "finish_models", **args})["code"], "SETUP_CHANGED")
+            self.assertEqual(self.rpc({"action": "verify_build", **args})["code"], "STUDIO_REQUIRED")
+            with self.assertRaises(OSError):
+                first_run_profile.create(self.home, self.target, start["session"], run=mock.Mock(side_effect=OSError))
+            self.assertTrue(self.rpc({})["admitted"])
+            self.assertEqual(self.rpc(install)["install"]["state"], "running")
+            first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
+            owned = self.rpc({})
+            self.assertFalse(owned["prepare_tools"])
+            self.assertTrue(owned["admitted"])
+            self.assertEqual(owned["operation"], start["operation"])
+            self.assertEqual(owned["profile_state"], "owned")
+            self.assertEqual(self.rpc(install)["install"]["run_id"], start["operation"])
+            launch.assert_called_once()
+
+    def test_recreating_a_deleted_studio_publishes_before_admission(self):
+        deleted = studio_profile.hermes_api.profile_tombstone(self.target)
+        deleted.parent.mkdir(parents=True)
+        deleted.touch()
+        start = self.begin()
+        self.assertFalse(start["prepare_tools"])
+        args = {key: start[key] for key in ("session", "operation", "snapshot")}
+        self.assertEqual(self.rpc({"action": "install", **args})["code"], "SETUP_CHANGED")
+        self.ensure.assert_not_called()
+
     def test_lost_worker_reply_attaches_only_to_the_accepted_operation(self):
         start = self.begin()
         broker = bare_broker(None)

@@ -134,6 +134,20 @@ def _preflight():
     return None
 
 
+def _fresh_destination(profile, record):
+    # Only the absent destination the user just approved. Restores and tombstones
+    # need publication to establish ownership before starting a download.
+    return bool(
+        record
+        and not record["completed"]
+        and profile["state"] == "missing"
+        and profile["profile"] is None
+        and profile["deletion"] is None
+        and record["origin"] == profile["snapshot"]
+        and _names(record, profile)
+    )
+
+
 def _view(route, target, profile, record):
     state = _state(record, profile)
     studio = _studio_route(route, target, profile)
@@ -156,6 +170,7 @@ def _view(route, target, profile, record):
         ),
         "profile_state": profile["state"],
         "admitted": bool(record and record["admitted"]),
+        "prepare_tools": state == "installing" and _fresh_destination(profile, record),
         "completed": bool(record and record["completed"]),
         "repair_paused": bool(record and record.get("repair_paused")),
         "session": record["session"] if record else None,
@@ -306,6 +321,10 @@ def _handle(route, params, doctor, ensure_broker):
     if action in ("install", "retry_install"):
         record = store.required(params.get("session"))
         allowed = ("installing", "repair") if action == "retry_install" else ("installing",)
+        if profile["state"] == "missing" and (
+            action != "install" or not _fresh_destination(profile, record) or params.get("snapshot") != record["origin"]
+        ):
+            raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Read its current status.")
         if params.get("operation") != record["operation"] or _state(record, profile) not in allowed:
             raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Read its current status.")
         with ensure_broker() as client:

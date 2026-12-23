@@ -11,7 +11,12 @@ Only `welcome` checks free space, the host and Node. Its nullable `blocker` give
 Consent rechecks these before saving the session. Install admission still checks space independently.
 `welcome` requires an explicit `begin` with the displayed snapshot and session. `profile` publishes
 the session's studio and returns its new snapshot without waiting for gateway discovery.
-Desktop can admit the download on the installing profile and keep the draft in the same workspace.
+On a fresh, absent destination with no deletion marker, `prepare_tools` lets Desktop request
+`install` with the approved snapshot, session and operation before `profile`. The broker records its
+claim before starting the worker. Publication reads that claim under lock and binds the new directory
+without changing the operation. Reopening attaches to the same download, including a paused run.
+Restores and older gateways keep the publication-first order. The local idea stays scoped to this
+connection, installation and session. Claim legacy drafts only after the profile is owned.
 It checks SDK profile routes during setup and slows discovery after 35 seconds if the download
 has finished. Models and verification require a confirmed studio route.
 `install` and `retry_install` name both the session and operation. Inspect progress

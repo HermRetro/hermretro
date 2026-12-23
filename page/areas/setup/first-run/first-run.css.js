@@ -10,6 +10,9 @@ export const FIRST_RUN_CSS = `
 .cs-fr-cart { display:block; margin:auto; width:clamp(112px,27cqi,340px); max-height:37vh; object-fit:contain; image-rendering:pixelated; }
 :is(.cs-fr,.cs-fr-providers) h2 { font:700 17px/1.3 system-ui,sans-serif; margin:0; }
 :is(.cs-fr,.cs-fr-providers) p { margin:.25em 0 .75em; color:var(--ui-text-secondary); line-height:1.45; }
+.cs-fr-idea { display:grid; gap:10px; min-width:0; font:700 17px/1.3 system-ui,sans-serif; }
+.cs-fr-idea textarea { box-sizing:border-box; width:100%; resize:vertical; min-height:88px; padding:12px; color:var(--ui-text-primary); background:var(--ui-bg-secondary); border:1px solid var(--ui-stroke-secondary); border-radius:4px; font:400 14px/1.5 system-ui,sans-serif; }
+.cs-fr-idea textarea:focus-visible { outline:2px solid var(--ui-accent); outline-offset:2px; }
 .cs-fr-intro section { border-bottom:1px solid var(--ui-stroke-secondary); margin-bottom:10px; }
 .cs-fr-spec,.cs-fr-actions,.cs-fr-progress { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .cs-fr-spec { justify-content:space-between; }.cs-fr-spec span,:is(.cs-fr,.cs-fr-providers) small { font-size:11px; color:var(--ui-text-secondary); }

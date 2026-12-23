@@ -145,11 +145,52 @@ export function useFirstRun(ctx) {
     // Only the first read on remount can reuse a route. Periodic checks,
     // gateway reconnects and explicit retries rediscover the roster.
     let reopening = !snapshot && !lastOperation.current ? confirmed : null
+    async function prepareProfile(binding) {
+      const data = binding.data
+      const { session, operation, snapshot } = data
+      const params = { session, operation, snapshot }
+      publish({ state: 'profile', data })
+      // Admission starts the existing broker worker. Only wait for its durable claim,
+      // then run Hermes activation while the engine prepares and verifies the downloads.
+      let progress, admissionError
+      if (data.prepare_tools && !data.admitted) {
+        try {
+          progress = (await requestAt(binding, RPC_FIRST_RUN, { ...params, action: 'install' })).install
+        } catch (error) {
+          if (error.code === 'SETUP_CHANGED') throw error
+          // Keep profile creation available on a refused or unacknowledged install.
+          // The published record and installer status decide whether it needs a retry.
+          admissionError = error
+        }
+      }
+      if (!mounted) return {}
+      let watching = data.prepare_tools && (data.admitted || progress?.run_id === operation)
+      const show = install => {
+        if (!watching || !mounted || !bindingCurrent(binding)) return
+        if (install?.run_id === operation) publish({ state: 'profile', data, progress: install })
+        if (!install || install.state === 'running') timer = setTimeout(observe, 1000)
+      }
+      async function observe() {
+        try {
+          show((await requestAt(binding, RPC_INSTALL, { action: 'status', progress_only: true })).install)
+        } catch {
+          show(null)
+        }
+      }
+      try {
+        if (watching) show(progress)
+        const created = await requestAt(binding, RPC_FIRST_RUN, { ...params, action: 'profile' }, 240_000)
+        return { created, admissionError }
+      } finally {
+        watching = false
+        clearTimeout(timer)
+      }
+    }
     async function tick() {
       readyScheduled = false
       const previous = reopening
       reopening = null
-      let verifying = false, deferring = false
+      let verifying = false, deferring = false, earlyError
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
         let binding = uncertainVerification
@@ -161,10 +202,9 @@ export function useFirstRun(ctx) {
             (before.state === 'installing' && before.profile_state === 'missing'))) {
           confirmed = null
           live.current = binding
-          workspace.current = null
-          publish({ data: before, state: 'profile' })
-          const { session, operation, snapshot } = before
-          const created = await requestAt(binding, RPC_FIRST_RUN, { action: 'profile', session, operation, snapshot })
+          workspace.current = before.prepare_tools ? studioWorkspace(binding) : null
+          const { created, admissionError } = await prepareProfile(binding)
+          earlyError = admissionError
           if (!mounted) return
           if (!sameOperation(before, created) || created.state !== 'installing' || created.profile_state !== 'owned' ||
               created.completed || created.studio_route) {
@@ -253,6 +293,7 @@ export function useFirstRun(ctx) {
           return
         }
         if (!applying && state === 'installing' && (!data.admitted || progress.run_id !== data.operation)) {
+          if (earlyError && !data.admitted) throw earlyError
           progress = (await request('install')).install
           if (!mounted) return
         }
@@ -336,7 +377,7 @@ export function useFirstRun(ctx) {
       const binding = live.current
       if (!binding || state.progress?.run_id !== binding.data.operation) throw new Error('This install changed.')
       await requestAt(binding, RPC_INSTALL, { action: 'cancel', run_id: binding.data.operation })
-      reload()
+      if (!binding.data.prepare_tools) reload()
     }
   }
 }

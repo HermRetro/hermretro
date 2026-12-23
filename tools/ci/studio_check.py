@@ -21,26 +21,29 @@ AGENT = HOME / "plugins/hermretro"
 
 def setup():
     welcome = json.loads(Path("welcome.json").read_text())
-    started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
-    session = started["session"]
     start = time.monotonic()
-    created = rpc("first_run", {"action": "profile", "session": session})
-    if created["profile_state"] != "owned" or not session:
-        raise SystemExit("the installed plugin did not create its studio")
-    published = time.monotonic()
-    if created["studio_route"]:
-        raise SystemExit("expected to install from the original profile")
-    params = {"session": session, "snapshot": created["snapshot"]}
-    operation = created["operation"]
-    download = rpc("first_run", {**params, "action": "install", "operation": operation})
-    if not operation or download["install"]["run_id"] != operation:
-        raise SystemExit("setup started a different download")
+    started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
+    session, operation = started["session"], started["operation"]
+    if not started["prepare_tools"] or not session or not operation:
+        raise SystemExit("fresh setup did not offer early installation")
+    params = {"session": session, "operation": operation, "snapshot": started["snapshot"]}
+    download = rpc("first_run", {**params, "action": "install"})
+    admitted = time.monotonic()
+    if download["install"]["run_id"] != operation or download["install"]["state"] != "running":
+        raise SystemExit("setup did not start its download before activation")
+    created = rpc("first_run", {**params, "action": "profile"})
+    if (
+        created["studio_route"]
+        or created["profile_state"] != "owned"
+        or not created["admitted"]
+        or created["operation"] != operation
+    ):
+        raise SystemExit("studio creation lost the original installation")
     print(
-        f"Studio published in {published - start:.2f}s, install acknowledged after another "
-        f"{time.monotonic() - published:.2f}s on the original profile",
+        f"From consent to running installer {admitted - start:.2f}s, profile published at {time.monotonic() - start:.2f}s",
         flush=True,
     )
-    finished = rpc("first_run", {**params, "action": "finish_models", "operation": created["operation"]})
+    finished = rpc("first_run", {**params, "action": "finish_models", "snapshot": created["snapshot"]})
     if finished["provider_decision"] == "pending" or finished["image_decision"] == "pending":
         raise SystemExit("clean setup still requires provider configuration")
     env = {**os.environ, "HERMES_HOME": str(PROFILE)}
