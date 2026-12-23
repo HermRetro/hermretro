@@ -11,6 +11,8 @@ export const FIRST_RUN_CSS = `
 :is(.cs-fr,.cs-fr-providers) h2 { font:700 17px/1.3 system-ui,sans-serif; margin:0; }
 :is(.cs-fr,.cs-fr-providers) p { margin:.25em 0 .75em; color:var(--ui-text-secondary); line-height:1.45; }
 .cs-fr-idea { display:grid; gap:10px; min-width:0; font:700 17px/1.3 system-ui,sans-serif; }
+.cs-fr-idea label { display:grid; gap:10px; min-width:0; }
+.cs-fr-modes { display:flex; gap:6px; flex-wrap:wrap; font:600 13px system-ui,sans-serif; }
 .cs-fr-idea textarea { box-sizing:border-box; width:100%; resize:vertical; min-height:88px; padding:12px; color:var(--ui-text-primary); background:var(--ui-bg-secondary); border:1px solid var(--ui-stroke-secondary); border-radius:4px; font:400 14px/1.5 system-ui,sans-serif; }
 .cs-fr-idea textarea:focus-visible { outline:2px solid var(--ui-accent); outline-offset:2px; }
 .cs-fr-intro section { border-bottom:1px solid var(--ui-stroke-secondary); margin-bottom:10px; }
@@ -20,6 +22,7 @@ export const FIRST_RUN_CSS = `
 :is(.cs-fr,.cs-fr-providers) button { cursor:pointer; padding:7px 12px; font-weight:650; }:is(.cs-fr,.cs-fr-providers) button:disabled { opacity:.52; cursor:default; }
 :is(.cs-fr,.cs-fr-providers) button.cs-fr-primary { background:var(--ui-accent); color:var(--ui-bg-editor); }
 :is(.cs-fr,.cs-fr-providers) :is(button,select,input):focus-visible { outline:2px solid var(--ui-accent); outline-offset:2px; }
+.cs-fr .cs-fr-modes button[aria-pressed=true] { border-color:var(--ui-accent); color:var(--ui-accent); background:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-bg-secondary)); }
 .cs-fr-providers { min-width:0; }.cs-maintenance .cs-fr-providers { margin-block:14px; }
 :is(.cs-fr,.cs-fr-providers) select { max-width:100%; font-size:12px; }:is(.cs-fr,.cs-fr-providers) input { margin-top:8px; width:100%; padding:5px; }
 .cs-fr-providers fieldset { padding:0; border:0; margin:0; min-width:0; }

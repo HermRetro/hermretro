@@ -53,6 +53,14 @@ def profile_timings():
 
 def setup():
     welcome = json.loads(Path("welcome.json").read_text())
+    mode = "Cold"
+    if os.environ.get("HERMRETRO_TEST_WARM_WELCOME") == "1":
+        opened = time.monotonic()
+        current = rpc("first_run")
+        if current["state"] != "welcome" or current["snapshot"] != welcome["snapshot"]:
+            raise SystemExit("the welcome destination changed before consent")
+        print(f"Opening welcome in the setup process {time.monotonic() - opened:.2f}s", flush=True)
+        mode = "Warm"
     start = time.monotonic()
     started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
     begun = time.monotonic()
@@ -64,18 +72,23 @@ def setup():
     modules = len(loaded)
     if any(name.endswith((".backend.library", ".backend.publish", ".backend.hermes.host")) for name in loaded):
         raise SystemExit("first-run installation loaded studio-only code")
+
+    def publish():
+        created = rpc("first_run", {**params, "action": "profile"})
+        return created, time.monotonic()
+
     # Launch the same two independent requests as the page, preserving the SDK context.
     with profile_timings(), ThreadPoolExecutor(max_workers=1) as pool:
-        pending = pool.submit(contextvars.copy_context().run, rpc, "first_run", {**params, "action": "profile"})
+        pending = pool.submit(contextvars.copy_context().run, publish)
         download = rpc("first_run", {**params, "action": "install"})
         admitted = time.monotonic()
         if download["install"]["run_id"] != operation or download["install"]["state"] != "running":
             raise SystemExit("setup did not start its download")
-        created = pending.result()
+        created, published = pending.result()
     if not created["admitted"]:
         created = rpc("first_run")
     print(
-        f"Cold first_run through begin {(begun - start) * 1000:.1f} ms, "
+        f"{mode} first_run through begin {(begun - start) * 1000:.1f} ms, "
         f"installer admission {(admitted - begun) * 1000:.1f} ms, {modules} backend modules",
         flush=True,
     )
@@ -87,7 +100,7 @@ def setup():
     ):
         raise SystemExit("studio creation lost the original installation")
     print(
-        f"From consent to running installer {admitted - start:.2f}s, profile published at {time.monotonic() - start:.2f}s",
+        f"From consent to running installer {admitted - start:.2f}s, profile published at {published - start:.2f}s",
         flush=True,
     )
     finished = rpc("first_run", {**params, "action": "finish_models", "snapshot": created["snapshot"]})

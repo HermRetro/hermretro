@@ -34,11 +34,17 @@ function Welcome({ manifest, blocker, begin, busy }) {
 // Use the New Game draft itself. No chat, upload or submit handler exists here.
 function SetupIdea({ ctx }) {
   const draft = newGameDraft(ctx)
-  const { idea } = useValue(draft.value)
-  return jsxs('label', { className: 'cs-fr-idea', children: [
-    'Your game idea',
-    jsx('textarea', { value: idea, rows: 5, onChange: event => draft.edit({ idea: event.target.value }),
-      onKeyDown: event => event.stopPropagation() })
+  const { idea, plan } = useValue(draft.value)
+  return jsxs('div', { className: 'cs-fr-idea', children: [
+    jsxs('label', { children: [
+      'Your game idea',
+      jsx('textarea', { value: idea, rows: 5, onChange: event => draft.edit({ idea: event.target.value }),
+        onKeyDown: event => event.stopPropagation() })
+    ] }),
+    jsx('div', { className: 'cs-fr-modes', role: 'group', 'aria-label': 'How to start',
+      children: ['Build it', 'Guided'].map((title, index) => jsx('button', {
+        type: 'button', 'aria-pressed': plan === (index === 1), onClick: () => draft.edit({ plan: index === 1 }), children: title
+      }, title)) })
   ] })
 }
 

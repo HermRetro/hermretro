@@ -35,7 +35,14 @@ def isolated_env(work: Path) -> dict[str, str]:
     }
 
 
-def check(github: bool, expected: str | None, tag: str | None, studio: bool, preflight: bool = False) -> None:
+def check(
+    github: bool,
+    expected: str | None,
+    tag: str | None,
+    studio: bool,
+    preflight: bool = False,
+    warm_welcome: bool = False,
+) -> None:
     source_root = Path(os.environ.get("HERMES_SOURCE", Path.home() / ".hermes/hermes-agent"))
     desktop = source_root.resolve() / "apps" / "desktop"
     with tempfile.TemporaryDirectory(
@@ -75,6 +82,8 @@ def check(github: bool, expected: str | None, tag: str | None, studio: bool, pre
             command.append(expected)
         subprocess.run(command, check=True, env=env, cwd=work, stdin=subprocess.DEVNULL, timeout=600)
         if studio:
+            if warm_welcome:
+                env["HERMRETRO_TEST_WARM_WELCOME"] = "1"
             env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env["PATH"]])
             subprocess.run(
                 [sys.executable, "-I", str(HERE / "studio_check.py")],
@@ -95,7 +104,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--preflight", action="store_true", help="run Desktop's default plugin preflight before installation"
     )
+    parser.add_argument(
+        "--warm-welcome", action="store_true", help="read welcome and begin setup in the same studio process"
+    )
     args = parser.parse_args(argv)
+    if args.warm_welcome and not args.studio:
+        parser.error("--warm-welcome requires --studio")
     if args.expected_sha is not None and not re.fullmatch("[a-f0-9]{40}", args.expected_sha):
         parser.error("--expected-sha must be a full commit ID")
     if args.tag and (
@@ -104,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--tag requires an RC tag and --expected-sha, without --github")
 
     try:
-        check(args.github, args.expected_sha, args.tag, args.studio, args.preflight)
+        check(args.github, args.expected_sha, args.tag, args.studio, args.preflight, args.warm_welcome)
     except (OSError, subprocess.SubprocessError) as exc:
         print(
             f"{exc}\nFIX: check the failed Desktop step or filesystem operation above and repeat with the same Hermes Python "

@@ -1,3 +1,4 @@
+import { startProfile } from './start-profile.js'
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
 import { restoreWorkspace, studioWorkspace } from '#core/workspace.js'
 import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#core/returning.js'
@@ -155,24 +156,9 @@ export function useFirstRun(ctx) {
     let reopening = !snapshot && !lastOperation.current ? confirmed : null
     async function prepareProfile(binding) {
       const data = binding.data
-      const { session, operation, snapshot } = data
-      const params = { session, operation, snapshot }
+      const { operation } = data
       publish({ state: 'profile', data })
-      // Admission starts the existing broker worker. Only wait for its durable claim,
-      // then run Hermes activation while the engine prepares and verifies the downloads.
-      let progress, admissionError
-      if (data.prepare_tools && !data.admitted) {
-        try {
-          progress = (await requestAt(binding, RPC_FIRST_RUN, { ...params, action: 'install' })).install
-        } catch (error) {
-          if (error.code === 'SETUP_CHANGED') throw error
-          // Keep profile creation available on a refused or unacknowledged install.
-          // The published record and installer status decide whether it needs a retry.
-          admissionError = error
-        }
-      }
-      if (!mounted) return {}
-      let watching = data.prepare_tools && (data.admitted || progress?.run_id === operation)
+      let watching = true
       const show = install => {
         if (!watching || !mounted || !bindingCurrent(binding)) return
         if (install?.run_id === operation) publish({ state: 'profile', data, progress: install })
@@ -186,9 +172,7 @@ export function useFirstRun(ctx) {
         }
       }
       try {
-        if (watching) show(progress)
-        const created = await requestAt(binding, RPC_FIRST_RUN, { ...params, action: 'profile' }, 240_000)
-        return { created, admissionError }
+        return await startProfile(binding, show)
       } finally {
         watching = false
         clearTimeout(timer)
@@ -198,7 +182,7 @@ export function useFirstRun(ctx) {
       readyScheduled = false
       const previous = reopening
       reopening = null
-      let verifying = false, deferring = false, earlyError
+      let verifying = false, deferring = false, published = false, earlyError
       try {
         // A probe may have committed before its reply was lost. Ask the same gateway what it saved.
         const fresh = begun.current
@@ -223,6 +207,7 @@ export function useFirstRun(ctx) {
             return
           }
           binding = { ...binding, data: created }
+          published = true
         }
         live.current = binding
         workspace.current = studioWorkspace(binding)
@@ -330,6 +315,8 @@ export function useFirstRun(ctx) {
           if (mounted) checkedBuild.current = data.operation
           return
         }
+        // Ask for the new route immediately, even when the installer is paused.
+        if (published) { later(0); return }
         if (retry) { later(4000); return }
         if (progress.state === 'done' && data.studio_route && !stepPending(data) && !applying) {
           verifying = true

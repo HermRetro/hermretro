@@ -20,9 +20,10 @@ class DesktopInstall(unittest.TestCase):
 
     def test_preflight_is_explicit_and_uses_the_disposable_home(self):
         with patch.object(subprocess, "run") as run:
-            self.assertEqual(desktop.main(["--studio", "--preflight"]), 0)
+            self.assertEqual(desktop.main(["--studio", "--preflight", "--warm-welcome"]), 0)
         review, studio = run.call_args_list
         self.assertEqual(review.kwargs["env"]["HERMRETRO_TEST_DESKTOP_PREFLIGHT"], "1")
+        self.assertEqual(studio.kwargs["env"]["HERMRETRO_TEST_WARM_WELCOME"], "1")
         self.assertEqual(review.kwargs["cwd"], studio.kwargs["cwd"])
         self.assertEqual(review.kwargs["env"]["HOME"], str(studio.kwargs["cwd"]))
 

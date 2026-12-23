@@ -510,7 +510,11 @@ exercises SDK registration without a local Hermes installation.
 
 Run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_admission.py` to compare both packages.
 Run `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --studio` for installation,
-a scripted game through real Hermes tool dispatch, play, rebuild and restart. On Linux
+a scripted game through real Hermes tool dispatch, play, rebuild and restart. The default starts with an
+empty home and a cold setup process. Repeat with `--preflight` to run Desktop's local default plugin
+preflight before installation. Add `--warm-welcome` to either run to serve the welcome screen and consent
+in the same process. Preflight and welcome are timed separately from consent. Profile publication,
+first installed studio RPC and build/play verification are distinct milestones. On Linux
 set `HERMRETRO_DESKTOP_TMP=/var/tmp` if the memory-backed temporary directory is too small.
 Both packages must have zero findings under [strict admission](install-scanner.md#python-sdk-admission).
 

@@ -39,11 +39,12 @@ await runScenarios([
       await render()
       await settle()
       check('the local idea is editable before the broker responds', () => {
-        assert.deepEqual(actions, ['install'])
+        assert.deepEqual(actions, ['install', 'profile'])
         assert.ok(idea())
         assert.ok(!button('Pause'))
         assert.ok(!button('Skip for now'))
       })
+      await click('Guided')
       await typeInto(idea(), 'Moonlit ponds')
       await act(async () => admission.resolve(progress))
       await settle()
@@ -57,10 +58,11 @@ await runScenarios([
       Object.assign(first, { profile_state: 'owned', snapshot: 'published', prepare_tools: false })
       await act(async () => publication.resolve({ ...first }))
       await settle()
-      check('publication keeps the idea and opens setup without a second download or roster read', () => {
+      check('publication keeps the draft and starts discovery without a second download', () => {
         assert.deepEqual(actions, ['install', 'profile'])
         assert.ok(idea() === field, 'keep the focused field mounted')
-        assert.ok(!scenario.calls.some(([name]) => name === 'profileRoutes'))
+        assert.equal(button('Guided').getAttribute('aria-pressed'), 'true')
+        assert.ok(scenario.calls.some(([name]) => name === 'profileRoutes'))
         assert.ok(button('Skip for now'))
       })
       await clock.fire()
@@ -103,6 +105,7 @@ await runScenarios([
       await click('Skip for now')
       await settle()
       assert.equal(draft().value, 'Moonlit ponds')
+      assert.equal(dom.window.document.querySelector('[data-mode="plan"]').getAttribute('aria-checked'), 'true')
       progress.install.state = 'done'
       await clock.fire()
       const now = Date.now
@@ -123,6 +126,36 @@ await runScenarios([
       check('a late studio receives verification for the original operation', () => {
         assert.deepEqual(actions, ['install', 'profile', 'finish_models', 'verify'])
         assert.equal(draft().value, 'Moonlit ponds')
+      })
+    }
+  },
+  {
+    name: 'page-first-run-publication-before-admission',
+    body: async ({ scenario, render, check, settle, act, holdTimers, button }) => {
+      holdTimers(100)
+      const admission = Promise.withResolvers()
+      const record = { ok: true, state: 'installing', installation: 'fresh', session: 'new', operation: 'one',
+        profile_state: 'missing', studio_route: false, completed: false, admitted: false, snapshot: 'missing',
+        prepare_tools: true, provider_decision: 'pending', image_decision: 'skipped' }
+      const actions = []
+      const progress = { ok: true, install: { state: 'running', run_id: 'one' } }
+      scenario.byMethod['plugin.hermretro.install'] = progress
+      scenario.byMethod['plugin.hermretro.first_run'] = params => {
+        if (params.action) actions.push(params.action)
+        if (params.action === 'install') return admission.promise
+        if (params.action === 'profile') Object.assign(record, { profile_state: 'owned', snapshot: 'owned', prepare_tools: false })
+        return { ...record }
+      }
+      await render()
+      await settle()
+      assert.equal(record.profile_state, 'owned')
+      record.admitted = true
+      await act(async () => admission.resolve(progress))
+      await settle()
+      check('a late broker claim is read back without a second admission', () => {
+        assert.deepEqual(actions, ['install', 'profile'])
+        assert.ok(button('Pause'))
+        assert.ok(button('Skip for now'))
       })
     }
   },

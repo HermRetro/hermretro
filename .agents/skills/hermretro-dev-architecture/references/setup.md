@@ -12,9 +12,9 @@ Consent rechecks these before saving the session. Install admission still checks
 `welcome` requires an explicit `begin` with the displayed snapshot and session. `profile` publishes
 the session's studio and returns its new snapshot without waiting for gateway discovery.
 On a fresh, absent destination with no deletion marker, `prepare_tools` lets Desktop request
-`install` with the approved snapshot, session and operation before `profile`. The broker records its
-claim before starting the worker. Publication reads that claim under lock and binds the new directory
-without changing the operation. Reopening attaches to the same download, including a paused run.
+`install` and `profile` concurrently with the approved snapshot, session and operation. The broker
+records its claim before starting the worker. Publication binds the new directory under the same lock
+without changing the operation. If publication wins the race, read the record again after admission. Reopening attaches to the same download, including a paused run.
 Restores and older gateways keep the publication-first order. The local idea stays scoped to this
 connection, installation and session. Claim legacy drafts only after the profile is owned.
 It checks SDK profile routes during setup and slows discovery after 35 seconds if the download
@@ -22,6 +22,8 @@ has finished. Models and verification require a confirmed studio route.
 `install` and `retry_install` name both the session and operation. Inspect progress
 and cancel a known run through `install`. Its `status` action accepts `progress_only: true` to omit
 the manifest, root and free space. A supplied verification operation must match the recorded install.
+The empty private staging directory starts with Hermes's documented bundled-skill opt-out marker.
+Check it and the empty skills folder again after activation. Repairs use the CLI.
 When creating a fresh studio, Hermes activates the plugin and writes typed defaults to the unpublished
 profile. Managed keys and older config backends use the usual CLI. Hermes owns approval settings.
 Creation, repair and update leave them untouched. Profile commands target the requested Hermes home
