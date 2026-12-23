@@ -10,14 +10,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-RUNTIME = {
-    "backend/hermes/api.py": (
-        "hermes_cli.gateway_multiplex_served.notify_multiplexer_profiles_changed",
-        "hermes_cli.fallback_config.get_fallback_chain",
-        "hermes_cli.default_plugins.wait_out_other_pass",
-        "hermes_cli.plugins_cmd_catalog.catalog_install_record",
-    ),
-}
+RUNTIME = {}
 
 INTEGRATION = {
     "tests/integration/hermes/compatibility_check.py": ("persistence.conversation.usage.UsageDelta",),

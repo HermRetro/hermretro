@@ -200,6 +200,9 @@ async def _check_studio(client, home, connect, discover):
             raise RuntimeError("Benchmark connection resumed a different or nonempty session")
 
     await asyncio.to_thread(api.on_gateway, studio, reopen)
+    footprint = await asyncio.to_thread(api.chat_footprints, studio, [stored])
+    if not footprint or footprint[stored].get("targets") != [stored]:
+        raise RuntimeError("Could not verify the new gateway session's history")
     await status(client, "default")
 
 

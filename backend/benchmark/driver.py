@@ -249,14 +249,14 @@ def _reconcile(gateway, record: dict, text: str, pause, may_submit, patient: boo
     raise _Unsettled
 
 
-def _fallbacks(gateway) -> list[dict]:
+def _fallbacks(gateway) -> list[dict] | None:
     try:
         return [pair for pair in gateway.fallbacks() if isinstance(pair, dict)]
-    except Exception:  # an unreadable config names no fallback
-        return []
+    except Exception:  # A changed or unavailable route must not be mistaken for an empty chain.
+        return None
 
 
-def _fell_back(gateway, result: dict, run: dict, fallbacks: list[dict]) -> bool:
+def _fell_back(gateway, result: dict, run: dict, fallbacks: list[dict] | None) -> bool:
     def complete(pair):
         return all(isinstance(pair.get(key), str) and pair[key].strip() for key in ("model", "provider"))
 
@@ -268,16 +268,20 @@ def _fell_back(gateway, result: dict, run: dict, fallbacks: list[dict]) -> bool:
         except Exception:  # A receipt is still recoverable when Hermes's alias service is unavailable.
             return pair["provider"].strip().lower() == result["provider"].strip().lower()
 
+    if fallbacks is None:
+        return not complete(result) or not matches(run)
     return bool(fallbacks) and complete(result) and not matches(run) and any(matches(pair) for pair in fallbacks)
 
 
-def _state(gateway, receipt: dict, batch_id: str, run: dict, fallbacks: list[dict]) -> tuple[str, str | None]:
+def _state(gateway, receipt: dict, batch_id: str, run: dict, fallbacks: list[dict] | None) -> tuple[str, str | None]:
     result = receipt.get("result") if isinstance(receipt.get("result"), dict) else {}
     outcome = receipt.get("outcome")
     if outcome in ("interrupted", "cancelled") or result.get("interrupted"):  # cancelled: withdrawn while queued
         return ("stopped" if batches.read(batch_id).get("stop") else "interrupted"), None
     if outcome == "completed" and result.get("completed", True) and not result.get("failed"):
         if _fell_back(gateway, result, run, fallbacks):
+            if fallbacks is None:
+                return "failed", "The benchmark could not verify which model served this run."
             served = f"{result.get('provider')}: {result.get('model')}"
             return "failed", f"Hermes answered with its fallback model ({served}), not the one asked for."
         return "finished", None

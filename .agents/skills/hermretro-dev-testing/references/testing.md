@@ -504,14 +504,15 @@ The discovery check covers both turn modes on all three engines, including reloa
 The first stable Hermes release with the Python SDK will set the new minimum. At that point
 update `requires_hermes` and the CI revision together and run the checks on the release tag.
 This development branch requires the Python SDK already. Do not release it with the
-temporary manifest floor. Both manifests must be pinned together. The offline recorder
+temporary manifest floor. The release command checks that both manifest floors match,
+the official stable tag contains the SDK and its commit matches the CI baseline. The offline recorder
 exercises SDK registration without a local Hermes installation.
 
 Run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_admission.py` to compare both packages.
 Run `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --studio` for installation,
 a scripted game through real Hermes tool dispatch, play, rebuild and restart. On Linux
 set `HERMRETRO_DESKTOP_TMP=/var/tmp` if the memory-backed temporary directory is too small.
-The full package still has the separate admission limits in the [scanner guide](install-scanner.md).
+Both packages must have zero findings under [strict admission](install-scanner.md#python-sdk-admission).
 
 ## The clean install and update checks
 

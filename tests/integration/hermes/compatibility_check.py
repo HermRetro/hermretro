@@ -83,6 +83,7 @@ class Compatibility(unittest.TestCase):
         studio_settings.verify_defaults(staged, expected)
         self.assertTrue(api.read_profile_config(staged)["memory"]["memory_enabled"])
         self.assertIn("# Keep this comment", file.read_text())
+        self.assertEqual(api.fallback_routes(staged), [])
         self.check_owned_write(api, studio)
         api.require_benchmark_api()
         self.assertEqual(
@@ -125,7 +126,6 @@ class Compatibility(unittest.TestCase):
     def check_profile_stores(self, api, root):
         from hermes_constants import (
             get_default_hermes_root,
-            get_hermes_home,
             reset_hermes_home_override,
             set_hermes_home_override,
         )
@@ -141,11 +141,9 @@ class Compatibility(unittest.TestCase):
                 for override in (None, studio, root):
                     token = set_hermes_home_override(override)
                     try:
-                        self.assertEqual(api.active_profile_home(), get_hermes_home())
                         self.assertEqual(api.default_hermes_root(), get_default_hermes_root())
                     finally:
                         reset_hermes_home_override(token)
-        self.assertEqual(api.active_profile_home(), root)
 
     def check_owned_write(self, api, studio):
         # A personal edit arriving after the last read must win even inside the write window.

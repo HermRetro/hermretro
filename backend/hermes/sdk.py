@@ -148,10 +148,7 @@ def _discovery(event, next_call):
 def bind(plugin, package, features, *, studio_package=False):
     # Hermes scopes module names to the serving home. A reload can reuse the module,
     # but every activation has distinct services, handlers and outstanding approvals.
-    home = api.active_profile_home().resolve()
-    root = api.default_hermes_root()
-    named = root is not None and home.parent == (root / "profiles").resolve()
-    studio = studio_package or profiles.is_studio(home.name if named else None)
+    studio = studio_package or profiles.is_studio(None)
     declared = declare.collect(package, features, include_agent=studio)
     activations = {}
 
@@ -163,8 +160,15 @@ def bind(plugin, package, features, *, studio_package=False):
 
     @plugin.setup
     def activate(ctx):
+        nonlocal studio, declared
         services = ctx.services
-        if profiles.is_studio(services.profile) != studio or services.profile_home.resolve() != home:
+        # Older installations link the entire package into the studio. The SDK
+        # supplies the serving profile at setup, before binding the handlers.
+        if not studio and profiles.is_studio(services.profile):
+            declared = declare.collect(package, features, include_agent=True)
+            _bind_agent(plugin, active, declared, studio_package)
+            studio = True
+        if profiles.is_studio(services.profile) != studio:
             raise RuntimeError("The Hermes profile changed while loading HermRetro.")
         api.attach(ctx)
         key = id(services)
@@ -176,9 +180,11 @@ def bind(plugin, package, features, *, studio_package=False):
 
     for name, _factory in declared.rpcs:
         plugin.rpc(name)(_rpc(active, name))
-    if not studio:
-        return
+    if studio:
+        _bind_agent(plugin, active, declared, studio_package)
 
+
+def _bind_agent(plugin, active, declared, studio_package):
     targets = {hook.name: hook for hook in _HOOKS}
     for name in declared.hook_names():
         plugin.on(targets[name])(_hook(active, name))

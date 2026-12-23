@@ -66,6 +66,8 @@ class Rehearsal(unittest.TestCase):
         workflow = self.repo / ".github/workflows/ci.yml"
         workflow.parent.mkdir(parents=True)
         workflow.write_text(f"env:\n  HERMES_REF: {'a' * 40}\n")
+        (self.repo / "skills").mkdir()
+        (self.repo / "skills/plugin.yaml").write_text('requires_hermes: ">=1.0.0"\n')
         (self.repo / "backend").mkdir()
         (self.repo / "backend/library.py").write_text("# original library")
         (self.repo / "__init__.py").write_text("# previous runtime")
@@ -96,6 +98,10 @@ class Rehearsal(unittest.TestCase):
             if cmd[:3] == ("gh", "repo", "view"):
                 return json.dumps(dict(nameWithOwner=release.gate.REPOSITORY, defaultBranchRef={"name": "main"}))
             if cmd[:2] == ("gh", "api"):
+                if cmd[-1] == "repos/NousResearch/hermes-agent/releases/tags/v1.0.0":
+                    return json.dumps(dict(draft=False, prerelease=False, published_at="then"))
+                if cmd[-1] == "repos/NousResearch/hermes-agent/git/trees/v1.0.0":
+                    return json.dumps(dict(sha="a" * 40, tree=[dict(path="hermes_sdk", type="tree")]))
                 if "/pulls?" in cmd[-1]:
                     self.assertIn("base=dev", cmd[-1])
                     self.assertIn("head={owner}:fix/recover-", cmd[-1])
@@ -150,6 +156,26 @@ class Rehearsal(unittest.TestCase):
 
     def journal(self):
         return release.remote.journal(release.remote.refs()[release.remote.CONTROL])
+
+    def test_a_development_sdk_or_a_mismatched_manifest_cannot_ship(self):
+        real = release.run
+
+        def override(*args):
+            if "/git/trees/" in args[-1]:
+                return json.dumps(tree)
+            return real(*args)
+
+        with mock.patch.object(release, "run", override):
+            tree = dict(sha="a" * 40, tree=[])
+            with self.assertRaisesRegex(release.Stop, "does not ship"):
+                release.sdk_baseline(self.sha)
+            tree.update(sha="c" * 40, tree=[dict(path="hermes_sdk", type="tree")])
+            with self.assertRaisesRegex(release.Stop, "pin CI"):
+                release.sdk_baseline(self.sha)
+        (self.repo / "skills/plugin.yaml").write_text('requires_hermes: ">=1.0.1"\n')
+        changed = self.commit("87.43.16", "different studio minimum")
+        with self.assertRaisesRegex(release.Stop, "both manifests"):
+            release.sdk_baseline(changed)
 
     def test_closed_version_pr_with_deleted_branch_can_be_retried(self):
         self.version_prs = [dict(state="CLOSED", url="old-pr")]

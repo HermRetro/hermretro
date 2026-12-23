@@ -54,7 +54,6 @@ def load_plugin():
         home = Path("/offline/profiles") / (ctx.profile_name or "default")
         host = OfflineHost(ctx, sdk, home)
         with (
-            patch.object(sdk.api, "active_profile_home", return_value=home),
             patch.object(sdk.api, "default_hermes_root", return_value=home.parents[1]),
             patch.object(sdk, "_params", side_effect=lambda item: item.schema),
         ):

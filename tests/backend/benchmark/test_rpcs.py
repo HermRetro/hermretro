@@ -70,12 +70,12 @@ class BenchmarkRpcs(unittest.TestCase):
     def test_missing_routing_support_refuses_launch_but_preserves_receipt_lookup(self):
         gateway = rpcs._Gateway()
         with (
-            mock.patch.dict("sys.modules", {"hermes_cli.fallback_config": None}),
+            mock.patch.object(rpcs.hermes_api, "missing", return_value=["hermes_sdk.Plugin"]),
             mock.patch.object(gateway, "_home", return_value=self.home),
             mock.patch.object(rpcs.finite_chat, "start_finite_chat") as launch,
             mock.patch.object(rpcs.finite_chat, "chat_receipt", return_value={"status": "terminal"}) as receipt,
         ):
-            with self.assertRaisesRegex(driver.GatewayRefused, "get_fallback_chain"):
+            with self.assertRaisesRegex(driver.GatewayRefused, "hermes_sdk.Plugin"):
                 gateway.start()
             launch.assert_not_called()
             self.assertEqual(gateway.receipt("session", "original"), {"status": "terminal"})

@@ -149,6 +149,15 @@ class ABatch(DriverCase):
         self.assertIn("fallback model (anthropic: claude-opus-5-5)", result["error"])
         self.assertEqual((result["model"], result["cost"]["usd"]), ("claude-opus-5-5", 0.42))  # still what it cost
 
+    def test_a_route_read_failure_preserves_the_receipt_and_rejects_unverified_substitution(self):
+        gateway = Gateway([DONE], [DONE])
+        gateway.fallback_pairs = None
+        requested = {"provider": "anthropic", "model": "claude-opus-5-5"}
+        done = self.drive(self.batch(SOL, requested), gateway)
+        self.assertEqual([run["state"] for run in done["runs"]], ["failed", "finished"])
+        self.assertIn("could not verify", done["runs"][0]["result"]["error"])
+        self.assertEqual(done["runs"][0]["result"]["cost"]["usd"], 0.42)
+
 
 class Stopping(DriverCase):
     def test_stop_cancels_the_running_chat_and_starts_no_other(self):

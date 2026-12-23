@@ -123,15 +123,10 @@ class HermesHomeHandOver(unittest.TestCase):
     HERMRETRO_HOME when set, HERMES_HOME otherwise."""
 
     def run_plugin(self, env: dict) -> dict:
-        """Load the plugin as Hermes does, with a stand-in config store naming ``<tmp>/hroot``."""
+        """Load the plugin as Hermes does, with a process home under ``<tmp>/hroot``."""
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp).resolve()
-            (fake / "hermes_cli").mkdir()
-            (fake / "hermes_cli/__init__.py").touch()
-            (fake / "hermes_cli/config.py").write_text(
-                "from pathlib import Path\nfrom types import SimpleNamespace\n"
-                f"ConfigStore = SimpleNamespace(root=lambda: SimpleNamespace(home=Path({str(fake / 'hroot')!r})))\n"
-            )
+            env = {key: value.replace("<fake>", str(fake)) for key, value in env.items()}
             code = (
                 "import json, sys; sys.path[:0] = [sys.argv[2], sys.argv[1]]; "
                 "import backend.hermes; from backend.system import paths as p; "
@@ -149,7 +144,7 @@ class HermesHomeHandOver(unittest.TestCase):
             return {"home": home.replace(str(fake), "<fake>"), "deps": deps.replace(str(fake), "<fake>")}
 
     def test_inside_hermes_the_home_is_what_hermes_says(self):
-        for hermes_home in ("", "/y/.hermes/profiles/p"):
+        for hermes_home in ("<fake>/hroot", "<fake>/hroot/profiles/p"):
             env = {"HERMES_HOME": hermes_home} if hermes_home else {}
             self.assertEqual(
                 self.run_plugin(env), {"home": "<fake>/hroot/hermretro", "deps": "<fake>/hroot/hermretro/.cache"}

@@ -17,16 +17,9 @@ For a pending page update the user can select **Reload desktop plugins** from th
 
 Run `tests/integration/hermes/sdk_admission.py` with the SDK runtime and `-I`.
 It validates the shipped tree and its studio package separately in a disposable home.
-The studio manifest must pass strict validation. The root must pass ordinary validation.
-Strict validation also scans the shared backend in the root. The only remaining findings
-allowed there are the individual host imports in `api.USED`, one occurrence per name in
-its adapter. The check reports them and fails on new findings or a stale inventory.
-The root has seven reviewed imports. Three use public Hermes surfaces outside the SDK.
-The config module exposes `ConfigStore` for homes and settings and `get_config_backend` for
-file support and locks. The persistence reader supplies complete deletion footprints and costs.
-The four private imports below cover installer readiness, update provenance, profile discovery
-and benchmark aliases.
-A passing inventory check does not confer full SDK admission.
+Both packages must pass Hermes’s strict Python SDK validation without warnings.
+The check includes the shared backend. It accepts no exception for a host import.
+The separate rule 9 inventory covers developer tooling and integration tests only.
 
 ## Marketplace rule 9
 
@@ -57,30 +50,24 @@ latency. Keep the current adapter until the replacement passes.
 
 ### Runtime dependencies
 
-The private inventory covers 4 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
-The integration checks account for 24 more imports and one attribute in a separate report.
+Only public `hermes_sdk` imports are permitted in the runtime. The SDK does not describe
+every local file format. When updating the Hermes baseline, check the following behavior in
+`compatibility_check.py`, `sdk_check.py` and `build_session_check.py --sdk`.
 
-| Capability | Why the private access remains and what a replacement must preserve |
-|---|---|
-| Profile visibility | `notify_multiplexer_profiles_changed` makes a published studio discoverable. A retry can notify again without creating a second studio. If delivery fails the gateway discovers the studio on its periodic rescan. A replacement must work after atomic publication. |
-| Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. A tool listing can be transient during activation. Require an explicit readiness signal or leave the conversation available for retry. |
-| Updates | `catalog_install_record` distinguishes a reviewed catalog pin from a manual ref. The public list alone cannot do this. An unknown pin suppresses the offer while retaining the installed row for recovery. |
-| Benchmark routing | `get_fallback_chain` merges current and legacy routes. A provider switch can precede the first SDK model request or survive a restart. Compare the two provider/model pairs using Hermes's fallback deduplication. The SDK picker treats some aliases differently, including Kimi. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
-
-### Public Hermes surfaces outside the SDK
-
-- `ConfigStore.active().home` follows serving-profile overrides during declaration. The root store
-  preserves the installation root even when a shared gateway switches profiles. Keep the SDK
-  activation cross-check and the distinction between an absent host and an invalid profile.
-- Read saved choices with `read_unbuffered` and benchmark routes with the studio's effective
-  layer in strict mode. Check file support, SDK policy and target locks before grouped setup.
-  `patch_keys` writes typed defaults together, preserves comments and distinguishes unsets
-  from empty mappings. Refresh checks the saved choices and the local version under the host's
-  write lock. Leave concurrent edits for the next registration. Only staging can use the CLI
-  when the writer is unavailable, before any attempted write. Verify the result before publication.
-- The SDK exposes per-session usage and deletion. The persistence reader supplies the full
-  compression chain, pending ledgers and deletion targets. A replacement must cover shared
-  continuations, busy rows and unpriced costs. Reject linked or changing databases during review.
+- The serving profile comes from SDK setup. Preserve the lexical process root for commands
+  and compare the serving home with the SDK before addressing that profile.
+- Setup groups local defaults only when the SDK policy permits every key. Preserve YAML
+  comments and value types. Check ownership under the configuration lock before an atomic
+  replacement. An unset differs from an empty mapping. Verify staged choices before publication.
+- After publication, use discovery-only gateway attach while the running gateway picks up
+  the studio on its periodic scan. Keep the profile even if discovery is unavailable.
+- Before Build, observe the default installer lock without creating it. Only a valid pin in the
+  installing profile’s metadata establishes a Marketplace update. Ignore repository sidecars.
+- Compare studio fallback settings from the CLI with benchmark receipts. Check current
+  and legacy routes, aliases, duplicate endpoints and malformed configuration.
+- Read compression usage, local lineage, delegates and pending work from a read-only
+  session snapshot. Refuse ambiguous reviews. Only the Hermes session service or CLI deletes
+  chats. Keep shared continuations, busy rows and unpriced costs covered by tests.
 
 ### Public benchmark transport
 
@@ -96,8 +83,8 @@ Keep the host client in the isolated integration test as an independent comparis
 
 ### Public profile lookup
 
-Hermes inspects SDK declarations without calling setup. Keep the profile decision before
-registration so a studio linked to the full package still has its tools and the installer does not.
+Hermes inspects SDK declarations without calling setup. The studio package declares tools
+up front. A legacy link to the full package adds them during SDK setup in the studio only.
 Construct paths from the host root and a single validated disk ID. Match the SDK home for the serving
 profile. Check IDs, named homes and the profile scratch location against Hermes in the isolated
 compatibility test. Retain the lexical path for commands even when the shared profiles directory

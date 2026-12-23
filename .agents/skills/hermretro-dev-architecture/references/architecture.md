@@ -129,8 +129,9 @@ hook several features declare is registered once and calls each in feature order
 The root SDK package serves Desktop. New studios link the nested `skills/` package,
 whose manifest lists its sorted capabilities. It shares the installing checkout's backend
 and keeps its skill files within its own package. Existing studio links to the root still
-work. Both entries enforce the serving profile during activation. `backend/hermes/sdk.py` binds the features
-for the serving home, checks the profile again during setup and drops handlers on unload.
+work. Both entries enforce the serving profile during activation. `backend/hermes/sdk.py` declares the two
+packages separately. Setup uses the serving profile to bind legacy studio links and keeps
+each activation’s handlers separate until unload.
 The model sees the pinned tool schemas. Use `Tool.approval_actions` for operations within a
 tool that require an approval, keeping the same actions as its hook. The engine's hardware
 policy lives in `host.py`. The SDK checks the request again in execution middleware and

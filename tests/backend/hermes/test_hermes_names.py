@@ -1,4 +1,5 @@
-from pathlib import Path
+import json
+import os
 import sys
 import types
 import unittest
@@ -9,51 +10,39 @@ from tests.support import isolated_home
 
 
 class HermesNames(unittest.TestCase):
-    def test_wait_only_reports_a_pass_that_hermes_observed(self):
-        for busy, ready in [(False, True), (True, True), (True, False)]:
-
-            def install(wait, *, on_wait, busy=busy, ready=ready):
-                self.assertEqual(wait, 30)
-                if busy:
-                    on_wait()
-                return ready
-
-            module = types.SimpleNamespace(wait_out_other_pass=install)
-            with (
-                self.subTest(busy=busy, ready=ready),
-                mock.patch.dict(sys.modules, {"hermes_cli.default_plugins": module}),
-            ):
-                self.assertEqual(api.wait_for_plugin_install(), (ready, busy))
-
-    def test_install_readiness_must_be_explicit(self):
-        with mock.patch.dict(sys.modules, {"hermes_cli.default_plugins": None}):
-            with self.assertRaisesRegex(RuntimeError, "readiness"):
-                api.wait_for_plugin_install()
-        module = types.SimpleNamespace(wait_out_other_pass=lambda *_args, **_kwargs: "unknown")
-        with mock.patch.dict(sys.modules, {"hermes_cli.default_plugins": module}):
-            self.assertEqual(api.wait_for_plugin_install(), (False, False))
+    def test_install_lock_is_observed_without_creating_or_replacing_it(self):
+        root = isolated_home(self).base
+        lock = root / "cache/default-plugins.lock"
+        with mock.patch.object(api, "_profile_root", return_value=root):
+            self.assertEqual(api.wait_for_plugin_install(), (True, False))
+            self.assertFalse(lock.exists())
+            with api.locks.file_lock(lock):
+                with mock.patch.object(api.locks, "file_lock", wraps=api.locks.file_lock) as acquire:
+                    acquire.side_effect = [api.locks.LockBusy(), api.locks.LockBusy()]
+                    self.assertEqual(api.wait_for_plugin_install(), (False, True))
+                    self.assertEqual(acquire.call_args.kwargs["timeout"], 30)
+            self.assertEqual(api.wait_for_plugin_install(), (True, False))
+            self.assertEqual(lock.read_bytes(), b"")
 
     def test_catalog_detection_requires_a_reviewed_pin(self):
-        read = mock.Mock()
-        module = types.SimpleNamespace(catalog_install_record=read)
-        with mock.patch.dict(sys.modules, {"hermes_cli.plugins_cmd_catalog": module}):
+        root = isolated_home(self).base
+        plugin = root / "plugins/studio"
+        plugin.mkdir(parents=True)
+        metadata = plugin.parent / ".install-metadata.json"
+        with mock.patch.object(api, "_services", types.SimpleNamespace(profile_home=root)):
             for pin in (None, "", 1, "manual", "z" * 40, "a" * 39):
-                read.return_value = {"catalog_name": "studio", "pin": pin}
-                self.assertFalse(api.follows_catalog("installed"))
-            read.return_value = {"pin": "a" * 40, "sha": "b" * 40}
-            self.assertFalse(api.follows_catalog("installed"))
-            read.return_value["catalog_name"] = "studio"
-            self.assertTrue(api.follows_catalog("installed"))  # annotated tag
-            read.side_effect = OSError("unavailable")
-            self.assertFalse(api.follows_catalog("installed"))
+                metadata.write_text(json.dumps({"studio": {"catalog": {"name": "studio", "pin": pin}}}))
+                self.assertFalse(api.follows_catalog(plugin))
+            metadata.write_text(json.dumps({"studio": {"catalog_name": "studio", "revision": "a" * 40}}))
+            self.assertTrue(api.follows_catalog(plugin))
+            self.assertFalse(api.follows_catalog(root / "other/studio"))
+            metadata.rename(root / "outside")
+            metadata.symlink_to(root / "outside")
+            self.assertFalse(api.follows_catalog(plugin))
 
-    def test_standalone_cleanup_can_distinguish_missing_hermes_from_a_broken_home(self):
-        with mock.patch.dict(sys.modules, {"hermes_cli.config": None}):
+    def test_ambiguous_home_is_never_a_profile_target(self):
+        with mock.patch.dict(os.environ, HERMES_HOME="relative"):
             self.assertIsNone(api.default_hermes_root())
-            with self.assertRaises(ImportError):
-                api.profile_dir("hermretro")
-        with mock.patch.object(api, "_stores") as stores:
-            stores.return_value.root.return_value.home = Path("relative")
             with self.assertRaises(ValueError):
                 api.profile_dir("hermretro")
 
@@ -71,20 +60,15 @@ class HermesNames(unittest.TestCase):
 
     def test_raw_settings_do_not_mask_read_errors_or_supply_host_defaults(self):
         profile = isolated_home(self).base
-        with mock.patch.object(api, "_stores") as stores:
-            store = stores.return_value.for_home.return_value
-            store.read_unbuffered.side_effect = ({}, {"custom": False}, PermissionError())
-            self.assertEqual(api.read_profile_config(profile), {})
-            self.assertEqual(api.read_profile_config(profile), {"custom": False})
+        self.assertEqual(api.read_profile_config(profile), {})
+        with mock.patch.object(api.safe_io, "read_nofollow", side_effect=PermissionError):
             with self.assertRaises(PermissionError):
                 api.read_profile_config(profile)
-            stores.return_value.for_home.assert_called_with(profile)
-            store.read.assert_not_called()
 
-    def test_store_methods_are_checked_even_when_the_class_is_present(self):
-        config = types.SimpleNamespace(ConfigStore=types.SimpleNamespace(active=print))
-        with mock.patch.dict(sys.modules, {"hermes_cli.config": config}), mock.patch.object(api, "USED", ()):
-            self.assertIn("hermes_cli.config.ConfigStore.patch_keys", api.missing())
+    def test_only_sdk_symbols_are_in_the_runtime_inventory(self):
+        self.assertTrue(api.USED)
+        for module, _ in api.USED:
+            self.assertEqual(module.split(".")[0], "hermes_sdk")
 
     def test_only_confirmed_native_vision_accepts_images(self):
         probe = mock.Mock()
@@ -116,8 +100,8 @@ class HermesNames(unittest.TestCase):
             self.assertIsNone(api._services)
 
     def test_a_missing_discovery_notification_leaves_periodic_discovery_available(self):
-        with mock.patch.dict(sys.modules, {"hermes_cli.gateway_multiplex_served": None}):
-            api.notify_profile_created(types.SimpleNamespace(name="hermretro"))
+        with mock.patch.object(api, "run_profile_command", side_effect=OSError):
+            api.notify_profile_created(isolated_home(self).base / "profiles/hermretro")
 
     def test_a_missing_name_in_the_plain_list_is_reported(self):
         names = (("hermes_yaml", "safe_load"), ("hermes_yaml", "gone"))
