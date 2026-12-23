@@ -76,6 +76,7 @@ class Client:
         self.socket = socket
         self.sequence = 0
         self.can_create = True
+        self.viewer = None
 
     async def rpc(self, method, **params):
         if method == "session.create" and not self.can_create:
@@ -83,7 +84,24 @@ class Client:
         self.sequence += 1
         request = {"jsonrpc": "2.0", "id": self.sequence, "method": method, "params": params}
         await self.socket.send(json.dumps(request))
-        return await asyncio.wait_for(self._answer(), 30)
+        result = await asyncio.wait_for(self._answer(), 30)
+        if method in ("session.create", "session.resume"):
+            self.viewer = {"session_id": result["session_id"], "subscription_id": result["subscription_id"]}
+        return result
+
+    async def detach(self):
+        # Hermes stops a running oneshot if its last viewer drops the socket.
+        # Hand back only our subscription. Never end the session or replace
+        # an admission receipt with a refusal from this later operation.
+        if self.viewer:
+            try:
+                answer = await asyncio.wait_for(self.rpc("session.detach", **self.viewer), 5)
+                if answer.get("detached") is True:
+                    self.viewer = None
+                    return
+            except Exception:
+                pass
+            logging.getLogger(__name__).warning("Hermes did not confirm benchmark viewer detachment.")
 
     async def _answer(self):
         while True:
@@ -130,7 +148,10 @@ async def connect(home):
             raise TransportError("Gateway owner changed.")
         if "oneshot" not in owner.get("session_create", {}).get("sources", []):
             client.can_create = False
-        yield client
+        try:
+            yield client
+        finally:
+            await client.detach()
 
 
 class ReceiptReader:

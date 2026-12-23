@@ -71,7 +71,10 @@ The integration checks account for 24 more imports and one attribute in a separa
 
 Use the serving runtime's [gateway attach](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/developer-guide/gateway-internals.md#hermes-gateway-attach)
 in the studio profile. Keep its one-use ticket in memory and off logs. Check loopback, protocol,
-owner and profile before issuing calls. The benchmark worker reuses a connection for receipt reads.
+owner and profile before issuing calls. After creation or resume,
+use `session.detach` with the viewer’s subscription ID before closing. Hermes may interrupt
+a one-shot turn if its last viewer simply disconnects.
+The benchmark worker reuses a connection for receipt reads.
 A failed read drops it. The next read attaches again. Only confirmed pre-commit refusals establish
 that no prompt was written. Reconcile lost replies with the original submission ID.
 Keep the host client in the isolated integration test as an independent comparison.

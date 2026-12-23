@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import sys
 import unittest
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -72,6 +73,55 @@ class Gateway(unittest.TestCase):
         for _ in range(2):
             with self.assertRaises(gateway.TransportError):
                 asyncio.run(client.rpc("prompt.submit"))
+
+    def test_a_finite_turn_hands_back_the_viewer_before_disconnect_even_on_resume(self):
+        for method in ("session.create", "session.resume"):
+            with self.subTest(method=method):
+                self.check_detach(method, rejected=False)
+
+    def test_a_late_detach_refusal_cannot_turn_an_admission_into_a_failed_submit(self):
+        with self.assertLogs(gateway.__name__, "WARNING"):
+            self.check_detach("session.create", rejected=True)
+
+    def check_detach(self, method, *, rejected):
+        requests = []
+        viewer = {"session_id": "live", "subscription_id": "viewer"}
+        owner = self.target["endpoint"] | {"session_create": {"sources": ["oneshot"]}}
+
+        class Socket:
+            subprotocol = gateway.PROTOCOL
+
+            def __init__(self, url, **options):
+                self.url = url
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_exc):
+                requests.append(("close", {}))
+
+            async def send(self, text):
+                frame = json.loads(text)
+                requests.append((frame["method"], frame["params"]))
+
+            async def recv(self):
+                result = [owner, viewer, {"admission_id": "original"}, {"detached": True}][len(requests) - 1]
+                reply = {"result": result}
+                if rejected and len(requests) == 4:
+                    reply = {"error": {"message": "not_found"}}
+                return json.dumps({"jsonrpc": "2.0", "id": len(requests), **reply})
+
+        async def submit(client):
+            await client.rpc(method)
+            return await client.rpc("prompt.submit", finite=True)
+
+        reply = SimpleNamespace(returncode=0, stdout=json.dumps(self.target))
+        with (
+            mock.patch.dict(sys.modules, {"websockets.asyncio.client": SimpleNamespace(connect=Socket)}),
+            mock.patch.object(gateway, "run_profile_command", return_value=reply),
+        ):
+            self.assertEqual(api.on_gateway(self.home, submit), {"admission_id": "original"})
+        self.assertEqual(requests[-2:], [("session.detach", viewer), ("close", {})])
 
     def test_receipts_reuse_the_socket_until_disconnect_and_never_replay_a_write(self):
         connections = []

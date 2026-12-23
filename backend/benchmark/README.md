@@ -143,7 +143,7 @@ Folders are 0700 and files 0600, each opened relative to its parent's descriptor
 unless `stop` is set: `prompt.txt`; Hermes makes the session (`backend/hermes/finite_chat.py`: `start_finite_chat`, the
 gateway's own interface); the session and the prompt's name (`submission`) go into `run.json`, the session into
 `active.json`; only then is the prompt submitted; the driver checks the receipt every two seconds until the turn ends. It reuses a read-only connection and attaches again after a disconnect. The public gateway client checks the profile and owner before each connection is used.
-A failed run does not end the batch. The turn limit is 300 unless the request says otherwise (1 to 2000).
+The submitter and any reconnecting viewer explicitly detach before closing the socket so Hermes keeps the one-shot turn running. A failed run does not end the batch. The turn limit is 300 unless the request says otherwise (1 to 2000).
 
 - **Approvals.** The turn is finite and not unattended (an unattended turn approves everything): nobody is there to
   answer, so an action that needs approval is decided by the user's `approvals.single_query_mode` in Hermes, which
