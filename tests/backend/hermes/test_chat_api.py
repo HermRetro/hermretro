@@ -218,6 +218,7 @@ class DeleteChat(unittest.TestCase):
         with mock.patch.object(api_chats.subprocess, "run", return_value=done) as ran:
             api.delete_chat(Path("/profiles/hermretro"), "20260101_abc")
         command = ran.call_args.args[0]
+        self.assertEqual(command[:4], [sys.executable, "-I", "-m", "hermes_cli.main"])
         self.assertEqual(command[-4:], ["sessions", "delete", "20260101_abc", "--yes"])
         self.assertEqual(ran.call_args.kwargs["env"]["HERMES_HOME"], "/profiles/hermretro")
 

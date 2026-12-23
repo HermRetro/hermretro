@@ -6,7 +6,6 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import shutil
 import sqlite3
 import stat
 import subprocess
@@ -41,8 +40,9 @@ def run_profile_command(profile_home: Path, *arguments: str) -> subprocess.Compl
     }
     # A named profile is already pinned by its path. A root home needs the pin to skip active_profile.
     env.update(HERMES_HOME=str(profile_home), HERMES_GATEWAY_PROFILE_PIN="1")
-    found = shutil.which("hermes")
-    command = [found] if found else [sys.executable, "-m", "hermes_cli.main"]
+    # A shell launcher can belong to another Hermes release. Stay in the
+    # serving runtime and keep the working directory out of Python imports.
+    command = [sys.executable, "-I", "-m", "hermes_cli.main"]
     return subprocess.run(
         [*command, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180
     )
