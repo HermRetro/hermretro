@@ -21,7 +21,7 @@ def inspect(root):
         ("api_chats.py" if module == "persistence_assembly" else "api.py", f"{module}.{attribute}")
         for module, attribute in USED
     }
-    if len(remaining) > 14:
+    if len(remaining) > 10:
         raise SystemExit("FIX: remove the new non-SDK dependency")
     for package in (root / "skills", root):
         report = validate_plugin_dir(package, require_sdk=True)

@@ -204,24 +204,25 @@ def _one_run(batch: dict, run: dict, gateway, announce, pause) -> str:
     record["admission"] = admission
     batches.write_run(batch_id, folder, batches.RUN, record)
     fallbacks = _fallbacks(gateway)
-    silent = 0
-    while True:
-        pause(POLL_SECONDS)
-        try:
-            receipt = gateway.receipt(record["session"], admission)
-            if receipt.get("status") in LIVE and batches.record(batch_id).get("stop"):
-                gateway.cancel(record["session"], admission)  # each time round, until Hermes says it ended
-        except GatewayError as error:
-            silent += 1
-            if silent >= MAX_SILENT_POLLS:
-                raise _Unsettled from error
-            continue
+    with gateway.watch_receipts() as receipt_for:
         silent = 0
-        if receipt.get("status") == "terminal":
-            state, error = _state(gateway, receipt, batch_id, run, fallbacks)
-            return _finish(batch_id, run, started, state, receipt, announce, error=error)
-        if receipt.get("status") == "unknown":  # Hermes lost the turn across a restart of its own
-            return _finish(batch_id, run, started, "interrupted", receipt, announce)
+        while True:
+            pause(POLL_SECONDS)
+            try:
+                receipt = receipt_for(record["session"], admission)
+                if receipt.get("status") in LIVE and batches.record(batch_id).get("stop"):
+                    gateway.cancel(record["session"], admission)  # each time round, until Hermes says it ended
+            except GatewayError as error:
+                silent += 1
+                if silent >= MAX_SILENT_POLLS:
+                    raise _Unsettled from error
+                continue
+            silent = 0
+            if receipt.get("status") == "terminal":
+                state, error = _state(gateway, receipt, batch_id, run, fallbacks)
+                return _finish(batch_id, run, started, state, receipt, announce, error=error)
+            if receipt.get("status") == "unknown":  # Hermes lost the turn across a restart of its own
+                return _finish(batch_id, run, started, "interrupted", receipt, announce)
 
 
 def _reconcile(gateway, record: dict, text: str, pause, may_submit, patient: bool = True) -> str | None:

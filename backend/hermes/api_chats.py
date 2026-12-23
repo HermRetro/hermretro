@@ -31,7 +31,7 @@ _CHAT_ENV = {
 }
 
 
-def run_profile_command(profile_home: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+def run_profile_command(profile_home: Path, *arguments: str, timeout: float = 180) -> subprocess.CompletedProcess[str]:
     """Run the local Hermes CLI in the requested profile, even with a different saved active profile."""
     env = {
         key: value
@@ -44,7 +44,7 @@ def run_profile_command(profile_home: Path, *arguments: str) -> subprocess.Compl
     # serving runtime and keep the working directory out of Python imports.
     command = [sys.executable, "-I", "-m", "hermes_cli.main"]
     return subprocess.run(
-        [*command, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180
+        [*command, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout
     )
 
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 from ..hermes import api as hermes_api
 from ..hermes import finite_chat, host
 from ..hermes.declare import on_studio_start, rpc
@@ -120,6 +122,11 @@ class _Gateway:
     @staticmethod
     def same_route(first: dict, second: dict) -> bool:
         return hermes_api.same_route(first, second)
+
+    @contextmanager
+    def watch_receipts(self):
+        with finite_chat.watch_receipts() as read:
+            yield lambda session, admission: self._call(read, session, admission)
 
     def receipt(self, session: str, admission: str) -> dict:
         return self._call(finite_chat.chat_receipt, session, admission)

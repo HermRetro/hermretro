@@ -1,10 +1,8 @@
 import asyncio
 import json
 import os
-import sys
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 from backend import runs
@@ -13,7 +11,7 @@ from backend.broker import broker as broker_module
 from backend.broker.broker import Denied, Lane
 from backend.hermes import host as hermes_host
 from backend.hermes import api as hermes_api
-from backend.hermes import finite_chat, scope
+from backend.hermes import finite_chat, gateway_client, scope
 from backend.library.gateway import hooks as library_hooks
 from backend.hermes import tool_args
 from backend.benchmark import hooks
@@ -287,8 +285,7 @@ class TheTools(SessionCase):
         class ClientError(ValueError):
             pass
 
-        class RpcError(ClientError):
-            pass
+        RpcError = gateway_client.RpcError
 
         answers = iter(
             [
@@ -310,20 +307,17 @@ class TheTools(SessionCase):
         async def work(_client):
             raise next(answers)
 
-        client = SimpleNamespace(GatewayRPCError=RpcError, connect_gateway=Connection)
-        constants = SimpleNamespace(
-            set_hermes_home_override=mock.Mock(return_value=1), reset_hermes_home_override=mock.Mock()
-        )
-        modules = {"hermes_cli": SimpleNamespace(), "hermes_cli.gateway_client": client, "hermes_constants": constants}
-        with mock.patch.dict(sys.modules, modules), mock.patch.dict(os.environ, {"HERMES_TUI_GATEWAY_URL": ""}):
+        with (
+            mock.patch.object(gateway_client, "connect", return_value=Connection()) as dial,
+            mock.patch.dict(os.environ, {"HERMES_TUI_GATEWAY_URL": ""}),
+        ):
             with self.assertRaises(hermes_api.GatewayRefused):
                 hermes_api.on_gateway(Path("/home"), work)
             for kind in ("RpcError", "ClientError", "TimeoutError", "OSError"):
                 with self.assertRaisesRegex(hermes_api.GatewayError, kind) as unknown:
                     hermes_api.on_gateway(Path("/home"), work)
                 self.assertNotIsInstance(unknown.exception, hermes_api.GatewayRefused)
-        self.assertEqual(constants.set_hermes_home_override.call_args_list, [mock.call("/home")] * 5)
-        self.assertEqual(constants.reset_hermes_home_override.call_args_list, [mock.call(1)] * 5)
+        self.assertEqual(dial.call_args_list, [mock.call(Path("/home"))] * 5)
 
     def test_the_cli_install_asks_no_approval_in_a_runs_chat(self):
         pins = {"version": "1.0", "package": {"bytes": 1, "url": "https://example.invalid/cli"}}

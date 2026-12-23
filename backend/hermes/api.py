@@ -14,6 +14,7 @@ import re
 import threading
 from pathlib import Path
 
+from . import gateway_client
 from .api_chats import (  # noqa: F401 - re-exported
     ChatDeleteError,
     ChatStoreError,
@@ -31,8 +32,6 @@ from .api_chats import (  # noqa: F401 - re-exported
 # (module, attribute) for every Hermes name used below, in api_chats.py; a dotted attribute is a
 # class's method.
 BENCHMARK = (
-    ("hermes_cli.gateway_client", "connect_gateway"),
-    ("hermes_cli.gateway_client", "GatewayRPCError"),
     ("hermes_cli.fallback_config", "get_fallback_chain"),
     ("hermes_cli.config_effective", "load_user_config_effective"),
 )
@@ -42,8 +41,6 @@ USED = (
     ("hermes_cli.default_plugins", "wait_out_other_pass"),
     ("hermes_cli.plugins_cmd_catalog", "catalog_install_record"),
     ("hermes_constants", "get_default_hermes_root"),
-    ("hermes_constants", "set_hermes_home_override"),
-    ("hermes_constants", "reset_hermes_home_override"),
     ("hermes_cli.config", "get_config_backend"),
     ("hermes_cli.config_backend", "write_config_keys"),
     ("hermes_cli.gateway_multiplex_served", "notify_multiplexer_profiles_changed"),
@@ -377,33 +374,25 @@ def require_benchmark_api() -> None:
 def on_gateway(profile_home: Path, work):
     """Run ``await work(client)`` on a connection to ``profile_home``'s gateway and answer its result. On a thread of
     its own with its own event loop (a plugin RPC may be answered on Hermes's loop), in that profile's Hermes home."""
-    try:
-        from hermes_cli.gateway_client import GatewayRPCError, connect_gateway
-        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    except ImportError as error:
-        raise GatewayError("Hermes gateway support is unavailable.") from error
-
     if os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip():
         raise GatewayError("HERMES_TUI_GATEWAY_URL sends Hermes's clients to another gateway.")
     outcome: dict = {}
 
     async def connected():
-        async with connect_gateway() as client:
+        async with gateway_client.connect(profile_home) as client:
             return await work(client)
 
     def run():
         import asyncio
 
-        token = set_hermes_home_override(str(profile_home))
         try:
             outcome["value"] = asyncio.run(asyncio.wait_for(connected(), GATEWAY_TIMEOUT))
-        except GatewayRPCError as error:
+        except gateway_client.RpcError as error:
             kind = GatewayRefused if str(error) in _REFUSED_BEFORE_COMMIT else GatewayError
             outcome["error"] = kind(f"{type(error).__name__}: {error}"[:300])
-        except Exception as error:  # a transport's own errors (WebSocket) are not importable here
-            outcome["error"] = GatewayError(f"{type(error).__name__}: {error}"[:300])
-        finally:
-            reset_hermes_home_override(token)
+        except Exception as error:
+            # Even a failed handshake may contain the ticket in its diagnostic.
+            outcome["error"] = GatewayError(f"{type(error).__name__}: gateway request failed.")
 
     thread = threading.Thread(target=run, name="hermretro-gateway-call", daemon=True)
     thread.start()

@@ -21,8 +21,8 @@ The studio manifest must pass strict validation. The root must pass ordinary val
 Strict validation also scans the shared backend in the root. The only remaining findings
 allowed there are the individual host imports in `api.USED`, one occurrence per name in
 its adapter. The check reports them and fails on new findings or a stale inventory.
-The current 14 imports include two for profile discovery before activation, two for configuration,
-three for installation and routing, six for benchmark turns and one for session history. The SDK
+The current 10 imports include two for profile discovery before activation, two for configuration,
+three for installation and routing, two for benchmark routes and one for session history. The SDK
 can delete a single segment and report its usage. Preflight and total cost still need the full chain.
 A passing inventory check does not confer full SDK admission.
 
@@ -55,7 +55,7 @@ latency. Keep the current adapter until the replacement passes.
 
 ### Runtime dependencies
 
-The inventory covers 8 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
+The inventory covers 6 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
 The integration checks account for 24 more imports and one attribute in a separate report.
 
 | Capability | Why the private access remains and what a replacement must preserve |
@@ -66,10 +66,20 @@ The integration checks account for 24 more imports and one attribute in a separa
 | Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. A tool listing can be transient during activation. Require an explicit readiness signal or leave the conversation available for retry. |
 | Updates | `catalog_install_record` distinguishes a reviewed catalog pin from a manual ref. The public list alone cannot do this. An unknown pin suppresses the offer while retaining the installed row for recovery. |
 | Benchmark routing | `load_user_config_effective` and `get_fallback_chain` identify the studio's fallback routes. Compare the two provider/model pairs using Hermes's fallback deduplication. The SDK picker treats some aliases differently, including Kimi. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
-| Benchmark transport | `connect_gateway` and `GatewayRPCError` support finite turns on the studio gateway even after the page closes. A page session cannot own a background turn. Only documented pre-commit refusals establish that nothing was written. Reconcile other failures using the original admission identity. |
+
+### Public benchmark transport
+
+Use the serving runtime's [gateway attach](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/developer-guide/gateway-internals.md#hermes-gateway-attach)
+in the studio profile. Keep its one-use ticket in memory and off logs. Check loopback, protocol,
+owner and profile before issuing calls. The benchmark worker reuses a connection for receipt reads.
+A failed read drops it. The next read attaches again. Only confirmed pre-commit refusals establish
+that no prompt was written. Reconcile lost replies with the original submission ID.
+Keep the host client in the isolated integration test as an independent comparison.
 
 ### Public profile lookup
 
+Hermes inspects SDK declarations without calling setup. Keep the profile decision before
+registration so a studio linked to the full package still has its tools and the installer does not.
 Construct paths from the host root and a single validated disk ID. Match the SDK home for the serving
 profile. Check IDs, named homes and the profile scratch location against Hermes in the isolated
 compatibility test. Retain the lexical path for commands even when the shared profiles directory

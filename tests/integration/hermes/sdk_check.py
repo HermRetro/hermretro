@@ -102,6 +102,13 @@ class Probe(unittest.TestCase):
         self.addCleanup(manager.unload)
         manager.discover_and_load(force=True)
         self.assertFalse(manager.failed_loads())
+        if os.environ["PROBE_PHASE"] == "legacy":
+            self.assertTrue(studio)
+            self.assertEqual(rpc("status")["profile"]["name"], "hermretro")
+            self.assertIn("game-design", manager.list_plugin_skills("hermretro"))
+            self.assertIsNotNone(registry.get_entry("chromatic_project_create"))
+            self.assertIsNotNone(registry.get_entry("chromatic_flash"))
+            return
         if os.environ["PROBE_PHASE"] == "installed":
             self.check_installed(root, manager, get_plugin_manager, registry)
             return
@@ -301,7 +308,17 @@ def exercise(tmp, mode, *, installed=False):
             )
     studio = root / "profiles/hermretro"
     phases = [("installed", root)] if installed else [("create", root), ("studio", studio), ("reopen", root)]
+    if installed:
+        phases.append(("legacy", studio))
     for phase, home in phases:
+        if phase == "legacy":
+            # Earlier studios linked the full checkout. Load it in a fresh
+            # process so the companion's registered tools cannot mask a failure.
+            link = studio / "plugins/hermretro"
+            if not link.is_symlink() or link.resolve() != ROOT / "skills":
+                raise AssertionError("Unexpected studio installation")
+            link.rename(tmp / "companion")
+            link.symlink_to(ROOT, target_is_directory=True)
         print(f"Checking {mode} {phase}", flush=True)
         subprocess.run(
             [*command, __file__, "--worker"],

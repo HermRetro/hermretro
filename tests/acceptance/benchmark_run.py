@@ -11,6 +11,7 @@ import os
 import threading
 from pathlib import Path
 from types import SimpleNamespace
+from contextlib import nullcontext
 from unittest import mock
 
 from backend.benchmark import results, rpcs
@@ -43,6 +44,9 @@ class RunChat:
         except Exception as error:  # the driver logs what its thread raises: the stage raises it instead
             self.error = error
         return {"session": self.session, "admission": "admission"}
+
+    def watch_receipts(self):
+        return nullcontext(self.receipt)
 
     def receipt(self, _session, _admission):
         return RECEIPT

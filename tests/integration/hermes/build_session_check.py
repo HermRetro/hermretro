@@ -171,18 +171,35 @@ async def _check_studio(client, home, connect, discover):
             raise RuntimeError(f"Studio was not served: {found.state} ({found.reason_code})")
         async with connect(found.endpoint) as agent:
             await status(agent, "hermretro")
-
-        # Exercise the same cross-profile transport used by finite benchmark turns.
-        # This checks routing without submitting a prompt or starting a model.
-        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-        from backend.hermes import api
-
-        async def check_route(connection):
-            await status(connection, "hermretro")
-
-        await asyncio.to_thread(api.on_gateway, studio, check_route)
     finally:
         reset_hermes_home_override(token)
+
+    # The caller is back in the default profile. The public transport must
+    # still reach the studio, including on a fresh connection after creation.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    from backend.hermes import api
+
+    async def create(connection):
+        await status(connection, "hermretro")
+        result = await connection.rpc(
+            "session.create",
+            request_id=uuid.uuid4().hex,
+            source="oneshot",
+            max_turns=3,
+            cwd=str(studio),
+            reasoning="low",
+            **PICKS[0],
+        )
+        return result["stored_session_id"]
+
+    stored = await asyncio.to_thread(api.on_gateway, studio, create)
+
+    async def reopen(connection):
+        result = await connection.rpc("session.resume", session_id=stored)
+        if result["stored_session_id"] != stored or result.get("messages"):
+            raise RuntimeError("Benchmark connection resumed a different or nonempty session")
+
+    await asyncio.to_thread(api.on_gateway, studio, reopen)
     await status(client, "default")
 
 
@@ -359,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     if found or left:
         return 1
     if sdk:
-        print("ok: the running gateway served the new studio and kept the default profile")
+        print("ok: the public client created and resumed a studio session from the default profile")
     print(
         f"ok: {len(requests())} untitled Build creates on the canonical gateway: fresh sessions, no history, "
         "the picked model and provider confirmed"

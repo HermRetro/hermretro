@@ -1,4 +1,5 @@
 import unittest
+from contextlib import nullcontext
 from unittest import mock
 
 from backend.benchmark import driver
@@ -90,6 +91,9 @@ class Gateway:
             return {"claude": "anthropic"}.get(name, name), pair["model"].lower()
 
         return key(first) == key(second)
+
+    def watch_receipts(self):
+        return nullcontext(self.receipt)
 
     def receipt(self, session, admission):
         number = int(session.rsplit("-", 1)[1])

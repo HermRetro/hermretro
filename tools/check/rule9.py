@@ -16,8 +16,6 @@ RUNTIME = {
         "hermes_cli.gateway_multiplex_served.notify_multiplexer_profiles_changed",
         "hermes_cli.config_effective.load_user_config_effective",
         "hermes_cli.fallback_config.get_fallback_chain",
-        "hermes_cli.gateway_client.GatewayRPCError",
-        "hermes_cli.gateway_client.connect_gateway",
         "hermes_cli.default_plugins.wait_out_other_pass",
         "hermes_cli.plugins_cmd_catalog.catalog_install_record",
     ),

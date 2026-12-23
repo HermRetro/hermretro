@@ -67,6 +67,20 @@ class Compatibility(unittest.TestCase):
         self.assertNotIn("max_turns", raw.get("agent", {}))
         self.assertEqual(raw["plugins"]["entries"]["hermretro"]["settings"], {})
         self.assertIn("# Keep this comment", config.read_text())
+        # A missing grouped writer takes the targeted CLI path before publication.
+        staged = studio.parent / ".cli-staging"
+        staged.mkdir()
+        file = staged / "config.yaml"
+        file.write_text("# Keep this comment\nmemory: {memory_enabled: true}\n")
+        expected = studio_settings.first_defaults({}, staged / "studio workspace")
+        expected["memory.user_profile_enabled"] = False
+        for key, value in expected.items():
+            word = value if isinstance(value, str) else json.dumps(value)
+            done = api.run_profile_command(staged, "config", "set", key, word)
+            self.assertEqual(done.returncode, 0, key)
+        studio_settings.verify_defaults(staged, expected)
+        self.assertTrue(api.read_profile_config(staged)["memory"]["memory_enabled"])
+        self.assertIn("# Keep this comment", file.read_text())
         api.require_benchmark_api()
         self.assertEqual(
             api.fallback_routes(studio),

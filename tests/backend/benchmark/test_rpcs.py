@@ -95,7 +95,7 @@ class BenchmarkRpcs(unittest.TestCase):
     def test_missing_gateway_does_not_establish_a_refusal_of_an_earlier_submission(self):
         gateway = rpcs._Gateway()
         with (
-            mock.patch.dict("sys.modules", {"hermes_cli.gateway_client": None}),
+            mock.patch.dict("sys.modules", {"websockets.asyncio.client": None}),
             mock.patch.object(gateway, "_home", return_value=self.home),
         ):
             with self.assertRaises(driver.GatewayError) as unknown:
