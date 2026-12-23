@@ -124,9 +124,10 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
         # without the install: Hermes counts an enabled plugin's tools as built-in, so they would collide with themselves.
         bare = tmp / "bare-home"
         bare.mkdir()
-        report = runner(hermes, tmp, {"HERMRETRO_EVERY_PROFILE": "1"}, fix)(
-            bare, "plugins", "validate", str(plugin / "skills")
-        )
+        # This home only probes the studio manifest. Do not start a detached
+        # default-plugin installer that can outlive validation and race cleanup.
+        probe = {"HERMES_DISABLE_LAZY_INSTALLS": "1"}
+        report = runner(hermes, tmp, probe, fix)(bare, "plugins", "validate", str(plugin / "skills"), "--require-sdk")
         if "matches registrations" not in report or re.search(
             r"register\(\) did not|declared (tools|hooks) .*(undeclared|not)", report
         ):
