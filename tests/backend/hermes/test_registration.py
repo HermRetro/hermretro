@@ -94,6 +94,11 @@ class Registration(unittest.TestCase):
     def register(self, profile, env=None):
         return self.recorded(profile, env).calls
 
+    def test_sdk_and_feature_handlers_share_the_isolated_host(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        self.assertIs(sdk.host, plugin_module(self.plugin, "backend.hermes.host"))
+        self.assertEqual(sdk.scope.host.profile_home(), self.profile_home)
+
     def test_the_studio_profile_gets_everything(self):
         calls = self.register("hermretro")
         self.assertEqual(len(calls["tool"]), len(DECLARED_TOOLS))

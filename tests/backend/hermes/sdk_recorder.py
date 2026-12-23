@@ -39,8 +39,16 @@ def load_plugin():
     prefix = package.__name__ + ".backend"
     importlib.import_module(prefix + ".hermes")
     features = importlib.import_module(prefix + ".features").FEATURES
-    with patch.dict(sys.modules, modules):
+    # Restore only the two stand-ins. Restoring the entire module table would
+    # orphan the SDK's imports and give the isolated studio a second host.
+    previous = {name: sys.modules[name] for name in modules if name in sys.modules}
+    try:
+        sys.modules.update(modules)
         sdk = importlib.import_module(prefix + ".hermes.sdk")
+    finally:
+        for name in modules:
+            sys.modules.pop(name, None)
+        sys.modules.update(previous)
 
     def record(ctx):
         home = Path("/offline/profiles") / (ctx.profile_name or "default")
