@@ -29,7 +29,8 @@ INTEGRATION = {
     "tests/integration/hermes/discovery_check.py": (
         "tools.calls.handle_function_call",
         "hermes_cli.middleware.apply_llm_request_middleware",
-        "hermes_cli.middleware.run_tool_execution_middleware",
+        "hermes_cli.middleware.apply_tool_request_middleware",
+        "hermes_cli.middleware.run_checked_tool_execution",
         "hermes_cli.plugin_rpc.plugin_rpc_handler",
         "hermes_yaml",
         "tools.schemas.get_tool_definitions",

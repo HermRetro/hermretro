@@ -575,7 +575,7 @@ class Reset(unittest.TestCase):
         (home / "config.yaml").symlink_to(self.places.base / "someone-elses.yaml")
         set_here = {"plugins": {"entries": {"hermretro": {"settings": {"hardware_enabled": True}}}}}
         with (
-            mock.patch.object(reset.hermes_api, "read_profile_config", lambda _home: set_here),
+            mock.patch.object(reset.hermes_api, "read_profile_config", return_value=set_here) as read,
             mock.patch.object(reset.hermes_api, "write_profile_config_key") as written,
         ):
             answer = reset.clear("settings", self.data, [home])
@@ -583,7 +583,9 @@ class Reset(unittest.TestCase):
             written.assert_not_called()
             plain = self.places.base / "plain-home"
             plain.mkdir()
+            read.assert_not_called()
             answer = reset.clear("settings", self.data, [home, plain])
+            read.assert_called_once_with(plain)
         self.assertTrue(answer["partly"], "the other profile's settings did go")
 
     def test_a_linked_captures_folder_in_the_library_is_never_followed(self):

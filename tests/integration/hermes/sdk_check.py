@@ -195,6 +195,7 @@ class Probe(unittest.TestCase):
             self.assertTrue(rpc("plugin_setting", key="live_player", value=False)["ok"])
             self.assertIs(rpc("status")["live_player"], False)
             declared = declare.collect("backend", FEATURES)
+            self.check_durations(next(item for item in declared.tools if item.name == "chromatic_play"))
             for item in declared.tools:
                 entry = registry.get_entry(item.name)
                 # SDK registration stores the name separately and materializes empty required lists.
@@ -208,6 +209,33 @@ class Probe(unittest.TestCase):
         self.assertEqual(back["profile"]["name"], "default")
         self.assertIs(back["live_player"], True)
         self.assertIsNone(registry.get_entry("chromatic_flash"))
+
+    def check_durations(self, item):
+        from types import SimpleNamespace
+        from backend.hermes import sdk
+
+        handler = unittest.mock.Mock(return_value="simulated")
+        approval = sdk.dispatch.Approvals()
+        activation = SimpleNamespace(approvals=approval, guarded=lambda *_: True, tools={item.name: handler})
+        invoke = sdk._tool(lambda _: activation, item)
+        call = SimpleNamespace(session_id="test", conversation_id=None, task_id=None, user_task=None)
+        for duration in (60, 1.5):
+            args = dict(
+                deviceToken="fixture",
+                romPath="demo.gb",
+                expectedSha256="0" * 64,
+                expectedSizeBytes=1024,
+                requestId="test",
+                confirm=True,
+                durationSeconds=duration,
+            )
+            event = SimpleNamespace(session_id="test", tool_call_id="demo", tool_name=item.name, args=args)
+            approval.proposed(event)
+            with approval.executing(event) as allowed:
+                self.assertTrue(allowed)
+                with patch("backend.hermes.scope.authorize", return_value=None):
+                    self.assertEqual(invoke(call, invoke.__annotations__["arguments"](**args)), "simulated")
+                self.assertIs(type(handler.call_args.args[0]["durationSeconds"]), type(duration))
 
     def check_shared_process(self, root, status, get_plugin_manager, registry):
         # A gateway can serve both profiles in the same process. Only the

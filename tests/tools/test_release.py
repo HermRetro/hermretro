@@ -100,8 +100,10 @@ class Rehearsal(unittest.TestCase):
             if cmd[:2] == ("gh", "api"):
                 if cmd[-1] == "repos/NousResearch/hermes-agent/releases/tags/v1.0.0":
                     return json.dumps(dict(draft=False, prerelease=False, published_at="then"))
-                if cmd[-1] == "repos/NousResearch/hermes-agent/git/trees/v1.0.0":
-                    return json.dumps(dict(sha="a" * 40, tree=[dict(path="hermes_sdk", type="tree")]))
+                if cmd[-1] == "repos/NousResearch/hermes-agent/commits/v1.0.0":
+                    return json.dumps(dict(sha="a" * 40, commit={"tree": {"sha": "b" * 40}}))
+                if cmd[-1] == "repos/NousResearch/hermes-agent/git/trees/" + "b" * 40:
+                    return json.dumps(dict(sha="b" * 40, tree=[dict(path="hermes_sdk", type="tree")]))
                 if "/pulls?" in cmd[-1]:
                     self.assertIn("base=dev", cmd[-1])
                     self.assertIn("head={owner}:fix/recover-", cmd[-1])
@@ -161,15 +163,19 @@ class Rehearsal(unittest.TestCase):
         real = release.run
 
         def override(*args):
+            if "/commits/" in args[-1]:
+                return json.dumps(dict(sha=commit_sha, commit={"tree": {"sha": "b" * 40}}))
             if "/git/trees/" in args[-1]:
                 return json.dumps(tree)
             return real(*args)
 
         with mock.patch.object(release, "run", override):
-            tree = dict(sha="a" * 40, tree=[])
+            commit_sha = "a" * 40
+            tree = dict(sha="b" * 40, tree=[])
             with self.assertRaisesRegex(release.Stop, "does not ship"):
                 release.sdk_baseline(self.sha)
-            tree.update(sha="c" * 40, tree=[dict(path="hermes_sdk", type="tree")])
+            commit_sha = "c" * 40
+            tree.update(tree=[dict(path="hermes_sdk", type="tree")])
             with self.assertRaisesRegex(release.Stop, "pin CI"):
                 release.sdk_baseline(self.sha)
         (self.repo / "skills/plugin.yaml").write_text('requires_hermes: ">=1.0.1"\n')

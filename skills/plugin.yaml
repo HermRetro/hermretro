@@ -38,6 +38,7 @@ config_schema:
 provides_middleware:
   - llm_request
   - tool_execution
+  - tool_request
 provides_hooks:
   - post_compaction
   - post_llm_call

@@ -78,11 +78,13 @@ def sdk_baseline(sha: str) -> str:
     release = json.loads(run("gh", "api", f"{upstream}/releases/tags/{tag}"))
     if release["draft"] or release["prerelease"] or not release["published_at"]:
         raise Stop("the Hermes minimum must be an official stable release")
-    tree = json.loads(run("gh", "api", f"{upstream}/git/trees/{tag}"))
+    commit = json.loads(run("gh", "api", f"{upstream}/commits/{tag}"))
+    if commit["sha"] != minimum[1]:
+        raise Stop(f"pin CI to the Hermes {tag} commit before releasing")
+    tree_id = commit["commit"]["tree"]["sha"]
+    tree = json.loads(run("gh", "api", f"{upstream}/git/trees/{tree_id}"))
     if not any(item["path"] == "hermes_sdk" and item["type"] == "tree" for item in tree["tree"]):
         raise Stop(f"Hermes {tag} does not ship the Python Plugin SDK")
-    if tree["sha"] != minimum[1]:
-        raise Stop(f"pin CI to the Hermes {tag} commit before releasing")
     return minimum[1]
 
 

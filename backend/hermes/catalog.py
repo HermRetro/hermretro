@@ -221,7 +221,13 @@ def _described(args, policy):
     return ({**args, "names": shown}, [name for name in names if name not in shown]) if shown else (args, [])
 
 
-def discovery(tool_name, args, next_call, session_id=None, conversation_id=None, **_kwargs):
+def describe_request(args, session_id, conversation_id):
+    """Remove unavailable names before Hermes validates and locks the call."""
+    policy = _policy(session_id, conversation_id)
+    return _described(args, policy)[0] if policy.mode == modes.GUIDED else args
+
+
+def discovery(tool_name, args, next_call, session_id=None, conversation_id=None, *, original_args=None, **_kwargs):
     if tool_name in ("write_file", "patch", "chromatic_project_script"):
         return file_feedback.after_edit(
             next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"
@@ -247,6 +253,8 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
     missing = []
     if tool_name == "tool_describe" and policy.mode == modes.GUIDED:
         args, missing = _described(args, policy)
+        if original_args and not missing:
+            _, missing = _described(original_args, policy)
     raw = next_call(args)
     try:
         result = json.loads(raw)

@@ -20,8 +20,11 @@ PAIRED_GENERATED: dict[str, str | tuple[str, ...]] = {
 CONTRACT_GENERATED: tuple[str, ...] = (
     "page/core/rpc-names.js",
     "page/core/tool-words.js",
+    "backend/hermes/rpc_index.py",
 )
-CONTRACT_GENERATED_PREFIXES: tuple[str, ...] = tuple(path.removesuffix("js") for path in CONTRACT_GENERATED)
+CONTRACT_GENERATED_PREFIXES: tuple[str, ...] = tuple(
+    path.removesuffix("js").removesuffix("py") for path in CONTRACT_GENERATED
+)
 
 # Every generated file committed alongside its source.
 GENERATED_FILES: tuple[str, ...] = (*PAIRED_GENERATED, *CONTRACT_GENERATED)

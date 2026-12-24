@@ -15,6 +15,12 @@ def code_fingerprint() -> str:
     return loaded_fingerprints()[0]
 
 
+def activation_fingerprint() -> tuple:
+    """The studio entry also loads in the gateway. Keep published broker digests unchanged."""
+    root = paths.BACKEND_ROOT.parent / "skills"
+    return code_fingerprint(), _file_stamp(root / "__init__.py"), _file_stamp(root / "plugin.yaml")
+
+
 def release_fingerprint() -> str | None:
     """The fingerprint by the published releases' rule: backend/ and plugin.yaml only (RELEASED_FILES). Their clients
     compare a broker's ``loaded_fingerprint`` with it, so a broker reports this one there (backend/broker/server.py): a

@@ -98,7 +98,11 @@ class OfflineHost:
     def middleware(self, target):
         def bind(fn):
             if hasattr(self.ctx, "register_middleware"):
-                name = "llm_request" if target is self.sdk.middleware.llm_request else "tool_execution"
+                name = next(
+                    key
+                    for key in ("llm_request", "tool_execution", "tool_request")
+                    if target is getattr(self.sdk.middleware, key)
+                )
                 self.ctx.register_middleware(name, fn)
             return fn
 

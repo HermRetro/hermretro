@@ -7,6 +7,18 @@ from backend.system import fingerprint, paths
 
 
 class CodeFingerprint(unittest.TestCase):
+    def test_studio_package_reloads_only_the_gateway(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            (base / "skills").mkdir()
+            with mock.patch.object(paths, "BACKEND_ROOT", base / "backend"):
+                broker = fingerprint.loaded_fingerprints()
+                for name in ("__init__.py", "plugin.yaml"):
+                    before = fingerprint.activation_fingerprint()
+                    (base / "skills" / name).write_text("changed")
+                    self.assertNotEqual(fingerprint.activation_fingerprint(), before)
+                    self.assertEqual(fingerprint.loaded_fingerprints(), broker)
+
     def test_a_loaded_file_that_an_update_moved_still_gives_a_fingerprint(self):
         before = fingerprint.code_fingerprint()
         with mock.patch.object(fingerprint, "LOADED_FILES", (*fingerprint.LOADED_FILES, "engine/contract/moved.json")):

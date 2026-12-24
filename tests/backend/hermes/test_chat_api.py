@@ -107,9 +107,12 @@ class ChatFootprints(unittest.TestCase):
             db.execute("UPDATE worker_executions SET status='terminal'")
             db.commit()
             self.assertFalse(api.chat_footprints(self.profile, ["first"])["first"]["busy"])
-            db.execute("UPDATE sessions SET user_id='someone' WHERE id='second'")
-            db.commit()
-            self.assertIsNone(api.chat_footprints(self.profile, ["first"]))
+            for child in ("second", "third", "delegate"):
+                with self.subTest(child=child):
+                    db.execute("UPDATE sessions SET user_id='me'")
+                    db.execute("UPDATE sessions SET user_id='someone' WHERE id=?", (child,))
+                    db.commit()
+                    self.assertIsNone(api.chat_footprints(self.profile, ["first"]))
 
     def test_each_id_with_what_its_delete_takes(self):
         walk = {"root": ["root", "continued", "delegate"], "lone": ["lone"]}

@@ -192,6 +192,10 @@ class FirstRun(FirstRunFixture):
                 self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
             write.assert_not_called()
             managed.is_managed.return_value = False
+            # Only the local file backend has no additional per-profile key locks.
+            with mock.patch.dict("os.environ", HERMES_CONFIG_BACKEND="remote"):
+                self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
+                write.assert_not_called()
             self.assertTrue(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
             write.assert_called_once_with(self.target, defaults)
             write.side_effect = ImportError("inside a write")

@@ -107,6 +107,11 @@ class Discovery(unittest.TestCase):
                 self.assertEqual("chromatic_playtest" in offered, guided)
                 step = "chromatic_emulator_step"
                 live = next(t["function"] for t in payload["tools"] if t["function"]["name"] == step)
+                if guided:
+                    hidden = "chromatic_graphics_to_c"
+                    mixed = self.lookup("tool_describe", {"names": [step, hidden]}, session)
+                    self.assertEqual(list(mixed["tools"]), [step])
+                    self.assertEqual(mixed["unavailable"], [hidden])
                 deferred = self.lookup("tool_describe", {"names": [step]}, session)["tools"][step]
                 self.assertEqual(live["parameters"], deferred["parameters"])
                 self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
@@ -145,12 +150,13 @@ class Discovery(unittest.TestCase):
 
     def lookup(self, tool, args, session):
         # The raw bridge is below the agent's discovery middleware. Exercise the same outer call as a turn.
-        from hermes_cli.middleware import run_tool_execution_middleware
+        from hermes_cli.middleware import apply_tool_request_middleware, run_checked_tool_execution
 
         def dispatch(arguments):
             return json.dumps(bridge(tool, arguments, session))
 
-        return json.loads(run_tool_execution_middleware(tool, args, dispatch, session_id=session))
+        effective = apply_tool_request_middleware(tool, args, session_id=session).payload
+        return json.loads(run_checked_tool_execution(tool, effective, dispatch, original_args=args, session_id=session))
 
     def exact(self, name, session=CHAT):
         found = self.lookup("tool_search", {"queries": [name]}, session)

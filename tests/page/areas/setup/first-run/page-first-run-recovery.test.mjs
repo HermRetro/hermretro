@@ -4,6 +4,16 @@ import { runScenarios } from '../../../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-first-run-replaced-installer',
+    body: async ({ scenario, render, until, check, nav, dom }) => {
+      const error = 'Restart Hermes to load the updated plugin.'
+      scenario.byMethod['plugin.hermretro.first_run'] = { ok: false, restart_needed: true, code: 'RESTART_REQUIRED', error }
+      await render()
+      await until('restart instruction', () => dom.window.document.body.textContent.includes(error))
+      check('a replaced installer asks for a restart on first open', () => assert.equal(nav(), null))
+    }
+  },
+  {
     name: 'page-first-run-retained-player',
     body: async ({ scenario, render, check, nav, button, until, click, buildScenario }) => {
       buildScenario()

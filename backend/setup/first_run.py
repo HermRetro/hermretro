@@ -322,7 +322,8 @@ def _handle(route, params, doctor, ensure_broker):
                 ),
                 False,
                 profiles,
-                serving=_studio_route(route, pinned, current) and fingerprint.code_fingerprint() == LOADED_FINGERPRINT,
+                serving=_studio_route(route, pinned, current)
+                and fingerprint.activation_fingerprint() == LOADED_FINGERPRINT,
             )
     if action == "adopt":
         with profile_publication.profiles_directory(target) as (pinned, profiles):

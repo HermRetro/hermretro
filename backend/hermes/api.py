@@ -33,6 +33,7 @@ USED = (
     ("hermes_sdk", "ToolCall"),
     ("hermes_sdk.services", "is_default_soul"),
     ("hermes_sdk.middleware", "tool_execution"),
+    ("hermes_sdk.middleware", "tool_request"),
     ("hermes_sdk.middleware", "llm_request"),
 )
 
@@ -212,7 +213,14 @@ def read_profile_config(profile_home: Path) -> dict:
         return profile_config.read(profile_home)
     # Existing remotely configured profiles still need their turn limit and plugin settings.
     config = {}
-    for key in ("agent.max_turns", "plugins.entries.hermretro", "memory", "compression", "agent.disabled_toolsets"):
+    for key in (
+        "agent.max_turns",
+        "plugins.entries.hermretro",
+        "memory",
+        "compression",
+        "agent.disabled_toolsets",
+        "terminal.cwd",
+    ):
         value = _setting(profile_home, key)
         if value is not None:
             profile_config.assign(config, {key: value})

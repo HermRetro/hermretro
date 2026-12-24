@@ -248,21 +248,28 @@ class _History:
         }
         edges = {sid: set() for sid in rows}
         uncertain = set()
+
+        def same_owner(left, right):
+            return bindings.get(left) == bindings.get(right) and all(
+                rows[left][key] == rows[right][key] for key in ("user_id", "session_key", "chat_id")
+            )
+
         for sid, row in rows.items():
             parent = row["parent"]
             if row["delegate"] is not None:
                 for anchor in (parent, row["delegate"]):
                     if anchor in rows:
-                        edges[anchor].add(sid)
+                        if same_owner(anchor, sid):
+                            edges[anchor].add(sid)
+                        else:
+                            uncertain.update((anchor, sid))
             if parent not in rows or rows[parent]["end_reason"] != "compression" or row["source"] == "tool":
                 continue
             if parent in (row["branch"], row["delegate"], row["reset"]):
                 continue
             # Refuse an ambiguous cross-owner edge. Never authorize an extra
             # standalone delete on the strength of a parent pointer alone.
-            if bindings.get(sid) != bindings.get(parent) or any(
-                rows[parent][key] != row[key] for key in ("user_id", "session_key", "chat_id")
-            ):
+            if not same_owner(parent, sid):
                 uncertain.update((sid, parent))
                 continue
             edges[parent].add(sid)
@@ -283,7 +290,11 @@ class _History:
                 continue
             for parent, child in itertools.pairwise(members):
                 reset = rows[parent]["end_reason"] == "session_reset" and rows[child]["reset"] == parent
-                if rows[child]["parent"] != parent or not (reset or child in edges[parent]):
+                if (
+                    rows[child]["parent"] != parent
+                    or not same_owner(parent, child)
+                    or not (reset or child in edges[parent])
+                ):
                     uncertain.update(members)
                     break
                 edges[parent].add(child)

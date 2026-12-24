@@ -130,7 +130,9 @@ class Registration(unittest.TestCase):
             mock.patch.object(sdk, "import_module") as load,
         ):
             self.assertTrue(handlers["status"]({"restart_only": True})["restart_needed"])
-            self.assertFalse(handlers["first_run"]({"action": "begin"})["ok"])
+            answer = handlers["first_run"]({"action": "begin"})
+            self.assertFalse(answer["ok"])
+            self.assertEqual(answer["code"], "RESTART_REQUIRED")
             load.assert_not_called()
 
     def test_the_studio_profile_gets_everything(self):

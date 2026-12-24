@@ -66,7 +66,7 @@ def _platform_report() -> dict:
 
 # The backend code this gateway process loaded. When the files on disk change (a plugin update), the running
 # Hermes keeps the old code until it restarts: the page says so.
-LOADED_FINGERPRINT = fingerprint.code_fingerprint()
+LOADED_FINGERPRINT = fingerprint.activation_fingerprint()
 
 
 @rpc("status")
@@ -78,7 +78,8 @@ def rpc_status(ctx):
                 owner = root.parent.name == "plugins" and root.parent.parent == host.profile_home().resolve()
                 return {"ok": True, "follows_catalog": owner and api.follows_catalog(root)}
             restart = (
-                fingerprint.code_fingerprint() != LOADED_FINGERPRINT or paths.engine_identity() != paths.ENGINE_IDENTITY
+                fingerprint.activation_fingerprint() != LOADED_FINGERPRINT
+                or paths.engine_identity() != paths.ENGINE_IDENTITY
             )
             if (params or {}).get("restart_only") is True:
                 return {"ok": True, "restart_needed": restart}

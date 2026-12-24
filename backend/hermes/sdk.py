@@ -24,7 +24,7 @@ _HOOKS = (
     hooks.turn.before_start,
     hooks.turn.reply_ready,
 )
-_TYPES = {"string": str, "boolean": bool, "integer": int, "number": float, "array": list, "object": dict}
+_TYPES = {"string": str, "boolean": bool, "integer": int, "number": int | float, "array": list, "object": dict}
 
 
 class Parameters(ToolParams):
@@ -72,14 +72,14 @@ class PageActivation:
     def rpc(self, name):
         with self.lock:
             if name not in self.handlers:
-                if fingerprint.code_fingerprint() != self.revision:
+                if fingerprint.activation_fingerprint() != self.revision:
                     return _restart_status if name == "status" else _reloaded
                 module, symbol = RPC_FACTORIES[name]
                 factory = getattr(import_module(f"{self.package}.{module}"), symbol)
                 if getattr(factory, "_hermretro_rpc", None) != name:
                     raise RuntimeError(f"Invalid HermRetro RPC declaration for {name}")
                 handler = factory(self.ctx)
-                if fingerprint.code_fingerprint() != self.revision:
+                if fingerprint.activation_fingerprint() != self.revision:
                     return _restart_status if name == "status" else _reloaded
                 self.handlers[name] = handler
             return self.handlers[name]
@@ -92,7 +92,12 @@ def _restart_status(params, **kwargs):
 
 
 def _reloaded(params, **kwargs):
-    return {"ok": False, "restart_needed": True, "code": "SETUP_CHANGED", "error": "Reload HermRetro after the update."}
+    return {
+        "ok": False,
+        "restart_needed": True,
+        "code": "RESTART_REQUIRED",
+        "error": "Restart Hermes to load the updated plugin.",
+    }
 
 
 class Activation(PageActivation):
@@ -190,6 +195,15 @@ def _request(ctx, event):
     return middleware.ReplaceRequest(answer["request"])
 
 
+def _before_tool(ctx, event):
+    if event.tool_name != "tool_describe":
+        return None
+    from . import catalog
+
+    args = catalog.describe_request(event.args, event.session_id, event.conversation_id)
+    return middleware.ReplaceArgs(args) if args != event.args else None
+
+
 def _discovery(event, next_call):
     from . import catalog
 
@@ -200,7 +214,14 @@ def _discovery(event, next_call):
         forwarded = next_call()
         return forwarded.value
 
-    value = catalog.discovery(event.tool_name, event.args, downstream, event.session_id, event.conversation_id)
+    value = catalog.discovery(
+        event.tool_name,
+        event.args,
+        downstream,
+        event.session_id,
+        event.conversation_id,
+        original_args=event.original_args,
+    )
     if forwarded is not None and value is forwarded.value:
         return forwarded
     return middleware.Return(value)
@@ -210,7 +231,7 @@ def bind(plugin, package, features, *, studio_package=False):
     # Hermes scopes module names to the serving home. A reload can reuse the module,
     # but every activation has distinct services, handlers and outstanding approvals.
     studio = studio_package or profiles.is_studio(None)
-    revision = fingerprint.code_fingerprint()
+    revision = fingerprint.activation_fingerprint()
     declared = declare.collect(package, features, startup_modules=STARTUP_MODULES) if studio else None
     activations = {}
 
@@ -255,6 +276,7 @@ def _bind_agent(plugin, active, declared, studio_package):
     for name in declared.hook_names():
         plugin.on(targets[name])(_hook(active, name))
     plugin.middleware(middleware.llm_request)(_request)
+    plugin.middleware(middleware.tool_request)(_before_tool)
 
     @plugin.middleware(middleware.tool_execution)
     def execute(ctx, event, next_call):

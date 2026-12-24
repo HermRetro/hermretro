@@ -14,6 +14,21 @@ from backend.setup.reset import rpcs as reset_rpcs
 from tests.backend.setup.studio_fixture import StudioFixture
 
 
+class RemoteProfile(unittest.TestCase):
+    def test_remote_repair_keeps_the_users_working_directory(self):
+        from tests.support import isolated_home
+
+        target = isolated_home(self).base / "profiles/hermretro"
+        personal = str(target / "custom")
+        values = {"terminal.cwd": personal}
+        with (
+            unittest.mock.patch.object(sp.hermes_api.profile_config, "local", return_value=False),
+            unittest.mock.patch.object(sp.hermes_api, "_setting", side_effect=lambda home, key: values.get(key)),
+        ):
+            config = sp.hermes_api.read_profile_config(target)
+        self.assertFalse(sp.studio_settings.cwd_is_the_plugins(config, {}, target / "workspace"))
+
+
 class StudioProfile(StudioFixture):
     def test_unexpected_skills_during_activation_block_publication(self):
         def seed(target, *args):
