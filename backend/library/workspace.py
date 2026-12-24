@@ -73,14 +73,13 @@ def searchable(root: Path, engine: str, value: str) -> bool:
 
 
 def _studio_entry(value: str, *, directory=False) -> bool:
-    home, path = paths.studio_engine(), Path(value)
+    home, local, path = paths.studio_engine(), paths.toolchain_local(), Path(value)
     if not path.is_relative_to(home) or ".." in path.parts:
         return False
-    parts = path.relative_to(home).parts
     try:
         return (
-            parts[:1] in (("src",), ("include",))
-            and path.resolve() == home.resolve().joinpath(*parts)
+            path.relative_to(home).parts[:1] in (("src",), ("include",))
+            and path.resolve() == local.resolve() / path.relative_to(local)
             and ordinary(path, directory=directory)
         )
     except (OSError, ValueError):

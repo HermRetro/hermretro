@@ -11,7 +11,7 @@ from backend.hermes import catalog, contracts, guides, host, scope, workflow
 from backend.library import Access, bindings
 from backend.library.gateway import hooks
 from backend.system import engines, flags, paths
-from tests.support import isolated_home, make_library_game
+from tests.support import isolated_home, make_library_game, throwaway_deps
 
 PLAN = "hermretro:game-planning"
 REVIEW = "chromatic_plan_review"
@@ -265,6 +265,7 @@ class ModeScope(unittest.TestCase):
                 self.assertEqual(workflow.NO_BATCH in rule, not steps, (engine, guided))
 
     def test_only_a_guided_studio_game_reads_the_studios_own_c_and_never_writes_it(self):
+        self.enterContext(throwaway_deps(self.home.base))
         source = paths.studio_engine()
         for name in ("src/core/actor.c", "include/actor.h", "examples/demo.c"):
             (source / name).parent.mkdir(parents=True, exist_ok=True)
@@ -307,6 +308,18 @@ class ModeScope(unittest.TestCase):
         self.assertIsNotNone(refused("read_file", str(source / "src/link.c")))
         self.assertIsNotNone(refused("read_file", str(source / "include/linked/x.c")))
         self.assertIsNotNone(refused("search_files", str(source / "include")))
+        elsewhere = source.rename(self.home.base / "elsewhere")
+        source.symlink_to(elsewhere)
+        self.assertIsNotNone(refused("read_file", actor))
+
+    def test_the_studios_own_c_is_the_copy_the_engine_builds_with(self):
+        self.enterContext(throwaway_deps(self.home.base))
+        vendor = paths.toolchain_local() / "vendor/gb-studio"
+        app = paths.toolchain_local() / "apps/GB Studio.app/Contents/Resources/app"
+        for studio in (app, vendor):
+            (studio / "out/cli").mkdir(parents=True)
+            (studio / "out/cli/gb-studio-cli.js").touch()
+            self.assertEqual(paths.studio_engine(), studio / "appData/engine/gbvm")
 
     def test_a_guided_chat_is_offered_only_the_tools_its_engine_has(self):
         rows = [
