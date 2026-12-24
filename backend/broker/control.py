@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 
-from .. import build
 from . import leases
 from .idle import shutdown_if_idle
 from .engine import EngineError, EngineProcess
@@ -313,6 +312,8 @@ class BrokerControl:
             self.pruning.update(root for root, _used in due)
         if not due:
             return
+        from .. import build
+
         exclusive = functools.partial(leases.exclusive, own_groups=self.own_process_groups())
         for root, used in due:
             outcome = {"outcome": "skipped"}

@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -21,6 +22,9 @@ from threading import Barrier
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from studio_timings import measure
+
 REVIEW = "chromatic_plan_review"
 CHAT = "discovery-plan"
 BRIEF = {
@@ -64,9 +68,11 @@ class Discovery(unittest.TestCase):
         import hermes_yaml
         from tools.schemas import get_tool_definitions
 
-        expected = set(hermes_yaml.safe_load((ROOT / "plugin.yaml").read_text())["provides_tools"])
+        expected = set(hermes_yaml.safe_load((ROOT / "skills/plugin.yaml").read_text())["provides_tools"])
         expected.remove("chromatic_device_capture")  # optional recorder absent in this home
+        started = time.monotonic()
         raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
+        measure("tool discovery", time.monotonic() - started)
         names = {tool["function"]["name"] for tool in raw}
         bridged = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True)
         self.assertEqual({name for name in names if name.startswith("chromatic_")}, expected)
@@ -96,11 +102,25 @@ class Discovery(unittest.TestCase):
                 self.assertIn("has not answered", refused["error"], refused)
             self.assertEqual("chromatic_component_add" in offered, guide == "c-game-development")
             self.assertNotIn("chromatic_project_discover", offered)
+            if guide == "c-game-development":
+                many = [REVIEW] * guided + sorted(name for name in offered if name.startswith("chromatic_e"))
+                self.assertGreater(len(many), 10)
+                dispatched = []
+                long = self.lookup("tool_describe", {"names": many}, session, dispatched=dispatched)
+                self.assertEqual([len(call["names"]) for call in dispatched], [10])
+                self.assertEqual(set(long["tools"]), set(many))
             if guide == "game-development":
                 self.assertNotIn("chromatic_emulator_replay", offered)
                 self.assertEqual("chromatic_playtest" in offered, guided)
                 step = "chromatic_emulator_step"
                 live = next(t["function"] for t in payload["tools"] if t["function"]["name"] == step)
+                if guided:
+                    hidden = "chromatic_graphics_to_c"
+                    dispatched = []
+                    mixed = self.lookup("tool_describe", {"names": [step, hidden]}, session, dispatched=dispatched)
+                    self.assertEqual(dispatched, [{"names": [step]}])
+                    self.assertEqual(list(mixed["tools"]), [step])
+                    self.assertEqual(mixed["unavailable"], [hidden])
                 deferred = self.lookup("tool_describe", {"names": [step]}, session)["tools"][step]
                 self.assertEqual(live["parameters"], deferred["parameters"])
                 self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
@@ -137,14 +157,17 @@ class Discovery(unittest.TestCase):
             reply = bridge("skill_view", args, session)
             self.assertEqual("error" not in reply, guide == name, (name, session, reply.get("error")))
 
-    def lookup(self, tool, args, session):
+    def lookup(self, tool, args, session, *, dispatched=None):
         # The raw bridge is below the agent's discovery middleware. Exercise the same outer call as a turn.
-        from hermes_cli.middleware import run_tool_execution_middleware
+        from hermes_cli.middleware import apply_tool_request_middleware, run_checked_tool_execution
 
         def dispatch(arguments):
+            if dispatched is not None:
+                dispatched.append(arguments)
             return json.dumps(bridge(tool, arguments, session))
 
-        return json.loads(run_tool_execution_middleware(tool, args, dispatch, session_id=session))
+        effective = apply_tool_request_middleware(tool, args, session_id=session).payload
+        return json.loads(run_checked_tool_execution(tool, effective, dispatch, original_args=args, session_id=session))
 
     def exact(self, name, session=CHAT):
         found = self.lookup("tool_search", {"queries": [name]}, session)

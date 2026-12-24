@@ -8,6 +8,7 @@ from ...hermes import host
 from ...hermes.declare import on_studio_start
 from ...game import release
 from . import reviews
+from .publish_tools import APPROVAL_ACTIONS
 
 PUBLISH_TOOL = "chromatic_game_publish"
 
@@ -16,7 +17,7 @@ def approve_publish(tool_name=None, args=None, **kwargs):
     """A push to GitHub asks every time, whatever ``hardware_enabled`` says: the message names what goes out
     (``release.publish_preview``), and the rule key is this tool call's own, so neither "session" nor "always"
     covers another push. ``check`` changes nothing on GitHub and does not ask."""
-    if tool_name != PUBLISH_TOOL or not isinstance(args, dict) or args.get("action") not in ("push", "export"):
+    if tool_name != PUBLISH_TOOL or not isinstance(args, dict) or args.get("action") not in APPROVAL_ACTIONS:
         return None
     bound = None
     try:

@@ -326,7 +326,7 @@ def commands_in_profile(parent, profiles, run):
     return run_in_profile
 
 
-def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int) -> dict:
+def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int, *, serving=False) -> dict:
     expected = profile_publication.profile_entry(target, profiles)
     deleted = profile_publication.Tombstone(target, profiles)
     if expected is not None and not stat.S_ISDIR(expected.st_mode):
@@ -361,7 +361,6 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int) -
         if not ready or not deleted.matches_receipt(expected):
             raise _name_taken()
         deleted.clear(expected)
-        hermes_api.notify_profile_created(target)
         return {"ok": True, "profile": STUDIO_PROFILE, "already": True}
 
     with profile_publication.open_profile(target, profiles, expected) as directory:
@@ -373,6 +372,14 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int) -
                 raise _name_taken()
 
         check()
+        if (
+            serving
+            and ready
+            and studio_settings.current_studio(target, marker, target / WORKSPACE)
+            and not _shipped_before(target / "SOUL.md")
+        ):
+            check()
+            return {"ok": True, "profile": STUDIO_PROFILE, "already": True}
         if create and ready:
             return {"ok": True, "profile": STUDIO_PROFILE, "already": True}
         soul = target / "SOUL.md"
@@ -388,9 +395,9 @@ def _finish_locked(home: Path, target: Path, run, create: bool, profiles: int) -
             )
         finally:
             # Every CLI subprocess can seed Hermes's own SOUL while initializing its home.
-            if keep_missing and (seed := hermes_api.default_soul()) is not None:
+            if keep_missing:
                 profile_publication.discard_generated_file(
-                    soul, directory, lambda path, parent: _read_soul(path, parent) == seed
+                    soul, directory, lambda path, parent: hermes_api.is_default_soul(_read_soul(path, parent))
                 )
 
 
@@ -438,7 +445,6 @@ def _create(
         check_staging()
         deleted.record(staging)
         (publish or profile_publication.publish)(staging, target, expected, profiles, deleted)
-    hermes_api.notify_profile_created(target)
     return {**answer, "soul_written": True}
 
 
@@ -457,9 +463,9 @@ def _configure(
         run(target, *args)
 
     check()
-    plugin = _link(paths.PLUGIN_ROOT, target / "plugins" / paths.PLUGIN_ID)
+    plugin = _link(paths.PLUGIN_ROOT / "skills", target / "plugins" / paths.PLUGIN_ID)
     finished = studio_settings.read_marker(target)
-    # Both first-run and Build create staged profiles. Only first-run uses the grouped writer.
+    # Only an unpublished profile can use the grouped writer.
     session = session or (finished or {}).get("setup_session")
     configure("plugins", "enable", paths.PLUGIN_ID)
     # A finished profile keeps its own toolset and workspace choices during repair.
@@ -471,10 +477,10 @@ def _configure(
         defaults = studio_settings.first_defaults(config, workspace)
         # Snapshot before either writer runs. Only missing memory keys belong to setup.
         expected = defaults | dict.fromkeys(studio_settings.memory_keys_due(config), False)
-        if session and not finished:
+        if not finished:
             check()
             (target / WORKSPACE).mkdir(parents=True, exist_ok=True)
-            grouped = hermes_api.seed_profile_config(target, defaults)
+            grouped = hermes_api.seed_profile_config(target, expected)
     if set_toolsets and not grouped:
         configure(
             "config",
@@ -483,9 +489,13 @@ def _configure(
             json.dumps(list(DISABLED_TOOLSETS)),
         )
     check()
-    studio_settings.refresh_turn_limit(target)  # the limit earlier releases seeded
+    if not grouped or studio_settings.turn_limit_due(config):
+        studio_settings.refresh_turn_limit(target)
     try:
-        studio_settings.refresh_memory(target)
+        # The grouped write already includes missing memory settings. verify_defaults
+        # reads them back together with the rest of the new profile below.
+        if not grouped:
+            studio_settings.refresh_memory(target)
     except hermes_api.ConfigWriterUnavailable:
         if not staged:
             raise
@@ -499,7 +509,8 @@ def _configure(
         # No Hermes default skills, only the essential hermes-agent one (Hermes always keeps it) and the
         # plugin's own. The profile is created with no_skills; this keeps `hermes update` from seeding
         # them later even when the profile was made some other way. Nothing on disk is deleted.
-        configure("skills", "opt-out")
+        if not staged:
+            configure("skills", "opt-out")
         # No automatic post-turn self-improvement review: it would write its own skills and memories next
         # to the plugin's (`/refine` still works on request).
         configure("config", "set", "auxiliary.background_review.enabled", "false")
@@ -517,6 +528,7 @@ def _configure(
     check()
     if staged:
         try:
+            hermes_api.verify_profile_skills(target)
             studio_settings.verify_defaults(target, expected)
         except ValueError as error:
             raise StudioProfileError("HERMES_COMMAND_FAILED", str(error)) from error

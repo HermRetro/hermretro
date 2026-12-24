@@ -12,7 +12,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from .. import game, toolchain
+from .. import toolchain
 from ..system import node_discovery, paths
 from ..system.errors import CodedError
 from .engine import EngineError, EngineProcess, sanitized_environment
@@ -32,6 +32,8 @@ def canonical_hash(value) -> str:
 
 def canonical_descriptor(root: str | None, descriptor: str) -> str | None:
     """Resolve a descriptor whose real file still belongs to the expected project root."""
+    from .. import game
+
     try:
         resolved = os.path.realpath(descriptor, strict=True)
     except (OSError, ValueError):
@@ -48,6 +50,8 @@ def canonical_descriptor(root: str | None, descriptor: str) -> str | None:
 def take_build_meta(result: dict) -> tuple[dict | None, str | None]:
     """What a ``rom_build`` result carries for the library alone, taken out of its ``_meta``: the direct player's
     receipt and the digest of the sources a C build compiled."""
+    from .. import game
+
     meta = result.get("_meta")
     if not isinstance(meta, dict):
         return None, None
@@ -311,6 +315,8 @@ class LaneManager:
     def refresh_build_player(self, lane: Lane, engine: EngineProcess, receipt) -> dict:
         broker = self.broker
         if receipt and lane.selected_root:
+            from .. import game
+
             root = Path(lane.selected_root)
             try:
                 entry = broker.games.entry_for(str(root)) or {}
@@ -363,6 +369,8 @@ class LaneManager:
             seconds=round(time.time() - started, 2),
         )
         if lane.selected_root:
+            from .. import game
+
             root = Path(lane.selected_root)
             recorded = None
             if preview["structuredContent"].get("compilerOwnRom") is True:

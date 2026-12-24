@@ -1,5 +1,3 @@
-import re
-import sys
 from types import SimpleNamespace
 import json
 import shutil
@@ -8,6 +6,7 @@ import unittest
 import unittest.mock
 from functools import partial
 
+from backend.setup.first_run_rpcs import rpc_first_run
 from backend.system import paths
 from backend.setup import rpcs
 from backend.setup.profile import studio_profile as sp
@@ -15,7 +14,32 @@ from backend.setup.reset import rpcs as reset_rpcs
 from tests.backend.setup.studio_fixture import StudioFixture
 
 
+class RemoteProfile(unittest.TestCase):
+    def test_remote_repair_keeps_the_users_working_directory(self):
+        from tests.support import isolated_home
+
+        target = isolated_home(self).base / "profiles/hermretro"
+        personal = str(target / "custom")
+        values = {"terminal.cwd": personal}
+        with (
+            unittest.mock.patch.object(sp.hermes_api.profile_config, "local", return_value=False),
+            unittest.mock.patch.object(sp.hermes_api, "_setting", side_effect=lambda home, key: values.get(key)),
+        ):
+            config = sp.hermes_api.read_profile_config(target)
+        self.assertFalse(sp.studio_settings.cwd_is_the_plugins(config, {}, target / "workspace"))
+
+
 class StudioProfile(StudioFixture):
+    def test_unexpected_skills_during_activation_block_publication(self):
+        def seed(target, *args):
+            if args[:2] == ("plugins", "enable"):
+                (target / "skills" / "unexpected").touch()
+            self.run_command(target, *args)
+
+        with self.assertRaisesRegex(sp.StudioProfileError, "bundled skills"):
+            self.finish(create=True, run=seed)
+        self.assertFalse(self.target.exists())
+
     def test_the_page_is_told_which_profile_answers_and_whether_the_studio_exists(self):
         told = sp.describe(self.home, self.target)
         self.assertEqual((told["name"], told["is_studio"]), ("work", False))
@@ -33,13 +57,7 @@ class StudioProfile(StudioFixture):
         self.assertEqual(sp.profile_name(self.base), "default")
 
     def profile_api(self):
-        constants = SimpleNamespace(
-            get_default_hermes_root=lambda: self.base,
-            PROFILE_ID_RE=re.compile(r"[a-z0-9][a-z0-9_-]{0,63}"),
-            named_profile_home=lambda home: home,
-        )
-        self.enterContext(unittest.mock.patch.dict(sys.modules, {"hermes_constants": constants}))
-        return constants
+        return self.enterContext(unittest.mock.patch.object(sp.hermes_api, "_profile_root", return_value=self.base))
 
     def test_relocated_profiles_keep_the_installing_home_on_reset(self):
         self.profile_api()
@@ -78,16 +96,22 @@ class StudioProfile(StudioFixture):
                 self.assertEqual(reset_rpcs._homes(), [self.target])
 
     def test_profile_lookup_keeps_the_lexical_path_and_rejects_ambiguous_homes(self):
-        constants = self.profile_api()
+        root = self.profile_api()
         self.assertEqual(sp.hermes_api.profile_dir("default"), self.base)
         self.assertEqual(sp.studio_dir(), self.target)
         for name in ("", ".", "../escape", "work/other", "Default", "work\n", None):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 sp.hermes_api.profile_dir(name)
-        constants.named_profile_home = lambda _path: self.home
-        with self.assertRaises(ValueError):
+        for name in ("-bad", "_bad", "a" * 65, "é", ".staging"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                sp.hermes_api.profile_dir(name)
+        self.assertEqual(sp.hermes_api.profile_dir("a" * 64), self.base / "profiles" / ("a" * 64))
+        active = SimpleNamespace(profile="hermretro", profile_home=self.home)
+        with unittest.mock.patch.object(sp.hermes_api, "_services", active), self.assertRaises(ValueError):
             sp.studio_dir()
-        constants.named_profile_home = lambda path: path
+        with unittest.mock.patch.object(root, "return_value", self.base / ".."):
+            with self.assertRaises(ValueError):
+                sp.studio_dir()
         self.target.symlink_to(self.home)
         with self.assertRaises(ValueError):
             sp.studio_dir()
@@ -101,7 +125,7 @@ class StudioProfile(StudioFixture):
             unittest.mock.patch.object(sp.hermes_api, "run_profile_command") as run,
         ):
             self.assertTrue(sp.describe(self.home)["studio"]["conflict"])
-            self.assertEqual(rpcs.rpc_first_run(ctx)({})["profile_state"], "conflict")
+            self.assertEqual(rpc_first_run(ctx)({})["profile_state"], "conflict")
             for create in (False, True):
                 self.assertEqual(rpcs.rpc_studio_profile(ctx)({"create": create})["code"], "NAME_TAKEN")
         self.assertFalse((self.home / "plugins/hermretro").exists())
@@ -135,7 +159,7 @@ class StudioProfile(StudioFixture):
         self.assertEqual(reply["code"], "HERMES_COMMAND_FAILED")
         self.assertEqual(reply["error"], "Hermes did not save the studio setting curator.enabled.")
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
         self.assertTrue(self.finish(create=True)["ok"])
 
     def test_creation_preserves_explicit_memory_choices_and_verifies_only_missing_keys(self):
@@ -146,14 +170,14 @@ class StudioProfile(StudioFixture):
 
         write = sp.hermes_api.write_profile_config_key
 
-        def wrong_type(target, key, value):
-            write(target, key, 0 if key == "memory.user_profile_enabled" else value)
+        def wrong_type(target, key, value, **kwargs):
+            return write(target, key, 0 if key == "memory.user_profile_enabled" else value, **kwargs)
 
         with unittest.mock.patch.object(sp.hermes_api, "write_profile_config_key", wrong_type):
             with self.assertRaisesRegex(sp.StudioProfileError, "memory.user_profile_enabled"):
                 self.finish(create=True, run=configure)
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
         self.assertTrue(self.finish(create=True, run=configure)["ok"])
         memory = self.read_config(self.target)["memory"]
@@ -186,7 +210,9 @@ class StudioProfile(StudioFixture):
                 ["tts", "connections", "computer_use", "cronjob", "code_execution", "memory", "browser"],
             ),
         )
-        self.assertEqual((self.target / "plugins" / paths.PLUGIN_ID).resolve(), paths.PLUGIN_ROOT.resolve())
+        self.assertEqual(
+            (self.target / "plugins" / paths.PLUGIN_ID).resolve(), (paths.PLUGIN_ROOT / "skills").resolve()
+        )
         self.assertFalse((self.target / "plugins" / "my-provider").exists())
         self.assertFalse((self.target / "plugins" / "other").exists())  # not a model provider
         # Config is changed only through the hermes command, in the new profile.
@@ -207,7 +233,6 @@ class StudioProfile(StudioFixture):
                         '["tts", "connections", "computer_use", "cronjob", "code_execution", "memory", "browser"]',
                     ),
                 ),
-                (staging, ("skills", "opt-out")),
                 (staging, ("config", "set", "auxiliary.background_review.enabled", "false")),
                 (staging, ("config", "set", "curator.enabled", "false")),
                 (staging, ("config", "set", "compression.threshold_tokens", "300000")),
@@ -226,7 +251,7 @@ class StudioProfile(StudioFixture):
                 "terminal": {"cwd": str((self.target / "workspace").resolve())},
             },
         )
-        self.assertEqual(self.notifications, [self.target])
+        self.profile_command.assert_not_called()
         self.assertTrue((self.target / "workspace").is_dir())
         self.assertEqual(list((self.target / "workspace").iterdir()), [])
         self.assertEqual(result["workspace"], str((self.target / "workspace").resolve()))
@@ -256,7 +281,9 @@ class StudioProfile(StudioFixture):
             (self.target / "plugins").mkdir(exist_ok=True)
             (self.target / "plugins" / name).symlink_to(gone / "plugins" / name)
         self.assertTrue(self.finish()["ok"])
-        self.assertEqual((self.target / "plugins" / paths.PLUGIN_ID).resolve(), paths.PLUGIN_ROOT.resolve())
+        self.assertEqual(
+            (self.target / "plugins" / paths.PLUGIN_ID).resolve(), (paths.PLUGIN_ROOT / "skills").resolve()
+        )
         self.assertEqual((self.target / "plugins" / "my-provider").readlink(), gone / "plugins" / "my-provider")
         # A folder that is still there and holds no plugin is not this plugin's to replace.
         elsewhere = self.base / "profiles" / "other" / "plugins" / "my-provider"
@@ -477,12 +504,34 @@ class StudioProfile(StudioFixture):
             self.finish(create=True, run=interrupted)
         self.assertFalse(self.target.exists())
         self.assertEqual(list(self.target.parent.iterdir()), [self.home])
-        self.assertEqual(self.notifications, [])
+        self.profile_command.assert_not_called()
         self.assertTrue(self.finish(create=True)["ok"])
         self.assertNotIn("max_turns", self.read_config(self.target)["agent"])
 
+    def test_fresh_build_profile_groups_settings_without_waiting_for_discovery(self):
+        def seed(target, defaults):
+            self.assertFalse(self.target.exists())
+            for key, value in defaults.items():
+                sp.hermes_api.write_profile_config_key(target, key, value)
+            return True
+
+        with unittest.mock.patch.object(sp.hermes_api, "seed_profile_config", seed):
+            self.assertTrue(self.finish(create=True)["ok"])
+        self.assertEqual([args for _, args in self.commands], [("plugins", "enable", "hermretro")])
+        self.profile_command.assert_not_called()
+        marker = json.loads((self.target / sp.MARKER).read_text())
+        self.assertNotIn("setup_session", marker)
+        self.assertEqual(marker["from_profile"], "work")
+        self.assertEqual(self.read_config(self.target)["terminal"]["cwd"], str(self.target / sp.WORKSPACE))
+
     def test_retry_after_publication_keeps_a_cleared_limit_and_an_edited_soul(self):
-        with unittest.mock.patch.object(sp.hermes_api, "notify_profile_created", side_effect=OSError("lost reply")):
+        publish = sp.profile_publication.publish
+
+        def lose_reply(*args):
+            publish(*args)
+            raise OSError("lost reply")
+
+        with unittest.mock.patch.object(sp.profile_publication, "publish", lose_reply):
             with self.assertRaises(OSError):
                 self.finish(create=True)
         self.assertTrue((self.target / sp.MARKER).is_file())
@@ -515,7 +564,9 @@ class StudioProfile(StudioFixture):
             if not soul.exists():
                 soul.write_bytes(b"Hermes default")
 
-        with unittest.mock.patch.object(sp.hermes_api, "default_soul", return_value=b"Hermes default"):
+        with unittest.mock.patch.object(
+            sp.hermes_api, "is_default_soul", side_effect=lambda data: data == b"Hermes default"
+        ):
             self.assertTrue(self.finish(run=run)["ok"])
         self.assertFalse(soul.exists())
 
@@ -529,7 +580,7 @@ class StudioProfile(StudioFixture):
         with self.assertRaises(sp.StudioProfileError) as raised:
             self.finish(create=True, run=race)
         self.assertEqual(raised.exception.code, "NAME_TAKEN")
-        self.assertEqual(self.notifications, [])
+        self.profile_command.assert_not_called()
         self.assertEqual(self.read_config(self.target), {"agent": {"max_turns": 61}})
         self.assertEqual((self.target / "SOUL.md").read_text(), "default soul")
 
@@ -549,7 +600,7 @@ class StudioProfile(StudioFixture):
         [archive] = self.target.parent.glob(".hermretro-deleted-*")
         self.assertEqual((archive / self.target.name / "logs" / "old.log").read_text(), "old runtime data")
         self.assertNotIn("max_turns", self.read_config(self.target)["agent"])
-        self.assertEqual(self.notifications, [self.target])
+        self.profile_command.assert_not_called()
 
     def interrupted_publication(self):
         marker = sp.hermes_api.profile_tombstone(self.target)
@@ -575,7 +626,7 @@ class StudioProfile(StudioFixture):
         self.assertFalse(marker.exists())
         self.assertTrue(sp.describe(self.home, self.target)["studio"]["installed"])
         self.assertEqual(self.commands, [])
-        self.assertEqual(self.notifications, [self.target])
+        self.profile_command.assert_not_called()
         self.assertEqual((self.target / "SOUL.md").read_text(), "my edits")
         self.assertEqual(self.read_config(self.target), {"agent": {}})
 
@@ -592,14 +643,16 @@ class StudioProfile(StudioFixture):
         self.assertTrue(sp.describe(self.home, self.target)["studio"]["conflict"])
         self.assertTrue(marker.exists())
         self.assertEqual(self.commands, [])
-        self.assertEqual(self.notifications, [])
+        self.profile_command.assert_not_called()
 
     def test_retry_does_not_adopt_a_replacement_even_if_it_contains_a_copied_receipt(self):
         marker = self.interrupted_publication()
         moved = self.target.with_name("moved")
         self.target.rename(moved)
-        shutil.copytree(moved, self.target, symlinks=True)
-        (self.target / "SOUL.md").write_text("someone else's edits")
+        replacement = self.target.with_name("replacement")
+        shutil.copytree(moved, replacement, symlinks=True)
+        (replacement / "SOUL.md").write_text("someone else's edits")
+        replacement.rename(self.target)
         with self.assertRaises(sp.StudioProfileError) as raised:
             self.finish(create=True)
         self.assertEqual(raised.exception.code, "NAME_TAKEN")
@@ -635,7 +688,9 @@ class StudioProfile(StudioFixture):
             self.created(description="my own profile")
             (self.target / "SOUL.md").write_text("Hermes default")
 
-        with unittest.mock.patch.object(sp.hermes_api, "default_soul", return_value=b"Hermes default"):
+        with unittest.mock.patch.object(
+            sp.hermes_api, "is_default_soul", side_effect=lambda data: data == b"Hermes default"
+        ):
             with self.assertRaises(sp.StudioProfileError) as raised:
                 self.finish(run=replace_during_first_command)
         self.assertEqual(raised.exception.code, "NAME_TAKEN")

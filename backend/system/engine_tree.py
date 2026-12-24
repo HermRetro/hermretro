@@ -26,10 +26,6 @@ def is_left_beside(name: str) -> bool:
 ENGINE_RECORD = ("contract", "CHANGES.md", "README.md")
 
 
-def is_engine_record(root: Path | str, path: Path | str) -> bool:
-    return Path(path).parent == Path(root) and Path(path).name in ENGINE_RECORD
-
-
 def engine_entries(root: Path, *, engine_folder: bool = True) -> list[Path]:
     """A running script writes bytecode and renames it into place meanwhile, so it is left out by name from the folder
     listing, before anything stats it; a link is listed whatever its name. A copy of the engine holds no record, so one
@@ -37,11 +33,13 @@ def engine_entries(root: Path, *, engine_folder: bool = True) -> list[Path]:
     found: list[Path] = []
     folders = [root]
     while folders:
-        with os.scandir(folders.pop()) as listing:
+        folder = folders.pop()
+        at_root = engine_folder and folder == root
+        with os.scandir(folder) as listing:
             for entry in listing:
                 if entry.is_symlink():
                     found.append(Path(entry.path))
-                elif is_left_beside(entry.name) or (engine_folder and is_engine_record(root, entry.path)):
+                elif is_left_beside(entry.name) or (at_root and entry.name in ENGINE_RECORD):
                     continue
                 elif entry.is_dir():
                     folders.append(Path(entry.path))

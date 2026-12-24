@@ -49,8 +49,8 @@ jobs:
           ref: ${{ inputs.hermes }}
       - name: hermes plugins validate
         run: |
-          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . || {
-            echo "FIX: mend what the validator reports above; to run it again: hermes plugins validate . with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
+          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . --require-sdk || {
+            echo "FIX: mend what the validator reports above; to run it again: hermes plugins validate . --require-sdk with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
             exit 1
           }
       - name: hermes plugins validate (the agent side, as in the hermretro profile)
@@ -59,10 +59,10 @@ jobs:
           HERMRETRO_EVERY_PROFILE: "1"
         run: |
           fix=""
-          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . 2>&1 | tee "$RUNNER_TEMP/validate.log" ||
-            fix="mend what the validator reports above; to run it again: HERMRETRO_EVERY_PROFILE=1 hermes plugins validate . with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
+          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate skills --require-sdk 2>&1 | tee "$RUNNER_TEMP/validate.log" ||
+            fix="mend what the validator reports above; to run it again: HERMRETRO_EVERY_PROFILE=1 hermes plugins validate skills --require-sdk with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
           if grep -qE "register\(\) did not|declared (tools|hooks) .*(undeclared|not)" "$RUNNER_TEMP/validate.log"; then
-            fix="plugin.yaml provides_tools / provides_hooks must match what __init__.register adds"
+            fix="skills/plugin.yaml must match the studio SDK declarations"
           fi
           if [ -n "$fix" ]; then
             echo "FIX: $fix"
@@ -72,6 +72,12 @@ jobs:
         run: '"$HERMES_RUNTIME_PY" -I tools/ci/hermes_api_check.py'
       - name: Check Hermes behavior in an isolated studio
         run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/compatibility_check.py'
+      - name: Check strict SDK findings against the reviewed host imports
+        run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_admission.py'
+      - name: Verify SDK setup, isolation and tool dispatch
+        run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_check.py'
+      - name: Verify SDK studio routing on a live gateway
+        run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/build_session_check.py --sdk'
       - name: python tests/integration/hermes/build_session_check.py
         run: '"$HERMES_RUNTIME_PY" -I tests/integration/hermes/build_session_check.py'
       - name: Check fresh and resumed studio discovery

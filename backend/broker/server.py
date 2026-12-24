@@ -113,6 +113,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--state-dir", required=True)
     parser.add_argument("--node", required=True)
+    parser.add_argument("--notify-ready", action="store_true")
     args = parser.parse_args()
     state_dir = Path(args.state_dir)
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -148,6 +149,11 @@ def main() -> int:
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda *_: broker.lifecycle.stopping.set())
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    if args.notify_ready:
+        try:
+            os.write(sys.stdout.fileno(), b"1")
+        except OSError:
+            pass  # The launching client timed out or left. The broker still serves other clients.
     try:
         while not broker.lifecycle.stopping.wait(30.0):
             broker.controller.housekeeping()

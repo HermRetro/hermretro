@@ -82,7 +82,7 @@ await (async () => {
 
 // --- new-game-draft ---
 await (async () => {
-  const { newGameDraft, registerDrafts } = await import('#pages/build/new-game/new-game-draft.js')
+  const { newGameDraft, registerDrafts } = await import('#areas/models/new-game-draft.js')
   const { noProviderReady } = await import('#pages/build/composer/provider-notice.js')
 
   const memory = initial => {

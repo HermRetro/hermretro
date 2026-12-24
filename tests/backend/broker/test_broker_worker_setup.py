@@ -7,6 +7,7 @@ import io
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -28,6 +29,32 @@ def executable(path: Path) -> Path:
     path.write_text("#!/bin/sh\nif [ \"$1\" = -p ]; then printf \"arm64 \"; fi\necho v24.1.0\n")
     path.chmod(0o755)
     return path
+
+
+class ColdBroker(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+
+    def test_installation_does_not_load_game_services(self):
+        # A clean interpreter has no references from tests that already used the game or shelf.
+        code = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from backend.broker.server import Broker
+broker = Broker(Path(sys.argv[2]), "node")
+for feature in ("game", "library", "install", "build", "hermes"):
+    if "backend." + feature in sys.modules:
+        raise AssertionError(feature)
+from backend.library import Registry
+if not isinstance(broker.games, Registry) or broker.games is not broker.games:
+    raise AssertionError("missing or uncached registry")
+"""
+        subprocess.run(
+            [sys.executable, "-IB", "-c", code, str(paths.PLUGIN_ROOT), str(self.home.runtime)],
+            check=True,
+            timeout=30,
+        )
 
 
 class StaleWorkerSetup(unittest.TestCase):

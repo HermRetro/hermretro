@@ -19,6 +19,7 @@ logger = host.logger
 NAME = "chromatic_game_publish"
 SKILL = "hermretro:hermretro-game-uploading"
 ACTIONS = ("check", "push", "preview", "export")
+APPROVAL_ACTIONS = ("push", "export")
 FIELDS = {
     "action",
     "repo",
@@ -265,4 +266,11 @@ def publish_handler(args: dict, **kwargs) -> str:
         return tool_error(f"hermretro adapter error: {type(error).__name__}: {error}", "ADAPTER_ERROR")
 
 
-TOOLS = (Tool(PUBLISH_TOOL, publish_handler, step_words=("Preparing to share", "Prepared to share")),)
+TOOLS = (
+    Tool(
+        PUBLISH_TOOL,
+        publish_handler,
+        approval_actions=APPROVAL_ACTIONS,
+        step_words=("Preparing to share", "Prepared to share"),
+    ),
+)

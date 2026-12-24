@@ -30,7 +30,6 @@ from pathlib import Path
 
 from ..system.locks import file_lock
 from ..system.paths import write_json_atomic
-from ..game import shelf_reads
 
 __all__ = [
     "SETTLED",
@@ -61,6 +60,8 @@ def operation_id(request_id: str) -> str:
 
 
 def _read(path: Path) -> dict:
+    from ..game import shelf_reads
+
     try:
         data = shelf_reads.read_json(Path(path))
     except (OSError, ValueError):
@@ -79,6 +80,8 @@ def page_records(device: Path) -> dict:
 
 
 def page_record(device: Path, identity: str | None) -> dict | None:
+    from ..game import shelf_reads
+
     if not identity:
         return None
     try:
@@ -124,6 +127,11 @@ def forget(device: Path, identity: str) -> None:
 def unsettled_unknown(device: Path) -> None:
     """A starting broker's look at the records: a flash an earlier broker did not settle has an unknown outcome."""
     with _locked(device):
+        # On first setup there is no record to recover. Check under the same lock as writers.
+        try:
+            (Path(device) / PAGE_FILE).lstat()
+        except FileNotFoundError:
+            return
         records = page_records(device)
         changed = {key: value for key, value in records.items() if value.get("phase") != SETTLED}
         if not changed:

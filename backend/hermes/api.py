@@ -1,71 +1,40 @@
-"""Every place hermretro reaches into Hermes itself, behind one door (with api_chats.py).
-
-Hermes is imported inside each function, so this module loads anywhere (the broker, tests, CI without Hermes). Some of
-these names are not a public plugin API yet: `tools/ci/hermes_api_check.py` checks every name in ``USED`` against the oldest supported Hermes and Hermes `main`.
-"""
+"""Public Hermes SDK services and profile-scoped CLI operations."""
 
 from __future__ import annotations
 
 import functools
 import importlib
+import json
 import os
 import re
 import threading
 from pathlib import Path
 
+from ..system import locks, safe_io
+from . import gateway_client, profile_config, routes
+from .profile_config import ConfigWriterUnavailable as ConfigWriterUnavailable
 from .api_chats import (  # noqa: F401 - re-exported
     ChatDeleteError,
     ChatStoreError,
     all_session_ids,
     chat_footprints,
     chat_usage,
-    delete_chat,
+    delete_chat as _delete_with_cli,
     lineage_tool_messages,
     listed_chat_count,
     root_chat_ids,
     run_profile_command,
-    session_lookup,
-)
-
-# (module, attribute) for every Hermes name used below, in api_chats.py; a dotted attribute is a
-# class's method.
-BENCHMARK = (
-    ("hermes_cli.gateway_client", "connect_gateway"),
-    ("hermes_cli.gateway_client", "GatewayRPCError"),
-    ("hermes_cli.fallback_config", "get_fallback_chain"),
-    ("hermes_cli.config_effective", "load_user_config_effective"),
-    ("hermes_cli.providers", "normalize_provider"),
+    session_lookup as _lookup_local,
 )
 
 USED = (
-    ("hermes_cli.default_plugins", "wait_out_other_pass"),
-    ("hermes_cli.plugins_cmd_catalog", "catalog_install_record"),
-    ("plugins.plugin_storage", "plugin_data_dir"),
-    ("tools.vision_tools", "_should_use_native_vision_fast_path"),  # private: no public helper yet
-    ("hermes_constants", "get_default_hermes_root"),
-    ("hermes_constants", "get_scratch_dir"),
-    ("hermes_constants", "PROFILE_ID_RE"),
-    ("hermes_constants", "named_profile_home"),
-    ("hermes_cli.config", "read_user_config_raw"),
-    ("hermes_constants", "set_hermes_home_override"),
-    ("hermes_constants", "reset_hermes_home_override"),
-    ("hermes_cli.config", "DEFAULT_SOUL_MD"),
-    ("hermes_cli.config", "get_config_backend"),
-    ("hermes_cli.managed_scope", "is_key_managed"),
-    ("hermes_cli.config_backend", "write_config_keys"),
-    ("hermes_cli.profiles", "_bootstrap_profile_dir"),
-    ("hermes_cli.profiles", "seed_profile_skills"),
-    ("hermes_cli.profiles", "NO_BUNDLED_SKILLS_MARKER"),
-    ("hermes_cli.profiles_initialization", "finish_profile_layout"),
-    ("hermes_cli.config", "supports_file_tooling"),
-    ("hermes_constants", "named_profile_has_identity"),
-    ("hermes_constants", "named_profile_is_deleted"),
-    ("hermes_constants", "profile_tombstone_path"),
-    ("hermes_cli.gateway_multiplex_served", "notify_multiplexer_profiles_changed"),
-    ("hermes_cli.plugin_events", "broadcast_plugin_event"),
-    ("hermes_cli.plugins", "PluginContext.set_config"),  # the plugin_setting RPC's ctx.set_config
-    ("persistence_assembly", "open_persistence_reader"),
-    *BENCHMARK,
+    ("hermes_sdk", "Plugin"),
+    ("hermes_sdk", "ToolParams"),
+    ("hermes_sdk", "ToolCall"),
+    ("hermes_sdk.services", "is_default_soul"),
+    ("hermes_sdk.middleware", "tool_execution"),
+    ("hermes_sdk.middleware", "tool_request"),
+    ("hermes_sdk.middleware", "llm_request"),
 )
 
 
@@ -80,31 +49,107 @@ def _lacking(names) -> list[str]:
 
 
 def missing() -> list[str]:
-    """The names above that this Hermes does not have (empty when everything is there)."""
     return _lacking(USED)
 
 
-def plugin_data_dir(plugin_id: str) -> Path:
-    from plugins.plugin_storage import plugin_data_dir as data_dir
+# Hermes loads one package namespace per serving home. Setup runs before callbacks.
+# Cleanup from a previous activation must never clear the replacement.
+_services = None
 
-    return Path(data_dir(plugin_id))
+
+def attach(ctx):
+    global _services
+    services = ctx.services
+
+    def clear():
+        global _services
+        if _services is services:
+            _services = None
+
+    ctx.on_cleanup(clear)
+    _services = services
+
+
+def plugin_data_dir(plugin_id: str) -> Path:
+    if _services is None or plugin_id != "hermretro":
+        raise RuntimeError("HermRetro storage is unavailable.")
+    return _services.data_dir
+
+
+def session_lookup(
+    profile_home: Path, title_ids: set[str], check_ids: set[str]
+) -> tuple[dict[str, str], set[str] | None]:
+    """Read exact IDs on the serving profile. Unknown availability must never orphan a game."""
+    ids = title_ids | check_ids
+    if not ids:
+        return {}, set()
+    try:
+        database = profile_home / "state.db"
+        if database.is_symlink() or not database.is_file():
+            return {}, None if check_ids else set()
+        services = _services
+        # Older SDKs lack get(). A full shelf needs one snapshot instead of
+        # an unbounded number of round trips through the isolated plugin host.
+        if len(ids) > 8 or services is None or services.profile_home.resolve() != profile_home.resolve():
+            return _lookup_local(profile_home, title_ids, check_ids)
+        get = getattr(services.sessions, "get", None)
+        if not callable(get):
+            return _lookup_local(profile_home, title_ids, check_ids)
+        titles, existing = {}, set()
+        for identifier in sorted(ids):
+            row = get(identifier)
+            if row is None:
+                continue
+            if row.session_id != identifier:
+                return {}, None if check_ids else set()
+            if identifier in title_ids and row.title:
+                titles[identifier] = row.title
+            if identifier in check_ids:
+                existing.add(identifier)
+        return titles, existing
+    except Exception:
+        return {}, None if check_ids else set()
+
+
+def delete_chat(profile_home: Path, session_id: str) -> None:
+    """The SDK acts on the serving profile only. Never retry an ambiguous delete."""
+    if (profile_home / "state.db").is_symlink():
+        raise ChatDeleteError("Cannot verify the Hermes session database.")
+    services = _services
+    if services is None or services.profile_home.resolve() != profile_home.resolve():
+        _delete_with_cli(profile_home, session_id)
+        return
+    try:
+        removed = services.sessions.delete(session_id)
+    except Exception as error:
+        raise ChatDeleteError(str(error)) from error
+    if not isinstance(removed, (list, tuple)) or session_id not in removed:
+        raise ChatDeleteError("Hermes did not confirm deletion of the selected session.")
 
 
 def tool_results_take_images() -> bool:
     try:
-        from tools.vision_tools import _should_use_native_vision_fast_path
-
-        return _should_use_native_vision_fast_path() is True
-    except Exception:  # any failure means the route takes no images
+        return _services.media.accepts_images() is True
+    except Exception:
         return False
 
 
-def default_hermes_root() -> Path | None:
-    """The home that holds every profile."""
-    try:
-        from hermes_constants import get_default_hermes_root
+def _profile_root() -> Path:
+    """Resolve the process root separately from the SDK's serving profile."""
+    native = Path.home() / (".hermes" + os.environ.get("HERMES_DATA_DIR_SUFFIX", ""))
+    raw = os.environ.get("HERMES_HOME", "").strip()
+    home = Path(os.path.expandvars(raw)).expanduser() if raw else native
+    if not home.is_absolute() or ".." in home.parts:
+        raise ValueError("Invalid Hermes profile root.")
+    if home.resolve().is_relative_to(native.resolve()):
+        return native
+    return home.parent.parent if home.parent.name == "profiles" else home
 
-        return Path(get_default_hermes_root())
+
+def default_hermes_root() -> Path | None:
+    """Optional root for paths also used outside Hermes."""
+    try:
+        return _profile_root()
     except Exception:  # no Hermes here: tests, CI, the broker's own process
         return None
 
@@ -112,196 +157,221 @@ def default_hermes_root() -> Path | None:
 def scratch_dir() -> Path | None:
     """Also the ``TMPDIR`` Hermes gives the agent's commands."""
     try:
-        from hermes_constants import get_scratch_dir
-
-        return Path(get_scratch_dir(prune=False))
+        # Only an existing operations file is read here. Hermes owns directory
+        # creation and permissions. TMPDIR can belong to another gateway profile.
+        home = _services.profile_home
+        scratch = home / "cache" / "scratch"
+        return scratch if scratch.is_dir() else None
     except Exception:  # no Hermes here: tests, CI, the broker's own process
         return None
 
 
 def profile_dir(name: str, *, inspect_leaf: bool = False) -> Path:
     """Resolve only canonical disk IDs. Keep the lexical profiles/ parent for Hermes commands."""
-    from hermes_constants import PROFILE_ID_RE, get_default_hermes_root, named_profile_home
-
-    root = Path(get_default_hermes_root())
-    if not root.is_absolute() or not isinstance(name, str) or not PROFILE_ID_RE.fullmatch(name):
+    root = _profile_root()
+    # Always construct from the host's trusted root and a single disk ID.
+    # Never infer the root from a path supplied by an installation or a chat.
+    if not root.is_absolute() or ".." in root.parts:
+        raise ValueError("Invalid Hermes profile root.")
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name):
         raise ValueError("Invalid Hermes profile location.")
-    if name == "default":
-        return root
-    home = root / "profiles" / name
-    # Setup inspects the directory entry itself to distinguish an occupied name from a missing studio.
-    if named_profile_home(home) != home or (not inspect_leaf and home.is_symlink()):
+    home = root if name == "default" else root / "profiles" / name
+    if name != "default" and not inspect_leaf and home.is_symlink():
         raise ValueError("Cannot verify the Hermes profile directory.")
+    # A shared gateway can serve a different profile from its process home.
+    # Refuse a disagreement with the SDK before touching the serving profile.
+    services = _services
+    if services is not None and services.profile == name and home.resolve() != services.profile_home.resolve():
+        raise ValueError("Hermes profile location changed.")
     return home
 
 
+def _setting(home, key):
+    result = run_profile_command(home, "config", "get", key, "--json", timeout=20)
+    if result.returncode:
+        if f"Config key not set: {key}" in result.stderr:
+            return None
+        raise ValueError("Hermes could not read the requested setting.")
+    return json.loads(result.stdout)
+
+
 def fallback_routes(profile_home: Path) -> list[dict]:
-    """What a profile's Hermes turns to when a model's sign-in fails, each provider under its canonical id. Raises when
-    the config cannot be read."""
-    from hermes_cli.config_effective import load_user_config_effective
-    from hermes_cli.fallback_config import get_fallback_chain
-
-    # The effective config, as Hermes's own fallback refresh reads it (overlays and ${VAR} applied).
-    chain = get_fallback_chain(load_user_config_effective(profile_home / "config.yaml", fail_closed=True))
-    return [{"provider": provider_id(entry["provider"]), "model": entry["model"]} for entry in chain]
+    """Use the CLI's effective, redacted settings. Never return endpoint or authentication fields."""
+    if profile_config.local():
+        read_profile_config(profile_home)  # malformed YAML must not silently select last-known-good routes
+    return routes.destinations(_setting(profile_home, "fallback_providers"), _setting(profile_home, "fallback_model"))
 
 
-def provider_id(name: str) -> str:
-    """A provider's canonical id: Hermes's aliases of one provider answer the same."""
-    from hermes_cli.providers import normalize_provider
-
-    return normalize_provider(name)
+def same_route(first: dict, second: dict) -> bool:
+    return routes.identity(first) == routes.identity(second)
 
 
 def read_profile_config(profile_home: Path) -> dict:
-    """A profile's config.yaml exactly as written: no defaults filled in (empty when it has none)."""
-    from hermes_cli.config import read_user_config_raw
-
-    return read_user_config_raw(profile_home / "config.yaml")
-
-
-class ConfigWriterUnavailable(ImportError):
-    """No write has been attempted. Staged setup may use the CLI."""
-
-
-def _config_writer():
-    try:
-        from hermes_cli.config_backend import write_config_keys
-    except ImportError as error:
-        raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.") from error
-    if not callable(write_config_keys):
-        raise ConfigWriterUnavailable("Hermes configuration writer is unavailable.")
-    return write_config_keys
-
-
-def write_profile_config_key(profile_home: Path, key: str, value) -> None:
-    """None removes it. Hermes reads the file afresh and changes only that key, keeping its comments; a config.yaml that
-    is a link is written through to its target."""
-    _config_writer()(profile_home / "config.yaml", {key: value})
+    if os.environ.get("HERMES_IGNORE_USER_CONFIG") == "1":
+        return {}
+    if profile_config.local():
+        return profile_config.read(profile_home)
+    # Existing remotely configured profiles still need their turn limit and plugin settings.
+    config = {}
+    for key in (
+        "agent.max_turns",
+        "plugins.entries.hermretro",
+        "memory",
+        "compression",
+        "agent.disabled_toolsets",
+        "terminal.cwd",
+    ):
+        value = _setting(profile_home, key)
+        if value is not None:
+            profile_config.assign(config, {key: value})
+    return config
 
 
-def wait_for_plugin_install() -> tuple[bool, bool]:
-    """Return (ready, waited). Each default plugin activation temporarily withdraws all studio tools."""
-    waited = False
-
-    def waiting():
-        nonlocal waited
-        waited = True
-
-    try:
-        from hermes_cli.default_plugins import wait_out_other_pass
-
-        ready = wait_out_other_pass(30, on_wait=waiting)
-    except (ImportError, AttributeError, TypeError) as error:
-        raise RuntimeError("Hermes cannot verify plugin readiness.") from error
-    return ready is True, waited
-
-
-def follows_catalog(root: Path) -> bool:
-    """Only the installing profile can distinguish a reviewed pin from a user's --ref override."""
-    try:
-        from hermes_cli.plugins_cmd_catalog import catalog_install_record
-
-        record = catalog_install_record(root)
-    except Exception:  # keep the installed row available for recovery, without an update offer
-        return False
-    pin = record.get("pin") if isinstance(record, dict) else None
-    return isinstance(pin, str) and re.fullmatch(r"[0-9a-fA-F]{40}", pin) is not None
-
-
-def seed_profile_config(staging: Path, defaults: dict) -> bool:
-    """Use Hermes's grouped writer only on an unpublished, file-backed profile.
-    An older Hermes or a managed key needs the CLI's own checks and diagnostics.
-    """
-    config = staging / "config.yaml"
-    if config.is_symlink():
+def write_profile_config_key(profile_home: Path, key: str, value, *, expected: dict | None = None) -> bool:
+    """Refresh only a setting we still own. None removes a key, an empty mapping resets it."""
+    if (profile_home / "config.yaml").is_symlink():
         raise ValueError("Expected a private studio configuration.")
-    try:
-        from hermes_cli import managed_scope
-        from hermes_cli.config import get_config_backend
-
-        write = _config_writer()
-        backend = get_config_backend()
-        if any(managed_scope.is_key_managed(key) or backend.locked(staging, key) for key in defaults):
-            return False
-    except (ImportError, AttributeError):
+    if expected is not None and read_profile_config(profile_home) != expected:
         return False
-    write(config, defaults)
+    if _services is not None and _services.policy.is_managed(key) is not False:
+        raise ValueError("This Hermes setting is managed.")
+    if profile_config.local() and _services is not None:
+        return profile_config.patch(profile_home, {key: value}, expected)
+    args = ("unset", key) if value is None else ("set", key, value if isinstance(value, str) else json.dumps(value))
+    if run_profile_command(profile_home, "config", *args).returncode:
+        raise ValueError("Hermes could not update the studio configuration.")
     return True
 
 
-def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
-    """Build a private profile without inheriting credentials or a model from the caller."""
-    from hermes_cli.config import supports_file_tooling
-    from hermes_cli.profiles import _bootstrap_profile_dir, seed_profile_skills
-    from hermes_cli.profiles_initialization import finish_profile_layout
-
-    if not supports_file_tooling():
-        raise ValueError("Creating the studio profile requires Hermes's local file configuration backend.")
-    _bootstrap_profile_dir(staging, None, seed_model=False)
-    finish_profile_layout(staging, no_skills=True, clone_all=False, description=description, soul=soul)
-    from hermes_cli.profiles import NO_BUNDLED_SKILLS_MARKER
-
-    marker = staging / NO_BUNDLED_SKILLS_MARKER
-    if marker.is_symlink() or not marker.is_file():
-        raise ValueError("Hermes could not mark the studio as opted out of bundled skills.")
-    seed_profile_skills(staging, quiet=True)
-
-
-def default_soul() -> bytes | None:
-    """The template Hermes CLI commands seed on first use of a home."""
+def wait_for_plugin_install() -> tuple[bool, bool]:
+    """Observe the existing unattended install lock without creating or changing it."""
+    path = _profile_root() / "cache/default-plugins.lock"
+    waited = False
     try:
-        from hermes_cli.config import DEFAULT_SOUL_MD
-    except ImportError:
-        return None
-    return DEFAULT_SOUL_MD.encode("utf-8") if isinstance(DEFAULT_SOUL_MD, str) and DEFAULT_SOUL_MD else None
+        try:
+            with locks.file_lock(path, shared=True, create=False, blocking=False):
+                return True, False
+        except locks.LockBusy:
+            # The installer itself may be activating the plugin. Do not wait on ourselves.
+            stamp, _ = safe_io.read_nofollow(path, max_bytes=4096)
+            if stamp.split()[:1] == [str(os.getpid()).encode()]:
+                return True, False
+            waited = True
+        with locks.file_lock(path, shared=True, create=False, timeout=30):
+            return True, True
+    except FileNotFoundError:
+        return True, waited
+    except locks.LockBusy:
+        return False, True
+    except OSError as error:
+        raise RuntimeError("Hermes cannot verify plugin readiness.") from error
+
+
+def follows_catalog(root: Path) -> bool:
+    """Only the installing profile's metadata can prove a reviewed pin."""
+    try:
+        plugins = (_services.profile_home if _services else _profile_root()) / "plugins"
+        if root.parent.resolve() != plugins.resolve():
+            return False
+        data, _ = safe_io.read_nofollow(plugins / ".install-metadata.json", max_bytes=8 * 1024 * 1024)
+        record = json.loads(data)[root.name]
+        block = record.get("catalog")
+        if isinstance(block, dict):
+            name, pin = block.get("name"), block.get("pin")
+        else:
+            name, pin = record.get("catalog_name"), record.get("revision")
+    except (AttributeError, KeyError, OSError, TypeError, ValueError):
+        return False
+    return bool(
+        isinstance(name, str) and name.strip() and isinstance(pin, str) and re.fullmatch(r"[0-9a-fA-F]{40}", pin)
+    )
+
+
+def serving_plugin_enabled(target: Path, plugin_id: str, version: str) -> bool:
+    """A repair may reuse only the serving SDK's own live registration and local selection."""
+    services = _services
+    if services is None or not profile_config.local():
+        return False
+    try:
+        if services.profile != target.name or services.profile_home.resolve() != target:
+            return False
+        if any(services.policy.is_managed(key) is not False for key in ("plugins.enabled", "plugins.disabled")):
+            return False
+        inventory = services.inventory()
+        matches = [item for item in inventory.plugins if plugin_id in (item.key, item.name)]
+        if len(matches) != 1:
+            return False
+        plugin = matches[0]
+        return plugin.enabled is True and plugin.key == plugin.name == plugin_id and plugin.version == version
+    except Exception:
+        # Older or disconnected hosts cannot attest this profile. Use the ordinary CLI.
+        return False
+
+
+def seed_profile_config(staging: Path, defaults: dict) -> bool:
+    """Only group explicitly permitted local settings, before publishing the studio."""
+    if not profile_config.local() or _services is None:
+        return False
+    if any(_services.policy.is_managed(key) is not False for key in defaults):
+        return False
+    try:
+        return profile_config.patch(staging, defaults)
+    except ConfigWriterUnavailable:
+        return False
+
+
+def prepare_profile(staging: Path, *, description: str, soul: str) -> None:
+    """Initialize only an empty, unpublished directory. No profile clone or model seed."""
+    if not profile_config.local():
+        raise ValueError("Creating the studio profile requires Hermes's local file configuration backend.")
+    if staging.is_symlink():
+        raise ValueError("Expected a private studio directory.")
+    staging.mkdir(mode=0o700, exist_ok=True)
+    if any(staging.iterdir()):
+        raise ValueError("Expected an empty studio directory.")
+    (staging / "SOUL.md").write_text(soul, encoding="utf-8")
+    (staging / "profile.yaml").write_text("description: " + json.dumps(description) + "\n", encoding="utf-8")
+    # Hermes documents the presence of this file as the opt-out for bundled skills.
+    # Only initialize it in the empty private home. Repairs still use the CLI.
+    (staging / "skills").mkdir(mode=0o700)
+    (staging / ".no-bundled-skills").touch(mode=0o600, exist_ok=False)
+
+
+def verify_profile_skills(staging: Path) -> None:
+    marker = staging / ".no-bundled-skills"
+    skills = staging / "skills"
+    if marker.is_symlink() or not marker.is_file() or skills.is_symlink() or any(skills.iterdir()):
+        raise ValueError("Hermes could not opt the studio out of bundled skills.")
+
+
+def is_default_soul(data: bytes | None) -> bool:
+    try:
+        from hermes_sdk.services import is_default_soul as matches
+
+        return bool(data) and matches(data.decode("utf-8"))
+    except (ImportError, UnicodeError):
+        return False
 
 
 def profile_has_identity(profile_home: Path) -> bool:
-    try:
-        from hermes_constants import named_profile_has_identity
-    except ImportError:
-        # Older Hermes and callers outside the host use the same identity checks.
-        markers = ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db")
-        return any((profile_home / name).is_file() or (profile_home / name).is_symlink() for name in markers)
-    return named_profile_has_identity(profile_home)
+    # Include dangling links, since even an incomplete profile owns its name.
+    markers = ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db")
+    return any((profile_home / name).is_file() or (profile_home / name).is_symlink() for name in markers)
 
 
 def profile_is_deleted(profile_home: Path) -> bool:
-    try:
-        from hermes_constants import named_profile_is_deleted
-    except ImportError:
-        return profile_tombstone(profile_home).exists()
-    return named_profile_is_deleted(profile_home)
+    return profile_tombstone(profile_home).exists()
 
 
 def profile_tombstone(profile_home: Path) -> Path:
-    try:
-        from hermes_constants import profile_tombstone_path
-    except ImportError:
-        return profile_home.parent / ".deleted" / profile_home.name
-    return profile_tombstone_path(profile_home)
-
-
-def notify_profile_created(profile_home: Path) -> None:
-    try:
-        from hermes_cli.gateway_multiplex_served import notify_multiplexer_profiles_changed
-
-        notify_multiplexer_profiles_changed(profile_home.name)
-    except Exception:
-        # The studio is already published. The gateway also rescans profiles periodically.
-        pass
+    return profile_home.parent / ".deleted" / profile_home.name
 
 
 def broadcast(event: str, payload: dict) -> None:
-    """Delivery is per process. Nothing happens where Hermes cannot be reached: the page reads again on its own."""
-    from ..system.paths import PLUGIN_ID  # here, not at import: backend.hermes hands Hermes's home over first
-
+    """An event prompts a fresh read. The page also refreshes when delivery is unavailable."""
     try:
-        from hermes_cli.plugin_events import broadcast_plugin_event
-
-        broadcast_plugin_event(PLUGIN_ID, event, payload)
-    except Exception:  # an event is a prompt to read again, never the outcome itself
+        _services.events.emit(event, payload)
+    except Exception:
         pass
 
 
@@ -335,41 +405,39 @@ GATEWAY_TIMEOUT = 60
 
 def require_benchmark_api() -> None:
     """Check only at launch. A missing routing helper must not strand an existing receipt."""
-    missing_names = _lacking(BENCHMARK)
+    missing_names = missing()
     if missing_names:
         raise GatewayRefused("Hermes lacks benchmark support: " + ", ".join(missing_names))
+    try:
+        aliases = same_route({"provider": "claude", "model": "check"}, {"provider": "anthropic", "model": "check"})
+    except Exception as error:
+        raise GatewayRefused("Hermes could not check benchmark provider aliases.") from error
+    if not aliases:
+        raise GatewayRefused("Hermes cannot compare benchmark provider aliases.")
 
 
 def on_gateway(profile_home: Path, work):
     """Run ``await work(client)`` on a connection to ``profile_home``'s gateway and answer its result. On a thread of
     its own with its own event loop (a plugin RPC may be answered on Hermes's loop), in that profile's Hermes home."""
-    try:
-        from hermes_cli.gateway_client import GatewayRPCError, connect_gateway
-        from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-    except ImportError as error:
-        raise GatewayError("Hermes gateway support is unavailable.") from error
-
     if os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip():
         raise GatewayError("HERMES_TUI_GATEWAY_URL sends Hermes's clients to another gateway.")
     outcome: dict = {}
 
     async def connected():
-        async with connect_gateway() as client:
+        async with gateway_client.connect(profile_home) as client:
             return await work(client)
 
     def run():
         import asyncio
 
-        token = set_hermes_home_override(str(profile_home))
         try:
             outcome["value"] = asyncio.run(asyncio.wait_for(connected(), GATEWAY_TIMEOUT))
-        except GatewayRPCError as error:
+        except gateway_client.RpcError as error:
             kind = GatewayRefused if str(error) in _REFUSED_BEFORE_COMMIT else GatewayError
             outcome["error"] = kind(f"{type(error).__name__}: {error}"[:300])
-        except Exception as error:  # a transport's own errors (WebSocket) are not importable here
-            outcome["error"] = GatewayError(f"{type(error).__name__}: {error}"[:300])
-        finally:
-            reset_hermes_home_override(token)
+        except Exception as error:
+            # Even a failed handshake may contain the ticket in its diagnostic.
+            outcome["error"] = GatewayError(f"{type(error).__name__}: gateway request failed.")
 
     thread = threading.Thread(target=run, name="hermretro-gateway-call", daemon=True)
     thread.start()

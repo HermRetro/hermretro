@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from tools.engine import capture_approval
+from tests.integration.hermes import capture_approval
 
 
 class ManualComparison(unittest.TestCase):

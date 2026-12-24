@@ -1,86 +1,19 @@
-"""Registration is fast and offline. It starts no process, downloads nothing and touches no USB:
-the broker and engine workers start lazily on the first tool call.
-"""
+"""HermRetro Desktop. Existing installations can also link this entry into their studio."""
 
-from __future__ import annotations
+from importlib.util import find_spec
 
-import json
-from functools import wraps
-
-# Linux and macOS only. Checked before the rest of the backend is imported (it uses POSIX-only modules), so
-# Windows gets one plain sentence in `hermes plugins list` instead of an import error. backend.system.host_os is
-# stdlib-only.
 from .backend.system.host_os import unsupported_reason
 
-_UNSUPPORTED = unsupported_reason()
+if reason := unsupported_reason():
+    raise RuntimeError(reason)
 
-if not _UNSUPPORTED:
-    # backend.hermes first: importing it tells backend.system how to ask Hermes for its home.
-    from .backend.hermes import catalog, contracts, declare, image_access, prompt, scope
-    from .backend.features import FEATURES
-    from .backend.system import profiles
+if find_spec("hermes_sdk") is None:
+    raise RuntimeError("HermRetro requires Hermes 1.1.0 or newer. Update Hermes first, then reopen it.")
 
+from hermes_sdk import Plugin
 
-def register(ctx):
-    if _UNSUPPORTED:
-        raise RuntimeError(_UNSUPPORTED)
-    profile = ctx.profile_name
-    studio = profiles.is_studio(profile)
-    declared = declare.collect(f"{__name__}.backend", FEATURES, include_agent=studio)
-    # The page's RPCs answer in every profile the plugin is on: the profile it was installed into sets up
-    # the hermretro profile and the shared library. Everything an agent sees (tools, skills, hooks, the
-    # prompt section) exists only in the hermretro profile.
-    for name, factory in declared.rpcs:
-        ctx.register_rpc(name, factory(ctx))
-    if studio:
-        _register_agent(ctx, declared)
-    if profile == profiles.STUDIO_PROFILE:  # never another profile, even one opted in for development
-        for start in declared.studio_start:
-            start()
+from .backend.hermes import sdk
+from .backend.features import FEATURES
 
-
-def _register_agent(ctx, declared):
-    # Hermes unloads in reverse order. Keep the guards installed until the last tool is gone.
-    for name in declared.hook_names():
-        ctx.register_hook(name, declared.hook(name, ctx))
-    catalog.register(ctx, declared.tools)
-    for tool in declared.tools:
-        _register_tool(ctx, tool)
-    for name, path in declared.skills:
-        ctx.register_skill(name, path, description=prompt.SKILL_DESCRIPTIONS.get(name, ""))
-    for name, text, options in declared.sections:
-        ctx.register_system_prompt_section(name, text, **options)
-
-
-def _register_tool(ctx, tool):
-    handler = tool.handler_for(ctx)
-    registration = None
-
-    @wraps(handler)
-    def guarded(*args, **kwargs):
-        # A caller can still hold the old handler after Hermes has disposed its registration.
-        if registration is not None and not registration.active:
-            return json.dumps(
-                {
-                    "error": "HermRetro reloaded before the tool ran.",
-                    "code": "TOOL_CHANGED",
-                    "dispatched": False,
-                    "nextStep": "Stop. A new call requires a fresh check of the tool and its approvals.",
-                }
-            )
-        refusal = scope.authorize(
-            tool.name, args[0] if args else kwargs.get("args"), kwargs.get("session_id"), kwargs.get("conversation_id")
-        )
-        if refusal:
-            return json.dumps({"error": refusal["message"], "code": "ENGINE_MISMATCH", "dispatched": False})
-        with image_access.delivering(kwargs.get("session_id")):
-            return handler(*args, **kwargs)
-
-    registration = ctx.register_tool(
-        name=tool.name,
-        toolset=contracts.TOOLSET,
-        schema=tool.schema,
-        handler=guarded,
-        emoji=tool.emoji,
-        check_fn=tool.check_fn,
-    )
+plugin = Plugin()
+sdk.bind(plugin, f"{__name__}.backend", FEATURES)

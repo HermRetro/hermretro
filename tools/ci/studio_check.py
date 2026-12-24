@@ -2,70 +2,165 @@
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests/integration/hermes"))
+from activation_trace import trace, trace_command
+from studio_timings import measure
 from update_inside import module, rpc
 
+TRACE = os.environ.get("HERMRETRO_TEST_TRACE") == "1"
 WORK = Path.cwd()
 HOME = WORK / ".hermes"
 PROFILE = HOME / "profiles/hermretro"
 AGENT = HOME / "plugins/hermretro"
 
 
+@contextmanager
+def profile_timings():
+    """Time the installed code without adding instrumentation to the plugin."""
+    studio = module("studio_profile")
+
+    def timer(label, call):
+        def timed(*args, **kwargs):
+            start = time.monotonic()
+            try:
+                return call(*args, **kwargs)
+            finally:
+                phase = args[1] if label == "run_hermes" else label
+                elapsed = time.monotonic() - start
+                print(f"Studio {phase} {elapsed * 1000:.1f} ms", flush=True)
+                if phase == "plugins" and os.environ.get("HERMRETRO_TEST_INITIALIZED") == "1":
+                    measure("initialized activation", elapsed)
+
+        return timed
+
+    with ExitStack() as stack:
+        if TRACE:
+            stack.enter_context(trace_command(studio))
+        for owner, name in (
+            (studio.hermes_api, "prepare_profile"),
+            (studio, "run_hermes"),
+            (studio.hermes_api, "seed_profile_config"),
+            (studio.studio_settings, "verify_defaults"),
+            (studio.profile_publication, "publish"),
+        ):
+            stack.enter_context(patch.object(owner, name, timer(name, getattr(owner, name))))
+        yield
+
+
 def setup():
     welcome = json.loads(Path("welcome.json").read_text())
-    started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
-    session = started["session"]
-    created = rpc("first_run", {"action": "profile", "session": session})
-    if created["profile_state"] != "owned" or not session:
-        raise SystemExit("the installed plugin did not create its studio")
-    params = {"session": session, "snapshot": created["snapshot"]}
-    finished = rpc("first_run", {**params, "action": "finish_models", "operation": created["operation"]})
+    mode = "Cold"
+    if os.environ.get("HERMRETRO_TEST_WARM_WELCOME") == "1":
+        opened = time.monotonic()
+        current = rpc("first_run")
+        if current["state"] != "welcome" or current["snapshot"] != welcome["snapshot"]:
+            raise SystemExit("the welcome destination changed before consent")
+        print(f"Opening welcome in the setup process {time.monotonic() - opened:.2f}s", flush=True)
+        mode = "Warm"
+    start = time.monotonic()
+    with trace("begin") if TRACE else nullcontext():
+        started = rpc("first_run", {"action": "begin", "snapshot": welcome["snapshot"], "session": welcome["session"]})
+    begun = time.monotonic()
+    session, operation = started["session"], started["operation"]
+    measure(f"{mode.lower()} begin", begun - start)
+    if not started["prepare_tools"] or not session or not operation:
+        raise SystemExit("fresh setup did not offer early installation")
+    params = {"session": session, "operation": operation, "snapshot": started["snapshot"]}
+    loaded = [name for name in sys.modules if ".backend." in name]
+    modules = len(loaded)
+    if any(name.endswith((".backend.library", ".backend.publish", ".backend.hermes.host")) for name in loaded):
+        raise SystemExit("first-run installation loaded studio-only code")
+
+    def publish():
+        created = rpc("first_run", {**params, "action": "profile"})
+        return created, time.monotonic()
+
+    # Launch the same two independent requests as the page, preserving the SDK context.
+    with profile_timings(), ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(contextvars.copy_context().run, publish)
+        download = rpc("first_run", {**params, "action": "install"})
+        admitted = time.monotonic()
+        if download["install"]["run_id"] != operation or download["install"]["state"] != "running":
+            raise SystemExit("setup did not start its download")
+        created, published = pending.result()
+    measure("installer admission", admitted - begun)
+    measure("profile publication", published - start)
+    if not created["admitted"]:
+        created = rpc("first_run")
+    print(
+        f"{mode} first_run through begin {(begun - start) * 1000:.1f} ms, "
+        f"installer admission {(admitted - begun) * 1000:.1f} ms, {modules} backend modules",
+        flush=True,
+    )
+    if (
+        created["studio_route"]
+        or created["profile_state"] != "owned"
+        or not created["admitted"]
+        or created["operation"] != operation
+    ):
+        raise SystemExit("studio creation lost the original installation")
+    print(
+        f"From consent to running installer {admitted - start:.2f}s, profile published at {published - start:.2f}s",
+        flush=True,
+    )
+    finished = rpc("first_run", {**params, "action": "finish_models", "snapshot": created["snapshot"]})
     if finished["provider_decision"] == "pending" or finished["image_decision"] == "pending":
         raise SystemExit("clean setup still requires provider configuration")
     env = {**os.environ, "HERMES_HOME": str(PROFILE)}
+    env["HERMRETRO_TEST_CONSENT"] = str(start)
     for action in ("play", "reopen"):
+        opened = time.monotonic()
         subprocess.run([sys.executable, "-I", __file__, action, session], env=env, check=True)
+        if action == "reopen":
+            measure("reopen saved game", time.monotonic() - opened)
 
 
 def play():
+
+    installed_host = module("host")
     sys.path.insert(0, str(AGENT))
     from backend.system import paths
     from tests.acceptance import golden_path
     from tests.acceptance.fixture import BrokerRun
-    from tests.acceptance.studio import Studio, close_player
-    from tests.backend.hermes.test_registration import load_plugin, plugin_module
+    from installed_game import InstalledStudio
 
     if AGENT.resolve() != paths.PLUGIN_ROOT or not Path(golden_path.__file__).resolve().is_relative_to(AGENT.resolve()):
         raise SystemExit("the game checks must load the installed backend and acceptance suite")
-    plugin = load_plugin()
+    studio = InstalledStudio(golden_path.CHAT, rpc)
     suite = BrokerRun(WORK, "installed")
     root = HOME / "hermretro/games/golden"
     root.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     try:
-        golden_path.exercise_game(suite, Studio(plugin, golden_path.CHAT), root)
+        # Fixture-only broker calls and snapshot reads must use the same activated
+        # profile as Hermes. The standalone acceptance imports have no SDK services.
+        with patch.object(golden_path, "host", installed_host):
+            golden_path.exercise_game(suite, studio, root)
         if not suite.checks or not all(item["passed"] for item in suite.checks) or suite.checks[-1]["id"] != "GP10":
             raise SystemExit(f"installed game failed: {[item for item in suite.checks if not item['passed']]}")
         print(f"Installed studio built, played and rebuilt in {time.monotonic() - started:.1f}s", flush=True)
     finally:
-        close_player(plugin_module(plugin, "backend.player.server"))
+        studio.close()
 
 
-def install(status):
+def finish_install(status):
     from install_progress import wait_for_completion
 
     session, operation = status["session"], status["operation"]
-    started = rpc("first_run", {"action": "install", "session": session, "operation": operation})
-    if not operation or started["install"]["run_id"] != operation:
-        raise SystemExit("setup started a different download")
+    if not status["admitted"] or not operation:
+        raise SystemExit("studio did not inherit the running download")
 
     def progress():
         result = rpc("install", {"action": "status"})
@@ -84,16 +179,37 @@ def install(status):
 
 
 def lifecycle(action, session):
-    status = rpc("first_run")
+    with trace(action) if TRACE else nullcontext():
+        status = rpc("first_run")
     if status["session"] != session or not status["studio_route"]:
         raise SystemExit("lost the new studio's session or loaded the wrong plugin")
     try:
         if action == "play":
-            install(status)
+            consent = float(os.environ["HERMRETRO_TEST_CONSENT"])
+            print(f"First installed studio RPC at {time.monotonic() - consent:.2f}s", flush=True)
+            finish_install(status)
             status = rpc("first_run", {"action": "verify", "session": session, "snapshot": status["snapshot"]})
         if status["state"] != "ready" or not status["completed"]:
             raise SystemExit(f"setup did not stay ready: {status['state']}")
         if action == "play":
+            verified = time.monotonic()
+            measure("setup through verification", verified - consent)
+            print(
+                f"Desktop review through verification including host preparation {verified - float(os.environ['HERMRETRO_TEST_START']):.2f}s",
+                flush=True,
+            )
+            print(f"Installed studio verified at {time.monotonic() - consent:.2f}s", flush=True)
+            # Exercise a real no-op repair after verification, outside its timing window.
+            started = time.monotonic()
+            with patch.object(
+                module("studio_profile"), "run_hermes", side_effect=AssertionError("redundant repair CLI")
+            ):
+                repaired = rpc(
+                    "first_run", {"action": "repair_profile", "session": session, "snapshot": status["snapshot"]}
+                )
+            if repaired.get("already") is not True:
+                raise SystemExit("active studio was not recognized")
+            measure("verified repair", time.monotonic() - started)
             play()
         saved = rpc("games")["games"]
         if len(saved) != 1:
@@ -110,6 +226,8 @@ def lifecycle(action, session):
             path.write_text(json.dumps(identity))
         elif json.loads(path.read_text()) != identity:
             raise SystemExit("the library changed after restarting")
+        else:
+            print("Reopened the saved game with the same chat, ROM digest and installation.", flush=True)
     finally:
         client, _ = module("client").try_connect(module("paths").runtime_dir())
         if client:
@@ -120,7 +238,7 @@ def lifecycle(action, session):
 if __name__ == "__main__":
     expected = PROFILE if len(sys.argv) > 1 else HOME
     if (
-        WORK.parent != Path("/tmp").resolve()
+        WORK.parent not in {Path("/tmp").resolve(), Path("/var/tmp").resolve()}
         or not WORK.name.startswith("hermretro-desktop-")
         or Path.home() != WORK
         or os.environ.get("HERMES_HOME") != str(expected)

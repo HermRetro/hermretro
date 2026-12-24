@@ -10,7 +10,9 @@
 
 ## <a name="install"><img src=".github/readme/icon-install.png" width="24" alt=""></a> Install HermRetro
 
-You’ll need Hermes 1.0 or later and 750 MB of free space for setup. HermRetro runs on Linux (x64 or arm64)
+HermRetro requires [Hermes 1.1.0](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0) or newer.
+If you use an older version, update Hermes and reopen it before installing or updating HermRetro.
+Setup needs 750 MB of free space. HermRetro runs on Linux (x64 or arm64)
 and Macs with Apple silicon.
 
 Before installing, review [what HermRetro can access](#what-hermretro-can-access).
@@ -109,8 +111,10 @@ It opens the Hermes session database read-only to match games to chats, recover 
 Resetting the studio can delete the data you select, including games and saves.
 
 **Studio settings.** Setup and repair configure the studio’s workspace, tools, skills and memory.
-Updates can refresh these settings. HermRetro uses the Hermes CLI to manage the studio and delete
-chats you choose. It leaves your Hermes approval preferences in place.
+HermRetro reads and updates the studio’s local configuration and uses the Hermes CLI for profile
+operations. It checks the plugin installer lock and install metadata for readiness and updates.
+It reads the local session database for chat history, usage and deletion checks. Hermes handles
+the chat deletions you request. Your Hermes approval preferences stay in place.
 
 **Background tasks.** A Python service starts Node.js workers to run compilers and emulators.
 These processes can stay running between builds and shut down when idle. The player serves games

@@ -247,8 +247,17 @@ def _described(args, policy):
 DESCRIBE_LIMIT = 10
 
 
+def described_here(tools):
+    """The studio's own unconditional descriptions, which can complete a long tool_describe."""
+    return {
+        tool.name: {key: tool.schema[key] for key in ("description", "parameters")}
+        for tool in tools
+        if tool.check_fn is None and tool.name.startswith("chromatic_")
+    }
+
+
 def _describe(args, schemas, policy):
-    """Hermes middleware can dispatch once. Leave host and conditional tools to that dispatch."""
+    """Hermes describes ten tools in one call. Leave host and conditional tools to that call."""
     names = args.get("names") if isinstance(args, dict) else None
     if not isinstance(names, list) or len(names) <= DESCRIBE_LIMIT:
         return args, {}
@@ -264,7 +273,25 @@ def _describe(args, schemas, policy):
     return {**args, "names": remote}, {name: schemas[name] for name in local if name not in remote}
 
 
-def discovery(tool_name, args, next_call, session_id=None, conversation_id=None, *, schemas=None, **_kwargs):
+def _asked(args, policy, schemas):
+    """What to ask Hermes, with the unavailable names and the descriptions to add to its answer."""
+    missing, overflow = [], {}
+    if policy.mode == modes.GUIDED:
+        args, missing = _described(args, policy)
+    if engines.of(policy.engine).authoring_helpers:
+        args, overflow = _describe(args, schemas, policy)
+    return args, missing, overflow
+
+
+def describe_request(args, session_id, conversation_id, schemas):
+    """Choose the names before Hermes validates and locks the call."""
+    asked, _, _ = _asked(args, _policy(session_id, conversation_id), schemas)
+    return args if asked is None else asked
+
+
+def discovery(
+    tool_name, args, next_call, session_id=None, conversation_id=None, *, original_args=None, schemas=None, **_kwargs
+):
     if tool_name in ("write_file", "patch", "chromatic_project_script"):
         return file_feedback.after_edit(
             next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"
@@ -287,15 +314,12 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
                 ]
             }
         )
-    missing = []
-    if tool_name == "tool_describe" and policy.mode == modes.GUIDED:
-        args, missing = _described(args, policy)
-    overflow = {}
-    describe = tool_name == "tool_describe" and engines.of(policy.engine).authoring_helpers
-    if describe:
-        args, overflow = _describe(args, schemas or {}, policy)
+    missing, overflow = [], {}
+    if tool_name == "tool_describe":
+        args, missing, overflow = _asked(original_args or args, policy, schemas or {})
         if args is None:
             return _compact({"error": engines.REFUSAL})
+    describe = tool_name == "tool_describe" and engines.of(policy.engine).authoring_helpers
     raw = next_call(args)
     try:
         result = json.loads(raw)
@@ -329,14 +353,3 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
         return _compact(answer)
     except (TypeError, KeyError, AttributeError, ValueError):
         return json.dumps({"error": engines.REFUSAL})
-
-
-def register(ctx, tools=()):
-    if hasattr(ctx, "register_middleware"):
-        ctx.register_middleware("llm_request", request)
-        schemas = {
-            tool.name: {k: tool.schema[k] for k in ("description", "parameters")}
-            for tool in tools
-            if tool.check_fn is None and tool.name.startswith("chromatic_")
-        }
-        ctx.register_middleware("tool_execution", partial(discovery, schemas=schemas))

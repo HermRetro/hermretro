@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+import os
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
-from .api import on_gateway
+from .api import GatewayError, on_gateway
+from .gateway_client import ReceiptReader, TransportError
 
 
 async def _submit_finite(client, session: str, submission: str, text: str) -> str:
@@ -101,3 +104,21 @@ def cancel_chat(profile_home: Path, session: str, admission: str) -> dict:
         return await client.rpc("prompt.cancel", session_id=session, admission_id=admission)
 
     return dict(on_gateway(profile_home, work))
+
+
+@contextmanager
+def watch_receipts():
+    reader = ReceiptReader()
+
+    def read(home, session, admission):
+        if os.environ.get("HERMES_TUI_GATEWAY_URL", "").strip():
+            raise GatewayError("Hermes is configured for another gateway.")
+        try:
+            return reader.read(home, session, admission)
+        except TransportError as error:
+            raise GatewayError(str(error)) from error
+
+    try:
+        yield read
+    finally:
+        reader.close()

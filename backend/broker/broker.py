@@ -16,9 +16,9 @@ import secrets
 import threading
 import time
 import weakref
+from functools import cached_property
 from pathlib import Path
 
-from .. import library
 from ..system import engine_check, fingerprint, paths
 from .control import PREVIEW_IDLE_SECONDS, PRESSURE_IDLE_SECONDS, BrokerControl
 from .dispatch import (
@@ -35,11 +35,9 @@ from .dispatch import (
 )
 from .holds import GameHolds
 from .toolchain_install import ToolchainInstaller
-from .installed import InstalledGameGuard
 from .lane import Denied, Lane, LaneManager, canonical_hash
 from .lifecycle import BrokerLifecycle
 from .page_flash import PageFlashCoordinator
-from .selection import SelectionGuard
 
 __all__ = [
     "HARDWARE",
@@ -96,7 +94,7 @@ class Broker:
         if paths.engine_identity() != paths.ENGINE_IDENTITY:
             self.code_fingerprint = self.release_fingerprint = None
         self.engine_check = engine_check.verify_engine()
-        self.games = library.Registry(paths.library_dir_for(state_dir))
+        self.library_dir = paths.library_dir_for(state_dir)
         self.trace_path = state_dir / "trace.jsonl"
         self.trace_lock = threading.Lock()
         self._trace_ref: list = [None]
@@ -120,11 +118,29 @@ class Broker:
         self.installer = ToolchainInstaller(self)
         self.device_flash = PageFlashCoordinator(self, device_dir)
         self.holds = GameHolds(self)
-        self.installed = InstalledGameGuard(self)
-        self.selection = SelectionGuard(self)
         self.dispatcher = CallDispatcher(self)
 
     # Names and outcomes only; never tool arguments or results.
+    # No game registry, selection or installed-game code is needed to prepare the compiler.
+    # These wrappers are stateless. Locks and admission remain owned by the broker from startup.
+    @cached_property
+    def games(self):
+        from .. import library
+
+        return library.Registry(self.library_dir)
+
+    @cached_property
+    def installed(self):
+        from .installed import InstalledGameGuard
+
+        return InstalledGameGuard(self)
+
+    @cached_property
+    def selection(self):
+        from .selection import SelectionGuard
+
+        return SelectionGuard(self)
+
     def trace(self, **record) -> None:
         record["t"] = round(time.time(), 3)
         record["broker_generation"] = self.generation
@@ -201,7 +217,7 @@ class Broker:
         direct_receipt=None,
         build_sources=None,
     ) -> None:
-        if tool not in library.SELECTORS and tool not in ("rom_build", "web_preview"):
+        if tool not in SELECTORS and tool not in ("rom_build", "web_preview"):
             return
         try:
             self.games.observe(

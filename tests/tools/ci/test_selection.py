@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from ci import selection, verify_selection as verify
-from check import impact
+from check import impact, paths
 
 
 class Selection(unittest.TestCase):
@@ -101,8 +101,9 @@ class Selection(unittest.TestCase):
 
     def test_generated_allowlist_matches_finish(self):
         action = (ROOT / ".github/actions/finished/action.yml").read_text()
-        for name in (*selection.impact.GENERATED, "page/core/rpc-names.js", "page/core/tool-words.js"):
-            self.assertIn(name, action)
+        generated = action.split('generated="', 1)[1].split('"', 1)[0].split()
+        self.assertIn("backend/hermes/rpc_index.py", generated)
+        self.assertCountEqual(generated, paths.GENERATED_FILES)
 
 
 class Scheduling(unittest.TestCase):

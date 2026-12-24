@@ -43,8 +43,13 @@ def main(argv: list[str] | None = None) -> int:
         help="install this release (tag or commit) first, then update to the checkout's HEAD "
         "(no REF: the newest v* release tag on origin/main)",
     )
+    parser.add_argument(
+        "--from-hermes-python", help="with --update-from, use this older Hermes until the plugin update"
+    )
     parser.add_argument("--inside", nargs=2, metavar=("PHASE", "OUT"), help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.from_hermes_python and not args.update_from:
+        parser.error("--from-hermes-python needs --update-from")
     if args.inside:  # run by Hermes's own Python inside the throwaway home
         return _sibling("update_inside").inside(*args.inside)
     hermes = [args.hermes_python, "-I", "-m", "hermes_cli.main"] if args.hermes_python else ["hermes"]

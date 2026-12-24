@@ -296,7 +296,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       : preparing ? demo
         ? jsx(SetupDemo, { flow, ctx }, flow.data.session)
         : jsx(PageView, { page: pageById('build'), shell }, 'draft')
-      : gated ? jsx(FirstRunScreen, { flow, ctx }, 'first-run') : statusPanel
+      : gated ? jsx(FirstRunScreen, { flow, ctx: buildCtx }, 'first-run') : statusPanel
 
   const pad = preparing ? (demo ? 'flush' : 'build') : gated ? 'cs-fr-pad' : showPage ? (currentPage.pad ?? null) : null
   // After onboarding a broken game step is a banner, not the onboarding again.

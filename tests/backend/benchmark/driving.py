@@ -1,4 +1,5 @@
 import unittest
+from contextlib import nullcontext
 from unittest import mock
 
 from backend.benchmark import driver
@@ -84,8 +85,15 @@ class Gateway:
         return self.fallback_pairs
 
     @staticmethod
-    def provider(name):
-        return {"claude": "anthropic"}.get(name.lower(), name.lower())
+    def same_route(first, second):
+        def key(pair):
+            name = pair["provider"].lower()
+            return {"claude": "anthropic"}.get(name, name), pair["model"].lower()
+
+        return key(first) == key(second)
+
+    def watch_receipts(self):
+        return nullcontext(self.receipt)
 
     def receipt(self, session, admission):
         number = int(session.rsplit("-", 1)[1])

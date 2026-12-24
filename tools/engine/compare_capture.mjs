@@ -39,7 +39,7 @@ if (
 }
 
 async function approve(request, signal) {
-  const args = ["-I", path.join(here, "capture_approval.py")];
+  const args = ["-I", path.join(here, "../../tests/integration/hermes/capture_approval.py")];
   if (request) args.push(JSON.stringify(request));
   try {
     const child = spawn(process.env.HERMES_RUNTIME_PY, args, {

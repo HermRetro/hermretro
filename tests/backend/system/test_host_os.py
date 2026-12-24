@@ -188,7 +188,7 @@ class HostOs(unittest.TestCase):
         ):
             self.assertEqual(host_os.native_arch(), "x64")
 
-    def test_windows_gets_one_sentence_from_register_and_imports_nothing(self):
+    def test_windows_gets_one_sentence_before_loading_the_backend(self):
         spec = importlib.util.spec_from_file_location(
             "hermretro_on_windows", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
         )
@@ -200,8 +200,7 @@ class HostOs(unittest.TestCase):
             mock.patch.object(host_os.sys, "platform", "win32"),
             mock.patch.dict(sys.modules, {"hermretro_on_windows.backend.system.host_os": host_os}),
         ):
-            spec.loader.exec_module(module)
-        self.assertNotIn("hermretro_on_windows.backend.hermes.host", sys.modules)
-        with self.assertRaises(RuntimeError) as caught:
-            module.register(object())
+            with self.assertRaises(RuntimeError) as caught:
+                spec.loader.exec_module(module)
+            self.assertNotIn("hermretro_on_windows.backend.hermes.host", sys.modules)
         self.assertIn("Linux and macOS", str(caught.exception))

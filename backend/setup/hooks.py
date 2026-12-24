@@ -5,7 +5,7 @@ from ..hermes import host
 from ..hermes.declare import hook, on_studio_start
 from ..toolchain import provision
 from .profile import studio_profile, studio_settings
-from .tools import DEVICE_CLI_TOOL
+from .tools import APPROVAL_ACTIONS, DEVICE_CLI_TOOL
 
 
 @on_studio_start
@@ -31,7 +31,7 @@ def refresh_studio_profile() -> None:
 def approve_device_cli_install(tool_name=None, args=None, **_kwargs):
     """Ask before the vendor download; denial, timeout or nobody to ask leave the tool unrun."""
     if tool_name == DEVICE_CLI_TOOL["name"]:
-        if not isinstance(args, dict) or args.get("action") != "install":
+        if not isinstance(args, dict) or args.get("action") not in APPROVAL_ACTIONS:
             return None  # status is passive
         ids = [str(_kwargs.get("conversation_id") or ""), str(_kwargs.get("session_id") or "")]
         if runs.session_of(ids) is not None:

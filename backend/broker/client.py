@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import selectors
 import shutil
 import socket
 import subprocess
@@ -237,18 +238,27 @@ def spawn_broker(state_dir: Path, node: str, *, deadline: float | None = None) -
     log_path = Path(state_dir) / "broker.stderr.log"
     if log_path.is_file() and log_path.stat().st_size > 5 * 1024 * 1024:
         log_path.replace(log_path.with_suffix(".log.1"))  # the run folder survives reboots: keep it small
+    if deadline is not None:
+        command.append("--notify-ready")
     with open(log_path, "ab") as log:
         launch = own_scope(env, deadline=deadline) + command
         _remaining(deadline, CONTROL_TIMEOUT)  # The scope probe may have used the rest of the startup budget.
-        return subprocess.Popen(
+        process = subprocess.Popen(
             launch,
             cwd=str(paths.PLUGIN_ROOT),
             env=env,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
+            stdout=subprocess.PIPE if deadline is not None else subprocess.DEVNULL,
             stderr=log,
             start_new_session=True,
         )
+    if deadline is not None:
+        # A byte (ready) or EOF (lost election) only wakes the caller. Always authenticate
+        # the socket as usual. Fall back to the normal retry loop on a slow launch.
+        with process.stdout as pipe, selectors.DefaultSelector() as ready:
+            ready.register(pipe, selectors.EVENT_READ)
+            ready.select(max(0, min(0.5, deadline - time.monotonic())))
+    return process
 
 
 def request_shutdown(client: BrokerClient, *, replace: bool = False) -> bool:
@@ -360,6 +370,8 @@ def ensure_broker(state_dir: Path | None = None, wait: float = 20.0, *, deadline
             try:
                 _remaining(deadline, wait)
                 spawned = spawn_broker(state_dir, node["path"], deadline=deadline)
+                if spawned.poll() is None:
+                    continue
             except TimeoutError as error:
                 last = error
                 break

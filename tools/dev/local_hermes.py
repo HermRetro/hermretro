@@ -57,9 +57,21 @@ def loading_profiles(root: Path) -> list[str]:
     ]
 
 
+def linked_checkout(link: Path) -> Path:
+    """Setup links a studio to the checkout's ``skills`` package; an older one links to the checkout itself."""
+    loaded = link.resolve()
+    return loaded.parent if loaded.name == "skills" and is_checkout(loaded.parent) else loaded
+
+
 def live_checkout(root: Path) -> Path | None:
     link = plugin_links(root).get(STUDIO)
-    return link.resolve() if link else None
+    return linked_checkout(link) if link else None
+
+
+def same_package(link: Path, checkout: Path) -> Path:
+    """The package of ``checkout`` that ``link`` loads now, or the checkout itself when it has none (an older one)."""
+    package = checkout / link.resolve().relative_to(linked_checkout(link))
+    return package if (package / "plugin.yaml").is_file() else checkout
 
 
 def point(link: Path, target: Path) -> bool:

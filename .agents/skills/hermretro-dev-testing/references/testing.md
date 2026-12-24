@@ -232,7 +232,7 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   tests on Linux with Python 3.14. Compatibility work adds Python 3.11. Both use Node for broker tests.
   Only the 3.14 job runs selected engine tests. Bundle, lint and page checks share a job when selected.
   The install scan and credential check run separately so no test of the change can reach the scanner.
-  The oldest supported Hermes runs `plugins validate`, CLI and Desktop Git installs and the update from the
+  The pinned Hermes runtime runs `plugins validate`, CLI and Desktop Git installs and the update from the
   newest release. The Clean install job runs `python3 tools/ci/install_matrix.py --clean-only` for CLI and
   Desktop in parallel in separate temporary homes. Both must pass. Updates run in separate jobs, including
   an update from the `dev` base (`HEAD^1`) on a pull request.
@@ -429,17 +429,17 @@ with the `FIX:` line that reruns it.
 ## The Hermes names check
 
 `tools/ci/hermes_api_check.py` checks that a Hermes still has every name in `backend/hermes/api.py` `USED`. CI runs
-it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tools/ci/hermes_runtime.py`
-in `.github/actions/hermes`). The `validate` job runs it at `HERMES_REF` (the oldest supported Hermes) for the
+it with Hermes's own Python (`$HERMES_RUNTIME_PY`, built from a hermes-agent checkout by `tests/integration/hermes/hermes_runtime.py`
+in `.github/actions/hermes`). The `validate` job runs it at `HERMES_REF` (the SDK development baseline) for the
 `full` Hermes checks. Nightly and release qualification run it against the newest Hermes.
 The [rule 9 check](install-scanner.md#marketplace-rule-9) separately tracks private dependencies. A name can
 exist in both supported versions and still need review. The isolated studio test in
 `tests/backend/hermes/test_image_api.py` also checks profile preparation, template access and saved defaults.
 
 The same two CI jobs run `tests/integration/hermes/compatibility_check.py`. It starts an isolated Python
-process with a disposable home before importing Hermes. It checks staged defaults, single-key deletion and
-reset, preservation of user values and comments, the root profile, fallback route ordering and aliases,
-installer readiness and both manual and catalog-pinned installations. It needs no gateway, provider calls or hardware.
+process with a disposable home before importing Hermes. It checks shared and relocated profile homes,
+staged defaults, concurrent edits, single-key deletion and reset, user values and comments, benchmark
+aliases and invalid route settings, installer readiness, catalog provenance and compressed history. It needs no gateway, provider calls or hardware.
 The scan reports newly public imports for review. The [inventory](install-scanner.md#marketplace-rule-9)
 still rejects unreviewed dependencies.
 
@@ -479,6 +479,82 @@ error before any review permits one exact lookup and retry. A second process reo
 for a later stage. The Guided handler must reject it with `WAITING`, since that brief is still open. The check requires one pending brief,
 no approval and the full catalog after reload and restart. It needs no model or device.
 
+### Python SDK migration
+
+Use an isolated checkout of Hermes v1.1.0 (`064c0c9df2`) with its stable tag available.
+
+```sh
+"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_check.py
+"$HERMES_RUNTIME_PY" -I tests/integration/hermes/build_session_check.py --sdk
+"$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_check.py
+```
+
+The first check loads this checkout with both in-process and hosted plugins. It creates and
+repairs a studio through the page RPC, preserves personal settings and the studio template
+edits, switches profiles on one process and compares every registered schema. Hermes stores
+the name separately and supplies an empty required list for tools with no required arguments.
+
+Two small disposable packages also run through `hermes plugins validate --require-sdk`.
+Their simulated tool uses the shipping approval guard. A scripted gate denies, times out,
+allows and reloads during approval. Only a fresh request can run after a reload. The tool
+increments a counter without contacting hardware. The gateway check with `--sdk` also creates
+the studio on a running gateway and verifies both profiles through its live connections.
+The discovery check covers both turn modes on all three engines, including reload and restart.
+
+Hermes v1.1.0 is the first stable Python SDK release. When raising the minimum, update
+`requires_hermes` in both manifests and the CI revision together and run these checks on the release tag. The release command checks that both manifest floors match,
+the official stable tag contains the SDK and its commit matches the CI baseline. The offline recorder
+exercises SDK registration without a local Hermes installation.
+
+Run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_admission.py` to compare both packages.
+Newest-Hermes CI checks both manifests in strict mode and runs the SDK isolation, dispatch
+and gateway checks alongside the original profile checks. The history probe uses exact session
+IDs where the serving SDK supports them. Bulk reads, other profiles and older SDKs keep the
+profile-scoped read-only query.
+
+For a Marketplace rehearsal, run
+`"$HERMES_RUNTIME_PY" -I tests/integration/hermes/catalog_check.py --update-from REF`.
+Both REF and HEAD (or `--to REF`) must be distinct public HermRetro commits with the SDK studio.
+The rehearsal reads each commit's manifests and generates the same YAML as the submission packet.
+Only the catalog response and deliberate failure conditions are simulated. In separate homes for
+in-process and hosted plugins, the Hermes CLI installs by name from GitHub, disables and enables the plugin,
+tries a missing pin, then interrupts a real staged checkout before publication. It retries, returns to the
+older pin, upgrades again and removes and reinstalls the plugin. The checks cover the installed revision,
+catalog metadata, process isolation, studio link, preference, project, library and pending build.
+Use `--isolation host` or `--isolation in_process` to repeat one case. Keep the ordinary release upgrade
+check for older Git installs. The interruption models cancellation before publication, not power loss.
+
+Run `"$HERMES_RUNTIME_PY" -I tools/ci/marketplace.py` with `HERMES_SOURCE` set to the Hermes checkout.
+The command validates the listing and builds a local, commit-specific draft ZIP under `notes/` with
+screenshots, disclosures from the pinned README and the studio inventory. Supply `--ref REF` for another
+commit and `--pinned` for a full public SHA rehearsal. Use `--final` only for the published stable
+HermRetro commit, with the official minimum Hermes checkout and its runtime. This verifies the SDK release,
+CI pin, manifest floors, plugin tag and published commit and requires the full upstream gate.
+All modes write local review files only. Check the bundle before any separately authorized submission.
+
+The shared `studio.yml` workflow runs the complete installed game on native Linux x64, Linux arm64 and
+Apple silicon. A release requires three individual successes. Branch pushes and manual Nightly runs on
+`chore/sdk-prototype` exercise this matrix while the default schedule continues checking dev. A manual
+Nightly dispatch with both inputs false runs the newest-Hermes checks without scheduled maintenance.
+`tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
+first contact, installer admission, profile publication, setup, reopening a saved game and tool discovery.
+Cold setup includes network transfers. Default-plugin preflight is timed separately.
+The parallel setup and download tests inject disk, network, checksum and cancellation failures and check retry.
+
+Run `"$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --studio` for installation,
+a scripted game through real Hermes tool dispatch, play, rebuild and restart. The default starts with an
+empty home and a cold setup process. Repeat with `--preflight` to run Desktop's local default plugin
+preflight before the gateway install. Use `--existing-home` instead to finish the entire default plugin
+pass in a disposable home. Repeat that run with `--warm-welcome` to serve welcome and consent in one
+process. All four cases run on each native runner and check that a verified studio repair launches no CLI.
+Preflight and welcome have separate timers. The review-to-verification clock includes both.
+For a cold diagnostic, `--trace-activation` (Python 3.12+) measures inclusive CLI and SDK phases using
+Python monitoring in the test processes. A missing phase cannot establish zero cost. Compare like modes
+on the same host and Hermes revision, and keep the uninstrumented command for baseline measurements. Profile publication,
+first installed studio RPC and build/play verification are distinct milestones. On Linux
+set `HERMRETRO_DESKTOP_TMP=/var/tmp` if the memory-backed temporary directory is too small.
+Both packages must have zero findings under [strict admission](install-scanner.md#python-sdk-admission).
+
 ## The clean install and update checks
 
 `tools/ci/clean_install_check.py` installs the committed checkout into a throwaway Hermes home (the `hermretro`
@@ -501,6 +577,11 @@ REF that HEAD contains. Run it locally after moving, renaming or deleting files 
 python tools/ci/clean_install_check.py --update-from          # from the newest release
 python tools/ci/clean_install_check.py --update-from v0.0.N   # from that tag
 ```
+
+To check a Hermes upgrade followed by a plugin update, add `--from-hermes-python /path/to/old/python`
+with `--hermes-python "$HERMES_RUNTIME_PY" --update-from REF`. The first Python runs Hermes 1.0.6
+for the old installation only. The new runtime opens the same home before updating HermRetro.
+The check also verifies the studio directory identity and a custom turn limit.
 
 The throwaway folder goes in `HERMRETRO_CLEAN_INSTALL_TMP`, else `TMPDIR`, else `/tmp`, and is removed afterwards. It
 must be outside the real Hermes home and short enough for the broker's socket path (27 bytes at most:
@@ -874,10 +955,10 @@ it.
 - macOS temp folders live under `/var`, a link to `/private/var`: `.resolve()` a temp base before comparing paths.
 - Names that must change together are checked by `tests/repo/test_lockstep.py`; the version by `tests/repo/test_version.py`.
   After adding or renaming a tool or an RPC, run just that check with `python -m unittest tests.repo.test_lockstep`
-  (its opening comment lists every place to edit). For an RPC, `python tools/bundle/rpc_names.py` rewrites only
-  `page/core/rpc-names.js` and `page/core/tool-words.js` from backend RPCs and tool declarations (and only when it changes; `--check`
-  writes nothing and exits 1 when it is stale); `node tools/bundle/bundle.mjs` runs it too, before rebuilding the
-  page. Commit the generated file with the backend change.
+  (its opening comment lists every place to edit). For an RPC, `python tools/bundle/rpc_names.py` generates
+  `page/core/rpc-names.js`, `backend/hermes/rpc_index.py` and `page/core/tool-words.js` from the backend declarations.
+  Renaming a factory can change only the Python index. Use `--check` to detect stale outputs without writing.
+  `node tools/bundle/bundle.mjs` runs the generator before rebuilding the page. Commit all changed outputs.
 - `tests/engine/contract/test_tool_shapes.py` checks that fields of one name and meaning in the pinned engine tools have one
   shape (types, enums, number, length and item ranges, patterns, object and required keys) across them. After pinning
   a changed tool contract, a mismatch it names is fixed in the engine or its path is listed in

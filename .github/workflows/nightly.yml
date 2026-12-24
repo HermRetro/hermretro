@@ -83,6 +83,14 @@ jobs:
       baseline: ${{ needs.revisions.outputs.baseline }}
       public: ${{ inputs.nightly == true }}
 
+  sdk-studio:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/chore/sdk-prototype'
+    name: Installed studio
+    needs: revisions
+    uses: ./.github/workflows/studio.yml
+    with:
+      hermes: ${{ needs.revisions.outputs.hermes }}
+
   integration:
     name: Integration
     if: github.event_name != 'schedule'

@@ -3,6 +3,7 @@
 import json
 import os
 import unittest
+from functools import partial
 from unittest.mock import patch
 
 from backend.build.gateway.playtest_tools import PLAYTEST_TOOL
@@ -592,10 +593,9 @@ class EngineScope(unittest.TestCase):
         from backend.features import FEATURES
         from unittest.mock import Mock
 
-        ctx = Mock()
         tools = declare.collect("backend", FEATURES).tools
-        catalog.register(ctx, tools)
-        discover = ctx.register_middleware.call_args.args[1]
+        schemas = catalog.described_here(tools)
+        discover = partial(catalog.discovery, schemas=schemas)
         names = [
             "chromatic_" + name
             for name in (
@@ -646,7 +646,14 @@ class EngineScope(unittest.TestCase):
             json.loads(discover("tool_describe", {"names": names + ["terminal"]}, dispatch, session_id="three")),
         )
         dispatch.assert_called_once()
+        # Hermes locks the names it was asked for before the answer is completed.
+        sent = catalog.describe_request(args, "three", None, schemas)
+        locked = Mock(side_effect=lambda _: describe(sent))
+        self.assertEqual(
+            json.loads(discover("tool_describe", sent, locked, session_id="three", original_args=args)), answer
+        )
         for chat in ("one", "two"):
+            self.assertEqual(catalog.describe_request(args, chat, None, schemas), args)
             upstream = Mock(return_value='{"error":"too many"}')
             discover("tool_describe", args, upstream, session_id=chat)
             upstream.assert_called_once_with(args)

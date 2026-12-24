@@ -10,7 +10,7 @@ from backend.build import plan_checks, plan_stages
 from tests.acceptance.fixture import BrokerClient, structured
 from tests.acceptance.art import coin
 from tests.acceptance.audio import wav
-from tests.acceptance.studio import Stopped, step, studio_chat
+from tests.acceptance.studio import Stopped, ToolFailure, step, studio_chat
 from tests.support import encode_png
 
 CHAT = {"conversation_id": "golden-chat", "session_id": "golden-session", "task_id": "golden-task"}
@@ -58,7 +58,6 @@ def check_golden_path(suite):
 
 
 def exercise_game(suite, studio, root):
-    studio.first_turn("gbstudio")
     try:
         create(suite, studio, root)
         sprite = import_art(suite, studio, root)
@@ -87,10 +86,30 @@ def exercise_game(suite, studio, root):
 
 @step(
     "GP1",
-    "Golden path, create: a blank project made by the chat's tool is selected, in the game layout and in the library, "
+    "Golden path, create: the approved Guided brief carries into a new project selected in the library, "
     "with the chat linked",
 )
 def create(check, studio, root):
+    def build(action, **params):
+        answer = studio.rpc("build", {"action": action, "stored": CHAT["session_id"], **params})
+        if not answer.get("ok"):
+            raise ToolFailure("build", answer.get("code"), answer)
+        return answer
+
+    build("start", plan=True)
+    studio.first_turn("gbstudio")
+    brief = {
+        "title": CARD["title"],
+        "summary": CARD["summary"],
+        "plays": ["Walk through the door to reach the goal."],
+        "controls": [{"action": "Move", "button": "D-pad"}],
+    }
+    shown = studio.call("chromatic_plan_review", {"stage": "brief", "brief": brief})
+    plan = build("plan").get("plan") or {}
+    if shown.get("stage") != "brief" or plan.get("shown") != "brief" or not plan.get("review"):
+        raise ToolFailure("chromatic_plan_review", "NO_BRIEF", shown)
+    # The scripted player approves this exact review and delegates the remaining choices.
+    build("approve", stage="brief", review=plan["review"], rest=True)
     made = studio.engine(
         "chromatic_project_create_blank",
         {
@@ -101,26 +120,24 @@ def create(check, studio, root):
             "select": True,
         },
     )
-    # Seed the approved Guided state before exercising plan binding and delivery.
-    registry = host.registry()
-    with registry.locked():
-        data = registry.load()
-        game_record = data["games"][game.game_id(root)]
-        game_record.update(
-            mode="guided", initialPlan=True, stages={"guided": True, "approved": list(plan_stages.GUIDED)}
-        )
-        registry.save(data)
     (root / plan_checks.PLAN_FILE).parent.mkdir(parents=True, exist_ok=True)
     (root / plan_checks.PLAN_FILE).write_text(PLAN)  # the agent's own file write, as game-planning has it
     entry = host.registry().get(game.game_id(root)) or {}
+    stages = entry.get("stages") or {}
     plan = plan_checks.read_plan(root)
     check(
         not made.get("isError")
         and studio.engine("chromatic_session_status").get("projectRoot") == str(root)
         and layout_check.check(root)["ok"]
+        and entry.get("mode") == "guided"
+        and stages.get("approved") == ["brief"]
+        and stages.get("delegated") == list(plan_stages.GUIDED[1:])
+        and stages.get("cards", {}).get("brief", {}).get("title") == brief["title"]
         and (entry.get("chat") or {}).get("conversationId") == CHAT["conversation_id"]
         and plan is not None
         and plan.checks == ["T1", "F1"],
+        approved=stages.get("approved"),
+        delegated=stages.get("delegated"),
         made=made.get("error") or made.get("projectRoot"),
         chat=entry.get("chat"),
     )

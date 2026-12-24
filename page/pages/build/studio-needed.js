@@ -21,7 +21,7 @@ export function StudioNeeded({ status }) {
 
     try {
       await createStudioProfileOnce(profile)
-      host.notify({ kind: 'success', message: 'hermretro profile ready' })
+      host.notify({ kind: 'success', message: 'hermretro profile set up' })
       status.refetch?.()
     } catch (error) {
       setFailure(String(error?.message ?? error))

@@ -1,5 +1,5 @@
 import { atom } from '#sdk'
-import { restoreStartPlan, setStartPlanListener, START_PLAN } from '#areas/models/index.js'
+import { restoreStartPlan, setStartPlanListener, START_PLAN } from './start-plan.js'
 import { workspaceKey } from '#core/workspace.js'
 import { remember, stored } from '#shared/storage.js'
 

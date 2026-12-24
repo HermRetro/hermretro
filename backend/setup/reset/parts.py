@@ -318,15 +318,12 @@ def clear(part: str, data: Path, homes: list[Path]) -> dict:
     if part == "settings":
         linked, cleared = [], False
         for home in homes:
+            if (home / "config.yaml").is_symlink():
+                linked.append(home.name)
+                continue
             entry = ((hermes_api.read_profile_config(home).get("plugins") or {}).get("entries") or {}).get(
                 paths.PLUGIN_ID
             )
-            # Never through a link: Hermes would write its target, maybe another profile's config. Said, since the
-            # settings there stay as they are.
-            if (home / "config.yaml").is_symlink():
-                if isinstance(entry, dict) and any(entry.get(key) for key in SETTINGS_KEYS):
-                    linked.append(home.name)
-                continue
             for key in SETTINGS_KEYS:
                 if isinstance(entry, dict) and entry.get(key):
                     hermes_api.write_profile_config_key(home, f"plugins.entries.{paths.PLUGIN_ID}.{key}", {})

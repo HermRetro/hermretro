@@ -1,18 +1,18 @@
-"""A profile's chats in its store. Part of the one door to Hermes (``api.py`` re-exports these and lists every Hermes
-name used here in ``USED``): Hermes is imported inside each function, as there."""
+"""Read-only profile history projections. Only Hermes may delete sessions."""
 
 from __future__ import annotations
 
 import contextlib
 import json
+import itertools
 import os
-import shutil
 import sqlite3
 import stat
 import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 # A maintenance command has no chat, approval channel or launch-time consent of its own.
 _CHAT_ENV = {
@@ -32,7 +32,7 @@ _CHAT_ENV = {
 }
 
 
-def run_profile_command(profile_home: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+def run_profile_command(profile_home: Path, *arguments: str, timeout: float = 180) -> subprocess.CompletedProcess[str]:
     """Run the local Hermes CLI in the requested profile, even with a different saved active profile."""
     env = {
         key: value
@@ -41,10 +41,16 @@ def run_profile_command(profile_home: Path, *arguments: str) -> subprocess.Compl
     }
     # A named profile is already pinned by its path. A root home needs the pin to skip active_profile.
     env.update(HERMES_HOME=str(profile_home), HERMES_GATEWAY_PROFILE_PIN="1")
-    found = shutil.which("hermes")
-    command = [found] if found else [sys.executable, "-m", "hermes_cli.main"]
+    # A shell launcher can belong to another Hermes release. Stay in the
+    # serving runtime and keep the working directory out of Python imports.
+    command = [sys.executable, "-I", "-m", "hermes_cli.main"]
     return subprocess.run(
-        [*command, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180
+        [*command, *arguments],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
     )
 
 
@@ -165,32 +171,193 @@ class ChatStoreError(Exception):
     """A profile's session database could not be read or is a symlink."""
 
 
+@contextlib.contextmanager
+def _history_reader(database: Path):
+    connection = _open_state_db_ro(database.parent, reject_symlink=True)
+    if connection is None:
+        raise ChatStoreError("The session database disappeared.")
+    with contextlib.closing(connection):
+        connection.row_factory = sqlite3.Row
+        connection.execute("BEGIN")
+        yield _History(connection)
+
+
+class _History:
+    """Project only the usage and relationships needed for a review, from one snapshot."""
+
+    def __init__(self, connection):
+        self.db = connection
+        self.edges = None
+
+    def exists(self, identifier):
+        return self.db.execute("SELECT 1 FROM sessions WHERE id=?", (identifier,)).fetchone() is not None
+
+    def segment(self, identifier):
+        row = self.db.execute(
+            """SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
+                      api_call_count, estimated_cost_usd, cost_status
+               FROM sessions WHERE id=?""",
+            (identifier,),
+        ).fetchone()
+        return SimpleNamespace(**row) if row else None
+
+    def chain(self, identifier):
+        # Billing follows one forward continuation, never a fork, reset or delegate.
+        chain = []
+        while identifier is not None:
+            if identifier in chain or len(chain) >= 1000:
+                raise ChatStoreError("Invalid compression chain.")
+            chain.append(identifier)
+            row = self.db.execute(
+                """SELECT c.id FROM sessions p JOIN sessions c ON c.parent_session_id=p.id
+                   WHERE p.id=? AND p.end_reason='compression' AND coalesce(c.source,'')!='tool'
+                     AND json_extract(c.model_config,'$._branched_from') IS NULL
+                     AND json_extract(c.model_config,'$._delegate_from') IS NULL
+                     AND json_extract(c.model_config,'$._reset_from') IS NULL
+                     AND (coalesce(c.created_source,'')!='subagent'
+                          OR json_extract(c.model_config,'$._chat_adopted') IS NOT NULL
+                          OR ((p.source='subagent' OR p.created_source='subagent'
+                               OR json_extract(p.model_config,'$._delegate_from') IS NOT NULL)
+                              AND json_extract(p.model_config,'$._chat_adopted') IS NULL))
+                   ORDER BY CASE WHEN c.end_reason='compression' THEN 0 WHEN c.ended_at IS NULL THEN 1 ELSE 2 END,
+                       max(coalesce(c.last_activity_at,0),
+                           coalesce((SELECT max(timestamp) FROM messages WHERE session_id=c.id),0)) DESC,
+                       c.started_at DESC, c.id DESC LIMIT 1""",
+                (identifier,),
+            ).fetchone()
+            identifier = row[0] if row else None
+        return chain
+
+    def _relationships(self):
+        # Only read relation markers. Do not fetch prompts, messages or the full model configuration.
+        rows = {
+            row["id"]: row
+            for row in self.db.execute(
+                """SELECT id,parent_session_id AS parent,end_reason,source,user_id,session_key,chat_id,
+                      json_extract(model_config,'$._branched_from') AS branch,
+                      json_extract(model_config,'$._delegate_from') AS delegate,
+                      json_extract(model_config,'$._reset_from') AS reset
+               FROM sessions"""
+            )
+        }
+        bindings = {
+            key.removeprefix("gateway.history_control.v1."): value
+            for key, value in self.db.execute(
+                "SELECT key,value FROM state_meta WHERE key GLOB 'gateway.history_control.v1.*'"
+            )
+        }
+        edges = {sid: set() for sid in rows}
+        uncertain = set()
+
+        def same_owner(left, right):
+            return bindings.get(left) == bindings.get(right) and all(
+                rows[left][key] == rows[right][key] for key in ("user_id", "session_key", "chat_id")
+            )
+
+        for sid, row in rows.items():
+            parent = row["parent"]
+            if row["delegate"] is not None:
+                for anchor in (parent, row["delegate"]):
+                    if anchor in rows:
+                        if same_owner(anchor, sid):
+                            edges[anchor].add(sid)
+                        else:
+                            uncertain.update((anchor, sid))
+            if parent not in rows or rows[parent]["end_reason"] != "compression" or row["source"] == "tool":
+                continue
+            if parent in (row["branch"], row["delegate"], row["reset"]):
+                continue
+            # Refuse an ambiguous cross-owner edge. Never authorize an extra
+            # standalone delete on the strength of a parent pointer alone.
+            if not same_owner(parent, sid):
+                uncertain.update((sid, parent))
+                continue
+            edges[parent].add(sid)
+            edges[sid].add(parent)
+        prefix = "gateway.local_policy.v1:"
+        for key, value in self.db.execute("SELECT key,value FROM state_meta WHERE key GLOB ?", (prefix + "*",)):
+            policy = json.loads(value)
+            owner = key[len(prefix) :]
+            members = policy.get("lineage", [owner])
+            if not isinstance(members, list) or not members or len(set(members)) != len(members):
+                raise ChatStoreError("Invalid local history.")
+            if owner not in rows or not all(sid in rows for sid in members):
+                uncertain.update(members)
+                uncertain.add(owner)
+                continue
+            if policy["session_id"] != owner or members[0] != owner or members[-1] != policy["entry"]["session_id"]:
+                uncertain.update([owner, *members])
+                continue
+            for parent, child in itertools.pairwise(members):
+                reset = rows[parent]["end_reason"] == "session_reset" and rows[child]["reset"] == parent
+                if (
+                    rows[child]["parent"] != parent
+                    or not same_owner(parent, child)
+                    or not (reset or child in edges[parent])
+                ):
+                    uncertain.update(members)
+                    break
+                edges[parent].add(child)
+                edges[child].add(parent)
+        return edges, uncertain
+
+    def targets(self, identifier):
+        if self.edges is None:
+            self.edges, self.uncertain = self._relationships()
+        found, todo = set(), [identifier]
+        while todo:
+            current = todo.pop()
+            if current in self.uncertain:
+                raise ChatStoreError("Unverified session ownership.")
+            if current not in found:
+                found.add(current)
+                todo.extend(self.edges[current] - found)
+        return [identifier, *sorted(found - {identifier})]
+
+    def pending(self, identifier):
+        return (
+            self.db.execute(
+                """SELECT 1 FROM session_admissions WHERE target_session_id=? AND status!='terminal'
+               UNION ALL SELECT 1 FROM worker_executions WHERE session_id=? AND status!='terminal' LIMIT 1""",
+                (identifier, identifier),
+            ).fetchone()
+            is not None
+        )
+
+
 def chat_footprints(profile_home: Path, ids) -> dict[str, dict] | None:
     """``busy``: whether any row Hermes's delete takes has what its idle rule (``require_idle``) refuses: an admission
     or a worker not finished, a live turn lease or compression lock. None when the store cannot be read, or is not a
     file. A profile with no store has no chats."""
     database = Path(profile_home) / "state.db"
     try:
-        if not stat.S_ISREG(database.stat().st_mode):
+        initial = database.lstat()
+        if not stat.S_ISREG(initial.st_mode):
             return None
     except FileNotFoundError:
         return {identifier: {"absent": True} for identifier in ids}
     except OSError:
         return None
     try:
-        from persistence_assembly import open_persistence_reader
-
-        with open_persistence_reader(database) as reader:
+        with _history_reader(database) as reader:
             found = {}
             for identifier in ids:
-                if reader.sessions.get(identifier) is None:
+                if not reader.exists(identifier):
                     found[identifier] = {"absent": True}
                     continue
-                targets = [str(target) for target in reader.runtime.delete_footprint(identifier, None).targets]
-                busy = any(reader.runtime.pending_ledger_status(target) is not None for target in targets)
+                targets = reader.targets(identifier)
+                if identifier not in targets or any(not isinstance(target, str) or not target for target in targets):
+                    return None
+                busy = any(reader.pending(target) for target in targets)
                 found[identifier] = {"targets": targets, "busy": busy}
         present = [footprint for footprint in found.values() if not footprint.get("absent")]
-        guarded = _guarded(database, {target for footprint in present for target in footprint["targets"]})
+        guarded = _guarded(
+            database,
+            {target for footprint in present for target in footprint["targets"]},
+        )
+        # A profile reset or replacement during preflight invalidates the earlier read.
+        if not os.path.samestat(initial, database.lstat()):
+            return None
         for footprint in present:
             footprint["busy"] = footprint["busy"] or bool(guarded & set(footprint["targets"]))
         return found
@@ -214,15 +381,17 @@ def chat_usage(profile_home: Path, session_id: str) -> dict | None:
     if not database.is_file():
         return None
     try:
-        from persistence_assembly import open_persistence_reader
-
-        with open_persistence_reader(database) as reader:
-            if reader.sessions.get(session_id) is None:
+        with _history_reader(database) as reader:
+            if not reader.exists(session_id):
                 return None
-            segments = [reader.sessions.get(segment) for segment in reader.lineage.chain(session_id) or (session_id,)]
+            chain = reader.chain(session_id)
+            if not chain or chain[0] != session_id or len(set(chain)) != len(chain):
+                return None
+            segments = [reader.segment(segment) for segment in chain]
     except Exception:  # numbers that cannot be read are numbers not known
         return None
-    segments = [segment for segment in segments if segment is not None]
+    if any(segment is None for segment in segments):
+        return None  # never quote partial totals for a changing chain
     statuses = [segment.cost_status for segment in segments if segment.cost_status]
     amounts = [segment.estimated_cost_usd for segment in segments if segment.estimated_cost_usd is not None]
     unpriced = "unknown" in statuses or not amounts

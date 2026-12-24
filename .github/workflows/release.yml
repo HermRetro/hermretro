@@ -82,32 +82,11 @@ jobs:
 
   studio:
     name: Installed studio
-    runs-on: ubuntu-latest
     needs: revisions
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: finished
-        if: inputs.finished
-        uses: ./.github/actions/finished
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-          cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
-          cache-dependency-path: tools/npm/package-lock.json
-      - uses: ./.github/actions/hermes
-        with:
-          ref: ${{ needs.revisions.outputs.hermes }}
-      - name: Setup, build, play and reopen
-        env:
-          EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}
-        run: |
-          npm ci --prefix tools/npm --ignore-scripts --no-audit --no-fund || { echo "FIX: install the pinned Desktop tools from tools/npm/package-lock.json"; exit 1; }
-          "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py --expected-sha "$EXPECTED" --studio
+    uses: ./.github/workflows/studio.yml
+    with:
+      finished: ${{ inputs.finished == true }}
+      hermes: ${{ needs.revisions.outputs.hermes }}
 
   ready:
     name: Release ready

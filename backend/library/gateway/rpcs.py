@@ -34,7 +34,7 @@ def _profile_name(identity) -> str | None:
 
 
 def _session_lookup(title_ids: set[str], check_ids: set[str]) -> tuple[dict[str, str], set[str] | None]:
-    """Titles and session existence in one read-only query of this profile's session database."""
+    """Titles and session existence from the serving SDK or a profile-scoped snapshot."""
     try:
         return hermes_api.session_lookup(host.profile_home(), title_ids, check_ids)
     except Exception:

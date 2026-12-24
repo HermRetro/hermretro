@@ -64,6 +64,25 @@ class BrokerScope(unittest.TestCase):
         self.assertIsNone(client._SCOPE_RUNNER)
         popen.assert_not_called()
 
+    def test_ready_pipe_is_bounded_by_startup_budget_and_closed(self):
+        reader, writer = os.pipe()
+        with (
+            os.fdopen(reader, "rb") as pipe,
+            os.fdopen(writer, "wb"),
+            mock.patch.object(client, "own_scope", return_value=[]),
+            mock.patch.object(client.time, "monotonic", return_value=10.0),
+            mock.patch.object(client.subprocess, "Popen") as popen,
+            mock.patch.object(client.selectors, "DefaultSelector") as selector,
+            tempfile.TemporaryDirectory() as run,
+        ):
+            popen.return_value.stdout = pipe
+            process = client.spawn_broker(Path(run), "node", deadline=10.125)
+            self.assertIs(process, popen.return_value)
+            self.assertTrue(pipe.closed)
+            self.assertIn("--notify-ready", popen.call_args.args[0])
+            self.assertEqual(popen.call_args.kwargs["stdout"], subprocess.PIPE)
+            selector.return_value.__enter__.return_value.select.assert_called_once_with(0.125)
+
     def test_the_broker_does_not_spawn_if_the_scope_probe_used_the_budget(self):
         clock = mock.Mock()
         clock.monotonic.return_value = 0.05

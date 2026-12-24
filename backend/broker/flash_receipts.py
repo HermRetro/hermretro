@@ -12,7 +12,6 @@ import secrets
 import time
 from pathlib import Path
 
-from .. import game
 from ..device import device_records
 from .engine import EngineError
 from .lane import Denied
@@ -111,6 +110,8 @@ class FlashReceipts:
         return {"ok": True, "record": record}
 
     def known(self, identity: str) -> bool:
+        from .. import game
+
         for entry in self.broker.games.load()["games"].values():
             if not isinstance(entry, dict):
                 continue
@@ -154,6 +155,8 @@ class FlashReceipts:
             broker.trace(event="flash_receipt_failed", error=str(error)[:200])
 
     def _chat_flash_facts(self, lane, arguments: dict) -> dict | None:
+        from .. import game
+
         root = lane.selected_root or lane.rom_workspace
         rom = arguments.get("romPath")
         if not isinstance(root, str) or not isinstance(rom, str) or not isinstance(arguments.get("requestId"), str):

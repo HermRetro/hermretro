@@ -29,7 +29,7 @@ def required_release(apple: str) -> set[str]:
     names = {
         "Candidate revisions",
         "Audit / Dependency advisories",
-        "Installed studio",
+        *(f"Installed studio / {os_name}" for os_name in ("ubuntu-latest", "ubuntu-24.04-arm", "macos-latest")),
         "Apple / Broker acceptance (macos-latest)",
         *(f"Compatibility / Newest Hermes ({os_name})" for os_name in ("ubuntu-latest", "macos-latest")),
     }

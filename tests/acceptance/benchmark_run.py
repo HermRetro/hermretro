@@ -11,6 +11,7 @@ import os
 import threading
 from pathlib import Path
 from types import SimpleNamespace
+from contextlib import nullcontext
 from unittest import mock
 
 from backend.benchmark import results, rpcs
@@ -44,6 +45,9 @@ class RunChat:
             self.error = error
         return {"session": self.session, "admission": "admission"}
 
+    def watch_receipts(self):
+        return nullcontext(self.receipt)
+
     def receipt(self, _session, _admission):
         return RECEIPT
 
@@ -54,8 +58,8 @@ class RunChat:
         return []
 
     @staticmethod
-    def provider(name):
-        return name
+    def same_route(first, second):
+        return first == second
 
 
 def check(suite):

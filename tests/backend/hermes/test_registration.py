@@ -6,26 +6,15 @@ import importlib.util
 import json
 import os
 import re
-import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from .sdk_recorder import load_plugin as load_plugin
 from tests.support import fake_profile_config, isolated_home
 
 ROOT = Path(__file__).resolve().parents[3]
-DECLARED_TOOLS = re.findall(r"^  - (chromatic_\w+)$", (ROOT / "plugin.yaml").read_text(encoding="utf-8"), re.M)
-
-
-def load_plugin():
-    spec = importlib.util.spec_from_file_location(
-        "hermretro_registration", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+DECLARED_TOOLS = re.findall(r"^  - (chromatic_\w+)$", (ROOT / "skills/plugin.yaml").read_text(encoding="utf-8"), re.M)
 
 
 def plugin_module(plugin, dotted: str):
@@ -105,6 +94,47 @@ class Registration(unittest.TestCase):
     def register(self, profile, env=None):
         return self.recorded(profile, env).calls
 
+    def test_sdk_and_feature_handlers_share_the_isolated_host(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        host = plugin_module(self.plugin, "backend.hermes.host")
+        scope = plugin_module(self.plugin, "backend.hermes.scope")
+        self.assertIs(scope.host, host)
+        self.assertEqual(scope.host.profile_home(), self.profile_home)
+        with mock.patch.object(host, "needs_hardware_approval", return_value=True) as guarded:
+            self.assertTrue(sdk.Activation.guarded(None, "flash", {}))
+            guarded.assert_called_once_with("flash", {})
+
+    def test_page_handlers_load_once_per_activation_and_expire_on_cleanup(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        with mock.patch.object(sdk, "import_module", wraps=sdk.import_module) as load:
+            first = self.recorded("default")
+            second = self.recorded("default")
+            load.assert_not_called()
+            method = dict(first.given["rpc"])["first_run"]
+            method({})
+            method({})
+            load.assert_called_once_with(self.plugin.__name__ + ".backend.setup.first_run_rpcs")
+            for close in reversed(first.cleanups):
+                close()
+            with self.assertRaisesRegex(RuntimeError, "reloaded"):
+                method({})
+            dict(second.given["rpc"])["first_run"]({})
+            self.assertEqual(load.call_count, 2)
+
+    def test_page_does_not_bind_a_factory_from_a_replacement_install(self):
+        sdk = plugin_module(self.plugin, "backend.hermes.sdk")
+        ctx = self.recorded("default")
+        handlers = dict(ctx.given["rpc"])
+        with (
+            mock.patch.object(sdk.fingerprint, "code_fingerprint", return_value="new build"),
+            mock.patch.object(sdk, "import_module") as load,
+        ):
+            self.assertTrue(handlers["status"]({"restart_only": True})["restart_needed"])
+            answer = handlers["first_run"]({"action": "begin"})
+            self.assertFalse(answer["ok"])
+            self.assertEqual(answer["code"], "RESTART_REQUIRED")
+            load.assert_not_called()
+
     def test_the_studio_profile_gets_everything(self):
         calls = self.register("hermretro")
         self.assertEqual(len(calls["tool"]), len(DECLARED_TOOLS))
@@ -118,14 +148,11 @@ class Registration(unittest.TestCase):
 
     def test_guards_outlive_tools_and_a_retained_handler_stops_at_unload(self):
         ctx = Recorder("hermretro")
-        handles = {}
         register = ctx.register_tool
 
         def track(name, **kwargs):
             self.assertIn("pre_tool_call", ctx.calls["hook"])
             register(name, **kwargs)
-            handles[name] = mock.Mock(active=True)
-            return handles[name]
 
         ctx.register_tool = track
         self.plugin.register(ctx)
@@ -135,9 +162,10 @@ class Registration(unittest.TestCase):
             with mock.patch.object(host, "_attach_images", return_value=False):
                 call({})
             engine.assert_called_once()
-            handles["chromatic_session_status"].active = False
-            answer = json.loads(call({}))
-            self.assertEqual((answer["code"], answer["dispatched"]), ("TOOL_CHANGED", False))
+            for cleanup in reversed(ctx.cleanups):
+                cleanup()
+            with self.assertRaisesRegex(RuntimeError, "reloaded"):
+                call({})
             engine.assert_called_once()
 
     def test_only_verified_recorders_offer_the_physical_tool(self):

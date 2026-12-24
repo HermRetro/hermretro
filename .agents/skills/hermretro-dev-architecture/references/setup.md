@@ -10,9 +10,24 @@ The projection also includes `completed`, `admitted`, `profile_state`, `repair_p
 Only `welcome` checks free space, the host and Node. Its nullable `blocker` gives a code and error.
 Consent rechecks these before saving the session. Install admission still checks space independently.
 `welcome` requires an explicit `begin` with the displayed snapshot and session. `profile` publishes
-the session's studio. `install` and `retry_install` name both the session and operation. Inspect progress
+the session's studio and returns its new snapshot without waiting for gateway discovery.
+On a fresh, absent destination with no deletion marker, `prepare_tools` lets Desktop request
+`install` and `profile` concurrently with the approved snapshot, session and operation. The broker
+records its claim before starting the worker. Publication binds the new directory under the same lock
+without changing the operation. If publication wins the race, read the record again after admission. Reopening attaches to the same download, including a paused run.
+Restores and older gateways keep the publication-first order. The local idea stays scoped to this
+connection, installation and session. Claim legacy drafts only after the profile is owned.
+It checks SDK profile routes during setup and slows discovery after 35 seconds if the download
+has finished. Models and verification require a confirmed studio route.
+`install` and `retry_install` name both the session and operation. Inspect progress
 and cancel a known run through `install`. Its `status` action accepts `progress_only: true` to omit
 the manifest, root and free space. A supplied verification operation must match the recorded install.
+The empty private staging directory starts with Hermes's documented bundled-skill opt-out marker.
+Check it and the empty skills folder again after activation. A repeated begin can read the committed
+operation for an unchanged absent destination while activation holds the profiles lock. Writes still
+require both locks. A studio may skip a no-op repair only when its bound route, current code, marker,
+linked package, SDK inventory, local settings, workspace and skill opt-out all agree. Other repairs
+use the CLI.
 When creating a fresh studio, Hermes activates the plugin and writes typed defaults to the unpublished
 profile. Managed keys and older config backends use the usual CLI. Hermes owns approval settings.
 Creation, repair and update leave them untouched. Profile commands target the requested Hermes home
@@ -146,7 +161,8 @@ instead of throwing.
 ## `studio_profile` — params `{ create? }`
 
 Finishes an existing `hermretro` profile, or with `create: true` prepares a new one and publishes it after its
-initial preferences and finish marker have been written. If a deleted profile left a directory with no identity
+initial preferences and finish marker have been written. Both creation paths group permitted defaults
+only in staging. Publication does not imply the gateway is serving the studio yet. If a deleted profile left a directory with no identity
 and no gateway owner, creation keeps that directory under a hidden sibling in `profiles/` and publishes the new
 profile under the studio name. Returns
 `{ ok, profile, plugin, disabled_toolsets[], soul_written, workspace }` or

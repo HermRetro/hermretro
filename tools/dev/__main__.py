@@ -44,6 +44,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
+if not __package__:
+    __package__ = "tools.dev"
+
 import local_hermes as hermes
 
 TOP = Path(__file__).resolve().parents[2]
@@ -113,7 +116,7 @@ def cmd_live(args) -> int:
     before = {profile: link.resolve() for profile, link in links.items()}
     try:
         for link in links.values():
-            hermes.point(link, target)
+            hermes.point(link, hermes.same_package(link, target))
     except OSError as error:
         for profile, link in links.items():
             hermes.point(link, before[profile])
@@ -327,7 +330,7 @@ def cmd_remote(args) -> int:
 
 
 def cmd_review(args) -> int:
-    from tools import review
+    from .. import review
 
     branch = review.Review(Path.cwd())
     if args.verb == "status":

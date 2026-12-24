@@ -1,9 +1,9 @@
 """A ``gateway`` has ``start(model=, provider=, reasoning=, max_turns=, cwd=, text=, submission=, created=)`` answering
 ``{session, admission}``, ``reconcile(session, submission, text, may_submit)`` answering ``{admission, busy}`` for
 a prompt whose submit got no answer, ``receipt(session, admission)`` and ``cancel(session, admission)`` answering
-Hermes's receipt, ``fallbacks()``, the pairs Hermes turns to when a model's sign-in fails, and ``provider(name)``, a
-provider's canonical id. Each raises ``GatewayError`` when Hermes cannot be reached (what it did is then not known)
-and ``GatewayRefused`` when it answered no.
+Hermes's receipt, ``fallbacks()``, the pairs Hermes turns to when a model's sign-in fails, and
+``same_route(first, second)``, whether two pairs identify the same model. Each raises ``GatewayError`` when Hermes
+cannot be reached (what it did is then not known) and ``GatewayRefused`` when it answered no.
 
 The driver keeps nothing that Stop or recovery need: they work from the files and Hermes's own admission, so a
 reloaded plugin still controls a batch an older copy of this code is driving.
@@ -204,24 +204,25 @@ def _one_run(batch: dict, run: dict, gateway, announce, pause) -> str:
     record["admission"] = admission
     batches.write_run(batch_id, folder, batches.RUN, record)
     fallbacks = _fallbacks(gateway)
-    silent = 0
-    while True:
-        pause(POLL_SECONDS)
-        try:
-            receipt = gateway.receipt(record["session"], admission)
-            if receipt.get("status") in LIVE and batches.record(batch_id).get("stop"):
-                gateway.cancel(record["session"], admission)  # each time round, until Hermes says it ended
-        except GatewayError as error:
-            silent += 1
-            if silent >= MAX_SILENT_POLLS:
-                raise _Unsettled from error
-            continue
+    with gateway.watch_receipts() as receipt_for:
         silent = 0
-        if receipt.get("status") == "terminal":
-            state, error = _state(gateway, receipt, batch_id, run, fallbacks)
-            return _finish(batch_id, run, started, state, receipt, announce, error=error)
-        if receipt.get("status") == "unknown":  # Hermes lost the turn across a restart of its own
-            return _finish(batch_id, run, started, "interrupted", receipt, announce)
+        while True:
+            pause(POLL_SECONDS)
+            try:
+                receipt = receipt_for(record["session"], admission)
+                if receipt.get("status") in LIVE and batches.record(batch_id).get("stop"):
+                    gateway.cancel(record["session"], admission)  # each time round, until Hermes says it ended
+            except GatewayError as error:
+                silent += 1
+                if silent >= MAX_SILENT_POLLS:
+                    raise _Unsettled from error
+                continue
+            silent = 0
+            if receipt.get("status") == "terminal":
+                state, error = _state(gateway, receipt, batch_id, run, fallbacks)
+                return _finish(batch_id, run, started, state, receipt, announce, error=error)
+            if receipt.get("status") == "unknown":  # Hermes lost the turn across a restart of its own
+                return _finish(batch_id, run, started, "interrupted", receipt, announce)
 
 
 def _reconcile(gateway, record: dict, text: str, pause, may_submit, patient: bool = True) -> str | None:
@@ -248,36 +249,39 @@ def _reconcile(gateway, record: dict, text: str, pause, may_submit, patient: boo
     raise _Unsettled
 
 
-def _fallbacks(gateway) -> list[dict]:
+def _fallbacks(gateway) -> list[dict] | None:
     try:
         return [pair for pair in gateway.fallbacks() if isinstance(pair, dict)]
-    except Exception:  # an unreadable config names no fallback
-        return []
-
-
-def _route(gateway, pair: dict) -> tuple[str, str] | None:
-    provider, model = pair.get("provider"), pair.get("model")
-    if not isinstance(provider, str) or not isinstance(model, str):
+    except Exception:  # A changed or unavailable route must not be mistaken for an empty chain.
         return None
-    try:
-        provider = gateway.provider(provider)
-    except Exception:  # a name Hermes cannot place is compared as written
-        pass
-    return str(provider).strip().lower(), model.strip().lower()
 
 
-def _fell_back(gateway, result: dict, run: dict, fallbacks: list[dict]) -> bool:
-    served = _route(gateway, result)
-    return served is not None and served != _route(gateway, run) and served in {_route(gateway, p) for p in fallbacks}
+def _fell_back(gateway, result: dict, run: dict, fallbacks: list[dict] | None) -> bool:
+    def complete(pair):
+        return all(isinstance(pair.get(key), str) and pair[key].strip() for key in ("model", "provider"))
+
+    def matches(pair):
+        if not complete(pair) or pair["model"].strip().lower() != result["model"].strip().lower():
+            return False
+        try:
+            return gateway.same_route(result, pair)
+        except Exception:  # A receipt is still recoverable when Hermes's alias service is unavailable.
+            return pair["provider"].strip().lower() == result["provider"].strip().lower()
+
+    if fallbacks is None:
+        return not complete(result) or not matches(run)
+    return bool(fallbacks) and complete(result) and not matches(run) and any(matches(pair) for pair in fallbacks)
 
 
-def _state(gateway, receipt: dict, batch_id: str, run: dict, fallbacks: list[dict]) -> tuple[str, str | None]:
+def _state(gateway, receipt: dict, batch_id: str, run: dict, fallbacks: list[dict] | None) -> tuple[str, str | None]:
     result = receipt.get("result") if isinstance(receipt.get("result"), dict) else {}
     outcome = receipt.get("outcome")
     if outcome in ("interrupted", "cancelled") or result.get("interrupted"):  # cancelled: withdrawn while queued
         return ("stopped" if batches.read(batch_id).get("stop") else "interrupted"), None
     if outcome == "completed" and result.get("completed", True) and not result.get("failed"):
         if _fell_back(gateway, result, run, fallbacks):
+            if fallbacks is None:
+                return "failed", "The benchmark could not verify which model served this run."
             served = f"{result.get('provider')}: {result.get('model')}"
             return "failed", f"Hermes answered with its fallback model ({served}), not the one asked for."
         return "finished", None

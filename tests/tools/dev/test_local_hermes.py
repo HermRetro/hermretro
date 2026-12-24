@@ -70,6 +70,26 @@ class HermesHomeTest(Fixture):
         self.assertFalse(local_hermes.point(link, self.worktree))
         self.assertEqual(sorted(path.name for path in link.parent.iterdir()), ["hermretro"])
 
+    def test_a_studio_linked_to_the_skills_package_is_on_that_checkout(self):
+        link = self.root / "profiles" / "hermretro" / "plugins" / "hermretro"
+        for checkout in (self.main, self.worktree):
+            (checkout / "__init__.py").write_text("")
+            (checkout / "skills").mkdir()
+            for folder in (checkout, checkout / "skills"):
+                (folder / "plugin.yaml").write_text("name: hermretro\n")
+        self.assertEqual(local_hermes.same_package(link, self.worktree), self.worktree)
+        local_hermes.point(link, self.main / "skills")
+        self.assertEqual(local_hermes.live_checkout(self.root), self.main)
+        self.assertEqual(local_hermes.same_package(link, self.worktree), self.worktree / "skills")
+        (self.worktree / "skills" / "plugin.yaml").unlink()
+        self.assertEqual(local_hermes.same_package(link, self.worktree), self.worktree)
+
+    def test_a_skills_folder_outside_a_checkout_is_its_own(self):
+        link = self.root / "profiles" / "hermretro" / "plugins" / "hermretro"
+        (self.base / "skills").mkdir()
+        local_hermes.point(link, self.base / "skills")
+        self.assertEqual(local_hermes.live_checkout(self.root), self.base / "skills")
+
     def test_is_checkout_wants_hermretro_with_its_entry_point_and_page(self):
         self.assertFalse(local_hermes.is_checkout(self.main))
         (self.main / "__init__.py").write_text("")

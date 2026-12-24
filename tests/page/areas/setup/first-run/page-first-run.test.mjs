@@ -5,6 +5,215 @@ import { runScenarios } from '../../../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-first-run-discovery',
+    body: async ({ scenario, render, settle, holdTimers, check, click, button, dom, typeInto, hides, act }) => {
+      const clock = holdTimers(100)
+      const first = {
+        ok: true, state: 'installing', profile_state: 'missing', studio_route: false, installation: 'local',
+        session: 'new', snapshot: 'missing', operation: 'run', prepare_tools: true, admitted: false, build_ready: false,
+        provider_decision: 'pending', image_decision: 'skipped', completed: false
+      }
+      const actions = []
+      const progress = { ok: true, install: { state: 'idle' } }
+      const draft = () => dom.window.document.querySelector('.cs-b-new textarea')
+      const status = { ok: true, restart_needed: false }
+      const admission = Promise.withResolvers()
+      const publication = Promise.withResolvers()
+      const idea = () => dom.window.document.querySelector('.cs-fr-idea textarea')
+      let ready = false, modelReads = 0
+      scenario.routesError = new Error('Roster unavailable')
+      scenario.byMethod['plugin.hermretro.status'] = status
+      scenario.byMethod['plugin.hermretro.install'] = progress
+      scenario.byMethod['plugin.hermretro.first_run'] = params => {
+        if (params.action) actions.push(params.action)
+        if (params.action === 'profile') return publication.promise
+        if (params.action === 'install') {
+          assert.equal(params.snapshot, 'missing')
+          first.admitted = true
+          progress.install = { state: 'running', run_id: 'run' }
+          return admission.promise
+        }
+        if (params.action === 'finish_models') first.provider_decision = 'skipped'
+        return { ...first }
+      }
+      await render()
+      await settle()
+      check('the local idea is editable before the broker responds', () => {
+        assert.deepEqual(actions, ['install', 'profile'])
+        assert.ok(idea())
+        assert.ok(!button('Pause'))
+        assert.ok(!button('Skip for now'))
+      })
+      await click('Guided')
+      await typeInto(idea(), 'Moonlit ponds')
+      await act(async () => admission.resolve(progress))
+      await settle()
+      const field = idea()
+      check('the same operation downloads during Hermes activation', () => {
+        assert.deepEqual(actions, ['install', 'profile'])
+        assert.ok(button('Pause'))
+        assert.equal(field.value, 'Moonlit ponds')
+        assert.ok(!button('Start building'))
+      })
+      Object.assign(first, { profile_state: 'owned', snapshot: 'published', prepare_tools: false })
+      await act(async () => publication.resolve({ ...first }))
+      await settle()
+      check('publication keeps the draft and starts discovery without a second download', () => {
+        assert.deepEqual(actions, ['install', 'profile'])
+        assert.ok(idea() === field, 'keep the focused field mounted')
+        assert.equal(button('Guided').getAttribute('aria-pressed'), 'true')
+        assert.ok(scenario.calls.some(([name]) => name === 'profileRoutes'))
+        assert.ok(button('Skip for now'))
+      })
+      await clock.fire()
+      scenario.routesError = null
+      const roster = Promise.withResolvers()
+      scenario.routes = roster.promise
+      await clock.fire()
+      assert.ok(clock.delays().includes(1000))
+      await clock.fire()
+      check('a stalled roster does not stall setup or duplicate the pending lookup', () => {
+        assert.ok(button('Skip for now'))
+        assert.ok(clock.delays().includes(1500))
+      })
+      const scans = () => scenario.calls.filter(([method]) => method === 'profileRoutes').length
+      const before = scans()
+      scenario.routes = [{ profile: 'default', targetProfile: 'hermretro', connectionId: 'local' }]
+      roster.resolve(scenario.routes)
+      scenario.requestProfileHook = (_route, method, params) => {
+        if (method === 'plugin.hermretro.first_run') {
+          if (!ready) throw new Error('Starting')
+          if (params.action) {
+            actions.push(params.action)
+            assert.equal(params.operation, 'run')
+            return new Promise(() => {})
+          }
+          return { ...first, studio_route: true }
+        }
+        if (method === 'plugin.hermretro.install') return progress
+        if (method === 'plugin.hermretro.status') return status
+        assert.equal(method, 'model.options')
+        modelReads++
+        return { providers: [{ slug: 'studio', name: 'Studio', authenticated: true, models: ['one'] }] }
+      }
+      await clock.fire()
+      check('an advertised but unserved studio cannot supply models', () => {
+        assert.equal(scans(), before)
+        assert.equal(modelReads, 0)
+        assert.ok(button('Skip for now'))
+      })
+      await click('Skip for now')
+      await settle()
+      assert.equal(draft().value, 'Moonlit ponds')
+      assert.equal(dom.window.document.querySelector('[data-mode="plan"]').getAttribute('aria-checked'), 'true')
+      progress.install.state = 'done'
+      await clock.fire()
+      const now = Date.now
+      try {
+        Date.now = () => now() + 36_000
+        await clock.fire()
+        check('discovery backs off after a scan without repeating admission or verifying elsewhere', () => {
+          assert.ok(clock.delays().includes(4000))
+          assert.deepEqual(actions, ['install', 'profile', 'finish_models'])
+          assert.equal(draft().value, 'Moonlit ponds')
+          hides('Restart Hermes to finish.')
+        })
+      } finally {
+        Date.now = now
+      }
+      ready = true
+      await clock.fire()
+      check('a late studio receives verification for the original operation', () => {
+        assert.deepEqual(actions, ['install', 'profile', 'finish_models', 'verify'])
+        assert.equal(draft().value, 'Moonlit ponds')
+      })
+    }
+  },
+  {
+    name: 'page-first-run-publication-before-admission',
+    body: async ({ scenario, render, check, settle, act, holdTimers, button }) => {
+      holdTimers(100)
+      const admission = Promise.withResolvers()
+      const record = { ok: true, state: 'installing', installation: 'fresh', session: 'new', operation: 'one',
+        profile_state: 'missing', studio_route: false, completed: false, admitted: false, snapshot: 'missing',
+        prepare_tools: true, provider_decision: 'pending', image_decision: 'skipped' }
+      const actions = []
+      const progress = { ok: true, install: { state: 'running', run_id: 'one' } }
+      scenario.byMethod['plugin.hermretro.install'] = progress
+      scenario.byMethod['plugin.hermretro.first_run'] = params => {
+        if (params.action) actions.push(params.action)
+        if (params.action === 'install') return admission.promise
+        if (params.action === 'profile') Object.assign(record, { profile_state: 'owned', snapshot: 'owned', prepare_tools: false })
+        return { ...record }
+      }
+      await render()
+      await settle()
+      assert.equal(record.profile_state, 'owned')
+      record.admitted = true
+      await act(async () => admission.resolve(progress))
+      await settle()
+      check('a late broker claim is read back without a second admission', () => {
+        assert.deepEqual(actions, ['install', 'profile'])
+        assert.ok(button('Pause'))
+        assert.ok(button('Skip for now'))
+      })
+    }
+  },
+  {
+    name: 'page-first-run-pause-during-profile',
+    body: async ({ scenario, render, check, click, button, dom, typeInto, settle, act, holdTimers, shows }) => {
+      const clock = holdTimers(100)
+      const published = Promise.withResolvers()
+      const data = { ok: true, installation: 'fresh', snapshot: 'absent', state: 'welcome',
+        profile_state: 'missing', studio_route: false, completed: false, admitted: false }
+      const actions = []
+      const install = { state: 'running', run_id: 'one', fraction: .1 }
+      scenario.byMethod['plugin.hermretro.first_run'] = params => {
+        if (params.action) actions.push(params.action)
+        else if (actions.at(-1) === 'begin') actions.push('redundant status')
+        if (params.action === 'begin') Object.assign(data, { state: 'installing', session: 'new', operation: 'one',
+          prepare_tools: true, provider_decision: 'pending', image_decision: 'skipped' })
+        if (params.action === 'install') {
+          data.admitted = true
+          return { ok: true, install: { ...install } }
+        }
+        if (params.action === 'profile') return published.promise
+        return { ...data }
+      }
+      scenario.byMethod['plugin.hermretro.install'] = params => {
+        if (params.action === 'cancel') {
+          assert.equal(params.run_id, 'one')
+          install.state = 'cancelled'
+        }
+        return { ok: true, install: { ...install } }
+      }
+      scenario.byMethod['plugin.hermretro.status'] = { ok: true, restart_needed: false }
+      await render()
+      const field = () => dom.window.document.querySelector('.cs-fr-idea textarea')
+      assert.ok(!field())
+      await click('Setup HermRetro')
+      await settle()
+      await typeInto(field(), 'A quiet valley')
+      await click('Pause')
+      await clock.fire()
+      check('pausing during activation keeps the local draft without restarting either task', () => {
+        assert.deepEqual(actions, ['begin', 'install', 'profile'])
+        shows('Paused')
+        assert.equal(field().value, 'A quiet valley')
+        assert.ok(!button('Skip for now'))
+      })
+      Object.assign(data, { profile_state: 'owned', prepare_tools: false, snapshot: 'owned' })
+      await act(async () => published.resolve({ ...data }))
+      await settle()
+      check('publication respects the pause and leaves models available', () => {
+        assert.deepEqual(actions, ['begin', 'install', 'profile'])
+        assert.ok(button('Resume install'))
+        assert.ok(button('Skip for now'))
+        assert.equal(field().value, 'A quiet valley')
+      })
+    }
+  },
+  {
     name: 'page-first-run',
     body: async ({ scenario, answered, complete, doctor, render, click, check, shows, hides, nav, settle, holdTimers, act, dom }) => {
       // An existing Build cache cannot bypass the welcome screen.

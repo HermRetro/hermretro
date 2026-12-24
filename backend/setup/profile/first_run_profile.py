@@ -9,7 +9,6 @@ import stat
 from contextlib import ExitStack, suppress
 from pathlib import Path
 
-from ...hermes import api as hermes_api
 from ...system import file_identity
 from ...toolchain import first_run_store as store
 from . import profile_publication as publication, studio_profile, studio_settings
@@ -91,7 +90,6 @@ def create(home: Path, target: Path, session: str, *, run=None):
                 _check_destination(record, target)
                 restored = False
         if restored:
-            hermes_api.notify_profile_created(target)
             return
 
         def publish(staging, destination, expected, parent, tombstone):

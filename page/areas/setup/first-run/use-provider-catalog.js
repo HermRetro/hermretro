@@ -29,7 +29,7 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
         return
       }
       if (!ready && !refresh) return
-      const result = await studioModels(session, refresh)
+      const result = await studioModels(binding, refresh)
       if (!current() || !bindingCurrent(binding)) return
       if (!read.again) setCatalog(result)
       if (refresh) void invalidate()
@@ -56,7 +56,7 @@ export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {
     setCatalog(null)
     if (binding) void load(false)
     return () => { pending.current = null }
-  }, [session, ready])
+  }, [session, ready, binding?.data.installation, binding?.data.snapshot, binding?.revision])
 
   return { catalog, busy, error, manage, invalidate, refresh: () => load(true) }
 }

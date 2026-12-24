@@ -175,6 +175,7 @@ await runScenarios([
       await render()
       await settle()
       assert.equal(model().value, 'one')
+      assert.equal(scenario.calls.filter(([method]) => method === 'profileRoutes').length, 1)
       assert.ok(!button('Use for new games').matches(':disabled'))
 
       const late = Promise.withResolvers()

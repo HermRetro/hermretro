@@ -221,12 +221,17 @@ def may_import(tree) -> list[str]:
     return sorted(re.findall(r"``(\w+)``", said))
 
 
-def event_uses(nodes: list):
+def event_uses(nodes: list, rel: str):
     """(line, "emit" | "on", event name or None when not a literal) for every emit()/on() call."""
     for node in nodes:
         if isinstance(node, ast.Call):
             func = node.func
             called = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else None
+            # The SDK subscribes to typed Hermes hooks, separate from our feature events.
+            if rel == "backend/hermes/sdk.py" and called == "on" and ast.unparse(func) == "plugin.on":
+                continue
+            if rel == "backend/hermes/api.py" and ast.unparse(func) == "_services.events.emit":
+                continue
             if called in ("emit", "on"):
                 first = node.args[0] if node.args else None
                 literal = first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else None
@@ -346,7 +351,7 @@ def connections(root: Path) -> list[tuple[str, str, int, str]]:
                         )
                     )
         problems += attribute_uses(nodes, found, rel, user(feature), units, known)
-        for line, kind, event in event_uses(nodes):
+        for line, kind, event in event_uses(nodes, rel):
             if event is None:
                 problems.append(("event", rel, line, f"{kind}() with a name that is not a string literal"))
             elif event not in declared:

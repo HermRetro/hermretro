@@ -13,6 +13,14 @@ The Linux scan treats both Desktop admission failures and reviewer warnings from
 Use SDK actions and components with HermRetro's own class names. The Desktop copy is refreshed by Hermes.
 For a pending page update the user can select **Reload desktop plugins** from the command palette.
 
+## Python SDK admission
+
+Run `tests/integration/hermes/sdk_admission.py` with the SDK runtime and `-I`.
+It validates the shipped tree and its studio package separately in a disposable home.
+Both packages must pass Hermes’s strict Python SDK validation without warnings.
+The check includes the shared backend. It accepts no exception for a host import.
+The separate rule 9 inventory covers developer tooling and integration tests only.
+
 ## Marketplace rule 9
 
 [Hermes catalog rule 9](https://github.com/NousResearch/hermes-agent/blob/main/plugin-catalog/README.md)
@@ -42,24 +50,44 @@ latency. Keep the current adapter until the replacement passes.
 
 ### Runtime dependencies
 
-The inventory covers 15 runtime imports in `backend/hermes/api.py` and three manual Mac imports.
-The integration checks account for 13 more imports and one attribute in a separate report.
+Only public `hermes_sdk` imports are permitted in the runtime. The SDK does not describe
+every local file format. When updating the Hermes baseline, check the following behavior in
+`compatibility_check.py`, `sdk_check.py` and `build_session_check.py --sdk`.
 
-| Capability | Why the private access remains and what a replacement must preserve |
-|---|---|
-| Studio creation | `_bootstrap_profile_dir`, `finish_profile_layout`, `NO_BUNDLED_SKILLS_MARKER` and `seed_profile_skills` prepare a private directory without copying credentials or a model. Failure to prepare the profile or verify its skill policy and settings stops publication. Desktop profile creation publishes the named profile too early for this sequence. CLI creation can target a gateway and start default plugin installation. Recheck isolation and time the complete operation before switching. |
-| Profile visibility | `notify_multiplexer_profiles_changed` makes a published studio discoverable. A retry can notify again without creating a second studio. If delivery fails the gateway discovers the studio on its periodic rescan. A replacement must work after atomic publication. |
-| Settings | `managed_scope` checks administrator policy. `write_config_keys` groups initial defaults and accepts a single owned change. Preserve comments, deletion with `None` and reset with `{}`. Staged setup uses the CLI for managed defaults or missing writer support and verifies the result before publication. A live write failure never triggers a second writer. A replacement must target a specific profile. |
-| Build | `wait_out_other_pass` checks the installer before creating or resuming a chat. A tool listing can be transient during activation. Require an explicit readiness signal or leave the conversation available for retry. |
-| Updates | `catalog_install_record` distinguishes a reviewed catalog pin from a manual ref. The public list alone cannot do this. An unknown pin suppresses the offer while retaining the installed row for recovery. |
-| Vision | `_should_use_native_vision_fast_path` checks whether the active route accepts tool images. A configured model name cannot establish support on the active route. Without a positive result, builds continue and screenshots remain on disk. |
-| Benchmark routing | `load_user_config_effective`, `get_fallback_chain` and `normalize_provider` identify the studio's actual fallback providers. A root configuration can describe a different route. Missing helpers block new launches while existing receipts remain accessible. |
-| Benchmark transport | `connect_gateway` and `GatewayRPCError` support finite turns on the studio gateway even after the page closes. A page session cannot own a background turn. Only documented pre-commit refusals establish that nothing was written. Reconcile other failures using the original admission identity. |
+- The serving profile comes from SDK setup. Preserve the lexical process root for commands
+  and compare the serving home with the SDK before addressing that profile.
+- Setup groups local defaults only when the SDK policy permits every key. Preserve YAML
+  comments and value types. Check ownership under the configuration lock before an atomic
+  replacement. An unset differs from an empty mapping. Verify staged choices before publication.
+- Return after publication. Never wait for gateway discovery in a profile writer. Test the
+  original profile during discovery and the public studio route after the periodic scan.
+- Before Build, observe the default installer lock without creating it. Only a valid pin in the
+  installing profile’s metadata establishes a Marketplace update. Ignore repository sidecars.
+- Compare studio fallback settings from the CLI with benchmark receipts. Check current
+  and legacy routes, aliases, duplicate endpoints and malformed configuration.
+- Read compression usage, local lineage, delegates and pending work from a read-only
+  session snapshot. Refuse ambiguous reviews. Only the Hermes session service or CLI deletes
+  chats. Keep shared continuations, busy rows and unpriced costs covered by tests.
+
+### Public benchmark transport
+
+Use the serving runtime's [gateway attach](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/developer-guide/gateway-internals.md#hermes-gateway-attach)
+in the studio profile. Keep its one-use ticket in memory and off logs. Check loopback, protocol,
+owner and profile before issuing calls. After creation or resume,
+use `session.detach` with the viewer’s subscription ID before closing. Hermes may interrupt
+a one-shot turn if its last viewer simply disconnects.
+The benchmark worker reuses a connection for receipt reads.
+A failed read drops it. The next read attaches again. Only confirmed pre-commit refusals establish
+that no prompt was written. Reconcile lost replies with the original submission ID.
+Keep the host client in the isolated integration test as an independent comparison.
 
 ### Public profile lookup
 
-Resolve disk IDs through `hermes_constants` using the host root, `PROFILE_ID_RE` and
-`named_profile_home`. Retain the lexical path for commands even when the shared profiles directory
+Hermes inspects SDK declarations without calling setup. The studio package declares tools
+up front. A legacy link to the full package adds them during SDK setup in the studio only.
+Construct paths from the host root and a single validated disk ID. Match the SDK home for the serving
+profile. Check IDs, named homes and the profile scratch location against Hermes in the isolated
+compatibility test. Retain the lexical path for commands even when the shared profiles directory
 is a link. A linked studio leaf or a mismatched root must not redirect work. Check the physical
 installation against the home before attributing it to a named or default profile. Benchmark must
 not send work to a missing or deleted studio.
@@ -70,11 +98,15 @@ These files ship with the repository. They run separately from plugin registrati
 
 | File | What the integration must still exercise after replacement |
 |---|---|
+| `tests/integration/hermes/compatibility_check.py` | Seed call counts and cost in a disposable compressed chat with `UsageDelta`. Check total usage, shared conversation protection and the actual SDK deletion loop. |
 | `tests/integration/hermes/build_session_check.py` | Gateway endpoint discovery, real client connections, RPC errors and session recovery. |
 | `tests/integration/hermes/desktop_agent.py` | The Desktop Git installer in a temporary home. |
 | `tests/integration/hermes/discovery_check.py` | Hermes YAML, tool schemas, dispatch, RPC handling and discovery through the request and tool execution middleware for all three engines. The isolated test temporarily observes the manager’s `_discover_and_load_inner` between unload and reload. A replacement needs to exercise dispatch in that window. |
+| `tests/integration/hermes/sdk_admission.py` | Hermes's strict validator compares both real manifests and reports the remaining compatibility imports. |
+| `tests/integration/hermes/installed_game.py` | The Desktop install check exercises a scripted game through the actual Hermes tool dispatcher. |
+| `tests/integration/hermes/sdk_check.py` | The SDK check drives real RPCs, request middleware and tool dispatch and forces a reload during simulated approval. The isolated worker fails if those host operations are missing. Only the test driver needs them. Both disposable packages must pass strict SDK validation. |
 | `tests/integration/hermes/update_inside.py` | RPC dispatch and the default installer during a live update. |
-| `tools/engine/capture_approval.py` | The manual Mac comparison creates a temporary plugin manager and manifest to request native approval. Never run hardware actions in CI. |
+| `tests/integration/hermes/capture_approval.py` | The manual Mac comparison creates a temporary plugin manager and manifest to request native approval. Never run hardware actions in CI. |
 
 The Mac comparison is an interactive developer command, separate from the integration suite.
 Missing approval support must stop the comparison. Exercise the gate with simulated decisions only. Packaging it separately

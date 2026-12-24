@@ -41,6 +41,20 @@ test("resume a persisted prefix and verify the entire result once before cache r
   assert.deepEqual(events.find(e=>e.phase==="downloading"),{phase:"downloading",attempt:1,bytes:4,total:10,rate:0});
 });
 
+test("offline repair quarantines a corrupt cache and trusts only a verified retry", async t => {
+  const {run, requests} = await fixture(t);
+  const initial = await run(() => new Response(bytes));
+  await writeFile(initial.path, "corrupt");
+  const offline = () => { throw new TypeError("offline"); };
+  await assert.rejects(run(offline, {attempts: 1}), {code: "DOWNLOAD_FAILED"});
+  await assert.rejects(readFile(initial.path), {code: "ENOENT"});
+  const recovered = await run(() => new Response(bytes));
+  assert.equal(recovered.reused, false);
+  assert.equal(await readFile(recovered.path, "utf8"), bytes);
+  assert.equal((await run(offline)).reused, true);
+  assert.equal(requests.length, 3);
+});
+
 test("a complete partial needs no download after interruption",async t=>{
   const {run} = await fixture(t,bytes);
   assert.equal((await run(()=>assert.fail())).sha256,release.sha256);

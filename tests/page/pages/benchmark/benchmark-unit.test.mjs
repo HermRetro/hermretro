@@ -58,7 +58,7 @@ await (async () => {
   const { kindOf, toolKinds } = await import('#pages/benchmark/batches/tool-kinds.js')
 
   test('the original tool groups stay classified while future names can fall back to Other', () => {
-    const manifest = readFileSync(new URL('../../../../plugin.yaml', import.meta.url), 'utf8')
+    const manifest = readFileSync(new URL('../../../../skills/plugin.yaml', import.meta.url), 'utf8')
     const declared = manifest.split('provides_tools:\n')[1].split('\n').filter(line => line.startsWith('  - ')).map(line => line.slice(4).trim())
     const expected = {
       Project: `

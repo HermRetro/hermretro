@@ -1,6 +1,6 @@
 import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
 import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
-import { newGameDraft } from './new-game-draft.js'
+import { newGameDraft } from '#areas/models/index.js'
 
 // The two ways to start, as the backend tells the agent (backend/library/gateway/hooks.py build context): keep the words in step.
 const NEW_GAME_MODES = [

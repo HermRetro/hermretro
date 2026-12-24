@@ -142,8 +142,8 @@ Folders are 0700 and files 0600, each opened relative to its parent's descriptor
 **Driving** (`driver.py`): a thread started by `benchmark_run_start`, in a copy of the RPC's context. For each model,
 unless `stop` is set: `prompt.txt`; Hermes makes the session (`backend/hermes/finite_chat.py`: `start_finite_chat`, the
 gateway's own interface); the session and the prompt's name (`submission`) go into `run.json`, the session into
-`active.json`; only then is the prompt submitted; the receipt is asked every two seconds until the turn has ended.
-A failed run does not end the batch. The turn limit is 300 unless the request says otherwise (1 to 2000).
+`active.json`; only then is the prompt submitted; the driver checks the receipt every two seconds until the turn ends. It reuses a read-only connection and attaches again after a disconnect. The public gateway client checks the profile and owner before each connection is used.
+The submitter and any reconnecting viewer explicitly detach before closing the socket so Hermes keeps the one-shot turn running. A failed run does not end the batch. The turn limit is 300 unless the request says otherwise (1 to 2000).
 
 - **Approvals.** The turn is finite and not unattended (an unattended turn approves everything): nobody is there to
   answer, so an action that needs approval is decided by the user's `approvals.single_query_mode` in Hermes, which
@@ -163,7 +163,7 @@ A failed run does not end the batch. The turn limit is 300 unless the request sa
   only when planned. Manual evidence can still count after unbinding a replay. The game card is not judged. Otherwise
   it is `incomplete`, with that said. The run's time ends before the game is judged.
 - **A fallback.** A turn that Hermes served with one of the profile's fallback routes (the chain of its effective config,
-  with providers under their canonical ids), and not the pair asked for, is `failed` with that said: it is not a run of the model picked. Its tokens and cost are kept.
+  with aliases compared by Hermes's fallback deduplication), and not the pair asked for, is `failed` with that said: it is not a run of the model picked. Its tokens and cost are kept.
 
 - **Stop** sets `stop` in `batch.json` and cancels the running admission from its own connection; the driver cancels
   again each time it asks while `stop` is set, so a cancel that did not arrive, or a Stop that came while the prompt

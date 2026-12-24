@@ -197,10 +197,9 @@ class Rule9(unittest.TestCase):
             exports = [
                 "hermes_cli.config_effective:load_root_config",
                 "hermes_cli.gateway_client:connect_gateway",
-                "hermes_cli.managed_scope:is_key_managed",
-                "hermes_cli.profiles:create_staged",
-                "sdk:is_key_managed",
-                "sdk:should_use_native_vision_fast_path",
+                "hermes_cli.plugins:catalog_metadata",
+                "sdk:get_plugin_manager",
+                "sdk:validate_plugin_dir",
                 "sdk:unrelated",
             ]
             path.write_text(json.dumps({"groups": [{"entries": exports}]}))
@@ -216,22 +215,23 @@ class Rule9(unittest.TestCase):
     def test_line_moves_and_newly_public_names_are_allowed(self):
         summary = self.check(
             imports=[
-                "backend/hermes/api.py:500 hermes_cli.profiles.seed_profile_skills",
+                "tests/integration/hermes/sdk_check.py:500 hermes_cli.plugins.get_plugin_manager",
                 "tests/integration/hermes/discovery_check.py:21 hermes_yaml",
             ],
             attributes=["tests/integration/hermes/discovery_check.py:99 manager._discover_and_load_inner"],
         )
-        self.assertIn("1 runtime, 0 tooling, 2 integration", summary)
+        self.assertIn("0 runtime, 0 tooling, 3 integration", summary)
 
     def test_new_moved_or_repeated_dependencies_need_review(self):
-        known = "backend/hermes/api.py:119 hermes_cli.profiles.seed_profile_skills"
+        known = "tests/integration/hermes/sdk_check.py:119 hermes_cli.plugins.get_plugin_manager"
         for site in (
             "backend/hermes/api.py:120 hermes_cli.profiles.new_name",
             "backend/hermes/api.py:120 hermes_cli.config_backend.write_config_key",
             "backend/hermes/api.py:120 hermes_cli.gateway_client.GatewayClientError",
             "backend/hermes/api.py:120 hermes_yaml",
-            "tests/integration/hermes/discovery_check.py:120 hermes_cli.profiles.seed_profile_skills",
-            "backend/hermes/api.py:120 hermes_cli.profiles.seed_profile_skills",
+            "tests/integration/hermes/discovery_check.py:120 hermes_cli.default_plugins.wait_out_other_pass",
+            "backend/hermes/api.py:120 hermes_cli.default_plugins.wait_out_other_pass",
+            "tests/integration/hermes/sdk_check.py:120 hermes_cli.plugins.get_plugin_manager",
             "unexpected format",
         ):
             with self.subTest(site=site), self.assertRaises(AssertionError) as caught:

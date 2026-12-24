@@ -4,6 +4,7 @@ How to run it and what it needs: .agents/skills/hermretro-dev-testing/references
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -74,7 +75,12 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
     _git("push", "--quiet", "--no-verify", str(origin), f"{old}:refs/heads/main")
 
     fix = f" --update-from {ref}"
-    run = runner(hermes, tmp, fix=fix)
+    initial = copy.copy(args)
+    initial_cli = hermes
+    if args.from_hermes_python:
+        initial.hermes_python = args.from_hermes_python
+        initial_cli = [initial.hermes_python, "-I", "-m", "hermes_cli.main"]
+    run = runner(initial_cli, tmp, fix=fix)
     studio = root / "profiles" / "hermretro"
     plugin = root / "plugins" / "hermretro"
     brokers: list[int | None] = []
@@ -83,11 +89,11 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
     try:
         # As a user does: install into their own profile; the page then creates the studio profile, which
         # links to that install (one copy; `hermes plugins update` runs where it was installed).
-        settle_default_plugins(args, tmp, root)
+        settle_default_plugins(initial, tmp, root)
         run(root, "plugins", "install", f"file://{origin}", "--enable", "--yes-deps")
         run(root, "profile", "create", "hermretro", "--no-alias", "--no-skills")
-        settle_default_plugins(args, tmp, root)
-        before = _drive(args, tmp, root, "old", brokers)
+        settle_default_plugins(initial, tmp, root)
+        before = _drive(initial, tmp, root, "old", brokers)
         # The old broker idles out a minute after its last connection closes (the drive sets that), which
         # the steps up to the new drive can outlast: a broker gone by itself proves no replacement. An open,
         # silent connection holds it (an idle exit waits for none) until the new drive has replaced it.
@@ -95,9 +101,15 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
         # A gateway of the old version that Hermes has not restarted. Only a published release's: their handshake
         # rule never changes (fingerprint.release_fingerprint), while one between releases may not match the next.
         if _stable_release(old):
-            kept = OldGateway(args, tmp, root, fix)
+            kept = OldGateway(initial, tmp, root, fix)
             kept.wait_ready()
         run(studio, "plugins", "enable", "hermretro")  # what the page's studio_profile RPC runs in the profile
+        if args.from_hermes_python:
+            run(studio, "config", "set", "agent.max_turns", "73")
+            studio_id = studio.stat()
+            run = runner(hermes, tmp, fix=fix)
+            settle_default_plugins(args, tmp, root)
+            settle_default_plugins(args, tmp, studio)
         problems = []
         dirty = _git("status", "--porcelain", cwd=plugin)
         if dirty:
@@ -124,16 +136,25 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
         # without the install: Hermes counts an enabled plugin's tools as built-in, so they would collide with themselves.
         bare = tmp / "bare-home"
         bare.mkdir()
-        report = runner(hermes, tmp, {"HERMRETRO_EVERY_PROFILE": "1"}, fix)(bare, "plugins", "validate", str(plugin))
+        # This home only probes the studio manifest. Do not start a detached
+        # default-plugin installer that can outlive validation and race cleanup.
+        probe = {"HERMES_DISABLE_LAZY_INSTALLS": "1"}
+        report = runner(hermes, tmp, probe, fix)(bare, "plugins", "validate", str(plugin / "skills"), "--require-sdk")
         if "matches registrations" not in report or re.search(
             r"register\(\) did not|declared (tools|hooks) .*(undeclared|not)", report
         ):
             problems.append(
                 report + "\nFIX: after the update `hermes plugins validate` no longer matches plugin.yaml; "
-                "check __init__.register and provides_tools / provides_hooks"
+                "check the studio SDK declarations against skills/plugin.yaml"
             )
         after = drive_holding(held, before["broker_pid"], alive, lambda: _drive(args, tmp, root, "new", brokers), fix)
         problems += _compare(before, after, fix)
+        if args.from_hermes_python:
+            turns = run(studio, "config", "get", "agent.max_turns", "--json")
+            if not os.path.samestat(studio_id, studio.stat()) or json.loads(turns) != 73:
+                problems.append("FIX: preserve the existing studio directory and user turn limit across both upgrades")
+            else:
+                print("ok: the same studio and its custom turn limit survived both upgrades")
         if kept is not None:
             problems += kept.problems(after)
     finally:

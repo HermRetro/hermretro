@@ -3,7 +3,7 @@ from __future__ import annotations
 import fnmatch
 from dataclasses import dataclass
 
-from tools.check.paths import GENERATED_FILES
+from ..check.paths import GENERATED_FILES
 
 LIGHT, STANDARD, SENSITIVE = "light", "standard", "sensitive"
 # Changed lines past which a change is sensitive for its size alone.

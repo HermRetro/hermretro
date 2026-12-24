@@ -5,7 +5,7 @@ from __future__ import annotations
 import stat
 from pathlib import Path
 
-from ..hermes import api as hermes_api, host
+from ..hermes import api as hermes_api
 from ..system import file_identity, host_os, node_discovery, paths
 from ..system.profiles import STUDIO_PROFILE
 from ..toolchain import first_run_store as store, progress, recovery
@@ -109,7 +109,10 @@ def _state(record, profile):
 
 
 def _served_copy(target):
-    return (target / "plugins" / paths.PLUGIN_ID).resolve() == paths.PLUGIN_ROOT.resolve()
+    return (target / "plugins" / paths.PLUGIN_ID).resolve() in {
+        paths.PLUGIN_ROOT.resolve(),
+        (paths.PLUGIN_ROOT / "skills").resolve(),
+    }
 
 
 def _studio_route(route, target, profile):
@@ -129,6 +132,20 @@ def _preflight():
             "error": f"{space['needed_bytes'] // 1_000_000} MB required · {space['free_bytes'] // 1_000_000} MB free",
         }
     return None
+
+
+def _fresh_destination(profile, record):
+    # Only the absent destination the user just approved. Restores and tombstones
+    # need publication to establish ownership before starting a download.
+    return bool(
+        record
+        and not record["completed"]
+        and profile["state"] == "missing"
+        and profile["profile"] is None
+        and profile["deletion"] is None
+        and record["origin"] == profile["snapshot"]
+        and _names(record, profile)
+    )
 
 
 def _view(route, target, profile, record):
@@ -153,6 +170,7 @@ def _view(route, target, profile, record):
         ),
         "profile_state": profile["state"],
         "admitted": bool(record and record["admitted"]),
+        "prepare_tools": state == "installing" and _fresh_destination(profile, record),
         "completed": bool(record and record["completed"]),
         "repair_paused": bool(record and record.get("repair_paused")),
         "session": record["session"] if record else None,
@@ -239,6 +257,15 @@ def handler(ctx, doctor, ensure_broker):
 
 
 def _begin(route, target, params):
+    # A lost begin reply can be retried while the activation subprocess holds the
+    # profiles lock. Only replay a durable, unchanged missing destination. All
+    # mutations still revalidate under both locks in publication order below.
+    if not target.is_symlink() and not target.exists():
+        current = store.read()
+        if current and current["profile_path"] == str(target) and current["origin"] == params.get("snapshot"):
+            profile = _profile(target)
+            if _fresh_destination(profile, current) and _state(current, profile) == "installing":
+                return _view(route, target, profile, current)
     target.parent.mkdir(parents=True, exist_ok=True)
     with profile_publication.profiles_directory(target) as (target, profiles):
         profile_publication.lock_profiles(profiles)
@@ -262,15 +289,20 @@ def _begin(route, target, params):
 def _handle(route, params, doctor, ensure_broker):
     action = params.get("action", "status")
     target = _target()
+    if action == "begin":
+        # Re-read the destination and record together under the publication lock.
+        return _begin(route, target, params)
     profile = _profile(target)
     record = store.read()
     if record and record["profile_path"] != str(target):
         raise store.FirstRunError("SETUP_CHANGED", "This setup belongs to another Hermes installation.")
     if action == "status":
         return _view(route, target, profile, record)
-    if action == "begin":
-        return _begin(route, target, params)
     if action == "repair_profile":
+        from ..hermes import host
+        from ..system import fingerprint
+        from .rpcs import LOADED_FINGERPRINT
+
         with profile_publication.profiles_directory(target) as (pinned, profiles):
             profile_publication.lock_profiles(profiles)
             current = _profile(pinned)
@@ -290,6 +322,8 @@ def _handle(route, params, doctor, ensure_broker):
                 ),
                 False,
                 profiles,
+                serving=_studio_route(route, pinned, current)
+                and fingerprint.activation_fingerprint() == LOADED_FINGERPRINT,
             )
     if action == "adopt":
         with profile_publication.profiles_directory(target) as (pinned, profiles):
@@ -298,11 +332,17 @@ def _handle(route, params, doctor, ensure_broker):
                 first_run_profile.adopt(pinned, profiles, _profile(pinned), store.read(), params)
         return _view(route, target, _profile(target), store.read())
     if action == "profile":
+        from ..hermes import host
+
         first_run_profile.create(host.profile_home(), studio_profile.studio_dir(), params.get("session"))
         return _view(route, target, _profile(target), store.read())
     if action in ("install", "retry_install"):
         record = store.required(params.get("session"))
         allowed = ("installing", "repair") if action == "retry_install" else ("installing",)
+        if profile["state"] == "missing" and (
+            action != "install" or not _fresh_destination(profile, record) or params.get("snapshot") != record["origin"]
+        ):
+            raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Read its current status.")
         if params.get("operation") != record["operation"] or _state(record, profile) not in allowed:
             raise store.FirstRunError("SETUP_CHANGED", "Setup changed. Read its current status.")
         with ensure_broker() as client:

@@ -3,10 +3,10 @@
 Backend features declare what they add in their own folder (backend/hermes/declare.py); registration, counts and
 order follow from those declarations. What is left to keep in step by hand:
 
-Declare plugin tools in a feature's tools.py and in plugin.yaml. The page generates tool-words.js from
+Declare plugin tools in a feature's tools.py and in skills/plugin.yaml. The page generates tool-words.js from
 Tool.step_words, and rpc-names.js from rpcs.py and *_rpcs.py anywhere in each feature.
 Adding a hook: @hook(...) in backend/<feature>/hooks.py; a hook name no feature used before also goes under
-provides_hooks in plugin.yaml.
+provides_hooks in skills/plugin.yaml.
 Keep experiment names in sync with the page and out of the public settings.
 Tool and skill counts elsewhere in the tests are derived, not typed.
 """
@@ -113,6 +113,26 @@ class LockStep(unittest.TestCase):
             "page/core/rpc-names.js is stale\nFIX: " + generator.FIX,
         )
 
+    def test_lazy_studio_keeps_startup_order_and_profile_binding(self):
+        from backend.hermes.rpc_index import STARTUP_MODULES
+
+        eager = collect()
+        indexed = declare.collect("backend", FEATURES, startup_modules=STARTUP_MODULES)
+        self.assertEqual(indexed.studio_start, eager.studio_start)
+        self.assertEqual(indexed.hooks, eager.hooks)
+        self.assertEqual([t.schema for t in indexed.tools], [t.schema for t in eager.tools])
+        names = {name for name, factory in indexed.rpcs}
+        self.assertTrue({"first_run", "status"} <= names)
+        self.assertNotIn("game_share", names)
+
+    def test_page_factories_match_studio_registration_in_order(self):
+        from backend.hermes.rpc_index import RPC_FACTORIES
+
+        studio = collect().rpcs
+        self.assertEqual(list(RPC_FACTORIES), [name for name, _ in studio])
+        for name, factory in studio:
+            self.assertEqual(RPC_FACTORIES[name], (factory.__module__.removeprefix("backend."), factory.__name__))
+
     def test_nested_rpc_sources_and_duplicate_names(self):
         spec = importlib.util.spec_from_file_location("rpc_names", ROOT / "tools" / "bundle" / "rpc_names.py")
         generator = importlib.util.module_from_spec(spec)
@@ -132,13 +152,13 @@ class LockStep(unittest.TestCase):
                         generator.declared(root)
 
     def test_the_manifest_declares_exactly_the_tools_hooks_and_middleware_registered(self):
-        manifest = read("plugin.yaml")
+        manifest = read("skills/plugin.yaml")
+        self.assertNotIn("provides_", read("plugin.yaml"))
+        self.assertEqual(flags.config_schema(manifest), flags.config_schema(read("plugin.yaml")))
         # Every entry, whatever its form: an unregistered one in the list must fail as much as a missing one.
         listed = manifest_list(manifest, "provides_tools")
         self.assertEqual(set(listed), self.tools, "plugin.yaml provides_tools")
-        engine = [tool.name for tool in hermes_tools.TOOLS()]
-        # plugin-owned tools first, then the engine's in pinned order: the registration order Hermes sees.
-        self.assertEqual(listed[-len(engine) :], engine, "plugin.yaml's tail is not the engine's pinned order")
+        self.assertEqual(listed, sorted(listed))
         self.assertEqual(len(set(listed)), len(listed), "plugin.yaml names a tool twice")
         self.assertEqual(
             set(manifest_list(manifest, "provides_hooks")), set(self.calls["hook"]), "plugin.yaml provides_hooks"
@@ -199,7 +219,7 @@ class LockStep(unittest.TestCase):
         self.assertEqual(used - self.tools, set())
 
     def test_hermes_is_reached_only_through_hermes_api(self):
-        hermes_modules = r"(hermes_cli|hermes_constants|hermes_state|plugins|tools|agent|gateway)\b"
+        hermes_modules = r"(hermes_cli|hermes_constants|hermes_state|hermes_sdk|plugins|tools|agent|gateway)\b"
         outside = []
         sqlite_outside = []
         for source in [*(ROOT / "backend").rglob("*.py"), ROOT / "__init__.py"]:
@@ -208,6 +228,10 @@ class LockStep(unittest.TestCase):
                 "api_chats.py",
             )
             for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
+                if source in (ROOT / "__init__.py", ROOT / "backend/hermes/sdk.py") and re.match(
+                    r"\s*(from|import) hermes_sdk\b", line
+                ):
+                    continue
                 if not is_api and re.match(rf"\s*(from|import) {hermes_modules}", line):
                     outside.append(f"{source.relative_to(ROOT)}:{number}")
                 if source != ROOT / "backend" / "hermes" / "api_chats.py" and re.match(

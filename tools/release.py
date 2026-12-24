@@ -63,6 +63,31 @@ def manifest(sha: str) -> str:
     return run("git", "show", f"{sha}:plugin.yaml")
 
 
+def sdk_baseline(sha: str) -> str:
+    """A development SDK checkout cannot be the advertised minimum for a release."""
+    pinned = run("git", "show", f"{sha}:.github/workflows/ci.yml")
+    minimum = re.search(r"^  HERMES_REF: ([a-f0-9]{40})$", pinned, re.M)
+    if not minimum:
+        raise Stop("CI has no pinned minimum Hermes commit")
+    floor = re.compile(r'^requires_hermes: ">=(\d+\.\d+\.\d+)"$', re.M)
+    versions = floor.findall(manifest(sha))
+    if len(versions) != 1 or floor.findall(run("git", "show", f"{sha}:skills/plugin.yaml")) != versions:
+        raise Stop("set the same stable requires_hermes floor in both manifests")
+    tag = "v" + versions[0]
+    upstream = "repos/NousResearch/hermes-agent"
+    release = json.loads(run("gh", "api", f"{upstream}/releases/tags/{tag}"))
+    if release["draft"] or release["prerelease"] or not release["published_at"]:
+        raise Stop("the Hermes minimum must be an official stable release")
+    commit = json.loads(run("gh", "api", f"{upstream}/commits/{tag}"))
+    if commit["sha"] != minimum[1]:
+        raise Stop(f"pin CI to the Hermes {tag} commit before releasing")
+    tree_id = commit["commit"]["tree"]["sha"]
+    tree = json.loads(run("gh", "api", f"{upstream}/git/trees/{tree_id}"))
+    if not any(item["path"] == "hermes_sdk" and item["type"] == "tree" for item in tree["tree"]):
+        raise Stop(f"Hermes {tag} does not ship the Python Plugin SDK")
+    return minimum[1]
+
+
 def claim(tip, refs, made, args, prior):
     previous = stable(made)
     retired = prior.get("retired", {})
@@ -113,10 +138,7 @@ def claim(tip, refs, made, args, prior):
     branch = f"release-candidates/{tag}/{baseline}/{hermes}/{apple}/{secrets.token_hex(8)}"
     if not gate.CANDIDATE.fullmatch(branch):
         raise Stop("invalid candidate revisions")
-    pinned = run("git", "show", f"{sha}:.github/workflows/ci.yml")
-    minimum = re.search(r"^  HERMES_REF: ([a-f0-9]{40})$", pinned, re.M)
-    if not minimum:
-        raise Stop("CI has no pinned minimum Hermes commit")
+    minimum = sdk_baseline(sha)
     state = dict(
         phase="checking",
         main=main,
@@ -133,7 +155,7 @@ def claim(tip, refs, made, args, prior):
         branch=branch,
         apple=apple,
         hermes=hermes,
-        minimum=minimum[1],
+        minimum=minimum,
     )
     return remote.transition(tip, state, (remote.candidate_ref(state), "", sha)), state
 

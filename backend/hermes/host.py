@@ -525,6 +525,13 @@ def library_game_for(candidates) -> tuple[str, Path] | None:
     return None
 
 
+def needs_hardware_approval(name, args):
+    if name == "chromatic_device_capture":
+        action = args.get("action")
+        return isinstance(action, str) and action in _CAPTURE_APPROVAL_ACTIONS
+    return name in _APPROVAL_TOOLS
+
+
 def make_pre_tool_call(ctx):
     def pre_tool_call(tool_name=None, args=None, **_kwargs):
         """Send every hardware-changing call through Hermes's own human-approval gate.

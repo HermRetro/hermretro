@@ -24,7 +24,7 @@ def markdown_files():
 
 
 def plugin_tools() -> set[str]:
-    text = (ROOT / "plugin.yaml").read_text()
+    text = (ROOT / "skills/plugin.yaml").read_text()
     block = text.split("provides_tools:", 1)[1]
     return set(re.findall(r"^\s+-\s+(chromatic_\w+)\s*$", block, re.M))
 

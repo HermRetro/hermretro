@@ -7,11 +7,12 @@ import os
 import time
 from pathlib import Path
 
+from ..system import engines
 from . import build_record
 from ..game import direct_play, freshness, game_card, layout, licence, project
 from .shelf import ERROR_CHARS
 
-SELECTORS = frozenset({"project_select", "project_create", "project_create_blank"})
+SELECTORS = engines.PROJECT_SELECTORS
 
 
 def observe_call(

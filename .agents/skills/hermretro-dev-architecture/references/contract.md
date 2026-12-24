@@ -27,13 +27,13 @@ the feature README and its tests together. `backend/features.py` lists features 
   Re-exporting a factory does not register it twice.
 - A feature's top-level `tools.py` (with `hooks.py`, `prompt.py` and `listeners.py`, in its `gateway/` when it has
   one: `declarations(feature)` in `backend/features.py`) supplies `TOOLS` as a sequence or a function returning one.
-  For a plugin tool, add the schema, handler, `Tool` declaration and `plugin.yaml` entry under `provides_tools`.
+  For a plugin tool, add the schema, handler, `Tool` declaration and `skills/plugin.yaml` entry under `provides_tools`.
   The Build transcript takes its running and completed labels from `Tool.step_words`. `None` hides the step. The generator reads direct handlers.
   Context factories (`Tool.make`) supply the engine tools and are excluded.
   `page/pages/build/transcript/step-words.js` supplies the engine and Hermes labels.
 - `hooks.py` supplies `HOOKS` or local `@hook` callbacks. `needs_ctx=True` marks a factory taking the plugin
   context. Hooks with the same name run in feature order and return the first non-`None` answer.
-  Add a new hook name under `provides_hooks` in `plugin.yaml`. A local `@on_studio_start` callback in a hooks or RPC module runs
+  Add a new hook name under `provides_hooks` in `skills/plugin.yaml`. A local `@on_studio_start` callback in a hooks or RPC module runs
   only in the named studio profile, even when development mode exposes agent tools in other profiles.
 - `prompt.py` supplies `SECTIONS` and `SKILL_FOLDERS`. The plugin registers skills, tools, prompt sections
   and hooks only where `profiles.is_studio` allows them. For each studio skill, keep `description` on one
@@ -42,8 +42,8 @@ the feature README and its tests together. `backend/features.py` lists features 
   the two agree. Keep entry pages within 800 words and link to details by task.
 
 Run `node tools/bundle/bundle.mjs` after changing declarations. `tools/bundle/rpc_names.py` uses the same
-RPC discovery order and collects tool declarations to generate `page/core/rpc-names.js` and
-`page/core/tool-words.js`. Commit both generated files and the rebuilt bundle with the change.
+RPC discovery order and collects tool declarations to generate `page/core/rpc-names.js`,
+`page/core/tool-words.js` and `backend/hermes/rpc_index.py`. Commit all three generated files and the rebuilt bundle with the change.
 
 `backend/game/` owns one game on disk: its project, card, layout and release records. `backend/library/`
 owns the registry of games, the shelf, game operations, RPCs and tools; installing, building, publishing and Install
@@ -54,7 +54,7 @@ on Chromatic own their records in their features' root halves. `backend/runs/` o
 
 - Plugin id: `hermretro`. Display name: `hermretro`.
 - Toolset: `chromatic`.
-- Where things register (`__init__.register`): the tools, skills, hooks and the `hermretro.guide` prompt section only
+- Where things register (`backend/hermes/sdk.py` and the native entry): the tools, skills, hooks and the `hermretro.guide` prompt section only
   in the profile named `hermretro` (`profiles.is_studio` in `backend/system/profiles.py`; `HERMRETRO_EVERY_PROFILE=1` for plugin development);
   the page's RPCs in every profile the plugin is on. Registering in the `hermretro` profile also replaces a `SOUL.md`
   an earlier release shipped (`studio_profile.refresh_soul`: its hash is in `OLDER_SOULS`, every entry of

@@ -11,6 +11,7 @@ from ..toolchain import prepared_copies, provision
 logger = host.logger
 
 
+APPROVAL_ACTIONS = ("install",)
 DEVICE_CLI_TOOL = {
     "name": "chromatic_studio_device_cli",
     "description": (
@@ -67,6 +68,9 @@ def device_cli_handler(args: dict, **kwargs) -> str:
 
 TOOLS = (
     Tool(
-        DEVICE_CLI_TOOL, device_cli_handler, step_words=("Setting up the Chromatic tools", "Set up the Chromatic tools")
+        DEVICE_CLI_TOOL,
+        device_cli_handler,
+        approval_actions=APPROVAL_ACTIONS,
+        step_words=("Setting up the Chromatic tools", "Set up the Chromatic tools"),
     ),
 )

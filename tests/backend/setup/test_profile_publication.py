@@ -17,6 +17,12 @@ class ProfilePublication(unittest.TestCase):
         (self.staging / "config.yaml").touch()
         self.marker = pp.hermes_api.profile_tombstone(self.target)
 
+    def leave_deleted_profile(self):
+        # Once the tombstone exists Hermes forbids recreating this name, even
+        # in a test process. Simulate a delete that left its directory behind.
+        self.target.mkdir()
+        self.tombstone()
+
     def tombstone(self):
         self.marker.parent.mkdir(exist_ok=True)
         self.marker.write_text("deleted")
@@ -39,8 +45,7 @@ class ProfilePublication(unittest.TestCase):
         self.assertEqual(mine.read_text(), "keep")
 
     def test_native_identity_markers_take_precedence_over_a_tombstone(self):
-        self.tombstone()
-        self.target.mkdir()
+        self.leave_deleted_profile()
         for name in ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db"):
             with self.subTest(marker=name):
                 identity = self.target / name
@@ -52,8 +57,7 @@ class ProfilePublication(unittest.TestCase):
                 identity.unlink()
 
     def test_a_gateway_holding_the_shell_lock_prevents_recovery(self):
-        self.tombstone()
-        self.target.mkdir()
+        self.leave_deleted_profile()
         runtime = self.target / "gateway.lock"
         runtime.write_text("owner")
         with runtime.open("r+") as lock:
@@ -65,16 +69,17 @@ class ProfilePublication(unittest.TestCase):
         self.assertEqual(list(self.profiles.glob(".hermretro-deleted-*")), [])
 
     def test_a_replacement_during_the_source_rename_is_restored(self):
-        self.tombstone()
-        self.target.mkdir()
+        self.leave_deleted_profile()
         moved = self.profiles / "moved"
+        replacement = self.profiles / "replacement"
+        replacement.mkdir()
+        (replacement / ".env").write_text("somebody else's")
         real = pp.rename_unoccupied
 
         def replace_before_move(source, target, **kwargs):
             if not moved.exists():
                 self.target.rename(moved)
-                self.target.mkdir()
-                (self.target / ".env").write_text("somebody else's")
+                replacement.rename(self.target)
             real(source, target, **kwargs)
 
         with mock.patch.object(pp, "rename_unoccupied", side_effect=replace_before_move):

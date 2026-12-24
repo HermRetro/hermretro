@@ -52,6 +52,7 @@ class Tool:
     make: Callable | None = None
     emoji: str = "🎮"
     check_fn: Callable | None = None
+    approval_actions: tuple[str, ...] = ()
 
     @property
     def name(self) -> str:
@@ -123,7 +124,7 @@ def _local_functions(module):
             yield value
 
 
-def collect(package: str, features: list[str], *, include_agent: bool = True) -> Declared:
+def collect(package: str, features: list[str], *, include_agent: bool = True, startup_modules=None) -> Declared:
     """Read declarations in feature order without retaining state across plugin loads."""
     found = Declared()
     names = set()
@@ -131,8 +132,11 @@ def collect(package: str, features: list[str], *, include_agent: bool = True) ->
     for feature in features:
         folder = declarations(root / feature)
         prefix = ".".join((package, *folder.relative_to(root).parts))
-        for source in rpc_files(root / feature):
-            part = ".".join(source.relative_to(root).with_suffix("").parts)
+        if startup_modules is None:
+            modules = [".".join(source.relative_to(root).with_suffix("").parts) for source in rpc_files(root / feature)]
+        else:
+            modules = startup_modules.get(feature, ())
+        for part in modules:
             module = importlib.import_module(f"{package}.{part}")
             for function in _local_functions(module):
                 if getattr(function, "_hermretro_studio_start", False):

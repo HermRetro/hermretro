@@ -15,7 +15,7 @@ SAFE_LINES = {
     # Existence checks for older Hermes profiles, removal of inherited tokens and screening game exports.
     "backend/hermes/api.py": (
         b'markers = ("config.yaml", ".env", "SOUL.md", "profile.yaml", "auth.json", "state.db")\n'
-        b'        return any((profile_home / name).is_file() or (profile_home / name).is_symlink() for name in markers)'
+        b'    return any((profile_home / name).is_file() or (profile_home / name).is_symlink() for name in markers)'
     ),
     "backend/publish/publish_github.py": b'TOKEN_VARIABLES = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")',
     "backend/publish/gateway/publish_scan.py": b'SECRET_NAMES = ("apikey", "api_key", "api-key", "secret", "token", "credential", "private_key", "access_key")',

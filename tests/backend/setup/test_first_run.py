@@ -1,15 +1,16 @@
 import json
+import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest import mock
 
 from backend import toolchain
+from backend.setup.first_run_rpcs import rpc_first_run
 from backend.broker.client import ConnectionLost
 from backend.broker.lane import Denied
 from backend.hermes import host
-from backend.hermes.api import notify_profile_created, write_profile_config_key
-from backend.setup import first_run, rpcs
+from backend.setup import first_run
 from backend.setup.profile import first_run_profile, studio_profile
 from backend.toolchain import first_run_store as store
 from backend.system import paths
@@ -107,22 +108,11 @@ class FirstRun(FirstRunFixture):
         marker = json.loads((self.target / studio_profile.MARKER).read_text())
         self.assertEqual(marker["setup_session"], start["session"])
 
-    def test_missing_writer_and_failed_notification_still_publish_once(self):
-        notify = mock.Mock(side_effect=OSError("multiplexer offline"))
-        modules = {
-            "hermes_cli": SimpleNamespace(managed_scope=mock.Mock()),
-            "hermes_cli.config": SimpleNamespace(get_config_backend=mock.Mock()),
-            "hermes_cli.config_backend": SimpleNamespace(),
-            "hermes_cli.gateway_multiplex_served": SimpleNamespace(notify_multiplexer_profiles_changed=notify),
-        }
+    def test_missing_writer_still_publishes_without_waiting_for_gateway_discovery(self):
         api = studio_profile.hermes_api
-        with (
-            mock.patch.dict("sys.modules", modules),
-            mock.patch.object(api, "write_profile_config_key", write_profile_config_key),
-            mock.patch.object(api, "notify_profile_created", notify_profile_created),
-        ):
+        with mock.patch.object(api, "_services", None):
             start = self.fresh_profile(api.seed_profile_config)
-        notify.assert_called_once_with(self.target.name)
+        self.profile_command.assert_not_called()
         self.assertEqual(
             self.read_config(self.target)["memory"], {"memory_enabled": False, "user_profile_enabled": False}
         )
@@ -144,14 +134,14 @@ class FirstRun(FirstRunFixture):
         with self.assertRaisesRegex(studio_profile.StudioProfileError, "agent.disabled_toolsets"):
             self.fresh_profile(lambda *_: True)
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
     def test_cli_fallback_also_checks_persisted_settings(self):
         with mock.patch.dict(self.KEPT_SETTINGS, {**self.KEPT_SETTINGS, "curator.enabled": lambda _: True}):
             with self.assertRaisesRegex(studio_profile.StudioProfileError, "curator.enabled"):
                 self.fresh_profile(lambda *_: False)
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
     def test_memory_settings_due_before_seeding_require_boolean_false(self):
         def write(target, defaults):
@@ -163,7 +153,7 @@ class FirstRun(FirstRunFixture):
         with self.assertRaisesRegex(studio_profile.StudioProfileError, "memory.memory_enabled"):
             self.fresh_profile(write)
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
     def test_linked_staging_config_stops_before_the_first_command(self):
         outside = self.base / "outside"
@@ -178,50 +168,37 @@ class FirstRun(FirstRunFixture):
         self.assertFalse(self.target.exists())
         self.assertEqual(outside.read_text(), "{}")
 
-    def test_missing_public_backend_uses_cli_before_any_grouped_write(self):
-        backend = mock.Mock()
-        backend.get_config_backend.return_value.locked.return_value = False
-        managed = mock.Mock()
-        managed.is_key_managed.return_value = False
-        with mock.patch.dict(
-            "sys.modules",
-            {
-                "hermes_cli": SimpleNamespace(managed_scope=managed),
-                "hermes_cli.config": SimpleNamespace(),
-                "hermes_cli.config_backend": backend,
-            },
+    def test_remote_backend_never_defaults_to_a_local_write(self):
+        api = studio_profile.hermes_api
+        with (
+            mock.patch.dict(os.environ, HERMES_CONFIG_BACKEND="remote"),
+            mock.patch.object(api.profile_config, "patch") as write,
         ):
-            self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, {"curator.enabled": False}))
-        backend.get_config_backend.assert_not_called()
-        backend.write_config_keys.assert_not_called()
+            self.assertFalse(api.seed_profile_config(self.target, {"curator.enabled": False}))
+            write.assert_not_called()
 
     def test_failed_grouped_write_does_not_publish(self):
         with self.assertRaisesRegex(OSError, "failed write"):
             self.fresh_profile(OSError("failed write"))
         self.assertFalse(self.target.exists())
-        self.assertFalse(self.notifications)
+        self.profile_command.assert_not_called()
 
     def test_managed_defaults_fall_back_to_cli_before_writing(self):
         managed = mock.Mock()
-        backend = mock.Mock()
+        self.enterContext(mock.patch.object(studio_profile.hermes_api, "_services", SimpleNamespace(policy=managed)))
         defaults = {"curator.enabled": False}
-        with mock.patch.dict(
-            "sys.modules",
-            {
-                "hermes_cli": SimpleNamespace(managed_scope=managed),
-                "hermes_cli.config": SimpleNamespace(get_config_backend=backend.get_config_backend),
-                "hermes_cli.config_backend": SimpleNamespace(write_config_keys=backend.write_config_keys),
-            },
-        ):
-            for scoped, locked in ((True, False), (False, True)):
-                managed.is_key_managed.return_value = scoped
-                backend.get_config_backend.return_value.locked.return_value = locked
+        with mock.patch.object(studio_profile.hermes_api.profile_config, "patch") as write:
+            for managed.is_managed.return_value in (True, None):
                 self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
-            backend.write_config_keys.assert_not_called()
-            backend.get_config_backend.return_value.locked.return_value = False
+            write.assert_not_called()
+            managed.is_managed.return_value = False
+            # Only the local file backend has no additional per-profile key locks.
+            with mock.patch.dict("os.environ", HERMES_CONFIG_BACKEND="remote"):
+                self.assertFalse(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
+                write.assert_not_called()
             self.assertTrue(studio_profile.hermes_api.seed_profile_config(self.target, defaults))
-            backend.write_config_keys.assert_called_once_with(self.target / "config.yaml", defaults)
-            backend.write_config_keys.side_effect = ImportError("inside a write")
+            write.assert_called_once_with(self.target, defaults)
+            write.side_effect = ImportError("inside a write")
             with self.assertRaisesRegex(ImportError, "inside a write"):
                 studio_profile.hermes_api.seed_profile_config(self.target, defaults)
 
@@ -245,6 +222,13 @@ class FirstRun(FirstRunFixture):
         self.assertTrue(current["completed"])
         self.assertNotIn("provider_import", current)
         self.assertNotIn("provider_visit", current)
+
+    def test_replayed_begin_does_not_queue_behind_activation(self):
+        started = self.begin()
+        with mock.patch.object(first_run.profile_publication, "lock_profiles", side_effect=AssertionError("blocked")):
+            self.assertEqual(self.begin(), started)
+        self.created()
+        self.assertFalse(self.rpc({"action": "begin", "snapshot": started["snapshot"]})["ok"])
 
     def test_status_has_no_side_effects_and_begin_is_replayable(self):
         opened = self.rpc({})
@@ -377,6 +361,64 @@ class FirstRun(FirstRunFixture):
                 self.fail("stale admission")
         self.assertFalse(self.rpc({"action": "profile", "session": start["session"]})["ok"])
         self.assertFalse(self.target.exists())
+
+    def test_install_is_admitted_while_profile_activation_is_outstanding(self):
+        start = self.begin()
+        args = {key: start[key] for key in ("session", "operation", "snapshot")}
+        self.ensure.side_effect = None
+        self.ensure.return_value = FakeBrokerClient(bare_broker(None).control)
+
+        def activate(target, *commands):
+            if commands[:2] == ("plugins", "enable"):
+                self.assertFalse(self.target.exists())
+                reply = self.rpc({"action": "install", **args})
+                self.assertEqual(reply["install"]["run_id"], start["operation"])
+            self.run_command(target, *commands)
+
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
+            first_run_profile.create(self.home, self.target, start["session"], run=activate)
+            self.assertTrue(self.rpc({})["admitted"])
+            self.assertEqual(self.rpc({"action": "install", **args})["install"]["run_id"], start["operation"])
+            launch.assert_called_once()
+
+    def test_early_worker_survives_activation_failure_and_profile_publication(self):
+        start = self.begin()
+        self.assertTrue(start["prepare_tools"])
+        args = {key: start[key] for key in ("session", "operation", "snapshot")}
+        install = {"action": "install", **args}
+        for key in args:
+            self.assertEqual(self.rpc({**install, key: "different"})["code"], "SETUP_CHANGED")
+        self.ensure.assert_not_called()
+        broker = bare_broker(None)
+        self.ensure.side_effect = None
+        self.ensure.return_value = FakeBrokerClient(broker.control)
+        with mock.patch("backend.broker.toolchain_install.threading.Thread.start") as launch:
+            self.assertEqual(self.rpc(install)["install"]["run_id"], start["operation"])
+            self.assertFalse(self.target.exists())
+            self.assertEqual(self.rpc({"action": "finish_models", **args})["code"], "SETUP_CHANGED")
+            self.assertEqual(self.rpc({"action": "verify_build", **args})["code"], "STUDIO_REQUIRED")
+            with self.assertRaises(OSError):
+                first_run_profile.create(self.home, self.target, start["session"], run=mock.Mock(side_effect=OSError))
+            self.assertTrue(self.rpc({})["admitted"])
+            self.assertEqual(self.rpc(install)["install"]["state"], "running")
+            first_run_profile.create(self.home, self.target, start["session"], run=self.run_command)
+            owned = self.rpc({})
+            self.assertFalse(owned["prepare_tools"])
+            self.assertTrue(owned["admitted"])
+            self.assertEqual(owned["operation"], start["operation"])
+            self.assertEqual(owned["profile_state"], "owned")
+            self.assertEqual(self.rpc(install)["install"]["run_id"], start["operation"])
+            launch.assert_called_once()
+
+    def test_recreating_a_deleted_studio_publishes_before_admission(self):
+        deleted = studio_profile.hermes_api.profile_tombstone(self.target)
+        deleted.parent.mkdir(parents=True)
+        deleted.touch()
+        start = self.begin()
+        self.assertFalse(start["prepare_tools"])
+        args = {key: start[key] for key in ("session", "operation", "snapshot")}
+        self.assertEqual(self.rpc({"action": "install", **args})["code"], "SETUP_CHANGED")
+        self.ensure.assert_not_called()
 
     def test_lost_worker_reply_attaches_only_to_the_accepted_operation(self):
         start = self.begin()
@@ -614,7 +656,7 @@ class FirstRun(FirstRunFixture):
 
         client = FakeBrokerClient(request)
         with mock.patch.object(host, "ensure_broker", return_value=client):
-            return rpcs.rpc_first_run(self.ctx)({"action": "verify", **args})
+            return rpc_first_run(self.ctx)({"action": "verify", **args})
 
     def test_verification_waits_for_an_install_that_predates_first_run(self):
         self.finish(create=True)
@@ -663,7 +705,7 @@ class FirstRun(FirstRunFixture):
         before = store.read()
         client = FakeBrokerClient(mock.Mock(side_effect=ConnectionLost("connection closed")))
         with mock.patch.object(host, "ensure_broker", return_value=client):
-            reply = rpcs.rpc_first_run(self.ctx)(
+            reply = rpc_first_run(self.ctx)(
                 {"action": "verify", "snapshot": view["snapshot"], "session": view["session"]}
             )
         self.assertEqual(reply["code"], "VERIFY_UNAVAILABLE")
@@ -682,7 +724,7 @@ class FirstRun(FirstRunFixture):
         }
         broker = FakeBrokerClient({"ok": True, "result": {"structuredContent": reply}})
         with mock.patch.object(host, "ensure_broker", return_value=broker):
-            rpc = rpcs.rpc_first_run(self.ctx)
+            rpc = rpc_first_run(self.ctx)
             self.assertEqual(rpc({"action": "verify", "snapshot": rpc({})["snapshot"]})["state"], "repair")
             self.assertEqual(rpc({})["state"], "repair")
 

@@ -21,7 +21,18 @@ runs:
         source="$RUNNER_TEMP/hermes-agent"
         rm -rf "$source"
         git init -q "$source"
-        git -C "$source" fetch -q --depth=1 https://github.com/NousResearch/hermes-agent.git "$REF"
+        # An untagged shallow checkout reports an unknown version and skips the manifest floor.
+        upstream=https://github.com/NousResearch/hermes-agent.git
+        if [[ "$REF" == "${HERMES_REF:-}" ]]; then
+          tag=$(sed -nE 's/^requires_hermes: ">=([0-9]+\.[0-9]+\.[0-9]+)"$/v\1/p' plugin.yaml)
+          test -n "$tag" || { echo "FIX: declare a stable Hermes minimum in plugin.yaml"; exit 1; }
+          git -C "$source" fetch -q --depth=1 "$upstream" "refs/tags/$tag:refs/tags/$tag"
+          test "$(git -C "$source" rev-parse "$tag^{commit}")" = "$REF" || {
+            echo "FIX: pin HERMES_REF to the commit for $tag"; exit 1;
+          }
+        else
+          git -C "$source" fetch -q --depth=1 "$upstream" "$REF"
+        fi
         git -C "$source" checkout -q --detach FETCH_HEAD
         echo "Hermes at $(git -C "$source" rev-parse HEAD)"
         python3 -S "$source/scripts/ci/setup_toolchain.py" prepare --toolchain python --home "$source/.build/pm"
@@ -31,4 +42,4 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        "$HERMES_PYTHON" "$GITHUB_WORKSPACE/tools/ci/hermes_runtime.py" "$HERMES_CHECKOUT"
+        "$HERMES_PYTHON" "$GITHUB_WORKSPACE/tests/integration/hermes/hermes_runtime.py" "$HERMES_CHECKOUT"
