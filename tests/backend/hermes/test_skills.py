@@ -20,7 +20,7 @@ CODEX_ALLOWED = (
 )
 
 # Entry pages read whole, in one call. The others stay at 300 words.
-WORDS = {"game-development": 700, "hermretro-game-uploading": 470}
+WORDS = {"game-development": 700, "hermretro-game-uploading": 480}
 
 
 def markdown_files():

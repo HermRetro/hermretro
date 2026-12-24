@@ -5,7 +5,7 @@ from unittest import mock
 
 from backend.game import layout, release
 from backend.publish.gateway import hooks, publish_game, publish_git, publish_tools
-from tests.backend.publish.publish_fakes import CHAT, REPO, STRFTIME, PublishBase
+from tests.backend.publish.publish_fakes import CHAT, REPO, STRFTIME, PublishBase, listed
 from tests.backend.publish.test_publish import codes
 from tests.support import git
 
@@ -27,10 +27,10 @@ class Changed(PublishBase):
     def test_files_edited_on_github_are_listed_replaced_and_kept_in_history(self):
         theirs = self.edit_on_github({"README.md": "# Edited in the browser\n", "notes.txt": "Only on GitHub\n"})
         checked = self.call(action="check", changes="A second scene.")
-        self.assertTrue(checked["ok"], checked["blocking"])
+        self.assertTrue(checked["ok"], checked)
         self.assertEqual(checked["repo"]["replaced"], ["README.md"])
-        self.assertEqual(checked["removed"], ["notes.txt"])
-        self.assertNotIn("README.md", checked["changed"])
+        self.assertEqual(listed(checked["removed"]), ["notes.txt"])
+        self.assertNotIn("README.md", listed(checked["changed"]))
         prompt = hooks.approve_publish(
             hooks.PUBLISH_TOOL, {"action": "push", "review": checked["review"]}, conversation_id=CHAT, session_id=CHAT
         )
@@ -56,7 +56,8 @@ class Changed(PublishBase):
         self.rebuild()
         self.edit_on_github({"README.md": None, "assets/sprites/old.png": None})
         checked = self.call(action="check", changes="Without art.")
-        self.assertEqual((checked["repo"]["replaced"], checked["removed"]), (["README.md"], []))
+        self.assertEqual(checked["repo"]["replaced"], ["README.md"])
+        self.assertNotIn("removed", checked)
         answer = self.call(action="push", review=checked["review"])
         self.assertIn("README.md", self.tree(answer["commit"]))
         self.assertNotIn("assets/sprites/old.png", self.tree(answer["commit"]))
@@ -67,8 +68,8 @@ class Changed(PublishBase):
         layout.write_state(self.root, layout.PUBLISH_FILE, record)
         self.edit_on_github({"cover.png": "Edited"})
         checked = self.call(action="check", changes="A second scene.")
-        self.assertIn("project/scene.gbsres", checked["changed"])
-        self.assertNotIn("cover.png", checked["changed"])
+        self.assertIn("project/scene.gbsres", listed(checked["changed"]))
+        self.assertNotIn("cover.png", listed(checked["changed"]))
         self.assertEqual(checked["repo"]["replaced"], ["cover.png"])
 
     def test_only_edits_on_github_leave_nothing_to_upload(self):
@@ -144,7 +145,7 @@ class Branches(PublishBase):
         self.rename()
         self.edit_on_github({"README.md": "Edited"}, branch="trunk")
         checked = self.call(action="check", changes="Comets.")
-        self.assertTrue(checked["ok"], checked["blocking"])
+        self.assertTrue(checked["ok"], checked)
         self.assertEqual(checked["repo"]["replaced"], ["README.md"])
         self.assertEqual(self.call(action="push", review=checked["review"])["branch"], "trunk")
 

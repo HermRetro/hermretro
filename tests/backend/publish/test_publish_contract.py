@@ -105,10 +105,31 @@ class Contract(PublishBase):
         self.rebuild()
         result = self.call(action="check", changes="Comets.")
         self.assertIn("review", result, result)
-        self.assertEqual(result["published"], {"repo": REPO, "version": "0.0.1"})
+        self.assertEqual(result["published"], {"repo": REPO, "version": "0.0.1", "source": True})
         self.assertIn("README.md", result["changed"]["."])
         self.assertEqual(result["removed"], {"assets/sprites": ["ship.png"]})
         self.assertFalse(empties(result), result)
+
+    def test_an_update_of_a_game_only_release_keeps_the_project_private_unless_asked(self):
+        self.github_repo()
+        self.publish(mode="game")
+        (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+        kept = self.call(action="check", changes="Comets.")
+        self.assertIn("review", kept, kept)
+        self.assertEqual((kept["mode"], kept["published"]["source"]), ("game", False))
+        self.assertNotIn("project", kept["files"])
+        asked = self.call(action="check", changes="Comets.", mode="source")
+        self.assertEqual((asked["mode"], asked["published"]["source"]), ("source", False))
+        self.assertIn("project", asked["files"])
+
+    def test_an_update_names_the_files_it_replaces_on_github(self):
+        self.github_repo()
+        self.publish()
+        self.edit_on_github({"README.md": "# Edited on GitHub\n"})
+        (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+        result = self.call(action="check", changes="Comets.")
+        self.assertIn("review", result, result)
+        self.assertEqual(result["repo"]["replaced"], ["README.md"])
 
     def test_a_long_file_list_is_never_cut(self):
         self.github_repo()

@@ -53,7 +53,11 @@ PUBLISH_TOOL = {
                 "description": "preview then export locally, or check then push to GitHub.",
             },
             "review": {"type": "string", "description": "One-use review from preview or check."},
-            "mode": {"type": "string", "enum": ["source", "game"]},
+            "mode": {
+                "type": "string",
+                "enum": ["source", "game"],
+                "description": "source by default; an update keeps the last release's.",
+            },
             "format": {"type": "string", "enum": ["folder", "zip"]},
             "destination": {"type": "string"},
             "name": {"type": "string"},
@@ -205,9 +209,14 @@ from ...system.safe_io import same_folder as _same_folder
 _SHOWN = {
     "card": ("title", "tagline", "coverPath"),
     "github": ("installed", "signedIn", "login"),
-    "published": ("repo", "version"),
+    "published": ("repo", "version", "source"),
 }
 _REPO_IDS = ("id", "old", "fullName")
+
+
+def _last_mode(root: Path) -> str:
+    """A Game only release never becomes a public project unasked: source stays in the repository's history."""
+    return "game" if (release.published(root) or {}).get("source") is False else "source"
 
 
 def _by_folder(paths: list[str]) -> dict[str, list[str]]:
@@ -295,7 +304,7 @@ def publish_handler(args: dict, **kwargs) -> str:
             return entry if entry is not None and entry.get("id") == bound.get("id") else None
 
         if action == "check":
-            options = options_for(args)
+            options = options_for({"mode": _last_mode(Path(root)), **args})
             answer = publish_game.check(Path(root), game, options, scope)
             return json.dumps({**_for_chat(answer), "nextStep": _check_step(answer, options)})
         if action == "preview":
