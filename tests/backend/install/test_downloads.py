@@ -274,7 +274,7 @@ class Downloads(Base):
             chosen = install_github.settle(source)
             self.assertEqual((chosen.ref, chosen.subdir), ("feature/demo", "Space"))
 
-    def test_github_refusals_reach_the_page_as_access_with_their_status(self):
+    def test_a_github_refusal_is_an_access_error_with_its_status(self):
         source = install_github.Source("https://github.com/a/b.git")
         for status in (401, 403, 404, 429):
             refused = urllib.error.HTTPError("u", status, "Refused", {}, io.BytesIO(b'{"message": "Not Found"}'))
