@@ -28,9 +28,9 @@ GitHub. GitHub and Publish each have an introduction, and I Accept is remembered
 game skips the GitHub one, and shows the Publish one before any GitHub call. Acknowledging one never confirms a transfer.
 GitHub offers Public and Private, then a repository menu for local game details, visibility, history and updates.
 Visibility changes have their own confirmation. Publish requires an existing public repository.
-Git and GitHub CLI setup (`share-setup.js`) is read once per dialog beside the first GitHub review, and again only
+Git and GitHub CLI setup (`share/share-setup.js`) is read once per dialog beside the first GitHub review, and again only
 after an install job, Check again, or an answer reporting `GH_MISSING`, `GH_SIGNED_OUT` or `NO_GIT`; such an answer
-waits for that status. Release notes (`share-notes.js`) are kept per game in the workspace with the commit they
+waits for that status. Release notes (`share/share-notes.js`) are kept per game in the workspace with the commit they
 follow, so they survive closing the dialog and Continue to Publish, and are not offered once that version is replaced.
 A review with a key and nothing to look at goes straight to confirmation. Errors, Publish's local checks and
 submission findings, and any warning but the public history one (the confirmation shows it) open the checks screen
