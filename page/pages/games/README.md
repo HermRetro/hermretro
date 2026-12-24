@@ -22,15 +22,29 @@ The main action and its **More** arrow share a split button. **Edit** opens an e
 moving the secondary actions together below the split button.
 
 Share defaults to Game + Source in a ZIP for a playable project, a source folder without a current
-ROM and Game only for a game without a project. Export never contacts GitHub. GitHub and Publish each
-have an introduction with an independent workspace preference. Acknowledging one never confirms a transfer.
+ROM and Game only for a game without a project. It opens on GitHub for a game with a publish record (the shelf's
+`published`), on Export otherwise; a running job and Return to checks open where they left. Export never contacts
+GitHub. GitHub and Publish each have an introduction, and I Accept is remembered per workspace for each. A published
+game skips the GitHub one, and shows the Publish one before any GitHub call. Acknowledging one never confirms a transfer.
 GitHub offers Public and Private, then a repository menu for local game details, visibility, history and updates.
-Visibility changes have their own confirmation. Publish requires an existing public repository.
+Visibility changes have their own confirmation. When a review answers `unlink`, the GitHub tab shows only why and
+Unlink repository, which has a confirmation of its own; the form after it is a first upload's.
+Files changed on GitHub that an upload replaces are listed on the form and on the confirmation. Publish requires an existing public repository.
+Git and GitHub CLI setup (`share/share-setup.js`) is read once per dialog beside the first GitHub review, and again only
+after an install job, Check again, or an answer reporting `GH_MISSING`, `GH_SIGNED_OUT` or `NO_GIT`; such an answer
+waits for that status. Release notes (`share/share-notes.js`) are kept per game identity in the workspace with the
+commit they follow, so they survive closing the dialog and are not offered once that version is replaced. Continue to
+Publish carries them to Publish alone.
+A review with a key and nothing to look at goes straight to confirmation. Errors, Publish's local checks and
+submission findings, and any warning but the public history one (the confirmation shows it) open the checks screen
+first, whose button then opens the confirmation; the confirmation links back to it.
 The checks screen groups errors, warnings and passes. Fix in Chat sends one request for the entire report,
 including collapsed findings, through the selected game's Build sender. Busy conversations queue it. The
 in-memory return draft never restores a review, rights confirmation or hosting consent. The existing game
 card action still inserts its build-error draft without sending.
 After confirmation the cartridge points to the export or GitHub. Job steps drive the checklist and animation.
+A finished upload or export is announced with `host.notify` (and Open on GitHub or Show in folder) only when its game's
+Share panel is closed (`useSharing` in `install/use-jobs.js`); a failure is a toast only then too.
 Only a new repository gets a creation step. Cancel is available during startup and file checks.
 When Discover is enabled for development, Publish offers a listing preview and submission. Published games
 can read their submission status and withdraw a pending submission, including one awaiting check approval.
@@ -120,7 +134,7 @@ Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in th
 
 **Uses from other pages:** none.
 
-**Tests:** `tests/page/pages/games/page-games-share-flow.test.mjs` covers visibility and sending checks to Build. `tests/page/pages/games/page-games-share-discover.test.mjs` covers submissions from Games and Build,
+**Tests:** `tests/page/pages/games/page-games-share-flow.test.mjs` covers visibility and sending checks to Build. `tests/page/pages/games/page-games-share-steps.test.mjs` counts the clicks of an update, a first upload and a later game, and covers the opening tab, remembered I Accept, the checks screen rule for GitHub, Publish and Export, kept release notes, files replaced on GitHub, unlinking a lost repository, the setup status reads and outcome notices. `tests/page/pages/games/page-games-share-discover.test.mjs` covers submissions from Games and Build,
 including flag changes while checks, reviews and jobs are running. `tests/page/areas/player/page-player-swaps.test.mjs`
 covers the save handoff and offline rollback. Downloaded in `tests/page/pages/games/page-games-install.test.mjs` (every state with its labels, late preview replies,
 jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/pages/games/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, More menu, Delete, Install on Chromatic and New Game navigation), `tests/page/pages/games/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/pages/games/page-games-share.test.mjs` (sharing and login);

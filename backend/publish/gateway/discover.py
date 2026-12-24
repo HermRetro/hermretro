@@ -2,6 +2,7 @@
 
 import contextvars
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, UTC
 from urllib.parse import urlencode
@@ -16,6 +17,7 @@ from .discover_listing import require
 ACTIONS = ("discoverCheck", "discoverGallery", "discoverStatus", "discoverSubmit", "discoverWithdraw")
 UPSTREAM = "HermRetro/discover"
 WITHDRAWN = "<!-- withdrawn by creator -->"
+CHANGES_REQUESTED = "Changes requested: "
 
 
 def _api(account, path, *, repo=UPSTREAM, **options):
@@ -127,8 +129,11 @@ def _status(account, pr, entry):
             return _answer(pr, "rejected", body)
         if review["state"] == "APPROVED":
             break
-        if pr["state"] == "open" and review["state"] == "CHANGES_REQUESTED":
-            return _answer(pr, "changesRequested", body)
+        requested = review["state"] == "CHANGES_REQUESTED" or (
+            review["state"] == "COMMENTED" and body.startswith(CHANGES_REQUESTED)
+        )
+        if pr["state"] == "open" and requested:
+            return _answer(pr, "changesRequested", body.removeprefix(CHANGES_REQUESTED))
     if pr["state"] == "closed":
         return _answer(pr, "rejected")
     # Fork runs can have no pull_requests association. Do not trust a namesake
@@ -173,8 +178,10 @@ def _feedback(account, run):
         if url.startswith(prefix) and url[len(prefix) :].isdigit():
             annotations = _api(account, f"/check-runs/{url[len(prefix) :]}/annotations?per_page=25")
             for item in annotations:
-                if item.get("annotation_level") == "failure" and item.get("message"):
-                    return item["message"]
+                message = item.get("message") or ""
+                exit_code = re.fullmatch(r"Process completed with exit code \d+\.", message)
+                if item.get("annotation_level") == "failure" and message and not exit_code:
+                    return message
     return "Verify submission failed."
 
 
@@ -191,6 +198,8 @@ def _reference(account, repo, branch):
 
 
 def _submission_head(account, target, identifier, previous, tip, pr):
+    if pr and pr.get("merged_at") and previous == pr["head"]["sha"]:
+        return None
     current = _api(account, "/git/commits/" + previous, repo=target)
     prefix = f"Submit games/{identifier}.json from "
     message = current["message"]

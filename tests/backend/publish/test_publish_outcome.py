@@ -78,17 +78,29 @@ class Outcome(PublishBase):
 
     def test_a_404_keeps_the_record_of_a_push_github_may_have_taken(self):
         self.unrecorded_push()
-        found = self.fixture["api"].pop(f"repos/{REPO}")  # made private: this account now gets a 404
+        found = self.fixture["api"].pop(f"repos/{REPO}")
+        self.fixture["scopes"] = "public_repo"  # made private: this sign-in now gets a 404
         self.write_fixture()
         for _ in range(2):
             checked = self.call(action="check")
-            self.assertIn("PUBLISH_UNCONFIRMED", codes(checked))
+            self.assertEqual(codes(checked), ["PUBLISH_UNCONFIRMED", "REPO_UNKNOWN"])
+            self.assertNotIn("unlink", checked)
             self.assertIsNotNone(release.pending(self.root), "a 404 proves nothing about the refs")
             self.assertEqual(release.published(self.root)["version"], "0.0.1")
         self.fixture["api"][f"repos/{REPO}"] = found  # public again
         self.write_fixture()
         checked = self.call(action="check")
         self.assertEqual((checked["settled"]["result"], release.published(self.root)["version"]), ("finished", "0.0.2"))
+
+    def test_another_accounts_404_offers_nothing_and_keeps_the_record(self):
+        self.unrecorded_push()
+        del self.fixture["api"][f"repos/{REPO}"]
+        self.fixture["api"]["user"]["body"].update(id=99, login="someone-else")
+        self.write_fixture()
+        checked = self.call(action="check")
+        self.assertIn("PUBLISH_UNCONFIRMED", codes(checked))
+        self.assertNotIn("unlink", checked)
+        self.assertIsNotNone(release.pending(self.root))
 
     def test_an_accepted_release_is_recorded_though_the_branch_moved_since(self):
         self.unrecorded_push()

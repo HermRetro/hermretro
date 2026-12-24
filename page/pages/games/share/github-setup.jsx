@@ -13,7 +13,7 @@ export function GithubSetup({ ctx, setup, install, refresh }) {
     </> : <>
       <code>{command}</code>
       <CopyButton label="Copy sign-in command" text={command} />
-      <Button onClick={refresh}>Check GitHub sign-in</Button>
+      {refresh && <Button onClick={refresh}>Check GitHub sign-in</Button>}
     </>}
   </div>
 }

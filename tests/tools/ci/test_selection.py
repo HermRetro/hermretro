@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -274,12 +275,21 @@ class Scheduling(unittest.TestCase):
             plan = impact.select(self.root, {name}, self.files | {name})
             return selection.schedule(plan, self.env["BASE_SHA"], self.env)
 
-    def test_hermes_integration_changes_keep_the_release_rehearsal(self):
-        name = "tests/integration/hermes/discovery_check.py"
-        self.assertEqual(impact.area(name), "full")
-        spec = self.schedule(name)
-        self.assertTrue(spec["rehearsal"])
-        self.assertEqual(spec["parts"], list(impact.PARTS))
+    def test_integration_and_acceptance_tests_run_every_linux_group_without_a_rehearsal(self):
+        for name, hermes, partial in (
+            ("tests/integration/hermes/discovery_check.py", "full", False),
+            ("tests/acceptance/broker_acceptance.py", "scan", True),
+            ("tools/ci/acceptance_ids.json", "full", False),
+        ):
+            with self.subTest(name=name):
+                path = self.root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                spec = self.schedule(name, hermes=selection.hermes_for({name}))
+                self.assertFalse(spec["rehearsal"])
+                self.assertEqual(spec["hermes"], hermes)
+                self.assertEqual(spec["partial"], partial)
+                self.assertEqual(spec["parts"], list(impact.PARTS))
 
     def test_docs_do_not_start_the_page_node_or_mac_jobs(self):
         spec = self.schedule("AGENTS.md", hermes="scan")
@@ -289,22 +299,36 @@ class Scheduling(unittest.TestCase):
         self.assertFalse(spec["apple"])
         self.assertEqual(verify.matrix_jobs(spec, True, None), {selection.release_gate.LINUX_PARTIAL})
 
-    def test_apple_silicon_for_capture_and_uncertainty_without_duplicate_rehearsal(self):
+    def test_apple_silicon_waits_for_the_merge_unless_the_change_rehearses(self):
         for name in ("engine/native/capture/macos/recorder.json", "unknown"):
             spec = self.schedule(name)
-            self.assertEqual(spec["mac"], ["macos-latest"])
             self.assertFalse(spec["rehearsal"])
             self.assertTrue(spec["apple"])
+            self.assertFalse([job for job in verify.matrix_jobs(spec, True, None) if "mac" in job.lower()])
+            self.assertTrue(verify.expected("macos", spec, self.env)["unit"])
         spec = self.schedule("tools/check/impact/features.py")
         self.assertTrue(spec["rehearsal"])
-        self.assertEqual(spec["mac"], [])
         self.assertTrue(spec["compare"])
         self.assertEqual(spec["parts"], list(impact.PARTS))
         self.assertIn("Rehearsal / Release ready", verify.matrix_jobs(spec, True, None))
 
+    def test_the_summary_names_a_mac_job_only_where_one_runs(self):
+        for event, named in (("pull_request", False), ("push", True)):
+            with self.subTest(event=event), tempfile.TemporaryDirectory() as folder:
+                files = {name: f"{folder}/{name}" for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY")}
+                with (
+                    patch.object(selection, "comparison_base", return_value=""),
+                    patch.object(selection, "choose", return_value=impact.full("usual")),
+                    patch.object(impact, "git", return_value=self.env["GITHUB_SHA"]),
+                    redirect_stdout(StringIO()),
+                ):
+                    selection.main("ci", {**self.env, "GITHUB_EVENT_NAME": event, **files})
+                [jobs] = re.findall("Jobs: (.*)", Path(files["GITHUB_STEP_SUMMARY"]).read_text())
+                self.assertEqual("macos" in jobs, named)
+                self.assertTrue(json.loads(Path(files["GITHUB_OUTPUT"]).read_text().removeprefix("plan="))["apple"])
+
     def test_no_extra_hermes_or_acceptance_jobs_for_page_changes(self):
         spec = self.schedule("page/app/test-plan-view.jsx", hermes="install")
-        self.assertFalse(spec["mac"])
         self.assertTrue(spec["page"])
         self.assertEqual(spec["hermes"], "install")
         self.assertFalse(spec["parts"])
@@ -325,7 +349,8 @@ class Scheduling(unittest.TestCase):
     def test_fork_rehearsal_uses_the_original_merge_paths_and_keeps_full_coverage(self):
         env = {**self.env, "HEAD_REPO": "fork"}
         for names, rehearse in (
-            (["tests/acceptance/fixture.py"], True),
+            (["tools/ci/selection.py"], True),
+            (["tests/acceptance/fixture.py"], False),
             (["backend/player/server.py"], False),
             (None, True),
         ):
@@ -336,7 +361,6 @@ class Scheduling(unittest.TestCase):
             ):
                 spec = selection.schedule(selection.choose("", env), "", env)
                 self.assertEqual(spec["rehearsal"], rehearse)
-                self.assertEqual(len(spec["mac"]), 0 if rehearse else 1)
                 self.assertEqual(spec["parts"], list(impact.PARTS))
                 self.assertTrue(verify.expected("ci", spec, env)["finish"])
                 self.assertFalse(spec["partial"])
@@ -460,7 +484,6 @@ class Scheduling(unittest.TestCase):
         spec = selection.schedule(selection.choose("", env), "", env)
         self.assertEqual(spec["hermes"], "full")
         self.assertFalse(spec["partial"])
-        self.assertEqual(spec["mac"], ["macos-latest"])
         self.assertEqual(spec["parts"], list(impact.PARTS))
         with patch.object(impact, "git", return_value=env["BASE_SHA"]):
             selection.bound(env, spec)

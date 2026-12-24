@@ -36,7 +36,6 @@ export function Actions({ back, cancel = 'Back', go, label, icon, disabled, chil
 }
 
 export function Introduction({ publish, accept, close }) {
-  const [skip, setSkip] = useState(false)
   const sections = publish ? [
     ['globe', 'A public listing', 'Players can find your game on HermRetro Discover, see your GitHub account and download the game.'],
     ['github', 'Your GitHub repository', 'Your listing and screenshots go into a new public version. HermRetro submits it to Discover for review.'],
@@ -52,15 +51,16 @@ export function Introduction({ publish, accept, close }) {
       {sections.map(([icon, title, text]) => <div key={title} className="cs-share-intro">
         <Codicon name={icon} size={18} /><div><h3>{title}</h3>{text}</div>
       </div>)}
-      <label className="cs-share-check cs-share-skip"><input type="checkbox" checked={skip} onChange={e => setSkip(e.target.checked)} />Don’t show this again</label>
     </div>
-    <Actions back={close} cancel="Cancel" go={() => accept(skip)} label="I Accept" icon="check" />
+    <Actions back={close} cancel="Cancel" go={accept} label="I Accept" icon="check" />
   </>
 }
 
 function size(bytes) {
   return bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'
 }
+
+export const repoName = report => report.repo.fullName || report.published.repo
 
 export function Summary({ game, report, visibility, manage, discover }) {
   const files = report?.manifest
@@ -73,7 +73,7 @@ export function Summary({ game, report, visibility, manage, discover }) {
   return <div className={'cs-share-game' + (record ? ' cs-share-hero' : '')}>
     <ShareCartridge game={game} />
     <div className="cs-share-title"><h3>{report?.card?.title || game.displayTitle || game.title}</h3>
-      {record && <div><code>{discover ? 'HermRetro Discover · @' + report.github.login : record.repo}</code></div>}
+      {record && <div><code>{discover ? 'HermRetro Discover · @' + report.github.login : repoName(report)}</code></div>}
       <code>{info.filter(Boolean).join(' · ')}</code>
     </div>
     {visibility === 'local' ? <strong className="cs-share-ok"><Codicon name="device-desktop" size={14} />This computer</strong> :
@@ -95,7 +95,7 @@ export function Files({ report, changes = false }) {
   </div>
 }
 
-export function FileReview({ report, findings, checks }) {
+export function FileReview({ report, findings, checks, confirmed }) {
   const [open, setOpen] = useState(false)
   const files = report?.manifest
   const errors = findings.errors.length
@@ -109,6 +109,7 @@ export function FileReview({ report, findings, checks }) {
         <Codicon name="warning" size={14} />
         {[errors && errors + (errors === 1 ? ' error' : ' errors'), count && count + (count === 1 ? ' warning' : ' warnings')].filter(Boolean).join(' · ')}
       </button>}
+      {!findings.count && confirmed && <button type="button" onClick={checks}><Codicon name="checklist" size={14} />Checks</button>}
     </div>
     {open && <Files report={report} />}
   </>

@@ -1,0 +1,38 @@
+# A Mac job waits up to 15 minutes for a runner, then GitHub cancels it and the run fails. This starts such a run
+# again. It runs from main's copy of this file: a release carries a change to it there.
+#
+# Safety: workflow_run gives this workflow a token that can start runs, for forks too. So it checks out main alone,
+# never the run's commit, and passes on nothing but the run's number.
+name: Retry missing Macs
+
+on:
+  workflow_run:
+    workflows: [CI, macOS, Nightly, Warm release dependencies]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Start again what no Mac came for
+    # A release candidate is its owner's to start again: prepare names the command (tools/releasing/checks.py).
+    if: >-
+      contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+      && github.event.workflow_run.run_attempt < 3
+      && !startsWith(github.event.workflow_run.head_branch, 'release-candidates/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+      - name: python tools/ci/missing_macs.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: python3 -I tools/ci/missing_macs.py "$RUN"

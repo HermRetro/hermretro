@@ -51,11 +51,26 @@ class DiscoverPublish(PublishBase):
     def creator(self, action, **fields):
         return self.rpc({"action": "discover" + action, "game": self.game_id, "account": ACCOUNT["login"], **fields})
 
-    def review(self, **fields):
-        return self.rpc({**self.params, "action": "review", "discover": {**self.draft, **fields}, "changes": ""})
+    def review(self, changes="Listed.", **fields):
+        return self.rpc({**self.params, "action": "review", "discover": {**self.draft, **fields}, "changes": changes})
+
+    def test_a_listing_needs_release_notes_too(self):
+        report = self.review(changes="")
+        self.assertTrue(report["ok"], report)
+        self.assertNotIn("review", report)
+        self.assertIn("review", self.review())
 
     def upload(self, **fields):
-        checked = self.review(**fields)
+        return self.confirm(self.review(**fields))
+
+    def plain_upload(self, text):
+        (self.root / "README.md").write_text(f"# Space Game\n\n{text}\n")
+        checked = self.rpc({**self.params, "action": "review", "changes": text})
+        self.assertTrue(checked["hasGallery"])
+        self.assertNotIn("listed", checked["published"])
+        return self.confirm(checked)
+
+    def confirm(self, checked):
         self.assertTrue(checked["ok"], checked)
 
         def start(_request, _intent, run, admit):
@@ -126,7 +141,8 @@ class DiscoverPublish(PublishBase):
         self.assertEqual(names, {"discover/listing.json", "discover/01.png"})
         listing = self.api.listing(record["commit"])
         self.assertEqual(
-            json.loads(listing), {"title": "Space Game", "description": "Fly!", "genre": "Arcade", "changelog": ""}
+            json.loads(listing),
+            {"title": "Space Game", "description": "Fly!", "genre": "Arcade", "changelog": "Listed."},
         )
         self.assertNotIn(b"hidden metadata", discover_listing._screenshot(self.draft["screenshots"][0]))
         self.assertFalse((self.root / "discover/01.png").exists())
@@ -239,6 +255,48 @@ class DiscoverPublish(PublishBase):
         for path in discover_listing.SHOTS:
             self.assertEqual(record["files"][path], revised["files"][path])
         self.assertFalse(self.creator("Gallery", commit=record["commit"])["ok"])
+
+    def test_plain_updates_keep_the_newest_listing_and_screenshots_editable(self):
+        self.selection.return_value = experiments.Selection(("discover", "discover_hosting"))
+        listed = self.upload(mirror=True, screenshots=self.draft["screenshots"] * 2)
+        self.assertNotIn("listed", listed)
+        shot = discover_listing._screenshot(self.draft["screenshots"][0])
+        self.api.images = {"discover/01.png": shot, "discover/02.png": shot}
+        for text in ("A plain update.", "Another plain update."):
+            plain = self.plain_upload(text)
+            self.assertFalse([path for path in plain["files"] if path.startswith("discover/")])
+            self.assertEqual((plain["listed"]["commit"], plain["listed"]["version"]), (listed["commit"], "0.0.1"))
+            answer = self.creator("Gallery", commit=plain["commit"])
+            self.assertTrue(answer["ok"], answer)
+            self.assertEqual(answer["commit"], plain["commit"])
+            self.assertEqual(answer["listing"], {"title": "Space Game", "description": "Fly!", "genre": "Arcade"})
+            self.assertEqual([base64.b64decode(item) for item in answer["screenshots"]], [shot, shot])
+        self.assertFalse(self.creator("Gallery", commit=listed["commit"])["ok"])
+        self.assertFalse(self.creator("Submit", rights=True)["ok"])
+        self.assertFalse(self.api.writes)
+        again = self.upload(screenshots=answer["screenshots"])
+        self.assertNotIn("listed", again)
+        self.assertNotIn("mirror", json.loads(self.api.listing(again["commit"])))
+        self.assertEqual(again["files"]["discover/02.png"], listed["files"]["discover/02.png"])
+
+    def test_a_hosted_listing_opens_after_a_rename_and_a_plain_update_but_cannot_be_submitted(self):
+        self.selection.return_value = experiments.Selection(("discover", "discover_hosting"))
+        listed = self.upload(mirror=True)
+        self.api.images = {"discover/01.png": discover_listing._screenshot(self.draft["screenshots"][0])}
+        renamed = "pixel-maker/Renamed"
+        self.remote(REPO).rename(self.remote(renamed))
+        self.github_repo(full_name=renamed)
+        self.fixture["api"]["repositories/77"] = self.fixture["api"][f"repos/{renamed}"]
+        self.write_fixture()
+        self.api.repo = renamed
+        plain = self.plain_upload("A plain update.")
+        self.assertEqual((plain["repo"], plain["listed"]["commit"]), (renamed, listed["commit"]))
+        answer = self.creator("Gallery", commit=plain["commit"])
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["listing"]["title"], "Space Game")
+        account = mock.Mock(id=ACCOUNT["id"], login=ACCOUNT["login"])
+        with self.assertRaises(discover_listing.JobError):
+            discover_listing.published(account, {**plain, **plain["listed"]})
 
     def test_gallery_never_returns_unverified_or_partial_images_or_submits(self):
         record = self.upload(screenshots=self.draft["screenshots"] * 2)
@@ -448,6 +506,87 @@ class DiscoverPublish(PublishBase):
         self.assertEqual(self.api.writes.count("/forks"), 1)
         self.assertEqual(self.api.writes.count("/pulls"), 1)
 
+    def committed_by_hand(self):
+        self.upload()
+        self.creator("Submit", rights=True)
+        self.api.commits[self.api.head]["message"] = "Submit Space Game again for review"
+        self.upload(description="Avoid the meteors!")
+        return self.api.head
+
+    def test_a_merged_branch_with_a_commit_made_by_hand_takes_the_next_submission(self):
+        merged = self.committed_by_hand()
+        self.api.pull.update(state="closed", merged_at=datetime.now(UTC).isoformat())
+        result = self.creator("Submit", rights=True)
+        self.assertEqual((result.get("status"), result.get("number")), ("checking", 2), result)
+        self.assertEqual(
+            [parent["sha"] for parent in self.api.commits[self.api.head]["parents"]], [merged, self.api.tip]
+        )
+        self.assertEqual(self.api.entry["description"], "Avoid the meteors!")
+
+    def test_a_commit_made_by_hand_blocks_an_unmerged_branch_and_one_after_the_merge(self):
+        head = self.committed_by_hand()
+        writes = self.api.writes.copy()
+        pull = self.api.pull
+        for change in (
+            {"state": "open"},
+            {"state": "closed"},
+            {"merged_at": "2026-01-02T00:00:00Z", "head": {**pull["head"], "sha": "a" * 40}},
+        ):
+            with self.subTest(change=change):
+                pull.update(change)
+                answer = self.creator("Submit", rights=True)
+                self.assertEqual(answer.get("error"), "The submission branch has unrelated changes.", answer)
+                self.assertEqual((self.api.writes, self.api.head), (writes, head))
+
+    def test_the_newest_trusted_decision_for_the_current_head_is_shown(self):
+        self.upload()
+        self.creator("Submit", rights=True)
+        self.api.workflow = {"status": "completed", "conclusion": "success"}
+
+        def review(state, body="", **fields):
+            return {"user": {"type": "Bot"}, "commit_id": self.api.head, "state": state, "body": body, **fields}
+
+        def shown():
+            answer = self.creator("Status")
+            return answer["status"], answer.get("feedback")
+
+        asked = review("COMMENTED", "Changes requested: Fix the cover.\nAnd the title.")
+        older = review("CHANGES_REQUESTED", "Fix the title.")
+        fixed = ("changesRequested", "Fix the cover.\nAnd the title.")
+        reader = {"user": {"type": "User"}, "author_association": "CONTRIBUTOR"}
+        maintainer = {"user": {"type": "User"}, "author_association": "MEMBER"}
+        for reviews, expected in (
+            ([asked], fixed),
+            ([{**asked, **maintainer}], fixed),
+            ([older, asked], fixed),
+            ([asked, older], ("changesRequested", "Fix the title.")),
+            ([asked, review("COMMENTED", "Thanks!")], fixed),
+            ([asked, review("APPROVED")], ("inReview", None)),
+            ([{**asked, **reader}], ("inReview", None)),
+            ([{**asked, "commit_id": "a" * 40}], ("inReview", None)),
+            ([review("COMMENTED", "Were changes requested: yes")], ("inReview", None)),
+        ):
+            with self.subTest(reviews=reviews):
+                self.api.reviews = reviews
+                self.assertEqual(shown(), expected)
+        self.api.pull["state"] = "closed"
+        self.api.reviews = [asked, review("COMMENTED", "Rejected: Not a game.")]
+        self.assertEqual(shown(), ("rejected", "Rejected: Not a game."))
+
+    def test_both_change_request_forms_cost_the_same_reads_and_a_new_revision_retires_them(self):
+        self.upload()
+        self.creator("Submit", rights=True)
+        costs = []
+        for state, body in (("CHANGES_REQUESTED", "Fix it."), ("COMMENTED", "Changes requested: Fix it.")):
+            self.api.reviews = [{"user": {"type": "Bot"}, "commit_id": self.api.head, "state": state, "body": body}]
+            before = self.api.count
+            self.assertEqual(self.creator("Status")["feedback"], "Fix it.")
+            costs.append(self.api.count - before)
+        self.assertEqual(costs, [4, 4])
+        self.upload(description="Avoid the meteors!")
+        self.assertEqual(self.creator("Submit", rights=True)["number"], 1)
+        self.assertEqual(self.creator("Status")["status"], "checking")
+
     def test_withdrawal_resubmission_and_change_request_on_a_new_head(self):
         self.upload()
         self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
@@ -559,6 +698,8 @@ class DiscoverPublish(PublishBase):
         self.api.checks = [check]
         self.assertEqual(self.creator("Status")["status"], "failed")
         self.assertEqual(self.creator("Status")["feedback"], "Bad cartridge.")
+        check["output"]["title"] = None
+        self.assertEqual(self.creator("Status")["feedback"], "Verify submission failed.")
         old = self.api.head
         self.assertEqual(self.creator("Submit", rights=True)["status"], "checking")
         self.assertNotEqual(self.api.head, old)
@@ -652,6 +793,8 @@ class DiscoverPublish(PublishBase):
 class FakeGitHub:
     def __init__(self, case):
         self.case = case
+        self.repo = REPO
+        self.count = 0
         self.writes = []
         self.reviews = []
         self.checks = []
@@ -669,21 +812,23 @@ class FakeGitHub:
         self.target = "repos/pixel-maker/discover"
 
     def listing(self, commit):
-        return git(self.case.remote(REPO), "show", commit + ":discover/listing.json", strip=False).encode()
+        return git(self.case.remote(self.repo), "show", commit + ":discover/listing.json", strip=False).encode()
 
     def __call__(self, account, endpoint, *, method="GET", body=None, missing=False):
         self.case.assertEqual(account.id, ACCOUNT["id"])
-        if endpoint.startswith("repos/" + REPO + "/contents/discover/listing.json?ref="):
+        self.count += 1
+        if endpoint.startswith("repos/" + self.repo + "/contents/discover/listing.json?ref="):
             raw = self.listing(endpoint.split("=")[1])
             return {
                 "type": "file",
                 "encoding": "base64",
                 "content": base64.b64encode(raw + (b" " if self.tampered else b"")).decode(),
             }
-        if endpoint.startswith("repos/" + REPO + "/contents/discover/"):
+        if endpoint.startswith("repos/" + self.repo + "/contents/discover/"):
             self.case.assertEqual(method, "GET")
             path, commit = endpoint.split("/contents/")[1].split("?ref=")
-            self.case.assertEqual(commit, release.published(self.case.root)["commit"])
+            record = release.published(self.case.root)
+            self.case.assertEqual(commit, record.get("listed", record)["commit"])
             image = self.images[path]
             if image is None:
                 return None
@@ -808,7 +953,8 @@ class FakeGitHub:
                 ]
             }
         if path == "/check-runs/41/annotations?per_page=25":
-            return [{"annotation_level": "failure", "message": self.checks[0]["output"]["title"]}]
+            messages = ("Process completed with exit code 1.", self.checks[0]["output"]["title"])
+            return [{"annotation_level": "failure", "message": message} for message in messages]
         if path.startswith("/contents/games/77.json?ref="):
             return {"sha": discover.publish_git.blob_id(discover._content(self.entry).encode())}
         if path.startswith("/pulls/") and method == "PATCH":

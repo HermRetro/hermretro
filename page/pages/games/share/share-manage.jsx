@@ -1,6 +1,6 @@
 import { useState } from '#sdk'
 import { ExternalLink } from '#shared/ui/links.js'
-import { Action, Actions, Files, Note, Row, Summary } from './share-views.jsx'
+import { Action, Actions, Files, Note, repoName, Row, Summary } from './share-views.jsx'
 import { DiscoverStatus } from './discover-status.jsx'
 
 function Details({ report, save, busy, back }) {
@@ -38,8 +38,9 @@ export function Repository({ ctx, game, report, screen, go, save, busy, alerts }
   const back = () => go('home')
   const isPrivate = report.repo.visibility === 'private'
   const target = isPrivate ? 'public' : 'private'
-  const changedBranch = isPrivate && report.blocking?.some(item => ['BRANCH_CHANGED','REMOTE_MOVED'].includes(item.code))
-  const url = 'https://github.com/' + record.repo
+  const changedBranch = isPrivate && report.repo.old && report.repo.old !== record.commit
+  const name = repoName(report)
+  const url = 'https://github.com/' + name
   const changes = report.changed?.length || 0
   const current = report.blocking?.some(item => item.code === 'NO_CHANGES')
   const title = { files: 'Local changes', history: 'Version history', settings: 'Repository settings', visibility: 'Change visibility', details: 'Edit game details' }
@@ -67,22 +68,43 @@ export function Repository({ ctx, game, report, screen, go, save, busy, alerts }
         <ExternalLink ctx={ctx} href={url + '/commit/' + item.commit}>{item.commit.slice(0,8)}</ExternalLink>
       </Row>)}
       {screen === 'settings' && <>
-        <Row name="Repository"><ExternalLink ctx={ctx} href={url}>{record.repo}</ExternalLink></Row>
+        <Row name="Repository"><ExternalLink ctx={ctx} href={url}>{name}</ExternalLink></Row>
         <Row name="Branch"><code>{record.branch}</code></Row>
         {changedBranch ? <div role="alert">The remote branch changed. Check it on GitHub before making this repository public.</div> :
           report.repo.visibility && <Action label="Change visibility" hint={report.repo.visibility} click={() => go('visibility')} icon={isPrivate ? 'lock' : 'globe'} />}
       </>}
       {screen === 'visibility' ? <>
         <Note title={'Make repository ' + target + '?'} icon={isPrivate ? 'globe' : 'lock'} tone="warning">
-          <code>{record.repo}</code>
+          <code>{name}</code>
           <p>{isPrivate ? 'Anyone will be able to see the files, earlier source code, commit history and Actions logs.' :
             'Only people with access will be able to view this repository. Discover needs public access. Existing copies and public forks will remain available.'}</p>
         </Note>
         <Actions back={returnTo} cancel="Cancel" disabled={busy} label={'Make ' + target} go={() => save({
-          action: 'changeVisibility', repo: record.repo, repoId: record.repoId, account: report.github.login, accountId: report.github.id, visibility: target
+          action: 'changeVisibility', repo: name, repoId: record.repoId, account: report.github.login, accountId: report.github.id, visibility: target
         })} />
       </> : <Actions back={back} cancel="Done" />}
     </>}
+  </>
+}
+
+export function Unlink({ report, screen, go, close, save, busy, fail, refresh }) {
+  const { github, unlink } = report
+  const lost = report.blocking.find(item => ['REPO_GONE', 'OTHER_ACCOUNT', 'REMOTE_MOVED'].includes(item.code))
+  const confirming = screen === 'unlink'
+  const recheck = () => {
+    go('home')
+    refresh()
+  }
+  return <>
+    <div className="cs-share-body" key={screen}>
+      {confirming ? <Note title="Unlink repository?" icon="github" tone="warning"><code>{unlink.repo}</code></Note> :
+        <div role="alert">{lost.message}</div>}
+      {fail}
+    </div>
+    {fail ? <Actions back={close} cancel="Cancel" disabled={busy} label="Check again" go={recheck} /> :
+      confirming ? <Actions key="confirm" back={() => go('home')} disabled={busy} label="Unlink" go={() => save({
+      action: 'unlink', ...unlink, account: github.login, accountId: github.id
+    })} /> : <Actions back={close} cancel="Cancel" disabled={busy} label="Unlink repository" go={() => go('unlink')} />}
   </>
 }
 

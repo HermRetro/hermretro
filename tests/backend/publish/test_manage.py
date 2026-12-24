@@ -6,6 +6,7 @@ from backend.game import game_card, release
 from backend.publish import publish_github
 from backend.publish.gateway import publish_git, share_rpcs
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, PublishBase
+from tests.support import git
 
 
 class Management(PublishBase):
@@ -84,6 +85,29 @@ class Management(PublishBase):
             refs.assert_not_called()
             patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "private"})
 
+    def test_visibility_follows_a_renamed_repository(self):
+        self.github_repo()
+        self.publish()
+        renamed = "pixel-maker/Renamed"
+        self.remote(REPO).rename(self.remote(renamed))
+        params = {
+            **self.params,
+            "action": "changeVisibility",
+            "repoId": 77,
+            "accountId": ACCOUNT["id"],
+            "commit": release.published(self.root)["commit"],
+        }
+        for target in ("private", "public"):
+            self.github_repo(full_name=renamed, private=target == "public")
+            self.assertEqual(self.review(visibility="current")["repo"]["fullName"], renamed)
+            answer = {"id": 77, "visibility": target}
+            with mock.patch.object(publish_github, "request", return_value=answer) as patch:
+                stale = self.rpc({**params, "visibility": target})
+                self.assertEqual(stale["code"], "REVIEW_CHANGED", "only under the name the user was shown")
+                changed = self.rpc({**params, "visibility": target, "repo": renamed})
+                self.assertEqual(changed, {"ok": True, "visibility": target})
+            patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": target})
+
     def test_making_public_rechecks_default_branch_and_remote_commit(self):
         self.github_repo(private=True)
         self.confirm(self.review(visibility="private"))
@@ -98,11 +122,33 @@ class Management(PublishBase):
         with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "public"}) as patch:
             self.github_repo(private=True, branch="other")
             self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED")
+            git(self.remote(REPO), "branch", "other", "main")
+            self.github_repo(private=True, branch="other")
+            self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED", "at the same commit")
             self.github_repo(private=True)
             self.assertTrue(self.rpc(params)["ok"])
             self.push_from_elsewhere()
             self.assertEqual(self.rpc(params)["code"], "REMOTE_MOVED")
             patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "public"})
+
+    def test_a_renamed_branch_at_the_recorded_commit_can_be_made_public(self):
+        self.github_repo(private=True)
+        self.confirm(self.review(visibility="private"))
+        git(self.remote(REPO), "branch", "-m", "main", "trunk")
+        self.github_repo(private=True, branch="trunk")
+        params = {
+            **self.params,
+            "action": "changeVisibility",
+            "visibility": "public",
+            "repoId": 77,
+            "accountId": ACCOUNT["id"],
+            "commit": release.published(self.root)["commit"],
+        }
+        with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "public"}) as patch:
+            self.assertTrue(self.rpc(params)["ok"])
+            self.edit_on_github({"README.md": "Not reviewed"}, branch="trunk")
+            self.assertEqual(self.rpc(params)["code"], "REMOTE_MOVED")
+            patch.assert_called_once()
 
     def test_card_save_is_local_and_checks_for_concurrent_edits(self):
         self.github_repo()

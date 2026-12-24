@@ -21,6 +21,7 @@ RECORDS = (
     layout.IMPORTED_FILE,
     layout.PUBLISH_FILE,
     layout.PENDING_FILE,
+    layout.UNLINKED_FILE,
     layout.LICENCE_FILE,
     layout.SLOT_FILE,
     play.KEPT_ROM_FILE,

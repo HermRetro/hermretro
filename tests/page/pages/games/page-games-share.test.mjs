@@ -170,7 +170,7 @@ await runScenarios([
         assert.match(panel().textContent,/Install GitHub CLI for HermRetro/)
         assert.doesNotMatch(panel().textContent, /This computer|Binary asset|8 warnings/)
         assert.doesNotMatch(panel().textContent,/Install Git with/)
-        assert.equal(calls.at(-1),'status')
+        assert.deepEqual(calls.slice(-2), ['status', 'review'])
       })
       status = {...status,gh:true}
       await click('Check again',panel())
@@ -178,8 +178,13 @@ await runScenarios([
       await click('Review files (99)', panel())
       check('a signed-out user can inspect files before selecting an account', () => {
         assert.match(panel().textContent, /src\/level98\.c/)
-        assert.match(panel().textContent, /Check GitHub sign-in/)
+        assert.match(panel().textContent, /gh auth login/)
         assert.equal(calls.at(-1), 'review')
+      })
+      check('the sign-in screen has one button that checks again', () => {
+        const buttons = [...panel().querySelectorAll('button')].map(node => node.textContent)
+        assert.equal(buttons.filter(text => /Check/.test(text)).length, 1)
+        assert.ok(buttons.includes('Check again'))
       })
       check('sign-in keeps game errors visible and leaves the account prompt to setup', () => {
         assert.deepEqual([...panel().querySelectorAll('[role=alert]')].map(node => node.textContent), ['Check the game title.'])
@@ -195,10 +200,10 @@ await runScenarios([
       status = {...status, gh:false}
       await click('Check again', panel())
       await settle()
-      check('a missing tool clears the previous review when a fresh one cannot run', () => {
+      check('a missing tool hides the review that ran beside its status', () => {
         assert.match(panel().textContent, /Install GitHub CLI for HermRetro/)
         assert.doesNotMatch(panel().textContent, /Check the game title|8 warnings|Review files/)
-        assert.equal(calls.at(-1), 'status')
+        assert.deepEqual(calls.slice(-2), ['status', 'review'])
       })
       status = {...status, gh:true}
       await click('Check again', panel())
@@ -214,9 +219,18 @@ await runScenarios([
       check('a failed default leaves the other signed-in account available',()=>{
         assert.equal(panel().querySelector('select[aria-label=Account]').options[1].value,'ada')
       })
+      const statusReads = calls.filter(action => action === 'status').length
       await chooseAccount()
       check('a fresh review clears resolved game errors', () => {
         assert.doesNotMatch(panel().textContent, /Check the game title/)
+      })
+      await click('Private', panel())
+      await settle()
+      await click('Public', panel())
+      await settle()
+      check('form changes review again without reading the setup status', () => {
+        assert.equal(calls.filter(action => action === 'status').length, statusReads)
+        assert.equal(calls.at(-1), 'review')
       })
       check('the empty changelog is marked as required before upload review', () => {
         const input = panel().querySelector('[aria-label="Release notes"]')
@@ -277,13 +291,12 @@ await runScenarios([
       await click('Share', doc.querySelector('.cs-gcard'))
       await settle()
       await click('GitHub', panel())
-      await click('I Accept', panel())
       await settle()
       await click('Game only', panel())
       await settle()
       check('before sign-in the public history notice precedes the expanded list of removed files', () => {
         const text = panel().textContent
-        assert.match(text, /Check GitHub sign-in/)
+        assert.match(text, /gh auth login/)
         assert.match(text, /Earlier source remains public in Git history\..*Removed from this version/)
         assert.match(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
         assert.doesNotMatch(text, /Upload v0.0.2|Review upload/)
@@ -293,9 +306,8 @@ await runScenarios([
       await typeInto(panel().querySelector('[aria-label="Release notes"]'), 'Share the ROM')
       await click('Review upload', panel())
       await settle()
-      assert.match(panel().textContent, /Ready with warnings/)
-      await click('Review upload', panel())
       check('a Game only update shows removed source and public history before publishing', () => {
+        assert.doesNotMatch(panel().textContent, /Ready with warnings/)
         assert.match(panel().textContent, /Upload v0.0.2/)
         assert.match(panel().textContent, /Earlier source remains public in Git history/)
         assert.match(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
@@ -398,7 +410,7 @@ await runScenarios([
       check('an unavailable account check alone does not request sign-in', () => {
         assert.equal(panel.querySelector('[aria-label=Contents] button').getAttribute('aria-pressed'), 'true')
         assert.match(panel.textContent, /GitHub did not say who is signed in/)
-        assert.doesNotMatch(panel.textContent, /Check GitHub sign-in/)
+        assert.doesNotMatch(panel.textContent, /gh auth login/)
       })
       unavailable = false
       await click('Review upload', panel)
@@ -412,12 +424,12 @@ await runScenarios([
       unavailable = true
       const reviewsBeforeCompletion = shareActions.length
       signedIn = true
-      await click('Check GitHub sign-in', panel)
+      await click('Check again', panel)
       await settle()
       check('a completed sign-in does not prompt a second login while GitHub is unavailable', () => {
         assert.equal(shareActions.length, reviewsBeforeCompletion + 1)
         assert.match(panel.textContent, /GitHub did not say who is signed in/)
-        assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|Check GitHub sign-in/)
+        assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|gh auth login/)
       })
       unavailable = false
       await click('Review upload', panel)
@@ -441,7 +453,7 @@ await runScenarios([
       await settle()
       refreshGate = Promise.withResolvers()
       signedIn = true
-      await click('Check GitHub sign-in', panel)
+      await click('Check again', panel)
       await settle()
       check('the sign-in refresh clears only the old account problem while the review is pending', () => {
         assert.doesNotMatch(panel.textContent, /not signed in|TEST-CODE|Cancel sign-in/)

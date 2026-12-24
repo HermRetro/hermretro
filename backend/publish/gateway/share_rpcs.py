@@ -40,7 +40,7 @@ def rpc_game_share(params: dict) -> dict:
     def entry():
         return host.registry().get(game) if game_root(game) == root else None
 
-    if action in ("saveCard", "changeVisibility"):
+    if action in ("saveCard", "changeVisibility", "unlink"):
         return manage.handle(root, entry, params)
     if action == "cancel":
         return jobs.cancel_share(request_id(params), game)

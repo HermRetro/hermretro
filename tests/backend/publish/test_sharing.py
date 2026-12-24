@@ -205,6 +205,30 @@ class Sharing(PublishBase):
         self.assertEqual(game_card.load(self.root)["author"], "My edit")
         self.assertTrue(release.unpublished_changes(self.root))
 
+    def test_an_edit_during_an_update_keeps_its_changelog_entry_for_the_next_release(self):
+        self.github_repo()
+        self.publish()
+        readme = self.root / "README.md"
+        readme.write_text("# Space Game\nNew.\n")
+        push = publish_git.push
+
+        def edited(*args, **kwargs):
+            readme.write_text("# Space Game\nEdited meanwhile.\n")
+            game_card.set_fields(self.root, {"author": "My edit", "license": "CC0-1.0"})
+            push(*args, **kwargs)
+
+        with mock.patch.object(publish_git, "push", side_effect=edited):
+            self.publish("Second.")
+        card = game_card.load(self.root)
+        self.assertEqual((card["author"], card["license"], card["gameVersion"]), ("My edit", "CC0-1.0", "0.0.2"))
+        self.assertIn("Edited meanwhile", readme.read_text())
+        self.assertTrue(release.unpublished_changes(self.root))
+        answer = self.publish("Third.")
+        changelog = git(self.remote(REPO), "show", answer["commit"] + ":CHANGELOG.md")
+        versions = [line.split()[1] for line in changelog.splitlines() if line.startswith("## ")]
+        self.assertEqual(versions, ["0.0.3", "0.0.2", "0.0.1"])
+        self.assertIn("Second.", changelog)
+
     def test_studio_review_cannot_be_consumed_in_chat_and_cancel_stops_commit(self):
         with mock.patch("backend.hermes.host.serves_studio", return_value=True):
             rpc = share_rpcs.rpc_game_share(None)

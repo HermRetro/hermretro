@@ -5,15 +5,17 @@ import { createRegistration, emit } from '#core/events.js'
 import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { routingVisit, StudioProfileMissing } from '#core/routing.js'
-import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_UPDATE } from '#core/rpc.js'
+import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP, RPC_GAME_UPDATE } from '#core/rpc.js'
+import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
 
 // ctx.storage: { requestId: { method, params, sentAt? } } of the jobs this page started and has not settled yet
 // (sentAt: when its start was answered, or failed on the way). OURS holds the same, so what shows them renders again
-// when it changes. SENDING: the request ids whose start is on its way now.
+// when it changes. SENDING: the request ids whose start is on its way now. SHARING: the games whose Share dialog is open.
 const STARTED = 'gameJobs'
 const OURS = atom(null)
 const SENDING = new Set()
+const SHARING = new Set()
 const JOBS = atom({})
 const swaps = new Map()
 let observers = 0
@@ -91,21 +93,52 @@ function removed(job) {
 }
 
 function settle(ctx, job) {
-  if (!started(ctx)[job.id]) {
+  const ours = started(ctx)[job.id]
+
+  if (!ours) {
     return
   }
 
-  if (job.state === 'failed' && job.error?.code !== 'CANCELLED') {
-    host.notify({ kind: 'error', message: job.error?.error || 'The change did not finish.' })
+  const seen = SHARING.has(ours.params.id) && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(ours.method)
+
+  if (job.state !== 'needsChoice') {
+    forget(ctx, job.id)
+  }
+
+  if (job.state === 'failed' && job.error?.code !== 'CANCELLED' && !seen) {
+    const message = job.error?.error || 'The change did not finish.'
+    host.notify({ kind: 'error', message: job.kind === 'publish' ? `Upload failed: ${message}` : message })
   }
 
   if (job.state === 'succeeded' && job.result?.warning) {
     host.notify({ kind: 'warning', message: job.result.warning })
   }
 
-  if (job.state !== 'needsChoice') {
-    forget(ctx, job.id)
+  if (job.state === 'succeeded' && ours.method === RPC_GAME_SHARE && !seen) {
+    host.notify(sharingNotice(ctx, job.result.settled || job.result))
   }
+}
+
+export function sharingNotice(ctx, { result, url, repo, version, path }) {
+  if (result === 'dropped') {
+    return { kind: 'warning', message: `Upload interrupted: ${repo} v${version}` }
+  }
+
+  if (url) {
+    return { kind: 'success', message: `Uploaded ${repo} v${version}`, action: { label: 'Open on GitHub', onClick: () => void ctx.os.openExternal(url) } }
+  }
+
+  const reveal = () => void revealOrCopy(ctx, path, 'Export path copied.')
+
+  return { kind: 'success', message: `Exported ${path.split(/[\\/]/).pop()}`, action: { label: 'Show in folder', onClick: reveal } }
+}
+
+/** The open Share dialog of a game reports its sharing jobs itself, from before they start. */
+export function useSharing(game) {
+  useEffect(() => {
+    SHARING.add(game)
+    return () => { SHARING.delete(game) }
+  }, [game])
 }
 
 function started(ctx) {

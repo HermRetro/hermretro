@@ -27,6 +27,7 @@ FOREIGN_RECORDS = (
     layout.INSTALL_FILE,
     layout.PUBLISH_FILE,
     layout.PENDING_FILE,
+    layout.UNLINKED_FILE,
     layout.IMPORTED_FILE,
     layout.SLOT_FILE,
 )
