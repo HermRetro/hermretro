@@ -1,8 +1,11 @@
 import json
+import re
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from http.client import IncompleteRead
+from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -140,10 +143,10 @@ class Scheduling(unittest.TestCase):
             return selection.schedule(plan, self.env["BASE_SHA"], self.env)
 
     def test_integration_and_acceptance_tests_run_every_linux_group_without_a_rehearsal(self):
-        for name, hermes in (
-            ("tests/integration/hermes/discovery_check.py", "full"),
-            ("tests/acceptance/broker_acceptance.py", "scan"),
-            ("tools/ci/acceptance_ids.json", "full"),
+        for name, hermes, partial in (
+            ("tests/integration/hermes/discovery_check.py", "full", False),
+            ("tests/acceptance/broker_acceptance.py", "scan", True),
+            ("tools/ci/acceptance_ids.json", "full", False),
         ):
             with self.subTest(name=name):
                 path = self.root / name
@@ -152,6 +155,7 @@ class Scheduling(unittest.TestCase):
                 spec = self.schedule(name, hermes=selection.hermes_for({name}))
                 self.assertFalse(spec["rehearsal"])
                 self.assertEqual(spec["hermes"], hermes)
+                self.assertEqual(spec["partial"], partial)
                 self.assertEqual(spec["parts"], list(impact.PARTS))
 
     def test_docs_do_not_start_the_page_node_or_mac_jobs(self):
@@ -174,6 +178,21 @@ class Scheduling(unittest.TestCase):
         self.assertTrue(spec["compare"])
         self.assertEqual(spec["parts"], list(impact.PARTS))
         self.assertIn("Rehearsal / Release ready", verify.matrix_jobs(spec, True, None))
+
+    def test_the_summary_names_a_mac_job_only_where_one_runs(self):
+        for event, named in (("pull_request", False), ("push", True)):
+            with self.subTest(event=event), tempfile.TemporaryDirectory() as folder:
+                files = {name: f"{folder}/{name}" for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY")}
+                with (
+                    patch.object(selection, "comparison_base", return_value=""),
+                    patch.object(selection, "choose", return_value=impact.full("usual")),
+                    patch.object(impact, "git", return_value=self.env["GITHUB_SHA"]),
+                    redirect_stdout(StringIO()),
+                ):
+                    selection.main("ci", {**self.env, "GITHUB_EVENT_NAME": event, **files})
+                [jobs] = re.findall("Jobs: (.*)", Path(files["GITHUB_STEP_SUMMARY"]).read_text())
+                self.assertEqual("macos" in jobs, named)
+                self.assertTrue(json.loads(Path(files["GITHUB_OUTPUT"]).read_text().removeprefix("plan="))["apple"])
 
     def test_no_extra_hermes_or_acceptance_jobs_for_page_changes(self):
         spec = self.schedule("page/app/test-plan-view.jsx", hermes="install")

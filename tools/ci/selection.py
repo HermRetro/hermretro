@@ -296,6 +296,8 @@ def main(workflow, env):
     base = comparison_base(workflow, env)
     plan = choose(base, env)
     spec = schedule(plan, base, env)
+    if env["GITHUB_EVENT_NAME"] == "pull_request":
+        plan = replace(plan, jobs=[job for job in plan.jobs if job != "macos"])
     if base and env["GITHUB_EVENT_NAME"] == "pull_request":
         from check.impact.report import explanation
 
