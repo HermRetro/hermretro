@@ -72,7 +72,8 @@ if args[:1] == ["api"]:
     if answer.get("broken"):
         print(answer["broken"], file=sys.stderr)
         sys.exit(1)
-    head = ["HTTP/2.0 %d Status" % answer["status"]] + ["%s: %s" % item for item in answer.get("headers", {{}}).items()]
+    headers = {{"X-Oauth-Scopes": fixture.get("scopes", "gist, read:org, repo"), **answer.get("headers", {{}})}}
+    head = ["HTTP/2.0 %d Status" % answer["status"]] + ["%s: %s" % item for item in headers.items()]
     sys.stdout.write("\\r\\n".join(head) + "\\r\\n\\r\\n" + json.dumps(answer.get("body")))
     failed = answer["status"] >= 400 or isinstance(answer.get("body"), dict) and "errors" in answer["body"]
     sys.exit(1 if failed else 0)
@@ -183,6 +184,21 @@ class PublishBase(unittest.TestCase):
     def gh_calls(self) -> list[dict]:
         log = Path(str(self.fixture_file) + ".log")
         return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+    def edit_on_github(self, files: dict, *, branch: str = "main", tag: str | None = None) -> str:
+        """One commit on top of ``branch``, as GitHub's editor or another machine makes it (None deletes a file):
+        returns it."""
+        clone = self.home.base / f"edits-{len(list(self.home.base.glob('edits-*')))}"
+        git(self.home.base, "clone", "-q", "--branch", branch, self.remote(REPO).as_uri(), clone.name)
+        for name, text in files.items():
+            if text is None:
+                (clone / name).unlink()
+            else:
+                (clone / name).write_text(text)
+        git(clone, "add", "-A")
+        git(clone, "commit", "-q", "-m", "Edited on GitHub")
+        git(clone, "push", "-q", "origin", f"HEAD:refs/heads/{branch}", *([f"HEAD:refs/tags/{tag}"] if tag else []))
+        return git(clone, "rev-parse", "HEAD")
 
     def push_from_elsewhere(self, repo: str = REPO, ref: str = "refs/heads/main") -> str:
         """Someone else's commit pushed to ``ref``: returns it."""

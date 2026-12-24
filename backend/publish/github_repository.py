@@ -16,11 +16,12 @@ PUSH = ("ADMIN", "MAINTAIN", "WRITE")
 
 def read(account: Identity, repo: str, *, expected_id=None) -> dict:
     """What ``owner/name`` is on GitHub for this account, read as the account itself (another one signed in is
-    ``GH_INACTIVE``): ``{state: missing}`` (none, or one it may not see), ``{state: found, id, fullName, url,
+    ``GH_INACTIVE``): ``{state: missing, certain}`` (none; not ``certain``: or a private one this sign-in may not open),
+    ``{state: found, id, fullName, url,
     defaultBranch, canPush, owner, ownerType, public}`` (``fullName`` its canonical name, ``owner`` its owner's login,
     ``ownerType`` ``User`` or ``Organization``), or ``{state: unknown, status, retryAfter?}`` when GitHub did not say
     (any other error, a rate limit, a timeout): never taken for missing. With ``expected_id``, a name that is missing
-    or another repository's is looked up by that ID."""
+    or another repository's is looked up by that ID; one no longer found by it may be private to this sign-in."""
     if not valid_repo(repo):
         raise GitHubError("INVALID_ARGUMENTS", "Invalid repository name.")
     gh = publish_github.cli()
@@ -29,7 +30,9 @@ def read(account: Identity, repo: str, *, expected_id=None) -> dict:
         if publish_github.positive(expected_id) and found["state"] != "unknown" and found.get("id") != expected_id:
             status, headers, data = publish_github._api(gh, f"repositories/{expected_id}", account.managed)
             _signed_in(status)
-            if status != 404:
+            if status == 404:
+                found = found if _opens_private(headers) else {"state": "missing", "certain": False}
+            else:
                 full = data.get("full_name") if status == 200 and isinstance(data, dict) else None
                 found = _query(gh, account, full) if valid_repo(full) else _unknown(status, headers)
     except GitHubError as error:
@@ -56,7 +59,7 @@ def _query(gh, account, repo):
             isinstance(item, dict) and item.get("type") == "NOT_FOUND" and item.get("path") == ["repository"]
             for item in errors
         )
-        return {"state": "missing"} if missing else _unknown(status, headers)
+        return {"state": "missing", "certain": _opens_private(headers)} if missing else _unknown(status, headers)
     node = node if isinstance(node, dict) else {}
     full, owner = node.get("nameWithOwner"), node.get("owner") if isinstance(node.get("owner"), dict) else {}
     login, kind = owner.get("login"), owner.get("__typename")
@@ -85,6 +88,10 @@ def _query(gh, account, repo):
         "private": node.get("visibility") == "PRIVATE",
         "public": node.get("visibility") == "PUBLIC",
     }
+
+
+def _opens_private(headers) -> bool:
+    return "repo" in headers.get("x-oauth-scopes", "").replace(" ", "").split(",")
 
 
 def _signed_in(status):

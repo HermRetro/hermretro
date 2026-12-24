@@ -18,7 +18,8 @@
 4. **Prepare a public release.** Skip to step 5 for Export. Check the card, cover, README, licence and copyright.
    Draft a one-line changelog, up to 300 characters. Run check again with `changes`, `mode` and any chosen
    `account`, `repo` (owner/name), `license`, `copyright` or `bump` (patch, minor or major). First releases
-   use the card's version. An update stays with the recorded repository. Stop on remote changes.
+   use the card's version. An update stays with the recorded repository. Name the files in
+   `repo.replaced`: they changed on GitHub and this upload replaces them.
 5. **Review.** Show the destination and exact contents, ROM availability, warnings and removals. For GitHub include
    account, visibility, version, license, copyright, changelog, creation or update and `MEDIA:<card.coverPath>`
    if available. Earlier source stays in public Git history after switching to Game only. Ask the user to confirm.

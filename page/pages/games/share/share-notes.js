@@ -14,6 +14,7 @@ export function useNotes(ctx, game, kind, commit) {
   return {
     text: offered ? saved.text : undefined,
     keep: text => save({ commit: commit || null, text }),
-    publish: uploaded => save({ ...saved, commit: uploaded, only: 'discover' })
+    publish: uploaded => save({ ...saved, commit: uploaded, only: 'discover' }),
+    unlinked: () => save({ commit: null, text: offered ? saved.text : undefined })
   }
 }

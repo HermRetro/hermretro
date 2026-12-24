@@ -195,7 +195,7 @@ class Identity(PublishBase):
 
     def test_a_repository_is_found_missing_or_unknown_never_guessed(self):
         account = publish_github.identity()
-        self.assertEqual(github_repository.read(account, REPO), {"state": "missing"})
+        self.assertEqual(github_repository.read(account, REPO)["state"], "missing")
         self.github_repo(branch="trunk")
         found = github_repository.read(account, REPO)
         self.assertEqual(

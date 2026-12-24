@@ -51,19 +51,27 @@ account switch. Avoid switching during a request. A mismatch stops further work 
   A job retry with the same request ID returns the job.
   Cancellation stops at repository creation, publication or local promotion. Chat asks for approval per call.
 - A confirmed push creates a missing personal repository with the reviewed visibility, verifies its ID and emptiness, or updates only
-  the recorded repository and branch. Git pushes the verified tree and version tag atomically with exact leases.
-  Changes to remote history stop publication. Review shows removed files. Older commits remain in the history.
+  the recorded repository on its default branch, found by ID. Git pushes the verified tree and version tag atomically
+  with exact leases. Commits made on GitHub since the last upload become the parent of the next one: the review lists the
+  files they changed (`repo.replaced`) and counts those only GitHub has as removed. A renamed default branch is followed.
+  Rewritten history, or another branch made the default beside the recorded one, stops publication.
+  Older commits remain in the history.
 - Before Git push, a pending record holds the expected refs, metadata, mode, baseline and payload digest.
   The next check resolves an interrupted push before staging another. Never treat an unknown outcome as failure.
-  A successful push records its commit and a bounded version history. Apply release writes only if the live
-  project still matches the original snapshot. Compare local changes to the local baseline independently of
-  the public card and any omitted ROM.
+  A successful push records its commit and a bounded version history. If the live project no longer matches the
+  original snapshot, its edits stay: the changelog entry, `gameVersion` and the layout's upkeep (`layout.ensure`) are
+  written. Compare local changes to the local baseline independently of the public card and any omitted ROM.
 
 Studio reviews pin the repository visibility. A new repository defaults to public. Only the studio
 can request a private upload. A review for an existing game can ask for the current visibility.
 The chat tool retains its public-only contract. The separate `changeVisibility` action verifies
 the recorded release, account, repository identity and current visibility before requesting a change.
 `saveCard` validates local edits under the game and folder locks and checks the previous card revision.
+A review answers `unlink` when GitHub has just shown the account that uploaded that the repository is deleted, replaced,
+transferred or no longer holds the last upload. A sign-in without the `repo` scope cannot tell a private repository from
+a deleted one, so it is offered nothing. The confirmed `unlink` action verifies all this again before it sets the records
+aside (`gateway/publish_unlink.py`). Nothing else removes a publication record. An account the repository was transferred
+to owns it now and updates it.
 
 ## Discover submissions
 

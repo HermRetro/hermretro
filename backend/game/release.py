@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import c_sources, game_card, game_files, layout, licence, organization
 from .freshness import source_digest
-from .layout import INSTALL_FILE, PENDING_FILE, PUBLISH_FILE
+from .layout import INSTALL_FILE, PENDING_FILE, PUBLISH_FILE, UNLINKED_FILE
 from .descriptors import game_project_file, project_files
 from .project import GAME_FILES, PYTHON_CACHE, SAVE_LEFTOVERS, file_sha256, game_kind, written_in_c
 
@@ -32,6 +32,7 @@ __all__ = [
     "ever_shared_source",
     "files",
     "first_version",
+    "forget_publish",
     "imported",
     "installed",
     "installed_digest",
@@ -204,10 +205,10 @@ def ever_shared_source(record: dict) -> bool:
 
 @game_card.locked
 def record_publish(root: Path, *, repo: str, commit: str, version: str, source: bool, payload: str, **where) -> dict:
-    """Record a successful publish (after the push): where (``repo``, and ``where``'s ``repoId``, ``branch``,
-    ``tag``), which commit, which version, with or without the source, and ``payload``, the ``payload_digest`` of what
-    it held (taken from the copy that was pushed, so an edit made while it uploaded stays unpublished). Returns the
-    record."""
+    """Record a successful publish (after the push): where (``repo``, and ``where``'s ``repoId``, ``accountId``,
+    ``branch``, ``tag``), which commit, which version, with or without the source, and ``payload``, the
+    ``payload_digest`` of what it held (taken from the copy that was pushed, so an edit made while it uploaded stays
+    unpublished). Returns the record."""
     if not layout.VERSION_PATTERN.match(version):
         raise ValueError(f"Not a version: {version!r}.")
     record = {
@@ -248,6 +249,17 @@ def pending(root: Path) -> dict | None:
 @game_card.locked
 def clear_pending(root: Path) -> None:
     (Path(root) / layout.STATE_DIR / PENDING_FILE).unlink(missing_ok=True)
+
+
+@game_card.locked
+def forget_publish(root: Path) -> None:
+    """Set both records aside and remove them, the published one last: what a crash leaves can be forgotten again,
+    and the pending one it already set aside stays there."""
+    record, waiting = published(root), pending(root)
+    if waiting or (layout.state(root, UNLINKED_FILE) or {}).get("published") != record:
+        layout.write_state(root, UNLINKED_FILE, {"published": record, "pending": waiting, "t": time.time()})
+    clear_pending(root)
+    (Path(root) / layout.STATE_DIR / PUBLISH_FILE).unlink(missing_ok=True)
 
 
 def unpublished_changes(root: Path) -> bool | None:

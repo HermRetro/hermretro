@@ -7,7 +7,7 @@ for github.com, with the reviewed username and redirects disabled. No global con
 The index is written from the file list itself (``hash-object --no-filters``, ``update-index --index-info``), so no
 ignore rule drops a file (the ROM under an ignored ``build/``), no attribute changes a byte, and a file the game no
 longer has is not in the commit. The parent is fetched as a commit only and never checked out. Before the push the
-commit is checked: its one parent is the recorded commit, and its tree holds exactly the copy's files, byte for byte.
+commit is checked: its one parent is the reviewed head of the branch, and its tree holds exactly the copy's files, byte for byte.
 """
 
 from __future__ import annotations
@@ -101,6 +101,25 @@ def previous_blobs(work: Path, url: str, account: publish_github.Identity, commi
             details, name = line.split("\t", 1)
             blobs[name] = details.split()[2]
     return blobs
+
+
+def changed_since(
+    work: Path, url: str, account: publish_github.Identity, base: str, head: str
+) -> dict[str, bool] | None:
+    """Every path that differs between ``base`` and its descendant ``head`` and whether ``head`` still holds it; None
+    when ``base`` is not in ``head``'s history. Only commits and trees are fetched."""
+    remote = work / "remote"
+    run_git(["init", "-q", "--bare", "--", str(remote)], cwd=work)
+    run_git(
+        ["fetch", "-q", "--no-tags", "--filter=blob:none", "--", url, head],
+        cwd=remote,
+        account=account,
+        timeout=install_git.CLONE_TIMEOUT,
+    )
+    if base not in run_git(["rev-list", head], cwd=remote).split():
+        return None
+    listed = run_git(["diff", "--name-status", "--no-renames", "-z", base, head], cwd=remote).split("\0")
+    return {name: status != "D" for status, name in zip(listed[::2], listed[1::2], strict=False)}
 
 
 def blob_id(data: bytes) -> str:

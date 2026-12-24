@@ -27,7 +27,9 @@ ROM and Game only for a game without a project. It opens on GitHub for a game wi
 GitHub. GitHub and Publish each have an introduction, and I Accept is remembered per workspace for each. A published
 game skips the GitHub one, and shows the Publish one before any GitHub call. Acknowledging one never confirms a transfer.
 GitHub offers Public and Private, then a repository menu for local game details, visibility, history and updates.
-Visibility changes have their own confirmation. Publish requires an existing public repository.
+Visibility changes have their own confirmation. When a review answers `unlink`, the GitHub tab shows only why and
+Unlink repository, which has a confirmation of its own; the form after it is a first upload's.
+Files changed on GitHub that an upload replaces are listed on the form and on the confirmation. Publish requires an existing public repository.
 Git and GitHub CLI setup (`share/share-setup.js`) is read once per dialog beside the first GitHub review, and again only
 after an install job, Check again, or an answer reporting `GH_MISSING`, `GH_SIGNED_OUT` or `NO_GIT`; such an answer
 waits for that status. Release notes (`share/share-notes.js`) are kept per game identity in the workspace with the
@@ -132,7 +134,7 @@ Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in th
 
 **Uses from other pages:** none.
 
-**Tests:** `tests/page/pages/games/page-games-share-flow.test.mjs` covers visibility and sending checks to Build. `tests/page/pages/games/page-games-share-steps.test.mjs` counts the clicks of an update, a first upload and a later game, and covers the opening tab, remembered I Accept, the checks screen rule for GitHub, Publish and Export, kept release notes, the setup status reads and outcome notices. `tests/page/pages/games/page-games-share-discover.test.mjs` covers submissions from Games and Build,
+**Tests:** `tests/page/pages/games/page-games-share-flow.test.mjs` covers visibility and sending checks to Build. `tests/page/pages/games/page-games-share-steps.test.mjs` counts the clicks of an update, a first upload and a later game, and covers the opening tab, remembered I Accept, the checks screen rule for GitHub, Publish and Export, kept release notes, files replaced on GitHub, unlinking a lost repository, the setup status reads and outcome notices. `tests/page/pages/games/page-games-share-discover.test.mjs` covers submissions from Games and Build,
 including flag changes while checks, reviews and jobs are running. `tests/page/areas/player/page-player-swaps.test.mjs`
 covers the save handoff and offline rollback. Downloaded in `tests/page/pages/games/page-games-install.test.mjs` (every state with its labels, late preview replies,
 jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/pages/games/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, More menu, Delete, Install on Chromatic and New Game navigation), `tests/page/pages/games/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/pages/games/page-games-share.test.mjs` (sharing and login);

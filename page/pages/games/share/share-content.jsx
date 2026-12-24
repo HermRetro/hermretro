@@ -5,7 +5,7 @@ import { canFix } from './share-chat.js'
 import { CheckReport, issues, FixButton } from './share-checks.jsx'
 import { setupProblem } from './share-setup.js'
 import { Actions, Choices, FileReview, Introduction, Note, Row, ShareForm, Summary } from './share-views.jsx'
-import { PublishMenu, Repository } from './share-manage.jsx'
+import { PublishMenu, Repository, Unlink } from './share-manage.jsx'
 
 function Gate({ title, text, label, close, tab }) {
   return <>
@@ -64,8 +64,9 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
   }
   const status = publish && record && <DiscoverStatus key={account} ctx={ctx} submission={submission}
     version={record.version} commit={record.commit} editing={!!listing} onEdit={() => edit('listing')} />
-  const removed = report?.removed?.length ? <details open><summary>Removed from this version ({report.removed.length})</summary>
-    {report.removed.map(path => <div key={path}>{path}</div>)}</details> : null
+  const paths = (title, names) => names?.length ? <details open><summary>{title} ({names.length})</summary>
+    {names.map(path => <div key={path}>{path}</div>)}</details> : null
+  const replaced = <>{paths('Replaces edits on GitHub', report?.repo?.replaced)}{paths('Removed from this version', report?.removed)}</>
   const history = report?.warnings?.find(item => item.code === 'PUBLIC_HISTORY')
   const warning = history && <div className="cs-share-warn">{history.message}</div>
   const explaining = github && !setup && report?.blocking?.some(setupProblem)
@@ -78,6 +79,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
     <div className="cs-share-body">{fail || <div className="cs-share-section" role="status">Checking GitHub…</div>}</div>
     <Actions back={close} cancel="Cancel" go={error && refresh} label="Check again" />
   </>
+  if (kind === 'publish' && report?.unlink && !needsSetup) return <Unlink {...{ report, screen, go, close, save, busy, fail, refresh }} />
   if (publish && (needsSetup || (report && !record))) return <Gate title="Upload to GitHub first" text="Publish uses a public GitHub repository. Upload your game before submitting it to Discover." label="Upload to GitHub" close={close} tab={tab} />
   if (publish && record && (!account || visibility !== 'public')) {
     return <Gate title={visibility === 'private' ? 'Private repository' : 'Check GitHub access'}
@@ -102,7 +104,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
     <div className="cs-share-body" key="confirm">
       {summary}{reviewed && <DiscoverPreview listing={reviewed} report={report} />}
       {github ? form : <Note title="Export path" icon="desktop-download"><code>{report.path}</code></Note>}
-      {warning}{removed}{files}{fail}
+      {warning}{replaced}{files}{fail}
     </div>
     <Actions back={back} disabled={busy || submitBusy} go={() => void begin('confirm')}
       label={reviewed ? 'Upload & submit' : github ? uploadLabel : exportLabel} icon={reviewed ? 'rocket' : github ? 'cloud-upload' : 'desktop-download'}>
@@ -130,7 +132,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
         {listing && <DiscoverListing editor={{ ...editor, recheck }} shots={screen === 'shots'} />}
         {form}
       </>}
-      {fail}{warning}{removed}{problems}
+      {fail}{warning}{replaced}{problems}
     </div>
     <Actions back={record ? () => publish ? edit('home') : go('home') : close} cancel={record ? 'Back' : 'Cancel'}
       disabled={needsSetup ? busy : !!disabled} go={needsSetup ? signedIn : !github && canReview ? () => void begin('confirm') : start}

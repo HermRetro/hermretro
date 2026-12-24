@@ -43,6 +43,7 @@ __all__ = [
     "PUBLISH_FILE",
     "SLOT_FILE",
     "STATE_DIR",
+    "UNLINKED_FILE",
     "VERSION_PATTERN",
     "ensure",
     "finding",
@@ -72,6 +73,7 @@ STATE_DIR = game_card.RECORD_DIR
 IDENTITY_FILE = "identity.json"
 PUBLISH_FILE = "publish.json"  # release.record_publish
 PENDING_FILE = "publish-pending.json"  # release.record_pending: a push whose outcome is not known yet
+UNLINKED_FILE = "publish-unlinked.json"  # release.forget_publish: both records of a game freed from its repository
 BASE_ARCHIVE = "source-base.zip"
 INSTALL_FILE = "install.json"  # release.record_install
 # install.json of the version a remix was edited from (an update's or a go back's Keep both): release.imported
@@ -167,7 +169,7 @@ def new_identity(root: Path, *, fresh_changelog: bool = True) -> str:
     original = {"id": card.get("id"), "version": card.get("gameVersion")} if card.get("id") else None
     identifier = uuid.uuid4().hex
     write_state(root, IDENTITY_FILE, {"id": identifier})
-    for record in (PUBLISH_FILE, PENDING_FILE, INSTALL_FILE):
+    for record in (PUBLISH_FILE, PENDING_FILE, UNLINKED_FILE, INSTALL_FILE):
         (root / STATE_DIR / record).unlink(missing_ok=True)
     if card:
         game_card.set_fields(root, {"id": identifier, "gameVersion": FIRST_VERSION, "remixOf": original})
