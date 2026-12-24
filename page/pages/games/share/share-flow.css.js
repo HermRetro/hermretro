@@ -19,7 +19,6 @@ export const SHARE_FLOW_CSS = `
 .cs-share-intro { display: flex; align-items: flex-start; gap: 16px; font-size: 14px; padding: 14px 0; color: var(--ui-text-secondary); line-height: 1.55; border-bottom: 1px solid var(--ui-stroke-secondary); }
 .cs-share-intro > :first-child { color: var(--ui-accent); margin-top: 2px; }
 .cs-share-intro h3, .cs-share-note h3 { font-size: 19px; }
-.cs-share .cs-share-skip { padding: 17px 0; font-size: 14px; }
 .cs-share-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 18px; margin: 14px 0; }
 .cs-share-grid.single { grid-template-columns: minmax(0,1fr); }
 .cs-share-grid .cs-share-row { display: grid; grid-template-columns: minmax(0,1fr); border: 0; gap: 6px; padding: 0; align-content: start; }
