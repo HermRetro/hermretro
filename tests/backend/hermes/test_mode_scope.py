@@ -280,8 +280,8 @@ class ModeScope(unittest.TestCase):
 
         self.assertIsNone(refused("read_file", actor))
         self.assertIsNone(refused("read_file", str(source / "include/actor.h")))
-        for folder in ("src", "include"):
-            self.assertIsNone(refused("search_files", str(source / folder)))
+        for searched in ("src", "include", "src/core/actor.c"):
+            self.assertIsNone(refused("search_files", str(source / searched)))
         self.assertFalse(Access(engines.MODRETRO, root, mode=modes.GUIDED).writable(actor))
         self.assertNotIn(str(source), refused("write_file", actor)["message"])
         for engine, mode in (
@@ -307,21 +307,6 @@ class ModeScope(unittest.TestCase):
         self.assertIsNotNone(refused("read_file", str(source / "src/link.c")))
         self.assertIsNotNone(refused("read_file", str(source / "include/linked/x.c")))
         self.assertIsNotNone(refused("search_files", str(source / "include")))
-
-    def test_a_guided_studio_game_is_told_where_the_studios_own_c_is(self):
-        said = f"GB Studio's own C is in {paths.studio_engine()}/src"
-        _, root = make_library_game(self.home, "Lamp", chat="lamp")
-        for installed in (False, True):
-            if installed:
-                paths.studio_engine().mkdir(parents=True)
-            for guided in (True, False):
-                bound = {**engines.snapshot(engines.MODRETRO), "projectRoot": str(root), "title": "Lamp"}
-                bound["mode"] = modes.GUIDED if guided else modes.BUILD
-                bound["initialPlan"] = guided
-                if guided:
-                    plan_stages.begin(bound, "studio")
-                    bound["stages"].update(approved=["brief"])
-                self.assertEqual(said in workflow.context("game", bound, "studio"), installed and guided)
 
     def test_a_guided_chat_is_offered_only_the_tools_its_engine_has(self):
         rows = [

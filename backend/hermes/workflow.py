@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ..build import modes, plan_stages
 from ..game import project
-from ..library import Access, bindings
+from ..library import bindings
 from ..system import engines
 from . import authoring
 
@@ -29,11 +29,6 @@ SYSTEM_PROMPT_SECTION = (
 
 def rules(engine, components=True):
     return authoring.of(engine, components).rules
-
-
-def studio_source(access: Access) -> str:
-    source = access.studio_engine
-    return f"GB Studio's own C is in {source}/src and {source}/include, to read only. " if source else ""
 
 
 CONVERSATION = (
@@ -277,6 +272,5 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engines.of(engine).name}. Do not create or open another project. '
         + rules(engine)
         + " "
-        + studio_source(Access(engine, mode=mode))
         + guidance
     )

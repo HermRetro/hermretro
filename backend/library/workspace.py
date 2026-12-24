@@ -89,7 +89,7 @@ def _studio_entry(value: str, *, directory=False) -> bool:
 
 def studio_source(value: str, *, search=False) -> bool:
     """GB Studio's own C, to read and never to write. The rest of the toolchain stays closed."""
-    return _whole(value, _studio_entry) if search else _studio_entry(value)
+    return _studio_entry(value) or (search and _whole(value, _studio_entry))
 
 
 def read_route(root: Path, engine: str, value: str) -> bytes:
