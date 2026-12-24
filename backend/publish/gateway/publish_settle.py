@@ -19,7 +19,8 @@ from . import discover_listing, publish_copy, publish_destination, publish_git
 
 
 class SettleError(Exception):
-    """What settling found instead of an outcome: ``code``, a sentence and ``details`` (``repo``, ``version``)."""
+    """What settling found instead of an outcome: ``code``, a sentence and ``details`` (``repo``, ``version``,
+    ``problems``)."""
 
     def __init__(self, code: str, message: str, **details):
         super().__init__(message)
@@ -69,7 +70,7 @@ def settle(root: Path, account, failed: publish_git.PublishGitError | None = Non
         if failed is None:
             return _settled("dropped", pending)
         if failed.code != "REMOTE_MOVED":
-            raise SettleError(failed.code, failed.message)
+            raise SettleError(failed.code, failed.message, **failed.details)
     raise SettleError("REMOTE_MOVED", f"{repo} changed while the game was being published.")
 
 

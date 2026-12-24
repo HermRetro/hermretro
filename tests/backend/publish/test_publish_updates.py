@@ -8,6 +8,42 @@ from tests.backend.publish.publish_fakes import REPO, PublishBase
 from tests.backend.publish.test_publish import codes
 from tests.support import git
 
+# What GitHub says when it blocks a push for secrets, as public issues quote it; git puts "remote: " before each line.
+BLOCKED = """\
+error: GH013: Repository rule violations found for refs/heads/main.
+
+- GITHUB PUSH PROTECTION
+  —————————————————————————————————————————
+    Resolve the following violations before pushing again
+
+    - Push cannot contain secrets
+
+
+     (?) Learn how to resolve a blocked push
+     https://docs.github.com/code-security/secret-scanning/working-with-secret-scanning-and-push-protection/working-with-push-protection-from-the-command-line#resolving-a-blocked-push
+
+
+      —— GitHub Personal Access Token ——————————————————————
+       locations:
+         - commit: 8a4de8b10cacf7503ec260b8915f784444cd7cac
+           path: project/my notes.txt:12
+
+       (?) To push, remove secret from commit(s) or follow this URL to allow the secret.
+       https://github.com/pixel-maker/Space-Game/security/secret-scanning/unblock-secret/2example
+
+
+      —— OpenAI API Key ————————————————————————————————————
+       locations:
+         - commit: 8a4de8b10cacf7503ec260b8915f784444cd7cac
+           path: README.md:4
+         - commit: 8a4de8b10cacf7503ec260b8915f784444cd7cac
+           path: README.md:4
+
+       (?) To push, remove secret from commit(s) or follow this URL to allow the secret.
+       https://github.com/pixel-maker/Space-Game/security/secret-scanning/unblock-secret/3example
+
+"""
+
 
 class Updates(PublishBase):
     def setUp(self):
@@ -53,6 +89,28 @@ class Updates(PublishBase):
         self.assertEqual(changelog.count("\n## "), 2)
         self.assertNotIn("0.1.0", changelog)
         self.assertNotIn("Bigger words.", changelog)
+
+    def test_a_push_github_blocks_for_secrets_names_each_file_and_changes_nothing(self):
+        self.change()
+        before, refs = self.folder_bytes(), self.refs()
+        hook = self.remote(REPO) / "hooks" / "pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f"#!/bin/sh\ncat >&2 <<'SAID'\n{BLOCKED}SAID\nexit 1\n")
+        hook.chmod(0o755)
+        refused = self.reviewed_push(repo=REPO, changes="A second scene.")
+        self.assertEqual(refused["code"], "SECRET", refused)
+        self.assertEqual(
+            [(item["code"], item["path"], item["line"]) for item in refused["problems"]],
+            [("SECRET", "project/my notes.txt", 12), ("SECRET", "README.md", 4)],
+        )
+        self.assertEqual(
+            refused["error"],
+            "GitHub blocked a secret in project/my notes.txt, line 12. GitHub blocked a secret in README.md, line 4.",
+        )
+        self.assertIn("fix every finding in problems", refused["nextStep"])
+        self.assertEqual((self.folder_bytes(), self.refs()), (before, refs))
+        hook.unlink()
+        self.assertEqual(self.publish("Without the secret.")["version"], "0.0.2")
 
     def test_a_push_that_reached_github_but_was_not_recorded_is_finished_by_the_next_call(self):
         self.change()

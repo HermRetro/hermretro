@@ -15,11 +15,13 @@ from __future__ import annotations
 import contextvars
 import hashlib
 import os
+import re
 import shlex
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from ...game import layout
 from ...install import install_git, install_source
 from .. import github_repository, github_setup, publish_github
 from .publish_scan import read
@@ -40,16 +42,20 @@ CONFIG = (
 FILE_MODE = "100644"
 # What git says when the server cannot take branch and tag in one push.
 _NO_ATOMIC = ("does not support --atomic", "atomic push is not supported", "the receiving end does not support")
+# Where GitHub's push protection found a secret ("remote:            path: README.md:4").
+_SECRET = re.compile(r"^remote: +path: (.+):(\d+) *$", re.M)
 
 
 class PublishGitError(Exception):
     """A git step of a publish that failed: ``code`` (``NO_GIT``, ``TIMEOUT``, ``GIT``, ``NOT_PARENT``, ``TREE``,
-    ``REMOTE_MOVED``, ``ATOMIC_UNSUPPORTED``, ``PUSH_FAILED``) and a sentence without private details."""
+    ``REMOTE_MOVED``, ``ATOMIC_UNSUPPORTED``, ``SECRET``, ``PUSH_FAILED``), a sentence without private details, and
+    ``details`` (``problems``)."""
 
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, **details):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.details = details
 
 
 def remote_url(repo: str) -> str:
@@ -172,7 +178,8 @@ def push(
 ) -> None:
     """One atomic push of ``commit`` as ``refs/heads/<branch>`` and ``refs/tags/<tag>``: the branch only while it is
     at ``old`` (absent when None), the tag only while it does not exist. Nothing is forced; nothing falls back to
-    separate pushes. Raises ``PublishGitError`` (``REMOTE_MOVED``: an expectation failed)."""
+    separate pushes. Raises ``PublishGitError`` (``REMOTE_MOVED``: an expectation failed; ``SECRET``: GitHub found
+    secrets, one of ``problems`` for each place)."""
     repository = Path(work) / "repo"
     leases = [f"--force-with-lease=refs/heads/{branch}:{old or ''}", f"--force-with-lease=refs/tags/{tag}:"]
     arguments = ["--git-dir", str(repository / ".git"), "push", "--porcelain", "--atomic", "--no-verify", *leases]
@@ -185,6 +192,12 @@ def push(
         raise PublishGitError("REMOTE_MOVED", "The repository changed since it was read; nothing was pushed.")
     if any(sign in said.lower() for sign in _NO_ATOMIC):
         raise PublishGitError("ATOMIC_UNSUPPORTED", "The server cannot take the branch and the tag in one push.")
+    if "remove secret" in error and (places := dict.fromkeys(_SECRET.findall(error))):
+        problems = [
+            layout.finding("SECRET", path, f"GitHub blocked a secret in {path}, line {line}.", line=int(line))
+            for path, line in places
+        ]
+        raise PublishGitError("SECRET", " ".join(item["message"] for item in problems), problems=problems)
     raise PublishGitError("PUSH_FAILED", publish_github.scrub(error or output) or "git push failed.")
 
 
