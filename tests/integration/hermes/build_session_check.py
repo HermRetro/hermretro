@@ -328,11 +328,7 @@ def canonical(base: Path, *, sdk=False) -> list[dict]:
             timeout=160,
         )
         if child.returncode:
-            hermes = base / "hermes-home/logs/agent.log"
-            logged = hermes.read_text()[-LOG_CHARS:] if hermes.exists() else "none"
-            raise RuntimeError(
-                f"the canonical gateway run failed:\n{child.stderr}\n{log.read_text()[-2000:]}\nagent.log:\n{logged}"
-            )
+            raise RuntimeError(f"the canonical gateway run failed:\n{child.stderr}\n{log.read_text()[-2000:]}")
         for line in child.stdout.splitlines():
             if line.startswith("Studio published in "):
                 print(line)
@@ -384,6 +380,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             shown.append(evidence("canonical gateway", answers))
             found += problems("canonical gateway", answers)
+        if found:
+            log = home / "logs/agent.log"
+            logged = log.read_text(errors="replace")[-LOG_CHARS:] if log.exists() else "none"
+            found.append(f"agent.log:\n{logged}")
     finally:
         left = "\n".join(filter(None, (sweep(base), remove(base))))
     print("\n".join(shown))
