@@ -1,8 +1,10 @@
 """Updating an existing release through GitHub CLI and local bare repositories."""
 
+import socket
 from unittest import mock
 
 from backend.game import game_card, release
+from backend.publish import publish_github
 from backend.publish.gateway import publish_git
 from tests.backend.publish.publish_fakes import REPO, PublishBase
 from tests.backend.publish.test_publish import codes
@@ -112,3 +114,33 @@ class Updates(PublishBase):
         self.change()
         refused = self.call(action="check", repo="pixel-maker/Elsewhere", changes="A second scene.")["blocking"][0]
         self.assertEqual(refused["code"], "OTHER_REPO")
+
+    def test_an_upload_has_half_an_hour_and_ends_when_nothing_moves_for_five_minutes(self):
+        self.change()
+        real, given = publish_git.install_git.run_command, {}
+
+        def run(command, cwd, environment, timeout, stdin=None):
+            for step in {"push", "fetch"} & set(command):
+                given[step] = (timeout, "http.lowSpeedLimit=1" in command, "http.lowSpeedTime=300" in command)
+            return real(command, cwd, environment, timeout, stdin)
+
+        with mock.patch.object(publish_git.install_git, "run_command", run):
+            self.publish("A second scene.")
+        self.assertEqual(given, {"fetch": (1800, True, True), "push": (1800, True, True)})
+
+    def test_an_upload_whose_connection_stalls_says_so(self):
+        account, work = publish_github.identity(), self.home.base / "work"
+        git(self.home.base, "init", "-q", str(work / "repo"))
+        stall = ("-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=1")
+        with (
+            socket.create_server(("127.0.0.1", 0)) as silent,
+            mock.patch.object(publish_git, "STALL_LIMIT", stall),
+            mock.patch.object(publish_git, "UPLOAD_TIMEOUT", 60),
+            self.assertRaises(publish_git.PublishGitError) as caught,
+        ):
+            url = f"http://127.0.0.1:{silent.getsockname()[1]}/game.git"
+            publish_git.push(work, url, account, commit=self.first, branch="main", tag="v0.0.2", old=None)
+        self.assertEqual(
+            (caught.exception.code, caught.exception.message),
+            ("TIMEOUT", "The connection to GitHub stalled; check it and retry."),
+        )
