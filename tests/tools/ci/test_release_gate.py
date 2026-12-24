@@ -36,6 +36,13 @@ class ReleaseGate(unittest.TestCase):
         jobs = {"Installed studio / " + line.split()[-1] for line in workflow.splitlines() if "- os: " in line}
         self.assertEqual(jobs, {name for name in gate.required_release("fresh") if name.startswith("Installed studio")})
 
+    def test_the_night_checks_the_installed_studio_and_reports_it(self):
+        workflow = (ROOT / ".github/workflows/nightly.yml").read_text()
+        studio = workflow.split("\n  sdk-studio:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("if: inputs.nightly && github.ref == 'refs/heads/dev'", studio)
+        report = workflow.split("\n  report:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("sdk-studio", report.split("needs: ", 1)[1].splitlines()[0])
+
     def test_every_required_job_must_be_present_once_and_successful(self):
         names = gate.required_release("fresh")
         self.assertIn("Audit / Dependency advisories", names)

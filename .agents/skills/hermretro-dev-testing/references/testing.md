@@ -438,8 +438,9 @@ with the `FIX:` line that reruns it.
 3. A real break of hermretro's own is one of the listed merges. The night also tests Hermes `main` and downloads
    the toolchain, so the job that failed first can point there instead, with no merge to blame: the same commit
    then fails where it passed the night before. Fix it in a pull request into `dev`, which runs on a Mac only
-   in a release rehearsal. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit tests or
-   `gh workflow run nightly.yml --ref <branch>` for the full night on the fix's branch.
+   in a release rehearsal. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit
+   tests, `desktop_install_check.py --studio` in the mode that failed for an installed studio job (only `dev`'s night
+   runs those), or `gh workflow run nightly.yml --ref <branch>` for the rest of the night on the fix's branch.
 
 ## The Hermes names check
 
@@ -548,9 +549,9 @@ CI pin, manifest floors, plugin tag and published commit and requires the full u
 All modes write local review files only. Check the bundle before any separately authorized submission.
 
 The shared `studio.yml` workflow runs the complete installed game on native Linux x64, Linux arm64 and
-Apple silicon. A release requires three individual successes. Branch pushes and manual Nightly runs on
-`chore/sdk-prototype` exercise this matrix while the default schedule continues checking dev. A manual
-Nightly dispatch with both inputs false runs the newest-Hermes checks without scheduled maintenance.
+Apple silicon. A release requires three individual successes, and the scheduled night runs it on dev with the
+newest Hermes. A manual Nightly dispatch with both inputs false runs the newest-Hermes checks without this
+matrix or scheduled maintenance.
 `tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
 first contact, installer admission, profile publication, setup, reopening a saved game and tool discovery.
 Cold setup includes network transfers. Default-plugin preflight is timed separately.
