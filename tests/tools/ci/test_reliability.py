@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -263,6 +264,22 @@ class Compile(unittest.TestCase):
         self.assertFalse(records[-2]["ready"])
         self.assertNotIn("private", self.log.path.read_text())
 
+    def test_an_install_a_cache_unpacked_is_the_one_it_packed(self):
+        folder = self.root / "hermretro-deps"
+        lock = folder / "toolchain" / ".lock"
+        lock.parent.mkdir(parents=True)
+        lock.touch()
+        lock.chmod(0o666)
+        env = dict(HERMRETRO_DEPS_ROOT=str(folder), RUNNER_TEMP=str(self.root), TOOLCHAIN_CACHE_ID="v2")
+        with patch.dict(os.environ, env):
+            toolchain_cache.main("seal")
+        archive, restored = self.root / "cache.tar", self.root / "restored"
+        restored.mkdir()
+        subprocess.run(["tar", "-cf", archive, "-C", self.root, folder.name], check=True)
+        subprocess.run(["tar", "-xf", archive, "--no-same-permissions", "-C", restored], check=True, umask=0o022)
+        self.assertEqual((restored / folder.name / "toolchain/.lock").stat().st_mode & 0o777, 0o644)
+        self.assertTrue(toolchain_cache.check(restored / folder.name, "v2"))
+
     def test_corrupt_install_is_never_prepared(self):
         folder = self.root / "hermretro-deps"
         tool = folder / "toolchain" / "compiler"
@@ -286,8 +303,9 @@ class Compile(unittest.TestCase):
             tool.write_bytes(b"other")
             self.assertFalse(toolchain_cache.check(folder, "v2"))
             tool.write_bytes(b"first")
-            tool.chmod(0o755)
-            self.assertFalse(toolchain_cache.check(folder, "v2"))
+            for mode in (0o755, 0o666):
+                tool.chmod(mode)
+                self.assertFalse(toolchain_cache.check(folder, "v2"))
             with redirect_stdout(io.StringIO()):
                 toolchain_cache.main("verify")
             self.assertIn("hermretro-cold", Path(env["GITHUB_ENV"]).read_text())

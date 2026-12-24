@@ -49,7 +49,7 @@ def wait_for_completion(read_status, toolchain: Path) -> int:
         if time.monotonic() - began > LIMIT_SECONDS:
             print("install did not finish in time", file=sys.stderr)
             return 1
-        time.sleep(5)
+        time.sleep(1)
     if state != "done":
         print("install failed: " + json.dumps(install)[:1500], file=sys.stderr)
         return 1
