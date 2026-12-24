@@ -226,7 +226,7 @@ await runScenarios([
     body: async h => {
       const { panel, press, share, type, state } = await open(h, { published: record })
       state.repo = { replaced: ['README.md', 'src/main.c'], old: 'b'.repeat(40), visibility: 'private' }
-      const listed = () => [...panel().querySelectorAll('details')].find(item => /Replaced on GitHub/.test(item.textContent))
+      const listed = () => [...panel().querySelectorAll('details')].find(item => /Replaces edits on GitHub/.test(item.textContent))
       await share()
       await press('Repository settings')
       h.check('a repository with unreviewed commits is not offered to be made public', () => {
@@ -236,7 +236,7 @@ await runScenarios([
       await press('Done')
       await press('Prepare update')
       h.check('the form lists the files the upload replaces', () => {
-        assert.equal(listed().querySelector('summary').textContent, 'Replaced on GitHub (2)')
+        assert.equal(listed().querySelector('summary').textContent, 'Replaces edits on GitHub (2)')
       })
       await type('Release notes', 'Fix')
       await press('Review upload')
@@ -253,7 +253,7 @@ await runScenarios([
       const { calls, panel, press, share, state, type, finish } = await open(h, { published: record })
       const lose = revision => Object.assign(state, {
         unlink: { repo: 'ada/comet', repoId: 7, revision }, repo: { state: 'missing', visibility: null },
-        blocking: [{ code: 'NO_CHANGES', message: 'Nothing changed.' }, { code: 'REPO_GONE', message: 'GitHub shows ada no ada/comet.' }]
+        blocking: [{ code: 'NO_CHANGES', message: 'Nothing changed.' }, { code: 'REPO_GONE', message: 'GitHub no longer shows ada/comet to ada.' }]
       })
       await share()
       await press('Prepare update')
@@ -263,13 +263,15 @@ await runScenarios([
       lose('r1')
       await press('GitHub')
       h.check('a lost repository shows why and one way on', () => {
-        assert.equal(panel().querySelector('[role=alert]').textContent, 'GitHub shows ada no ada/comet.')
+        assert.equal(panel().querySelector('[role=alert]').textContent, 'GitHub no longer shows ada/comet to ada.')
         assert.equal(panel().querySelector('.cs-share-primary').textContent, 'Unlink repository')
         assert.doesNotMatch(panel().textContent, /Prepare update/)
       })
+      const first = panel().querySelector('.cs-share-primary')
       await press('Unlink repository')
       h.check('the confirmation names the repository and nothing was sent', () => {
         assert.match(panel().querySelector('.cs-share-note').textContent, /ada\/comet/)
+        assert.ok(panel().querySelector('.cs-share-primary') !== first, 'a second Enter does not confirm')
         assert.equal(calls.some(call => call.action === 'unlink'), false)
       })
       await press('Back')
@@ -600,7 +602,7 @@ await runScenarios([
       await h.tab('Build')
       await finish({ state: 'failed', error: { error: 'Push refused.' } })
       h.check('a failure with no dialog open still notifies', () => {
-        assert.deepEqual(scenario.notices.at(-1), { kind: 'error', message: 'Push refused.' })
+        assert.deepEqual(scenario.notices.at(-1), { kind: 'error', message: 'Upload failed: Push refused.' })
       })
     }
   }

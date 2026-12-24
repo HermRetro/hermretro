@@ -50,8 +50,8 @@ def settle(root: Path, account, failed: publish_git.PublishGitError | None = Non
         raise SettleError(lost["code"], lost["message"])
     if found["state"] == "missing" or found["id"] != pending.get("repoId"):
         why = (
-            f"GitHub shows {account.login} no {repo}: it was made private, deleted, or is another account's. Once it "
-            "is public again, or signed in as the account that pushed, check again."
+            f"GitHub does not show {repo} to {account.login}: it was made private, deleted, or is another account's. "
+            "Once it is public again, or signed in as the account that pushed, check again."
         )
         raise _unconfirmed(pending, why)
     if not lost:  # a transferred repository keeps the name its uploader knows, so it can be unlinked

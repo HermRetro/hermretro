@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 5ca147dc9098a5f2520fc47e48ac55c1df1fb004f36102f02a1bbcb202ee001c
- * body: sha256 e62ca9e6e3c9db885b619fcd1e30ba06c0b1d6ba3cc29c725c789bc8f73916e1
+ * sources: sha256 ad6bbd726d3647118ca9983e4ade9cac7ba58bd1c4c0971cf89fd4074fe623c6
+ * body: sha256 b8c95ca083e4c166b1245fed5955b38bca0109627fce5e5198edaa33788100ac
  */
 import{atom as xe,Button as W,Codicon as P,CopyButton as nc,Dialog as wt,DialogContent as At,DialogFooter as Qt,DialogHeader as ht,DialogTitle as gt,host as L,Input as rc,ListRow as dg,MessageTextContent as ba,
 PALETTE_AREA as fg,randomUuid as Tr,ROUTES_AREA as of,SandboxedFrame as pg,ScrollArea as $T,SegmentedControl as mg,SIDEBAR_NAV_AREA as hg,Tip as Jt,ToolsetConfigPanel as gg,useQuery as Re,useQueryClient as $e,
@@ -410,7 +410,7 @@ ot save update progress."}}if(a&&a!==be())return{kind:"partial",error:"The activ
 offer??c?.offer,R=x.length>0,O=v.external??mp(K,E.sha??c?.sha,c?c.expected:i);return y({result:"updated",restart:R,gateways:x,processes:k,at:Date.now(),...O}),{kind:"updated",restart:R}}async function el({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:i=()=>{},onWaiting:l,waitMs:a,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Ny({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:a,checkTries:c});
-return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??_e,process:d.process}:{kind:"failed",error:d.error}}var yp="0.28.2:5ca147dc9098a5f2520fc47e48ac55c1df1fb004f36102f02a1bbcb202ee001c";async function Ky(e,t,n){let r=be(),o=await Ns(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??_e,process:d.process}:{kind:"failed",error:d.error}}var yp="0.28.2:ad6bbd726d3647118ca9983e4ade9cac7ba58bd1c4c0971cf89fd4074fe623c6";async function Ky(e,t,n){let r=be(),o=await Ns(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 _e?await Ns({profile:_e},r):null;if(n&&e.profile!==_e&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[a,c,u]=await Promise.all([Wc(o),i&&Wc(i),l&&Za(o)]);if(r!==be())throw new Error(
 "The Hermes profile changed.");let d=[[a,e.profile]];if(i&&d.push([c,_e]),l){if(!u)return{restartFor:"manager"};if(hp(t,u)){let h=Ey(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -1204,23 +1204,23 @@ n&&(t.add(n("plugin.hermretro.job",r=>{t.active()&&r?.payload?.id&&Pu(e,r.payloa
 !nt(n)||(Wo.set({...Wo.get(),[t.id]:t}),!nt(t)&&n?.state!==t.state&&(Fs.set(Fs.get()+1),xm(t.id,t.state==="succeeded"&&t.result?.changed!==!1||t.error?.changed===!0||t.error?.code==="RECOVERY_NEEDED"),
 tK(t),nK(e,t)))}function tK(e){let t=e.kind==="delete"?e.result??e.error:null,n=e.kind==="install"&&e.state==="succeeded"?e.result?.replaced:null;if(t?.part&&(e.state==="succeeded"||t.trashed?.length)){
 let r=t.part==="everything"&&e.state==="succeeded";Ir("games.removed",{id:e.game,part:t.part,deleted:t.deleted??[],left:r})}n&&Ir("games.removed",{id:n.id,part:"everything",deleted:n.deleted??[],left:!1})}
-function nK(e,t){let n=Ho(e)[t.id];if(!n)return;let r=ym.has(n.params.id)&&[Hn,Bn].includes(n.method);t.state!=="needsChoice"&&jo(e,t.id),t.state==="failed"&&t.error?.code!=="CANCELLED"&&!r&&L.notify(
-{kind:"error",message:t.error?.error||"The change did not finish."}),t.state==="succeeded"&&t.result?.warning&&L.notify({kind:"warning",message:t.result.warning}),t.state==="succeeded"&&n.method===Hn&&
-!r&&L.notify(Am(e,t.result.settled||t.result))}function Am(e,{result:t,url:n,repo:r,version:o,path:i}){if(t==="dropped")return{kind:"warning",message:`Upload interrupted: ${r} v${o}`};if(n)return{kind:"\
-success",message:`Uploaded ${r} v${o}`,action:{label:"Open on GitHub",onClick:()=>{e.os.openExternal(n)}}};let l=()=>{cn(e,i,"Export path copied.")};return{kind:"success",message:`Exported ${i.split(/[\\/]/).
-pop()}`,action:{label:"Show in folder",onClick:l}}}function cw(e){I(()=>(ym.add(e),()=>{ym.delete(e)}),[e])}function Ho(e){return gl.get()===null&&gl.set(e.storage.get(wm,{})??{}),gl.get()}function km(e,t){
-e.storage.set(wm,t),gl.set(t)}function jo(e,t){let{[t]:n,...r}=Ho(e);xm(t,!1),km(e,r)}function Xn(e){return Ho(e),de(gl)}function uw(e,t){if(e===ka)return t.updateId;if(e===li)return t.id;if(e===Zt)return t.
-holder}function dw(e,t,n){let r=!1,o=e.setInterval(async()=>{if(!(vm||r||_u.has(n))){r=!0;try{let i=await Se(cf,{ids:[n]});if(!qi.has(n)||!i?.ok||!Array.isArray(i.jobs))return;let l=i.jobs.find(a=>a.id===
-n);l?Pu(e,l):fw(e,n)}catch{}finally{r=!1}}},2e3);qi.set(n,{id:t,stop:o})}function xm(e,t){let n=qi.get(e);n&&(qi.delete(e),n.stop(),za(n.id,e,t))}function fw(e,t){xm(t,!0),jo(e,t)}async function pn(e,t,n,r){
-let o=Tr(),i=uw(t,n);if(i){let a=be(),c=await Vf(i,o);if(c)return{error:c};if(a!==be())return za(i,o,!1),{error:"The connection changed. Try again."};dw(e,i,o)}km(e,{...Ho(e),[o]:{method:t,params:n,...r&&
-{progress:r}}}),_u.add(o);let l;try{l=await Se(t,{...n,requestId:o})}catch(a){return a instanceof yr||Me(a).notLoaded?(jo(e,o),{error:Je(a,"install games")}):{requestId:o}}finally{rK(e,o)}return l?.ok===
-!0&&l.job?(Pu(e,l.job),{job:l.job}):(jo(e,o),{error:l?.error||"The change could not start."})}function rK(e,t){_u.delete(t);let n=Ho(e)[t];n&&km(e,{...Ho(e),[t]:{...n,sentAt:Date.now()}})}function oK(e,t,n){
-return!_u.has(t)&&(Ho(e)[t]?.sentAt??0)<n}function oo(e,t,n){let r=$e(),o=de(Wo),i=de(Fs),l=Xn(e),c=Object.keys(l??{}).some(d=>!o[d])||Object.values(o).some(nt)||(n??[]).some(d=>nt(d.job));I(()=>(vm++,
-()=>{vm--}),[]);let u=Re({queryKey:[Y,"gameJobs",t],queryFn:async()=>{let d=Date.now();return{...await Se(cf,{}),askedAt:d}},refetchOnMount:"always",refetchInterval:c?2e3:!1,refetchOnWindowFocus:!1,retry:!1});
-return I(()=>{if(u.data?.ok!==!0||!Array.isArray(u.data.jobs))return;let d=new Set(u.data.jobs.map(g=>g.id)),m=u.data.askedAt??0,p=g=>!d.has(g)&&oK(e,g,m);for(let g of u.data.jobs)Pu(e,g);for(let g of Object.
-keys(Ho(e)))p(g)&&fw(e,g);let h=Object.values(Wo.get()).filter(g=>nt(g)&&p(g.id));h.length&&(Wo.set(Object.fromEntries(Object.entries(Wo.get()).filter(([g])=>!h.some(y=>y.id===g)))),Fs.set(Fs.get()+1))},
-[u.data]),I(()=>{i&&(r.invalidateQueries({queryKey:[Y,"games"]}),r.invalidateQueries({queryKey:[Y,"gameBuildStatus"]}))},[i]),o}function qo(e,t){let n=t.job?e[t.job.id]??t.job:null;return Object.values(
-e).find(r=>r.game===t.id&&nt(r))??n}function Ls({label:e,choices:t,value:n,change:r}){return s("div",{className:"cs-share-options",role:"group","aria-label":e,children:t.map(([o,i,l])=>f("button",{type:"button","aria-pressed":o===n,onClick:()=>r(
+function nK(e,t){let n=Ho(e)[t.id];if(!n)return;let r=ym.has(n.params.id)&&[Hn,Bn].includes(n.method);if(t.state!=="needsChoice"&&jo(e,t.id),t.state==="failed"&&t.error?.code!=="CANCELLED"&&!r){let o=t.
+error?.error||"The change did not finish.";L.notify({kind:"error",message:t.kind==="publish"?`Upload failed: ${o}`:o})}t.state==="succeeded"&&t.result?.warning&&L.notify({kind:"warning",message:t.result.
+warning}),t.state==="succeeded"&&n.method===Hn&&!r&&L.notify(Am(e,t.result.settled||t.result))}function Am(e,{result:t,url:n,repo:r,version:o,path:i}){if(t==="dropped")return{kind:"warning",message:`U\
+pload interrupted: ${r} v${o}`};if(n)return{kind:"success",message:`Uploaded ${r} v${o}`,action:{label:"Open on GitHub",onClick:()=>{e.os.openExternal(n)}}};let l=()=>{cn(e,i,"Export path copied.")};return{
+kind:"success",message:`Exported ${i.split(/[\\/]/).pop()}`,action:{label:"Show in folder",onClick:l}}}function cw(e){I(()=>(ym.add(e),()=>{ym.delete(e)}),[e])}function Ho(e){return gl.get()===null&&gl.
+set(e.storage.get(wm,{})??{}),gl.get()}function km(e,t){e.storage.set(wm,t),gl.set(t)}function jo(e,t){let{[t]:n,...r}=Ho(e);xm(t,!1),km(e,r)}function Xn(e){return Ho(e),de(gl)}function uw(e,t){if(e===
+ka)return t.updateId;if(e===li)return t.id;if(e===Zt)return t.holder}function dw(e,t,n){let r=!1,o=e.setInterval(async()=>{if(!(vm||r||_u.has(n))){r=!0;try{let i=await Se(cf,{ids:[n]});if(!qi.has(n)||
+!i?.ok||!Array.isArray(i.jobs))return;let l=i.jobs.find(a=>a.id===n);l?Pu(e,l):fw(e,n)}catch{}finally{r=!1}}},2e3);qi.set(n,{id:t,stop:o})}function xm(e,t){let n=qi.get(e);n&&(qi.delete(e),n.stop(),za(
+n.id,e,t))}function fw(e,t){xm(t,!0),jo(e,t)}async function pn(e,t,n,r){let o=Tr(),i=uw(t,n);if(i){let a=be(),c=await Vf(i,o);if(c)return{error:c};if(a!==be())return za(i,o,!1),{error:"The connection \
+changed. Try again."};dw(e,i,o)}km(e,{...Ho(e),[o]:{method:t,params:n,...r&&{progress:r}}}),_u.add(o);let l;try{l=await Se(t,{...n,requestId:o})}catch(a){return a instanceof yr||Me(a).notLoaded?(jo(e,
+o),{error:Je(a,"install games")}):{requestId:o}}finally{rK(e,o)}return l?.ok===!0&&l.job?(Pu(e,l.job),{job:l.job}):(jo(e,o),{error:l?.error||"The change could not start."})}function rK(e,t){_u.delete(
+t);let n=Ho(e)[t];n&&km(e,{...Ho(e),[t]:{...n,sentAt:Date.now()}})}function oK(e,t,n){return!_u.has(t)&&(Ho(e)[t]?.sentAt??0)<n}function oo(e,t,n){let r=$e(),o=de(Wo),i=de(Fs),l=Xn(e),c=Object.keys(l??
+{}).some(d=>!o[d])||Object.values(o).some(nt)||(n??[]).some(d=>nt(d.job));I(()=>(vm++,()=>{vm--}),[]);let u=Re({queryKey:[Y,"gameJobs",t],queryFn:async()=>{let d=Date.now();return{...await Se(cf,{}),askedAt:d}},
+refetchOnMount:"always",refetchInterval:c?2e3:!1,refetchOnWindowFocus:!1,retry:!1});return I(()=>{if(u.data?.ok!==!0||!Array.isArray(u.data.jobs))return;let d=new Set(u.data.jobs.map(g=>g.id)),m=u.data.
+askedAt??0,p=g=>!d.has(g)&&oK(e,g,m);for(let g of u.data.jobs)Pu(e,g);for(let g of Object.keys(Ho(e)))p(g)&&fw(e,g);let h=Object.values(Wo.get()).filter(g=>nt(g)&&p(g.id));h.length&&(Wo.set(Object.fromEntries(
+Object.entries(Wo.get()).filter(([g])=>!h.some(y=>y.id===g)))),Fs.set(Fs.get()+1))},[u.data]),I(()=>{i&&(r.invalidateQueries({queryKey:[Y,"games"]}),r.invalidateQueries({queryKey:[Y,"gameBuildStatus"]}))},
+[i]),o}function qo(e,t){let n=t.job?e[t.job.id]??t.job:null;return Object.values(e).find(r=>r.game===t.id&&nt(r))??n}function Ls({label:e,choices:t,value:n,change:r}){return s("div",{className:"cs-share-options",role:"group","aria-label":e,children:t.map(([o,i,l])=>f("button",{type:"button","aria-pressed":o===n,onClick:()=>r(
 o),children:[l?s(P,{name:l,size:14}):null,i]},o))})}function Kt({name:e,children:t}){return f("div",{className:"cs-share-row",children:[s("span",{children:e}),t]})}function dr({icon:e,label:t,hint:n,click:r}){
 return f("button",{type:"button",className:"cs-share-menu",onClick:r,children:[s(P,{name:e,size:17}),s("b",{children:t}),s("code",{children:n}),s(P,{name:"chevron-right",size:14})]})}function Ln({icon:e,
 title:t,children:n,tone:r}){return f("div",{className:"cs-share-note","data-tone":r,children:[s(P,{name:e,size:20}),f("div",{children:[s("h3",{children:t}),n]})]})}function Yt({back:e,cancel:t="Back",
@@ -1309,20 +1309,20 @@ eople with access will be able to view this repository. Discover needs public ac
 m,go:()=>i({action:"changeVisibility",repo:c.repo,repoId:c.repoId,account:n.github.login,accountId:n.github.id,visibility:m})})]}):s(Yt,{back:u,cancel:"Done"})]})]})}function Aw({report:e,screen:t,go:n,
 close:r,save:o,busy:i,fail:l,refresh:a}){let{github:c,unlink:u}=e,d=e.blocking.find(h=>["REPO_GONE","OTHER_ACCOUNT","REMOTE_MOVED"].includes(h.code)),m=t==="unlink",p=()=>{n("home"),a()};return f(ge,{
 children:[f("div",{className:"cs-share-body",children:[m?s(Ln,{title:"Unlink repository?",icon:"github",tone:"warning",children:s("code",{children:u.repo})}):s("div",{role:"alert",children:d.message}),
-l]},t),l?s(Yt,{back:r,cancel:"Cancel",disabled:i,label:"Check again",go:p}):m?s(Yt,{back:()=>n("home"),disabled:i,label:"Unlink",go:()=>o({action:"unlink",...u,account:c.login,accountId:c.id})}):s(Yt,
-{back:r,cancel:"Cancel",disabled:i,label:"Unlink repository",go:()=>n("unlink")})]})}function kw({ctx:e,report:t,game:n,submission:r,edit:o,close:i,alerts:l}){let[a,c]=N(null),u=t.published,{status:d,
-live:m,listing:p,number:h}=r,g=["awaitingApproval","checking","inReview","publishing"].includes(d),y=!h&&!p&&!m&&d==="none",b=m&&m.commit!==u.commit,w="https://hermretro.com/discover/?game="+u.repoId,
-v=a==="live"?m:p;return a&&(v||a==="details")?f(ge,{children:[s("h3",{className:"cs-share-section",children:a==="live"?"Live listing":a==="details"?"Submission details":"Submitted listing"}),a==="deta\
-ils"?f(ge,{children:[s(Kt,{name:"GitHub",children:f("code",{children:["v",u.version]})}),m&&s(Kt,{name:"Live on Discover",children:f("code",{children:["v",m.version]})}),s(Gs,{ctx:e,submission:r,version:u.
-version,commit:u.commit,onEdit:()=>o("listing")}),l]}):f(ge,{children:[f(Ln,{title:v.title,icon:"rocket",children:[f("code",{children:[v.genre," · v",v.version||u.version]}),s("p",{children:v.description})]}),
-a==="live"&&f("details",{children:[s("summary",{children:"Request removal"}),s("p",{children:"Use Report on your live listing to request removal. Your repository and existing downloads stay intact."}),
-s(xt,{ctx:e,href:w,children:"Open live listing"})]})]}),s(Yt,{back:()=>c(null)})]}):f(ge,{children:[s(bl,{game:n,report:t,visibility:"public",manage:!0,discover:!0}),s(Gs,{ctx:e,submission:r,version:u.
-version,commit:u.commit,onEdit:()=>o("listing")}),m&&s(Ln,{title:b?"Update available":"Up to date",icon:b?"cloud-upload":"pass",children:f("code",{children:["GitHub v",u.version," · Discover v",m.version]})}),
-y&&s(Ln,{icon:"rocket",title:"Ready to create a listing",children:f("code",{children:[u.repo," · v",u.version]})}),g&&s(dr,{label:"Edit listing",icon:"edit",click:()=>o("listing"),hint:"Prepare revis\
-ion"}),g&&p&&s(dr,{label:"View submitted listing",icon:"eye",click:()=>c("submitted"),hint:"v"+u.version}),!g&&f(ge,{children:[d!=="changesRequested"&&s(dr,{label:"Edit listing",icon:"edit",click:()=>o(
-"listing"),hint:p?.genre||m?.genre}),s(dr,{label:"Screenshots",icon:"file-media",click:()=>o("shots"),hint:"160 × 144 PNG"})]}),h&&s(dr,{label:"Submission details",icon:"history",click:()=>c("details"),
-hint:"#"+h}),m&&s(dr,{label:"View live listing",icon:"eye",click:()=>c("live"),hint:"v"+m.version}),l,s(Yt,{back:i,cancel:"Done",go:g?null:()=>o("listing"),label:y?"Create listing":d==="changesRequest\
-ed"?"Fix listing":"Review update",icon:"checklist"})]})}function xw({title:e,text:t,label:n,close:r,tab:o}){return f(ge,{children:[s("div",{className:"cs-share-body",children:s(Ln,{title:e,icon:"github",children:t})}),s(Yt,{back:r,cancel:"Cancel",label:n,icon:"\
+l]},t),l?s(Yt,{back:r,cancel:"Cancel",disabled:i,label:"Check again",go:p}):m?s(Yt,{back:()=>n("home"),disabled:i,label:"Unlink",go:()=>o({action:"unlink",...u,account:c.login,accountId:c.id})},"confi\
+rm"):s(Yt,{back:r,cancel:"Cancel",disabled:i,label:"Unlink repository",go:()=>n("unlink")})]})}function kw({ctx:e,report:t,game:n,submission:r,edit:o,close:i,alerts:l}){let[a,c]=N(null),u=t.published,
+{status:d,live:m,listing:p,number:h}=r,g=["awaitingApproval","checking","inReview","publishing"].includes(d),y=!h&&!p&&!m&&d==="none",b=m&&m.commit!==u.commit,w="https://hermretro.com/discover/?game="+
+u.repoId,v=a==="live"?m:p;return a&&(v||a==="details")?f(ge,{children:[s("h3",{className:"cs-share-section",children:a==="live"?"Live listing":a==="details"?"Submission details":"Submitted listing"}),
+a==="details"?f(ge,{children:[s(Kt,{name:"GitHub",children:f("code",{children:["v",u.version]})}),m&&s(Kt,{name:"Live on Discover",children:f("code",{children:["v",m.version]})}),s(Gs,{ctx:e,submission:r,
+version:u.version,commit:u.commit,onEdit:()=>o("listing")}),l]}):f(ge,{children:[f(Ln,{title:v.title,icon:"rocket",children:[f("code",{children:[v.genre," · v",v.version||u.version]}),s("p",{children:v.
+description})]}),a==="live"&&f("details",{children:[s("summary",{children:"Request removal"}),s("p",{children:"Use Report on your live listing to request removal. Your repository and existing download\
+s stay intact."}),s(xt,{ctx:e,href:w,children:"Open live listing"})]})]}),s(Yt,{back:()=>c(null)})]}):f(ge,{children:[s(bl,{game:n,report:t,visibility:"public",manage:!0,discover:!0}),s(Gs,{ctx:e,submission:r,
+version:u.version,commit:u.commit,onEdit:()=>o("listing")}),m&&s(Ln,{title:b?"Update available":"Up to date",icon:b?"cloud-upload":"pass",children:f("code",{children:["GitHub v",u.version," · Discover\
+ v",m.version]})}),y&&s(Ln,{icon:"rocket",title:"Ready to create a listing",children:f("code",{children:[u.repo," · v",u.version]})}),g&&s(dr,{label:"Edit listing",icon:"edit",click:()=>o("listing"),
+hint:"Prepare revision"}),g&&p&&s(dr,{label:"View submitted listing",icon:"eye",click:()=>c("submitted"),hint:"v"+u.version}),!g&&f(ge,{children:[d!=="changesRequested"&&s(dr,{label:"Edit listing",icon:"\
+edit",click:()=>o("listing"),hint:p?.genre||m?.genre}),s(dr,{label:"Screenshots",icon:"file-media",click:()=>o("shots"),hint:"160 × 144 PNG"})]}),h&&s(dr,{label:"Submission details",icon:"history",click:()=>c(
+"details"),hint:"#"+h}),m&&s(dr,{label:"View live listing",icon:"eye",click:()=>c("live"),hint:"v"+m.version}),l,s(Yt,{back:i,cancel:"Done",go:g?null:()=>o("listing"),label:y?"Create listing":d==="cha\
+ngesRequested"?"Fix listing":"Review update",icon:"checklist"})]})}function xw({title:e,text:t,label:n,close:r,tab:o}){return f(ge,{children:[s("div",{className:"cs-share-body",children:s(Ln,{title:e,icon:"github",children:t})}),s(Yt,{back:r,cancel:"Cancel",label:n,icon:"\
 github",go:n&&(()=>o("publish"))})]})}function Sw({ctx:e,game:t,report:n,pending:r,error:o,confirmed:i,fix:l,navigation:a,upload:c,discover:u}){let{kind:d,screen:m,go:p,close:h,tab:g,checks:y,showChecks:b,
 back:w,accept:v,acceptedHere:k,intro:S}=a,{draft:A,change:E,browse:C,hasRom:x,account:K,visibility:R,setup:O,needsSignIn:_,signedIn:B,refresh:M,begin:U,review:G,save:F}=c,{discoverOn:q,editor:z,listing:T,
 submission:H,reviewed:$,edit:Q}=u,j=d!=="export",J=d==="discover",Z=j&&O&&(!O.git||!O.gh)?null:n,ae=j&&Z?.published,fe=r!==null,me=H.busy||H.refreshing||!H.status&&!H.error,ue=["listing","shots"].includes(
@@ -1335,7 +1335,7 @@ s("div",{className:"cs-share-bar",children:ce})]}):null},Ge=s(pw,{publish:J,acce
 "Source only"}),je=o&&f("div",{role:"alert",children:[o,Z?.visibilityUnconfirmed&&s("button",{type:"button",disabled:fe,onClick:M,children:"Check again"})]}),Qe=s(bl,{game:t,report:Z,visibility:j?K&&R:
 "local"}),ke=["discoverSubmit","discoverWithdraw"].includes(H.busy),Ue=fe||ke||j&&K&&(!A.changes?.trim()||J&&(!T||!z.ready)),ct=()=>{G(!0)},St=()=>{J?(T&&z.recheck(),H.refresh(),G(!1,!!(T&&z.ready)),y&&
 b(!0)):G(!!(j&&A.changes?.trim()))},It=J&&ae&&s(Gs,{ctx:e,submission:H,version:ae.version,commit:ae.commit,editing:!!T,onEdit:()=>Q("listing")},K),ut=(We,yt)=>yt?.length?f("details",{open:!0,children:[
-f("summary",{children:[We," (",yt.length,")"]}),yt.map(Gt=>s("div",{children:Gt},Gt))]}):null,Ie=f(ge,{children:[ut("Replaced on GitHub",Z?.repo?.replaced),ut("Removed from this version",Z?.removed)]}),
+f("summary",{children:[We," (",yt.length,")"]}),yt.map(Gt=>s("div",{children:Gt},Gt))]}):null,Ie=f(ge,{children:[ut("Replaces edits on GitHub",Z?.repo?.replaced),ut("Removed from this version",Z?.removed)]}),
 it=Z?.warnings?.find(We=>We.code==="PUBLIC_HISTORY"),rt=it&&s("div",{className:"cs-share-warn",children:it.message}),Dt=j&&!O&&Z?.blocking?.some(Yi);if(S)return Ge;if(J&&!q)return je&&f(ge,{children:[
 s("div",{className:"cs-share-body",children:je}),s(Yt,{back:h,cancel:"Cancel"})]});if(Dt||j&&!Z&&!re)return f(ge,{children:[s("div",{className:"cs-share-body",children:je||s("div",{className:"cs-share\
 -section",role:"status",children:"Checking GitHub…"})}),s(Yt,{back:h,cancel:"Cancel",go:o&&M,label:"Check again"})]});if(d==="publish"&&Z?.unlink&&!re)return s(Aw,{report:Z,screen:m,go:p,close:h,save:F,

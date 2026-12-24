@@ -101,7 +101,7 @@ export function Unlink({ report, screen, go, close, save, busy, fail, refresh })
       {fail}
     </div>
     {fail ? <Actions back={close} cancel="Cancel" disabled={busy} label="Check again" go={recheck} /> :
-      confirming ? <Actions back={() => go('home')} disabled={busy} label="Unlink" go={() => save({
+      confirming ? <Actions key="confirm" back={() => go('home')} disabled={busy} label="Unlink" go={() => save({
       action: 'unlink', ...unlink, account: github.login, accountId: github.id
     })} /> : <Actions back={close} cancel="Cancel" disabled={busy} label="Unlink repository" go={() => go('unlink')} />}
   </>

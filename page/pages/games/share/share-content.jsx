@@ -66,7 +66,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
     version={record.version} commit={record.commit} editing={!!listing} onEdit={() => edit('listing')} />
   const paths = (title, names) => names?.length ? <details open><summary>{title} ({names.length})</summary>
     {names.map(path => <div key={path}>{path}</div>)}</details> : null
-  const replaced = <>{paths('Replaced on GitHub', report?.repo?.replaced)}{paths('Removed from this version', report?.removed)}</>
+  const replaced = <>{paths('Replaces edits on GitHub', report?.repo?.replaced)}{paths('Removed from this version', report?.removed)}</>
   const history = report?.warnings?.find(item => item.code === 'PUBLIC_HISTORY')
   const warning = history && <div className="cs-share-warn">{history.message}</div>
   const explaining = github && !setup && report?.blocking?.some(setupProblem)

@@ -38,7 +38,7 @@ def read(account, repo: str, tag: str, record: dict | None, visibility: str, wor
         problems.append(_finding("OTHER_ACCOUNT", "", f"{repo} is not a repository of {account.login}."))
     if state == "missing":
         if record and own:
-            text = f"GitHub shows {account.login} no {repo}. Sign in again if it is private."
+            text = f"GitHub does not show {repo} to {account.login}. Sign in again if it is private."
             problems.append(_finding("REPO_UNKNOWN", "", text))
         available = not record and not problems
         return Destination(
@@ -91,7 +91,7 @@ def lost(account, receipt: dict, found: dict) -> dict | None:
     if found["state"] == "missing":
         if not found["certain"]:
             return None
-        return _finding("REPO_GONE", "", f"GitHub shows {account.login} no {repo}.")
+        return _finding("REPO_GONE", "", f"GitHub no longer shows {repo} to {account.login}.")
     if found["id"] != receipt.get("repoId"):
         return _finding("REPO_GONE", "", f"{repo} is now another repository.")
     if not _owns(account, found):

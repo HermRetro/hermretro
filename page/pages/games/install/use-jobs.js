@@ -106,7 +106,8 @@ function settle(ctx, job) {
   }
 
   if (job.state === 'failed' && job.error?.code !== 'CANCELLED' && !seen) {
-    host.notify({ kind: 'error', message: job.error?.error || 'The change did not finish.' })
+    const message = job.error?.error || 'The change did not finish.'
+    host.notify({ kind: 'error', message: job.kind === 'publish' ? `Upload failed: ${message}` : message })
   }
 
   if (job.state === 'succeeded' && job.result?.warning) {
