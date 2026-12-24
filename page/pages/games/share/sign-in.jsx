@@ -31,13 +31,18 @@ function useSignIn(ctx, ended) {
     async function read() {
       const answer = await callStudioOnly(RPC_GAME_SHARE_SETUP, { action: 'signInStatus', signIn: handle }).catch(() => null)
       if (!live) return
-      if (answer?.ok && answer.state !== 'waiting') {
+      if (answer && !answer.ok) {
+        setError(answer.error)
+        end('failed')
+        return
+      }
+      if (answer && answer.state !== 'waiting') {
         if (answer.plainText) host.notify({ kind: 'warning', message: 'GitHub CLI saved your login in plain text.' })
         end(answer.state)
         return
       }
       if (answer?.code) setPrompt(answer)
-      timer = setTimeout(read, answer?.ok && !answer.code ? CODE_MS : POLL_MS)
+      timer = setTimeout(read, answer && !answer.code ? CODE_MS : POLL_MS)
     }
     void read()
     return () => {
@@ -82,15 +87,15 @@ export function SignIn({ ctx, command, ended }) {
   const { waiting, prompt, busy, failed, error, start, cancel } = useSignIn(ctx, ended)
 
   async function openGitHub() {
-    await ctx.os.writeClipboard(prompt.code).catch(() => false)
-    await ctx.os.openExternal(prompt.url)
+    await ctx.os.writeClipboard(prompt.code)
+    if (!await ctx.os.openExternal(prompt.url)) host.notify({ kind: 'info', message: prompt.url })
   }
 
   return <>
     {waiting ? <>
       {prompt && <code>{prompt.code}</code>}
       <Button disabled={!prompt} onClick={() => void openGitHub()}>Copy code and open GitHub</Button>
-      <Button variant="outline" disabled={busy} onClick={() => void cancel()}>Cancel</Button>
+      <Button variant="outline" disabled={busy} onClick={() => void cancel()}>Cancel sign-in</Button>
     </> : <Button disabled={busy} onClick={() => void start()}>Sign in</Button>}
     {failed && <>
       <code>{command}</code>

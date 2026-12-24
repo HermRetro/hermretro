@@ -228,7 +228,3 @@ class SignInTests(unittest.TestCase):
         self.assertNotIn(CODE, "\n".join(records))
         self.assertEqual(jobs._jobs, known)
         broadcast.assert_not_called()
-
-
-if __name__ == "__main__":
-    unittest.main()

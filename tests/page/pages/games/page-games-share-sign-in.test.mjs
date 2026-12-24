@@ -14,7 +14,7 @@ async function open(h) {
   scenario.games = answered({ ok: true, games: games.map(game => ({ ...game, published: true })), pending: [], device: { hardwareEnabled: false } })
   scenario.gameJobs = answered({ ok: true, jobs: [] })
   const opened = []
-  ctx.os.openExternal = async url => { opened.push(url); return true }
+  ctx.os.openExternal = async url => { opened.push(url); return !state.browserless }
   const calls = []
   const state = { signedIn: false, start: { ok: true, signIn: 'handle-1' }, status: { ok: true, state: 'waiting' }, cancel: { ok: true } }
   scenario.byMethod['plugin.hermretro.game_share_setup'] = params => {
@@ -26,10 +26,11 @@ async function open(h) {
     calls.push(params)
     return {
       ok: state.signedIn, warnings: [], manifest: [{ path: 'build/game.gbc', size: 1 }], rom: 'build/game.gbc', version: '1.0.1',
-      blocking: state.signedIn ? [] : [{ code: 'GH_SIGNED_OUT', message: 'The GitHub CLI is not signed in to github.com.' }],
+      blocking: !state.signedIn ? [{ code: 'GH_SIGNED_OUT', message: 'The GitHub CLI is not signed in to github.com.' }]
+        : ['private', 'current'].includes(params.visibility) ? [] : [{ code: 'REPO_PRIVATE', message: 'ada/comet is private.' }],
       published: { version: '1.0.0', repo: 'ada/comet', source: true, commit: 'a'.repeat(40) },
       github: state.signedIn ? { signedIn: true, login: 'ada' } : { signedIn: false },
-      repo: { name: 'ada/comet', state: 'occupied', visibility: 'public' }, licenses: ['MIT'], licence: 'MIT', copyright: 'Ada'
+      repo: { name: 'ada/comet', ...(state.signedIn && { state: 'occupied', visibility: 'private' }) }, licenses: ['MIT'], licence: 'MIT', copyright: 'Ada'
     }
   }
   const clock = holdTimers(300)
@@ -82,6 +83,12 @@ await runScenarios([
       h.check('one button copies the code and opens GitHub', () => {
         assert.deepEqual(scenario.clipboard, ['AB12-CD34'])
         assert.deepEqual(opened, ['https://github.com/login/device'])
+        assert.deepEqual(scenario.notices, [])
+      })
+      state.browserless = true
+      await press('Copy code and open GitHub')
+      h.check('a browser that does not open leaves the address', () => {
+        assert.deepEqual(scenario.notices.splice(0).map(notice => notice.message), ['https://github.com/login/device'])
       })
       state.status = null
       await poll()
@@ -95,7 +102,8 @@ await runScenarios([
       await poll()
       h.check('a finished sign-in asks GitHub once more and shows the repository', () => {
         assert.equal(setup(), null)
-        assert.match(panel().textContent, /Prepare update/)
+        assert.match(panel().textContent, /Private repository.*Prepare update/)
+        assert.doesNotMatch(panel().textContent, /is private/)
         assert.deepEqual([count('status'), count('review')], [statuses + 1, reviews + 1])
         assert.equal(scenario.storage[KEY], null)
         assert.deepEqual(scenario.notices, [])
@@ -139,14 +147,14 @@ await runScenarios([
       await share(0)
       await press('Sign in')
       state.cancel = { ok: false, error: 'Connection lost.' }
-      await press('Cancel')
+      await press('Cancel sign-in')
       h.check('a cancel that did not arrive keeps the code and says so', () => {
         assert.match(setup().textContent, /AB12-CD34.*Connection lost/)
       })
       state.cancel = { ok: true }
       const reviews = count('review')
-      await press('Cancel')
-      h.check('Cancel ends the sign-in by its handle and asks GitHub again', () => {
+      await press('Cancel sign-in')
+      h.check('Cancel sign-in ends the sign-in by its handle and asks GitHub again', () => {
         assert.equal(calls.findLast(call => call.action === 'cancelSignIn').signIn, 'handle-1')
         assert.equal(count('review'), reviews + 1)
         assert.ok(button('Sign in'))
@@ -178,6 +186,19 @@ await runScenarios([
         assert.equal(setup().querySelector('code').textContent, COMMAND)
         assert.ok(button('Sign in'))
       })
+      const refused = { ok: false, code: 'NOT_STUDIO', error: 'Open the studio.' }
+      for (const before of [{ ok: true, state: 'waiting' }, WAITING]) {
+        state.status = before
+        await press('Sign in')
+        state.status = refused
+        await poll()
+        h.check(`a refused read ${before.code ? 'after' : 'before'} the code ends the sign-in and says why`, () => {
+          assert.equal(setup().querySelector('[role=alert]').textContent, 'Open the studio.')
+          assert.equal(setup().querySelector('code').textContent, COMMAND)
+          assert.ok(button('Sign in'))
+          assert.equal(scenario.storage[KEY], null)
+        })
+      }
       state.status = { ok: true, state: 'done', plainText: true }
       state.signedIn = true
       await press('Sign in')
