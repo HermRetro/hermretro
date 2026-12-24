@@ -28,7 +28,6 @@ def change_visibility(record, params):
     if not (
         account.id == params["accountId"]
         and found.get("id") == number
-        and found.get("fullName") == name
         and found.get("ownerType") == "User"
         and found["owner"].lower() == account.login.lower()
         and found["canPush"]

@@ -114,11 +114,11 @@ function settle(ctx, job) {
   }
 
   if (job.state === 'succeeded' && ours.method === RPC_GAME_SHARE && !seen) {
-    host.notify(shared(ctx, job.result.settled || job.result))
+    host.notify(sharingNotice(ctx, job.result.settled || job.result))
   }
 }
 
-function shared(ctx, { result, url, repo, version, path }) {
+export function sharingNotice(ctx, { result, url, repo, version, path }) {
   if (result === 'dropped') {
     return { kind: 'warning', message: `Upload interrupted: ${repo} v${version}` }
   }

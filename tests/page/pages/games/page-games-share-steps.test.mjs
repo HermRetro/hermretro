@@ -13,6 +13,11 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
   scenario.gameJobs = answered({ ok: true, jobs: [] })
   const calls = []
   const state = { published, warnings: [], blocking: [], signedIn: true, status: { ok: true, git: true, gh: true, accounts: ['ada'] } }
+  const settled = () => {
+    const outcome = state.settled ?? null
+    state.settled = null
+    return outcome
+  }
   scenario.byMethod['plugin.hermretro.game_share_setup'] = params => {
     calls.push(params)
     return state.status
@@ -34,7 +39,7 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
     const ready = signedIn && !blocking.length && (params.changes?.trim() || params.discover)
     return {
       ok: !blocking.length, blocking, warnings: state.warnings, manifest: [{ path: 'build/game.gbc', size: 1 }], rom: 'build/game.gbc',
-      version: state.published ? '1.0.1' : '0.0.1', published: state.published, changes: params.changes,
+      version: state.published ? '1.0.1' : '0.0.1', published: state.published, changes: params.changes, settled: settled(),
       github: signedIn ? { signedIn: true, login: 'ada', id: 2 } : { signedIn: false },
       repo: { name: 'ada/comet', state: state.published ? 'occupied' : 'missing', visibility: 'public', ...state.repo },
       ...(state.unlink && { unlink: state.unlink }),
@@ -472,6 +477,36 @@ await runScenarios([
         await h.tab('Games')
         await h.settle()
       }
+    }
+  },
+  {
+    name: 'share-settled-by-the-first-review',
+    body: async h => {
+      const { calls, panel, press, share, state, scenario = h.scenario } = await open(h, { published: { ...record, source: false } })
+      const dropped = { result: 'dropped', repo: 'ada/comet', version: '1.0.1', url: 'https://github.com/ada/comet' }
+      state.settled = dropped
+      await share()
+      h.check('the outcome of an interrupted upload shows for a game last released as Game only', () => {
+        assert.match(panel().textContent, /Upload interrupted.*ada\/comet · v1\.0\.1/)
+      })
+      await press('Done')
+      const answer = scenario.byMethod['plugin.hermretro.game_share']
+      const first = Promise.withResolvers()
+      scenario.byMethod['plugin.hermretro.game_share'] = params => first.promise.then(() => answer(params))
+      state.settled = dropped
+      await share()
+      await press('Cancel')
+      await h.act(async () => first.resolve())
+      await h.settle()
+      h.check('a dialog closed before that answer came announces it', () => {
+        assert.deepEqual(scenario.notices.map(notice => notice.message), ['Upload interrupted: ada/comet v1.0.1'])
+      })
+      scenario.byMethod['plugin.hermretro.game_share'] = answer
+      await share()
+      h.check('it is told once, and the next review follows the last release', () => {
+        assert.match(panel().textContent, /Prepare update/)
+        assert.equal(calls.at(-1).mode, 'game')
+      })
     }
   },
   {

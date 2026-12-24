@@ -1,10 +1,10 @@
-import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, useQueryClient, useEffect, useRef, useState } from '#sdk'
+import { Button, Codicon, Dialog, DialogContent, DialogHeader, DialogTitle, host, useQueryClient, useEffect, useRef, useState } from '#sdk'
 import { callStudioOnly, studioError } from '#core/backend.js'
 import { useFlag } from '#core/feature-flags.js'
 import { ShareTransfer } from './share-transfer.jsx'
 import { RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 import { ShareResult } from './share-result.jsx'
-import { running, startJob, useJobs, useSharing, useStarted } from '#pages/games/install/use-jobs.js'
+import { running, sharingNotice, startJob, useJobs, useSharing, useStarted } from '#pages/games/install/use-jobs.js'
 import { useListing, useSubmission } from './discover.js'
 import { ID } from '#core/ids.js'
 import { workspaceKey } from '#core/workspace.js'
@@ -134,7 +134,10 @@ function SharePanel({ ctx, game, close, opener, resume }) {
         })
       }
       let answer = await callStudioOnly(RPC_GAME_SHARE, params, discover ? 120_000 : undefined)
-      if (current !== seq.current) return
+      if (current !== seq.current) {
+        if (answer?.settled) host.notify(sharingNotice(ctx, answer.settled))
+        return
+      }
       if (github && !final && !report && answer?.code === 'INVALID_ARGUMENTS') {
         // Reload the form's defaults independently of the editable draft.
         const { id, kind, action, mode, account, visibility } = params
@@ -178,8 +181,10 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       } else if (github && answer.github?.signedIn) setNeedsSignIn(false)
       if (github && answer.published && !final && !record && !draft.modeChosen && draft.mode !== (answer.published.source ? 'source' : 'game')) {
         setDraft(old => ({ ...old, mode: answer.published.source ? 'source' : 'game' }))
-        refresh()
-        return
+        if (!answer.settled) {
+          refresh()
+          return
+        }
       }
       setReport({ ...answer, listingChecked: !!discover })
       if (final && (!github || account && answer.github?.signedIn)) showChecks(answer.review ? 'auto' : true)

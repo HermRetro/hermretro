@@ -85,6 +85,25 @@ class Management(PublishBase):
             refs.assert_not_called()
             patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "private"})
 
+    def test_visibility_follows_a_renamed_repository(self):
+        self.github_repo()
+        self.publish()
+        renamed = "pixel-maker/Renamed"
+        self.remote(REPO).rename(self.remote(renamed))
+        params = {
+            **self.params,
+            "action": "changeVisibility",
+            "repoId": 77,
+            "accountId": ACCOUNT["id"],
+            "commit": release.published(self.root)["commit"],
+        }
+        for target in ("private", "public"):
+            self.github_repo(full_name=renamed, private=target == "public")
+            answer = {"id": 77, "visibility": target}
+            with mock.patch.object(publish_github, "request", return_value=answer) as patch:
+                self.assertEqual(self.rpc({**params, "visibility": target}), {"ok": True, "visibility": target})
+            patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": target})
+
     def test_making_public_rechecks_default_branch_and_remote_commit(self):
         self.github_repo(private=True)
         self.confirm(self.review(visibility="private"))
