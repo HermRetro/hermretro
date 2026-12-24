@@ -268,9 +268,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   be run again.
 - **Integration** (`integration.yml`): toolchain install (cached), the engine's pinned packages (`tools/npm`,
   for the engine test CG1 runs) and the selected Linux acceptance groups. A version-line-only pull
-  request skips acceptance. A sequential comparison always needs all four groups. When all four groups are selected,
-  PRs use two jobs (`author+play` and `compiler+repeat`). Smaller selections, dev pushes and release
-  qualification keep separate groups. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 install Node test packages.
+  request skips acceptance. A sequential comparison always needs all four groups. Each selected group
+  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 install Node test packages.
   The toolchain action keys the installed tree by platform, Python and Node ABI, installer inputs and engine
   contract. Only trusted dev and main runs save it. The digest covers files, links and modes, and detects corruption.
   A bad restore uses a separate clean directory. The installer still checks readiness. Main warms missing Mac
@@ -297,7 +296,7 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   readiness separately from native compilation. The suite and job deadlines still apply.
   Release acceptance stops on failed repeatability prerequisites. An incomplete run fails. Only a first runner
   setup failure qualifies for an owner-requested infrastructure retry. Inspect compiler failures before retrying.
-- **Changed tests under load** (`tools/ci/flake_gate.py`, a step of the Python 3.14 unit job, pull requests only):
+- **Changed tests under load** (`tools/ci/flake_gate.py`, a job of its own when a pull request changes `tests/`):
   each test file the pull request adds or edits (a unit module, an engine test, a page test) runs up to 20 rounds
   beside two busy processes per core. No file starts after two minutes or after a failure, and a file still
   running two minutes after it started is stopped, with its process group, and fails. A test that passes by

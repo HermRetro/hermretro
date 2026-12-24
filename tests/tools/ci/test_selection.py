@@ -299,6 +299,23 @@ class Scheduling(unittest.TestCase):
         self.assertFalse(spec["apple"])
         self.assertEqual(verify.matrix_jobs(spec, True, None), {selection.release_gate.LINUX_PARTIAL})
 
+    def test_changed_tests_run_under_load_on_pull_requests_alone(self):
+        def flake(event, names):
+            env = {**self.env, "GITHUB_EVENT_NAME": event}
+            with (
+                patch.object(selection.changes, "changed", return_value=names),
+                patch.object(selection.changes, "hermes_checks", return_value="scan"),
+            ):
+                spec = selection.schedule(impact.full("usual"), env["BASE_SHA"], env)
+            self.assertEqual(verify.expected("ci", spec, env)["flake"], spec["flake"])
+            return spec["flake"]
+
+        self.assertTrue(flake("pull_request", ["backend/library/read.py", "tests/backend/library/test_read.py"]))
+        self.assertFalse(flake("pull_request", ["backend/library/read.py"]))
+        self.assertFalse(flake("push", ["tests/backend/library/test_read.py"]))
+        fork = {**self.env, "HEAD_REPO": "fork"}
+        self.assertTrue(selection.schedule(impact.full("fallback"), "", fork, fork_fallback=True)["flake"])
+
     def test_apple_silicon_waits_for_the_merge_unless_the_change_rehearses(self):
         for name in ("engine/native/capture/macos/recorder.json", "unknown"):
             spec = self.schedule(name)

@@ -203,20 +203,12 @@ class ImpactEvidence(unittest.TestCase):
         observations = {source: [test], broad: [test]}
         self.assertEqual(evidence.selection_gaps(ROOT, self.files, observations), {source: [test]})
 
-    def test_coverage_and_runner_layout_are_separate(self):
-        groups = list(partition.PARTS)
-        self.assertEqual(partition.batches(groups, pr=False), groups)
-        self.assertEqual(partition.batches(["play"], pr=True), ["play"])
-        with self.assertRaises(ValueError):
-            partition.batches(["play", "play"], pr=True)
-        pairs = partition.batches(groups, pr=True)
-        self.assertEqual(len(pairs), 2)
-        self.assertCountEqual(groups, [p for pair in pairs for p in pair.split("+")])
+    def test_a_pull_request_runs_every_group_in_a_job_of_its_own(self):
         env = dict(GITHUB_EVENT_NAME="pull_request", HEAD_REPO="fork", GITHUB_REPOSITORY="repo", GITHUB_SHA="a" * 40)
         spec = selection.schedule(impact.full("fallback"), "", env, fork_fallback=True)
         names = verify_selection.matrix_jobs(spec, True, None)
-        for pair in pairs:
-            self.assertIn(f"Integration / Broker acceptance (ubuntu-latest, {pair})", names)
+        for part in partition.PARTS:
+            self.assertIn(f"Integration / Broker acceptance (ubuntu-latest, {part})", names)
 
     def test_demand_preserves_cancelled_work_and_excludes_retries(self):
         start = "2026-01-01T00:00:00Z"

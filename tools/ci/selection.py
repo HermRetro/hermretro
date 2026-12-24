@@ -15,7 +15,6 @@ from urllib.request import urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check import impact, unit_home
-from check.impact.partition import batches
 from check.paths import PAGE_OUTPUTS, documentation, hermes_for
 from ci import changes, release_gate
 
@@ -281,10 +280,10 @@ def schedule(plan, base, env, *, fork_fallback=False):
         partial=partial,
         fork_fallback=names is None,
         python=["3.14", "3.11"] if "compatibility" in plan.jobs else ["3.14"],
+        flake=names is None or any(path.startswith("tests/") for path in names),
         page=bool({"lint", "page", "bundle"} & set(plan.checks)),
         hermes=hermes,
         parts=plan.parts,
-        batches=batches(plan.parts, pr=pr),
         compare=compare,
         rehearsal=rehearsal,
         apple="macos" in plan.jobs,
@@ -362,7 +361,6 @@ def main(workflow, env):
         report = explanation(plan, base, local=False)
     else:
         report = plan.report()
-    report += "\nRunner groups: " + (", ".join(spec["batches"]) or "none")
     print(report)
     with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print("plan=" + json.dumps(spec, separators=(",", ":")), file=output)
