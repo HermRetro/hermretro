@@ -95,8 +95,8 @@ A cancelled push stays in the next comparison.
 A push to `dev` repeats only the repository tests when its pull request already passed on the same tree and parent
 and the parent is green. Its Mac tests still run. A change to `.github/` or `tools/ci/` and a version bump alone keep their own run.
 The required **All checks pass** gate checks the selected jobs, matrix members and intentional skips.
-Capture pull requests test the client on Apple Silicon. [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
-jobs when shared workflows, CI helpers, Hermes integration tests or acceptance coverage change. Nightly runs on a pull request only
+A pull request waits for a Mac only in a release rehearsal, which runs when shared workflows or CI helpers change.
+[HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder) owns the Swift builds and synthetic media tests. Nightly runs on a pull request only
 for changes to `nightly.yml` itself. Nightly and frozen release qualification retain full coverage.
 The scheduled night also installs the public GitHub URL anonymously and prunes old Actions caches on `dev`.
 Pull requests and manual Nightly runs skip cache cleanup and cannot close a Nightly failure issue.

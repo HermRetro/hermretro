@@ -138,8 +138,6 @@ def passed_on_pull_request(base, env, api=public):
 # Rehearse shared qualification infrastructure once, as a dependency of the PR gate.
 REHEARSE = (
     ".github/actions/",
-    "tests/acceptance/",
-    "tests/integration/",
     "tools/releasing/",
     "tools/release.py",
     "tools/check/cli.py",
@@ -168,7 +166,6 @@ REHEARSE = (
             "verify_selection",
         )
     ),
-    "tools/ci/acceptance_ids.json",
 )
 
 
@@ -268,7 +265,6 @@ def schedule(plan, base, env, *, fork_fallback=False):
         raise ValueError("invalid acceptance selection")
     if compare and plan.parts != list(impact.PARTS):
         raise ValueError("sequential comparison requires every acceptance group")
-    mac = ["macos-latest"] if pr and not rehearsal and "macos" in plan.jobs else []
     # Preserve the install policy for shipped files that have additional non-import dependencies.
     hermes = changes.hermes_checks(base, "HEAD") if base and partial else "full"
     if fork(env) and partial:
@@ -291,7 +287,6 @@ def schedule(plan, base, env, *, fork_fallback=False):
         batches=batches(plan.parts, pr=pr),
         compare=compare,
         rehearsal=rehearsal,
-        mac=mac,
         apple="macos" in plan.jobs,
     )
 
@@ -359,6 +354,8 @@ def main(workflow, env):
     else:
         plan = choose(base, env)
     spec = schedule(plan, base, env)
+    if env["GITHUB_EVENT_NAME"] == "pull_request":
+        plan = replace(plan, jobs=[job for job in plan.jobs if job != "macos"])
     if base and env["GITHUB_EVENT_NAME"] == "pull_request":
         from check.impact.report import explanation
 
