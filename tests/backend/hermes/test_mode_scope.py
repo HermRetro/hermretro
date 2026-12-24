@@ -285,6 +285,9 @@ class ModeScope(unittest.TestCase):
             self.assertIsNone(refused("search_files", str(source / searched)))
         self.assertFalse(Access(engines.MODRETRO, root, mode=modes.GUIDED).writable(actor))
         self.assertNotIn(str(source), refused("write_file", actor)["message"])
+        with patch.object(paths, "studio_engine", side_effect=PermissionError):
+            self.assertIsNone(refused("read_file", str(root / "project.gbsproj")))
+            self.assertFalse(Access(engines.MODRETRO, root, mode=modes.BUILD).readable(actor))
         for engine, mode in (
             (engines.MODRETRO, modes.BUILD),
             (engines.MODRETRO, modes.UNATTENDED),
@@ -311,15 +314,6 @@ class ModeScope(unittest.TestCase):
         elsewhere = source.rename(self.home.base / "elsewhere")
         source.symlink_to(elsewhere)
         self.assertIsNotNone(refused("read_file", actor))
-
-    def test_the_studios_own_c_is_the_copy_the_engine_builds_with(self):
-        self.enterContext(throwaway_deps(self.home.base))
-        vendor = paths.toolchain_local() / "vendor/gb-studio"
-        app = paths.toolchain_local() / "apps/GB Studio.app/Contents/Resources/app"
-        for studio in (app, vendor):
-            (studio / "out/cli").mkdir(parents=True)
-            (studio / "out/cli/gb-studio-cli.js").touch()
-            self.assertEqual(paths.studio_engine(), studio / "appData/engine/gbvm")
 
     def test_a_guided_chat_is_offered_only_the_tools_its_engine_has(self):
         rows = [

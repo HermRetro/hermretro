@@ -9,6 +9,7 @@ from unittest import mock
 
 from backend.broker import client
 from backend.system import engine_tree, paths
+from tests.support import isolated_home, throwaway_deps
 
 ROOT = Path(__file__).resolve().parents[3]
 CLEAN = {
@@ -171,6 +172,17 @@ class HermesHomeHandOver(unittest.TestCase):
                 self.assertEqual(paths.hermretro_home(), Path("/z/.hermes/hermretro"))
         finally:
             hermes_home._ask = saved
+
+
+class StudioEngine(unittest.TestCase):
+    def test_it_is_in_the_copy_the_engine_builds_with(self):
+        self.enterContext(throwaway_deps(isolated_home(self).base))
+        vendor = paths.toolchain_local() / "vendor/gb-studio"
+        app = paths.toolchain_local() / "apps/GB Studio.app/Contents/Resources/app"
+        for studio in (app, vendor):
+            (studio / "out/cli").mkdir(parents=True)
+            (studio / "out/cli/gb-studio-cli.js").touch()
+            self.assertEqual(paths.studio_engine(), studio / "appData/engine/gbvm")
 
 
 class EngineEntries(unittest.TestCase):

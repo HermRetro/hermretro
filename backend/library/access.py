@@ -64,16 +64,17 @@ class Access:
     @property
     def studio_engine(self) -> Path | None:
         """Where a Guided GB Studio game's agent reads how the engine under its game works."""
+        if self.mode != modes.GUIDED or engines.of(self.engine).format != "gbstudio":
+            return None
         source = paths.studio_engine()
-        guided = self.mode == modes.GUIDED and engines.of(self.engine).format == "gbstudio"
-        return source if guided and source.is_dir() else None
+        return source if source.is_dir() else None
 
     def readable(self, path: str, *, search=False) -> bool:
         if not self.root:
             return False
-        if self.studio_engine and workspace.studio_source(path, search=search):
+        if (workspace.searchable if search else workspace.allowed)(self.root, self.engine, path):
             return True
-        return (workspace.searchable if search else workspace.allowed)(self.root, self.engine, path)
+        return bool(self.studio_engine) and workspace.studio_source(path, search=search)
 
     def writable(self, path: str, *, entry=False) -> bool:
         if not self.root or not workspace.allowed(self.root, self.engine, path, write=True, entry=entry):
