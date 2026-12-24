@@ -14,11 +14,11 @@ NO_RUNNER = "The job was not acquired by Runner of type hosted even after multip
 CAPACITY = "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
 
 
-def job(name, conclusion="success", runner="GitHub Actions 1", number=1):
-    return dict(id=number, name=name, conclusion=conclusion, runner_name=runner)
+def job(name, conclusion="success", runner="GitHub Actions 1", system="ubuntu-latest"):
+    return dict(id=1, name=name, conclusion=conclusion, runner_name=runner, labels=[system])
 
 
-MAC = job("Rehearsal / Apple / Broker acceptance (macos-latest)", "cancelled", "", 2)
+MAC = job("Rehearsal / Apple / Broker acceptance (macos-latest)", "cancelled", "", "macos-latest")
 SUMMARIES = [job("Rehearsal / Release ready", "failure"), job("All checks pass", "failure")]
 
 
@@ -38,7 +38,12 @@ class MissingMacs(unittest.TestCase):
         self.assertEqual(self.missing(MAC, *SUMMARIES, said=["Canceling since a higher priority request exists"]), [])
         self.assertEqual(self.missing(*SUMMARIES), [])
 
-    def test_only_a_missing_runner_posts_the_retry(self):
+    def test_a_linux_runner_that_never_came_is_not_a_missing_mac(self):
+        linux = job("Plan", "cancelled", "")
+        self.assertEqual(self.missing(linux, *SUMMARIES), [])
+        self.assertEqual(self.missing(MAC, linux, *SUMMARIES), [])
+
+    def test_only_a_missing_mac_posts_the_retry(self):
         for jobs, posted in (([MAC, *SUMMARIES], 1), ([job("Clean install", "failure")], 0)):
             with (
                 self.subTest(posted=posted),
@@ -62,6 +67,7 @@ class MissingMacs(unittest.TestCase):
             ("pull_request", {"heads/fix/a": "b"}, True),
             ("pull_request", {"heads/fix/a-2": "a"}, True),
             ("workflow_dispatch", {"heads/fix/a": "b"}, False),
+            ("schedule", {"heads/fix/a": "b"}, False),
         ):
             answer = [dict(ref=f"refs/{name}", object=dict(sha=sha)) for name, sha in refs.items()]
             with (
@@ -70,7 +76,7 @@ class MissingMacs(unittest.TestCase):
                 patch.object(missing_macs, "gh", return_value=json.dumps(answer)) as gh,
             ):
                 self.assertEqual(missing_macs.replaced(7), replaced)
-                if event != "workflow_dispatch":
+                if event in ("push", "pull_request"):
                     gh.assert_called_once_with("repos/me/hermretro/git/matching-refs/heads/fix/a")
         with (
             patch.object(missing_macs.release_gate, "jobs", return_value=[MAC, *SUMMARIES]),
