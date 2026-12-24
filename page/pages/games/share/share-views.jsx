@@ -36,7 +36,6 @@ export function Actions({ back, cancel = 'Back', go, label, icon, disabled, chil
 }
 
 export function Introduction({ publish, accept, close }) {
-  const [skip, setSkip] = useState(false)
   const sections = publish ? [
     ['globe', 'A public listing', 'Players can find your game on HermRetro Discover, see your GitHub account and download the game.'],
     ['github', 'Your GitHub repository', 'Your listing and screenshots go into a new public version. HermRetro submits it to Discover for review.'],
@@ -52,9 +51,8 @@ export function Introduction({ publish, accept, close }) {
       {sections.map(([icon, title, text]) => <div key={title} className="cs-share-intro">
         <Codicon name={icon} size={18} /><div><h3>{title}</h3>{text}</div>
       </div>)}
-      <label className="cs-share-check cs-share-skip"><input type="checkbox" checked={skip} onChange={e => setSkip(e.target.checked)} />Don’t show this again</label>
     </div>
-    <Actions back={close} cancel="Cancel" go={() => accept(skip)} label="I Accept" icon="check" />
+    <Actions back={close} cancel="Cancel" go={accept} label="I Accept" icon="check" />
   </>
 }
 

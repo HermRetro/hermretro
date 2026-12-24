@@ -312,6 +312,7 @@ class GamesRpc(unittest.TestCase):
                 "section",
                 "source",
                 "imported",
+                "published",
                 "flash",
                 "deviceOp",
             },

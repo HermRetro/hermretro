@@ -4,14 +4,16 @@ import { useFlag } from '#core/feature-flags.js'
 import { ShareTransfer } from './share-transfer.jsx'
 import { RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 import { ShareResult } from './share-result.jsx'
-import { running, startJob, useJobs, useStarted } from '#pages/games/install/use-jobs.js'
+import { running, startJob, useJobs, useShown, useStarted } from '#pages/games/install/use-jobs.js'
 import { useListing, useSubmission } from './discover.js'
 import { ID } from '#core/ids.js'
 import { workspaceKey } from '#core/workspace.js'
 import { stored, remember } from '#shared/storage.js'
 import { clearFix, requestFix, useFix } from './share-chat.js'
 import { Choices } from './share-views.jsx'
-import { ShareContent, setupProblem } from './share-content.jsx'
+import { ShareContent } from './share-content.jsx'
+import { setupProblem, useSetup } from './share-setup.js'
+import { useNotes } from './share-notes.js'
 
 export function ShareButton({ ctx, game, busy, shelf = false, conversation }) {
   const resume = useFix(ctx, game, conversation)
@@ -50,25 +52,27 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const started = useStarted(ctx)
   const [request, setRequest] = useState(() => Object.keys(started || {}).find(id => started[id].params.id === game.id && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(started[id].method)))
   const job = jobs[request]
+  useShown(request)
   const [progress, setProgress] = useState(() => started?.[request]?.progress)
-  const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : resume?.kind || 'export'))
+  const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : resume?.kind || (game.published ? 'publish' : 'export')))
   const github = kind !== 'export'
   const publish = kind === 'discover'
   const rpcKind = github ? 'publish' : 'export'
   const discoverOn = useFlag('discover')
   const introKey = workspaceKey(ctx, 'shareIntro.' + kind)
   const acceptedHere = accepted[kind] || stored(ctx, introKey, false)
-  const intro = github && !publish && !acceptedHere
+  const intro = !acceptedHere && (publish ? !!game.published : github && !game.published)
   const [hasRom, setHasRom] = useState(() => ['ready', 'unchecked'].includes(game.state))
-  const [draft, setDraft] = useState(() => resume?.draft || ({
+  const [edits, setDraft] = useState(() => resume?.draft || ({
     mode: game.source === false ? 'game' : 'source',
     format: hasRom ? 'zip' : 'folder'
   }))
   const [report, setReport] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
-  const [setup, setSetup] = useState(null)
   const [needsSignIn, setNeedsSignIn] = useState(false)
   const [error, setError] = useState('')
+  const { setup, read: readSetup, expire, readIfStale } = useSetup(setError)
+  const notes = useNotes(ctx, game)
   const [pending, setPending] = useState(null)
   const [revision, setRevision] = useState(0)
   const [reviewed, setReviewed] = useState(null)
@@ -80,6 +84,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   const account = github && report?.github?.signedIn ? report.github.login : null
   const record = github && report?.published
+  const draft = { ...edits, changes: edits.changes ?? notes.after(record?.commit) }
   const visibility = record ? report?.repo?.visibility : draft.visibility || 'public'
   const available = publish && discoverOn && account && record && visibility === 'public' && acceptedHere && !result
   const submission = useSubmission(game.id, available ? account : null, record?.commit)
@@ -102,6 +107,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       setReport(old => old && { ...old, review: null })
     } else if (installing && job?.state === 'succeeded') {
       setRequest(null)
+      expire()
       refresh()
     } else if (request && !job && !started?.[request]) {
       setReviewed(null)
@@ -117,17 +123,8 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     const current = ++seq.current
     setPending('review')
     setError('')
+    const asked = github && readIfStale()
     try {
-      if (github && !final) {
-        const status = await callStudioOnly(RPC_GAME_SHARE_SETUP, { action: 'status' })
-        if (current !== seq.current) return
-        if (!status?.ok) throw new Error(status?.error || 'Could not check GitHub setup.')
-        setSetup(status)
-        if (!status.git || !status.gh) {
-          setReport(null)
-          return
-        }
-      }
       const discover = (final || recheckListing) && listing ? { ...listing, title: listing.title.trim(), description: listing.description.trim() } : null
       const params = {
         id: game.id, kind: rpcKind, action: 'review', mode: draft.mode,
@@ -177,15 +174,17 @@ function SharePanel({ ctx, game, close, opener, resume }) {
         }
       }
       // Only a definite account result can replace the sign-in panel.
-      if (github && answer.blocking?.some(setupProblem)) setNeedsSignIn(true)
-      else if (github && answer.github?.signedIn) setNeedsSignIn(false)
+      if (github && answer.blocking?.some(setupProblem)) {
+        setNeedsSignIn(true)
+        if (!asked) void readSetup()
+      } else if (github && answer.github?.signedIn) setNeedsSignIn(false)
       if (github && answer.published && !final && !record && !draft.modeChosen && draft.mode !== (answer.published.source ? 'source' : 'game')) {
         setDraft(old => ({ ...old, mode: answer.published.source ? 'source' : 'game' }))
         refresh()
         return
       }
       setReport({ ...answer, listingChecked: !!discover })
-      if (final && (!github || account && answer.github?.signedIn)) showChecks(!checks || !answer.review)
+      if (final && (!github || account && answer.github?.signedIn)) showChecks(answer.review ? 'auto' : true)
       setReviewed(final && answer.review ? discover : null)
       setConfirmed(Boolean(final && answer.review && (!editor.enabled || discover)))
     } catch (reason) {
@@ -228,10 +227,12 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       ...(key === 'mode' && { modeChosen: true }),
       ...(key === 'account' && { repo: undefined, copyright: undefined })
     }))
+    if (key === 'changes') notes.keep(record?.commit, value)
     if (['mode', 'format', 'account', 'bump', 'visibility'].includes(key)) refresh()
   }
 
   function signedIn() {
+    expire()
     setNeedsSignIn(false)
     setReport(old => old && { ...old, blocking: old.blocking?.filter(item => !setupProblem(item)) })
     refresh()
@@ -248,7 +249,6 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     if (editor.enabled) editor.toggle(false)
     setReviewed(null)
     setReport(null)
-    setSetup(null)
     setNeedsSignIn(false)
     setConfirmed(false)
     setKind(next)
@@ -282,9 +282,10 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     setRequest(null)
     setReport(null)
     setDraft({
-      account: result.account, mode: result.mode || draft.mode,
+      account: result.account, mode: result.mode || draft.mode, changes: draft.changes,
       format: draft.format, destination: draft.destination, name: draft.name
     })
+    notes.keep(result.commit, draft.changes)
     refresh()
   }
 
@@ -320,8 +321,8 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     }
   }
 
-  function accept(skip) {
-    if (skip) remember(ctx, introKey, true)
+  function accept() {
+    remember(ctx, introKey, true)
     setAccepted(old => ({ ...old, [kind]: true }))
   }
 
@@ -357,7 +358,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   const destinations = [['export', 'Export', 'desktop-download'], ['publish', 'GitHub', 'github']]
   if (discoverOn) destinations.push(['discover', 'Publish', 'rocket'])
-  const navigation = { kind, screen, go, close, tab, checks, showChecks, back, accept, acceptedHere }
+  const navigation = { kind, screen, go, close, tab, checks, showChecks, back, accept, acceptedHere, intro }
   const upload = { draft, change, browse, hasRom, account, visibility, setup, needsSignIn, signedIn, refresh, begin, review, save }
   const discover = { discoverOn, editor, listing, submission, reviewed, edit }
   return <DialogContent className="cs-share-modal cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay" onCloseAutoFocus={restoreFocus}>
