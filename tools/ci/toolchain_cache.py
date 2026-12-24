@@ -28,7 +28,9 @@ def fingerprint(root: Path) -> str:
                 value = None
             else:
                 raise ValueError("unexpected file type in toolchain")
-            digest.update(json.dumps([str(path.relative_to(root)), info.st_mode, value]).encode())
+            # tar drops these write bits when it unpacks a cache. uv's lock files have them.
+            mode = info.st_mode & ~(stat.S_IWGRP | stat.S_IWOTH)
+            digest.update(json.dumps([str(path.relative_to(root)), mode, value]).encode())
     return digest.hexdigest()
 
 
