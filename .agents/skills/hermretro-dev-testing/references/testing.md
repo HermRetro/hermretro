@@ -947,10 +947,10 @@ it.
 - macOS temp folders live under `/var`, a link to `/private/var`: `.resolve()` a temp base before comparing paths.
 - Names that must change together are checked by `tests/repo/test_lockstep.py`; the version by `tests/repo/test_version.py`.
   After adding or renaming a tool or an RPC, run just that check with `python -m unittest tests.repo.test_lockstep`
-  (its opening comment lists every place to edit). For an RPC, `python tools/bundle/rpc_names.py` rewrites only
-  `page/core/rpc-names.js` and `page/core/tool-words.js` from backend RPCs and tool declarations (and only when it changes; `--check`
-  writes nothing and exits 1 when it is stale); `node tools/bundle/bundle.mjs` runs it too, before rebuilding the
-  page. Commit the generated file with the backend change.
+  (its opening comment lists every place to edit). For an RPC, `python tools/bundle/rpc_names.py` generates
+  `page/core/rpc-names.js`, `backend/hermes/rpc_index.py` and `page/core/tool-words.js` from the backend declarations.
+  Renaming a factory can change only the Python index. Use `--check` to detect stale outputs without writing.
+  `node tools/bundle/bundle.mjs` runs the generator before rebuilding the page. Commit all changed outputs.
 - `tests/engine/contract/test_tool_shapes.py` checks that fields of one name and meaning in the pinned engine tools have one
   shape (types, enums, number, length and item ranges, patterns, object and required keys) across them. After pinning
   a changed tool contract, a mismatch it names is fixed in the engine or its path is listed in

@@ -109,7 +109,9 @@ class Discovery(unittest.TestCase):
                 live = next(t["function"] for t in payload["tools"] if t["function"]["name"] == step)
                 if guided:
                     hidden = "chromatic_graphics_to_c"
-                    mixed = self.lookup("tool_describe", {"names": [step, hidden]}, session)
+                    dispatched = []
+                    mixed = self.lookup("tool_describe", {"names": [step, hidden]}, session, dispatched=dispatched)
+                    self.assertEqual(dispatched, [{"names": [step]}])
                     self.assertEqual(list(mixed["tools"]), [step])
                     self.assertEqual(mixed["unavailable"], [hidden])
                 deferred = self.lookup("tool_describe", {"names": [step]}, session)["tools"][step]
@@ -148,11 +150,13 @@ class Discovery(unittest.TestCase):
             reply = bridge("skill_view", args, session)
             self.assertEqual("error" not in reply, guide == name, (name, session, reply.get("error")))
 
-    def lookup(self, tool, args, session):
+    def lookup(self, tool, args, session, *, dispatched=None):
         # The raw bridge is below the agent's discovery middleware. Exercise the same outer call as a turn.
         from hermes_cli.middleware import apply_tool_request_middleware, run_checked_tool_execution
 
         def dispatch(arguments):
+            if dispatched is not None:
+                dispatched.append(arguments)
             return json.dumps(bridge(tool, arguments, session))
 
         effective = apply_tool_request_middleware(tool, args, session_id=session).payload
