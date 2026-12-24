@@ -116,7 +116,7 @@ def cmd_live(args) -> int:
     before = {profile: link.resolve() for profile, link in links.items()}
     try:
         for link in links.values():
-            hermes.point(link, target)
+            hermes.point(link, hermes.same_package(link, target))
     except OSError as error:
         for profile, link in links.items():
             hermes.point(link, before[profile])

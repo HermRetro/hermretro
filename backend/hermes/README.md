@@ -77,7 +77,7 @@ For HermRetro, `file_feedback.py` shortens successful single-file patch diffs an
 In a Guided chat, `stage_context.py` shortens the work behind settled stages in the same outgoing request. See the
 [Guided session](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md).
 
-File tools use the current project only. The studio blocks unrestricted shell and code tools.
+File tools use the current project only, except that a Guided GB Studio chat may also read GB Studio's own C. The studio blocks unrestricted shell and code tools.
 `chromatic_project_script` runs a Python helper from `scratch/` or `art/` on a temporary copy, offline, using
 bubblewrap at `/usr/bin/bwrap` with user namespaces on Linux or `/usr/bin/sandbox-exec` on macOS.
 A missing or unusable sandbox refuses the helper. After success, the gateway checks the binding, plan,

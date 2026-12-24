@@ -89,6 +89,26 @@ class CurrentGatewayTest(unittest.TestCase):
         with self.assertRaisesRegex(bench.BenchError, "loads no checkout, not .*python tools/dev live"):
             self.check(AssertionError("the gateway is not asked"))
 
+    def linked_to_skills_of(self, name):
+        checkout = self.root / name
+        (checkout / "skills").mkdir(parents=True, exist_ok=True)
+        (checkout / "desktop").mkdir()
+        (checkout / "desktop" / "plugin.js").write_text("")
+        (checkout / "__init__.py").write_text("")
+        (checkout / "plugin.yaml").write_text("name: hermretro\n")
+        self.link.unlink()
+        self.link.symlink_to(checkout / "skills")
+
+    def test_a_studio_linked_to_this_checkouts_skills_package_is_asked(self):
+        self.linked_to_skills_of("checkout")
+        self.assertEqual(self.check([None]), 0)
+        self.assertEqual(self.check(["old", None]), 1)
+
+    def test_a_studio_linked_to_another_checkouts_skills_package_refuses(self):
+        self.linked_to_skills_of("other")
+        with self.assertRaisesRegex(bench.BenchError, f"loads {self.root / 'other'}, not {self.checkout}"):
+            self.check(AssertionError("the gateway is not asked"))
+
     def test_a_remote_gateway_refuses_before_asking(self):
         with mock.patch.dict(os.environ, {bench.REMOTE_GATEWAY: "wss://elsewhere.example/gateway"}):
             with self.assertRaisesRegex(bench.BenchError, f"{bench.REMOTE_GATEWAY} sends the chats .*: unset it"):

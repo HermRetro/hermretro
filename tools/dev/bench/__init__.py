@@ -121,7 +121,7 @@ def current_gateway(root: Path, profile: str, checkout: Path, reload: Callable[[
     if os.environ.get(REMOTE_GATEWAY, "").strip():
         raise BenchError(f"{REMOTE_GATEWAY} sends the chats to another gateway than the one checked here: unset it")
     link = hermes.plugin_links(root).get(profile)
-    loads = link.resolve() if link else None
+    loads = hermes.linked_checkout(link) if link else None
     if loads != checkout.resolve():
         raise BenchError(
             f"the {profile} profile loads {loads or 'no checkout'}, not {checkout.resolve()}: "
