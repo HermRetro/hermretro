@@ -18,13 +18,13 @@ from clean_install_check import ROOT, registers_only_in_studio, runner
 
 sys.path.insert(0, str(ROOT / "tests/integration/hermes"))
 from update_inside import (
+    NO_DEFAULT_PLUGINS,
     OldGateway,
     alive,
     drive_holding,
     hold_open,
     inside_command,
     inside_environment,
-    settle_default_plugins,
 )
 
 
@@ -80,7 +80,7 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
     if args.from_hermes_python:
         initial.hermes_python = args.from_hermes_python
         initial_cli = [initial.hermes_python, "-I", "-m", "hermes_cli.main"]
-    run = runner(initial_cli, tmp, fix=fix)
+    run = runner(initial_cli, tmp, NO_DEFAULT_PLUGINS, fix)
     studio = root / "profiles" / "hermretro"
     plugin = root / "plugins" / "hermretro"
     brokers: list[int | None] = []
@@ -89,10 +89,11 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
     try:
         # As a user does: install into their own profile; the page then creates the studio profile, which
         # links to that install (one copy; `hermes plugins update` runs where it was installed).
-        settle_default_plugins(initial, tmp, root)
+        # The old version was scanned before it reached main or dev, so only the update below is scanned.
+        run(root, "config", "set", "plugins.scan_on_install", "false")
         run(root, "plugins", "install", f"file://{origin}", "--enable", "--yes-deps")
+        run(root, "config", "set", "plugins.scan_on_install", "true")
         run(root, "profile", "create", "hermretro", "--no-alias", "--no-skills")
-        settle_default_plugins(initial, tmp, root)
         before = _drive(initial, tmp, root, "old", brokers)
         # The old broker idles out a minute after its last connection closes (the drive sets that), which
         # the steps up to the new drive can outlast: a broker gone by itself proves no replacement. An open,
@@ -107,9 +108,7 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
         if args.from_hermes_python:
             run(studio, "config", "set", "agent.max_turns", "73")
             studio_id = studio.stat()
-            run = runner(hermes, tmp, fix=fix)
-            settle_default_plugins(args, tmp, root)
-            settle_default_plugins(args, tmp, studio)
+            run = runner(hermes, tmp, NO_DEFAULT_PLUGINS, fix)
         problems = []
         dirty = _git("status", "--porcelain", cwd=plugin)
         if dirty:
@@ -136,10 +135,7 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
         # without the install: Hermes counts an enabled plugin's tools as built-in, so they would collide with themselves.
         bare = tmp / "bare-home"
         bare.mkdir()
-        # This home only probes the studio manifest. Do not start a detached
-        # default-plugin installer that can outlive validation and race cleanup.
-        probe = {"HERMES_DISABLE_LAZY_INSTALLS": "1"}
-        report = runner(hermes, tmp, probe, fix)(bare, "plugins", "validate", str(plugin / "skills"), "--require-sdk")
+        report = run(bare, "plugins", "validate", str(plugin / "skills"), "--require-sdk")
         if "matches registrations" not in report or re.search(
             r"register\(\) did not|declared (tools|hooks) .*(undeclared|not)", report
         ):
