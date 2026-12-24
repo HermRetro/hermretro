@@ -285,8 +285,9 @@ class Compile(unittest.TestCase):
             tool.write_bytes(b"other")
             self.assertFalse(toolchain_cache.check(folder, "v2"))
             tool.write_bytes(b"first")
-            tool.chmod(0o755)
-            self.assertFalse(toolchain_cache.check(folder, "v2"))
+            for mode in (0o755, 0o666):
+                tool.chmod(mode)
+                self.assertFalse(toolchain_cache.check(folder, "v2"))
             with redirect_stdout(io.StringIO()):
                 toolchain_cache.main("verify")
             self.assertIn("hermretro-cold", Path(env["GITHUB_ENV"]).read_text())

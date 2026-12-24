@@ -28,9 +28,7 @@ def fingerprint(root: Path) -> str:
                 value = None
             else:
                 raise ValueError("unexpected file type in toolchain")
-            # tar drops these write bits when it unpacks a cache. uv's lock files have them.
-            mode = info.st_mode & ~(stat.S_IWGRP | stat.S_IWOTH)
-            digest.update(json.dumps([str(path.relative_to(root)), mode, value]).encode())
+            digest.update(json.dumps([str(path.relative_to(root)), info.st_mode, value]).encode())
     return digest.hexdigest()
 
 
@@ -50,6 +48,14 @@ def check(folder, key):
         return False
 
 
+def as_unpacked(root):
+    """tar drops these write permissions when it unpacks a cache. uv's lock files have them."""
+    for path in root.rglob("*"):
+        mode = path.lstat().st_mode
+        if not stat.S_ISLNK(mode) and mode & 0o022:
+            path.chmod(stat.S_IMODE(mode) & ~0o022)
+
+
 def main(mode):
     # Cache only the private runner directory. A bad restore stays untouched and is never prepared or executed.
     base = Path(os.environ["RUNNER_TEMP"])
@@ -58,6 +64,7 @@ def main(mode):
     if mode == "seal":
         if Path(os.environ["HERMRETRO_DEPS_ROOT"]) != folder:
             raise ValueError("cannot seal a rejected cache")
+        as_unpacked(folder / "toolchain")
         digest = fingerprint(folder / "toolchain")
         (folder / "digest.json").write_text(json.dumps({"key": key, "digest": digest}))
         return
