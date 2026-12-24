@@ -99,9 +99,13 @@ class Management(PublishBase):
         }
         for target in ("private", "public"):
             self.github_repo(full_name=renamed, private=target == "public")
+            self.assertEqual(self.review(visibility="current")["repo"]["fullName"], renamed)
             answer = {"id": 77, "visibility": target}
             with mock.patch.object(publish_github, "request", return_value=answer) as patch:
-                self.assertEqual(self.rpc({**params, "visibility": target}), {"ok": True, "visibility": target})
+                stale = self.rpc({**params, "visibility": target})
+                self.assertEqual(stale["code"], "REVIEW_CHANGED", "only under the name the user was shown")
+                changed = self.rpc({**params, "visibility": target, "repo": renamed})
+                self.assertEqual(changed, {"ok": True, "visibility": target})
             patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": target})
 
     def test_making_public_rechecks_default_branch_and_remote_commit(self):

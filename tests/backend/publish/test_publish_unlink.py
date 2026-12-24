@@ -194,6 +194,9 @@ class Unlinking(PublishBase):
         self.assertIn("Sign in again if it is private", report["blocking"][0]["message"])
         self.assertNotIn("unlink", report)
         self.assertEqual(self.unlink(offered)["code"], "REPO_UNKNOWN")
+        self.github_repo(number=88)
+        self.assertEqual(codes(self.review()), ["REPO_UNKNOWN"], "its name is another repository's now")
+        self.assertEqual(self.unlink(offered)["code"], "REPO_UNKNOWN")
         self.assertEqual(self.records(), before)
 
     def test_a_login_taken_over_by_another_account_creates_nothing(self):

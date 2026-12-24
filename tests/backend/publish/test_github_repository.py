@@ -110,6 +110,11 @@ class RepositoryRead(PublishBase):
         del self.fixture["api"]["repositories/77"]
         self.write_fixture()
         self.assertEqual(self.read(expected_id=77)["id"], 88, "a 404 by ID keeps the name's answer")
+        self.fixture["scopes"] = "gist, public_repo"
+        self.write_fixture()
+        self.assertEqual(self.read(expected_id=77), {"state": "missing", "certain": False}, "it may be private")
+        self.assertEqual(self.read()["id"], 88)
+        self.fixture["scopes"] = "gist, repo"
         self.fixture["api"][f"repos/{REPO}"] = {"status": 404}
         self.write_fixture()
         self.assertEqual(self.read(expected_id=77), {"state": "missing", "certain": True})

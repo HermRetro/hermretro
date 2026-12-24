@@ -7,13 +7,12 @@ from . import publish_game, publish_git, publish_unlink, reviews
 
 
 def change_visibility(record, params):
-    name, number = record.get("repo"), record.get("repoId")
+    name, number = params.get("repo"), record.get("repoId")
     target = params.get("visibility")
     if not (
         publish_github.valid_repo(name)
         and type(number) is int
         and number > 0
-        and params.get("repo") == name
         and params.get("repoId") == number
         and target in ("private", "public")
         and params.get("account")
@@ -28,6 +27,7 @@ def change_visibility(record, params):
     if not (
         account.id == params["accountId"]
         and found.get("id") == number
+        and found.get("fullName") == name
         and found.get("ownerType") == "User"
         and found["owner"].lower() == account.login.lower()
         and found["canPush"]

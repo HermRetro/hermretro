@@ -51,8 +51,7 @@ def repository(variables):
         return rest
     if rest["status"] == 404:
         missing = [{{"type": "NOT_FOUND", "path": ["repository"], "message": "Could not resolve to a Repository."}}]
-        headers = {{"X-Oauth-Scopes": fixture.get("scopes", "gist, read:org, repo")}}
-        return {{"status": 200, "headers": headers, "body": {{"data": {{"viewer": viewer, "repository": None}}, "errors": missing}}}}
+        return {{"status": 200, "body": {{"data": {{"viewer": viewer, "repository": None}}, "errors": missing}}}}
     body = rest["body"]
     refs = os.path.join(os.environ["FAKE_REMOTES"], body["full_name"] + ".git", "refs")
     empty = not any(files for _, _, files in os.walk(refs))
@@ -73,7 +72,8 @@ if args[:1] == ["api"]:
     if answer.get("broken"):
         print(answer["broken"], file=sys.stderr)
         sys.exit(1)
-    head = ["HTTP/2.0 %d Status" % answer["status"]] + ["%s: %s" % item for item in answer.get("headers", {{}}).items()]
+    headers = {{"X-Oauth-Scopes": fixture.get("scopes", "gist, read:org, repo"), **answer.get("headers", {{}})}}
+    head = ["HTTP/2.0 %d Status" % answer["status"]] + ["%s: %s" % item for item in headers.items()]
     sys.stdout.write("\\r\\n".join(head) + "\\r\\n\\r\\n" + json.dumps(answer.get("body")))
     failed = answer["status"] >= 400 or isinstance(answer.get("body"), dict) and "errors" in answer["body"]
     sys.exit(1 if failed else 0)
