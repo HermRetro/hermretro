@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from .observations import digest
+from .edit_budget import EditBudget
 
 AREAS = ("artwork", "implementation", "testing", "building", "other")
 KEY = re.compile("[0-9a-f]{24}")
@@ -54,6 +55,8 @@ class Progress:
             if facts["build"] == "built":
                 self.rom = digest(facts.get("rom"))
                 self.milestone("build", at)
+                if self.rom and self.rom == digest(facts.get("mechanic")):
+                    self.first.setdefault("mechanic", at)
                 self.outcome("build", True, at)
             elif facts["build"] == "failed":
                 self.outcome("build", False, at)
@@ -79,6 +82,7 @@ class Progress:
 def summarize(events, started, *, partial=False):
     """Return counts and durations only. Never expose fingerprints or call IDs to exports."""
     progress = Progress()
+    edits = EditBudget()
     seconds = Counter()
     elapsed = Counter()
     calls = Counter()
@@ -109,6 +113,7 @@ def summarize(events, started, *, partial=False):
         size = facts.get("argumentTokens")
         if type(size) is int and number(size):
             covered += 1
+            edits.record(facts, size, progress.first["build"] is None)
             generated[group] += size
             largest[group] = max(largest[group], size)
         if number(event.get("seconds")):
@@ -149,6 +154,7 @@ def summarize(events, started, *, partial=False):
         "repeated_operations": repeats["operation"],
         "components": {k: len(v) for k, v in components.items()},
         "response_tokens": dict(responses),
+        **edits.summary(),
         **(
             {
                 "argument_tokens": {

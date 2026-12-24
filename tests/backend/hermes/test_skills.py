@@ -337,6 +337,7 @@ class ToolGuideTest(unittest.TestCase):
         for tool, page in (
             ("chromatic_c_check", "building.md"),
             ("chromatic_emulator_input_test", "playing-and-faults.md"),
+            ("chromatic_emulator_trials", "playing-and-faults.md"),
         ):
             self.assertIn(f"](references/{page})", guide)
             self.assertIn(tool, guide)

@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from ..system import engines
+from . import tool_hints
 
 _ADAPTED = frozenset(
     {
@@ -20,12 +21,29 @@ _ADAPTED = frozenset(
 )
 
 
+def assisted_schema(name, advertised, policy):
+    if name == "chromatic_project_script":
+        return {**advertised, "description": advertised.get("description", "") + " " + tool_hints.SCRIPT_LIMITS}
+    result = schema(name, advertised, policy)
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    if name == "chromatic_rom_build":
+        result["description"] += " Optional quickCheck and play-routes.json run on fresh copies. Inspect routeChecks."
+    if name == "chromatic_emulator_step" and "route" in fields:
+        fields["route"]["description"] = (
+            "Total 8 steps, 64 inputs, 3600 frames. Only image options and detail alongside route. "
+            "Use expect.variables inside steps, omit debug and watch. Stops on a miss."
+        )
+    return result
+
+
 def schema(name, advertised, policy):
     if name not in _ADAPTED:
         return advertised
     result = deepcopy(advertised)
     parameters = result.get("parameters", result.get("input_schema", {}))
     properties = parameters.get("properties", {})
+    for option in engines.of(policy.engine).lacks(name.removeprefix("chromatic_"), properties.keys()):
+        properties.pop(option)
     if name == "chromatic_project_inspect":
         result["description"] = (
             "Read project settings and health. Use summary:true for source files and build settings."
@@ -136,7 +154,7 @@ def reply(tool, data, text, error):
         return data, text
     if "frame" in data and text == f"Completed (frame: {data['frame']}).":
         text = ""
-    if tool == "chromatic_emulator_input_test":
+    if tool in ("chromatic_emulator_input_test", "chromatic_emulator_trials"):
         # Used to match diagnostics to a build in chat_state. The live ROM is already identified on boot.
         data = {key: value for key, value in data.items() if key != "romSha256"}
     return data, text

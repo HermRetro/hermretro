@@ -7,10 +7,17 @@ import re
 _LOOP = re.compile(r"\b(?:main|game_loop|vsync|wait_vbl_done)\s*\(")
 _NUMBERED = re.compile(r"([1-9][0-9]{0,8})\|(.*)")
 EARLY_BUILD = (
-    "If the loop is playable, try chromatic_rom_build {} and test one action before polish. "
-    "For unfinished sources, chromatic_c_check can check individual files."
+    'Try chromatic_rom_build {"quickCheck":{"button":"right","variable":"x:i16"}} with your button and global '
+    'to compare against idle before polish. Or {} to build alone. chromatic_c_check checks individual files.'
 )
 
+
+PROTOTYPE = (
+    "For a new game, try one original action in src/main.c with temporary art. "
+    "Build with chromatic_rom_build {} before expanding art or levels. "
+    'Optional play-routes.json in the game root with your global, e.g. '
+    '{"move":[{"inputs":"right:8","until":{"variable":"x","changes":true}}]}.'
+)
 
 REUSE = (
     "For further edits patch only changed lines. For bulk moves or repeated data use a short "
@@ -18,22 +25,77 @@ REUSE = (
 )
 
 
+_HARDWARE = (
+    (
+        re.compile(r"\b(?:move_sprite|move_metasprite\w*|set_sprite_tile)\s*\("),
+        "GBC sprites: 40 total, 10 per scanline. Put essential actors first in OAM. Hide unused sprites vertically. Test a crowded row.",
+    ),
+    (
+        re.compile(r"\b(?:set_bkg_data|set_bkg_tiles|set_win_tiles)\s*\("),
+        "GBC screen: 20×18 visible tiles. Check scrolling edges and long labels.",
+    ),
+    (
+        re.compile(r"\b(?:ENABLE_RAM|SWITCH_RAM|SRAM)\b"),
+        "Check cartridge RAM settings and reload after power cycling. A live checkpoint alone cannot verify saves.",
+    ),
+)
+BUILD_GAP = "Substantial C edits since a confirmed build in view. Consider chromatic_rom_build {} before more changes."
+
+
 class SourceContext:
     def __init__(self, *, hints=True):
         self.lines = {}
         self.offered = not hints
         self.reuse_offered = not hints
+        self.prototype_offered = not hints
+        self.hardware = set()
+        self.built()
+
+    def built(self):
+        self.edited = 0
+        self.gap_offered = False
+
+    def prototype(self):
+        if not self.offered and not self.prototype_offered:
+            self.prototype_offered = True
+            return PROTOTYPE
+        return None
+
+    def generated(self, files):
+        if not isinstance(files, list) or not all(isinstance(path, str) for path in files):
+            return None
+        if "src/main.c" in files and not self.gap_offered:
+            self.gap_offered = True
+            self.offered = True
+            return EARLY_BUILD
+        if any(path.startswith(("src/", "assets/", "art/")) for path in files):
+            return self.prototype()
+        return None
 
     def edit(self, path, text, *, written):
         if written:
             self.lines[path] = dict(enumerate(text.split("\n"), 1))
-        if not self.offered and path.endswith(".c") and _LOOP.search(text):
-            self.offered = True
-            return EARLY_BUILD
+        tips = []
+        if path.endswith(("/docs/game/TEST-PLAN.md", ".py")) and (tip := self.prototype()):
+            tips.append(tip)
+        if path.endswith((".c", ".h")):
+            self.edited += len(text)
+            if not self.offered and path.endswith(".c") and _LOOP.search(text):
+                self.offered = True
+                tips.append(EARLY_BUILD)
+            if self.edited >= 8192 and not self.gap_offered:
+                self.gap_offered = True
+                if not tips:
+                    tips.append(BUILD_GAP)
+            for pattern, tip in _HARDWARE:
+                if tip not in self.hardware and pattern.search(text):
+                    self.hardware.add(tip)
+                    tips.append(tip)
+                    break
         if written and not self.reuse_offered and len(text) >= 8192 and path.endswith((".c", ".h", ".py")):
             self.reuse_offered = True
-            return REUSE
-        return None
+            tips.append(REUSE)
+        return " ".join(tips) or None
 
     def reuse(self, path, content):
         """Compare the actual returned characters, never infer freshness from timestamps or edits."""

@@ -187,7 +187,10 @@ def _bind(root: str, args: dict, engine: playtesting.Engine) -> str:
             item["requirement"] = plan.definitions.get(plan_checks.check_key(item["id"]), "")[:300]
             item["judgedBy"] = playtest_run.judged_by(item["expect"])
     bound = {"bindings": shown} if several else {"binding": shown[0]}
-    return engine.answer({"ok": True, **bound, **cover, "nextStep": BOUND})
+    answer = {"ok": True, **bound, **cover, "nextStep": BOUND}
+    if plan and not cover["unbound"] and not cover["stale"]:
+        answer.update(engine.recovery(root, "bind", answer))
+    return engine.answer(answer)
 
 
 def _unbind(root: str, args: dict) -> str:
@@ -230,7 +233,9 @@ def playtest_handler(args: dict, **kwargs) -> str:
             summary = pipeline.check_summary(Path(root), full=True)
             if summary is None:
                 return tool_error("No docs/game/TEST-PLAN.md.", "NO_PLAN")
-            return playtesting.Engine(kwargs).status(summary)
+            engine = playtesting.Engine(kwargs)
+            answer = {"ok": True, **summary}
+            return engine.status({**summary, **engine.recovery(root, "status", answer)})
         if action == "unbind":
             return _unbind(root, args)
         engine = playtesting.Engine(kwargs)

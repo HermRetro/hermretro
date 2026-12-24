@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ..build import modes, plan_stages
+from ..build import modes, plan_stages, authoring as build_authoring
 from ..game import project
 from ..library import bindings
 from ..system import engines
@@ -266,6 +266,8 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
     else:
         pending = bindings.initial_plan(bound) is False and not bindings.first_build_delivered(bound)
         guidance = BUILD_BOUND if pending else EDIT_GAME
+    if engines.of(engine).authoring_helpers and root and not current:
+        guidance = " ".join(filter(None, (guidance, build_authoring.progress(Path(root), bound.get("lastBuild")))))
     if resuming and stages and stages.get("tasks") and not stages.get("closed") and not current:
         guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (

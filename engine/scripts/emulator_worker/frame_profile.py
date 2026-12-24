@@ -24,7 +24,7 @@ def validate(frames, hooks):
         seen.add(address)
 
 
-def measure(game, snapshot, cancel, frames, hooks, inputs=(), held=None):
+def measure(game, snapshot, cancel, frames, hooks, inputs=(), held=None, *, monitor=False):
     snapshot.seek(0)
     game.load_state(snapshot)
     hits = Counter()
@@ -37,7 +37,7 @@ def measure(game, snapshot, cancel, frames, hooks, inputs=(), held=None):
     counts = []
     transition = 0
     index = 0
-    held = held or set()
+    initial = held = held or set()
     for frame in range(frames):
         if inputs and frame == transition:
             item = inputs[index]
@@ -55,10 +55,37 @@ def measure(game, snapshot, cancel, frames, hooks, inputs=(), held=None):
         if not game.tick(1, True, False):
             raise RuntimeError("Emulator stopped during frame profile")
         counts.append(hits.copy())
-    return summarize(counts, hooks)
+    result = summarize(counts, hooks, monitor=monitor)
+    pad = result.get("joypad")
+    if monitor and pad and pad["activeFrames"] and pad["longestGap"]:
+        missed = unpolled_presses(counts, inputs, initial)
+        if missed:
+            pad["unpolled"] = len(missed)
+            pad["firstUnpolled"] = missed[0]
+    return result
 
 
-def summarize(counts, hooks):
+def unpolled_presses(counts, inputs, held):
+    """Only complete presses in the executed prefix. A held button may be read in the next step."""
+    down = {}
+    missed = []
+    offset = 0
+    for item in inputs:
+        if offset >= len(counts):
+            break
+        buttons = item["buttons"]
+        for key in sorted(held - buttons):
+            start = down.pop(key, None)
+            if start is not None and not any(row["joypad"] for row in counts[start:offset]):
+                missed.append({"button": key, "offset": start, "frames": offset - start})
+        for key in buttons - held:
+            down[key] = offset
+        held = buttons
+        offset += item["frames"]
+    return missed
+
+
+def summarize(counts, hooks, *, monitor=False):
     result = {"frames": len(counts)}
     gaps = set()
     for name in ("joypad", "vsync"):
@@ -66,12 +93,12 @@ def summarize(counts, hooks):
             continue
         missed = [i for i, row in enumerate(counts) if not row[name]]
         ends = [-1, *(i for i, row in enumerate(counts) if row[name]), len(counts)]
-        result[name] = {
-            "activeFrames": len(counts) - len(missed),
-            "longestGap": max(b - a - 1 for a, b in pairwise(ends)),
-        }
+        start, end = max(pairwise(ends), key=lambda pair: pair[1] - pair[0])
+        result[name] = {"activeFrames": len(counts) - len(missed), "longestGap": end - start - 1}
         if missed:
             result[name]["firstGaps"] = missed[:4]
+            if monitor:
+                result[name]["longestOffset"] = start + 1
         if len(missed) < len(counts):
             gaps.update(missed)
     rendering = []

@@ -9,7 +9,7 @@ from functools import lru_cache, partial
 from ..system import engines
 from ..library import Access
 from ..build import modes, pipeline, plan_stages
-from . import api, authoring, file_feedback, guides, host, prompt, scope, stage_context, workflow
+from . import iteration, tool_hints, api, authoring, file_feedback, guides, host, prompt, scope, stage_context, workflow
 
 
 def _policy(session_id, conversation_id=None):
@@ -89,11 +89,13 @@ def _tools(tools, policy):
         name = function.get("name") if isinstance(function, dict) else None
         if isinstance(name, str) and policy.visible(name):
             item = _schema(name, function, policy)
+            if engines.of(policy.engine).authoring_helpers:
+                item = tool_hints.brief(name, item)
             yield {**tool, "function": item} if "function" in tool else item
 
 
 @lru_cache(maxsize=64)
-def _guided_limit(home, turn_id):
+def _turn_limit(home, turn_id):
     """Keep only the configured ceiling for this turn. Missing or unlimited means no reminder."""
     try:
         config = api.read_profile_config(home)
@@ -113,7 +115,7 @@ def _turn_reminder(policy, count, turn_id):
         stages = policy.stages
         if not turn_id or not stages or stages["closed"] or plan_stages.open_stage(stages):
             return ""
-        limit = _guided_limit(host.profile_home(), turn_id)
+        limit = _turn_limit(host.profile_home(), turn_id)
     if type(limit) is not int or count > limit or count * 4 < 3 * limit:
         return ""
     # Stable within each band so the prompt prefix remains cacheable.
@@ -145,7 +147,16 @@ def _remind(content, reminder):
 def request(request, session_id=None, conversation_id=None, api_call_count=None, turn_id=None, **_kwargs):
     policy = _policy(session_id, conversation_id)
     chosen = authoring.of(policy.engine)
-    reminder = "" if policy.child or host.is_child(session_id) else _turn_reminder(policy, api_call_count, turn_id)
+    reminder = ""
+    tip = None
+    if not policy.child and not host.is_child(session_id):
+        if engines.of(policy.engine).authoring_helpers:
+            limit = _kwargs.get("max_iterations", _kwargs.get("max_turns", policy.turn_limit))
+            if limit is None and turn_id and policy.root and type(api_call_count) is int and api_call_count > 0:
+                limit = _turn_limit(host.profile_home(), turn_id)
+            tip = iteration.notice(policy, session_id, conversation_id, api_call_count, limit)
+        else:
+            reminder = _turn_reminder(policy, api_call_count, turn_id)
     filtered = dict(request)
     if isinstance(request.get("tools"), list):
         filtered["tools"] = list(_tools(request["tools"], policy))
@@ -167,12 +178,24 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         msg["content"] = _remind(msg.get("content"), reminder)
                         reminder = ""
                         break
-            shorten = partial(file_feedback.compact, files=chosen.shortens_files) if chosen.shortens_results else None
+            shorten = (
+                partial(
+                    file_feedback.compact,
+                    files=chosen.shortens_files,
+                    components=chosen.shortens_files
+                    and policy.components
+                    and not policy.child
+                    and not host.is_child(session_id)
+                    and not host.is_child(conversation_id),
+                )
+                if chosen.shortens_results
+                else None
+            )
             if policy.mode == modes.GUIDED and policy.stages:
                 played = stage_context.shorten_playtests(filtered[key])
                 filtered[key] = stage_context.trim(played, policy.stages, shorten)
             if shorten:
-                filtered[key] = shorten(filtered[key])
+                filtered[key] = iteration.attach(shorten(filtered[key]), tip)
     return {"request": filtered}
 
 
@@ -221,7 +244,27 @@ def _described(args, policy):
     return ({**args, "names": shown}, [name for name in names if name not in shown]) if shown else (args, [])
 
 
-def discovery(tool_name, args, next_call, session_id=None, conversation_id=None, **_kwargs):
+DESCRIBE_LIMIT = 10
+
+
+def _describe(args, schemas, policy):
+    """Hermes middleware can dispatch once. Leave host and conditional tools to that dispatch."""
+    names = args.get("names") if isinstance(args, dict) else None
+    if not isinstance(names, list) or len(names) <= DESCRIBE_LIMIT:
+        return args, {}
+    if not all(isinstance(n, str) and policy.visible(n) for n in names):
+        return None, {}
+    names = list(dict.fromkeys(names))
+    local = [name for name in names if name in schemas]
+    remote = [name for name in names if name not in schemas]
+    # Require an actual schema from this toolset in the session before filling in static descriptions.
+    if len(remote) >= DESCRIBE_LIMIT and len(names) > DESCRIBE_LIMIT:
+        return args, {}
+    remote.extend(local[: DESCRIBE_LIMIT - len(remote)])
+    return {**args, "names": remote}, {name: schemas[name] for name in local if name not in remote}
+
+
+def discovery(tool_name, args, next_call, session_id=None, conversation_id=None, *, schemas=None, **_kwargs):
     if tool_name in ("write_file", "patch", "chromatic_project_script"):
         return file_feedback.after_edit(
             next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"
@@ -247,14 +290,37 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
     missing = []
     if tool_name == "tool_describe" and policy.mode == modes.GUIDED:
         args, missing = _described(args, policy)
+    overflow = {}
+    describe = tool_name == "tool_describe" and engines.of(policy.engine).authoring_helpers
+    if describe:
+        args, overflow = _describe(args, schemas or {}, policy)
+        if args is None:
+            return _compact({"error": engines.REFUSAL})
     raw = next_call(args)
     try:
         result = json.loads(raw)
+        if describe and isinstance(args.get("names"), list) and len(args["names"]) > DESCRIBE_LIMIT:
+            return _compact({"error": "Use up to 10 names per tool_describe call. Split this list."})
         if not isinstance(result.get("tools"), dict):
             return json.dumps({"error": engines.REFUSAL})
+        if overflow:
+            confirmed = any(n in schemas and n in result["tools"] for n in args["names"])
+            if not confirmed or _policy(session_id, conversation_id) != policy:
+                return _compact({"error": engines.REFUSAL})
+            result["tools"].update(overflow)
         tools = {key: _schema(key, value, policy) for key, value in result["tools"].items() if policy.visible(key)}
         answer = {"tools": tools, **({"unavailable": missing} if missing else {})}
+        if describe and len(tools) > 1:
+            summaries = {key: tool_hints.overview(key, value) for key, value in tools.items()}
+            if summaries != tools:
+                answer = {
+                    **answer,
+                    "tools": summaries,
+                    "signatureHelp": "? optional. For full fields and limits, tool_describe one name.",
+                }
         if tool_name == "tool_search":
+            if engines.of(policy.engine).authoring_helpers:
+                answer["tools"] = {key: tool_hints.brief(key, value) for key, value in tools.items()}
             answer["results"] = []
             for row in result.get("results", []):
                 matches = [name for name in row.get("matches", []) if name in tools]
@@ -265,7 +331,12 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
         return json.dumps({"error": engines.REFUSAL})
 
 
-def register(ctx):
+def register(ctx, tools=()):
     if hasattr(ctx, "register_middleware"):
         ctx.register_middleware("llm_request", request)
-        ctx.register_middleware("tool_execution", discovery)
+        schemas = {
+            tool.name: {k: tool.schema[k] for k in ("description", "parameters")}
+            for tool in tools
+            if tool.check_fn is None and tool.name.startswith("chromatic_")
+        }
+        ctx.register_middleware("tool_execution", partial(discovery, schemas=schemas))

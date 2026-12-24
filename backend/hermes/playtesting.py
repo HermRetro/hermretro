@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 
 from .. import build, game
-from . import chat_state, host, results
+from ..system import engines
+from . import chat_state, host, results, scope
 from .tool_args import tool_error, tool_project
 
 
@@ -31,6 +32,39 @@ class Engine:
             self.notices.append(response["notice"])
         return response
 
+    def recovery(self, root: str, action: str, payload: dict) -> dict:
+        """Only the selected HermRetro parent may capture or inspect local safety copies."""
+        if not payload.get("ok"):
+            return {}
+        session = self.kwargs.get("session_id")
+        if host.is_child(session):
+            return {}
+        try:
+            access = scope.current(session, self.kwargs.get("conversation_id"))
+        except Exception:
+            return {}
+        if (
+            access.child
+            or not engines.of(access.engine).authoring_helpers
+            or not access.root
+            or str(access.root) != root
+        ):
+            return {}
+        try:
+            if action == "status":
+                return build.authoring.status(access.root, payload)
+            if action == "run" and payload.get("review", {}).get("failed"):
+                return build.authoring.repair(access.root, payload)
+            # Benchmark games use a destination without a normal Desktop chat binding.
+            game_record = host.registry().entry_for(root) or {}
+            last = game_record.get("lastBuild")
+            if action == "bind":
+                return build.authoring.bound(access.root, last)
+            return build.authoring.preserve(access.root, payload, last)
+        except Exception:
+            host.logger.debug("Could not prepare recovery information", exc_info=True)
+            return {"recoveryWarning": "Safety copy unavailable."}
+
     def payload(self, payload: dict) -> dict:
         """``payload`` as the tool answers it: the note first, as an engine result has it, and the notices."""
         leading = {results.CONTEXT_KEY: self.context} if self.context else {}
@@ -41,7 +75,10 @@ class Engine:
             review := chat_state.quality(self.kwargs.get("session_id"), self.kwargs.get("conversation_id"), sha)
         ):
             payload = {**payload, "sessionDiagnostics": review}
-        return {**leading, **payload, **notices}
+        extra = {}
+        if payload.get("checks") and payload.get("ranAt"):
+            extra = self.recovery(payload.get("project"), "run", payload)
+        return {**leading, **payload, **extra, **notices}
 
     def status(self, summary: dict) -> str:
         points = chat_state.binding_points(

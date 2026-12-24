@@ -42,6 +42,7 @@ export class EmulatorService {
   #lastRecordingPath;
   #recordingRequested = false;
   #sessionGeneration = 0;
+  #playPosition = {};
   #cancelPromise;
   #checkpointRecordings = new Map();
   #expectedExits = new WeakSet();
@@ -60,6 +61,10 @@ export class EmulatorService {
   }
   get active() {
     return this.#activeRomPath !== undefined && this.#worker !== undefined && this.#worker.running;
+  }
+  // An opaque identity for controller paths. A restore can change state at the same frame.
+  get playPosition() {
+    return this.active ? this.#playPosition : undefined;
   }
   get romDigest() {
     return this.active ? this.#activeRomDigest : undefined;
@@ -129,6 +134,7 @@ export class EmulatorService {
         ...source,
         ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
         ...(options.toActionIndex === undefined ? {} : { toActionIndex: options.toActionIndex }),
+        ...(options.monitor === true && { monitor: true }),
         ...(options.audioFrames === undefined ? {} : { audioFrames: options.audioFrames }),
         ...(options.onDivergence === undefined ? {} : { onDivergence: options.onDivergence }),
         ...(recording === undefined ? {} : { recording }),
@@ -159,6 +165,7 @@ export class EmulatorService {
     return digestRom(this.#paths.rom(romPath));
   }
   async #openSession(method, params, { validatedRom, romDigest, recording, signal, timeoutMs }) {
+    this.#playPosition = {};
     const generation = ++this.#sessionGeneration;
     const previous = this.#sessionBinding();
     const previousWorker = this.#worker;
@@ -281,6 +288,7 @@ export class EmulatorService {
       throw new EmulatorError("Invalid opaque checkpoint ID");
     }
     const origin = options.recordingPath ?? this.#checkpointRecordings.get(options.checkpointId);
+    this.#playPosition = {};
     return this.#request(WORKER_METHODS.checkpointRestore, {
       checkpointId: options.checkpointId,
       ...(origin === undefined ? {} : { recordingPath: this.#paths.recordingDirectory(origin) }),
@@ -341,7 +349,7 @@ export class EmulatorService {
       ...(options.cuts === undefined ? {} : { cuts: options.cuts.map((cut) => ({ ...cut })) }),
     });
   }
-  async playStep(options, signal, watch, joypad) {
+  async playStep(options, signal, watch, probes) {
     let execution = { status: "pre-execution-rejected" };
     let step;
     let cancellation;
@@ -358,10 +366,11 @@ export class EmulatorService {
       signal?.addEventListener("abort", cancel, { once: true });
       // No authoritative response means unknown execution, never measured zero.
       execution = { status: "unknown", requestedFrames: step.frames };
+      this.#playPosition = {};
       const result = await this.#request(WORKER_METHODS.playStep, {
         inputs: step.inputs,
         ...(watch && { watch }),
-        ...(joypad && { joypad }),
+        ...probes,
       });
       validateObservationExecution(result, step);
       execution = {
@@ -404,6 +413,9 @@ export class EmulatorService {
   async inspect(options, { keepSession = false } = {}) {
     checkInspection(options);
     return this.#request(WORKER_METHODS.inspect, { ...options }, this.#requestTimeoutMs, { keepSession });
+  }
+  async trials(options) {
+    return this.#request(WORKER_METHODS.trials, options, this.#requestTimeoutMs, { keepSession: true });
   }
   async inputTest(options) {
     return this.#request(WORKER_METHODS.inputTest, options, this.#requestTimeoutMs, { keepSession: true });

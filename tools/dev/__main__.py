@@ -383,6 +383,7 @@ def cmd_bench(args) -> int:
 
     root = hermes.hermes_root()
     profile = root / "profiles" / hermes.STUDIO
+    genres = args.verb == "genres"
     repair = args.verb == "repair"
     if repair and args.folder is not None:
         return bench_repair.score(Path(args.folder).resolve())
@@ -402,24 +403,29 @@ def cmd_bench(args) -> int:
         text, code = bench_compare.compare(profile, folder, against)
         print(text)
         return code
-    if not repair and (args.folder or args.sessions or args.against):
+    if not repair and not genres and (args.folder or args.sessions or args.against):
         raise bench.BenchError("--run and --sessions are for bench report, --run and --against for bench compare")
     if repair:
         bench_repair.emulator()  # fail before spending a model call
         prompts, runs = bench_repair.prepare, bench.RUNS.with_name("bench-repair")
+    elif genres:
+        prompts, runs = bench.games(args.games, genres=True), bench.RUNS
     else:
         prompts, runs = bench.games(args.games), bench.RUNS
     kind = ready_studio(root)
-    with bench.no_pictures(hermes.STUDIO) as plugin_home:
-        if repair and plugin_home.resolve() != bench.paths.hermretro_home().resolve():
-            raise bench.BenchError("The studio uses another HermRetro home. Use its home for the repair trial.")
-        folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, kind, plugin_home=plugin_home)
-    if repair:
-        return bench_repair.score(folder)
-    try:
-        print(bench.table(bench.reports(profile, folder)))
-    except (bench.BenchError, sqlite3.Error) as error:
-        raise bench.BenchError(f"{error}; the run is kept in {folder} (bench report --run {folder})") from error
+    if genres and kind != bench.engines.HERMRETRO:
+        raise bench.BenchError("Select the HermRetro engine for genre trials.")
+    for _ in range(args.repeat if genres else 1):
+        with bench.no_pictures(hermes.STUDIO) as plugin_home:
+            if repair and plugin_home.resolve() != bench.paths.hermretro_home().resolve():
+                raise bench.BenchError("The studio uses another HermRetro home. Use its home for the repair trial.")
+            folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, kind, plugin_home=plugin_home)
+        if repair:
+            return bench_repair.score(folder)
+        try:
+            print(bench.table(bench.reports(profile, folder)))
+        except (bench.BenchError, sqlite3.Error) as error:
+            raise bench.BenchError(f"{error}; the run is kept in {folder} (bench report --run {folder})") from error
     return 0
 
 
@@ -487,6 +493,9 @@ def parser() -> argparse.ArgumentParser:
     verbs = benchmark.add_subparsers(dest="verb", required=True)
     for verb in ("run", "report", "compare"):
         verbs.add_parser(verb, parents=[shared])
+    genres = verbs.add_parser("genres", description="Run HermRetro genre trials. One real chat per brief per round.")
+    genres.add_argument("games", nargs="*", help="Genre names (default all eight)")
+    genres.add_argument("--repeat", type=int, choices=range(1, 11), default=1, help="Sequential rounds")
     repair = verbs.add_parser(
         "repair", description="Run one real chat on a seeded copy in the studio's current engine."
     )

@@ -21,7 +21,7 @@ export function Measurements({ data }) {
     return null
   }
 
-  const { first, components } = data
+  const { first, components, edit_tokens: edits } = data
   const replies = Object.entries(data.response_tokens).map(([tool, sizes]) => [
     tool.replace(/^chromatic_/, ''),
     sizes.includes(null) ? null : sizes.reduce((sum, size) => sum + size, 0)
@@ -43,6 +43,14 @@ export function Measurements({ data }) {
       ]
     }, 'repeats'),
     Object.values(components).some(Boolean) ? jsx(List, { label: 'Components', rows: Object.entries(components).map(([action, total]) => [label(action), count(total)]) }, 'components') : null,
+    edits ? jsx(List, {
+      label: data.partial ? 'Edit tokens · est. · partial' : 'Edit tokens · est.',
+      rows: [
+        ...Object.entries(edits.by_kind).map(([kind, total]) => [label(kind), count(total)]),
+        ['Before first build', count(Object.values(edits.before_build).reduce((sum, size) => sum + size, 0))],
+        ['Repeat writes (' + count(edits.rewrites) + ')', count(edits.rewrite_tokens)]
+      ]
+    }, 'edits') : null,
     jsx(List, { label: 'Reply text tokens · est.', rows: replies.sort((a, b) => b[1] - a[1]).map(([tool, total]) => [tool, count(total)]) }, 'replies')
   ]
 }

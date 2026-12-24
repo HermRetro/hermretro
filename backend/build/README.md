@@ -31,7 +31,8 @@ in `gateway/`.
 ## Front door
 
 `backend.build` exports `pipeline` (`state` and `after_build` give presentation, Build and Benchmark the same verdict
-and outstanding checks), `plan_stages` and `recordings`, each with its own `__all__`, and `replay_build` for optional replay after a successful build. `backend.build.gateway` exports nothing.
+and outstanding checks), `authoring` (HermRetro parent only, optional iteration advice, safety copies and replay repair),
+`plan_stages` and `recordings`, each with its own `__all__`, and `replay_build` for optional replay after a successful build. `backend.build.gateway` exports nothing.
 
 ## Tests
 

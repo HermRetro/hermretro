@@ -6,6 +6,7 @@ import io
 from typing import Any
 
 from . import frame_profile
+from .quality import Sprites
 from .protocol import BUTTONS, RequestValidationError, SessionCancelled, bounded_integer
 from .watch import StepWatch, create_pyboy
 
@@ -37,6 +38,9 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
     else:
         params = params.copy()
         hooks = params.pop("hooks", {})
+        monitor = params.pop("monitorSprites", False)
+        if type(monitor) is not bool or (monitor and params.get("offsets") != 1):
+            raise RequestValidationError("Monitor one input at a time")
         validate(params)
         frame_profile.validate(params["offsets"], hooks)
     if worker.active_buttons or worker.sampled_buttons or worker.controller_dirty:
@@ -48,7 +52,10 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
         candidate.set_emulation_speed(0)
         if profiling:
             return {"profile": frame_profile.measure(candidate, snapshot, worker.cancel_event, **params)}
-        result = measure(candidate, snapshot, worker.cancel_event, **params)
+        sprites = Sprites() if monitor else None
+        result = measure(candidate, snapshot, worker.cancel_event, sprites=sprites, start=worker.frame if monitor else 0, **params)
+        if sprites and sprites.over:
+            result["sprites"] = sprites.report()
         # Install breakpoints only after all tap trials. Never instrument the measured button response.
         if hooks and result["missedOffsets"]:
             try:
@@ -62,7 +69,7 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
         candidate.stop(save=False)
 
 
-def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, within):
+def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, within, sprites=None, start=0):
     def rewind():
         snapshot.seek(0)
         game.load_state(snapshot)
@@ -99,6 +106,8 @@ def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, w
         response = None
         for frame in range(1, within + 1):
             advance()
+            if sprites is not None:
+                sprites.sample(game.memory, start + frame)
             value = sample()
             if frame == hold:
                 game.button_release(button)

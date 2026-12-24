@@ -8,6 +8,7 @@ from unittest.mock import patch
 from backend import runs
 from backend.hermes import host
 from backend.library import source_files
+from backend.library.components.shipped import SHIPPED
 from backend.library.gateway import component_tools
 from tests.support import isolated_home, make_c_game, make_library_game
 
@@ -42,7 +43,7 @@ class Components(unittest.TestCase):
                 break
             self.assertEqual(result["next"], len(seen))
             result = self.call("search", offset=result["next"])
-        self.assertEqual(len(seen), 43)
+        self.assertEqual(seen, set(SHIPPED))
         self.assertEqual(set(self.call("search", query="collision")["matches"]), {"body", "impact", "overlap"})
         self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])
         before = (self.source / "main.c").read_bytes()
@@ -53,6 +54,16 @@ class Components(unittest.TestCase):
         self.call("remove", name="input", ok=False)
         self.call("remove", name="loop")
         self.assertEqual(self.call("list")["installed"]["input"], "clean")
+
+    def test_names_only_browses_all_builtins_and_preserves_rank(self):
+        names = self.call("search", namesOnly=True)
+        self.assertNotIn("next", names)
+        self.assertLess(len(json.dumps(names)), 650)
+        self.assertCountEqual(names["names"], SHIPPED.keys())
+        ranked = self.call("search", query="hitboxes shots waves")
+        short = self.call("search", query="hitboxes shots waves", namesOnly=True)
+        self.assertEqual(short["names"][:6], list(ranked["matches"]))
+        self.call("search", namesOnly="yes", ok=False)
 
     def test_ranked_search_covers_different_mechanics_before_alternatives(self):
         for query, expected in (
@@ -70,6 +81,29 @@ class Components(unittest.TestCase):
         self.assertEqual(self.call("search", query="a submarine with sonar")["matches"], {})
         for args in ({"offset": -1}, {"offset": True}, {"query": []}):
             self.call("search", ok=False, **args)
+
+    def test_saved_world_and_its_dependents_keep_their_names_alongside_the_kit(self):
+        self.local.mkdir(parents=True, exist_ok=True)
+        for name, dependencies in (("world", []), ("castle", ["world"])):
+            snapshot = {
+                "files": {f"src/{name}.h": f"// local {name}"},
+                "description": name,
+                "dependencies": dependencies,
+            }
+            (self.local / f"{name}.json").write_text(json.dumps(snapshot))
+        matches = self.call("search", query="world")["matches"]
+        self.assertIn("world", matches)
+        self.assertIn("kit:world", matches)
+        self.assertEqual(self.call("inspect", name="world")["source"], "local")
+        self.assertEqual(self.call("inspect", name="kit:world")["source"], "built-in")
+        self.call("add", names=["castle", "kit:world"])
+        self.assertEqual((self.source / "world.h").read_text(), "// local world")
+        self.assertEqual(self.call("add", names=["castle"])["added"], [])
+        self.call("remove", name="world", ok=False)
+        self.call("remove", name="castle")
+        self.call("remove", name="world")
+        self.assertTrue((self.game / "art/gbworld.py").is_file())
+        self.call("remove", name="kit:world")
 
     def test_ranked_pages_keep_local_exact_matches_and_all_alternatives(self):
         (self.source / "burst.c").write_text("// local implementation")

@@ -141,6 +141,8 @@ def _retry(access, name, args):
         return "Hidden paths are private. Use a visible game file or a temporary file under scratch/."
     if engines.of(access.engine).format == "gbstudio" and path.suffix.lower() in (".gbsproj", ".gbsres"):
         return "Use chromatic_project_inspect for project resources and the game tools to edit them."
+    if path == root and name in ("search_files", "read_file") and engines.of(access.engine).authoring_helpers:
+        return 'List sources with chromatic_project_inspect {"summary":true}. Use an absolute file or subfolder path.'
     if name == "search_files":
         if library.workspace.allowed(root, access.engine, value):
             return "This path is a file. Use read_file here or search_files on a readable subfolder."

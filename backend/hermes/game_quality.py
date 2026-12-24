@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
+from .play_evidence import Evidence
+
 # A heads-up for edits, never a limit on how the game may use its banks.
 LOW_SPACE = 256
 ROUTE = 'Batch inputs, e.g. {"inputs":"a:2 -:8 right:20"}. Use route for checkpoints and includeImages:false for state alone.'
@@ -52,6 +54,7 @@ class Review:
     steps: int = 0
     suggested: set[str] = field(default_factory=set)
     profile: dict | None = None
+    sweeps: int = 0
     probes: int = 0
     misses: int = 0
     unclear: int = 0
@@ -61,6 +64,34 @@ class Review:
 
     worst: dict = field(default_factory=dict)
     trial: dict | None = None
+    evidence: Evidence = field(default_factory=Evidence)
+
+    def sweep(self, args, data):
+        if search := data.get("exploration"):
+            self.suggested.add("explore")
+            status = search["status"]
+            if status == "found" and "recordSearch" not in self.suggested:
+                self.suggested.add("recordSearch")
+                path = "trialPath" if search.get("trialPath") else "inputs"
+                return f"Copy only. Use chromatic_emulator_step with exploration.{path} from this frame while recording for evidence."
+            if status == "partial":
+                if "targets" not in args.get("explore", {}) and "targets" not in self.suggested:
+                    self.suggested.add("targets")
+                    return 'Goal not reached. Try intermediate explore.targets like [{"x:i16":[40,48]},{"room":2}] and savePath for reuse.'
+                return "Goal not reached. Check the endpoint before using this prefix."
+            if status in ("no_path", "diverged"):
+                return "No confirmed route in this search. Try different moves, readouts or an intermediate goal."
+            return None
+        self.evidence.trial(args, data)
+        self.sweeps += 1
+        if self.sweeps >= 4 and "explore" not in self.suggested:
+            self.suggested.add("explore")
+            return (
+                'Chain inputs in chromatic_emulator_trials with your globals, e.g. '
+                'explore:{"targets":[{"x:i16":[40,48]},{"room":2}],"savePath":"gate"}. '
+                'Reuse via route or record the returned trialPath live.'
+            )
+        return None
 
     def gaps(self, sample):
         if not sample:
@@ -93,7 +124,7 @@ class Review:
 
     def step(self, args, sample=None):
         tip = self.gaps(sample)
-        if "route" in args or "routePath" in args:
+        if args.keys() & {"route", "routePath", "savedRoute", "trialPath", "find"}:
             self.suggested.add("route")
         elif "inputs" not in args:
             self.steps += 1
@@ -130,7 +161,7 @@ class Review:
         return None
 
     def summary(self):
-        result = {}
+        result = self.evidence.summary(timing=self.misses or self.unclear, boxes=self.clipped or self.overlaps)
         if self.tight:
             result["lowBankFreeBytes"] = self.tight
         if self.probes:
@@ -148,7 +179,7 @@ class Review:
         return result
 
 
-def observe(state, tool, args, data):
+def observe(state, tool, args, data, *, response=None):
     """Called under the chat lock. Bind every measurement to its actual ROM, including after a rebuild."""
     if (
         tool == "emulator_inspect"
@@ -193,7 +224,7 @@ def observe(state, tool, args, data):
         else:
             review.tight = tight
         warning = _space(tight)
-        if state.pop("firstPlay", None) and data["rom"].get("path"):
+        if state.pop("firstPlay", None) and data["rom"].get("path") and "quickCheck" not in args:
             tip = (
                 'Test a mechanic in one call: chromatic_emulator_run with romPath and '
                 'tryInput:{"button":"right","variable":"x:i16"} (use your global). '
@@ -203,19 +234,34 @@ def observe(state, tool, args, data):
         return warning
     trial = data.get("inputCheck") if tool == "emulator_run" else None
     gap = data.get("inputGaps") if tool == "emulator_step" else None
-    digest = (gap or data).get("romSha256")
-    if not review and (tool == "emulator_input_test" or trial or gap) and digest:
+    monitor = data.get("monitor") if tool in ("emulator_step", "emulator_replay") else None
+    digest = (monitor or gap or data).get("romSha256")
+    if not review and (tool in ("emulator_input_test", "emulator_trials") or trial or gap or monitor) and digest:
         # A resumed chat can test the existing C build before rebuilding.
         review = state["quality"] = Review(digest, {})
     if review:
+        if tool == "emulator_trials" and digest == review.sha:
+            return review.sweep(args, data)
         if (state.get("emulator") or {}).get("sha256") == review.sha:
+            notice = None
+            if monitor and monitor["romSha256"] == review.sha:
+                notice = review.evidence.step(monitor["steps"], data)
+                if response is not None and args.get("includeImages") is not False:
+                    picture = response.get("spriteFrame")
+                    if picture and review.evidence.offer_frame(monitor["steps"], picture):
+                        response["showSpriteFrame"] = True
+                if args.get("detail") != "full":
+                    data.pop("monitor")
+                if tool == "emulator_replay":
+                    return notice
             if tool == "emulator_step":
                 sample = None
-                if gap and digest == review.sha:
+                if gap and gap.get("romSha256") == review.sha:
                     sample = {k: v for k, v in gap.items() if k != "romSha256"}
                     # Keep one warning and the worst sample, not a copy on every step.
                     data.pop("inputGaps")
-                return review.step(args, sample)
+                tip = review.step(args, sample)
+                return " ".join(filter(None, (notice, tip))) or None
             if (
                 tool == "emulator_observe"
                 and not args.get("layout")

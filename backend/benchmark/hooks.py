@@ -5,7 +5,8 @@ import time
 from .observations import observe
 from ..hermes import host
 from ..hermes.declare import hook
-from ..runs import batches, sessions
+from ..runs import batches, kinds, sessions
+from ..system import engines
 
 logger = host.logger
 
@@ -21,9 +22,19 @@ def record_tool_call(
             return
         seconds = round(duration_ms / 1000, 3) if isinstance(duration_ms, int | float) else None
         extra = {}
+        hermretro = False
+        if tool_name in ("write_file", "patch", "tool_call"):
+            try:
+                hermretro = engines.of(kinds.made_in(batches.record(run.batch), run.folder)).authoring_helpers
+            except Exception:
+                logger.debug("hermretro: edit classification unavailable", exc_info=True)
         try:
             extra["facts"] = observe(
-                tool_name, _kwargs.get("args"), _kwargs.get("result"), status not in (None, "", "ok")
+                tool_name,
+                _kwargs.get("args"),
+                _kwargs.get("result"),
+                status not in (None, "", "ok"),
+                hermretro=hermretro,
             )
         except Exception:
             logger.debug("hermretro: benchmark measurements unavailable", exc_info=True)

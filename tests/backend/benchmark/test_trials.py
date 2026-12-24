@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from backend import runs
-from backend.benchmark import driver, report
+from backend.benchmark import driver, hooks, report
 from backend.runs import batches, store
 
 from .driving import DONE, OPUS, SOL, DriverCase, Gateway
@@ -40,6 +40,31 @@ class EngineTrials(DriverCase):
             self.assertTrue(chat["text"].startswith(BRIEF["text"] + "\n\n"))
             self.assertEqual("chromatic_component_" in chat["text"], run["condition"] == "hermretro")
         self.assertEqual(driver.find_request("0" * 16)["id"], body["id"])
+
+    def test_only_hermretro_arms_export_edit_estimates(self):
+        batch = self.start_trial(OPUS)["id"]
+
+        class Editing(Gateway):
+            def receipt(self, session, admission):
+                hooks.record_tool_call(
+                    tool_name="write_file",
+                    session_id=session,
+                    args={"path": "/game/scratch/solve.py", "content": "private code"},
+                    result='{"verified":true}',
+                )
+                return super().receipt(session, admission)
+
+        self.drive(batch, Editing([DONE], [DONE], [DONE], [DONE]))
+        exported = json.loads(Path(report.export(batch)["path"]).read_text())
+        for run in exported["runs"]:
+            edits = run["metrics"].get("edit_tokens")
+            if run["engine"] == "hermretro":
+                self.assertGreater(edits["by_kind"]["solver"], 0)
+                self.assertEqual(edits["by_kind"], edits["before_build"])
+            else:
+                self.assertIsNone(edits)
+        self.assertNotIn("private code", json.dumps(exported))
+        self.assertNotIn("solve.py", json.dumps(exported))
 
     def test_failed_runs_keep_their_measurements_for_compare_and_export(self):
         body = self.start_trial(OPUS)

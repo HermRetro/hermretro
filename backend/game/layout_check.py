@@ -65,6 +65,8 @@ def check(root: Path) -> dict:
     )
     descriptor_name = descriptor.name if descriptor is not None else None
     for name in entries:
+        if descriptor_name == C_PROJECT_FILE and name == "play-routes.json":
+            continue
         if name not in GAME_FILES and name not in sources and name != descriptor_name and name not in LOCAL_FOLDERS:
             warnings.append(_finding("UNKNOWN_ENTRY", name, f"{name} is not part of the game layout; it stays local."))
     if descriptor is not None:

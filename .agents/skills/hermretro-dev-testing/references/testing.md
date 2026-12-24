@@ -509,6 +509,14 @@ is refused.
 
 ## The benchmark
 
+For an expanded **HermRetro-only** run, select HermRetro in an isolated studio and use
+`python tools/dev bench genres racing dungeon --repeat 2`. Each round starts one real model chat per
+selected brief in parallel. Omitting names runs all eight in `tools/dev/bench/genres/`. Each round
+gets a separate report. Compare matched rounds with `python tools/dev bench compare`, keeping the
+same engine, prompts, model and effort. Record unfinished runs and inspect actual game behavior as
+well as time, tokens and checks. This opt-in set leaves the standard five games unchanged.
+
+
 Before timing a new `run` or `repair`, the harness calls the Build page's `prepare` action to wait out an
 active Hermes plugin installation. If readiness fails, no timed run or chat starts. The discovery check above
 exercises startup separately.

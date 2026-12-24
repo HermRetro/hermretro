@@ -1,5 +1,7 @@
 # Art in a game written in C
 
+For custom generators, `chromatic_component_add {"names":["pixel_art"]}` supplies grids, tile packing, palettes and C output. [Rooms and previews](pixel-art.md) add stamps, explicit collisions and sprite sheets.
+
 Draw the art as PNG files (its sources in `art/`, as [pixel art](../../pixel-art/SKILL.md) says), check them
 against the hardware, and make them into C; or write small tiles by hand. Any style the game wants works, inside
 the [cartridge's limits](cartridge.md).
