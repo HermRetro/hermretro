@@ -270,3 +270,8 @@ def install_review_dir() -> Path:
 def setup_root() -> Path:
     override = os.environ.get("GB_STUDIO_SETUP_ROOT")
     return Path(override) if override else deps_root() / "toolchain"
+
+
+def studio_engine() -> Path:
+    """The C that GB Studio builds every game with, in its ``src`` and ``include``."""
+    return setup_root() / "toolchain/.local/vendor/gb-studio/appData/engine/gbvm"

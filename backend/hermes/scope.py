@@ -8,7 +8,7 @@ from pathlib import Path
 from .. import library
 from ..build import plan_stages
 from ..system import engines, paths
-from . import host, image_access
+from . import host, image_access, workflow
 from .guides import allowed as skill_allowed
 
 
@@ -68,11 +68,9 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
         path = args.get("path")
         if not isinstance(path, str) or not path:
             return False
-        if name == "search_files":
-            return library.workspace.searchable(access.root, engine, path)
         if name == "write_file":
             return access.writable(path)
-        return library.workspace.allowed(access.root, engine, path)
+        return access.readable(path, search=name == "search_files")
     if not name.startswith("chromatic_"):
         return True
     tool = name.removeprefix("chromatic_")
@@ -135,7 +133,8 @@ def _retry(access, name, args):
     value = args.get("path")
     path = Path(value) if isinstance(value, str) else None
     if path is None or not path.is_relative_to(root) or ".." in path.parts:
-        return f"Use an absolute path inside {root} without '..'."
+        studio = workflow.studio_source(access) if name != "write_file" else ""
+        return f"Use an absolute path inside {root} without '..'. {studio}".strip()
     parts = path.relative_to(root).parts
     if any(part.startswith(".") for part in parts):
         return "Hidden paths are private. Use a visible game file or a temporary file under scratch/."

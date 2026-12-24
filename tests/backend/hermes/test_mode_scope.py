@@ -264,6 +264,65 @@ class ModeScope(unittest.TestCase):
                 self.assertEqual(workflow.STEP_BATCH in rule, steps, (engine, guided))
                 self.assertEqual(workflow.NO_BATCH in rule, not steps, (engine, guided))
 
+    def test_only_a_guided_studio_game_reads_the_studios_own_c_and_never_writes_it(self):
+        source = paths.studio_engine()
+        for name in ("src/core/actor.c", "include/actor.h", "examples/demo.c"):
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            (source / name).write_text("int x;\n")
+        _, root = make_library_game(self.home, "Lamp", chat="lamp")
+        actor = str(source / "src/core/actor.c")
+
+        def refused(tool, path, engine=engines.MODRETRO, mode=modes.GUIDED):
+            stages = {"guided": True, "closed": False, "approved": list(plan_stages.GUIDED), "shown": None}
+            access = Access(engine, root, mode=mode, stages=stages if mode == modes.GUIDED else None)
+            with patch.object(scope, "current", return_value=access):
+                return scope.authorize(tool, {"path": path}, "lamp", None)
+
+        self.assertIsNone(refused("read_file", actor))
+        self.assertIsNone(refused("read_file", str(source / "include/actor.h")))
+        for folder in ("src", "include"):
+            self.assertIsNone(refused("search_files", str(source / folder)))
+        self.assertFalse(Access(engines.MODRETRO, root, mode=modes.GUIDED).writable(actor))
+        self.assertNotIn(str(source), refused("write_file", actor)["message"])
+        for engine, mode in (
+            (engines.MODRETRO, modes.BUILD),
+            (engines.MODRETRO, modes.UNATTENDED),
+            (engines.HERMRETRO, modes.GUIDED),
+            (engines.SCRATCH, modes.GUIDED),
+        ):
+            for tool, path in (("read_file", actor), ("search_files", str(source / "include"))):
+                answer = refused(tool, path, engine, mode)
+                self.assertNotIn(str(source), answer["message"], (engine, mode))
+        for tool, path in (
+            ("read_file", source / "examples/demo.c"),
+            ("read_file", source / "src/../examples/demo.c"),
+            ("read_file", source / "src/core"),
+            ("read_file", source.parents[1] / "music"),
+            ("search_files", source),
+            ("search_files", paths.setup_root()),
+        ):
+            self.assertIn(f"{source}/src and {source}/include", refused(tool, str(path))["message"], path)
+        (source / "src/link.c").symlink_to(root / "project.gbsproj")
+        (source / "include/linked").symlink_to(self.home.base)
+        self.assertIsNotNone(refused("read_file", str(source / "src/link.c")))
+        self.assertIsNotNone(refused("read_file", str(source / "include/linked/x.c")))
+        self.assertIsNotNone(refused("search_files", str(source / "include")))
+
+    def test_a_guided_studio_game_is_told_where_the_studios_own_c_is(self):
+        said = f"GB Studio's own C is in {paths.studio_engine()}/src"
+        _, root = make_library_game(self.home, "Lamp", chat="lamp")
+        for installed in (False, True):
+            if installed:
+                paths.studio_engine().mkdir(parents=True)
+            for guided in (True, False):
+                bound = {**engines.snapshot(engines.MODRETRO), "projectRoot": str(root), "title": "Lamp"}
+                bound["mode"] = modes.GUIDED if guided else modes.BUILD
+                bound["initialPlan"] = guided
+                if guided:
+                    plan_stages.begin(bound, "studio")
+                    bound["stages"].update(approved=["brief"])
+                self.assertEqual(said in workflow.context("game", bound, "studio"), installed and guided)
+
     def test_a_guided_chat_is_offered_only_the_tools_its_engine_has(self):
         rows = [
             f"- {SCENE}: Create a scene.",

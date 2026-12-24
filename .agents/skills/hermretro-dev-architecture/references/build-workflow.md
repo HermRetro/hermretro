@@ -41,6 +41,9 @@ the conversation creates its project, then on the game (`games[id].stages`, `pla
   movement code. This page and the sound page are for Guided alone, not for unattended games. The C engines record and return to checkpoints.
 - `Authoring.sound` names the page a level's music and effects are written from. ModRetro's is
   `game-planning/references/gb-studio-sound.md`, whose script writes them as C for GB Studio's own player.
+- `Access.readable` lets a Guided GB Studio game's agent read and search GB Studio's own C (`src` and `include` under
+  `paths.studio_engine()`) beside its game, and `workflow.studio_source` tells it where. Nothing there can be written, and
+  the rest of the toolchain stays closed.
 - A Guided chat is offered only the tools its engine has: `catalog.py` filters Hermes's list of deferred tools, looks up
   the rest of a request that names one it lacks, and answers a call that does not fit with the engine's own schema.
 - The three tools run in the main conversation only (`PARENT_ONLY`), on the session this conversation is bound to
