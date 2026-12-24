@@ -67,7 +67,12 @@ def _query(gh, account, repo):
     ref = node.get("defaultBranchRef")
     branch = ref.get("name") if isinstance(ref, dict) else None
     if ref is None and node.get("isEmpty") is True:
-        branch = _empty_branch(gh, account, full)
+        # GraphQL names no default branch before the first push; REST names the one it will be.
+        status, headers, data = publish_github._api(gh, f"repos/{full}", account.managed)
+        _signed_in(status)
+        if status != 200:
+            return _unknown(status, headers)
+        branch = data.get("default_branch") if isinstance(data, dict) else None
     return {
         "state": "found",
         "id": node["databaseId"],
@@ -80,12 +85,6 @@ def _query(gh, account, repo):
         "private": node.get("visibility") == "PRIVATE",
         "public": node.get("visibility") == "PUBLIC",
     }
-
-
-def _empty_branch(gh, account, repo):
-    """GraphQL names no default branch before the first push; REST names the one it will be."""
-    status, _, data = publish_github._api(gh, f"repos/{repo}", account.managed)
-    return data.get("default_branch") if status == 200 and isinstance(data, dict) else None
 
 
 def _signed_in(status):

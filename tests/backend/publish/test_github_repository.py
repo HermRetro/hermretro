@@ -118,6 +118,7 @@ class RepositoryRead(PublishBase):
             self.read(expected_id=77)
         self.assertEqual(caught.exception.code, "GH_SIGNED_OUT")
         self.fixture["api"]["repositories/77"] = moved
+        self.fixture["api"]["repos/pixel-maker/Renamed"] = {"status": 404}
         self.write_fixture()
         self.assertEqual(self.read(expected_id=77), {"state": "missing"}, "the ID's name is read with GraphQL too")
 
@@ -133,6 +134,18 @@ class RepositoryRead(PublishBase):
         for empty in (True, False):
             self.answer({"data": {"viewer": VIEWER, "repository": {**self.node(), "isEmpty": empty}}})
             self.assertIsNone(self.read()["defaultBranch"], "a branch git could misread")
+
+    def test_an_empty_repository_whose_branch_cannot_be_read_says_why(self):
+        self.answer({"data": {"viewer": VIEWER, "repository": {**self.node(), "isEmpty": True}}})
+        for status in (403, 429):
+            self.fixture["api"][f"repos/{REPO}"] = {"status": status, "body": {}, "headers": {"retry-after": "30"}}
+            self.write_fixture()
+            self.assertEqual(self.read(), {"state": "unknown", "status": status, "retryAfter": 30})
+        self.fixture["api"][f"repos/{REPO}"] = {"status": 401, "body": {}}
+        self.write_fixture()
+        with self.assertRaises(publish_github.GitHubError) as caught:
+            self.read()
+        self.assertEqual(caught.exception.code, "GH_SIGNED_OUT")
 
     def node(self):
         return {"databaseId": 77, "nameWithOwner": REPO, "isEmpty": False, "visibility": "PUBLIC",

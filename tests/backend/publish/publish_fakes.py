@@ -164,7 +164,8 @@ class PublishBase(unittest.TestCase):
         body = {"id": number, "full_name": full, "default_branch": branch, "permissions": {"push": push},
                 "owner": {"login": full.split("/")[0], "type": owner_type}, "private": private,
                 "visibility": "private" if private else "public"}  # fmt: skip
-        self.fixture["api"][f"repos/{repo}"] = {"status": status, "body": body, "headers": headers or {}}
+        for name in (repo, full):
+            self.fixture["api"][f"repos/{name}"] = {"status": status, "body": body, "headers": headers or {}}
         self.write_fixture()
         bare = self.remote(full)
         if status == 200 and empty_bare and not bare.exists():

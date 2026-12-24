@@ -302,7 +302,7 @@ def gallery(account, record):
         require(len(raw) <= game_cover.MAX_COVER_BYTES and hashlib.sha256(raw).hexdigest() == shot["sha256"])
         return picker_image(encoded)
 
-    # At most three independent files. Each read keeps its profile and CLI identity checks.
+    # At most three independent files. Each read keeps its profile.
     with ThreadPoolExecutor(max_workers=len(SHOTS)) as pool:
         pending = [pool.submit(contextvars.copy_context().run, read, shot) for shot in entry["screenshots"]]
         screenshots = [item.result() for item in pending]
