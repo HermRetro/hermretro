@@ -279,6 +279,25 @@ class DiscoverPublish(PublishBase):
         self.assertNotIn("mirror", json.loads(self.api.listing(again["commit"])))
         self.assertEqual(again["files"]["discover/02.png"], listed["files"]["discover/02.png"])
 
+    def test_a_hosted_listing_opens_after_a_rename_and_a_plain_update_but_cannot_be_submitted(self):
+        self.selection.return_value = experiments.Selection(("discover", "discover_hosting"))
+        listed = self.upload(mirror=True)
+        self.api.images = {"discover/01.png": discover_listing._screenshot(self.draft["screenshots"][0])}
+        renamed = "pixel-maker/Renamed"
+        self.remote(REPO).rename(self.remote(renamed))
+        self.github_repo(full_name=renamed)
+        self.fixture["api"]["repositories/77"] = self.fixture["api"][f"repos/{renamed}"]
+        self.write_fixture()
+        self.api.repo = renamed
+        plain = self.plain_upload("A plain update.")
+        self.assertEqual((plain["repo"], plain["listed"]["commit"]), (renamed, listed["commit"]))
+        answer = self.creator("Gallery", commit=plain["commit"])
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(answer["listing"]["title"], "Space Game")
+        account = mock.Mock(id=ACCOUNT["id"], login=ACCOUNT["login"])
+        with self.assertRaises(discover_listing.JobError):
+            discover_listing.published(account, {**plain, **plain["listed"]})
+
     def test_gallery_never_returns_unverified_or_partial_images_or_submits(self):
         record = self.upload(screenshots=self.draft["screenshots"] * 2)
         commit = record["commit"]
@@ -774,6 +793,7 @@ class DiscoverPublish(PublishBase):
 class FakeGitHub:
     def __init__(self, case):
         self.case = case
+        self.repo = REPO
         self.count = 0
         self.writes = []
         self.reviews = []
@@ -792,19 +812,19 @@ class FakeGitHub:
         self.target = "repos/pixel-maker/discover"
 
     def listing(self, commit):
-        return git(self.case.remote(REPO), "show", commit + ":discover/listing.json", strip=False).encode()
+        return git(self.case.remote(self.repo), "show", commit + ":discover/listing.json", strip=False).encode()
 
     def __call__(self, account, endpoint, *, method="GET", body=None, missing=False):
         self.case.assertEqual(account.id, ACCOUNT["id"])
         self.count += 1
-        if endpoint.startswith("repos/" + REPO + "/contents/discover/listing.json?ref="):
+        if endpoint.startswith("repos/" + self.repo + "/contents/discover/listing.json?ref="):
             raw = self.listing(endpoint.split("=")[1])
             return {
                 "type": "file",
                 "encoding": "base64",
                 "content": base64.b64encode(raw + (b" " if self.tampered else b"")).decode(),
             }
-        if endpoint.startswith("repos/" + REPO + "/contents/discover/"):
+        if endpoint.startswith("repos/" + self.repo + "/contents/discover/"):
             self.case.assertEqual(method, "GET")
             path, commit = endpoint.split("/contents/")[1].split("?ref=")
             record = release.published(self.case.root)

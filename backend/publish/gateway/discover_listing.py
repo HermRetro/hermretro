@@ -249,7 +249,7 @@ def verify_owner(account, record):
         raise JobError("REPO_RENAMED", f"GitHub knows {repo} as {found['fullName']}.")
 
 
-def published(account, record):
+def published(account, record, *, editing=False):
     files = record.get("files")
     require(isinstance(files, dict) and LISTING in files, "Publish the game with Discover selected first.")
     commit, version = record.get("commit"), record.get("version")
@@ -280,7 +280,8 @@ def published(account, record):
     require(len(roms) == 1 and shots and tuple(shots) == SHOTS[: len(shots)])
     if "mirror" in data:
         hashes = {name: asset(name)["sha256"] for name in [*roms, game_cover.COVER_FILE, *shots, "LICENSE"]}
-        require(data.pop("mirror") == _grant(repo, version, hashes))
+        grant = data.pop("mirror")
+        require(editing or grant == _grant(repo, version, hashes))
     require(data == _metadata(data, data.get("changelog")))
     return {
         "id": str(record["repoId"]),
@@ -309,7 +310,7 @@ def newest(record):
 
 def gallery(account, record):
     """Read the newest published selection in order. Never mix captures with a partial gallery."""
-    entry = published(account, {**record, **(newest(record) or {})})
+    entry = published(account, {**record, **(newest(record) or {})}, editing=True)
 
     def read(shot):
         path = f"repos/{entry['repository']}/contents/{shot['path']}?ref={entry['commit']}"
