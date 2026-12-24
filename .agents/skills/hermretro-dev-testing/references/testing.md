@@ -254,8 +254,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   committed. The gate reads the merge paths as Git data on the trusted base. Documentation alone
   keeps Linux unit tests, credentials and the scan. JavaScript or JSX under `page/pages/`, optionally
   with docs and its generated bundle and CSS, adds lint, bundle, all page tests and clean installs.
-  The workers check the finished tree against that same scope. Other forks require full checks,
-  including Apple Silicon. Missing paths
+  The workers check the finished tree against that same scope. Other forks require the full Linux checks.
+  Missing paths
   force a full rehearsal and the Linux comparison, even if the paths become available on retry.
   Each test runner verifies the merge commit before applying the finished patch. Desktop checks the
   resulting commit. The Linux comparison runs trusted code with the merge's acceptance IDs
@@ -303,8 +303,9 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   core busy while it runs).
 - **A new push cancels the old run** on pull requests and on `dev`. A later run covers outstanding
   changes. For a flake, retry failed jobs only.
-- **Mac pull request checks** run on Apple Silicon when selected. When CI calls release qualification,
-  it uses the rehearsal's unit and engine job. The single CI performance report includes that rehearsal.
+- **A pull request waits for a Mac** only in a release rehearsal. The selected Apple Silicon tests run after
+  the merge (below), every night and before a release; run `python tools/dev remote <ssh host>` for an earlier answer.
+  The single CI performance report includes the rehearsal.
 - **macOS after a merge** (`macos.yml`) plans on Linux before allocating an Apple runner. A separate
   summary checks any intentional skip. The issue reporter reads that result without a checkout.
   A failed run opens the issue "macOS failed on dev"
@@ -422,8 +423,8 @@ with the `FIX:` line that reruns it.
    if the scheduled night passes. The same test failing so twice in a week is a bug in the test: fix it.
 3. A real break of hermretro's own is one of the listed merges. The night also tests Hermes `main` and downloads
    the toolchain, so the job that failed first can point there instead, with no merge to blame: the same commit
-   then fails where it passed the night before. Fix it in a pull request into `dev`. The PR runs selected Mac
-   checks. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit tests or
+   then fails where it passed the night before. Fix it in a pull request into `dev`, whose checks have no
+   Mac. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit tests or
    `gh workflow run nightly.yml --ref <branch>` for the full night on the fix's branch.
 
 ## The Hermes names check
@@ -470,7 +471,7 @@ needs no API key and submits no prompts.
 ### Tool discovery
 
 These jobs also run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_check.py`.
-Changes under `tests/integration/` select the full Hermes checks and release rehearsal.
+Changes under `tests/integration/` select the full Hermes checks on Linux.
 Run the same command locally with the matching Hermes Python. Two processes
 share a temporary Studio profile with lazy installs off. The first loads this checkout, checks exact search and
 description for every regular tool, and checks concurrent chats with different toolsets. It calls Guided review
