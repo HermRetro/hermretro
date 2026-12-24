@@ -246,6 +246,22 @@ class ActivityTest(Fixture):
         self.assertEqual(len(data["response_tokens"][name]), 1)
 
 
+class EditEstimateTest(Fixture):
+    def test_run_metadata_enables_edit_breakdown_only_for_hermretro(self):
+        self.session(ended=1125.0, reason="cli_close")
+        args = {"path": "/game/art/levels.py", "content": "tiles"}
+        self.message("assistant", tool_calls=json.dumps([call("write_file", args)]))
+        self.tool("write_file", {"verified": True}, tool_call_id="write_file")
+        for engine in ("hermretro", "gbdk", "gbstudio"):
+            (self.home / "run.json").write_text(json.dumps({"engine": engine, "games": {"game": {"session": SESSION}}}))
+            result = bench.reports(self.home, self.home)
+            if engine == "hermretro":
+                self.assertGreater(result["game"].metrics["edit_tokens"]["by_kind"]["assets"], 0)
+                self.assertIn("estimated edit tokens", bench.table(result))
+            else:
+                self.assertNotIn("edit_tokens", result["game"].metrics)
+
+
 class CompactionCopiesTest(Fixture):
     """A compaction stores copies of the messages before it (same `message_uid`, `compacted` 1, a tool result's
     copy Hermes's summary of it); every count takes each message once."""

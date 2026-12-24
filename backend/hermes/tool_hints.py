@@ -1,0 +1,125 @@
+"""Short HermRetro catalog copy. Single-name tool_describe retains the complete scoped reference."""
+
+from __future__ import annotations
+
+SCRIPT_LIMITS = (
+    "20s CPU, 30s wall, no subprocesses. Linux 512 MiB. Staged folders: art, scratch, assets, src, docs, plugins. "
+    "No gbdk.json or build/. Save progress in scratch/ and exit successfully between batches."
+)
+
+# Keep the same schema, including required fields, alternatives and validation constraints.
+_SUMMARIES = {
+    "project_inspect": "Inspect this project. Start with summary:true for sources and diagnostics.",
+    "graphics_analyze": "Check image and tile budgets before conversion.",
+    "graphics_reduce": "Reduce a local image to Game Boy palettes and tiles.",
+    "graphics_to_c": "Convert PNG to editable GBDK C and header in src/. Sprites use three colors plus transparency.",
+    "c_check": 'Check banks without replacing ROM. Compile alone via {"files":["src/player.c"]}.',
+    "rom_inspect": "Check the ROM header and cartridge configuration.",
+    "emulator_audio": "Read sound registers and channel activity. Listen to judge quality.",
+    "emulator_input_test": 'Probe a copy with {"button":"a","variable":"hp"} or profileFrames alone for pacing.',
+    "emulator_review": "Review retained frames and gaps for a recordingSpan without advancing.",
+    "emulator_checkpoint": "Save on a neutral recorded frame or restore on a compatible ROM. See tool_describe for conditions.",
+    "emulator_recording": "Manage recordings. Stop ends play. Keep recordingPath and branchId for replay.",
+    "emulator_clip": "Export retained frames as GIF. Choose one interval or cuts.",
+    "emulator_inspect": 'Inspect emulator state, e.g. {"view":"memory","symbol":"hp"}.',
+    "emulator_status": "Read the current ROM, frame and recording state.",
+    "emulator_close": "End the current emulator session.",
+}
+_FIELDS = {
+    "colorCorrection": "Palette simulation for images.",
+    "includeScanlineSummary": "Include per-line sprite counts.",
+    "debugMode": "Source needs matching debug artifacts.",
+    "initialFrames": "Fresh boot only, default 120.",
+    "restart": "Otherwise reuse frame and held buttons for unchanged ROM.",
+    "cgb": "Override cartridge mode on fresh boot.",
+    "tryInput": 'Compare on a copy, e.g. {"button":"right","variable":"x:i16"}.',
+    "recordingPath": "Path returned by recording.",
+    "toActionIndex": "Last action to include. Omit for whole runs.",
+    "branchId": "Default current branch.",
+    "replayChecks": "After success replay bound checks on this build. Ends live play. Check playtest separately.",
+    "captureDebugArtifacts": "Omit for C. Debug symbols are automatic.",
+    "onDivergence": "Continue to judge state or audio independently of frames.",
+    "imageLayout": "Arrange returned frames.",
+    "scale": "Image magnification.",
+    "romPath": "Built cartridge path.",
+}
+_CONCISE = set(_SUMMARIES) | {
+    "emulator_run",
+    "emulator_step",
+    "emulator_observe",
+    "emulator_replay",
+    "playtest",
+    "rom_build",
+}
+
+
+def brief(name, schema):
+    tool = name.removeprefix("chromatic_")
+    if tool not in _CONCISE or not isinstance(schema, dict):
+        return schema
+    result = dict(schema)
+    if tool in _SUMMARIES and len(result.get("description", "")) > len(_SUMMARIES[tool]):
+        result["description"] = _SUMMARIES[tool]
+    for key in ("parameters", "input_schema"):
+        params = result.get(key)
+        if not isinstance(params, dict) or not isinstance(params.get("properties"), dict):
+            continue
+        fields = dict(params["properties"])
+        for field, text in _FIELDS.items():
+            value = fields.get(field)
+            if isinstance(value, dict) and len(value.get("description", "")) > len(text):
+                fields[field] = {**value, "description": text}
+        result[key] = {**params, "properties": fields}
+    return result
+
+
+def _type(field, depth=0):
+    """A reading aid for discovery only. Executable tools retain their entire schema."""
+    if "enum" in field:
+        return "|".join(map(str, field["enum"]))
+    if "const" in field:
+        return str(field["const"])
+    choices = field.get("anyOf") or field.get("oneOf")
+    if choices:
+        return "|".join(_type(item, depth) for item in choices)
+    kind = field.get("type", "value")
+    if kind == "array":
+        return "[" + _type(field.get("items", {}), depth) + "]"
+    if kind == "object" and depth < 1 and field.get("properties"):
+        return "{" + _fields(field, depth + 1) + "}"
+    return str(kind)
+
+
+def _fields(params, depth=0):
+    required = params.get("required", [])
+    return ", ".join(
+        key + ("" if key in required else "?") + "=" + _type(field, depth)
+        for key, field in params["properties"].items()
+    )
+
+
+def overview(name, schema):
+    """Only shorten long plugin entries in a multi-name lookup. Single-name reads are always complete."""
+    if not name.startswith("chromatic_") or not isinstance(schema, dict):
+        return schema
+    if name.removeprefix("chromatic_") in {
+        "device",
+        "setup",
+        "flash",
+        "play",
+        "device_capture",
+        "studio_device_cli",
+        "game_publish",
+        "game_contribute",
+    }:
+        return schema
+    params = schema.get("parameters")
+    if not isinstance(params, dict) or not isinstance(params.get("properties"), dict):
+        return schema
+    if len(str(params)) < 850:
+        return schema
+    try:
+        description = brief(name, schema).get("description", "")
+        return {"description": description, "signature": _fields(params)}
+    except (TypeError, AttributeError, KeyError, RecursionError):
+        return schema

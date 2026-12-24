@@ -234,6 +234,14 @@ def encode(
                 "If closing fails again, say so and stop; a new chat starts a fresh player."
             )
 
+    # A diagnostic frame is optional and never changes the requested samples or inline image count.
+    if image_dir is not None and response.get("showSpriteFrame") and (picture := response.get("spriteFrame")):
+        try:
+            block = {"type": "image", "mimeType": "image/png", "data": picture["data"]}
+            saved = save_images({"content": [block]}, image_dir)
+            payload["spriteFrame"] = {"frame": picture["frame"], "file": "MEDIA:" + saved[0]["path"]}
+        except (ValueError, OSError, TypeError, KeyError, IndexError):
+            pass
     images = save_images(result, image_dir) if image_dir is not None else []
     if images:
         # Each file is named by its SHA-256 and its extension is its type: the result repeats neither.

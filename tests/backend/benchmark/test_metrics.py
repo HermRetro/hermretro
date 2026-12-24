@@ -34,6 +34,19 @@ class Measurements(unittest.TestCase):
     def data(self):
         return summarize(self.events, 99)
 
+    def test_generator_files_count_once_and_batch_inspection_is_discovery(self):
+        self.call("chromatic_component_inspect", {"ok": True, "helpers": {"composer": {}, "tilemaps": {}}})
+        self.call(
+            "chromatic_component_add",
+            {
+                "ok": True,
+                "added": ["art/gbmusic.py", "art/gbmap.py", "art/gbart.py", "art/gbtiles.py"],
+                "use": {"composer": "", "tilemaps": "", "pixel_art": ""},
+            },
+        )
+        self.call("write_file", {"ok": True}, {"path": "/game/art/gbmap.py"})
+        self.assertEqual(self.data()["components"], {"installed": 3, "modified": 1, "removed": 0, "discovered": 2})
+
     def test_milestones_require_positive_evidence_on_the_current_build(self):
         self.build(None)
         self.build(playtest=test_result(OTHER))
@@ -165,11 +178,41 @@ class Measurements(unittest.TestCase):
         self.call("write_file", "done", {"path": "src/flash.h"})
         self.assertEqual(self.data()["components"], {"discovered": 2, "installed": 3, "modified": 2, "removed": 1})
 
+    def test_python_art_counts_once_for_multiple_files_and_tracks_only_its_own_edits(self):
+        self.call(
+            "chromatic_component_add",
+            {
+                "ok": True,
+                "added": ["art/gbart.py", "art/gbexport.py", "art/gbtiles.py"],
+                "use": {"pixel_art": "", "loop": ""},
+            },
+        )
+        self.call("write_file", "done", {"path": "/game/art/draw.py"})
+        self.assertEqual(self.data()["components"]["modified"], 0)
+        self.call("patch", "done", {"path": "/game/art/gbtiles.py"})
+        self.call("chromatic_component_add", {"ok": True, "added": [], "use": {"pixel_art": ""}})
+        self.assertEqual(self.data()["components"], {"discovered": 0, "installed": 1, "modified": 1, "removed": 0})
+
     def test_old_logs_have_no_measurements_and_mixed_logs_are_partial(self):
         self.events.append({"tool": "read_file"})
         self.assertIsNone(self.data())
         self.build()
         self.assertTrue(self.data()["partial"])
+
+    def test_quick_check_on_build_measures_response_without_crediting_recorded_play(self):
+        args = {"quickCheck": {"button": "a", "variable": "jumping"}}
+        trial = {"status": "passed", "passed": True, "responded": 1, "offsets": 1, "missedOffsets": []}
+
+        def check(options=args, **overrides):
+            data = {"success": True, "rom": {"sha256": ROM}, "routeChecks": {"quickCheck": {**trial, **overrides}}}
+            self.call("chromatic_rom_build", {"structuredContent": data}, options)
+
+        check({})
+        check(status="error")
+        check(inconclusiveOffsets=[0])
+        self.assertNotIn("mechanic", self.data()["first"])
+        check()
+        self.assertEqual(self.data()["first"], {"build": 1, "mechanic": 7, "playable": None, "review": None})
 
     def test_mechanic_is_separate_from_recorded_verification(self):
         self.build()
@@ -201,3 +244,36 @@ class Measurements(unittest.TestCase):
         self.assertGreater(totals["largest_by_area"]["artwork"], 2000)
         self.assertGreater(totals["by_area"]["implementation"], 50)
         self.assertNotIn("testing", totals["by_area"])
+
+    def test_edit_estimates_partition_cost_without_double_counting_rewrites(self):
+        def add(tool, args, result, failed=False):
+            facts = observe(tool, args, result, failed, hermretro=True)
+            self.events.append({"at": 100 + len(self.events) * 2, "tool": tool, "facts": facts})
+            return facts["argumentTokens"]
+
+        args = {"path": "/game/src/secret.c", "content": "private"}
+        source = add("write_file", args, {"verified": True})
+        add("write_file", args, {"verified": True}, True)
+        self.build(rom=None)
+        solver = add(
+            "tool_call",
+            {"calls": [{"name": "write_file", "arguments": {"path": "/game/scratch/search.py"}}]},
+            {"verified": True},
+        )
+        self.build()
+        add("write_file", args, {"verified": True})
+        add("patch", {"path": args["path"], "new_string": "x"}, {"success": True})
+        add("patch", {"patch": "*** Update File: /game/art/tiles.py\n*** Add File: /game/src/more.c"}, {})
+        add("write_file", {"path": "/game/scratch/edit.py"}, {})
+        add("write_file", {"path": "/game/scratch/compose.py"}, {})
+        edits = self.data()["edit_tokens"]
+        self.assertEqual(edits["before_build"], {"source": 2 * source, "solver": solver})
+        self.assertEqual((edits["rewrites"], edits["rewrite_tokens"]), (1, source))
+        self.assertEqual(set(edits["by_kind"]), {"source", "solver", "mixed", "assets", "scripts"})
+        self.assertEqual(
+            sum(edits["by_kind"].values()),
+            sum(e["facts"]["argumentTokens"] for e in self.events if e["tool"] != "chromatic_rom_build"),
+        )
+        self.assertNotIn("secret", json.dumps(self.events))
+        self.assertNotIn("private", json.dumps(self.events))
+        self.assertNotIn("written", json.dumps(edits))

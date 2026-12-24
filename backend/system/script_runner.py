@@ -23,8 +23,12 @@ if sys.platform == 'linux':
 packages = sys.argv.pop(1)
 if packages:
     sys.path.append(packages)
+prefer_art = sys.argv.pop(1) == "1"
 sys.argv = sys.argv[1:]
-sys.path[:0] = [os.path.dirname(os.path.abspath(sys.argv[0])), os.getcwd()]
+sys.path.insert(0, os.getcwd())
+if prefer_art:
+    import art
+sys.path.insert(0, os.path.dirname(os.path.abspath(sys.argv[0])))
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
 
@@ -74,7 +78,7 @@ def _mac(work: Path, python: Path, runtime: list[Path]) -> list[str]:
     return [*command, "-p", "\n".join(rules)]
 
 
-def run(work: Path, script: str, args: list[str]) -> tuple[int, str]:
+def run(work: Path, script: str, args: list[str], prefer_art: bool = False) -> tuple[int, str]:
     work = work.resolve(strict=True)
     python = Path(sys.executable).resolve(strict=True)
     runtime = [Path(sys.base_prefix, "lib").resolve()]
@@ -92,7 +96,7 @@ def run(work: Path, script: str, args: list[str]) -> tuple[int, str]:
         command = _mac(work, python, runtime)
     else:
         raise OSError("Unsupported script sandbox.")
-    command.extend([str(python), "-ISB", "-c", _BOOT, packages, script, *args])
+    command.extend([str(python), "-ISB", "-c", _BOOT, packages, "1" if prefer_art else "0", script, *args])
     with tempfile.TemporaryFile() as output:
         result = subprocess.run(
             command,

@@ -157,6 +157,35 @@ class NewGameKind(BrokerCase):
                 self.broker.call(call)
                 self.assertIsNone(worker.meta, "the page's call")
 
+    def test_only_resolved_hermretro_calls_get_playtest_metadata(self):
+        for engine in ("gbstudio", "gbdk", "hermretro"):
+            chat = self.start(False, engine=engine)
+            self.made(
+                chat,
+                CREATORS["gbstudio" if engine == "gbstudio" else "gbdk"][0],
+                "gbstudio" if engine == "gbstudio" else "gbdk",
+            )
+            request = {
+                "conversation": chat,
+                "origin": {"studio": True},
+                "arguments": {},
+                "_meta": {"hermretro/playtests": True},
+            }
+            expected = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
+            if engine == "hermretro":
+                expected["hermretro/playtests"] = True
+            for tool in ("emulator_step", "rom_build"):
+                self.broker.call({**request, "tool": tool})
+                self.assertEqual(self.engines[-1].meta, expected)
+            if engine == "hermretro":
+                self.broker.call({**request, "tool": "emulator_trials"})
+                self.assertEqual(self.engines[-1].meta, expected)
+            else:
+                with self.assertRaises(Denied):
+                    self.broker.call({**request, "tool": "emulator_trials"})
+            with self.assertRaises(Denied):
+                self.call(chat, "emulator_trials")
+
     def test_the_start_records_the_kind_the_switch_says(self):
         for made_in, on in SWITCH.items():
             kind, record = self.binding(self.start(on))

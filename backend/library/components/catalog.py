@@ -12,7 +12,19 @@ from .. import source_files
 from .shipped import Component, SHIPPED
 
 PIECES = paths.PLUGIN_ROOT / "skills/c-game-development/templates/pieces"
-ART_FILES = ("art/gbart.py", "art/gbtiles.py", "art/gbexport.py")
+GENERATORS = {
+    "lettering": ("art/gbfont.py",),
+    "illustration": ("art/gbpaint.py",),
+    "sprite_sheet": ("art/gbsheet.py",),
+    "search_batches": ("art/gbbatch_search.py",),
+    "pixel_art": ("art/gbart.py", "art/gbtiles.py", "art/gbexport.py"),
+    "tilemaps": ("art/gbmap.py",),
+    "art_preview": ("art/gbpreview.py",),
+    "world": ("art/gbworld.py",),
+    "composer": ("art/gbmusic.py",),
+    "asset_batch": ("art/gbbatch.py",),
+}
+ART_FILES = {path: name for name, files in GENERATORS.items() for path in files}
 LIMIT = 256 << 10
 MAX_LOCAL = 128
 KEY = re.compile(r"[a-z][a-z0-9_-]{0,39}")
@@ -52,8 +64,8 @@ def snapshot(description, files, dependencies):
 
 
 def packaged(name):
-    if name == "pixel_art":
-        return {path: source_files.read(PIECES.parent / path).decode() for path in ART_FILES}
+    if name in GENERATORS:
+        return {path: source_files.read(PIECES.parent / path).decode() for path in GENERATORS[name]}
     if name == "loop":
         # Keep the game's main.c and give the example its own entry point.
         source = source_files.read(PIECES / "main.c").decode()

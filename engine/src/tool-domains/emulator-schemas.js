@@ -1,3 +1,4 @@
+import { findSchema } from "./trial-plan.js";
 import { screenLayout } from "./screen-layout.js";
 import { z } from "zod";
 import { identifier, imageLayoutSchema, liveStateSelectors, colorCorrectionOption } from "./schemas.js";
@@ -134,6 +135,21 @@ export const emulatorSchemas = {
         )
         .optional()
         .describe("Ordered sequence instead of top-level buttons and frames. Use a neutral input between presses."),
+      find: findSchema
+        .optional()
+        .describe(
+          "HermRetro: search a copy, play only found inputs live. Optional expect checks final globals. No other inputs.",
+        ),
+      trialPath: z
+        .string()
+        .regex(/^[a-f0-9]{12}$/)
+        .optional()
+        .describe("HermRetro: play the latest found exploration.trialPath from the unchanged live position."),
+      savedRoute: z
+        .string()
+        .regex(/^[A-Za-z][A-Za-z0-9_-]{0,31}$/)
+        .optional()
+        .describe("HermRetro: play a play-routes.json route from the current frame instead of other inputs."),
       route: z
         .array(
           z

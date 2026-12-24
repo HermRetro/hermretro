@@ -98,6 +98,7 @@ TOOLS = [
     "chromatic_emulator_step",
     "chromatic_emulator_observe",
     "chromatic_emulator_input_test",
+    "chromatic_emulator_trials",
     "chromatic_emulator_inspect",
     "chromatic_emulator_audio",
     "chromatic_emulator_status",

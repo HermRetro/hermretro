@@ -157,7 +157,7 @@ export async function engineServer(t, projectPath, toolchainRoot) {
 
 /** A new C game made with project_create and selected: its folder, `call` (which fails the test on an error),
  * `attempt` (which gives the result as it is) and `write` (a file in the game). */
-export async function cStudio(t, name = "Art") {
+export async function cStudio(t, name = "Art", meta) {
   const { server, close } = createGbStudioServer();
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -167,7 +167,7 @@ export async function cStudio(t, name = "Art") {
     await client.close();
     await close();
   });
-  const attempt = (tool, input = {}) => client.callTool({ name: tool, arguments: input });
+  const attempt = (tool, input = {}, metadata = meta) => client.callTool({ name: tool, arguments: input, _meta:metadata });
   const call = async (tool, input = {}) => {
     const result = await attempt(tool, input);
     assert.notEqual(result.isError, true, `${tool}: ${result.content[0]?.text}`);

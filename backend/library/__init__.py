@@ -6,6 +6,7 @@ from .access import Access, resolve as engine_access
 from .access import compatible as compatible_engine
 from .bindings import BindingError
 from .components.catalog import ART_FILES as COMPONENT_ART_FILES
+from .components.discovery import brief_hint, opening_hint
 from .games import Registry, reset_places
 from .observe import SELECTORS
 from .shelf import public_session
@@ -17,6 +18,8 @@ __all__ = [
     "Registry",
     "SELECTORS",
     "bindings",
+    "brief_hint",
+    "opening_hint",
     "workspace",
     "engine_access",
     "compatible_engine",

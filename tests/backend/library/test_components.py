@@ -8,6 +8,7 @@ from unittest.mock import patch
 from backend import runs
 from backend.hermes import host
 from backend.library import source_files
+from backend.library.components.shipped import SHIPPED
 from backend.library.gateway import component_tools
 from tests.support import isolated_home, make_c_game, make_library_game
 
@@ -42,7 +43,7 @@ class Components(unittest.TestCase):
                 break
             self.assertEqual(result["next"], len(seen))
             result = self.call("search", offset=result["next"])
-        self.assertEqual(len(seen), 43)
+        self.assertEqual(seen, set(SHIPPED))
         self.assertEqual(set(self.call("search", query="collision")["matches"]), {"body", "impact", "overlap"})
         self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])
         before = (self.source / "main.c").read_bytes()
@@ -53,6 +54,16 @@ class Components(unittest.TestCase):
         self.call("remove", name="input", ok=False)
         self.call("remove", name="loop")
         self.assertEqual(self.call("list")["installed"]["input"], "clean")
+
+    def test_names_only_browses_all_builtins_and_preserves_rank(self):
+        names = self.call("search", namesOnly=True)
+        self.assertNotIn("next", names)
+        self.assertLess(len(json.dumps(names)), 650)
+        self.assertCountEqual(names["names"], SHIPPED.keys())
+        ranked = self.call("search", query="hitboxes shots waves")
+        short = self.call("search", query="hitboxes shots waves", namesOnly=True)
+        self.assertEqual(short["names"][:6], list(ranked["matches"]))
+        self.call("search", namesOnly="yes", ok=False)
 
     def test_ranked_search_covers_different_mechanics_before_alternatives(self):
         for query, expected in (

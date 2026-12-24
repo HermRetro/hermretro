@@ -2,6 +2,7 @@ import { expandInputs } from "./input-sequence.js";
 import { strongerGap } from "./play-feedback.js";
 import { compileStepWatch, resolveStepScene } from "../debug/step-watch.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
+import { MAX_EMULATOR_FRAMES, MAX_EMULATOR_STEP_INPUTS } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 
 function expectedVariables(expect, symbols) {
@@ -12,12 +13,18 @@ function expectedVariables(expect, symbols) {
 }
 
 // Validate the combined budget and resolve every selector before sending the first button.
-async function prepare(emulator, route) {
-  stepInputs({
-    inputs: route.flatMap(({ inputs }) =>
-      inputs.map((input, index) => ({ ...input, sample: index === inputs.length - 1 })),
-    ),
-  });
+async function prepare(emulator, route, monitor) {
+  const inputs = route.flatMap(({ inputs }) =>
+    inputs.map((input, index) => ({ ...input, sample: index === inputs.length - 1 })),
+  );
+  if (monitor) {
+    const frames = inputs.reduce((sum, item) => sum + item.frames, 0);
+    if (inputs.length > MAX_EMULATOR_STEP_INPUTS || frames > MAX_EMULATOR_FRAMES)
+      throw new EmulatorError(
+        `Route has ${inputs.length}/${MAX_EMULATOR_STEP_INPUTS} inputs and ${frames}/${MAX_EMULATOR_FRAMES} frames. Split across calls. Nothing advanced.`,
+      );
+  }
+  stepInputs({ inputs });
   const symbols = route.some(({ until, expect }) => until || expect) ? await emulator.stepSymbols() : undefined;
   return route.map(({ until, expect }) => {
     if (expect) symbols.validate?.(expect);
@@ -43,18 +50,23 @@ function mismatch(expect, state, sceneId, names) {
   }
 }
 
-export async function playRoute(emulator, route, signal, joypad) {
-  const plans = await prepare(emulator, route);
+export async function playRoute(emulator, route, signal, probes) {
+  const plans = await prepare(emulator, route, probes?.monitor);
   const steps = [];
   const samples = [];
   let last;
   let gaps;
+  const monitor = [];
   let span;
   let offset = 0;
   for (const [index, { inputs, until, expect }] of route.entries()) {
     const { plan, names, sceneId } = plans[index];
     try {
-      last = await emulator.service.playStep({ inputs }, signal, plan?.plan, joypad);
+      last = await emulator.service.playStep({ inputs }, signal, plan?.plan, probes);
+      if (last.monitor) {
+        monitor.push(last.monitor);
+        last = { ...last, monitor };
+      }
       gaps = strongerGap(gaps, last.inputGaps);
       if (gaps) last = { ...last, inputGaps: gaps };
     } catch (cause) {
@@ -154,18 +166,22 @@ export function stepReport(result, detail) {
   return { ...result, route: { ...result.route, steps } };
 }
 
-export async function playStep(emulator, { debug, until, watch, route, ...options }, signal, joypad) {
+export async function playStep(emulator, { debug, until, watch, route, ...options }, signal, probes) {
   if (route) {
+    if (probes?.monitor && (watch || debug))
+      throw new EmulatorError(
+        "Remove watch and debug from route calls. Use expect.variables inside each step, or use inputs with debug.",
+      );
     if (until || watch || debug || Object.keys(options).length)
       throw new EmulatorError("Use route alone with image options. Put conditions and assertions inside its steps.");
-    return playRoute(emulator, route.map(expandInputs), signal, joypad);
+    return playRoute(emulator, route.map(expandInputs), signal, probes);
   }
   const watched = until === undefined && watch === undefined ? undefined : await emulator.stepWatch({ until, watch });
   const { watch: answer, ...observation } = await emulator.service.playStep(
     expandInputs(options),
     signal,
     watched?.plan,
-    joypad,
+    probes,
   );
   const watchResult = watched?.describe(answer);
   if (until && !watchResult.stopped) {

@@ -45,9 +45,14 @@ class Authoring:
 
 
 C_BUILD = (
-    "Try one visible mechanic with temporary art before large assets. Test via chromatic_emulator_run tryInput. "
+    "For a new game after planning, aim for a playable first build in about five minutes. "
+    "Try one original action in src/main.c before generators, content or polish. Adapt as needed. "
+    'Optional quickCheck compares a button against idle on build. play-routes.json rechecks saved routes. '
+    "Start testing with references/quick-play.md in c-game-development. Open longer guides as needed. "
+    "Record early. Try chromatic_emulator_step find to play a confirmed path, chromatic_emulator_trials for copies. "
+    "Reuse tactics and bind checks together. "
     "Iterate in small modules. Patch existing code and generate repeated data locally. Optional chromatic_c_check for bank space. "
-    "Build only with chromatic_rom_build {}. Omit sourcePath."
+    "Build with chromatic_rom_build {}. Omit sourcePath. Full options via tool_describe one name at a time."
 )
 C_PAGES = {
     "pixel-art": _references("c-graphics", "painted-art"),
@@ -71,10 +76,7 @@ MODRETRO_DEVELOPMENT = (
     "ModRetro. Work in the creator's genuine, editable GB Studio project. Use native events where they fit, "
     "or a project-local extension such as a custom C scene."
 )
-HERMRETRO_DEVELOPMENT = (
-    "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic, "
-    "chromatic_component_add to edit."
-)
+HERMRETRO_DEVELOPMENT = "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic or plan:true. Copy editable helpers via chromatic_component_add (pixel_art for generators, lettering, illustration, sprite_sheet, composer, search_batches for resumable solvers)."
 SCRATCH_DEVELOPMENT = "From Scratch. This game is written in C as a standalone GBDK project."
 
 AUTHORING = {
@@ -126,6 +128,7 @@ AUTHORING = {
         development=HERMRETRO_DEVELOPMENT,
         rules=f"{HERMRETRO_DEVELOPMENT} {C_BUILD}",
         shortens_files=True,
+        schema=c_tools.assisted_schema,
     ),
     engines.SCRATCH: replace(
         C,
@@ -143,7 +146,14 @@ WITHOUT_COMPONENTS = {
         pages={
             **C_PAGES,
             "c-game-development": _references(
-                "game-loop", "art", "banks-and-saves", "building", "cartridge", "playing-and-faults", "sound"
+                "game-loop",
+                "art",
+                "banks-and-saves",
+                "building",
+                "cartridge",
+                "playing-and-faults",
+                "quick-play",
+                "sound",
             ),
         },
         whole_guide=False,

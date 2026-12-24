@@ -97,12 +97,18 @@ def engine_result(
     """After a compaction, the note this result carries, built after this result was taken in. The note stays due until
     a result that reached the engine carries it. Never raises."""
     try:
+        result = response.get("result") if response.get("ok") else None
+        if (
+            tool in ("emulator_step", "emulator_replay")
+            and isinstance(result, dict)
+            and (picture := (result.get("_meta") or {}).pop("spriteFrame", None))
+        ):
+            response["spriteFrame"] = picture
         with _lock:
             key = _key(session_id, conversation_id)
             if key is None:
                 return None
             state = _state(key)
-            result = response.get("result") if response.get("ok") else None
             structured = result.get("structuredContent") if isinstance(result, dict) else None
             if isinstance(structured, dict) and not result.get("isError"):
                 options = args if isinstance(args, dict) else {}
@@ -110,7 +116,7 @@ def engine_result(
                 state["engine"] = response.get("engine")
                 state["nativeChat"] = bool(response.get("nativeChat"))
                 if authoring.of(state["engine"]).quality_tips and (
-                    tip := game_quality.observe(state, tool, options, structured)
+                    tip := game_quality.observe(state, tool, options, structured, response=response)
                 ):
                     response["notice"] = " ".join(filter(None, (response.get("notice"), tip)))
             if not state.get("due") or not isinstance(result, dict):

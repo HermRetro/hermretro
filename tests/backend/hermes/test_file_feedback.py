@@ -19,6 +19,47 @@ def pair(name, value, identifier="one", path="a.c"):
 
 
 class FileFeedback(unittest.TestCase):
+    def test_project_opening_suggests_editable_helpers_before_a_brief_only_for_parent_with_components(self):
+        raw = json.dumps({"structuredContent": {"format": "c", "projectRoot": "/game"}, "notice": "first build"})
+        args = {"template": "c", "select": True}
+        request = "My secret idea uses pixel art, music and scrolling rooms"
+        messages = [{"role": "user", "content": request}, *pair("chromatic_project_create", raw)]
+        messages[1]["tool_calls"][0]["function"]["arguments"] = args
+
+        def outgoing(engine, enabled, child=False):
+            with (
+                patch.object(catalog, "_policy", return_value=catalog.Access(engine, components=enabled)),
+                patch.object(catalog.host, "is_child", return_value=child),
+            ):
+                return catalog.request({"messages": messages})["request"]["messages"][-1]["content"]
+
+        result = json.loads(outgoing(engines.HERMRETRO, True))
+        self.assertEqual(result["notice"], "first build")
+        self.assertEqual(result["components"]["optional"][:3], ["pixel_art", "tilemaps", "composer"])
+        self.assertLessEqual(len(result["components"]["optional"]), 4)
+        self.assertNotIn("secret", str(result))
+        self.assertEqual(messages[-1]["content"], raw)
+        for engine, enabled, child in [
+            (engines.MODRETRO, True, False),
+            (engines.SCRATCH, True, False),
+            (engines.HERMRETRO, False, False),
+            (engines.HERMRETRO, True, True),
+        ]:
+            self.assertEqual(outgoing(engine, enabled, child), raw)
+        native = [
+            {"role": "user", "content": [{"type": "text", "text": request}]},
+            {
+                "role": "assistant",
+                "content": [{"type": "tool_use", "id": "create", "name": "chromatic_project_create", "input": args}],
+            },
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "create", "content": raw}]},
+        ]
+        self.assertEqual(
+            json.loads(file_feedback.compact(native, components=True)[-1]["content"][0]["content"]), result
+        )
+        args["select"] = False
+        self.assertEqual(outgoing(engines.HERMRETRO, True), raw)
+
     def test_only_identical_reads_with_the_original_still_in_context(self):
         raw = json.dumps({"content": "x" * 1500})
         changed = json.dumps({"content": "y" * 1500})
@@ -90,6 +131,7 @@ class SourceFeedback(unittest.TestCase):
             result = catalog.request({"messages": messages})["request"]["messages"]
         self.assertIn("chromatic_rom_build", result[3]["content"])
         self.assertIn("chromatic_c_check", result[3]["content"])
+        self.assertIn("quickCheck", result[3]["content"])
         for item in (result[1], result[5], file_feedback.compact(pair("chromatic_rom_build", "{}") + loop)[-1]):
             self.assertNotIn("notice", item["content"])
         for props in ({"verified": False}, {"error": "failed"}, {"warning": "recheck"}):
@@ -158,6 +200,21 @@ class SourceFeedback(unittest.TestCase):
         read[1]["content"].append({"type": "image"})
         self.assertEqual(file_feedback.compact(read + read), read + read)
 
+    def test_prompt_before_bulk_scripts_and_after_generated_loop_only_once(self):
+        script = self.write("print(1)")
+        script[0]["tool_calls"][0]["function"]["arguments"]["path"] = "/game/art/gen.py"
+        script[1]["content"] = '{"verified":true,"files_modified":["/game/art/gen.py"]}'
+        generated = pair("chromatic_project_script", '{"ok":true,"changed":["src/main.c"]}')
+        bad = pair("chromatic_project_script", '{"ok":false,"changed":["src/main.c"]}')
+        self.assertEqual(file_feedback.compact(bad), bad)
+        rows = file_feedback.compact(script + script + generated + generated)
+        self.assertIn("play-routes.json", rows[1]["content"])
+        self.assertNotIn("notice", rows[3]["content"])
+        self.assertIn("chromatic_rom_build", rows[5]["content"])
+        self.assertEqual(rows[7], generated[1])
+        self.assertNotIn("notice", file_feedback.compact(pair("chromatic_rom_build", "{}") + script)[-1]["content"])
+        self.assertNotIn("notice", file_feedback.compact(generated + script)[-1]["content"])
+
     def test_bulk_generation_advice_is_bounded_and_only_on_success(self):
         large = self.write("x" * 8200)
         small = self.write("void foo() {}")
@@ -166,6 +223,96 @@ class SourceFeedback(unittest.TestCase):
         self.assertIn("chromatic_project_script", result[5]["content"])
         for i in (1, 3, 7):
             self.assertNotIn("notice", result[i]["content"])
+
+    def test_substantial_edits_accumulate_across_failed_builds_and_reset_on_success(self):
+        part = self.write("x" * 4200)
+        failed = pair("chromatic_rom_build", '{"structuredContent":{"success":false,"stderr":"bad"}}')
+        good = pair("chromatic_rom_build", '{"structuredContent":{"success":true}}')
+        messages = file_feedback.compact(part + failed + part + part + good + part + part)
+        self.assertIn("Substantial", messages[5]["content"])
+        self.assertNotIn("Substantial", messages[7]["content"])
+        self.assertNotIn("Substantial", messages[11]["content"])
+        self.assertIn("Substantial", messages[13]["content"])
+        self.assertEqual(messages[3], failed[1])
+
+    def test_hardware_hints_appear_on_relevant_verified_edits_only(self):
+        for call, hint in (
+            ("move_sprite(", "scanline"),
+            ("set_bkg_data(", "visible tiles"),
+            ("ENABLE_RAM", "power cycling"),
+        ):
+            edit = self.write(call)
+            answered = file_feedback.compact(self.write("int x;") + edit + edit)
+            self.assertNotIn(hint, answered[1]["content"])
+            self.assertIn(hint, answered[3]["content"])
+            self.assertNotIn(hint, answered[5]["content"])
+
+    def test_compact_build_keeps_diagnostics_and_replay_failures_with_full_opt_out(self):
+        details = {
+            "builder": "gbdk",
+            "success": True,
+            "command": "lcc",
+            "args": ["src/game.c"] * 64,
+            "budget": {"remaining": 20},
+            "warnings": ["overlap"],
+            "logPath": "build/log",
+            "stderr": "warn",
+        }
+        data = {"structuredContent": details, "buildRef": "my-build", "playtest": {"ok": False, "error": "failed"}}
+        messages = pair("chromatic_rom_build", json.dumps(data))
+        result = json.loads(file_feedback.compact(messages)[-1]["content"])
+        self.assertEqual(
+            result, {**data, "structuredContent": {k: v for k, v in details.items() if k not in ("command", "args")}}
+        )
+        messages[0]["tool_calls"][0]["function"]["arguments"] = {"detail": "full"}
+        self.assertEqual(file_feedback.compact(messages), messages)
+
+    def test_reuse_only_visible_identical_docs_and_successful_component_lookups(self):
+        for name, key in (
+            ("skill_view", "content"),
+            ("tool_describe", "tools"),
+            ("tool_search", "tools"),
+            ("chromatic_component_search", "matches"),
+            ("chromatic_component_inspect", "use"),
+        ):
+            raw = {"ok": True, key: "a" * 900}
+            first = pair(name, json.dumps(raw))
+            second = pair(name, json.dumps(raw), "two")
+            changed = pair(name, json.dumps({**raw, key: "b" * 900}), "three")
+            self.assertIn("unchanged", file_feedback.compact(first + second)[-1]["content"])
+            self.assertEqual(file_feedback.compact(second), second)
+            self.assertEqual(file_feedback.compact(first + changed + second), first + changed + second)
+            for issue in ({"warning": "old"}, {"error": "failed"}, {"truncated": True}):
+                bad = pair(name, json.dumps({**raw, **issue}))
+                self.assertEqual(file_feedback.compact(bad + bad), bad + bad)
+
+    def test_shared_recordings_keep_branch_changes_failures_and_evidence(self):
+        path = "/game/artifacts/playtests/" + "a" * 90
+        rows = [
+            {
+                "id": f"C{i}",
+                "sessionId": "session",
+                "recordingPath": path,
+                "branchId": f"b{i}",
+                "result": "failed",
+                "problems": ["lost HP"],
+                "evidence": {"actual": "frame.png"},
+            }
+            for i in range(3)
+        ]
+        raw = {"ok": True, "checks": rows}
+        for name in ("chromatic_playtest", "chromatic_rom_build"):
+            nested = name == "chromatic_rom_build"
+            data = {"structuredContent": {"builder": "gbdk", "success": True}, "playtest": raw} if nested else raw
+            pair1 = pair(name, json.dumps(data))
+            result = json.loads(file_feedback.compact(pair1)[-1]["content"])
+            reduced = result["playtest"] if nested else result
+            common = reduced["recordingsBySession"]["session"]
+            self.assertEqual(common, {"recordingPath": path})
+            self.assertEqual([{**row, **common} for row in reduced["checks"]], rows)
+            self.assertEqual(json.loads(pair1[-1]["content"]), data)
+            pair1[0]["tool_calls"][0]["function"]["arguments"] = {"detail": "full" if nested else True}
+            self.assertEqual(file_feedback.compact(pair1), pair1)
 
 
 class RequestFeedback(unittest.TestCase):

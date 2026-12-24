@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import frame_profile, input_test, inspect_hw, media
+from . import frame_profile, input_test, inspect_hw, media, quality, trials
 from .replay_audio import AudioWindow
 from .protocol import (
     BUTTONS,
@@ -320,9 +320,12 @@ class EmulatorWorker:
     def replay(self, params: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(params, dict) or not {"romPath", "recordingPath"} <= set(params) or set(params) - {
                 "romPath", "recordingPath", "sessionId", "branchId", "toActionIndex", "onDivergence", "recording",
-                "symbols", "audioFrames"}:
+                "symbols", "audioFrames", "monitor"}:
             raise RequestValidationError("Replay requires romPath and recordingPath, with optional sessionId, "
                                          "branchId, toActionIndex, onDivergence, recording, audioFrames and symbols")
+        if "monitor" in params and params["monitor"] is not True:
+            raise RequestValidationError("Replay monitor must be true")
+        sprites = quality.Sprites() if params.get("monitor") else None
         on_divergence = params.get("onDivergence", "stop")
         if on_divergence not in {"stop", "continue"}:
             raise RequestValidationError("onDivergence must be stop or continue")
@@ -381,7 +384,11 @@ class EmulatorWorker:
         stop = on_divergence == "stop"
 
         def compare(index: int) -> Any:
-            return lambda frame, pixels: comparison.compare(index, frame, self.current_image(), pixels) and stop
+            def sample(frame, pixels):
+                if sprites is not None:
+                    sprites.sample(self.require_emulator().memory, frame, self.current_image)
+                return comparison.compare(index, frame, self.current_image(), pixels) and stop
+            return sample
 
         stopped = comparison.compare(0, 0, self.current_image()) and stop
         if not stopped:
@@ -436,7 +443,12 @@ class EmulatorWorker:
             report["divergence"]["actualSha256"] = samples[-1]["sha256"]
         if comparison.divergence is None or self.frame != comparison.divergence["frame"]:
             samples.append({**png_sample(self.current_image()), "role": "end", "frame": self.frame})
-        return {**self.state(), "replay": report, "samples": samples}
+        result = {**self.state(), "replay": report, "samples": samples}
+        if sprites is not None:
+            result["monitor"] = {"startFrame": 0, "sprites": sprites.report()}
+            if sprites.risk_png:
+                result["monitor"]["riskPng"] = sprites.risk_png
+        return result
 
     def frame_sample(self) -> dict[str, Any]:
         """Encode the current real framebuffer without capture or journal writes."""
@@ -456,7 +468,7 @@ class EmulatorWorker:
 
     @staticmethod
     def step_inputs(params: object) -> list[dict[str, Any]]:
-        if not isinstance(params, dict) or "inputs" not in params or set(params) - {"inputs", "watch", "joypad"}:
+        if not isinstance(params, dict) or "inputs" not in params or set(params) - {"inputs", "watch", "joypad", "monitor"}:
             raise RequestValidationError("A play step accepts only an ordered inputs list and a watch")
         inputs = params["inputs"]
         if not isinstance(inputs, list) or not 1 <= len(inputs) <= MAX_STEP_INPUTS:
@@ -485,6 +497,7 @@ class EmulatorWorker:
     def play_step(self, params: dict[str, Any]) -> dict[str, Any]:
         # The whole request is checked before any event, tick, encoding or journal write; unknown fields never play.
         inputs = self.step_inputs(params)
+        monitor = quality.Monitor(params["monitor"], self.frame) if "monitor" in params else None
         if "joypad" in params:
             frame_profile.validate(1, {"joypad": params["joypad"]})
         watch = StepWatch(params["watch"], cgb=self.cgb) if "watch" in params else None
@@ -501,7 +514,10 @@ class EmulatorWorker:
             def watched() -> bool:
                 return watch.frame(memory, self.frame, input_index)
         start_frame = self.frame
-        snapshot = frame_profile.capture(self, frames, params.get("joypad"))
+        snapshot = frame_profile.capture(self, frames, params.get("joypad")) if not monitor else monitor.capture(self)
+        def observe_frame():
+            monitor.sample(self.require_emulator().memory, self.frame, self.current_image)
+            return watched is not None and watched()
         original_buttons = set(self.active_buttons)
         applied_buttons: set[str] | None = None
         input_index = 0
@@ -519,7 +535,7 @@ class EmulatorWorker:
                 # Strictly increasing offsets include the exact endpoint; no sample is borrowed from another call.
                 targets = [input_start + index * item["frames"] // count for index in range(1, count + 1)]
                 for target in targets or [input_start + item["frames"]]:
-                    self.advance(target - self.frame, until=watched)
+                    self.advance(target - self.frame, until=observe_frame if monitor else watched)
                     if count or (watch is not None and watch.stopped is not None):
                         samples.append({**self.frame_sample(), "inputIndex": input_index})
                     if watch is not None and watch.stopped is not None:
@@ -558,7 +574,8 @@ class EmulatorWorker:
         return {**self.state(), "startFrame": start_frame,
                 "advancedFrames": self.frame - start_frame,
                 "appliedButtons": sorted(inputs[input_index]["buttons"]), "samples": samples,
-                **frame_profile.step_gaps(self, snapshot, inputs, start_frame, params.get("joypad")),
+                **(monitor.result(self, snapshot, inputs) if monitor else
+                   frame_profile.step_gaps(self, snapshot, inputs, start_frame, params.get("joypad"))),
                 **({"watch": watch.result()} if watch is not None else {})}
 
     def observe(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -987,6 +1004,8 @@ class EmulatorWorker:
             return self.replay(params)
         if method == "observe":
             return self.observe(params)
+        if method == "trials":
+            return trials.run(self, params)
         if method == "input_test":
             return input_test.test_input(self, params)
         if method == "inspect":
@@ -1097,7 +1116,7 @@ def main() -> int:
                     respond({"id": request_id, "error": unknown})
                     break
                 # Invalid steps and read-only reads never change the recording; real cancellation cleans up fail-closed.
-                if not isinstance(error, RequestValidationError) and (method not in {"recording_review", "observe", "clip", "input_test"} or isinstance(error, SessionCancelled)):
+                if not isinstance(error, RequestValidationError) and (method not in {"recording_review", "observe", "clip", "input_test", "trials"} or isinstance(error, SessionCancelled)):
                     worker.handle_failure(error, method=method)
                 if method == "open":
                     worker.stop()

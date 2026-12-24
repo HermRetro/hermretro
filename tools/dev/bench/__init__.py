@@ -90,9 +90,17 @@ def no_pictures(profile: str) -> Iterator[Path]:
         os.close(fd)
 
 
-def games(names: list[str]) -> list[Path]:
-    prompts = sorted(GAMES.glob("*.txt"))
-    chosen = [prompt for prompt in prompts if not names or any(name in prompt.stem for name in names)]
+def games(names: list[str], *, genres=False) -> list[Path]:
+    folder = GAMES.with_name("genres") if genres else GAMES
+    prompts = sorted(folder.glob("*.txt"))
+    if genres:
+        if unknown := set(names) - {p.stem for p in prompts}:
+            raise BenchError(
+                f"Unknown genre {', '.join(sorted(unknown))}. Choose {', '.join(p.stem for p in prompts)}."
+            )
+        chosen = [prompt for prompt in prompts if not names or prompt.stem in names]
+    else:
+        chosen = [prompt for prompt in prompts if not names or any(name in prompt.stem for name in names)]
     if not chosen:
         raise BenchError(f"no game matches {', '.join(names)} (games: {', '.join(p.stem for p in prompts)})")
     return chosen
@@ -364,6 +372,8 @@ def report(
     logged: list[bench_usage.ApiCall] | None = None,
     trial: bench_evidence.Trial | None = None,
     durations=None,
+    *,
+    hermretro=False,
 ) -> Report:
     found = Report(session=session)
     if db.execute("SELECT 1 FROM sessions WHERE id = ?", (session,)).fetchone() is None:
@@ -392,7 +402,7 @@ def report(
     found.cost += found.subagent_cost
     sessions = (*own, *theirs)
     collisions = list(bench_evidence.legacy_collisions(db, sessions))
-    tracker = activity.Tracker(collisions)
+    tracker = activity.Tracker(collisions, hermretro=hermretro)
     if trial:
         trial.check_legacy_ids(collisions)
     # Stored messages, not the session's counts: those count only what is still active after a compaction.
@@ -562,6 +572,7 @@ def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | Non
     logged = bench_usage.api_calls(profile_home / "logs", durations)
     with snapshot(profile_home / "state.db") as db:
         found = {session[:14]: Game(session) for session in ids} if ids else run_sessions(folder, db)
+        hermretro = bool(folder and not ids and run_record(folder).get("engine") == engines.HERMRETRO)
         return {
             name: report(
                 db,
@@ -574,6 +585,7 @@ def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | Non
                 if folder and name in ("repair-gbdk", "repair-gbstudio", "repair-hermretro")
                 else None,
                 durations,
+                hermretro=hermretro,
             )
             if game.session
             else Report(session="none found", ended="no session")

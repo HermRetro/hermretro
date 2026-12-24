@@ -10,8 +10,9 @@ from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error
 from ...system import engines
 from .. import access, workspace
-from ..components.catalog import Catalog, key
-from ..components.discovery import search
+from ..components.catalog import Catalog, key, names
+from ..components.inventory import FOLDERS, inventory
+from ..components.discovery import from_plan, search
 from ..components.shipped import SHIPPED
 from ..components.project import Project, locked
 from . import file_guard
@@ -20,6 +21,18 @@ PREFIX = "chromatic_component_"
 STRING = {"type": "string"}
 ARRAY = {"type": "array", "items": STRING, "maxItems": 16}
 NAME = {"name": STRING}
+OFFSET = {"type": "integer", "minimum": 0}
+INVENTORY = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "folder": {"type": "string", "enum": list(FOLDERS)},
+        "query": STRING,
+        "references": {"type": "boolean"},
+        "offset": OFFSET,
+        "revision": STRING,
+    },
+}
 
 
 def inspect(catalog, name):
@@ -35,6 +48,21 @@ def inspect(catalog, name):
     }
 
 
+def inspect_many(catalog, args):
+    if "names" not in args:
+        return inspect(catalog, **args)
+    if "name" in args:
+        raise ValueError("Choose name or names.")
+    helpers = {}
+    for name in names(args["names"]):
+        meta, _ = catalog.get(name)
+        row = {"use": meta.use, "cost": meta.cost}
+        if meta.dependencies:
+            row["needs"] = meta.dependencies
+        helpers[name] = row
+    return {"helpers": helpers}
+
+
 def dispatch(action, args, session_id, conversation_id):
     if host.is_child(session_id) or host.is_child(conversation_id):
         raise ValueError("Use the parent HermRetro chat.")
@@ -45,10 +73,10 @@ def dispatch(action, args, session_id, conversation_id):
         raise ValueError(engines.REFUSAL)
     local = None if runs.destination(ids) else host.data_dir() / "components"
     catalog = Catalog(local)
-    if action == "search":
+    if action == "search" and "plan" not in args:
         return search(catalog, **args)
     if action == "inspect":
-        return inspect(catalog, **args)
+        return inspect_many(catalog, args)
     if not scope.root:
         raise ValueError("Select or create a game first.")
     if action == "save" and local is None:
@@ -68,6 +96,10 @@ def dispatch(action, args, session_id, conversation_id):
 
     with locked(scope.root):
         game = Project(scope.root, catalog, authorize)
+        if action == "search":
+            return from_plan(game, **args)
+        if action == "list" and "inventory" in args:
+            return inventory(game, **args["inventory"])
         if action == "list":
             return {"installed": game.listing()}
         if action == "validate":
@@ -106,17 +138,21 @@ def tool(action, description, fields, required=()):
 TOOLS = (
     tool(
         "search",
-        "Rank editable C and pixel art helpers by one or more mechanics. Omit query to browse. Pass next as offset.",
-        {"query": STRING, "offset": {"type": "integer", "minimum": 0}},
+        "Rank by mechanic or plan:true for saved brief. namesOnly for short lists. Pass next as offset.",
+        {"query": STRING, "namesOnly": {"type": "boolean"}, "offset": OFFSET, "plan": {"type": "boolean"}},
     ),
-    tool("inspect", "Show files, dependencies, usage and hardware costs.", NAME, ["name"]),
+    tool("inspect", "Use name for details or names for batch usage and costs.", {**NAME, "names": ARRAY}),
     tool(
         "add",
-        "Copy components and dependencies into src/ (pixel_art into art/). Edit freely. Existing files stay intact.",
+        "Copy components and dependencies into src/ or art/. Edit freely. Existing files stay intact.",
         {"names": ARRAY},
         ["names"],
     ),
-    tool("list", "Show installed copies and edited or missing files.", {}),
+    tool(
+        "list",
+        "List copies. inventory:{} finds resources by path or source text. references shows includes.",
+        {"inventory": INVENTORY},
+    ),
     tool(
         "validate",
         "Check installed files and settings. Pass names to preview additions.",

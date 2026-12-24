@@ -43,7 +43,7 @@ def _register_agent(ctx, declared):
     # Hermes unloads in reverse order. Keep the guards installed until the last tool is gone.
     for name in declared.hook_names():
         ctx.register_hook(name, declared.hook(name, ctx))
-    catalog.register(ctx)
+    catalog.register(ctx, declared.tools)
     for tool in declared.tools:
         _register_tool(ctx, tool)
     for name, path in declared.skills:

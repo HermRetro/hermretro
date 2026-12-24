@@ -7,6 +7,7 @@ import json
 import re
 
 from ..library import COMPONENT_ART_FILES
+from . import edit_budget
 
 CHARS_PER_TOKEN = 3.5  # Same text estimate as the CLI context report. Excludes image parts.
 COMPONENT = re.compile(r"[a-z][a-z0-9_-]{0,47}")
@@ -55,19 +56,18 @@ def area(name):
 
 
 def component_source(path):
-    if match := SOURCE.search(path):
-        # The toolkit owns only Python modules. A generated C file can share its name.
-        return None if match[1] == "pixel_art" else match[1]
-    if any(path == file or path.endswith("/" + file) for file in COMPONENT_ART_FILES):
-        return "pixel_art"
-    return None
+    for source, component in COMPONENT_ART_FILES.items():
+        if path == source or path.endswith("/" + source):
+            return component
+    match = SOURCE.search(path)
+    return match[1] if match and match[1] not in COMPONENT_ART_FILES.values() else None
 
 
 def components(action, answer):
     if action == "search":
-        return "discovered", obj(answer.get("matches")).keys()
+        return "discovered", answer.get("names") or obj(answer.get("matches")).keys()
     if action == "inspect":
-        return "discovered", [answer.get("name")]
+        return "discovered", obj(answer.get("helpers")).keys() or [answer.get("name")]
     if action == "remove":
         return "removed", [answer.get("removed")]
     if action == "list":
@@ -109,6 +109,17 @@ def writes(name, args, answer):
     return paths
 
 
+def positive_tap(trial):
+    return (
+        trial.get("passed") is True
+        and not trial.get("error")
+        and trial.get("responded") == 1
+        and trial.get("offsets") == 1
+        and trial.get("missedOffsets") == []
+        and not trial.get("inconclusiveOffsets")
+    )
+
+
 def evidence(name, args, answer, failed):
     data = obj(answer.get("structuredContent"))
     failed = bool(
@@ -126,6 +137,10 @@ def evidence(name, args, answer, failed):
         facts["build"] = "failed" if failed else "built" if data.get("success") is True or rom else "unknown"
         if not failed and rom:
             facts["rom"] = rom
+            if args and obj(args.get("quickCheck")) and data.get("success") is True:
+                trial = obj(obj(data.get("routeChecks")).get("quickCheck"))
+                if trial.get("status") == "passed" and positive_tap(trial):
+                    facts["mechanic"] = rom
     if failed:
         return facts
     if name in ("rom_build", "playtest"):
@@ -142,16 +157,7 @@ def evidence(name, args, answer, failed):
             return {**facts, "run": None}
         facts.update(run=digest(data.get("romSha256")))
         trial = obj(data.get("inputCheck"))
-        if (
-            args
-            and obj(args.get("tryInput"))
-            and trial.get("passed") is True
-            and not trial.get("error")
-            and trial.get("responded") == 1
-            and trial.get("offsets") == 1
-            and trial.get("missedOffsets") == []
-            and not trial.get("inconclusiveOffsets")
-        ):
+        if args and obj(args.get("tryInput")) and positive_tap(trial):
             facts["mechanic"] = facts["run"]
         if session := obj(data.get("recording")).get("sessionId"):
             facts["recording"] = fingerprint(session)
@@ -185,18 +191,31 @@ def evidence(name, args, answer, failed):
     return facts
 
 
-def observe(tool, args, reply, failed=False):
+def observe(tool, args, reply, failed=False, *, hermretro=False):
     """Missing arguments differ from an explicit empty object, especially for unfinished presentations."""
     tool, args = underlying(tool, args)
     if isinstance(reply, dict) and reply.get("_multimodal"):
         reply = reply.get("text_summary")
     text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii=False) if reply is not None else None
     name = tool.removeprefix("chromatic_")
-    facts = evidence(name, args, obj(reply), failed)
+    answer = obj(reply)
+    facts = evidence(name, args, answer, failed)
     if isinstance(args, dict) and name != "tool_call":
         # Estimate only visible arguments. Provider output also includes reasoning and prose.
         size = len(json.dumps(args, ensure_ascii=False, separators=(",", ":")))
         facts["argumentTokens"] = round(size / CHARS_PER_TOKEN)
+        if hermretro and name in ("write_file", "patch"):
+            facts["edit"] = edit_budget.group(writes(name, args, {}))
+            path = args.get("path")
+            if (
+                name == "write_file"
+                and isinstance(path, str)
+                and path
+                and not failed
+                and not answer.get("error")
+                and answer.get("verified", answer.get("success")) is True
+            ):
+                facts["written"] = fingerprint(path)
     if args is None or name == "tool_call":
         facts["partial"] = True
     if text is not None:

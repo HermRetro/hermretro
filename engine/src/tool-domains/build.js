@@ -1,3 +1,5 @@
+import { tryInput } from "./play-feedback.js";
+import { checkRoutes } from "./saved-routes.js";
 import { projectWarnings } from "../project/project-summary.js";
 import path from "node:path";
 import { z } from "zod";
@@ -31,22 +33,31 @@ export function registerBuildTools(server, context) {
     runArtifact,
     runProjectArtifact,
   } = context;
-  function buildSelectedCGame(input, meta) {
+  function buildSelectedCGame(input, meta, routes, quickCheck) {
     return runProjectArtifact(async (project) => {
       if (project.format !== "c") {
         throw new GameStudioProjectError("PROJECT_BUSY", "The selected project changed while the build started.");
       }
       const { result, sourcesDigest } = await buildCGame(project, input);
-      if (result.success) meta["hermretro/build-sources"] = sourcesDigest;
+      if (result.success) {
+        meta["hermretro/build-sources"] = sourcesDigest;
+        if (routes) {
+          const routeChecks = await checkRoutes(project, result, configuredToolchain, input.signal, quickCheck);
+          if (routeChecks) return { ...result, routeChecks };
+        }
+      }
       return result;
     });
   }
-  async function buildSelectedRom({ detail = "compact", ...input }, meta) {
+  async function buildSelectedRom({ detail = "compact", quickCheck, ...input }, meta, routes) {
+    if (quickCheck && (!routes || input.sourcePath || input.projectPath))
+      throw new Error("Use quickCheck on the selected HermRetro project only.");
     if (input.sourcePath) {
       if (input.projectPath) throw new Error("Provide either projectPath or sourcePath, not both.");
       return runActivity(() => buildRom({ ...input, projectRoot: emulator.authorizedRoot(), projectPath: undefined }));
     }
-    if ((await selectedProject()).format === "c") return buildSelectedCGame(input, meta);
+    if ((await selectedProject()).format === "c") return buildSelectedCGame(input, meta, routes, quickCheck);
+    if (quickCheck) throw new Error("Select a HermRetro game for quickCheck.");
     return runArtifact(async (project, access) => {
       const projectPath = input.projectPath ?? project.projectPath;
       const selected = path.resolve(project.projectRoot, projectPath) === path.resolve(project.projectPath);
@@ -161,6 +172,9 @@ export function registerBuildTools(server, context) {
             .describe(
               "GB Studio builds default to true: matching symbols (about 30 KB in build/<rom>.debug) for emulator_run's source debugging; false skips them. Not for C: a C game's build always keeps its symbols.",
             ),
+          quickCheck: tryInput.describe(
+            'HermRetro. After building, compare a tap against neutral on a fresh copy, e.g. {"button":"right","variable":"x:i16"}.',
+          ),
           detail: z
             .enum(["compact", "full"])
             .optional()
@@ -174,7 +188,10 @@ export function registerBuildTools(server, context) {
     async (input, extra) => {
       const meta = {};
       const result = await safely(() =>
-        emulator.perform((signal) => buildSelectedRom({ ...input, signal }, meta), extra.signal),
+        emulator.perform(
+          (signal) => buildSelectedRom({ ...input, signal }, meta, extra._meta?.["hermretro/playtests"] === true),
+          extra.signal,
+        ),
       );
       if (Object.keys(meta).length > 0 && !result.isError) result._meta = { ...result._meta, ...meta };
       return result;

@@ -12,7 +12,7 @@ OTHER = "b" * 64
 
 class GameQuality(unittest.TestCase):
     def setUp(self):
-        isolated_home(self)
+        self.home = isolated_home(self)
         chat_state.reset()
         self.addCleanup(chat_state.reset)
         self.ids = {"session_id": "s", "conversation_id": "c"}
@@ -182,3 +182,161 @@ class GameQuality(unittest.TestCase):
         failure = {"builder": "gbdk", "success": False, "diagnostics": [{"code": "ROM_BANK_OVERFLOW"}]}
         self.assertIn("chromatic_project_script", self.call("rom_build", failure)["notice"])
         self.assertNotIn("notice", self.call("rom_build", failure))
+
+    def test_exploration_is_advisory_and_never_release_evidence(self):
+        self.build()
+        case = {"romSha256": SHA, "boot": "live", "rows": [[1]]}
+        for _ in range(3):
+            self.assertNotIn("notice", self.call("emulator_trials", case))
+        hint = self.call("emulator_trials", case)["notice"]
+        self.assertIn("targets", hint)
+        self.assertIn("savePath", hint)
+        self.assertNotIn("notice", self.call("emulator_trials", case))
+
+        def explore(status):
+            return self.call("emulator_trials", {"romSha256": SHA, "exploration": {"status": status}}, {"explore": {}})
+
+        self.assertIn("Goal not reached", explore("partial")["notice"])
+        self.assertIn("No confirmed", explore("diverged")["notice"])
+        self.assertIn("chromatic_emulator_step", explore("found")["notice"])
+        self.assertNotIn("notice", explore("found"))
+        self.assertEqual(self.summary()["copyTrials"], {"live": {"cases": 5}})
+        self.assertIn("Unchecked", self.summary()["lastReleaseStart"])
+
+    def test_monitor_notices_and_copy_checks_belong_to_the_build(self):
+        self.build()
+        self.call("emulator_run", {"romSha256": SHA})
+        step = {
+            "startFrame": 80,
+            "sprites": {"frames": 20, "peak": 14, "frame": 85, "line": 60, "over": 3, "excludedObjects": 1},
+            "vsync": {"activeFrames": 19, "longestGap": 1, "firstGaps": [6]},
+        }
+        monitor = {"steps": [step], "romSha256": SHA}
+        result = self.call("emulator_step", {"frame": 100, "monitor": monitor}, {"inputs": "-:20"})
+        self.assertIn("Frame 85", result["notice"])
+        self.assertIn("frame 87", result["notice"])
+        self.assertNotIn("monitor", result["structuredContent"])
+        full = self.call("emulator_step", {"frame": 120, "monitor": monitor}, {"inputs": "-:20", "detail": "full"})
+        self.assertNotIn("notice", full)
+        self.assertEqual(full["structuredContent"]["monitor"], monitor)
+        self.assertEqual(self.summary()["sprites"]["overLimit"], 6)
+        self.assertIn("Unchecked", self.summary()["lastReleaseStart"])
+        test = {"boot": "fresh", "rows": [[123, 2]], "checked": ["release"], "failed": {"release": [0]}}
+        self.call("emulator_trials", {**test, "romSha256": OTHER}, {"release": {"stage": 1}})
+        self.call("emulator_trials", {**test, "romSha256": SHA, "temporary": True})
+        self.assertNotIn("copyTrials", self.summary())
+        self.call("emulator_trials", {**test, "romSha256": SHA}, {"release": {"stage": 1}})
+        self.assertEqual(self.summary()["lastReleaseStart"]["missed"], 1)
+        self.assertIn("humanReview", self.summary())
+        self.build(OTHER)
+        self.assertNotIn("sprites", self.summary(OTHER))
+        self.assertNotIn("copyTrials", self.summary(OTHER))
+
+    def test_slot_hints_and_input_windows_only_for_hermretro_monitors(self):
+        self.build()
+        self.call("emulator_run", {"romSha256": SHA})
+        # Plain C steps can include unmet conditions but don't get the HermRetro monitor.
+        plain = {"frame": 40, "route": {"status": "stopped"}}
+        self.call("emulator_step", plain)
+        self.assertNotIn("routeStops", self.summary())
+        self.assertNotIn("followUp", self.summary())
+        step = {
+            "startFrame": 40,
+            "sprites": {
+                "frames": 20,
+                "peak": 12,
+                "frame": 50,
+                "line": 84,
+                "over": 7,
+                "overLineSlots": [24, 25],
+                "atRisk": [{"slot": 24, "tile": 36, "bank": 0, "x": 80, "y": 79}],
+                "hiddenBlockers": [1],
+                "longestOver": 4,
+                "overStart": 49,
+            },
+            "joypad": {
+                "activeFrames": 16,
+                "longestGap": 3,
+                "firstGaps": [2, 7, 8, 9],
+                "longestOffset": 7,
+                "unpolled": 1,
+                "firstUnpolled": {"button": "b", "offset": 8, "frames": 2},
+            },
+        }
+        monitor = {"steps": [step], "romSha256": SHA}
+        result = self.call("emulator_step", {**plain, "frame": 60, "monitor": monitor}, {"inputs": "-:8 b:2 -:10"})
+        self.assertIn("Frame 50, line 84", result["notice"])
+        self.assertIn("OAM [24, 25]", result["notice"])
+        self.assertIn("tile 36 bank 0 at (80,79)", result["notice"])
+        self.assertIn("OAM [1] vertically", result["notice"])
+        self.assertIn("frame 49", result["notice"])
+        summary = self.summary()
+        self.assertEqual(summary["routeStops"], {"count": 1, "lastFrame": 60})
+        self.assertEqual(summary["sprites"]["overStart"], 49)
+        self.assertEqual(summary["sprites"]["overLineSlots"], [24, 25])
+        pad = summary["copyPacing"]["joypad"]
+        self.assertEqual((pad["firstGap"], pad["longestStart"], pad["firstUnpolled"]["frame"]), (43, 48, 49))
+        self.assertEqual(len(summary["followUp"]), 3)
+        self.build(OTHER)
+        self.assertNotIn("followUp", self.summary(OTHER))
+
+    def test_first_risk_has_a_private_optional_picture_separate_from_regular_samples(self):
+        from pathlib import Path
+        from backend.hermes import image_access
+
+        self.build()
+        self.call("emulator_run", {"romSha256": SHA})
+        risk = {"frame": 12, "line": 9, "peak": 11, "overLineSlots": [11]}
+        sample = {"frames": 30, "frame": 20, "peak": 14, "line": 88, "firstRisk": risk, "over": 2}
+
+        def play(sha=SHA, images=True):
+            data = {"frame": 31, "monitor": {"romSha256": sha, "steps": [{"sprites": sample}]}}
+            meta = {"spriteFrame": {"frame": 12, "data": "cGl4ZWxz"}}
+            response = {"ok": True, "result": {"structuredContent": data, "_meta": meta}}
+            chat_state.engine_result(
+                "emulator_step", {"includeImages": images}, response, **self.ids, project=lambda: None
+            )
+            with image_access.delivering("s"):
+                raw = results.encode(response, "chromatic_emulator_step", self.home.base / "frames", True)
+            self.assertNotIn("cGl4ZWxz", raw)
+            return json.loads(raw)
+
+        self.assertNotIn("spriteFrame", play(OTHER))
+        plain = play(images=False)
+        self.assertIn("Frame 12, line 9", plain["notice"])
+        self.assertNotIn("spriteFrame", plain)
+        self.assertEqual(self.summary()["sprites"]["frame"], 20)
+        self.assertEqual(self.summary()["sprites"]["firstRisk"], risk)
+        result = play()
+        self.assertNotIn("images", result)
+        self.assertEqual(result["spriteFrame"]["frame"], 12)
+        path = Path(result["spriteFrame"]["file"].removeprefix("MEDIA:"))
+        self.assertEqual(path.read_bytes(), b"pixels")
+        self.assertTrue(image_access.generated("s", path))
+        self.assertFalse(image_access.generated("other", path))
+        self.assertNotIn("spriteFrame", play())
+
+    def test_temporary_trials_do_not_suggest_real_spawn_or_save_problems(self):
+        self.build()
+        trial = {
+            "romSha256": SHA,
+            "rows": [[25]],
+            "boot": "retained",
+            "checked": ["expect"],
+            "failed": {"expect": [0]},
+            "warnings": [
+                {"case": 0, "frame": 20, "guard": "hp", "before": 4, "after": 2},
+                {"case": 0, "hud": {"overlaps": [[0, 1], [1, 2]], "clipped": []}},
+            ],
+            "warningCount": 2,
+        }
+        self.call("emulator_trials", {**trial, "temporary": True})
+        self.assertNotIn("followUp", self.summary())
+        self.call("emulator_trials", trial)
+        report = self.summary()
+        copy = report["copyTrials"]["retained"]
+        self.assertEqual(copy["firstDrop"]["frame"], 20)
+        self.assertEqual(copy["firstHud"]["overlaps"], [[0, 1]])
+        self.assertIn("retry", " ".join(report["followUp"]))
+        self.assertIn("Continue", " ".join(report["followUp"]))
+        self.assertNotIn("sprites", report)

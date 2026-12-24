@@ -6,14 +6,10 @@ tests/engine/contract/test_tool_shapes.py reads these. A path is the tool, then 
 
 # Path: why the field means something of its own, so it is compared with no other field of its name.
 OWN = {
+    "emulator_trials.route": "the name of a stored copy recipe, rather than a live route's steps",
     "web_preview.action": "the browser preview's own verbs",
     "device_capture.action": "the capture device's own verbs",
     "emulator_observe.layout": "boxes on the visible screen, separate from project inventory organization",
-    "emulator_observe.layout[].x": "signed horizontal screen pixel position, including off-screen origins",
-    "emulator_observe.layout[].y": "signed vertical screen pixel position, including off-screen origins",
-    "emulator_observe.layout[].width": "declared pixel extent of a screen element, including overflow",
-    "emulator_observe.layout[].height": "declared pixel extent of a screen element, including overflow",
-    "emulator_observe.layout[].text": "a single line of fixed-width glyphs for measuring a label",
     "emulator_checkpoint.action": "save or restore a checkpoint",
     "emulator_recording.action": "the recording store's own verbs",
     "tilemap_atlas_create.primitives[].cells": "an atlas primitive's grid of tiles, not tilemap_edit's cell edits",
@@ -55,6 +51,17 @@ OWN = {
 
 # Why: the fields of one name that share a meaning of their own; they are compared only with each other.
 GROUPS = {
+    "direct map of C globals to final values": ["emulator_trials.expect", "emulator_step.find.expect"],
+    "maximum moves along a searched path": ["emulator_trials.explore.depth", "emulator_step.find.explore.depth"],
+    "parameterized controller alternatives": ["emulator_trials.inputs", "emulator_step.find.inputs"],
+    "one C global stop across a search": ["emulator_trials.until", "emulator_step.find.until"],
+    **{
+        f"declared screen box {key} in native pixels or fixed-width glyphs": [
+            f"emulator_observe.layout[].{key}",
+            f"emulator_trials.hud[].{key}",
+        ]
+        for key in ("x", "y", "width", "height", "text")
+    },
     "stop when a text box shows": ["emulator_step.until[].dialogue", "emulator_step.route[].until.dialogue"],
     "the whole-project revision as its SHA-256; the others take any revision string": [
         "settings_update.expectedRevision",

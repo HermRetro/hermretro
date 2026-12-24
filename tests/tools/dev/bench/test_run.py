@@ -203,7 +203,7 @@ class StudioKind(unittest.TestCase):
     """`bench run` makes its games in the kind Custom games names in the gateway, which keeps it for each of its chats
     from their first turn."""
 
-    def run_gets(self, answer, *, ready=True):
+    def run_gets(self, answer, *, ready=True, genres=False):
         top = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, top, ignore_errors=True)
         with (
@@ -221,7 +221,7 @@ class StudioKind(unittest.TestCase):
             redirect_stderr(io.StringIO()) as error,
         ):
             pictures.return_value.__enter__.return_value = bench.paths.hermretro_home()
-            code = cli.main(["bench", "run", "bolt"])
+            code = cli.main(["bench", "genres", "dungeon", "--repeat", "2"] if genres else ["bench", "run", "bolt"])
         calls = [mock.call("hermretro", "build", {"action": "prepare"})]
         if ready:
             calls.append(mock.call("hermretro", "status", {"sync": False}))
@@ -231,8 +231,17 @@ class StudioKind(unittest.TestCase):
             run.assert_not_called()
             return error.getvalue()
         (prompts, *_where, kind) = run.call_args.args
-        self.assertEqual([prompt.stem for prompt in prompts], ["2-bolt"])
+        self.assertEqual([prompt.stem for prompt in prompts], ["dungeon"] if genres else ["2-bolt"])
+        self.assertEqual(run.call_count, 2 if genres else 1)
         return kind
+
+    def test_genre_matrix_stays_in_hermretro_and_repeats_matching_briefs(self):
+        self.assertEqual(len(bench.games([], genres=True)), 8)
+        with self.assertRaisesRegex(bench.BenchError, "Unknown genre"):
+            bench.games(["r", "dungeon"], genres=True)
+        for kind in ("gbstudio", "gbdk"):
+            self.assertIn("Select the HermRetro engine", self.run_gets({"default_engine": kind}, genres=True))
+        self.assertEqual(self.run_gets({"default_engine": "hermretro"}, genres=True), "hermretro")
 
     def test_run_makes_its_games_in_the_kind_the_gateways_switch_names(self):
         self.assertEqual(self.run_gets({"flags": []}), "gbstudio")
