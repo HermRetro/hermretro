@@ -21,6 +21,7 @@ def expected(workflow, spec, env):
         "gate": True,
         "finish": selection.fork(env),
         "unit": True,
+        "flake": spec["flake"],
         "page": spec["page"],
         "scan": not spec["proven"],
         "install": spec["hermes"] != "scan",
@@ -46,7 +47,7 @@ def matrix_jobs(spec, pr, baseline):
     names = {gate.LINUX_PARTIAL if spec["partial"] else "Unit and engine tests (Python 3.14)"}
     if "3.11" in spec["python"]:
         names.add("Unit tests (Python 3.11)")
-    names.update(f"Integration / Broker acceptance (ubuntu-latest, {part})" for part in spec["batches"])
+    names.update(f"Integration / Broker acceptance (ubuntu-latest, {part})" for part in spec["parts"])
     if spec["compare"]:
         names.add("Sequential comparison / Broker acceptance (ubuntu-latest)")
     if spec["rehearsal"]:

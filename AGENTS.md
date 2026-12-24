@@ -104,7 +104,7 @@ A new release rehearsal cancels the previous automatic rehearsal of the same pul
 and manual retries run independently. Each acceptance group checks its IDs against `tools/ci/acceptance_ids.json`.
 Update that list with intentional coverage changes. On pull requests, Linux CI compares
 parallel and sequential runs when the grouping, runner or coverage checks change.
-Full PR acceptance pairs author with play and compiler with repeat. Expensive fork jobs queue by
+Each acceptance group has a job of its own. Expensive fork jobs queue by
 kind and automatic PR rehearsals share a queue. Nightly records module use and recent runner demand.
 The performance and dependency reports are advisory. Qualification checks
 the installed studio from setup to a playable game and restart on native Linux x64, Linux arm64 and Apple silicon,

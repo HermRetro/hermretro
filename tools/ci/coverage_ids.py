@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check.impact.partition import PARTS, batches
+from check.impact.partition import PARTS
 
 
 SYSTEMS = {
@@ -38,7 +38,7 @@ def validate(report, system, part, attempt, *, manifest=None):
     expected = (os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_SHA"], SYSTEMS[system], part, attempt)
     if tuple(report[k] for k in ("run", "sha", "platform", "part", "attempt")) != expected:
         raise ValueError("wrong run, revision, platform, part or producing attempt")
-    groups = list(GROUPS) if part == "whole" else part.split("+")
+    groups = list(GROUPS) if part == "whole" else [part]
     if report["groups"] != groups:
         raise ValueError("unexpected acceptance groups")
     if manifest is None:
@@ -119,7 +119,7 @@ def main(args: list[str]) -> None:
     else:
         system, *parts = args
         if parts == ["--scheduled"]:
-            parts = batches(PARTS, pr=True)
+            parts = PARTS
 
         attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
         sources = dict.fromkeys(["whole", *parts], 1)
