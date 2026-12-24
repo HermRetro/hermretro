@@ -28,6 +28,7 @@ def read(account: Identity, repo: str, *, expected_id=None) -> dict:
         found = _query(gh, account, repo)
         if publish_github.positive(expected_id) and found["state"] != "unknown" and found.get("id") != expected_id:
             status, headers, data = publish_github._api(gh, f"repositories/{expected_id}", account.managed)
+            _signed_in(status)
             if status != 404:
                 full = data.get("full_name") if status == 200 and isinstance(data, dict) else None
                 found = _query(gh, account, full) if valid_repo(full) else _unknown(status, headers)
@@ -42,8 +43,7 @@ def _query(gh, account, repo):
     owner, name = repo.split("/")
     body = {"query": QUERY, "variables": {"owner": owner, "name": name}}
     status, headers, data = publish_github._api(gh, "graphql", account.managed, method="POST", body=body)
-    if status == 401:
-        raise GitHubError("GH_SIGNED_OUT", "GitHub refused the CLI's sign-in; sign in again.", status=status)
+    _signed_in(status)
     answer = data.get("data") if status == 200 and isinstance(data, dict) else None
     viewer = answer.get("viewer") if isinstance(answer, dict) else None
     if not (isinstance(viewer, dict) and publish_github.positive(viewer.get("databaseId"))):
@@ -86,6 +86,11 @@ def _empty_branch(gh, account, repo):
     """GraphQL names no default branch before the first push; REST names the one it will be."""
     status, _, data = publish_github._api(gh, f"repos/{repo}", account.managed)
     return data.get("default_branch") if status == 200 and isinstance(data, dict) else None
+
+
+def _signed_in(status):
+    if status == 401:
+        raise GitHubError("GH_SIGNED_OUT", "GitHub refused the CLI's sign-in; sign in again.", status=status)
 
 
 def _unknown(status, headers) -> dict:

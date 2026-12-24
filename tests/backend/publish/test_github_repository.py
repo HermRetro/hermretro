@@ -112,6 +112,11 @@ class RepositoryRead(PublishBase):
         self.fixture["api"]["repositories/77"] = {"status": 403, "body": {}}
         self.write_fixture()
         self.assertEqual(self.read(expected_id=77), {"state": "unknown", "status": 403})
+        self.fixture["api"]["repositories/77"] = {"status": 401, "body": {}}
+        self.write_fixture()
+        with self.assertRaises(publish_github.GitHubError) as caught:
+            self.read(expected_id=77)
+        self.assertEqual(caught.exception.code, "GH_SIGNED_OUT")
         self.fixture["api"]["repositories/77"] = moved
         self.write_fixture()
         self.assertEqual(self.read(expected_id=77), {"state": "missing"}, "the ID's name is read with GraphQL too")
