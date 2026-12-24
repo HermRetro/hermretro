@@ -125,9 +125,10 @@ NEXT_STEPS = {
     "REPO_GONE": _UNLINK,
     "OTHER_REPO": f"Step 5 of {SKILL}: the game goes only to the repository it was published to; leave repo out.",
     "OTHER_ACCOUNT": f"Step 5 of {SKILL}: a game is published only to a repository of the signed-in account "
-    "(<github.login>/<name>), not an organization's or another account's. An update needs the account that uploaded "
-    "the game: ask the user to make it active in GitHub CLI, then check again. For a first upload ask the user for a "
-    "name under their own account and check it. Create nothing elsewhere.",
+    "(<github.login>/<name>), not an organization's or another account's. An update needs the account "
+    "that owns the repository now, which the error names when GitHub does, else the one that uploaded the game: ask "
+    "the user to make it active in GitHub CLI, then check again. For a first upload ask the user for a name under "
+    "their own account and check it. Create nothing elsewhere.",
     "REPO_PRIVATE": f"Step 5 of {SKILL}: the repository is private and this tool uploads only to public ones. A game "
     "already uploaded there is updated by the user in Share → GitHub. For a first upload ask the user for another name "
     "and check it.",
@@ -169,7 +170,8 @@ SETTLED = {
     "that went out (settled.version); start no new publish unless the user asks for one.",
     "dropped": f"Step 7 of {SKILL}: the earlier push of version settled.version did not reach GitHub; nothing was "
     "published and the game is unchanged. Tell the user, and publish again only if they still want to: from step 4, "
-    "with the options of that push, a new summary and their answer to it.",
+    "with the options of that push, a new summary and their answer to it. Ask the user for every option you do not "
+    "know, first of all whether to include the project.",
 }
 
 
