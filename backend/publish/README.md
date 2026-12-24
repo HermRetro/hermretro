@@ -126,7 +126,7 @@ The same studio-only `game_share` RPC handles the following actions.
   contribution. A failed submission leaves the game published.
 - `discoverStatus` returns the state and public moderator feedback. `discoverWithdraw` names
   the open PR number, checks its ownership and closes only that contribution. Both need the publication record:
-  the open contribution of an unlinked game is closed on GitHub.
+  unlinking leaves an open contribution as it is, and its author closes it on GitHub.
   A trusted comment review starting with `Changes requested: ` or `Rejected: ` is a moderator
   decision for the commit it reviews.
   `awaitingApproval` means GitHub has held the current fork workflow for a maintainer.
