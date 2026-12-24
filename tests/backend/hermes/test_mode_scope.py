@@ -7,7 +7,7 @@ from unittest.mock import patch
 from backend.build import modes, plan_stages
 from backend.build.gateway import build_rpcs, stage_tools
 from backend.build.gateway.report_tools import BUILD_REPORT_TOOL
-from backend.hermes import catalog, guides, host, scope, workflow
+from backend.hermes import catalog, contracts, guides, host, scope, workflow
 from backend.library import Access, bindings
 from backend.library.gateway import hooks
 from backend.system import engines, flags, paths
@@ -235,6 +235,84 @@ class ModeScope(unittest.TestCase):
             self.assertIn(whole, read(modes.BUILD))
             self.assertNotIn(whole, read(modes.GUIDED))
             self.assertIn("or a requested run from", read(modes.GUIDED))
+
+    def test_a_guided_level_is_played_the_way_its_engine_answers_best(self):
+        for engine in engines.ENGINES:
+            chat = self.start(engine, True)
+            find = bindings.plan_in("studio", ids=[chat])
+            plan_stages.show(self.registry, find, "brief", {}, None)
+            plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["style"])
+            while_waiting = json.loads(stage_tools.plan_review_handler({"stage": "art"}, session_id=chat))["nextStep"]
+            plan_stages.approve(self.registry, find, "art", 2, stored=chat)
+            level = workflow.context("pending", self.registry.binding_for("studio", [chat])[1], "studio")
+            for text in (while_waiting, level, workflow.guided_build(engine)):
+                with self.subTest(engine=engine, text=text[:60]):
+                    self.assertEqual("recording:{}" in text, engine != engines.MODRETRO)
+                    self.assertEqual("startX and startY" in text, engine == engines.MODRETRO)
+                    self.assertEqual("up to ten chromatic_emulator_step entries" in text, engine == engines.MODRETRO)
+                    self.assertEqual("references/gb-studio-routes.md" in text, engine == engines.MODRETRO)
+                    self.assertEqual("references/gb-studio-sound.md" in text, engine == engines.MODRETRO)
+                    self.assertIn("never start again from power-on", text)
+                    self.assertNotRegex(text, r"\{(onward|sound)\}")
+
+    def test_the_system_rule_against_batches_allows_the_steps_guided_asks_for(self):
+        for engine in engines.ENGINES:
+            for guided in (True, False):
+                chat, steps = self.start(engine, guided), guided and engine == engines.MODRETRO
+                asked = {"messages": [{"role": "system", "content": workflow.SYSTEM_PROMPT_SECTION}]}
+                rule = catalog.request(asked, session_id=chat)["request"]["messages"][0]["content"]
+                self.assertEqual(workflow.STEP_BATCH in rule, steps, (engine, guided))
+                self.assertEqual(workflow.NO_BATCH in rule, not steps, (engine, guided))
+
+    def test_a_guided_chat_is_offered_only_the_tools_its_engine_has(self):
+        rows = [
+            f"- {SCENE}: Create a scene.",
+            "- chromatic_graphics_to_c: Convert art.",
+            "- session_search: Find chats.",
+        ]
+        names = f"{SCENE}, chromatic_graphics_to_c, chromatic_rom_build"
+        text = "\n".join(["Search tools.", "", "chromatic tools (3):", *rows, names])
+        tool = {"type": "function", "function": {"name": "tool_search", "description": text, "parameters": {}}}
+
+        def shown(chat):
+            return catalog.request({"tools": [tool]}, session_id=chat)["request"]["tools"][0]["function"]["description"]
+
+        self.assertEqual(shown(self.start(engines.MODRETRO, False)), text)
+        expected = ["Search tools.", "", "chromatic tools (3):", rows[0], f"{SCENE}, chromatic_rom_build"]
+        self.assertEqual(shown(self.start(engines.MODRETRO, True)).split("\n"), expected)
+
+    def test_a_guided_lookup_drops_the_names_its_engine_lacks(self):
+        asked = []
+
+        def describe(args):
+            asked.append(args["names"])
+            return json.dumps({"tools": {name: {"description": ""} for name in args["names"]}})
+
+        wanted = {"names": [SCENE, "chromatic_graphics_to_c"]}
+        chat = self.start(engines.MODRETRO, True)
+        answer = json.loads(catalog.discovery("tool_describe", wanted, describe, session_id=chat))
+        self.assertEqual(asked, [[SCENE]])
+        self.assertEqual((list(answer["tools"]), answer["unavailable"]), ([SCENE], ["chromatic_graphics_to_c"]))
+        self.assertIsNone(scope.authorize("tool_describe", {"names": asked[0]}, chat, None))
+        catalog.discovery("tool_describe", wanted, describe, session_id=self.start(engines.MODRETRO, False))
+        self.assertEqual(asked[1], wanted["names"])
+
+    def test_a_guided_call_that_does_not_fit_is_answered_with_its_engines_schema(self):
+        step = contracts.hermes_schema(next(t for t in contracts.pinned_tools() if t["name"] == "emulator_step"))
+        said = "tool_call to 'chromatic_emulator_step' failed. Parameters schema: "
+        refusal = json.dumps({"error": f"{said}{json.dumps(step['parameters'])}. Retry tool_call."})
+        call = {"calls": [{"name": "chromatic_emulator_step", "arguments": {"sampleCount": 9}}]}
+
+        def answered(engine, guided):
+            return catalog.discovery("tool_call", call, lambda _: refusal, session_id=self.start(engine, guided))
+
+        self.assertEqual(answered(engines.MODRETRO, False), refusal)
+        error = json.loads(answered(engines.MODRETRO, True))["error"]
+        self.assertTrue(error.startswith(said) and error.endswith(". Retry tool_call."), error)
+        fields = json.loads(error.removeprefix(said).removesuffix(". Retry tool_call."))["properties"]
+        self.assertIn("sampleCount", fields)
+        self.assertNotIn("inputs", fields)
+        self.assertIn("inputs", step["parameters"]["properties"])
 
     def test_a_missing_engine_cannot_convert_a_component_game_to_scratch(self):
         chat = self.start(engines.HERMRETRO, False)

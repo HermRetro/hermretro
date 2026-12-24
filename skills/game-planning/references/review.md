@@ -67,6 +67,8 @@ channel assignments. Every cue plays where the game plays it.
   from power-on, including the skipped time, then release). Use short excerpts, at most five
   minutes together. For example, if Start begins the level and A hops, an effect might be
   `{"name":"Hop","scene":"Pond","inGame":{"start":90,"frames":90,"buttons":"-:60 Start:4 -:56 A:4"}}`.
+- Take `buttons` from holds you already played, by the shortest route from power-on that reaches the sound. Never
+  play the level again for a capture. Leave out a sound when a later fix changed the way to it.
 - For a revision keep unaffected cues, rebuild and resend the set. On approval omit muted cues.
 
 Each option is `{name, note, image}`: `note` one line on what sets it apart,
@@ -94,13 +96,14 @@ other level uses.
 After the last stage, list what is left to build with
 `chromatic_plan_progress` (each task `done`, `now`, `next` or `failed`), call it again
 as each task is done and build the rest in one go. Play each remaining level to its exit once in a temporary build that
-starts there. When a fix changes one place, retry that place. Then restore the real start, build, confirm that the levels
-connect and the ending returns to play, and deliver it as in the [workflow](../SKILL.md#workflow). Replay no level that
-passed or that the user approved. Report the levels you played in `tested` and any gap in `untested`. Bind recordings, or
-make one run from power-on to the ending and report it as F1, only when the user asks for that or the game already has a
-`TEST-PLAN.md`, as in the [planning documents](documents.md).
+starts there. Then restore the real start, build, confirm that the levels connect and the ending returns to play, and
+deliver it as in the [workflow](../SKILL.md#workflow). Replay no level that passed or that the user approved. Report the
+levels you played in `tested` and any gap in `untested`. Bind recordings, or make one run from power-on to the ending and
+report it as F1, only when the user asks for that or the game already has a `TEST-PLAN.md`, as in the
+[planning documents](documents.md).
 
-**Play forward.** Boot with `recording:{}` and save `chromatic_emulator_checkpoint` at each safe spot, with no button
-held. A press you missed is not a defect. Go on from where the character stands or restore the last spot. Never start
-again from power-on for it. Hermes drops a call identical to another in the same response without a word. When a route
-repeats a hold, give the repeat a different `sampleCount`, or send it in the next response.
+**Play forward.** Boot the ROM as the stage in context says. A press you missed is not a defect. Go on from where the
+character stands and never start again from power-on for it. Note every problem on the way, fix them in one rebuild and
+retry only what the fix changed. Save a checkpoint only with no button held. Hermes drops a call identical to another in
+the same response without a word. When a route repeats a hold, give the repeat a different `sampleCount`, or send it in
+the next response.

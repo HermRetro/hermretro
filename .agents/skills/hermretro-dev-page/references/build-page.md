@@ -213,9 +213,9 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   Steps read in plain words from `STEP_WORDS` ("Creating the project", "Built the game").
   Live and in history, the page unwraps Hermes's `tool_call`. A single call keeps the wrapper's ID,
   so a result can still match when the gateway omits the tool name on resume. For a batch, the page
-  gives each member an indexed ID (`id:0`, `id:1`, …). Hermes rejects a batch containing a local tool.
-  The page marks each unfinished member as failed and shows the shared error once on the first
-  visible failed step. Separate retries keep their own steps.
+  gives each member an indexed ID (`id:0`, `id:1`, …). Hermes splits a batch of two to ten local tools into
+  single calls and rejects a longer one. The page marks each unfinished member as failed and shows the
+  shared error once on the first visible failed step. Separate retries keep their own steps.
   A result with `ok: false`, `isError`, an `error`, or the engine's `structuredContent.success: false`
   marks its step failed. For a build that ran and stopped, the first error diagnostic gives the reason.
   Plumbing

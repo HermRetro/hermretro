@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,7 @@ class Discovery(unittest.TestCase):
         expected.remove("chromatic_device_capture")  # optional recorder absent in this home
         raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
         names = {tool["function"]["name"] for tool in raw}
+        bridged = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True)
         self.assertEqual({name for name in names if name.startswith("chromatic_")}, expected)
         visible = set()
         for session, guide in (
@@ -103,6 +105,11 @@ class Discovery(unittest.TestCase):
                 self.assertEqual(live["parameters"], deferred["parameters"])
                 self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
                 self.assertNotIn("route", live["parameters"]["properties"])
+            tools = self.request(session, {"tools": bridged})["tools"]
+            listing = next(t["function"] for t in tools if t["function"]["name"] == "tool_search")["description"]
+            listed = set(re.findall(r"\bchromatic_\w+", listing))
+            self.assertTrue(offered <= listed, offered - listed)
+            self.assertEqual(listed - offered, set() if guided else names - offered)
             for name in sorted(offered - visible):
                 self.exact(name, session)
             visible.update(offered)

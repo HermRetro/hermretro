@@ -6,6 +6,7 @@ from pathlib import Path
 from ...hermes import host, workflow
 from ...hermes.declare import Tool
 from ...library import bindings
+from ...system import engines
 from .. import plan_stages
 from . import plan_audio, plan_cards, plan_documents
 from ...hermes.tool_args import tool_error
@@ -279,7 +280,8 @@ def _handler(name: str, act):
             kind, bound = registry.binding_for(profile, ids)
             root = Path(bound["projectRoot"]) if kind == "game" and bound.get("projectRoot") else None
             try:
-                return json.dumps({"ok": True, **act(registry, bindings.plan_in(profile, ids=ids), args, root)})
+                engine = engines.recorded(bound or {})
+                return json.dumps({"ok": True, **act(registry, bindings.plan_in(profile, ids=ids), args, root, engine)})
             except plan_stages.StageError as refused:
                 return tool_error(str(refused), refused.code, NEXT_STEPS[refused.code])
         except Exception as error:
@@ -289,12 +291,12 @@ def _handler(name: str, act):
     return handle
 
 
-def _ask(registry, find, args, _root) -> dict:
+def _ask(registry, find, args, _root, _engine) -> dict:
     plan = plan_stages.ask(registry, find, args.get("questions"), args.get("plan"), plan_cards.choices(args))
     return {"asked": len(plan["questions"]), "nextStep": WAIT}
 
 
-def _review(registry, find, args, root) -> dict:
+def _review(registry, find, args, root, engine) -> dict:
     stage = args.get("stage")
     snapshot, sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
     card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
@@ -308,10 +310,10 @@ def _review(registry, find, args, root) -> dict:
             "stage": stage,
             "nextStep": "Continue now with " + (stage or "the final build") + ". No other layouts to review.",
         }
-    return {"stage": stage, "nextStep": workflow.meanwhile(plan) or WAIT}
+    return {"stage": stage, "nextStep": workflow.meanwhile(plan, engine) or WAIT}
 
 
-def _progress(registry, find, args, _root) -> dict:
+def _progress(registry, find, args, _root, _engine) -> dict:
     return {"tasks": len(plan_stages.progress(registry, find, args.get("tasks"))["tasks"])}
 
 

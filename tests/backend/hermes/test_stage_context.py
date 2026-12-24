@@ -31,11 +31,55 @@ HISTORY = [
     {"role": "system", "content": LONG},
     {"role": "user", "content": LONG},
     *turn("guide", "skill_view", name="hermretro:pixel-art"),
-    *turn("draw", "write_file", path="/game/art/draw.py", content=LONG),
+    *turn("draw", "write_file", path="/game/art/draw.py", content=LONG + "x" * 1000),
     *turn("card", "tool_call", calls=[{"name": "chromatic_plan_review", "arguments": {"stage": "style"}}]),
     *turn("ahead", "read_file", path="/game/src/main.c"),
 ]
 APPROVED = {"role": "user", "content": "Approved: style (Dusk)."}
+
+SESSION = "/game/artifacts/playtests/session-1"
+SPAN = {"recordingPath": SESSION, "branchId": "branch-0001", "fromActionIndex": 4, "toActionIndex": 9}
+PLAYED = {
+    "result": "Completed (frame: 60).",
+    "structuredContent": {
+        "romSha256": "a" * 64,
+        "frame": 60,
+        "activeButtons": ["right"],
+        "samples": [{"frame": 60, "path": f"{SESSION}/frames/b.png"}],
+        "recordingSpan": SPAN,
+        "genuineEmulatorFrames": True,
+    },
+    "images": [{"file": "MEDIA:/frames/sheet.png"}],
+    "hermretroContext": {"recording": SESSION},
+}
+DETAILS = {
+    "runtime": {"name": "PyBoy"},
+    "clock": {"mode": "paused"},
+    "recording": {"recordingPath": SESSION},
+    "execution": {"status": "completed", "recordingSpan": SPAN},
+    "contactSheet": {"tiles": [{"sha256": "b" * 64, "x": 20}]},
+}
+
+
+def played():
+    """The reply ModRetro's emulator_step gives, which PLAYED is the useful part of."""
+    reply = json.loads(json.dumps(PLAYED))
+    reply["structuredContent"] |= DETAILS
+    reply["structuredContent"]["samples"][0] |= {
+        "width": 160,
+        "height": 144,
+        "sha256": "b" * 64,
+        "rgbaSha256": "c" * 64,
+    }
+    reply["structuredContent"]["recordingSpan"]["prefixPin"] = {"eventDigest": "d" * 64}
+    return {"type": "text", "text": json.dumps(reply)}
+
+
+PICTURE = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}
+ARCHIVED = [
+    {"type": "text", "text": "[screenshot removed to save context]"},
+    {"type": "text", "text": "full result: ~/.hermes/cache/pruned/step.json"},
+]
 
 
 class StageContext(unittest.TestCase):
@@ -145,8 +189,45 @@ class StageContext(unittest.TestCase):
             stage_context.trim([*HISTORY, APPROVED], STAGES, file_feedback.compact), [*HISTORY, APPROVED]
         )
 
-    def test_only_a_guided_chat_is_trimmed(self):
-        request = {"messages": [*HISTORY, APPROVED]}
+    def test_a_providers_copies_of_a_message_are_no_reason_to_send_it_again(self):
+        copied = {**HISTORY[2], "reasoning_details": [{"messages": [LONG] * 6}]}
+        history = [*HISTORY[:2], copied, HISTORY[3], *HISTORY[6:], APPROVED]
+        self.assertEqual(stage_context.trim(history, STAGES), history)
+
+    def test_an_archived_playtest_keeps_what_a_later_step_can_use(self):
+        for item, content in (
+            ({"role": "tool", "tool_call_id": "a"}, "content"),
+            ({"type": "function_call_output", "call_id": "a"}, "output"),
+            ({"type": "tool_result", "tool_use_id": "a"}, "content"),
+        ):
+            sent = {**item, content: [played(), *ARCHIVED]}
+            message = {"role": "user", "content": [sent]} if item.get("type") == "tool_result" else sent
+            before = json.dumps(message)
+            [short] = stage_context.shorten_playtests([message])
+            self.assertEqual(json.dumps(message), before)
+            short = short["content"][0] if item.get("type") == "tool_result" else short
+            self.assertEqual({key: short[key] for key in item}, item)
+            self.assertEqual(json.loads(short[content][0]["text"]), PLAYED)
+            self.assertEqual(short[content][1:], ARCHIVED)
+
+    def test_a_reply_stays_as_the_engine_wrote_it_until_hermes_archives_it(self):
+        other = {"type": "text", "text": json.dumps({"structuredContent": {"width": 160, "sha256": "e" * 64}})}
+        for content in (
+            [played(), PICTURE],
+            [played()],
+            [played(), ARCHIVED[0]],
+            played()["text"],
+            [other, *ARCHIVED],
+            [{"type": "text", "text": "Image loaded."}, *ARCHIVED],
+            [],
+            None,
+        ):
+            message = {"role": "tool", "tool_call_id": "a", "content": content}
+            self.assertEqual(stage_context.shorten_playtests([message]), [message])
+
+    def test_only_a_guided_chat_is_shortened(self):
+        archived = {"role": "tool", "tool_call_id": "ahead", "content": [played(), *ARCHIVED]}
+        request = {"messages": [*HISTORY[:-1], archived, APPROVED]}
 
         def sent(mode, stages):
             with patch.object(scope, "current", return_value=Access(engines.MODRETRO, mode=mode, stages=stages)):
@@ -154,7 +235,9 @@ class StageContext(unittest.TestCase):
 
         self.assertEqual(sent(modes.BUILD, None), request["messages"])
         self.assertEqual(sent(modes.UNATTENDED, None), request["messages"])
-        self.assertNotEqual(sent(modes.GUIDED, STAGES), request["messages"])
+        guided = sent(modes.GUIDED, STAGES)
+        self.assertLess(len(guided[5]["content"]), 100)
+        self.assertEqual(json.loads(guided[9]["content"][0]["text"]), PLAYED)
 
 
 if __name__ == "__main__":
