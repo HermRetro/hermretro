@@ -11,7 +11,7 @@ from backend.hermes import catalog, contracts, guides, host, scope, workflow
 from backend.library import Access, bindings
 from backend.library.gateway import hooks
 from backend.system import engines, flags, paths
-from tests.support import isolated_home, make_library_game
+from tests.support import isolated_home, make_library_game, throwaway_deps
 
 PLAN = "hermretro:game-planning"
 REVIEW = "chromatic_plan_review"
@@ -263,6 +263,60 @@ class ModeScope(unittest.TestCase):
                 rule = catalog.request(asked, session_id=chat)["request"]["messages"][0]["content"]
                 self.assertEqual(workflow.STEP_BATCH in rule, steps, (engine, guided))
                 self.assertEqual(workflow.NO_BATCH in rule, not steps, (engine, guided))
+
+    def test_only_a_guided_studio_game_reads_the_studios_own_c_and_never_writes_it(self):
+        self.enterContext(throwaway_deps(self.home.base))
+        source = paths.studio_engine()
+        for name in ("src/core/actor.c", "include/actor.h", "examples/demo.c"):
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            (source / name).write_text("int x;\n")
+        _, root = make_library_game(self.home, "Lamp", chat="lamp")
+        actor = str(source / "src/core/actor.c")
+        notes = root / "docs/notes.md"
+        notes.parent.mkdir(parents=True, exist_ok=True)
+        notes.write_text("The lamp lights.\n")
+
+        def refused(tool, path, engine=engines.MODRETRO, mode=modes.GUIDED):
+            stages = {"guided": True, "closed": False, "approved": list(plan_stages.GUIDED), "shown": None}
+            access = Access(engine, root, mode=mode, stages=stages if mode == modes.GUIDED else None)
+            with patch.object(scope, "current", return_value=access):
+                return scope.authorize(tool, {"path": path}, "lamp", None)
+
+        self.assertIsNone(refused("read_file", actor))
+        self.assertIsNone(refused("read_file", str(source / "include/actor.h")))
+        for searched in ("src", "include", "src/core/actor.c"):
+            self.assertIsNone(refused("search_files", str(source / searched)))
+        self.assertFalse(Access(engines.MODRETRO, root, mode=modes.GUIDED).writable(actor))
+        self.assertNotIn(str(source), refused("write_file", actor)["message"])
+        with patch.object(paths, "studio_engine", side_effect=PermissionError):
+            self.assertIsNone(refused("read_file", str(notes)))
+            self.assertFalse(Access(engines.MODRETRO, root, mode=modes.BUILD).readable(actor))
+        for engine, mode in (
+            (engines.MODRETRO, modes.BUILD),
+            (engines.MODRETRO, modes.UNATTENDED),
+            (engines.HERMRETRO, modes.GUIDED),
+            (engines.SCRATCH, modes.GUIDED),
+        ):
+            for tool, path in (("read_file", actor), ("search_files", str(source / "include"))):
+                answer = refused(tool, path, engine, mode)
+                self.assertNotIn(str(source), answer["message"], (engine, mode))
+        for tool, path in (
+            ("read_file", source / "examples/demo.c"),
+            ("read_file", source / "src/../examples/demo.c"),
+            ("read_file", source / "src/core"),
+            ("read_file", source.parents[1] / "music"),
+            ("search_files", source),
+            ("search_files", paths.setup_root()),
+        ):
+            self.assertIn(f"{source}/src and {source}/include", refused(tool, str(path))["message"], path)
+        (source / "src/link.c").symlink_to(notes)
+        (source / "include/linked").symlink_to(self.home.base)
+        self.assertIsNotNone(refused("read_file", str(source / "src/link.c")))
+        self.assertIsNotNone(refused("read_file", str(source / "include/linked/x.c")))
+        self.assertIsNotNone(refused("search_files", str(source / "include")))
+        elsewhere = source.rename(self.home.base / "elsewhere")
+        source.symlink_to(elsewhere)
+        self.assertIsNotNone(refused("read_file", actor))
 
     def test_a_guided_chat_is_offered_only_the_tools_its_engine_has(self):
         rows = [
