@@ -34,16 +34,19 @@ _CHAT_ENV = {
 
 def run_profile_command(profile_home: Path, *arguments: str, timeout: float = 180) -> subprocess.CompletedProcess[str]:
     """Run the local Hermes CLI in the requested profile, even with a different saved active profile."""
+    import hermes_sdk
+
     env = {
         key: value
         for key, value in os.environ.items()
-        if key not in _CHAT_ENV and not key.startswith("HERMES_SESSION_")
+        if key not in _CHAT_ENV and not key.startswith(("HERMES_SESSION_", "PYTHON"))
     }
     # A named profile is already pinned by its path. A root home needs the pin to skip active_profile.
     env.update(HERMES_HOME=str(profile_home), HERMES_GATEWAY_PROFILE_PIN="1")
-    # A shell launcher can belong to another Hermes release. Stay in the
-    # serving runtime and keep the working directory out of Python imports.
-    command = [sys.executable, "-I", "-m", "hermes_cli.main"]
+    # A shell launcher can belong to another Hermes release. Stay in the serving one, which its
+    # Python finds only by path, and keep the working directory out of Python imports.
+    env["PYTHONPATH"] = str(Path(hermes_sdk.__file__).parents[1])
+    command = [sys.executable, "-sP", "-m", "hermes_cli.main"]
     return subprocess.run(
         [*command, *arguments],
         env=env,

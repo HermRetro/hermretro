@@ -1,4 +1,4 @@
-from contextlib import closing
+from contextlib import chdir, closing
 import os
 import json
 import sqlite3
@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import api, api_chats
-from tests.support import isolated_home
+from tests.support import fake_command, fake_install, isolated_home
 
 
 class FakeStore:
@@ -292,6 +292,17 @@ class ChatUsage(unittest.TestCase):
 class DeleteChat(unittest.TestCase):
     def setUp(self):
         self.root = isolated_home(self).base
+        fake_install(self, self.root / "install")
+
+    def test_a_command_runs_the_serving_hermes_that_its_python_cannot_import(self):
+        for folder in ("work", "inherited"):
+            fake_command(self.root / folder, f"raise SystemExit('the {folder} folder was imported')")
+        self.enterContext(chdir(self.root / "work"))
+        inherited = {"PYTHONPATH": str(self.root / "inherited"), "PYTHONIOENCODING": "utf-16-le"}
+        with mock.patch.dict(os.environ, inherited):
+            done = api.run_profile_command(self.root / "profiles" / "studio", "config", "get", "key")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), [["config", "get", "key"], str(self.root / "profiles" / "studio")])
 
     def test_default_profile_delete_cannot_follow_a_saved_active_profile(self):
         parent = {
@@ -319,8 +330,8 @@ class DeleteChat(unittest.TestCase):
         with mock.patch.object(api_chats.subprocess, "run", return_value=done) as ran:
             api.delete_chat(Path("/profiles/hermretro"), "20260101_abc")
         command = ran.call_args.args[0]
-        self.assertEqual(command[:4], [sys.executable, "-I", "-m", "hermes_cli.main"])
-        self.assertEqual(command[-4:], ["sessions", "delete", "20260101_abc", "--yes"])
+        self.assertEqual(command[:4], [sys.executable, "-sP", "-m", "hermes_cli.main"])
+        self.assertEqual(command[4:], ["sessions", "delete", "20260101_abc", "--yes"])
         self.assertEqual(ran.call_args.kwargs["env"]["HERMES_HOME"], "/profiles/hermretro")
 
     def test_a_refusal_is_an_error_with_what_hermes_said(self):
