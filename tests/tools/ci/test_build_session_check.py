@@ -54,6 +54,10 @@ class HermesLog(unittest.TestCase):
         _code, err = self.run_check(mock.Mock(side_effect=RuntimeError), "start" + "x" * check.LOG_CHARS)
         self.assertIn("agent.log:\n" + "x" * check.LOG_CHARS + "\n", err)
 
-    def test_a_missing_log_says_none(self):
-        _code, err = self.run_check(mock.Mock(side_effect=RuntimeError), None)
-        self.assertIn("agent.log:\nnone\n", err)
+    def test_a_missing_or_unreadable_log_says_none_and_keeps_the_failure(self):
+        failed = mock.Mock(side_effect=RuntimeError("the canonical gateway run failed"))
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError):
+            unreadable = self.run_check(failed)
+        for code, err in (self.run_check(failed, None), unreadable):
+            self.assertEqual(code, 1)
+            self.assertIn("the canonical gateway run failed\nagent.log:\nnone\nFIX:", err)

@@ -381,8 +381,9 @@ def main(argv: list[str] | None = None) -> int:
             shown.append(evidence("canonical gateway", answers))
             found += problems("canonical gateway", answers)
         if found:
-            log = home / "logs/agent.log"
-            logged = log.read_text(errors="replace")[-LOG_CHARS:] if log.exists() else "none"
+            logged = "none"
+            with suppress(OSError):
+                logged = (home / "logs/agent.log").read_text(errors="replace")[-LOG_CHARS:]
             found.append(f"agent.log:\n{logged}")
     finally:
         left = "\n".join(filter(None, (sweep(base), remove(base))))
