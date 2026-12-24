@@ -4,12 +4,13 @@ import base64
 import hashlib
 import json
 import subprocess
+import threading
 from datetime import datetime, UTC
 from unittest import mock
 
 from backend.game import file_sha256, release
 from backend.hermes import host as hermes_host
-from backend.publish import publish_github
+from backend.publish import github_repository, publish_github
 from backend.publish.gateway import discover, discover_fork, discover_listing, share_rpcs
 from backend.system import flags as experiments
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
@@ -76,7 +77,7 @@ class DiscoverPublish(PublishBase):
         self.github_repo(full_name="pixel-maker/Renamed")
         renamed = self.fixture["api"][f"repos/{REPO}"]
         self.assertEqual(self.creator("Status")["code"], "REPO_RENAMED")
-        self.fixture["api"]["repositories/77"] = renamed
+        self.fixture["api"]["repositories/77"] = self.fixture["api"]["repos/pixel-maker/Renamed"] = renamed
         self.github_repo(number=88)
         self.assertEqual(self.creator("Status")["code"], "REPO_RENAMED")
         self.assertFalse(self.creator("Submit", rights=True)["ok"])
@@ -245,7 +246,7 @@ class DiscoverPublish(PublishBase):
         with mock.patch.object(discover, "_submit") as submit:
             for params in ({}, {"account": None, "commit": commit}, {"commit": "b" * 40}):
                 self.assertFalse(self.creator("Gallery", **params)["ok"])
-            with mock.patch.object(publish_github, "repository", return_value={"state": "missing"}):
+            with mock.patch.object(github_repository, "read", return_value={"state": "missing"}):
                 self.assertFalse(self.creator("Gallery", commit=commit)["ok"])
             self.api.images = {"discover/01.png": discover_listing._screenshot(self.draft["screenshots"][0])}
             for image in (None, b"corrupt", self.api.images["discover/01.png"] + b"hidden"):
@@ -579,6 +580,24 @@ class DiscoverPublish(PublishBase):
         self.catalogue.return_value = self.api.entry
         self.assertEqual(self.creator("Status")["status"], "live")
 
+    def test_a_live_status_reads_the_account_once_and_its_answers_at_once(self):
+        self.upload()
+        self.creator("Submit", rights=True)
+        self.api.pull.update(state="closed", merged_at=datetime.now(UTC).isoformat())
+        self.catalogue.return_value = self.api.entry
+        together, reads = threading.Barrier(2, timeout=5), []
+
+        def read(account, endpoint, **options):
+            reads.append(endpoint)
+            together.wait()
+            return self.api(account, endpoint, **options)
+
+        before = len(self.gh_calls())
+        with mock.patch.object(publish_github, "request", side_effect=read):
+            self.assertEqual(self.creator("Status")["status"], "live")
+        self.assertEqual([call["args"][-1] for call in self.gh_calls()[before:]], ["user", "graphql"])
+        self.assertEqual(len(reads), 2, "the listing and the pull request, one gh process each")
+
     def test_another_pull_or_user_cannot_be_updated_or_withdrawn(self):
         self.upload()
         self.assertEqual(self.creator("Submit", rights=True)["number"], 1)
@@ -640,20 +659,20 @@ class FakeGitHub:
                 "type": "file",
                 "encoding": "base64",
                 "content": base64.b64encode(raw + (b" " if self.tampered else b"")).decode(),
-            }, None
+            }
         if endpoint.startswith("repos/" + REPO + "/contents/discover/"):
             self.case.assertEqual(method, "GET")
             path, commit = endpoint.split("/contents/")[1].split("?ref=")
             self.case.assertEqual(commit, release.published(self.case.root)["commit"])
             image = self.images[path]
             if image is None:
-                return None, None
-            return {"type": "file", "encoding": "base64", "content": base64.encodebytes(image).decode()}, None
+                return None
+            return {"type": "file", "encoding": "base64", "content": base64.encodebytes(image).decode()}
         repo = self.target if endpoint.startswith(self.target) else self.upstream
         path = endpoint.removeprefix(repo)
         if method != "GET":
             self.writes.append(path)
-        return self.respond(repo, path, method, body), None
+        return self.respond(repo, path, method, body)
 
     def respond(self, repo, path, method, body):
         if path == "":

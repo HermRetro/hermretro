@@ -18,7 +18,7 @@ def require(ok, message="GitHub changed. Review the changes again."):
 
 def api(account, repo, path="", *, method="GET", body=None, missing=False):
     require(release.valid_repo(repo))
-    return publish_github.request(account, "repos/" + repo + path, method=method, body=body, missing=missing)[0]
+    return publish_github.request(account, "repos/" + repo + path, method=method, body=body, missing=missing)
 
 
 def account_for(item):

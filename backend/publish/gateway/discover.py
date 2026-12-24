@@ -1,6 +1,8 @@
 """Discover creator actions. Only a confirmed submission may write to the creator's fork."""
 
+import contextvars
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, UTC
 from urllib.parse import urlencode
 
@@ -17,7 +19,7 @@ WITHDRAWN = "<!-- withdrawn by creator -->"
 
 
 def _api(account, path, *, repo=UPSTREAM, **options):
-    return publish_github.request(account, f"repos/{repo}{path}", **options)[0]
+    return publish_github.request(account, f"repos/{repo}{path}", **options)
 
 
 def _branch(identifier):
@@ -316,15 +318,21 @@ def _remote(root, params):
 
 def _perform(account, record, params):
     action = params["action"]
-    discover_listing.verify_owner(account, record)
-    identifier = str(record["repoId"])
+    identifier = str(record.get("repoId"))
+    listed = action == "discoverSubmit" or discover_listing.LISTING in (record.get("files") or {})
+    with ThreadPoolExecutor(max_workers=3) as pool:
+
+        def read(step, *args):
+            return pool.submit(contextvars.copy_context().run, step, account, *args)
+
+        owner, latest = read(discover_listing.verify_owner, record), read(_latest, identifier)
+        listing = read(discover_listing.published, record) if listed and action != "discoverWithdraw" else None
+    owner.result()
     if action == "discoverWithdraw":
-        return _withdraw(account, identifier, _latest(account, identifier), params.get("number"))
-    entry = None
-    if action == "discoverSubmit" or discover_listing.LISTING in (record.get("files") or {}):
-        entry = discover_listing.published(account, record)
+        return _withdraw(account, identifier, latest.result(), params.get("number"))
+    entry = listing.result() if listing else None
     if action == "discoverStatus":
-        pr = _latest(account, identifier)
+        pr = latest.result()
         # A newer game can be published while the prior revision is still being reviewed.
         # Offer to submit the published revision even after an interrupted update.
         if (
@@ -339,7 +347,7 @@ def _perform(account, record, params):
     else:
         require(action == "discoverSubmit")
         try:
-            result = _submit(account, entry, _latest(account, identifier))
+            result = _submit(account, entry, latest.result())
         except publish_github.GitHubError as error:
             if (
                 error.retry_after is not None

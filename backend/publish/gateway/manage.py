@@ -21,7 +21,7 @@ def change_visibility(record, params):
     ):
         raise JobError("BAD_PARAMS", "Review the repository and visibility again.")
     account = publish_github.identity(params["account"])
-    found = publish_github.repository(account, name, expected_id=number)
+    found, refs = publish_git.read_remote(account, name, expected_id=number)
     if not (
         account.id == params["accountId"]
         and found.get("id") == number
@@ -36,11 +36,10 @@ def change_visibility(record, params):
         branch = record.get("branch")
         if not branch or found.get("defaultBranch") != branch:
             raise JobError("BRANCH_CHANGED", "The default branch changed. Check the repository on GitHub.")
-        refs = publish_git.remote_refs(publish_git.remote_url(name), account)
-        if not record.get("commit") or refs.get(f"refs/heads/{branch}") != record["commit"]:
+        if not record.get("commit") or refs().get(f"refs/heads/{branch}") != record["commit"]:
             raise JobError("REMOTE_MOVED", "The branch changed since the last upload. Check it on GitHub.")
     # Address the immutable repository ID, never a replacement at the old name.
-    updated, _ = publish_github.request(account, f"repositories/{number}", method="PATCH", body={"visibility": target})
+    updated = publish_github.request(account, f"repositories/{number}", method="PATCH", body={"visibility": target})
     if not isinstance(updated, dict) or updated.get("id") != number or updated.get("visibility") != target:
         raise JobError("REPO_UNKNOWN", "Check visibility on GitHub before trying again.")
     return {"ok": True, "visibility": target}

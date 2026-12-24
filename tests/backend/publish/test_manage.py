@@ -75,9 +75,7 @@ class Management(PublishBase):
             "accountId": ACCOUNT["id"],
             "commit": record["commit"],
         }
-        with mock.patch.object(
-            publish_github, "request", return_value=({"id": 77, "visibility": "private"}, None)
-        ) as patch:
+        with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "private"}) as patch:
             for changed in ({"accountId": -1}, {"repoId": 78}, {"commit": "stale"}, {"visibility": "public"}):
                 self.assertFalse(self.rpc({**params, **changed})["ok"])
             patch.assert_not_called()
@@ -95,9 +93,7 @@ class Management(PublishBase):
             "accountId": ACCOUNT["id"],
             "commit": release.published(self.root)["commit"],
         }
-        with mock.patch.object(
-            publish_github, "request", return_value=({"id": 77, "visibility": "public"}, None)
-        ) as patch:
+        with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "public"}) as patch:
             self.github_repo(private=True, branch="other")
             self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED")
             self.github_repo(private=True)

@@ -1,0 +1,142 @@
+"""Each operation reads the account once and binds it to its own reads and writes: the processes it starts stay few."""
+
+from unittest import mock
+
+from backend.game import release
+from backend.publish import publish_github
+from backend.publish.gateway import publish_git, share_rpcs
+from tests.backend.publish.publish_fakes import ACCOUNT, REPO, PublishBase
+
+NETWORK = ("ls-remote", "fetch", "push")
+CREATED = {"databaseId": 77, "nameWithOwner": REPO, "visibility": "PUBLIC", "owner": {"id": "user-4242"}}
+
+
+class Traffic(PublishBase):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch("backend.hermes.host.serves_studio", return_value=True))
+        self.fixture["api"]["graphql"] = {
+            "status": 200,
+            "body": {"data": {"createRepository": {"repository": CREATED}}},
+        }
+        self.write_fixture()
+        real = publish_github.create
+
+        def create(account, repo, **options):
+            number = real(account, repo, **options)
+            self.github_repo(branch="trunk")
+            return number
+
+        self.enterContext(mock.patch.object(publish_github, "create", create))
+
+    def traffic(self, step):
+        """What ``step`` returns, the gh calls it made (their last argument) and the networked git commands."""
+        before, commands = len(self.gh_calls()), []
+        real = publish_git.install_git.run_command
+
+        def run(command, *args):
+            commands.extend(name for name in NETWORK if name in command)
+            return real(command, *args)
+
+        with mock.patch.object(publish_git.install_git, "run_command", side_effect=run):
+            result = step()
+        return result, [call["args"][-1] for call in self.gh_calls()[before:]], commands
+
+    def switch(self):
+        self.fixture["api"]["user"]["body"].update(id=99, login="someone-else", node_id="user-99")
+        self.write_fixture()
+
+    def test_a_first_upload_creates_and_pushes_with_five_gh_calls(self):
+        checked, gh, git = self.traffic(lambda: self.call(action="check", repo=REPO, changes="First."))
+        self.assertEqual((gh, git), (["user", "graphql"], ["ls-remote"]))
+        result, gh, git = self.traffic(lambda: self.call(action="push", review=checked["review"]))
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(gh, ["user", "graphql", "graphql", "graphql", f"repos/{REPO}"])
+        self.assertEqual(git, ["ls-remote", "ls-remote", "push"])
+        self.assertEqual(self.refs(), {"refs/heads/trunk": result["commit"], "refs/tags/v0.0.1": result["commit"]})
+
+    def test_a_form_read_a_review_and_an_update_read_the_account_once(self):
+        self.github_repo()
+        self.publish()
+        (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+        rpc = share_rpcs.rpc_game_share(mock.Mock())
+        form = {"id": self.game_id, "kind": "publish", "account": ACCOUNT["login"], "visibility": "current"}
+
+        def read():
+            share_rpcs.rpc_game_share_setup(None)({"action": "status"})
+            return rpc({**form, "action": "review", "changes": ""})
+
+        answer, gh, git = self.traffic(read)
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual((gh, git), (["user", "user", "graphql"], ["ls-remote"]))
+        checked, gh, git = self.traffic(lambda: self.call(action="check", changes="Comets."))
+        self.assertEqual((gh, git), (["user", "graphql"], ["ls-remote"]))
+        result, gh, git = self.traffic(lambda: self.call(action="push", review=checked["review"]))
+        self.assertTrue(result["ok"], result)
+        self.assertEqual((gh, git), (["user", "graphql"], ["ls-remote", "fetch", "push"]))
+
+    def test_a_get_rechecks_nothing_and_a_write_rechecks_the_account_once_before(self):
+        account = publish_github.identity()
+        self.fixture["api"]["repos/a/b"] = {"status": 200, "body": {"id": 1}}
+        self.write_fixture()
+        _, gh, _ = self.traffic(lambda: publish_github.request(account, "repos/a/b"))
+        self.assertEqual(gh, ["repos/a/b"])
+        _, gh, _ = self.traffic(lambda: publish_github.request(account, "repos/a/b", method="PATCH", body={}))
+        self.assertEqual(gh, ["user", "repos/a/b"])
+        self.switch()
+        with self.assertRaisesRegex(publish_github.GitHubError, "changed") as caught:
+            publish_github.request(account, "repos/a/b", method="PATCH", body={})
+        self.assertFalse(caught.exception.write_possible)
+        self.assertEqual([call["args"][-1] for call in self.gh_calls()][-1], "user")
+
+    def test_an_account_switched_after_the_review_creates_and_pushes_nothing(self):
+        checked = self.call(action="check", repo=REPO, changes="First.")
+        self.switch()
+        answer, gh, git = self.traffic(lambda: self.call(action="push", review=checked["review"]))
+        self.assertEqual(answer["code"], "OTHER_ACCOUNT")
+        self.assertEqual((gh, git), (["user", "graphql"], ["ls-remote"]), "no repository created")
+        self.assertFalse(self.remote(REPO).exists())
+
+    def test_an_account_switched_during_the_confirm_stops_it_before_the_push(self):
+        self.github_repo()
+        published = self.publish()
+        (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+        checked = self.call(action="check", changes="Comets.")
+        identity = publish_github.identity
+
+        def then_switch(*args):
+            account = identity(*args)
+            self.switch()
+            return account
+
+        with mock.patch.object(publish_github, "identity", then_switch):
+            answer, _, git = self.traffic(lambda: self.call(action="push", review=checked["review"]))
+        self.assertEqual(answer["code"], "GH_INACTIVE")
+        self.assertEqual(git, ["ls-remote"])
+        self.assertEqual(self.refs()["refs/heads/main"], published["commit"])
+
+    def test_an_account_switched_after_creation_pushes_nothing(self):
+        checked = self.call(action="check", repo=REPO, changes="First.")
+        create = publish_github.create
+
+        def then_switch(*args, **options):
+            number = create(*args, **options)
+            self.switch()
+            return number
+
+        with mock.patch.object(publish_github, "create", then_switch):
+            answer, _, git = self.traffic(lambda: self.call(action="push", review=checked["review"]))
+        self.assertEqual(answer["code"], "GH_INACTIVE")
+        self.assertNotIn("push", git)
+        self.assertEqual(self.refs(), {})
+        self.assertIsNone(release.published(self.root))
+
+    def test_a_partial_answer_is_never_a_repository_to_create(self):
+        not_found = {"type": "NOT_FOUND", "path": ["repository"]}
+        viewer = {"databaseId": ACCOUNT["id"], "login": ACCOUNT["login"]}
+        body = {"data": {"viewer": viewer, "repository": None}, "errors": [not_found, {"type": "FORBIDDEN"}]}
+        self.fixture["graphql"] = {REPO: {"status": 200, "body": body}}
+        self.write_fixture()
+        checked = self.call(action="check", repo=REPO, changes="First.")
+        self.assertEqual([item["code"] for item in checked["blocking"]], ["REPO_UNKNOWN"])
+        self.assertNotIn("review", checked)

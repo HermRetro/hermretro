@@ -69,14 +69,22 @@ def find_gh() -> str | None:
     return github_setup.find_gh()
 
 
+def cli() -> str:
+    """``find_gh``, else ``GH_MISSING``."""
+    gh = find_gh()
+    if not gh:
+        raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
+    return gh
+
+
 def _viewer(gh, managed):
     status, headers, data = _api(gh, "user", managed)
     if status == 401:
         raise GitHubError("GH_SIGNED_OUT", "Sign in to github.com with GitHub CLI.", status=status)
     if status != 200 or not isinstance(data, dict):
-        raise _unavailable(status, headers, "GitHub did not say who is signed in.")
+        raise unavailable(status, headers, "GitHub did not say who is signed in.")
     login, number = data.get("login"), data.get("id")
-    if not isinstance(login, str) or not LOGIN.fullmatch(login) or not _positive(number):
+    if not isinstance(login, str) or not LOGIN.fullmatch(login) or not positive(number):
         raise GitHubError("GITHUB_UNAVAILABLE", "GitHub did not confirm the account.", status=status)
     return Identity(number, login, clean_name(data.get("name")) or login, data.get("node_id"), managed)
 
@@ -89,9 +97,7 @@ def _configs():
 
 
 def identity(login: str | None = None) -> Identity:
-    gh = find_gh()
-    if not gh:
-        raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
+    gh = cli()
     if login is not None and (not isinstance(login, str) or not LOGIN.fullmatch(login)):
         raise GitHubError("GH_SIGNED_OUT", "Choose an active GitHub account.")
     failure = signed_out = None
@@ -119,62 +125,15 @@ def identity(login: str | None = None) -> Identity:
 
 def checked_cli(account: Identity) -> str:
     """Recheck the same configuration. Never search for a replacement during an operation."""
-    gh = find_gh()
-    if not gh:
-        raise GitHubError("GH_MISSING", "The GitHub CLI (gh) is not installed.")
+    gh = cli()
     current = _viewer(gh, account.managed)
     if (current.id, current.login.lower()) != (account.id, account.login.lower()):
-        raise GitHubError("GH_INACTIVE", "The active GitHub account changed. Review again.")
+        raise account_changed()
     return gh
 
 
-def repository(account: Identity, repo: str, *, expected_id=None) -> dict:
-    """What ``owner/name`` is on GitHub for this account: ``{state: missing}`` (404: none, or one it may not see),
-    ``{state: found, id, fullName, url, defaultBranch, canPush, owner, ownerType, public}`` (``fullName`` its canonical
-    name, ``owner`` its owner's login, ``ownerType`` ``User`` or ``Organization``), or ``{state: unknown, status,
-    retryAfter?}`` when GitHub did not say (a 403, a rate limit, a timeout): never taken for missing."""
-    gh = checked_cli(account)
-    try:
-        if not valid_repo(repo):
-            raise GitHubError("INVALID_ARGUMENTS", "Invalid repository name.")
-        status, headers, data = _api(gh, f"repos/{repo}", account.managed)
-        if _positive(expected_id) and (
-            status == 404 or (status == 200 and isinstance(data, dict) and data.get("id") != expected_id)
-        ):
-            alternate = _api(gh, f"repositories/{expected_id}", account.managed)
-            if alternate[0] != 404:
-                status, headers, data = alternate
-        checked_cli(account)
-    except GitHubError as error:
-        if error.code != "GITHUB_UNAVAILABLE":
-            raise
-        return {"state": "unknown", **error.details()}
-    if status == 404:
-        return {"state": "missing"}
-    if status == 401:
-        raise GitHubError("GH_SIGNED_OUT", "GitHub refused the CLI's sign-in; sign in again.", status=status)
-    if status != 200 or not isinstance(data, dict):
-        return {"state": "unknown", **_unavailable(status, headers, "").details()}
-    branch, full = data.get("default_branch"), data.get("full_name")
-    permissions = data.get("permissions") if isinstance(data.get("permissions"), dict) else {}
-    owner = data.get("owner") if isinstance(data.get("owner"), dict) else {}
-    login, kind = owner.get("login"), owner.get("type")
-    if not _positive(data.get("id")) or not (isinstance(full, str) and valid_repo(full)):
-        return {"state": "unknown", "status": status}
-    if not (isinstance(login, str) and LOGIN.match(login) and isinstance(kind, str)):
-        return {"state": "unknown", "status": status}
-    return {
-        "state": "found",
-        "id": data["id"],
-        "fullName": full,
-        "url": f"https://{HOST}/{full}",
-        "defaultBranch": branch if isinstance(branch, str) and BRANCH.match(branch) else None,
-        "canPush": permissions.get("push") is True,
-        "owner": login,
-        "ownerType": kind,
-        "private": data.get("private") is True and data.get("visibility", "private") == "private",
-        "public": data.get("private") is False and data.get("visibility", "public") == "public",
-    }
+def account_changed() -> GitHubError:
+    return GitHubError("GH_INACTIVE", "The active GitHub account changed. Review again.")
 
 
 def create(account: Identity, repo: str, *, private=False) -> int:
@@ -183,20 +142,20 @@ def create(account: Identity, repo: str, *, private=False) -> int:
         raise GitHubError("OTHER_ACCOUNT", "Choose your own repository.")
     if not isinstance(account.node_id, str) or not account.node_id:
         raise GitHubError("OTHER_ACCOUNT", "GitHub did not confirm the repository owner.")
-    # Bind ownership in the mutation itself. A switch after preflight must never redirect creation.
+    # Bind ownership in the mutation itself. A switch after the review must never redirect creation.
     body = {
         "query": """mutation($input: CreateRepositoryInput!) {
           createRepository(input: $input) { repository { databaseId nameWithOwner visibility owner { id } } }
         }""",
         "variables": {"input": {"ownerId": account.node_id, "name": repo.split("/")[1], "visibility": visibility}},
     }
-    status, _, data = _api(checked_cli(account), "graphql", account.managed, method="POST", body=body)
+    status, _, data = _api(cli(), "graphql", account.managed, method="POST", body=body)
     try:
         created = data["data"]["createRepository"]["repository"]
         if (
             status == 200
             and not data.get("errors")
-            and _positive(created["databaseId"])
+            and positive(created["databaseId"])
             and created["owner"]["id"] == account.node_id
             and created["visibility"] == visibility
             and created["nameWithOwner"].lower() == repo.lower()
@@ -239,9 +198,7 @@ def scrub(text: str) -> str:
     return _TOKENS.sub("[token]", text).strip()[:MAX_ERROR_CHARS]
 
 
-def _api(
-    gh: str, path: str, managed: bool, *, method="GET", body=None, etag=None, limit=None
-) -> tuple[int | None, dict, object]:
+def _api(gh: str, path: str, managed: bool, *, method="GET", body=None, limit=None) -> tuple[int | None, dict, object]:
     """``(status, headers, parsed body)`` of one GET to the REST API (``gh api --include``: gh prints the status line
     and headers before the body, also for an error status)."""
     args = ["api", "--include", "--hostname", HOST]
@@ -249,8 +206,6 @@ def _api(
         args.extend(["--jq", "{id,login,name,node_id}"])
     if body is not None:
         args.extend(["--method", method, "--input", "-"])
-    if etag:
-        args.extend(["-H", "If-None-Match: " + etag])
     options = {"limit": MAX_OUTPUT_BYTES if limit is None else limit}
     if body is not None:
         options["payload"] = json.dumps(body).encode()
@@ -276,7 +231,7 @@ def _api(
     return int(match.group(1)), headers, data
 
 
-def _unavailable(status: int | None, headers: dict, message: str) -> GitHubError:
+def unavailable(status: int | None, headers: dict, message: str) -> GitHubError:
     """A GitHub answer that is neither yes nor no, with when to try again."""
     retry = None
     if headers.get("retry-after", "").isdigit():
@@ -361,38 +316,35 @@ def missing_commit(endpoint, body):
 
 
 def preview(account, endpoint, limit, *, archive=False):
-    gh = checked_cli(account)
+    gh = cli()
     if archive:
         code, data, _ = _run(gh, ["api", "--hostname", HOST, "--", endpoint], account.managed, limit=limit)
         if code:
             raise GitHubError("GITHUB_ACCESS", "GitHub could not open this archive.")
-    else:
-        status, headers, body = _api(gh, endpoint, account.managed, limit=limit)
-        if status == 422 and missing_commit(endpoint, body):
-            status = 404
-        if status in (401, 403, 404, 429):
-            raise GitHubError("GITHUB_ACCESS", "Check the link or GitHub account access.", status=status)
-        if status != 200 or not isinstance(body, dict):
-            raise _unavailable(status, headers, "Could not read the GitHub revision.")
-        data = json.dumps(body).encode()
-    checked_cli(account)
-    return data
+        return data
+    status, headers, body = _api(gh, endpoint, account.managed, limit=limit)
+    if status == 422 and missing_commit(endpoint, body):
+        status = 404
+    if status in (401, 403, 404, 429):
+        raise GitHubError("GITHUB_ACCESS", "Check the link or GitHub account access.", status=status)
+    if status != 200 or not isinstance(body, dict):
+        raise unavailable(status, headers, "Could not read the GitHub revision.")
+    return json.dumps(body).encode()
 
 
-def _positive(value) -> bool:
+def positive(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
-def request(account, endpoint, *, method="GET", body=None, missing=False, etag=None):
-    """Authenticated REST for the reviewed repository. A missing optional object differs from a failed read."""
-    gh = checked_cli(account)
+def request(account, endpoint, *, method="GET", body=None, missing=False):
+    """Authenticated REST for the reviewed repository; a write first rechecks the account. A missing optional object
+    differs from a failed read."""
+    gh = cli() if method == "GET" else checked_cli(account)
     status = None
     try:
-        status, headers, data = _api(gh, endpoint, account.managed, method=method, body=body, etag=etag)
-        checked_cli(account)
-        return _response(status, headers, data, missing, etag)
+        status, headers, data = _api(gh, endpoint, account.managed, method=method, body=body)
+        return _response(status, headers, data, missing)
     except GitHubError as error:
-        # The second identity check can fail after GitHub has accepted the write.
         # Only the operation's own response can establish that it was refused.
         if method != "GET":
             error.write_possible = (
@@ -403,19 +355,17 @@ def request(account, endpoint, *, method="GET", body=None, missing=False, etag=N
         raise
 
 
-def _response(status, headers, data, missing, etag):
-    if status == 304 and etag:
-        return None, etag
+def _response(status, headers, data, missing):
     if status == 404 and missing:
-        return None, None
+        return None
     if status == 401:
         raise GitHubError("GH_SIGNED_OUT", "Reconnect your GitHub account.", status=status)
     if status in (200, 201, 202) and isinstance(data, (dict, list)):
-        return data, headers.get("etag")
+        return data
     if status in (404, 409, 422):
         raise GitHubError(
             "REMOTE_CHANGED", "Check access, repository and branch on GitHub before retrying.", status=status
         )
-    raise _unavailable(
+    raise unavailable(
         status, headers, "GitHub did not confirm this request. Check the connection and repository permissions."
     )

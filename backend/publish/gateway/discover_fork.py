@@ -25,7 +25,7 @@ class _Fork:
 
     def find(self, account, upstream, target):
         with self.lock:
-            fork, _ = publish_github.request(account, "repos/" + target, missing=True)
+            fork = publish_github.request(account, "repos/" + target, missing=True)
             if fork is None and time.monotonic() >= self.pending_until:
                 try:
                     publish_github.request(
@@ -36,7 +36,7 @@ class _Fork:
                         self.pending_until = time.monotonic() + _RECONCILE_SECONDS
                     raise
                 self.pending_until = time.monotonic() + _RECONCILE_SECONDS
-                fork, _ = publish_github.request(account, "repos/" + target, missing=True)
+                fork = publish_github.request(account, "repos/" + target, missing=True)
             if fork is None:
                 raise publish_github.GitHubError("FORK_PENDING", "GitHub is preparing your fork. Retry the submission.")
             self.pending_until = 0

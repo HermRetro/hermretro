@@ -55,17 +55,15 @@ class DiscoverFork(unittest.TestCase):
             return error.code
 
     def test_account_check_before_dispatch_fails_then_retry_can_create(self):
-        # identity, GET pre/post, POST pre/post
-        self.fail_read[4] = 503
+        self.fail_read[2] = 503  # identity, then the check before the POST
         self.assertEqual(self.attempt(), "GITHUB_UNAVAILABLE")
         self.assertEqual(self.posts, 0)
         self.assertEqual(self.attempt(), "FORK_PENDING")
         self.assertEqual(self.posts, 1)
 
-    def test_account_error_after_accepted_post_never_reissues_it(self):
-        self.fail_read[5] = 403
-        self.assertEqual(self.attempt(), "GITHUB_UNAVAILABLE")
-        self.assertEqual(self.posts, 1)
+    def test_an_accepted_post_is_checked_once_before_and_never_reissued(self):
+        self.assertEqual(self.attempt(), "FORK_PENDING")
+        self.assertEqual((self.user_reads, self.posts), (2, 1))
         self.assertEqual(self.attempt(), "FORK_PENDING")
         self.assertEqual(self.posts, 1)
         self.visible = True
