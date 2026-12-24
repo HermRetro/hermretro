@@ -4,6 +4,7 @@ import { RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 import { workspaceKey } from '#core/workspace.js'
 import { remember, stored } from '#shared/storage.js'
 
+const CODE_MS = 300
 const POLL_MS = 2_000
 
 function useSignIn(ctx, ended) {
@@ -36,7 +37,7 @@ function useSignIn(ctx, ended) {
         return
       }
       if (answer?.code) setPrompt(answer)
-      timer = setTimeout(read, POLL_MS)
+      timer = setTimeout(read, answer?.ok && !answer.code ? CODE_MS : POLL_MS)
     }
     void read()
     return () => {

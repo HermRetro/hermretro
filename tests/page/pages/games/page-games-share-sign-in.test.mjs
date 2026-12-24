@@ -32,7 +32,7 @@ async function open(h) {
       repo: { name: 'ada/comet', state: 'occupied', visibility: 'public' }, licenses: ['MIT'], licence: 'MIT', copyright: 'Ada'
     }
   }
-  const clock = holdTimers()
+  const clock = holdTimers(300)
   await mount(page)
   await settle()
   const panel = () => dom.window.document.querySelector('.cs-share')
@@ -70,11 +70,14 @@ await runScenarios([
         assert.equal(button('Copy code and open GitHub').disabled, true)
         assert.equal(scenario.storage[KEY], 'handle-1')
         assert.equal(calls.at(-1).signIn, 'handle-1')
-        assert.ok(clock.delays().includes(2000))
+        assert.ok(clock.delays().includes(300))
       })
       state.status = WAITING
       await poll()
-      h.check('the code shows once gh has printed it', () => assert.equal(setup().querySelector('code').textContent, 'AB12-CD34'))
+      h.check('the code shows once gh has printed it, and is read less often from then', () => {
+        assert.equal(setup().querySelector('code').textContent, 'AB12-CD34')
+        assert.ok(clock.delays().includes(2000) && !clock.delays().includes(300))
+      })
       await press('Copy code and open GitHub')
       h.check('one button copies the code and opens GitHub', () => {
         assert.deepEqual(scenario.clipboard, ['AB12-CD34'])

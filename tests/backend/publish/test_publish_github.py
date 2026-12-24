@@ -86,10 +86,12 @@ class Identity(PublishBase):
         ):
             self.assertEqual(publish_github.accounts(), [account.login, other.login])
             self.assertEqual(publish_github.identity("other"), other)
-            env = publish_github.environment_for(other.managed, {"GH_TOKEN": TOKEN, "GH_DEBUG": "api"})
+            env = publish_github.environment_for(
+                other.managed, {"GH_TOKEN": TOKEN, "GH_DEBUG": "api", "CLICOLOR_FORCE": "1"}
+            )
             self.assertEqual(env["GH_CONFIG_DIR"], str(self.home.base))
             self.assertNotIn("GH_TOKEN", env)
-            self.assertNotIn("GH_DEBUG", env)
+            self.assertFalse({"GH_DEBUG", "CLICOLOR_FORCE"} & env.keys())
 
     def test_no_login_files_or_raw_token_commands_in_publishing(self):
         root = Path(__file__).resolve().parents[3]
