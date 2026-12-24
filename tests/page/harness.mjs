@@ -115,7 +115,7 @@ async function loadScenario(workspace, index, liveQueries, activate) {
     if (/Not implemented/.test(String(error?.message))) return   // canvas and friends: jsdom has none
     console.error(error); process.exitCode = 1; globalThis.__pageErrors = (globalThis.__pageErrors ?? 0) + 1
   })
-  const dom = new JSDOM('<!doctype html><div id="root"></div>', { virtualConsole })
+  const dom = new JSDOM('<!doctype html><html style="--ui-accent: #3d7bff"><div id="root"></div>', { virtualConsole })
   // jsdom has a dialog element but no top layer.
   const dialog = dom.window.HTMLDialogElement.prototype
   dialog.showModal ??= function () { this.open = true }
