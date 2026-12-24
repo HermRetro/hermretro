@@ -120,6 +120,11 @@ def attempt_jobs(run, attempt):
     raise ValueError("incomplete attempt history")
 
 
+def repeats_pull_request(jobs):
+    """A merge its pull request already proved runs the repository tests alone (selection.py) and is no sample."""
+    return any(job["name"] == "Install scan" and job["conclusion"] == "skipped" for job in jobs)
+
+
 def baseline(workflow, current):
     # Compare like workflows. Rehearsals and real qualification have different critical paths.
     event = os.environ["GITHUB_EVENT_NAME"]
@@ -129,19 +134,26 @@ def baseline(workflow, current):
     runs = api(path)["workflow_runs"]
     samples = defaultdict(list)
     incidents = Counter()
-    for run in [
+    history = [
         r
         for r in runs
         if r["id"] < current
         and r["conclusion"] in ("success", "failure")
         and (r.get("head_repository") or {}).get("full_name") == os.environ["GITHUB_REPOSITORY"]
-    ][:6]:
-        rows = executions({1: attempt_jobs(run["id"], 1)})
-        for row in rows:
+    ]
+    sampled = 0
+    for run in history:
+        if sampled == 6:
+            break
+        jobs = attempt_jobs(run["id"], 1)
+        short = repeats_pull_request(jobs)
+        sampled += not short
+        for row in executions({1: jobs}):
             if row["status"] == "runner setup":
                 incidents[row["name"]] += 1
             if (
-                run["run_attempt"] == 1
+                not short
+                and run["run_attempt"] == 1
                 and run["conclusion"] == "success"
                 and row["status"] == "success"
                 and row["runtime"]

@@ -2,7 +2,9 @@ import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from http.client import IncompleteRead
+from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -32,7 +34,11 @@ class Selection(unittest.TestCase):
 
     def prior(self, runs, jobs):
         api = Mock(side_effect=[{"workflow_runs": runs}, {"jobs": jobs, "total_count": len(jobs)}])
-        return selection.prior("ci", "9", ["cancelled", "old"], api)
+        base = selection.prior("ci", "9", ["cancelled", "old"], api)
+        self.assertTrue(
+            api.call_args_list[0].args[0].startswith("actions/workflows/ci.yml/runs?branch=dev&event=push&")
+        )
+        return base
 
     def test_cancelled_gap_and_same_sha_retry(self):
         same = {**self.run, "id": 8, "head_sha": "head"}
@@ -104,6 +110,135 @@ class Selection(unittest.TestCase):
         generated = action.split('generated="', 1)[1].split('"', 1)[0].split()
         self.assertIn("backend/hermes/rpc_index.py", generated)
         self.assertCountEqual(generated, paths.GENERATED_FILES)
+
+
+class Proven(unittest.TestCase):
+    head, base, tree, older = "a" * 40, "b" * 40, "c" * 40, "e" * 40
+    env = dict(GITHUB_EVENT_NAME="push", GITHUB_REPOSITORY=selection.REPO, GITHUB_SHA=head)
+
+    def setUp(self):
+        self.names = ["backend/library/core.py"]
+        git = {"HEAD^1": self.base, "HEAD^{tree}": self.tree}
+        for patcher in (
+            patch.object(
+                impact,
+                "git",
+                side_effect=lambda root, *args: git.get(
+                    args[-1], f"{self.head}\n{self.base}\n{self.older}" if "rev-list" in args else self.head
+                ),
+            ),
+            patch.object(selection.changes, "changed", side_effect=lambda *_: self.names),
+            patch.object(selection.changes, "hermes_checks", return_value="full"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.pull = dict(merge_commit_sha=self.head, head=dict(sha="d" * 40, repo=dict(full_name=selection.REPO)))
+        self.run = dict(
+            id=7,
+            run_attempt=2,
+            path=".github/workflows/ci.yml",
+            event="pull_request",
+            conclusion="success",
+            head_repository=dict(full_name=selection.REPO),
+        )
+        self.step = dict(name=f"Passed {self.tree} on {self.base}", conclusion="success")
+        self.job = dict(id=4, head_sha="d" * 40, run_id=7, run_attempt=1, name="All checks pass", conclusion="success")
+
+    def passed(self, base=base, **env):
+        newest = f"actions/workflows/ci.yml/runs?head_sha={'d' * 40}&event=pull_request&per_page=1"
+        answers = {
+            f"commits/{self.head}/pulls": [dict(self.pull, merge_commit_sha="another open pull request"), self.pull],
+            newest: dict(workflow_runs=[self.run]),
+            "actions/runs/7/jobs?per_page=100": dict(jobs=[dict(self.job, steps=[self.step])], total_count=1),
+        }
+        return selection.passed_on_pull_request(base, {**self.env, **env}, answers.__getitem__)
+
+    def test_the_same_tree_and_parent_are_not_tested_again(self):
+        self.assertTrue(self.passed())
+
+    def test_another_parent_or_event_a_version_bump_and_a_ci_change_keep_their_own_run(self):
+        self.assertFalse(self.passed(base=""))
+        self.assertFalse(self.passed(GITHUB_EVENT_NAME="workflow_dispatch"))
+        with patch.dict(self.step, name=f"Passed {self.tree} on {self.older}"):
+            self.assertFalse(self.passed(base=self.older))
+        for names in (["plugin.yaml"], [".github/workflows/ci.yml", "AGENTS.md"], ["tools/ci/changes.py"]):
+            with self.subTest(names=names):
+                self.names = names
+                self.assertFalse(self.passed())
+
+    def test_only_the_newest_green_run_of_this_repository_counts(self):
+        for name, change in (
+            ("run", dict(conclusion="failure")),
+            ("run", dict(conclusion="cancelled")),
+            ("run", dict(path=".github/workflows/other.yml")),
+            ("run", dict(event="push")),
+            ("run", dict(head_repository=dict(full_name="fork/hermretro"))),
+            ("pull", dict(merge_commit_sha="e" * 40)),
+            ("pull", dict(head=dict(sha="d" * 40, repo=dict(full_name="fork/hermretro")))),
+            ("job", dict(conclusion="skipped")),
+            ("job", dict(run_id=8)),
+            ("step", dict(name=f"Passed {'e' * 40} on {self.base}")),
+            ("step", dict(name=f"Passed {self.tree} on {'e' * 40}")),
+            ("step", dict(conclusion="skipped")),
+        ):
+            with self.subTest(name=name, change=change):
+                kept = getattr(self, name)
+                setattr(self, name, {**kept, **change})
+                self.assertFalse(self.passed())
+                setattr(self, name, kept)
+
+    def test_unavailable_evidence_runs_in_full(self):
+        for error in (TimeoutError(), IncompleteRead(b"partial"), KeyError("steps")):
+            with self.subTest(error=error):
+                self.assertFalse(selection.passed_on_pull_request(self.base, self.env, Mock(side_effect=error)))
+
+    def test_it_keeps_the_repository_tests_and_asks_a_release_for_full_checks(self):
+        spec = selection.schedule(selection.proven_plan(), self.base, self.env)
+        jobs = verify.expected("ci", spec, self.env)
+        self.assertEqual({name for name, needed in jobs.items() if needed}, {"gate", "unit"})
+        self.assertEqual(verify.matrix_jobs(spec, False, "f" * 40), {selection.release_gate.LINUX_PARTIAL})
+        with patch("check.cli.main", return_value=0) as run:
+            selection.execute("unit", {**self.env, "TEST_PLAN": json.dumps(spec)})
+        self.assertEqual(run.call_args.args[0], ["unit", "--strict"])
+        self.assertTrue(run.call_args.kwargs["selection"].modules)
+        self.assertTrue(all(name.startswith("tests.repo.") for name in run.call_args.kwargs["selection"].modules))
+
+    def test_only_ci_takes_the_skip_and_the_mac_run_keeps_its_plan(self):
+        usual = selection.impact.full("usual")
+        for workflow, proven in (("ci", True), ("macos", False)):
+            with (
+                self.subTest(workflow=workflow),
+                tempfile.TemporaryDirectory() as folder,
+                patch.object(selection, "comparison_base", return_value=self.base),
+                patch.object(selection, "passed_on_pull_request", return_value=True),
+                patch.object(selection, "choose", return_value=usual),
+                redirect_stdout(StringIO()),
+            ):
+                files = {name: f"{folder}/{name}" for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY")}
+                selection.main(workflow, {**self.env, **files})
+                spec = json.loads(Path(files["GITHUB_OUTPUT"]).read_text().removeprefix("plan="))
+                self.assertEqual((spec["proven"], spec["apple"]), (proven, not proven))
+                said = Path(files["GITHUB_STEP_SUMMARY"]).read_text()
+                self.assertEqual("Hermes coverage: covered by the pull request" in said, proven)
+
+    def test_a_worker_refuses_the_skip_anywhere_but_on_a_merge(self):
+        spec = selection.schedule(selection.proven_plan(), self.base, self.env)
+        pull_request = {**self.env, "GITHUB_EVENT_NAME": "pull_request", "HEAD_REPO": selection.REPO}
+        with self.assertRaisesRegex(ValueError, "only a merge"):
+            selection.bound(pull_request, spec)
+        with self.assertRaisesRegex(ValueError, "only a merge"):
+            selection.bound(self.env, {**spec, "base": self.older})
+
+    def test_the_pull_request_records_what_it_tested(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        summary = workflow.split("  all-checks-pass:", 1)[1]
+        verified, record = summary.index("verify_selection.py ci"), summary.index("- name: Passed ")
+        self.assertLess(verified, record)
+        plan = "fromJSON(needs.gate.outputs.plan || '{}')"
+        self.assertIn(f"Passed ${{{{ {plan}.tree }}}} on ${{{{ {plan}.base }}}}", summary)
+        self.assertIn("head.repo.full_name == github.repository", summary[record:])
+        scan = workflow.split("  scan:", 1)[1].split("runs-on:", 1)[0]
+        self.assertIn(f"!{plan}.proven", scan)
 
 
 class Scheduling(unittest.TestCase):

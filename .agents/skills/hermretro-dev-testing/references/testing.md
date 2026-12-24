@@ -204,10 +204,11 @@ outside the affected features can drop out of those suites. Shared backend servi
 A page source can account for both the bundle and its generated CSS fingerprint. The page harness,
 its art fixture and SDK stub also run clean installs to exercise Desktop activation.
 A deleted file, unpaired generated file, unknown area or uncertain history selects the full suite.
-All plans keep the repository checks, credentials and install scan. Partial runs leave unit timings alone.
+All plans keep the repository checks, credentials and install scan, except a merge its pull request already proved
+("CI tiers", below), which keeps the repository checks. Partial runs leave unit timings alone.
 Keep `fast` and `full` for independent verification before opening a pull request.
 
-Linux and Mac jobs use the same plan. The summary lists the checks and test counts. Selection uses the
+Linux and Mac jobs use the same plan, but a merge its pull request already proved shortens only the Linux run. The summary lists the checks and test counts. Selection uses the
 tested merge commit's first parent on a pull request. Manual runs and forced pushes get full plans.
 Each dev workflow compares against its own last successful push with a verified summary in the 32 most
 recent first-parent commits. Missing evidence selects everything. A partial job checks the plan digest
@@ -301,6 +302,14 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   running two minutes after it started is stopped, with its process group, and fails. A test that passes by
   timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally (it keeps every
   core busy while it runs).
+- **A merge does not repeat its pull request** (`passed_on_pull_request` in `tools/ci/selection.py`). The last step of
+  a pull request's **All checks pass** is named `Passed <tree> on <parent>`. The push's CI run has only the repository
+  tests when the newest run of the merged pull request carries its own tree and parent there and the parent's push
+  run is green. Every other push gets its usual plan: a pull request merged after `dev` moved, a merge that cancelled
+  the run before it, a fork's pull request, a change to `.github/` or `tools/ci/`, a commit that changes only
+  `plugin.yaml` and any answer GitHub does not give. The run counts as
+  partial, so a release from such a commit starts full Linux CI on the frozen branch. It saves no toolchain cache and
+  tests no update from a release published since the pull request ran: the night does both.
 - **A new push cancels the old run** on pull requests and on `dev`. A later run covers outstanding
   changes. For a flake, retry failed jobs only.
 - **Mac pull request checks** run on Apple Silicon when selected. When CI calls release qualification,
