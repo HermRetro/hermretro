@@ -99,12 +99,13 @@ def update(args, hermes: list[str], tmp: Path, root: Path) -> int:
         # the steps up to the new drive can outlast: a broker gone by itself proves no replacement. An open,
         # silent connection holds it (an idle exit waits for none) until the new drive has replaced it.
         held = hold_open(before["broker_socket"])
-        # A gateway of the old version that Hermes has not restarted. Only a published release's: their handshake
-        # rule never changes (fingerprint.release_fingerprint), while one between releases may not match the next.
-        if _stable_release(old):
-            kept = OldGateway(initial, tmp, root, fix)
-            kept.wait_ready()
         run(studio, "plugins", "enable", "hermretro")  # what the page's studio_profile RPC runs in the profile
+        # The studio's gateway of the old version, which Hermes has not restarted: games are changed there only.
+        # Only a published release's: their handshake rule never changes (fingerprint.release_fingerprint), while
+        # one between releases may not match the next.
+        if _stable_release(old):
+            kept = OldGateway(initial, tmp, studio, fix)
+            kept.wait_ready()
         if args.from_hermes_python:
             run(studio, "config", "set", "agent.max_turns", "73")
             studio_id = studio.stat()
