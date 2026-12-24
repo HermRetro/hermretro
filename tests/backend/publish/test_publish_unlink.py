@@ -40,11 +40,13 @@ class Unlinking(PublishBase):
     def records(self):
         return release.published(self.root), release.pending(self.root)
 
-    def interrupted(self, **where):
+    def interrupted(self, *, landed=False, **where):
         """A push whose outcome never became known."""
-        real, pushed = publish_git.remote_refs, []
+        real, real_push, pushed = publish_git.remote_refs, publish_git.push, []
 
         def push(*args, **kwargs):
+            if landed:
+                real_push(*args, **kwargs)
             pushed.append(True)
             raise TIMEOUT
 
@@ -97,6 +99,42 @@ class Unlinking(PublishBase):
         self.assertIn("now belongs to pixel-studio", report["blocking"][0]["message"])
         self.assertTrue(self.unlink(report["unlink"])["ok"])
         self.assert_first_upload()
+
+    def test_a_repository_transferred_after_a_push_that_landed_unconfirmed(self):
+        self.interrupted(repo=REPO, landed=True)
+        moved = "pixel-studio/Space-Game"
+        shutil.copytree(self.remote(REPO), self.remote(moved))
+        self.github_repo(full_name=moved, owner_type="Organization")
+        settled = self.review()["settled"]
+        self.assertEqual((settled["result"], settled["repo"]), ("finished", REPO))
+        (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+        report = self.review()
+        self.assertEqual(codes(report), ["OTHER_ACCOUNT"])
+        self.assertTrue(self.unlink(report["unlink"])["ok"])
+        self.assert_first_upload()
+
+    def test_a_deleted_repository_of_an_account_renamed_since(self):
+        for pending in (False, True):
+            with self.subTest(pending=pending):
+                self.github_repo()
+                self.interrupted(repo=REPO) if pending else self.update()
+                self.delete()
+                self.fixture["api"]["user"]["body"]["login"] = self.params["account"] = "pixel-artist"
+                self.write_fixture()
+                report = self.review()
+                self.assertEqual(codes(report), ["REPO_GONE"])
+                self.assertTrue(self.unlink(report["unlink"])["ok"])
+                self.assertEqual(self.records(), (None, None))
+                self.fixture["api"]["user"]["body"]["login"] = self.params["account"] = ACCOUNT["login"]
+                self.write_fixture()
+
+    def test_a_record_from_before_the_account_id_goes_by_the_login(self):
+        self.update()
+        record = release.published(self.root)
+        del record["accountId"]
+        layout.write_state(self.root, layout.PUBLISH_FILE, record)
+        self.delete()
+        self.assertEqual(codes(self.review()), ["REPO_GONE"])
 
     def test_rewritten_history_or_an_emptied_repository(self):
         self.update()

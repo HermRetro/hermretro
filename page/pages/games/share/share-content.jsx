@@ -79,7 +79,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
     <div className="cs-share-body">{fail || <div className="cs-share-section" role="status">Checking GitHub…</div>}</div>
     <Actions back={close} cancel="Cancel" go={error && refresh} label="Check again" />
   </>
-  if (kind === 'publish' && report?.unlink && !needsSetup) return <Unlink {...{ report, screen, go, close, save, busy, fail }} />
+  if (kind === 'publish' && report?.unlink && !needsSetup) return <Unlink {...{ report, screen, go, close, save, busy, fail, refresh }} />
   if (publish && (needsSetup || (report && !record))) return <Gate title="Upload to GitHub first" text="Publish uses a public GitHub repository. Upload your game before submitting it to Discover." label="Upload to GitHub" close={close} tab={tab} />
   if (publish && record && (!account || visibility !== 'public')) {
     return <Gate title={visibility === 'private' ? 'Private repository' : 'Check GitHub access'}

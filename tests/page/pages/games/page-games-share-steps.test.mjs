@@ -264,13 +264,18 @@ await runScenarios([
       await press('Unlink')
       h.check('a refusal is shown and the game stays linked', () => {
         assert.match(panel().textContent, /GitHub did not say/)
-        assert.match(panel().querySelector('.cs-share-primary').textContent, /Unlink/)
       })
       state.unlinkError = null
+      state.unlink = { repo: 'ada/comet', repoId: 7, revision: 'r2' }
+      await press('Check again')
+      h.check('checking again offers what is true now', () => {
+        assert.doesNotMatch(panel().textContent, /GitHub did not say/)
+      })
+      await press('Unlink repository')
       await press('Unlink')
       h.check('the reviewed records are unlinked for the reviewed account', () => {
         const sent = calls.findLast(call => call.action === 'unlink')
-        assert.deepEqual([sent.repo, sent.repoId, sent.revision, sent.account, sent.accountId], ['ada/comet', 7, 'r1', 'ada', 2])
+        assert.deepEqual([sent.repo, sent.repoId, sent.revision, sent.account, sent.accountId], ['ada/comet', 7, 'r2', 'ada', 2])
       })
       h.check('the form is a first upload', () => {
         assert.ok(panel().querySelector('[aria-label=Repository]'), 'a repository name to choose')

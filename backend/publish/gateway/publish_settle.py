@@ -54,8 +54,9 @@ def settle(root: Path, account, failed: publish_git.PublishGitError | None = Non
             "is public again, or signed in as the account that pushed, check again."
         )
         raise _unconfirmed(pending, why)
-    try:
+    if not lost:  # a transferred repository keeps the name its uploader knows, so it can be unlinked
         repo = pending["repo"] = found["fullName"]
+    try:
         refs = read_refs()
     except publish_git.PublishGitError as error:
         raise _unconfirmed(pending, error.message) from error
@@ -84,7 +85,7 @@ def finish(root: Path, pending: dict) -> None:
             publish_copy.write_release(root, {**written, "fields": {}}, tidy_art=False)
         else:
             publish_copy.write_release(root, written, tidy_art=source)
-        where = {key: pending[key] for key in ("repoId", "branch", "tag")}
+        where = {key: pending[key] for key in ("repoId", "accountId", "branch", "tag") if key in pending}
         release.record_publish(
             root,
             repo=pending["repo"],

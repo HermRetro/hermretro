@@ -205,10 +205,10 @@ def ever_shared_source(record: dict) -> bool:
 
 @game_card.locked
 def record_publish(root: Path, *, repo: str, commit: str, version: str, source: bool, payload: str, **where) -> dict:
-    """Record a successful publish (after the push): where (``repo``, and ``where``'s ``repoId``, ``branch``,
-    ``tag``), which commit, which version, with or without the source, and ``payload``, the ``payload_digest`` of what
-    it held (taken from the copy that was pushed, so an edit made while it uploaded stays unpublished). Returns the
-    record."""
+    """Record a successful publish (after the push): where (``repo``, and ``where``'s ``repoId``, ``accountId``,
+    ``branch``, ``tag``), which commit, which version, with or without the source, and ``payload``, the
+    ``payload_digest`` of what it held (taken from the copy that was pushed, so an edit made while it uploaded stays
+    unpublished). Returns the record."""
     if not layout.VERSION_PATTERN.match(version):
         raise ValueError(f"Not a version: {version!r}.")
     record = {

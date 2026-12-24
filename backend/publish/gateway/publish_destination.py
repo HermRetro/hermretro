@@ -79,10 +79,10 @@ def read(account, repo: str, tag: str, record: dict | None, visibility: str, wor
 
 
 def lost(account, receipt: dict, found: dict) -> dict | None:
-    """Why the repository ``receipt`` names is no longer this account's, or None. Only the owner it names can tell: a
-    private repository answers any other account as a deleted one does."""
+    """Why the repository ``receipt`` names is no longer this account's, or None. Only the account that uploaded can
+    tell: a private repository answers any other account as a deleted one does."""
     repo = str(receipt.get("repo"))
-    if found["state"] == "unknown" or not _names(account, repo):
+    if found["state"] == "unknown" or not _uploaded(account, receipt):
         return None
     if found["state"] == "missing":
         return _finding("REPO_GONE", "", f"GitHub shows {account.login} no {repo}.")
@@ -108,6 +108,12 @@ def since(account, record: dict, found: dict, refs: dict, work: Path) -> tuple[d
     if changed is None:
         return _finding("REMOTE_MOVED", "", f"{repo} no longer holds the last uploaded version."), {}
     return None, changed
+
+
+def _uploaded(account, receipt: dict) -> bool:
+    """An account keeps its id through a rename. Receipts from before ``accountId`` only name its login."""
+    number = receipt.get("accountId")
+    return account.id == number if number else _names(account, str(receipt.get("repo")))
 
 
 def _names(account, repo: str) -> bool:

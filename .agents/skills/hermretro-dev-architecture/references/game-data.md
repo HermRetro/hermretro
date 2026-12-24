@@ -58,8 +58,8 @@ push  args   { action: "push", review }
            | { ok: false, code, error, nextStep /* names the skill's step */, problems?: [FINDING], status?, retryAfter?,
                fullName? /* REPO_RENAMED */, repo?, version? /* PUBLISH_UNCONFIRMED: the push not yet settled */ }
 FINDING { code, path, message, line?, status?, retryAfter?, fullName?, repo?, version? }
-PUBLISH .hermretro/publish.json { repo, repoId, branch, tag, commit, version, source, everSource, history, files, baseline, payload, t }
-PENDING .hermretro/publish-pending.json { repo, repoId, branch, old, commit, tag, version, source, original, baseline, files,
+PUBLISH .hermretro/publish.json { repo, repoId, accountId, branch, tag, commit, version, source, everSource, history, files, baseline, payload, t }
+PENDING .hermretro/publish-pending.json { repo, repoId, accountId, branch, old, commit, tag, version, source, original, baseline, files,
                                           release: { version, notes, fields: { license, author? }, date }, payload, t }
 UNLINKED .hermretro/publish-unlinked.json { published: PUBLISH | null, pending: PENDING | null, t }
 ```

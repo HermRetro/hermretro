@@ -86,17 +86,22 @@ export function Repository({ ctx, game, report, screen, go, save, busy, alerts }
   </>
 }
 
-export function Unlink({ report, screen, go, close, save, busy, fail }) {
+export function Unlink({ report, screen, go, close, save, busy, fail, refresh }) {
   const { github, unlink } = report
   const lost = report.blocking.find(item => ['REPO_GONE', 'OTHER_ACCOUNT', 'REMOTE_MOVED'].includes(item.code))
   const confirming = screen === 'unlink'
+  const recheck = () => {
+    go('home')
+    refresh()
+  }
   return <>
     <div className="cs-share-body" key={screen}>
       {confirming ? <Note title="Unlink repository?" icon="github" tone="warning"><code>{unlink.repo}</code></Note> :
         <div role="alert">{lost.message}</div>}
       {fail}
     </div>
-    {confirming ? <Actions back={() => go('home')} disabled={busy} label="Unlink" go={() => save({
+    {fail ? <Actions back={close} cancel="Cancel" disabled={busy} label="Check again" go={recheck} /> :
+      confirming ? <Actions back={() => go('home')} disabled={busy} label="Unlink" go={() => save({
       action: 'unlink', ...unlink, account: github.login, accountId: github.id
     })} /> : <Actions back={close} cancel="Cancel" disabled={busy} label="Unlink repository" go={() => go('unlink')} />}
   </>

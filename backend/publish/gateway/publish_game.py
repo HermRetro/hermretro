@@ -317,6 +317,7 @@ def _upload(
     pending = {
         "repo": destination["fullName"],
         "repoId": destination["id"],
+        "accountId": account.id,
         "branch": destination["branch"],
         "old": destination["old"],
         "commit": made,

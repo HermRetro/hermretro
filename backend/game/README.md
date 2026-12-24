@@ -129,10 +129,10 @@ files an install would refuse, and the code under `plugins/`).
 fields=, date=)` (the release's writes: `gameVersion` and `fields` in the card, the version's changelog entry, added first
 once and never in place of another section (`with_entry`), `organization.tidy` and `layout.ensure`), `files(root, source=...)` (exactly what to
 commit: no hidden files, links or linked folders), and after the push `record_publish` (`.hermretro/publish.json`:
-`{repo, repoId, branch, tag, commit, version, source, everSource, history, files, baseline, payload, t}`, `payload` the `payload_digest` of the copy that went
+`{repo, repoId, accountId, branch, tag, commit, version, source, everSource, history, files, baseline, payload, t}`, `payload` the `payload_digest` of the copy that went
 out, `baseline` the local comparison digest and `everSource` retained across the 30-entry history limit); `published`, `unpublished_changes` and `next_version` read it. `record_pending`, `pending` and `clear_pending`
-keep a push under way (`.hermretro/publish-pending.json`: `{repo, repoId, branch, old, commit, tag, version, release,
-source, original, baseline, files, payload, t}`, no credential). `forget_publish` sets both aside in
+keep a push under way (`.hermretro/publish-pending.json`: `{repo, repoId, accountId, branch, old, commit, tag, version,
+release, source, original, baseline, files, payload, t}`, no credential). `forget_publish` sets both aside in
 `.hermretro/publish-unlinked.json`. `record_install`/`installed` keep where an installed game came from, and `local_edits`
 compares the game's files with its `fingerprint` (`installed_digest`).
 
