@@ -34,7 +34,7 @@ class MissingMacs(unittest.TestCase):
 
     def test_a_job_that_failed_or_a_newer_push_leaves_the_run_alone(self):
         self.assertEqual(self.missing(MAC, job("Unit tests (Python 3.11)", "failure"), *SUMMARIES), [])
-        self.assertEqual(self.missing(MAC, job("Hermes validation", "cancelled"), *SUMMARIES), [])
+        self.assertEqual(self.missing(MAC, job("Apple unit", "cancelled", system="macos-latest"), *SUMMARIES), [])
         self.assertEqual(self.missing(MAC, *SUMMARIES, said=["Canceling since a higher priority request exists"]), [])
         self.assertEqual(self.missing(*SUMMARIES), [])
 
