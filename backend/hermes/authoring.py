@@ -119,7 +119,7 @@ AUTHORING = {
         "with startSceneId, startX and startY in chromatic_settings_update, not by playing up to it again. "
         "Putting the real start back takes a build and no second run.",
         batches_steps=True,
-        sound="Write music and effects as hermretro:game-planning references/gb-studio-sound.md shows. ",
+        sound="Write any music and effects the approved choices still need as hermretro:game-planning references/gb-studio-sound.md shows. ",
     ),
     engines.HERMRETRO: replace(
         C,

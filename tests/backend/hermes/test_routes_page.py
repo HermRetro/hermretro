@@ -37,6 +37,7 @@ class RoutesPage(unittest.TestCase):
         self.assertIn("Found no way there from State(x=256, y=1280", self.run_script(high).stderr)
         low = SCRIPT.replace("JUMP, RISE, FALL, FASTEST = 40, -110", "JUMP, RISE, FALL, FASTEST = 40, -70")
         self.assertIn("(tight: Right)", self.run_script(low).stdout)
+        self.assertIn("(tight: Right)", self.run_script(low.replace("range(150)", "range(12)")).stdout)
         self.assertNotIn("tight", self.run_script(SCRIPT).stdout)
 
     def test_a_jump_that_needs_a_run_is_found_with_both_buttons_held(self):

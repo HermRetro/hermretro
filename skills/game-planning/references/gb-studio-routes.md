@@ -94,10 +94,12 @@ def find(s, frame, x, y, goal):
             holds = [(held, HOLD * len(list(same))) for held, same in groupby(ways)]
             found.append((len(tight(s, frame, holds, goal)), turn, changes, after, holds))
         if found and (min(found)[0] == 0 or turn > found[0][1] + 8):
-            return min(found)[3:]
+            break
         seen.update(grown)
         front = near[:KEPT] + random.sample(near[KEPT:], min(KEPT, len(near[KEPT:])))
-    raise SystemExit(f"Found no way there from {s} at frame {frame}")
+    if not found:
+        raise SystemExit(f"Found no way there from {s} at frame {frame}")
+    return min(found)[3:]
 
 
 def name(held):
