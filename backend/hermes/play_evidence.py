@@ -63,7 +63,6 @@ class Evidence:
         for step in steps:
             risk = step["sprites"].get("firstRisk")
             if risk and risk["frame"] == picture.get("frame"):
-                self.warned.add("picture")
                 return True
         return False
 

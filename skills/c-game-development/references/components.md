@@ -71,7 +71,7 @@ Unsearched counts skipped large files. These are source hints. Dynamic reference
 
 ## Connections and output batches
 
-With `chromatic_component_add {"names":["world","tilemaps","asset_batch"]}` check directed doors in a project script.
+With `chromatic_component_add {"names":["kit:world","kit:tilemaps","kit:asset_batch"]}` check directed doors in a project script.
 Give each position as (room name, tile x, tile y) and add reverse links explicitly. Given two Room objects:
 
 ```python
@@ -91,7 +91,7 @@ Let script errors propagate so the studio discards staged changes.
 
 ## Music
 
-Use `composer` for original tracks or effects, `sound` alone for playback. From a project script:
+Use `kit:composer` for original tracks or effects, `sound` alone for playback. From a project script:
 
 ```python
 from art.gbmusic import song, effect
@@ -107,7 +107,7 @@ Keep sound data accessible from the player's ROM bank. Check audio on the final 
 
 ## Resumable helpers
 
-`chromatic_component_add {"names":["search_batches"]}` copies an optional Python helper.
+`chromatic_component_add {"names":["kit:search_batches"]}` copies an optional Python helper.
 Run a short step at a time inside a script. Rerun that script until done. Choose your own search and state.
 
 ```python

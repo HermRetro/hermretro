@@ -35,7 +35,7 @@ class FileFeedback(unittest.TestCase):
 
         result = json.loads(outgoing(engines.HERMRETRO, True))
         self.assertEqual(result["notice"], "first build")
-        self.assertEqual(result["components"]["optional"][:3], ["pixel_art", "tilemaps", "composer"])
+        self.assertEqual(result["components"]["optional"][:3], ["pixel_art", "kit:tilemaps", "kit:composer"])
         self.assertLessEqual(len(result["components"]["optional"]), 4)
         self.assertNotIn("secret", str(result))
         self.assertEqual(messages[-1]["content"], raw)

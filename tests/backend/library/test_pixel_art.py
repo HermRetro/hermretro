@@ -136,17 +136,17 @@ for f in (lambda: tiles(blank(8,8),tall=True),lambda: tiles(blank(8,8,4)),lambda
         self.assertEqual((art / "gbart.py").read_text(), "def theme(): return 17\n")
 
     def test_room_and_animation_example_is_repeatable_in_a_game(self):
-        self.call("add", names=["tilemaps", "art_preview"])
+        self.call("add", names=["kit:tilemaps", "kit:art_preview"])
         example = GUIDE.read_text().split("```python\n")[2].split("```")[0]
         result = self.run_script(example + '\nassert "cave_tiles" in source and "spark_ticks" in source')
         self.assertCountEqual(result["changed"], ["art/walls.png", "art/poses.png", "art/scene.png"])
         self.assertIn("'tiles': 2", result["output"])
         self.assertEqual(self.run_script(example)["changed"], [])
         self.call("remove", name="pixel_art", ok=False)
-        self.call("remove", name="tilemaps", ok=False)
+        self.call("remove", name="kit:tilemaps", ok=False)
 
     def test_ordered_room_edits_are_atomic_and_use_independent_layers(self):
-        self.call("add", names=["tilemaps"])
+        self.call("add", names=["kit:tilemaps"])
         self.run_script("""
 from art.gbart import blank
 from art.gbmap import Room
@@ -184,7 +184,7 @@ else: raise AssertionError("overflowing tile bank")
 """)
 
     def test_sprite_budget_animation_and_font_measurement(self):
-        self.call("add", names=["art_preview", "animation", "tilemaps"])
+        self.call("add", names=["kit:art_preview", "animation", "kit:tilemaps"])
         self.run_script("""
 from art.gbart import blank
 from art.gbpreview import animation, budget, compact, dialogue, hud, scene, sheet, swatches
@@ -228,8 +228,13 @@ for f in (lambda: animation("x",frames,[1]),lambda: animation("x",frames,[0,2]),
     else: raise AssertionError(f)
 """)
 
+    def test_lettering_alone_installs_the_grid_tools_it_imports(self):
+        added = self.call("add", names=["kit:lettering"])
+        self.assertIn("art/gbart.py", added["added"])
+        self.run_script("from art.gbfont import glyphs, text\nassert len(text(glyphs(), 'GO!')[0]) == 17")
+
     def test_independent_generators_compose_editable_game_assets(self):
-        self.call("add", names=["lettering", "illustration", "sprite_sheet"])
+        self.call("add", names=["kit:lettering", "kit:illustration", "kit:sprite_sheet"])
         self.run_script("""
 from art.gbfont import glyphs, text
 from art.gbpaint import rect, disc, compose, background
@@ -258,7 +263,7 @@ for bad in [lambda: animation([pose],tall=True,first=1), lambda: glyphs({"X":[8]
 """)
 
     def test_batch_resumes_only_matching_inputs_and_stops_at_completion(self):
-        self.call("add", names=["search_batches"])
+        self.call("add", names=["kit:search_batches"])
         source = """
 from art.gbbatch_search import batch
 r = batch("scratch/run.json","map1",0,lambda n:(n+1,n==2),limit=2)

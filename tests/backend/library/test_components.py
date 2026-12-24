@@ -82,6 +82,29 @@ class Components(unittest.TestCase):
         for args in ({"offset": -1}, {"offset": True}, {"query": []}):
             self.call("search", ok=False, **args)
 
+    def test_saved_world_and_its_dependents_keep_their_names_alongside_the_kit(self):
+        self.local.mkdir(parents=True, exist_ok=True)
+        for name, dependencies in (("world", []), ("castle", ["world"])):
+            snapshot = {
+                "files": {f"src/{name}.h": f"// local {name}"},
+                "description": name,
+                "dependencies": dependencies,
+            }
+            (self.local / f"{name}.json").write_text(json.dumps(snapshot))
+        matches = self.call("search", query="world")["matches"]
+        self.assertIn("world", matches)
+        self.assertIn("kit:world", matches)
+        self.assertEqual(self.call("inspect", name="world")["source"], "local")
+        self.assertEqual(self.call("inspect", name="kit:world")["source"], "built-in")
+        self.call("add", names=["castle", "kit:world"])
+        self.assertEqual((self.source / "world.h").read_text(), "// local world")
+        self.assertEqual(self.call("add", names=["castle"])["added"], [])
+        self.call("remove", name="world", ok=False)
+        self.call("remove", name="castle")
+        self.call("remove", name="world")
+        self.assertTrue((self.game / "art/gbworld.py").is_file())
+        self.call("remove", name="kit:world")
+
     def test_ranked_pages_keep_local_exact_matches_and_all_alternatives(self):
         (self.source / "burst.c").write_text("// local implementation")
         self.call("save", name="burst", description="Custom enemy attack", files=["src/burst.c"])

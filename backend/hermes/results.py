@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from . import authoring, image_access
+from . import authoring, chat_state, image_access
 from ..system.locks import file_lock
 from ..toolchain import recorder
 
@@ -235,7 +235,7 @@ def encode(
             )
 
     # A diagnostic frame is optional and never changes the requested samples or inline image count.
-    if image_dir is not None and response.get("showSpriteFrame") and (picture := response.get("spriteFrame")):
+    if image_dir is not None and response.get("spriteDelivery") and (picture := response.get("spriteFrame")):
         try:
             block = {"type": "image", "mimeType": "image/png", "data": picture["data"]}
             saved = save_images({"content": [block]}, image_dir)
@@ -252,6 +252,8 @@ def encode(
             else "saved to the listed files; open them with a vision tool to see them"
         )
     text_result = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    if "spriteFrame" in payload and response.get("spriteDelivery"):
+        chat_state.picture_delivered(*response["spriteDelivery"])
     if not images or not attach_images:
         return text_result
     content: list[dict] = [{"type": "text", "text": text_result}]

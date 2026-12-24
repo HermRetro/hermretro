@@ -48,7 +48,7 @@ def read_receipts(path):
         files = record["files"]
         if not isinstance(files, dict):
             raise ValueError("Invalid component file list.")
-        if name == "pixel_art" or (name in GENERATORS and any(p.startswith("art/") for p in files)):
+        if name in GENERATORS:
             if files.keys() != set(GENERATORS[name]):
                 raise ValueError("Invalid art toolkit receipt.")
         else:

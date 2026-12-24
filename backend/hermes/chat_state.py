@@ -110,7 +110,7 @@ def engine_result(
                 return None
             state = _state(key)
             structured = result.get("structuredContent") if isinstance(result, dict) else None
-            if isinstance(structured, dict) and not result.get("isError"):
+            if isinstance(structured, dict) and not result.get("isError") and not _copy_search(tool, structured):
                 options = args if isinstance(args, dict) else {}
                 _take(state, tool, options, structured)
                 state["engine"] = response.get("engine")
@@ -119,6 +119,8 @@ def engine_result(
                     tip := game_quality.observe(state, tool, options, structured, response=response)
                 ):
                     response["notice"] = " ".join(filter(None, (response.get("notice"), tip)))
+                if response.pop("showSpriteFrame", False):
+                    response["spriteDelivery"] = (key, state["quality"].sha)
             if not state.get("due") or not isinstance(result, dict):
                 return None
             state["due"] = False
@@ -126,6 +128,14 @@ def engine_result(
     except Exception:
         logger.debug("hermretro chat_state.engine_result failed", exc_info=True)
         return None
+
+
+def picture_delivered(key, sha):
+    """Plan replays never encode an image reply. Keep the diagnostic available for direct inspection."""
+    with _lock:
+        review = _chats.get(key, {}).get("quality")
+        if review and review.sha == sha:
+            review.evidence.warned.add("picture")
 
 
 def quality(session_id, conversation_id, sha):
@@ -162,6 +172,11 @@ def current_note(session_id: str, conversation_id: str, project: Callable[[], st
     except Exception:
         logger.debug("hermretro chat_state.current_note failed", exc_info=True)
         return None
+
+
+def _copy_search(tool, data):
+    """An unsuccessful find runs on copies only. It cannot change a live frame, wait or recording."""
+    return tool == "emulator_step" and data.get("advancedFrames") == 0 and "exploration" in data
 
 
 def _take(state: dict, tool: str, args: dict, structured: dict) -> None:

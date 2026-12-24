@@ -42,14 +42,17 @@ def preserve(root: Path, answer: dict, last_build: dict | None = None) -> dict:
     if not _regular(plan_checks.plan_path(root)):
         return {}
     plan = plan_checks.read_plan(root)
-    if not plan or plan.unreadable or {item["id"] for item in checks} != set(plan.checks):
+    if not plan or plan.unreadable:
+        return {}
+    expected = {plan_checks.check_key(identifier) for identifier in plan.checks}
+    if {plan_checks.check_key(item["id"]) for item in checks} != expected:
         return {}
     rom = answer["rom"]
     sha = rom["sha256"]
     if rom["path"] != str(root / "build/game.gbc") or not _regular(root / "build/game.gbc"):
         return {}
     state = pipeline.checks_state(root, sha)
-    if not state or set(state["passed"]) != set(plan.checks):
+    if not state or {plan_checks.check_key(identifier) for identifier in state["passed"]} != expected:
         return {}
     data = play.read_rom(root, "build/game.gbc")
     if not data or hashlib.sha256(data).hexdigest() != sha:

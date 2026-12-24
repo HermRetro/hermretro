@@ -252,6 +252,7 @@ test("find only advances on a confirmed controller path and records live asserti
   const miss = await call("emulator_step", { find: { ...find, explore: { ...find.explore, depth: 1 } } });
   assert.equal(miss.advancedFrames, 0);
   assert.equal(miss.exploration.status, "partial");
+  assert.equal(miss.unmet, undefined);
   assert.deepEqual((await call("emulator_status")).recording, before.recording);
   const played = await call("emulator_step", { find, includeImages: false });
   assert.equal(played.search.status, "found");

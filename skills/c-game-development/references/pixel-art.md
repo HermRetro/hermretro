@@ -41,7 +41,7 @@ print(len(data) // 16, "tiles")
 
 ## Rooms and animation
 
-`chromatic_component_add {"names":["tilemaps","art_preview"]}` also copies `pixel_art`.
+`chromatic_component_add {"names":["kit:tilemaps","kit:art_preview"]}` also copies `pixel_art`.
 Take only the parts you need. The Python stays in the game project. Only exported data costs ROM space.
 
 ```python
@@ -95,7 +95,7 @@ source = room.export("cave") + animation("spark", frames, [6, 4, 6, 4])
 
 ## Optional drawing helpers
 
-`chromatic_component_add {"names":["lettering","illustration","sprite_sheet"]}`
+`chromatic_component_add {"names":["kit:lettering","kit:illustration","kit:sprite_sheet"]}`
 copies editable Python. Take any subset. No runtime code or built-in art style.
 
 - `art.gbfont` has `glyphs({"A":[2,5,7,5,5]},width=3,ink=1,scale=1)` for custom bit rows.

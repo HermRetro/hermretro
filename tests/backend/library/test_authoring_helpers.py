@@ -33,12 +33,12 @@ class Helpers(unittest.TestCase):
         brief.parent.mkdir(parents=True, exist_ok=True)
         brief.write_text("A hidden castle with doors, tilemaps, stamps and custom palettes. Compose music.")
         ranked = self.call("search", plan=True, namesOnly=True)
-        self.assertLessEqual({"world", "tilemaps", "composer"}, set(ranked["names"]))
+        self.assertLessEqual({"kit:world", "kit:tilemaps", "kit:composer"}, set(ranked["names"]))
         self.assertNotIn("castle", json.dumps(ranked))
-        row = self.call("inspect", names=["tilemaps", "composer", "tilemaps"])["helpers"]
-        self.assertEqual(list(row), ["tilemaps", "composer"])
-        self.assertEqual(row["tilemaps"]["needs"], ["pixel_art"])
-        self.assertEqual(row["composer"]["needs"], ["sound"])
+        row = self.call("inspect", names=["kit:tilemaps", "kit:composer", "kit:tilemaps"])["helpers"]
+        self.assertEqual(list(row), ["kit:tilemaps", "kit:composer"])
+        self.assertEqual(row["kit:tilemaps"]["needs"], ["pixel_art"])
+        self.assertEqual(row["kit:composer"]["needs"], ["sound"])
         self.assertEqual(self.call("list")["installed"], {})
         self.call("inspect", name="body", names=["input"], ok=False)
 
@@ -48,7 +48,7 @@ class Helpers(unittest.TestCase):
         path.write_text("A private story about tilemaps, stamps, floor tiles and wall motifs.")
         raw = json.dumps({"success": True, "files_modified": [str(path)]})
         answer = json.loads(file_feedback.after_edit(raw, "game", None))
-        self.assertIn("tilemaps", answer["components"]["optional"])
+        self.assertIn("kit:tilemaps", answer["components"]["optional"])
         self.assertNotIn("private", str(answer["components"]))
         for engine in ("gbdk", "gbstudio", "hermretro"):
             with patch.object(
@@ -62,9 +62,9 @@ class Helpers(unittest.TestCase):
         raw = json.dumps({"ok": True, "changed": ["docs/game/GAME-BRIEF.md"]})
         for intent, component, guide in (
             ("Animate a character", "animation", "pixel-art"),
-            ("Check visual glitches", "art_preview", "quality"),
+            ("Check visual glitches", "kit:art_preview", "quality"),
             ("Test a difficult jump", "jump_window", "playing-and-faults"),
-            ("Compose music", "composer", "components"),
+            ("Compose music", "kit:composer", "components"),
         ):
             with self.subTest(intent=intent):
                 path.write_text(f"Private story. {intent}. " * 30)
@@ -81,7 +81,7 @@ class Helpers(unittest.TestCase):
         src = self.root / "src"
         for i in range(34):
             (src / f"story{i}.c").write_text('#include "doors.h"\nint go_gate;')
-        self.call("add", names=["composer"])
+        self.call("add", names=["kit:composer"])
         first = self.call("list", inventory={"query": "GATE", "references": True})
         self.assertEqual(first["total"], 34)
         self.assertEqual(
@@ -93,7 +93,7 @@ class Helpers(unittest.TestCase):
         (src / "story0.c").write_text("int opened;")
         self.call("list", inventory=more, ok=False)
         result = self.call("list", inventory={"folder": "art"})
-        self.assertEqual(result["resources"][0]["component"], "composer")
+        self.assertEqual(result["resources"][0]["component"], "kit:composer")
         self.call("list", inventory={"folder": "../"}, ok=False)
 
     def test_inventory_omits_links_private_directories_and_nested_games(self):
@@ -111,25 +111,25 @@ class Helpers(unittest.TestCase):
         make_library_game(self.home, "Studio", chat="studio")
         for chat in ("scratch", "studio"):
             self.call("list", chat=chat, inventory={}, ok=False)
-            self.call("add", chat=chat, names=["tilemaps"], ok=False)
+            self.call("add", chat=chat, names=["kit:tilemaps"], ok=False)
 
     def test_generator_dependencies_keep_edits_and_references(self):
-        self.call("add", names=["world", "tilemaps", "art_preview"])
+        self.call("add", names=["kit:world", "kit:tilemaps", "kit:art_preview"])
         self.call("remove", name="pixel_art", ok=False)
         (self.root / "art/run.py").write_text("from art.gbmap import Room")
-        self.call("remove", name="tilemaps", ok=False)
-        self.call("remove", name="art_preview")
+        self.call("remove", name="kit:tilemaps", ok=False)
+        self.call("remove", name="kit:art_preview")
         self.assertTrue((self.root / "art/gbmap.py").exists())
         target = self.root / "art/gbworld.py"
         target.write_text("# changed")
-        self.call("add", names=["world"])
-        self.call("remove", name="world", ok=False)
+        self.call("add", names=["kit:world"])
+        self.call("remove", name="kit:world", ok=False)
         self.assertEqual(target.read_text(), "# changed")
 
     def test_composer_import_survives_sibling_art_script_without_changing_the_game(self):
         if sys.platform.startswith("linux") and not Path("/usr/bin/bwrap").is_file():
             self.skipTest("bubblewrap unavailable")
-        self.call("add", names=["composer"])
+        self.call("add", names=["kit:composer"])
         scratch = self.root / "scratch"
         scratch.mkdir(exist_ok=True)
         (scratch / "sibling.py").write_text("value = 7")
@@ -155,7 +155,7 @@ print(song.__name__, value)
     def test_world_and_output_batches_in_the_offline_runner(self):
         if sys.platform.startswith("linux") and not Path("/usr/bin/bwrap").is_file():
             self.skipTest("bubblewrap unavailable")
-        self.call("add", names=["world", "tilemaps", "asset_batch", "composer"])
+        self.call("add", names=["kit:world", "kit:tilemaps", "kit:asset_batch", "kit:composer"])
         script = self.root / "scratch/generate.py"
         script.parent.mkdir(exist_ok=True)
         script.write_text("""

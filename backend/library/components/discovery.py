@@ -56,7 +56,7 @@ def ranked(catalog, query, brief=""):
     words = explicit | (terms(brief) - BOILERPLATE)
     candidates = []
     for name, meta in catalog.summaries():
-        direct = terms(name) & words
+        direct = terms(name.removeprefix("kit:")) & words
         description = terms(meta.description) & words
         tags = terms(meta.keywords) & words
         usage = meta.use if name in SHIPPED else ""
@@ -134,8 +134,8 @@ def opening_hint(text):
     words = terms(text)
     generators = {
         "pixel_art": {"art", "artwork", "pixel", "sprite", "graphic", "animation", "tileset"},
-        "tilemaps": {"tilemap", "level", "room", "dungeon", "scrolling"},
-        "composer": {"music", "melody", "soundtrack"},
+        "kit:tilemaps": {"tilemap", "level", "room", "dungeon", "scrolling"},
+        "kit:composer": {"music", "melody", "soundtrack"},
     }
     names = [name for name, tags in generators.items() if tags & words]
     for name, _ in ranked(Catalog(None), "", text):

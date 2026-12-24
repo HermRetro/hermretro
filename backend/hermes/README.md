@@ -55,7 +55,7 @@ and index in sync with the catalog. The component-free trial omits that section.
 pages instead of all template paths. Explicit source reads still use the same engine policy.
 HermRetro multi-name tool descriptions use signatures for large authoring schemas. A single-name
 lookup gives all fields and limits. The actual callable schemas retain the same validation.
-The optional search_batches component checkpoints short, successful script runs in the game.
+The optional `kit:search_batches` component checkpoints short, successful script runs in the game.
 A timeout or failed script discards that run's changes.
 
 For HermRetro, `file_feedback.py` shortens successful single-file patch diffs and exact repeated reads in the outgoing model request. Each read still runs. A duplicate needs the original arguments and full result in the same context. The stored transcript stays intact.

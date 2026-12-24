@@ -19,27 +19,28 @@ SHIPPED = {
         "Offline generation only. No ROM overhead beyond your exported data",
         keywords="drawing graphics images sprites sheets metasprites palettes preview assets encoding",
     ),
-    "lettering": Component(
+    "kit:lettering": Component(
         "Custom bitmap fonts and multiline text",
         "art.gbfont: text(glyphs(),'GO!') uses 5×7 HUD. Custom glyphs({'A':[2,5,7,5,5]},width=3)",
         "Offline indexed grids",
+        ("pixel_art",),
         keywords="glyphs letters typography title labels",
     ),
-    "illustration": Component(
+    "kit:illustration": Component(
         "Draw shapes, layer backgrounds and pack palettes",
         "art.gbpaint: rect, disc, compose(w,h,layers), background(pixels,palettes,slots). See references/pixel-art.md",
         "Offline, one bank per export",
         ("pixel_art",),
         "canvas drawing layers title screen circles rectangles",
     ),
-    "sprite_sheet": Component(
+    "kit:sprite_sheet": Component(
         "Sprite poses with shared tiles and offsets",
         "art.gbsheet.animation(poses,tall=True) returns tile bytes and lists of (x,y,tile)",
         "Offline, one bank per export",
         ("pixel_art",),
         "metasprites frames oam",
     ),
-    "search_batches": Component(
+    "kit:search_batches": Component(
         "Resumable Python searches",
         "art.gbbatch_search.batch('scratch/state.json','v1',initial,step), step(state) returns (state,done). Run again until done.",
         "Offline JSON checkpoints",
@@ -297,34 +298,34 @@ SHIPPED = {
         "3 bytes/cursor",
         keywords="menu cursor navigation selection choice input repeat wrap",
     ),
-    "tilemaps": Component(
+    "kit:tilemaps": Component(
         "Named tiles, stamps and solid cells",
         "art.gbmap.Room(w,h,atlas,base).apply(ops,dry_run=True). See references/pixel-art.md",
         "Offline. Export only needed layers",
         ("pixel_art",),
         keywords="tileset atlas layer room motif terrain decoration paint walls level layout map tilemap",
     ),
-    "art_preview": Component(
+    "kit:art_preview": Component(
         "Animation, scene and HUD previews",
         "art.gbpreview: sheet, scene, budget. See references/pixel-art.md",
         "Offline. Verify motion in the ROM",
         ("pixel_art",),
         keywords="dialogue font width contact sheet scanline layout preview readability overflow glitch flicker",
     ),
-    "world": Component(
+    "kit:world": Component(
         "Check doors and route reachability",
         "art.gbworld.check(rooms,links,start). See references/components.md",
         "Offline. Uses tile coordinates",
         keywords="doors navigation transitions reachability connections landing exits rooms gates paths backtracking dungeon",
     ),
-    "composer": Component(
+    "kit:composer": Component(
         "Notes and effects to editable C",
         "art.gbmusic: song, effect. See references/sound.md",
         "Offline. Uses sound channels",
         ("sound",),
         keywords="soundtrack pitch melody notes compose drums sequence sfx music",
     ),
-    "asset_batch": Component(
+    "kit:asset_batch": Component(
         "Preview or write generated outputs",
         "art.gbbatch.publish(outputs,dry_run=True). See references/components.md",
         "Offline. Checks for hand edits",

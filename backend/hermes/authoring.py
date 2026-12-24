@@ -76,7 +76,7 @@ MODRETRO_DEVELOPMENT = (
     "ModRetro. Work in the creator's genuine, editable GB Studio project. Use native events where they fit, "
     "or a project-local extension such as a custom C scene."
 )
-HERMRETRO_DEVELOPMENT = "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic or plan:true. Copy editable helpers via chromatic_component_add (pixel_art for generators, lettering, illustration, sprite_sheet, composer, search_batches for resumable solvers)."
+HERMRETRO_DEVELOPMENT = "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic or plan:true. Copy editable helpers via chromatic_component_add (pixel_art, kit:lettering, kit:illustration, kit:sprite_sheet, kit:composer, kit:search_batches for resumable solvers)."
 SCRATCH_DEVELOPMENT = "From Scratch. This game is written in C as a standalone GBDK project."
 
 AUTHORING = {

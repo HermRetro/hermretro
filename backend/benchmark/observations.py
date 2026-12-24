@@ -161,7 +161,7 @@ def evidence(name, args, answer, failed):
             facts["mechanic"] = facts["run"]
         if session := obj(data.get("recording")).get("sessionId"):
             facts["recording"] = fingerprint(session)
-    elif name == "emulator_step":
+    elif name == "emulator_step" and not (data.get("advancedFrames") == 0 and "exploration" in data):
         route = obj(data.get("route"))
         if route.get("status") == "stopped" or data.get("unmet"):
             facts["miss"] = True
@@ -177,7 +177,11 @@ def evidence(name, args, answer, failed):
     elif name.startswith("component_") and answer.get("ok") is True:
         kind, names = components(name.removeprefix("component_"), answer)
         if kind:
-            facts[kind] = [fingerprint(n) for n in names if isinstance(n, str) and COMPONENT.fullmatch(n)][:48]
+            facts[kind] = [
+                fingerprint(n)
+                for n in names
+                if isinstance(n, str) and (COMPONENT.fullmatch(n) or n in COMPONENT_ART_FILES.values())
+            ][:48]
     elif name in ("write_file", "patch", "project_script"):
         paths = [p for p in writes(name, args or {}, answer) if isinstance(p, str)]
         if paths and all(

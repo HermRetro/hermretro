@@ -13,16 +13,16 @@ from .shipped import Component, SHIPPED
 
 PIECES = paths.PLUGIN_ROOT / "skills/c-game-development/templates/pieces"
 GENERATORS = {
-    "lettering": ("art/gbfont.py",),
-    "illustration": ("art/gbpaint.py",),
-    "sprite_sheet": ("art/gbsheet.py",),
-    "search_batches": ("art/gbbatch_search.py",),
+    "kit:lettering": ("art/gbfont.py",),
+    "kit:illustration": ("art/gbpaint.py",),
+    "kit:sprite_sheet": ("art/gbsheet.py",),
+    "kit:search_batches": ("art/gbbatch_search.py",),
     "pixel_art": ("art/gbart.py", "art/gbtiles.py", "art/gbexport.py"),
-    "tilemaps": ("art/gbmap.py",),
-    "art_preview": ("art/gbpreview.py",),
-    "world": ("art/gbworld.py",),
-    "composer": ("art/gbmusic.py",),
-    "asset_batch": ("art/gbbatch.py",),
+    "kit:tilemaps": ("art/gbmap.py",),
+    "kit:art_preview": ("art/gbpreview.py",),
+    "kit:world": ("art/gbworld.py",),
+    "kit:composer": ("art/gbmusic.py",),
+    "kit:asset_batch": ("art/gbbatch.py",),
 }
 ART_FILES = {path: name for name, files in GENERATORS.items() for path in files}
 LIMIT = 256 << 10
@@ -32,7 +32,7 @@ SOURCE = re.compile(r"src/[a-zA-Z0-9_][a-zA-Z0-9_-]{0,62}\.[ch]")
 
 
 def key(value):
-    if not isinstance(value, str) or not KEY.fullmatch(value):
+    if not isinstance(value, str) or (value not in SHIPPED and not KEY.fullmatch(value)):
         raise ValueError("Use a short lowercase component name with letters, digits, _ or -.")
     return value
 

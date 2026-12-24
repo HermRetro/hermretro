@@ -63,7 +63,7 @@ A startup trial is separate from recording your final checks.
 
 For quick steps or inside each route entry use `"inputs":"start:2 -:8 right+a:20"`.
 Each set replaces held buttons. Use the list form for intermediate samples.
-A joypad gap warning samples a copy of the first 120 frames at most. Intentional pauses and custom input
+HermRetro checks joypad gaps on a copy across the entire executed span when matching symbols are available. Intentional pauses and custom input
 can cause gaps. Check an actual effect with a tap sweep in a busy scene before changing your loop.
 
 

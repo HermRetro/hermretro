@@ -20,6 +20,11 @@ class SafetyCopy(PlaytestCase):
         ran = self.play(FakeEngine(emulator_replay=list(answers)), only)
         return playtest_run.feedback(self.root, ran)
 
+    def test_case_only_change_to_a_bound_check_keeps_the_verified_copy(self):
+        self.plan("T1 | the gate stays shut | not run", "t2 | the lamp lights | not run")
+        passed = self.run_checks(replayed(), replayed())
+        self.assertEqual(authoring.preserve(self.root, passed), {"recoveryRom": "build/recovery/last-verified.gbc"})
+
     def test_partial_failed_and_unretained_replays_never_replace_the_copy(self):
         passed = self.run_checks(replayed(), replayed())
         result = authoring.preserve(self.root, passed)

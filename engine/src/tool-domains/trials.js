@@ -67,8 +67,7 @@ export function registerTrials(server, { emulator, selectedProject, safely }) {
       const { expect, ...settings } = find;
       const report = await search(settings);
       const { exploration } = report;
-      if (exploration.status !== "found" || !exploration.inputs)
-        return { miss: { ...report, advancedFrames: 0, unmet: "No confirmed path. Live game unchanged." } };
+      if (exploration.status !== "found" || !exploration.inputs) return { miss: { ...report, advancedFrames: 0 } };
       // Within the same emulator.perform turn. Submit the exact same route as hand-written input.
       if (!confirmed?.position || confirmed.position !== emulator.service.playPosition)
         throw new Error("Search position expired. Nothing advanced.");

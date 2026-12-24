@@ -31,15 +31,15 @@ metadata:
 
 [Quality](references/quality.md)
 [Generate art](references/pixel-art.md) · [Marker](templates/prototype/main.c)
-`chromatic_component_add {"names":["tilemaps","composer"]}`
+`chromatic_component_add {"names":["kit:tilemaps","kit:composer"]}`
 `chromatic_component_search {"plan":true}`
 
-- Art — pixel_art tilemaps art_preview asset_batch lettering illustration sprite_sheet
+- Art — pixel_art kit:tilemaps kit:art_preview kit:asset_batch kit:lettering kit:illustration kit:sprite_sheet
 - Loop — input loop states countdown random
 - Movement — motion body jump_window facing impact camera scroll
 - Actors — pool spawn patrol pursuit projectile pickup overlap health checkpoint
 - Display — sprites animation hud hud_value menu typewriter
 - Feedback — score combo particles shake flash hitstop fade palette_cycle transition tween
-- Data and audio — levels far save sound tune composer world search_batches
+- Data and audio — levels far save sound tune kit:composer kit:world kit:search_batches
 
 [Manage](references/components.md) · [source index](references/starting.md) · [examples](references/pieces.md)

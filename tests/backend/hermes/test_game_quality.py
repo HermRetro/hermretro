@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from unittest.mock import patch
 
 from backend.hermes import chat_state, playtesting, results
 from tests.support import isolated_home
@@ -289,13 +290,15 @@ class GameQuality(unittest.TestCase):
         risk = {"frame": 12, "line": 9, "peak": 11, "overLineSlots": [11]}
         sample = {"frames": 30, "frame": 20, "peak": 14, "line": 88, "firstRisk": risk, "over": 2}
 
-        def play(sha=SHA, images=True):
+        def play(sha=SHA, images=True, *, plan=False):
             data = {"frame": 31, "monitor": {"romSha256": sha, "steps": [{"sprites": sample}]}}
             meta = {"spriteFrame": {"frame": 12, "data": "cGl4ZWxz"}}
             response = {"ok": True, "result": {"structuredContent": data, "_meta": meta}}
-            chat_state.engine_result(
-                "emulator_step", {"includeImages": images}, response, **self.ids, project=lambda: None
-            )
+            tool = "emulator_replay" if plan else "emulator_step"
+            data["romSha256"] = sha
+            chat_state.engine_result(tool, {"includeImages": images}, response, **self.ids, project=lambda: None)
+            if plan:
+                return playtesting.saved(response["result"])
             with image_access.delivering("s"):
                 raw = results.encode(response, "chromatic_emulator_step", self.home.base / "frames", True)
             self.assertNotIn("cGl4ZWxz", raw)
@@ -307,6 +310,9 @@ class GameQuality(unittest.TestCase):
         self.assertNotIn("spriteFrame", plain)
         self.assertEqual(self.summary()["sprites"]["frame"], 20)
         self.assertEqual(self.summary()["sprites"]["firstRisk"], risk)
+        self.assertEqual(play(plan=True), [])
+        with patch.object(results, "save_images", side_effect=[OSError("disk full"), []]):
+            self.assertNotIn("spriteFrame", play())
         result = play()
         self.assertNotIn("images", result)
         self.assertEqual(result["spriteFrame"]["frame"], 12)

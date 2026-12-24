@@ -34,14 +34,23 @@ class Measurements(unittest.TestCase):
     def data(self):
         return summarize(self.events, 99)
 
+    def test_copy_search_never_counts_as_a_failed_live_check(self):
+        for status in ("partial", "no_path", "diverged"):
+            copy = {"exploration": {"status": status}, "advancedFrames": 0, "unmet": "No confirmed path."}
+            self.call("chromatic_emulator_step", {"structuredContent": copy}, {"find": {}})
+            self.assertNotIn("miss", self.events[-1]["facts"])
+        live = {"route": {"status": "stopped"}, "search": {"status": "found"}}
+        self.call("chromatic_emulator_step", {"structuredContent": live}, {"find": {}})
+        self.assertTrue(self.events[-1]["facts"]["miss"])
+
     def test_generator_files_count_once_and_batch_inspection_is_discovery(self):
-        self.call("chromatic_component_inspect", {"ok": True, "helpers": {"composer": {}, "tilemaps": {}}})
+        self.call("chromatic_component_inspect", {"ok": True, "helpers": {"kit:composer": {}, "kit:tilemaps": {}}})
         self.call(
             "chromatic_component_add",
             {
                 "ok": True,
                 "added": ["art/gbmusic.py", "art/gbmap.py", "art/gbart.py", "art/gbtiles.py"],
-                "use": {"composer": "", "tilemaps": "", "pixel_art": ""},
+                "use": {"kit:composer": "", "kit:tilemaps": "", "pixel_art": ""},
             },
         )
         self.call("write_file", {"ok": True}, {"path": "/game/art/gbmap.py"})
