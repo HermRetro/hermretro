@@ -2,6 +2,9 @@
 
 import re
 
+from ...system import engines
+from .. import source_files, workspace
+from .catalog import Catalog
 from .shipped import SHIPPED
 
 # Common words in short requests and call examples carry no gameplay intent.
@@ -23,21 +26,47 @@ def terms(text):
     return {singular(word) for word in re.findall(r"[^\W_]+", text.casefold()) if word not in IGNORE}
 
 
-def ranked(catalog, query):
-    words = terms(query)
+# A long design document mentions the target platform, deliverables and testing
+# even when none of those are mechanics. Match code examples only on explicit queries.
+BOILERPLATE = frozenset(
+    [
+        "rom",
+        "color",
+        "title",
+        "play",
+        "gameplay",
+        "test",
+        "check",
+        "control",
+        "end",
+        "restart",
+        "start",
+        "include",
+        "style",
+        "full",
+        "new",
+        "after",
+        "before",
+    ]
+)
+
+
+def ranked(catalog, query, brief=""):
+    explicit = terms(query)
+    words = explicit | (terms(brief) - BOILERPLATE)
     candidates = []
     for name, meta in catalog.summaries():
-        direct = terms(name) & words
+        direct = terms(name.removeprefix("kit:")) & words
         description = terms(meta.description) & words
         tags = terms(meta.keywords) & words
         usage = meta.use if name in SHIPPED else ""
-        matched = direct | description | tags | (terms(usage) & words)
+        matched = direct | description | tags | (terms(usage) & explicit)
         # Keep partial lookups such as "invuln" and C function fragments useful.
         if not matched and name != query:
             text = f"{name} {meta.description} {meta.keywords} {usage}"
             if len(query) < 3 or query not in text.casefold():
                 continue
-        score = (name == query, len(matched), len(direct), len(description), len(tags))
+        score = (name == query, len(matched & explicit), len(matched), len(direct), len(description), len(tags))
         candidates.append((score, matched, name, meta))
 
     # Cover distinct mechanics before repeating suggestions for the same need.
@@ -53,16 +82,105 @@ def ranked(catalog, query):
     yield from alternatives
 
 
-def search(catalog, query="", offset=0):
+def search(catalog, query="", offset=0, namesOnly=False):
+    return _results(catalog, "", query, offset, namesOnly)
+
+
+def _results(catalog, brief, query="", offset=0, namesOnly=False):
     if not isinstance(query, str) or type(offset) is not int or offset < 0:
         raise ValueError("Use text and a non-negative offset.")
+    if type(namesOnly) is not bool:
+        raise ValueError("namesOnly must be true or false.")
     query = query.strip().casefold()
-    matches = ranked(catalog, query) if query else catalog.summaries()
-    end = offset + (6 if query else 16)
+    matches = ranked(catalog, query, brief) if query or brief else catalog.summaries()
+    end = offset + (64 if namesOnly else 6 if query or brief else 16)
     page = {}
+    result = {}
     for index, (name, meta) in enumerate(matches):
         if index == end:
-            return {"matches": page, "next": end}
+            result["next"] = end
+            break
         if index >= offset:
             page[name] = meta.description
-    return {"matches": page}
+    return {"names": list(page), **result} if namesOnly else {"matches": page, **result}
+
+
+BRIEFS = ("GAME-BRIEF.md", "FIRST-BUILD.md")
+
+
+def _brief(root, name):
+    path = root / "docs/game" / name
+    if name in BRIEFS and workspace.allowed(root, engines.HERMRETRO, str(path)):
+        return source_files.read(path, 256 << 10)[:16384].decode(errors="replace")
+    return None
+
+
+def _guide(text):
+    """Point to at most one relevant reference, even for a long design document."""
+    words = terms(text)
+    if words & {"glitch", "flicker", "slowdown", "softlock", "overflow"}:
+        return "references/quality.md"
+    if words & {"jump", "puzzle", "backtracking", "waypoint"}:
+        return "references/playing-and-faults.md"
+    if words & {"animate", "animation", "sprite", "tilemap", "palette", "motif", "artwork"}:
+        return "references/pixel-art.md"
+    if words & {"compose", "melody", "soundtrack"}:
+        return "references/components.md"
+    return None
+
+
+def opening_hint(text):
+    """Shortlist built-ins from the request before the first install, without reading a game or personal library."""
+    words = terms(text)
+    generators = {
+        "pixel_art": {"art", "artwork", "pixel", "sprite", "graphic", "animation", "tileset"},
+        "kit:tilemaps": {"tilemap", "level", "room", "dungeon", "scrolling"},
+        "kit:composer": {"music", "melody", "soundtrack"},
+    }
+    names = [name for name, tags in generators.items() if tags & words]
+    for name, _ in ranked(Catalog(None), "", text):
+        if len(names) == 4:
+            break
+        if name not in names:
+            names.append(name)
+    if names:
+        return {
+            "optional": names,
+            "use": "chromatic_component_inspect or chromatic_component_add with names. Edit freely.",
+        }
+    return None
+
+
+def brief_hint(root, files, relative):
+    """Only built-in names go back into the chat. Never copy instructions out of a document."""
+    for name in BRIEFS:
+        path = root / "docs/game" / name
+        if str(path.relative_to(root) if relative else path) not in files:
+            continue
+        try:
+            text = _brief(root, name)
+        except (ValueError, OSError):
+            continue
+        if not text:
+            continue
+        hint = {}
+        if matches := _results(Catalog(None), text, namesOnly=True)["names"][:5]:
+            hint.update(optional=matches, inspect="chromatic_component_inspect with names")
+        if guide := _guide(text):
+            hint["guide"] = guide
+        if hint:
+            return hint
+    return None
+
+
+def from_plan(game, *, plan, **options):
+    """Use the same ranking as an explicit query. Never send the brief back in the result."""
+    if type(plan) is not bool:
+        raise ValueError("plan must be boolean.")
+    if plan:
+        for name in BRIEFS:
+            if text := _brief(game.root, name):
+                return _results(game.catalog, text, **options)
+        else:
+            raise ValueError("No game brief yet. Search by mechanic with query.")
+    return search(game.catalog, **options)

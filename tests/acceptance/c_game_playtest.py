@@ -3,7 +3,7 @@
 import json
 
 from backend.build import plan_checks
-from backend.system import engines
+from backend.system import paths, engines
 from tests.acceptance.studio import Stopped, step, studio_chat
 from tests.support import complete_card
 
@@ -90,6 +90,12 @@ def record(studio, root):
     options = {"routePath": "scratch/run.json", "includeImages": False}
     original = studio.engine("chromatic_rom_build")
     studio.engine("chromatic_emulator_run", {"romPath": original["outputPath"], "restart": True})
+    search = studio.engine(
+        "chromatic_emulator_trials",
+        {"inputs": ["-:1", "right:3"], "until": {"variable": "steps", "equals": 8}, "explore": {"progress": "steps"}},
+    )["exploration"]
+    if search["status"] != "found" or search["inputs"] != "right:8" or search["before"] != [0]:
+        raise RuntimeError(search)
     first = studio.engine("chromatic_emulator_step", {**options, "routeSteps": 1})
     # Delay movement on a new ROM. The same wait must find the new endpoint while recording.
     (root / "src" / "main.c").write_text(MAIN.replace("steps++;", "{ vsync(); steps++; }"))
@@ -97,6 +103,18 @@ def record(studio, root):
     booted = studio.engine(
         "chromatic_emulator_run", {"romPath": built.get("outputPath"), "restart": True, "recording": {}}
     )
+    trials = studio.engine(
+        "chromatic_emulator_trials",
+        {
+            "boot": "fresh",
+            "release": {"steps": 0},
+            "inputs": "-:$hold",
+            "vary": {"hold": [1, 2]},
+            "read": ["steps"],
+        },
+    )
+    if trials.get("failed") != {} or trials.get("rows") != [[1, 121, 0], [2, 122, 0]]:
+        raise RuntimeError(trials)
     route = studio.engine("chromatic_emulator_step", options)
     if (
         first["route"]["status"] != "completed"
@@ -156,15 +174,43 @@ def by_frames(check, studio, root, recording):
         bind(studio, recording, "F1"),
     ]
     ran = studio.call("chromatic_playtest")
+    diagnostics = ran.get("sessionDiagnostics", {})
     complete_card(root)
     shown = studio.call("chromatic_present_game", {"note": "Hold right."})
+    saved = ran.get("recoveryRom")
+    prototype = paths.PLUGIN_ROOT / "skills/c-game-development/templates/prototype/main.c"
+    (root / "src/main.c").write_bytes(prototype.read_bytes())
+    (root / "play-routes.json").write_text('{"move":[{"inputs":"right:3","expect":{"variables":{"x":79}}}]}')
+    built = studio.engine("chromatic_rom_build")
+    probe = studio.engine(
+        "chromatic_emulator_run",
+        {"romPath": built["outputPath"], "restart": True, "tryInput": {"button": "right", "variable": "x"}},
+    )
+    move = studio.engine("chromatic_emulator_step", {"savedRoute": "move", "includeImages": False})
+    trials = studio.engine("chromatic_emulator_trials", {"boot": "fresh", "inputs": "right:3", "read": ["x"]})
+    replay = studio.engine("chromatic_emulator_run", {"romPath": saved, "restart": True}) if saved else {}
     check(
         all(answer.get("ok") is True for answer in bound)
         and ran.get("counts") == {"passed": 2, "sampled": 0, "failed": 0, "error": 0, "stale": 0, "unbound": 0}
         and ran["checks"][0]["observed"]["audio"]["activeDuringSignal"]["pulse1"] >= 2
+        and diagnostics.get("lastReleaseStart") == {"expected": {"steps": 0}, "cases": 2, "missed": 0}
+        and diagnostics.get("sprites", {}).get("frames", 0) >= 8
         and shown.get("ok") is True
-        and "unfinished" not in shown,
+        and "unfinished" not in shown
+        and probe.get("inputCheck", {}).get("passed") is True
+        and built.get("routeChecks", {}).get("results") == [{"name": "move", "status": "passed", "frame": 123}]
+        and move["route"]["status"] == "completed"
+        and trials["rows"][0][-1] == 79
+        and saved == "build/recovery/last-verified.gbc"
+        and replay.get("romSha256") == ran["rom"]["sha256"] != built["rom"]["sha256"],
+        saved=saved,
+        replay=replay.get("romSha256") or replay.get("error"),
+        routes=built.get("routeChecks"),
+        move=move.get("route"),
+        probe=probe.get("inputCheck"),
+        trials=trials.get("rows"),
         bound=[answer.get("problems") or answer.get("error") for answer in bound],
         ran=ran.get("error") or ran.get("counts"),
+        diagnostics=diagnostics,
         shown=shown.get("error") or shown.get("code"),
     )

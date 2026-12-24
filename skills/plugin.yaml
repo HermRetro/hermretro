@@ -86,6 +86,7 @@ provides_tools:
   - chromatic_emulator_run
   - chromatic_emulator_status
   - chromatic_emulator_step
+  - chromatic_emulator_trials
   - chromatic_engine_field_inspect
   - chromatic_engine_field_update
   - chromatic_event_describe

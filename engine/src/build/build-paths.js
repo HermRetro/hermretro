@@ -55,9 +55,14 @@ export async function exists(candidate) {
   }
 }
 
-export async function readRegularBytes(absolute, limit, label) {
+export async function readRegularBytes(absolute, limit, label, { singleLink = false } = {}) {
   const before = await lstat(absolute);
-  if (!before.isFile() || before.size > limit || !samePlatformPath(await realpath(absolute), absolute)) {
+  if (
+    !before.isFile() ||
+    (singleLink && before.nlink !== 1) ||
+    before.size > limit ||
+    !samePlatformPath(await realpath(absolute), absolute)
+  ) {
     throw new Error(`${label} must be a real regular file no larger than ${limit} bytes`);
   }
   const sameFile = (a, b) =>

@@ -1,5 +1,7 @@
 # Sound
 
+For original sequences, `chromatic_component_add {"names":["kit:composer"]}` copies an editable generator and player. [Example](components.md#music).
+
 The Game Boy has four sound channels, written through registers `NR10_REG` to `NR52_REG` and the wave RAM
 `AUD3WAVE` (`gb/hardware.h`):
 

@@ -11,38 +11,35 @@ metadata:
 
 # GBDK quick reference
 
-- Approved new game — `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
+- New game — `chromatic_project_create {"name":"Lantern Moth","template":"c","select":true}`.
   Resume with `chromatic_project_inspect {"summary":true}`. Check `truncated`.
-- Edit `gbdk.json`, `src/` and `assets/` via absolute paths under `projectRoot`. Leave generated files alone.
-  Relative scripts, e.g. `chromatic_project_script {"script":"scratch/art.py"}`.
-- [Frame loop](references/game-loop.md) — `vsync()`, read `joypad()` once, update, draw changes.
-  Detect presses with `held & ~previous`.
-- [Hardware](references/cartridge.md) — 160×144, 8×8 tiles, 40 sprites total, 10 per scanline.
-  [Banks and saves](references/banks-and-saves.md) — split large data into 16 KiB banks with `#pragma bank 255`.
-- [Art](references/art.md) — follow `chromatic_graphics_to_c` output for `load_<name>` and `show_<name>`.
-  See [C graphics](../pixel-art/references/c-graphics.md) and [audio](references/sound.md).
-- [Build](references/building.md) only with `chromatic_rom_build {}`. Omit `sourcePath`. Use code and suggestedAction.
-  Early compile or bank budget via `chromatic_c_check`.
-- [Play](references/playing-and-faults.md) — `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`,
-  optionally add `"tryInput":{"button":"right","variable":"x:i16"}` for a neutral comparison on a copy.
-  Batch with `chromatic_emulator_step {"inputs":"right:20 -:3 a:2","includeImages":false}`.
-  Globals via `chromatic_emulator_inspect`, taps via `chromatic_emulator_input_test`, sound via `expect.audio`.
-  `chromatic_playtest {"action":"status"}` lists gaps. Rebuild with `replayChecks:true` for full replay.
-
-See hermretro:rom-debugging for faults.
+- Try `quickCheck` on build. Repeat via `play-routes.json`.
+- Edit `gbdk.json`, `src/`, `assets/` under absolute `projectRoot`.
+  Run `chromatic_project_script {"script":"scratch/draw.py"}`.
+- [Loop](references/game-loop.md) — `vsync()`, `joypad()`, update, draw changes. Presses `held & ~previous`.
+- [Hardware](references/cartridge.md) — 160×144, 8×8 tiles, 40 sprites, 10/line.
+  [Banks and saves](references/banks-and-saves.md) — 16 KiB banks, `#pragma bank 255`.
+- [Art](references/art.md) — `chromatic_graphics_to_c` gives `load_<name>`, `show_<name>`. [C graphics](../pixel-art/references/c-graphics.md),
+  [audio](references/sound.md).
+- [Build](references/building.md) — `chromatic_rom_build {}`. Omit `sourcePath`. Check code and suggestedAction. Budget via `chromatic_c_check`.
+- [Play first](references/quick-play.md) — record, batch and replay `build/game.gbc`.
+  [Advanced](references/playing-and-faults.md) — `chromatic_emulator_trials`, `chromatic_emulator_input_test`.
+  `chromatic_emulator_step {"inputs":"right:20 -:3 a:2","includeImages":false}`.
+  Use hermretro:rom-debugging as needed. Script limits are 20s CPU and 30s wall.
 
 ## Optional editable components
 
-[Python art](references/pixel-art.md) for grids, tiles, PNG and C. Adapt or skip. `chromatic_component_add {"names":["motion","score"]}` copies dependencies
-and returns usage. Search
-`chromatic_component_search {"query":"enemy waves, shots and hitboxes"}`.
+[Quality](references/quality.md)
+[Generate art](references/pixel-art.md) · [Marker](templates/prototype/main.c)
+`chromatic_component_add {"names":["kit:tilemaps","kit:composer"]}`
+`chromatic_component_search {"plan":true}`
 
-- Art — pixel_art
+- Art — pixel_art kit:tilemaps kit:art_preview kit:asset_batch kit:lettering kit:illustration kit:sprite_sheet
 - Loop — input loop states countdown random
 - Movement — motion body jump_window facing impact camera scroll
 - Actors — pool spawn patrol pursuit projectile pickup overlap health checkpoint
 - Display — sprites animation hud hud_value menu typewriter
 - Feedback — score combo particles shake flash hitstop fade palette_cycle transition tween
-- Data and audio — levels far save sound tune
+- Data and audio — levels far save sound tune kit:composer kit:world kit:search_batches
 
 [Manage](references/components.md) · [source index](references/starting.md) · [examples](references/pieces.md)

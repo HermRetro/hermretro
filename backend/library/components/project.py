@@ -13,7 +13,7 @@ from pathlib import Path
 from ...game import descriptors
 from ...system import capture_staging, engines
 from .. import source_files, workspace
-from .catalog import ART_FILES, LIMIT, check_collisions, filenames, key, names, snapshot
+from .catalog import GENERATORS, LIMIT, check_collisions, filenames, key, names, snapshot
 
 
 @contextmanager
@@ -45,8 +45,11 @@ def read_receipts(path):
     for name, record in records.items():
         key(name)
         names(record["dependencies"], empty=True)
-        if name == "pixel_art":
-            if not isinstance(record["files"], dict) or record["files"].keys() != set(ART_FILES):
+        files = record["files"]
+        if not isinstance(files, dict):
+            raise ValueError("Invalid component file list.")
+        if name in GENERATORS:
+            if files.keys() != set(GENERATORS[name]):
                 raise ValueError("Invalid art toolkit receipt.")
         else:
             filenames(list(record["files"]))
@@ -188,8 +191,8 @@ class Project:
         return {"removed": name}
 
     def check_references(self, files):
-        if set(files) == set(ART_FILES):
-            self.check_art_references()
+        if all(path.startswith("art/") for path in files):
+            self.check_art_references(files)
             return
         folder = self.root / "src"
         if not workspace.searchable(self.root, engines.HERMRETRO, str(folder)):
@@ -209,8 +212,8 @@ class Project:
             ) or functions.intersection(re.findall(r"\b\w+\b", content)):
                 raise ValueError(f"{path} still references this component.")
 
-    def check_art_references(self):
-        modules = re.compile(r"\b(?:" + "|".join(Path(p).stem for p in ART_FILES) + r")\b")
+    def check_art_references(self, files):
+        modules = re.compile(r"\b(?:" + "|".join(Path(p).stem for p in files) + r")\b")
         for name in workspace.SCRIPT_FOLDERS - {"plugins"}:
             folder = self.root / name
             if not os.path.lexists(folder):
@@ -219,5 +222,5 @@ class Project:
                 raise ValueError(f"Cannot check references throughout {name}/.")
             for source in folder.rglob("*.py"):
                 path = source.relative_to(self.root).as_posix()
-                if path not in ART_FILES and modules.search(self.read(path).decode()):
+                if path not in files and modules.search(self.read(path).decode()):
                     raise ValueError(f"{path} still references the art toolkit.")

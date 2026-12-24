@@ -312,7 +312,7 @@ def after_build(root: Path, arguments: dict, rom_sha256: str | None) -> dict | N
     return answer
 
 
-def check_summary(root: Path, *, full: bool = False) -> dict | None:
+def check_summary(root: Path, *, full: bool = False, id_limit: int = 8) -> dict | None:
     """Full lists on request. Keep recovery notes small even for a long plan."""
     plan = plan_checks.read_plan(root)
     if plan is None:
@@ -324,5 +324,5 @@ def check_summary(root: Path, *, full: bool = False) -> dict | None:
         if stale := summary["review"].get("stale"):
             summary["recovery"] = recovery.options(root, stale, limit=3)
     else:
-        summary["review"] = {k: {"count": len(ids), "ids": ids[:8]} for k, ids in summary["review"].items()}
+        summary["review"] = {k: {"count": len(ids), "ids": ids[:id_limit]} for k, ids in summary["review"].items()}
     return summary

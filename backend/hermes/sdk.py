@@ -195,16 +195,19 @@ def _request(ctx, event):
     return middleware.ReplaceRequest(answer["request"])
 
 
-def _before_tool(ctx, event):
-    if event.tool_name != "tool_describe":
-        return None
+def _before_tool(schemas):
     from . import catalog
 
-    args = catalog.describe_request(event.args, event.session_id, event.conversation_id)
-    return middleware.ReplaceArgs(args) if args != event.args else None
+    def narrow(ctx, event):
+        if event.tool_name != "tool_describe":
+            return None
+        args = catalog.describe_request(event.args, event.session_id, event.conversation_id, schemas)
+        return middleware.ReplaceArgs(args) if args != event.args else None
+
+    return narrow
 
 
-def _discovery(event, next_call):
+def _discovery(event, next_call, schemas):
     from . import catalog
 
     forwarded = None
@@ -221,6 +224,7 @@ def _discovery(event, next_call):
         event.session_id,
         event.conversation_id,
         original_args=event.original_args,
+        schemas=schemas,
     )
     if forwarded is not None and value is forwarded.value:
         return forwarded
@@ -270,13 +274,14 @@ def bind(plugin, package, features, *, studio_package=False):
 
 
 def _bind_agent(plugin, active, declared, studio_package):
-    from . import contracts, prompt
+    from . import catalog, contracts, prompt
 
+    schemas = catalog.described_here(declared.tools)
     targets = {hook.name: hook for hook in _HOOKS}
     for name in declared.hook_names():
         plugin.on(targets[name])(_hook(active, name))
     plugin.middleware(middleware.llm_request)(_request)
-    plugin.middleware(middleware.tool_request)(_before_tool)
+    plugin.middleware(middleware.tool_request)(_before_tool(schemas))
 
     @plugin.middleware(middleware.tool_execution)
     def execute(ctx, event, next_call):
@@ -284,7 +289,7 @@ def _bind_agent(plugin, active, declared, studio_package):
         if activation.guarded(event.tool_name, event.args):
             with activation.approvals.executing(event) as allowed:
                 return next_call() if allowed else middleware.Return(dispatch.changed())
-        return _discovery(event, next_call)
+        return _discovery(event, next_call, schemas)
 
     for item in declared.tools:
         plugin.tool(_tool(active, item), toolset=contracts.TOOLSET, emoji=item.emoji, available=item.check_fn)

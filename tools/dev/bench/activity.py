@@ -51,7 +51,8 @@ def reply_text(content):
 
 
 class Tracker:
-    def __init__(self, collisions):
+    def __init__(self, collisions, *, hermretro=False):
+        self.hermretro = hermretro
         self.requests = defaultdict(deque)
         self.ambiguous = {slot for slot, _ in collisions}
         self.events = []
@@ -75,7 +76,7 @@ class Tracker:
         else:
             self.partial = True
         try:
-            facts = observations.observe(tool, args, reply_text(content))
+            facts = observations.observe(tool, args, reply_text(content), hermretro=self.hermretro)
         except (TypeError, ValueError, RecursionError):
             self.partial = True
             return
@@ -116,6 +117,14 @@ def lines(data):
             [
                 f"  estimated argument tokens ({args['covered']}/{args['events']} events): " + counts(args["by_area"]),
                 "  largest single arguments by area: " + counts(args["largest_by_area"]),
+            ]
+        )
+    if edits := data.get("edit_tokens"):
+        output.extend(
+            [
+                "  estimated edit tokens — " + counts(edits["by_kind"]),
+                "  before first build — " + (counts(edits["before_build"]) or "0"),
+                f"  repeated whole-file writes {edits['rewrites']} ({edits['rewrite_tokens']} estimated tokens)",
             ]
         )
     output.append("  estimated reply text tokens:")

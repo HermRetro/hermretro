@@ -51,7 +51,7 @@ class CGameSkillTest(unittest.TestCase):
                 return catalog.discovery("skill_view", request, response)
 
         content = text(SKILL / "SKILL.md")
-        groups = re.findall(r"^- [\w ]+ — ([a-z_ ]+)$", content, re.M)
+        groups = re.findall(r"^- [\w ]+ — ([a-z_: ]+)$", content, re.M)
         self.assertCountEqual(" ".join(groups).split(), SHIPPED.keys())
         args = {"name": "hermretro:c-game-development"}
         links = {

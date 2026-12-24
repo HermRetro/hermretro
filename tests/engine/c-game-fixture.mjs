@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, watch } from "node:fs";
 import fsPromises, { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
-import { tmpdir } from "node:os";
+import os, { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -157,7 +157,7 @@ export async function engineServer(t, projectPath, toolchainRoot) {
 
 /** A new C game made with project_create and selected: its folder, `call` (which fails the test on an error),
  * `attempt` (which gives the result as it is) and `write` (a file in the game). */
-export async function cStudio(t, name = "Art") {
+export async function cStudio(t, name = "Art", meta) {
   const { server, close } = createGbStudioServer();
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -167,7 +167,7 @@ export async function cStudio(t, name = "Art") {
     await client.close();
     await close();
   });
-  const attempt = (tool, input = {}) => client.callTool({ name: tool, arguments: input });
+  const attempt = (tool, input = {}, metadata = meta) => client.callTool({ name: tool, arguments: input, _meta:metadata });
   const call = async (tool, input = {}) => {
     const result = await attempt(tool, input);
     assert.notEqual(result.isError, true, `${tool}: ${result.content[0]?.text}`);
@@ -237,29 +237,37 @@ export function replaceFsPromise(t, name, make) {
 
 const recorded = (game) => readFileSync(path.join(game.toolchainRoot, "calls.jsonl"), "utf8");
 
+/** Until the test ends, the build compiles one source at a time, so every source before the last one started is done. */
+export function oneCompileAtATime(t) {
+  t.mock.method(os, "availableParallelism", () => 1);
+}
+
 /** Until the test ends, performance.now counts each command the stand-in starts from now on as taking `ms`, and time
- * passes only then. A timer set meanwhile runs from that clock as of the last call the test saw recorded, never its own
- * command's, and fires once a later call brings the clock to its time: a build's time limit is spent by its commands,
- * never by how fast this machine is. */
+ * passes only then. A timer set meanwhile runs from the time last read, which its delay was worked out from, never its
+ * own command's, and fires once a later call brings the clock to its time: a build's time limit is spent by its
+ * commands, never by how fast this machine is. */
 export function commandsTake(t, game, ms) {
   const before = recorded(game).split("\n").length;
   const start = performance.now();
-  const clock = () => start + (recorded(game).split("\n").length - before) * ms;
+  let read = start;
+  const clock = () => {
+    read = start + (recorded(game).split("\n").length - before) * ms;
+    return read;
+  };
   t.mock.method(performance, "now", clock);
-  let seen = start;
   const timers = new Set();
   const clear = globalThis.clearTimeout;
   t.mock.method(globalThis, "setTimeout", (callback, delay) => {
-    const timer = { at: seen + delay, callback, unref: () => timer, ref: () => timer };
+    const timer = { at: read + delay, callback, unref: () => timer, ref: () => timer };
     timers.add(timer);
     return timer;
   });
   t.mock.method(globalThis, "clearTimeout", (timer) => timers.delete(timer) || clear(timer));
   const watcher = watch(path.join(game.toolchainRoot, "calls.jsonl"), (event) => {
     if (event !== "change" || timers.size === 0) return;
-    seen = clock();
+    const now = clock();
     for (const timer of timers) {
-      if (timer.at > seen) continue;
+      if (timer.at > now) continue;
       timers.delete(timer);
       timer.callback();
     }

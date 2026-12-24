@@ -340,6 +340,7 @@ export function checkReplayOptions(options) {
           "recording",
           "symbols",
           "audioFrames",
+          "monitor",
         ].includes(key),
     )
   ) {

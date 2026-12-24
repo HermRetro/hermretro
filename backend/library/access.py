@@ -8,7 +8,7 @@ from pathlib import Path
 from .. import runs
 from ..build import modes, plan_stages
 from ..game import descriptors
-from ..system import engines
+from ..system import engines, paths
 from . import bindings, workspace
 
 
@@ -60,6 +60,21 @@ class Access:
 
     def refusal(self, name: str) -> str | None:
         return plan_stages.refusal(self.stages, name)
+
+    @property
+    def studio_engine(self) -> Path | None:
+        """Where a Guided GB Studio game's agent reads how the engine under its game works."""
+        if self.mode != modes.GUIDED or engines.of(self.engine).format != "gbstudio":
+            return None
+        source = paths.studio_engine()
+        return source if source.is_dir() else None
+
+    def readable(self, path: str, *, search=False) -> bool:
+        if not self.root:
+            return False
+        if (workspace.searchable if search else workspace.allowed)(self.root, self.engine, path):
+            return True
+        return bool(self.studio_engine) and workspace.studio_source(path, search=search)
 
     def writable(self, path: str, *, entry=False) -> bool:
         if not self.root or not workspace.allowed(self.root, self.engine, path, write=True, entry=entry):

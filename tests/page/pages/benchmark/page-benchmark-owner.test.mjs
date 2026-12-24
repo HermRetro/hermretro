@@ -88,6 +88,7 @@ await runScenarios([
             partial: true, first: { build: 9, playable: 93, review: null },
             tool_seconds: { artwork: 3.25, implementation: 13.25 }, failures: 2, recovery_seconds: 84,
             repeated_reads: 3, repeated_operations: 1, components: { installed: 2, modified: 1 },
+            edit_tokens: { by_kind: { source: 360, solver: 24 }, before_build: { source: 100, solver: 7 }, rewrites: 1, rewrite_tokens: 44 },
             response_tokens: { write_file: [220, 130] }
           },
           steps: [
@@ -200,6 +201,7 @@ await runScenarios([
         assert.match(side, /Artwork3.25 sImplementation13.25 s/)
         assert.match(side, /Recovery1:24Repeated reads3Identical exchanges1/)
         assert.match(side, /Installed2Modified1/)
+        assert.match(side, /Edit tokens · est. · partialSource360Solver24Before first build107Repeat writes \(1\)44/)
         assert.match(side, /Reply text tokens · est.write_file350/)
       })
       check('what the run did is a line per step: when, what, how often and its mistakes', () => {

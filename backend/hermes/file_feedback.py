@@ -6,14 +6,15 @@ import json
 import re
 
 from .. import build, library
-from . import scope, host, source_context
+from ..system import engines
+from . import scope, host, source_context, result_hints, play_results
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.MULTILINE)
 
 
 def after_edit(raw, session_id, conversation_id, *, script=False):
     """Check only the actual plan of the active game, after a successful file tool."""
-    if not isinstance(raw, str) or "TEST-PLAN.md" not in raw:
+    if not isinstance(raw, str) or not any(name in raw for name in ("TEST-PLAN.md", "GAME-BRIEF.md", "FIRST-BUILD.md")):
         return raw
     try:
         result = json.loads(raw)
@@ -27,10 +28,23 @@ def after_edit(raw, session_id, conversation_id, *, script=False):
             return raw
         path = access.root / "docs/game/TEST-PLAN.md"
         target = str(path.relative_to(access.root)) if script else str(path)
-        if target not in files or not library.workspace.allowed(access.root, access.engine, str(path)):
-            return raw
-        if recovery := build.pipeline.plan_edit(access.root):
-            return json.dumps({**result, "playtest": recovery}, separators=(",", ":"))
+        extra = {}
+        if (
+            target in files
+            and library.workspace.allowed(access.root, access.engine, str(path))
+            and (recovery := build.pipeline.plan_edit(access.root))
+        ):
+            extra["playtest"] = recovery
+        if (
+            engines.of(access.engine).authoring_helpers
+            and access.components
+            and not access.child
+            and not host.is_child(conversation_id)
+            and (hint := library.brief_hint(access.root, files, script))
+        ):
+            extra["components"] = hint
+        if extra:
+            return json.dumps({**result, **extra}, separators=(",", ":"))
     except Exception:
         # The edit already ran. Never lose the result or retry it for optional feedback.
         host.logger.debug("Could not check plan changes", exc_info=True)
@@ -145,7 +159,7 @@ def _build(data):
     return None
 
 
-def _shorter(call, raw, seen, source):
+def _shorter(call, raw, seen, source, intent, files):
     if not call or not isinstance(raw, str):
         return raw
     name, options = call
@@ -155,10 +169,42 @@ def _shorter(call, raw, seen, source):
             return raw
         if any(data.get(key) for key in ("error", "isError", "warning", "warnings")):
             return raw
-        if name in _REFERENCES:
+        if name in _REFERENCES and not files:
             short = _reference(name, options, data, raw, seen)
-        elif name == "chromatic_rom_build":
+        elif name == "chromatic_rom_build" and not files:
             short = _build(data)
+        elif name == "chromatic_project_create":
+            project = data.get("structuredContent")
+            if (
+                intent
+                and options.get("template") == "c"
+                and options.get("select") is True
+                and isinstance(project, dict)
+                and project.get("projectRoot")
+                and project.get("format") == "c"
+                and (hint := library.opening_hint(intent))
+            ):
+                return json.dumps({**data, "components": hint}, separators=(",", ":"))
+            return raw
+        elif name in result_hints.REFERENCES:
+            short = result_hints.reference(name, options, data, raw, seen)
+            if not short and name in ("tool_describe", "tool_search"):
+                short = _reference(name, options, data, raw, seen)
+        elif name in play_results.TOOLS:
+            short = play_results.compact(name, options, data)
+        elif name == "chromatic_rom_build":
+            short = result_hints.built(options, data, source)
+            if options.get("detail") != "full":
+                short = _build(short or data) or short
+            if short and isinstance(short.get("playtest"), dict):
+                short["playtest"] = play_results.recordings(short["playtest"])
+        elif name == "chromatic_playtest":
+            short = None if options.get("detail") else play_results.recordings(data)
+        elif name == "chromatic_project_script":
+            if data.get("ok") is not True or "notice" in data:
+                return raw
+            tip = source.generated(data.get("changed"))
+            short = {**data, "notice": tip} if tip else None
         elif name == "read_file":
             short = _read(options, data, raw, seen, source)
         else:
@@ -166,16 +212,25 @@ def _shorter(call, raw, seen, source):
             short = _edit(name, options, data, source)
         if short:
             compact = json.dumps(short, ensure_ascii=False, separators=(",", ":"))
-            if len(compact) < len(raw) or short.get("notice") in (source_context.EARLY_BUILD, source_context.REUSE):
+            if len(compact) < len(raw) or "notice" in short and "notice" not in data:
                 return compact
     except (ValueError, TypeError, RecursionError):
         pass
     return raw
 
 
+_AUTHORING = (
+    {"chromatic_project_create", "chromatic_rom_build", "chromatic_project_script", "chromatic_playtest"}
+    | result_hints.REFERENCES
+    | play_results.TOOLS
+)
+
+
 def _call(function, files):
     name = function.get("name")
-    if name not in (*_FILES, *_REFERENCES, "chromatic_rom_build", "tool_call"):
+    if not isinstance(name, str) or (
+        name not in ("read_file", "patch", "write_file", "tool_call") and name not in _AUTHORING
+    ):
         return None
     args = function.get("arguments", function.get("input", {}))
     if isinstance(args, str):
@@ -188,18 +243,35 @@ def _call(function, files):
         if not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict):
             return None
         name, args = calls[0].get("name"), calls[0].get("arguments", {})
-    if name == "chromatic_rom_build":
-        return name, {}
-    if name in _REFERENCES and isinstance(args, dict):
+    if not isinstance(name, str):
+        return None
+    if isinstance(args, dict) and name in _AUTHORING and (files or name in (*_REFERENCES, "chromatic_rom_build")):
         return name, args
-    if files and name in _FILES and isinstance(args, dict) and isinstance(args.get("path"), str):
+    if (
+        files
+        and name in ("read_file", "patch", "write_file")
+        and isinstance(args, dict)
+        and isinstance(args.get("path"), str)
+    ):
         return name, args
     return None
 
 
-def compact(messages: list, *, files=True) -> list:
-    """Match calls to results in chat, Responses and native content-block formats. Never cache across requests.
-    ``files``: shorten file reads and edits too, with tips on the sources they show."""
+def _user_text(content):
+    # Native user messages can also contain tool results. Only use the user's own text.
+    if isinstance(content, str):
+        yield content
+    elif isinstance(content, list):
+        for block in content:
+            if not isinstance(block, dict) or block.get("type") not in ("text", "input_text"):
+                continue
+            if isinstance(text := block.get("text"), str):
+                yield text
+
+
+def compact(messages: list, *, files=True, components=False) -> list:
+    """Match calls to results in chat, Responses and native content-block formats. Never cache across requests."""
+    intent = ""
     calls = {}
     seen = {}
     source = source_context.SourceContext(hints=files)
@@ -217,14 +289,20 @@ def compact(messages: list, *, files=True) -> list:
         raw = item.get(field)
         if isinstance(raw, list) and len(raw) == 1 and isinstance(raw[0], dict) and raw[0].get("type") == "text":
             block = raw[0]
-            text = _shorter(call, block.get("text"), seen, source)
+            text = _shorter(call, block.get("text"), seen, source, intent, files)
             return item if text is block.get("text") else {**item, field: [{**block, "text": text}]}
-        result = _shorter(call, raw, seen, source)
+        result = _shorter(call, raw, seen, source, intent, files)
         return item if result is raw else {**item, field: result}
 
     def message(item):
+        nonlocal intent
         if not isinstance(item, dict):
             return item
+        if components and item.get("role") == "user" and len(intent) < 4096:
+            for text in _user_text(item.get("content")):
+                intent = (intent + " " + text[:4096])[:4096]
+                if len(intent) == 4096:
+                    break
         if item.get("type") == "function_call":
             remember(item.get("call_id"), item)
         elif item.get("type") == "function_call_output":

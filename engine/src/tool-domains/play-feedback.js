@@ -19,28 +19,25 @@ export const tryInput = z
     "C only. Test a button against neutral on a booted copy. Fixed WRAM global, e.g. x:i16. Default hold 2, within 30.",
   );
 
+export function inputProbe(checks, { button, variable, hold = 2, within = 30, expected }) {
+  if (within < hold) throw new EmulatorError("within must cover the entire hold.");
+  const { address, length, signed } = checks.variable(variable, expected);
+  return { button, probe: { address, length, signed }, expected: expected ?? null, offsets: 1, hold, within };
+}
+
 export async function runGame(emulator, selectedProject, { romPath, debugMode, tryInput: trial, ...options }, signal) {
   if (!trial) return emulator.run(romPath, options, debugMode, signal);
-  const { button, variable, hold = 2, within = 30, expected } = trial;
-  if (within < hold) throw new EmulatorError("within must cover the entire hold.");
   // Validate before replacing any live recording. Check the digest again after boot.
   const project = await selectedProject();
   emulator.authorizedRoot();
   const digest = emulator.service.romSha256(romPath);
   const checks = await cChecks(project, digest);
-  const { address, length, signed } = checks.variable(variable, expected);
+  const probe = inputProbe(checks, trial);
   const running = await emulator.run(romPath, options, debugMode, signal);
-  const inputCheck = { button, variable, hold, within };
+  const inputCheck = { button: trial.button, variable: trial.variable, hold: probe.hold, within: probe.within };
   try {
     if (running.romSha256 !== digest) throw new EmulatorError("ROM changed during boot.");
-    const result = await emulator.service.inputTest({
-      button,
-      probe: { address, length, signed },
-      expected: expected ?? null,
-      offsets: 1,
-      hold,
-      within,
-    });
+    const result = await emulator.service.inputTest(probe);
     Object.assign(inputCheck, result);
   } catch (error) {
     // Boot already succeeded. A refused trial (e.g. held buttons on reuse) must not invite a second boot.
@@ -49,14 +46,18 @@ export async function runGame(emulator, selectedProject, { romPath, debugMode, t
   return { ...running, inputCheck };
 }
 
-export async function joypadAddress(emulator, selectedProject) {
+export async function stepProbes(emulator, selectedProject, monitor) {
   const digest = emulator.service.romDigest;
   if (!digest) return;
   try {
     const project = await selectedProject();
-    if (project.format === "c") return (await frameHooks(project, digest)).joypad;
+    if (project.format === "c") {
+      const { joypad, vsync } = await frameHooks(project, digest);
+      return monitor ? { monitor: { joypad, vsync } } : joypad && { joypad };
+    }
   } catch {
     // Playing a ROM never requires symbols.
+    if (monitor) return { monitor: {} };
   }
 }
 
@@ -64,4 +65,18 @@ export function strongerGap(a, b) {
   if (!a || !b) return a ?? b;
   if (a.longestGap !== b.longestGap) return a.longestGap > b.longestGap ? a : b;
   return a.skipped * b.frames >= b.skipped * a.frames ? a : b;
+}
+
+// A route can cross several crowded frames. Keep at most one native picture out of the text report.
+export function spriteFrame(monitor, includeImages) {
+  if (!monitor) return;
+  let first;
+  for (const sample of [monitor].flat()) {
+    if (!first && sample.sprites?.firstRisk) first = sample;
+    if (sample !== first) delete sample.riskPng;
+  }
+  if (!first) return;
+  const data = first.riskPng;
+  delete first.riskPng;
+  if (includeImages && data) return { frame: first.sprites.firstRisk.frame, data };
 }

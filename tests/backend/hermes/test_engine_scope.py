@@ -3,6 +3,7 @@
 import json
 import os
 import unittest
+from functools import partial
 from unittest.mock import patch
 
 from backend.build.gateway.playtest_tools import PLAYTEST_TOOL
@@ -101,6 +102,55 @@ class EngineScope(unittest.TestCase):
         self.assertEqual(show("one", 95), "studio")
         self.assertEqual(show("limited", None), "studio")
         self.assertEqual(request["messages"][0]["content"], "studio")
+
+    def test_only_hermretro_suggests_project_inspection_for_denied_reads(self):
+        for session, root in (("one", self.studio), ("two", self.scratch), ("three", self.custom)):
+            for name in ("read_file", "search_files"):
+                args = {"path": str(root)}
+                for tool, options in ((name, args), ("tool_call", {"calls": [{"name": name, "arguments": args}]})):
+                    block = scope.guard_engine(tool_name=tool, session_id=session, args=options)
+                    self.assertEqual(block["action"], "block")
+                    if session == "three":
+                        self.assertIn("chromatic_project_inspect", block["message"])
+                        self.assertNotIn(str(root), block["message"])
+                    else:
+                        self.assertNotIn("chromatic_project_inspect", block["message"])
+
+    def test_trials_are_exclusive_to_hermretro_even_in_wrapped_calls(self):
+        name = "chromatic_emulator_trials"
+        for session, engine in [("one", engines.MODRETRO), ("two", engines.SCRATCH), ("three", engines.HERMRETRO)]:
+            expected = session == "three"
+            self.assertEqual(self.allowed(session, name), expected)
+            self.assertEqual(self.allowed(session, "tool_describe", names=[name]), expected)
+            self.assertEqual(
+                self.allowed(session, "tool_call", calls=[{"name": name, "arguments": {"inputs": "-:1"}}]), expected
+            )
+            self.assertEqual(engines.permits(engine, "emulator_trials", {}), expected)
+            self.assertEqual(bool(list(catalog._tools([{"name": name}], scope.current(session)))), expected)
+
+    def test_saved_routes_are_hermretro_only(self):
+        name = "chromatic_emulator_step"
+        tool = {"name": name, "parameters": {"properties": {"savedRoute": {"type": "string"}}}}
+        for session, engine in [("one", engines.MODRETRO), ("two", engines.SCRATCH), ("three", engines.HERMRETRO)]:
+            allowed = engine == engines.HERMRETRO
+            self.assertEqual(self.allowed(session, name, savedRoute="jump"), allowed)
+            schema = next(catalog._tools([tool], scope.current(session)))
+            self.assertEqual("savedRoute" in schema["parameters"]["properties"], allowed)
+
+    def test_build_probes_and_live_trial_paths_are_hermretro_only(self):
+        for name, field, value in [
+            ("chromatic_rom_build", "quickCheck", {"button": "a", "variable": "hp"}),
+            ("chromatic_emulator_step", "trialPath", "a12345678901"),
+            ("chromatic_emulator_step", "find", {"inputs": "a:3", "explore": {"hit": "hp"}}),
+        ]:
+            tool = {"name": name, "parameters": {"properties": {field: {}}}}
+            for session, engine in [("one", engines.MODRETRO), ("two", engines.SCRATCH), ("three", engines.HERMRETRO)]:
+                enabled = engine == engines.HERMRETRO
+                args = {field: value}
+                self.assertEqual(self.allowed(session, name, **args), enabled)
+                self.assertEqual(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": args}]), enabled)
+                schema = next(catalog._tools([tool], scope.current(session)))
+                self.assertEqual(field in schema["parameters"]["properties"], enabled)
 
     def test_early_checks_only_in_c_workflows(self):
         for tool in ("chromatic_c_check", "chromatic_emulator_input_test"):
@@ -446,3 +496,164 @@ class EngineScope(unittest.TestCase):
         self.assertEqual(
             registered_hook("pre_tool_call")(tool_name="terminal", session_id="two", args={})["action"], "block"
         )
+
+    def test_brief_catalog_never_changes_validation_or_another_engine(self):
+        def constraints(schema):
+            if isinstance(schema, list):
+                return [constraints(v) for v in schema]
+            if isinstance(schema, dict):
+                return {k: constraints(v) for k, v in schema.items() if k != "description"}
+            return schema
+
+        tool = contracts.hermes_schema(next(t for t in contracts.agent_tools() if t["name"] == "emulator_audio"))
+        name = tool["name"]
+        original = json.dumps(tool)
+        request = {"tools": [{"type": "function", "function": tool}], "messages": [{"role": "tool", "content": "{}"}]}
+        raw = json.dumps({"tools": {name: tool}, "results": [{"query": "audio", "matches": [name]}]})
+        for session in ("one", "two", "three"):
+            shown = catalog.request(request, session_id=session, api_call_count=50, max_turns=100)["request"]
+            if session == "one":
+                self.assertEqual(shown["tools"], [])  # ModRetro does not offer emulator_audio.
+                continue
+            searched = json.loads(catalog.discovery("tool_search", {}, lambda _: raw, session_id=session))["tools"][
+                name
+            ]
+            described = json.loads(
+                catalog.discovery("tool_describe", {"names": [name]}, lambda _: raw, session_id=session)
+            )["tools"][name]
+            self.assertEqual(described, tool)
+            self.assertEqual(searched, shown["tools"][0]["function"])
+            self.assertEqual(constraints(searched), constraints(tool))
+            if session == "three":
+                self.assertLess(len(json.dumps(searched)), len(original) // 2)
+                self.assertIn("iterationNotice", shown["messages"][0]["content"])
+            else:
+                self.assertEqual(shown, request)
+                self.assertEqual(searched, tool)
+        self.assertEqual(json.dumps(tool), original)
+
+    def test_only_parent_replay_for_selected_hermretro_game_can_write_recovery(self):
+        from backend.hermes import playtesting
+        from backend.build import authoring
+
+        host.on_subagent_start(child_session_id="child", parent_session_id="three")
+        self.addCleanup(host.on_subagent_stop, "child")
+        with patch.object(authoring, "preserve", return_value={"recoveryRom": "saved"}) as save:
+            for session, root in (
+                ("one", self.studio),
+                ("two", self.scratch),
+                ("child", self.custom),
+                ("three", self.scratch),
+                ("three", self.custom),
+            ):
+                report = {"ok": True, "ranAt": 1, "project": str(root), "checks": [{"result": "passed"}]}
+                result = playtesting.Engine({"session_id": session}).payload(report)
+                self.assertEqual("recoveryRom" in result, session == "three" and root == self.custom)
+            save.assert_called_once_with(self.custom, report, host.bound_game("", "three").get("lastBuild"))
+            save.side_effect = OSError("disk")
+            failed = playtesting.Engine({"session_id": "three"}).payload(report)
+            self.assertIn("recoveryWarning", failed)
+            self.assertEqual(failed["checks"], report["checks"])
+            self.assertTrue(failed["ok"])
+
+    def test_only_selected_hermretro_parent_gets_comparison_or_repair(self):
+        from backend.hermes import playtesting
+        from backend.build import authoring
+
+        host.on_subagent_start(child_session_id="child", parent_session_id="three")
+        self.addCleanup(host.on_subagent_stop, "child")
+        for action, method in (("bind", "bound"), ("run", "repair"), ("status", "status")):
+            with patch.object(authoring, method, return_value={"hint": True}) as helper:
+                for session, root in (
+                    ("one", self.studio),
+                    ("two", self.scratch),
+                    ("three", self.scratch),
+                    ("child", self.custom),
+                    ("three", self.custom),
+                ):
+                    result = playtesting.Engine({"session_id": session}).recovery(
+                        str(root), action, {"ok": True, "review": {"failed": ["T1"]}}
+                    )
+                    self.assertEqual(bool(result), session == "three" and root == self.custom)
+                helper.assert_called_once()
+
+    def test_hints_are_hermretro_only_even_for_identical_c_sources(self):
+        from backend.hermes import workflow
+        from backend.build import authoring
+
+        with patch.object(authoring, "progress", return_value="resume here") as progress:
+            for session in ("one", "two", "three"):
+                bound = host.bound_game("", session)
+                context = workflow.context("game", bound, "studio", resuming=True)
+                self.assertEqual("resume here" in context, session == "three")
+                self.assertEqual("Full options via" in context, session == "three")
+            progress.assert_called_once()
+
+    def test_long_description_requests_use_one_scoped_dispatch(self):
+        from backend.features import FEATURES
+        from unittest.mock import Mock
+
+        tools = declare.collect("backend", FEATURES).tools
+        schemas = catalog.described_here(tools)
+        discover = partial(catalog.discovery, schemas=schemas)
+        names = [
+            "chromatic_" + name
+            for name in (
+                "project_create",
+                "component_search",
+                "component_add",
+                "rom_build",
+                "emulator_run",
+                "emulator_step",
+                "playtest",
+                "project_script",
+                "emulator_trials",
+                "c_check",
+                "emulator_input_test",
+                "game_info",
+                "build_report",
+                "present_game",
+                "emulator_inspect",
+                "emulator_checkpoint",
+            )
+        ]
+        definitions = {t.name: t.schema for t in tools}
+
+        def describe(args):
+            self.assertLessEqual(len(args["names"]), 10)
+            return json.dumps({"tools": {n: definitions[n] for n in args["names"]}})
+
+        dispatch = Mock(side_effect=describe)
+        args = {"names": [*names, "chromatic_rom_build"]}
+        answer = json.loads(discover("tool_describe", args, dispatch, session_id="three"))
+        dispatch.assert_called_once()
+        self.assertEqual(len(args["names"]), 17)
+        step = "chromatic_emulator_step"
+        self.assertIn("find?", answer["tools"][step]["signature"])
+        self.assertIn("one name", answer["signatureHelp"])
+        single = json.loads(discover("tool_describe", {"names": [step]}, describe, session_id="three"))
+        self.assertIn("find", single["tools"][step]["parameters"]["properties"])
+        self.assertLess(len(json.dumps(answer)), len(json.dumps({n: definitions[n] for n in names})) // 2)
+        self.assertEqual(set(answer["tools"]), set(names))
+        self.assertEqual(answer["tools"][names[0]]["parameters"]["properties"]["template"]["enum"], ["c"])
+        self.assertNotIn(
+            "tools", json.loads(discover("tool_describe", args, lambda _: '{"tools":{}}', session_id="three"))
+        )
+        with patch.object(catalog, "_policy", return_value=catalog.Access("hermretro", components=False)):
+            self.assertIn("error", json.loads(discover("tool_describe", args, dispatch, session_id="three")))
+        self.assertIn(
+            "error",
+            json.loads(discover("tool_describe", {"names": names + ["terminal"]}, dispatch, session_id="three")),
+        )
+        dispatch.assert_called_once()
+        # Hermes locks the names it was asked for before the answer is completed.
+        sent = catalog.describe_request(args, "three", None, schemas)
+        locked = Mock(side_effect=lambda _: describe(sent))
+        self.assertEqual(
+            json.loads(discover("tool_describe", sent, locked, session_id="three", original_args=args)), answer
+        )
+        for chat in ("one", "two"):
+            self.assertEqual(catalog.describe_request(args, chat, None, schemas), args)
+            upstream = Mock(return_value='{"error":"too many"}')
+            discover("tool_describe", args, upstream, session_id=chat)
+            upstream.assert_called_once_with(args)

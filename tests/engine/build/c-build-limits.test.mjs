@@ -13,6 +13,7 @@ import {
   cGame,
   commandsTake,
   compiledAndLinked,
+  oneCompileAtATime,
   outsideFile,
 } from "../c-game-fixture.mjs";
 
@@ -72,15 +73,13 @@ test("a compile error and a later command that overflows the budget are both rep
 test("a compile error and a later compile that uses up the time are both reported", async (t) => {
   const game = await cGame(t, {
     "src/a.c": "FAIL broken here\n",
-    "src/b.c": "SLEEP 150\n",
-    "src/c.c": "SLEEP 150\n",
-    "src/d.c": "SLEEP 150\n",
+    "src/b.c": "int b;\n",
+    "src/c.c": "int c;\n",
+    "src/d.c": "int d;\n",
     "src/e.c": "SLEEP 60000\n",
-    "src/f.c": "SLEEP 60000\n",
-    "src/g.c": "SLEEP 60000\n",
-    "src/h.c": "SLEEP 60000\n",
     "src/z_after.c": "int z;\n",
   });
+  oneCompileAtATime(t);
   commandsTake(t, game, 14_000);
   const { result } = await game.build({ timeoutMs: 60_000 });
   assert.deepEqual([result.success, result.outputTruncated, result.cancelled], [false, undefined, undefined]);
@@ -90,15 +89,7 @@ test("a compile error and a later compile that uses up the time are both reporte
   ]);
   assert.equal(result.exitCode, 1, "the compile error's exit code");
   const { compiled, linked } = compiledAndLinked(await game.calls());
-  assertCompiledPrefix(
-    compiled,
-    ["src/a.c", "src/b.c", "src/c.c", "src/d.c", "src/e.c", "src/f.c", "src/g.c", "src/h.c", "src/main.c", "src/z_after.c"],
-    4,
-    4,
-    { required: "src/a.c" },
-  );
-  assert.ok(compiled.length >= 4, `expected at least 4 compiles before timeout, got ${JSON.stringify(compiled)}`);
-  assert.deepEqual([compiled.includes("src/z_after.c"), linked], [false, undefined]);
+  assert.deepEqual([compiled, linked], [["src/a.c", "src/b.c", "src/c.c", "src/d.c", "src/e.c"], undefined]);
   await assertNoStaging(game.root);
 });
 
@@ -127,10 +118,14 @@ const TWENTY = Array.from({ length: 20 }, (_, index) => `e${String(index).padSta
 for (const [stop, code, last, run] of [
   ["a file read from outside the game", "C_SOURCE_OUTSIDE_GAME", async (t) => `READ ${await outsideFile(t)}\n`],
   ["the time limit", "BUILD_TIMEOUT", () => "int z;\n", (t, game) => {
+    oneCompileAtATime(t);
     commandsTake(t, game, 3_000);
     return { timeoutMs: 72_000 };
   }],
-  ["a cancel", "BUILD_CANCELLED", () => "SLEEP 30000\n", (t, game) => ({ signal: abortWhenCompiling(t, game, "src/z.c") })],
+  ["a cancel", "BUILD_CANCELLED", () => "SLEEP 30000\n", (t, game) => {
+    oneCompileAtATime(t);
+    return { signal: abortWhenCompiling(t, game, "src/z.c") };
+  }],
   ["the output budget", "BUILD_OUTPUT_LIMIT", () => `SPAM ${9 * MiB}\n`],
 ]) {
   test(`${stop} after more compile errors than are listed comes first, and the build log says it`, async (t) => {

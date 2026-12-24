@@ -91,6 +91,7 @@ const STEP_WORDS = {
   emulator_replay: ['Replaying the playtest', 'Replayed the playtest'],
   emulator_step: ['Playing the game', 'Played the game'],
   emulator_observe: ['Looking at the screen', 'Looked at the screen'],
+  emulator_trials: ['Testing gameplay variations', 'Tested gameplay variations'],
   emulator_input_test: ['Testing input response', 'Tested input response'],
   emulator_inspect: ['Reading the game\u2019s memory', 'Read the game\u2019s memory'],
   emulator_audio: ['Checking game audio', 'Checked game audio'],

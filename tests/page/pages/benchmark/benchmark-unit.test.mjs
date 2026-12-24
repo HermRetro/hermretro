@@ -78,7 +78,7 @@ await (async () => {
       'Builds and playtests': `
         present_game playtest build_report web_build web_preview web_preview_close c_check rom_build rom_inspect
         toolchain_prepare toolchain_doctor emulator_run emulator_replay emulator_step emulator_observe
-        emulator_input_test emulator_inspect emulator_audio emulator_status emulator_close emulator_review emulator_checkpoint
+        emulator_input_test emulator_trials emulator_inspect emulator_audio emulator_status emulator_close emulator_review emulator_checkpoint
         emulator_recording emulator_clip emulator_debug`,
       Other: 'studio_device_cli game_publish game_contribute device_capture device setup flash play'
     }

@@ -1,13 +1,15 @@
-import { joypadAddress, runGame, tryInput } from "./play-feedback.js";
+import { spriteFrame, stepProbes, runGame, tryInput } from "./play-feedback.js";
 import { checkLayout } from "./screen-layout.js";
+import { savedSteps } from "./saved-routes.js";
 import { playStep, stepReport } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
 import { runSceneTest } from "../build/scene-test.js";
 import { emptyInput, identifier, pathSchema } from "./schemas.js";
+import { registerTrials } from "./trials.js";
 import { registerInputTest } from "./input-test.js";
-import { emulatorSchemas, emulatorColorCorrection } from "./emulator-schemas.js";
+import { emulatorSchemas, emulatorColorCorrection, recordingOptionsSchema } from "./emulator-schemas.js";
 import { changeSession, closeSession, readOnly, replaceSession } from "./annotations.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } from "../emulator/emulator-limits.js";
@@ -15,36 +17,7 @@ import { utf16Prefix } from "../shared/values.js";
 import { replayVerdict } from "./replay-verdict.js";
 import { readCSymbol } from "../debug/c-symbols.js";
 
-// Two instances: the SDK writes a schema used twice in a tool as a $ref, and the pinned contract has each in full.
 const boundedPath = pathSchema();
-const recordingPath = pathSchema();
-const recordingOptionsSchema = z
-  .object({
-    outputPath: recordingPath
-      .optional()
-      .describe(
-        "A new folder directly inside artifacts/playtests or artifacts/playtest-runs (the default is artifacts/playtests/session-<id>). It is removed once the game goes idle unless a check binds it, a kept result or accepted report names it, or it is archived.",
-      ),
-    sampleEveryFrames: z.number().int().min(1).max(3_600).optional(),
-    recentFrameCount: z.number().int().min(1).max(64).optional().describe("Ignored."),
-    maxBytes: z
-      .number()
-      .int()
-      .min(65_536)
-      .max(512 * 1024 * 1024)
-      .optional(),
-    maxFrames: z.number().int().min(1).max(216_000).optional(),
-    maxWallTimeMs: z
-      .number()
-      .int()
-      .min(1)
-      .max(3_600_000)
-      .optional()
-      .describe(
-        "The emulator's own execution time the recording may use, counted only while it runs frames: no deadline for the time between calls.",
-      ),
-  })
-  .strict();
 const MAX_REPLAY_EXPECTED_VARIABLES = 8;
 const replayExpectSchema = z
   .object({
@@ -275,6 +248,7 @@ export function registerEmulatorTools(server, context) {
               throw new EmulatorError("audio.minFrames exceeds audio.frames");
             options.audioFrames = expect.audio.frames;
           }
+          if (extra._meta?.["hermretro/playtests"] === true) options.monitor = true;
           const replayed = await emulator.replay(romPath, options, debugMode, signal);
           const colors = frameColors(replayed, colorCorrection);
           const verdict =
@@ -302,6 +276,7 @@ export function registerEmulatorTools(server, context) {
               recording = { ...recording, finishError: error instanceof Error ? error.message : String(error) };
             }
           }
+          const risk = spriteFrame(replayed.monitor, includeImages);
           const result = toolResult({
             romSha256: replayed.romSha256,
             frame: replayed.frame,
@@ -309,6 +284,7 @@ export function registerEmulatorTools(server, context) {
             debugMode: replayed.debugMode,
             ...(replayed.sourceDebug === undefined ? {} : { sourceDebug: replayed.sourceDebug }),
             replay: replayed.replay,
+            ...(replayed.monitor && { monitor: { steps: [replayed.monitor], romSha256: replayed.romSha256 } }),
             ...(verdict === undefined ? {} : { verdict }),
             ...(recording === undefined ? {} : { recording }),
             images: replayed.samples.map(({ role, frame, sha256 }) => ({ role, frame, sha256 })),
@@ -318,6 +294,7 @@ export function registerEmulatorTools(server, context) {
               ...(includeImages && colorCorrection !== undefined ? { colorCorrection: colors } : {}),
             },
           });
+          if (risk) result._meta = { ...result._meta, spriteFrame: risk };
           if (includeImages) {
             for (const sample of replayed.samples)
               result.content.push({
@@ -419,12 +396,14 @@ export function registerEmulatorTools(server, context) {
       liveState,
       session,
       watchResult,
+      search,
       layout,
     },
     signal,
   ) {
     const colors = frameColors(observation, colorCorrection);
     const images = includeImages ? observationImages(observation, imageLayout, scale, colors, signal) : { pngs: [] };
+    const risk = spriteFrame(observation.monitor, includeImages);
     const result = toolResult({
       ...(detail === "full"
         ? {
@@ -434,7 +413,11 @@ export function registerEmulatorTools(server, context) {
           }
         : compactObservation(observation)),
       ...(observation.inputGaps && { inputGaps: { ...observation.inputGaps, romSha256: observation.romSha256 } }),
+      ...(observation.monitor && {
+        monitor: { steps: [observation.monitor].flat(), romSha256: observation.romSha256 },
+      }),
       ...stepReport(watchResult, detail),
+      ...(search && { search }),
       ...(layout && { layout: checkLayout(layout), romSha256: observation.romSha256 }),
       ...(liveState === undefined ? {} : { debug: liveState }),
       ...(session === undefined ? {} : { session }),
@@ -448,6 +431,7 @@ export function registerEmulatorTools(server, context) {
         ? { contactSheet: contactSheetResult(observation, images.sheet, detail) }
         : {}),
     });
+    if (risk) result._meta = { ...result._meta, spriteFrame: risk };
     for (const png of images.pngs)
       result.content.push({ type: "image", data: png.toString("base64"), mimeType: "image/png" });
     return result;
@@ -464,16 +448,24 @@ export function registerEmulatorTools(server, context) {
     async ({ includeImages, imageLayout, scale, colorCorrection, detail, ...options }, extra) => {
       try {
         return await emulator.perform(async (signal) => {
+          const allowed = extra._meta?.["hermretro/playtests"] === true;
+          let steps = options;
+          let search;
+          if (options.trialPath !== undefined || options.find !== undefined) {
+            const result = await trialSteps(options, allowed);
+            if (result.miss) return toolResult(result.miss);
+            ({ steps, search } = result);
+          } else if (options.savedRoute !== undefined) steps = await savedSteps(options, selectedProject, allowed);
           const { observation, liveState, watchResult } = await playStep(
             emulator,
-            options,
+            steps,
             signal,
-            await joypadAddress(emulator, selectedProject),
+            await stepProbes(emulator, selectedProject, allowed),
           );
           const session = liveState?.error !== undefined && !emulator.active ? lostSession(observation) : undefined;
           return observationResult(
             observation,
-            { includeImages, imageLayout, scale, colorCorrection, detail, liveState, session, watchResult },
+            { includeImages, imageLayout, scale, colorCorrection, detail, liveState, session, watchResult, search },
             signal,
           );
         }, extra.signal);
@@ -503,6 +495,7 @@ export function registerEmulatorTools(server, context) {
     },
   );
   registerInputTest(server, context);
+  const trialSteps = registerTrials(server, context);
   server.registerTool(
     "emulator_inspect",
     {

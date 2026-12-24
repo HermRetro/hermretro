@@ -37,6 +37,7 @@ UNREAD = {
     "tool-domains/results.js": {"event_describe": 2},
     "tool-domains/scripts.js": {"event_describe": 1},
     "tool-domains/session.js": {"project_discover": 1, "project_inspect.summary": 1},
+    "tool-domains/trials.js": {"emulator_trials": 1},  # HermRetro-only registration.
 }
 
 

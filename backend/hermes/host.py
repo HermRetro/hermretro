@@ -308,10 +308,20 @@ def _with_guidance(context: str | None, conversation_id: str, session_id: str) -
             if kind in ("game", "pending") and bound:
                 context += " " + workflow.context(kind, bound, profile_identity(), resuming=True)
                 access = library.Access(engines.recorded(bound), mode=build.modes.recorded(bound, profile_identity()))
-                if kind == "game" and bound.get("projectRoot") and not access.native_chat:
+                if (
+                    kind == "game"
+                    and bound.get("projectRoot")
+                    and not access.native_chat
+                    and not engines.of(access.engine).authoring_helpers
+                ):
                     checks = build.pipeline.check_summary(Path(bound["projectRoot"]))
                     if checks:
                         context += " Test plan on disk: " + json.dumps(checks, separators=(",", ":"))
+            elif runs.session_of([conversation_id, session_id]):
+                access = library.engine_access(registry(), profile_identity(), [conversation_id, session_id])
+                if engines.of(access.engine).authoring_helpers and access.root:
+                    context += " " + workflow.rules(access.engine, access.components)
+                    context += " " + build.authoring.progress(access.root, None)
         except Exception:
             logger.debug("hermretro: could not restore game guidance", exc_info=True)
     return context

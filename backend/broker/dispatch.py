@@ -223,6 +223,8 @@ class CallDispatcher:
             )
             if not replay and not engines.permits(access.engine, tool, arguments):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
+        elif tool == "emulator_trials":
+            raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         broker.installed.guard_installed(lane, tool, kind, arguments)
         select_bound = not delegated and kind in ("read", "project-write", "runtime")
         engine = broker.lanes.ensure_engine(
@@ -249,6 +251,13 @@ class CallDispatcher:
         if access:
             arguments = engines.of(access.engine).worker_arguments(tool, arguments)
             meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
+            if engines.of(access.engine).authoring_helpers and tool in (
+                "emulator_step",
+                "emulator_replay",
+                "emulator_trials",
+                "rom_build",
+            ):
+                meta["hermretro/playtests"] = True
         if tool == "emulator_step":
             from .route_file import step_arguments
 

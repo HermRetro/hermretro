@@ -12,7 +12,8 @@ from pathlib import Path
 from ...build import plan_stages
 from ...hermes import host
 from ...hermes.tool_args import tool_error
-from ...system import script_runner
+from ...system import engines, script_runner
+from ..components.catalog import ART_FILES
 from .. import access, workspace, source_files
 from . import file_guard
 
@@ -109,6 +110,22 @@ def _check(scope, registry, profile, ids):
     return current
 
 
+def _failure(code, output, engine):
+    message = output or f"Script exited with code {code}."
+    hint = None
+    if engines.of(engine).authoring_helpers:
+        if code in (-9, 137):
+            hint = (
+                "Possible resource limit (20s CPU, Linux 512 MiB). Split the work into smaller batches. "
+                "Return successfully to keep progress in scratch/. This run published nothing."
+            )
+        elif "FileNotFoundError" in output and ("gbdk.json" in output or "build/" in output):
+            hint = "Only editable project folders are staged. Pass needed values via args."
+        elif "BlockingIOError" in output or "multiprocessing" in output:
+            hint = "Use a single process. Save intermediate results in scratch/ on successful exit."
+    return tool_error(message, "SCRIPT_FAILED", hint)
+
+
 def handle(args, session_id=None, conversation_id=None, **_kwargs):
     try:
         if host.is_child(session_id):
@@ -134,9 +151,25 @@ def handle(args, session_id=None, conversation_id=None, **_kwargs):
             before = _stage(scope, work)
             if script not in before:
                 raise ValueError("The script is not an editable file in this project.")
-            code, output = script_runner.run(work, str(script), params)
+            # A sibling art.py shadows the installed art/ namespace, even when the root comes first.
+            prefer_art = (
+                engines.of(scope.engine).authoring_helpers
+                and scope.components
+                and script.with_name("art.py") in before
+                and any(Path(name) in before for name in ART_FILES)
+            )
+            try:
+                code, output = script_runner.run(work, str(script), params, prefer_art)
+            except subprocess.TimeoutExpired:
+                if not engines.of(scope.engine).authoring_helpers:
+                    raise
+                return tool_error(
+                    "Script exceeded 30s wall time. No changes kept.",
+                    "SCRIPT_FAILED",
+                    "Use shorter batches within 20s CPU. Save progress in scratch/ on successful exit.",
+                )
             if code:
-                return tool_error(output or f"Script exited with code {code}.", "SCRIPT_FAILED")
+                return _failure(code, output, scope.engine)
             changed = _publish(scope, work, before, registry, profile, ids)
             return json.dumps({"ok": True, "output": output, "changed": changed})
     except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as error:

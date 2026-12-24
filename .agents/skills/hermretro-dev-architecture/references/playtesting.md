@@ -2,6 +2,24 @@
 
 [Shared contract and reference index](contract.md)
 
+In HermRetro studio chats only, the broker marks selected builds and steps with playtest metadata.
+A successful C build reads optional project-root `play-routes.json` as up to four named step routes.
+The engine boots the exact cartridge in an isolated temporary workspace per build with fresh RAM per route.
+`routeChecks.results` reports the name, status and endpoint or error. File errors stay separate from compilation.
+`emulator_step {savedRoute}` reads the same definition and plays from the live frame. These routes
+never bind or grade the test plan. See the C guide's [saved routes](../../../../skills/c-game-development/references/playing-and-faults.md#saved-routes).
+
+HermRetro's optional `emulator_trials.explore` searches input alternatives from a paused copy. The worker
+replays a candidate from the same starting frame before returning its inputs. Only `found` reached the goal.
+A partial prefix, exhausted search or divergent replay never satisfies a check.
+HermRetro's optional `emulator_step.find` runs that search and submits only a confirmed sequence
+through the ordinary live route under one emulator turn. A miss advances zero frames. Check live
+`route.status` separately from `search.status`. Optional `tactics` reuses saved controller choices and
+steering preferences with a fresh goal. No state, symbol addresses or assertions are carried forward.
+Compact model replies can group matching recording fields by session. The session keeps original replies.
+ Budget reminders use the
+current test plan and the host's iteration count. They never change the host limit, play or bind inputs.
+
 The host consumes `rom_build.replayChecks` before dispatch. A successful selected build may run the
 same checks under the recordings lock, pinned to its ROM hash. Its result keeps the build and adds
 `playtest`. Binding and detailed replay echo the first 300 characters of the requirement and the verdict fields
@@ -170,7 +188,7 @@ Steps and route entries also accept compact `inputs` strings like `"start:2 -:8 
 Each token specifies all held buttons and a duration. Expand the entire route before validation.
 The same budgets and assertions apply. Recording actions stay unchanged.
 
-For C steps of at least 12 executed frames, replay up to the first 120 frames on a private copy
+For From Scratch steps of at least 12 executed frames, replay up to the first 120 frames on a private copy
 when matching fixed-bank joypad symbols are available. Skip dirty controller state. Report gaps only
 if the copy called joypad at least once. Keep the worst route sample by longest interruption and
 then missing fraction. Chat reports interruptions of four or more frames once, separately from short gaps of increasing length on that build. Custom input,
@@ -186,3 +204,21 @@ It requires neutral controls and matching ROM symbols. An isolated PyBoy instanc
 for a response within `within` frames including the press (hold through 60, default at least 6).
 Returns the response count and latency range, missed offsets and any offsets inconclusive because the neutral
 trace also reached the target. Only all responses pass. The diagnostic never supplies replay evidence.
+
+### HermRetro diagnostics and trials
+
+The broker passes the private `hermretro/playtests` metadata only for a resolved HermRetro studio
+build, step, replay or `chromatic_emulator_trials` call. ModRetro and From Scratch keep their existing step behavior.
+In HermRetro, every stepped or replayed frame contributes end-of-frame OAM pressure, including offscreen X
+slots in hardware selection order. The worker profiles the entire executed span on a private copy
+with matching fixed-ROM joypad and vsync hooks when available. Full step detail retains all
+route segments. Compact chat notices and playtest session diagnostics are advisory, scoped to
+one ROM and cleared on a different build. Frame numbers are native, gap offsets zero-based.
+
+A trial preflights every input and fixed-WRAM selector, then creates one controller and emulator
+per case. Live copies use the paused state, cold starts use fresh RAM or copy all cartridge banks
+with optional corruption in memory. Boot precedes setup, then temporary values or a release
+expectation, then measured inputs. Release requires a fresh boot without overrides. Named recipes retain setup,
+inputs, vary, read and exploration preferences for the selected project in this lane. No state or resolved addresses
+are cached in recipes. Copy observations never bind a recording or satisfy a delivery gate.
+See the HermRetro C playing guide for the 32-case, 12,000-frame budget and examples.

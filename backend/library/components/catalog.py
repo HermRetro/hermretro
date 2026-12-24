@@ -12,7 +12,19 @@ from .. import source_files
 from .shipped import Component, SHIPPED
 
 PIECES = paths.PLUGIN_ROOT / "skills/c-game-development/templates/pieces"
-ART_FILES = ("art/gbart.py", "art/gbtiles.py", "art/gbexport.py")
+GENERATORS = {
+    "kit:lettering": ("art/gbfont.py",),
+    "kit:illustration": ("art/gbpaint.py",),
+    "kit:sprite_sheet": ("art/gbsheet.py",),
+    "kit:search_batches": ("art/gbbatch_search.py",),
+    "pixel_art": ("art/gbart.py", "art/gbtiles.py", "art/gbexport.py"),
+    "kit:tilemaps": ("art/gbmap.py",),
+    "kit:art_preview": ("art/gbpreview.py",),
+    "kit:world": ("art/gbworld.py",),
+    "kit:composer": ("art/gbmusic.py",),
+    "kit:asset_batch": ("art/gbbatch.py",),
+}
+ART_FILES = {path: name for name, files in GENERATORS.items() for path in files}
 LIMIT = 256 << 10
 MAX_LOCAL = 128
 KEY = re.compile(r"[a-z][a-z0-9_-]{0,39}")
@@ -20,7 +32,7 @@ SOURCE = re.compile(r"src/[a-zA-Z0-9_][a-zA-Z0-9_-]{0,62}\.[ch]")
 
 
 def key(value):
-    if not isinstance(value, str) or not KEY.fullmatch(value):
+    if not isinstance(value, str) or (value not in SHIPPED and not KEY.fullmatch(value)):
         raise ValueError("Use a short lowercase component name with letters, digits, _ or -.")
     return value
 
@@ -52,8 +64,8 @@ def snapshot(description, files, dependencies):
 
 
 def packaged(name):
-    if name == "pixel_art":
-        return {path: source_files.read(PIECES.parent / path).decode() for path in ART_FILES}
+    if name in GENERATORS:
+        return {path: source_files.read(PIECES.parent / path).decode() for path in GENERATORS[name]}
     if name == "loop":
         # Keep the game's main.c and give the example its own entry point.
         source = source_files.read(PIECES / "main.c").decode()

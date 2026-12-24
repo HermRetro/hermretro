@@ -1508,6 +1508,50 @@
             "description": "GB Studio builds default to true: matching symbols (about 30 KB in build/<rom>.debug) for emulator_run's source debugging; false skips them. Not for C: a C game's build always keeps its symbols.",
             "type": "boolean"
           },
+          "quickCheck": {
+            "description": "HermRetro. After building, compare a tap against neutral on a fresh copy, e.g. {\"button\":\"right\",\"variable\":\"x:i16\"}.",
+            "type": "object",
+            "properties": {
+              "button": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b",
+                  "up",
+                  "down",
+                  "left",
+                  "right",
+                  "start",
+                  "select"
+                ]
+              },
+              "variable": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "hold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "within": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60
+              },
+              "expected": {
+                "type": "integer",
+                "minimum": -32768,
+                "maximum": 65535
+              }
+            },
+            "required": [
+              "button",
+              "variable"
+            ],
+            "additionalProperties": false
+          },
           "detail": {
             "description": "compact (default) reports the debug artifacts' folder and whether source debugging is available; full adds their files, hashes and the build identity.",
             "type": "string",
@@ -2108,6 +2152,284 @@
               }
             ]
           },
+          "find": {
+            "description": "HermRetro: search a copy, play only found inputs live. Optional expect checks final globals. No other inputs.",
+            "type": "object",
+            "properties": {
+              "inputs": {
+                "description": "One sequence or alternatives. Example \"right:$run right+a:$hold right:30\".",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1500
+                  },
+                  {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1500
+                    }
+                  }
+                ]
+              },
+              "vary": {
+                "description": "Up to two $parameters. Arrays or inclusive ranges, e.g. {\"run\":\"4..12:2\"} gives 4,6,8,10,12. Zero skips an action.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "minItems": 1,
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": -32768,
+                        "maximum": 65535
+                      }
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 20
+                    }
+                  ]
+                }
+              },
+              "read": {
+                "description": "Fixed WRAM globals, e.g. hp, x:i16, score:u16.",
+                "minItems": 1,
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                }
+              },
+              "until": {
+                "description": "Stop on a newly true comparison.",
+                "type": "object",
+                "properties": {
+                  "variable": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "equals": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  },
+                  "notEquals": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  },
+                  "above": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  },
+                  "below": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  },
+                  "changes": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "variable"
+                ],
+                "additionalProperties": false
+              },
+              "saveAs": {
+                "description": "Name these settings for this project session.",
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+              },
+              "reuse": {
+                "description": "Reuse only setup, inputs, vary and read by name. Supplied fields replace saved ones. Clear vary with {}.",
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+              },
+              "tactics": {
+                "description": "Reuse saved moves, vary, read and search preferences with a new explore goal.",
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+              },
+              "expect": {
+                "description": "Final values.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": -32768,
+                  "maximum": 65535
+                }
+              },
+              "explore": {
+                "type": "object",
+                "properties": {
+                  "targets": {
+                    "description": "Visit in order, matching all fields together. Exact or inclusive, e.g. [{\"x:i16\":[44,50],\"y\":80},{\"room\":2}].",
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -32768,
+                            "maximum": 65535
+                          },
+                          {
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -32768,
+                              "maximum": 65535
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "hit": {
+                    "description": "Goal: drop below the starting value, e.g. boss_hp. Replaces until.",
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                  },
+                  "protect": {
+                    "description": "Reject even a one-frame drop below the starting value, e.g. hp.",
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                  },
+                  "track": {
+                    "description": "Prefer closing moving gaps, e.g. [[\"x\",\"foe_x\"],[\"y\",\"foe_y\"]].",
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                      }
+                    }
+                  },
+                  "savePath": {
+                    "description": "Save found inputs alone for later trials via route.",
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+                  },
+                  "progress": {
+                    "description": "Prefer larger values after target count and distance.",
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                  },
+                  "ready": {
+                    "description": "Extend the last held input up to 48 frames for a nonzero global, e.g. grounded. Goal may stop earlier.",
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                  },
+                  "lower": {
+                    "description": "Prefer smaller progress values.",
+                    "type": "boolean"
+                  },
+                  "avoid": {
+                    "description": "Reject paths hitting this condition, even briefly.",
+                    "type": "object",
+                    "properties": {
+                      "variable": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "equals": {
+                        "type": "integer",
+                        "minimum": -32768,
+                        "maximum": 65535
+                      },
+                      "notEquals": {
+                        "type": "integer",
+                        "minimum": -32768,
+                        "maximum": 65535
+                      },
+                      "above": {
+                        "type": "integer",
+                        "minimum": -32768,
+                        "maximum": 65535
+                      },
+                      "below": {
+                        "type": "integer",
+                        "minimum": -32768,
+                        "maximum": 65535
+                      },
+                      "changes": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "variable"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "depth": {
+                    "description": "Maximum moves, default 16.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "explore"
+            ],
+            "additionalProperties": false
+          },
+          "trialPath": {
+            "description": "HermRetro: play the latest found exploration.trialPath from the unchanged live position.",
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "savedRoute": {
+            "description": "HermRetro: play a play-routes.json route from the current frame instead of other inputs.",
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+          },
           "route": {
             "description": "Instead of other inputs, debug, until or watch. Sample each step. GB Studio source mode: stop each step early on its until condition, then verify its ending scene and up to 8 variables. A miss stops the route. 64 inputs and 3600 frames total.",
             "minItems": 1,
@@ -2569,6 +2891,416 @@
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "emulator_trials",
+      "title": "Try gameplay on isolated copies",
+      "description": "HermRetro. Try up to 32 moves on copies. Chain moves via until or ordered goals: {\"inputs\":[\"right:12\",\"right+a:16\"],\"explore\":{\"targets\":[{\"x:i16\":[44,50]},{\"room\":2}],\"savePath\":\"gate\"}}. Reuse route on copies or step trialPath live.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "description": "One sequence or alternatives. Example \"right:$run right+a:$hold right:30\".",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1500
+              },
+              {
+                "minItems": 1,
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1500
+                }
+              }
+            ]
+          },
+          "setup": {
+            "description": "Common prefix before temporary values and sampling.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          },
+          "vary": {
+            "description": "Up to two $parameters. Arrays or inclusive ranges, e.g. {\"run\":\"4..12:2\"} gives 4,6,8,10,12. Zero skips an action.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  }
+                },
+                {
+                  "type": "string",
+                  "maxLength": 20
+                }
+              ]
+            }
+          },
+          "saveAs": {
+            "description": "Name these settings for this project session.",
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+          },
+          "reuse": {
+            "description": "Reuse only setup, inputs, vary and read by name. Supplied fields replace saved ones. Clear vary with {}.",
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+          },
+          "tactics": {
+            "description": "Reuse saved moves, vary, read and search preferences with a new explore goal.",
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+          },
+          "route": {
+            "description": "Reuse saved setup and inputs. Supply checks and variations again.",
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+          },
+          "boot": {
+            "description": "Live copy by default. Other modes power on with empty, copied or damaged cartridge RAM.",
+            "type": "string",
+            "enum": [
+              "live",
+              "fresh",
+              "retained",
+              "corrupt"
+            ]
+          },
+          "bootFrames": {
+            "description": "Cold boot frames before setup, default 120.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600
+          },
+          "corruptByte": {
+            "description": "Invert this save byte instead of all bytes.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 131071
+          },
+          "start": {
+            "description": "Temporary globals on copies only.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -32768,
+                  "maximum": 65535
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\$[a-zA-Z]\\w{0,31}$"
+                }
+              ]
+            }
+          },
+          "release": {
+            "description": "Verify normal start after fresh boot and setup, before inputs. Excludes start.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -32768,
+              "maximum": 65535
+            }
+          },
+          "read": {
+            "description": "Fixed WRAM globals, e.g. hp, x:i16, score:u16.",
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+            }
+          },
+          "explore": {
+            "description": "Chain moves on a copy to targets, until or both. No setup or writes. Returns replayable inputs.",
+            "type": "object",
+            "properties": {
+              "targets": {
+                "description": "Visit in order, matching all fields together. Exact or inclusive, e.g. [{\"x:i16\":[44,50],\"y\":80},{\"room\":2}].",
+                "minItems": 1,
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -32768,
+                        "maximum": 65535
+                      },
+                      {
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": -32768,
+                          "maximum": 65535
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "hit": {
+                "description": "Goal: drop below the starting value, e.g. boss_hp. Replaces until.",
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+              },
+              "protect": {
+                "description": "Reject even a one-frame drop below the starting value, e.g. hp.",
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+              },
+              "track": {
+                "description": "Prefer closing moving gaps, e.g. [[\"x\",\"foe_x\"],[\"y\",\"foe_y\"]].",
+                "minItems": 1,
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+                  }
+                }
+              },
+              "savePath": {
+                "description": "Save found inputs alone for later trials via route.",
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,31}$"
+              },
+              "progress": {
+                "description": "Prefer larger values after target count and distance.",
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+              },
+              "ready": {
+                "description": "Extend the last held input up to 48 frames for a nonzero global, e.g. grounded. Goal may stop earlier.",
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+              },
+              "lower": {
+                "description": "Prefer smaller progress values.",
+                "type": "boolean"
+              },
+              "avoid": {
+                "description": "Reject paths hitting this condition, even briefly.",
+                "type": "object",
+                "properties": {
+                  "variable": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "equals": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  },
+                  "notEquals": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  },
+                  "above": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  },
+                  "below": {
+                    "type": "integer",
+                    "minimum": -32768,
+                    "maximum": 65535
+                  },
+                  "changes": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "variable"
+                ],
+                "additionalProperties": false
+              },
+              "depth": {
+                "description": "Maximum moves, default 16.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              }
+            },
+            "additionalProperties": false
+          },
+          "guard": {
+            "description": "Flag first decrease, e.g. hp during idle after spawn.",
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+          },
+          "until": {
+            "description": "Stop on a newly true comparison.",
+            "type": "object",
+            "properties": {
+              "variable": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "equals": {
+                "type": "integer",
+                "minimum": -32768,
+                "maximum": 65535
+              },
+              "notEquals": {
+                "type": "integer",
+                "minimum": -32768,
+                "maximum": 65535
+              },
+              "above": {
+                "type": "integer",
+                "minimum": -32768,
+                "maximum": 65535
+              },
+              "below": {
+                "type": "integer",
+                "minimum": -32768,
+                "maximum": 65535
+              },
+              "changes": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "variable"
+            ],
+            "additionalProperties": false
+          },
+          "expect": {
+            "description": "Final values.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -32768,
+              "maximum": 65535
+            }
+          },
+          "compare": {
+            "description": "Compare neighboring settings for outcome changes and reversals.",
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[a-zA-Z_]\\w*(?::[iu](?:8|16))?$"
+          },
+          "hud": {
+            "description": "Native boxes. In text, {score:u16} expands to the widest sampled value.",
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -2048,
+                  "maximum": 2048
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -2048,
+                  "maximum": 2048
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[^\\r\\n]+$"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2048
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2048
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
         "openWorldHint": false
       },
       "execution": {

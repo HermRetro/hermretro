@@ -21,7 +21,7 @@ Use the returned root. Keep the source in this project even if a feature is diff
    its frames. Convert again after changing a PNG.
    For [window HUD attributes](cartridge.md#palettes-and-attributes), call `set_win_tiles` with
    `VBK_REG = VBK_BANK_1`. Restore `VBK_REG = VBK_BANK_0` before writing tile IDs.
-4. Use only `chromatic_rom_build {}`. Read the first diagnostic's `code` and `suggestedAction`, fix it
+4. Use `chromatic_rom_build {}` or add [quickCheck](playing-and-faults.md#one-mechanic). Read the first diagnostic's `code` and `suggestedAction`, fix it
    and rebuild. See `logPath` for truncated diagnostics or compiler details. Changes to `gbdk.json`, `src/`
    or `assets/` need another build.
 5. Play `chromatic_emulator_run {"romPath":"build/game.gbc","restart":true}`, step inputs and inspect frames.

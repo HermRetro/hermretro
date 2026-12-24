@@ -36,6 +36,7 @@ class Engine:
     studio_tools: frozenset[str] = frozenset()
     # Build It delivers in ordinary chat, without the playtest and build report tools.
     native_chat: bool = False
+    authoring_helpers: bool = False
 
 
 def of(engine: str | None) -> Engine:
@@ -198,6 +199,11 @@ def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
     return options & {"rom_build": {"sourcePath"}, "emulator_run": {"testStart"}}.get(tool, set())
 
 
+def _scratch_lacks(tool: str, options: Set[str]) -> Set[str]:
+    extra = {"rom_build": {"quickCheck"}, "emulator_step": {"savedRoute", "trialPath", "find"}}
+    return _c_lacks(tool, options) | (options & extra.get(tool, set()))
+
+
 def _accepts_c(tool: str, args: dict) -> bool:
     """A C game has no GB Studio scenes, actors or dialogue to create, wait for or check."""
     if tool == "project_create":
@@ -250,7 +256,8 @@ ENGINES = {
     HERMRETRO: Engine(
         "HermRetro",
         "gbdk",
-        COMMON | C_TOOLS | COMPONENTS,
+        COMMON | C_TOOLS | COMPONENTS | {"emulator_trials"},
+        authoring_helpers=True,
         guide="c-game-development",
         new_project='chromatic_project_create, template "c"',
         other_format=(
@@ -272,7 +279,7 @@ ENGINES = {
             "From Scratch uses a C project with GBDK. Create the project with chromatic_project_create, "
             'template "c". Keep the game in C if a build fails. Nothing was changed.',
         ),
-        lacks=_c_lacks,
+        lacks=_scratch_lacks,
         accepts=_accepts_c,
         hidden=_C_HIDDEN,
     ),

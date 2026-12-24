@@ -262,12 +262,14 @@ def cartridge_cgb(rom: bytes) -> bool:
     return rom[0x143:0x144] in {b"\x80", b"\xc0"}
 
 
-def create_pyboy(rom: bytes, cgb: bool | None, sound_emulated: bool) -> Any:
+def create_pyboy(rom: bytes, cgb: bool | None, sound_emulated: bool, *, ram: bytes | None = None) -> Any:
     from pyboy import PyBoy
 
     # With the APU's registers emulated a game's sound can be checked; only explicit replay windows sample PCM.
     # Sessions before audio checks ran without them, and a game that reads them plays differently.
     options: dict[str, Any] = {"window": "null", "sound_emulated": sound_emulated}
+    if ram is not None:
+        options["ram_file"] = io.BytesIO(ram)
     if cgb is not None:
         options["cgb"] = cgb
     if cgb is False:
