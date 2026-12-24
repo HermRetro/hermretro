@@ -234,6 +234,12 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     if (['mode', 'format', 'account', 'bump', 'visibility'].includes(key)) refresh()
   }
 
+  function signInEnded(done) {
+    if (done) return signedIn()
+    expire()
+    refresh()
+  }
+
   function signedIn() {
     expire()
     setNeedsSignIn(false)
@@ -372,7 +378,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const destinations = [['export', 'Export', 'desktop-download'], ['publish', 'GitHub', 'github']]
   if (discoverOn) destinations.push(['discover', 'Publish', 'rocket'])
   const navigation = { kind, screen, go, close, tab, checks, showChecks, back, accept, acceptedHere, intro }
-  const upload = { draft, change, browse, hasRom, account, visibility, setup, needsSignIn, signedIn, refresh, begin, review, save }
+  const upload = { draft, change, browse, hasRom, account, visibility, setup, needsSignIn, signedIn, signInEnded, refresh, begin, review, save }
   const discover = { discoverOn, editor, listing, submission, reviewed, edit }
   return <DialogContent className="cs-share-modal cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay" onOpenAutoFocus={focusDestination} onCloseAutoFocus={restoreFocus}>
     <DialogHeader className="cs-share-header">

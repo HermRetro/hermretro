@@ -524,10 +524,10 @@ await runScenarios([
       })
       h.check('a signed-out answer waits for the status that explains it', () => {
         assert.match(panel().textContent, /Checking GitHub/)
-        assert.doesNotMatch(panel().textContent, /not signed in|gh auth login/)
+        assert.doesNotMatch(panel().textContent, /not signed in|Sign in/)
       })
       await h.act(async () => status.resolve({ ok: true, git: true, gh: true, accounts: [] }))
-      assert.match(panel().textContent, /gh auth login/)
+      assert.match(panel().textContent, /Sign in/)
       state.status = { ok: true, git: true, gh: true, accounts: ['ada'] }
       state.signedIn = true
       await press('Check again')

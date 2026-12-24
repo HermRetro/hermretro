@@ -248,7 +248,7 @@ def unavailable(status: int | None, headers: dict, message: str) -> GitHubError:
 
 
 def environment_for(managed, environment):
-    for key in (*TOKEN_VARIABLES, "GH_DEBUG", "DEBUG"):
+    for key in (*TOKEN_VARIABLES, "GH_DEBUG", "DEBUG", "CLICOLOR_FORCE"):
         environment.pop(key, None)
     environment.update(
         {

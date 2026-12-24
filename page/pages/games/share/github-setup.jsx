@@ -1,7 +1,8 @@
-import { Button, CopyButton } from '#sdk'
+import { Button } from '#sdk'
 import { ExternalLink } from '#shared/ui/links.js'
+import { SignIn } from './sign-in.jsx'
 
-export function GithubSetup({ ctx, setup, install, refresh }) {
+export function GithubSetup({ ctx, setup, install, refresh, ended = refresh }) {
   const command = setup.loginCommand || 'gh auth login --hostname github.com --web'
   return <div className="cs-share-setup">
     {!setup.git ? <>
@@ -11,8 +12,7 @@ export function GithubSetup({ ctx, setup, install, refresh }) {
       <Button onClick={() => void install('installCli')}>Install GitHub CLI for HermRetro</Button>
       <ExternalLink ctx={ctx} href={'https://github.com/cli/cli/releases/tag/v' + setup.version}>GitHub CLI v{setup.version}</ExternalLink>
     </> : <>
-      <code>{command}</code>
-      <CopyButton label="Copy sign-in command" text={command} />
+      <SignIn ctx={ctx} command={command} ended={ended} />
       {refresh && <Button onClick={refresh}>Check GitHub sign-in</Button>}
     </>}
   </div>

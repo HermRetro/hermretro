@@ -284,7 +284,7 @@ class Sharing(PublishBase):
         self.assertEqual(answer["code"], "REVIEW_CHANGED")
         self.assertEqual(self.refs(), {})
 
-    def test_sign_in_is_left_to_the_cli(self):
+    def test_status_offers_the_cli_sign_in_command(self):
         with mock.patch("backend.hermes.host.serves_studio", return_value=True):
             status = share_rpcs.rpc_game_share_setup(None)({"action": "status"})
             self.assertIn("auth login --hostname github.com", status["loginCommand"])

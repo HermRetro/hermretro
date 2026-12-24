@@ -136,7 +136,8 @@ Local file imports skip these checks.
 
 **Importing and sharing.** HermRetro can contact GitHub or connect to a Git server over SSH to preview
 and download projects. Git, SSH and the GitHub CLI manage credentials. You can ask HermRetro to
-start the system installer for Git or download and verify GitHub’s official CLI. When you sign in
+start the system installer for Git or download and verify GitHub’s official CLI. **Sign in** runs the
+CLI’s own web login and shows its one-time code. The CLI stores the login. When you are signed in
 with the CLI, HermRetro can check your account with GitHub. Publishing can create a public repository
 and upload the files you review. Contributions and Discover submissions can create public forks,
 commits and pull requests under your account.
