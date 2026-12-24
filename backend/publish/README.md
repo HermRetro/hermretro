@@ -117,19 +117,23 @@ The same studio-only `game_share` RPC handles the following actions.
   recordings or test plans are required.
 - `discoverGallery` restores the ordered screenshots when editing a previously published
   listing. The game record supplies the paths and hashes. The creator's account must own
-  the repository and the supplied commit must still be current. A failed read requires a
-  retry or an explicit new selection.
+  the repository and the supplied commit must still be current. After an upload without a
+  listing it reads the newest listed release, which the record keeps as `listed`. A failed read
+  requires a retry or an explicit new selection.
 - `discoverSubmit` requires explicit rights confirmation. The studio supplies the published
   commit. The creator's GitHub CLI account verifies the owned repository, reads back the pinned
   listing and proposes one JSON file on a dedicated fork branch. A retry reconciles the open
   contribution. A failed submission leaves the game published.
 - `discoverStatus` returns the state and public moderator feedback. `discoverWithdraw` names
   the open PR number, checks its ownership and closes only that contribution.
+  A trusted comment review starting with `Changes requested: ` or `Rejected: ` is a moderator
+  decision for the commit it reviews.
   `awaitingApproval` means GitHub has held the current fork workflow for a maintainer.
   An unavailable runner or transient service error keeps the PR open. Retry checks with the same
   published release. Only a successful pinned workflow can proceed to approval.
   Missing runs stay in `checking`. The studio checks the repository, workflow, branch,
-  commit and PR creation time. Failure annotations come from the matching run attempt.
+  commit and PR creation time. Failure annotations come from the matching run attempt, without
+  the exit code GitHub reports for every failed step.
   The gateway remembers pending fork requests for up to two minutes per
   account and catalogue. Retries check GitHub for the fork before making a new request.
   Submissions for different games on one account serialize fork lookup and creation.

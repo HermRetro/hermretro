@@ -294,9 +294,22 @@ def published(account, record):
     }
 
 
+def newest(record):
+    """The newest release with a listing, with only the files a listing names, or None."""
+    files = (record or {}).get("files") or {}
+    if LISTING not in files:
+        return (record or {}).get("listed")
+    names = (*layout.GAME_ROMS, game_cover.COVER_FILE, "LICENSE", LISTING, *SHOTS)
+    return {
+        "commit": record["commit"],
+        "version": record["version"],
+        "files": {name: files[name] for name in names if name in files},
+    }
+
+
 def gallery(account, record):
-    """Read the published selection in order. Never mix captures with a partial gallery."""
-    entry = published(account, record)
+    """Read the newest published selection in order. Never mix captures with a partial gallery."""
+    entry = published(account, {**record, **(newest(record) or {})})
 
     def read(shot):
         path = f"repos/{entry['repository']}/contents/{shot['path']}?ref={entry['commit']}"
@@ -313,7 +326,7 @@ def gallery(account, record):
         screenshots = [item.result() for item in pending]
     return {
         "ok": True,
-        "commit": entry["commit"],
+        "commit": record["commit"],
         "listing": {key: entry[key] for key in ("title", "description", "genre")},
         "screenshots": screenshots,
     }

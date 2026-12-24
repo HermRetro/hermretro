@@ -194,14 +194,14 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             "licence": plan.license,
             "copyright": plan.holder,
             "licenceKept": publish_copy.own_licence(root),
-            "published": {k: v for k, v in record.items() if k != "files"} if record else None,
+            "published": {k: v for k, v in record.items() if k not in ("files", "listed")} if record else None,
             "settled": None,
             "changes": plan.changes,
         }
         if remote.lost:
             answer["unlink"] = publish_unlink.target(root)
         if scope and scope[0] == "studio":
-            answer["hasGallery"] = discover_listing.LISTING in old_files
+            answer["hasGallery"] = discover_listing.newest(record) is not None
             answer["genres"] = list(game_card.GENRES)
             answer["added"] = [name for name in changed if name not in old_files]
             answer["cardRevision"] = reviews.digest(original_card)

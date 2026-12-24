@@ -15,7 +15,7 @@ from pathlib import Path
 from ...install import install_git
 from .. import publish_github
 from ...game import game_card, release
-from . import publish_copy, publish_destination, publish_git
+from . import discover_listing, publish_copy, publish_destination, publish_git
 
 
 class SettleError(Exception):
@@ -76,7 +76,8 @@ def settle(root: Path, account, failed: publish_git.PublishGitError | None = Non
 def finish(root: Path, pending: dict) -> None:
     """The release's writes in the game and its record, once GitHub has the push."""
     with game_card.folder_lock(root):
-        if (release.published(root) or {}).get("commit") == pending["commit"]:
+        previous = release.published(root) or {}
+        if previous.get("commit") == pending["commit"]:
             release.clear_pending(root)
             return
         source, written = pending.get("source", True), pending["release"]
@@ -86,6 +87,9 @@ def finish(root: Path, pending: dict) -> None:
         else:
             publish_copy.write_release(root, written, tidy_art=source)
         where = {key: pending[key] for key in ("repoId", "accountId", "branch", "tag") if key in pending}
+        files, listed = pending.get("files", {}), discover_listing.newest(previous)
+        if listed and discover_listing.LISTING not in files:
+            where["listed"] = listed
         release.record_publish(
             root,
             repo=pending["repo"],
@@ -94,7 +98,7 @@ def finish(root: Path, pending: dict) -> None:
             source=pending.get("source", True),
             payload=pending["payload"],
             baseline=pending.get("baseline", pending["payload"]),
-            files=pending.get("files", {}),
+            files=files,
             **where,
         )
         release.clear_pending(root)

@@ -9,9 +9,10 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-from backend.game import cartridge, game_cover
+from backend.game import cartridge, game_cover, release
 from backend.publish.gateway import discover_listing as listing
 from backend.publish.gateway import discover_local as local
+from backend.publish.gateway import publish_settle
 from tests.backend.publish.publish_fakes import PublishBase
 from tests.support import make_rom
 
@@ -246,6 +247,28 @@ class DiscoverLocal(PublishBase):
         with patch.object(listing, "_screenshot", wraps=listing._screenshot) as decode:
             self.assertEqual(listing.stage(self.root, copy, relative, draft, ""), [listing.LISTING, *listing.SHOTS])
             decode.assert_called_once()
+
+    def test_the_record_names_only_the_newest_listing_and_its_files(self):
+        payload = {name: name for name in ("README.md", "game.json", "build/game.gbc", "cover.png", "LICENSE")}
+        listing_files = {listing.LISTING: "text", "discover/01.png": "shot"}
+
+        def finished(number, files):
+            pending = {
+                "repo": "pixel-maker/Space-Game", "repoId": 77, "branch": "main", "commit": str(number) * 40,
+                "tag": f"v0.0.{number}", "version": f"0.0.{number}", "payload": "digest", "files": files,
+                "release": {"version": f"0.0.{number}", "notes": "Update.", "fields": {}, "date": "2026-12-10"},
+            }  # fmt: skip
+            publish_settle.finish(self.root, pending)
+            return release.published(self.root)
+
+        self.assertNotIn("listed", finished(1, payload))
+        self.assertNotIn("listed", finished(2, {**payload, **listing_files}))
+        kept = {name: payload[name] for name in ("build/game.gbc", "cover.png", "LICENSE")}
+        expected = {"commit": "2" * 40, "version": "0.0.2", "files": {**kept, **listing_files}}
+        self.assertEqual(finished(3, payload)["listed"], expected)
+        self.assertEqual(finished(4, payload)["listed"], expected)
+        self.assertNotIn("listed", finished(5, {**payload, **listing_files}))
+        self.assertEqual(finished(6, payload)["listed"]["commit"], "5" * 40)
 
     def test_inconclusive_runs_are_not_cached(self):
         for status in ("failed", "unavailable"):
