@@ -81,7 +81,7 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
 def _details(error):
     try:
         return json.loads(error.read(8192))
-    except (ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 

@@ -291,6 +291,13 @@ class Downloads(Base):
                 install_github.remote_commit(source.with_ref("main", None))
         self.assertEqual((caught.exception.code, caught.exception.status), ("GITHUB_ACCESS", 404))
         self.assertTrue(missing.closed)
+        cut = io.BytesIO()
+        cut.read = mock.Mock(side_effect=TimeoutError)
+        with mock.patch.object(install_github.urllib.request, "build_opener") as opener:
+            opener.return_value.open.side_effect = [urllib.error.HTTPError("u", 422, "Unprocessable", {}, cut)]
+            with self.assertRaises(install_github.SourceError) as caught:
+                install_github.remote_commit(source.with_ref("main", None))
+        self.assertEqual(caught.exception.code, "GITHUB_UNAVAILABLE")
 
     def test_github_ref_with_slashes_and_a_project_subfolder(self):
         denied = install_github.SourceError("GITHUB_ACCESS", "unknown ref", status=404)
