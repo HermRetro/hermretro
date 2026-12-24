@@ -876,7 +876,7 @@ await runScenarios([
   },
   ...['thumbnail', 'preview-built', 'preview-existing', 'preview-passed', 'preview-result', 'preview-status', 'recovered-preview', 'no-history', 'no-build'].map(mode => ({
     name: `page-build-player-${mode}`,
-    body: async ({ act, answered, buildScenario, check, ctx, dom, emit, mount, page, scenario, settle }) => {
+    body: async ({ act, answered, buildScenario, check, ctx, dom, emit, frameAnswersWait, mount, page, scenario, settle }) => {
       const game = frogPost({ rom: { sha256: 'w1' }, web: { sha256: 'w1' }, session: { storedId: 'st-old' }, presentedAt: 101 })
       const shelf = fields => answered({ games: [{ ...game, imageVersion: null, ...fields }] })
       buildScenario({ selected: game.id })
@@ -984,6 +984,8 @@ await runScenarios([
       }
       dom.window.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {}, getImageData: () => ({ data: [0, 0, 0, 255, 1, 0, 0, 255] }) })
       dom.window.HTMLCanvasElement.prototype.toDataURL = () => png
+      // This scenario supplies the reply. Keep the harness from expiring it between act calls.
+      frameAnswersWait()
       let snap
       frame.contentWindow.postMessage = command => { if (command.type === 'snap') snap = command.id }
       await act(async () => { [...captures][0]() })
