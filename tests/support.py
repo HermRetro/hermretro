@@ -67,12 +67,16 @@ def throwaway_profile(base: Path):
     return mock.patch.object(hermes_host, "data_dir", lambda: data)
 
 
+def fake_command(root: Path, code: str):
+    """A ``hermes_cli.main`` under ``root`` that runs ``code``."""
+    (root / "hermes_cli").mkdir(parents=True)
+    (root / "hermes_cli" / "__init__.py").touch()
+    (root / "hermes_cli" / "main.py").write_text(code)
+
+
 def fake_install(test, root: Path):
     """The Hermes this process serves from, for the rest of ``test``: its command prints what it was run with."""
-    (root / "hermes_cli").mkdir(parents=True)
-    (root / "hermes_cli" / "main.py").write_text(
-        "import json, os, sys\nprint(json.dumps([sys.argv[1:], os.environ['HERMES_HOME']]))\n"
-    )
+    fake_command(root, "import json, os, sys\nprint(json.dumps([sys.argv[1:], os.environ['HERMES_HOME']]))\n")
     sdk = SimpleNamespace(__file__=str(root / "hermes_sdk" / "__init__.py"))
     test.enterContext(mock.patch.dict(sys.modules, {"hermes_sdk": sdk}))
 

@@ -39,7 +39,7 @@ def run_profile_command(profile_home: Path, *arguments: str, timeout: float = 18
     env = {
         key: value
         for key, value in os.environ.items()
-        if key not in _CHAT_ENV and not key.startswith("HERMES_SESSION_")
+        if key not in _CHAT_ENV and not key.startswith(("HERMES_SESSION_", "PYTHON"))
     }
     # A named profile is already pinned by its path. A root home needs the pin to skip active_profile.
     env.update(HERMES_HOME=str(profile_home), HERMES_GATEWAY_PROFILE_PIN="1")
