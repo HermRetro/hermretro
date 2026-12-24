@@ -6,6 +6,7 @@ from backend.game import game_card, release
 from backend.publish import publish_github
 from backend.publish.gateway import publish_git, share_rpcs
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, PublishBase
+from tests.support import git
 
 
 class Management(PublishBase):
@@ -103,6 +104,25 @@ class Management(PublishBase):
             self.push_from_elsewhere()
             self.assertEqual(self.rpc(params)["code"], "REMOTE_MOVED")
             patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "public"})
+
+    def test_a_renamed_branch_at_the_recorded_commit_can_be_made_public(self):
+        self.github_repo(private=True)
+        self.confirm(self.review(visibility="private"))
+        git(self.remote(REPO), "branch", "-m", "main", "trunk")
+        self.github_repo(private=True, branch="trunk")
+        params = {
+            **self.params,
+            "action": "changeVisibility",
+            "visibility": "public",
+            "repoId": 77,
+            "accountId": ACCOUNT["id"],
+            "commit": release.published(self.root)["commit"],
+        }
+        with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "public"}) as patch:
+            self.assertTrue(self.rpc(params)["ok"])
+            self.edit_on_github({"README.md": "Not reviewed"}, branch="trunk")
+            self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED")
+            patch.assert_called_once()
 
     def test_card_save_is_local_and_checks_for_concurrent_edits(self):
         self.github_repo()

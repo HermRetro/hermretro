@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import c_sources, game_card, game_files, layout, licence, organization
 from .freshness import source_digest
-from .layout import INSTALL_FILE, PENDING_FILE, PUBLISH_FILE
+from .layout import INSTALL_FILE, PENDING_FILE, PUBLISH_FILE, UNLINKED_FILE
 from .descriptors import game_project_file, project_files
 from .project import GAME_FILES, PYTHON_CACHE, SAVE_LEFTOVERS, file_sha256, game_kind, written_in_c
 
@@ -32,6 +32,7 @@ __all__ = [
     "ever_shared_source",
     "files",
     "first_version",
+    "forget_publish",
     "imported",
     "installed",
     "installed_digest",
@@ -248,6 +249,14 @@ def pending(root: Path) -> dict | None:
 @game_card.locked
 def clear_pending(root: Path) -> None:
     (Path(root) / layout.STATE_DIR / PENDING_FILE).unlink(missing_ok=True)
+
+
+@game_card.locked
+def forget_publish(root: Path) -> None:
+    """Set both records aside and remove them, the published one last: what a crash leaves can be forgotten again."""
+    layout.write_state(root, UNLINKED_FILE, {"published": published(root), "pending": pending(root), "t": time.time()})
+    clear_pending(root)
+    (Path(root) / layout.STATE_DIR / PUBLISH_FILE).unlink(missing_ok=True)
 
 
 def unpublished_changes(root: Path) -> bool | None:

@@ -20,6 +20,11 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
   scenario.byMethod['plugin.hermretro.game_share'] = params => {
     calls.push(params)
     if (params.action === 'confirm') return { ok: true, job: { id: params.requestId, state: 'running', game: params.id, kind: params.kind, step: 'checking', ...state.outcome } }
+    if (params.action === 'unlink') {
+      if (state.unlinkError) return { ok: false, error: state.unlinkError }
+      Object.assign(state, { published: null, unlink: null, blocking: [] })
+      return { ok: true }
+    }
     if (params.action === 'discoverStatus') return { ok: true, status: 'none' }
     if (params.action === 'discoverCheck') return { ok: true, checks: [{ name: 'Emulator', status: 'passed' }], screenshots: ['AA=='] }
     if (params.kind === 'export') return { ok: true, manifest: [{ path: 'build/game.gbc', size: 1 }], review: 'local', name: 'comet', destination: '/games', format: params.format, warnings: state.warnings, blocking: state.exportBlocking }
@@ -29,8 +34,9 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
     return {
       ok: !blocking.length, blocking, warnings: state.warnings, manifest: [{ path: 'build/game.gbc', size: 1 }], rom: 'build/game.gbc',
       version: state.published ? '1.0.1' : '0.0.1', published: state.published, changes: params.changes,
-      github: signedIn ? { signedIn: true, login: 'ada' } : { signedIn: false },
-      repo: { name: 'ada/comet', state: state.published ? 'occupied' : 'missing', visibility: 'public' },
+      github: signedIn ? { signedIn: true, login: 'ada', id: 2 } : { signedIn: false },
+      repo: { name: 'ada/comet', state: state.published ? 'occupied' : 'missing', visibility: 'public', ...state.repo },
+      ...(state.unlink && { unlink: state.unlink }),
       licenses: ['MIT'], licence: 'MIT', copyright: 'Ada', review: ready ? 'pinned' : null,
       ...(params.discover && { discoverPreview: { cover: 'BA==', screenshots: ['AA=='] } })
     }
@@ -206,6 +212,89 @@ await runScenarios([
       await press('Recheck')
       h.check('a clean recheck goes to the confirm screen', () => {
         assert.match(panel().querySelector('.cs-share-primary').textContent, /Upload v1\.0\.1/)
+      })
+    }
+  },
+  {
+    name: 'share-replaced-on-github',
+    body: async h => {
+      const { panel, press, share, type, state } = await open(h, { published: record })
+      state.repo = { replaced: ['README.md', 'src/main.c'], old: 'b'.repeat(40), visibility: 'private' }
+      const listed = () => [...panel().querySelectorAll('details')].find(item => /Replaced on GitHub/.test(item.textContent))
+      await share()
+      await press('Repository settings')
+      h.check('a repository with unreviewed commits is not offered to be made public', () => {
+        assert.match(panel().textContent, /The remote branch changed/)
+        assert.doesNotMatch(panel().textContent, /Change visibility/)
+      })
+      await press('Done')
+      await press('Prepare update')
+      h.check('the form lists the files the upload replaces', () => {
+        assert.equal(listed().querySelector('summary').textContent, 'Replaced on GitHub (2)')
+      })
+      await type('Release notes', 'Fix')
+      await press('Review upload')
+      h.check('the confirm screen lists them open', () => {
+        assert.match(panel().querySelector('.cs-share-primary').textContent, /Upload v1\.0\.1/)
+        assert.ok(listed().open)
+        assert.deepEqual([...listed().querySelectorAll('div')].map(item => item.textContent), ['README.md', 'src/main.c'])
+      })
+    }
+  },
+  {
+    name: 'share-unlink',
+    body: async h => {
+      const { calls, panel, press, share, state } = await open(h, { published: record })
+      state.unlink = { repo: 'ada/comet', repoId: 7, revision: 'r1' }
+      state.blocking = [{ code: 'NO_CHANGES', message: 'Nothing changed.' }, { code: 'REPO_GONE', message: 'GitHub shows ada no ada/comet.' }]
+      await share()
+      h.check('a lost repository shows why and one way on', () => {
+        assert.equal(panel().querySelector('[role=alert]').textContent, 'GitHub shows ada no ada/comet.')
+        assert.equal(panel().querySelector('.cs-share-primary').textContent, 'Unlink repository')
+        assert.doesNotMatch(panel().textContent, /Prepare update/)
+      })
+      await press('Unlink repository')
+      h.check('the confirmation names the repository and nothing was sent', () => {
+        assert.match(panel().querySelector('.cs-share-note').textContent, /ada\/comet/)
+        assert.equal(calls.some(call => call.action === 'unlink'), false)
+      })
+      await press('Back')
+      await press('Unlink repository')
+      state.unlinkError = 'GitHub did not say whether ada/comet exists.'
+      await press('Unlink')
+      h.check('a refusal is shown and the game stays linked', () => {
+        assert.match(panel().textContent, /GitHub did not say/)
+        assert.match(panel().querySelector('.cs-share-primary').textContent, /Unlink/)
+      })
+      state.unlinkError = null
+      await press('Unlink')
+      h.check('the reviewed records are unlinked for the reviewed account', () => {
+        const sent = calls.findLast(call => call.action === 'unlink')
+        assert.deepEqual([sent.repo, sent.repoId, sent.revision, sent.account, sent.accountId], ['ada/comet', 7, 'r1', 'ada', 2])
+      })
+      h.check('the form is a first upload', () => {
+        assert.ok(panel().querySelector('[aria-label=Repository]'), 'a repository name to choose')
+        assert.ok(panel().querySelector('[aria-label=Visibility]'))
+        assert.doesNotMatch(panel().textContent, /Version bump|Unlink/)
+      })
+    }
+  },
+  {
+    name: 'share-unlink-interrupted-upload',
+    body: async h => {
+      const { panel, press, share, state, scenario = h.scenario } = await open(h)
+      scenario.byMethod['plugin.hermretro.game_share'] = (answer => params => params.kind === 'publish' && params.action === 'review' && state.unlink
+        ? { ok: false, github: { signedIn: true, login: 'ada', id: 2 }, blocking: [{ code: 'REPO_GONE', message: 'Gone.' }], warnings: [],
+          published: null, settled: null, unlink: state.unlink }
+        : answer(params))(scenario.byMethod['plugin.hermretro.game_share'])
+      state.unlink = { repo: 'ada/comet', repoId: 7, revision: 'r1' }
+      await share()
+      await press('GitHub')
+      await press('I Accept')
+      await press('Unlink repository')
+      await press('Unlink')
+      h.check('an interrupted first upload is freed with no published version', () => {
+        assert.ok(panel().querySelector('[aria-label=Repository]'))
       })
     }
   },

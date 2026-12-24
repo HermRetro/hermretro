@@ -38,7 +38,7 @@ export function Repository({ ctx, game, report, screen, go, save, busy, alerts }
   const back = () => go('home')
   const isPrivate = report.repo.visibility === 'private'
   const target = isPrivate ? 'public' : 'private'
-  const changedBranch = isPrivate && report.blocking?.some(item => ['BRANCH_CHANGED','REMOTE_MOVED'].includes(item.code))
+  const changedBranch = isPrivate && report.repo.old && report.repo.old !== record.commit
   const url = 'https://github.com/' + record.repo
   const changes = report.changed?.length || 0
   const current = report.blocking?.some(item => item.code === 'NO_CHANGES')
@@ -83,6 +83,22 @@ export function Repository({ ctx, game, report, screen, go, save, busy, alerts }
         })} />
       </> : <Actions back={back} cancel="Done" />}
     </>}
+  </>
+}
+
+export function Unlink({ report, screen, go, close, save, busy, fail }) {
+  const { github, unlink } = report
+  const lost = report.blocking.find(item => ['REPO_GONE', 'OTHER_ACCOUNT', 'REMOTE_MOVED'].includes(item.code))
+  const confirming = screen === 'unlink'
+  return <>
+    <div className="cs-share-body" key={screen}>
+      {confirming ? <Note title="Unlink repository?" icon="github" tone="warning"><code>{unlink.repo}</code></Note> :
+        <div role="alert">{lost.message}</div>}
+      {fail}
+    </div>
+    {confirming ? <Actions back={() => go('home')} disabled={busy} label="Unlink" go={() => save({
+      action: 'unlink', ...unlink, account: github.login, accountId: github.id
+    })} /> : <Actions back={close} cancel="Cancel" disabled={busy} label="Unlink repository" go={() => go('unlink')} />}
   </>
 }
 

@@ -14,7 +14,8 @@ from ... import game
 from .. import github_setup, publish_github
 from ...install import install_locks
 from ...game import game_card, layout, licence, release
-from . import discover_listing, package, reviews, publish_copy, publish_git, publish_settle
+from . import discover_listing, package, reviews, publish_copy, publish_destination, publish_git, publish_settle
+from . import publish_unlink
 
 LOCK_WAIT = 10
 FALLBACK_NAME = "chromatic-game"
@@ -37,7 +38,7 @@ class PublishError(Exception):
 class Options:
     """What the call asks for (checked by ``publish_tools``): the repository (``owner/name``), the changelog line, the
     part of the version an update raises, the licence and the copyright holder (None: the card's, else the
-    defaults)."""
+    defaults) and the changelog's date (None: today; a review pins it for its push)."""
 
     repo: str | None = None
     changes: str = ""
@@ -49,6 +50,7 @@ class Options:
     discover: dict | None = None
     visibility: str = "public"
     published_commit: str | None = None
+    date: str | None = None
 
 
 @dataclass(frozen=True)
@@ -89,21 +91,19 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             path = root / layout.STATE_DIR / name
             if path.is_symlink() or (path.exists() and not layout.state(root, name)):
                 raise PublishError("BAD_RECORD", "The publication record cannot be read. Check the game folder.")
+        record = release.published(root)
+        unstaged = {"ok": False, "github": github, "blocking": blocking, "warnings": [], "published": record}
         if account is not None:
             try:
                 settled = _settle(root, account)
                 if settled:
-                    return {
-                        "ok": False,
-                        "github": github,
-                        "blocking": [],
-                        "warnings": [],
-                        "published": release.published(root),
-                        "settled": settled,
-                    }
+                    return {**unstaged, "blocking": [], "published": release.published(root), "settled": settled}
             except PublishError as error:
                 blocking.append(_finding(error.code, "", error.message, **error.details))
-        record = release.published(root)
+                if error.code == "REPO_GONE" and release.pending(root):
+                    if review:
+                        raise
+                    return {**unstaged, "settled": None, "unlink": publish_unlink.target(root)}
         if record and (
             not publish_github.valid_repo(record.get("repo"))
             or not isinstance(record.get("version"), str)
@@ -125,7 +125,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         if account and plan.repo and not any(item["code"] == "NO_GIT" for item in blocking):
             pool = stack.enter_context(ThreadPoolExecutor(max_workers=1))
             reading = pool.submit(
-                contextvars.copy_context().run, _destination, account, plan, record, options.visibility
+                contextvars.copy_context().run, _destination, account, plan, record, options.visibility, work
             )
         ready = package.prepare(
             root, copy, entry, options.mode == "source", plan.release(), discover=options.discover, repo=plan.repo
@@ -144,29 +144,33 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
                 blocking.append(
                     _finding("NO_CHANGES", "", f"Nothing changed since version {record.get('version')} went out.")
                 )
-        destination = {}
+        remote = publish_destination.Destination({}, [])
         if reading:
             try:
-                destination, found = reading.result()
-                blocking.extend(found)
-                if destination.get("fullName") and not found:
-                    plan = replace(plan, repo=destination["fullName"])
+                remote = reading.result()
+                blocking.extend(remote.problems)
+                if remote.info.get("fullName") and not remote.problems:
+                    plan = replace(plan, repo=remote.info["fullName"])
             except PublishError as error:
                 blocking.append(_finding(error.code, "", error.message, **error.details))
         manifest = ready["manifest"]
         files = {item["path"]: item["sha256"] for item in manifest}
+        destination = remote.info
+        if remote.changed:
+            destination = {**destination, "replaced": sorted(set(remote.changed) & set(files))}
         old_files = (record or {}).get("files", {})
         compared = files
         if record and not old_files and not blocking and destination.get("old"):
             old_files = _git(
                 lambda: publish_git.previous_blobs(
-                    work, publish_git.remote_url(destination["fullName"]), account, destination["old"]
+                    work, publish_git.remote_url(destination["fullName"]), account, record["commit"]
                 )
             )
             compared = {name: publish_git.blob_id((copy / name).read_bytes()) for name in files}
         # A failed snapshot or a skipped legacy lookup is not an empty tree.
         comparable = not record or bool(files and old_files)
-        removed = sorted(set(old_files) - set(files)) if comparable else []
+        there = {**dict.fromkeys(old_files, True), **remote.changed}
+        removed = sorted(name for name, kept in there.items() if kept and name not in files) if comparable else []
         changed = [name for name, sha in compared.items() if old_files.get(name) != sha] if comparable else []
         with game_card.folder_lock(root):
             card = game_card.public(root) or {}
@@ -194,6 +198,8 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             "settled": None,
             "changes": plan.changes,
         }
+        if remote.lost:
+            answer["unlink"] = publish_unlink.target(root)
         if scope and scope[0] == "studio":
             answer["hasGallery"] = discover_listing.LISTING in old_files
             answer["genres"] = list(game_card.GENRES)
@@ -209,18 +215,19 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             answer["warnings"].append(_finding("PUBLIC_HISTORY", "", history))
         value = [ready, asdict(plan), github, record, destination, blocking, removed]
         if review is None:
-            if not blocking and (options.changes or options.discover):
+            if not blocking and options.changes:
                 summary = {key: answer[key] for key in ("version", "licence", "copyright", "mode", "rom", "changes")}
                 summary.update(
                     repo=plan.repo,
                     login=github["login"],
                     files=len(files),
                     removed=len(removed),
+                    replaced=len(destination.get("replaced", [])),
                     create=destination.get("state") == "missing",
                 )
                 if options.discover:
                     answer["discoverPreview"] = discover_listing.preview(copy, files)
-                answer["review"] = reviews.issue(scope, asdict(options), summary, value)
+                answer["review"] = reviews.issue(scope, {**asdict(options), "date": plan.date}, summary, value)
             return answer
         if blocking:
             raise _refusal(blocking, "NOT_READY")
@@ -230,9 +237,10 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         if destination["state"] == "missing":
             create = {"private": True} if options.visibility == "private" else {}
             number = _github(lambda: publish_github.create(account, plan.repo, **create))
-            destination, found = _destination(account, plan, None, options.visibility)
-            if found:
-                raise _refusal(found)
+            remote = _destination(account, plan, None, options.visibility, work)
+            if remote.problems:
+                raise _refusal(remote.problems)
+            destination = remote.info
             if destination.get("id") != number or destination["state"] != "empty":
                 raise PublishError("REPO_UNKNOWN", "Check the new repository before trying again.")
         if job:
@@ -284,69 +292,13 @@ def _plan(root: Path, record: dict | None, account, options: Options) -> Plan:
     else:  # hermretro writes the LICENSE: the publisher's name, never one a remix inherited
         holder = options.copyright or (author if record else None) or name
     chosen = options.license or licence.chosen(card) or licence.DEFAULT
-    return Plan(repo, version, chosen, holder, options.changes, time.strftime("%Y-%m-%d"))
+    return Plan(repo, version, chosen, holder, options.changes, options.date or time.strftime("%Y-%m-%d"))
 
 
-def _destination(account, plan: Plan, record: dict | None, visibility="public") -> tuple[dict, list[dict]]:
-    """Where the push goes: ``{state, fullName, url, id, branch, old, available}`` and what stops it. Only a reviewed
-    repository of the signed-in account itself, under the very name asked for (``OTHER_ACCOUNT``, ``REPO_PRIVATE``,
-    ``REPO_RENAMED``): a repository of an organization or of another account is not published to."""
-    problems = []
-    if plan.repo.split("/")[0].lower() != account.login.lower():
-        problems.append(_finding("OTHER_ACCOUNT", "", f"{plan.repo} is not a repository of {account.login}."))
-    found, read_refs = _github(
-        lambda: publish_git.read_remote(account, plan.repo, expected_id=(record or {}).get("repoId"))
+def _destination(account, plan: Plan, record: dict | None, visibility: str, work: Path):
+    return _github(
+        lambda: _git(lambda: publish_destination.read(account, plan.repo, plan.tag, record, visibility, work))
     )
-    state = found["state"]
-    if state == "missing":
-        gone = [_finding("REPO_GONE", "", f"{plan.repo} no longer exists.")] if record else []
-        return {
-            "state": state,
-            "available": not record and not problems,
-            "visibility": None if record else visibility,
-        }, problems + gone
-    if state == "unknown":
-        details = {key: found[key] for key in ("status", "retryAfter") if key in found}
-        text = f"GitHub did not say whether {plan.repo} exists."
-        return {"state": state, **details}, [*problems, _finding("REPO_UNKNOWN", "", text, **details)]
-    branch = found["defaultBranch"]
-    refs = _git(read_refs)
-    old = refs.get(f"refs/heads/{branch}") if record else None
-    info = {"state": "occupied" if refs else "empty", "fullName": found["fullName"], "url": found["url"],
-            "id": found["id"], "branch": branch, "old": old, "available": not refs}  # fmt: skip
-    if not problems and (
-        found["owner"].lower() != account.login.lower()
-        or found["fullName"].split("/")[0].lower() != account.login.lower()
-        or found["ownerType"] != "User"
-    ):
-        problems.append(_finding("OTHER_ACCOUNT", "", f"{found['fullName']} is not a repository of {account.login}."))
-    if found["fullName"].lower() != plan.repo.lower() and not (record and found["id"] == record.get("repoId")):
-        problems.append(_finding("REPO_RENAMED", "", f"GitHub knows {plan.repo} as {found['fullName']}.",
-                                 fullName=found["fullName"]))  # fmt: skip
-    actual = "public" if found["public"] else "private" if found.get("private") else None
-    info["visibility"] = actual
-    if actual != visibility and not (record and visibility == "current" and actual):
-        if actual == "private":
-            problems.append(
-                _finding("REPO_PRIVATE", "", f"{plan.repo} is private. Choose Private or another repository.")
-            )
-        else:
-            problems.append(_finding("VISIBILITY", "", "Check the repository visibility before uploading."))
-    if not found["canPush"]:
-        problems.append(_finding("NO_ACCESS", "", f"The account {account.login} cannot push to {plan.repo}."))
-    if branch is None:
-        problems.append(_finding("REPO_UNKNOWN", "", f"GitHub did not name {plan.repo}'s default branch."))
-    elif record and (found["id"] != record.get("repoId")):
-        problems.append(_finding("OTHER_REPO", "", f"{plan.repo} is not the repository this game was published to."))
-    elif record and branch != record.get("branch"):
-        problems.append(_finding("BRANCH_CHANGED", "", f"{plan.repo}'s default branch is now {branch}."))
-    elif record and old != record.get("commit"):
-        problems.append(_finding("REMOTE_MOVED", "", f"{plan.repo} changed since the last publish."))
-    elif not record and refs:
-        problems.append(_finding("REPO_NOT_EMPTY", "", f"{plan.repo} already holds commits or tags."))
-    if f"refs/tags/{plan.tag}" in refs and not problems:
-        problems.append(_finding("TAG_EXISTS", "", f"{plan.repo} already has the tag {plan.tag}."))
-    return info, problems
 
 
 def _upload(

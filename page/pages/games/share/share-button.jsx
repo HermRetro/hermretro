@@ -305,11 +305,12 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     setPending('save')
     setError('')
     try {
-      const answer = await callStudioOnly(RPC_GAME_SHARE, { ...params, id: game.id, commit: record.commit })
+      const answer = await callStudioOnly(RPC_GAME_SHARE, { ...params, id: game.id, commit: record?.commit })
       if (!answer?.ok) throw new Error(answer?.error || 'Check the latest upload and try again.')
-      if (params.action === 'saveCard') void client.invalidateQueries({ queryKey: [ID, 'games'] })
+      if (params.action !== 'changeVisibility') void client.invalidateQueries({ queryKey: [ID, 'games'] })
       setDraft(old => ({ ...old, account, visibility: undefined, copyright: undefined, license: undefined }))
       setReport(null)
+      showChecks(false)
       go('home')
       refresh()
     } catch (reason) {

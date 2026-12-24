@@ -3,7 +3,7 @@
 from ...game import game_card, layout, release
 from ...library.gateway import JobError
 from .. import github_repository, publish_github
-from . import publish_game, publish_git, reviews
+from . import publish_game, publish_git, publish_unlink, reviews
 
 
 def change_visibility(record, params):
@@ -36,10 +36,10 @@ def change_visibility(record, params):
     ):
         raise JobError("REVIEW_CHANGED", "The repository, account or visibility changed. Review again.")
     if target == "public":
-        branch = record.get("branch")
-        if not branch or found.get("defaultBranch") != branch:
-            raise JobError("BRANCH_CHANGED", "The default branch changed. Check the repository on GitHub.")
+        branch = found.get("defaultBranch")
         if not record.get("commit") or refs().get(f"refs/heads/{branch}") != record["commit"]:
+            if branch != record.get("branch"):
+                raise JobError("BRANCH_CHANGED", "The default branch changed. Check the repository on GitHub.")
             raise JobError("REMOTE_MOVED", "The branch changed since the last upload. Check it on GitHub.")
     # Address the immutable repository ID, never a replacement at the old name.
     updated = publish_github.request(account, f"repositories/{number}", method="PATCH", body={"visibility": target})
@@ -75,6 +75,8 @@ def save_card(root, params):
 def handle(root, entry, params):
     with publish_game._game_lock(root):
         publish_game._entry(entry)
+        if params["action"] == "unlink":
+            return _coded(lambda: publish_unlink.unlink(root, params))
         record = release.published(root)
         if (
             not record
@@ -85,7 +87,11 @@ def handle(root, entry, params):
             raise JobError("REVIEW_CHANGED", "Check the latest upload before editing this game.")
         if params["action"] == "saveCard":
             return save_card(root, params)
-        try:
-            return change_visibility(record, params)
-        except (publish_github.GitHubError, publish_git.PublishGitError) as error:
-            raise JobError(error.code, error.message) from error
+        return _coded(lambda: change_visibility(record, params))
+
+
+def _coded(step):
+    try:
+        return step()
+    except (publish_github.GitHubError, publish_git.PublishGitError) as error:
+        raise JobError(error.code, error.message) from error

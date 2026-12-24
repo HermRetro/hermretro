@@ -42,7 +42,8 @@ def approve_publish(tool_name=None, args=None, **kwargs):
     message = (
         f"Publish {title} ({contents}) to GitHub, as public files anyone can read. "
         f"Account: {planned.get('login')}. Create repository: {bool(planned.get('create'))}. "
-        f"ROM: {planned.get('rom') or 'none'}. Removed files: {planned.get('removed', 0)}. Earlier versions remain public. "
+        f"ROM: {planned.get('rom') or 'none'}. Removed files: {planned.get('removed', 0)}. "
+        f"Files changed on GitHub to replace: {planned.get('replaced', 0)}. Earlier versions remain public. "
         f"Repository: {planned.get('repo') or args.get('repo') or 'not named'}; "
         f"version: {planned.get('version') or 'unknown'}; licence: {planned.get('licence') or args.get('license')}; "
         f"changelog: {json.dumps(str(planned.get('changes') or args.get('changes') or ''))}; files: {planned.get('files', 'unknown')}."

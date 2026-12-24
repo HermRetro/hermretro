@@ -51,8 +51,14 @@ class DiscoverPublish(PublishBase):
     def creator(self, action, **fields):
         return self.rpc({"action": "discover" + action, "game": self.game_id, "account": ACCOUNT["login"], **fields})
 
-    def review(self, **fields):
-        return self.rpc({**self.params, "action": "review", "discover": {**self.draft, **fields}, "changes": ""})
+    def review(self, changes="Listed.", **fields):
+        return self.rpc({**self.params, "action": "review", "discover": {**self.draft, **fields}, "changes": changes})
+
+    def test_a_listing_needs_release_notes_too(self):
+        report = self.review(changes="")
+        self.assertTrue(report["ok"], report)
+        self.assertNotIn("review", report)
+        self.assertIn("review", self.review())
 
     def upload(self, **fields):
         checked = self.review(**fields)
@@ -126,7 +132,8 @@ class DiscoverPublish(PublishBase):
         self.assertEqual(names, {"discover/listing.json", "discover/01.png"})
         listing = self.api.listing(record["commit"])
         self.assertEqual(
-            json.loads(listing), {"title": "Space Game", "description": "Fly!", "genre": "Arcade", "changelog": ""}
+            json.loads(listing),
+            {"title": "Space Game", "description": "Fly!", "genre": "Arcade", "changelog": "Listed."},
         )
         self.assertNotIn(b"hidden metadata", discover_listing._screenshot(self.draft["screenshots"][0]))
         self.assertFalse((self.root / "discover/01.png").exists())

@@ -75,6 +75,17 @@ class Traffic(PublishBase):
         self.assertTrue(result["ok"], result)
         self.assertEqual((gh, git), (["user", "graphql"], ["ls-remote", "fetch", "push"]))
 
+    def test_only_commits_made_on_github_cost_one_more_fetch(self):
+        self.github_repo()
+        self.publish()
+        (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+        self.edit_on_github({"README.md": "# Edited in the browser\n"})
+        checked, gh, git = self.traffic(lambda: self.call(action="check", changes="Comets."))
+        self.assertEqual((gh, git), (["user", "graphql"], ["ls-remote", "fetch"]))
+        result, gh, git = self.traffic(lambda: self.call(action="push", review=checked["review"]))
+        self.assertTrue(result["ok"], result)
+        self.assertEqual((gh, git), (["user", "graphql"], ["ls-remote", "fetch", "fetch", "push"]))
+
     def test_a_get_rechecks_nothing_and_a_write_rechecks_the_account_once_before(self):
         account = publish_github.identity()
         self.fixture["api"]["repos/a/b"] = {"status": 200, "body": {"id": 1}}

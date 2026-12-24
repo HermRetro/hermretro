@@ -91,7 +91,10 @@ PUBLISH_TOOL = {
 
 # What the agent does about each refusal, by the skill's step.
 _STEP_3 = f"Step 3 of {SKILL}: fix every finding in problems, then run check again; never publish around them."
-_STOP = f"Stop and tell the user (step 3 of {SKILL}); nothing was overwritten. Never push by hand."
+_UNLINK = (
+    f"Stop (step 3 of {SKILL}): this game can no longer be uploaded to its repository. Tell the user why and that "
+    "Unlink repository in Share → GitHub lets it be uploaded to a new one. Never push by hand."
+)
 _PUSH = f"Step 7 of {SKILL}: nothing was published and the game is unchanged; tell the user, then check again."
 # The git steps' codes: the push did not happen.
 _PUSH_CODES = frozenset({"PUSH_FAILED", "TIMEOUT", "GIT", "NOT_PARENT", "TREE", "ATOMIC_UNSUPPORTED", "NO_GIT"})
@@ -115,13 +118,14 @@ NEXT_STEPS = {
     "REPO_NOT_EMPTY": f"Step 5 of {SKILL}: the repository already holds commits or tags; ask the user for another "
     "name and check it. Never push into it.",
     "CREATE_UNKNOWN": "Check GitHub again before retrying. The repository may already exist.",
-    "REPO_GONE": _STOP,
+    "REPO_GONE": _UNLINK,
     "OTHER_REPO": f"Step 5 of {SKILL}: the game goes only to the repository it was published to; leave repo out.",
     "OTHER_ACCOUNT": f"Step 5 of {SKILL}: a game is published only to a repository of the signed-in account "
     "(<github.login>/<name>), not an organization's or another account's; ask the user for a name under their own "
     "account and check it. Create nothing elsewhere.",
-    "REPO_PRIVATE": f"Step 5 of {SKILL}: the repository is private, so no one else could install the game; ask the "
-    "user to make it public on GitHub or to choose another name, then check again.",
+    "REPO_PRIVATE": f"Step 5 of {SKILL}: the repository is private and this tool uploads only to public ones. A game "
+    "already uploaded there is updated by the user in Share → GitHub. For a first upload ask the user for another name "
+    "and check it.",
     "REPO_RENAMED": f"Step 5 of {SKILL}: GitHub knows this repository by another name (fullName); show the user and "
     "check again with the name they choose.",
     "PUBLISH_UNCONFIRMED": f"Step 7 of {SKILL}: whether GitHub took the push is not known yet; tell the user nothing "
@@ -130,9 +134,12 @@ NEXT_STEPS = {
     "push again before check settles it.",
     "NO_ACCESS": f"Step 2 of {SKILL}: the signed-in account cannot push there; ask the user to sign in with the "
     "right account in Share → GitHub or to choose a repository of their own.",
-    "REMOTE_MOVED": _STOP,
-    "BRANCH_CHANGED": _STOP,
-    "TAG_EXISTS": _STOP,
+    "REMOTE_MOVED": f"Step 3 of {SKILL}: the repository changed on GitHub; nothing was overwritten. Run check again and "
+    "show the user the new review. Never push by hand.",
+    "BRANCH_CHANGED": "Tell the user which branch the error names: once it is the default branch on GitHub again, run "
+    "check again.",
+    "TAG_EXISTS": f"Step 4 of {SKILL}: that version is already on GitHub; ask the user for a minor or major update and "
+    "check again with that bump.",
     "REPO_UNKNOWN": f"GitHub did not answer: wait retryAfter seconds when given, then run check again (step 3 of "
     f"{SKILL}); tell the user if it keeps failing.",
     "PUBLISHED_MEANWHILE": f"Step 3 of {SKILL}: run check again and show the user the new summary before any push.",
@@ -195,9 +202,12 @@ from ...system.safe_io import same_folder as _same_folder
 
 
 def _check_step(answer: dict, options: publish_game.Options) -> str:
-    """Check's next step: an earlier push it settled first, then what blocks it, then the skill's next step."""
+    """Check's next step: an earlier push it settled first, then a repository lost to the game, then what blocks it,
+    then the skill's next step."""
     if answer["settled"]:
         return SETTLED[answer["settled"]["result"]]
+    if answer.get("unlink"):
+        return _UNLINK
     blocking = {item["code"] for item in answer["blocking"]}
     first = next((code for code in _CHECK_FIRST if code in blocking), None)
     if first:

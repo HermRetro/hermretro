@@ -3,9 +3,9 @@
 Only the refs decide. Its version tag or its branch at its commit (which only that push could have put there)
 finishes it: the release's writes in the game and its record, though the branch may have moved since. Both refs as
 they were before the push drop it: nothing went out. Refs that changed without holding its commit are someone else's
-push (``REMOTE_MOVED``), and a repository GitHub knows by another id is another repository (``REPO_GONE``): both drop
-it. Everything else keeps it (``PUBLISH_UNCONFIRMED``) for a later check that can read the refs: GitHub not
-answering, and a 404, which is also what a repository made private or another account's answers.
+push (``REMOTE_MOVED``) and drop it too. Everything else keeps it for a later check that can read the refs: GitHub not
+answering or showing another account no such repository (``PUBLISH_UNCONFIRMED``), and its owner finding it gone or
+replaced (``REPO_GONE``), which a sign-in without access to private repositories also looks like.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 from ...install import install_git
 from .. import publish_github
 from ...game import game_card, release
-from . import publish_copy, publish_git
+from . import publish_copy, publish_destination, publish_git
 
 
 class SettleError(Exception):
@@ -45,14 +45,15 @@ def settle(root: Path, account, failed: publish_git.PublishGitError | None = Non
         raise _unconfirmed(pending, error.message) from error
     if found["state"] == "unknown":
         raise _unconfirmed(pending, "GitHub did not answer.")
-    if found["state"] == "missing":
+    lost = publish_destination.lost(account, pending, found)
+    if lost and lost["code"] == "REPO_GONE":
+        raise SettleError(lost["code"], lost["message"])
+    if found["state"] == "missing" or found["id"] != pending.get("repoId"):
         why = (
             f"GitHub shows {account.login} no {repo}: it was made private, deleted, or is another account's. Once it "
             "is public again, or signed in as the account that pushed, check again."
         )
         raise _unconfirmed(pending, why)
-    if found["id"] != pending.get("repoId"):
-        raise SettleError("REPO_GONE", f"{repo}, where the last push went, is no longer that repository.")
     try:
         repo = pending["repo"] = found["fullName"]
         refs = read_refs()
@@ -77,10 +78,12 @@ def finish(root: Path, pending: dict) -> None:
         if (release.published(root) or {}).get("commit") == pending["commit"]:
             release.clear_pending(root)
             return
-        # Never replay a snapshot over edits made while uploading or while offline.
-        source = pending.get("source", True)
-        if "original" not in pending or release.payload_digest(root, source=source) == pending["original"]:
-            publish_copy.write_release(root, pending["release"], tidy_art=source)
+        source, written = pending.get("source", True), pending["release"]
+        if "original" in pending and release.payload_digest(root, source=source) != pending["original"]:
+            # Never replay a snapshot over edits made while uploading or while offline.
+            publish_copy.write_release(root, {**written, "fields": {}}, tidy_art=False)
+        else:
+            publish_copy.write_release(root, written, tidy_art=source)
         where = {key: pending[key] for key in ("repoId", "branch", "tag")}
         release.record_publish(
             root,

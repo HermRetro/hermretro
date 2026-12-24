@@ -20,6 +20,8 @@ The studio reviews GitHub uploads with `visibility` set to public, private or cu
 `publishedCommit`. Discover status with `includeLive` also reads the current catalogue entry.
 After upload, `saveCard` takes the commit, card revision and changed fields. `changeVisibility`
 takes the commit, account, accountId, repo, repoId and the opposite visibility. Neither uploads a game.
+When a review answers `unlink`, the `unlink` action takes its fields with the account and accountId. It asks GitHub
+again, keeps both records in `publish-unlinked.json` and removes them, so the next upload is a first one.
 
 ## Publishing to GitHub (`chromatic_game_publish`)
 
@@ -42,12 +44,15 @@ check args   { action: "check", mode?, account?, repo?, changes?, bump?, license
                card: { ...games[].card, coverPath }, version, licence, copyright,
                licenceKept /* the game's own LICENSE goes out as it is, and must name copyright */,
                repo: { name, state: missing|empty|occupied|unknown, available, url?, fullName?, id?, branch?, old?,
-                       status?, retryAfter? },
+                       status?, retryAfter?, replaced?: [path] /* changed on GitHub since the last upload */ },
+               unlink?: { repo, repoId, revision } /* the game can no longer be uploaded to its repository */,
                published: PUBLISH | null,
                settled: { result: finished|dropped, repo, version, tag, commit, url } | null, nextStep }
            | { ok: false, github, blocking: [], warnings: [], published, settled /* an earlier push this check
                settled: it answers only that, at once, and nextStep reports it; no next release is planned */,
                nextStep }
+           | { ok: false, github, blocking, warnings: [], published, settled: null, unlink, nextStep } /* the repository
+               of an unsettled push is gone */
 push  args   { action: "push", review }
       result { ok: true, repo, url, branch, commit, version, tag /* v<version> */, files /* count */, mode, rom, nextStep }
            | { ok: false, code, error, nextStep /* names the skill's step */, problems?: [FINDING], status?, retryAfter?,
@@ -56,6 +61,7 @@ FINDING { code, path, message, line?, status?, retryAfter?, fullName?, repo?, ve
 PUBLISH .hermretro/publish.json { repo, repoId, branch, tag, commit, version, source, everSource, history, files, baseline, payload, t }
 PENDING .hermretro/publish-pending.json { repo, repoId, branch, old, commit, tag, version, source, original, baseline, files,
                                           release: { version, notes, fields: { license, author? }, date }, payload, t }
+UNLINKED .hermretro/publish-unlinked.json { published: PUBLISH | null, pending: PENDING | null, t }
 ```
 
 Codes: `REVIEW_CHANGED`, `REVIEW_REQUIRED`, `NO_GIT`, `GH_MISSING`, `GH_SIGNED_OUT`, `GITHUB_UNAVAILABLE`; `NOT_READY` (several `problems`: readiness on the private
@@ -68,9 +74,11 @@ to do), `BAD_NAME`) or a single problem's own code (`NO_README`, `HOME_PATH`, `S
 copyright line, CC0's waiver, names another holder than `copyright`);
 `CREATE_UNKNOWN`, `REPO_GONE`, `REPO_NOT_EMPTY` (any ref, tags too), `REPO_UNKNOWN`, `NO_ACCESS`, `OTHER_ACCOUNT` (not
 a repository of the signed-in account itself: an organization's or another account's), `REPO_PRIVATE`,
-`REPO_RENAMED` (GitHub's name for it is `fullName`), `OTHER_REPO`, `BRANCH_CHANGED`, `REMOTE_MOVED`, `TAG_EXISTS`;
-`PUBLISH_UNCONFIRMED` (whether an earlier push of `version` to `repo` went out is not known: its record is kept, a 404
-included, until a check reads the refs and settles it), `PUBLISHED_MEANWHILE` (a publish finished while this call
+`REPO_RENAMED` (GitHub's name for it is `fullName`), `OTHER_REPO`, `BRANCH_CHANGED` (another
+branch became the default and the recorded one still exists), `REMOTE_MOVED` (the recorded commit is no longer in the
+branch's history, or the branch moved during the push), `TAG_EXISTS`;
+`PUBLISH_UNCONFIRMED` (whether an earlier push of `version` to `repo` went out is not known: its record is kept, another
+account's 404 included, until a check reads the refs and settles it), `PUBLISHED_MEANWHILE` (a publish finished while this call
 waited), `GAME_BUSY`; the git steps' `PUSH_FAILED`, `ATOMIC_UNSUPPORTED`, `TIMEOUT`, `GIT`, `NOT_PARENT`, `TREE`,
 `NO_GIT`; `INVALID_ARGUMENTS`. The version is the card's `gameVersion` on a first publish and
 `next_version(last publish's version, bump)` after; nothing in the game folder changes until GitHub has the push.
