@@ -285,7 +285,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       account: result.account, mode: result.mode || draft.mode,
       format: draft.format, destination: draft.destination, name: draft.name
     })
-    notes.publish(result.commit, draft.changes)
+    notes.publish(result.commit)
     refresh()
   }
 

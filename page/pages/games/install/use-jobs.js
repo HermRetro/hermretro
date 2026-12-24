@@ -101,6 +101,10 @@ function settle(ctx, job) {
 
   const seen = SHARING.has(ours.params.id) && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(ours.method)
 
+  if (job.state !== 'needsChoice') {
+    forget(ctx, job.id)
+  }
+
   if (job.state === 'failed' && job.error?.code !== 'CANCELLED' && !seen) {
     host.notify({ kind: 'error', message: job.error?.error || 'The change did not finish.' })
   }
@@ -110,15 +114,15 @@ function settle(ctx, job) {
   }
 
   if (job.state === 'succeeded' && ours.method === RPC_GAME_SHARE && !seen) {
-    host.notify(shared(ctx, job.result))
-  }
-
-  if (job.state !== 'needsChoice') {
-    forget(ctx, job.id)
+    host.notify(shared(ctx, job.result.settled || job.result))
   }
 }
 
-function shared(ctx, { url, repo, version, path }) {
+function shared(ctx, { result, url, repo, version, path }) {
+  if (result === 'dropped') {
+    return { kind: 'warning', message: `Upload interrupted: ${repo} v${version}` }
+  }
+
   if (url) {
     return { kind: 'success', message: `Uploaded ${repo} v${version}`, action: { label: 'Open on GitHub', onClick: () => void ctx.os.openExternal(url) } }
   }

@@ -237,6 +237,72 @@ await runScenarios([
     }
   },
   {
+    name: 'share-release-notes-after-reopening',
+    body: async h => {
+      const { calls, doc, panel, press, share, type, state, finish } = await open(h, { published: record, flags: ['discover'] })
+      await share()
+      await press('Prepare update')
+      await type('Release notes', 'Faster laps')
+      await press('Review upload')
+      await press('Upload v1.0.1')
+      const id = calls.at(-1).requestId
+      h.scenario.gameJobs = h.answered({ ok: true, jobs: [{ id, state: 'running', game: calls.at(-1).id, kind: 'publish', step: 'publishing' }] })
+      await h.tab('Build')
+      await press('Share', doc)
+      const commit = 'b'.repeat(40)
+      state.published = { ...record, version: '1.0.1', commit }
+      await finish({ state: 'succeeded', result: { url: 'https://github.com/ada/comet', repo: 'ada/comet', visibility: 'public', version: '1.0.1', account: 'ada', commit } }, id)
+      await press('Continue to Publish')
+      await press('I Accept')
+      h.check('Continue to Publish keeps the notes of an upload whose dialog was reopened', () => {
+        assert.equal(panel().querySelector('[aria-label="Release notes"]').value, 'Faster laps')
+      })
+    }
+  },
+  {
+    name: 'share-release-notes-of-another-game',
+    body: async h => {
+      const [first, second] = libraryGames(1000)
+      const games = [{ ...first, gameIdentity: 'first' }, second]
+      const { panel, press, share, type } = await open(h, { games })
+      await share()
+      await press('GitHub')
+      await press('I Accept')
+      await type('Release notes', 'Notes of the deleted game')
+      await h.tab('Build')
+      h.scenario.games = h.answered({ ok: true, games: [{ ...first, gameIdentity: 'second', published: false }, { ...second, published: false }], pending: [], device: { hardwareEnabled: false } })
+      await h.act(async () => h.emit({ type: 'plugin.hermretro.updates', payload: {} }))
+      await h.tab('Games')
+      await h.settle()
+      await share()
+      await press('GitHub')
+      h.check('a new game in a deleted game\'s folder starts without its notes', () => {
+        assert.equal(panel().querySelector('[aria-label="Release notes"]').value, '')
+      })
+    }
+  },
+  {
+    name: 'share-settled-notice',
+    body: async h => {
+      const { press, share, type, finish, scenario = h.scenario } = await open(h, { published: record })
+      for (const [result, message] of [['dropped', 'Upload interrupted: ada/comet v1.0.0'], ['finished', 'Uploaded ada/comet v1.0.0']]) {
+        await share()
+        await press('Prepare update')
+        await type('Release notes', 'Fix')
+        await press('Review upload')
+        await press('Upload v1.0.1')
+        await h.tab('Build')
+        await finish({ state: 'succeeded', result: { ok: false, settled: { result, repo: 'ada/comet', version: '1.0.0', url: 'https://github.com/ada/comet' } } })
+        h.check('an earlier push that was ' + result + ' is announced and its job forgotten', () => {
+          assert.equal(scenario.notices.at(-1).message, message)
+          assert.deepEqual(Object.values(scenario.storage).filter(value => value && typeof value === 'object' && Object.values(value).some(item => item?.method)), [])
+        })
+        await h.tab('Games')
+        await h.settle()
+      }
+    }
+  },
+  {
     name: 'share-setup-status-once',
     body: async h => {
       const { calls, panel, press, share, state, statusReads } = await open(h, { published: record })

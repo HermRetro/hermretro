@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 642f46b6cbd06a0c0e8f5552102bb0ed3d9ba2f83755c0ef17773b87598960c8
- * body: sha256 004996b41476bc980e7e755714f82af3367726a6d959d1dde33290bba37c0d6b
+ * sources: sha256 9948bd48db78c8ae28fc6b753f1e51053ce3afc854823df5faf200501df306e3
+ * body: sha256 a33f625d589ca3e8bdf43263cccdf870fbb5f118cb06268b16810314d36af74e
  */
 import{atom as Ae,Button as H,Codicon as P,CopyButton as ec,Dialog as kt,DialogContent as xt,DialogFooter as Yt,DialogHeader as bt,DialogTitle as yt,host as L,Input as tc,ListRow as ag,MessageTextContent as ga,
 PALETTE_AREA as lg,randomUuid as Dr,ROUTES_AREA as nf,SandboxedFrame as cg,ScrollArea as GT,SegmentedControl as ug,SIDEBAR_NAV_AREA as dg,Tip as Vt,ToolsetConfigPanel as fg,useQuery as Re,useQueryClient as We,
@@ -410,7 +410,7 @@ ot save update progress."}}if(a&&a!==ge())return{kind:"partial",error:"The activ
 offer??c?.offer,R=x.length>0,O=v.external??fp(N,E.sha??c?.sha,c?c.expected:i);return y({result:"updated",restart:R,gateways:x,processes:k,at:Date.now(),...O}),{kind:"updated",restart:R}}async function Xa({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:i=()=>{},onWaiting:l,waitMs:a,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await xy({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:a,checkTries:c});
-return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??_e,process:d.process}:{kind:"failed",error:d.error}}var gp="0.28.2:642f46b6cbd06a0c0e8f5552102bb0ed3d9ba2f83755c0ef17773b87598960c8";async function Sy(e,t,n){let r=ge(),o=await Rs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??_e,process:d.process}:{kind:"failed",error:d.error}}var gp="0.28.2:9948bd48db78c8ae28fc6b753f1e51053ce3afc854823df5faf200501df306e3";async function Sy(e,t,n){let r=ge(),o=await Rs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 _e?await Rs({profile:_e},r):null;if(n&&e.profile!==_e&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[a,c,u]=await Promise.all([Uc(o),i&&Uc(i),l&&Ja(o)]);if(r!==ge())throw new Error(
 "The Hermes profile changed.");let d=[[a,e.profile]];if(i&&d.push([c,_e]),l){if(!u)return{restartFor:"manager"};if(pp(t,u)){let h=Ay(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -1204,22 +1204,23 @@ n&&(t.add(n("plugin.hermretro.job",r=>{t.active()&&r?.payload?.id&&Bu(e,r.payloa
 !nt(n)||(jo.set({...jo.get(),[t.id]:t}),!nt(t)&&n?.state!==t.state&&(Us.set(Us.get()+1),wm(t.id,t.state==="succeeded"&&t.result?.changed!==!1||t.error?.changed===!0||t.error?.code==="RECOVERY_NEEDED"),
 QN(t),JN(e,t)))}function QN(e){let t=e.kind==="delete"?e.result??e.error:null,n=e.kind==="install"&&e.state==="succeeded"?e.result?.replaced:null;if(t?.part&&(e.state==="succeeded"||t.trashed?.length)){
 let r=t.part==="everything"&&e.state==="succeeded";Or("games.removed",{id:e.game,part:t.part,deleted:t.deleted??[],left:r})}n&&Or("games.removed",{id:n.id,part:"everything",deleted:n.deleted??[],left:!1})}
-function JN(e,t){let n=zo(e)[t.id];if(!n)return;let r=gm.has(n.params.id)&&[Hn,Mn].includes(n.method);t.state==="failed"&&t.error?.code!=="CANCELLED"&&!r&&L.notify({kind:"error",message:t.error?.error||
-"The change did not finish."}),t.state==="succeeded"&&t.result?.warning&&L.notify({kind:"warning",message:t.result.warning}),t.state==="succeeded"&&n.method===Hn&&!r&&L.notify(ZN(e,t.result)),t.state!==
-"needsChoice"&&qo(e,t.id)}function ZN(e,{url:t,repo:n,version:r,path:o}){if(t)return{kind:"success",message:`Uploaded ${n} v${r}`,action:{label:"Open on GitHub",onClick:()=>{e.os.openExternal(t)}}};let i=()=>{
-cn(e,o,"Export path copied.")};return{kind:"success",message:`Exported ${o.split(/[\\/]/).pop()}`,action:{label:"Show in folder",onClick:i}}}function sw(e){I(()=>(gm.add(e),()=>{gm.delete(e)}),[e])}function zo(e){
-return hl.get()===null&&hl.set(e.storage.get(ym,{})??{}),hl.get()}function vm(e,t){e.storage.set(ym,t),hl.set(t)}function qo(e,t){let{[t]:n,...r}=zo(e);wm(t,!1),vm(e,r)}function Xn(e){return zo(e),le(
-hl)}function iw(e,t){if(e===Aa)return t.updateId;if(e===ci)return t.id;if(e===Qt)return t.holder}function aw(e,t,n){let r=!1,o=e.setInterval(async()=>{if(!(bm||r||Ru.has(n))){r=!0;try{let i=await ke(af,
-{ids:[n]});if(!Yi.has(n)||!i?.ok||!Array.isArray(i.jobs))return;let l=i.jobs.find(a=>a.id===n);l?Bu(e,l):lw(e,n)}catch{}finally{r=!1}}},2e3);Yi.set(n,{id:t,stop:o})}function wm(e,t){let n=Yi.get(e);n&&
-(Yi.delete(e),n.stop(),ja(n.id,e,t))}function lw(e,t){wm(t,!0),qo(e,t)}async function pn(e,t,n,r){let o=Dr(),i=iw(t,n);if(i){let a=ge(),c=await qf(i,o);if(c)return{error:c};if(a!==ge())return ja(i,o,!1),
-{error:"The connection changed. Try again."};aw(e,i,o)}vm(e,{...zo(e),[o]:{method:t,params:n,...r&&{progress:r}}}),Ru.add(o);let l;try{l=await ke(t,{...n,requestId:o})}catch(a){return a instanceof vr||
-Me(a).notLoaded?(qo(e,o),{error:Ze(a,"install games")}):{requestId:o}}finally{XN(e,o)}return l?.ok===!0&&l.job?(Bu(e,l.job),{job:l.job}):(qo(e,o),{error:l?.error||"The change could not start."})}function XN(e,t){
-Ru.delete(t);let n=zo(e)[t];n&&vm(e,{...zo(e),[t]:{...n,sentAt:Date.now()}})}function eK(e,t,n){return!Ru.has(t)&&(zo(e)[t]?.sentAt??0)<n}function io(e,t,n){let r=We(),o=le(jo),i=le(Us),l=Xn(e),c=Object.
-keys(l??{}).some(d=>!o[d])||Object.values(o).some(nt)||(n??[]).some(d=>nt(d.job));I(()=>(bm++,()=>{bm--}),[]);let u=Re({queryKey:[Y,"gameJobs",t],queryFn:async()=>{let d=Date.now();return{...await ke(
-af,{}),askedAt:d}},refetchOnMount:"always",refetchInterval:c?2e3:!1,refetchOnWindowFocus:!1,retry:!1});return I(()=>{if(u.data?.ok!==!0||!Array.isArray(u.data.jobs))return;let d=new Set(u.data.jobs.map(
-g=>g.id)),m=u.data.askedAt??0,p=g=>!d.has(g)&&eK(e,g,m);for(let g of u.data.jobs)Bu(e,g);for(let g of Object.keys(zo(e)))p(g)&&lw(e,g);let h=Object.values(jo.get()).filter(g=>nt(g)&&p(g.id));h.length&&
-(jo.set(Object.fromEntries(Object.entries(jo.get()).filter(([g])=>!h.some(y=>y.id===g)))),Us.set(Us.get()+1))},[u.data]),I(()=>{i&&(r.invalidateQueries({queryKey:[Y,"games"]}),r.invalidateQueries({queryKey:[
-Y,"gameBuildStatus"]}))},[i]),o}function Vo(e,t){let n=t.job?e[t.job.id]??t.job:null;return Object.values(e).find(r=>r.game===t.id&&nt(r))??n}function $s({label:e,choices:t,value:n,change:r}){return s("div",{className:"cs-share-options",role:"group","aria-label":e,children:t.map(([o,i,l])=>f("button",{type:"button","aria-pressed":o===n,onClick:()=>r(
+function JN(e,t){let n=zo(e)[t.id];if(!n)return;let r=gm.has(n.params.id)&&[Hn,Mn].includes(n.method);t.state!=="needsChoice"&&qo(e,t.id),t.state==="failed"&&t.error?.code!=="CANCELLED"&&!r&&L.notify(
+{kind:"error",message:t.error?.error||"The change did not finish."}),t.state==="succeeded"&&t.result?.warning&&L.notify({kind:"warning",message:t.result.warning}),t.state==="succeeded"&&n.method===Hn&&
+!r&&L.notify(ZN(e,t.result.settled||t.result))}function ZN(e,{result:t,url:n,repo:r,version:o,path:i}){if(t==="dropped")return{kind:"warning",message:`Upload interrupted: ${r} v${o}`};if(n)return{kind:"\
+success",message:`Uploaded ${r} v${o}`,action:{label:"Open on GitHub",onClick:()=>{e.os.openExternal(n)}}};let l=()=>{cn(e,i,"Export path copied.")};return{kind:"success",message:`Exported ${i.split(/[\\/]/).
+pop()}`,action:{label:"Show in folder",onClick:l}}}function sw(e){I(()=>(gm.add(e),()=>{gm.delete(e)}),[e])}function zo(e){return hl.get()===null&&hl.set(e.storage.get(ym,{})??{}),hl.get()}function vm(e,t){
+e.storage.set(ym,t),hl.set(t)}function qo(e,t){let{[t]:n,...r}=zo(e);wm(t,!1),vm(e,r)}function Xn(e){return zo(e),le(hl)}function iw(e,t){if(e===Aa)return t.updateId;if(e===ci)return t.id;if(e===Qt)return t.
+holder}function aw(e,t,n){let r=!1,o=e.setInterval(async()=>{if(!(bm||r||Ru.has(n))){r=!0;try{let i=await ke(af,{ids:[n]});if(!Yi.has(n)||!i?.ok||!Array.isArray(i.jobs))return;let l=i.jobs.find(a=>a.id===
+n);l?Bu(e,l):lw(e,n)}catch{}finally{r=!1}}},2e3);Yi.set(n,{id:t,stop:o})}function wm(e,t){let n=Yi.get(e);n&&(Yi.delete(e),n.stop(),ja(n.id,e,t))}function lw(e,t){wm(t,!0),qo(e,t)}async function pn(e,t,n,r){
+let o=Dr(),i=iw(t,n);if(i){let a=ge(),c=await qf(i,o);if(c)return{error:c};if(a!==ge())return ja(i,o,!1),{error:"The connection changed. Try again."};aw(e,i,o)}vm(e,{...zo(e),[o]:{method:t,params:n,...r&&
+{progress:r}}}),Ru.add(o);let l;try{l=await ke(t,{...n,requestId:o})}catch(a){return a instanceof vr||Me(a).notLoaded?(qo(e,o),{error:Ze(a,"install games")}):{requestId:o}}finally{XN(e,o)}return l?.ok===
+!0&&l.job?(Bu(e,l.job),{job:l.job}):(qo(e,o),{error:l?.error||"The change could not start."})}function XN(e,t){Ru.delete(t);let n=zo(e)[t];n&&vm(e,{...zo(e),[t]:{...n,sentAt:Date.now()}})}function eK(e,t,n){
+return!Ru.has(t)&&(zo(e)[t]?.sentAt??0)<n}function io(e,t,n){let r=We(),o=le(jo),i=le(Us),l=Xn(e),c=Object.keys(l??{}).some(d=>!o[d])||Object.values(o).some(nt)||(n??[]).some(d=>nt(d.job));I(()=>(bm++,
+()=>{bm--}),[]);let u=Re({queryKey:[Y,"gameJobs",t],queryFn:async()=>{let d=Date.now();return{...await ke(af,{}),askedAt:d}},refetchOnMount:"always",refetchInterval:c?2e3:!1,refetchOnWindowFocus:!1,retry:!1});
+return I(()=>{if(u.data?.ok!==!0||!Array.isArray(u.data.jobs))return;let d=new Set(u.data.jobs.map(g=>g.id)),m=u.data.askedAt??0,p=g=>!d.has(g)&&eK(e,g,m);for(let g of u.data.jobs)Bu(e,g);for(let g of Object.
+keys(zo(e)))p(g)&&lw(e,g);let h=Object.values(jo.get()).filter(g=>nt(g)&&p(g.id));h.length&&(jo.set(Object.fromEntries(Object.entries(jo.get()).filter(([g])=>!h.some(y=>y.id===g)))),Us.set(Us.get()+1))},
+[u.data]),I(()=>{i&&(r.invalidateQueries({queryKey:[Y,"games"]}),r.invalidateQueries({queryKey:[Y,"gameBuildStatus"]}))},[i]),o}function Vo(e,t){let n=t.job?e[t.job.id]??t.job:null;return Object.values(
+e).find(r=>r.game===t.id&&nt(r))??n}function $s({label:e,choices:t,value:n,change:r}){return s("div",{className:"cs-share-options",role:"group","aria-label":e,children:t.map(([o,i,l])=>f("button",{type:"button","aria-pressed":o===n,onClick:()=>r(
 o),children:[l?s(P,{name:l,size:14}):null,i]},o))})}function Kt({name:e,children:t}){return f("div",{className:"cs-share-row",children:[s("span",{children:e}),t]})}function fr({icon:e,label:t,hint:n,click:r}){
 return f("button",{type:"button",className:"cs-share-menu",onClick:r,children:[s(P,{name:e,size:17}),s("b",{children:t}),s("code",{children:n}),s(P,{name:"chevron-right",size:14})]})}function er({icon:e,
 title:t,children:n,tone:r}){return f("div",{className:"cs-share-note","data-tone":r,children:[s(P,{name:e,size:20}),f("div",{children:[s("h3",{children:t}),n]})]})}function En({back:e,cancel:t="Back",
@@ -1345,8 +1346,8 @@ hare-body",children:[ze,ne||j&&!N?f(he,{children:[s(Kt,{name:"Contents",children
 O?.git&&O.gh&&!!Z.length&&s(Kt,{name:"Account",children:f("select",{"aria-label":"Account",value:"",onChange:Je=>E("account",Je.target.value),children:[s("option",{value:"",disabled:!0,children:"Choos\
 e account"}),Z.map(Je=>s("option",{value:Je,children:Je},Je))]})}),ne&&s(bl,{ctx:e,setup:O,install:U})]}):f(he,{children:[_t,T&&s(pw,{editor:{...q,recheck:Bt},shots:m==="shots"}),Ce]}),Ue,it,ut,xe]},pe+
 m),s(En,{back:ie?()=>Q?J("home"):p("home"):h,cancel:ie?"Back":"Cancel",disabled:ne?ce:!!je,go:ne?B:!j&&ee?()=>{U("confirm")}:ct,label:ce?"Checking…":ne?"Check again":T?"Preview listing":j?"Review up\
-load":ee?ye:"Review export",icon:j?"cloud-upload":"desktop-download",children:de})]})}function ww(e,t,n,r){let o=qn(e,"shareNotes."+t.id),[i,l]=K(()=>De(e,o)),a=i?.commit===(r||null)&&[void 0,n].includes(i.only);function c(u){Te(e,o,u),l(u)}return{text:a?i.text:void 0,keep:u=>c({commit:r||
-null,text:u}),publish:(u,d)=>c({commit:u,text:d,only:"discover"})}}function Pu({ctx:e,game:t,busy:n,shelf:r=!1,conversation:o}){let i=ew(e,t,o),[l,a]=K(!1),c=D(null);if(!t||t.install||t.imported)return null;function u(m){c.current=m.currentTarget,a(!0)}let d=f(he,{children:[
+load":ee?ye:"Review export",icon:j?"cloud-upload":"desktop-download",children:de})]})}function ww(e,t,n,r){let o=qn(e,"shareNotes."+(t.gameIdentity||t.id)),[i,l]=K(()=>De(e,o)),a=i?.commit===(r||null)&&[void 0,n].includes(i.only);function c(u){Te(e,o,u),l(u)}return{text:a?i.text:void 0,
+keep:u=>c({commit:r||null,text:u}),publish:u=>c({...i,commit:u,only:"discover"})}}function Pu({ctx:e,game:t,busy:n,shelf:r=!1,conversation:o}){let i=ew(e,t,o),[l,a]=K(!1),c=D(null);if(!t||t.install||t.imported)return null;function u(m){c.current=m.currentTarget,a(!0)}let d=f(he,{children:[
 s(P,{name:"link-external",size:r?14:13}),i?"Return to checks":"Share"]});return f(he,{children:[r?s("button",{className:"secondary",type:"button",disabled:n,onClick:u,children:d}):s(H,{variant:"outlin\
 e",size:"sm",disabled:n,onClick:u,children:d}),l&&s(kt,{open:l,onOpenChange:a,children:s(sK,{opener:c,ctx:e,game:t,resume:i,close:()=>a(!1)},t.id)})]})}function sK({ctx:e,game:t,close:n,opener:r,resume:o}){
 let i=We();I(()=>tw(o),[]);let[l,a]=K(o?.screen||"home"),[c,u]=K(!!o),[d,m]=K(o?.accepted||{}),[p]=K(o?.listing),h=D(!o),g=io(e,"share",[t]),y=Xn(e),[b,w]=K(()=>Object.keys(y||{}).find(Ee=>y[Ee].params.
@@ -1375,9 +1376,9 @@ Ee)&&ae())}function Bt(){ie(),J(!1),q(Ee=>Ee&&{...Ee,blocking:Ee.blocking?.filte
 enabled&&Ue.toggle(!1),Z(null),q(null),J(!1),W(!1),E(Ee))}async function ut(Ee){if(ne&&!R||Ee==="confirm"&&x&&!ne)return;se(Ee),Q("");let mt=Ee!=="confirm",on=mt?null:C?{create:z.repo?.state==="missin\
 g",submit:!!ne}:{format:z.format};S(on);let Ke=await pn(e,mt?Mn:Hn,mt?{action:Ee,id:t.id}:{action:Ee,id:t.id,kind:N,review:z.review,...ne?{submit:!0}:{}},on);se(null),Ke.error?(Z(null),Q(Ke.error),W(!1),
 q(Dt=>Dt&&{...Dt,review:null})):w(Ke.job?.id||Ke.requestId)}function Ge(){Ue.toggle(!1,!0),E("discover"),a("listing"),Z(null),u(!1),W(!1),w(null),q(null),F({account:fe.account,mode:fe.mode||ee.mode,format:ee.
-format,destination:ee.destination,name:ee.name}),$e.publish(fe.commit,ee.changes),ae()}async function it(){try{let Ee=await ke(Hn,{action:"cancel",id:t.id,requestId:b});Ee?.ok||Q(Ee?.error)}catch(Ee){
-Q(Ze(Ee,"cancel sharing"))}}async function at(){let Ee=await e.os.pickOpenPath({directories:!0,title:"Export destination"});Ee&&ct("destination",Ee)}async function It(Ee){se("save"),Q("");try{let mt=await ke(
-Hn,{...Ee,id:t.id,commit:we.commit});if(!mt?.ok)throw new Error(mt?.error||"Check the latest upload and try again.");Ee.action==="saveCard"&&i.invalidateQueries({queryKey:[Y,"games"]}),F(on=>({...on,account:xe,
+format,destination:ee.destination,name:ee.name}),$e.publish(fe.commit),ae()}async function it(){try{let Ee=await ke(Hn,{action:"cancel",id:t.id,requestId:b});Ee?.ok||Q(Ee?.error)}catch(Ee){Q(Ze(Ee,"ca\
+ncel sharing"))}}async function at(){let Ee=await e.os.pickOpenPath({directories:!0,title:"Export destination"});Ee&&ct("destination",Ee)}async function It(Ee){se("save"),Q("");try{let mt=await ke(Hn,
+{...Ee,id:t.id,commit:we.commit});if(!mt?.ok)throw new Error(mt?.error||"Check the latest upload and try again.");Ee.action==="saveCard"&&i.invalidateQueries({queryKey:[Y,"games"]}),F(on=>({...on,account:xe,
 visibility:void 0,copyright:void 0,license:void 0})),q(null),a("home"),ae()}catch(mt){Q(Ze(mt,"save changes"))}finally{se(null)}}function Je(){Te(e,O,!0),m(Ee=>({...Ee,[A]:!0}))}function rt(Ee,mt){n();
 let on=fe?{kind:"discover",screen:"home",accepted:d,draft:{account:fe.account,mode:fe.mode||ee.mode,format:ee.format}}:{kind:A,draft:{...ee,account:xe||ee.account},screen:l,accepted:d,listing:Ue.draft};
 Xv(e,t,on,Ee,mt)}function Lt(Ee){Ue.toggle(Ee!=="home"),a(Ee)}function vn(Ee){r.current?.isConnected&&(Ee.preventDefault(),r.current.focus({preventScroll:!0}))}let At=Oe||ue==="confirm",_n=!de&&(At||fe&&
