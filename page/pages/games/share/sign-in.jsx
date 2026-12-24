@@ -17,10 +17,10 @@ function useSignIn(ctx, ended) {
 
   function end(state) {
     // Another window may have started its own since.
-    if (stored(ctx, key) === handle) remember(ctx, key, null)
+    if (state !== 'refused' && stored(ctx, key) === handle) remember(ctx, key, null)
     setHandle(null)
     setPrompt(null)
-    setFailed(state === 'failed')
+    setFailed(state === 'failed' || state === 'refused')
     ended(state === 'done')
   }
 
@@ -33,7 +33,7 @@ function useSignIn(ctx, ended) {
       if (!live) return
       if (answer && !answer.ok) {
         setError(answer.error)
-        end('failed')
+        end('refused')
         return
       }
       if (answer && answer.state !== 'waiting') {

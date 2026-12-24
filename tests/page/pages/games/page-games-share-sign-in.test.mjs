@@ -201,12 +201,21 @@ await runScenarios([
         await press('Sign in')
         state.status = refused
         await poll()
-        h.check(`a refused read ${before.code ? 'after' : 'before'} the code ends the sign-in and says why`, () => {
+        h.check(`a refused read ${before.code ? 'after' : 'before'} the code says why and offers the command`, () => {
           assert.equal(setup().querySelector('[role=alert]').textContent, 'Open the studio.')
           assert.equal(setup().querySelector('code').textContent, COMMAND)
           assert.ok(button('Sign in'))
-          assert.equal(scenario.storage[KEY], null)
         })
+        state.status = WAITING
+        await h.tab('Build')
+        await h.tab('Games')
+        await h.settle()
+        await share(0)
+        h.check('reopening Share after it shows the same sign-in', () => {
+          assert.equal(setup().querySelector('code').textContent, 'AB12-CD34')
+          assert.equal(scenario.storage[KEY], 'handle-1')
+        })
+        await press('Cancel sign-in')
       }
       state.status = { ok: true, state: 'done', plainText: true }
       state.signedIn = true

@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 9ca4e6ec1edf3f804f8e74b0c0f1f0990e1ef70270b3e652b369f4ae6bc1bfa9
- * body: sha256 c6a47131c72f10efd71bacc8abb58c20b1d52a445034112fc21d8f9b1da04dea
+ * sources: sha256 a99253a461d929a2197c313263c58211c8d541a6b0f2ce970d78e936ded95633
+ * body: sha256 0fbd431896c7774880d8f5b47ad08f00746d5ee5ee4a011055c6c6b56a4c7c42
  */
 import{atom as Ee,Button as W,Codicon as P,CopyButton as rc,Dialog as kt,DialogContent as xt,DialogFooter as Qt,DialogHeader as yt,DialogTitle as vt,host as F,Input as oc,ListRow as pg,MessageTextContent as ya,
 PALETTE_AREA as mg,randomUuid as Ir,ROUTES_AREA as sf,SandboxedFrame as hg,ScrollArea as YT,SegmentedControl as gg,SIDEBAR_NAV_AREA as bg,Tip as Jt,ToolsetConfigPanel as yg,useQuery as Be,useQueryClient as We,
@@ -410,7 +410,7 @@ ot save update progress."}}if(a&&a!==be())return{kind:"partial",error:"The activ
 offer??c?.offer,R=S.length>0,O=v.external??hp(K,E.sha??c?.sha,c?c.expected:i);return y({result:"updated",restart:R,gateways:S,processes:A,at:Date.now(),...O}),{kind:"updated",restart:R}}async function tl({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:i=()=>{},onWaiting:l,waitMs:a,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Ry({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:a,checkTries:c});
-return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Pe,process:d.process}:{kind:"failed",error:d.error}}var vp="0.28.2:9ca4e6ec1edf3f804f8e74b0c0f1f0990e1ef70270b3e652b369f4ae6bc1bfa9";async function By(e,t,n){let r=be(),o=await Rs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Pe,process:d.process}:{kind:"failed",error:d.error}}var vp="0.28.2:a99253a461d929a2197c313263c58211c8d541a6b0f2ce970d78e936ded95633";async function By(e,t,n){let r=be(),o=await Rs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 Pe?await Rs({profile:Pe},r):null;if(n&&e.profile!==Pe&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[a,c,u]=await Promise.all([Hc(o),i&&Hc(i),l&&Xa(o)]);if(r!==be())throw new Error(
 "The Hermes profile changed.");let d=[[a,e.profile]];if(i&&d.push([c,Pe]),l){if(!u)return{restartFor:"manager"};if(gp(t,u)){let h=Ny(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -1283,15 +1283,15 @@ rarily store this release’s ROM, artwork and license for reliable delivery onl
 o=D(null);return I(()=>{o.current?.scrollIntoView?.({block:"nearest"})},[]),f("section",{className:"cs-share-preview","aria-label":"Discover preview",ref:o,children:[f("div",{className:"cs-share-bar",
 children:[s("img",{alt:"",src:Tu(n)}),f("div",{children:[s("h3",{children:e.title}),f("code",{children:["@",t.github.login," · ",e.genre," · v",t.version]})]})]}),s("div",{className:"cs-share-feedba\
 ck",children:e.description}),e.mirror?s("strong",{children:"Temporary Discover hosting enabled"}):null,s("div",{className:"cs-share-shots",children:r.map((i,l)=>s("img",{alt:"Screenshot "+(l+1),src:Tu(
-i)},l))})]})}var dK=300,fK=2e3;function pK(e,t){let n=xn(e,"githubSignIn"),[r,o]=N(()=>Ie(e,n)),[i,l]=N(null),[a,c]=N(!1),[u,d]=N(!1),[m,p]=N("");function h(w){Ie(e,n)===r&&Re(e,n,null),o(null),l(null),d(w==="fail\
-ed"),t(w==="done")}I(()=>{if(!r||a)return;let w=!0,v;async function A(){let x=await xe(Xt,{action:"signInStatus",signIn:r}).catch(()=>null);if(w){if(x&&!x.ok){p(x.error),h("failed");return}if(x&&x.state!==
-"waiting"){x.state==="failed"&&p("Sign-in failed."),x.plainText&&F.notify({kind:"warning",message:"GitHub CLI saved your login in plain text."}),h(x.state);return}x?.code&&l(x),v=setTimeout(A,x&&!x.code?
-dK:fK)}}return A(),()=>{w=!1,clearTimeout(v)}},[r,a]);async function g(w){c(!0),p("");try{let v=await xe(Xt,w);if(!v?.ok)throw new Error(v?.error||"Try again.");return v}catch(v){return p(Qe(v,"sign i\
-n to GitHub")),null}finally{c(!1)}}async function y(){let w=await g({action:"signIn"});w?.signedIn?h("done"):w?(Re(e,n,w.signIn),d(!1),o(w.signIn)):d(!0)}async function b(){await g({action:"cancelSign\
-In",signIn:r})&&h("cancelled")}return{waiting:!!r,prompt:i,busy:a,failed:u,error:m,start:y,cancel:b}}function Aw({ctx:e,command:t,ended:n}){let{waiting:r,prompt:o,busy:i,failed:l,error:a,start:c,cancel:u}=pK(
-e,n);async function d(){await e.os.writeClipboard(o.code),await e.os.openExternal(o.url)||F.notify({kind:"info",message:o.url})}return f(me,{children:[r?f(me,{children:[o&&s("code",{children:o.code}),
-s(W,{disabled:!o,onClick:()=>{d()},children:"Copy code and open GitHub"}),s(W,{variant:"outline",disabled:i,onClick:()=>{u()},children:"Cancel sign-in"})]}):s(W,{disabled:i,onClick:()=>{c()},children:"\
-Sign in"}),l&&f(me,{children:[s("code",{children:t}),s(rc,{label:"Copy sign-in command",text:t})]}),a&&s("div",{role:"alert",children:a})]})}function vl({ctx:e,setup:t,install:n,refresh:r,ended:o=r}){let i=t.loginCommand||"gh auth login --hostname github.com --web";return s("div",{className:"cs-share-setup",children:t.git?t.gh?f(me,{children:[
+i)},l))})]})}var dK=300,fK=2e3;function pK(e,t){let n=xn(e,"githubSignIn"),[r,o]=N(()=>Ie(e,n)),[i,l]=N(null),[a,c]=N(!1),[u,d]=N(!1),[m,p]=N("");function h(w){w!=="refused"&&Ie(e,n)===r&&Re(e,n,null),o(null),l(null),
+d(w==="failed"||w==="refused"),t(w==="done")}I(()=>{if(!r||a)return;let w=!0,v;async function A(){let x=await xe(Xt,{action:"signInStatus",signIn:r}).catch(()=>null);if(w){if(x&&!x.ok){p(x.error),h("r\
+efused");return}if(x&&x.state!=="waiting"){x.state==="failed"&&p("Sign-in failed."),x.plainText&&F.notify({kind:"warning",message:"GitHub CLI saved your login in plain text."}),h(x.state);return}x?.code&&
+l(x),v=setTimeout(A,x&&!x.code?dK:fK)}}return A(),()=>{w=!1,clearTimeout(v)}},[r,a]);async function g(w){c(!0),p("");try{let v=await xe(Xt,w);if(!v?.ok)throw new Error(v?.error||"Try again.");return v}catch(v){
+return p(Qe(v,"sign in to GitHub")),null}finally{c(!1)}}async function y(){let w=await g({action:"signIn"});w?.signedIn?h("done"):w?(Re(e,n,w.signIn),d(!1),o(w.signIn)):d(!0)}async function b(){await g(
+{action:"cancelSignIn",signIn:r})&&h("cancelled")}return{waiting:!!r,prompt:i,busy:a,failed:u,error:m,start:y,cancel:b}}function Aw({ctx:e,command:t,ended:n}){let{waiting:r,prompt:o,busy:i,failed:l,error:a,
+start:c,cancel:u}=pK(e,n);async function d(){await e.os.writeClipboard(o.code),await e.os.openExternal(o.url)||F.notify({kind:"info",message:o.url})}return f(me,{children:[r?f(me,{children:[o&&s("code",
+{children:o.code}),s(W,{disabled:!o,onClick:()=>{d()},children:"Copy code and open GitHub"}),s(W,{variant:"outline",disabled:i,onClick:()=>{u()},children:"Cancel sign-in"})]}):s(W,{disabled:i,onClick:()=>{
+c()},children:"Sign in"}),l&&f(me,{children:[s("code",{children:t}),s(rc,{label:"Copy sign-in command",text:t})]}),a&&s("div",{role:"alert",children:a})]})}function vl({ctx:e,setup:t,install:n,refresh:r,ended:o=r}){let i=t.loginCommand||"gh auth login --hostname github.com --web";return s("div",{className:"cs-share-setup",children:t.git?t.gh?f(me,{children:[
 s(Aw,{ctx:e,command:i,ended:o}),r&&s(W,{onClick:r,children:"Check GitHub sign-in"})]}):f(me,{children:[s(W,{onClick:()=>{n("installCli")},children:"Install GitHub CLI for HermRetro"}),f(Et,{ctx:e,href:"\
 https://github.com/cli/cli/releases/tag/v"+t.version,children:["GitHub CLI v",t.version]})]}):f(me,{children:[t.installer?s(W,{onClick:()=>{n("installGit")},children:"Install Git with system tools"}):
 null,s(Et,{ctx:e,href:"https://git-scm.com/downloads",children:"Git installation guide"})]})})}var Qi=e=>["GH_MISSING","GH_SIGNED_OUT","NO_GIT"].includes(e.code);function kw(){let[e,t]=N(null),[n,r]=N(""),o=D(!0),i=D(0);async function l(){let a=++i.current;o.current=!1,r("");try{let c=await xe(
