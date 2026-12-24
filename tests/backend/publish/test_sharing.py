@@ -181,16 +181,19 @@ class Sharing(PublishBase):
         self.assertIn("build/game.gbc", tree)
 
     def test_creation_is_explicit_and_rechecks_new_id(self):
-        def create(account, repo):
+        def create(account, repo, **reviewed):
             self.github_repo(repo)
             return 77
 
         with mock.patch.object(publish_github, "create", side_effect=create) as create_call:
             checked = self.call(action="check", changes="First.")
             create_call.assert_not_called()
+            tagline = game_card.load(self.root)["tagline"]
+            self.assertEqual(checked["repo"]["description"], tagline)
             answer = self.call(action="push", review=checked["review"])
             self.assertTrue(answer["ok"], answer)
-            create_call.assert_called_once()
+            create_call.assert_called_once_with(mock.ANY, REPO, private=False, description=tagline)
+        self.assertNotIn("description", self.call(action="check", changes="Second.")["repo"])
 
     def test_edit_during_push_is_not_reverted(self):
         self.github_repo()
