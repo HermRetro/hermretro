@@ -147,6 +147,7 @@ def select(root, names, files, focus=None, *, read=None, modules=None):
     ):
         parts.add("compiler")
     if names & {
+        "skills/game-planning/references/gb-studio-sound.md",
         "tests/engine/fixtures/authoring/custom-scene-types.md",
         "tests/engine/fixtures/authoring/event-cookbook.md",
         "tests/engine/fixtures/authoring/shooting.md",

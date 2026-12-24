@@ -9,8 +9,10 @@ from ..library import bindings
 from ..system import engines
 from . import authoring
 
+NO_BATCH = "Never batch local tools in tool_call. "
+STEP_BATCH = "Never batch local tools in tool_call, except up to ten chromatic_emulator_step. "
 SYSTEM_PROMPT_SECTION = (
-    "Use chromatic_* for Game Boy, one project per chat. Never batch local tools in tool_call. "
+    f"Use chromatic_* for Game Boy, one project per chat. {NO_BATCH}"
     "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
     "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or game.json. Use chromatic_game_info. "
     "Run Python script files from scratch/ or art/ with chromatic_project_script. No terminal. Never change skills unless asked. "
@@ -56,15 +58,13 @@ PLAN_BUILD = (
 )
 GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
 _ONWARD = (
-    "Boot the ROM with recording:{} and save chromatic_emulator_checkpoint at each safe spot. A press you missed is not a defect: "
-    "go on from where you are or restore the last spot, and never start again from power-on for it. "
     "Hermes drops a call identical to another in the same response, so give a repeated hold a different sampleCount. "
+    "Note every problem on the way and fix them in one rebuild. After a fix, retry only what it changed. "
 )
-GUIDED_BUILD = (
+_GUIDED_BUILD = (
     "Mode: Guided. The user completed the reviews. Keep chromatic_plan_progress current and finish the whole brief, "
-    "with the chosen title and the chosen cover set by chromatic_game_info. Play each remaining level to its exit once in a temporary build that starts there. "
-    + _ONWARD
-    + "After a fix, retry only what it changed. Then restore the real start, build, confirm the levels connect and the ending returns to play, and deliver. "
+    "with the chosen title and the chosen cover set by chromatic_game_info. {sound}Play each remaining level to its exit once in a temporary build that starts there. "
+    "{onward}Then restore the real start, build, confirm the levels connect and the ending returns to play, and deliver. "
     "This is enough when the user asked you to test the game to its finish: replay no level that passed or that they approved. "
     "F1 and its continuous final-ROM run are only for a TEST-PLAN.md or a user who asks for one run from start to end. "
     "Report the levels you played in tested and any gap in untested."
@@ -86,9 +86,7 @@ ON_ITS_OWN = (
 _GUIDED_STAGES = {
     "style": "Draw three 160x144 PNG mockups of one gameplay screen in distinct styles, within the hardware's tile and palette limits. Change no scenes, code or ROM for them.",
     "art": "Make the art the first level needs in the approved style, and check it in the game. Leave later levels' art, music and effects for their stages.",
-    "level": "Finish the first level with its music and effects and play it to its exit once. "
-    + _ONWARD
-    + "Then present that ROM as unfinished for the user to play. Pass levelName, short yes/no playtest questions, and a capture of each music track and effect.",
+    "level": "Finish the first level with its music and effects. {sound}Play it to its exit once. {onward}Then present that ROM as unfinished for the user to play. Pass levelName, short yes/no playtest questions, and a capture of each music track and effect.",
     "levels": "Draw one PNG map per remaining level. Build none of them yet.",
     "presentation": "Draw three title screens and three covers. Build only the chosen title.",
 }
@@ -101,7 +99,16 @@ _MEANWHILE = {
 }
 
 
-def meanwhile(stages: dict) -> str | None:
+def _played(text, engine):
+    chosen = authoring.of(engine)
+    return text.format(sound=chosen.sound, onward=f"{chosen.playing} {_ONWARD}")
+
+
+def guided_build(engine: str | None) -> str:
+    return _played(_GUIDED_BUILD, engine)
+
+
+def meanwhile(stages: dict, engine: str | None) -> str | None:
     """What to do while a card waits, and what follows an approval that arrives mid-turn without a new context."""
     if stages["shown"] not in _MEANWHILE or not stages["guided"] or stages.get("retryTool"):
         return None
@@ -109,14 +116,14 @@ def meanwhile(stages: dict) -> str | None:
     return (
         f"The user is reviewing this card. Meanwhile {_MEANWHILE[stages['shown']]}, then end your turn. "
         "Show nothing else until they answer. Their approval may arrive as a message while you work. "
-        "Then: " + (stage_guidance(following, guided=True) if following else GUIDED_BUILD)
+        "Then: " + (stage_guidance(following, engine, guided=True) if following else guided_build(engine))
     )
 
 
-def stage_guidance(stage: str, *, guided: bool = False) -> str:
+def stage_guidance(stage: str, engine: str | None = None, *, guided: bool = False) -> str:
     if guided and stage in _GUIDED_STAGES:
         return (
-            f"Mode: Guided. Stage: {stage}. {_GUIDED_STAGES[stage]} Follow hermretro:game-planning references/review.md "
+            f"Mode: Guided. Stage: {stage}. {_played(_GUIDED_STAGES[stage], engine)} Follow hermretro:game-planning references/review.md "
             "for this stage only. Show the card with chromatic_plan_review as soon as its work is ready and follow nextStep. "
             "No build report. Only the user approves a stage, on the Build page."
         )
@@ -129,11 +136,18 @@ def stage_guidance(stage: str, *, guided: bool = False) -> str:
     )
 
 
-def _stage_or_build(stages):
+def _waiting(stages, engine):
+    return (
+        meanwhile(stages, engine)
+        or f"Mode: Guided. Stage: {plan_stages.open_stage(stages)}. End your turn and wait for the user to respond."
+    )
+
+
+def _stage_or_build(stages, engine):
     current, guided = plan_stages.open_stage(stages), stages["guided"]
     if current:
-        return stage_guidance(current, guided=guided)
-    return GUIDED_BUILD if guided else PLAN_BUILD
+        return stage_guidance(current, engine, guided=guided)
+    return guided_build(engine) if guided else PLAN_BUILD
 
 
 def _cue(option):
@@ -217,9 +231,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         return "[hermretro] " + modes.INVALID
     stages = plan_stages.own(bound, profile)
     current = plan_stages.open_stage(stages)
-    wait = None
-    if resuming and stages and stages["held"] and current:
-        wait = meanwhile(stages) or f"Mode: Guided. Stage: {current}. End your turn and wait for the user to respond."
+    held = resuming and stages and stages["held"] and current
     if kind == "pending":
         engine = engines.recorded(bound)
         if not engine:
@@ -228,11 +240,11 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         called = f' called "{name}"' if name else ""
         intro = f"[hermretro] New game{called}. Engine: {engines.of(engine).name}. "
         if stages:
-            if wait:
-                return intro + wait + choices(stages)
+            if held:
+                return intro + _waiting(stages, engine) + choices(stages)
             if current == "brief":
                 return intro + authoring.of(engine).development + " " + PLAN_START
-            start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages)
+            start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
         else:
             start = BUILD_START
         return (
@@ -250,7 +262,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
     if stages and not current and (stages["closed"] or plan_stages.delivered(bound, stages)):
         guidance = GUIDED_EDIT
     elif stages:
-        guidance = (wait or _stage_or_build(stages)) + choices(stages, root)
+        guidance = (_waiting if held else _stage_or_build)(stages, engine) + choices(stages, root)
     else:
         pending = bindings.initial_plan(bound) is False and not bindings.first_build_delivered(bound)
         guidance = BUILD_BOUND if pending else EDIT_GAME

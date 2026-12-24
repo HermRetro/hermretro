@@ -34,6 +34,8 @@ _SHARED = {
     "rom-debugging": _references("hardware-and-cartridge"),
     "setup": _references("dependencies", "setup"),
 }
+# Planning pages about the user's reviews and Guided's own way of playing. An unattended game has neither.
+_GUIDED_ONLY = _references("gb-studio-routes", "gb-studio-sound", "review", "review-tools")
 
 
 def allowed(engine, args, components=True, mode=None):
@@ -51,11 +53,7 @@ def allowed(engine, args, components=True, mode=None):
     if not target.is_file() or target.resolve() != target:
         return False
     page = target.relative_to(folder).as_posix()
-    if (
-        skill == "game-planning"
-        and mode == modes.UNATTENDED
-        and page in ("references/review.md", "references/review-tools.md")
-    ):
+    if skill == "game-planning" and mode == modes.UNATTENDED and page in _GUIDED_ONLY:
         return False
     if page == "SKILL.md":
         return True

@@ -1,4 +1,5 @@
-"""Shorten the work behind settled Guided cards in one outgoing model request. The session keeps every original."""
+"""Shorten a Guided chat's settled stages and archived playtests in one outgoing model request. The session keeps every
+original."""
 
 from __future__ import annotations
 
@@ -9,6 +10,11 @@ _KEPT = {"skill_view", "tool_describe", "tool_search", "chromatic_plan_ask", _CA
 _CLEARED = "[Cleared: this stage is settled. Run it again if needed, or read the file with another limit.]"
 _LONG = 160
 _IMAGE = 9000
+# How Hermes ends a reply once it has archived the whole of it and taken out its pictures.
+_ARCHIVED = "full result: "
+# What a ModRetro playtest reply says about its pictures and its recording file, beside where they are.
+_ABOUT_PICTURES = {"contactSheet", "height", "rgbaSha256", "sha256", "width"}
+_ABOUT_RECORDING = {"clock", "execution", "fromPrefixPin", "prefixPin", "recording", "runtime"}
 
 
 def _parts(item):
@@ -66,13 +72,16 @@ def _answered(messages, settled):
 
 
 def _size(value):
-    """About how many characters the model reads. A picture costs the same whatever its file."""
+    """About how many characters the model reads. A picture costs the same whatever its file, and ``reasoning_details``
+    can hold a provider's own copies of the message."""
     if isinstance(value, str):
         return _IMAGE if value.startswith("data:image/") else len(value)
     if isinstance(value, list):
         return sum(map(_size, value))
     if isinstance(value, dict):
-        return _IMAGE if value.get("type") == "image" else sum(map(_size, value.values()))
+        if value.get("type") == "image":
+            return _IMAGE
+        return sum(_size(item) for key, item in value.items() if key != "reasoning_details")
     return 0
 
 
@@ -145,3 +154,46 @@ def trim(messages: list, stages: dict, shorten=None) -> list:
         if (read(sent, reply) - resent) * 2 >= resent:
             sent = shorter
     return sent
+
+
+def _without(value, keys):
+    if isinstance(value, list):
+        return [_without(item, keys) for item in value]
+    if isinstance(value, dict):
+        return {key: _without(item, keys) for key, item in value.items() if key not in keys}
+    return value
+
+
+def _playtest(parts):
+    """An archived ModRetro playtest reply with its frames, buttons, picture files and place in the recording."""
+    if not isinstance(parts, list) or not all(isinstance(part, dict) for part in parts):
+        return parts
+    if len(parts) < 2 or not str(parts[-1].get("text")).startswith(_ARCHIVED):
+        return parts
+    try:
+        reply = json.loads(parts[0].get("text") or "")
+        played = reply["structuredContent"]
+        if played["genuineEmulatorFrames"] is not True:
+            return parts
+    except (ValueError, TypeError, KeyError):
+        return parts
+    short = {**reply, "structuredContent": _without(played, _ABOUT_PICTURES | _ABOUT_RECORDING)}
+    return [{**parts[0], "text": json.dumps(short, ensure_ascii=False, separators=(",", ":"))}, *parts[1:]]
+
+
+def _archived(item):
+    if not isinstance(item, dict):
+        return item
+    if item.get("type") == "function_call_output":
+        return {**item, "output": _playtest(item.get("output"))}
+    if item.get("role") == "tool" or item.get("type") == "tool_result":
+        return {**item, "content": _playtest(item.get("content"))}
+    if item.get("role") == "user" and isinstance(item.get("content"), list):
+        return {**item, "content": [_archived(part) for part in item["content"]]}
+    return item
+
+
+def shorten_playtests(messages: list) -> list:
+    """The agent reads each reply as ModRetro wrote it. Hermes archives old ones only while it rewrites the chat, when
+    the provider has to read it all again anyway, so shortening those costs nothing."""
+    return [_archived(item) for item in messages]

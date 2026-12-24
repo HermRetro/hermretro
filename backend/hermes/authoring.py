@@ -29,6 +29,15 @@ class Authoring:
     schema: Callable = lambda name, advertised, policy: advertised
     reply: Callable = lambda tool, data, text, error: (data, text)
     inspect: str = "Use chromatic_project_inspect with summary:true for current IDs, diagnostics or C sources."
+    # How a Guided game plays a level without starting it over.
+    playing: str = (
+        "Boot the ROM with recording:{} and save chromatic_emulator_checkpoint at each safe spot. A press you missed is not a defect: "
+        "go on from where you are or restore the last spot, and never start again from power-on for it."
+    )
+    # Where a Guided game reads how to write its music and effects.
+    sound: str = ""
+    # Whether it sends several emulator steps in one tool_call.
+    batches_steps: bool = False
     # Tips drawn from builds and play, and what a repeated result in one model request is shortened to.
     quality_tips: bool = False
     shortens_results: bool = False
@@ -89,6 +98,7 @@ AUTHORING = {
         },
         planned_pages={
             "game-development": _references("tools/handing-over"),
+            "game-planning": _references("gb-studio-routes", "gb-studio-sound"),
             "rom-debugging": _references("finish"),
         },
         entry_pages={
@@ -101,6 +111,15 @@ AUTHORING = {
         schema=chromatic.schema,
         reply=chromatic.reply,
         inspect="Use chromatic_project_inspect for current project information.",
+        playing="Where jumps need timing, find the holds with the script in hermretro:game-planning references/gb-studio-routes.md before you build. "
+        "Boot the ROM without recording, which keeps replies short. Send the holds for a whole stretch in one response, "
+        "up to ten chromatic_emulator_step entries in the calls of each tool_call. "
+        "A press you missed is not a defect: go on from where you are or where the game puts you back, "
+        "and never start again from power-on for it. Check a fix in a temporary build that starts just before it, "
+        "with startSceneId, startX and startY in chromatic_settings_update, not by playing up to it again. "
+        "Putting the real start back takes a build and no second run.",
+        batches_steps=True,
+        sound="Write any music and effects the approved choices still need as hermretro:game-planning references/gb-studio-sound.md shows. ",
     ),
     engines.HERMRETRO: replace(
         C,

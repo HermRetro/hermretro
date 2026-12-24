@@ -9,7 +9,7 @@ from functools import lru_cache, partial
 from ..system import engines
 from ..library import Access
 from ..build import modes, pipeline, plan_stages
-from . import api, authoring, file_feedback, guides, host, prompt, scope, stage_context
+from . import api, authoring, file_feedback, guides, host, prompt, scope, stage_context, workflow
 
 
 def _policy(session_id, conversation_id=None):
@@ -19,20 +19,23 @@ def _policy(session_id, conversation_id=None):
         return Access()
 
 
-def _guide_index(text, policy):
+def _system_text(text, policy):
     if not isinstance(text, str) or "hermretro:" not in text:
         return text
     hidden = [f"hermretro:{name}" for name in prompt.SKILL_DESCRIPTIONS if not policy.guide(f"hermretro:{name}")]
-    return "".join(line for line in text.splitlines(keepends=True) if not any(name in line for name in hidden))
+    text = "".join(line for line in text.splitlines(keepends=True) if not any(name in line for name in hidden))
+    if policy.mode == modes.GUIDED and authoring.of(policy.engine).batches_steps:
+        text = text.replace(workflow.NO_BATCH, workflow.STEP_BATCH)
+    return text
 
 
 def _system(content, policy):
     if isinstance(content, list):
         return [
-            {**part, "text": _guide_index(part["text"], policy)} if isinstance(part, dict) and "text" in part else part
+            {**part, "text": _system_text(part["text"], policy)} if isinstance(part, dict) and "text" in part else part
             for part in content
         ]
-    return _guide_index(content, policy)
+    return _system_text(content, policy)
 
 
 def _present_game(schema, policy):
@@ -54,8 +57,23 @@ def _present_game(schema, policy):
     return result
 
 
+def _listed(text, engine):
+    """Hermes lists every deferred tool for the model. Leave out those this engine never has."""
+
+    def kept(line):
+        if line.startswith("- "):
+            return line if engines.visible(engine, line[2:].partition(":")[0]) else None
+        if line.startswith("chromatic_"):
+            return ", ".join(name for name in line.split(", ") if engines.visible(engine, name))
+        return line
+
+    return "\n".join(line for line in map(kept, text.split("\n")) if line is not None)
+
+
 def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
+    if name == "tool_search" and policy.mode == modes.GUIDED:
+        return {**schema, "description": _listed(schema.get("description", ""), policy.engine)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
     if name == "chromatic_build_report" and policy.mode == modes.GUIDED:
@@ -151,7 +169,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         break
             shorten = partial(file_feedback.compact, files=chosen.shortens_files) if chosen.shortens_results else None
             if policy.mode == modes.GUIDED and policy.stages:
-                filtered[key] = stage_context.trim(filtered[key], policy.stages, shorten)
+                played = stage_context.shorten_playtests(filtered[key])
+                filtered[key] = stage_context.trim(played, policy.stages, shorten)
             if shorten:
                 filtered[key] = shorten(filtered[key])
     return {"request": filtered}
@@ -173,12 +192,43 @@ def _guide(args, next_call, policy):
         return refused
 
 
+_PARAMETERS = "Parameters schema: "
+
+
+def _refused_call(raw, args, session_id, conversation_id):
+    """Hermes answers a call that does not fit with the shared schema. Show the one this engine follows."""
+    if not isinstance(raw, str) or _PARAMETERS not in raw:
+        return raw
+    policy = _policy(session_id, conversation_id)
+    if policy.mode != modes.GUIDED:
+        return raw
+    try:
+        answer = json.loads(raw)
+        said, parameters = answer["error"].split(_PARAMETERS, 1)
+        shared, end = json.JSONDecoder().raw_decode(parameters)
+        own = _schema(args["calls"][0]["name"], {"parameters": shared}, policy)["parameters"]
+        return _compact({**answer, "error": said + _PARAMETERS + _compact(own) + parameters[end:]})
+    except (TypeError, KeyError, IndexError, AttributeError, ValueError):
+        return raw
+
+
+def _described(args, policy):
+    """One unavailable name fails the whole request, so ask only for the rest."""
+    names = args.get("names")
+    if not isinstance(names, list):
+        return args, []
+    shown = [name for name in names if isinstance(name, str) and policy.visible(name)]
+    return ({**args, "names": shown}, [name for name in names if name not in shown]) if shown else (args, [])
+
+
 def discovery(tool_name, args, next_call, session_id=None, conversation_id=None, **_kwargs):
     if tool_name in ("write_file", "patch", "chromatic_project_script"):
         return file_feedback.after_edit(
             next_call(args), session_id, conversation_id, script=tool_name == "chromatic_project_script"
         )
     guide = tool_name == "skill_view"
+    if tool_name == "tool_call":
+        return _refused_call(next_call(args), args, session_id, conversation_id)
     if not guide and tool_name not in ("tool_search", "tool_describe", "skills_list"):
         return next_call(args)
     policy = _policy(session_id, conversation_id)
@@ -194,13 +244,16 @@ def discovery(tool_name, args, next_call, session_id=None, conversation_id=None,
                 ]
             }
         )
+    missing = []
+    if tool_name == "tool_describe" and policy.mode == modes.GUIDED:
+        args, missing = _described(args, policy)
     raw = next_call(args)
     try:
         result = json.loads(raw)
         if not isinstance(result.get("tools"), dict):
             return json.dumps({"error": engines.REFUSAL})
         tools = {key: _schema(key, value, policy) for key, value in result["tools"].items() if policy.visible(key)}
-        answer = {"tools": tools}
+        answer = {"tools": tools, **({"unavailable": missing} if missing else {})}
         if tool_name == "tool_search":
             answer["results"] = []
             for row in result.get("results", []):
