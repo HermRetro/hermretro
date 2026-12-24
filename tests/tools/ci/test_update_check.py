@@ -313,6 +313,40 @@ class InstallScan(unittest.TestCase):
         self.assertEqual(ran[:3], [(*scan, "false"), install, (*scan, "true")])
 
 
+class StudioGateway(unittest.TestCase):
+    """Games are changed in the studio profile only, so Keep both is checked in its gateway."""
+
+    def test_the_old_gateway_runs_in_the_studio_with_the_plugin_enabled(self):
+        ran = []
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(update_check, "_git", return_value="c0ffee"),
+            mock.patch.object(update_check, "runner", return_value=lambda *command: ran.append(command)),
+            mock.patch.object(update_check, "_drive", return_value={"broker_socket": "broker.sock"}),
+            mock.patch.object(update_check, "hold_open"),
+            mock.patch.object(update_check, "OldGateway", side_effect=SystemExit) as gateway,
+            mock.patch("builtins.print"),
+            self.assertRaises(SystemExit),
+        ):
+            args = SimpleNamespace(update_from="v1", from_hermes_python=None)
+            root = Path(tmp)
+            update_check.update(args, [], root, root)
+        studio = root / "profiles" / "hermretro"
+        self.assertEqual(ran[-1], (studio, "plugins", "enable", "hermretro"))
+        self.assertEqual(gateway.call_args.args[2], studio)
+
+    def test_starting_the_studio_loads_what_keep_both_uses(self):
+        code = (
+            "import sys; from backend.features import FEATURES; from backend.hermes import declare, rpc_index; "
+            "declare.collect('backend', FEATURES, startup_modules=rpc_index.STARTUP_MODULES); print(*sys.modules)"
+        )
+        started = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+        loaded = {f".{name}" for name in started.stdout.split()}
+        for role in ("paths", "host", "install_swap", "asset_versions", "history", "project"):
+            with self.subTest(role):
+                self.assertTrue(loaded & set(update_inside.LAYOUTS[role]))
+
+
 class FailedDrive(unittest.TestCase):
     """A drive's doctor call can fail after starting a broker: the drive names it, and the check stops it too."""
 
