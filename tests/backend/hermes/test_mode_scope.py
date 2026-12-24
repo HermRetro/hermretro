@@ -272,6 +272,9 @@ class ModeScope(unittest.TestCase):
             (source / name).write_text("int x;\n")
         _, root = make_library_game(self.home, "Lamp", chat="lamp")
         actor = str(source / "src/core/actor.c")
+        notes = root / "docs/notes.md"
+        notes.parent.mkdir(parents=True, exist_ok=True)
+        notes.write_text("The lamp lights.\n")
 
         def refused(tool, path, engine=engines.MODRETRO, mode=modes.GUIDED):
             stages = {"guided": True, "closed": False, "approved": list(plan_stages.GUIDED), "shown": None}
@@ -286,7 +289,7 @@ class ModeScope(unittest.TestCase):
         self.assertFalse(Access(engines.MODRETRO, root, mode=modes.GUIDED).writable(actor))
         self.assertNotIn(str(source), refused("write_file", actor)["message"])
         with patch.object(paths, "studio_engine", side_effect=PermissionError):
-            self.assertIsNone(refused("read_file", str(root / "project.gbsproj")))
+            self.assertIsNone(refused("read_file", str(notes)))
             self.assertFalse(Access(engines.MODRETRO, root, mode=modes.BUILD).readable(actor))
         for engine, mode in (
             (engines.MODRETRO, modes.BUILD),
@@ -306,7 +309,7 @@ class ModeScope(unittest.TestCase):
             ("search_files", paths.setup_root()),
         ):
             self.assertIn(f"{source}/src and {source}/include", refused(tool, str(path))["message"], path)
-        (source / "src/link.c").symlink_to(root / "project.gbsproj")
+        (source / "src/link.c").symlink_to(notes)
         (source / "include/linked").symlink_to(self.home.base)
         self.assertIsNotNone(refused("read_file", str(source / "src/link.c")))
         self.assertIsNotNone(refused("read_file", str(source / "include/linked/x.c")))
