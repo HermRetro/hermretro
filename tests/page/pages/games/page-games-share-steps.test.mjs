@@ -22,7 +22,7 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
     if (params.action === 'confirm') return { ok: true, job: { id: params.requestId, state: 'running', game: params.id, kind: params.kind, step: 'checking', ...state.outcome } }
     if (params.action === 'discoverStatus') return { ok: true, status: 'none' }
     if (params.action === 'discoverCheck') return { ok: true, checks: [{ name: 'Emulator', status: 'passed' }], screenshots: ['AA=='] }
-    if (params.kind === 'export') return { ok: true, manifest: [{ path: 'build/game.gbc', size: 1 }], review: 'local', name: 'comet', destination: '/games', format: params.format, warnings: state.warnings }
+    if (params.kind === 'export') return { ok: true, manifest: [{ path: 'build/game.gbc', size: 1 }], review: 'local', name: 'comet', destination: '/games', format: params.format, warnings: state.warnings, blocking: state.exportBlocking }
     const signedIn = state.signedIn
     const blocking = signedIn ? state.blocking : [{ code: 'GH_SIGNED_OUT', message: 'The GitHub CLI is not signed in to github.com.' }]
     const ready = signedIn && !blocking.length && (params.changes?.trim() || params.discover)
@@ -117,6 +117,22 @@ await runScenarios([
       state.status = { ok: false, error: 'GitHub setup unavailable.' }
       await press('GitHub')
       h.check('it is said on GitHub', () => assert.match(panel().querySelector('[role=alert]').textContent, /GitHub setup unavailable/))
+    }
+  },
+  {
+    name: 'share-export-keeps-github-edits',
+    body: async h => {
+      const { panel, press, share, type, state } = await open(h, { published: record })
+      await share()
+      await press('Prepare update')
+      await type('Copyright holder', 'Grace')
+      state.exportBlocking = [{ code: 'NO_SOURCE', message: 'No project' }]
+      await press('Export')
+      await press('GitHub')
+      await press('Prepare update')
+      h.check('an export that finds no project leaves the GitHub form as it was', () => {
+        assert.equal(panel().querySelector('[aria-label="Copyright holder"]').value, 'Grace')
+      })
     }
   },
   {

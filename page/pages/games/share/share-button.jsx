@@ -166,7 +166,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
         initialExport.current = false
         const noSource = answer.blocking?.some(item => item.code === 'NO_SOURCE')
         if (noSource || (draft.format === 'zip' && omitted)) {
-          setDraft(noSource ? { mode: 'game', format: 'zip' } : { mode: 'source', format: 'folder' })
+          setDraft(old => ({ ...old, ...(noSource ? { mode: 'game', format: 'zip' } : { mode: 'source', format: 'folder' }) }))
           refresh()
           return
         }
