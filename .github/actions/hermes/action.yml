@@ -21,17 +21,25 @@ runs:
         source="$RUNNER_TEMP/hermes-agent"
         rm -rf "$source"
         git init -q "$source"
+        # Twice, give up on a download that stays under 500 kB/s for 20 seconds. The last try takes what it gets.
+        fetch() {
+          for limit in 500000 500000 0; do
+            git -C "$source" -c http.lowSpeedLimit=$limit -c http.lowSpeedTime=20 fetch -q --depth=1 "$upstream" "$1" && return
+          done
+          echo "FIX: GitHub did not serve hermes-agent at $1; run the job again"
+          return 1
+        }
         # An untagged shallow checkout reports an unknown version and skips the manifest floor.
         upstream=https://github.com/NousResearch/hermes-agent.git
         if [[ "$REF" == "${HERMES_REF:-}" ]]; then
           tag=$(sed -nE 's/^requires_hermes: ">=([0-9]+\.[0-9]+\.[0-9]+)"$/v\1/p' plugin.yaml)
           test -n "$tag" || { echo "FIX: declare a stable Hermes minimum in plugin.yaml"; exit 1; }
-          git -C "$source" fetch -q --depth=1 "$upstream" "refs/tags/$tag:refs/tags/$tag"
+          fetch "refs/tags/$tag:refs/tags/$tag"
           test "$(git -C "$source" rev-parse "$tag^{commit}")" = "$REF" || {
             echo "FIX: pin HERMES_REF to the commit for $tag"; exit 1;
           }
         else
-          git -C "$source" fetch -q --depth=1 "$upstream" "$REF"
+          fetch "$REF"
         fi
         git -C "$source" checkout -q --detach FETCH_HEAD
         echo "Hermes at $(git -C "$source" rev-parse HEAD)"
