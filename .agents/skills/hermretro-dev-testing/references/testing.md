@@ -232,7 +232,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   tests on Linux with Python 3.14. Compatibility work adds Python 3.11. Both use Node for broker tests.
   Only the 3.14 job runs selected engine tests. Bundle, lint and page checks share a job when selected.
   The install scan and credential check run separately so no test of the change can reach the scanner.
-  The pinned Hermes runtime runs `plugins validate`, CLI and Desktop Git installs and the update from the
+  The pinned Hermes runtime validates the shipped tree once (`sdk_admission.py`) and the studio package as its
+  profile loads it (`plugins validate skills`), and runs CLI and Desktop Git installs and the update from the
   newest release. The Clean install job runs `python3 tools/ci/install_matrix.py --clean-only` for CLI and
   Desktop in parallel in separate temporary homes. Both must pass. Updates run in separate jobs, including
   an update from the `dev` base (`HEAD^1`) on a pull request.

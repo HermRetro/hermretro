@@ -250,12 +250,6 @@ jobs:
       - uses: ./.github/actions/hermes
         with:
           ref: ${{ env.HERMES_REF }}
-      - name: hermes plugins validate
-        run: |
-          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . --require-sdk || {
-            echo "FIX: mend what the validator reports above; to run it again: hermes plugins validate . --require-sdk with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
-            exit 1
-          }
       - name: hermes plugins validate (the agent side, as in the hermretro profile)
         shell: bash  # with pipefail: without it tee's success would hide the validator's failure
         env:
