@@ -579,7 +579,7 @@ python tools/ci/clean_install_check.py --update-from v0.0.N   # from that tag
 ```
 
 To check a Hermes upgrade followed by a plugin update, add `--from-hermes-python /path/to/old/python`
-with `--hermes-python "$HERMES_RUNTIME_PY" --update-from v0.0.24`. The first Python runs Hermes 1.0.6
+with `--hermes-python "$HERMES_RUNTIME_PY" --update-from REF`. The first Python runs Hermes 1.0.6
 for the old installation only. The new runtime opens the same home before updating HermRetro.
 The check also verifies the studio directory identity and a custom turn limit.
 
