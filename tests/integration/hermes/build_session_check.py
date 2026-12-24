@@ -37,6 +37,7 @@ PICKS = (
 PAGE_EXTRA = {"reasoning_effort": "high", "fast": True}
 CONFIG = "model:\n  default: openai/gpt-oss-120b\n  provider: openrouter\n"
 PREFIX = "hermretro-build-session-"
+LOG_CHARS = 20_000
 # Every process this run starts inherits it, so cleanup finds what Hermes detached, during shutdown too.
 MARK = f"HERMRETRO_BUILD_SESSION_RUN={uuid.uuid4().hex}"
 FIX = (
@@ -327,7 +328,11 @@ def canonical(base: Path, *, sdk=False) -> list[dict]:
             timeout=160,
         )
         if child.returncode:
-            raise RuntimeError(f"the canonical gateway run failed:\n{child.stderr}\n{log.read_text()[-2000:]}")
+            hermes = base / "hermes-home/logs/agent.log"
+            logged = hermes.read_text()[-LOG_CHARS:] if hermes.exists() else "none"
+            raise RuntimeError(
+                f"the canonical gateway run failed:\n{child.stderr}\n{log.read_text()[-2000:]}\nagent.log:\n{logged}"
+            )
         for line in child.stdout.splitlines():
             if line.startswith("Studio published in "):
                 print(line)
