@@ -1,9 +1,12 @@
 """chromatic_game_publish check result shape and refusal codes stay well-formed."""
 
+import json
 import re
+from unittest import mock
 
-from backend.publish.gateway import publish_tools
-from tests.backend.publish.publish_fakes import PublishBase
+from backend.game import release
+from backend.publish.gateway import publish_game, publish_tools
+from tests.backend.publish.publish_fakes import REPO, PublishBase, listed
 
 CODE_RE = re.compile(r"^[A-Z][A-Z0-9_]+$")
 EXPECTED_CODES = {
@@ -42,36 +45,81 @@ EXPECTED_CODES = {
     "TIMEOUT",
     "TREE",
 }
-REQUIRED_CHECK_KEYS = {
+FIRST_CHECK_KEYS = {
     "ok",
     "github",
-    "blocking",
-    "warnings",
     "files",
+    "fileCount",
     "card",
     "version",
     "repo",
     "licence",
     "copyright",
     "licenceKept",
-    "published",
-    "settled",
     "nextStep",
-    "manifest",
-    "changed",
-    "removed",
     "mode",
     "rom",
     "changes",
+    "review",
 }
 
 
+def empties(value) -> bool:
+    if isinstance(value, dict | list):
+        return not value or any(map(empties, value.values() if isinstance(value, dict) else value))
+    return value is None or value == ""
+
+
 class Contract(PublishBase):
-    def test_checks_result_has_expected_keys(self):
+    def test_a_first_check_states_what_the_user_is_shown_and_nothing_twice(self):
         self.github_repo()
-        result = self.call(action="check")
-        self.assertIsInstance(result, dict)
-        self.assertEqual(set(result), REQUIRED_CHECK_KEYS)
+        whole = {}
+        real = publish_game.check
+
+        def check(*args, **options):
+            whole.update(real(*args, **options))
+            return whole
+
+        with mock.patch.object(publish_game, "check", check):
+            result = self.call(action="check", changes="Meteors that split.")
+        self.assertEqual(set(result), FIRST_CHECK_KEYS)
+        self.assertFalse(empties(result), result)
+        self.assertEqual(listed(result["files"]), sorted(whole["files"]), "the exact files")
+        self.assertEqual(result["fileCount"], len(whole["files"]))
+        self.assertEqual(result["github"], {"installed": True, "signedIn": True, "login": "pixel-maker"})
+        self.assertEqual(result["repo"]["visibility"], "public")
+        self.assertEqual(result["card"]["coverPath"], str(self.root / "cover.png"))
+        self.assertEqual((result["rom"], result["changes"]), ("build/game.gbc", "Meteors that split."))
+        self.assertEqual({"path", "size", "sha256"}, set(whole["manifest"][0]), "the page keeps its manifest")
+        for item in whole["manifest"]:
+            self.assertNotIn(item["sha256"], json.dumps(result))
+
+    def test_an_update_lists_what_changed_and_what_goes(self):
+        self.github_repo()
+        (self.root / "assets" / "sprites").mkdir(parents=True)
+        (self.root / "assets" / "sprites" / "ship.png").write_bytes(b"ship")
+        self.rebuild()
+        self.publish()
+        (self.root / "assets" / "sprites" / "ship.png").unlink()
+        (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+        self.rebuild()
+        result = self.call(action="check", changes="Comets.")
+        self.assertIn("review", result, result)
+        self.assertEqual(result["published"], {"repo": REPO, "version": "0.0.1"})
+        self.assertIn("README.md", result["changed"]["."])
+        self.assertEqual(result["removed"], {"assets/sprites": ["ship.png"]})
+        self.assertFalse(empties(result), result)
+
+    def test_a_long_file_list_is_never_cut(self):
+        self.github_repo()
+        folder = self.root / "project" / "scenes"
+        folder.mkdir(parents=True)
+        for number in range(400):
+            (folder / f"scene_{number}.gbsres").write_text("{}")
+        self.rebuild()
+        result = self.call(action="check", changes="Four hundred rooms.")
+        self.assertEqual(listed(result["files"]), release.files(self.root, source=True))
+        self.assertEqual(len(result["files"]["project/scenes"]), 400)
 
     def test_every_refusal_code_is_upper_snake_with_guidance(self):
         codes = set(publish_tools.NEXT_STEPS) | publish_tools._PUSH_CODES

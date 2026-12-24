@@ -55,6 +55,18 @@ class Traffic(PublishBase):
         self.assertEqual(git, ["ls-remote", "ls-remote", "push"])
         self.assertEqual(self.refs(), {"refs/heads/trunk": result["commit"], "refs/tags/v0.0.1": result["commit"]})
 
+    def test_a_ready_game_goes_out_after_one_check(self):
+        self.github_repo()
+
+        def walk():
+            checked = self.call(action="check", changes="Meteors that split.")
+            self.assertIn("ready to upload, or change something?", checked["nextStep"])
+            return self.call(action="push", review=checked["review"])
+
+        result, gh, git = self.traffic(walk)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual((gh, git), (["user", "graphql", f"repos/{REPO}"] * 2, ["ls-remote", "ls-remote", "push"]))
+
     def test_a_form_read_a_review_and_an_update_read_the_account_once(self):
         self.github_repo()
         self.publish()

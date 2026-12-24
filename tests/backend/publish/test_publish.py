@@ -19,17 +19,17 @@ class FirstPublish(PublishBase):
     def test_check_then_push_to_the_empty_repo_on_its_default_branch_with_its_tag(self):
         self.github_repo(branch="trunk")
         checked = self.call(action="check")
-        self.assertTrue(checked["ok"], checked["blocking"])
+        self.assertTrue(checked["ok"], checked)
         self.assertEqual(checked["github"]["login"], "pixel-maker")
         self.assertEqual(
             (checked["version"], checked["licence"], checked["copyright"]), ("0.0.1", "MIT", "Pixel Maker")
         )
         self.assertEqual((checked["repo"]["name"], checked["repo"]["state"]), (REPO, "empty"))
         self.assertEqual(checked["card"]["coverPath"], str(self.root / "cover.png"))
-        self.assertIn("build/game.gbc", checked["files"])
+        self.assertIn("game.gbc", checked["files"]["build"])
         self.assertIn("draft the changelog line", checked["nextStep"])
         planned = self.call(action="check", repo=REPO, changes="First release.")
-        self.assertTrue(planned["ok"], planned["blocking"])
+        self.assertTrue(planned["ok"], planned)
         self.assertIn("ready to upload, or change something?", planned["nextStep"])
         self.assertIsNone(release.published(self.root), "check publishes nothing")
 
@@ -213,7 +213,7 @@ class Payload(PublishBase):
             mock.patch.object(install_check, "MAX_FILES", len(names)),
         ):
             checked = self.call(action="check", repo=REPO, changes="First release.")
-            self.assertTrue(checked["ok"], checked["blocking"])
+            self.assertTrue(checked["ok"], checked)
             answer = self.publish()
         tree = git(self.remote(REPO), "ls-tree", "-r", "--name-only", answer["commit"]).splitlines()
         self.assertEqual(sorted(tree), names)

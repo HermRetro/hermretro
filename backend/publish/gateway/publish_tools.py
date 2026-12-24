@@ -66,7 +66,7 @@ PUBLISH_TOOL = {
             "changes": {
                 "type": "string",
                 "maxLength": MAX_CHANGES_CHARS,
-                "description": "This version's changelog line (one line, step 4): push needs it; check scans it.",
+                "description": "This version's changelog line (one line, step 4). Pass it in the first check: a review needs it.",
             },
             "bump": {
                 "type": "string",
@@ -154,7 +154,7 @@ DRAFT = (
 )
 CHECKED = (
     f"Step 5 of {SKILL}: show the user the summary from this check (made with the options push will get) with the "
-    "cover as a MEDIA:<coverPath> line, and ask \"ready to upload, or change something?\". Then, after confirmation "
+    "cover as a MEDIA:<card.coverPath> line, and ask \"ready to upload, or change something?\". Then, after confirmation "
     "push with just the review key."
 )
 PUSHED = f"Step 8 of {SKILL}: give the user the link (url) and the version that went out."
@@ -199,6 +199,51 @@ def options_for(args: dict) -> publish_game.Options:
 
 
 from ...system.safe_io import same_folder as _same_folder
+
+
+# The model shows these of the card, the account and the last publish. The page takes them whole.
+_SHOWN = {
+    "card": ("title", "tagline", "coverPath"),
+    "github": ("installed", "signedIn", "login"),
+    "published": ("repo", "version"),
+}
+_REPO_IDS = ("id", "old", "fullName")
+
+
+def _by_folder(paths: list[str]) -> dict[str, list[str]]:
+    """Every path, its folder named once."""
+    folders: dict[str, list[str]] = {}
+    for path in paths:
+        folder, _, name = path.rpartition("/")
+        folders.setdefault(folder or ".", []).append(name)
+    return folders
+
+
+def _stated(value):
+    """``value`` without the keys that hold nothing."""
+    if isinstance(value, list):
+        return [_stated(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    stated = {key: _stated(item) for key, item in value.items()}
+    return {key: item for key, item in stated.items() if item not in (None, "", [], {})}
+
+
+def _for_chat(answer: dict) -> dict:
+    """A check as the model reads it: what the user is shown. The review itself holds every file's size and hash."""
+    shown = {key: value for key, value in answer.items() if key != "manifest"}
+    if not answer["published"]:
+        shown.pop("changed", None)
+    for key, names in _SHOWN.items():
+        if shown.get(key):
+            shown[key] = {name: shown[key].get(name) for name in names}
+    if "repo" in shown:
+        shown["repo"] = {key: value for key, value in shown["repo"].items() if key not in _REPO_IDS}
+    if shown.get("files"):
+        shown["fileCount"] = len(shown["files"])
+    for key in ("files", "changed", "removed"):
+        shown[key] = _by_folder(shown.get(key, []))
+    return _stated(shown)
 
 
 def _check_step(answer: dict, options: publish_game.Options) -> str:
@@ -252,8 +297,7 @@ def publish_handler(args: dict, **kwargs) -> str:
         if action == "check":
             options = options_for(args)
             answer = publish_game.check(Path(root), game, options, scope)
-            answer["nextStep"] = _check_step(answer, options)
-            return json.dumps(answer)
+            return json.dumps({**_for_chat(answer), "nextStep": _check_step(answer, options)})
         if action == "preview":
             return json.dumps(export_game.export(Path(root), game, args, scope))
         if set(args) - {"action", "review"}:

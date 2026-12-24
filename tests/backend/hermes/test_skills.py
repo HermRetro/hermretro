@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from backend.features import FEATURES
+from backend.game import layout
 from backend.hermes import authoring, declare, scope
 from backend.system import engines
 from tests.acceptance.studio import schema_problem
@@ -17,6 +18,9 @@ CODEX_ALLOWED = (
     re.compile(r"ModRetro's Codex plugin"),
     re.compile(r"~/\.codex-gb-studio/chromatic"),
 )
+
+# Entry pages read whole, in one call. The others stay at 300 words.
+WORDS = {"game-development": 700, "hermretro-game-uploading": 470}
 
 
 def markdown_files():
@@ -75,7 +79,7 @@ class SkillsTest(unittest.TestCase):
                 self.assertIn(f"\nname: {name}\n", head + "\n")
                 # Keep Chromatic's native authoring sequence and tool-selection rules together
                 # in the ModRetro entry. Other skills still load their details on demand.
-                self.assertLessEqual(len(text.split()), 700 if name == "game-development" else 300)
+                self.assertLessEqual(len(text.split()), WORDS.get(name, 300))
                 related = re.search(r"^ +related_skills: \[([^\]]+)\]$", head, re.M)
                 self.assertIsNotNone(related)
                 for skill in related[1].split(","):
@@ -244,18 +248,27 @@ class UploadingSkillTest(unittest.TestCase):
         self.assertIn('description: "Export locally or publish a game to GitHub."', head.splitlines())
 
     def test_its_steps_go_in_order_and_never_push_by_hand(self):
-        text = (self.SKILL.parent / "references" / "sharing.md").read_text()
+        text = self.SKILL.read_text()
+        self.assertEqual([path.name for path in self.SKILL.parent.iterdir()], ["SKILL.md"], "one page, one call")
         steps = re.findall(r"^(\d)\. \*\*(.+?)\*\*", text, re.M)
         self.assertEqual([number for number, _ in steps], [str(n) for n in range(1, 9)])
-        order = ['{"action":"preview"', '{"action":"check"}', "Share → GitHub", "Draft a one-line changelog",
+        order = ["Share → GitHub", '{"action":"preview"', "draft a one-line changelog", '{"action":"check","changes":',
                  "MEDIA:<card.coverPath>", "Ask the user to confirm", "approved push itself",
-                 "returned `review` key", "public link"]  # fmt: skip
+                 "Only after the user explicitly agrees", "returned `review` key", "public link"]  # fmt: skip
         found = [text.index(part) for part in order]
         self.assertEqual(found, sorted(found))
         for command in ("git push", "gh repo create", "gh auth login"):
             self.assertNotIn(command, text)
-            self.assertNotIn(command, self.SKILL.read_text())
-        self.assertIn("never run a repository command", self.SKILL.read_text().lower().replace("\n", " "))
+        self.assertIn("never run a repository command", text.lower().replace("\n", " "))
+        self.assertNotIn('{"action":"check"}', text, "the first check carries the changelog line")
+
+    def test_the_readme_it_asks_for_names_only_published_files(self):
+        for page in (self.SKILL, SKILLS / "game-delivery" / "SKILL.md"):
+            text = " ".join(page.read_text().split())
+            for name in ("cover.png", *layout.GAME_ROMS):
+                self.assertIn(f"`{name}`", text, page)
+            self.assertLess(text.index("`cover.png`"), text.index("`build/game.gbc`"), page)
+            self.assertRegex(text, r"never `docs/`|Never link or name `docs/`", page)
 
 
 class ToolGuideTest(unittest.TestCase):

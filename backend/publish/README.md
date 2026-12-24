@@ -68,8 +68,8 @@ account switch. Avoid switching during a request. A mismatch stops further work 
 
 Studio reviews pin the repository visibility. A new repository defaults to public. Only the studio
 can request a private upload. A review for an existing game can ask for the current visibility.
-The chat tool retains its public-only contract. The separate `changeVisibility` action verifies
-the recorded release, account, repository identity and current visibility before requesting a change.
+The chat tool retains its public-only contract. It shortens a check for the model (`_for_chat`); the page
+reads `publish_game.check` in full. The separate `changeVisibility` action verifies the recorded release, account, repository identity and current visibility before requesting a change.
 `saveCard` validates local edits under the game and folder locks and checks the previous card revision.
 A review answers `unlink` when GitHub has just shown the account that uploaded that the repository is deleted, replaced,
 transferred or no longer holds the last upload. A sign-in without the `repo` scope cannot tell a private repository from

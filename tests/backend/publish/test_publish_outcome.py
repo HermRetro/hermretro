@@ -62,7 +62,7 @@ class Outcome(PublishBase):
                 (result, "0.0.2", f"https://github.com/{REPO}"),
             )
             self.assertEqual(checked["nextStep"], publish_tools.SETTLED[result], "that push is reported, none started")
-            self.assertIsNone(self.call(action="check")["settled"], "settled once")
+            self.assertNotIn("settled", self.call(action="check"), "settled once")
 
     def test_a_settled_push_is_reported_though_what_check_would_do_next_fails(self):
         self.unrecorded_push()

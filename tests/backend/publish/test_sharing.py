@@ -16,7 +16,7 @@ from backend.install import install_check
 from backend.library.gateway import jobs
 from backend.install.gateway import installs
 from backend.publish.gateway import hooks, publish_git, reviews, share_rpcs
-from tests.backend.publish.publish_fakes import CHAT, REPO, PublishBase
+from tests.backend.publish.publish_fakes import CHAT, REPO, PublishBase, listed
 from tests.support import git, record_build
 
 
@@ -165,7 +165,7 @@ class Sharing(PublishBase):
         first = self.publish()
         checked = self.call(action="check", mode="game", changes="ROM.")
         self.assertTrue(checked["ok"], checked)
-        self.assertTrue(any(path.endswith(".gbsproj") for path in checked["removed"]))
+        self.assertTrue(any(path.endswith(".gbsproj") for path in listed(checked["removed"])))
         self.assertIn("PUBLIC_HISTORY", [f["code"] for f in checked["warnings"]])
         answer = self.call(action="push", review=checked["review"])
         self.assertTrue(answer["ok"], answer)
@@ -258,7 +258,7 @@ class Sharing(PublishBase):
         layout.write_state(self.root, layout.PUBLISH_FILE, record)
         unchanged = self.call(action="check", changes="First.")
         self.assertIn("NO_CHANGES", [item["code"] for item in unchanged["blocking"]])
-        self.assertEqual((unchanged["changed"], unchanged["removed"]), ([], []))
+        self.assertFalse({"changed", "removed"} & set(unchanged))
         renamed = "pixel-maker/Comet"
         self.remote(REPO).rename(self.remote(renamed))
         self.github_repo(renamed)
@@ -268,10 +268,11 @@ class Sharing(PublishBase):
         check = self.call(action="check", mode="game", changes="ROM only.")
         self.assertTrue(check["ok"], check)
         self.assertEqual(check["repo"]["name"], renamed)
-        self.assertNotIn("cover.png", check["changed"])
-        self.assertNotIn("build/game.gbc", check["changed"])
-        self.assertIn("game.json", check["changed"])
-        self.assertTrue(any(path.endswith(".gbsproj") for path in check["removed"]))
+        changed = listed(check["changed"])
+        self.assertNotIn("cover.png", changed)
+        self.assertNotIn("build/game.gbc", changed)
+        self.assertIn("game.json", changed)
+        self.assertTrue(any(path.endswith(".gbsproj") for path in listed(check["removed"])))
         self.assertTrue(self.call(action="push", review=check["review"])["ok"])
         self.assertEqual(release.published(self.root)["repo"], renamed)
 
@@ -387,4 +388,4 @@ print(json.dumps(reviews.get(key,scope,consume=True).summary==summary))
         self.assertFalse(release.unpublished_changes(self.root))
         blocked = self.call(action="check", changes="Include source.")
         self.assertIn("FILE_TOO_LARGE", [item["code"] for item in blocked["blocking"]])
-        self.assertEqual((blocked["changed"], blocked["removed"]), ([], []))
+        self.assertFalse({"changed", "removed"} & set(blocked))

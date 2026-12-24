@@ -38,25 +38,26 @@ preview args { action: "preview", mode?, format?: folder|zip, destination?, name
 export args  { action: "export", review }
       result { ok, name, destination, path, format, mode, version, rom, files }
 check args   { action: "check", mode?, account?, repo?, changes?, bump?, license?, copyright? }
-      result { ok, review?, mode, rom, manifest: [{path, size, sha256}], changed: [path], removed: [path], changes,
-               github: { installed, signedIn, login, name, id },
-               blocking: [FINDING], warnings: [FINDING], files: [path] /* what the commit would hold */,
-               card: { ...games[].card, coverPath }, version, licence, copyright,
+      result { ok, review?, mode, rom, changes, fileCount, files: FOLDERS /* what the commit would hold */,
+               changed: FOLDERS /* an update's */, removed: FOLDERS,
+               github: { installed, signedIn, login }, blocking: [FINDING], warnings: [FINDING],
+               card: { title, tagline, coverPath }, version, licence, copyright,
                licenceKept /* the game's own LICENSE goes out as it is, and must name copyright */,
-               repo: { name, state: missing|empty|occupied|unknown, available, url?, fullName?, id?, branch?, old?,
+               repo: { name, state: missing|empty|occupied|unknown, available, visibility, url?, branch?,
                        status?, retryAfter?, replaced?: [path] /* changed on GitHub since the last upload */ },
                unlink?: { repo, repoId, revision } /* the game can no longer be uploaded to its repository */,
-               published: PUBLISH | null,
-               settled: { result: finished|dropped, repo, version, tag, commit, url } | null, nextStep }
-           | { ok: false, github, blocking: [], warnings: [], published, settled /* an earlier push this check
+               published: { repo, version, source }, nextStep }
+             /* a key with nothing to say is left out; publish_game.check answers the page in full */
+           | { ok: false, github, published,
+               settled: { result: finished|dropped, repo, version, tag, commit, url } /* an earlier push this check
                settled: it answers only that, at once, and nextStep reports it; no next release is planned */,
                nextStep }
-           | { ok: false, github, blocking, warnings: [], published, settled: null, unlink, nextStep } /* the repository
-               of an unsettled push is gone */
+           | { ok: false, github, blocking, published, unlink, nextStep } /* the repository of an unsettled push is gone */
 push  args   { action: "push", review }
       result { ok: true, repo, url, branch, commit, version, tag /* v<version> */, files /* count */, mode, rom, nextStep }
            | { ok: false, code, error, nextStep /* names the skill's step */, problems?: [FINDING], status?, retryAfter?,
                fullName? /* REPO_RENAMED */, repo?, version? /* PUBLISH_UNCONFIRMED: the push not yet settled */ }
+FOLDERS { "<folder, . for the game's own>": [name] }
 FINDING { code, path, message, line?, status?, retryAfter?, fullName?, repo?, version? }
 PUBLISH .hermretro/publish.json { repo, repoId, accountId, branch, tag, commit, version, source, everSource, history, files, baseline, payload, t,
                                   listed?: { commit, version, files } /* the newest release with a Discover listing, when this one has none */ }

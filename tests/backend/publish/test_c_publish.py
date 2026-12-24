@@ -9,7 +9,7 @@ from backend.library.games import Registry
 from backend.install import install_build
 from backend.install.gateway import installs
 from tests.backend.install.test_installs import Workers
-from tests.backend.publish.publish_fakes import REPO, PublishBase
+from tests.backend.publish.publish_fakes import REPO, PublishBase, listed
 from tests.backend.publish.test_c_ready import ready_c_game
 from tests.support import git, make_library_game
 
@@ -57,8 +57,8 @@ class CGamePublish(PublishBase):
 
     def test_check_and_push_carry_exactly_its_kinds_files(self):
         checked = self.call(C_CHAT, action="check")
-        self.assertTrue(checked["ok"], checked["blocking"])
-        self.assertEqual(checked["files"], PUBLISHED)
+        self.assertTrue(checked["ok"], checked)
+        self.assertEqual(listed(checked["files"]), PUBLISHED)
         answer = self.reviewed_push(C_CHAT, repo=REPO, changes="First.")
         self.assertTrue(answer.get("ok"), answer)
         tree = git(self.remote(REPO), "ls-tree", "-r", "--name-only", answer["commit"]).splitlines()
@@ -72,7 +72,7 @@ class CGamePublish(PublishBase):
         (self.root / "src" / "main.c").write_text("void main(void) { int changed; }\n")
         checked = self.call(C_CHAT, action="check")
         self.assertTrue(checked["ok"])
-        self.assertIsNone(checked["rom"])
+        self.assertNotIn("rom", checked)
         blocking = self.call(C_CHAT, action="check", mode="game")["blocking"]
         self.assertIn("ROM_OLD", [item["code"] for item in blocking])
         self.assertNotIn("review", self.call(C_CHAT, action="check", changes="First.", mode="game"))
@@ -130,10 +130,10 @@ class CGamePublish(PublishBase):
 
     def test_a_gb_studio_games_publish_is_unchanged(self):
         checked = self.call(action="check")
-        self.assertTrue(checked["ok"], checked["blocking"])
-        self.assertEqual(checked["files"], GB_STUDIO)
+        self.assertTrue(checked["ok"], checked)
+        self.assertEqual(listed(checked["files"]), GB_STUDIO)
         self.assertEqual(
             release.files(self.studio, source=False),
             [".gitignore", "CHANGELOG.md", "LICENSE", "README.md", "build/game.gbc", "cover.png", "game.json"],
         )
-        self.assertEqual(checked["warnings"], [])
+        self.assertNotIn("warnings", checked)

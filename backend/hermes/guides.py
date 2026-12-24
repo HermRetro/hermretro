@@ -22,7 +22,6 @@ _SHARED = {
     "game-design": _references("difficulty", "game-design", "solvability"),
     "game-planning": _references("documents", "review", "review-tools")
     | {f"templates/{name}.md" for name in ("BACKLOG", "DECISIONS", "GAME-BRIEF", "TEST-PLAN")},
-    "hermretro-game-uploading": _references("sharing"),
     "pixel-art": _references(
         "genre-art-direction",
         "hardware",
