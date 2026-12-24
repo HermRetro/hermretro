@@ -9,7 +9,7 @@ from functools import lru_cache, partial
 from ..system import engines
 from ..library import Access
 from ..build import modes, pipeline, plan_stages
-from . import api, authoring, file_feedback, guides, host, prompt, scope, stage_context
+from . import api, authoring, file_feedback, guides, host, prompt, scope, stage_context, workflow
 
 
 def _policy(session_id, conversation_id=None):
@@ -19,20 +19,23 @@ def _policy(session_id, conversation_id=None):
         return Access()
 
 
-def _guide_index(text, policy):
+def _system_text(text, policy):
     if not isinstance(text, str) or "hermretro:" not in text:
         return text
     hidden = [f"hermretro:{name}" for name in prompt.SKILL_DESCRIPTIONS if not policy.guide(f"hermretro:{name}")]
-    return "".join(line for line in text.splitlines(keepends=True) if not any(name in line for name in hidden))
+    text = "".join(line for line in text.splitlines(keepends=True) if not any(name in line for name in hidden))
+    if policy.mode == modes.GUIDED and authoring.of(policy.engine).batches_steps:
+        text = text.replace(workflow.NO_BATCH, workflow.STEP_BATCH)
+    return text
 
 
 def _system(content, policy):
     if isinstance(content, list):
         return [
-            {**part, "text": _guide_index(part["text"], policy)} if isinstance(part, dict) and "text" in part else part
+            {**part, "text": _system_text(part["text"], policy)} if isinstance(part, dict) and "text" in part else part
             for part in content
         ]
-    return _guide_index(content, policy)
+    return _system_text(content, policy)
 
 
 def _present_game(schema, policy):

@@ -251,10 +251,18 @@ class ModeScope(unittest.TestCase):
                     self.assertEqual("startX and startY" in text, engine == engines.MODRETRO)
                     self.assertEqual("up to ten chromatic_emulator_step entries" in text, engine == engines.MODRETRO)
                     self.assertEqual("references/gb-studio-routes.md" in text, engine == engines.MODRETRO)
+                    self.assertEqual("references/gb-studio-sound.md" in text, engine == engines.MODRETRO)
                     self.assertIn("never start again from power-on", text)
                     self.assertNotRegex(text, r"\{(onward|sound)\}")
-            for text in (while_waiting, level):
-                self.assertEqual("references/gb-studio-sound.md" in text, engine == engines.MODRETRO)
+
+    def test_the_system_rule_against_batches_allows_the_steps_guided_asks_for(self):
+        for engine in engines.ENGINES:
+            for guided in (True, False):
+                chat, steps = self.start(engine, guided), guided and engine == engines.MODRETRO
+                asked = {"messages": [{"role": "system", "content": workflow.SYSTEM_PROMPT_SECTION}]}
+                rule = catalog.request(asked, session_id=chat)["request"]["messages"][0]["content"]
+                self.assertEqual(workflow.STEP_BATCH in rule, steps, (engine, guided))
+                self.assertEqual(workflow.NO_BATCH in rule, not steps, (engine, guided))
 
     def test_a_guided_chat_is_offered_only_the_tools_its_engine_has(self):
         rows = [

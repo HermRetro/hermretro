@@ -34,10 +34,20 @@ class RoutesPage(unittest.TestCase):
 
     def test_a_place_out_of_reach_and_a_hold_without_slack_are_named(self):
         high = SCRIPT.replace("JUMP, RISE, FALL, FASTEST = 40, -110", "JUMP, RISE, FALL, FASTEST = 40, -60")
-        self.assertIn("No way there from State(x=256, y=1280", self.run_script(high).stderr)
+        self.assertIn("Found no way there from State(x=256, y=1280", self.run_script(high).stderr)
         low = SCRIPT.replace("JUMP, RISE, FALL, FASTEST = 40, -110", "JUMP, RISE, FALL, FASTEST = 40, -70")
         self.assertIn("(tight: Right)", self.run_script(low).stdout)
         self.assertNotIn("tight", self.run_script(SCRIPT).stdout)
+
+    def test_a_jump_that_needs_a_run_is_found_with_both_buttons_held(self):
+        runs = SCRIPT.replace("x = s.x + RUN *", 'x = s.x + RUN * (1 + ("b" in held)) *').replace(
+            "= 40, -110", "= 20, -70"
+        )
+        ran = self.run_script(runs)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertRegex(ran.stdout, r"block: .*Right\+A\+B:")
+        apart = self.run_script(runs.replace(', ("a", "b"))]', ")]"))
+        self.assertIn("Found no way there", apart.stderr)
 
 
 if __name__ == "__main__":

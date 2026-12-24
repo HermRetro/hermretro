@@ -36,6 +36,8 @@ class Authoring:
     )
     # Where a Guided game reads how to write its music and effects.
     sound: str = ""
+    # Whether it sends several emulator steps in one tool_call.
+    batches_steps: bool = False
     # Tips drawn from builds and play, and what a repeated result in one model request is shortened to.
     quality_tips: bool = False
     shortens_results: bool = False
@@ -111,12 +113,13 @@ AUTHORING = {
         inspect="Use chromatic_project_inspect for current project information.",
         playing="Where jumps need timing, find the holds with the script in hermretro:game-planning references/gb-studio-routes.md before you build. "
         "Boot the ROM without recording, which keeps replies short. Send the holds for a whole stretch in one response, "
-        "up to ten chromatic_emulator_step entries in the calls of each tool_call, the one batch allowed. "
+        "up to ten chromatic_emulator_step entries in the calls of each tool_call. "
         "A press you missed is not a defect: go on from where you are or where the game puts you back, "
         "and never start again from power-on for it. Check a fix in a temporary build that starts just before it, "
         "with startSceneId, startX and startY in chromatic_settings_update, not by playing up to it again. "
         "Putting the real start back takes a build and no second run.",
-        sound="Write them as hermretro:game-planning references/gb-studio-sound.md shows. ",
+        batches_steps=True,
+        sound="Write music and effects as hermretro:game-planning references/gb-studio-sound.md shows. ",
     ),
     engines.HERMRETRO: replace(
         C,

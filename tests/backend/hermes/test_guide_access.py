@@ -70,13 +70,13 @@ class GuideAccess(unittest.TestCase):
                 denied = {**args, "file_path": links[1 if studio else 0]}
                 self.assertIn("error", self.view(engine, denied, payload))
 
-    def test_the_script_pages_are_only_for_a_planned_modretro_game(self):
+    def test_the_script_pages_are_only_for_a_guided_modretro_game(self):
         for script in ("gb-studio-routes", "gb-studio-sound"):
             page = {"name": "hermretro:game-planning", "file_path": f"references/{script}.md"}
             for engine in engines.ENGINES:
                 for mode in ("guided", "unattended", "build_it"):
-                    planned = engine == engines.MODRETRO and mode != "build_it"
-                    self.assertEqual(guides.allowed(engine, page, mode=mode), planned, (script, engine, mode))
+                    shown = engine == engines.MODRETRO and mode == "guided"
+                    self.assertEqual(guides.allowed(engine, page, mode=mode), shown, (script, engine, mode))
 
     def test_unknown_shared_page_is_not_implicitly_available(self):
         with patch.object(guides, "_SHARED", {}):

@@ -51,12 +51,14 @@ def on(left, right, row):
     return (left + right) * 128, (row - 1) * 256, lambda s: s.ground and left <= s.x >> 8 <= right and s.y >> 8 == row - 1
 
 
+# Everything the player can hold at once. Add "up" and "down" where the game uses them and leave out what it ignores.
+WAYS = [way + button for way in (("right",), ("left",), ()) for button in ((), ("a",), ("b",), ("a", "b"))]
+
 START, FRAME = State(1 * 256, 5 * 256), 0
 ROUTE = {"block": on(7, 8, 4), "exit": on(13, 14, 3)}
 
 # The search, the same for every game.
 HOLD, KEPT = 4, 300
-WAYS = [way + button for way in (("right",), ("left",), ()) for button in ((), ("a",), ("b",))]
 
 
 def play(s, frame, holds, goal=None):
@@ -70,8 +72,8 @@ def play(s, frame, holds, goal=None):
 
 
 def tight(s, frame, holds, goal):
-    """The holds that miss the goal when they end two frames early or late."""
-    return [name(held) for i, (held, frames) in enumerate(holds) for late in (-2, 2)
+    """The holds that miss the goal when they end two frames early or late. The last one goes on until it is reached."""
+    return [name(held) for i, (held, frames) in enumerate(holds[:-1]) for late in (-2, 2)
             if not play(s, frame, [*holds[:i], (held, frames + late), *holds[i + 1:], (holds[-1][0], 8)], goal)]
 
 
@@ -95,7 +97,7 @@ def find(s, frame, x, y, goal):
             return min(found)[3:]
         seen.update(grown)
         front = near[:KEPT] + random.sample(near[KEPT:], min(KEPT, len(near[KEPT:])))
-    raise SystemExit(f"No way there from {s} at frame {frame}")
+    raise SystemExit(f"Found no way there from {s} at frame {frame}")
 
 
 def name(held):
@@ -114,11 +116,14 @@ print(f"at frame {FRAME}: {START}")
   or die from. Take `LEVEL` from the script that draws the map. Give each ledge, bell or pick-up on the main route a line
   in `ROUTE`: a place to aim for and a test of the state. Two states with the same `rough` count as one, so add to it any
   other field that changes what comes next, such as the speed of a run that builds up.
-- **Run it before the build.** `No way there` or `tight` on the main route means the map or the tuning asks too much. Change
-  that first. `tight` names a hold that fails when it ends two frames early or late.
-- **Line it up once.** Build with `captureDebugArtifacts: true` and search `build/game.gbc.debug` for `DEF _actors `. The
-  player's `x` and `y` are the 16-bit values one and three bytes after that address (`chromatic_emulator_inspect`, `view`
-  `memory`). Read them when the level begins and after the first stretch. The game acts on a press one frame later than the
-  script. Any other difference is a mistake in `step` or `FRAME`, not in the game.
+- **Run it before the build.** `tight` on the main route means the map or the tuning asks too much. Change that first. It
+  names a hold that fails when it ends two frames early or late. The last hold of a stretch is not tried: it goes on until
+  the player is there. Leave a ledge too short to stop on out of `ROUTE`, so the holds across it are tried.
+- **`Found no way`** is about this search, which looks ten seconds ahead in steps of four frames. Check `WAYS` and `step`,
+  and put a nearer place before that one in `ROUTE`. Change the map when it still finds none.
+- **Line it up once.** Build with `captureDebugArtifacts: true` and search the folder beside the ROM, named as the ROM with
+  `.debug` added, for `DEF _actors `. The player's `x` and `y` are the 16-bit values one and three bytes after that address
+  (`chromatic_emulator_inspect`, `view` `memory`). Read them when the level begins and after the first stretch. The game
+  acts on a press one frame later than the script. Any other difference is a mistake in `step` or `FRAME`, not in the game.
 - **Then play the whole route**, one `chromatic_emulator_step` for each hold, with `includeImages: false` except where you
   want to look. The printed holds are also the `buttons` of a capture, after those that lead to the level.

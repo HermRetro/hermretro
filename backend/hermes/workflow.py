@@ -9,8 +9,10 @@ from ..library import bindings
 from ..system import engines
 from . import authoring
 
+NO_BATCH = "Never batch local tools in tool_call. "
+STEP_BATCH = "Never batch local tools in tool_call, except up to ten chromatic_emulator_step. "
 SYSTEM_PROMPT_SECTION = (
-    "Use chromatic_* for Game Boy, one project per chat. Never batch local tools in tool_call. "
+    f"Use chromatic_* for Game Boy, one project per chat. {NO_BATCH}"
     "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
     "Omit destinationPath unless requested. Never edit build/, .hermretro/, LICENSE or game.json. Use chromatic_game_info. "
     "Run Python script files from scratch/ or art/ with chromatic_project_script. No terminal. Never change skills unless asked. "
@@ -61,7 +63,7 @@ _ONWARD = (
 )
 _GUIDED_BUILD = (
     "Mode: Guided. The user completed the reviews. Keep chromatic_plan_progress current and finish the whole brief, "
-    "with the chosen title and the chosen cover set by chromatic_game_info. Play each remaining level to its exit once in a temporary build that starts there. "
+    "with the chosen title and the chosen cover set by chromatic_game_info. {sound}Play each remaining level to its exit once in a temporary build that starts there. "
     "{onward}Then restore the real start, build, confirm the levels connect and the ending returns to play, and deliver. "
     "This is enough when the user asked you to test the game to its finish: replay no level that passed or that they approved. "
     "F1 and its continuous final-ROM run are only for a TEST-PLAN.md or a user who asks for one run from start to end. "
