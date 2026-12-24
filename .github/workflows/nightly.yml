@@ -84,7 +84,7 @@ jobs:
       public: ${{ inputs.nightly == true }}
 
   sdk-studio:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/chore/sdk-prototype'
+    if: inputs.nightly && github.ref == 'refs/heads/dev'
     name: Installed studio
     needs: revisions
     uses: ./.github/workflows/studio.yml
@@ -208,7 +208,7 @@ jobs:
 
   report:
     name: Report the night
-    needs: [dispatch, revisions, latest-hermes, integration, checks, dependency-advisories, unit-macos, prune]
+    needs: [dispatch, revisions, latest-hermes, sdk-studio, integration, checks, dependency-advisories, unit-macos, prune]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -284,7 +284,7 @@ jobs:
           fi
 
   performance:
-    needs: [revisions, latest-hermes, integration, checks, dependency-advisories, unit-macos]
+    needs: [revisions, latest-hermes, sdk-studio, integration, checks, dependency-advisories, unit-macos]
     if: always() && github.event_name != 'schedule'
     permissions:
       contents: read

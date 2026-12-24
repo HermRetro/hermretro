@@ -533,9 +533,9 @@ CI pin, manifest floors, plugin tag and published commit and requires the full u
 All modes write local review files only. Check the bundle before any separately authorized submission.
 
 The shared `studio.yml` workflow runs the complete installed game on native Linux x64, Linux arm64 and
-Apple silicon. A release requires three individual successes. Branch pushes and manual Nightly runs on
-`chore/sdk-prototype` exercise this matrix while the default schedule continues checking dev. A manual
-Nightly dispatch with both inputs false runs the newest-Hermes checks without scheduled maintenance.
+Apple silicon. A release requires three individual successes, and the scheduled night runs it on dev with the
+newest Hermes. A manual Nightly dispatch with both inputs false runs the newest-Hermes checks without this
+matrix or scheduled maintenance.
 `tests/integration/hermes/studio_timings.py` sets warning targets and hard ceilings in seconds for
 first contact, installer admission, profile publication, setup, reopening a saved game and tool discovery.
 Cold setup includes network transfers. Default-plugin preflight is timed separately.

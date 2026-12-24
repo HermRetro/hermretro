@@ -106,8 +106,8 @@ Full PR acceptance pairs author with play and compiler with repeat. Expensive fo
 kind and automatic PR rehearsals share a queue. Nightly records module use and recent runner demand.
 The performance and dependency reports are advisory. Qualification checks
 the installed studio from setup to a playable game and restart on native Linux x64, Linux arm64 and Apple silicon,
-and verifies every required job on a frozen candidate. The SDK migration branch also runs this matrix on pushes
-and manual Nightly dispatches. The testing guide covers the timing checks and local-only catalog packet.
+and verifies every required job on a frozen candidate. The scheduled night checks the installed studio on dev too.
+The testing guide covers the timing checks and local-only catalog packet.
 `desktop_install_check.py --github --expected-sha SHA` checks a stable public revision. For an RC use
 `--tag TAG --expected-sha SHA` in place of `--github`.
 Apple Silicon runs selected checks after merges (see `hermretro-dev-testing`, "CI tiers"). Every failure ends with a `FIX:` line.
