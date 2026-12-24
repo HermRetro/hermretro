@@ -8,7 +8,7 @@ if reason := unsupported_reason():
     raise RuntimeError(reason)
 
 if find_spec("hermes_sdk") is None:
-    raise RuntimeError("HermRetro requires a Hermes build with the Python plugin SDK.")
+    raise RuntimeError("HermRetro requires Hermes 1.1.0 or newer. Update Hermes first, then reopen it.")
 
 from hermes_sdk import Plugin
 

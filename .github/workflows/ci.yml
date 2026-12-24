@@ -39,8 +39,8 @@ concurrency:
 env:
   HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
   BASE_SHA: ${{ github.event.pull_request.base.sha }}
-  # SDK development baseline. Replace with the first stable SDK tag and set requires_hermes together.
-  HERMES_REF: c080d3496615cbee89c848b52b0157eb52354ed4
+  # Hermes v1.1.0, the first stable Python SDK release. Keep both manifest floors in sync.
+  HERMES_REF: 064c0c9df2d1df27a813b5978bcd11fd757dcb2d
 
 jobs:
   gate:
@@ -252,8 +252,8 @@ jobs:
           ref: ${{ env.HERMES_REF }}
       - name: hermes plugins validate
         run: |
-          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . || {
-            echo "FIX: mend what the validator reports above; to run it again: hermes plugins validate . with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
+          "$HERMES_RUNTIME_PY" -I -m hermes_cli.main plugins validate . --require-sdk || {
+            echo "FIX: mend what the validator reports above; to run it again: hermes plugins validate . --require-sdk with Hermes at $(git -C "$HERMES_CHECKOUT" rev-parse --short HEAD) and a HERMES_HOME without hermretro installed"
             exit 1
           }
       - name: hermes plugins validate (the agent side, as in the hermretro profile)

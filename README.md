@@ -10,8 +10,8 @@
 
 ## <a name="install"><img src=".github/readme/icon-install.png" width="24" alt=""></a> Install HermRetro
 
-This development branch needs a Hermes build with the Python Plugin SDK.
-The first stable release with that SDK will be the minimum supported version.
+HermRetro requires [Hermes 1.1.0](https://github.com/NousResearch/hermes-agent/releases/tag/v1.1.0) or newer.
+If you use an older version, update Hermes and reopen it before installing or updating HermRetro.
 Setup needs 750 MB of free space. HermRetro runs on Linux (x64 or arm64)
 and Macs with Apple silicon.
 

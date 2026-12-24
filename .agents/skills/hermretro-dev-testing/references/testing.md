@@ -481,7 +481,7 @@ no approval and the full catalog after reload and restart. It needs no model or 
 
 ### Python SDK migration
 
-Use an SDK checkout (tested with `c080d34966`) in its own environment.
+Use an isolated checkout of Hermes v1.1.0 (`064c0c9df2`) with its stable tag available.
 
 ```sh
 "$HERMES_RUNTIME_PY" -I tests/integration/hermes/sdk_check.py
@@ -501,10 +501,8 @@ increments a counter without contacting hardware. The gateway check with `--sdk`
 the studio on a running gateway and verifies both profiles through its live connections.
 The discovery check covers both turn modes on all three engines, including reload and restart.
 
-The first stable Hermes release with the Python SDK will set the new minimum. At that point
-update `requires_hermes` and the CI revision together and run the checks on the release tag.
-This development branch requires the Python SDK already. Do not release it with the
-temporary manifest floor. The release command checks that both manifest floors match,
+Hermes v1.1.0 is the first stable Python SDK release. When raising the minimum, update
+`requires_hermes` in both manifests and the CI revision together and run these checks on the release tag. The release command checks that both manifest floors match,
 the official stable tag contains the SDK and its commit matches the CI baseline. The offline recorder
 exercises SDK registration without a local Hermes installation.
 
@@ -579,6 +577,11 @@ REF that HEAD contains. Run it locally after moving, renaming or deleting files 
 python tools/ci/clean_install_check.py --update-from          # from the newest release
 python tools/ci/clean_install_check.py --update-from v0.0.N   # from that tag
 ```
+
+To check a Hermes upgrade followed by a plugin update, add `--from-hermes-python /path/to/old/python`
+with `--hermes-python "$HERMES_RUNTIME_PY" --update-from v0.0.24`. The first Python runs Hermes 1.0.6
+for the old installation only. The new runtime opens the same home before updating HermRetro.
+The check also verifies the studio directory identity and a custom turn limit.
 
 The throwaway folder goes in `HERMRETRO_CLEAN_INSTALL_TMP`, else `TMPDIR`, else `/tmp`, and is removed afterwards. It
 must be outside the real Hermes home and short enough for the broker's socket path (27 bytes at most:

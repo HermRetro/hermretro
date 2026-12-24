@@ -136,7 +136,7 @@ The model sees the pinned tool schemas. Use `Tool.approval_actions` for operatio
 tool that require an approval, keeping the same actions as its hook. The engine's hardware
 policy lives in `host.py`. The SDK checks the request again in execution middleware and
 at dispatch. Keep the check local to each activation so a reload cannot resume an old approval.
-The first official SDK release will set the minimum supported Hermes version.
+Hermes 1.1.0 is the first stable release with the Python Plugin SDK and the minimum supported version.
 
 How features may connect is checked by `tests/repo/test_boundaries.py`: a module imports the standard library,
 its own feature, the shared layers, and another feature only through its front door's `__all__`;

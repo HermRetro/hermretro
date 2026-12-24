@@ -51,7 +51,7 @@ jobs:
           test "$(uname -sm)" = "$EXPECTED" || { echo "FIX: use a native $EXPECTED runner"; exit 1; }
       - uses: ./.github/actions/hermes
         with:
-          ref: ${{ inputs.hermes || 'main' }}
+          ref: ${{ inputs.hermes || 'v1.1.0' }}
       - name: Setup, build, play and reopen
         env:
           EXPECTED: ${{ steps.finished.outputs.sha || github.sha }}
