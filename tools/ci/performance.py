@@ -11,6 +11,7 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime
+from itertools import islice
 from pathlib import Path
 
 # Seconds, including runner setup. Keep warnings distinct from timeouts and qualification.
@@ -120,6 +121,11 @@ def attempt_jobs(run, attempt):
     raise ValueError("incomplete attempt history")
 
 
+def repeats_pull_request(jobs):
+    """A merge its pull request already proved runs the repository tests alone (selection.py) and is no sample."""
+    return any(job["name"] == "Install scan" and job["conclusion"] == "skipped" for job in jobs)
+
+
 def baseline(workflow, current):
     # Compare like workflows. Rehearsals and real qualification have different critical paths.
     event = os.environ["GITHUB_EVENT_NAME"]
@@ -129,15 +135,15 @@ def baseline(workflow, current):
     runs = api(path)["workflow_runs"]
     samples = defaultdict(list)
     incidents = Counter()
-    for run in [
-        r
+    history = (
+        (r, attempt_jobs(r["id"], 1))
         for r in runs
         if r["id"] < current
         and r["conclusion"] in ("success", "failure")
         and (r.get("head_repository") or {}).get("full_name") == os.environ["GITHUB_REPOSITORY"]
-    ][:6]:
-        rows = executions({1: attempt_jobs(run["id"], 1)})
-        for row in rows:
+    )
+    for run, jobs in islice(((r, jobs) for r, jobs in history if not repeats_pull_request(jobs)), 6):
+        for row in executions({1: jobs}):
             if row["status"] == "runner setup":
                 incidents[row["name"]] += 1
             if (

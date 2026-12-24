@@ -22,7 +22,7 @@ def expected(workflow, spec, env):
         "finish": selection.fork(env),
         "unit": True,
         "page": spec["page"],
-        "scan": True,
+        "scan": not spec["proven"],
         "install": spec["hermes"] != "scan",
         "validate": full,
         "update": full,

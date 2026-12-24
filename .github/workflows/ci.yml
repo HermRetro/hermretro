@@ -190,8 +190,8 @@ jobs:
   # a fork is the contributor's to read, never the maintainer's proof. dev's own run scans what was committed.
   scan:
     name: Install scan
-    needs: finish
-    if: ${{ !cancelled() && needs.finish.result != 'failure' }}
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.finish.result != 'failure' && !fromJSON(needs.gate.outputs.plan || '{}').proven }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -461,6 +461,10 @@ jobs:
           JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -I tools/ci/verify_selection.py ci
+      # The merge's own run reads this name and does not repeat the checks (tools/ci/selection.py).
+      - name: Passed ${{ fromJSON(needs.gate.outputs.plan || '{}').tree }} on ${{ fromJSON(needs.gate.outputs.plan || '{}').base }}
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: "true"
 
   performance:
     needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare, darwin, rehearsal]

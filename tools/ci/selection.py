@@ -14,24 +14,33 @@ from pathlib import Path
 from urllib.request import urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check import impact
+from check import impact, unit_home
 from check.impact.partition import batches
 from check.paths import PAGE_OUTPUTS, documentation, hermes_for
 from ci import changes, release_gate
 
 REPO = release_gate.REPOSITORY
 WORKFLOWS = {"ci": "All checks pass", "macos": release_gate.MAC_SUMMARY}
+PROVEN = ["proven"]
+UNREADABLE = (OSError, HTTPException, subprocess.CalledProcessError, TypeError, ValueError, KeyError)
 
 
 def public(path):
-    with urlopen(f"https://api.github.com/repos/{REPO}/actions/{path}", timeout=6) as response:
+    with urlopen(f"https://api.github.com/repos/{REPO}/{path}", timeout=6) as response:
         return json.load(response)
+
+
+def run_jobs(number, api):
+    jobs = api(f"actions/runs/{number}/jobs?per_page=100")
+    if len(jobs["jobs"]) != jobs["total_count"] or any(j["run_id"] != number for j in jobs["jobs"]):
+        raise ValueError("incomplete job listing")
+    return jobs["jobs"]
 
 
 def prior(workflow, current, ancestors, api=public):
     """Newest successful push on this exact first-parent chain, never a PR, dispatch or retry of HEAD."""
     path = f"{workflow}.yml"
-    runs = api(f"workflows/{path}/runs?branch=dev&event=push&status=success&per_page=30")
+    runs = api(f"actions/workflows/{path}/runs?branch=dev&event=push&status=success&per_page=30")
     by_sha = {}
     for run in runs["workflow_runs"]:
         sha = run["head_sha"]
@@ -53,14 +62,11 @@ def prior(workflow, current, ancestors, api=public):
         if sha not in by_sha:
             continue
         run = by_sha[sha]
-        number = int(run["id"])
-        jobs = api(f"runs/{number}/jobs?per_page=100")
-        if len(jobs["jobs"]) != jobs["total_count"] or any(j["run_id"] != number for j in jobs["jobs"]):
-            return None
+        jobs = run_jobs(int(run["id"]), api)
         summary = WORKFLOWS[workflow]
-        if workflow == "macos" and any(j["name"] == release_gate.MAC_PARTIAL for j in jobs["jobs"]):
+        if workflow == "macos" and any(j["name"] == release_gate.MAC_PARTIAL for j in jobs):
             summary = release_gate.MAC_PARTIAL
-        release_gate.require(jobs["jobs"], {summary}, sha, run["run_attempt"])
+        release_gate.require(jobs, {summary}, sha, run["run_attempt"])
         return sha
     return None
 
@@ -73,7 +79,7 @@ def comparison_base(workflow, env):
     if env["GITHUB_EVENT_NAME"] == "pull_request":
         if fork(env):
             return ""
-        return impact.git(impact.ROOT, "rev-parse", "HEAD^1").strip()
+        return commit("HEAD^1")
     if (
         env["GITHUB_EVENT_NAME"] != "push"
         or env["GITHUB_REPOSITORY"] != REPO
@@ -87,9 +93,44 @@ def comparison_base(workflow, env):
             base = prior(workflow, env["GITHUB_RUN_ID"], ancestors)
             if base:
                 return base
-    except (OSError, HTTPException, subprocess.CalledProcessError, TypeError, ValueError, KeyError):
+    except UNREADABLE:
         pass
     return ""
+
+
+def commit(revision):
+    return impact.git(impact.ROOT, "rev-parse", revision).strip()
+
+
+def passed_on_pull_request(base, env, api=public):
+    """A merge repeats its pull request when that run passed on the same tree and parent, and the parent is green.
+
+    A fork's run follows the fork's own workflow, so it proves nothing. A version bump alone keeps its own run for
+    the release, and a change to CI keeps it because a pull request does not run the parts only a push does.
+    """
+    if env["GITHUB_EVENT_NAME"] != "push" or not base or base != commit("HEAD^1"):
+        return False
+    names = changes.changed(base, "HEAD")
+    if names == ["plugin.yaml"] or any(name.startswith((".github/", "tools/ci/")) for name in names):
+        return False
+    sha, tested = env["GITHUB_SHA"], f"Passed {commit('HEAD^{tree}')} on {base}"
+    try:
+        [pull] = [p for p in api(f"commits/{sha}/pulls") if p["merge_commit_sha"] == sha]
+        head = pull["head"]["sha"]
+        [run] = api(f"actions/workflows/ci.yml/runs?head_sha={head}&event=pull_request&per_page=1")["workflow_runs"]
+        if (
+            run["path"] != ".github/workflows/ci.yml"
+            or run["head_repository"]["full_name"] != REPO
+            or run["event"] != "pull_request"
+            or run["conclusion"] != "success"
+        ):
+            return False
+        jobs = run_jobs(int(run["id"]), api)
+        release_gate.require(jobs, {WORKFLOWS["ci"]}, head, run["run_attempt"])
+        [summary] = [j for j in jobs if j["name"] == WORKFLOWS["ci"]]
+        return any(s["name"] == tested and s["conclusion"] == "success" for s in summary["steps"])
+    except UNREADABLE:
+        return False
 
 
 # Rehearse shared qualification infrastructure once, as a dependency of the PR gate.
@@ -161,6 +202,11 @@ def fork_plan(scope):
     )
 
 
+def proven_plan():
+    modules = [m for m in unit_home.test_modules(impact.ROOT) if m.startswith("tests.repo.")]
+    return impact.Plan(PROVEN, "passed on its pull request", ["unit"], ["unit"], [], modules, [], [])
+
+
 def version_plan(plan):
     return replace(plan, checks=[c for c in plan.checks if c != "acceptance"], parts=[], reason="version only")
 
@@ -225,11 +271,14 @@ def schedule(plan, base, env, *, fork_fallback=False):
     hermes = changes.hermes_checks(base, "HEAD") if base and partial else "full"
     if fork(env) and partial:
         hermes = hermes_for(names)
-    hermes = hermes_mode(plan, hermes)
+    proven = plan.areas == PROVEN
+    hermes = "scan" if proven else hermes_mode(plan, hermes)
     payload = json.dumps(asdict(plan), sort_keys=True).encode()
     return dict(
         head=env["GITHUB_SHA"],
         base=base,
+        tree="" if fork(env) else commit("HEAD^{tree}"),
+        proven=proven,
         digest=hashlib.sha256(payload).hexdigest(),
         partial=partial,
         fork_fallback=names is None,
@@ -246,7 +295,7 @@ def schedule(plan, base, env, *, fork_fallback=False):
 
 
 def bound(env, spec):
-    head = impact.git(impact.ROOT, "rev-parse", "HEAD").strip()
+    head = commit("HEAD")
     if head != (env["BASE_SHA"] if fork(env) else env["GITHUB_SHA"]):
         raise ValueError("checkout does not match the event")
     base = spec["base"]
@@ -259,7 +308,11 @@ def bound(env, spec):
         or base not in impact.git(impact.ROOT, "rev-list", "--first-parent", "-32", "HEAD").splitlines()[1:]
     ):
         raise ValueError("unexpected comparison base")
-    if fork(env) and spec.get("fork_fallback") is True:
+    if spec["proven"] and (env["GITHUB_EVENT_NAME"] != "push" or base != commit("HEAD^1")):
+        raise ValueError("only a merge can repeat a pull request")
+    if spec["proven"]:
+        plan = proven_plan()
+    elif fork(env) and spec.get("fork_fallback") is True:
         plan = impact.full("fork, manual run or no verified history")
     else:
         plan = choose(base, env)
@@ -281,7 +334,7 @@ def execute(group, env):
         if (
             not scope
             or fork_scope(finished) != scope
-            or impact.git(impact.ROOT, "rev-parse", "HEAD^1").strip() != base
+            or commit("HEAD^1") != base
             or changes.hermes_checks(base, "HEAD") == "full"
         ):
             raise ValueError("finished fork exceeds the selected profile")
@@ -299,7 +352,10 @@ def execute(group, env):
 
 def main(workflow, env):
     base = comparison_base(workflow, env)
-    plan = choose(base, env)
+    if workflow == "ci" and passed_on_pull_request(base, env):
+        plan = proven_plan()
+    else:
+        plan = choose(base, env)
     spec = schedule(plan, base, env)
     if base and env["GITHUB_EVENT_NAME"] == "pull_request":
         from check.impact.report import explanation

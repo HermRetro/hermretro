@@ -87,11 +87,13 @@ python tools/dev remote <host>   # the unit tests of this commit on another mach
 ```
 
 CI uses the shared test plan for pull requests and pushes to `dev`. Python 3.14 runs the selected unit
-and engine tests. Compatibility checks add Python 3.11. The install scan, credential probes and repository
-tests always run. Page-only changes keep clean installs. CLI and Desktop use separate temporary homes.
+and engine tests. Compatibility checks add Python 3.11. The repository tests always run, and so do the
+install scan and credential probes on every pull request. Page-only changes keep clean installs. CLI and Desktop use separate temporary homes.
 On forks, the trusted base can select a smaller plan for documentation or page modules. The workers
 verify the finished patch and run all Linux unit tests. Other forks get full checks.
 A cancelled push stays in the next comparison.
+A push to `dev` repeats only the repository tests when its pull request already passed on the same tree and parent
+and the parent is green. A change to `.github/` or `tools/ci/` and a version bump alone keep their own run.
 The required **All checks pass** gate checks the selected jobs, matrix members and intentional skips.
 Capture pull requests test the client on Apple Silicon. [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder) owns the Swift builds and synthetic media tests. A release rehearsal supplies those
 jobs when shared workflows, CI helpers, Hermes integration tests or acceptance coverage change. Nightly runs on a pull request only
