@@ -16,7 +16,7 @@ function Gate({ title, text, label, close, tab }) {
 
 export function ShareContent({ ctx, game, report: answer, pending, error, confirmed, fix, navigation, upload, discover }) {
   const { kind, screen, go, close, tab, checks, showChecks, back, accept, acceptedHere, intro } = navigation
-  const { draft, change, browse, hasRom, account, visibility, setup, needsSignIn, signedIn, refresh, begin, review, save } = upload
+  const { draft, change, browse, hasRom, account, visibility, setup, needsSignIn, signedIn, signInEnded, refresh, begin, review, save } = upload
   const { discoverOn, editor, listing, submission, reviewed, edit } = discover
   const github = kind !== 'export'
   const publish = kind === 'discover'
@@ -126,7 +126,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
             {accounts.map(login => <option key={login} value={login}>{login}</option>)}
           </select>
         </Row>}
-        {needsSetup && <GithubSetup ctx={ctx} setup={setup} install={begin} />}
+        {needsSetup && <GithubSetup ctx={ctx} setup={setup} install={begin} ended={signInEnded} />}
       </> : <>
         {status}
         {listing && <DiscoverListing editor={{ ...editor, recheck }} shots={screen === 'shots'} />}

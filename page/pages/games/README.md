@@ -32,9 +32,11 @@ Unlink repository, which has a confirmation of its own; the form after it is a f
 Files changed on GitHub that an upload replaces are listed on the form and on the confirmation. Publish requires an existing public repository.
 Git and GitHub CLI setup (`share/share-setup.js`) is read once per dialog beside the first GitHub review, and again only
 after an install job, Check again, or an answer reporting `GH_MISSING`, `GH_SIGNED_OUT` or `NO_GIT`; such an answer
-waits for that status. Release notes (`share/share-notes.js`) are kept per game identity in the workspace with the
-commit they follow, so they survive closing the dialog and are not offered once that version is replaced. Continue to
-Publish carries them to Publish alone.
+waits for that status. Signed out, `share/sign-in.jsx` (in Build's Contributions too) starts GitHub CLI's web login. Its
+handle is kept in the workspace, so any game's Share shows the same one-time code and reads its state while shown.
+Every ending asks GitHub again. The terminal command shows only after a failure. Release notes
+(`share/share-notes.js`) are kept per game identity in the workspace with the commit they follow, so they survive
+closing the dialog and are not offered once that version is replaced. Continue to Publish carries them to Publish alone.
 A review with a key and nothing to look at goes straight to confirmation. Errors, Publish's local checks and
 submission findings, and any warning but the public history one (the confirmation shows it) open the checks screen
 first, whose button then opens the confirmation; the confirmation links back to it.
@@ -137,7 +139,7 @@ Contributes `InstallButton` to `emulator.barActions` (Install on Chromatic in th
 **Tests:** `tests/page/pages/games/page-games-share-flow.test.mjs` covers visibility and sending checks to Build. `tests/page/pages/games/page-games-share-steps.test.mjs` counts the clicks of an update, a first upload and a later game, and covers the opening tab, remembered I Accept, the checks screen rule for GitHub, Publish and Export, kept release notes, files replaced on GitHub, unlinking a lost repository, the setup status reads and outcome notices. `tests/page/pages/games/page-games-share-discover.test.mjs` covers submissions from Games and Build,
 including flag changes while checks, reviews and jobs are running. `tests/page/areas/player/page-player-swaps.test.mjs`
 covers the save handoff and offline rollback. Downloaded in `tests/page/pages/games/page-games-install.test.mjs` (every state with its labels, late preview replies,
-jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/pages/games/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, More menu, Delete, Install on Chromatic and New Game navigation), `tests/page/pages/games/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/pages/games/page-games-share.test.mjs` (sharing and login);
+jobs, choices, reload, studio profile guard and imports). The Games shelf and cards are covered in `tests/page/pages/games/page-games.test.mjs` (cards, sections, cover art, visible images, Play/Fix button, More menu, Delete, Install on Chromatic and New Game navigation), `tests/page/pages/games/page-games-catalog.test.mjs` (catalog, removals and unavailable games), and `tests/page/pages/games/page-games-share.test.mjs` (sharing and login), and `tests/page/pages/games/page-games-share-sign-in.test.mjs` (the GitHub sign-in);
 `tests/page/app/registry.test.mjs` (its events), `tests/page/core/slots.test.mjs` (the props `games.cardMenu` passes), and
 `tests/page/pages/emulator/page-emulator.test.mjs` with `tests/page/pages/emulator/page-emulator-panels.test.mjs` (Install in each emulator bar and chatless players).
 

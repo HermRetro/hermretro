@@ -29,7 +29,11 @@ The Games and Build Share buttons use `game_share` and `game_share_setup`. The m
 registered game can use `chromatic_game_publish`. Local preview/export needs no Git installation, network,
 account or agent. Check/push uses Git and the official GitHub CLI. A signed-in account is verified with GitHub.
 The setup RPC offers a pinned, digest-checked CLI in the local tools cache and the OS installer for Git.
-Sign in directly with the CLI. Only its active account in each configuration is available, including the
+`gateway/sign_in.py` runs the CLI's own `gh auth login --web` for the studio, one per gateway and in memory:
+`signIn` stops a waiting one, starts nothing when an account is active and returns a random handle. Only its
+holder reads the one-time code (`signInStatus`: `waiting`, `done`, `failed`, or `gone` for another handle) or ends it
+(`cancelSignIn`). It is not a job, so the code reaches no job record, event or log. The child's output is drained
+and never passed on, and a timer ends it after 16 minutes. The CLI stores the login. Only its active account in each configuration is available, including the
 older studio CLI configuration. Activate an inactive account with the CLI before selecting it. HermRetro
 never changes the active login. Creation explicitly targets the reviewed owner's GitHub node ID. Git uses
 the CLI helper for github.com with the reviewed username, which answers only while that login is active. An

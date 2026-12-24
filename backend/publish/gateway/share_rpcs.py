@@ -10,7 +10,7 @@ from ...game import licence
 from ...system import flags
 from ...library.gateway import JobError, jobs
 from ...library.gateway import answered, bad, game_param, game_root, request_id, started
-from . import discover, discover_listing, export_game, manage, publish_game, publish_tools, reviews
+from . import discover, discover_listing, export_game, manage, publish_game, publish_tools, reviews, sign_in
 
 
 def _require_discover(listing):
@@ -105,10 +105,16 @@ def rpc_game_share_setup(params: dict) -> dict:
             "git": bool(github_setup.git()),
             "installer": bool(github_setup.git_installer()),
             "gh": bool(gh),
-            "loginCommand": shlex.join([gh, "auth", "login", "--hostname", "github.com", "--web"]) if gh else None,
+            "loginCommand": shlex.join(sign_in.command(gh)) if gh else None,
             "accounts": publish_github.accounts(),
             "version": github_setup.VERSION,
         }
+    if action == "signIn":
+        return sign_in.start()
+    if action == "signInStatus":
+        return sign_in.status(params.get("signIn"))
+    if action == "cancelSignIn":
+        return sign_in.cancel(params.get("signIn"))
     if action in ("installGit", "installCli"):
         game = game_param(params)
 

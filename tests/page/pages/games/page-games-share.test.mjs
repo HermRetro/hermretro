@@ -178,7 +178,7 @@ await runScenarios([
       await click('Review files (99)', panel())
       check('a signed-out user can inspect files before selecting an account', () => {
         assert.match(panel().textContent, /src\/level98\.c/)
-        assert.match(panel().textContent, /gh auth login/)
+        assert.match(panel().textContent, /Sign in/)
         assert.equal(calls.at(-1), 'review')
       })
       check('the sign-in screen has one button that checks again', () => {
@@ -296,7 +296,7 @@ await runScenarios([
       await settle()
       check('before sign-in the public history notice precedes the expanded list of removed files', () => {
         const text = panel().textContent
-        assert.match(text, /gh auth login/)
+        assert.match(text, /Sign in/)
         assert.match(text, /Earlier source remains public in Git history\..*Removed from this version/)
         assert.match(panel().querySelector('details[open]').textContent, /src\/level98\.c/)
         assert.doesNotMatch(text, /Upload v0.0.2|Review upload/)
@@ -410,13 +410,14 @@ await runScenarios([
       check('an unavailable account check alone does not request sign-in', () => {
         assert.equal(panel.querySelector('[aria-label=Contents] button').getAttribute('aria-pressed'), 'true')
         assert.match(panel.textContent, /GitHub did not say who is signed in/)
-        assert.doesNotMatch(panel.textContent, /gh auth login/)
+        assert.doesNotMatch(panel.textContent, /gh auth login|Sign in/)
       })
       unavailable = false
       await click('Review upload', panel)
       await settle()
-      check('only the CLI sign-in command is offered', () => {
-        assert.match(panel.textContent, /\/tools\/gh auth login --hostname github.com --web/)
+      check('sign-in is offered without the terminal command and nothing starts by itself', () => {
+        assert.match(panel.textContent, /Sign in/)
+        assert.doesNotMatch(panel.textContent, /gh auth login/)
         assert.deepEqual(actions, [])
       })
       await click('Game only', panel)
@@ -429,7 +430,7 @@ await runScenarios([
       check('a completed sign-in does not prompt a second login while GitHub is unavailable', () => {
         assert.equal(shareActions.length, reviewsBeforeCompletion + 1)
         assert.match(panel.textContent, /GitHub did not say who is signed in/)
-        assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|gh auth login/)
+        assert.doesNotMatch(panel.textContent, /TEST-CODE|Cancel sign-in|gh auth login|Sign in/)
       })
       unavailable = false
       await click('Review upload', panel)

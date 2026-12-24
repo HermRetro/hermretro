@@ -757,12 +757,21 @@ await runScenarios([
       await settle()
       check('a signed-out check keeps setup open', () => {
         assert.deepEqual(actions, ['status'])
-        assert.match(connecting.node.textContent, /gh auth login/)
+        assert.match(connecting.node.textContent, /Sign in/)
+        assert.doesNotMatch(connecting.node.textContent, /gh auth login/)
       })
       accounts = ['player']
       await click('Check GitHub sign-in', connecting.node)
       await settle()
       check('an active CLI account completes setup', () => assert.deepEqual(actions, ['status', 'status', 'connected']))
+      scenario.byMethod['plugin.hermretro.game_share_setup'] = ({ action }) => {
+        actions.push(action)
+        return { ok: true, signedIn: true }
+      }
+      actions.length = 0
+      await click('Sign in', connecting.node)
+      await settle()
+      check('Sign in checks the account again and completes setup', () => assert.deepEqual(actions, ['signIn', 'status', 'connected']))
       await connecting.close()
     }
   },
