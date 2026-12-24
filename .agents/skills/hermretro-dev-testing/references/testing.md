@@ -323,6 +323,11 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   because no macOS runner came) reports there too, with the command that runs it again. A `dev` run started again
   is in a group of its own: it cancels nothing and can hold a second runner beside the newest push's. A run reports
   only while its commit is still `dev`'s newest. Handle it as a failed night (below).
+- **A Mac that never came** (`retry.yml`, `tools/ci/missing_macs.py`): GitHub cancels a job no macOS runner took
+  within about 15 minutes. When that is all that went wrong in a CI, macOS, Nightly or cache warming run, its failed
+  jobs start again by themselves, up to the third attempt. A pull request or a push is left alone once its
+  branch has moved on; a night finishes on the commit it started with. A release candidate is left alone too:
+  `prepare` stops and names the command. It runs from `main`'s copy, so a change to it works from the next release.
 - **Caches** (`nightly.yml`): the daily dispatch by GitHub Actions on `dev` prunes old toolchain caches and
   closed pull requests' caches. Pull requests and manual dispatches skip this job. The newest two toolchain
   caches for each system on each of `dev` and `main` stay. This helps keep GitHub's 10 GB cache limit from
