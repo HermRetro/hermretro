@@ -423,8 +423,9 @@ with the `FIX:` line that reruns it.
 3. A real break of hermretro's own is one of the listed merges. The night also tests Hermes `main` and downloads
    the toolchain, so the job that failed first can point there instead, with no merge to blame: the same commit
    then fails where it passed the night before. Fix it in a pull request into `dev`. The PR runs selected Mac
-   checks. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit tests or
-   `gh workflow run nightly.yml --ref <branch>` for the full night on the fix's branch.
+   checks. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit tests,
+   `desktop_install_check.py --studio` in the mode that failed for an installed studio job (only `dev`'s night runs
+   those), or `gh workflow run nightly.yml --ref <branch>` for the rest of the night on the fix's branch.
 
 ## The Hermes names check
 
