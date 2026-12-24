@@ -226,10 +226,15 @@ def changed(record, manifest, copy=None):
     return any(previous.get(path) != current.get(path) for path in (game_cover.COVER_FILE, LISTING, *SHOTS))
 
 
-def verify_owner(account, record):
+def check_owner(account, record):
     repo, number = record.get("repo"), record.get("repoId")
     require(publish_github.valid_repo(repo) and type(number) is int and 0 < number < 10**20)
     require(repo.split("/")[0].lower() == account.login.lower(), "Choose the account that owns this game.")
+
+
+def verify_owner(account, record):
+    check_owner(account, record)
+    repo, number = record["repo"], record["repoId"]
     found = github_repository.read(account, repo, expected_id=number)
     require(
         found.get("state") == "found"

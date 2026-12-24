@@ -2,7 +2,7 @@
 
 from ...game import game_card, layout, release
 from ...library.gateway import JobError
-from .. import publish_github
+from .. import github_repository, publish_github
 from . import publish_game, publish_git, reviews
 
 
@@ -21,7 +21,10 @@ def change_visibility(record, params):
     ):
         raise JobError("BAD_PARAMS", "Review the repository and visibility again.")
     account = publish_github.identity(params["account"])
-    found, refs = publish_git.read_remote(account, name, expected_id=number)
+    if target == "public":
+        found, refs = publish_git.read_remote(account, name, expected_id=number)
+    else:
+        found = github_repository.read(account, name, expected_id=number)
     if not (
         account.id == params["accountId"]
         and found.get("id") == number

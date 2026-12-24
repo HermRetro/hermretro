@@ -320,6 +320,7 @@ def _perform(account, record, params):
     action = params["action"]
     identifier = str(record.get("repoId"))
     listed = action == "discoverSubmit" or discover_listing.LISTING in (record.get("files") or {})
+    discover_listing.check_owner(account, record)
     with ThreadPoolExecutor(max_workers=3) as pool:
 
         def read(step, *args):

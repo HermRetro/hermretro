@@ -585,18 +585,38 @@ class DiscoverPublish(PublishBase):
         self.creator("Submit", rights=True)
         self.api.pull.update(state="closed", merged_at=datetime.now(UTC).isoformat())
         self.catalogue.return_value = self.api.entry
-        together, reads = threading.Barrier(2, timeout=5), []
+        together, reads = threading.Barrier(3, timeout=5), []
+        repository = github_repository.read
 
         def read(account, endpoint, **options):
             reads.append(endpoint)
             together.wait()
             return self.api(account, endpoint, **options)
 
+        def owner(*args, **options):
+            together.wait()
+            return repository(*args, **options)
+
         before = len(self.gh_calls())
-        with mock.patch.object(publish_github, "request", side_effect=read):
+        with (
+            mock.patch.object(publish_github, "request", side_effect=read),
+            mock.patch.object(github_repository, "read", side_effect=owner),
+        ):
             self.assertEqual(self.creator("Status")["status"], "live")
         self.assertEqual([call["args"][-1] for call in self.gh_calls()[before:]], ["user", "graphql"])
         self.assertEqual(len(reads), 2, "the listing and the pull request, one gh process each")
+
+    def test_an_account_that_does_not_own_the_game_is_refused_before_reading_github(self):
+        self.upload()
+        self.fixture["api"]["user"]["body"]["login"] = "someone-else"
+        self.write_fixture()
+        before = len(self.gh_calls())
+        with mock.patch.object(publish_github, "request") as request:
+            self.assertEqual(
+                self.creator("Status", account="someone-else")["error"], "Choose the account that owns this game."
+            )
+        request.assert_not_called()
+        self.assertEqual([call["args"][-1] for call in self.gh_calls()[before:]], ["user"])
 
     def test_another_pull_or_user_cannot_be_updated_or_withdrawn(self):
         self.upload()
