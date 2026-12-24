@@ -20,7 +20,8 @@ Deliver completed work in the main conversation.
    description, verified controls and one to three genres. Set `genresFromUser` only for user-named genres.
    Keep existing cover art, approved scope and user documentation unless asked. Supply new art when in scope.
    Without cover art, save other fields separately.
-   Replace missing or starter README.md with the objective, controls and how to play.
+   Replace missing or starter README.md with any `cover.png` image, a Download link to `build/game.gbc`
+   (or `build/game.gb`), objective, controls and how to play. Never link or name `docs/`.
 3. Show the tested game with `chromatic_present_game` even with incomplete cards. Benchmarks require complete cards including cover.
    Submit one `chromatic_build_report`. If replay errors require evidence or unbound F1 needs a passing finishRun,
    report first and present the same ROM after acceptance. Check the returned next step on refusal.

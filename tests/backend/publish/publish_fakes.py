@@ -81,6 +81,11 @@ sys.exit(2)
 """
 
 
+def listed(folders: dict) -> list[str]:
+    """The paths of a chat answer's file list, which names each folder once."""
+    return sorted(name if folder == "." else f"{folder}/{name}" for folder, names in folders.items() for name in names)
+
+
 def prepare_release(root: Path, last_build: dict | None, *, source=True, checkout=None) -> dict:
     """Stage an ordinary GitHub release. Optionally keep the reviewed files for a local installation."""
     written = {"version": "0.0.1", "notes": "First.", "date": "2026-12-10", "fields": {"license": "MIT"}}

@@ -327,6 +327,17 @@ class Readiness(Base):
             self.assertTrue(any(path in message for message in links), path)
         self.assertIn("README_LINK", codes(self.ready(source=False)["warnings"]))
 
+    def test_a_readme_opening_with_the_cover_and_its_rom_holds_while_the_rom_goes_out(self):
+        readme = "# Ready Game\n\n![Cover](cover.png)\n\n[Download](build/game.gbc)\n\nSteer with the D-pad.\n"
+        (self.root / "README.md").write_text(readme)
+        for source in (True, False):
+            self.assertNotIn("README_LINK", codes(self.ready(source=source)["warnings"]))
+        (self.root / "build" / "game.gbc").unlink()
+        broken = [
+            item["message"] for item in prepare_release(self.root, None)["warnings"] if item["code"] == "README_LINK"
+        ]
+        self.assertEqual(broken, ["README.md links to build/game.gbc, which the publish does not hold."])
+
     def test_an_asset_nothing_in_the_project_uses_is_a_warning(self):
         backgrounds = self.root / "assets" / "backgrounds"
         backgrounds.mkdir(parents=True)

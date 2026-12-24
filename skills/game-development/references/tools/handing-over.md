@@ -64,8 +64,8 @@ the returned `archivePath` (look it up with `chromatic_emulator_recording` actio
 
 Use the [sharing steps](../../../hermretro-game-uploading/SKILL.md#steps) for the game's own conversation.
 Preview an offline folder or ZIP with `{"action":"preview"}`, or check a public GitHub release with
-`{"action":"check","changes":"First release."}`. Source includes the current ROM when available.
-Game only requires a verified ROM. Show the review before asking for confirmation. The corresponding
+`{"action":"check","changes":"Four meadow screens and a garden hose to dodge."}`. Source includes the
+current ROM when available. Game only requires a verified ROM. Show the review before asking for confirmation. The corresponding
 `export` or `push` takes just the returned review key and asks for approval. A missing repository is created
 only by the confirmed push. Setup and sign-in are available in Share → GitHub.
 

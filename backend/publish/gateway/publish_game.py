@@ -38,14 +38,15 @@ class PublishError(Exception):
 class Options:
     """What the call asks for (checked by ``publish_tools``): the repository (``owner/name``), the changelog line, the
     part of the version an update raises, the licence and the copyright holder (None: the card's, else the
-    defaults) and the changelog's date (None: today; a review pins it for its push)."""
+    defaults), Source or Game only (None: as the last release) and the changelog's date (None: today; a review pins
+    it for its push)."""
 
     repo: str | None = None
     changes: str = ""
     bump: str = "patch"
     license: str | None = None
     copyright: str | None = None
-    mode: str = "source"
+    mode: str | None = None
     account: str | None = None
     discover: dict | None = None
     visibility: str = "public"
@@ -112,6 +113,8 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             raise PublishError("BAD_RECORD", "Check this game's publication record before sharing again.")
         if options.published_commit is not None and (not record or record.get("commit") != options.published_commit):
             raise PublishError("REVIEW_CHANGED", "The GitHub upload changed. Reopen Publish and review it again.")
+        if options.mode is None:
+            options = replace(options, mode=release.last_mode(root))
         if options.visibility == "current" and not record:
             options = replace(options, visibility="public")
         if options.discover is not None and options.visibility != "public":

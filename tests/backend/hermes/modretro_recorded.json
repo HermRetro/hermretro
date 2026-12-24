@@ -174,11 +174,6 @@
    "guided",
    "unattended"
   ],
-  "hermretro-game-uploading/references/sharing.md": [
-   "build_it",
-   "guided",
-   "unattended"
-  ],
   "pixel-art/SKILL.md": [
    "build_it",
    "guided",
@@ -1102,7 +1097,7 @@
    ]
   },
   "chromatic_game_publish": {
-   "f867105fb1c396fa": [
+   "ed2d949332f8a1ff": [
     "build_it",
     "guided",
     "unattended",
