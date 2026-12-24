@@ -45,7 +45,8 @@ check args   { action: "check", mode?, account?, repo?, changes?, bump?, license
                card: { title, tagline, coverPath }, version, licence, copyright,
                licenceKept /* the game's own LICENSE goes out as it is, and must name copyright */,
                repo: { name, state: missing|empty|occupied|unknown, available, visibility, url?, branch?,
-                       description? /* what a new repository gets */, status?, retryAfter?, replaced?: [path] /* changed on GitHub since the last upload */ },
+                       description? /* what a new repository gets */, status?, retryAfter?,
+                       replaced?: [path] /* changed on GitHub since the last upload */ },
                unlink?: { repo, repoId, revision } /* the game can no longer be uploaded to its repository */,
                published: { repo, version, source }, nextStep }
              /* a key with nothing to say is left out; publish_game.check answers the page in full */
