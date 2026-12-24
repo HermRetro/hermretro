@@ -46,19 +46,10 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
         try:
             response = opener.open(urllib.request.Request(url, headers=headers), timeout=30)
         except urllib.error.HTTPError as error:
-            with error:
-                if error.code == 422 and path.startswith("commits/"):
-                    try:
-                        details = json.loads(error.read(8192))
-                    except (ValueError, RecursionError):
-                        details = None
-                    if publish_github.missing_commit(url, details):
-                        raise SourceError(
-                            "GITHUB_ACCESS", "GitHub could not find this revision.", status=404
-                        ) from error
-                location = error.headers.get("Location", "")
-                if not (archive and error.code == 302 and location.startswith("https://codeload.github.com/")):
-                    raise
+            location = error.headers.get("Location", "")
+            if not (archive and error.code == 302 and location.startswith("https://codeload.github.com/")):
+                raise
+            error.close()
             response = opener.open(
                 urllib.request.Request(location, headers={"User-Agent": "HermRetro"}),
                 timeout=60,
@@ -70,6 +61,12 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
         return data
     except urllib.error.HTTPError as error:
         with error:
+            if (
+                error.code == 422
+                and path.startswith("commits/")
+                and publish_github.missing_commit(url, _details(error))
+            ):
+                raise SourceError("GITHUB_ACCESS", "GitHub could not find this revision.", status=404) from error
             if error.code in (401, 403, 404, 429):
                 raise SourceError(
                     "GITHUB_ACCESS",
@@ -79,6 +76,13 @@ def _read(source: Source, path: str, *, archive=False) -> bytes:
     except (OSError, ValueError):
         pass
     raise SourceError("GITHUB_UNAVAILABLE", "Could not reach GitHub. Try again or import a ZIP.")
+
+
+def _details(error):
+    try:
+        return json.loads(error.read(8192))
+    except (ValueError, RecursionError):
+        return None
 
 
 def _metadata(source, path):

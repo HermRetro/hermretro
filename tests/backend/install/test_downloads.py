@@ -274,6 +274,24 @@ class Downloads(Base):
             chosen = install_github.settle(source)
             self.assertEqual((chosen.ref, chosen.subdir), ("feature/demo", "Space"))
 
+    def test_github_refusals_reach_the_page_as_access_with_their_status(self):
+        source = install_github.Source("https://github.com/a/b.git")
+        for status in (401, 403, 404, 429):
+            refused = urllib.error.HTTPError("u", status, "Refused", {}, io.BytesIO(b'{"message": "Not Found"}'))
+            with self.subTest(status), mock.patch.object(install_github.urllib.request, "build_opener") as opener:
+                opener.return_value.open.side_effect = [refused]
+                with self.assertRaises(install_github.SourceError) as caught:
+                    install_github.settle(source)
+                self.assertEqual((caught.exception.code, caught.exception.status), ("GITHUB_ACCESS", status))
+                self.assertTrue(refused.fp.closed)
+        missing = io.BytesIO(json.dumps({"message": "No commit found for SHA: main"}).encode())
+        with mock.patch.object(install_github.urllib.request, "build_opener") as opener:
+            opener.return_value.open.side_effect = [urllib.error.HTTPError("u", 422, "Unprocessable", {}, missing)]
+            with self.assertRaises(install_github.SourceError) as caught:
+                install_github.remote_commit(source.with_ref("main", None))
+        self.assertEqual((caught.exception.code, caught.exception.status), ("GITHUB_ACCESS", 404))
+        self.assertTrue(missing.closed)
+
     def test_github_ref_with_slashes_and_a_project_subfolder(self):
         denied = install_github.SourceError("GITHUB_ACCESS", "unknown ref", status=404)
         with mock.patch.object(install_github, "remote_commit", side_effect=[denied, "b" * 40]):
