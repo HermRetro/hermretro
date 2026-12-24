@@ -125,8 +125,9 @@ NEXT_STEPS = {
     "REPO_GONE": _UNLINK,
     "OTHER_REPO": f"Step 5 of {SKILL}: the game goes only to the repository it was published to; leave repo out.",
     "OTHER_ACCOUNT": f"Step 5 of {SKILL}: a game is published only to a repository of the signed-in account "
-    "(<github.login>/<name>), not an organization's or another account's; ask the user for a name under their own "
-    "account and check it. Create nothing elsewhere.",
+    "(<github.login>/<name>), not an organization's or another account's. An update needs the account that uploaded "
+    "the game: ask the user to make it active in GitHub CLI, then check again. For a first upload ask the user for a "
+    "name under their own account and check it. Create nothing elsewhere.",
     "REPO_PRIVATE": f"Step 5 of {SKILL}: the repository is private and this tool uploads only to public ones. A game "
     "already uploaded there is updated by the user in Share → GitHub. For a first upload ask the user for another name "
     "and check it.",
@@ -136,8 +137,8 @@ NEXT_STEPS = {
     "about it yet. Run check again (it settles the recorded push), waiting a minute first, and only then tell the "
     "user what went out. When the error says GitHub does not show the repository, tell the user what it says. Never "
     "push again before check settles it.",
-    "NO_ACCESS": f"Step 2 of {SKILL}: the signed-in account cannot push there; ask the user to sign in with the "
-    "right account in Share → GitHub or to choose a repository of their own.",
+    "NO_ACCESS": f"Step 2 of {SKILL}: the active account cannot push there; ask the user to make the right one active "
+    "in GitHub CLI, or for a first upload to choose a repository of their own, then check again.",
     "REMOTE_MOVED": f"Step 3 of {SKILL}: the repository changed on GitHub; nothing was overwritten. Run check again and "
     "show the user the new review. Never push by hand.",
     "BRANCH_CHANGED": "Tell the user which branch the error names: once it is the default branch on GitHub again, run "
@@ -168,7 +169,7 @@ SETTLED = {
     "that went out (settled.version); start no new publish unless the user asks for one.",
     "dropped": f"Step 7 of {SKILL}: the earlier push of version settled.version did not reach GitHub; nothing was "
     "published and the game is unchanged. Tell the user, and publish again only if they still want to: from step 4, "
-    "with a new summary and their answer to it.",
+    "with the options of that push, a new summary and their answer to it.",
 }
 
 
@@ -189,7 +190,7 @@ def options_for(args: dict) -> publish_game.Options:
         raise publish_game.PublishError(
             "INVALID_ARGUMENTS", "copyright is a name of at most 100 characters, not an email."
         )
-    if args.get("mode", "source") not in ("source", "game"):
+    if args.get("mode") not in (None, "source", "game"):
         raise publish_game.PublishError("INVALID_ARGUMENTS", "Choose Source or Game only.")
     return publish_game.Options(
         repo,
@@ -197,7 +198,7 @@ def options_for(args: dict) -> publish_game.Options:
         bump,
         args.get("license"),
         publish_github.clean_name(holder),
-        args.get("mode", "source"),
+        args.get("mode"),
         args.get("account"),
     )
 
@@ -212,11 +213,6 @@ _SHOWN = {
     "published": ("repo", "version", "source"),
 }
 _REPO_IDS = ("id", "old", "fullName")
-
-
-def _last_mode(root: Path) -> str:
-    """A Game only release never becomes a public project unasked: source stays in the repository's history."""
-    return "game" if (release.published(root) or {}).get("source") is False else "source"
 
 
 def _by_folder(paths: list[str]) -> dict[str, list[str]]:
@@ -304,7 +300,7 @@ def publish_handler(args: dict, **kwargs) -> str:
             return entry if entry is not None and entry.get("id") == bound.get("id") else None
 
         if action == "check":
-            options = options_for({"mode": _last_mode(Path(root)), **args})
+            options = options_for(args)
             answer = publish_game.check(Path(root), game, options, scope)
             return json.dumps({**_for_chat(answer), "nextStep": _check_step(answer, options)})
         if action == "preview":
@@ -315,9 +311,9 @@ def publish_handler(args: dict, **kwargs) -> str:
         if action == "export":
             return json.dumps(export_game.export(Path(root), game, review.options, scope, review))
         answer = publish_game.check(Path(root), game, publish_game.Options(**review.options), scope, review=review)
-        return json.dumps(
-            {**answer, "nextStep": _check_step(answer, options_for({})) if answer.get("settled") else PUSHED}
-        )
+        if answer.get("settled"):
+            return json.dumps({**_for_chat(answer), "nextStep": _check_step(answer, options_for({}))})
+        return json.dumps({**answer, "nextStep": PUSHED})
     except JobError as error:
         return tool_error(
             error.message, error.code, NEXT_STEPS.get(error.code, "Correct the export options and preview again.")

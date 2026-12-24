@@ -1,10 +1,13 @@
 """Each operation reads the account once and binds it to its own reads and writes: the processes it starts stay few."""
 
+import json
+import re
 from unittest import mock
 
 from backend.game import release
 from backend.publish import publish_github
 from backend.publish.gateway import publish_git, share_rpcs
+from backend.system import paths
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, PublishBase
 
 NETWORK = ("ls-remote", "fetch", "push")
@@ -58,8 +61,11 @@ class Traffic(PublishBase):
     def test_a_ready_game_goes_out_after_one_check(self):
         self.github_repo()
 
+        skill = (paths.PLUGIN_ROOT / "skills/hermretro-game-uploading/SKILL.md").read_text()
+        example = re.search(r'`chromatic_game_publish ({"action":"check".*?})`', skill)
+
         def walk():
-            checked = self.call(action="check", changes="Meteors that split.")
+            checked = self.call(**json.loads(example[1]))
             self.assertIn("ready to upload, or change something?", checked["nextStep"])
             return self.call(action="push", review=checked["review"])
 

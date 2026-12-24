@@ -37,6 +37,7 @@ __all__ = [
     "installed",
     "installed_digest",
     "installed_rom_path",
+    "last_mode",
     "local_edits",
     "missing_installed_rom",
     "next_version",
@@ -239,6 +240,14 @@ def published(root: Path) -> dict | None:
 def record_pending(root: Path, pending: dict) -> None:
     """Keep the push about to be made (``publish-pending.json``; no credential in it)."""
     layout.write_state(root, PENDING_FILE, {**pending, "t": time.time()})
+
+
+def last_mode(root: Path) -> str:
+    """``source`` or ``game``, as the last release went out, though its repository was unlinked since. A Game only
+    release never becomes a public project unasked: source stays in the repository's history."""
+    unlinked = layout.state(root, UNLINKED_FILE) or {}
+    last = published(root) or unlinked.get("published") or unlinked.get("pending") or {}
+    return "game" if last.get("source") is False else "source"
 
 
 def pending(root: Path) -> dict | None:

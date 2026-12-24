@@ -5,6 +5,7 @@ import re
 from unittest import mock
 
 from backend.game import release
+from backend.publish import publish_github
 from backend.publish.gateway import publish_game, publish_tools
 from tests.backend.publish.publish_fakes import REPO, PublishBase, listed
 
@@ -121,6 +122,38 @@ class Contract(PublishBase):
         asked = self.call(action="check", changes="Comets.", mode="source")
         self.assertEqual((asked["mode"], asked["published"]["source"]), ("source", False))
         self.assertIn("project", asked["files"])
+        release.forget_publish(self.root)
+        self.assertEqual(self.call(action="check", changes="Comets.")["mode"], "game", "unlinked since")
+
+    def test_a_game_only_release_made_while_a_check_starts_keeps_the_project_private(self):
+        self.github_repo()
+        identity = publish_github.identity
+
+        def released_meanwhile(*args):
+            with mock.patch.object(publish_github, "identity", identity):
+                self.publish(mode="game")
+            (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+            return identity(*args)
+
+        with mock.patch.object(publish_github, "identity", released_meanwhile):
+            checked = self.call(action="check", changes="Comets.")
+        self.assertEqual((checked["mode"], checked["published"]["source"]), ("game", False))
+        self.assertNotIn("project", checked["files"])
+        self.assertEqual(self.call(action="push", review=checked["review"])["mode"], "game")
+
+    def test_a_push_that_settles_an_earlier_one_answers_as_a_check_does(self):
+        self.github_repo()
+        self.publish()
+        (self.root / "README.md").write_text("# Space Game\n\nNow with comets.\n")
+        checked = self.call(action="check", changes="Comets.")
+        record = release.published(self.root)
+        pending = {**record, "old": record["commit"], "commit": "c" * 40, "version": "0.0.2", "tag": "v0.0.2"}
+        release.record_pending(self.root, pending)
+        pushed = self.call(action="push", review=checked["review"])
+        self.assertEqual(pushed["settled"]["result"], "dropped")
+        self.assertEqual(pushed["published"], {"repo": REPO, "version": "0.0.1", "source": True})
+        release.record_pending(self.root, pending)
+        self.assertEqual(self.call(action="check", changes="Comets."), pushed)
 
     def test_an_update_names_the_files_it_replaces_on_github(self):
         self.github_repo()

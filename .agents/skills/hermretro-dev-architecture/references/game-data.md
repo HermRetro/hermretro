@@ -26,8 +26,9 @@ again, keeps both records in `publish-unlinked.json` and removes them, so the ne
 ## Publishing to GitHub (`chromatic_game_publish`)
 
 The main conversation of a registered game can preview and export offline, or check and publish to a public
-repository through GitHub CLI. The studio uses the same package builder. Default mode `source` includes a current
-ROM when available. Mode `game` requires a current ROM and excludes source. Each review is valid for 15 minutes,
+repository through GitHub CLI. The studio uses the same package builder. A preview and a first upload default to mode
+`source`, which includes a current ROM when available. A check keeps the last release's mode, read under the game's
+lock. Mode `game` requires a current ROM and excludes source. Each review is valid for 15 minutes,
 bound to the originating chat or studio and game. The private runtime folder holds options, the approval summary
 and a fingerprint so a new chat turn can confirm the same bytes. Confirmation consumes the review once.
 `pre_tool_call` asks for approval on every push and export using a distinct rule key for each tool call.
@@ -55,6 +56,7 @@ check args   { action: "check", mode?, account?, repo?, changes?, bump?, license
            | { ok: false, github, blocking, published, unlink, nextStep } /* the repository of an unsettled push is gone */
 push  args   { action: "push", review }
       result { ok: true, repo, url, branch, commit, version, tag /* v<version> */, files /* count */, mode, rom, nextStep }
+           | { ok: false, github, published, settled, nextStep } /* it settled an earlier push, as a check does */
            | { ok: false, code, error, nextStep /* names the skill's step */, problems?: [FINDING], status?, retryAfter?,
                fullName? /* REPO_RENAMED */, repo?, version? /* PUBLISH_UNCONFIRMED: the push not yet settled */ }
 FOLDERS { "<folder, . for the game's own>": [name] }

@@ -253,13 +253,15 @@ class UploadingSkillTest(unittest.TestCase):
         steps = re.findall(r"^(\d)\. \*\*(.+?)\*\*", text, re.M)
         self.assertEqual([number for number, _ in steps], [str(n) for n in range(1, 9)])
         order = ["Share → GitHub", '{"action":"preview"', "draft a one-line changelog", '{"action":"check","changes":',
-                 "MEDIA:<card.coverPath>", "Ask the user to confirm", "approved push itself",
+                 "MEDIA:<card.coverPath>", "Ask the user to confirm", "The approved push creates",
                  "Only after the user explicitly agrees", "returned `review` key", "public link"]  # fmt: skip
         found = [text.index(part) for part in order]
         self.assertEqual(found, sorted(found))
         for command in ("git push", "gh repo create", "gh auth login"):
             self.assertNotIn(command, text)
-        self.assertIn("never run a repository command", text.lower().replace("\n", " "))
+        flat = " ".join(text.split())
+        self.assertIn("Never run a repository command", flat)
+        self.assertIn("Never change, rebuild or reorganize files without the user's agreement.", flat)
         self.assertNotIn('{"action":"check"}', text, "the first check carries the changelog line")
 
     def test_the_readme_it_asks_for_names_only_published_files(self):
