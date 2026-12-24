@@ -132,7 +132,7 @@ class Proven(unittest.TestCase):
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.pull = dict(merge_commit_sha=self.head, head=dict(sha="d" * 40))
+        self.pull = dict(merge_commit_sha=self.head, head=dict(sha="d" * 40, repo=dict(full_name=selection.REPO)))
         self.run = dict(
             id=7,
             run_attempt=2,
@@ -174,6 +174,7 @@ class Proven(unittest.TestCase):
             ("run", dict(event="push")),
             ("run", dict(head_repository=dict(full_name="fork/hermretro"))),
             ("pull", dict(merge_commit_sha="e" * 40)),
+            ("pull", dict(head=dict(sha="d" * 40, repo=dict(full_name="fork/hermretro")))),
             ("job", dict(conclusion="skipped")),
             ("job", dict(run_id=8)),
             ("step", dict(name=f"Passed {'e' * 40} on {self.base}")),
@@ -217,6 +218,8 @@ class Proven(unittest.TestCase):
                 selection.main(workflow, {**self.env, **files})
                 spec = json.loads(Path(files["GITHUB_OUTPUT"]).read_text().removeprefix("plan="))
                 self.assertEqual((spec["proven"], spec["apple"]), (proven, not proven))
+                said = Path(files["GITHUB_STEP_SUMMARY"]).read_text()
+                self.assertEqual("Hermes coverage: covered by the pull request" in said, proven)
 
     def test_a_worker_refuses_the_skip_anywhere_but_on_a_merge(self):
         spec = selection.schedule(selection.proven_plan(), self.base, self.env)

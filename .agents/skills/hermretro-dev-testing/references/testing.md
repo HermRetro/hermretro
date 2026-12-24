@@ -208,7 +208,7 @@ All plans keep the repository checks, credentials and install scan, except a mer
 ("CI tiers", below), which keeps the repository checks. Partial runs leave unit timings alone.
 Keep `fast` and `full` for independent verification before opening a pull request.
 
-Linux and Mac jobs use the same plan. The summary lists the checks and test counts. Selection uses the
+Linux and Mac jobs use the same plan, but a merge its pull request already proved shortens only the Linux run. The summary lists the checks and test counts. Selection uses the
 tested merge commit's first parent on a pull request. Manual runs and forced pushes get full plans.
 Each dev workflow compares against its own last successful push with a verified summary in the 32 most
 recent first-parent commits. Missing evidence selects everything. A partial job checks the plan digest
@@ -303,7 +303,7 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally (it keeps every
   core busy while it runs).
 - **A merge does not repeat its pull request** (`passed_on_pull_request` in `tools/ci/selection.py`). The last step of
-  a pull request's **All checks pass** is named `Passed <tree> on <parent>`. The push to `dev` runs only the repository
+  a pull request's **All checks pass** is named `Passed <tree> on <parent>`. The push's CI run has only the repository
   tests when the newest run of the merged pull request carries its own tree and parent there and the parent's push
   run is green. Every other push gets its usual plan: a pull request merged after `dev` moved, a merge that cancelled
   the run before it, a fork's pull request, a change to `.github/` or `tools/ci/`, a commit that changes only

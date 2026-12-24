@@ -85,14 +85,16 @@ class Rehearsal(unittest.TestCase):
             dict(id=i, head_repository={"full_name": repo}, run_attempt=1, conclusion="success")
             for i in range(20, 0, -1)
         ]
-        short = [job(), job("Install scan", "skipped")]
+        broken = {**job("Gate", "failure"), "steps": [dict(name="Set up job", conclusion="failure")]}
+        short = [job(), job("Install scan", "skipped"), broken]
         with (
             patch.dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_REPOSITORY=repo),
             patch.object(performance, "api", return_value={"workflow_runs": runs}),
             patch.object(performance, "attempt_jobs", side_effect=lambda n, _: short if n > 7 else [job()]) as read,
         ):
-            samples, _ = performance.baseline("ci", 21)
+            samples, incidents = performance.baseline("ci", 21)
         self.assertEqual(samples, {job()["name"]: [60] * 6})
+        self.assertEqual(incidents, {"Gate": 13})
         self.assertEqual(read.call_count, 19)
 
     def test_attempt_pages_and_escaped_report(self):

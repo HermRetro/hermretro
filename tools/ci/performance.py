@@ -11,7 +11,6 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime
-from itertools import islice
 from pathlib import Path
 
 # Seconds, including runner setup. Keep warnings distinct from timeouts and qualification.
@@ -135,19 +134,26 @@ def baseline(workflow, current):
     runs = api(path)["workflow_runs"]
     samples = defaultdict(list)
     incidents = Counter()
-    history = (
-        (r, attempt_jobs(r["id"], 1))
+    history = [
+        r
         for r in runs
         if r["id"] < current
         and r["conclusion"] in ("success", "failure")
         and (r.get("head_repository") or {}).get("full_name") == os.environ["GITHUB_REPOSITORY"]
-    )
-    for run, jobs in islice(((r, jobs) for r, jobs in history if not repeats_pull_request(jobs)), 6):
+    ]
+    sampled = 0
+    for run in history:
+        if sampled == 6:
+            break
+        jobs = attempt_jobs(run["id"], 1)
+        short = repeats_pull_request(jobs)
+        sampled += not short
         for row in executions({1: jobs}):
             if row["status"] == "runner setup":
                 incidents[row["name"]] += 1
             if (
-                run["run_attempt"] == 1
+                not short
+                and run["run_attempt"] == 1
                 and run["conclusion"] == "success"
                 and row["status"] == "success"
                 and row["runtime"]

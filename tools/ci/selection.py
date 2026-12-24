@@ -116,6 +116,8 @@ def passed_on_pull_request(base, env, api=public):
     sha, tested = env["GITHUB_SHA"], f"Passed {commit('HEAD^{tree}')} on {base}"
     try:
         [pull] = [p for p in api(f"commits/{sha}/pulls") if p["merge_commit_sha"] == sha]
+        if pull["head"]["repo"]["full_name"] != REPO:
+            return False
         head = pull["head"]["sha"]
         [run] = api(f"actions/workflows/ci.yml/runs?head_sha={head}&event=pull_request&per_page=1")["workflow_runs"]
         if (
@@ -370,7 +372,8 @@ def main(workflow, env):
     with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         print("### Affected checks", file=summary)
         print("\n".join("    " + line for line in report.splitlines()), file=summary)
-        print(f"\nHermes coverage: {spec['hermes']}. Release rehearsal: {spec['rehearsal']}.", file=summary)
+        hermes = "covered by the pull request" if spec["proven"] else spec["hermes"]
+        print(f"\nHermes coverage: {hermes}. Release rehearsal: {spec['rehearsal']}.", file=summary)
 
 
 if __name__ == "__main__":
