@@ -51,9 +51,13 @@ class RepositoryRead(PublishBase):
         self.assertEqual((self.read()["public"], self.read()["private"]), (False, False))
 
     def test_missing_and_no_access_are_missing(self):
-        self.assertEqual(self.read(), {"state": "missing"})
+        self.assertEqual(self.read(), {"state": "missing", "certain": True})
         self.github_repo(status=404)
-        self.assertEqual(self.read(), {"state": "missing"})
+        self.assertEqual(self.read(), {"state": "missing", "certain": True})
+        for scopes in ("gist, public_repo, read:org", "repo:status", ""):
+            self.fixture["scopes"] = scopes
+            self.write_fixture()
+            self.assertEqual(self.read(), {"state": "missing", "certain": False}, scopes)
 
     def test_partial_errors_rate_limits_and_odd_answers_are_never_missing(self):
         not_found = {"type": "NOT_FOUND", "path": ["repository"]}
@@ -108,7 +112,7 @@ class RepositoryRead(PublishBase):
         self.assertEqual(self.read(expected_id=77)["id"], 88, "a 404 by ID keeps the name's answer")
         self.fixture["api"][f"repos/{REPO}"] = {"status": 404}
         self.write_fixture()
-        self.assertEqual(self.read(expected_id=77), {"state": "missing"})
+        self.assertEqual(self.read(expected_id=77), {"state": "missing", "certain": True})
         self.fixture["api"]["repositories/77"] = {"status": 403, "body": {}}
         self.write_fixture()
         self.assertEqual(self.read(expected_id=77), {"state": "unknown", "status": 403})
@@ -120,7 +124,9 @@ class RepositoryRead(PublishBase):
         self.fixture["api"]["repositories/77"] = moved
         self.fixture["api"]["repos/pixel-maker/Renamed"] = {"status": 404}
         self.write_fixture()
-        self.assertEqual(self.read(expected_id=77), {"state": "missing"}, "the ID's name is read with GraphQL too")
+        self.assertEqual(
+            self.read(expected_id=77), {"state": "missing", "certain": True}, "the ID's name is read with GraphQL too"
+        )
 
     def test_an_empty_repository_names_the_branch_its_first_push_makes(self):
         self.github_repo(branch="trunk")

@@ -36,10 +36,10 @@ def change_visibility(record, params):
     ):
         raise JobError("REVIEW_CHANGED", "The repository, account or visibility changed. Review again.")
     if target == "public":
-        branch = found.get("defaultBranch")
-        if not record.get("commit") or refs().get(f"refs/heads/{branch}") != record["commit"]:
-            if branch != record.get("branch"):
-                raise JobError("BRANCH_CHANGED", "The default branch changed. Check the repository on GitHub.")
+        branch, recorded, heads = found.get("defaultBranch"), record.get("branch"), refs()
+        if branch != recorded and f"refs/heads/{recorded}" in heads:
+            raise JobError("BRANCH_CHANGED", "The default branch changed. Check the repository on GitHub.")
+        if not record.get("commit") or heads.get(f"refs/heads/{branch}") != record["commit"]:
             raise JobError("REMOTE_MOVED", "The branch changed since the last upload. Check it on GitHub.")
     # Address the immutable repository ID, never a replacement at the old name.
     updated = publish_github.request(account, f"repositories/{number}", method="PATCH", body={"visibility": target})

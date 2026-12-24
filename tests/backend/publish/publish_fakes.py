@@ -51,7 +51,8 @@ def repository(variables):
         return rest
     if rest["status"] == 404:
         missing = [{{"type": "NOT_FOUND", "path": ["repository"], "message": "Could not resolve to a Repository."}}]
-        return {{"status": 200, "body": {{"data": {{"viewer": viewer, "repository": None}}, "errors": missing}}}}
+        headers = {{"X-Oauth-Scopes": fixture.get("scopes", "gist, read:org, repo")}}
+        return {{"status": 200, "headers": headers, "body": {{"data": {{"viewer": viewer, "repository": None}}, "errors": missing}}}}
     body = rest["body"]
     refs = os.path.join(os.environ["FAKE_REMOTES"], body["full_name"] + ".git", "refs")
     empty = not any(files for _, _, files in os.walk(refs))

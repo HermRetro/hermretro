@@ -128,7 +128,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
         id: game.id, kind: rpcKind, action: 'review', mode: draft.mode,
         ...(!github ? { name: draft.name, destination: draft.destination, format: draft.format } : {
           account: draft.account || account || undefined, bump: draft.bump,
-          visibility: discover ? 'public' : record ? visibility : draft.visibility || 'current',
+          visibility: discover ? 'public' : (record ? visibility : draft.visibility) || 'current',
           ...(draft.repo !== undefined && !record ? { repo: (draft.account || account) + '/' + draft.repo } : {}),
           license: draft.license, copyright: draft.copyright, changes: report ? draft.changes : undefined, ...(discover ? { discover, publishedCommit: record.commit } : {})
         })
@@ -307,6 +307,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     try {
       const answer = await callStudioOnly(RPC_GAME_SHARE, { ...params, id: game.id, commit: record?.commit })
       if (!answer?.ok) throw new Error(answer?.error || 'Check the latest upload and try again.')
+      if (params.action === 'unlink') notes.unlinked()
       if (params.action !== 'changeVisibility') void client.invalidateQueries({ queryKey: [ID, 'games'] })
       setDraft(old => ({ ...old, account, visibility: undefined, copyright: undefined, license: undefined }))
       setReport(null)

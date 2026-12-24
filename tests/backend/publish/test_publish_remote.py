@@ -150,8 +150,9 @@ class Branches(PublishBase):
 
     def test_another_branch_made_the_default_is_refused_until_it_is_set_back(self):
         git(self.remote(REPO), "branch", "work", "main")
-        self.edit_on_github({"README.md": "Other work"}, branch="work")
         self.github_repo(branch="work")
+        self.assertEqual(codes(self.call(action="check", changes="Comets.")), ["BRANCH_CHANGED"], "at the same commit")
+        self.edit_on_github({"README.md": "Other work"}, branch="work")
         checked = self.call(action="check", changes="Comets.")
         self.assertEqual(codes(checked), ["BRANCH_CHANGED"])
         self.assertIn("Set it back to main", checked["blocking"][0]["message"])
@@ -175,6 +176,18 @@ class Branches(PublishBase):
         answer = self.reviewed_push(changes="Comets.")
         self.assertTrue(answer.get("ok"), answer)
         self.assertEqual(release.published(self.root)["repo"], renamed)
+
+    def test_a_repository_given_to_another_account_is_updated_by_its_owner(self):
+        given = "someone-else/Space-Game"
+        self.remote(given).parent.mkdir()
+        self.remote(REPO).rename(self.remote(given))
+        self.github_repo(full_name=given)
+        self.fixture["api"]["user"]["body"].update(id=99, login="someone-else")
+        self.write_fixture()
+        answer = self.reviewed_push(changes="Comets.")
+        self.assertTrue(answer.get("ok"), answer)
+        record = release.published(self.root)
+        self.assertEqual((record["repo"], record["accountId"], record["repoId"]), (given, 99, 77))
 
 
 class Midnight(PublishBase):

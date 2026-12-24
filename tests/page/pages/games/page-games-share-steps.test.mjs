@@ -22,12 +22,13 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
     if (params.action === 'confirm') return { ok: true, job: { id: params.requestId, state: 'running', game: params.id, kind: params.kind, step: 'checking', ...state.outcome } }
     if (params.action === 'unlink') {
       if (state.unlinkError) return { ok: false, error: state.unlinkError }
-      Object.assign(state, { published: null, unlink: null, blocking: [] })
+      Object.assign(state, { published: null, unlink: null, repo: null, blocking: [] })
       return { ok: true }
     }
     if (params.action === 'discoverStatus') return { ok: true, status: 'none' }
     if (params.action === 'discoverCheck') return { ok: true, checks: [{ name: 'Emulator', status: 'passed' }], screenshots: ['AA=='] }
     if (params.kind === 'export') return { ok: true, manifest: [{ path: 'build/game.gbc', size: 1 }], review: 'local', name: 'comet', destination: '/games', format: params.format, warnings: state.warnings, blocking: state.exportBlocking }
+    if (!['public', 'private', 'current'].includes(params.visibility)) return { ok: false, code: 'BAD_PARAMS', error: 'Choose a visibility.' }
     const signedIn = state.signedIn
     const blocking = signedIn ? state.blocking : [{ code: 'GH_SIGNED_OUT', message: 'The GitHub CLI is not signed in to github.com.' }]
     const ready = signedIn && !blocking.length && (params.changes?.trim() || params.discover)
@@ -244,10 +245,18 @@ await runScenarios([
   {
     name: 'share-unlink',
     body: async h => {
-      const { calls, panel, press, share, state } = await open(h, { published: record })
-      state.unlink = { repo: 'ada/comet', repoId: 7, revision: 'r1' }
-      state.blocking = [{ code: 'NO_CHANGES', message: 'Nothing changed.' }, { code: 'REPO_GONE', message: 'GitHub shows ada no ada/comet.' }]
+      const { calls, panel, press, share, state, type, finish } = await open(h, { published: record })
+      const lose = revision => Object.assign(state, {
+        unlink: { repo: 'ada/comet', repoId: 7, revision }, repo: { state: 'missing', visibility: null },
+        blocking: [{ code: 'NO_CHANGES', message: 'Nothing changed.' }, { code: 'REPO_GONE', message: 'GitHub shows ada no ada/comet.' }]
+      })
       await share()
+      await press('Prepare update')
+      await type('Release notes', 'Faster laps')
+      await press('Back')
+      await press('Export')
+      lose('r1')
+      await press('GitHub')
       h.check('a lost repository shows why and one way on', () => {
         assert.equal(panel().querySelector('[role=alert]').textContent, 'GitHub shows ada no ada/comet.')
         assert.equal(panel().querySelector('.cs-share-primary').textContent, 'Unlink repository')
@@ -269,7 +278,7 @@ await runScenarios([
       state.unlink = { repo: 'ada/comet', repoId: 7, revision: 'r2' }
       await press('Check again')
       h.check('checking again offers what is true now', () => {
-        assert.doesNotMatch(panel().textContent, /GitHub did not say/)
+        assert.doesNotMatch(panel().textContent, /GitHub did not say|Choose a visibility/)
       })
       await press('Unlink repository')
       await press('Unlink')
@@ -281,6 +290,21 @@ await runScenarios([
         assert.ok(panel().querySelector('[aria-label=Repository]'), 'a repository name to choose')
         assert.ok(panel().querySelector('[aria-label=Visibility]'))
         assert.doesNotMatch(panel().textContent, /Version bump|Unlink/)
+      })
+      h.check('it keeps the notes written for the update', () => {
+        assert.equal(panel().querySelector('[aria-label="Release notes"]').value, 'Faster laps')
+      })
+      await press('Review upload')
+      await press('Create & upload')
+      state.published = { ...record, version: '0.0.1' }
+      await finish({ state: 'succeeded', result: { url: 'https://github.com/ada/comet', repo: 'ada/comet', visibility: 'public', version: '0.0.1' } })
+      await press('Done')
+      lose('r3')
+      await share()
+      await press('Unlink repository')
+      await press('Unlink')
+      h.check('notes that went out are not offered after another unlink', () => {
+        assert.equal(panel().querySelector('[aria-label="Release notes"]').value, '')
       })
     }
   },

@@ -33,9 +33,13 @@ def read(account, repo: str, tag: str, record: dict | None, visibility: str, wor
     if gone:
         return Destination({"state": "missing", "available": False, "visibility": None}, [gone], lost=True)
     state, problems = found["state"], []
-    if not _names(account, repo) and not (record and state == "found"):
+    own = _uploaded(account, record) if record else _names(account, repo)
+    if not own and not (record and state == "found"):
         problems.append(_finding("OTHER_ACCOUNT", "", f"{repo} is not a repository of {account.login}."))
     if state == "missing":
+        if record and own:
+            text = f"GitHub shows {account.login} no {repo}. Sign in again if it is private."
+            problems.append(_finding("REPO_UNKNOWN", "", text))
         available = not record and not problems
         return Destination(
             {"state": state, "available": available, "visibility": None if record else visibility}, problems
@@ -80,11 +84,13 @@ def read(account, repo: str, tag: str, record: dict | None, visibility: str, wor
 
 def lost(account, receipt: dict, found: dict) -> dict | None:
     """Why the repository ``receipt`` names is no longer this account's, or None. Only the account that uploaded can
-    tell: a private repository answers any other account as a deleted one does."""
+    tell, signed in so that it sees its private repositories: any other gets the answer of a deleted one."""
     repo = str(receipt.get("repo"))
     if found["state"] == "unknown" or not _uploaded(account, receipt):
         return None
     if found["state"] == "missing":
+        if not found["certain"]:
+            return None
         return _finding("REPO_GONE", "", f"GitHub shows {account.login} no {repo}.")
     if found["id"] != receipt.get("repoId"):
         return _finding("REPO_GONE", "", f"{repo} is now another repository.")
@@ -98,11 +104,11 @@ def since(account, record: dict, found: dict, refs: dict, work: Path) -> tuple[d
     there since the recorded commit. A recorded branch that is gone was renamed."""
     repo, branch, recorded = found["fullName"], found["defaultBranch"], record.get("branch")
     head = refs.get(f"refs/heads/{branch}")
-    if head and head == record.get("commit"):
-        return None, {}
     if branch != recorded and f"refs/heads/{recorded}" in refs:
         text = f"{repo}'s default branch is now {branch}. Set it back to {recorded} on GitHub."
         return _finding("BRANCH_CHANGED", "", text), {}
+    if head and head == record.get("commit"):
+        return None, {}
     url = publish_git.remote_url(repo)
     changed = publish_git.changed_since(work, url, account, record.get("commit"), head) if head else None
     if changed is None:

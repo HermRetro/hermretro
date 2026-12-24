@@ -253,8 +253,11 @@ def clear_pending(root: Path) -> None:
 
 @game_card.locked
 def forget_publish(root: Path) -> None:
-    """Set both records aside and remove them, the published one last: what a crash leaves can be forgotten again."""
-    layout.write_state(root, UNLINKED_FILE, {"published": published(root), "pending": pending(root), "t": time.time()})
+    """Set both records aside and remove them, the published one last: what a crash leaves can be forgotten again,
+    and the pending one it already set aside stays there."""
+    record, waiting = published(root), pending(root)
+    if waiting or (layout.state(root, UNLINKED_FILE) or {}).get("published") != record:
+        layout.write_state(root, UNLINKED_FILE, {"published": record, "pending": waiting, "t": time.time()})
     clear_pending(root)
     (Path(root) / layout.STATE_DIR / PUBLISH_FILE).unlink(missing_ok=True)
 

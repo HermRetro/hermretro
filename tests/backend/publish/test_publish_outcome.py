@@ -78,11 +78,13 @@ class Outcome(PublishBase):
 
     def test_a_404_keeps_the_record_of_a_push_github_may_have_taken(self):
         self.unrecorded_push()
-        found = self.fixture["api"].pop(f"repos/{REPO}")  # made private: this account now gets a 404
+        found = self.fixture["api"].pop(f"repos/{REPO}")
+        self.fixture["scopes"] = "public_repo"  # made private: this sign-in now gets a 404
         self.write_fixture()
         for _ in range(2):
             checked = self.call(action="check")
-            self.assertEqual(codes(checked), ["REPO_GONE"])
+            self.assertEqual(codes(checked), ["PUBLISH_UNCONFIRMED", "REPO_UNKNOWN"])
+            self.assertNotIn("unlink", checked)
             self.assertIsNotNone(release.pending(self.root), "a 404 proves nothing about the refs")
             self.assertEqual(release.published(self.root)["version"], "0.0.1")
         self.fixture["api"][f"repos/{REPO}"] = found  # public again

@@ -99,6 +99,9 @@ class Management(PublishBase):
         with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "public"}) as patch:
             self.github_repo(private=True, branch="other")
             self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED")
+            git(self.remote(REPO), "branch", "other", "main")
+            self.github_repo(private=True, branch="other")
+            self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED", "at the same commit")
             self.github_repo(private=True)
             self.assertTrue(self.rpc(params)["ok"])
             self.push_from_elsewhere()
@@ -121,7 +124,7 @@ class Management(PublishBase):
         with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "public"}) as patch:
             self.assertTrue(self.rpc(params)["ok"])
             self.edit_on_github({"README.md": "Not reviewed"}, branch="trunk")
-            self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED")
+            self.assertEqual(self.rpc(params)["code"], "REMOTE_MOVED")
             patch.assert_called_once()
 
     def test_card_save_is_local_and_checks_for_concurrent_edits(self):

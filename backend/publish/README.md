@@ -59,17 +59,19 @@ account switch. Avoid switching during a request. A mismatch stops further work 
 - Before Git push, a pending record holds the expected refs, metadata, mode, baseline and payload digest.
   The next check resolves an interrupted push before staging another. Never treat an unknown outcome as failure.
   A successful push records its commit and a bounded version history. If the live project no longer matches the
-  original snapshot, only the changelog entry and `gameVersion` are written. Compare local changes to the local baseline independently of
-  the public card and any omitted ROM.
+  original snapshot, its edits stay: the changelog entry, `gameVersion` and the layout's upkeep (`layout.ensure`) are
+  written. Compare local changes to the local baseline independently of the public card and any omitted ROM.
 
 Studio reviews pin the repository visibility. A new repository defaults to public. Only the studio
 can request a private upload. A review for an existing game can ask for the current visibility.
 The chat tool retains its public-only contract. The separate `changeVisibility` action verifies
 the recorded release, account, repository identity and current visibility before requesting a change.
 `saveCard` validates local edits under the game and folder locks and checks the previous card revision.
-A review answers `unlink` when the recorded owner is signed in and GitHub has just shown that the repository is deleted,
-replaced, transferred or no longer holds the last upload. The confirmed `unlink` action verifies that again before it
-sets the records aside (`gateway/publish_unlink.py`). Nothing else removes a publication record.
+A review answers `unlink` when GitHub has just shown the account that uploaded that the repository is deleted, replaced,
+transferred or no longer holds the last upload. A sign-in without the `repo` scope cannot tell a private repository from
+a deleted one, so it is offered nothing. The confirmed `unlink` action verifies all this again before it sets the records
+aside (`gateway/publish_unlink.py`). Nothing else removes a publication record. An account the repository was transferred
+to owns it now and updates it.
 
 ## Discover submissions
 

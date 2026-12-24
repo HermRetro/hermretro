@@ -183,6 +183,28 @@ class Unlinking(PublishBase):
         self.assertEqual(self.unlink(offered)["code"], "GH_INACTIVE")
         self.assertEqual(self.records(), before)
 
+    def test_a_sign_in_that_sees_no_private_repository_offers_nothing_and_unlinks_nothing(self):
+        self.update()
+        self.delete()
+        offered, before = self.review()["unlink"], self.records()
+        self.fixture["scopes"] = "public_repo"
+        self.write_fixture()
+        report = self.review()
+        self.assertEqual(codes(report), ["REPO_UNKNOWN"])
+        self.assertIn("Sign in again if it is private", report["blocking"][0]["message"])
+        self.assertNotIn("unlink", report)
+        self.assertEqual(self.unlink(offered)["code"], "REPO_UNKNOWN")
+        self.assertEqual(self.records(), before)
+
+    def test_a_login_taken_over_by_another_account_creates_nothing(self):
+        self.update()
+        self.delete()
+        self.fixture["api"]["user"]["body"]["id"] = 99
+        self.write_fixture()
+        report = self.review()
+        self.assertEqual(codes(report), ["OTHER_ACCOUNT"])
+        self.assertNotIn("review", report)
+
     def test_an_unclear_answer_offers_nothing_and_unlinks_nothing(self):
         self.update()
         self.delete()
@@ -229,7 +251,7 @@ class Unlinking(PublishBase):
         self.update()
         self.interrupted()
         self.delete()
-        offered = self.review()["unlink"]
+        offered, records = self.review()["unlink"], self.records()
         with mock.patch.object(release, "clear_pending", side_effect=OSError("stopped")), self.assertRaises(OSError):
             release.forget_publish(self.root)
         self.assertEqual(self.review()["unlink"], offered)
@@ -237,6 +259,8 @@ class Unlinking(PublishBase):
         report = self.review()
         self.assertEqual(codes(report), ["REPO_GONE"])
         self.assertTrue(self.unlink(report["unlink"])["ok"])
+        kept = layout.state(self.root, layout.UNLINKED_FILE)
+        self.assertEqual((kept["published"], kept["pending"]), records)
         self.assert_first_upload()
 
     def test_it_reads_the_account_once_and_writes_nothing_to_github(self):
