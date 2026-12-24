@@ -24,7 +24,7 @@ async function open(h) {
   }
   scenario.byMethod['plugin.hermretro.game_share'] = params => {
     calls.push(params)
-    return {
+    const answer = {
       ok: state.signedIn, warnings: [], manifest: [{ path: 'build/game.gbc', size: 1 }], rom: 'build/game.gbc', version: '1.0.1',
       blocking: !state.signedIn ? [{ code: 'GH_SIGNED_OUT', message: 'The GitHub CLI is not signed in to github.com.' }]
         : ['private', 'current'].includes(params.visibility) ? [] : [{ code: 'REPO_PRIVATE', message: 'ada/comet is private.' }],
@@ -32,6 +32,7 @@ async function open(h) {
       github: state.signedIn ? { signedIn: true, login: 'ada' } : { signedIn: false },
       repo: { name: 'ada/comet', ...(state.signedIn && { state: 'occupied', visibility: 'private' }) }, licenses: ['MIT'], licence: 'MIT', copyright: 'Ada'
     }
+    return state.held ? state.held.promise.then(() => answer) : answer
   }
   const clock = holdTimers(300)
   await mount(page)
@@ -99,7 +100,14 @@ await runScenarios([
       state.status = { ok: true, state: 'done', plainText: false }
       state.signedIn = true
       const [statuses, reviews] = [count('status'), count('review')]
+      state.held = Promise.withResolvers()
       await poll()
+      h.check('while GitHub is asked again there is no account to choose', () => {
+        assert.match(panel().textContent, /Checking…/)
+        assert.ok(!panel().querySelector('[aria-label=Account]'))
+      })
+      await h.act(async () => state.held.resolve())
+      await h.settle()
       h.check('a finished sign-in asks GitHub once more and shows the repository', () => {
         assert.equal(setup(), null)
         assert.match(panel().textContent, /Private repository.*Prepare update/)
@@ -183,6 +191,7 @@ await runScenarios([
       await poll()
       h.check('a failed sign-in asks GitHub again and shows the command beside Sign in', () => {
         assert.equal(count('review'), reviews + 1)
+        assert.equal(setup().querySelector('[role=alert]').textContent, 'Sign-in failed.')
         assert.equal(setup().querySelector('code').textContent, COMMAND)
         assert.ok(button('Sign in'))
       })

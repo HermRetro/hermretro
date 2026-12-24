@@ -120,7 +120,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
       {summary}
       {needsSetup || (github && !account) ? <>
         <Row name="Contents"><Choices label="Contents" value={draft.mode} change={value => change('mode', value)} choices={[[ 'source','Game + Source'],['game','Game only']]} /></Row>
-        {setup?.git && setup.gh && !!accounts.length && <Row name="Account">
+        {setup?.git && setup.gh && !!accounts.length && !busy && <Row name="Account">
           <select aria-label="Account" value="" onChange={event => change('account', event.target.value)}>
             <option value="" disabled>Choose account</option>
             {accounts.map(login => <option key={login} value={login}>{login}</option>)}

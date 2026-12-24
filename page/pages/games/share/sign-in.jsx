@@ -37,6 +37,7 @@ function useSignIn(ctx, ended) {
         return
       }
       if (answer && answer.state !== 'waiting') {
+        if (answer.state === 'failed') setError('Sign-in failed.')
         if (answer.plainText) host.notify({ kind: 'warning', message: 'GitHub CLI saved your login in plain text.' })
         end(answer.state)
         return
