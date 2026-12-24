@@ -3,7 +3,7 @@ import unittest
 import unittest.mock
 
 from backend.setup.profile import studio_profile as sp
-from tests.support import fake_profile_config, isolated_home
+from tests.support import fake_install, fake_profile_config, isolated_home
 
 
 class StudioFixture(unittest.TestCase):
@@ -18,6 +18,7 @@ class StudioFixture(unittest.TestCase):
         (self.home / "plugins" / "other").mkdir()
         (self.home / "plugins" / "other" / "plugin.yaml").write_text("name: other\nkind: tool\n")
         self.commands = []
+        fake_install(self, root / "install")
         self.profile_command = self.enterContext(
             unittest.mock.patch.object(sp.hermes_api, "run_profile_command", wraps=sp.hermes_api.run_profile_command)
         )

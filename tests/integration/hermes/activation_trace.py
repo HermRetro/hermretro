@@ -86,9 +86,9 @@ def trace_command(studio):
 
         @staticmethod
         def run(command, **kwargs):
-            if command[1:] != ["-I", "-m", "hermes_cli.main", "plugins", "enable", "hermretro"]:
+            if command[2:] != ["-m", "hermes_cli.main", "plugins", "enable", "hermretro"]:
                 return subprocess.run(command, **kwargs)
-            result = subprocess.run([command[0], "-I", __file__, *command[4:]], **kwargs)
+            result = subprocess.run([*command[:2], __file__, *command[4:]], **kwargs)
             for line in result.stdout.splitlines():
                 if line.startswith("Studio trace enable (inclusive ms) "):
                     print(line, flush=True)

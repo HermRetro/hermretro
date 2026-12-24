@@ -8,6 +8,7 @@ import os
 import secrets
 import shutil
 import stat
+import sys
 import tempfile
 import time
 import unittest
@@ -64,6 +65,16 @@ def throwaway_profile(base: Path):
     session lookups read nothing real either. Hermes itself need not be importable."""
     data = Path(base) / "profile" / "plugin-data" / "hermretro"
     return mock.patch.object(hermes_host, "data_dir", lambda: data)
+
+
+def fake_install(test, root: Path):
+    """The Hermes this process serves from, for the rest of ``test``: its command prints what it was run with."""
+    (root / "hermes_cli").mkdir(parents=True)
+    (root / "hermes_cli" / "main.py").write_text(
+        "import json, os, sys\nprint(json.dumps([sys.argv[1:], os.environ['HERMES_HOME']]))\n"
+    )
+    sdk = SimpleNamespace(__file__=str(root / "hermes_sdk" / "__init__.py"))
+    test.enterContext(mock.patch.dict(sys.modules, {"hermes_sdk": sdk}))
 
 
 def fake_profile_config(test, api=hermes_api) -> list[tuple[str, object]]:
