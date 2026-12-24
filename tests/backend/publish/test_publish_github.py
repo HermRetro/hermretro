@@ -1,6 +1,7 @@
 import tempfile
 import threading
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -140,6 +141,20 @@ class Identity(PublishBase):
             created["owner"]["id"] = "different"
             with self.assertRaisesRegex(publish_github.GitHubError, "Check whether"):
                 publish_github.create(account, REPO)
+
+    def test_a_refused_creation_names_an_account_switch_and_nothing_else(self):
+        account = publish_github.identity()
+        switched = replace(account, id=account.id + 1)
+        offline = publish_github.GitHubError("GITHUB_UNAVAILABLE", "GitHub did not say who is signed in.")
+        for viewer, code in ((switched, "GH_INACTIVE"), (account, "CREATE_UNKNOWN"), (offline, "CREATE_UNKNOWN")):
+            with (
+                self.subTest(code=code),
+                mock.patch.object(publish_github, "_viewer", side_effect=[viewer]),
+                mock.patch.object(publish_github, "_api", return_value=(200, {}, {"errors": [{"type": "FORBIDDEN"}]})),
+                self.assertRaises(publish_github.GitHubError) as caught,
+            ):
+                publish_github.create(account, REPO)
+            self.assertEqual(caught.exception.code, code)
 
     def test_git_requests_only_the_reviewed_login_with_the_cli_helper(self):
         account = publish_github.identity()

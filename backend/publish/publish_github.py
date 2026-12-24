@@ -163,6 +163,11 @@ def create(account: Identity, repo: str, *, private=False) -> int:
             return created["databaseId"]
     except (KeyError, TypeError, AttributeError):
         pass
+    try:
+        checked_cli(account)
+    except GitHubError as error:
+        if error.code == "GH_INACTIVE":
+            raise
     raise GitHubError("CREATE_UNKNOWN", "Check whether GitHub created the repository before trying again.")
 
 
