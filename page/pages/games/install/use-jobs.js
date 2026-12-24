@@ -5,17 +5,17 @@ import { createRegistration, emit } from '#core/events.js'
 import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { routingVisit, StudioProfileMissing } from '#core/routing.js'
-import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_UPDATE } from '#core/rpc.js'
+import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP, RPC_GAME_UPDATE } from '#core/rpc.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
 
 // ctx.storage: { requestId: { method, params, sentAt? } } of the jobs this page started and has not settled yet
 // (sentAt: when its start was answered, or failed on the way). OURS holds the same, so what shows them renders again
-// when it changes. SENDING: the request ids whose start is on its way now. SHOWN: those a mounted dialog shows.
+// when it changes. SENDING: the request ids whose start is on its way now. SHARING: the games whose Share dialog is open.
 const STARTED = 'gameJobs'
 const OURS = atom(null)
 const SENDING = new Set()
-const SHOWN = new Set()
+const SHARING = new Set()
 const JOBS = atom({})
 const swaps = new Map()
 let observers = 0
@@ -99,7 +99,7 @@ function settle(ctx, job) {
     return
   }
 
-  const seen = SHOWN.has(job.id)
+  const seen = SHARING.has(ours.params.id) && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(ours.method)
 
   if (job.state === 'failed' && job.error?.code !== 'CANCELLED' && !seen) {
     host.notify({ kind: 'error', message: job.error?.error || 'The change did not finish.' })
@@ -128,13 +128,12 @@ function shared(ctx, { url, repo, version, path }) {
   return { kind: 'success', message: `Exported ${path.split(/[\\/]/).pop()}`, action: { label: 'Show in folder', onClick: reveal } }
 }
 
-/** A dialog that shows the job `requestId` while it is open: it reports the outcome itself. */
-export function useShown(requestId) {
+/** The open Share dialog of a game reports its sharing jobs itself, from before they start. */
+export function useSharing(game) {
   useEffect(() => {
-    if (!requestId) return
-    SHOWN.add(requestId)
-    return () => { SHOWN.delete(requestId) }
-  }, [requestId])
+    SHARING.add(game)
+    return () => { SHARING.delete(game) }
+  }, [game])
 }
 
 function started(ctx) {

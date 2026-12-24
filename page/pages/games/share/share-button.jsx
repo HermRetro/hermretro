@@ -4,7 +4,7 @@ import { useFlag } from '#core/feature-flags.js'
 import { ShareTransfer } from './share-transfer.jsx'
 import { RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 import { ShareResult } from './share-result.jsx'
-import { running, startJob, useJobs, useShown, useStarted } from '#pages/games/install/use-jobs.js'
+import { running, startJob, useJobs, useSharing, useStarted } from '#pages/games/install/use-jobs.js'
 import { useListing, useSubmission } from './discover.js'
 import { ID } from '#core/ids.js'
 import { workspaceKey } from '#core/workspace.js'
@@ -52,7 +52,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const started = useStarted(ctx)
   const [request, setRequest] = useState(() => Object.keys(started || {}).find(id => started[id].params.id === game.id && [RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP].includes(started[id].method)))
   const job = jobs[request]
-  useShown(request)
+  useSharing(game.id)
   const [progress, setProgress] = useState(() => started?.[request]?.progress)
   const [kind, setKind] = useState(() => started?.[request]?.params.kind || (started?.[request]?.method === RPC_GAME_SHARE_SETUP ? 'publish' : resume?.kind || (game.published ? 'publish' : 'export')))
   const github = kind !== 'export'
@@ -72,7 +72,6 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const [needsSignIn, setNeedsSignIn] = useState(false)
   const [error, setError] = useState('')
   const { setup, read: readSetup, expire, readIfStale } = useSetup(setError)
-  const notes = useNotes(ctx, game)
   const [pending, setPending] = useState(null)
   const [revision, setRevision] = useState(0)
   const [reviewed, setReviewed] = useState(null)
@@ -84,7 +83,8 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   const account = github && report?.github?.signedIn ? report.github.login : null
   const record = github && report?.published
-  const draft = { ...edits, changes: edits.changes ?? notes.after(record?.commit) }
+  const notes = useNotes(ctx, game, kind, record?.commit)
+  const draft = { ...edits, changes: notes.text }
   const visibility = record ? report?.repo?.visibility : draft.visibility || 'public'
   const available = publish && discoverOn && account && record && visibility === 'public' && acceptedHere && !result
   const submission = useSubmission(game.id, available ? account : null, record?.commit)
@@ -132,7 +132,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
           account: draft.account || account || undefined, bump: draft.bump,
           visibility: discover ? 'public' : record ? visibility : draft.visibility || 'current',
           ...(draft.repo !== undefined && !record ? { repo: (draft.account || account) + '/' + draft.repo } : {}),
-          license: draft.license, copyright: draft.copyright, changes: draft.changes, ...(discover ? { discover, publishedCommit: record.commit } : {})
+          license: draft.license, copyright: draft.copyright, changes: report ? draft.changes : undefined, ...(discover ? { discover, publishedCommit: record.commit } : {})
         })
       }
       let answer = await callStudioOnly(RPC_GAME_SHARE, params, discover ? 120_000 : undefined)
@@ -227,7 +227,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
       ...(key === 'mode' && { modeChosen: true }),
       ...(key === 'account' && { repo: undefined, copyright: undefined })
     }))
-    if (key === 'changes') notes.keep(record?.commit, value)
+    if (key === 'changes') notes.keep(value)
     if (['mode', 'format', 'account', 'bump', 'visibility'].includes(key)) refresh()
   }
 
@@ -282,10 +282,10 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     setRequest(null)
     setReport(null)
     setDraft({
-      account: result.account, mode: result.mode || draft.mode, changes: draft.changes,
+      account: result.account, mode: result.mode || draft.mode,
       format: draft.format, destination: draft.destination, name: draft.name
     })
-    notes.keep(result.commit, draft.changes)
+    notes.publish(result.commit, draft.changes)
     refresh()
   }
 

@@ -19,7 +19,7 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
   }
   scenario.byMethod['plugin.hermretro.game_share'] = params => {
     calls.push(params)
-    if (params.action === 'confirm') return { ok: true, job: { id: params.requestId, state: 'running', game: params.id, kind: params.kind, step: 'checking' } }
+    if (params.action === 'confirm') return { ok: true, job: { id: params.requestId, state: 'running', game: params.id, kind: params.kind, step: 'checking', ...state.outcome } }
     if (params.action === 'discoverStatus') return { ok: true, status: 'none' }
     if (params.action === 'discoverCheck') return { ok: true, checks: [{ name: 'Emulator', status: 'passed' }], screenshots: ['AA=='] }
     if (params.kind === 'export') return { ok: true, manifest: [{ path: 'build/game.gbc', size: 1 }], review: 'local', name: 'comet', destination: '/games', format: params.format, warnings: state.warnings }
@@ -219,6 +219,11 @@ await runScenarios([
       h.check('Continue to Publish keeps the release notes', () => {
         assert.equal(panel().querySelector('[aria-label="Release notes"]').value, 'First release')
       })
+      await press('GitHub')
+      await press('Prepare update')
+      h.check('the next update does not start with the notes of the version that just went out', () => {
+        assert.equal(panel().querySelector('[aria-label="Release notes"]').value, '')
+      })
       await h.tab('Build')
       state.published = { ...record, commit: 'b'.repeat(40) }
       await h.tab('Games')
@@ -265,6 +270,29 @@ await runScenarios([
       })
       await h.settle()
       h.check('a signed-out answer reads the status again', () => assert.equal(statusReads(), 3))
+    }
+  },
+  {
+    name: 'share-outcome-at-once',
+    body: async h => {
+      const { panel, press, share, type, state, scenario = h.scenario } = await open(h, { published: record })
+      await share()
+      await press('Prepare update')
+      await type('Release notes', 'Fix')
+      await press('Review upload')
+      state.outcome = { state: 'failed', error: { error: 'Push refused.' } }
+      await press('Upload v1.0.1')
+      h.check('a failure that arrives with the start is shown in the dialog alone', () => {
+        assert.match(panel().textContent, /Push refused/)
+        assert.deepEqual(scenario.notices, [])
+      })
+      await press('Export')
+      state.outcome = { state: 'succeeded', result: { path: '/games/comet.zip' } }
+      await press('Export ZIP')
+      h.check('an export that ends at once is shown in the dialog alone', () => {
+        assert.match(panel().textContent, /Done/)
+        assert.deepEqual(scenario.notices, [])
+      })
     }
   },
   {

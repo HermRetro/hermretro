@@ -2,15 +2,18 @@ import { useState } from '#sdk'
 import { workspaceKey } from '#core/workspace.js'
 import { remember, stored } from '#shared/storage.js'
 
-export function useNotes(ctx, game) {
+// Notes follow an upload, for whichever update comes next. Those of the version that just went out are Publish's alone.
+export function useNotes(ctx, game, kind, commit) {
   const key = workspaceKey(ctx, 'shareNotes.' + game.id)
-  const [saved, setSaved] = useState(() => stored(ctx, key, null))
+  const [saved, setSaved] = useState(() => stored(ctx, key))
+  const offered = saved?.commit === (commit || null) && [undefined, kind].includes(saved.only)
+  function save(next) {
+    remember(ctx, key, next)
+    setSaved(next)
+  }
   return {
-    after: commit => saved?.commit === (commit || null) ? saved.text : undefined,
-    keep(commit, text) {
-      const next = { commit: commit || null, text }
-      remember(ctx, key, next)
-      setSaved(next)
-    }
+    text: offered ? saved.text : undefined,
+    keep: text => save({ commit: commit || null, text }),
+    publish: (uploaded, text) => save({ commit: uploaded, text, only: 'discover' })
   }
 }

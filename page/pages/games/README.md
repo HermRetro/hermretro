@@ -31,7 +31,8 @@ Visibility changes have their own confirmation. Publish requires an existing pub
 Git and GitHub CLI setup (`share/share-setup.js`) is read once per dialog beside the first GitHub review, and again only
 after an install job, Check again, or an answer reporting `GH_MISSING`, `GH_SIGNED_OUT` or `NO_GIT`; such an answer
 waits for that status. Release notes (`share/share-notes.js`) are kept per game in the workspace with the commit they
-follow, so they survive closing the dialog and Continue to Publish, and are not offered once that version is replaced.
+follow, so they survive closing the dialog and are not offered once that version is replaced. Continue to Publish
+carries them to Publish alone.
 A review with a key and nothing to look at goes straight to confirmation. Errors, Publish's local checks and
 submission findings, and any warning but the public history one (the confirmation shows it) open the checks screen
 first, whose button then opens the confirmation; the confirmation links back to it.
@@ -40,8 +41,8 @@ including collapsed findings, through the selected game's Build sender. Busy con
 in-memory return draft never restores a review, rights confirmation or hosting consent. The existing game
 card action still inserts its build-error draft without sending.
 After confirmation the cartridge points to the export or GitHub. Job steps drive the checklist and animation.
-A finished upload or export is announced with `host.notify` (and Open on GitHub or Show in folder) only when no Share
-panel shows it (`useShown` in `install/use-jobs.js`); a failure is a toast only then too.
+A finished upload or export is announced with `host.notify` (and Open on GitHub or Show in folder) only when its game's
+Share panel is closed (`useSharing` in `install/use-jobs.js`); a failure is a toast only then too.
 Only a new repository gets a creation step. Cancel is available during startup and file checks.
 When Discover is enabled for development, Publish offers a listing preview and submission. Published games
 can read their submission status and withdraw a pending submission, including one awaiting check approval.
