@@ -82,6 +82,43 @@ await runScenarios([
     }
   },
   {
+    name: 'share-clean-checks-on-request',
+    body: async h => {
+      const { panel, press, share, type } = await open(h, { published: record })
+      await share()
+      await press('Prepare update')
+      h.check('the form has no checks to show before a review', () => assert.doesNotMatch(panel().textContent, /Checks/))
+      await type('Release notes', 'Faster laps')
+      await press('Review upload')
+      await press('Checks')
+      h.check('the confirm screen opens a clean report', () => assert.match(panel().textContent, /All checks passed/))
+      await press('Review upload')
+      h.check('its button returns to the same confirmation', () => {
+        assert.match(panel().querySelector('.cs-share-primary').textContent, /Upload v1\.0\.1/)
+      })
+    }
+  },
+  {
+    name: 'share-export-after-github',
+    body: async h => {
+      const { calls, panel, press, share, state } = await open(h, { published: { ...record, source: false } })
+      state.warnings = [{ code: 'ROM_OMITTED', message: 'No ROM' }]
+      const status = Promise.withResolvers()
+      state.status = status.promise
+      await share()
+      await press('Export')
+      h.check('the first export keeps its own defaults, whatever GitHub was last given', () => {
+        const { mode, format } = calls.at(-1)
+        assert.deepEqual({ mode, format }, { mode: 'source', format: 'folder' })
+      })
+      await h.act(async () => status.reject(new Error('timed out')))
+      h.check('a GitHub setup read that fails late says nothing on Export', () => assert.ok(!panel().querySelector('[role=alert]')))
+      state.status = { ok: false, error: 'GitHub setup unavailable.' }
+      await press('GitHub')
+      h.check('it is said on GitHub', () => assert.match(panel().querySelector('[role=alert]').textContent, /GitHub setup unavailable/))
+    }
+  },
+  {
     name: 'share-first-upload-in-five-clicks',
     body: async h => {
       const { calls, panel, press, share, type, clicks, finish, state } = await open(h)
@@ -229,8 +266,8 @@ await runScenarios([
       await h.tab('Games')
       await h.settle()
       await share()
-      await press('GitHub')
-      await press('Prepare update')
+      await press('Publish')
+      await press('Create listing')
       h.check('notes written for a version that went out are not offered for the next', () => {
         assert.equal(panel().querySelector('[aria-label="Release notes"]').value, '')
       })

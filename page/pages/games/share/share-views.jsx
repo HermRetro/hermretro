@@ -93,7 +93,7 @@ export function Files({ report, changes = false }) {
   </div>
 }
 
-export function FileReview({ report, findings, checks }) {
+export function FileReview({ report, findings, checks, confirmed }) {
   const [open, setOpen] = useState(false)
   const files = report?.manifest
   const errors = findings.errors.length
@@ -107,6 +107,7 @@ export function FileReview({ report, findings, checks }) {
         <Codicon name="warning" size={14} />
         {[errors && errors + (errors === 1 ? ' error' : ' errors'), count && count + (count === 1 ? ' warning' : ' warnings')].filter(Boolean).join(' · ')}
       </button>}
+      {!findings.count && confirmed && <button type="button" onClick={checks}><Codicon name="checklist" size={14} />Checks</button>}
     </div>
     {open && <Files report={report} />}
   </>

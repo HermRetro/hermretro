@@ -4,14 +4,16 @@ import { RPC_GAME_SHARE_SETUP } from '#core/rpc.js'
 
 export const setupProblem = item => ['GH_MISSING', 'GH_SIGNED_OUT', 'NO_GIT'].includes(item.code)
 
-export function useSetup(fail) {
+export function useSetup() {
   const [setup, setSetup] = useState(null)
+  const [error, setError] = useState('')
   const stale = useRef(true)
   const seq = useRef(0)
 
   async function read() {
     const current = ++seq.current
     stale.current = false
+    setError('')
     try {
       const status = await callStudioOnly(RPC_GAME_SHARE_SETUP, { action: 'status' })
       if (current !== seq.current) return
@@ -19,12 +21,12 @@ export function useSetup(fail) {
       setSetup(status)
     } catch (reason) {
       stale.current = true
-      if (current === seq.current) fail(studioError(reason, 'check GitHub setup'))
+      if (current === seq.current) setError(studioError(reason, 'check GitHub setup'))
     }
   }
 
   return {
-    setup, read,
+    setup, error, read,
     expire() { stale.current = true },
     readIfStale() {
       if (!stale.current) return false

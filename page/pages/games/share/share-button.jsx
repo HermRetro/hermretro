@@ -63,15 +63,13 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const acceptedHere = accepted[kind] || stored(ctx, introKey, false)
   const intro = !acceptedHere && (publish ? !!game.published : github && !game.published)
   const [hasRom, setHasRom] = useState(() => ['ready', 'unchecked'].includes(game.state))
-  const [edits, setDraft] = useState(() => resume?.draft || ({
-    mode: game.source === false ? 'game' : 'source',
-    format: hasRom ? 'zip' : 'folder'
-  }))
+  const exported = { mode: game.source === false ? 'game' : 'source', format: hasRom ? 'zip' : 'folder' }
+  const [edits, setDraft] = useState(resume?.draft || exported)
   const [report, setReport] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [needsSignIn, setNeedsSignIn] = useState(false)
   const [error, setError] = useState('')
-  const { setup, read: readSetup, expire, readIfStale } = useSetup(setError)
+  const { setup, error: setupError, read: readSetup, expire, readIfStale } = useSetup()
   const [pending, setPending] = useState(null)
   const [revision, setRevision] = useState(0)
   const [reviewed, setReviewed] = useState(null)
@@ -216,7 +214,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   function change(key, value) {
     if (pending === 'save') return
-    initialExport.current = false
+    if (['mode', 'format'].includes(key)) initialExport.current = false
     if (key === 'account') {
       editor.toggle(false)
       setReport(null)
@@ -240,7 +238,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
 
   function tab(next) {
     if (next === kind || pending === 'save') return
-    initialExport.current = false
+    if (next === 'export' && initialExport.current) setDraft(old => ({ ...old, ...exported }))
     seq.current += 1
     setPending(null)
     setError('')
@@ -368,6 +366,6 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     </DialogHeader>
     {transfer ? <ShareTransfer game={game} github={github} job={job} progress={progress} cancel={cancel} error={error}>{outcome}</ShareTransfer> :
       result ? outcome : publishing ? <div className="cs-share-result" role="status">{!job ? 'Connecting…' : job.step === 'starting' ? 'Starting…' : 'Installing…'}</div> :
-      <ShareContent {...{ ctx, game, report, pending, error, confirmed, fix, navigation, upload, discover }} />}
+      <ShareContent {...{ ctx, game, report, pending, error: error || github && setupError, confirmed, fix, navigation, upload, discover }} />}
   </DialogContent>
 }

@@ -36,7 +36,7 @@ export function ShareContent({ ctx, game, report: answer, pending, error, confir
   const listed = checks === true || checks === 'auto' && (checking || findings.errors.length ||
     findings.warnings.some(item => item.code !== 'PUBLIC_HISTORY'))
   const fixButton = !checking && findings.count && canFix(game) ? <FixButton fix={() => fix(findings, name)} primary={!!findings.errors.length && checks} disabled={busy} /> : null
-  const files = <FileReview report={report} findings={findings} checks={() => showChecks(true)} />
+  const files = <FileReview {...{ report, findings, confirmed }} checks={() => showChecks(true)} />
   const problems = <>{blocking.map((item, i) => <div key={i} role="alert">{item.message}</div>)}{files}</>
   const menu = { ctx, game, report, screen, go, close, busy, submission, save, edit,
     alerts: findings.count ? <>{problems}<div className="cs-share-bar">{fixButton}</div></> : null }
