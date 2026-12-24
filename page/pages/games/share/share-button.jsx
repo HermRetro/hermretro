@@ -338,6 +338,14 @@ function SharePanel({ ctx, game, close, opener, resume }) {
     go(next)
   }
 
+  function focusDestination(event) {
+    const selected = event.currentTarget.querySelector('[aria-pressed=true]')
+    if (selected) {
+      event.preventDefault()
+      selected.focus()
+    }
+  }
+
   function restoreFocus(event) {
     if (opener.current?.isConnected) {
       event.preventDefault()
@@ -359,7 +367,7 @@ function SharePanel({ ctx, game, close, opener, resume }) {
   const navigation = { kind, screen, go, close, tab, checks, showChecks, back, accept, acceptedHere, intro }
   const upload = { draft, change, browse, hasRom, account, visibility, setup, needsSignIn, signedIn, refresh, begin, review, save }
   const discover = { discoverOn, editor, listing, submission, reviewed, edit }
-  return <DialogContent className="cs-share-modal cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay" onCloseAutoFocus={restoreFocus}>
+  return <DialogContent className="cs-share-modal cs-share" bodyClassName="cs-share-inner" overlayClassName="cs-share-modal cs-share-overlay" onOpenAutoFocus={focusDestination} onCloseAutoFocus={restoreFocus}>
     <DialogHeader className="cs-share-header">
       <DialogTitle className="cs-share-heading">Share game</DialogTitle>
       {!result && !publishing && <Choices label="Destination" value={kind} change={tab} choices={destinations} />}

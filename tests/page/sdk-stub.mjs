@@ -2,7 +2,7 @@
 // (pending until a test sets it; queryFn never runs; a function there is called with the whole queryKey);
 // useQueryClient()'s cache is scenario.queryData, keyed by JSON.stringify(queryKey). Anything else from react-query
 // is not here: add it.
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 export const scenario = {
@@ -224,7 +224,11 @@ export const SIDEBAR_NAV_AREA = 'sidebar.nav'
 // Settings rows and the dialog, as plain elements: a dialog renders its content only while open.
 export const ListRow = props => jsxs('div', { 'data-row': '', children: [jsx('span', { children: props.title }), props.action ?? null] })
 export const Dialog = props => (props.open ? jsx('div', { role: 'dialog', children: props.children }) : null)
-export const DialogContent = props => jsx('div', { className: props.className, children: props.children })
+export const DialogContent = ({ className, children, onOpenAutoFocus }) => {
+  const content = useRef(null)
+  useEffect(() => onOpenAutoFocus?.({ currentTarget: content.current, preventDefault() {} }), [])
+  return jsx('div', { className, children, ref: content })
+}
 export const DialogHeader = props => jsx('div', props)
 export const DialogTitle = props => jsx('h2', props)
 export const DialogFooter = props => jsx('div', { className: props.className, children: props.children })

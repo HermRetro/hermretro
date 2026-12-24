@@ -63,6 +63,7 @@ await runScenarios([
       await share()
       h.check('a published game opens on GitHub at its repository, with no introduction', () => {
         assert.equal(panel().querySelector('[aria-label=Destination] [aria-pressed=true]').textContent, 'GitHub')
+        assert.equal(h.dom.window.document.activeElement.textContent, 'GitHub')
         assert.doesNotMatch(panel().textContent, /Before you upload|I Accept/)
         assert.match(panel().textContent, /Prepare update/)
       })
