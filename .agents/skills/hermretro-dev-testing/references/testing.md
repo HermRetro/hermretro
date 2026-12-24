@@ -560,9 +560,10 @@ Both packages must have zero findings under [strict admission](install-scanner.m
 `tools/ci/clean_install_check.py` installs the committed checkout into a throwaway Hermes home (the `hermretro`
 profile and the default one; the install scanner must not ask) and checks the tools register only in `hermretro`.
 Hermes installs its own default plugins (its live catalog's) in a new home and a new profile, detached, and rewrites
-each home's `config.yaml` while it does: both checks wait for that to end before a plugin command
+each home's `config.yaml` while it does: this check waits for that to end before a plugin command
 (`settle_default_plugins` in `update_inside.py`, through Hermes's `install_and_record`), since one beside it is refused
-or loses what it enabled.
+or loses what it enabled. The update check turns those installs off (`HERMES_DISABLE_LAZY_INSTALLS`). Hermes scans the
+commit once in each check: the second install here and the old version there are not scanned.
 With `--update-from [REF]` it runs the update check (`tools/ci/update_check.py`, and `tests/integration/hermes/update_inside.py` for its half that runs in Hermes's own Python): it installs REF (default: the newest
 stable `v*` tag on `origin/main`, else local `main`; v0.0.8 or newer, the first with `backend/`) from a local bare copy of the repository, uses it as the page
 does (studio profile, a library game, a New Game chat, a running broker), moves the copy's `main` to HEAD and runs
