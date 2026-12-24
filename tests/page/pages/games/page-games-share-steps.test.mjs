@@ -41,7 +41,7 @@ async function open(h, { published = null, games = libraryGames(1000).slice(0, 2
       ok: !blocking.length, blocking, warnings: state.warnings, manifest: [{ path: 'build/game.gbc', size: 1 }], rom: 'build/game.gbc',
       version: state.published ? '1.0.1' : '0.0.1', published: state.published, changes: params.changes, settled: settled(),
       github: signedIn ? { signedIn: true, login: 'ada', id: 2 } : { signedIn: false },
-      repo: { name: 'ada/comet', state: state.published ? 'occupied' : 'missing', visibility: 'public', ...state.repo },
+      repo: { name: 'ada/comet', visibility: 'public', ...(state.published ? { state: 'occupied' } : { state: 'missing', description: 'Dodge the comets.' }), ...state.repo },
       ...(state.unlink && { unlink: state.unlink }),
       licenses: ['MIT'], licence: 'MIT', copyright: 'Ada', review: ready ? 'pinned' : null,
       ...(params.discover && { discoverPreview: { cover: 'BA==', screenshots: ['AA=='] } })
@@ -164,6 +164,9 @@ await runScenarios([
       await press('I Accept')
       await type('Release notes', 'First release')
       await press('Review upload')
+      h.check('the new repository is confirmed with its description', () => {
+        assert.match(panel().textContent, /DescriptionDodge the comets\./)
+      })
       await press('Create & upload')
       h.check('a clean first upload is confirmed after five clicks', () => {
         assert.equal(calls.at(-1).action, 'confirm')

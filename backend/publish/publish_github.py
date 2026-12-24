@@ -136,7 +136,7 @@ def account_changed() -> GitHubError:
     return GitHubError("GH_INACTIVE", "The active GitHub account changed. Review again.")
 
 
-def create(account: Identity, repo: str, *, private=False) -> int:
+def create(account: Identity, repo: str, *, private=False, description="") -> int:
     visibility = "PRIVATE" if private else "PUBLIC"
     if not valid_repo(repo) or repo.split("/")[0].lower() != account.login.lower():
         raise GitHubError("OTHER_ACCOUNT", "Choose your own repository.")
@@ -147,7 +147,14 @@ def create(account: Identity, repo: str, *, private=False) -> int:
         "query": """mutation($input: CreateRepositoryInput!) {
           createRepository(input: $input) { repository { databaseId nameWithOwner visibility owner { id } } }
         }""",
-        "variables": {"input": {"ownerId": account.node_id, "name": repo.split("/")[1], "visibility": visibility}},
+        "variables": {
+            "input": {
+                "ownerId": account.node_id,
+                "name": repo.split("/")[1],
+                "visibility": visibility,
+                "description": description,
+            }
+        },
     }
     status, _, data = _api(cli(), "graphql", account.managed, method="POST", body=body)
     try:

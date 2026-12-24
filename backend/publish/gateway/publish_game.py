@@ -159,6 +159,8 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         manifest = ready["manifest"]
         files = {item["path"]: item["sha256"] for item in manifest}
         destination = remote.info
+        if destination.get("available") and destination["state"] == "missing":
+            destination["description"] = _tagline(copy)
         if remote.changed:
             destination = {**destination, "replaced": sorted(set(remote.changed) & set(files))}
         old_files = (record or {}).get("files", {})
@@ -238,7 +240,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         if job:
             job.commit("creating" if destination["state"] == "missing" else "publishing")
         if destination["state"] == "missing":
-            create = {"private": True} if options.visibility == "private" else {}
+            create = {"private": options.visibility == "private", "description": destination["description"]}
             number = _github(lambda: publish_github.create(account, plan.repo, **create))
             remote = _destination(account, plan, None, options.visibility, work)
             if remote.problems:
@@ -349,6 +351,11 @@ def _settle(root: Path, account, failed: publish_git.PublishGitError | None = No
         return publish_settle.settle(root, account, failed)
     except publish_settle.SettleError as error:
         raise PublishError(error.code, error.message, **error.details) from error
+
+
+def _tagline(snapshot: Path) -> str:
+    text = game_card.load(snapshot).get("tagline")
+    return " ".join(text.split()) if isinstance(text, str) else ""
 
 
 def _message(snapshot: Path, plan: Plan) -> str:

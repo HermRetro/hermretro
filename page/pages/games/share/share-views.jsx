@@ -162,7 +162,10 @@ export function ShareForm({ report, draft, accounts, change, browse, sourceLabel
       {record && !confirmed && field('Version bump','bump','patch',['patch','minor','major'])}
       {record && <Row name="Version"><code>v{record.version} → v{report.version}</code></Row>}
     </div>
-    <div className="cs-share-grid single">{field('Release notes','changes',report.changes)}</div>
+    <div className="cs-share-grid single">
+      {confirmed && report.repo.description && <Row name="Description"><code>{report.repo.description}</code></Row>}
+      {field('Release notes','changes',report.changes)}
+    </div>
     <Note icon={visibility === 'private' ? 'lock' : 'github'} title={record ? 'Update repository' : report.repo.state === 'missing' ? 'New repository' : 'Repository'} tone={visibility === 'private' ? 'warning' : undefined}>
       <code>github.com/{record || confirmed ? report.repo.name : login + '/' + repo}</code>
     </Note>

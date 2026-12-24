@@ -31,7 +31,7 @@ class Management(PublishBase):
             return self.rpc({**self.params, "action": "confirm", "requestId": "upload123", "review": report["review"]})
 
     def test_private_creation_and_update(self):
-        def create(account, repo, *, private):
+        def create(account, repo, *, private, description):
             self.assertTrue(private)
             self.github_repo(repo, private=private)
             return 77

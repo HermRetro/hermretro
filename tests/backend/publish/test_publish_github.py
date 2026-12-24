@@ -137,7 +137,10 @@ class Identity(PublishBase):
             mock.patch.object(publish_github, "_viewer", return_value=account),
             mock.patch.object(publish_github, "_api", return_value=(200, {}, response)) as api,
         ):
-            self.assertEqual(publish_github.create(account, REPO), 77)
+            self.assertEqual(publish_github.create(account, REPO, description="Find your stroke rhythm."), 77)
+            self.assertEqual(
+                api.call_args.kwargs["body"]["variables"]["input"]["description"], "Find your stroke rhythm."
+            )
             self.assertEqual(api.call_args.args[1], "graphql")
             self.assertEqual(api.call_args.kwargs["body"]["variables"]["input"]["ownerId"], "user-4242")
             created["owner"]["id"] = "different"

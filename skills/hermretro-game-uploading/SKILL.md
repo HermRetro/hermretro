@@ -33,10 +33,11 @@ under Share. Never run a repository command, sign in for the user, ask for crede
    `chromatic_game_publish {"action":"check","changes":"Added a night level and a save slot."}`.
    Only if you do not know what changed, check without it first. An update stays with its recorded repository.
 5. **Review.** Show the destination, exact contents, ROM, warnings and removals. An omitted ROM means the download
-   cannot be played yet. For GitHub include account, repository, creation or update, visibility, version, license,
-   copyright, changelog and `MEDIA:<card.coverPath>`. Name the files in `repo.replaced`: they changed on GitHub and
-   this upload replaces them. Earlier source stays in public Git history. Ask the user to confirm: "ready to upload,
-   or change something?" A changed choice or expired review needs a fresh preview or check.
+   cannot be played yet. For GitHub include account, repository (a new one's `repo.description` too), creation or
+   update, visibility, version, license, copyright, changelog and `MEDIA:<card.coverPath>`. Name the files in
+   `repo.replaced`: they changed on GitHub and this upload replaces them. Earlier source stays in public Git history.
+   Ask the user to confirm: "ready to upload, or change something?" A changed choice or expired review needs a fresh
+   preview or check.
 6. **Creation.** The approved push creates a missing repository.
 7. **Confirm once.** Only after the user explicitly agrees, call `chromatic_game_publish` with just `action`
    (`export` or `push`) and the returned `review` key. Never retry blindly: after an uncertain outcome, check again.

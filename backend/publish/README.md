@@ -54,9 +54,9 @@ account switch. Avoid switching during a request. A mismatch stops further work 
   receipts in the library's private `share-reviews/` folder. Games reset clears that folder.
   A job retry with the same request ID returns the job.
   Cancellation stops at repository creation, publication or local promotion. Chat asks for approval per call.
-- A confirmed push creates a missing personal repository with the reviewed visibility, verifies its ID and emptiness, or updates only
-  the recorded repository on its default branch, found by ID. Git pushes the verified tree and version tag atomically
-  with exact leases. Commits made on GitHub since the last upload become the parent of the next one: the review lists the
+- A confirmed push creates a missing personal repository with the reviewed visibility and the card's tagline as its
+  description, verifies its ID and emptiness, or updates only the recorded repository on its default branch, found by
+  ID. Git pushes the verified tree and version tag atomically with exact leases. Commits made on GitHub since the last upload become the parent of the next one: the review lists the
   files they changed (`repo.replaced`) and counts those only GitHub has as removed. A renamed default branch is followed.
   Rewritten history, or another branch made the default beside the recorded one, stops publication.
   Older commits remain in the history.
