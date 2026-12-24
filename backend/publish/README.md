@@ -2,7 +2,8 @@
 
 Publishing a game: the Share buttons, `chromatic_game_publish` and the reviewed copy both export from. All of it needs
 Hermes and sits in `gateway/` but GitHub's side, which the broker loads through `game`'s release records:
-`publish_github.py` (`gh`: the signed-in account, a repository's state) and `github_setup.py` (installing `gh` and Git).
+`publish_github.py` (`gh`: the signed-in account and its requests), `github_repository.py` (a repository's state) and
+`github_setup.py` (installing `gh` and Git).
 
 ## What it adds
 
@@ -31,8 +32,9 @@ The setup RPC offers a pinned, digest-checked CLI in the local tools cache and t
 Sign in directly with the CLI. Only its active account in each configuration is available, including the
 older studio CLI configuration. Activate an inactive account with the CLI before selecting it. HermRetro
 never changes the active login. Creation explicitly targets the reviewed owner's GitHub node ID. Git uses
-the CLI helper for github.com with the reviewed username. CLI requests recheck the public account ID
-around private downloads and contribution requests. Independent CLI processes cannot lock out a concurrent
+the CLI helper for github.com with the reviewed username, which answers only while that login is active. An
+operation reads the account once: a repository read names the signed-in account in the same GraphQL answer, and a
+REST write first rechecks the public account ID. Independent CLI processes cannot lock out a concurrent
 account switch. Avoid switching during a request. A mismatch stops further work and requires a new review.
 
 - Under the game identity lock, `publish_copy.snapshot` reads the entire native project under its folder lock.
@@ -124,7 +126,7 @@ The same studio-only `game_share` RPC handles the following actions.
   account and catalogue. Retries check GitHub for the fork before making a new request.
   Submissions for different games on one account serialize fork lookup and creation.
   A failed lookup alone never marks creation as pending. An accepted or uncertain write
-  remains pending even if the subsequent account check fails.
+  remains pending.
 
 The public listing is keyed by the repository's numeric ID. The studio's local library ID is
 independent. An approved game is visible only after publication in the filtered catalogue.

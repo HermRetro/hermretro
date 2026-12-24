@@ -294,6 +294,25 @@ class StartingPoint(unittest.TestCase):
         self.assertIn("FIX: pass v0.0.8 or a newer REF", str(stopped.exception))
 
 
+class InstallScan(unittest.TestCase):
+    def test_scanning_is_off_for_the_old_version_only(self):
+        ran = []
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(update_check, "_git", return_value="c0ffee"),
+            mock.patch.object(update_check, "runner", return_value=lambda *command: ran.append(command)),
+            mock.patch.object(update_check, "_drive", side_effect=SystemExit),
+            mock.patch("builtins.print"),
+            self.assertRaises(SystemExit),
+        ):
+            args = SimpleNamespace(update_from="v1", from_hermes_python=None)
+            root = Path(tmp)
+            update_check.update(args, [], root, root)
+        scan = (root, "config", "set", "plugins.scan_on_install")
+        install = (root, "plugins", "install", f"file://{root / 'hermretro.git'}", "--enable", "--yes-deps")
+        self.assertEqual(ran[:3], [(*scan, "false"), install, (*scan, "true")])
+
+
 class FailedDrive(unittest.TestCase):
     """A drive's doctor call can fail after starting a broker: the drive names it, and the check stops it too."""
 

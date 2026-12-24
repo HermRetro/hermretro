@@ -126,8 +126,8 @@ def game_section(root: Path) -> str:
 def game_details(entry: dict, identifier: str, root: Path, artifacts: dict, state: str) -> dict:
     """The player's title, build artifacts, ``state`` (``build_state``) and chat routing, and what the Games page and
     the players decide by: ``section`` (``downloaded`` for a game with an install record, else ``mine``: a remix is
-    the user's own), ``source`` (``ownership.chat_allowed``: whether it may have a chat at all), ``version`` and
-    ``flash`` (``flash_rules.advisory``). No card walk."""
+    the user's own), ``source`` (``ownership.chat_allowed``: whether it may have a chat at all), ``published`` (whether
+    it has a publish record), ``version`` and ``flash`` (``flash_rules.advisory``). No card walk."""
     chat = entry.get("chat")
     return {
         "id": identifier,
@@ -138,6 +138,7 @@ def game_details(entry: dict, identifier: str, root: Path, artifacts: dict, stat
         "section": game_section(root),
         "source": ownership.chat_allowed(root),
         "imported": bool(release.imported(root)),
+        "published": release.published(root) is not None,
         "version": layout.game_version(root),
         "flash": None if state == "unchecked" else flash_rules.advisory(root, state, artifacts, entry.get("lastBuild")),
         "chat": chat if isinstance(chat, dict) else None,

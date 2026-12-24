@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextvars
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass, asdict, replace
 from pathlib import Path
@@ -119,6 +121,12 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
             blocking.append(_finding("OTHER_REPO", "", f"This game belongs to {record.get('repo')}."))
         work = stack.enter_context(publish_copy.staging(root))
         copy = work / "game"
+        reading = None
+        if account and plan.repo and not any(item["code"] == "NO_GIT" for item in blocking):
+            pool = stack.enter_context(ThreadPoolExecutor(max_workers=1))
+            reading = pool.submit(
+                contextvars.copy_context().run, _destination, account, plan, record, options.visibility
+            )
         ready = package.prepare(
             root, copy, entry, options.mode == "source", plan.release(), discover=options.discover, repo=plan.repo
         )
@@ -137,9 +145,9 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
                     _finding("NO_CHANGES", "", f"Nothing changed since version {record.get('version')} went out.")
                 )
         destination = {}
-        if account and plan.repo and not any(item["code"] == "NO_GIT" for item in blocking):
+        if reading:
             try:
-                destination, found = _destination(account, plan, record, options.visibility)
+                destination, found = reading.result()
                 blocking.extend(found)
                 if destination.get("fullName") and not found:
                     plan = replace(plan, repo=destination["fullName"])
@@ -286,7 +294,9 @@ def _destination(account, plan: Plan, record: dict | None, visibility="public") 
     problems = []
     if plan.repo.split("/")[0].lower() != account.login.lower():
         problems.append(_finding("OTHER_ACCOUNT", "", f"{plan.repo} is not a repository of {account.login}."))
-    found = _github(lambda: publish_github.repository(account, plan.repo, expected_id=(record or {}).get("repoId")))
+    found, read_refs = _github(
+        lambda: publish_git.read_remote(account, plan.repo, expected_id=(record or {}).get("repoId"))
+    )
     state = found["state"]
     if state == "missing":
         gone = [_finding("REPO_GONE", "", f"{plan.repo} no longer exists.")] if record else []
@@ -300,7 +310,7 @@ def _destination(account, plan: Plan, record: dict | None, visibility="public") 
         text = f"GitHub did not say whether {plan.repo} exists."
         return {"state": state, **details}, [*problems, _finding("REPO_UNKNOWN", "", text, **details)]
     branch = found["defaultBranch"]
-    refs = _git(lambda: publish_git.remote_refs(publish_git.remote_url(found["fullName"]), account))
+    refs = _git(read_refs)
     old = refs.get(f"refs/heads/{branch}") if record else None
     info = {"state": "occupied" if refs else "empty", "fullName": found["fullName"], "url": found["url"],
             "id": found["id"], "branch": branch, "old": old, "available": not refs}  # fmt: skip

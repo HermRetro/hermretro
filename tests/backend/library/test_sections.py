@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host as hermes_host
-from backend.game import layout
+from backend.game import layout, release
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import build_rpcs
 from backend.player import rpcs as player_rpcs
@@ -55,6 +55,16 @@ class Sections(unittest.TestCase):
         self.assertEqual(listed[both]["section"], "downloaded")
         for identifier in (mine, alone, both):  # the Emulator and the side player read the same fields
             self.assertEqual(self.status(identifier)["section"], listed[identifier]["section"])
+
+    def test_a_game_with_a_publish_record_is_published_on_the_shelf_and_in_its_status(self):
+        never, _ = make_library_game(self.home, "Never")
+        shared, root = make_library_game(self.home, "Shared")
+        release.record_publish(root, repo="ada/shared", commit="0" * 40, version="0.0.1", source=True, payload="digest")
+        listed = self.games()
+        self.assertIs(listed[never]["published"], False)
+        self.assertIs(listed[shared]["published"], True)
+        self.assertIs(self.status(never)["published"], False)
+        self.assertIs(self.status(shared)["published"], True)
 
     def test_a_remix_is_the_users_own(self):
         both, root = make_installed_game(self.home, source=True)

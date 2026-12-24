@@ -204,10 +204,11 @@ outside the affected features can drop out of those suites. Shared backend servi
 A page source can account for both the bundle and its generated CSS fingerprint. The page harness,
 its art fixture and SDK stub also run clean installs to exercise Desktop activation.
 A deleted file, unpaired generated file, unknown area or uncertain history selects the full suite.
-All plans keep the repository checks, credentials and install scan. Partial runs leave unit timings alone.
+All plans keep the repository checks, credentials and install scan, except a merge its pull request already proved
+("CI tiers", below), which keeps the repository checks. Partial runs leave unit timings alone.
 Keep `fast` and `full` for independent verification before opening a pull request.
 
-Linux and Mac jobs use the same plan. The summary lists the checks and test counts. Selection uses the
+Linux and Mac jobs use the same plan, but a merge its pull request already proved shortens only the Linux run. The summary lists the checks and test counts. Selection uses the
 tested merge commit's first parent on a pull request. Manual runs and forced pushes get full plans.
 Each dev workflow compares against its own last successful push with a verified summary in the 32 most
 recent first-parent commits. Missing evidence selects everything. A partial job checks the plan digest
@@ -254,8 +255,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   committed. The gate reads the merge paths as Git data on the trusted base. Documentation alone
   keeps Linux unit tests, credentials and the scan. JavaScript or JSX under `page/pages/`, optionally
   with docs and its generated bundle and CSS, adds lint, bundle, all page tests and clean installs.
-  The workers check the finished tree against that same scope. Other forks require full checks,
-  including Apple Silicon. Missing paths
+  The workers check the finished tree against that same scope. Other forks require the full Linux checks.
+  Missing paths
   force a full rehearsal and the Linux comparison, even if the paths become available on retry.
   Each test runner verifies the merge commit before applying the finished patch. Desktop checks the
   resulting commit. The Linux comparison runs trusted code with the merge's acceptance IDs
@@ -301,10 +302,19 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   running two minutes after it started is stopped, with its process group, and fails. A test that passes by
   timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally (it keeps every
   core busy while it runs).
+- **A merge does not repeat its pull request** (`passed_on_pull_request` in `tools/ci/selection.py`). The last step of
+  a pull request's **All checks pass** is named `Passed <tree> on <parent>`. The push's CI run has only the repository
+  tests when the newest run of the merged pull request carries its own tree and parent there and the parent's push
+  run is green. Every other push gets its usual plan: a pull request merged after `dev` moved, a merge that cancelled
+  the run before it, a fork's pull request, a change to `.github/` or `tools/ci/`, a commit that changes only
+  `plugin.yaml` and any answer GitHub does not give. The run counts as
+  partial, so a release from such a commit starts full Linux CI on the frozen branch. It saves no toolchain cache and
+  tests no update from a release published since the pull request ran: the night does both.
 - **A new push cancels the old run** on pull requests and on `dev`. A later run covers outstanding
   changes. For a flake, retry failed jobs only.
-- **Mac pull request checks** run on Apple Silicon when selected. When CI calls release qualification,
-  it uses the rehearsal's unit and engine job. The single CI performance report includes that rehearsal.
+- **A pull request waits for a Mac** only in a release rehearsal. The selected Apple Silicon tests run after
+  the merge (below), every night and before a release; run `python tools/dev remote <ssh host>` for an earlier answer.
+  The single CI performance report includes the rehearsal.
 - **macOS after a merge** (`macos.yml`) plans on Linux before allocating an Apple runner. A separate
   summary checks any intentional skip. The issue reporter reads that result without a checkout.
   A failed run opens the issue "macOS failed on dev"
@@ -422,10 +432,10 @@ with the `FIX:` line that reruns it.
    if the scheduled night passes. The same test failing so twice in a week is a bug in the test: fix it.
 3. A real break of hermretro's own is one of the listed merges. The night also tests Hermes `main` and downloads
    the toolchain, so the job that failed first can point there instead, with no merge to blame: the same commit
-   then fails where it passed the night before. Fix it in a pull request into `dev`. The PR runs selected Mac
-   checks. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit tests,
-   `desktop_install_check.py --studio` in the mode that failed for an installed studio job (only `dev`'s night runs
-   those), or `gh workflow run nightly.yml --ref <branch>` for the rest of the night on the fix's branch.
+   then fails where it passed the night before. Fix it in a pull request into `dev`, which runs on a Mac only
+   in a release rehearsal. Reproduce the failing job first with `python tools/dev remote <ssh host>` for the unit
+   tests, `desktop_install_check.py --studio` in the mode that failed for an installed studio job (only `dev`'s night
+   runs those), or `gh workflow run nightly.yml --ref <branch>` for the rest of the night on the fix's branch.
 
 ## The Hermes names check
 
@@ -471,7 +481,7 @@ needs no API key and submits no prompts.
 ### Tool discovery
 
 These jobs also run `"$HERMES_RUNTIME_PY" -I tests/integration/hermes/discovery_check.py`.
-Changes under `tests/integration/` select the full Hermes checks and release rehearsal.
+Changes under `tests/integration/` select the full Hermes checks on Linux.
 Run the same command locally with the matching Hermes Python. Two processes
 share a temporary Studio profile with lazy installs off. The first loads this checkout, checks exact search and
 description for every regular tool, and checks concurrent chats with different toolsets. It calls Guided review
@@ -561,9 +571,10 @@ Both packages must have zero findings under [strict admission](install-scanner.m
 `tools/ci/clean_install_check.py` installs the committed checkout into a throwaway Hermes home (the `hermretro`
 profile and the default one; the install scanner must not ask) and checks the tools register only in `hermretro`.
 Hermes installs its own default plugins (its live catalog's) in a new home and a new profile, detached, and rewrites
-each home's `config.yaml` while it does: both checks wait for that to end before a plugin command
+each home's `config.yaml` while it does: this check waits for that to end before a plugin command
 (`settle_default_plugins` in `update_inside.py`, through Hermes's `install_and_record`), since one beside it is refused
-or loses what it enabled.
+or loses what it enabled. The update check turns those installs off (`HERMES_DISABLE_LAZY_INSTALLS`). Hermes scans the
+commit once in each check: the second install here and the old version there are not scanned.
 With `--update-from [REF]` it runs the update check (`tools/ci/update_check.py`, and `tests/integration/hermes/update_inside.py` for its half that runs in Hermes's own Python): it installs REF (default: the newest
 stable `v*` tag on `origin/main`, else local `main`; v0.0.8 or newer, the first with `backend/`) from a local bare copy of the repository, uses it as the page
 does (studio profile, a library game, a New Game chat, a running broker), moves the copy's `main` to HEAD and runs

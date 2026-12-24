@@ -231,7 +231,6 @@ await runScenarios([
       await press('Publish')
       assert.match(panel().textContent, /Upload to GitHub first/)
       await press('Upload to GitHub')
-      await h.act(async () => panel().querySelector('.cs-share-skip input').click())
       await press('I Accept')
       await press('Private')
       assert.equal(calls.at(-1).visibility, 'private')

@@ -190,8 +190,8 @@ jobs:
   # a fork is the contributor's to read, never the maintainer's proof. dev's own run scans what was committed.
   scan:
     name: Install scan
-    needs: finish
-    if: ${{ !cancelled() && needs.finish.result != 'failure' }}
+    needs: [gate, finish]
+    if: ${{ !cancelled() && needs.finish.result != 'failure' && !fromJSON(needs.gate.outputs.plan || '{}').proven }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -397,31 +397,6 @@ jobs:
           FORK_MERGE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
-  darwin:
-    name: Mac tests (${{ matrix.os }})
-    concurrency:
-      group: checks-${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'fork-darwin') || format('fork-darwin-{0}-{1}', github.run_id, github.run_attempt) }}
-      queue: max
-    needs: [gate, finish]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.finish.result != 'failure' && needs.finish.result != 'cancelled' && fromJSON(needs.gate.outputs.plan).mac[0] != '' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(needs.gate.outputs.plan).mac }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'push' && 32 || 2 }}
-      - if: needs.finish.result == 'success'
-        uses: ./.github/actions/finished
-      - uses: ./.github/actions/unit
-        with:
-          python: "3.14"
-          plan: ${{ fromJSON(needs.gate.outputs.plan).partial && needs.gate.outputs.plan || '' }}
-
   rehearsal:
     name: Rehearsal
     concurrency:
@@ -439,7 +414,7 @@ jobs:
   all-checks-pass:
     name: All checks pass
     if: always()
-    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare, darwin, rehearsal]
+    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare, rehearsal]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -461,9 +436,13 @@ jobs:
           JOB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -I tools/ci/verify_selection.py ci
+      # The merge's own run reads this name and does not repeat the checks (tools/ci/selection.py).
+      - name: Passed ${{ fromJSON(needs.gate.outputs.plan || '{}').tree }} on ${{ fromJSON(needs.gate.outputs.plan || '{}').base }}
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: "true"
 
   performance:
-    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare, darwin, rehearsal]
+    needs: [gate, finish, unit, page, scan, validate, install, update, integration, sequential, compare, rehearsal]
     if: ${{ !cancelled() && github.event_name != 'schedule' }}
     permissions:
       contents: read

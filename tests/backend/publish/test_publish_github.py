@@ -1,6 +1,7 @@
 import tempfile
 import threading
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -8,7 +9,7 @@ from backend.publish.gateway import publish_git
 
 from backend.install import install_github, install_locks
 from backend.publish.gateway import publish_game
-from backend.publish import publish_github
+from backend.publish import github_repository, publish_github
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, TOKEN, PublishBase
 from tests.support import isolated_home
 
@@ -69,9 +70,9 @@ class Identity(PublishBase):
                 publish_github.preview(account, "repos/some/repo", 4096)
             self.assertEqual((caught.exception.status, caught.exception.code), (status, code))
 
-    def test_account_recheck_failure_is_a_publish_refusal(self):
+    def test_account_check_failure_is_a_publish_refusal(self):
         error = publish_github.GitHubError("GITHUB_UNAVAILABLE", "unavailable", status=403, retry_after=45)
-        with mock.patch.object(publish_github, "checked_cli", side_effect=error):
+        with mock.patch.object(publish_github, "_viewer", side_effect=error):
             answer = self.call(action="check")
         self.assertEqual(answer["blocking"][0]["code"], error.code)
         self.assertEqual(answer["blocking"][0]["retryAfter"], 45)
@@ -104,15 +105,13 @@ class Identity(PublishBase):
         with self.assertRaisesRegex(publish_github.GitHubError, "Activate"):
             publish_github.identity("someone-else")
         account = publish_github.identity()
+        self.github_repo()
         self.fixture["api"]["user"]["body"]["id"] += 1
         self.write_fixture()
-        with self.assertRaisesRegex(publish_github.GitHubError, "changed"):
-            publish_github.create(account, REPO)
-        with self.assertRaisesRegex(publish_github.GitHubError, "changed"):
-            publish_github.preview(account, "repos/test/item", 100)
-        with self.assertRaisesRegex(publish_git.PublishGitError, "changed"):
-            publish_git.remote_refs("https://github.com/example/project.git", account)
-        self.assertTrue(all(call["args"][-1] == "user" for call in self.gh_calls()))
+        with self.assertRaisesRegex(publish_github.GitHubError, "changed") as caught:
+            github_repository.read(account, REPO)
+        self.assertEqual(caught.exception.code, "GH_INACTIVE")
+        self.assertEqual([call["args"][-1] for call in self.gh_calls()], ["user", "user", "graphql"])
 
     def test_private_creation_checks_the_returned_visibility(self):
         account = publish_github.identity()
@@ -143,6 +142,20 @@ class Identity(PublishBase):
             with self.assertRaisesRegex(publish_github.GitHubError, "Check whether"):
                 publish_github.create(account, REPO)
 
+    def test_a_refused_creation_names_an_account_switch_and_nothing_else(self):
+        account = publish_github.identity()
+        switched = replace(account, id=account.id + 1)
+        offline = publish_github.GitHubError("GITHUB_UNAVAILABLE", "GitHub did not say who is signed in.")
+        for viewer, code in ((switched, "GH_INACTIVE"), (account, "CREATE_UNKNOWN"), (offline, "CREATE_UNKNOWN")):
+            with (
+                self.subTest(code=code),
+                mock.patch.object(publish_github, "_viewer", side_effect=[viewer]),
+                mock.patch.object(publish_github, "_api", return_value=(200, {}, {"errors": [{"type": "FORBIDDEN"}]})),
+                self.assertRaises(publish_github.GitHubError) as caught,
+            ):
+                publish_github.create(account, REPO)
+            self.assertEqual(caught.exception.code, code)
+
     def test_git_requests_only_the_reviewed_login_with_the_cli_helper(self):
         account = publish_github.identity()
         with mock.patch.object(publish_git.install_git, "run_command", return_value=(0, "", "")) as run:
@@ -155,15 +168,14 @@ class Identity(PublishBase):
         self.assertIn("http.followRedirects=false", args)
         self.assertFalse(set(env).intersection(publish_github.TOKEN_VARIABLES))
 
-    def test_private_preview_discarded_when_active_account_changes(self):
-        account = publish_github.identity()
-        other = publish_github.Identity(99, "other", "Other", "user-99", False)
-        with (
-            mock.patch.object(publish_github, "_viewer", side_effect=[account, other]),
-            mock.patch.object(publish_github, "_run", return_value=(0, b"archive", "")),
-        ):
-            with self.assertRaisesRegex(publish_github.GitHubError, "changed"):
-                publish_github.preview(account, "repos/example/project/zipball/main", 100, archive=True)
+    def test_a_private_preview_reads_the_account_once(self):
+        source = install_github.Source("https://github.com/a/b.git", ref="main")
+        self.fixture["api"]["repos/a/b/commits/main?per_page=1"] = {"status": 200, "body": {"sha": "b" * 40}}
+        self.write_fixture()
+        with install_github.account("pixel-maker"):
+            for _ in range(3):
+                self.assertEqual(install_github.remote_commit(source), "b" * 40)
+        self.assertEqual([call["args"][-1] for call in self.gh_calls()].count("user"), 1)
 
     def test_an_account_gh_cannot_vouch_for_is_refused(self):
         for body, code in (
@@ -183,22 +195,22 @@ class Identity(PublishBase):
 
     def test_a_repository_is_found_missing_or_unknown_never_guessed(self):
         account = publish_github.identity()
-        self.assertEqual(publish_github.repository(account, REPO), {"state": "missing"})
+        self.assertEqual(github_repository.read(account, REPO), {"state": "missing"})
         self.github_repo(branch="trunk")
-        found = publish_github.repository(account, REPO)
+        found = github_repository.read(account, REPO)
         self.assertEqual(
             (found["state"], found["defaultBranch"], found["canPush"], found["id"]), ("found", "trunk", True, 77)
         )
         self.github_repo(status=429, headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1"}, empty_bare=False)
-        self.assertEqual(publish_github.repository(account, REPO), {"state": "unknown", "status": 429, "retryAfter": 0})
+        self.assertEqual(github_repository.read(account, REPO), {"state": "unknown", "status": 429, "retryAfter": 0})
         self.fixture["api"][f"repos/{REPO}"] = {"broken": "connection reset"}
         self.write_fixture()
-        self.assertEqual(publish_github.repository(account, REPO)["state"], "unknown")
+        self.assertEqual(github_repository.read(account, REPO)["state"], "unknown")
         body = {"id": 5, "full_name": REPO, "owner": {"login": "pixel-maker", "type": "User"},
                 "default_branch": "--upload-pack=x"}  # fmt: skip
         self.fixture["api"][f"repos/{REPO}"] = {"status": 200, "body": body}
         self.write_fixture()
-        self.assertIsNone(publish_github.repository(account, REPO)["defaultBranch"], "a branch git could misread")
+        self.assertIsNone(github_repository.read(account, REPO)["defaultBranch"], "a branch git could misread")
 
 
 class Names(unittest.TestCase):

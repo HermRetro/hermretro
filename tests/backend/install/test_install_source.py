@@ -29,6 +29,27 @@ class Links(unittest.TestCase):
         source = resolve("https://github.com/owner/repo/tree/feature/demo")
         self.assertEqual((source.ref, source.subdir, source.tree), (None, None, "feature/demo"))
 
+    def test_github_links_without_a_scheme_or_with_its_readme_tab(self):
+        table = {
+            "github.com/owner/repo": Source(GH + "owner/repo.git"),
+            "www.github.com/owner/repo": Source(GH + "owner/repo.git"),
+            "GitHub.com/owner/repo.git": Source(GH + "owner/repo.git"),
+            "github.com/owner/repo/": Source(GH + "owner/repo.git"),
+            "github.com/owner/repo#games/space": Source(GH + "owner/repo.git", None, "games/space"),
+            "https://github.com/owner/repo?tab=readme-ov-file": Source(GH + "owner/repo.git"),
+            "github.com/owner/repo?tab=readme-ov-file#space": Source(GH + "owner/repo.git", None, "space"),
+        }
+        for link, expected in table.items():
+            with self.subTest(link):
+                self.assertEqual(resolve(link), expected)
+        for link in (
+            "github.com/owner/repo/tree/feature/demo",
+            "https://github.com/owner/repo/tree/feature/demo?tab=a",
+        ):
+            with self.subTest(link):
+                source = resolve(link)
+                self.assertEqual((source.url, source.tree), (GH + "owner/repo.git", "feature/demo"))
+
     def test_links_that_are_refused(self):
         for link in (
             "",
@@ -45,6 +66,19 @@ class Links(unittest.TestCase):
             "https://user:s3cret@github.com/owner/repo",
             "https://token@github.com/owner/repo",
             "https://github.com/owner/repo?token=abc",
+            "https://github.com/owner/repo?tab=readme-ov-file&token=abc",
+            "https://github.com/owner/repo?token=abc&tab=readme-ov-file",
+            "https://github.com/owner/repo?tab=",
+            "https://github.com/owner/repo?tab=a%20b",
+            "https://github.com/owner/repo?tab",
+            "https://github.com/owner/repo?Tab=readme-ov-file",
+            "https://github.com:443/owner/repo?tab=readme-ov-file",
+            "https://token@github.com/owner/repo?tab=readme-ov-file",
+            "github.com/owner/repo?token=abc",
+            "github.com/owner/repo/blob/main/game.json",
+            "github.com/owner",
+            "github.com:443/owner/repo",
+            "token@github.com/owner/repo",
             "ssh://git:pw@host.example/owner/repo.git",
             "git@-oProxyCommand=x:owner/repo",
             "git@host:-upload-pack=x",

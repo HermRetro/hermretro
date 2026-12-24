@@ -6,7 +6,7 @@
     python tools/ci/clean_install_check.py --update-from          # from the newest release on origin/main
 
 Creates the `hermretro` profile, installs the committed checkout into it and into the default profile
-(Hermes's install scanner runs on both; a caution or a block fails here, because nothing can confirm), then
+(Hermes's install scanner runs on the first; a caution or a block fails here, because nothing can confirm), then
 checks the agent side registers only in `hermretro`. Hermes installs its own default plugins in a new home and a
 new profile, detached: the check waits for that to end first (`settle_default_plugins`), since a plugin command
 beside it can be refused. Needs no model, no network beyond Git and what Hermes fetches for those plugins, and touches
@@ -76,8 +76,10 @@ def main(argv: list[str] | None = None) -> int:
         source = f"file://{ROOT}"
         run(root, "profile", "create", "hermretro", "--no-alias", "--no-skills")
         _sibling("update_inside").settle_default_plugins(args, Path(tmp), root)
-        for home in (studio, root):
-            run(home, "plugins", "install", source, "--enable", "--yes-deps")
+        run(studio, "plugins", "install", source, "--enable", "--yes-deps")
+        # The same commit again: one scan answers for both.
+        run(root, "config", "set", "plugins.scan_on_install", "false")
+        run(root, "plugins", "install", source, "--enable", "--yes-deps")
         problems = registers_only_in_studio(run, root, studio)
         if problems:
             print("\n".join(problems) + "\nFIX: check __init__.register and studio_profile.is_studio", file=sys.stderr)

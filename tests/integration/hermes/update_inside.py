@@ -15,6 +15,9 @@ CI = Path(__file__).resolve().parents[3] / "tools/ci"
 sys.path.insert(0, str(CI))
 from clean_install_check import environment
 
+# Hermes fetches its default plugins, detached, in every new home. An update check beside that can be refused.
+NO_DEFAULT_PLUGINS = {"HERMES_DISABLE_LAZY_INSTALLS": "1"}
+
 
 def inside_command(args, phase: str, out: Path) -> list[str]:
     script = str(CI / "clean_install_check.py")
@@ -27,7 +30,7 @@ def inside_command(args, phase: str, out: Path) -> list[str]:
 
 def inside_environment(tmp: Path, root: Path) -> dict:
     # A broker this leaves behind (a failed run) stops by itself within a minute.
-    return environment(tmp, root, {"HERMRETRO_BROKER_IDLE_SECONDS": "60"})
+    return environment(tmp, root, {"HERMRETRO_BROKER_IDLE_SECONDS": "60", **NO_DEFAULT_PLUGINS})
 
 
 def settle_default_plugins(args, tmp: Path, root: Path) -> None:
