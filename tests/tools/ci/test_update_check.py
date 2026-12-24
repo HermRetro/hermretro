@@ -300,16 +300,17 @@ class InstallScan(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             mock.patch.object(update_check, "_git", return_value="c0ffee"),
-            mock.patch.object(update_check, "runner", return_value=lambda _home, *command: ran.append(command)),
+            mock.patch.object(update_check, "runner", return_value=lambda *command: ran.append(command)),
             mock.patch.object(update_check, "_drive", side_effect=SystemExit),
             mock.patch("builtins.print"),
             self.assertRaises(SystemExit),
         ):
             args = SimpleNamespace(update_from="v1", from_hermes_python=None)
-            update_check.update(args, [], Path(tmp), Path(tmp))
-        switch = ("config", "set", "plugins.scan_on_install")
-        steps = [command[-1] if command[:3] == switch else command[:2] for command in ran]
-        self.assertEqual(steps, ["false", ("plugins", "install"), "true", ("profile", "create")])
+            root = Path(tmp)
+            update_check.update(args, [], root, root)
+        scan = (root, "config", "set", "plugins.scan_on_install")
+        install = (root, "plugins", "install", f"file://{root / 'hermretro.git'}", "--enable", "--yes-deps")
+        self.assertEqual(ran[:3], [(*scan, "false"), install, (*scan, "true")])
 
 
 class FailedDrive(unittest.TestCase):
