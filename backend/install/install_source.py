@@ -1,7 +1,7 @@
 """Only HTTPS to github.com, SSH, and ``file://`` where the caller allows local sources are installed from
 (``check_transport``, run again on a source read back from an install record). A link carrying credentials (a password
-or token in the URL, a query string) is refused rather than scrubbed: a secret pasted into a link would otherwise reach
-git and its error messages.
+or token in the URL, a query string other than GitHub's own ``tab=``) is refused rather than scrubbed: a secret pasted
+into a link would otherwise reach git and its error messages.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ DISCOVER_ID = re.compile(r"[1-9][0-9]{0,19}")
 _NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
 # user@host:path, git's "SCP-like" SSH syntax.
 _SCP = re.compile(r"^(?P<user>[A-Za-z0-9._-]+)@(?P<host>[A-Za-z0-9.-]+):(?P<path>[A-Za-z0-9._~/-]+)$")
+_TAB = re.compile(r"tab=[A-Za-z0-9_-]+")
 _HOST = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$")
 
 
@@ -86,6 +87,8 @@ def resolve(link, *, allow_local: bool = False) -> Source:
     try:
         if text.startswith("https://") or text.startswith("http://"):
             source = _resolve_https(text)
+        elif text.lower().startswith(("github.com/", "www.github.com/")):
+            source = _resolve_https("https://" + text)
         elif text.startswith(("ssh://", "file://")) or _SCP.match(text.partition("#")[0]):
             url, _, fragment = text.partition("#")
             source = Source(url, None, _subdir(fragment))
@@ -165,7 +168,7 @@ def _resolve_shorthand(text: str) -> Source:
 
 def _resolve_https(text: str) -> Source:
     parsed = urllib.parse.urlsplit(text)
-    if parsed.username or parsed.password or parsed.query:
+    if parsed.username or parsed.password or (parsed.query and not _TAB.fullmatch(parsed.query)):
         raise SourceError("BAD_LINK", "Paste the link without a name, password, token or query in it.")
     if (
         parsed.scheme != "https"

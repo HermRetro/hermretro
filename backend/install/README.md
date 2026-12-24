@@ -78,12 +78,13 @@ Deleting the game removes its backups. Older slots without this field leave the 
 `workers=game_workers.BrokerWorkers()`.
 
 - **Links** (`install_source.resolve`): `owner/repo`, `owner/repo/sub/dir`, `owner/repo#sub/dir`, a GitHub page or
-  clone URL (`…/tree/<rest>`), SSH (`git@host:path`, `ssh://host/path`) with `#sub/dir`, and `file://` only where the
-  caller allows local sources (`allow_local`, tests). Only HTTPS to github.com and SSH otherwise; a link with
-  credentials (a password or token in it, a query) is refused (`BAD_LINK`), never scrubbed. `…/tree/<rest>` is
-  settled against the repository's branches and tags, the longest that `rest` starts with winning (`feature/demo`
-  may be a branch or `feature` and a folder); a link without one gets the default branch, so a source always records
-  its branch. A source read back from an install record is checked again the same way before git sees it.
+  clone URL (`…/tree/<rest>`, with or without `https://`), SSH (`git@host:path`, `ssh://host/path`) with `#sub/dir`,
+  and `file://` only where the caller allows local sources (`allow_local`, tests). Only HTTPS to github.com and SSH
+  otherwise; a link with credentials (a password or token in it, a query other than GitHub's own `?tab=…`, which is
+  dropped) is refused (`BAD_LINK`), never scrubbed. `…/tree/<rest>` is settled against the repository's branches and
+  tags, the longest that `rest` starts with winning (`feature/demo` may be a branch or `feature` and a folder); a link
+  without one gets the default branch, so a source always records its branch. A source read back from an install
+  record is checked again the same way before git sees it.
 - **Same source** is the same repository and folder in it (`Source.canonical`: no branch, user name or `.git`); the
   branch may differ, and a reinstall from another branch updates the game to the branch reviewed.
 - **GitHub** (`install_github`) resolves the default branch or longest matching ref and downloads a ZIP for that
