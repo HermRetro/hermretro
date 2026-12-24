@@ -1,6 +1,6 @@
 import { useState } from '#sdk'
 import { ExternalLink } from '#shared/ui/links.js'
-import { Action, Actions, Files, Note, Row, Summary } from './share-views.jsx'
+import { Action, Actions, Files, Note, repoName, Row, Summary } from './share-views.jsx'
 import { DiscoverStatus } from './discover-status.jsx'
 
 function Details({ report, save, busy, back }) {
@@ -39,7 +39,7 @@ export function Repository({ ctx, game, report, screen, go, save, busy, alerts }
   const isPrivate = report.repo.visibility === 'private'
   const target = isPrivate ? 'public' : 'private'
   const changedBranch = isPrivate && report.repo.old && report.repo.old !== record.commit
-  const name = report.repo.fullName || record.repo
+  const name = repoName(report)
   const url = 'https://github.com/' + name
   const changes = report.changed?.length || 0
   const current = report.blocking?.some(item => item.code === 'NO_CHANGES')

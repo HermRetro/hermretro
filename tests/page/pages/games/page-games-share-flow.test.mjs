@@ -239,6 +239,7 @@ await runScenarios([
       await press('Publish')
       assert.match(panel().textContent, /Private repository/)
       await press('Go to GitHub')
+      assert.equal(panel().querySelector('.cs-share-hero code').textContent, 'ada/drift-renamed')
       await press('Repository settings')
       await press('Change visibility')
       assert.equal(calls.some(item => item.action === 'changeVisibility'), false)

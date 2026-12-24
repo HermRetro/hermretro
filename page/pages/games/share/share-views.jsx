@@ -60,6 +60,8 @@ function size(bytes) {
   return bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'
 }
 
+export const repoName = report => report.repo.fullName || report.published.repo
+
 export function Summary({ game, report, visibility, manage, discover }) {
   const files = report?.manifest
   const record = manage && report?.published
@@ -71,7 +73,7 @@ export function Summary({ game, report, visibility, manage, discover }) {
   return <div className={'cs-share-game' + (record ? ' cs-share-hero' : '')}>
     <ShareCartridge game={game} />
     <div className="cs-share-title"><h3>{report?.card?.title || game.displayTitle || game.title}</h3>
-      {record && <div><code>{discover ? 'HermRetro Discover · @' + report.github.login : record.repo}</code></div>}
+      {record && <div><code>{discover ? 'HermRetro Discover · @' + report.github.login : repoName(report)}</code></div>}
       <code>{info.filter(Boolean).join(' · ')}</code>
     </div>
     {visibility === 'local' ? <strong className="cs-share-ok"><Codicon name="device-desktop" size={14} />This computer</strong> :
