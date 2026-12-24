@@ -28,6 +28,8 @@ TODAY = time.strptime("2026-12-10", "%Y-%m-%d")
 
 # Use the interpreter's installed stdlib bytecode. Under the isolated test runner
 # every CLI invocation would otherwise recompile json and its imports.
+# GraphQL repository reads are answered from the REST fixture of the same repository, as GitHub would answer them,
+# unless ``fixture["graphql"]`` holds an answer for that repository.
 FAKE_GH = """#!{python} -IBS
 import json, os, sys
 
@@ -36,14 +38,44 @@ args = sys.argv[1:]
 with open(os.environ["FAKE_GH"] + ".log", "a") as log:
     log.write(json.dumps({{"args": args, "token": os.environ.get("GH_TOKEN"), "other": os.environ.get("GITHUB_TOKEN"),
                           "prompt": os.environ.get("GH_PROMPT_DISABLED"), "host": os.environ.get("GH_HOST")}}) + "\\n")
+
+
+def repository(variables):
+    name = variables["owner"] + "/" + variables["name"]
+    user = fixture["api"]["user"]
+    if name in fixture.get("graphql", {{}}) or user.get("broken") or user["status"] != 200:
+        return fixture.get("graphql", {{}}).get(name, user)
+    viewer = {{"databaseId": user["body"]["id"], "login": user["body"]["login"]}}
+    rest = fixture["api"].get("repos/" + name, {{"status": 404}})
+    if rest.get("broken") or rest["status"] not in (200, 404):
+        return rest
+    if rest["status"] == 404:
+        missing = [{{"type": "NOT_FOUND", "path": ["repository"], "message": "Could not resolve to a Repository."}}]
+        return {{"status": 200, "body": {{"data": {{"viewer": viewer, "repository": None}}, "errors": missing}}}}
+    body = rest["body"]
+    refs = os.path.join(os.environ["FAKE_REMOTES"], body["full_name"] + ".git", "refs")
+    empty = not any(files for _, _, files in os.walk(refs))
+    node = {{"databaseId": body["id"], "nameWithOwner": body["full_name"], "isEmpty": empty,
+            "visibility": body.get("visibility", "public").upper(),
+            "viewerPermission": "WRITE" if (body.get("permissions") or {{}}).get("push") else "READ",
+            "owner": {{"__typename": body["owner"]["type"], "login": body["owner"]["login"]}},
+            "defaultBranchRef": None if empty else {{"name": body["default_branch"]}}}}
+    return {{"status": 200, "headers": rest.get("headers", {{}}), "body": {{"data": {{"viewer": viewer, "repository": node}}}}}}
+
+
 if args[:1] == ["api"]:
-    answer = fixture["api"].get(args[-1], {{"status": 404, "body": {{"message": "Not Found"}}}})
+    sent = json.loads(sys.stdin.read() or "null") if "--input" in args else None
+    if args[-1] == "graphql" and "repository(owner:" in sent["query"]:
+        answer = repository(sent["variables"])
+    else:
+        answer = fixture["api"].get(args[-1], {{"status": 404, "body": {{"message": "Not Found"}}}})
     if answer.get("broken"):
         print(answer["broken"], file=sys.stderr)
         sys.exit(1)
     head = ["HTTP/2.0 %d Status" % answer["status"]] + ["%s: %s" % item for item in answer.get("headers", {{}}).items()]
     sys.stdout.write("\\r\\n".join(head) + "\\r\\n\\r\\n" + json.dumps(answer.get("body")))
-    sys.exit(0 if answer["status"] < 400 else 1)
+    failed = answer["status"] >= 400 or isinstance(answer.get("body"), dict) and "errors" in answer["body"]
+    sys.exit(1 if failed else 0)
 sys.exit(2)
 """
 
@@ -82,7 +114,9 @@ class PublishBase(unittest.TestCase):
         self.fixture_file = self.bin / "gh.json"
         self.fixture = {"api": {"user": {"status": 200, "body": dict(ACCOUNT, node_id="user-4242")}}}
         self.write_fixture()
-        self.enterContext(mock.patch.dict(os.environ, {"FAKE_GH": str(self.fixture_file)}))
+        self.enterContext(
+            mock.patch.dict(os.environ, {"FAKE_GH": str(self.fixture_file), "FAKE_REMOTES": str(self.remotes)})
+        )
         # Only the fake: a gh installed on this machine is never run.
         self.enterContext(mock.patch.object(publish_github, "find_gh", lambda: str(gh)))
         self.enterContext(mock.patch.object(publish_git, "remote_url", lambda repo: self.remote(repo).as_uri()))
@@ -130,7 +164,8 @@ class PublishBase(unittest.TestCase):
         body = {"id": number, "full_name": full, "default_branch": branch, "permissions": {"push": push},
                 "owner": {"login": full.split("/")[0], "type": owner_type}, "private": private,
                 "visibility": "private" if private else "public"}  # fmt: skip
-        self.fixture["api"][f"repos/{repo}"] = {"status": status, "body": body, "headers": headers or {}}
+        for name in (repo, full):
+            self.fixture["api"][f"repos/{name}"] = {"status": status, "body": body, "headers": headers or {}}
         self.write_fixture()
         bare = self.remote(full)
         if status == 200 and empty_bare and not bare.exists():

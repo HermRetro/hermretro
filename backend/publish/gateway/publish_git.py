@@ -12,14 +12,16 @@ commit is checked: its one parent is the recorded commit, and its tree holds exa
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import os
 import shlex
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ...install import install_git, install_source
-from .. import github_setup, publish_github
+from .. import github_repository, github_setup, publish_github
 from .publish_scan import read
 
 __all__ = ["blob_id", "run_git"]
@@ -66,6 +68,18 @@ def remote_refs(url: str, account: publish_github.Identity) -> dict[str, str]:
         if install_git.is_commit(commit.strip()) and name.strip() != "HEAD":
             refs[name.strip()] = commit.strip()
     return refs
+
+
+def read_remote(account: publish_github.Identity, repo: str, *, expected_id=None):
+    """``repo`` as GitHub's API knows it (``github_repository.read``) and a function returning the refs it advertises
+    (``remote_refs``), both read at once. A repository GitHub knows by another name has its refs read again under that
+    name, since git follows no redirect."""
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        refs = pool.submit(contextvars.copy_context().run, remote_refs, remote_url(repo), account)
+        found = github_repository.read(account, repo, expected_id=expected_id)
+    if found.get("fullName", repo) != repo:
+        return found, lambda: remote_refs(remote_url(found["fullName"]), account)
+    return found, refs.result
 
 
 def previous_blobs(work: Path, url: str, account: publish_github.Identity, commit: str) -> dict[str, str]:
@@ -214,7 +228,7 @@ def _run(
     remote = []
     if account:
         try:
-            gh = publish_github.checked_cli(account)
+            gh = publish_github.cli()
         except publish_github.GitHubError as error:
             raise PublishGitError(error.code, error.message) from error
         remote = [

@@ -40,7 +40,7 @@ def settle(root: Path, account, failed: publish_git.PublishGitError | None = Non
         release.clear_pending(root)
         raise SettleError("REPO_GONE", "The record of the last push names no repository.")
     try:
-        found = publish_github.repository(account, repo, expected_id=pending.get("repoId"))
+        found, read_refs = publish_git.read_remote(account, repo, expected_id=pending.get("repoId"))
     except publish_github.GitHubError as error:
         raise _unconfirmed(pending, error.message) from error
     if found["state"] == "unknown":
@@ -55,7 +55,7 @@ def settle(root: Path, account, failed: publish_git.PublishGitError | None = Non
         raise SettleError("REPO_GONE", f"{repo}, where the last push went, is no longer that repository.")
     try:
         repo = pending["repo"] = found["fullName"]
-        refs = publish_git.remote_refs(publish_git.remote_url(repo), account)
+        refs = read_refs()
     except publish_git.PublishGitError as error:
         raise _unconfirmed(pending, error.message) from error
     branch, tag = refs.get(f"refs/heads/{pending.get('branch')}"), refs.get(f"refs/tags/{pending.get('tag')}")

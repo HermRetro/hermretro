@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from ...game import PNG_MAGIC, file_sha256, game_cover, layout, thumbnails
 from ...install import discover as catalogue
 from ...library.gateway import JobError
-from .. import publish_github
+from .. import github_repository, publish_github
 from . import discover_local, publish_scan
 
 LISTING = "discover/listing.json"
@@ -226,11 +226,16 @@ def changed(record, manifest, copy=None):
     return any(previous.get(path) != current.get(path) for path in (game_cover.COVER_FILE, LISTING, *SHOTS))
 
 
-def verify_owner(account, record):
+def check_owner(account, record):
     repo, number = record.get("repo"), record.get("repoId")
     require(publish_github.valid_repo(repo) and type(number) is int and 0 < number < 10**20)
     require(repo.split("/")[0].lower() == account.login.lower(), "Choose the account that owns this game.")
-    found = publish_github.repository(account, repo, expected_id=number)
+
+
+def verify_owner(account, record):
+    check_owner(account, record)
+    repo, number = record["repo"], record["repoId"]
+    found = github_repository.read(account, repo, expected_id=number)
     require(
         found.get("state") == "found"
         and found["public"]
@@ -248,10 +253,14 @@ def published(account, record):
     files = record.get("files")
     require(isinstance(files, dict) and LISTING in files, "Publish the game with Discover selected first.")
     commit, version = record.get("commit"), record.get("version")
-    require(isinstance(commit, str) and re.fullmatch("[a-f0-9]{40}", commit))
+    require(
+        publish_github.valid_repo(record.get("repo"))
+        and isinstance(commit, str)
+        and re.fullmatch("[a-f0-9]{40}", commit)
+    )
     require(isinstance(version, str) and version.isascii() and layout.VERSION_PATTERN.fullmatch(version))
     repo = record["repo"]
-    listing, _ = publish_github.request(account, f"repos/{repo}/contents/{LISTING}?ref={commit}")
+    listing = publish_github.request(account, f"repos/{repo}/contents/{LISTING}?ref={commit}")
     require(isinstance(listing, dict) and listing.get("type") == "file" and listing.get("encoding") == "base64")
     try:
         raw = base64.b64decode(listing["content"].replace("\n", ""), validate=True)
@@ -291,14 +300,14 @@ def gallery(account, record):
 
     def read(shot):
         path = f"repos/{entry['repository']}/contents/{shot['path']}?ref={entry['commit']}"
-        item, _ = publish_github.request(account, path)
+        item = publish_github.request(account, path)
         require(isinstance(item, dict) and item.get("type") == "file" and item.get("encoding") == "base64")
         encoded = item["content"].replace("\n", "")
         raw = base64.b64decode(encoded, validate=True)
         require(len(raw) <= game_cover.MAX_COVER_BYTES and hashlib.sha256(raw).hexdigest() == shot["sha256"])
         return picker_image(encoded)
 
-    # At most three independent files. Each read keeps its profile and CLI identity checks.
+    # At most three independent files. Each read keeps its profile.
     with ThreadPoolExecutor(max_workers=len(SHOTS)) as pool:
         pending = [pool.submit(contextvars.copy_context().run, read, shot) for shot in entry["screenshots"]]
         screenshots = [item.result() for item in pending]

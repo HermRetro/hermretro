@@ -4,7 +4,7 @@ from unittest import mock
 
 from backend.game import game_card, release
 from backend.publish import publish_github
-from backend.publish.gateway import share_rpcs
+from backend.publish.gateway import publish_git, share_rpcs
 from tests.backend.publish.publish_fakes import ACCOUNT, REPO, PublishBase
 
 
@@ -75,13 +75,13 @@ class Management(PublishBase):
             "accountId": ACCOUNT["id"],
             "commit": record["commit"],
         }
-        with mock.patch.object(
-            publish_github, "request", return_value=({"id": 77, "visibility": "private"}, None)
-        ) as patch:
+        with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "private"}) as patch:
             for changed in ({"accountId": -1}, {"repoId": 78}, {"commit": "stale"}, {"visibility": "public"}):
                 self.assertFalse(self.rpc({**params, **changed})["ok"])
             patch.assert_not_called()
-            self.assertTrue(self.rpc(params)["ok"])
+            with mock.patch.object(publish_git, "remote_refs") as refs:
+                self.assertTrue(self.rpc(params)["ok"])
+            refs.assert_not_called()
             patch.assert_called_once_with(mock.ANY, "repositories/77", method="PATCH", body={"visibility": "private"})
 
     def test_making_public_rechecks_default_branch_and_remote_commit(self):
@@ -95,9 +95,7 @@ class Management(PublishBase):
             "accountId": ACCOUNT["id"],
             "commit": release.published(self.root)["commit"],
         }
-        with mock.patch.object(
-            publish_github, "request", return_value=({"id": 77, "visibility": "public"}, None)
-        ) as patch:
+        with mock.patch.object(publish_github, "request", return_value={"id": 77, "visibility": "public"}) as patch:
             self.github_repo(private=True, branch="other")
             self.assertEqual(self.rpc(params)["code"], "BRANCH_CHANGED")
             self.github_repo(private=True)
