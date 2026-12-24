@@ -3,16 +3,9 @@
 from __future__ import annotations
 
 import json
-from functools import lru_cache
 
 from .. import build
-from . import api, host
-
-
-@lru_cache(maxsize=64)
-def _turn_limit(profile, turn):
-    config = api.read_profile_config(profile)
-    return (config.get("agent") or {}).get("max_turns", config.get("max_turns"))
+from . import host
 
 
 def reminder(count, limit):
@@ -33,13 +26,10 @@ def reminder(count, limit):
     return f"About {left} iterations after this call. {tip}"
 
 
-def notice(access, session, conversation, count, turn, context):
+def notice(access, session, conversation, count, limit):
     if type(count) is not int or count < 1 or not access.root:
         return None
     try:
-        limit = context.get("max_iterations", context.get("max_turns", access.turn_limit))
-        if limit is None and turn:
-            limit = _turn_limit(host.profile_home(), turn)
         tip = reminder(count, limit)
         if type(limit) is not int or limit <= count:
             return None
@@ -48,7 +38,7 @@ def notice(access, session, conversation, count, turn, context):
         if not tip and (limit < 40 or left not in {limit // 3, limit // 6, limit // 20, 20, 8}):
             return None
         bound = host.bound_game(conversation, session) or {}
-        if build.plan_stages.open_stage(build.plan_stages.own(bound, host.profile_identity())):
+        if build.plan_stages.open_stage(access.stages):
             return None
         record = bound if bound.get("projectRoot") == str(access.root) else host.registry().entry_for(str(access.root))
         progress = build.authoring.progress(

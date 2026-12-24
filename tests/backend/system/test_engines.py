@@ -53,8 +53,13 @@ class Withheld(unittest.TestCase):
                     self.assertFalse(engines.permits(engine, tool, {**call, option: None}))
 
     def test_the_options_the_studio_itself_leaves_out(self):
-        for engine in (engines.HERMRETRO, engines.SCRATCH):
-            self.assertEqual(refused(engine), {"emulator_run.testStart", "rom_build.sourcePath"})
+        shared = {"emulator_run.testStart", "rom_build.sourcePath"}
+        self.assertEqual(refused(engines.HERMRETRO), shared)
+        self.assertEqual(
+            refused(engines.SCRATCH),
+            shared
+            | {"rom_build.quickCheck", "emulator_step.find", "emulator_step.savedRoute", "emulator_step.trialPath"},
+        )
         published = {name: row["inputSchema"]["properties"].keys() for name, row in modretro.tools().items()}
         self.assertEqual(
             {name: left for name, options in published.items() if (left := modretro.lacks(name, options))},

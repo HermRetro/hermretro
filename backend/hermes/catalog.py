@@ -95,7 +95,7 @@ def _tools(tools, policy):
 
 
 @lru_cache(maxsize=64)
-def _guided_limit(home, turn_id):
+def _turn_limit(home, turn_id):
     """Keep only the configured ceiling for this turn. Missing or unlimited means no reminder."""
     try:
         config = api.read_profile_config(home)
@@ -115,7 +115,7 @@ def _turn_reminder(policy, count, turn_id):
         stages = policy.stages
         if not turn_id or not stages or stages["closed"] or plan_stages.open_stage(stages):
             return ""
-        limit = _guided_limit(host.profile_home(), turn_id)
+        limit = _turn_limit(host.profile_home(), turn_id)
     if type(limit) is not int or count > limit or count * 4 < 3 * limit:
         return ""
     # Stable within each band so the prompt prefix remains cacheable.
@@ -151,7 +151,10 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
     tip = None
     if not policy.child and not host.is_child(session_id):
         if engines.of(policy.engine).authoring_helpers:
-            tip = iteration.notice(policy, session_id, conversation_id, api_call_count, turn_id, _kwargs)
+            limit = _kwargs.get("max_iterations", _kwargs.get("max_turns", policy.turn_limit))
+            if limit is None and turn_id and policy.root and type(api_call_count) is int and api_call_count > 0:
+                limit = _turn_limit(host.profile_home(), turn_id)
+            tip = iteration.notice(policy, session_id, conversation_id, api_call_count, limit)
         else:
             reminder = _turn_reminder(policy, api_call_count, turn_id)
     filtered = dict(request)

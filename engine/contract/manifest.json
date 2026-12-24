@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 762,
  "symlink_count": 0,
- "total_bytes": 39111193,
+ "total_bytes": 39111161,
  "suffix_counts": {
   ".js": 440,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "02d657eaafb147b530a6f4ece99cacdaf22ad5649999a7abe38f60bf3b1fbb34",
+ "aggregate_sha256": "861af43bb15a4473b69976da1ecaca98c8aa11204f10055d31295e4c8dfc0b4a",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1925641,
+   "size": 1925633,
    "mode": "0o644",
-   "sha256": "687f3433b249e67d74ee569e6456e12d2bbc4688b1b524d378a2a0a9339fec9d"
+   "sha256": "a6e030ad469a7af9b9597e0009c4009045546352c9de2dbb1f9d8f6ff00f6e7f"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -2179,9 +2179,9 @@
   {
    "path": "src/tool-domains/emulator-schemas.js",
    "type": "file",
-   "size": 10663,
+   "size": 11774,
    "mode": "0o644",
-   "sha256": "f0d6f2c0be86d99f53af706af8436abb1709519abb0caeb630d70ac5e38f1ab4"
+   "sha256": "66a7b70c5dc13243700908fd833951e90d200e40aed04118aa65483d3cd8eb06"
   },
   {
    "path": "src/tool-domains/emulator-smoke.js",
@@ -2193,9 +2193,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 28024,
+   "size": 26889,
    "mode": "0o644",
-   "sha256": "41197a8565b0f45c34fed1bf068883901df8bfc531ef7573878d108815bb69e2"
+   "sha256": "78f42664539e630682e8322ad57e128d4a7766cfab40e8045c69800f28a9fef9"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",

@@ -1,7 +1,7 @@
 import { findSchema } from "./trial-plan.js";
 import { screenLayout } from "./screen-layout.js";
 import { z } from "zod";
-import { identifier, imageLayoutSchema, liveStateSelectors, colorCorrectionOption } from "./schemas.js";
+import { pathSchema, identifier, imageLayoutSchema, liveStateSelectors, colorCorrectionOption } from "./schemas.js";
 import {
   MAX_EMULATOR_INSPECTION_BYTES,
   MAX_EMULATOR_OAM_OBJECTS,
@@ -10,6 +10,36 @@ import {
   MAX_EMULATOR_FRAMES,
   MAX_EMULATOR_WATCH_STOPS,
 } from "../emulator/emulator-limits.js";
+
+// Use a fresh path schema here so the SDK keeps both paths inline in emulator_run.
+export const recordingOptionsSchema = z
+  .object({
+    outputPath: pathSchema()
+      .optional()
+      .describe(
+        "A new folder directly inside artifacts/playtests or artifacts/playtest-runs (the default is artifacts/playtests/session-<id>). It is removed once the game goes idle unless a check binds it, a kept result or accepted report names it, or it is archived.",
+      ),
+    sampleEveryFrames: z.number().int().min(1).max(3_600).optional(),
+    recentFrameCount: z.number().int().min(1).max(64).optional().describe("Ignored."),
+    maxBytes: z
+      .number()
+      .int()
+      .min(65_536)
+      .max(512 * 1024 * 1024)
+      .optional(),
+    maxFrames: z.number().int().min(1).max(216_000).optional(),
+    maxWallTimeMs: z
+      .number()
+      .int()
+      .min(1)
+      .max(3_600_000)
+      .optional()
+      .describe(
+        "The emulator's own execution time the recording may use, counted only while it runs frames: no deadline for the time between calls.",
+      ),
+  })
+  .strict();
+
 export const emulatorButton = z.enum(["a", "b", "up", "down", "left", "right", "start", "select"]);
 /** A step's frame count; the engine refuses 0 with a pointer to emulator_observe instead of a bare range error. */
 const frameCount = z.number().int().min(0).max(MAX_EMULATOR_FRAMES);

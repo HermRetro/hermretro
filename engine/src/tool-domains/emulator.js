@@ -9,7 +9,7 @@ import { runSceneTest } from "../build/scene-test.js";
 import { emptyInput, identifier, pathSchema } from "./schemas.js";
 import { registerTrials } from "./trials.js";
 import { registerInputTest } from "./input-test.js";
-import { emulatorSchemas, emulatorColorCorrection } from "./emulator-schemas.js";
+import { emulatorSchemas, emulatorColorCorrection, recordingOptionsSchema } from "./emulator-schemas.js";
 import { changeSession, closeSession, readOnly, replaceSession } from "./annotations.js";
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } from "../emulator/emulator-limits.js";
@@ -17,36 +17,7 @@ import { utf16Prefix } from "../shared/values.js";
 import { replayVerdict } from "./replay-verdict.js";
 import { readCSymbol } from "../debug/c-symbols.js";
 
-// Two instances: the SDK writes a schema used twice in a tool as a $ref, and the pinned contract has each in full.
 const boundedPath = pathSchema();
-const recordingPath = pathSchema();
-const recordingOptionsSchema = z
-  .object({
-    outputPath: recordingPath
-      .optional()
-      .describe(
-        "A new folder directly inside artifacts/playtests or artifacts/playtest-runs (the default is artifacts/playtests/session-<id>). It is removed once the game goes idle unless a check binds it, a kept result or accepted report names it, or it is archived.",
-      ),
-    sampleEveryFrames: z.number().int().min(1).max(3_600).optional(),
-    recentFrameCount: z.number().int().min(1).max(64).optional().describe("Ignored."),
-    maxBytes: z
-      .number()
-      .int()
-      .min(65_536)
-      .max(512 * 1024 * 1024)
-      .optional(),
-    maxFrames: z.number().int().min(1).max(216_000).optional(),
-    maxWallTimeMs: z
-      .number()
-      .int()
-      .min(1)
-      .max(3_600_000)
-      .optional()
-      .describe(
-        "The emulator's own execution time the recording may use, counted only while it runs frames: no deadline for the time between calls.",
-      ),
-  })
-  .strict();
 const MAX_REPLAY_EXPECTED_VARIABLES = 8;
 const replayExpectSchema = z
   .object({
