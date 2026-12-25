@@ -449,6 +449,17 @@ class PlayerRpcs(unittest.TestCase):
             sidecar = json.loads(Path(saved["path"] + ".json").read_bytes())
             self.assertEqual(sidecar["kind"], kept)
 
+    def test_a_gif_is_kept_among_the_captures(self):
+        gif = b"GIF89a" + bytes(range(256))
+        saved = player_rpcs.rpc_capture_image(self.ctx)({"id": self.gid, "gif": base64.b64encode(gif).decode()})
+        self.assertEqual(Path(saved["path"]).read_bytes(), gif)
+        [listed] = player_rpcs.rpc_captures(self.ctx)({"id": self.gid})["captures"]
+        self.assertEqual((listed["path"], listed["kind"]), (saved["path"], "animation"))
+        _status, headers, body = fetch(listed["url"])
+        self.assertEqual((headers["Content-Type"], body), ("image/gif", gif))
+        refused = player_rpcs.rpc_capture_image(self.ctx)({"id": self.gid, "gif": base64.b64encode(PNG).decode()})
+        self.assertEqual(refused, {"ok": False, "error": "gif is not a GIF image."})
+
     def test_captures_list_the_newest_first(self):
         # The sidecar's createdAt decides the order, not the file name or the folder's order.
         folder = captures.captures_dir(self.root, self.gid)

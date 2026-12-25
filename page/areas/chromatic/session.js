@@ -3,9 +3,9 @@ import { bindingCurrent, requestAt } from '#core/binding.js'
 import { createRegistration } from '#core/events.js'
 import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_CAPTURE_IMAGE } from '#core/rpc.js'
+import { tell } from '#shared/ui/notice.js'
 import { askRecording } from './clip.js'
 import { onMac, openFeed } from './feed.js'
-import { tell } from './notice.js'
 import { createRecordings } from './recordings.js'
 
 const CHECK_EVERY = 10_000

@@ -11,6 +11,8 @@ from . import clips, frame, server as player_server, skins
 
 logger = host.logger
 
+MAX_IMAGE = 4 * 1024 * 1024
+
 
 def _skins() -> dict:
     """The device skins for the page's player menu, and the one a player starts in."""
@@ -121,7 +123,8 @@ def rpc_captures(ctx):
 @rpc("capture_image")
 def rpc_capture_image(ctx):
     """Save a game-screen image under the project's captures folder: a frame for the chat (Ask Hermes / annotate), whose
-    text can name a file the agent opens itself, or the user's own ``screenshot`` of the Chromatic."""
+    text can name a file the agent opens itself, the user's own ``screenshot`` of the Chromatic, or a ``gif`` made of a
+    recording."""
 
     def capture_image(params, **_kwargs):
         try:
@@ -130,9 +133,13 @@ def rpc_capture_image(ctx):
             root = player_captures.capture_root(identifier, host.game_root)
             if root is None:
                 return {"ok": False, "error": "Unknown game."}
-            png = game.thumbnails.decode_png(params.get("png"), 4 * 1024 * 1024)
-            kind = "screenshot" if params.get("kind") == "screenshot" else "annotation"
-            receipt = player_captures.save_capture(root, identifier, kind, png, "image/png", None)
+            if "gif" in params:
+                kind, mime = "animation", "image/gif"
+                image = game.thumbnails.decode_gif(params["gif"], MAX_IMAGE)
+            else:
+                kind, mime = "screenshot" if params.get("kind") == "screenshot" else "annotation", "image/png"
+                image = game.thumbnails.decode_png(params.get("png"), MAX_IMAGE)
+            receipt = player_captures.save_capture(root, identifier, kind, image, mime, None)
             return {"ok": True, "path": receipt["path"]}
         except (ValueError, frame.PlayerError) as error:
             return {"ok": False, "error": str(error)}

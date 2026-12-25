@@ -185,8 +185,8 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `player` | `{ id? }` (none or `demo`: the demo cartridge) | `{ ok, url, romSha256, title, demo?, buildId?, builtAt?, skins, skin }` on the loopback player server (`skins`: `{ id, name, swatch }` of each device skin; `skin`: the default). A direct frame adds `buildId` and `builtAt`. |
 | `skins_folder` | none | `{ ok, path }`: the user's skins folder (`<hermretro home>/skins`, made when missing) for the page to show in the file manager; `UNAVAILABLE` when it cannot be made. |
 | `presentations` | `{ since?, cursorOnly? }` | `{ ok, now, presentations[] }`. Each record has `{ gameId, title, t, note, sessionId, conversationId, profile, thisProfile, buildConversation }` (for a game without its source, no `sessionId`, `conversationId` or `buildConversation`: it has no chat). With `cursorOnly: true`, returns the backend time and an empty list without reading the library. |
-| `captures` | `{ id }` | `{ ok, captures[] }`: screenshots and videos saved from the player |
-| `capture_image` | `{ id, png, kind? }` | `{ ok, path }`: saves a frame for Ask Hermes / annotate, or with `kind: "screenshot"` a screenshot of the user's own |
+| `captures` | `{ id }` | `{ ok, captures[] }`: the game's screenshots, videos and GIFs |
+| `capture_image` | `{ id, png, kind? }` or `{ id, gif }` | `{ ok, path }`: saves a frame for Ask Hermes / annotate, with `kind: "screenshot"` a screenshot of the user's own, or a GIF made of a recording |
 | `builds` | `{ game, stored? }` | `{ ok, builds[] }` newest first, or `NO_GAME`: the game's [build history](game-data.md) |
 | `build_restore` | `{ game, id, buildRef?, buildAt? }` | `{ ok: true, restored, backup, changed, removed }`. `PARTIAL` returns `ok: false`, the same IDs and counts, and `problems`. Preflight errors are `NO_GAME`, `NO_SOURCE` (a game without its source), `MISSING`, `INVALID_SNAPSHOT`, `TOO_LARGE` and `BACKUP_FAILED`. |
 

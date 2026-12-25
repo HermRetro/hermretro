@@ -1,6 +1,6 @@
+import { tell } from '#shared/ui/notice.js'
 import { createClip } from './clip.js'
 import { encode, remember } from './encoder.js'
-import { tell } from './notice.js'
 
 /** What is recorded of `stream` for `game`: always its last half minute, or a clip from Record to Stop, whose start is
  *  `changed`'s argument (null once it stopped). */

@@ -23,7 +23,7 @@ from .capture_upload import CHUNK
 from .frame import DEMO_ID, PlayerError, is_demo
 
 CAPTURE_NAMESPACE = uuid.UUID("5d0c7f39-3b8e-4f4f-9a43-2f6c3c7d1a11")
-MEDIA_EXTENSIONS = {".png": "image/png", ".webm": "video/webm", ".mp4": "video/mp4"}
+MEDIA_EXTENSIONS = {".png": "image/png", ".gif": "image/gif", ".webm": "video/webm", ".mp4": "video/mp4"}
 
 
 def pauses() -> bytes:
@@ -141,6 +141,8 @@ class CaptureMedia:
             return ".png"
         if kind == "screenshot":
             raise PlayerError("A screenshot must be a PNG image.")
+        if self.prefix.startswith(game.GIF_MAGIC):
+            return ".gif"
         return ".mp4" if "mp4" in media_type.lower() else ".webm"
 
 

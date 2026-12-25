@@ -1,52 +1,10 @@
-import { Button, Codicon, jsx, jsxs, Tip, useQuery } from '#sdk'
+import { Button, Codicon, jsx, jsxs, Tip } from '#sdk'
 import { ChromaticButton, useChromatic } from '#areas/chromatic/index.js'
-import { callStudio, studioError } from '#core/backend.js'
 import { chatless } from '#core/chat-insert.js'
-import { DEMO_ID, ID } from '#core/ids.js'
-import { RPC_CAPTURES } from '#core/rpc.js'
+import { DEMO_ID } from '#core/ids.js'
 import { Slot } from '#core/slots.js'
 import { AsyncButton } from '#shared/ui/page.js'
-import { Small } from '#shared/ui/text.jsx'
-
-function Captures({ game, open }) {
-  const captures = useQuery({
-    queryKey: [ID, 'captures', game?.id ?? null],
-    queryFn: () => callStudio(RPC_CAPTURES, { id: game.id }),
-    enabled: Boolean(open && game),
-    refetchInterval: open ? 5_000 : false,
-    retry: false
-  })
-
-  if (!open) {
-    return null
-  }
-
-  const list = captures.data?.captures ?? []
-
-  return jsx('div', {
-    className: 'cs-rp-caps',
-    children: captures.isError
-      ? jsx(Small, { children: studioError(captures.error, 'list captures') })
-      : list.length
-        ? list.map(capture =>
-            jsxs(
-              'figure',
-              {
-                children: [
-                  capture.kind === 'screenshot' || /\.png$/i.test(capture.path ?? '')
-                    ? jsx('img', { alt: '', src: capture.url })
-                    : jsx('video', { controls: true, src: capture.url }),
-                  jsx('figcaption', { title: capture.path, children: String(capture.path ?? '').split('/').pop() })
-                ]
-              },
-              capture.path ?? capture.url
-            )
-          )
-        : jsx(Small, {
-            children: "Screenshots and videos you take with the camera and video buttons beside the device land here and in the game's captures folder."
-          })
-  })
-}
+import { Captures } from './captures/captures.jsx'
 
 export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onAsk, onToggleCaptures, onFull, backendReady = true }) {
   const onDemo = game?.id === DEMO_ID
@@ -87,5 +45,5 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
     ]
   }, 'bar')
 
-  return [bar, jsx(Captures, { game, open: backendReady && capturesOpen }, 'caps')]
+  return [bar, jsx(Captures, { ctx, game, open: backendReady && capturesOpen }, 'caps')]
 }

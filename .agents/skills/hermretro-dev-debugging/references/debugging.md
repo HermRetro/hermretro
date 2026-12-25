@@ -18,9 +18,10 @@ capped at 104 bytes on macOS).
 
 ## Player captures
 
-`publish_capture` in `backend/player/captures.py` writes each screenshot or recording (a page-sent game screen reaches it through `save_capture`) as `<project>/captures/<stamp>-<kind>.<png|webm|mp4>`:
-`<stamp>` is the UTC save time, `YYYY-MM-DDTHH-MM-SS-mmmZ` (`_stamp`), `<kind>` is `screenshot`, `video` or
-`annotation` (a page-sent game screen), and a name already taken gets `-2`, `-3`… (`_free_name`). Beside it,
+`publish_capture` in `backend/player/captures.py` writes each screenshot or recording (a page-sent game screen reaches it through `save_capture`) as `<project>/captures/<stamp>-<kind>.<png|gif|webm|mp4>`:
+`<stamp>` is the UTC save time, `YYYY-MM-DDTHH-MM-SS-mmmZ` (`_stamp`), `<kind>` is `screenshot`, `video`,
+`annotation` (a page-sent game screen) or `animation` (a GIF the page made of a video), and a name already taken gets
+`-2`, `-3`… (`_free_name`). Beside it,
 `<file>.json` holds `id`, `kind`, `media` (the file name), `mimeType`, `bytes`, `sha256`, `createdAt`, `game` (the game id),
 `romSha256` and `sourceRevision` (the build it came from; player saves only), `clip` (a recording of the Chromatic only)
 and `metadata` (what the engine or the recording sent, null for an image from the page). A recording of the Chromatic
