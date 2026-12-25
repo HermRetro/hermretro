@@ -146,7 +146,6 @@ class _Parts:
             or disposition[0].defects
             or disposition[0].content_disposition != "form-data"
             or len(types) > 1
-            or (types and types[0].defects)
             or "Content-Transfer-Encoding" in message
         ):
             raise _malformed()

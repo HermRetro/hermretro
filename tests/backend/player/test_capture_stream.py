@@ -67,6 +67,14 @@ class MultipartTest(unittest.TestCase):
         self.assertEqual(answer, ("video", "video/webm", {"width": 160}))
         self.assertEqual(output.getvalue(), media)
 
+    def test_accepts_the_types_a_browser_gives_a_recording_with_sound(self):
+        for media_type in ("video/webm;codecs=vp9,opus", "video/mp4;codecs=avc1.42E01F,opus", "video/mp4"):
+            with self.subTest(media_type=media_type):
+                body = PARTS.replace(b"video/webm", media_type.encode()) + b"media" + END
+                reader = capture_upload.BodyReader(io.BytesIO(body), len(body), lambda _timeout: None)
+                answer = capture_upload.read_capture(reader, BOUNDARY, io.BytesIO())
+                self.assertEqual(answer, ("video", media_type.partition(";")[0], {"width": 160}))
+
     def test_rejects_duplicate_fields_and_long_part_headers(self):
         body, kind = multipart([("kind", b"video", None, None)] * 2)
         cases = [
