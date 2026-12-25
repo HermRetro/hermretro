@@ -9,15 +9,17 @@ import struct
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 
-from ...game import PNG_MAGIC, file_sha256, game_cover, layout, thumbnails
+from ...game import PNG_MAGIC, file_sha256, game_cover, game_id, layout, thumbnails
 from ...install import discover as catalogue
 from ...library.gateway import JobError
+from ...player import list_captures, open_capture
 from .. import github_repository, publish_github
 from . import discover_local, publish_scan
 
 LISTING = "discover/listing.json"
 GENRES = ("Action", "Adventure", "Arcade", "Platformer", "Puzzle", "Racing", "RPG", "Sports", "Strategy", "Other")
 SHOTS = ("discover/01.png", "discover/02.png", "discover/03.png")
+SAVED_SHOTS = 9
 
 
 def require(condition, message="Check the published Discover listing and try again."):
@@ -154,6 +156,23 @@ def stage_cover(copy):
 def picker_image(encoded):
     """Give identical published RGB and local RGBA frames one key in the picker."""
     return base64.b64encode(_screenshot(encoded)).decode("ascii")
+
+
+def saved_screenshots(root):
+    """The newest captures of the game that a listing can show, each picture once."""
+    identifier = game_id(root)
+    found = {}
+    for capture in list_captures(root, identifier):
+        if len(found) == SAVED_SHOTS:
+            break
+        try:
+            with open_capture(root, identifier, capture["id"], metadata=False) as (_, stream, mime):
+                if mime == "image/png":
+                    image = _normalize(stream.read(game_cover.MAX_COVER_BYTES + 1), "")
+                    found[base64.b64encode(image).decode("ascii")] = None
+        except (OSError, JobError):
+            continue
+    return list(found)
 
 
 def check_license(copy):

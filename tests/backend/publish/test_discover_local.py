@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from backend.game import cartridge, game_cover, release
+from backend.publish.gateway import discover
 from backend.publish.gateway import discover_listing as listing
 from backend.publish.gateway import discover_local as local
 from backend.publish.gateway import publish_settle
@@ -327,6 +328,30 @@ class DiscoverLocal(PublishBase):
             [f"--allow-fs-read={local.paths.PLUGIN_ROOT / 'player/web/js'}"],
         )
         self.assertTrue(command[-1].endswith("/backend/publish/gateway/discover_probe.cjs"))
+
+    def test_saved_screenshots_come_first_newest_first_and_only_in_the_listing_size(self):
+        captures = self.root / "captures"
+        captures.mkdir()
+
+        def shot(shade):
+            return local._png(bytes((shade, shade, shade, 255)) * (160 * 144))
+
+        def save(name, data, taken):
+            (captures / name).write_bytes(data)
+            os.utime(captures / name, (taken, taken))
+
+        for age in range(12):
+            save(f"{age}.png", base64.b64decode(shot(age)), 1_000 - age)
+        newest = base64.b64decode(shot(0))
+        save("same picture.png", newest, 1_001)
+        save("clip.mp4", b"video", 1_002)
+        save("cut off.png", newest[:60], 1_003)
+        save(
+            "super game boy.png", newest[:16] + (256).to_bytes(4, "big") + (224).to_bytes(4, "big") + newest[24:], 1_004
+        )
+        with patch.object(local, "_probe", return_value=("passed", "Sampled", (shot(200),))):
+            report = discover.handle(self.root, {"action": "discoverCheck"})
+        self.assertEqual(report["screenshots"], [listing.picker_image(shot(shade)) for shade in (*range(9), 200)])
 
     def test_probe_png_requires_complete_bounded_opaque_pixels(self):
         frame = b"\xff\0\0\xff" * (160 * 144)

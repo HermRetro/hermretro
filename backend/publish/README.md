@@ -117,8 +117,8 @@ The same studio-only `game_share` RPC handles the following actions.
   then runs a bounded sample of the bundled emulator with generic inputs. A second Start press gives
   slow introductions time to finish. Fewer than two picture changes trigger a warning.
   An unavailable local emulator warns without caching a result. Repeated invalid instructions block. A fresh process has no saved data, network dependencies or hardware access.
-  The result includes candidate screenshots, checks and the ROM digest. No game-specific
-  recordings or test plans are required.
+  The result includes checks, the ROM digest and candidate screenshots: the newest nine 160×144 captures
+  saved with the game, then the sampled frames. No game-specific recordings or test plans are required.
 - `discoverGallery` restores the ordered screenshots when editing a previously published
   listing. The game record supplies the paths and hashes. The creator's account must own
   the repository and the supplied commit must still be current. After an upload without a
