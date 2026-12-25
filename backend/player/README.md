@@ -29,6 +29,9 @@ folder identifies the private local copy so a game update can cancel it before m
 Stage locks distinguish active uploads from abandoned stages during cleanup. The sidecar is installed before the
 media becomes visible. Older captures without sidecars are still listed and served.
 
+Chromium writes a recording as an MP4 in fragments, which macOS plays with sound and picture drifting apart. `mp4.py`
+gives it a full index in place before it is published, without touching a sample.
+
 **Guests** (`guests.py`): a ROM that is in no library folder (a benchmark run's game) plays from the server's
 memory. `guest_url(rom, colour, title)` keeps the bytes under a fresh 256-bit token of their own and answers
 `/<guest token>/rom-<sha256>/index.html`; four at most, the oldest dropped. A guest's token is looked up before any

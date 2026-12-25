@@ -20,6 +20,7 @@ from backend.player.server import PlayerServer
 from backend.setup.reset import parts as reset
 from backend.system import capture_lock, capture_staging
 from tests.backend.player.http_client import fetch, multipart
+from tests.backend.player.mp4_files import read, recording
 from tests.backend.player.test_player_server import make_export
 from tests.support import isolated_home
 
@@ -152,8 +153,8 @@ class CaptureStreamTest(unittest.TestCase):
         self.assertEqual(list(self.home.runtime.glob("capture-*")), [])
         self.assertEqual(list(self.home.runtime.glob(".capture-copy-*")), [])
 
-    def post_media(self, media=b"media", expected=200, timeout=5):
-        form = PARTS + media + END
+    def post_media(self, media=b"media", expected=200, timeout=5, media_type=b"video/webm"):
+        form = PARTS.replace(b"video/webm", media_type) + media + END
         sock = self.begin(len(form), timeout=timeout)
         self.expect_continue(sock)
         sock.sendall(form)
@@ -191,6 +192,16 @@ class CaptureStreamTest(unittest.TestCase):
         self.assertEqual(receipt["sha256"], digest.hexdigest())
         with Path(receipt["path"]).open("rb") as stream:
             self.assertEqual(hashlib.file_digest(stream, "sha256").hexdigest(), digest.hexdigest())
+        self.assert_no_stage()
+
+    def test_an_mp4_is_kept_as_an_ordinary_one(self):
+        sent = recording(3)
+        receipt = self.post_media(sent, media_type=b"video/mp4")
+        kept = Path(receipt["path"]).read_bytes()
+        sidecar = json.loads(Path(receipt["metadataPath"]).read_bytes())
+        self.assertEqual([len(track.samples) for track in read(kept)], [9, 6])
+        self.assertEqual((sidecar["bytes"], sidecar["sha256"]), (len(kept), hashlib.sha256(kept).hexdigest()))
+        self.assertEqual(receipt["bytes"], len(sent), "the player compares it with what it sent")
         self.assert_no_stage()
 
     def test_generation_refusals_do_not_wait_for_reading_the_body(self):
