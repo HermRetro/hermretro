@@ -1,4 +1,5 @@
 import { Button, Codicon, jsx, jsxs, Tip, useQuery } from '#sdk'
+import { ChromaticButton, useChromatic } from '#areas/chromatic/index.js'
 import { callStudio, studioError } from '#core/backend.js'
 import { chatless } from '#core/chat-insert.js'
 import { DEMO_ID, ID } from '#core/ids.js'
@@ -49,6 +50,7 @@ function Captures({ game, open }) {
 
 export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onAsk, onToggleCaptures, onFull, backendReady = true }) {
   const onDemo = game?.id === DEMO_ID
+  const shown = useChromatic(game) ?? player?.data?.url
 
   const bar = jsxs('div', {
     className: 'cs-rp-bar',
@@ -59,7 +61,8 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
         children: jsxs('span', { className: focused ? 'cs-rp-focus on' : 'cs-rp-focus', children: [jsx('i', {}), jsx('span', { className: 'cs-lbl', children: 'Keyboard' })] })
       }),
       backendReady && game && !onDemo ? jsx(Slot, { name: 'emulator.barActions', props: { ctx, game, hardwareOn } }) : null,
-      chatless(game) ? null : jsx(AsyncButton, { disabled: !backendReady || !player?.data?.url, icon: 'comment-discussion', run: onAsk, title: "Puts this frame and a note into the game's chat, not sent", variant: 'ghost', children: 'Ask Hermes' }),
+      jsx(ChromaticButton, { ctx, disabled: !backendReady || !game, game }),
+      chatless(game) ? null : jsx(AsyncButton, { disabled: !backendReady || !shown, icon: 'comment-discussion', run: onAsk, title: "Puts this frame and a note into the game's chat, not sent", variant: 'ghost', children: 'Ask Hermes' }),
       jsx(Tip, {
         label: 'Screenshots and videos of this game',
         children: jsx('span', {
@@ -78,7 +81,7 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
         label: 'Full screen',
         children: jsx('span', {
           style: { display: 'inline-flex' },
-          children: jsx(Button, { 'aria-label': 'Full screen', disabled: !player?.data?.url, onClick: onFull, size: 'sm', variant: 'ghost', children: jsx(Codicon, { name: 'screen-full', size: 14 }) })
+          children: jsx(Button, { 'aria-label': 'Full screen', disabled: !shown, onClick: onFull, size: 'sm', variant: 'ghost', children: jsx(Codicon, { name: 'screen-full', size: 14 }) })
         })
       })
     ]

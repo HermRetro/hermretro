@@ -3,6 +3,7 @@ import { remember } from '#shared/storage.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { claimLive, leaveLive, releaseLive } from '#shared/player/live.js'
 import { studioError, studioPlayerRequest } from '#core/backend.js'
+import { useChromatic } from '#areas/chromatic/index.js'
 import { useGameImage, useGamesShelf, useRemovedGames } from '#areas/games/index.js'
 import { DEMO_ID, ID } from '#core/ids.js'
 import { readGameBuildStatus } from './build-status.js'
@@ -126,13 +127,16 @@ export function useStudioEmulator({
     ? `${opened}:${player.data.url}`
     : null
   const playerVisible = Boolean(showPlayerStage || frameKey) && pageLive && onEmulator
-  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible: playerVisible && !optionsOpen })
-  const ask = useCallback(() => askAboutGame(ctx, game, bridge.snap, canUseBackend), [ctx, game, bridge.snap, canUseBackend])
+  const chromatic = useChromatic(game)
+  const visible = playerVisible && !optionsOpen && !chromatic
+  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible })
+  const snap = chromatic?.snap ?? bridge.snap
+  const ask = useCallback(() => askAboutGame(ctx, game, snap, canUseBackend), [ctx, game, snap, canUseBackend])
 
   const artwork = buildStatus.isError ? null : current
   const image = useGameImage(artwork, actionsReady && onEmulator && pageLive)
   const thumbnailGame = actionsReady && onEmulator && pageLive && artwork?.id === game?.id && image && !image.thumb ? artwork?.id : null
-  const playing = playerVisible && bridge.frame.ready && !bridge.frame.paused
+  const playing = visible && bridge.frame.ready && !bridge.frame.paused
   const onFrameLoad = useTitleScreen({ ctx, frameKey, frameRef, gameId: thumbnailGame, playing, snap: bridge.snap, canUseBackend })
 
   // The game played here changes once the frame running the last one kept its save.

@@ -32,6 +32,10 @@ media becomes visible. Older captures without sidecars are still listed and serv
 Chromium writes a recording as an MP4 in fragments, which macOS plays with sound and picture drifting apart. `mp4.py`
 gives it a full index in place before it is published, without touching a sample.
 
+`clips.py` keeps a recording of the Chromatic while the page sends it (`device_recording`): a hidden folder in the
+game's `captures/`, so it moves and goes with the game. Finishing publishes it like any other capture. What a crash
+left behind is published the next time the captures are listed, once nothing was added to it for a minute.
+
 **Guests** (`guests.py`): a ROM that is in no library folder (a benchmark run's game) plays from the server's
 memory. `guest_url(rom, colour, title)` keeps the bytes under a fresh 256-bit token of their own and answers
 `/<guest token>/rom-<sha256>/index.html`; four at most, the oldest dropped. A guest's token is looked up before any
@@ -50,7 +54,7 @@ asks Hermes. No folder is known for a guest and nothing is written for one.
 
 ## Front door
 
-`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `get_server`, `guest_url` (a ROM played from memory: Guests, above). Standard library only (never imports `rpcs.py` from `__init__.py`).
+`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `capture_root` and `clips` (a game's captures and the Chromatic's clips: `backend/device/`), `get_server`, `guest_url` (a ROM played from memory: Guests, above). Standard library only (never imports `rpcs.py` from `__init__.py`).
 
 ## Tests
 

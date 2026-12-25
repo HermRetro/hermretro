@@ -10,6 +10,7 @@ door, which exports what others use and nothing more:
   start plan, for Build, Benchmark, setup and the Settings menu.
 - `player/`: the one studio player kept across pages (`stage.js`, `query.js`, `use-studio-emulator.js`), the
   player's prefs, captures and the Build player's visit.
+- `chromatic/`: the user's own Chromatic in the emulator's place, live and recorded (below).
 - `update/`: updating hermretro from the page (the header chip, the update dialog and its steps,
   the release notes, the state pages read as `shell.pluginUpdate`, and the lock pages check while it runs).
 - `setup/`: the studio's installation and maintenance (below) and the Chromatic's setup (`device-setup.jsx`).
@@ -19,11 +20,12 @@ door, which exports what others use and nothing more:
 **Boundaries** (`tools/bundle/lint-rules.mjs`): anything outside an area imports it only as
 `#areas/<area>/index.js` (`node tools/bundle/lint-page.mjs --fix` rewrites an import the door already exports);
 inside one, files import each other directly. An area imports `#sdk`, `#shared/`, `#core/`, its own files and
-other areas' doors, never a page or the shell: `setup` uses `models`, `player` and `update`; `player` uses `games`.
+other areas' doors, never a page or the shell: `setup` uses `models`, `player` and `update`; `player` uses `games` and
+`chromatic`.
 An area only the shell uses stays in `app/` (`options/`, `reset/`).
 
 **Tests:** `tests/page/areas/update/page-update.test.mjs` (the update chip, busy guards, reload and retry),
-`tests/page/areas/models/build-model-player-unit.test.mjs` (the model catalog), `tests/page/areas/setup/` (setup), `tests/page/areas/player/` (the player), `tests/page/app/registry.test.mjs` (the player's visit); the page tests cover
+`tests/page/areas/models/build-model-player-unit.test.mjs` (the model catalog), `tests/page/areas/setup/` (setup), `tests/page/areas/player/` (the player), `tests/page/areas/chromatic/` (the Chromatic), `tests/page/app/registry.test.mjs` (the player's visit); the page tests cover
 the rest through the bundle.
 
 ## setup: the studio's installation
@@ -37,3 +39,22 @@ On a new installation the studio shell opens the welcome screen from here. The f
 - `first-run/settings.js` provides profile, tool, provider and image generation maintenance and the optional Chromatic setup in plugin settings.
 - `repair-banner.js` opens plugin settings when a game step needs repair.
 - `install/use-install.js` reconciles the install's admission for callers checking whether update or repair can run. `device-setup.jsx` reviews the optional ModRetro download and hardware opt-in for Options, plugin settings and games.
+
+## chromatic: the Chromatic in the emulator's place
+
+To the computer a Chromatic is a camera and a microphone. The page opens both itself, after its own dialog, and the
+backend only stores what it records ([Recording the Chromatic](../../.agents/skills/hermretro-dev-architecture/references/installed-games.md#recording-the-chromatic)).
+Until the button in the emulator's bar is pressed nothing here runs.
+
+- `connect-dialog.jsx` asks before every connection. `devices.js` finds the Chromatics by the names they give
+  themselves, opens one exactly as it is (320x288, never scaled) and says what to do when it does not open.
+- `session.js` holds the one Chromatic a window shows, whichever page is open. It lets go of it two minutes after its
+  view was last on screen, when hardware tools are turned off or the studio connection changes. A recording goes on out
+  of view, marked on the Emulator's tab, and is saved after an hour.
+- `feed.js` keeps the picture and the sound. Until its own questions are answered a Mac sends black pictures and
+  silence, so there the camera is opened again until a picture comes, then the sound, and that once more when the
+  window is next in front and it was silent so far.
+- `picture.js` and its worker give back the game's own 160x144 pixels, four times their size as the emulator's
+  recordings have them. The worker is `worker.js` and `decoder.js` as text: nothing in them may reach their module.
+- `recordings.js` runs one encoder (`encoder.js`) at a time: it remembers the last 30 seconds, or hands a clip over to
+  the backend a second at a time (`clip.js`), so what was recorded outlives a crash or a changed studio connection.

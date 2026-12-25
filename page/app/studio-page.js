@@ -309,7 +309,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
       ? pageLive
         ? jsx(PlayerStage, { ctx, frameKey: emulator.frameKey, frameRef, game: emulator.game, gameError: emulator.gameError, onLoad: emulator.onFrameLoad, player: emulator.player, ready: emulator.bridge.frame.ready, stageRef: emulator.stageRef, visible: emulator.playerVisible, over: playerOver }, 'player')
         : emulator.onEmulator
-          ? jsx(PlayerAway, { onBring: () => claimLive('page'), where: 'Playing beside the chat' }, 'player')
+          ? jsx(PlayerAway, { onBring: () => claimLive('page'), over: playerOver, stageRef: emulator.stageRef, where: 'Playing beside the chat' }, 'player')
           : null
       : null
 

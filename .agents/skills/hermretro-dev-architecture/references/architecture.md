@@ -34,16 +34,16 @@ Every folder in the repository.
 | `backend/build/` | The Build page's planning, playtesting and build reports: the plan, test-plan checks, the build gate and recordings; their tools (in `gateway/`) |
 | `backend/publish/` | Publishing a game to GitHub or a folder: `gh` and Git setup; the rest in `gateway/` |
 | `backend/contributions/` | Contributing to a downloaded game: pull requests to its author, their reviews, syncing a merged release |
-| `backend/device/` | Install on Chromatic from the Games page: which ROM may be flashed and the flash records; its RPC in `gateway/` |
+| `backend/device/` | Install on Chromatic from the Games page: which ROM may be flashed and the flash records; storing what the page records of a Chromatic; its RPCs in `gateway/` |
 | `backend/assets/` | Game images for the Build page and their kept versions |
 | `backend/history/` | Build history: a snapshot of a game after each build, and restoring one |
 | `backend/runs/` | Benchmark storage, per-run registry routing and chat policy |
 | `backend/benchmark/` | The Benchmark page, run tracking, startup recovery and keeping a run's game (`keep.py`) |
-| `backend/player/` | The loopback server and RPCs (`player`, `skins_folder`, `captures`, `capture_image`) for the page's emulator |
+| `backend/player/` | The loopback server and RPCs (`player`, `skins_folder`, `captures`, `capture_image`) for the page's emulator, and a game's captures on disk |
 | `page/` | Source of the Hermes Desktop page and the player frame script |
 | `page/app/` | The page shell (registry, nav, page view, stylesheet) and the areas only it uses (`options/`, `reset/`) |
 | `page/core/` | The plumbing pages, areas and the shell share (page events and slots, RPC names, backend calls, routing) |
-| `page/areas/` | The studio-wide features pages use (games, models, player, update, setup), each behind its `index.js` door |
+| `page/areas/` | The studio-wide features pages use (games, models, player, chromatic, update, setup), each behind its `index.js` door |
 | `page/pages/` | One folder per page, its tabs and areas inside |
 | `page/shared/` | UI parts, styles, art and player helpers every page uses (imports nothing above it) |
 | `page/frame/` | The script injected into the emulator frame |
@@ -110,12 +110,12 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 | `backend/build/` | RPC `build`; tools `chromatic_playtest`, `chromatic_build_report`, `chromatic_plan_ask`, `chromatic_plan_review`, `chromatic_plan_progress`; `pre_tool_call` (the plan stage guard), `post_tool_call` (a new game's approved brief) (`gateway/`) | `authoring`, `pipeline`, `modes`, `plan_stages`, `recordings` (each with `__all__`), `replay_build`; announces `library.build_reported` |
 | `backend/publish/` | RPCs `game_share`, `game_share_setup`; tool `chromatic_game_publish`; `pre_tool_call` (every push's approval), `@on_studio_start` (expired reviews) (`gateway/`) | `publish_github` (with `__all__`); `backend.publish.gateway`: `publish_copy`, `publish_git`, `publish_scan`, `reviews` |
 | `backend/contributions/` | RPC `game_contributions`; tool `chromatic_game_contribute`; `pre_llm_call` (the Build conversation's context), `@on_studio_start` (due pull requests) | nothing; no events |
-| `backend/device/` | RPC `device_install` (`gateway/`) | `device_records`, `flash_rules` (each with `__all__`); no events |
+| `backend/device/` | RPCs `device_install`, `device_recording` (`gateway/`) | `device_records`, `flash_rules` (each with `__all__`); no events |
 | `backend/assets/` | RPCs `asset`, `asset_info`, `asset_restore`, `assets`; `post_llm_call`, `post_tool_call` (kept image versions) | `reset_places`; listens to `library.build_reported`, `library.game_moved`, `library.game_deleted` (the fence, `fence.py`) |
 | `backend/history/` | RPCs `builds`, `build_restore`; `post_tool_call` (a snapshot after each build); listens to `library.game_moved`, `library.game_deleted` | `reset_places` |
 | `backend/runs/` | no registrations | `batches`, `deletions`, `kinds`, `sessions`, `store` (each with `__all__`), `EMULATOR_ONLY`, `StoreError` and the chat policy (`session_of`, `in_benchmark`, `registry_dir`, `destination`, `made_in` and the refusals); no events |
 | `backend/benchmark/` | flagged page RPCs, run tracking and startup recovery | `reset_places`, `reset_refusal`, `batches_paused`, `StoreError` |
-| `backend/player/` | RPCs `player`, `skins_folder`, `captures`, `capture_image` (`rpcs.py`) | the loopback player server (`CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused`, `get_server`, `guest_url`) |
+| `backend/player/` | RPCs `player`, `skins_folder`, `captures`, `capture_image` (`rpcs.py`) | the loopback player server (`CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `capture_root`, `captures_paused`, `clips` (with `__all__`), `get_server`, `guest_url`) |
 | `backend/broker/` | nothing (a separate process) | the client (`LOG_FILES`, `ensure_broker`, `try_connect`, `game_hold`, `test_build`, `page_flash_request`, `BrokerUnavailable`, `BrokerNotRunning`, `BrokerRestarting`, `OtherCopyBusy`) |
 | `backend/system/` | nothing | a shared layer, its `__all__` the modules features may import (all of them): `paths.py`, `node_discovery.py`, `engine_tree.py`, `engine_check.py`, `fingerprint.py`, `host_os.py`, `events.py`, `hermes_home.py`, `trash.py` (the system trash) and the rest |
 

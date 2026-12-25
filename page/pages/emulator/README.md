@@ -2,13 +2,13 @@
 
 **Shows:** ModRetro's real player. The player itself is the shell's (it stays loaded while other pages are
 shown); this page's `Page` (`emulator-page.js`) adds the bar above it (`emulator-bar.js`) and the notice, and its `OverPlayer` what lies over the foot of the player's stage without moving it
-(`over-player.js`: the rebuilt banner);
+(`over-player.js`: the rebuilt banner, or the user's Chromatic over all of it, `#areas/chromatic`);
 the captures strip (`Captures` in `emulator-bar.js`, shown while the bar's captures toggle is open, refetched
 every 5 s) lists the `captures` RPC (`backend/library/gateway/rpcs.py`, which reads `list_captures` in
 `backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`);
 the descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
 the agent presents a game: a tab of the tool panel in Hermes's new layout, where it takes the game once it is on screen,
-a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere (`Badge`).
+a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere, a red one while a Chromatic is recorded where nobody sees it (`Badge`).
 Padding `flush`, no footer.
 
 **Tabs:** none.
@@ -24,7 +24,8 @@ player read again), and a game without its source shows no Ask Hermes in either 
 (`beside-chat/tab.js`). Props `{ ctx, game, hardwareOn }`. Games fills it with Install.
 
 **Starts with the plugin** (`register`): `watchBuilds(ctx)`, which opens the tab beside the chat on a
-presentation and refreshes the live beside-chat tab after builds. Both players check their own game through
+presentation and refreshes the live beside-chat tab after builds, and `watchChromatic(ctx)`, which lets go of the
+Chromatic with the studio connection it was opened for. Both players check their own game through
 `game_build_status` and use the shelf for build notifications when an older backend lacks that RPC.
 
 **Uses from other pages:** `#pages/build/index.js` (is a session a Build conversation, which game Build shows,
@@ -32,7 +33,7 @@ tool results).
 
 **Tests:** `tests/page/pages/emulator/page-emulator.test.mjs` (the Emulator page, game picking and chatless players), `tests/page/pages/emulator/page-emulator-panels.test.mjs` (the tab beside the chat, tool panel and Chromatic setup),
 `tests/page/core/slots.test.mjs` (the slot's props, the same on the Emulator page and beside the chat, and a host recipe
-for each place it is drawn); the first two also show Games' Install in each bar.
+for each place it is drawn); the first two also show Games' Install in each bar. The Chromatic's are in `tests/page/areas/chromatic/`.
 
 ## When the player stays black
 

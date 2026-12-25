@@ -161,9 +161,10 @@ See the testing guide for the checks and recovery.
    `hermretro`; the page's chats go only there (`HERMRETRO_EVERY_PROFILE=1` in the gateway's environment lifts it
    while developing).
 6. **Hardware.** The hardware actions (`flash`, `play`, `setup`, capture) stay behind the user's `hardware_enabled`
-   setting and go through Hermes's approval prompt (`pre_tool_call` in `backend/hermes/hooks.py`) or, for the Games
-   page's Install on Chromatic, hermretro's own confirm dialog, every time (`backend/device/gateway/device_rpcs.py`,
-   `backend/broker/page_flash.py`); tests and CI never run them. The sole exception to per-action prompts is the
+   setting and go through Hermes's approval prompt (`pre_tool_call` in `backend/hermes/hooks.py`) or, on the page,
+   hermretro's own dialog, every time: for Install on Chromatic (`backend/device/gateway/device_rpcs.py`,
+   `backend/broker/page_flash.py`), and for connecting the Chromatic the emulator shows and the user records
+   (`page/areas/chromatic/`); tests and CI never run them. The sole exception to per-action prompts is the
    developer-only Mac comparison (`01 batch` in `engine/native/capture/README.md`). One interactive Hermes approval
    covers its fixed Player 01 clips for at most 45 minutes in a temporary profile. Neither stops a process running as the user:
    Hermes skips its prompt when Approvals are off, and the agent's terminal can run the toolchain's Chromatic CLI
