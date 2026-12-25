@@ -204,7 +204,7 @@ export function Games({ shell }) {
   const unavailable = shell.games.data?.unavailable
   const partialError = Array.isArray(unavailable) && unavailable.length ? 'Some games could not be read.' : null
   const jobs = useJobs(shell.ctx, shell.viaProfile, shell.games.data?.games)
-  const device = useDeviceOps(shell.games.data?.games)
+  const device = useDeviceOps(shell.games.data?.games, shell.play)
 
   useUpdateCheck(shell.viaProfile)
 

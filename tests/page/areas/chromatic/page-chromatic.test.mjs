@@ -610,6 +610,53 @@ await runScenarios([
     }
   },
   {
+    name: 'after Install on Chromatic',
+    body: async helpers => {
+      const { act, answered, check, click, currentTab, dom, mount, scenario, settle, tab } = helpers
+      const { dialog, document, press, studio, told } = await playing(helpers)
+      const installed = async (requestId, game, title) => {
+        for (const step of [{ phase: 'admitted', outcome: null }, { phase: 'settled', outcome: 'succeeded' }]) {
+          scenario.deviceInstall = answered({ ok: true, session: null, records: { [game]: { requestId, game, title, ...step } } })
+          await studio.rerender()
+          await settle()
+        }
+        return scenario.notices.at(-1).action
+      }
+      await click('Open beside the chat')
+      const side = await mount({ render: scenario.workspaces.at(-1).options.render })
+      await tab('Games')
+      const record = await installed('one', 'ccc333ccc333', 'Old Orbit')
+      check('its notice offers to record the game', () => assert.deepEqual(told(), [['success', 'Installed on Chromatic: Old Orbit', 'Record']]))
+      await act(async () => record.onClick())
+      await settle()
+      check('which opens its emulator and asks for the Chromatic there, not at another game’s', () => {
+        assert.equal(currentTab(), 'Emulator')
+        assert.match(studio.node.querySelector('[role="dialog"]').textContent, /Connect Chromatic/)
+        assert.ok(!side.node.querySelector('[role="dialog"]'))
+      })
+      await side.close()
+      await studio.rerender()
+      check('for that game', () => assert.match(document.querySelector('.cs-rp-stage iframe').title, /^Old Orbit/))
+      await press('Cancel')
+      await tab('Games')
+      await tab('Emulator')
+      check('once', () => assert.equal(dialog(), null))
+      const again = await installed('two', 'ccc333ccc333', 'Old Orbit')
+      await act(async () => again.onClick())
+      check('from the emulator it asks right there', () => assert.match(dialog(), /Connect Chromatic/))
+      await press('Connect')
+      const last = await installed('three', 'ccc333ccc333', 'Old Orbit')
+      await act(async () => last.onClick())
+      check('and with that game’s Chromatic already shown there is nothing to ask', () => assert.equal(dialog(), null))
+      const other = await installed('four', 'aaa111aaa111', 'Comet Drift')
+      check('another game’s, which is not on screen there, offers nothing', () => assert.equal(other, undefined))
+      await tab('Games')
+      delete dom.window.MediaStreamTrackProcessor
+      const here = await installed('five', 'ccc333ccc333', 'Old Orbit')
+      check('nor does one where it cannot be shown', () => assert.equal(here, undefined))
+    }
+  },
+  {
     name: 'a picture that cannot be read',
     body: async helpers => {
       const { check, until } = helpers

@@ -1,4 +1,5 @@
 import { atom, host, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
+import { recordAction } from '#areas/chromatic/index.js'
 import { ID } from '#core/ids.js'
 import { askDevice } from './ask.js'
 
@@ -36,15 +37,15 @@ export function flashLabel(record) {
   return ENDED[record?.outcome] ?? null
 }
 
-function tell(record) {
+function tell(record, action) {
   if (record.outcome === 'succeeded') {
-    host.notify({ kind: 'success', message: `Installed on Chromatic: ${record.title ?? 'the game'}` })
+    host.notify({ kind: 'success', message: `Installed on Chromatic: ${record.title ?? 'the game'}`, action, durationMs: 10_000 })
   } else if (record.outcome === 'failed' || record.outcome === 'refused') {
     host.notify({ kind: 'error', message: `Install failed${record.error ? `: ${record.error}` : '.'}` })
   }
 }
 
-function observe(records) {
+function observe(records, actionFor) {
   for (const record of records) {
     const followed = FOLLOWED.get(record.requestId)
 
@@ -54,12 +55,13 @@ function observe(records) {
       }
     } else if (followed === 'following') {
       FOLLOWED.set(record.requestId, 'told')
-      tell(record)
+      tell(record, actionFor(record.game))
     }
   }
 }
 
-export function useDeviceOps(games) {
+/** `play` opens the emulator of one of `games`, where that is not on screen already. */
+export function useDeviceOps(games, play) {
   const queryClient = useQueryClient()
   const follow = useValue(FOLLOW)
   const removals = useValue(REMOVED)
@@ -79,6 +81,7 @@ export function useDeviceOps(games) {
   })
   const fresh = status.data?.ok === true ? Object.values(status.data.records ?? {}).filter(record => record?.game) : []
   const ops = Object.fromEntries([...shelf, ...fresh].map(record => [record.game, record]))
+  const actionFor = id => games?.some(game => game.id === id) ? recordAction(id, play) : undefined
 
   useEffect(() => {
     if (follow > 0) {
@@ -87,7 +90,7 @@ export function useDeviceOps(games) {
   }, [follow])
 
   useEffect(() => {
-    observe(fresh)
+    observe(fresh, actionFor)
 
     if (fresh.some(record => record.phase === 'settled' && FOLLOWED.get(record.requestId) === 'told')) {
       void queryClient.invalidateQueries({ queryKey: [ID, 'games'] })
@@ -102,7 +105,7 @@ export function useDeviceOps(games) {
     } else if (answer.record?.outcome === 'unknown') {
       host.notify({ kind: 'info', message: 'The install outcome is still unknown.' })
     } else if (answer.record) {
-      tell(answer.record)
+      tell(answer.record, actionFor(game.id))
     }
 
     void queryClient.invalidateQueries({ queryKey: [ID, 'games'] })

@@ -48,6 +48,8 @@ Until the button in the emulator's bar is pressed nothing here runs.
 
 - `connect-dialog.jsx` asks before every connection. `devices.js` finds the Chromatics by the names they give
   themselves, opens one exactly as it is (320x288, never scaled) and says what to do when it does not open.
+- `chromatic-button.jsx` also gives a notice its Record action (`recordAction`), which opens the game's emulator and
+  that dialog: Games offers it after Install on Chromatic.
 - `session.js` holds the one Chromatic a window shows, whichever page is open. It lets go of it two minutes after its
   view was last on screen, when hardware tools are turned off or the studio connection changes. A recording goes on out
   of view, marked on the Emulator's tab, and is saved after an hour.
