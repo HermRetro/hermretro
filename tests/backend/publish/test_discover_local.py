@@ -345,6 +345,8 @@ class DiscoverLocal(PublishBase):
         newest = base64.b64decode(shot(0))
         save("same picture.png", newest, 1_001)
         save("clip.mp4", b"video", 1_002)
+        save("asked about.png", base64.b64decode(shot(100)), 1_005)
+        (captures / "asked about.png.json").write_text('{"kind": "annotation"}')
         save("cut off.png", newest[:60], 1_003)
         save(
             "super game boy.png", newest[:16] + (256).to_bytes(4, "big") + (224).to_bytes(4, "big") + newest[24:], 1_004

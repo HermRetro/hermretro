@@ -159,17 +159,18 @@ def picker_image(encoded):
 
 
 def saved_screenshots(root):
-    """The newest captures of the game that a listing can show, each picture once."""
+    """The newest screenshots of the game that a listing can show, each picture once."""
     identifier = game_id(root)
     found = {}
     for capture in list_captures(root, identifier):
         if len(found) == SAVED_SHOTS:
             break
+        if capture["kind"] != "screenshot":
+            continue
         try:
-            with open_capture(root, identifier, capture["id"], metadata=False) as (_, stream, mime):
-                if mime == "image/png":
-                    image = _normalize(stream.read(game_cover.MAX_COVER_BYTES + 1), "")
-                    found[base64.b64encode(image).decode("ascii")] = None
+            with open_capture(root, identifier, capture["id"], metadata=False) as (_, stream, _):
+                image = _normalize(stream.read(game_cover.MAX_COVER_BYTES + 1), "")
+                found[base64.b64encode(image).decode("ascii")] = None
         except (OSError, JobError):
             continue
     return list(found)
