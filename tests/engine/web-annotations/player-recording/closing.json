@@ -195,7 +195,7 @@
           "text": "Video saved locally."
         },
         "body > div.cgv-notices > div.cgv-capture-toast > div.cgv-toast-actions > a.cgv-capture-link:1": {
-          "download": "video-1.webm",
+          "download": "video-1.mp4",
           "href": "https://preview.invalid/game/codex-captures/0f0f0f0f-0000-4000-8000-000000000001/media?download=1",
           "text": "Download"
         },
@@ -219,20 +219,20 @@
           "kind": "video",
           "media": {
             "bytes": 16,
-            "type": "video/webm;codecs=vp9,opus"
+            "type": "video/mp4;codecs=avc1.42e01f,opus"
           },
           "metadata": {
             "schemaVersion": 1,
             "source": "live-game-canvas-and-game-audio",
-            "mimeType": "video/webm;codecs=vp9,opus",
+            "mimeType": "video/mp4;codecs=avc1.42e01f,opus",
             "audioIncluded": true,
             "status": "complete",
             "error": null,
             "omittedBytes": 0,
             "releaseConfirmed": true,
             "bytes": 16,
-            "width": 160,
-            "height": 144,
+            "width": 640,
+            "height": 576,
             "maxVideoFramesPerSecond": 60,
             "startRequested": {
               "utc": "<time>",
@@ -330,7 +330,7 @@
     "value": {
       "page": {
         "body > div.cgv-notices > div.cgv-capture-toast > div.cgv-toast-actions > a.cgv-capture-link:1": {
-          "download": "video-2.webm",
+          "download": "video-2.mp4",
           "href": "https://preview.invalid/game/codex-captures/0f0f0f0f-0000-4000-8000-000000000002/media?download=1",
           "text": "Download"
         },
@@ -345,20 +345,20 @@
           "kind": "video",
           "media": {
             "bytes": 16,
-            "type": "video/webm;codecs=vp9,opus"
+            "type": "video/mp4;codecs=avc1.42e01f,opus"
           },
           "metadata": {
             "schemaVersion": 1,
             "source": "live-game-canvas-and-game-audio",
-            "mimeType": "video/webm;codecs=vp9,opus",
+            "mimeType": "video/mp4;codecs=avc1.42e01f,opus",
             "audioIncluded": true,
             "status": "complete",
             "error": null,
             "omittedBytes": 0,
             "releaseConfirmed": true,
             "bytes": 16,
-            "width": 160,
-            "height": 144,
+            "width": 640,
+            "height": 576,
             "maxVideoFramesPerSecond": 60,
             "startRequested": {
               "utc": "<time>",

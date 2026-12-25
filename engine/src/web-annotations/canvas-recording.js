@@ -1,10 +1,18 @@
 /// <reference lib="dom" />
 const MAX_BYTES = 128 * 1024 * 1024;
 const MAX_VISIBILITY_CHANGES = 256;
+const VIDEO_TYPES = [
+  "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
+  "video/mp4;codecs=avc1.42E01F,opus",
+  "video/webm;codecs=vp9,opus",
+  "video/webm;codecs=vp8,opus",
+  "video/mp4",
+];
 export const stamp = () => ({ utc: new Date().toISOString(), monotonicMs: performance.now() });
 /** Records live browser media only. It never drives or pauses the emulator. */
 export class CanvasRecording {
   canvas;
+  video;
   audio;
   callbacks;
   #state = "idle";
@@ -16,8 +24,9 @@ export class CanvasRecording {
   #limitTimer;
   #releaseConfirmed = true;
   #audio = {};
-  constructor(canvas, audio, callbacks) {
+  constructor(canvas, video, audio, callbacks) {
     this.canvas = canvas;
+    this.video = video;
     this.audio = audio;
     this.callbacks = callbacks;
   }
@@ -39,7 +48,7 @@ export class CanvasRecording {
   }
   start() {
     if (this.#state !== "idle") return;
-    let videoStream;
+    let videoCapture;
     let audioCapture;
     let recorder;
     const chunks = [];
@@ -76,7 +85,8 @@ export class CanvasRecording {
       }
       this.#limitTimer = undefined;
       let confirmed = true;
-      for (const track of videoStream?.getTracks() ?? []) {
+      videoCapture?.release();
+      for (const track of videoCapture?.stream.getTracks() ?? []) {
         try {
           track.stop();
         } catch {
@@ -108,9 +118,9 @@ export class CanvasRecording {
       ) {
         throw new Error("Video recording is unavailable in this browser.");
       }
-      videoStream = this.canvas.captureStream(60);
+      videoCapture = this.video();
       audioCapture = this.audio();
-      const videoTracks = videoStream.getVideoTracks();
+      const videoTracks = videoCapture.stream.getVideoTracks();
       const audioTracks = audioCapture.stream?.getAudioTracks() ?? [];
       if (
         videoTracks.length !== 1 ||
@@ -124,9 +134,7 @@ export class CanvasRecording {
         ...(audioCapture.unavailableReason ? { audioUnavailableReason: audioCapture.unavailableReason } : {}),
       };
       const stream = new MediaStream([...videoTracks, ...audioTracks]);
-      const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/mp4"].find((type) =>
-        MediaRecorder.isTypeSupported(type),
-      );
+      const mimeType = VIDEO_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
       recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       this.#start = safeStamp();
       this.#end = undefined;
@@ -158,8 +166,6 @@ export class CanvasRecording {
           ownerDocument.removeEventListener("visibilitychange", changed);
         };
       }
-      const width = this.canvas.width,
-        height = this.canvas.height;
       recorder.onstart = () => {
         startEvent = safeStamp();
       };
@@ -232,8 +238,8 @@ export class CanvasRecording {
             omittedBytes,
             releaseConfirmed: released,
             bytes: video.size,
-            width,
-            height,
+            width: videoCapture.width,
+            height: videoCapture.height,
             maxVideoFramesPerSecond: 60,
             startRequested,
             startEvent: startEvent ?? null,

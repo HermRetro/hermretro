@@ -8,6 +8,7 @@ const MAX_SCREENSHOT_BYTES = 8 * 1024 * 1024;
 /** Captures the game only; an optional callback saves to the existing local preview server. */
 export function mountRecordingControl(
   canvas,
+  video,
   audio,
   host,
   identity,
@@ -320,7 +321,7 @@ export function mountRecordingControl(
       if (!disposed) refreshControls();
     }
   };
-  const recording = new CanvasRecording(canvas, audio, {
+  const recording = new CanvasRecording(canvas, video, audio, {
     beforeLimitStop: () => controller.tick(),
     state(state) {
       refreshControls(state);

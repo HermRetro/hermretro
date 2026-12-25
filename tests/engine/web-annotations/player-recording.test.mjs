@@ -9,6 +9,7 @@ import { playerWindow, steps, treeReader } from "./player-browser.mjs";
 
 const matches = expectedCopies(new URL("./player-recording/", import.meta.url));
 const { mountRecordingControl } = await import("../../../engine/src/web-annotations/recording.js");
+const { captureVideo } = await import("../../../engine/src/web-annotations/video-capture.js");
 const PAGE =
   '<!doctype html><html><head><title>Hello Color</title></head><body><canvas id="mainCanvas" width="160" height="144"></canvas><div class="cgv-recording"></div><div class="cgv-notices"></div><button id="last-capture" type="button" disabled>Last capture</button></body></html>';
 const IDENTITY = { romSha256: "a".repeat(64), runtimeSha256: "b".repeat(64), sourceRevision: "c".repeat(40) };
@@ -64,14 +65,16 @@ function mounted(t, { save = "ok", visible = () => true } = {}) {
         bytes: capture.media.size,
         sha256: "d".repeat(64),
         createdAt: "2026-11-29T00:00:00.000Z",
-        path: `/projects/hello/captures/${capture.kind}-${saves.length}.${capture.kind === "video" ? "webm" : "png"}`,
+        path: `/projects/hello/captures/${capture.kind}-${saves.length}.${/\w+\/(\w+)/.exec(capture.media.type)[1]}`,
         metadataPath: `/projects/hello/captures/${capture.kind}-${saves.length}.json`,
         url: `./codex-captures/${id}/media`,
         metadataUrl: `./codex-captures/${id}/metadata`,
       };
     });
+  const canvas = document.querySelector("#mainCanvas");
   const control = mountRecordingControl(
-    document.querySelector("#mainCanvas"),
+    canvas,
+    () => captureVideo(canvas, media.video),
     media.audioCapture,
     document.querySelector(".cgv-recording"),
     IDENTITY,
@@ -203,8 +206,33 @@ test("a recording made and saved", async (t) => {
   media.types = ["video/webm;codecs=vp8,opus", "video/mp4"];
   click('[data-action="record-video"]');
   click('[data-action="record-video"]');
-  await read("a browser without VP9: recorded and saved as VP8");
+  await read("a browser without H.264 or VP9: recorded and saved as VP8");
   await s.check("recording");
+});
+
+test("a recording is of the game's picture enlarged, copied each time the game draws", async (t) => {
+  const { media, control, click, closeError } = mounted(t);
+  const { renderTexture } = media.video;
+  const copy = { from: [160, 144], to: [0, 0, 640, 576], smooth: false };
+  click('[data-action="record-video"]');
+  assert.deepEqual(media.drawn, [copy]);
+  media.video.renderTexture();
+  media.video.renderTexture();
+  assert.deepEqual(media.drawn, [copy, "game", copy, "game", copy]);
+  const [{ canvas }] = media.recorder().stream.getVideoTracks();
+  assert.deepEqual([canvas.width, canvas.height], [640, 576]);
+  click('[data-action="record-video"]');
+  await media.settle();
+  assert.equal(media.video.renderTexture, renderTexture, "stopped");
+  media.audio = "ended";
+  click('[data-action="record-video"]');
+  assert.equal(media.video.renderTexture, renderTexture, "refused");
+  closeError();
+  media.audio = "live";
+  click('[data-action="record-video"]');
+  assert.notEqual(media.video.renderTexture, renderTexture, "recording");
+  control.dispose();
+  assert.equal(media.video.renderTexture, renderTexture, "taken down");
 });
 
 test("the ways a capture fails", async (t) => {
