@@ -1,0 +1,75 @@
+import base64
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from backend.device.gateway import recording_rpcs
+from backend.player import clips, rpcs as player_rpcs
+from tests.backend.player.mp4_files import read, recording
+from tests.support import isolated_home, make_installed_game
+
+
+class DeviceRecording(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+        self.hardware = True
+        self.ctx = mock.Mock(profile_name="hermretro")
+        self.ctx.get_config = lambda key, default=None: self.hardware if key == "hardware_enabled" else default
+        self.game, self.root = make_installed_game(self.home)
+
+    def call(self, action, ctx=None, **params):
+        return recording_rpcs.rpc_device_recording(ctx or self.ctx)({"action": action, "id": self.game, **params})
+
+    def send(self, clip, data=None, at=0):
+        return self.call("append", clip=clip, at=at, data=base64.b64encode(data or recording(3)).decode())
+
+    def test_a_recording_becomes_a_capture_of_its_game(self):
+        clip = self.call("begin")["clip"]
+        self.assertEqual(self.send(clip), {"ok": True})
+        saved = self.call("finish", clip=clip)
+        self.assertEqual(Path(saved["path"]).parent, self.root / "captures")
+        self.assertEqual([len(track.samples) for track in read(Path(saved["path"]).read_bytes())], [9, 6])
+        self.assertEqual(self.call("finish", clip=clip), saved)
+        self.assertEqual(self.send(clip)["code"], "OVER")
+
+    def test_the_studio_profile_only(self):
+        other = mock.Mock(profile_name="work", get_config=lambda key, default=None: True)
+        for action in recording_rpcs.ACTIONS:
+            self.assertEqual(self.call(action, other)["code"], "NOT_STUDIO")
+
+    def test_turning_the_hardware_tools_off_stops_a_recording_and_keeps_what_it_has(self):
+        clip = self.call("begin")["clip"]
+        self.send(clip)
+        self.hardware = False
+        self.assertEqual(self.call("prepare"), {"ok": True, "hardware_enabled": False})
+        self.assertEqual(self.call("begin")["code"], "HARDWARE_DISABLED")
+        self.assertEqual(self.send(clip)["code"], "HARDWARE_DISABLED")
+        self.assertTrue(Path(self.call("finish", clip=clip)["path"]).is_file())
+
+    def test_what_is_not_a_piece_or_a_game_is_refused(self):
+        clip = self.call("begin")["clip"]
+        long = "A" * (recording_rpcs.MAX_PIECE * 4 // 3 + 8)
+        for piece in ({"at": 0}, {"at": -1, "data": "AAAA"}, {"at": "0", "data": "AAAA"}, {"at": 0, "data": "?"}):
+            self.assertEqual(self.call("append", clip=clip, **piece)["code"], "BAD_PARAMS", piece)
+        self.assertEqual(self.call("append", clip=clip, at=0, data=long)["code"], "BAD_PARAMS")
+        self.assertEqual(self.call("start")["code"], "BAD_PARAMS")
+        self.assertEqual(self.call("begin", id="nowhere")["code"], "NO_GAME")
+        self.assertEqual(self.call("finish", clip=clip)["code"], "NOTHING")
+
+    def test_a_full_disk_is_said_in_its_own_words(self):
+        full = OSError(28, "No space left on device")
+        with mock.patch.object(clips, "append", side_effect=full):
+            answer = self.send(self.call("begin")["clip"])
+        self.assertEqual((answer["code"], answer["error"]), ("IO_ERROR", "No space left on device"))
+
+    def test_listing_the_captures_saves_what_a_crash_left(self):
+        self.send(self.call("begin")["clip"])
+        listed = player_rpcs.rpc_captures(self.ctx)
+        self.assertEqual(listed({"id": self.game})["captures"], [])
+        with mock.patch.object(clips, "ABANDONED_SECONDS", -1):
+            [capture] = listed({"id": self.game})["captures"]
+        self.assertEqual(capture["kind"], "video")
+
+
+if __name__ == "__main__":
+    unittest.main()
