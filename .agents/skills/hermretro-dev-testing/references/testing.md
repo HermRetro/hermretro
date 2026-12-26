@@ -220,6 +220,39 @@ The report checks the ROMs and orders again, requires both complete ballots and 
 measures from every mean. Compare like requests within a group. Preserve dissent and gaps in coverage
 when reporting a small pilot.
 
+### Creative freedom in HermRetro V2
+
+Before crediting an authoring optimization, check that the user can still get the experience they requested.
+A faster build or a smaller script alone cannot establish this. Keep the six test prompts out of the authoring
+instructions. Run the creativity checks locally without a provider. Independent makers and blind judges are
+separate trial participants.
+
+1. Run `python -B tools/engine/creative_freedom.py briefs`. Freeze the V2 build, its guidance and the time
+   budget. Give each independent maker just one request, the same tools and no proposed solution. Keep the
+   editable project, final ROM, actual play evidence, neutral controls and a private report of any compromise.
+   Test a matched earlier V2 build the same way when assessing an optimization.
+2. In a private JSON manifest record `build` (the frozen build's SHA-256), `model`, `effort`, `budgetMinutes`
+   and `games`, an object keyed by all six brief IDs. Each game takes `rom` (path relative to the manifest),
+   `controls` (a short anonymous player card, e.g. "No input") and `compromises`. Give an empty list if none.
+   Otherwise give one object per real loss, with `detail` describing the impact and `cause` set to `engine`,
+   `hardware`, `time`, `author` or `other`. Changing implementation without losing the intended experience
+   is fine. Keep equivalent adaptations in the maker's notes. Inspect each card and ROM for identifying details.
+3. Run `python -B tools/engine/creative_freedom.py prepare MANIFEST FOLDER [--baseline PREVIOUS_MANIFEST]`.
+   Give each of two independent judges just their own folder (`one` or `two`) and the same offline player.
+   Follow `order.json`. Try waiting, alternatives and counterexamples. Score only what the brief asks for.
+4. Each judge writes `ballot.json` keyed by that judge's codes. Each vote has `findings` keyed by every
+   criterion, each with `verdict` (`met`, `partial`, `missing` or `unverified`) and concrete `evidence`.
+   Also include `inputs` (one reproducible sequence of buttons and frame counts from boot, e.g. `-:120 a:5 -:90`),
+   `departures` (a list of other observed substitutions or omissions, empty if none), integer `originality`
+   and `clarity` from 1 to 5, and `reason` explaining the ratings. Record limitations. A score cannot prove
+   why a feature was lost. Check the maker's report, code and play evidence separately.
+5. Run `python -B tools/engine/creative_freedom.py score FOLDER` for the evidence, including disagreements.
+   A single build measures fidelity only. For an optimization, add actual `elapsedSeconds` and `outputTokens`
+   for each ROM SHA-256 in `FOLDER/measurements.json`. Run `python -B tools/engine/creative_freedom.py gate FOLDER`.
+   A nonzero exit withholds the speed and token claim. Both judges must see every candidate criterion, with no
+   departures, compromises or paired decline in either rating for any request. Require complete matched
+   measurements and a reduction in both totals. Report the actual factors and the size of the trial.
+
 ## Linting and formatting the Python
 
 ruff is pinned to one version with the SHA-256 of every published file (`tools/py/requirements.txt`);
