@@ -208,10 +208,36 @@ class Pass(unittest.TestCase):
             self.review.publish()
         path.write_text("## Important: backend/thing.py:1 X\nAnswer: intentional — X is a public constant\n")
         self.assertIn("No other pass", self.review.publish())
-        self.assertIn("1 Important intentional", self.body)
+        self.assertIn("Pass 1, standard (model): 1 Important intentional", self.body)
         self.assertIn("X is a public constant", self.body)
         self.assertNotIn("Important fixed", self.body)
         self.assertEqual(self.review.recorded()[0]["outcomes"][0]["answer"], "intentional")
+
+    def test_partial_revert_requires_confirmation_of_a_surviving_fix(self):
+        self.review.prepare(1)
+        folder = self.review.pass_folder(1)
+        important = "## Important: backend/thing.py:1 X\n"
+        nit = "## Nit: README.md:1 wording\n"
+        (folder / "findings.md").write_text(important + nit)
+        self.review.take(1)
+        self.fill_answers(1, ["fixed", "fixed — clarified wording"])
+        self.write("backend/thing.py", "X = 2\n")
+        self.write("README.md", "# Useful title\n")
+        self.commit("both fixes")
+        self.review.record(1, "model", local=True)
+        self.write("backend/thing.py", "X = 1\n")
+        self.push("revert code only")
+        path = folder / "answers.md"
+        revised = important + "Answer: intentional — public constant\n" + nit
+        for answer in ("fixed", "fixed — clarified wording"):
+            path.write_text(revised + f"Answer: {answer}\n")
+            with self.assertRaisesRegex(review.ReviewError, "partial revert needs confirmation"):
+                self.review.publish()
+        self.assertIn("Under review", self.body)
+        path.write_text(revised + "Answer: fixed — the clearer title remains after reverting the code\n")
+        self.review.publish()
+        self.assertIn("Pass 1, standard (model): 1 Important intentional, 1 Nit fixed", self.body)
+        self.assertIn("public constant", self.body)
 
     def test_status_identifies_the_local_commit_lost_to_an_amend(self):
         self.fix_locally(1)

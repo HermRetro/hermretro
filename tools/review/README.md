@@ -56,7 +56,8 @@ Keep the branch tracking its namesake on origin and keep the unpublished commits
 
 After checking the final fixes, push once and record without `--local`. Publication checks the live PR
 branch and commit, then writes all passes together. If a revert removes the need for the next pass,
-revise the affected answers in `answers.md` with a reason for each reverted fix. Push and run
+revise the affected answers in `answers.md` with a reason for each reverted fix. If some edits survive, add a fresh
+reason to each retained `fixed` or `changed` answer to confirm it still applies. Push and run
 `python tools/dev review publish`. Check `status` and verify CI on the final pushed commit.
 
 ## Findings and answers

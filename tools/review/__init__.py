@@ -349,11 +349,19 @@ class Review:
         # No reviewable fix remains. Recheck the author's answers against the original findings.
         answers = self.pass_folder(last["pass"]) / "answers.md"
         original = [findings.Finding(o["label"], o["what"]) for o in last["outcomes"]]
-        last["outcomes"] = findings.outcomes(original, answers.read_text(encoding="utf-8"))
-        if any(tier.fixed(o) for o in last["outcomes"]):
-            raise ReviewError(
-                f"reverted fixes still marked fixed or changed\nFIX: revise those answers with reasons in {answers}"
-            )
+        revised = findings.outcomes(original, answers.read_text(encoding="utf-8"))
+        remaining = self.since(last["head"], head)
+        for old, new in zip(last["outcomes"], revised, strict=True):
+            if tier.fixed(new):
+                if not remaining:
+                    raise ReviewError(
+                        f"reverted fixes still marked fixed or changed\nFIX: revise those answers with reasons in {answers}"
+                    )
+                if not new["reason"] or new["reason"] == old["reason"]:
+                    raise ReviewError(
+                        f"partial revert needs confirmation\nFIX: add a fresh reason for each surviving fix in {answers}"
+                    )
+        last["outcomes"] = revised
         self.write_review_section(records, head)
         del last["deferred_from"]
         path = self.pass_folder(last["pass"]) / "record.json"
