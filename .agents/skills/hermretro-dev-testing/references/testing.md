@@ -291,6 +291,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   Failures retain the detailed acceptance report and installer diagnostics separately by attempt.
   Missing, extra, duplicate or skipped IDs fail the job. When changing coverage, update the corresponding group
   in `tools/ci/acceptance_ids.json` and verify against a full run. Only startup IDs repeat across groups.
+  The standalone compiler job builds its own projects and omits O3. Every other group and the whole run
+  require O3, the concurrent build of two distinct ROMs.
   The comparison checks the run, SHA, architecture and producing attempt when successes carry over.
 - **Timing** uses `tools/ci/performance.py` in an independent read-only job. Download the performance artifact
   and open its HTML locally to filter jobs and inspect their execution timeline. The JSON includes queue,
