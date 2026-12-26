@@ -276,10 +276,11 @@ await runScenarios([
           build.assertClosed()
           assert.ok(view.node.querySelector('.cs-b-pc-go'))
         })
+        let call = 0
         const open = openedAt => ({
           type: 'tool.complete', session_id: runtime,
           payload: {
-            name: 'chromatic_web_preview', tool_id: `open-${openedAt}`, args: {},
+            name: 'chromatic_web_preview', tool_id: `open-${++call}`, args: {},
             result: { desktopPreview: { gameId: frog.id, openedAt }, structuredContent: { success: true } }
           }
         })
@@ -314,7 +315,7 @@ await runScenarios([
         delete globalThis.getComputedStyle
         await act(async () => { emit(open(99.7)) })
         await settle()
-        check('duplicate preview events keep a player the user closed dismissed', build.assertClosed)
+        check('a duplicate preview leaves the dismissed player closed', build.assertClosed)
         await build.play()
         await settle()
         build.assertPlaying(frog)
