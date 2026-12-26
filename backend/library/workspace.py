@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import os
 import stat
-from functools import partial
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..game import descriptors, ownership
-from ..system import engines, paths
+from ..system import capture_staging, engines, file_identity, paths
 from . import source_files
 
 __all__ = ["allowed", "project_paths", "read_route"]
@@ -18,9 +18,48 @@ MANAGED = frozenset({"build", "license", "game.json"})
 SCRIPT_FOLDERS = frozenset({"src", "art", "scratch", "assets", "docs", "plugins"})
 
 
+def _single_file(info: os.stat_result) -> bool:
+    return stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+
+
 def ordinary(path: Path, *, directory=False) -> bool:
     info = path.lstat()
-    return stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+    return stat.S_ISDIR(info.st_mode) if directory else _single_file(info)
+
+
+def _private(name: str) -> bool:
+    return name.startswith(".") or name.lower() in PRIVATE
+
+
+def _resource(name: str) -> bool:
+    return name.lower().endswith((".gbsproj", ".gbsres"))
+
+
+def _candidate(root: Path, engine: str, value: str, *, write=False, entry=False, artifact=False) -> tuple[str, ...]:
+    """Check the requested name before inspecting it or walking its contents."""
+    if not isinstance(value, str) or not value or "\0" in value or not root.is_absolute():
+        return ()
+    path = Path(value)
+    if not path.is_relative_to(root) or ".." in path.parts or path == root or root.resolve() != root:
+        return ()
+    parts = path.relative_to(root).parts
+    top = parts[0].lower()
+    if any(_private(part) for part in parts):
+        return ()
+    # A standalone ROM can also go directly in build/. The broker reserves both game ROM names.
+    output = artifact and top == "build" and len(parts) == 2 and path.suffix.lower() in (".gb", ".gbc")
+    if write and ((top in MANAGED and not output) or not ownership.editable(root)):
+        return ()
+    studio_project = engines.of(engine).format == "gbstudio"
+    if not studio_project and top in ("plugins", "project"):
+        return ()
+    if _resource(path.name):
+        return ()
+    if path.name.lower() == "gbdk.json" and (
+        studio_project or entry or len(parts) != 1 or path.name not in descriptors.project_entries(root)[0]
+    ):
+        return ()
+    return parts
 
 
 def project_paths(root: Path | None, engine: str, tool: str, args: dict) -> bool:
@@ -52,27 +91,8 @@ def project_paths(root: Path | None, engine: str, tool: str, args: dict) -> bool
 
 def allowed(root: Path, engine: str, value: str, *, write=False, directory=False, entry=False, artifact=False) -> bool:
     """Reject ambiguous paths, linked entries, devices, nested games and managed writes."""
-    if not isinstance(value, str) or not value or "\0" in value or not root.is_absolute():
-        return False
-    path = Path(value)
-    if not path.is_relative_to(root) or ".." in path.parts or path == root or root.resolve() != root:
-        return False
-    parts = path.relative_to(root).parts
-    top = parts[0].lower()
-    if any(part.lower() in PRIVATE or part.startswith(".") for part in parts):
-        return False
-    # A standalone ROM can also go directly in build/. The broker reserves both game ROM names.
-    output = artifact and top == "build" and len(parts) == 2 and path.suffix.lower() in (".gb", ".gbc")
-    if write and ((top in MANAGED and not output) or not ownership.editable(root)):
-        return False
-    studio_project = engines.of(engine).format == "gbstudio"
-    if not studio_project and top in ("plugins", "project"):
-        return False
-    if path.suffix.lower() in (".gbsproj", ".gbsres"):
-        return False
-    if path.name.lower() == "gbdk.json" and (
-        studio_project or entry or len(parts) != 1 or path.name not in descriptors.project_entries(root)[0]
-    ):
+    parts = _candidate(root, engine, value, write=write, entry=entry, artifact=artifact)
+    if not parts:
         return False
     here = root
     for index, part in enumerate(parts):
@@ -88,17 +108,58 @@ def allowed(root: Path, engine: str, value: str, *, write=False, directory=False
     return True
 
 
-def _whole(value: str, accepted) -> bool:
-    """Native search may recurse. Refuse a tree containing a link or another project's data."""
-    return accepted(value, directory=True) and all(
-        accepted(str(Path(parent, name)), directory=name in dirs)
-        for parent, dirs, files in os.walk(value)
-        for name in dirs + files
-    )
+@contextmanager
+def _search_directory(folder: Path):
+    """Open a queued directory without following a link in any component."""
+    with capture_staging.open_path(folder.parent) as parent:
+        fd = os.open(folder.name, capture_staging.READ_DIRECTORY, dir_fd=parent)
+        try:
+            yield fd
+        finally:
+            os.close(fd)
 
 
-def searchable(root: Path, engine: str, value: str) -> bool:
-    return _whole(value, partial(allowed, root, engine))
+def searchable(root: Path, engine: str, value: str, *, root_stamp: list[int] | None = None) -> bool:
+    """Check ancestors for nested games, then every entry native search can reach."""
+    parts = _candidate(root, engine, value)
+    if not parts:
+        return False
+    path = root.joinpath(*parts)
+    # Visit ancestors first. Only descriptor names matter outside the requested subtree.
+    pending = [path, *path.parents[: len(parts) - 1]]
+    files = []
+    try:
+        stamps = {root: root_stamp or file_identity.stamp(root.lstat())}
+        while pending:
+            folder = pending.pop()
+            searching = folder.is_relative_to(path)
+            names = []
+            with _search_directory(folder) as fd, os.scandir(fd) as entries:
+                stamps[folder] = file_identity.stamp(os.fstat(fd))
+                for item in entries:
+                    if descriptors.is_project_name(item.name):
+                        return False
+                    if not searching:
+                        continue
+                    if _private(item.name) or _resource(item.name):
+                        return False
+                    info = item.stat(follow_symlinks=False)
+                    if stat.S_ISDIR(info.st_mode):
+                        pending.append(folder / item.name)
+                    elif _single_file(info):
+                        names.append(item.name)
+                    else:
+                        return False
+            if names:
+                files.append((str(folder), names))
+        # A hard link created elsewhere changes the file's link count without touching this directory.
+        for parent, names in files:
+            if not all(_single_file(os.lstat(os.path.join(parent, name))) for name in names):
+                return False
+        # A new descriptor or a replaced directory invalidates the earlier listing.
+        return root.resolve() == root and all(file_identity.stamp(p.lstat()) == stamp for p, stamp in stamps.items())
+    except OSError:
+        return False
 
 
 def _studio_entry(value: str, *, directory=False) -> bool:
@@ -117,7 +178,15 @@ def _studio_entry(value: str, *, directory=False) -> bool:
 
 def studio_source(value: str, *, search=False) -> bool:
     """GB Studio's own C, to read and never to write. The rest of the toolchain stays closed."""
-    return _studio_entry(value) or (search and _whole(value, _studio_entry))
+    return _studio_entry(value) or (
+        search
+        and _studio_entry(value, directory=True)
+        and all(
+            _studio_entry(str(Path(parent, name)), directory=name in dirs)
+            for parent, dirs, files in os.walk(value)
+            for name in dirs + files
+        )
+    )
 
 
 def read_route(root: Path, engine: str, value: str) -> bytes:

@@ -334,6 +334,25 @@ test("a recording is of the game's picture enlarged, copied each time the game d
   assert.equal(media.video.renderTexture, renderTexture, "taken down");
 });
 
+test("a pause holds the last recorded picture until the recording stops", (t) => {
+  const browser = playerWindow(t, { page: PAGE });
+  const media = recordingMedia(t, browser);
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const recording = captureVideo(document.querySelector("#mainCanvas"), media.video);
+  const repeat = { from: [640, 576], to: [0, 0, 640, 576], smooth: false };
+  t.mock.timers.tick(17);
+  media.video.renderTexture();
+  t.mock.timers.tick(17);
+  assert.equal(media.drawn.length, 3, "no repeats while the game draws");
+  t.mock.timers.tick(17);
+  assert.deepEqual(media.drawn.slice(3), [repeat], "a quick stop after pausing still has a picture");
+  t.mock.timers.tick(17);
+  assert.deepEqual(media.drawn.slice(3), [repeat, repeat]);
+  recording.release();
+  t.mock.timers.tick(300);
+  assert.equal(media.drawn.length, 5);
+});
+
 test("the ways a capture fails", async (t) => {
   const { media, s, read, click, closeError, toastLink, answer } = mounted(t);
   media.types = [];

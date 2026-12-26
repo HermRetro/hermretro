@@ -37,7 +37,13 @@ HEADER = box(b"ftyp", b"isom", numbers(512), b"isomiso6iso2avc1mp41") + box(
     b"moov",
     box(b"mvhd", struct.pack(">IQQIQ80x", 0x01000000, 0, 0, 1000, 0)),
     _trak(1, b"vide", PICTURE_CLOCK, box(b"vmhd", numbers(1, 0, 0)), box(b"avc1", b"picture")),
-    _trak(2, b"soun", SOUND_CLOCK, box(b"smhd", numbers(0, 0)), box(b"Opus", b"sound")),
+    _trak(
+        2,
+        b"soun",
+        SOUND_CLOCK,
+        box(b"smhd", numbers(0, 0)),
+        box(b"Opus", bytes(28), box(b"dOps", struct.pack(">BBHIhB", 0, 2, 3840, SOUND_CLOCK, 0, 0))),
+    ),
     box(b"mvex", box(b"trex", numbers(0, 1, 1, 0, 0, 0)), box(b"trex", numbers(0, 2, 1, 0, 0, 0))),
 )
 

@@ -1,11 +1,12 @@
 // The new Desktop page may load before its gateway has activated the files on disk.
 import { host, jsx, jsxs, useState } from '#sdk'
+import { bindingCurrent, requestAt } from '#core/binding.js'
 import { PLUGINS_HREF, STUDIO_PROFILE } from '#core/ids.js'
 import { RPC_INSTALL } from '#core/rpc.js'
 import { routeProfile } from '#core/routing.js'
 import { installBlock } from '#areas/setup/install/use-install.js'
 import { busyChats, busySentence, runReload } from '#areas/update/index.js'
-import { bindingCurrent, requestAt, RESTART_TO_LOAD } from './route.js'
+import { RESTART_TO_LOAD } from './route.js'
 
 async function activate(binding) {
   const { status } = binding.data

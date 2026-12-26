@@ -54,35 +54,50 @@ class RegistryStore:
 
     def load(self) -> dict:
         """Read the registry, defaulting only for an absent file and fields older registries omit."""
+        return self._read()
+
+    def load_game(self, identifier: str, default=None):
+        """Copy one raw record. A caller can distinguish a missing key from a stored null."""
+        return self._read(identifier, default)
+
+    def _read(self, identifier: str | None = None, default=None):
         try:
-            try:
-                info = self.path.lstat()
-            except FileNotFoundError:
-                return {"version": VERSION, "games": {}, "presentations": [], "pending": {}}
-            if not S_ISREG(info.st_mode):
-                info = self.path.stat()
-                if not S_ISREG(info.st_mode):
-                    raise ValueError("The registry is not a regular file.")
-            key = (self.path, shelf_reads.stamp(info))
-            with _CACHE_LOCK:
-                cached = _CACHE.get(key)
-                if cached is not None:
-                    _CACHE.move_to_end(key)
-                    return shelf_reads.clone_json(cached)
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            if not isinstance(data, dict) or not isinstance(data.get("games"), dict):
-                raise ValueError("Expected a registry with a games object.")
-            version = data.get("version", VERSION)
-            if type(version) is not int or version != VERSION:
-                raise ValueError(f"Unsupported registry version: {version!r}.")
-            if not isinstance(data.get("presentations", []), list) or not isinstance(data.get("pending", {}), dict):
-                raise ValueError("Invalid presentations or pending records.")
+            data = self._cached()
+            if identifier is None:
+                return shelf_reads.clone_json(data)
+            games = data["games"]
+            return shelf_reads.clone_json(games[identifier]) if identifier in games else default
         except (OSError, ValueError, RecursionError) as error:
             raise RegistryError(f"Could not read the game library at {self.path}: {error}") from error
+
+    def _cached(self) -> dict:
+        """Cache entries are never mutated. Readers can copy from them after releasing the lock."""
+        try:
+            info = self.path.lstat()
+        except FileNotFoundError:
+            return {"version": VERSION, "games": {}, "presentations": [], "pending": {}}
+        if not S_ISREG(info.st_mode):
+            info = self.path.stat()
+            if not S_ISREG(info.st_mode):
+                raise ValueError("The registry is not a regular file.")
+        key = (self.path, shelf_reads.stamp(info))
+        with _CACHE_LOCK:
+            cached = _CACHE.get(key)
+            if cached is not None:
+                _CACHE.move_to_end(key)
+                return cached
+        data = json.loads(self.path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("games"), dict):
+            raise ValueError("Expected a registry with a games object.")
+        version = data.get("version", VERSION)
+        if type(version) is not int or version != VERSION:
+            raise ValueError(f"Unsupported registry version: {version!r}.")
+        if not isinstance(data.get("presentations", []), list) or not isinstance(data.get("pending", {}), dict):
+            raise ValueError("Invalid presentations or pending records.")
         # Preserve unknown keys and individual records, even if a reader skips malformed metadata.
         parsed = {"version": VERSION, "presentations": [], "pending": {}, **data}
         with _CACHE_LOCK:
-            _CACHE[key] = shelf_reads.clone_json(parsed)
+            _CACHE[key] = parsed
             _CACHE.move_to_end(key)
             while len(_CACHE) > _CACHE_MAX:
                 _CACHE.popitem(last=False)

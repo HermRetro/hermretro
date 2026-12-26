@@ -1,54 +1,14 @@
-import { Button, Codicon, jsx, jsxs, Tip, useQuery } from '#sdk'
-import { callStudio, studioError } from '#core/backend.js'
+import { Button, Codicon, jsx, jsxs, Tip } from '#sdk'
+import { ChromaticButton, useChromatic } from '#areas/chromatic/index.js'
 import { chatless } from '#core/chat-insert.js'
-import { DEMO_ID, ID } from '#core/ids.js'
-import { RPC_CAPTURES } from '#core/rpc.js'
+import { DEMO_ID } from '#core/ids.js'
 import { Slot } from '#core/slots.js'
 import { AsyncButton } from '#shared/ui/page.js'
-import { Small } from '#shared/ui/text.jsx'
+import { Captures } from './captures/captures.jsx'
 
-function Captures({ game, open }) {
-  const captures = useQuery({
-    queryKey: [ID, 'captures', game?.id ?? null],
-    queryFn: () => callStudio(RPC_CAPTURES, { id: game.id }),
-    enabled: Boolean(open && game),
-    refetchInterval: open ? 5_000 : false,
-    retry: false
-  })
-
-  if (!open) {
-    return null
-  }
-
-  const list = captures.data?.captures ?? []
-
-  return jsx('div', {
-    className: 'cs-rp-caps',
-    children: captures.isError
-      ? jsx(Small, { children: studioError(captures.error, 'list captures') })
-      : list.length
-        ? list.map(capture =>
-            jsxs(
-              'figure',
-              {
-                children: [
-                  capture.kind === 'screenshot' || /\.png$/i.test(capture.path ?? '')
-                    ? jsx('img', { alt: '', src: capture.url })
-                    : jsx('video', { controls: true, src: capture.url }),
-                  jsx('figcaption', { title: capture.path, children: String(capture.path ?? '').split('/').pop() })
-                ]
-              },
-              capture.path ?? capture.url
-            )
-          )
-        : jsx(Small, {
-            children: "Screenshots and videos you take with the camera and video buttons beside the device land here and in the game's captures folder."
-          })
-  })
-}
-
-export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onAsk, onToggleCaptures, onFull, backendReady = true }) {
+export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onAsk, onToggleCaptures, onFull, visible, backendReady = true }) {
   const onDemo = game?.id === DEMO_ID
+  const shown = useChromatic(game) ?? player?.data?.url
 
   const bar = jsxs('div', {
     className: 'cs-rp-bar',
@@ -59,7 +19,8 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
         children: jsxs('span', { className: focused ? 'cs-rp-focus on' : 'cs-rp-focus', children: [jsx('i', {}), jsx('span', { className: 'cs-lbl', children: 'Keyboard' })] })
       }),
       backendReady && game && !onDemo ? jsx(Slot, { name: 'emulator.barActions', props: { ctx, game, hardwareOn } }) : null,
-      chatless(game) ? null : jsx(AsyncButton, { disabled: !backendReady || !player?.data?.url, icon: 'comment-discussion', run: onAsk, title: "Puts this frame and a note into the game's chat, not sent", variant: 'ghost', children: 'Ask Hermes' }),
+      jsx(ChromaticButton, { ctx, disabled: !backendReady || !game, game, visible }),
+      chatless(game) ? null : jsx(AsyncButton, { disabled: !backendReady || !shown, icon: 'comment-discussion', run: onAsk, title: "Puts this frame and a note into the game's chat, not sent", variant: 'ghost', children: 'Ask Hermes' }),
       jsx(Tip, {
         label: 'Screenshots and videos of this game',
         children: jsx('span', {
@@ -78,11 +39,11 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
         label: 'Full screen',
         children: jsx('span', {
           style: { display: 'inline-flex' },
-          children: jsx(Button, { 'aria-label': 'Full screen', disabled: !player?.data?.url, onClick: onFull, size: 'sm', variant: 'ghost', children: jsx(Codicon, { name: 'screen-full', size: 14 }) })
+          children: jsx(Button, { 'aria-label': 'Full screen', disabled: !shown, onClick: onFull, size: 'sm', variant: 'ghost', children: jsx(Codicon, { name: 'screen-full', size: 14 }) })
         })
       })
     ]
   }, 'bar')
 
-  return [bar, jsx(Captures, { game, open: backendReady && capturesOpen }, 'caps')]
+  return [bar, jsx(Captures, { ctx, game, open: backendReady && capturesOpen }, 'caps')]
 }

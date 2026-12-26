@@ -189,8 +189,8 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `player` | `{ id, desktopPreview: true }` | `{ ok, desktopPreview }` for an existing player. Only the owning ModRetro Build It conversation with a live matching export gets a private control binding. A missing match returns null. Keep it out of tool results and storage. |
 | `skins_folder` | none | `{ ok, path }`: the user's skins folder (`<hermretro home>/skins`, made when missing) for the page to show in the file manager; `UNAVAILABLE` when it cannot be made. |
 | `presentations` | `{ since?, cursorOnly? }` | `{ ok, now, presentations[] }`. Each record has `{ gameId, title, t, note, sessionId, conversationId, profile, thisProfile, buildConversation }` (for a game without its source, no `sessionId`, `conversationId` or `buildConversation`: it has no chat). With `cursorOnly: true`, returns the backend time and an empty list without reading the library. |
-| `captures` | `{ id }` | `{ ok, captures[] }`: screenshots and videos saved from the player |
-| `capture_image` | `{ id, png }` | `{ ok, path }`: saves a frame for Ask Hermes / annotate |
+| `captures` | `{ id }` | `{ ok, instance, epoch, captures[] }` lists the game’s screenshots, videos and GIFs. The epoch changes when captures are reset. |
+| `capture_image` | `{ id, png, kind?, instance? }` or `{ id, gif, instance, epoch }` | `{ ok, path }` saves a frame for Ask Hermes / annotate. Chromatic frames carry the instance from `device_recording`, including Ask Hermes. A screenshot also sets `kind: "screenshot"`. A GIF carries the instance and epoch from the listing that supplied the recording. |
 | `builds` | `{ game, stored? }` | `{ ok, builds[] }` newest first, or `NO_GAME`: the game's [build history](game-data.md) |
 | `build_restore` | `{ game, id, buildRef?, buildAt? }` | `{ ok: true, restored, backup, changed, removed }`. `PARTIAL` returns `ok: false`, the same IDs and counts, and `problems`. Preflight errors are `NO_GAME`, `NO_SOURCE` (a game without its source), `MISSING`, `INVALID_SNAPSHOT`, `TOO_LARGE` and `BACKUP_FAILED`. |
 
@@ -207,6 +207,7 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `game_jobs` | `{ ids? }` | `{ ok, jobs: [JOB] }`: the jobs this gateway knows (those named in `ids`), newest first. |
 | `game_delete` | `{ action: "plan", id }` or `{ action: "delete", requestId, id, part, revision }` | The plan, or `{ ok, job }` (kind `delete`), see [Delete](installed-games.md#delete). |
 | `device_install` | `{ action, ... }` | [Install on Chromatic](installed-games.md#install-on-chromatic). |
+| `device_recording` | `{ action, ... }` | [Recording the Chromatic](installed-games.md#recording-the-chromatic). |
 
 `games` can include an empty `games` array in an error reply. Only `ok: true` supplies shelf and ownership data.
 `unavailable` lists the registered game IDs the shelf could not read, and a registered game whose folder is away while

@@ -6,7 +6,7 @@ Install on Chromatic keep their records in their own features' root halves. The
 [game data reference](../../.agents/skills/hermretro-dev-architecture/references/game-data.md)
 describes the game card, the object the page receives and the publishing contract.
 
-- `thumbnails.py` reads title-screen thumbnails and decodes PNG uploads.
+- `thumbnails.py` reads title-screen thumbnails and decodes PNG and GIF uploads.
 - `project.py` handles game IDs, reads project titles and settings and names the game's ROM; `build_output.py` reads
   what a build leaves in `build/` (the game's ROM, older ROMs, the web export's ROM). `descriptors.py` is
   the one rule that names a game's project file. `freshness.py` says whether the playable copy is the current game
@@ -24,8 +24,8 @@ describes the game card, the object the page receives and the publishing contrac
 ## Front door
 
 `backend.game` exports the modules other features use, each with its own `__all__` (the names other features use),
-and `BUILD_SOURCES`, `DIRECT_PLAYER_RECEIPT`, `PNG_MAGIC`, `file_sha256`, `game_id`, `game_project_file` and `valid_id`.
-The broker and player load it without Hermes.
+and `BUILD_SOURCES`, `DIRECT_PLAYER_RECEIPT`, `GIF_MAGIC`, `PNG_MAGIC`, `file_sha256`, `game_id`, `game_project_file`
+and `valid_id`. The broker and player load it without Hermes.
 
 - `game_id` and `valid_id` identify games; `file_sha256` hashes a file.
 - `game_project_file` and `descriptors` follow the engine's project rule. A `.gbsproj` in any letter case

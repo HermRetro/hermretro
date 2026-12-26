@@ -1,5 +1,6 @@
 import { host, useEffect } from '#sdk'
-import { bindingCurrent, useProviderCatalog, useStudioSetup } from '#areas/setup/index.js'
+import { bindingCurrent } from '#core/binding.js'
+import { useProviderCatalog, useStudioSetup } from '#areas/setup/index.js'
 import { effortLabel, effortLevels, fixedEffort, modelTitle, useNewChatModel, useStartPlan } from '#areas/models/index.js'
 import { useHermesSetting } from './hermes-setting.js'
 import { actionRow, choiceRow, infoRow, itemRow, screenRow, toggleRow } from './rows.js'
