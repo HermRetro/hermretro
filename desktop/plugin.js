@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 4b30c22e400d38e29edc5efbce4973b543d5164fcb8b6899e98ae428d1e2ce8f
- * body: sha256 42b064d9234e50ec46182bc8534025d6662663223e4c5ab611f3a8f63fcce6da
+ * sources: sha256 6b5e73b29c79a023759935000eec34def4ddf7ca6e4ee75c9edb41b60c0d1275
+ * body: sha256 6fcc7cef6104ff344bb42b7b79af63bfaf692b5a19f185673d93cb93bcec3f84
  */
 import{atom as Se,Button as H,Codicon as M,CopyButton as gc,Dialog as yt,DialogContent as vt,DialogFooter as Lt,DialogHeader as mt,DialogTitle as ht,host as L,Input as bc,ListRow as Hg,MessageTextContent as Ra,
 PALETTE_AREA as Wg,randomUuid as Wr,ROUTES_AREA as vf,SandboxedFrame as zg,ScrollArea as _D,SegmentedControl as jg,SIDEBAR_NAV_AREA as qg,Tip as Bt,ToolsetConfigPanel as Yg,useQuery as Me,useQueryClient as He,
@@ -320,7 +320,8 @@ ta-hermes-mode","data-hermes-theme"]}),()=>{G.disconnect(),P!=null&&typeof cance
 resume:()=>x(_t.RESUME)}:null;return Ki.add(P),()=>Ki.delete(P)},[]);let O=_e(P=>x(_t.PRESS,{action:P}),[]),_=_e(()=>B(_t.SNAP,""),[]),R=_e(()=>B(_t.MARKS_TAKE,null,1e4),[]);return{focused:a,frame:{...c,
 ready:c.ready&&c.key===s,press:O},marks:d,snap:_,send:x,press:O,takeMarks:R}}function Kr(){return{owner:ye(),revision:it.get(),route:bt()?.route}}function We({owner:e,route:t,revision:n}){return e===ye()&&Ln(e,t,n)}function EN(e){if(e?.ok===!0)return e;throw Object.assign(new Error(
 e?.error||"HermRetro could not confirm setup."),{answered:e?.ok===!1,code:e?.code,browser:e?.browser,source:e?.source})}async function hp(e,t,n={},r=6e4){let{route:o}=e,s=()=>We(e);if(!s())throw new Error(
-"The studio connection changed.");let a=await wt(o,t,n,r);if(!s())throw new Error("The studio connection changed.");return a}async function qe(e,t,n,r){return EN(await hp(e,t,n,r))}async function Rr(e){let t=new Uint8Array(await e.arrayBuffer()),n="";for(let r=0;r<t.length;r+=8192)n+=String.fromCharCode(...t.subarray(r,r+8192));return btoa(n)}var Yy=/^Chromatic - Player (\d{1,2})\b/,Vy=/^(?:Microphone \()?Chromatic - Player (\d{1,2})\b/,CN=/^Chromatic(?: \(374e:[\da-f]{4}\))?$/i,NN=["default","communications"],qy="No Chromatic found",Ts=()=>navigator.
+"The studio connection changed.");let a=await wt(o,t,n,r);if(!s())throw new Error("The studio connection changed.");return a}async function qe(e,t,n,r){return EN(await hp(e,t,n,r))}async function Rr(e){let t=new Uint8Array(await e.arrayBuffer());if(typeof t.toBase64=="function")return t.toBase64();let n="";for(let r=0;r<t.length;r+=8192)n+=String.fromCharCode(...t.subarray(r,r+8192));
+return btoa(n)}var Yy=/^Chromatic - Player (\d{1,2})\b/,Vy=/^(?:Microphone \()?Chromatic - Player (\d{1,2})\b/,CN=/^Chromatic(?: \(374e:[\da-f]{4}\))?$/i,NN=["default","communications"],qy="No Chromatic found",Ts=()=>navigator.
 userAgent.includes("Macintosh"),gp=e=>Number(Yy.exec(e.label)[1]);function KN(e,t,n){let r=gp(e),o=u=>Vy.exec(u.label)?.[1],s=u=>e.groupId&&u.groupId===e.groupId,a=n.filter(s);if(a.length>1||a.length&&
 t.filter(s).length>1)return;let l=a[0]??(t.length===1&&n.length===1?n[0]:null);if(l){let u=o(l);return!u||Number(u)===r||String(r).padStart(2,"0").startsWith(u)?l:void 0}if(t.filter(u=>gp(u)===r).length!==
 1)return;let c=n.filter(u=>Number(o(u))===r&&!t.some(d=>d.groupId&&d.groupId===u.groupId));if(c.length===1)return c[0]}async function Qy(){let e=(await navigator.mediaDevices.enumerateDevices()).filter(
@@ -494,7 +495,7 @@ ot save update progress."}}if(l&&l!==ye())return{kind:"partial",error:"The activ
 offer??c?.offer,B=S.length>0,O=v.external??$p(K,E.sha??c?.sha,c?c.expected:s);return y({result:"updated",restart:B,gateways:S,processes:A,at:Date.now(),...O}),{kind:"updated",restart:B}}async function ml({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Rv({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Te,process:d.process}:{kind:"failed",error:d.error}}var jp="0.28.2:4b30c22e400d38e29edc5efbce4973b543d5164fcb8b6899e98ae428d1e2ce8f";async function Bv(e,t,n){let r=ye(),o=await Fs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Te,process:d.process}:{kind:"failed",error:d.error}}var jp="0.28.2:6b5e73b29c79a023759935000eec34def4ddf7ca6e4ee75c9edb41b60c0d1275";async function Bv(e,t,n){let r=ye(),o=await Fs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Te?await Fs({profile:Te},r):null;if(n&&e.profile!==Te&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([nu(o),s&&nu(s),a&&fl(o)]);if(r!==ye())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Te]),a){if(!u)return{restartFor:"manager"};if(Hp(t,u)){let h=Nv(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
