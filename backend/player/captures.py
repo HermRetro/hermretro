@@ -21,6 +21,7 @@ from ..system.safe_io import rename_unoccupied
 from . import mp4
 from .capture_upload import CHUNK
 from .frame import DEMO_ID, PlayerError, is_demo
+from . import capture_hints
 
 CAPTURE_NAMESPACE = uuid.UUID("5d0c7f39-3b8e-4f4f-9a43-2f6c3c7d1a11")
 MEDIA_EXTENSIONS = {".png": "image/png", ".gif": "image/gif", ".webm": "video/webm", ".mp4": "video/mp4"}
@@ -414,9 +415,12 @@ def _listed_captures(directory: int, root: Path, identifier: str) -> list[dict]:
 def list_captures(root: Path, identifier: str) -> list[dict]:
     try:
         with _read_directory(root, identifier) as directory:
-            return _listed_captures(directory, root, identifier)
+            stamp = capture_hints.directory_stamp(directory)
+            found = _listed_captures(directory, root, identifier)
     except OSError:
         return []
+    capture_hints.remember(identifier, stamp, found)
+    return found
 
 
 def screenshot_bytes(root: Path, identifier: str, *, max_bytes: int):
@@ -439,18 +443,25 @@ def screenshot_bytes(root: Path, identifier: str, *, max_bytes: int):
         return
 
 
+def _find_media(directory: int, identifier: str, cid: str) -> str:
+    with os.scandir(directory) as entries:
+        for name, _, candidate in _media_entries(entries, identifier):
+            if candidate == cid:
+                return name
+    raise FileNotFoundError(cid)
+
+
 @contextmanager
 def open_capture(root: Path, identifier: str, cid: str, *, metadata: bool):
     """A capture with no sidecar (made before sidecars) yields no metadata stream."""
     with ExitStack() as files:
-        with _read_directory(root, identifier) as directory, os.scandir(directory) as entries:
-            for filename, media_type, candidate in _media_entries(entries, identifier):
-                if candidate == cid:
-                    name, mime = filename, media_type
-                    break
-            else:
-                raise FileNotFoundError(cid)
-            stream, _ = files.enter_context(_open_regular(directory, name))
+        with _read_directory(root, identifier) as directory:
+            hint = capture_hints.lookup(directory, identifier, cid)
+            name = hint or _find_media(directory, identifier, cid)
+            stream, info = files.enter_context(_open_regular(directory, name))
+            if hint:
+                capture_hints.check_spelling(directory, name, info, _open_regular)
+            mime = MEDIA_EXTENSIONS[Path(name).suffix.lower()]
             if metadata:
                 stream, _ = files.enter_context(_open_regular(directory, name + ".json", missing_ok=True))
                 mime = "application/json; charset=utf-8"
