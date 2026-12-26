@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shlex
@@ -74,11 +75,15 @@ def check_acceptance(args) -> str:
         for name in ("TMPDIR", "HERMRETRO_DEPS_ROOT", "GB_STUDIO_SETUP_ROOT")
         if env.get(name)
     ]
-    suite = ["tests/acceptance/broker_acceptance.py", *args.part]
-    rerun = f"cd {shlex.quote(str(ROOT))} && {' '.join(folders)} python {shlex.join(suite)}"
+    # The V2 compiler case runs an art script in the studio's Python sandbox.
+    # A plain CI interpreter lacks Pillow. The prepared emulator already has it.
+    python = sys.executable
+    if compiler and importlib.util.find_spec("PIL") is None:
+        python = str(toolchain.absolute() / "toolchain/.local/pyboy-venv/bin/python")
+    command = [python, "tests/acceptance/broker_acceptance.py", *args.part]
+    rerun = f"cd {shlex.quote(str(ROOT))} && {' '.join(folders)} {shlex.join(command)}"
     (ROOT / "notes" / "evidence" / "broker-acceptance.json").unlink(missing_ok=True)
     try:
-        command = [sys.executable, *suite]
         if env.get("GITHUB_ACTIONS") == "true":
             # Forward the suite's structured progress immediately. Keep stdout for the verdict.
             result = subprocess.run(
@@ -86,6 +91,15 @@ def check_acceptance(args) -> str:
             )
         else:
             result = run(command, env=env, timeout=ACCEPTANCE_MINUTES * 60)
+    except OSError as error:
+        if env.get("GB_STUDIO_SETUP_ROOT"):
+            fix = (
+                "point GB_STUDIO_SETUP_ROOT at a complete toolchain or unset it before running "
+                "python tools/ci/prepare_toolchain.py."
+            )
+        else:
+            fix = "check the interpreter and run python tools/ci/prepare_toolchain.py to prepare the emulator."
+        raise AssertionError(f"could not launch acceptance with {python}: {error}\nFIX: {fix}") from error
     except subprocess.TimeoutExpired as stopped:
         printed = "\n".join(
             tail(output if isinstance(output, str) else (output or b"").decode(errors="replace"), 15)

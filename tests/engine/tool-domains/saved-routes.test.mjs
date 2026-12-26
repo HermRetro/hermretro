@@ -38,6 +38,27 @@ test("route lookup is scoped to the selected game, rereads edits and never takes
   assert.equal(await checkRoutes(project, {}), undefined);
 });
 
+test("V2 file routes pool the same four frame budgets including every possible wait", async (t) => {
+  const { root } = await cGame(t);
+  const project = { format: "c", projectRoot: root };
+  const load = () => savedSteps({ savedRoute: "ending" }, async () => project, true, true);
+  const wait = { inputs: "-:3600", until: { variable: "done", equals: 1 } };
+  const save = (frames) => writeFile(path.join(root, "play-routes.json"), JSON.stringify({
+    ending: [wait, wait, wait], shortcut: [{ inputs: [{ buttons: ["a"], frames }] }],
+  }));
+  await save(3600);
+  assert.equal((await load()).route.length, 3);
+  await writeFile(path.join(root, "play-routes.json"), JSON.stringify({ ending: [wait, { inputs: "a:x" }] }));
+  await assert.rejects(load, /ending at steps\.1\.inputs/);
+  await writeFile(path.join(root, "play-routes.json"), JSON.stringify({
+    ending: [wait, wait, wait], shortcut: [{ inputs: "a:3600" }, { inputs: "-:1" }],
+  }));
+  await assert.rejects(load, /14400/);
+  const result = await checkRoutes(project, {}, undefined, undefined, undefined, { images: [] });
+  assert.equal(result.status, "error");
+  assert.match(result.problem, /14400/);
+});
+
 test("a build refuses linked route files before reading them", async (t) => {
   const source = await outsideFile(t);
   await writeFile(source, "{}");

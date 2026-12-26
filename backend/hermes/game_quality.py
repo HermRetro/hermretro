@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
+from ..system import engines
 from .play_evidence import Evidence
 
 # A heads-up for edits, never a limit on how the game may use its banks.
@@ -51,6 +52,7 @@ def _button(args):
 class Review:
     sha: str
     tight: dict
+    open_design: bool = False
     steps: int = 0
     suggested: set[str] = field(default_factory=set)
     profile: dict | None = None
@@ -111,6 +113,11 @@ class Review:
             return None
         self.suggested.add("tap")
         if kind == "long":
+            if self.open_design:
+                return (
+                    f'From frame {sample["startFrame"]}, {sample["longestGap"]} frames without joypad(). '
+                    "Expected for passive work. Check input sampling only if controls should respond here."
+                )
             return (
                 f'Copy from frame {sample["startFrame"]}: {sample["longestGap"]} consecutive frames without joypad(). '
                 "Ignore intentional transitions. Check gameplay with chromatic_emulator_input_test."
@@ -160,6 +167,11 @@ class Review:
             self.overlaps += len(layout["overlaps"])
         return None
 
+    def layout_hint(self):
+        if self.open_design:
+            return "For text, optionally check your longest labels with chromatic_emulator_observe layout."
+        return LAYOUT
+
     def summary(self):
         result = self.evidence.summary(timing=self.misses or self.unclear, boxes=self.clipped or self.overlaps)
         if self.tight:
@@ -175,7 +187,7 @@ class Review:
         if self.layouts:
             result["layout"] = {"samples": self.layouts, "clipped": self.clipped, "overlaps": self.overlaps}
         else:
-            result["layout"] = LAYOUT
+            result["layout"] = self.layout_hint()
         return result
 
 
@@ -191,8 +203,16 @@ def observe(state, tool, args, data, *, response=None):
             "Check for missing sprites in motion. Count hardware pieces, including offscreen X positions."
         )
     review = state.get("quality")
+    chosen = engines.of(state.get("engine"))
     if tool == "project_create" and args.get("template") == "c" and args.get("select"):
         state["firstPlay"] = True
+        if chosen.game_checks:
+            if args.get("foundation") == "bare":
+                return "Write your own src/main.c. Check the requested behavior with play-routes.json or live play."
+            return (
+                "Use your own C or any helpers that fit. Optional studio.Game and g.check in assets/art/make.py. "
+                "Test the behavior that defines this brief."
+            )
         return "Fast first build: try one real mechanic in src/main.c with temporary graphics. Build and test it before expanding."
     if tool == "emulator_run":
         state.pop("firstPlay", None)
@@ -220,16 +240,23 @@ def observe(state, tool, args, data, *, response=None):
         tight = _tight(data["budget"])
         if not review or review.sha != sha:
             # Suggestions belong to the conversation. Measurements belong to one ROM.
-            state["quality"] = Review(sha, tight, suggested=review.suggested if review else set())
+            state["quality"] = Review(
+                sha, tight, open_design=chosen.open_design, suggested=review.suggested if review else set()
+            )
         else:
             review.tight = tight
         warning = _space(tight)
         if state.pop("firstPlay", None) and data["rom"].get("path") and "quickCheck" not in args:
-            tip = (
-                'Test a mechanic in one call: chromatic_emulator_run with romPath and '
-                'tryInput:{"button":"right","variable":"x:i16"} (use your global). '
-                'Or chromatic_emulator_step for visual play.'
-            )
+            if data.get("incremental") and data.get("routeChecks"):
+                return warning
+            if chosen.open_design:
+                tip = 'Check the brief on the ROM with chromatic_emulator_run then chromatic_emulator_step. Idle with inputs:"-:60".'
+            else:
+                tip = (
+                    'Test a mechanic in one call: chromatic_emulator_run with romPath and '
+                    'tryInput:{"button":"right","variable":"x:i16"} (use your global). '
+                    'Or chromatic_emulator_step for visual play.'
+                )
             return f"{warning} {tip}" if warning else tip
         return warning
     trial = data.get("inputCheck") if tool == "emulator_run" else None
@@ -238,7 +265,7 @@ def observe(state, tool, args, data, *, response=None):
     digest = (monitor or gap or data).get("romSha256")
     if not review and (tool in ("emulator_input_test", "emulator_trials") or trial or gap or monitor) and digest:
         # A resumed chat can test the existing C build before rebuilding.
-        review = state["quality"] = Review(digest, {})
+        review = state["quality"] = Review(digest, {}, open_design=chosen.open_design)
     if review:
         if tool == "emulator_trials" and digest == review.sha:
             return review.sweep(args, data)
@@ -269,7 +296,7 @@ def observe(state, tool, args, data, *, response=None):
                 and "layout" not in review.suggested
             ):
                 review.suggested.add("layout")
-                return LAYOUT
+                return review.layout_hint()
         if data.get("romSha256") == review.sha:
             probe = trial or (data if tool == "emulator_input_test" else {})
             if probe.get("variable") and probe.get("button") and "missedOffsets" in probe:

@@ -189,6 +189,7 @@ def bind_many(
     items,
     *,
     named: bool = True,
+    compiled_types: bool = False,
     replacing: dict | None = None,
     definition_seen: str | None = None,
 ) -> tuple[list[dict], list[str]]:
@@ -215,7 +216,7 @@ def bind_many(
         return [], [*problems, why]
     drafts, in_c = [], project.written_in_c(root)
     for item, identifier in zip(items, identifiers, strict=True):
-        draft, found = _draft(plan, identifier, item, manifest, recording.strip(), in_c)
+        draft, found = _draft(plan, identifier, item, manifest, recording.strip(), in_c, compiled_types)
         drafts.append(draft)
         problems += [_named(item, problem, named) for problem in found]
     if problems:
@@ -292,7 +293,13 @@ def _named(item, problem: str, named: bool) -> str:
 
 
 def _draft(
-    plan: plan_checks.Plan, identifier: str | None, item, manifest: dict, recording: str, in_c: bool
+    plan: plan_checks.Plan,
+    identifier: str | None,
+    item,
+    manifest: dict,
+    recording: str,
+    in_c: bool,
+    compiled_types: bool,
 ) -> tuple[dict, list]:
     """What binding ``item``'s check (``identifier``) to the recording ``manifest`` holds of its own: ``(the draft,
     problems)``; ``in_c`` as ``playtest_expectations.checked``. Its branch stays None until the recording's own is known."""
@@ -313,7 +320,7 @@ def _draft(
         "check": None if identifier is None else definition(plan, plan_checks.check_key(identifier)),
         "branchId": item.get("branchId"),
         "toActionIndex": to_action_index,
-        "expect": playtest_expectations.checked(item.get("expect"), problems, in_c),
+        "expect": playtest_expectations.checked(item.get("expect"), problems, in_c, compiled_types),
     }
     return draft, problems
 

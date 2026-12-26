@@ -3,7 +3,9 @@ import shutil
 from pathlib import Path
 from unittest import mock
 
-from backend.hermes import chat_state, host as hermes_host, playtesting, results
+from backend.hermes import chat_state, host as hermes_host, playtesting, results, scope
+from backend.library import Access
+from backend.system import engines
 from tests.support import FakeBrokerClient
 from backend.build import pipeline, playtest, playtest_run, recordings
 from backend.build.gateway import playtest_tools, report_tools
@@ -416,6 +418,50 @@ class Tool(PlaytestCase):
             self.assertEqual(self.tool(**args)["code"], "INVALID_ARGUMENTS", args)
             self.assertIn(problem, self.tool(**args)["error"])
         self.assertEqual(self.tool(checks=["T1"])["code"], "NOT_RUN")
+
+    def test_compiled_variable_bindings_need_both_a_v2_chat_and_a_v2_game(self):
+        self.recording()
+        descriptor = self.root / "gbdk.json"
+        variables = {"wind": -1, "hero.x": 310, "actors[2].state": 3, "map[0][1]:u16": 65535}
+        item = {"check": "T1", "expect": {"variables": variables}}
+        for chat, version in (
+            (engines.HERMRETRO_V2, 1),
+            (engines.HERMRETRO_V2, True),
+            (engines.HERMRETRO_V2, "2"),
+            (engines.HERMRETRO_V2, 2.5),
+            (engines.HERMRETRO, 2),
+        ):
+            descriptor.write_text(json.dumps({"hermretro": version}))
+            with mock.patch.object(scope, "current", return_value=Access(chat, self.root, mode="guided")):
+                self.assertEqual(self.tool(action="bind", recording=SESSION, **item)["code"], "INVALID_BINDING")
+
+        descriptor.write_text('{"hermretro":2.0}')
+        with mock.patch.object(scope, "current", return_value=Access(engines.HERMRETRO_V2, self.root, mode="guided")):
+            for invalid in (
+                {"hero..x": 1},
+                {"a[-1]": 1},
+                {"a[123456]": 0},
+                {"wind:i8": -129},
+                {"hero.x": 1, "hero.x:i16": 2},
+                {"a[0]": 65536},
+            ):
+                second = {"check": "T2", "expect": {"variables": invalid}}
+                result = self.tool(action="bind", recording=SESSION, bindings=[item, second])
+                self.assertEqual(result["code"], "INVALID_BINDING")
+            self.assertEqual(playtest.read(self.root)["bindings"], {})
+            bound = self.tool(action="bind", recording=SESSION, **item)
+            self.assertTrue(bound["ok"], bound)
+            self.assertEqual(bound["binding"]["expect"]["variables"], variables)
+            descriptor.write_text('{"hermretro":2}')
+            result = self.tool(action="bind", recording=SESSION, bindings=[item, {"check": "T2"}])
+            self.assertTrue(result["ok"], result)
+            self.plan("T1 | check the new location | passed", "T2 | the lamp lights | passed")
+            recheck = self.tool(action="status")["recovery"]["options"][0]["recheck"]
+            engine = FakeEngine(emulator_replay=[replayed()])
+            with self.engine(engine), mock.patch.object(playtesting, "saved", self.save):
+                replay = self.tool(**recheck)
+            self.assertTrue(replay["ok"], replay)
+            self.assertEqual(engine.calls[0][1]["expect"]["variables"], variables)
 
     def test_the_tool_binds_several_checks_of_one_recording_in_one_call(self):
         self.recording()

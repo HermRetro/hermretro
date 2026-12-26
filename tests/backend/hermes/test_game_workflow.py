@@ -83,6 +83,19 @@ class OneWorkflow(unittest.TestCase):
         with mock.patch.object(plan_stages, "answered"):
             return self.context("pending", {"name": "Robin", "plan": True, "stages": {"approved": []}}, first)
 
+    def test_v2_names_one_engine_and_its_own_guide_on_creation_and_recovery(self):
+        entry = {**engines.snapshot(engines.HERMRETRO_V2), "plan": False}
+        planning = {**entry, "plan": True, "stages": {"approved": []}}
+        self.assertTrue(workflow.rules(engines.HERMRETRO_V2).startswith("HermRetro V2. "))
+        for kind, bound in (("pending", entry), ("pending", planning), ("game", entry)):
+            for resuming in (False, True):
+                note = workflow.context(kind, bound, "p", resuming=resuming)
+                self.assertEqual(note.count("HermRetro V2"), 1, note)
+                self.assertIn("hermretro:engine-v2", note)
+                if bound is entry:
+                    self.assertIn("quickCheck", note)
+                self.assertNotIn("hermretro:c-game-development", note)
+
     def test_a_planned_new_game_waits_for_the_users_approval(self):
         context = self.planning()
         self.assertLess(context.index("chromatic_plan_ask"), context.index("show the brief with chromatic_plan_review"))
@@ -144,7 +157,7 @@ class OneWorkflow(unittest.TestCase):
                 "pending",
                 {
                     "plan": True,
-                    "kind": "gbdk" if kind == "hermretro" else kind,
+                    "kind": engines.of(kind).format,
                     "engine": kind,
                     "stages": {"approved": []},
                 },

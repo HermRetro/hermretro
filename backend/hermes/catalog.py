@@ -74,11 +74,11 @@ def _present_game(schema, policy):
     if policy.mode == modes.UNATTENDED:
         fields.pop("unfinished", None)
     elif "unfinished" in fields:
-        fields["unfinished"]["description"] = (
-            "Reason for the first playable level review."
-            if policy.mode == modes.GUIDED
-            else "Short reason for a playable work-in-progress preview. Continue working after preview."
-        )
+        description = "Short reason for a playable work-in-progress preview. Continue working after preview."
+        if policy.mode == modes.GUIDED:
+            subject = "working sample" if engines.of(policy.engine).open_design else "first playable level"
+            description = f"Reason for the {subject} review."
+        fields["unfinished"]["description"] = description
     return result
 
 
@@ -118,7 +118,19 @@ def _schema(name, schema, policy):
         return {**schema, "description": _listed(schema.get("description", ""), policy)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
-    if name == "chromatic_build_report" and policy.mode == modes.GUIDED:
+    if name == "chromatic_plan_review" and not engines.of(policy.engine).open_design:
+        schema = deepcopy(schema)
+        fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
+        controls = fields.get("brief", {}).get("properties", {}).get("controls")
+        if controls is not None:
+            controls["minItems"] = 1
+    if name == "chromatic_project_create" and not engines.of(policy.engine).open_design:
+        schema = deepcopy(schema)
+        schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("foundation", None)
+    if name == "chromatic_emulator_run" and not engines.of(policy.engine).game_checks:
+        schema = deepcopy(schema)
+        schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("verify", None)
+    if name == "chromatic_build_report" and policy.mode == modes.GUIDED and not engines.of(policy.engine).open_design:
         return {**schema, "description": guides.guided_finish(schema.get("description", ""))}
     return authoring.of(policy.engine).schema(name, schema, policy)
 
@@ -226,7 +238,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                 partial(
                     file_feedback.compact,
                     files=chosen.shortens_files,
-                    components=chosen.shortens_files
+                    studio=engines.of(policy.engine).game_checks,
+                    components=engines.of(policy.engine).suggest_components
                     and policy.components
                     and not policy.child
                     and not host.is_child(session_id)

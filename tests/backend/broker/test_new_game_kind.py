@@ -41,6 +41,8 @@ class Maker(EngineStub):
 
     def call_tool(self, tool, arguments, timeout=None, meta=None):
         self.meta = meta
+        if tool == "project_create":
+            self.creation_meta = meta
         if tool == "project_select":
             self.root = Path(arguments["projectPath"]).parent
         if tool not in ("project_create", "project_create_blank"):
@@ -155,8 +157,53 @@ class NewGameKind(BrokerCase):
                 self.broker.call(call)
                 self.assertIsNone(worker.meta, "the page's call")
 
+    def test_only_a_v2_chat_can_ask_for_the_runtime_at_creation_and_compile_time(self):
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
+            with self.subTest(engine):
+                chat = self.start(False, engine=engine)
+                folder = paths.games_dir(create=True) / chat
+                self.selection.return_value = experiments.Selection(engine=engines.HERMRETRO_V2)
+                request = {
+                    "conversation": chat,
+                    "origin": {"studio": True},
+                    "_meta": {"hermretro/runtime": 2},
+                }
+                for tool, arguments in (
+                    ("project_create", {"name": chat, "destinationPath": str(folder), "template": "c", "select": True}),
+                    ("c_check", {}),
+                ):
+                    result = self.broker.call({**request, "tool": tool, "arguments": arguments})
+                    self.assertTrue(result["ok"], result)
+                    meta = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
+                    if engine == engines.HERMRETRO_V2:
+                        meta["hermretro/runtime"] = 2
+                    worker = self.engines[-1]
+                    self.assertEqual(worker.creation_meta if tool == "project_create" else worker.meta, meta, tool)
+                self.assertEqual(self.binding(chat)[1]["engine"], engine)
+
+    def test_foundation_is_taken_from_the_v2_request_only(self):
+        chat = self.start(False, engine=engines.HERMRETRO_V2)
+        folder = paths.games_dir(create=True) / chat
+        result = self.broker.call(
+            {
+                "conversation": chat,
+                "origin": {"studio": True},
+                "_meta": {"hermretro/foundation": "runtime"},
+                "tool": "project_create",
+                "arguments": {
+                    "name": chat,
+                    "destinationPath": str(folder),
+                    "template": "c",
+                    "select": True,
+                    "foundation": "bare",
+                },
+            }
+        )
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.engines[-1].creation_meta["hermretro/foundation"], "bare")
+
     def test_only_resolved_hermretro_calls_get_playtest_metadata(self):
-        for engine in ("gbstudio", "gbdk", "hermretro"):
+        for engine in ("gbstudio", "gbdk", "hermretro", "hermretro_v2"):
             chat = self.start(False, engine=engine)
             self.made(
                 chat,
@@ -167,17 +214,18 @@ class NewGameKind(BrokerCase):
                 "conversation": chat,
                 "origin": {"studio": True},
                 "arguments": {},
-                "_meta": {"hermretro/playtests": True},
+                "_meta": {"hermretro/playtests": True, "hermretro/runtime": 2},
             }
             expected = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
             if engine == engines.MODRETRO:
                 expected["hermretro/modretro"] = True
-            if engine == "hermretro":
+            if engine in ("hermretro", "hermretro_v2"):
                 expected["hermretro/playtests"] = True
             for tool in ("emulator_step", "rom_build"):
                 self.broker.call({**request, "tool": tool})
-                self.assertEqual(self.engines[-1].meta, expected)
-            if engine == "hermretro":
+                runtime = {"hermretro/runtime": 2} if engine == "hermretro_v2" else {}
+                self.assertEqual(self.engines[-1].meta, {**expected, **runtime})
+            if engine in ("hermretro", "hermretro_v2"):
                 self.broker.call({**request, "tool": "emulator_trials"})
                 self.assertEqual(self.engines[-1].meta, expected)
             else:

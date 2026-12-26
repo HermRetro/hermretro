@@ -36,7 +36,7 @@ def after_edit(raw, session_id, conversation_id, *, script=False):
         ):
             extra["playtest"] = recovery
         if (
-            engines.of(access.engine).authoring_helpers
+            engines.of(access.engine).suggest_components
             and access.components
             and not access.child
             and not host.is_child(conversation_id)
@@ -173,6 +173,10 @@ def _shorter(call, raw, seen, source, intent, files):
             short = _reference(name, options, data, raw, seen)
         elif name == "chromatic_rom_build" and not files:
             short = _build(data)
+        elif name == "chromatic_project_inspect":
+            if not source.studio or options != {"summary": True}:
+                return raw
+            short = result_hints.studio_project(data, seen)
         elif name == "chromatic_project_create":
             project = data.get("structuredContent")
             if (
@@ -196,6 +200,8 @@ def _shorter(call, raw, seen, source, intent, files):
             short = result_hints.built(options, data, source)
             if options.get("detail") != "full":
                 short = _build(short or data) or short
+                if source.studio and short:
+                    short = result_hints.studio_build(short, seen)
             if short and isinstance(short.get("playtest"), dict):
                 short["playtest"] = play_results.recordings(short["playtest"])
         elif name == "chromatic_playtest":
@@ -205,6 +211,8 @@ def _shorter(call, raw, seen, source, intent, files):
                 return raw
             tip = source.generated(data.get("changed"))
             short = {**data, "notice": tip} if tip else None
+            if source.studio and options.get("script") == "assets/art/make.py":
+                short = result_hints.studio_script(short or data, seen)
         elif name == "read_file":
             short = _read(options, data, raw, seen, source)
         else:
@@ -220,7 +228,13 @@ def _shorter(call, raw, seen, source, intent, files):
 
 
 _AUTHORING = (
-    {"chromatic_project_create", "chromatic_rom_build", "chromatic_project_script", "chromatic_playtest"}
+    {
+        "chromatic_project_create",
+        "chromatic_project_inspect",
+        "chromatic_rom_build",
+        "chromatic_project_script",
+        "chromatic_playtest",
+    }
     | result_hints.REFERENCES
     | play_results.TOOLS
 )
@@ -269,12 +283,12 @@ def _user_text(content):
                 yield text
 
 
-def compact(messages: list, *, files=True, components=False) -> list:
+def compact(messages: list, *, files=True, components=False, studio=False) -> list:
     """Match calls to results in chat, Responses and native content-block formats. Never cache across requests."""
     intent = ""
     calls = {}
     seen = {}
-    source = source_context.SourceContext(hints=files)
+    source = source_context.SourceContext(hints=files, studio=studio)
 
     def remember(identifier, function):
         if isinstance(identifier, str) and identifier and isinstance(function, dict):

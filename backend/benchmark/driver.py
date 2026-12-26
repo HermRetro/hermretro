@@ -19,7 +19,7 @@ import time
 import uuid
 from collections.abc import Callable
 from .. import build, game, library
-from ..hermes.workflow import rules, ON_ITS_OWN
+from ..hermes.workflow import rules, unattended
 from ..system import engines, paths
 from ..runs import batches, kinds, store
 from ..runs import StoreError
@@ -44,7 +44,8 @@ def kind_context(kind: str, components=True) -> str:
 
 
 def sent(batch: dict, folder=None) -> str:
-    return batch["prompt"]["text"].rstrip() + "\n\n" + ON_ITS_OWN + " " + kind_context(*kinds.workflow(batch, folder))
+    engine, components = kinds.workflow(batch, folder)
+    return batch["prompt"]["text"].rstrip() + "\n\n" + unattended(engine) + " " + kind_context(engine, components)
 
 
 class GatewayError(Exception):

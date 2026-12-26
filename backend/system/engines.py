@@ -16,6 +16,7 @@ MODRETRO = "gbstudio"
 MODRETRO_C = "modretro_c"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
+HERMRETRO_V2 = "hermretro_v2"
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,18 @@ class Engine:
     # Build It delivers in ordinary chat, without the playtest and build report tools.
     native_chat: bool = False
     authoring_helpers: bool = False
+    runtime_version: int | None = None
+    open_design: bool = False
+
+    @property
+    def suggest_components(self) -> bool:
+        """A component search stays available even when automatic matching is off."""
+        return self.authoring_helpers and not self.open_design
+
+    @property
+    def game_checks(self) -> bool:
+        """The runtime can convert game rules and record checked controller routes."""
+        return self.runtime_version == 2
 
 
 def of(engine: str | None) -> Engine:
@@ -291,6 +304,14 @@ ENGINES = {
         hidden=_C_HIDDEN,
     ),
 }
+ENGINES[HERMRETRO_V2] = replace(
+    ENGINES[HERMRETRO],
+    name="HermRetro V2",
+    guide="engine-v2",
+    runtime_version=2,
+    open_design=True,
+    other_format=("MADE_IN_C", 'HermRetro V2 uses C with GBDK. Use chromatic_project_create, template "c".'),
+)
 
 
 # A standalone game keeps Chromatic's tools and defaults. It has no GB Studio resources
@@ -311,6 +332,14 @@ PROFILES = {
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
+    if (
+        tool == "project_create"
+        and "foundation" in args
+        and (not chosen.open_design or args["foundation"] not in ("runtime", "bare"))
+    ):
+        return False
+    if tool == "emulator_run" and "verify" in args and (not chosen.game_checks or args.keys() != {"romPath", "verify"}):
+        return False
     return tool in chosen.tools and not chosen.lacks(tool, args.keys()) and chosen.accepts(tool, args)
 
 

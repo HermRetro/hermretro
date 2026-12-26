@@ -120,6 +120,15 @@ class Context(unittest.TestCase):
         self.assertEqual(foreign("gbdk", sent), [])
         self.assertIn("do not ask questions or wait for approval", ON_ITS_OWN)
 
+    def test_unattended_v2_tests_what_the_user_asked_for(self):
+        batch = {"prompt": {"text": "Observe the shoreline."}, "kind": "gbdk", "engine": "hermretro_v2"}
+        sent = driver.sent(batch)
+        self.assertIn("do not ask questions or wait for approval", sent)
+        self.assertIn("Use observation, input or both", sent)
+        self.assertIn(rules("hermretro_v2"), sent)
+        self.assertNotIn("Test controls, visuals, mechanics and recovery", sent)
+        self.assertEqual(foreign("hermretro_v2", sent), [])
+
     def test_an_unknown_kind_cannot_author_a_game(self):
         for kind in ("rust", None, 2, "GBDK"):
             with self.subTest(kind=kind):

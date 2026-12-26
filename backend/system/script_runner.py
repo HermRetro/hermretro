@@ -21,7 +21,13 @@ if sys.platform == 'linux':
     resource.setrlimit(resource.RLIMIT_AS, (512 << 20, 512 << 20))
     resource.setrlimit(resource.RLIMIT_NPROC, (0, 0))
 packages = sys.argv.pop(1)
-if packages:
+pillow = sys.argv.pop(1)
+if pillow:
+    from importlib.util import module_from_spec, spec_from_file_location
+    spec = spec_from_file_location("PIL", pillow)
+    sys.modules["PIL"] = module_from_spec(spec)
+    spec.loader.exec_module(sys.modules["PIL"])
+elif packages:
     sys.path.append(packages)
 prefer_art = sys.argv.pop(1) == "1"
 sys.argv = sys.argv[1:]
@@ -78,14 +84,23 @@ def _mac(work: Path, python: Path, runtime: list[Path]) -> list[str]:
     return [*command, "-p", "\n".join(rules)]
 
 
-def run(work: Path, script: str, args: list[str], prefer_art: bool = False) -> tuple[int, str]:
+def run(
+    work: Path, script: str, args: list[str], prefer_art: bool = False, preload_pillow: bool = False
+) -> tuple[int, str]:
     work = work.resolve(strict=True)
     python = Path(sys.executable).resolve(strict=True)
     runtime = [Path(sys.base_prefix, "lib").resolve()]
     packages = ""
+    pillow = ""
     if (spec := importlib.util.find_spec("PIL")) and spec.origin:
-        package = Path(spec.origin).resolve().parent
-        packages = str(package.parent)
+        origin = Path(spec.origin).resolve()
+        package = origin.parent
+        # macOS can read PIL without being allowed to enumerate its parent.
+        # Import that package directly before adding any project paths.
+        if preload_pillow and host_os.MACOS:
+            pillow = str(origin)
+        else:
+            packages = str(package.parent)
         for path in (package, package.parent / "pillow.libs"):
             if path.exists() and not path.is_relative_to(runtime[0]):
                 runtime.append(path)
@@ -96,7 +111,7 @@ def run(work: Path, script: str, args: list[str], prefer_art: bool = False) -> t
         command = _mac(work, python, runtime)
     else:
         raise OSError("Unsupported script sandbox.")
-    command.extend([str(python), "-ISB", "-c", _BOOT, packages, "1" if prefer_art else "0", script, *args])
+    command.extend([str(python), "-ISB", "-c", _BOOT, packages, pillow, "1" if prefer_art else "0", script, *args])
     with tempfile.TemporaryFile() as output:
         result = subprocess.run(
             command,

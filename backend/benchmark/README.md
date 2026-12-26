@@ -113,8 +113,9 @@ part.
   - `export.json`: the batch written out for the owner (below), replaced by each export.
   - One folder per run, `NN-<slug>` (the place and at most 60 ASCII characters of the provider and model; the pair
     itself is in the records):
-    - `prompt.txt`: the text submitted: the batch's prompt, a blank line, then `ON_ITS_OWN`
+    - `prompt.txt`: the text submitted: the batch's prompt, a blank line, then `workflow.unattended(engine)`
       (`backend/hermes/workflow.py`), which tells the model to make the whole game without asking (nobody answers).
+      HermRetro V2 checks the requested behavior and exclusions through observation, input or both.
       Each engine then gets its own creator (`new_project` in `backend/system/engines.py`) and authoring rules
       (`workflow.rules`) from `driver.kind_context`.
     - `run.json`: the pair, the effort and turn limit, `session`, `admission`, `started`; written before the prompt

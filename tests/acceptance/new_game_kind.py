@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from backend import game, library
+from backend.build.finish_run import read_run
 from backend.hermes import host, workflow
 from backend.game.project import game_kind
 from backend.system import engines, paths
@@ -20,6 +21,8 @@ MODRETRO_C_CHAT = {"conversation_id": "modretro-c", "session_id": "modretro-c", 
 SINGLE_CHAT = {"conversation_id": "single-c", "session_id": "single-c", "task_id": "single-c-task"}
 ROM_CHAT = {"conversation_id": "rom-chat", "session_id": "rom-chat", "task_id": "rom-chat-task"}
 GB_STUDIO_CHAT = {"conversation_id": "new-gbs-game", "session_id": "new-gbs-game", "task_id": "new-gbs-task"}
+V2_CHAT = {"conversation_id": "new-v2-game", "session_id": "new-v2-game", "task_id": "new-v2-task"}
+PASSIVE_CHAT = {"conversation_id": "passive", "session_id": "passive", "task_id": "passive"}
 IDEA = "A frog who hops between lily pads to catch flies before sunset."
 CREATORS = re.compile(r"Create exactly one new project \(([^)]*)\)", re.I)
 SKILL = re.compile(r"hermretro:[\w-]+")
@@ -37,6 +40,8 @@ def check(suite):
     in_chat(suite, MODRETRO_C_CHAT, lambda studio: make_in_modretro_c(suite, studio))
     in_chat(suite, SINGLE_CHAT, lambda studio: make_single_file(suite, studio))
     in_chat(suite, ROM_CHAT, lambda studio: inspect_attachment(suite, studio))
+    in_chat(suite, V2_CHAT, lambda studio: make_v2(suite, studio))
+    in_chat(suite, PASSIVE_CHAT, lambda studio: make_passive(suite, studio))
 
 
 def author_garden(suite, studio):
@@ -394,4 +399,154 @@ def inspect_attachment(check, studio):
         inspected=inspected,
         refused=refused,
         binding=kind,
+    )
+
+
+@step("NK10", "A new V2 game keeps the selected engine, builds and plays a named check, then recompiles one edit")
+def make_v2(check, studio):
+    with studio.selection("hermretro_v2"):
+        started = studio.rpc("build", {"action": "start", "stored": V2_CHAT["session_id"], "name": "Shore"})
+    if not started.get("ok"):
+        raise ToolFailure("build", started.get("code"), started.get("error"))
+    context = turn(studio, IDEA, first=True)
+    made = studio.engine("chromatic_project_create", {"name": "Shore", "template": "c", "select": True})
+    if not made.get("projectRoot"):
+        raise ToolFailure("project_create", made.get("code"), made.get("error"))
+    root = Path(made["projectRoot"])
+    config = json.loads((root / "gbdk.json").read_text())
+    if config.get("hermretro") != 2:
+        raise ToolFailure("project_create", "TEMPLATE", config)
+    first = studio.engine("chromatic_rom_build", {"quickCheck": {"button": "right", "variable": "x"}})
+    main = root / "src/main.c"
+    main.write_text(main.read_text().replace("int16_t x = 24", "int16_t x = 25"))
+    route = {"move": {"steps": [{"inputs": "right:30", "until": {"variable": "x", "above": 32}}], "inspect": ["x"]}}
+    (root / "play-routes.json").write_text(json.dumps(route))
+    payload = studio.call("chromatic_rom_build")
+    built = payload.get("structuredContent") or {}
+    result = (built.get("routeChecks", {}).get("results") or [{}])[0]
+    variables = result.get("variables", [])
+    entry = host.registry().get(game.game_id(str(root))) or {}
+    current_sources = game.freshness.source_digest(root)
+    recorded = play_v2_ending(studio, root)
+    check(
+        "hermretro:engine-v2" in context
+        and first.get("routeChecks", {}).get("quickCheck", {}).get("status") == "passed"
+        and built.get("success")
+        and built.get("incremental", {}).get("compiled") == 1
+        and result.get("status") == "passed"
+        and len(payload.get("images", [])) == 1
+        and variables
+        and variables[0]["value"] > 32
+        and entry.get("engine") == "hermretro_v2"
+        and entry["lastBuild"]["sha256"] == built["rom"]["sha256"] != first["rom"]["sha256"]
+        and entry["lastBuild"]["sources"] == current_sources
+        and recorded["passed"],
+        recording=recorded,
+        first=first.get("error") or first.get("routeChecks") or first.get("diagnostics"),
+        second=payload.get("error") or built.get("routeChecks") or built.get("diagnostics"),
+        cache=built.get("incremental"),
+    )
+
+
+def play_v2_ending(studio, root):
+    """Keep the editable C game and its file route, then exercise the optional rules and final recording."""
+    script = "assets/art/make.py"
+    (root / script).write_text(
+        """from studio import Game, Paint, scene
+scene("marsh", Paint(160, 144, "152d49 fffcbd").oval(27, 13, 43, 29, 1).image)
+g = Game(x=24, y=72)
+g.walk()
+g.on("tapA and x >= 32", "win()")
+g.hud("DAWN", when="won")
+g.route("sunrise", ("right:12 -:2", {"x": 36}), ("a:4", {"won": 1}))
+g.write()
+"""
+    )
+    converted = studio.call("chromatic_project_script", {"script": script})
+    if not converted.get("ok"):
+        raise ToolFailure("project_script", "V2_ART", converted.get("error"))
+    summary = studio.engine("chromatic_project_inspect", {"summary": True}).get("lastConversion", {})
+    built = studio.engine("chromatic_rom_build")
+    if not built.get("success"):
+        raise ToolFailure("rom_build", "V2_RULES", built.get("diagnostics") or built.get("error"))
+    rom = built["rom"]
+    verified = studio.engine("chromatic_emulator_run", {"romPath": rom["path"], "verify": "sunrise"})
+    steps = verified.get("verification", {}).get("steps", [])
+    run, error = read_run(root, verified.get("finishRun", ""))
+    return {
+        "passed": bool(
+            summary.get("checks") == ["sunrise"]
+            and run
+            and run["outcome"] == "passed"
+            and run["frames"] == verified.get("frame")
+            and verified.get("romSha256") == rom["sha256"]
+            and [step["values"] for step in steps] == [{"x": 36}, {"won": 1}]
+        ),
+        "checks": summary.get("checks"),
+        "outcome": run and run["outcome"],
+        "steps": steps,
+        "problem": error or verified.get("error"),
+    }
+
+
+@step("NK11", "Guided V2 accepts a passive brief, builds bare C and delivers an observation without a finish")
+def make_passive(check, studio):
+    stored = PASSIVE_CHAT["session_id"]
+    with studio.selection("hermretro_v2"):
+        started = studio.rpc("build", {"action": "start", "stored": stored, "plan": True})
+    if not started.get("ok"):
+        raise ToolFailure("build", started.get("code"), started.get("error"))
+    brief = {"title": "Dawn", "summary": "No input or ending.", "plays": ["Watch the light change."], "controls": []}
+    turn(studio, brief["summary"], first=True)
+    reviewed = studio.call("chromatic_plan_review", {"stage": "brief", "brief": brief})
+    args = {"template": "c", "name": "Dawn", "select": True, "foundation": "bare"}
+    held = refusal(studio, "chromatic_project_create", args)
+    approved = studio.rpc("build", {"action": "approve", "stored": stored, "stage": "brief", "review": 1, "rest": True})
+    if not reviewed.get("ok") or held != "blocked" or not approved.get("ok"):
+        raise ToolFailure("plan_review", "V2_BRIEF", dict(reviewed=reviewed, held=held, approved=approved))
+    context = turn(studio, "Use the approved brief.")
+    made = studio.engine("chromatic_project_create", args)
+    if not made.get("projectRoot"):
+        raise ToolFailure("project_create", made.get("code"), made.get("error"))
+    root = Path(made["projectRoot"])
+    saved = (root / "docs/game/GAME-BRIEF.md").read_text()
+    (root / "src/main.c").write_text("""#include <gb/gb.h>
+#include <gb/cgb.h>
+
+uint16_t dawn;
+void main(void) {
+    uint8_t light = 0;
+    for (;;) {
+        vsync();
+        if (dawn < 30) ++dawn;
+        set_bkg_palette_entry(0, 0, RGB((light >> 3), 10, 20));
+        ++light;
+    }
+}
+""")
+    route = {"watch": [{"inputs": "-:80", "expect": {"variables": {"dawn": 30}}}]}
+    (root / "play-routes.json").write_text(json.dumps(route))
+    built = studio.engine("chromatic_rom_build")
+    if not built.get("success"):
+        raise ToolFailure("rom_build", "V2_BARE", built.get("diagnostics") or built.get("error"))
+    tests = built.get("routeChecks", {}).get("results") or []
+    card = studio.call("chromatic_game_info", {"title": "Dawn", "controls": {}})
+    shown = studio.call("chromatic_present_game")
+    report = studio.call(
+        "chromatic_build_report", {"title": "Dawn", "summary": brief["summary"], "tested": brief["plays"]}
+    )
+    check(
+        '"controls":[]' in context
+        and brief["summary"] in saved
+        and not (root / "src/core.c").exists()
+        and len(tests) == 1
+        and tests[0]["status"] == "passed"
+        and card.get("ok") is True
+        and shown.get("ok") is True
+        and report.get("ok") is True
+        and not report["report"]["finishRun"],
+        tests=tests,
+        card=card.get("error"),
+        shown=shown.get("error"),
+        report=report.get("error"),
     )

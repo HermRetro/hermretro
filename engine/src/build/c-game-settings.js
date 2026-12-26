@@ -33,7 +33,7 @@ export function headerTitle(name) {
 }
 
 /** A C game's build settings from its gbdk.json bytes; unknown keys are ignored. */
-export function readCGameSettings(bytes) {
+export function readCGameSettings(bytes, runtimeVersion) {
   let descriptor;
   try {
     descriptor = JSON.parse(bytes.toString("utf8"));
@@ -60,10 +60,22 @@ export function readCGameSettings(bytes) {
       title: "",
     };
   }
+  const v2 = runtimeVersion === 2 && descriptor.hermretro === 2;
+  const banks = descriptor.wramBanks ?? {};
+  if (
+    v2 &&
+    (!isObject(banks) ||
+      Object.entries(banks).some(
+        ([name, bank]) => !/^[a-zA-Z_]\w*$/.test(name) || !Number.isInteger(bank) || bank < 1 || bank > 7,
+      ))
+  ) {
+    throw invalidSettings("wramBanks maps C variable names to work RAM banks 1 through 7.");
+  }
   return {
     colorMode: setting(descriptor, "colorMode", C_COLOR_MODES, "gbc-only"),
     saveKiB: setting(descriptor, "saveKiB", C_SAVE_KIB, 0),
     title: headerTitle(descriptor.name),
+    ...(v2 ? { v2: true, wramBanks: banks } : {}),
   };
 }
 
@@ -73,8 +85,12 @@ export function standaloneArguments(source, rom, colorMode) {
   return [...colorFlags, "-o", rom, source];
 }
 
-export function compileArguments(source, object, standalone) {
-  return [...(standalone ? [] : ["-Isrc"]), "-Wf-MD", "-c", "-o", object, source];
+export function compileArguments(source, object, standalone, listing = false) {
+  // V2 reads the optimizer's annotations in the assembly comments. Keep the
+  // target, optimizer and linker settings identical to the ordinary C build.
+  // Ask the preprocessor to report time macros even when a macro pasted their names together.
+  const notes = !standalone && listing && source.endsWith(".c") ? ["-Wf--i-code-in-asm", "-Wf-Wp-Wdate-time"] : [];
+  return [...(standalone ? [] : ["-Isrc"]), "-Wf-MD", ...notes, "-c", "-o", object, source];
 }
 
 /** sdcc's preprocessor alone on `source` in `staging`, writing the files it read to `dependencies`: each by its
@@ -93,8 +109,12 @@ export function preprocessArguments(staging, source, object, dependencies, stand
 }
 
 /** A compile of `source` to `assembly` alone, with sdcc's debug information beside it. */
-export function debugArguments(source, assembly) {
-  return ["-Isrc", "-Wf--debug", "-S", "-o", assembly, source];
+export function debugArguments(source, assembly, typesOnly = false) {
+  // V2 needs global declarations and absolute addresses from most sources.
+  // Local register allocation and peephole optimization cannot affect them.
+  // These flags never reach an object file or the linker.
+  const fast = typesOnly ? ["-Wf--max-allocs-per-node", "-Wf1", "-Wf--no-peep"] : [];
+  return ["-Isrc", "-Wf--debug", ...fast, "-S", "-o", assembly, source];
 }
 
 export function linkArguments(settings, objects, rom) {

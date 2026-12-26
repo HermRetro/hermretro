@@ -82,12 +82,22 @@ GUIDED_EDIT = (
     "Keep checks current and verify the revision."
 )
 
-ON_ITS_OWN = (
+_UNATTENDED = (
     "Nobody will answer during this run, so do not ask questions or wait for approval. "
     "Use hermretro:game-planning references/documents.md. Decide the design, "
-    "approve your own brief and build the entire game. Test controls, visuals, mechanics and recovery. "
+    "approve your own brief and build the entire game. {check} "
     "Fix defects, replay planned checks and follow hermretro:game-delivery for the build report. Do not use hardware tools."
 )
+
+ON_ITS_OWN = _UNATTENDED.format(check="Test controls, visuals, mechanics and recovery.")
+
+
+def unattended(engine):
+    if engines.of(engine).open_design:
+        return _UNATTENDED.format(
+            check="Verify the requested behavior and exclusions on the ROM. Use observation, input or both."
+        )
+    return ON_ITS_OWN
 
 
 _GUIDED_STAGES = {
@@ -106,13 +116,38 @@ _MEANWHILE = {
 }
 
 
+# The review IDs belong to existing Guided sessions. They need not describe
+# the structure of the game. A working sample can be a system observed at rest.
+_OPEN_STAGES = {
+    "style": "Draw three 160x144 PNG studies of the requested experience within hardware limits. Change no game files or ROM for them.",
+    "art": "Check the art or procedural rendering the experience needs in the approved style.",
+    "level": "Build a representative experience. {sound}{onward}Present the tested ROM as unfinished. Give levelName, short yes/no observations and any audio captures. No exit is required.",
+    "levels": "Draw maps only for remaining planned layouts. Otherwise submit options:[] and follow nextStep.",
+    "presentation": "Draw three title treatments and three covers. Respect the intended opening, including an immediate start with no title screen.",
+}
+_OPEN_MEANWHILE = {
+    "style": "prepare the agreed behavior independently of the style choice",
+    "art": "develop the agreed behavior without changing the work under review",
+    "level": "prepare any remaining maps, title treatments and covers only in art/, docs/ or scratch/. Keep the reviewed game and ROM unchanged",
+    "levels": "prepare title treatments and covers",
+    "presentation": "finish the remaining approved features",
+}
+_OPEN_BUILD = (
+    "Mode: Guided. Reviews complete. Keep chromatic_plan_progress current. Finish the approved experience, "
+    "honor the presentation choices and set the selected cover with chromatic_game_info. "
+    "Preserve omissions and any immediate start. {sound}{onward}Verify the final ROM from its real start. "
+    "Check requested behavior over time or across choices. Report evidence and gaps. Use F1 for a planned or "
+    "requested continuous run. No invented exit, ending or restart."
+)
+
+
 def _played(text, engine):
     chosen = authoring.of(engine)
     return text.format(sound=chosen.sound, onward=f"{chosen.playing} {_ONWARD}")
 
 
 def guided_build(engine: str | None) -> str:
-    return _played(_GUIDED_BUILD, engine)
+    return _played(_OPEN_BUILD if engines.of(engine).open_design else _GUIDED_BUILD, engine)
 
 
 def meanwhile(stages: dict, engine: str | None) -> str | None:
@@ -120,23 +155,28 @@ def meanwhile(stages: dict, engine: str | None) -> str | None:
     if stages["shown"] not in _MEANWHILE or not stages["guided"] or stages.get("retryTool"):
         return None
     following = plan_stages.upcoming(stages)
+    tasks = _OPEN_MEANWHILE if engines.of(engine).open_design else _MEANWHILE
     return (
-        f"The user is reviewing this card. Meanwhile {_MEANWHILE[stages['shown']]}, then end your turn. "
+        f"The user is reviewing this card. Meanwhile {tasks[stages['shown']]}, then end your turn. "
         "Show nothing else until they answer. Their approval may arrive as a message while you work. "
         "Then: " + (stage_guidance(following, engine, guided=True) if following else guided_build(engine))
     )
 
 
 def stage_guidance(stage: str, engine: str | None = None, *, guided: bool = False) -> str:
-    if guided and stage in _GUIDED_STAGES:
+    stages = _OPEN_STAGES if engines.of(engine).open_design else _GUIDED_STAGES
+    if guided and stage in stages:
         return (
-            f"Mode: Guided. Stage: {stage}. {_played(_GUIDED_STAGES[stage], engine)} Follow hermretro:game-planning references/review.md "
+            f"Mode: Guided. Stage: {stage}. {_played(stages[stage], engine)} Follow hermretro:game-planning references/review.md "
             "for this stage only. Show the card with chromatic_plan_review as soon as its work is ready and follow nextStep. "
             "No build report. Only the user approves a stage, on the Build page."
         )
     art = " Use hermretro:pixel-art." if stage in {"art", "style", "cover", "title", "presentation"} else ""
     if stage == "level":
-        art += " Present the playable test build as unfinished. Supply levelName and short yes/no playtest questions. Apply feedback, rebuild and offer the level again before continuing."
+        if engines.of(engine).open_design:
+            art += " Present a working sample as unfinished. Supply levelName and short yes/no observations. Apply feedback and rebuild for review."
+        else:
+            art += " Present the playable test build as unfinished. Supply levelName and short yes/no playtest questions. Apply feedback, rebuild and offer the level again before continuing."
     return (
         f"Mode: Guided. Stage: {stage}. Follow hermretro:game-planning references/review.md for this stage only.{art} "
         "Call chromatic_plan_review and follow nextStep. Stop for a card with no build report. Only the user approves a stage, on the Build page."
@@ -231,6 +271,12 @@ def choices(stages: dict | None, root: str | None = None) -> str:
     return prefix + (" Approved: " + ", ".join(approved) + "." if approved else "")
 
 
+def _after_engine_label(engine: str, text: str) -> str:
+    """Keep the established prompts intact. The runtime guide needs its name only in standalone rules."""
+    chosen = engines.of(engine)
+    return text.removeprefix(chosen.name + ". ") if chosen.runtime_version else text
+
+
 def restored(kind: str, bound: dict, profile: str) -> str:
     """Restore the same choices when the host compacts a turn mid-build."""
     space = bindings.standalone_workspace(bound) if kind == "pending" else None
@@ -277,14 +323,14 @@ def context(
             if held:
                 return intro + _waiting(stages, engine) + choices(stages)
             if current == "brief":
-                return intro + authoring.of(engine).development + " " + PLAN_START
+                return intro + _after_engine_label(engine, authoring.of(engine).development) + " " + PLAN_START
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
         else:
             start = preview(BUILD_START, engine)
             if workspace and engines.of(engine).native_chat:
                 return f"{intro}{rules(engine)} {start} {standalone(workspace)}"
         return (
-            f"{intro}{rules(engine)} "
+            f"{intro}{_after_engine_label(engine, rules(engine))} "
             f"For a new game request create exactly one new project ({engines.of(engine).new_project}). "
             + start
             + choices(stages)
@@ -308,7 +354,7 @@ def context(
         guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engines.of(engine).name}. Do not create or open another project. '
-        + rules(engine)
+        + _after_engine_label(engine, rules(engine))
         + " "
         + guidance
     )

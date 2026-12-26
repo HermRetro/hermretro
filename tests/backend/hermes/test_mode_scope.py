@@ -84,7 +84,7 @@ class ModeScope(unittest.TestCase):
     def check_catalog(self, chat, engine, guided):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]
         expected = {SCENE} if engine == engines.MODRETRO else {"chromatic_graphics_to_c"}
-        if engine == engines.HERMRETRO:
+        if engine in (engines.HERMRETRO, engines.HERMRETRO_V2):
             expected.add(COMPONENT)
         if guided:
             expected.update(names[:3])
@@ -116,9 +116,12 @@ class ModeScope(unittest.TestCase):
             args = {"name": PLAN, "file_path": page}
             self.assertEqual(scope.authorize("skill_view", args, chat, None) is None, guided)
             result = catalog.discovery("skill_view", args, lambda _: '{"content":"allowed"}', session_id=chat)
-            self.assertEqual("allowed" in result, guided)
+            if engine == engines.HERMRETRO_V2 and guided:
+                self.assertIn("defining details" if page.startswith("templates/") else "Guided creation", result)
+            else:
+                self.assertEqual("allowed" in result, guided)
 
-    def test_all_six_pairs_survive_a_changed_default_claim_rotation_and_reopening(self):
+    def test_all_engine_and_mode_pairs_survive_a_changed_default_claim_rotation_and_reopening(self):
         for engine in engines.ENGINES:
             for guided in (False, True):
                 with self.subTest(engine=engine, guided=guided):
@@ -235,6 +238,78 @@ class ModeScope(unittest.TestCase):
             self.assertIn(whole, read(modes.BUILD))
             self.assertNotIn(whole, read(modes.GUIDED))
             self.assertIn("or a requested run from", read(modes.GUIDED))
+
+    def test_v2_plays_the_brief_across_modes_and_shared_guides(self):
+        for mode in (modes.BUILD, modes.GUIDED, modes.UNATTENDED):
+            engine = engines.HERMRETRO_V2
+            for skill, page, expected in (
+                ("game-design", "SKILL.md", "Design from the request"),
+                ("game-delivery", "SKILL.md", "planned or requested continuous run"),
+                ("rom-debugging", "SKILL.md", "agreed traversal"),
+                ("rom-debugging", "references/finish.md", "observation over time"),
+                ("rom-debugging", "references/quality.md", "world should evolve by itself"),
+            ):
+                text = (paths.PLUGIN_ROOT / "skills" / skill / page).read_text()
+                args = {"name": f"hermretro:{skill}", "file_path": page}
+                shown = guides.filter_view({"content": text}, args, engine, True, mode)["content"]
+                self.assertIn(expected, shown)
+                self.assertNotIn("For a requested complete game", shown)
+                self.assertNotIn("levels played separately", shown)
+            schema = catalog._schema("chromatic_build_report", BUILD_REPORT_TOOL, Access(engine, mode=mode))
+            self.assertIn("agreed continuous run", schema["description"])
+            self.assertNotIn("levels played separately", schema["description"])
+
+    def test_v2_planning_describes_checks_without_assuming_a_genre(self):
+        engine = engines.HERMRETRO_V2
+        for page in ("references/documents.md", "templates/TEST-PLAN.md"):
+            args = {"name": PLAN, "file_path": page}
+            text = (paths.PLUGIN_ROOT / "skills/game-planning" / page).read_text()
+            for mode in (modes.UNATTENDED, modes.GUIDED):
+                plan = guides.filter_view({"content": text}, args, engine, True, mode)["content"]
+                self.assertIn("what must stay absent", plan)
+                self.assertIn("Evidence kind", plan)
+                self.assertNotRegex(plan, r"seed|jump|pickup")
+            local = {"name": "hermretro:engine-v2", "file_path": "references/plan.md"}
+            self.assertFalse(guides.allowed(engine, local, mode=modes.BUILD))
+
+    def test_only_v2_accepts_a_deliberately_passive_brief_and_restores_the_decision(self):
+        tool = stage_tools.PLAN_REVIEW_TOOL
+        original = json.dumps(tool)
+        for engine in engines.ENGINES:
+            chat = self.start(engine, True)
+            policy = Access(engine, mode=modes.GUIDED)
+            schema = catalog._schema(REVIEW, tool, policy)
+            brief = schema["parameters"]["properties"]["brief"]
+            allowed = engine == engines.HERMRETRO_V2
+            self.assertIn("controls", brief["required"])
+            self.assertEqual(brief["properties"]["controls"].get("minItems", 0), 0 if allowed else 1)
+            content = {"title": "Reef", "summary": "No buttons or points", "plays": ["Watch generations change."]}
+            for extra in ({}, {"controls": None}, {"controls": {}}, {"controls": [False]}, {"controls": []}):
+                with self.subTest(engine=engine, extra=extra):
+                    review = {"stage": "brief", "brief": {**content, **extra}}
+                    answer = json.loads(stage_tools.plan_review_handler(review, session_id=chat))
+                    self.assertEqual(answer.get("ok", False), allowed and extra == {"controls": []}, answer)
+            if allowed:
+                find = bindings.plan_in("studio", ids=[chat])
+                plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
+                bound = self.registry.binding_for("studio", [chat])[1]
+                for resuming in (False, True):
+                    note = workflow.context("pending", bound, "studio", resuming=resuming)
+                    self.assertIn('"controls":[]', note)
+                    self.assertIn("No buttons or points", note)
+        self.assertEqual(json.dumps(tool), original)
+
+    def test_v2_does_not_assume_a_specific_game_structure_at_review_or_delivery(self):
+        engine = engines.HERMRETRO_V2
+        for stage in ("style", "art", "level", "levels", "presentation"):
+            text = workflow.stage_guidance(stage, engine, guided=True)
+            self.assertNotRegex(text.lower(), r"first level|to its exit|each remaining level|the ending returns")
+            self.assertIn("Only the user approves", text)
+        self.assertIn("options:[]", workflow.stage_guidance("levels", engine, guided=True))
+        self.assertIn("immediate start", workflow.stage_guidance("presentation", engine, guided=True))
+        self.assertIn("requested continuous run", workflow.guided_build(engine))
+        self.assertIn("Use F1", workflow.guided_build(engine))
+        self.assertNotIn("ending returns to play", workflow.guided_build(engine))
 
     def test_a_guided_level_is_played_the_way_its_engine_answers_best(self):
         for engine in engines.ENGINES:
@@ -417,6 +492,18 @@ class ModeScope(unittest.TestCase):
             self.assertNotIn("route", step["error"])
             self.assertNotIn("route", step["parameters"]["properties"])
             self.assertEqual(answer(SCENE), {"error": engines.REFUSAL})
+
+    def test_only_v2_advertises_the_art_generator_and_structured_build_routes(self):
+        names = {"rom_build", "emulator_step"}
+        tools = [contracts.hermes_schema(item) for item in contracts.pinned_tools() if item["name"] in names]
+        tools.append({"name": "chromatic_project_script", "description": "Run a helper."})
+        original = json.dumps(tools)
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
+            chat = self.start(engine, False)
+            scoped = catalog.request({"tools": tools}, session_id=chat)["request"]["tools"]
+            for hint in ("assets/art/make.py", "actors[2].state", "inspect and screens"):
+                self.assertEqual(hint in json.dumps(scoped), engine == engines.HERMRETRO_V2, (engine, hint))
+            self.assertEqual(json.dumps(tools), original)
 
     def test_a_missing_engine_cannot_convert_a_component_game_to_scratch(self):
         chat = self.start(engines.HERMRETRO, False)

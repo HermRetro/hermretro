@@ -1,0 +1,189 @@
+// A project supplies buttons and expectations, never emulator state or a result.
+// Keep only input recipes between builds. Every verdict comes from a new boot.
+import { isDeepStrictEqual } from "node:util";
+import { z } from "zod";
+import { currentCheck } from "../build/c-art.js";
+import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
+import { stepInputs } from "../emulator/emulator-validation.js";
+import { expandInputs } from "./input-sequence.js";
+import { planTrials } from "./trial-plan.js";
+
+const inputs = z.string().min(1).max(1500);
+const expected = (key, maximum) =>
+  z
+    .record(key, z.number().int().min(-32768).max(maximum))
+    .refine((fields) => Object.keys(fields).length >= 1 && Object.keys(fields).length <= 8);
+const expect = expected(z.string().regex(/^[A-Za-z]\w{0,39}$/), 32767);
+const step = z.object({ inputs, expect }).strict();
+const screen = z.boolean().default(false);
+const search = z
+  .object({
+    moves: z.array(inputs).min(1).max(12),
+    setup: inputs.optional(),
+    depth: z.number().int().min(1).max(32).default(12),
+    expect,
+    screen,
+  })
+  .strict();
+// Hand-written C also has unsigned fields and indexed objects. The
+// current ROM's symbols must resolve every selector and verify its width.
+const selector = z
+  .string()
+  .max(80)
+  .regex(/^[a-zA-Z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?$/);
+const fileSearch = search.extend({ expect: expected(selector, 65535) });
+const check = z.union([
+  z.object({ steps: z.array(step).min(1).max(8), screen }).strict(),
+  search.extend({ inputs: inputs.optional() }),
+]);
+
+export function checkController(inputs) {
+  for (const { buttons } of inputs) {
+    if ((buttons.includes("left") && buttons.includes("right")) || (buttons.includes("up") && buttons.includes("down")))
+      throw new Error("Game checks cannot hold opposite directions.");
+  }
+}
+
+function frames(inputs) {
+  const step = stepInputs(expandInputs({ inputs }));
+  checkController(step.inputs);
+  return step.frames;
+}
+
+function checkMoves(name, moves) {
+  if (moves.reduce((n, move) => n + frames(move), 0) > 12000)
+    throw new Error(name + ": use up to 12000 frames across moves.");
+}
+
+export function fileGoal(name, entry) {
+  const result = fileSearch.safeParse(entry);
+  if (!result.success)
+    throw new Error(name + ": use 1–12 moves, expect (1–8 globals), optional setup, depth and screen.");
+  checkMoves(name, result.data.moves);
+  return result.data;
+}
+
+export function goalFrames(goal) {
+  return MAX_EMULATOR_FRAMES + (goal.setup ? frames(goal.setup) : 0);
+}
+
+export function gameGoals(checks, routes, limit, maxFrames) {
+  const goals = new Map();
+  if (checks === undefined) return goals;
+  if (
+    !checks ||
+    typeof checks !== "object" ||
+    Array.isArray(checks) ||
+    Object.keys(checks).length + routes.size > limit
+  )
+    throw new Error("Use at most four checks across the game and play-routes.json.");
+  let total = 0;
+  for (const { steps, goal } of routes.values()) {
+    if (goal) total += goalFrames(goal);
+    else for (const { inputs } of steps) total += stepInputs(expandInputs({ inputs })).frames;
+  }
+  for (const [name, entry] of Object.entries(checks)) {
+    if (!/^[A-Za-z]\w{0,31}$/.test(name) || routes.has(name))
+      throw new Error("Give each game check a distinct name, up to 32 letters, digits or underscores.");
+    const result = check.safeParse(entry);
+    if (!result.success) throw new Error(name + ": use check, route or goal with 1–8 expected globals.");
+    const spec = result.data;
+    if (spec.steps) {
+      for (const step of spec.steps) total += frames(step.inputs);
+    } else {
+      if (spec.inputs) frames(spec.inputs);
+      checkMoves(name, spec.moves);
+      total += goalFrames(spec);
+    }
+    if (total > maxFrames)
+      throw new Error("Use at most " + maxFrames + " frames including file routes. Reserve 3600 plus setup per goal.");
+    goals.set(name, spec);
+  }
+  return goals;
+}
+
+// One set of recipes per worker. Do not keep ROMs, samples, addresses or states.
+const sessions = new WeakMap();
+
+// An attempted rebuild retires the previous proof, even on a compile
+// failure. Inputs can still be tried again when the next build succeeds.
+export function retireGoals(player) {
+  const recent = sessions.get(player);
+  if (recent) recent.digest = undefined;
+}
+export function startGoals(player, project, digest, routes, checks) {
+  const last = player && sessions.get(player);
+  const recipes = new Map();
+  const root = project.projectRoot;
+  if (player) sessions.set(player, { root, digest, recipes });
+  return {
+    previous(name, signature) {
+      const old = last?.root === root ? last.recipes.get(name) : undefined;
+      return old?.signature === signature ? old.steps.at(-1).inputs : undefined;
+    },
+    remember(name, steps, signature) {
+      const route = routes?.get(name);
+      recipes.set(name, { signature, steps, file: route?.goal ?? route?.steps, generated: checks?.[name] });
+    },
+  };
+}
+
+export async function goalSteps(player, project, digest, name, file) {
+  const recent = player && sessions.get(player);
+  if (recent?.root !== project.projectRoot) return;
+  const recipe = recent?.recipes.get(name);
+  if (!recipe || Boolean(recipe.file) !== Boolean(file)) return;
+  if (!digest || digest !== recent.digest) throw new Error("Boot the exact ROM from the last checked build.");
+  const current = file ?? (await currentCheck(project.projectRoot, name));
+  if (!current || !isDeepStrictEqual(current, recipe.file ?? recipe.generated))
+    throw new Error("Route changed. Build again before verifying.");
+  return recipe.steps;
+}
+
+export async function runGoal(name, spec, history, play, boot, v2) {
+  const { moves, depth, expect, screen, setup } = spec;
+  const signature = JSON.stringify({ moves, depth, expect, setup });
+  const images = v2.images;
+  const first = images?.length;
+  let failed;
+  async function replay(steps, source) {
+    if (images) images.length = first;
+    const result = await play({ steps, screens: screen ? [steps.length - 1] : [] });
+    if (result.status === "passed") {
+      history.remember(name, steps, signature);
+      if (v2.detail === "full") result.steps = steps;
+      if (failed) result.repaired = failed.problem;
+    } else {
+      result.expected = steps[result.step]?.expect?.variables;
+      failed ??= result;
+    }
+    return { ...result, source };
+  }
+  if (spec.steps)
+    return replay(
+      spec.steps.map(({ inputs, expect }) => ({ inputs, expect: { variables: expect } })),
+      "fixed",
+    );
+  const attempt = (inputs, source) => {
+    const target = { inputs, expect: { variables: expect } };
+    return replay(setup ? [{ inputs: setup }, target] : [target], source);
+  };
+  const prior = history.previous(name, signature);
+  for (const [input, source] of [
+    [prior, "replay"],
+    [spec.inputs, "preview"],
+  ]) {
+    if (!input || (source === "preview" && input === prior)) continue;
+    const result = await attempt(input, source);
+    if (result.status !== "failed") return result;
+  }
+
+  // Search on copies only. Even a found route must pass actual playback.
+  const { service, symbols } = await boot(setup);
+  const plan = planTrials({ inputs: moves, explore: { targets: [expect], depth } }, symbols);
+  const { exploration } = await service.trials(plan.request);
+  const candidate = exploration.inputs || moves[0];
+  const result = await attempt(candidate, "search");
+  if (result.status === "failed") result.search = exploration.status;
+  return result;
+}

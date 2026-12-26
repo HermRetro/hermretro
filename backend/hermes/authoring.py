@@ -27,6 +27,8 @@ class Authoring:
     descriptions: Mapping[str, str] = field(default_factory=dict)
     # A tailored guide may replace a shared reference, including in the file index.
     replaced_pages: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    # Substitute the engine’s own advice when the shared page would prescribe an incompatible workflow.
+    local_pages: Mapping[tuple[str, str], str] = field(default_factory=dict)
     # Added to a skill's first page: only the next useful reference. The detailed procedures live in the skills.
     hints: Mapping[str, str] = field(default_factory=dict)
     schema: Callable = lambda name, advertised, policy: advertised
@@ -97,6 +99,11 @@ CHROMATIC_COMMON = {
 CHROMATIC_ENTRIES = {name: "references/chromatic.md" for name in CHROMATIC_COMMON}
 HERMRETRO_DEVELOPMENT = "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic or plan:true. Copy editable helpers via chromatic_component_add (pixel_art, kit:lettering, kit:illustration, kit:sprite_sheet, kit:composer, kit:search_batches for resumable solvers)."
 SCRATCH_DEVELOPMENT = "From Scratch. This game is written in C as a standalone GBDK project."
+
+V2_DEVELOPMENT = (
+    "HermRetro V2. Design from the user's intent and exclusions first. Choose tools second. "
+    "Use hermretro:engine-v2. All helpers are optional. Keep the requested mechanics and art even when custom C is needed."
+)
 
 AUTHORING = {
     engines.MODRETRO: Authoring(
@@ -171,6 +178,38 @@ AUTHORING = {
         development=SCRATCH_DEVELOPMENT,
         rules=f"{SCRATCH_DEVELOPMENT} Use hermretro:from-scratch. "
         "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath.",
+    ),
+    engines.HERMRETRO_V2: replace(
+        C,
+        shortens_files=True,
+        development=V2_DEVELOPMENT,
+        local_pages={
+            ("game-design", "SKILL.md"): "references/design.md",
+            ("game-delivery", "SKILL.md"): "references/delivery.md",
+            ("rom-debugging", "SKILL.md"): "references/verification.md",
+            ("rom-debugging", "references/finish.md"): "references/verification.md",
+            ("rom-debugging", "references/quality.md"): "references/quality.md",
+            ("game-planning", "SKILL.md"): "references/guided.md",
+            ("game-planning", "references/review.md"): "references/guided.md",
+            ("game-planning", "references/review-tools.md"): "references/guided.md",
+            ("game-planning", "references/documents.md"): "references/plan.md",
+            ("game-planning", "templates/GAME-BRIEF.md"): "references/brief.md",
+            ("game-planning", "templates/TEST-PLAN.md"): "references/plan.md",
+        },
+        rules=f"{V2_DEVELOPMENT} Use foundation runtime for editable helpers or bare for plain GBDK on creation. "
+        "Convert assets/art/make.py edits via chromatic_project_script. Build with chromatic_rom_build {}. "
+        "Check the defining behavior early on ROM with idle or input, routes or quickCheck as appropriate. "
+        "Verify requested outcomes. Record an ending only if applicable. Preserve scope and disclose compromises.",
+        inspect="Use chromatic_project_inspect with summary:true for the last conversion, fields, checks and C sources.",
+        hints={
+            **C.hints,
+            "pixel-art": "See hermretro:engine-v2 references/art.md for the editable converter and scene preview.",
+            "rom-debugging": "See hermretro:engine-v2 references/play.md for named fields, routes and failure pictures.",
+        },
+        playing="Use recording:{} for evidence. Observe the ROM over time or with real inputs. "
+        "Continue after a missed press or restore a checkpoint, never start again from power-on just for that press.",
+        sound="If sound fits, use hermretro:engine-v2 references/sound.md. ",
+        schema=c_tools.runtime_schema,
     ),
 }
 MODRETRO_C_DEVELOPMENT = "ModRetro. Continue this standalone GBDK game in C."

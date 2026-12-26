@@ -48,6 +48,8 @@ class ContractTests(unittest.TestCase):
                 "scene_apply": ["operationsPath"],
                 "rom_build": ["replayChecks"],
                 "emulator_step": ["routePath", "routeSteps"],
+                "emulator_run": ["verify"],
+                "project_create": ["foundation"],
             }.get(tool["name"], [])
             filled = ["sourcePng"] if tool["name"] in {"graphics_reduce", "graphics_grid"} else []
             self.assertEqual(

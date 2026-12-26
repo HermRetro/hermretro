@@ -77,7 +77,7 @@ async function stageAll(items, operation) {
 
 /** Copies what the build reads into `staging`, hashing each file as it is copied: their paths with / and SHA-256.
  * `descriptor` is the project file's name in the game's folder, which the copy keeps. */
-export async function stageCSources(root, staging, descriptor) {
+export async function stageCSources(root, staging, descriptor, runtimeVersion) {
   const listed = await cSourcePaths(root, [descriptor, "src", "assets"]);
   let estimatedTotal = 0;
   const directories = new Set();
@@ -106,7 +106,7 @@ export async function stageCSources(root, staging, descriptor) {
   }
   // Read the descriptor once. The same bytes choose the recipe, land in the staged copy and enter the digest.
   const project = await readRegularBytes(path.join(root, descriptor), C_SOURCE_LIMITS.fileBytes, descriptor);
-  const settings = readCGameSettings(project);
+  const settings = readCGameSettings(project, runtimeVersion);
   await stageAll([...directories], (dir) => mkdir(dir, { recursive: true }));
   const files = new Array(listed.length);
   let total = 0;

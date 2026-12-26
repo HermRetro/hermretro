@@ -24,7 +24,19 @@ import {
 export const BLANK_PROJECT_GAME_TYPES = ["TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK"];
 export const BLANK_PROJECT_COLOR_MODES = ["mono", "mixed", "color"];
 export const PROJECT_TEMPLATES = ["starter", "c"];
-const BUNDLED_TEMPLATES = [...PROJECT_TEMPLATES, GARDEN_TEMPLATE];
+const BUNDLED_PROJECTS = [...PROJECT_TEMPLATES, "v2", "v2-bare"];
+const BUNDLED_TEMPLATES = [...BUNDLED_PROJECTS, GARDEN_TEMPLATE];
+const EMPTY_GAME = `#pragma bank 255
+#include "core.h"
+
+#ifndef HR_STUDIO
+void game(void) BANKED {
+    fade(4);
+    for (;;) frame();
+}
+#endif
+`;
+
 export class ProjectSession {
   runtimeRoot;
   selectedProject;
@@ -139,8 +151,8 @@ export class ProjectSession {
       this.#transitioning = false;
     }
   }
-  create(input) {
-    return this.#create(input);
+  create(input, runtimeVersion, foundation) {
+    return this.#create(input, undefined, runtimeVersion, foundation);
   }
   createBlank(input) {
     return this.#create(
@@ -151,7 +163,7 @@ export class ProjectSession {
       },
     );
   }
-  async #create(input, blank) {
+  async #create(input, blank, runtimeVersion, foundation) {
     this.#assertCanTransition();
     this.#transitioning = true;
     const createdEntries = [];
@@ -177,7 +189,12 @@ export class ProjectSession {
           "The project author must be a non-empty string when provided.",
         );
       }
-      const template = path.join(this.runtimeRoot, "examples", input.template);
+      const v2 = input.template === "c" && runtimeVersion === 2;
+      if (foundation !== undefined && (!v2 || !["bare", "runtime"].includes(foundation))) {
+        throw new GameStudioProjectError("INVALID_INPUT", "Use bare or runtime for a V2 C project.");
+      }
+      const folder = v2 ? (foundation === "bare" ? "v2-bare" : "v2") : input.template;
+      const template = path.join(this.runtimeRoot, "examples", folder);
       let templateDetails;
       try {
         templateDetails = await lstat(template);
@@ -202,7 +219,9 @@ export class ProjectSession {
           template,
         );
       }
-      const overrides = input.template === "starter" ? await starterOverrides(template, blank) : undefined;
+      const overrides = input.template === "starter" ? await starterOverrides(template, blank) : new Map();
+      if (foundation === "runtime")
+        overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(EMPTY_GAME) });
       const destination = await this.#resolveNewDestination(input.destinationPath);
       const templateProject = await this.#discoverBounded(template, template);
       const descriptor = {
@@ -340,7 +359,7 @@ export class ProjectSession {
   async #assertStarterAllowed(projectRoot, allowed) {
     if (this.#enclosesBundledExamples(projectRoot)) throw this.#bundledExamplesError(projectRoot);
     if (allowed) return;
-    for (const template of PROJECT_TEMPLATES) {
+    for (const template of BUNDLED_PROJECTS) {
       try {
         if ((await realpath(path.join(this.runtimeRoot, "examples", template))) === projectRoot) {
           throw new GameStudioProjectError(

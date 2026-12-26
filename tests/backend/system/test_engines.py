@@ -8,6 +8,7 @@ NEEDED = {
     (engines.MODRETRO_C, "project_create"): {"template": "c"},
     (engines.MODRETRO, "project_create"): {"template": "starter"},
     (engines.HERMRETRO, "project_create"): {"template": "c"},
+    (engines.HERMRETRO_V2, "project_create"): {"template": "c"},
     (engines.SCRATCH, "project_create"): {"template": "c"},
     (engines.MODRETRO, "asset_import"): {"kind": "sprite"},
 }

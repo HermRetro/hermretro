@@ -168,7 +168,14 @@ def _bind(root: str, args: dict, engine: playtesting.Engine) -> str:
     items = args["bindings"] if several else [{name: args[name] for name in playtest.ITEM_FIELDS if name in args}]
     if several and "branchId" in args and isinstance(items, list):
         items = [{"branchId": args["branchId"], **item} if isinstance(item, dict) else item for item in items]
-    bindings, problems = playtest.bind_many(Path(root), engine, args.get("recording"), items, named=several)
+    bindings, problems = playtest.bind_many(
+        Path(root),
+        engine,
+        args.get("recording"),
+        items,
+        named=several,
+        compiled_types=engine.compiled_types(Path(root)),
+    )
     if problems:
         return engine.answer(
             {

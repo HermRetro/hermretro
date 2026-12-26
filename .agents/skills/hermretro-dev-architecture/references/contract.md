@@ -138,7 +138,7 @@ event, so a renamed event goes unheard there. Another feature that announces one
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` ([planning](build-workflow.md)) and
   `chromatic_game_publish` and `chromatic_game_contribute` ([publishing and contributions](game-data.md)).
 - Skills are loaded as `skill_view("hermretro:<skill>")`:
-  `setup`, `game-planning`, `game-design`, `game-development`, `c-game-development`, `game-delivery`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
+  `setup`, `game-planning`, `game-design`, `game-development`, `c-game-development`, `engine-v2`, `from-scratch`, `game-delivery`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
 
 Every plugin tool's failure is `{ ok: false, error, code, nextStep? }` (`tool_error(message, code, next_step)`):
 `nextStep` says what the agent does about it, and `ADAPTER_ERROR` always has one. `chromatic_game_info`,
@@ -223,13 +223,15 @@ Each public pending record has `storedId`, `name` (up to 120 characters or null)
 The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating or resuming a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
 The pending record captures the default engine for new games as `engine` and the project format as `kind`.
-ModRetro uses GB Studio with optional local extensions. HermRetro and From Scratch both use GBDK C.
-Only HermRetro exposes editable C pieces. A record without an engine uses its format, defaulting to GB Studio.
+ModRetro uses GB Studio with optional local extensions. HermRetro, the private HermRetro V2 choice and From Scratch use GBDK C.
+Both HermRetro choices can add editable C pieces. Only V2 starts with its own editable runtime and art.
+The broker reads the saved choice and supplies `hermretro/runtime` for creation, build, compile checks and steps.
+The development default applies to new chats. A record without an engine uses its format, defaulting to GB Studio.
 Every later turn and the broker read the record. While the
 record is pending, a second start of the same conversation returns it unchanged, without reading the switch.
 A studio chat with no game and no pending record (Hermes's own chat window, a messaging gateway) reads the switch the
 same way on its first turn and keeps the kind for that chat (`chatKinds`); a benchmark run's chat and a subagent's keep
-none. All three engines get their own project creation and authoring rules on every turn. The system guidance is shared.
+none. Each engine gets its own project creation and authoring rules on every turn. The system guidance is shared.
 `game_build_status` also returns `UNAVAILABLE` if an existing web export's ROM cannot be read.
 
 Desktop calls both readers with `summary: true`. The shelf summary supplies `imageVersion` (a version string or null) in

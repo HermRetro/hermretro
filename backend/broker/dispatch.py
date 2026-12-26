@@ -295,6 +295,21 @@ class CallDispatcher:
                 meta["hermretro/modretro"] = True
                 if tool == "emulator_run" and access.visible("chromatic_playtest"):
                     meta["hermretro/audio"] = True
+            if chosen.runtime_version is not None and tool in (
+                "project_create",
+                "project_inspect",
+                "rom_build",
+                "c_check",
+                "emulator_step",
+            ):
+                meta["hermretro/runtime"] = chosen.runtime_version
+            if chosen.open_design and tool == "project_create" and "foundation" in arguments:
+                arguments = dict(arguments)
+                meta["hermretro/foundation"] = arguments.pop("foundation")
+            if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
+                arguments = dict(arguments)
+                meta["hermretro/runtime"] = chosen.runtime_version
+                meta["hermretro/verify"] = arguments.pop("verify")
             if chosen.authoring_helpers and tool in (
                 "emulator_step",
                 "emulator_replay",
