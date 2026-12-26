@@ -92,10 +92,14 @@ def check_acceptance(args) -> str:
         else:
             result = run(command, env=env, timeout=ACCEPTANCE_MINUTES * 60)
     except OSError as error:
-        raise AssertionError(
-            f"could not launch acceptance with {python}: {error}\n"
-            "FIX: check the interpreter and run python tools/ci/prepare_toolchain.py to prepare the emulator."
-        ) from error
+        if env.get("GB_STUDIO_SETUP_ROOT"):
+            fix = (
+                "point GB_STUDIO_SETUP_ROOT at a complete toolchain or unset it before running "
+                "python tools/ci/prepare_toolchain.py."
+            )
+        else:
+            fix = "check the interpreter and run python tools/ci/prepare_toolchain.py to prepare the emulator."
+        raise AssertionError(f"could not launch acceptance with {python}: {error}\nFIX: {fix}") from error
     except subprocess.TimeoutExpired as stopped:
         printed = "\n".join(
             tail(output if isinstance(output, str) else (output or b"").decode(errors="replace"), 15)

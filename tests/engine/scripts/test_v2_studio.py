@@ -282,6 +282,15 @@ g.write(own_loop=True)
         self.assertEqual(g.play(tests["across"]["inputs"])["won"], 1)
         self.assertEqual(len(tests["across"]["inputs"].split()), 1)
 
+    def test_an_implicit_room_or_combined_pose_cannot_shadow_a_runtime_macro(self):
+        for symbol, artwork in (
+            ("WIN", 'scene("WIN", Paint(160, 144, "000000").image)'),
+            ("HIT_DOWN", 'sprite_flat("HIT", DOWN=Paint(8, 8, "112233").image)'),
+        ):
+            with self.subTest(symbol=symbol):
+                source = f"from studio import Game, Paint, scene, sprite_flat\n{artwork}\nGame().write()\n"
+                self.assertIn(f"distinct C names: {symbol}", self.convert(source, success=False))
+
     def test_actor_axes_do_not_capture_input_and_scene_clashes_fail_before_compile(self):
         g = self.studio.Game(x=0)
         g.pool("motes", 1, "x dx dy", [(5, -1, 1)])

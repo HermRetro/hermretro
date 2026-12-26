@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import kit
 from actions import Effect, Rule, rule
 from composition import Paint, motif, poses
-from expressions import Scope, integer, name
+from expressions import C_WORDS, Scope, integer, name
 from kit import scene, songs, sprite, sprite_flat
 
 __all__ = ["Game", "Paint", "motif", "poses", "scene", "songs", "sprite", "sprite_flat"]
@@ -365,7 +365,7 @@ class Game:
             }
             pictures = {s["name"] for s in kit.scenes}
             fields = self.initial.keys() | self.pools.keys()
-            conflicts = ((pictures | available.keys()) & (fields | RESERVED)) | (pictures & available.keys())
+            conflicts = ((pictures | available.keys()) & (fields | RESERVED | C_WORDS)) | (pictures & available.keys())
             if conflicts:
                 raise ValueError(f"Give scenes, poses and game fields distinct C names: {', '.join(sorted(conflicts))}")
             for pose in self.looks | self.bursts:

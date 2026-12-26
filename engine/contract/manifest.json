@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 815,
  "symlink_count": 0,
- "total_bytes": 39444555,
+ "total_bytes": 39444574,
  "suffix_counts": {
   ".js": 451,
   ".c": 67,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "5f5e9a3670ccd1bc7e8397926eaf4fc33b4d58afce9b7301b84ddae64d53abbd",
+ "aggregate_sha256": "516b635566064ab05690f74de86d28aa66879acb3eafe6853018d518bc753808",
  "entries": [
   {
    "path": "LICENSE",
@@ -479,9 +479,9 @@
   {
    "path": "examples/v2/assets/art/studio.py",
    "type": "file",
-   "size": 15568,
+   "size": 15587,
    "mode": "0o644",
-   "sha256": "b986f1fa0ac5a3bb7f833fa1f2e45b1281aac9ab9e9bf6c0df2611a1277e2003"
+   "sha256": "68beb6cf1d33e927bc113c950ca9baace791d2597b319764d510716a42421b96"
   },
   {
    "path": "examples/v2/assets/preview.png",
@@ -530,7 +530,7 @@
    "type": "file",
    "size": 3018,
    "mode": "0o644",
-   "sha256": "996e3fa0c3002270dcc03e419a11dd00b0fc0e718f2b038326137e466ea73147"
+   "sha256": "dfc5d3051118bcaadef372d3067d963299b1ad66ce3edf0d57f456b12baa0811"
   },
   {
    "path": "examples/v2/src/baked/music.c",

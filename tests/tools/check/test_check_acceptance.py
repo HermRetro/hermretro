@@ -116,10 +116,18 @@ class AcceptanceParts(unittest.TestCase):
 
     def test_a_missing_emulator_interpreter_reports_how_to_prepare_it(self):
         prerequisite = SimpleNamespace(returncode=0, stdout="", stderr="")
-        with (
-            mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}),
-            mock.patch.object(acceptance.importlib.util, "find_spec", return_value=None),
-            mock.patch.object(acceptance, "run", side_effect=[prerequisite, FileNotFoundError("missing")]),
-            self.assertRaisesRegex(AssertionError, r"pyboy-venv/bin/python: missing\nFIX: .*prepare_toolchain"),
+        for env, advice in (
+            ({}, "check the interpreter"),
+            ({"GB_STUDIO_SETUP_ROOT": "custom"}, "point GB_STUDIO_SETUP_ROOT at a complete toolchain or unset it"),
         ):
-            acceptance.check_acceptance(SimpleNamespace(part=["compiler"]))
+            with (
+                self.subTest(env=env),
+                mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}),
+                mock.patch.object(acceptance, "acceptance_env", return_value=(env, self.home.base / "toolchain")),
+                mock.patch.object(acceptance.importlib.util, "find_spec", return_value=None),
+                mock.patch.object(acceptance, "run", side_effect=[prerequisite, FileNotFoundError("missing")]),
+                self.assertRaisesRegex(
+                    AssertionError, rf"pyboy-venv/bin/python: missing\nFIX: {advice}.*prepare_toolchain"
+                ),
+            ):
+                acceptance.check_acceptance(SimpleNamespace(part=["compiler"]))
