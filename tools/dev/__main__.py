@@ -2,6 +2,7 @@
 
   setup             make this checkout ready: the pinned npm tools (page and engine) and ruff (does only what
                     is missing)
+  bounded -- CMD    run one local test or build in a memory-limited Linux scope, from the checkout root
   status            which checkout each profile loads, and whether a gateway is running
   live [PATH|main]  make this checkout (or PATH, or the main checkout) the one Hermes loads, and reload it
   reload            reload the plugin in the running gateway after a backend change (no restart)
@@ -78,6 +79,15 @@ def desktop_source(given: str | None) -> Path:
         / "apps"
         / "desktop"
     ).resolve()
+
+
+def cmd_bounded(args) -> int:
+    from ..check.check_resources import run_command
+
+    if args.argv[:1] != ["--"]:
+        print("FIX: python tools/dev bounded -- COMMAND [ARG ...]", file=sys.stderr)
+        return 2
+    return run_command(TOP, args.argv[1:])
 
 
 def cmd_setup(args) -> int:
@@ -438,6 +448,9 @@ def parser() -> argparse.ArgumentParser:
     )
     commands = top.add_subparsers(dest="command", required=True)
     commands.add_parser("setup").set_defaults(run=cmd_setup)
+    bounded = commands.add_parser("bounded")
+    bounded.add_argument("argv", nargs=argparse.REMAINDER, help="-- COMMAND [ARG ...]")
+    bounded.set_defaults(run=cmd_bounded)
     commands.add_parser("status").set_defaults(run=cmd_status)
     live = commands.add_parser("live")
     live.add_argument("path", nargs="?", help="a checkout, or `main` for the main checkout (default: this one)")

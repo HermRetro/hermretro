@@ -24,6 +24,11 @@ the navigation bar, editable conversation and attached composer (the asset butto
 HermRetro, then the Tinker Shop card from
 selecting Games, in milliseconds. It reports one visit after a browser reload and four warm visits.
 
+For one test or build on a shared Linux machine use `python tools/dev bounded -- COMMAND [ARG ...]`.
+It runs from the checkout root with a five-minute deadline and up to 4,000,000 KiB of physical memory
+or a quarter of machine RAM, whichever is smaller. Node can reserve its normal virtual address space.
+Arguments go directly to the command. Use `python tools/check.py --bounded` for the complete checks.
+
 One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unittest; pytest is not used), or `-k <pattern>` for some of its tests. One page test file: `node tests/page/<folder>/<file>.test.mjs`; a scenario on `harness.mjs` (`page-*.test.mjs`) also takes an optional node_modules folder, relative or absolute (`node tests/page/pages/games/page-games.test.mjs tools/npm/node_modules`; without one it looks where `tools/bundle/node-modules.mjs` says). A scenario tests the built bundle, so after editing `page/` run `node tools/bundle/bundle.mjs` first: otherwise it stops with `desktop/plugin.js is stale (...)` and `Run: node tools/bundle/bundle.mjs`.
 
 | Check | Command | What it proves |
