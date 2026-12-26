@@ -199,8 +199,27 @@ class Pass(unittest.TestCase):
         with self.assertRaisesRegex(review.ReviewError, "not pushed"):
             self.review.publish()
         git(self.root, "push", "--quiet")
+        with self.assertRaisesRegex(review.ReviewError, "reverted fixes"):
+            self.review.publish()
+        self.assertIn("Under review", self.body)
+        path = self.review.pass_folder(1) / "answers.md"
+        path.write_text("## Important: backend/thing.py:1 X\nAnswer: intentional\n")
+        with self.assertRaisesRegex(findings.FindingsError, "say why"):
+            self.review.publish()
+        path.write_text("## Important: backend/thing.py:1 X\nAnswer: intentional — X is a public constant\n")
         self.assertIn("No other pass", self.review.publish())
-        self.assertIn("Pass 1, standard", self.body)
+        self.assertIn("1 Important intentional", self.body)
+        self.assertIn("X is a public constant", self.body)
+        self.assertNotIn("Important fixed", self.body)
+        self.assertEqual(self.review.recorded()[0]["outcomes"][0]["answer"], "intentional")
+
+    def test_status_identifies_the_local_commit_lost_to_an_amend(self):
+        self.fix_locally(1)
+        self.review.record(1, "model", local=True)
+        old = self.review.head()
+        git(self.root, "commit", "--amend", "-qm", "replacement")
+        with self.assertRaisesRegex(review.ReviewError, old + r"\nFIX: recover"):
+            self.review.status()
 
     def test_moved_remote_blocks_local_preparation_and_publication_retries(self):
         self.fix_locally(1)

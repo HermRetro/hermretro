@@ -129,28 +129,31 @@ class Review:
         head = self.head()
         upstream = git(self.root, "rev-parse", "--symbolic-full-name", "@{u}").strip()
         if upstream != f"refs/remotes/origin/{self.branch}":
-            raise ReviewError("the upstream must be the pull request branch on origin")
+            raise ReviewError(
+                f"unexpected upstream {upstream}\nFIX: check that this branch tracks origin/{self.branch}"
+            )
         if git(self.root, "rev-parse", "@{u}").strip() != (local_base or head):
             raise ReviewError("HEAD is not pushed or the upstream moved\nFIX: check the branch and its upstream")
         return head
 
     def view(self, expected: str) -> dict:
-        fields = "title,body,headRefName,headRefOid,baseRefName,state,isCrossRepository"
+        target = dict(
+            headRefName=self.branch, headRefOid=expected, baseRefName="dev", state="OPEN", isCrossRepository=False
+        )
+        fields = ",".join(["title", "body", *target])
         view = json.loads(gh(self.root, "pr", "view", self.branch, "--json", fields))
-        target = self.branch, expected, "dev", "OPEN", False
-        if (
-            view["headRefName"],
-            view["headRefOid"],
-            view["baseRefName"],
-            view["state"],
-            view["isCrossRepository"],
-        ) != target:
-            raise ReviewError("the live pull request does not match the expected branch and commit")
+        for field, value in target.items():
+            if view[field] != value:
+                raise ReviewError(
+                    f"the live pull request has {field}={view[field]}, expected {value}\nFIX: verify the open PR and fetch origin before continuing"
+                )
         return view
 
     def require_descendant(self, head: str, old: str) -> None:
         if not self.descends(head, old):
-            raise ReviewError("the branch no longer descends from the review commit")
+            raise ReviewError(
+                f"the branch no longer descends from {old}\nFIX: recover that commit on this branch before continuing"
+            )
 
     def recorded(self) -> list[dict]:
         found, n = [], 1
@@ -289,15 +292,14 @@ class Review:
         if not answers.is_file():
             raise ReviewError(f"{answers} is missing\nFIX: python tools/dev review take --pass {n}")
         parsed, _dropped = findings.parse((folder / "findings.md").read_text(encoding="utf-8"))
-        outcomes = [
-            {"label": done.finding.label, "what": done.finding.what, "answer": done.answer, "reason": done.reason}
-            for done in findings.answers(parsed, answers.read_text(encoding="utf-8"))
-        ]
+        outcomes = findings.outcomes(parsed, answers.read_text(encoding="utf-8"))
         # A first attempt whose publishing failed keeps the head it recorded: what came after it is still unanswered.
         pending = folder / "record.pending.json"
         previous = self.recorded()
         if n != len(previous) + 1 or not (taken_state := self.load(n, "taken.json")):
-            raise ReviewError("take the next pass before recording it")
+            raise ReviewError(
+                "take the next pass before recording it\nFIX: run review status, then take the next prepared pass"
+            )
         base = prepared.get("deferred_from", prepared["head"])
         head = self.checked_head(local_base=base if local else None)
         recorded_head = json.loads(pending.read_text())["recorded_head"] if pending.is_file() else head
@@ -316,7 +318,9 @@ class Review:
         }
         if local:
             if pending.is_file():
-                raise ReviewError("retry the pending publication without --local")
+                raise ReviewError(
+                    "retry the pending publication without --local\nFIX: run review record again without --local"
+                )
             due = tier.after(self.since, record, head)
             if not due or due[0] > CAP:
                 raise ReviewError("only an intermediate pass can stay local\nFIX: push and record without --local")
@@ -334,12 +338,22 @@ class Review:
         """A revert can remove the need for another pass after a local record."""
         records = self.recorded()
         if not records or "deferred_from" not in records[-1]:
-            raise ReviewError("no local pass awaits publication")
+            raise ReviewError("no local pass awaits publication\nFIX: run review status to check the next step")
         last = records[-1]
         head = self.checked_head()
         self.require_descendant(head, last["recorded_head"])
         if self.load(last["pass"] + 1, "pass.json") or tier.after(self.since, last, head):
-            raise ReviewError("finish the next pass before publishing")
+            raise ReviewError(
+                "finish the next pass before publishing\nFIX: run review status and complete the indicated pass"
+            )
+        # No reviewable fix remains. Recheck the author's answers against the original findings.
+        answers = self.pass_folder(last["pass"]) / "answers.md"
+        original = [findings.Finding(o["label"], o["what"]) for o in last["outcomes"]]
+        last["outcomes"] = findings.outcomes(original, answers.read_text(encoding="utf-8"))
+        if any(tier.fixed(o) for o in last["outcomes"]):
+            raise ReviewError(
+                f"reverted fixes still marked fixed or changed\nFIX: revise those answers with reasons in {answers}"
+            )
         self.write_review_section(records, head)
         del last["deferred_from"]
         path = self.pass_folder(last["pass"]) / "record.json"
@@ -380,6 +394,7 @@ class Review:
             p for n in range(1, CAP + 2) if (p := self.load(n, "pass.json")) and not self.load(n, "record.json")
         ]
         if records and "deferred_from" in records[-1]:
+            self.require_descendant(head, records[-1]["recorded_head"])
             step = self.due(head)
             if prepared:
                 return f"Unpublished local review. Pass {prepared[0]['pass']} is prepared."
