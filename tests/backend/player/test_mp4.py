@@ -43,6 +43,17 @@ class Mp4Test(unittest.TestCase):
         picture, _ = read(made_ordinary(recording(2) + last))
         self.assertEqual([key for _, _, key in picture.samples], [True, False, False] * 2 + [False, False])
 
+    def test_a_track_with_no_samples_in_a_fragment_does_not_reset_its_clock(self):
+        # Chromium can put a zero-time audio run beside the video when the machine is busy.
+        prefix = recording(2)
+        pictures = [3000, (500, b"more"), (500, b"video")]
+        following = fragment([4000, (500, b"end")], [11520, (2880, b"sound")])
+        expected = read(made_ordinary(prefix + fragment(pictures, []) + following))
+        actual = read(made_ordinary(prefix + fragment(pictures, [0]) + following))
+        self.assertEqual(actual, expected)
+        self.assertEqual(read(made_ordinary(prefix + fragment([0], [0]))), read(made_ordinary(prefix)))
+        self.assertIsNone(made_ordinary(HEADER + fragment([0], [0])))
+
     def test_a_recording_cut_off_anywhere_keeps_its_whole_fragments(self):
         whole = [len(HEADER), *(len(recording(n)) for n in (1, 2, 3))]
         for size in range(len(recording(3)) + 1):
