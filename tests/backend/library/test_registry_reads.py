@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend.hermes import host
-from backend.game import build_output, freshness, game_card
+from backend.game import build_output, freshness, game_card, shelf_reads
 from backend.library import games, shelf
 from backend.library.gateway import rpcs
 from tests.support import FakeBrokerClient, isolated_home, make_project
@@ -21,6 +21,33 @@ class RegistryReads(unittest.TestCase):
         self.ctx = mock.Mock()
         self.ctx.get_config.return_value = True
         self.status = rpcs.rpc_game_build_status(self.ctx)
+
+    def test_root_identities_use_only_valid_records_from_this_registry_version(self):
+        data = self.registry.load()
+        data["games"].update(
+            {
+                "invalid": {"projectRoot": str(self.second)},
+                "0" * 12: None,
+                "1" * 12: {"projectRoot": []},
+                "2" * 12: {"projectRoot": ""},
+            }
+        )
+        self.registry.save(data)
+        first, second = self.root.stat(), self.second.stat()
+        roots = self.registry.root_identities()
+        self.assertEqual(roots, {(first.st_dev, first.st_ino)})
+        roots.clear()
+        self.registry.load()["games"][self.game]["projectRoot"] = str(self.second)
+        with mock.patch.object(shelf_reads, "clone_json", side_effect=AssertionError("copied unrelated metadata")):
+            self.assertEqual(self.registry.root_identities(), {(first.st_dev, first.st_ino)})
+        data["games"][self.game]["projectRoot"] = str(self.second)
+        self.registry.save(data)
+        self.assertEqual(self.registry.root_identities(), {(second.st_dev, second.st_ino)})
+        self.registry.path.write_text("{")
+        with self.assertRaises(games.RegistryError):
+            self.registry.root_identities()
+        self.registry.path.unlink()
+        self.assertEqual(self.registry.root_identities(), set())
 
     def test_a_missing_index_initializes_but_a_dangling_link_does_not(self):
         self.registry.path.unlink()
