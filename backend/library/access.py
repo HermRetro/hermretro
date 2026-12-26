@@ -8,7 +8,7 @@ from pathlib import Path
 from .. import runs
 from ..build import modes, plan_stages
 from ..game import descriptors
-from ..system import engines, paths
+from ..system import engines, file_identity, paths
 from . import bindings, workspace
 
 
@@ -21,6 +21,7 @@ class Access:
     mode: str | None = None
     stages: dict | None = field(default=None, compare=False)
     child: bool = False
+    root_stamp: list[int] | None = field(default=None, compare=False, repr=False)
 
     @property
     def native_chat(self):
@@ -72,7 +73,10 @@ class Access:
     def readable(self, path: str, *, search=False) -> bool:
         if not self.root:
             return False
-        if (workspace.searchable if search else workspace.allowed)(self.root, self.engine, path):
+        if search:
+            if workspace.searchable(self.root, self.engine, path, root_stamp=self.root_stamp):
+                return True
+        elif workspace.allowed(self.root, self.engine, path):
             return True
         return bool(self.studio_engine) and workspace.studio_source(path, search=search)
 
@@ -100,6 +104,21 @@ def compatible(root: Path, engine: str) -> bool:
     )
 
 
+def _bound(engine: str | None, root: Path | None, **workflow) -> Access:
+    if not engine:
+        return Access()
+    if root is None:
+        return Access(engine, **workflow)
+    # Keep the root's identity from before the descriptor listing until search finishes.
+    try:
+        stamp = file_identity.stamp(root.lstat())
+    except OSError:
+        return Access()
+    if not compatible(root, engine):
+        return Access()
+    return Access(engine, root, root_stamp=stamp, **workflow)
+
+
 def resolve(registry, profile: str, ids) -> Access:
     ids = [value for value in ids if value]
     if not ids:
@@ -108,9 +127,9 @@ def resolve(registry, profile: str, ids) -> Access:
     if destination:
         engine, components, turns = runs.workflow(ids)
         root = Path(destination)
-        if not engine or (root.is_dir() and not compatible(root, engine)):
-            return Access()
-        return Access(engine, root if root.is_dir() else None, components, turns, modes.UNATTENDED)
+        return _bound(
+            engine, root if root.is_dir() else None, components=components, turn_limit=turns, mode=modes.UNATTENDED
+        )
     data = registry.load()
     kind, bound = registry.binding_for(profile, ids, snapshot=data)
     if kind in ("pending", "game"):
@@ -121,9 +140,6 @@ def resolve(registry, profile: str, ids) -> Access:
         engine = engines.recorded(bound)
         if kind == "pending":
             return Access(engine, mode=mode, stages=stages)
-        root = Path(bound["projectRoot"])
-        if engine and compatible(root, engine):
-            return Access(engine, root, mode=mode, stages=stages)
-        return Access()
+        return _bound(engine, Path(bound["projectRoot"]), mode=mode, stages=stages)
     engine = bindings.kept_in(data, profile, set(ids))
     return Access(engine, mode=modes.BUILD if engine else None)
