@@ -210,13 +210,14 @@ class CaptureStreamTest(unittest.TestCase):
 
         def count(directory, name, stage, sidecar):
             size = os.stat("media", dir_fd=stage).st_size
-            reservations.append((self.server.uploads.reserved, size + len(sidecar)))
+            reservations.append((self.server.uploads.reserved, size, len(sidecar)))
             publish(directory, name, stage, sidecar)
 
-        with mock.patch.object(captures, "_publish", count):
+        with self.another_device(), mock.patch.object(captures, "_publish", count):
             self.post_media(recording(3), media_type=b"video/mp4")
-        self.assertEqual(len(reservations), 1)
-        self.assertGreaterEqual(*reservations[0])
+        self.assertEqual(len(reservations), 2)
+        for copies, (reserved, size, sidecar) in enumerate(reservations, 1):
+            self.assertGreaterEqual(reserved, copies * size + sidecar)
         self.assertEqual(self.server.uploads.reserved, 0)
 
     def test_no_receipt_for_an_mp4_without_a_single_complete_sample(self):

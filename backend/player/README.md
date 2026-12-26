@@ -30,7 +30,7 @@ Stage locks distinguish active uploads from abandoned stages during cleanup. The
 media becomes visible. Older captures without sidecars are still listed and served.
 
 Chromium writes an MP4 in fragments, which macOS plays with sound and picture drifting apart. The player's
-`mp4.js` builds an index before a download or upload, including in a guest game and an engine preview.
+`engine/src/web-annotations/mp4.js` builds an index before a download or upload, including in a guest game and an engine preview.
 `mp4.py` handles fragmented uploads from older players in place. Both leave the samples at their original offsets.
 
 **Guests** (`guests.py`): a ROM that is in no library folder (a benchmark run's game) plays from the server's
