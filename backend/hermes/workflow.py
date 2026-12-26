@@ -224,6 +224,12 @@ def choices(stages: dict | None, root: str | None = None) -> str:
     return prefix + (" Approved: " + ", ".join(approved) + "." if approved else "")
 
 
+def _after_engine_label(engine: str, text: str) -> str:
+    """Keep the established prompts intact. The runtime guide needs its name only in standalone rules."""
+    chosen = engines.of(engine)
+    return text.removeprefix(chosen.name + ". ") if chosen.runtime_version else text
+
+
 def context(kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False) -> str:
     """A normal turn answers the previous hold. A mid-turn restore must preserve it."""
     mode = modes.recorded(bound, profile)
@@ -243,12 +249,12 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
             if held:
                 return intro + _waiting(stages, engine) + choices(stages)
             if current == "brief":
-                return intro + authoring.of(engine).development + " " + PLAN_START
+                return intro + _after_engine_label(engine, authoring.of(engine).development) + " " + PLAN_START
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
         else:
             start = BUILD_START
         return (
-            f"{intro}{rules(engine)} "
+            f"{intro}{_after_engine_label(engine, rules(engine))} "
             f"For a new game request create exactly one new project ({engines.of(engine).new_project}). "
             + start
             + choices(stages)
@@ -272,7 +278,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engines.of(engine).name}. Do not create or open another project. '
-        + rules(engine)
+        + _after_engine_label(engine, rules(engine))
         + " "
         + guidance
     )

@@ -85,12 +85,16 @@ class OneWorkflow(unittest.TestCase):
 
     def test_v2_names_one_engine_and_its_own_guide_on_creation_and_recovery(self):
         entry = {**engines.snapshot(engines.HERMRETRO_V2), "plan": False}
-        for resuming in (False, True):
-            note = workflow.context("pending", entry, "p", resuming=resuming)
-            self.assertEqual(note.count("HermRetro V2"), 1, note)
-            self.assertIn("hermretro:engine-v2", note)
-            self.assertIn("quickCheck", note)
-            self.assertNotIn("hermretro:c-game-development", note)
+        planning = {**entry, "plan": True, "stages": {"approved": []}}
+        self.assertTrue(workflow.rules(engines.HERMRETRO_V2).startswith("HermRetro V2. "))
+        for kind, bound in (("pending", entry), ("pending", planning), ("game", entry)):
+            for resuming in (False, True):
+                note = workflow.context(kind, bound, "p", resuming=resuming)
+                self.assertEqual(note.count("HermRetro V2"), 1, note)
+                self.assertIn("hermretro:engine-v2", note)
+                if bound is entry:
+                    self.assertIn("quickCheck", note)
+                self.assertNotIn("hermretro:c-game-development", note)
 
     def test_a_planned_new_game_waits_for_the_users_approval(self):
         context = self.planning()
