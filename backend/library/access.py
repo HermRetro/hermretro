@@ -111,8 +111,7 @@ def resolve(registry, profile: str, ids) -> Access:
         if not engine or (root.is_dir() and not compatible(root, engine)):
             return Access()
         return Access(engine, root if root.is_dir() else None, components, turns, modes.UNATTENDED)
-    data = registry.load()
-    kind, bound = registry.binding_for(profile, ids, snapshot=data)
+    kind, bound, kept = registry.store.load_binding(profile, bindings.wanted_ids(ids), kept_ids=ids)
     if kind in ("pending", "game"):
         mode = modes.recorded(bound, profile)
         if not mode:
@@ -125,5 +124,4 @@ def resolve(registry, profile: str, ids) -> Access:
         if engine and compatible(root, engine):
             return Access(engine, root, mode=mode, stages=stages)
         return Access()
-    engine = bindings.kept_in(data, profile, set(ids))
-    return Access(engine, mode=modes.BUILD if engine else None)
+    return Access(kept, mode=modes.BUILD if kept else None)
