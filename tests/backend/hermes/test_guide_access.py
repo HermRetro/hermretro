@@ -42,7 +42,7 @@ class GuideAccess(unittest.TestCase):
                     self.assertNotRegex(
                         direct, r"chromatic_plan_|hermretro:game-planning|FIRST-BUILD|Guided review", file
                     )
-                for other, chosen in engines.ENGINES.items():
+                for chosen in engines.ENGINES.values():
                     if engines.of(engine).guide != chosen.guide:
                         self.assertNotIn(f"hermretro:{chosen.guide}", page, file)
 

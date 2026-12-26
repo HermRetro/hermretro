@@ -198,7 +198,7 @@ class SkillsTest(unittest.TestCase):
             skill, *path = page.relative_to(SKILLS).parts
             return scope.skill_allowed(engine, {"name": f"hermretro:{skill}", "file_path": "/".join(path)}, mode=mode)
 
-        for engine in engines.ENGINES:
+        for engine in engines.PROFILES:
             for page, targets in links.items():
                 for mode in ("build_it", "guided"):
                     if available(engine, page, mode):
@@ -212,7 +212,7 @@ class SkillsTest(unittest.TestCase):
 
         # Even a pair of pages linking to one another needs a route from an entry page.
         pending = list(SKILLS.glob("*/SKILL.md"))
-        for chosen in authoring.AUTHORING.values():
+        for chosen in authoring.PROFILES.values():
             pending.extend(SKILLS / skill / page for skill, page in chosen.entry_pages.items())
         for page in (
             "game-development/references/tools/handing-over.md",
