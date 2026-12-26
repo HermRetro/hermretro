@@ -158,9 +158,10 @@ These tests are not engine files: adding one changes no manifest.
 
 ## HermRetro V2
 
-CG1 includes the V2 compiler and emulator cases. NK5 also starts a new V2 chat and checks that one
-changed source is recompiled, a named route returns state and a picture, and the library remembers
-the choice. For a single C test file set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain
+CG1 includes the V2 compiler and emulator cases. In `c-studio-real.test.mjs`, both generated and
+hand-written C games search and replay on fresh ROMs. NK5 starts a V2 chat, recompiles one changed
+source, checks a named route and its picture, verifies an ending recording and checks the library's
+saved engine choice. For a single C test file set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain
 (the folder containing `.local/gbdk` and `.local/pyboy-venv`).
 
 ### Check the hardware model

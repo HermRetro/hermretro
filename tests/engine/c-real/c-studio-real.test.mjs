@@ -164,19 +164,46 @@ test(
   { skip },
   async (t) => {
     const { write, call, attempt } = await cStudio(t, "Crossing", meta);
-    const goal = { moves: ["left:2", "right:2"], setup: "right:12 -:4", expect: { x: 40 }, depth: 4 };
+    await write(
+      "src/main.c",
+      `#pragma bank 255
+#include "core.h"
+typedef struct { int8_t x; uint16_t score; } actor_t;
+actor_t actors[2];
+void game(void) BANKED {
+    scene(&coast);
+    actors[1].x = -20;
+    while (!(pressed & J_START)) frame();
+    actors[1].score = 65535;
+    for (;;) {
+        frame();
+        if (held & J_RIGHT) ++actors[1].x;
+        if (held & J_LEFT) --actors[1].x;
+    }
+}
+`,
+    );
+    const expect = { "actors[1].x": -10, "actors[1].score": 65535 };
+    const goal = { moves: ["left:2", "right:2"], setup: "start:4 right:6", expect, depth: 4 };
     const save = () =>
       write(
         "play-routes.json",
-        JSON.stringify({ target: goal, broken: [{ inputs: "left:4", expect: { variables: { x: 30 } } }] }),
+        JSON.stringify({
+          target: goal,
+          broken: [{ inputs: "left:4", expect: { variables: { "actors[1].x": -19 } } }],
+          tooLarge: { ...goal, expect: { "actors[1].x": 129 } },
+        }),
       );
     await save();
     const built = await call("rom_build");
-    const [found, missed] = built.routeChecks.results;
+    const [found, missed, tooLarge] = built.routeChecks.results;
     assert.equal(found.status, "passed");
     assert.equal(found.source, "search");
     assert.equal(missed.status, "failed");
-    assert.deepEqual(missed.expected, { x: 30 });
+    assert.deepEqual(missed.expected, { "actors[1].x": -19 });
+    assert.equal(missed.observed.variables[0].value, -20);
+    assert.equal(tooLarge.status, "error");
+    assert.match(tooLarge.problem, /does not fit/);
     assert.ok(missed.screens.length);
     await write("src/extra.c", "#pragma bank 255\nconst unsigned char marker[] = { 7, 19, 240 };\n");
     const next = await call("rom_build");
@@ -186,20 +213,24 @@ test(
     const verify = () => attempt("emulator_run", { romPath }, { ...meta, "hermretro/verify": "target" });
     const run = (await verify()).structuredContent;
     assert.ok(run.finishRun);
-    assert.equal(run.verification.steps[0].frame, 136);
-    assert.equal(run.verification.steps[1].values.x, 40);
+    assert.equal(run.verification.steps[0].frame, 130);
+    assert.deepEqual(run.verification.steps[1].values, expect);
     const boot = () => call("emulator_run", { romPath, restart: true });
     const useGoal = () => attempt("emulator_step", { savedRoute: "target", includeImages: false });
     await boot();
     assert.equal((await useGoal()).structuredContent.route.status, "completed");
     const fresh = await boot();
-    goal.moves = ["up:1"];
+    goal.setup = "-:10";
     await save();
     for (const stale of [await verify(), await useGoal()]) {
       assert.equal(stale.isError, true);
       assert.match(stale.content[0].text, /Route changed/);
     }
     assert.equal((await call("emulator_status")).frame, fresh.frame);
+    const unchanged = await call("rom_build");
+    assert.equal(unchanged.rom.sha256, next.rom.sha256);
+    assert.equal(unchanged.routeChecks.results[0].status, "failed");
+    assert.equal((await verify()).isError, true);
   },
 );
 
