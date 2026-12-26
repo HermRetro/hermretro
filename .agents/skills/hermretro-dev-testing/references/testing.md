@@ -674,8 +674,15 @@ calls and tokens include the work done while that card was open. Compare runs wi
 
 ### New games
 
+Use `python tools/dev bench run --jobs 2` or `python tools/dev bench genres --jobs 2` on a busy machine.
+Each finished chat frees a slot. The run records the effective limit and each chat's launch time.
+The wall time excludes waiting for a slot. Automatic comparison matches that limit and treats older
+runs as starting every game together. Use `--against` to choose an explicit comparison.
+In separate agent experiments, finish and save the games before launching judges. Keep batches small
+enough to leave memory for the editor and compiler. The CLI limit applies only to its own clients.
+
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game
-each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
+each, naming no kind) goes by default at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
 chat --query-file <prompt> --oneshot -Q --reasoning high --resume <session>`), on the checkout that profile loads (`python tools/dev
 live`). Each prompt goes as written. Choose ModRetro, HermRetro or From Scratch on the private Dev page before
 starting the benchmark. The launcher creates the sessions and pins the run's engine for each before sending any prompt.

@@ -78,6 +78,10 @@ def finished(record: dict) -> bool:
     return all(game.get("ended") is not None for game in record.get("games", {}).values())
 
 
+def concurrency(record: dict) -> int:
+    return record.get("jobs", len(record.get("games") or {}))
+
+
 def previous_run(run: Path) -> Path:
     record = bench.run_record(run)
     wanted, started = set(record.get("games") or {}), record.get("started")
@@ -89,7 +93,13 @@ def previous_run(run: Path) -> Path:
             continue
         earlier = bench.run_record(folder)
         when = earlier.get("started")
-        if when is not None and when < started and set(earlier.get("games") or {}) == wanted and finished(earlier):
+        if (
+            when is not None
+            and when < started
+            and set(earlier.get("games") or {}) == wanted
+            and concurrency(earlier) == concurrency(record)
+            and finished(earlier)
+        ):
             candidates.append((when, folder))
     if not candidates:
         raise BenchError(
@@ -210,6 +220,8 @@ def compare(profile_home: Path, run: Path, against: Path) -> tuple[str, int]:
         for side, games in (("run", after), ("against", before))
         if (names := [name for name in games if name not in shared])
     ]
+    if concurrency(bench.run_record(run)) != concurrency(bench.run_record(against)):
+        lines.append("The runs used different concurrency limits, so their elapsed times may differ.")
     if alone:
         lines.append(f"workload differs, so contention does too: {'; '.join(alone)}")
     reasons = {name: [] for name in shared}
