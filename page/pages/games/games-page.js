@@ -1,4 +1,4 @@
-import { Button, Codicon, jsx, jsxs, useState } from '#sdk'
+import { Button, Codicon, jsx, jsxs, memo, useState } from '#sdk'
 import { useDeviceSetup } from '#areas/setup/index.js'
 import { emit } from '#core/events.js'
 import { Art } from '#shared/ui/art.js'
@@ -84,7 +84,21 @@ function NewGameCard({ onNewGame }) {
   })
 }
 
-function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: null }, libraryError, hardwareOn, onPlay, onNewGame, onMakeCover }) {
+// Polls need every reply's askedAt, but the cards only need the resulting jobs and the current shell.
+const GamesPage = memo(function GamesPage({ shell, jobs }) {
+  const { ctx, games, hardwareOn, play: onPlay } = shell
+  const unavailable = games.data?.unavailable
+  const partialError = Array.isArray(unavailable) && unavailable.length ? 'Some games could not be read.' : null
+  const libraryError = shell.libraryError || partialError
+  const device = useDeviceOps(games.data?.games)
+  useUpdateCheck(shell.viaProfile)
+
+  const onNewGame = () => shell.go('build', 'new')
+  // Goes into that game's Build conversation (Build listens), not sent.
+  const onMakeCover = game => {
+    emit('games.coverRequested', { game, prompt: COVER_PROMPT })
+    shell.go('build', game.id)
+  }
   const setup = useDeviceSetup(ctx)
   const onSetUpDevice = () => void setup.start()
   const list = games.data?.games
@@ -198,29 +212,9 @@ function GamesPage({ ctx, games, jobs = {}, device = { ops: {}, check: null }, l
     folder,
     ...dialogs
   ])
-}
+})
 
 export function Games({ shell }) {
-  const unavailable = shell.games.data?.unavailable
-  const partialError = Array.isArray(unavailable) && unavailable.length ? 'Some games could not be read.' : null
   const jobs = useJobs(shell.ctx, shell.viaProfile, shell.games.data?.games)
-  const device = useDeviceOps(shell.games.data?.games)
-
-  useUpdateCheck(shell.viaProfile)
-
-  return jsx(GamesPage, {
-    ctx: shell.ctx,
-    games: shell.games,
-    jobs,
-    device,
-    libraryError: shell.libraryError || partialError,
-    hardwareOn: shell.hardwareOn,
-    // Goes into that game's Build conversation (Build listens), not sent.
-    onMakeCover: game => {
-      emit('games.coverRequested', { game, prompt: COVER_PROMPT })
-      shell.go('build', game.id)
-    },
-    onNewGame: () => shell.go('build', 'new'),
-    onPlay: shell.play
-  })
+  return jsx(GamesPage, { shell, jobs })
 }
