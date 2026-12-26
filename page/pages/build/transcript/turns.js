@@ -158,23 +158,21 @@ export function turnParts(turn, root) {
 const COMPILE_STEPS = new Set(['rom_build', 'web_build'])
 
 function lastCompile(turn) {
-  let compile = null
+  let game = null
+  let latest = null
 
   for (const item of turn.items) {
     if (item.kind === 'tools') {
       for (const tool of item.tools) {
-        if (COMPILE_STEPS.has(shortTool(tool.name)) && ['done', 'failed', 'unknown'].includes(tool.state)) {
-          // Only the first standalone source can become the game. A later probe, even one with
-          // a compact result, must not replace the turn's confirmed game build.
-          if (compile && tool.info?.gameBuild === false) continue
-          if (tool.args?.sourcePath && compile?.state === 'done' && canMatchSnapshot(compile)) continue
-          compile = tool
-        }
+        if (!COMPILE_STEPS.has(shortTool(tool.name)) || !['done', 'failed', 'unknown'].includes(tool.state)) continue
+        latest = tool
+        // A source build needs the broker or a matching snapshot to identify it as the game.
+        if (tool.info?.gameBuild ?? !tool.args?.sourcePath) game = tool
       }
     }
   }
 
-  return compile
+  return game ?? latest
 }
 
 function compileState(compile) {

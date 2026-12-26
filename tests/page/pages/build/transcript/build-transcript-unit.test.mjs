@@ -120,9 +120,39 @@ await (async () => {
     const build = (...events) => buildsFor(events.reduce(reduceChat, { items: [] }).items)[0]
     assert.deepEqual(snapshotFor(build(first), snapshots), { id: '42', buildRef: ref })
     assert.deepEqual(snapshotFor(build(first, variant), snapshots), { id: '42', buildRef: ref })
+    const bounded = ({ payload, type }) => ({
+      type, payload: { ...payload, result: { truncated: true, output: JSON.stringify(payload.result).slice(0, -1) + ',"result":"Compi' } }
+    })
+    assert.deepEqual(snapshotFor(build(bounded(first), bounded(variant)), snapshots), { id: '42', buildRef: ref })
+    assert.equal(build(bounded(variant)).buildRef, null)
     const probe = build(variant)
     assert.equal(probe.buildRef, null)
     assert.equal(snapshotFor(probe, snapshots), null)
+  })
+
+  test('probe-only turns show the last attempt while a project build keeps priority', () => {
+    const attempt = (id, gameBuild, success) => ({
+      type: 'tool.complete',
+      payload: {
+        name: rom, args: { sourcePath: gameBuild ? 'main.c' : 'scratch/probe.c' }, tool_id: id,
+        result: { gameBuild, structuredContent: { success }, ...(success ? { buildRef: secondRef } : {}) }
+      }
+    })
+    const failure = attempt('probe-1', false, false)
+    const retry = attempt('probe-2', false, true)
+    const gameFailure = attempt('game', true, false)
+    const outcome = (...events) => {
+      const chat = events.reduce(reduceChat, { items: [] })
+      const [build] = buildsFor(chat.items)
+      assert.equal(build.buildRef, null)
+      assert.equal(build.resultCall, null)
+      assert.equal(turnParts(deriveTurns(chat.items)[0]).buildState, build.state)
+      return build.state
+    }
+    assert.equal(outcome(failure, retry), 'built')
+    assert.equal(outcome(retry, failure), 'failed')
+    assert.equal(outcome(gameFailure, retry), 'failed')
+    assert.equal(outcome(failure, gameFailure, retry), 'failed')
   })
 
   test('compact resume retains the exact result timestamp with a reused call ID', () => {

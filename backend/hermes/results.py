@@ -220,16 +220,14 @@ def encode(
         payload["error"] = payload["error"] or text or "The engine reported an error."
         if isinstance(structured, dict) and structured.get("code"):
             payload["code"] = structured["code"]
-    if (
-        tool == "chromatic_rom_build"
-        and isinstance(structured, dict)
-        and structured.get("success") is True
-        and not result.get("isError")
-    ):
-        # A compact resume confirms the reference at the start of the stored result or spill preview.
-        payload = {"buildRef": uuid4().hex, **payload}
-        if "gameBuild" in response:
-            payload["gameBuild"] = response["gameBuild"]
+    if tool == "chromatic_rom_build":
+        # Failed attempts also need a role so a probe retry cannot hide the game's outcome.
+        role = {"gameBuild": response["gameBuild"]} if "gameBuild" in response else {}
+        if isinstance(structured, dict) and structured.get("success") is True and not result.get("isError"):
+            # Keep both fields together in the prefix of a stored result or spill preview.
+            payload = {"buildRef": uuid4().hex, **role, **payload}
+        else:
+            payload.update(role)
     payload.update(extra or {})
     if text and not (result.get("isError") and structured):
         payload["result"] = text

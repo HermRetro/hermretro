@@ -23,6 +23,7 @@ Only successful builds are kept here; whether each build passed is recorded by t
 
 A successful ROM build's tool result carries a unique `buildRef`. For a `sourcePath` build the broker
 sets `gameBuild` to true for the first build that creates the game and false for a separate experiment.
+The result keeps that distinction on failure so a retried experiment cannot hide a failed project build.
 The history hook skips experiments and adds each game build's reference to the kept
 snapshot's `buildRefs`, including when unchanged files reuse an existing snapshot. It also records the
 Hermes tool call ID for the game's bound conversation. When a compact resume omits the body, the

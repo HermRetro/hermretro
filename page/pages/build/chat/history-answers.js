@@ -50,9 +50,10 @@ export function answersSoon(stored, answers) {
 
 /** The confirmed tools are the resume's own objects, so this also settles a transcript that live events have added to. */
 export function answered(items, { shown, confirmed }) {
+  const markBuild = tool => confirmed.has(tool) ? { ...tool, state: 'done', info: { ...tool.info, gameBuild: true } } : tool
   const built = confirmed.size
     ? items.map(item => item.kind === 'tools' && item.tools.some(tool => confirmed.has(tool))
-        ? { ...item, tools: item.tools.map(tool => confirmed.has(tool) ? { ...tool, state: 'done' } : tool) }
+        ? { ...item, tools: item.tools.map(markBuild) }
         : item)
     : items
 

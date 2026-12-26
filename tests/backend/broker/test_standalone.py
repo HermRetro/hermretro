@@ -101,7 +101,8 @@ class Standalone(BrokerCase):
             tool = "chromatic_rom_build"
             result = results.encode(reply, tool, None, False, context="Resumed chat")
             payload = json.loads(result)
-            self.assertEqual(next(iter(payload)), "buildRef", "compact history confirms the stored prefix")
+            prefix = ["buildRef", "gameBuild"] if "sourcePath" in args else ["buildRef"]
+            self.assertEqual(list(payload)[: len(prefix)], prefix, "compact history confirms the stored prefix")
             hook(tool_name=tool, args=args, result=result, conversation_id=chat, session_id=chat, tool_call_id=call)
             return payload
 
