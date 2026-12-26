@@ -199,7 +199,7 @@
           "text": "Partial video saved. Playback may be incomplete."
         },
         "body > div.cgv-notices > div.cgv-capture-toast > div.cgv-toast-actions > a.cgv-capture-link:1": {
-          "download": "video-1.webm",
+          "download": "video-1.mp4",
           "href": "https://preview.invalid/game/codex-captures/0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3/media?download=1",
           "text": "Download"
         },
@@ -223,20 +223,20 @@
           "kind": "video",
           "media": {
             "bytes": 48,
-            "type": "video/webm;codecs=vp9,opus"
+            "type": "video/mp4;codecs=avc1.42e01f,opus"
           },
           "metadata": {
             "schemaVersion": 1,
             "source": "live-game-canvas-and-game-audio",
-            "mimeType": "video/webm;codecs=vp9,opus",
+            "mimeType": "video/mp4;codecs=avc1.42e01f,opus",
             "audioIncluded": true,
             "status": "partial",
             "error": null,
             "omittedBytes": 0,
             "releaseConfirmed": true,
             "bytes": 48,
-            "width": 160,
-            "height": 144,
+            "width": 640,
+            "height": 576,
             "maxVideoFramesPerSecond": 60,
             "startRequested": {
               "utc": "<time>",
@@ -315,11 +315,11 @@
         "saved": {
           "id": "0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3",
           "kind": "video",
-          "mimeType": "video/webm;codecs=vp9,opus",
+          "mimeType": "video/mp4;codecs=avc1.42e01f,opus",
           "bytes": 48,
           "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "createdAt": "2026-11-29T00:00:00.000Z",
-          "path": "/projects/hello/captures/video-1.webm",
+          "path": "/projects/hello/captures/video-1.mp4",
           "metadataPath": "/projects/hello/captures/video-1.json",
           "url": "./codex-captures/0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3/media",
           "metadataUrl": "./codex-captures/0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3/metadata"
@@ -443,7 +443,7 @@
           "text": "Video saved locally."
         },
         "body > div.cgv-notices > div.cgv-capture-toast > div.cgv-toast-actions > a.cgv-capture-link:1": {
-          "download": "video-2.webm",
+          "download": "video-2.mp4",
           "href": "https://preview.invalid/game/codex-captures/0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3/media?download=1",
           "text": "Download"
         },
@@ -458,20 +458,20 @@
           "kind": "video",
           "media": {
             "bytes": 16,
-            "type": "video/webm;codecs=vp9,opus"
+            "type": "video/mp4;codecs=avc1.42e01f,opus"
           },
           "metadata": {
             "schemaVersion": 1,
             "source": "live-game-canvas-and-game-audio",
-            "mimeType": "video/webm;codecs=vp9,opus",
+            "mimeType": "video/mp4;codecs=avc1.42e01f,opus",
             "audioIncluded": true,
             "status": "complete",
             "error": null,
             "omittedBytes": 0,
             "releaseConfirmed": true,
             "bytes": 16,
-            "width": 160,
-            "height": 144,
+            "width": 640,
+            "height": 576,
             "maxVideoFramesPerSecond": 60,
             "startRequested": {
               "utc": "<time>",
@@ -544,11 +544,11 @@
         "saved": {
           "id": "0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3",
           "kind": "video",
-          "mimeType": "video/webm;codecs=vp9,opus",
+          "mimeType": "video/mp4;codecs=avc1.42e01f,opus",
           "bytes": 16,
           "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "createdAt": "2026-11-29T00:00:00.000Z",
-          "path": "/projects/hello/captures/video-2.webm",
+          "path": "/projects/hello/captures/video-2.mp4",
           "metadataPath": "/projects/hello/captures/video-2.json",
           "url": "./codex-captures/0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3/media",
           "metadataUrl": "./codex-captures/0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3/metadata"

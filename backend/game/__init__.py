@@ -23,6 +23,7 @@ from . import thumbnails
 
 BUILD_SOURCES = project.BUILD_SOURCES
 DIRECT_PLAYER_RECEIPT = direct_play.RECEIPT
+GIF_MAGIC = thumbnails.GIF_MAGIC
 PNG_MAGIC = thumbnails.PNG_MAGIC
 file_sha256 = project.file_sha256
 game_id = project.game_id
@@ -32,6 +33,7 @@ valid_id = project.valid_id
 __all__ = [
     "BUILD_SOURCES",
     "DIRECT_PLAYER_RECEIPT",
+    "GIF_MAGIC",
     "PNG_MAGIC",
     "build_output",
     "c_sources",

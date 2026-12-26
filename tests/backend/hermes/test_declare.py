@@ -34,6 +34,7 @@ RPCS = {
     "capture_image",
     "captures",
     "device_install",
+    "device_recording",
     "device_software",
     "doctor",
     "first_run",

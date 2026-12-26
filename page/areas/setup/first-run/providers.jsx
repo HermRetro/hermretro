@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from '#sdk'
+import { bindingCurrent } from '#core/binding.js'
 import { savedDraftModel, saveDraftModel, signedInProviders } from '#areas/models/index.js'
-import { bindingCurrent, restartNeeded, RESTART_TO_LOAD } from './route.js'
+import { restartNeeded, RESTART_TO_LOAD } from './route.js'
 import { useProviderCatalog } from './use-provider-catalog.js'
 import { ProviderDefaults } from './provider-defaults.jsx'
 

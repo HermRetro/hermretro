@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import time
+from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -343,6 +344,8 @@ def chat_footprints(profile_home: Path, ids) -> dict[str, dict] | None:
         return None
     try:
         with _history_reader(database) as reader:
+            # Overlapping footprints see the same admissions and workers only within this read transaction.
+            pending = cache(reader.pending)
             found = {}
             for identifier in ids:
                 if not reader.exists(identifier):
@@ -351,7 +354,7 @@ def chat_footprints(profile_home: Path, ids) -> dict[str, dict] | None:
                 targets = reader.targets(identifier)
                 if identifier not in targets or any(not isinstance(target, str) or not target for target in targets):
                     return None
-                busy = any(reader.pending(target) for target in targets)
+                busy = any(pending(target) for target in targets)
                 found[identifier] = {"targets": targets, "busy": busy}
         present = [footprint for footprint in found.values() if not footprint.get("absent")]
         guarded = _guarded(

@@ -12,8 +12,9 @@ export const EMULATOR_CSS = `
 .cs-rp-focus.on i { background: var(--ui-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-green) 25%, transparent); }
 .cs-rp-caps { animation: cs-watch-in .2s ease-out; background: var(--ui-bg-quaternary); border-bottom: 1px solid var(--ui-stroke-tertiary); display: flex; gap: 12px; overflow-x: auto; padding: 12px clamp(12px, 2cqi, 32px); }
 .cs-rp-caps figure { display: flex; flex: none; flex-direction: column; gap: 4px; margin: 0; }
-.cs-rp-caps img, .cs-rp-caps video { aspect-ratio: auto 10 / 9; background: var(--ui-bg-tertiary); height: 120px; image-rendering: pixelated; }
-.cs-rp-caps figcaption { color: var(--ui-text-tertiary); font: 10px ${MONO}; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-rp-caps img, .cs-rp-caps video { aspect-ratio: auto 10 / 9; background: var(--ui-bg-tertiary); height: 120px; image-rendering: pixelated; object-fit: contain; }
+.cs-rp-caps figcaption { align-items: center; color: var(--ui-text-tertiary); display: flex; font: 10px ${MONO}; gap: 8px; justify-content: space-between; max-width: 200px; }
+.cs-rp-caps figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-rp-stage { height: max(560px, calc(100svh - 150px)); position: relative; }
 .cs-rp-stage.off { height: 600px; left: -99999px; pointer-events: none; position: absolute; top: 0; visibility: hidden; width: 900px; }
 .cs-rp-stage > iframe { border: 0; display: block; height: 100%; opacity: 0; position: relative; width: 100%; }

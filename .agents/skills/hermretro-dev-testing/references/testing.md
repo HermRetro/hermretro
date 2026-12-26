@@ -5,8 +5,10 @@
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, run local checks from a shared agent session
 with `python tools/check.py --bounded`. Pass named checks, `full` or `--strict` as usual. The test run and its
 children share a temporary scope with at most 6 GiB of RAM or one quarter of physical memory, whichever is
-smaller, 512 MiB of swap, up to six available CPUs and a 45-minute backstop. Limits apply per run. Available
-memory in capped parent groups is checked at startup, and concurrent runs can consume the same headroom.
+smaller, 512 MiB of swap, up to six available CPUs and a 45-minute backstop. Bounded runs sharing a user
+runtime directory queue across worktrees before the timer starts. Run a bounded command only from outside
+another bounded run. The launcher checks parent memory limits and prefers distinct physical cores within the
+allowed CPU mask. Unit shards and the flake gate size their workers to the CPUs available to the process.
 A failed launch reports how to inspect the scope. On macOS and in CI, use the regular commands below.
 
 To time a first visit in a configured Desktop development sandbox, run
@@ -21,6 +23,11 @@ For a returning visit, leave that game open on Build and run `python tools/dev u
 the navigation bar, editable conversation and attached composer (the asset button is enabled) from opening
 HermRetro, then the Tinker Shop card from
 selecting Games, in milliseconds. It reports one visit after a browser reload and four warm visits.
+
+For one test or build on a shared Linux machine use `python tools/dev bounded -- COMMAND [ARG ...]`.
+It runs from the checkout root with a five-minute deadline and up to 4,000,000 KiB of physical memory
+or a quarter of machine RAM, whichever is smaller. Node can reserve its normal virtual address space.
+Arguments go directly to the command. Use `python tools/check.py --bounded` for the complete checks.
 
 One test module: `python -m unittest tests.backend.<feature>.test_<name>` (unittest; pytest is not used), or `-k <pattern>` for some of its tests. One page test file: `node tests/page/<folder>/<file>.test.mjs`; a scenario on `harness.mjs` (`page-*.test.mjs`) also takes an optional node_modules folder, relative or absolute (`node tests/page/pages/games/page-games.test.mjs tools/npm/node_modules`; without one it looks where `tools/bundle/node-modules.mjs` says). A scenario tests the built bundle, so after editing `page/` run `node tools/bundle/bundle.mjs` first: otherwise it stops with `desktop/plugin.js is stale (...)` and `Run: node tools/bundle/bundle.mjs`.
 
@@ -256,8 +263,12 @@ separate trial participants.
 ## Linting and formatting the Python
 
 ruff is pinned to one version with the SHA-256 of every published file (`tools/py/requirements.txt`);
-`python tools/py/setup.py` makes a venv of the Python running it in `.dev/py` (git-ignored) and installs it with
-`pip --require-hashes --only-binary=:all:`, so nothing else can land and nothing is built. Run again, it returns
+`python tools/py/setup.py` makes a venv in `.dev/py` (git-ignored). The first install uses
+`pip --require-hashes --only-binary=:all:`. A new local worktree can reuse the wheel under
+`${XDG_CACHE_HOME:-~/.cache}/hermretro-dev/ruff/` for the same platform, Python and requirements.
+Setup checks the wheel's hash again and unpacks only the Ruff executable into the new venv, without pip.
+A miss or unusable executable falls back to pip. CI and `python tools/py/setup.py --force` use the full pip install.
+Run again, it returns
 at once unless `requirements.txt` changed (then `lint` says so and names the command). Settings, in
 `tools/py/ruff.toml`: lines up to 120 characters, Python 3.11 syntax, the rule groups E9 F B PLE UP SIM and RUF100
 (with the few ignores it lists and why), quotes kept as written. The vendored player, `skills/`, `tools/npm/` and `.dev/`
@@ -266,6 +277,10 @@ exclude`), so the engine keeps its own layout.
 
 - `python tools/check.py lint` checks; `python tools/check.py fix` applies ruff's safe fixes, `ruff format`, the
   page lint's fixes and the engine's format (`tools/engine/lint.mjs --fix`), lists the files it changed, then lints again. `.dev/py/bin/ruff rule <CODE>` explains a rule.
+- Local checks reuse clean JavaScript results in `.dev/lint-page.json` and `.dev/lint-engine.json` when
+  source files, rules, settings, Node and pinned tools match. Fixes that change files require another pass.
+  CI, external tool locations, warnings, page exceptions and uncertain inputs bypass reuse. To run either
+  linter directly, use `node tools/bundle/lint-page.mjs` or `node tools/engine/lint.mjs`.
 - A deliberate exception is ruff's own `# noqa: <CODE>` on the line, followed by its reason after ` - ` or ` — `:
   `lock = open(path, "a+")  # noqa: SIM115 - a lock held until the process exits`. Prefer changing the code. A
   `noqa` that suppresses nothing, or names a rule not selected, fails the lint (`RUF100`). (The page's escape is
@@ -381,6 +396,8 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   Failures retain the detailed acceptance report and installer diagnostics separately by attempt.
   Missing, extra, duplicate or skipped IDs fail the job. When changing coverage, update the corresponding group
   in `tools/ci/acceptance_ids.json` and verify against a full run. Only startup IDs repeat across groups.
+  The standalone compiler job builds its own projects and omits O3. Every other group and the whole run
+  require O3, the concurrent build of two distinct ROMs.
   The comparison checks the run, SHA, architecture and producing attempt when successes carry over.
 - **Timing** uses `tools/ci/performance.py` in an independent read-only job. Download the performance artifact
   and open its HTML locally to filter jobs and inspect their execution timeline. The JSON includes queue,
@@ -395,10 +412,10 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   setup failure qualifies for an owner-requested infrastructure retry. Inspect compiler failures before retrying.
 - **Changed tests under load** (`tools/ci/flake_gate.py`, a job of its own when a pull request changes `tests/`):
   each test file the pull request adds or edits (a unit module, an engine test, a page test) runs up to 20 rounds
-  beside two busy processes per core. No file starts after two minutes or after a failure, and a file still
+  beside two busy processes per logical CPU available to the process. No file starts after two minutes or
+  after a failure, and a file still
   running two minutes after it started is stopped, with its process group, and fails. A test that passes by
-  timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally (it keeps every
-  core busy while it runs).
+  timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally. The standalone command inherits the caller's CPU allocation.
 - **A merge does not repeat its pull request** (`passed_on_pull_request` in `tools/ci/selection.py`). The last step of
   a pull request's **All checks pass** is named `Passed <tree> on <parent>`. The push's CI run has only the repository
   tests when the newest run of the merged pull request carries its own tree and parent there and the parent's push
@@ -771,8 +788,16 @@ calls and tokens include the work done while that card was open. Compare runs wi
 
 ### New games
 
+Use `python tools/dev bench run --jobs 2` or `python tools/dev bench genres --jobs 2` on a busy machine.
+Each finished chat frees a slot. The run records the effective limit and each chat's launch time.
+Use the run folder to exclude the queue from wall time. With `report --sessions` or older records,
+timing begins at the start of the session chain. Automatic comparison matches the limit and treats older
+runs as starting every game together. Use `--against` to choose an explicit comparison.
+In separate agent experiments, finish and save the games before launching judges. Keep batches small
+enough to leave memory for the editor and compiler. The CLI limit applies only to its own clients.
+
 `python tools/dev bench run` measures what making a game costs. Every prompt in `tools/dev/bench/games/` (one game
-each, naming no kind) goes at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
+each, naming no kind) goes by default at the same time to its own one-shot chat in the `hermretro` profile (`hermes -p hermretro
 chat --query-file <prompt> --oneshot -Q --reasoning high --resume <session>`), on the checkout that profile loads (`python tools/dev
 live`). Each prompt goes as written. Choose ModRetro, HermRetro or From Scratch on the private Dev page before
 starting the benchmark. The launcher creates the sessions and pins the run's engine for each before sending any prompt.
@@ -808,7 +833,7 @@ each game (`tools/dev/bench/sessions.py` finds its sessions by Hermes's own rule
 `parent_session_id` is a delegation when its `_delegate_from` names that parent, a continuation when that parent ended
 in `compression` and it is no tool's and names no fork from it; the chat is its chain of continuations, from the first
 to the last, and a subagent is a delegation and every continuation or delegation under it; a branch or reset is
-neither): wall time from the chain's start to its last end, estimated cost and model calls (auxiliary ones such as compaction summaries included, and
+neither): wall time from launch (or the chain's start if later or launch is unknown) to its last end, estimated cost and model calls (auxiliary ones such as compaction summaries included, and
 counted apart), tool calls (counted from the stored results: the session's own count leaves out what a compaction
 removed), `chromatic_emulator_step` calls, builds and failed builds (`success: false` from the compiler counts),
 compactions, the subagents it delegated to and their cost (their cost and model calls are in the game's, their
@@ -860,7 +885,7 @@ changes. Compare the same route with native contact sheets and fewer intermediat
 
 `python tools/dev bench compare` sets a run (`--run <folder>`, default the newest) beside an earlier one
 (`--against <folder>`, default the newest finished run that started before it in the same folder, by `run.json`'s
-start, and made exactly its games), each named with the selected engine (`GB Studio`, `HermRetro` or `C` for From Scratch).
+start, with the same games and effective concurrency limit), each named with the selected engine (`GB Studio`, `HermRetro` or `C` for From Scratch).
 Older runs use the saved format, defaulting to `GB Studio` without one. For each game both made, compare every measure of the report in each run and its
 change, both sessions and the error codes whose count changed, then the games that got clearly worse. With no such
 run it says so; name one with `--against`. A named run of other games is compared too, with `workload differs`: the
@@ -891,7 +916,7 @@ same way. Its tests use fixture runs and a fixture database (`tests/tools/dev/be
 
 Run Bolt and Starling on each release candidate: `python tools/dev bench run bolt starling` (in the background) on
 the candidate, then `python tools/dev bench compare --against <folder>`, naming the last release's Bolt and Starling
-run (without `--against`, the newest earlier run of exactly those two), and read the session of any game it calls
+run (without `--against`, the newest earlier finished run of exactly those two with the same concurrency limit), and read the session of any game it calls
 clearly worse, and of any it could not judge, before releasing. While `bench run` goes, no studio chat generates a
 picture: a picture's cost would differ from one run to the next. Each run holds a lock on
 `<hermretro home>/bench-run.lock` (`paths.bench_lock`), in the home the gateway's `status` names, which

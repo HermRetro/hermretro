@@ -1,5 +1,5 @@
+import { requestAt } from '#core/binding.js'
 import { RPC_FIRST_RUN } from '#core/rpc.js'
-import { requestAt } from './route.js'
 
 // The broker and private staging directory share only the durable setup record.
 // Start both requests on the consenting route. Either one may finish first.

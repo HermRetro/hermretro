@@ -48,11 +48,17 @@ def _reserved(manifest: dict) -> int:
 def _make_room(root: Path, reserve: int, state: dict) -> None:
     """Remove the oldest recorded replays this module made in ``RUNS`` until one more reserving ``reserve`` bytes
     fits beside the rest by count and by bytes: only those the game's recordings may lose (``recordings``)."""
+
+    def fits() -> bool:
+        return count < KEEP_RUNS and reserved + reserve <= MAX_RESERVED
+
     try:
         with recordings.opened(root) as (_top, artifacts, access), recordings.child(artifacts, RUNS.name) as runs:
             keep = recordings.kept(root, state, recordings.mappings(artifacts))
             found = [(name, manifest) for name in os.listdir(runs) if (manifest := _manifest(runs, name)) is not None]
             count, reserved = len(found), sum(_reserved(manifest) for _name, manifest in found)
+            if fits():
+                return
             owned = sorted(
                 (str(manifest.get("createdAt") or ""), name, manifest)
                 for name, manifest in found
@@ -61,10 +67,10 @@ def _make_room(root: Path, reserve: int, state: dict) -> None:
                 and recordings.removable(runs, name)
             )
             for _created, name, manifest in owned:
-                if count < KEEP_RUNS and reserved + reserve <= MAX_RESERVED:
-                    return
                 recordings.remove(runs, name, access)
                 count, reserved = count - 1, reserved - _reserved(manifest)
+                if fits():
+                    return
     except (OSError, ValueError):
         return
 

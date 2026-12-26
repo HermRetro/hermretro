@@ -100,15 +100,11 @@ def _option(stage: str, item, root: Path, frames: Path) -> dict:
     return {"name": name, "note": plan_stages.text(item.get("note"), 120) or "", "data": data}
 
 
-def _look(data: bytes) -> str:
+def _look(data: bytes) -> tuple[int | None, bytes]:
     try:
-        width, height, pixels = game.game_cover.decode_png(data)
+        return game.game_cover.sample_png(data, SCREEN)
     except game.game_cover.PngError:
-        return hashlib.sha256(data).hexdigest()
-    step = width // SCREEN[0] if (width % SCREEN[0], height % SCREEN[1]) == (0, 0) else 1
-    step = step if height // SCREEN[1] == step else 1
-    seen = [pixels[y * width + x] for y in range(0, height, step) for x in range(0, width, step)]
-    return hashlib.sha256(repr((width // step, seen)).encode()).hexdigest()
+        return None, data
 
 
 def _cover(root: Path, source: Path) -> None:
