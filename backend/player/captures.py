@@ -18,9 +18,9 @@ from pathlib import Path
 from .. import game
 from ..system import capture_lock, capture_staging as staging, paths
 from ..system.safe_io import rename_unoccupied
-from . import capture_hints
 from .capture_upload import CHUNK
 from .frame import DEMO_ID, PlayerError, is_demo
+from . import capture_hints
 
 CAPTURE_NAMESPACE = uuid.UUID("5d0c7f39-3b8e-4f4f-9a43-2f6c3c7d1a11")
 MEDIA_EXTENSIONS = {".png": "image/png", ".webm": "video/webm", ".mp4": "video/mp4"}

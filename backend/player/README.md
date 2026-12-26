@@ -19,6 +19,12 @@ The frame, config and ROM verify source freshness, and serving the ROM hashes th
 are bound to that same URL. Requests for a superseded direct build's frame, config, ROM, or captures get 409; static
 player annotation modules and skin art still answer 200.
 
+`capture_hints.py` remembers up to 8,192 UUID-to-filename pairs for each of the last two games listed,
+newest first, with a 1 MiB budget for each game's filename strings. The player checks the opened directory's
+identity and timestamps. A miss scans that directory. A hit still checks the name's exact spelling, comparing
+directory entries directly when another spelling could resolve to the same file and the filesystem cannot
+confirm the name. Every read opens and validates the current media and any requested sidecar.
+
 The capture POST checks the frame's game folder, route, ROM checksum and source revision before it reads the form and
 again before publication. `capture_upload.py` reads media into a private stage in the runtime folder in bounded chunks,
 with 2 MiB for metadata and 128 MiB for media. The same publication path saves the annotation image RPC. The
@@ -28,12 +34,6 @@ that copy in a private directory outside the lock, then repeats the publication 
 folder identifies the private local copy so a game update can cancel it before moving the game's published captures.
 Stage locks distinguish active uploads from abandoned stages during cleanup. The sidecar is installed before the
 media becomes visible. Older captures without sidecars are still listed and served.
-
-`capture_hints.py` remembers up to 8,192 UUID-to-filename pairs for each of the last two games listed,
-newest first, with a 1 MiB budget for each game's filename strings. The player checks the opened directory's
-identity and timestamps. A miss scans that directory. A hit still checks the name's exact spelling, comparing
-directory entries directly when another spelling could resolve to the same file and the filesystem cannot
-confirm the name. Every read opens and validates the current media and any requested sidecar.
 
 **Guests** (`guests.py`): a ROM that is in no library folder (a benchmark run's game) plays from the server's
 memory. `guest_url(rom, colour, title)` keeps the bytes under a fresh 256-bit token of their own and answers
