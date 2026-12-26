@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 815,
  "symlink_count": 0,
- "total_bytes": 39444238,
+ "total_bytes": 39444555,
  "suffix_counts": {
   ".js": 451,
   ".c": 67,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "654af7ad4000909a95a1daa0aa92c37892c67cd867206bdefea302c58f70cac3",
+ "aggregate_sha256": "5f5e9a3670ccd1bc7e8397926eaf4fc33b4d58afce9b7301b84ddae64d53abbd",
  "entries": [
   {
    "path": "LICENSE",
@@ -395,9 +395,9 @@
   {
    "path": "examples/v2/assets/art/expressions.py",
    "type": "file",
-   "size": 9628,
+   "size": 10150,
    "mode": "0o644",
-   "sha256": "3fd3849eb842d6790500a01d7b0b76a375bde3787f12f377d78fc2d67f200b28"
+   "sha256": "9c15068205920efe88ef7cbb487af15680b77cbceedd6a0625916f7ddd0cc8f0"
   },
   {
    "path": "examples/v2/assets/art/font.py",
@@ -479,9 +479,9 @@
   {
    "path": "examples/v2/assets/art/studio.py",
    "type": "file",
-   "size": 15773,
+   "size": 15568,
    "mode": "0o644",
-   "sha256": "b40fc98f8b16791f75c403cea1431ce1d64eb8f1e286c6ae2a0029478201d6d5"
+   "sha256": "b986f1fa0ac5a3bb7f833fa1f2e45b1281aac9ab9e9bf6c0df2611a1277e2003"
   },
   {
    "path": "examples/v2/assets/preview.png",
@@ -530,7 +530,7 @@
    "type": "file",
    "size": 3018,
    "mode": "0o644",
-   "sha256": "77bf117145074d0ead1d8d97c25a681245ebb2381d9388962dd21e3173a334df"
+   "sha256": "996e3fa0c3002270dcc03e419a11dd00b0fc0e718f2b038326137e466ea73147"
   },
   {
    "path": "examples/v2/src/baked/music.c",

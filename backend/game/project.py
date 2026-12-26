@@ -222,8 +222,8 @@ def c_runtime_version(root: Path) -> int | None:
     path = game_project_file(root)
     if path and path.name.lower() == C_PROJECT_FILE:
         version = _c_project_json(path).get("hermretro")
-        if type(version) is int:
-            return version
+        if type(version) is int or (type(version) is float and version.is_integer()):
+            return int(version)
     return None
 
 

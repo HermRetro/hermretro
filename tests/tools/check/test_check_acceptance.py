@@ -113,3 +113,13 @@ class AcceptanceParts(unittest.TestCase):
             if isinstance(node, ast.Assign) and node.targets[0].id == "PARTS"
         )
         self.assertCountEqual(impact.full("all acceptance groups").parts, parts)
+
+    def test_a_missing_emulator_interpreter_reports_how_to_prepare_it(self):
+        prerequisite = SimpleNamespace(returncode=0, stdout="", stderr="")
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}),
+            mock.patch.object(acceptance.importlib.util, "find_spec", return_value=None),
+            mock.patch.object(acceptance, "run", side_effect=[prerequisite, FileNotFoundError("missing")]),
+            self.assertRaisesRegex(AssertionError, r"pyboy-venv/bin/python: missing\nFIX: .*prepare_toolchain"),
+        ):
+            acceptance.check_acceptance(SimpleNamespace(part=["compiler"]))

@@ -183,6 +183,10 @@ g.write(own_loop=True)
         ):
             with self.assertRaises(ValueError):
                 g.state(**{key: 2})
+        for macro in ("SAVE_CAPACITY", "HIT_DOWN", "WIN", "HR_ROOMS", "CORE_H"):
+            with self.subTest(macro=macro), self.assertRaises(ValueError):
+                g.pool("slots", 2, macro)
+        g.pool("slots", 2, "x rows")
         self.studio.scene("night", self.studio.Paint(160, 144, "000000").image)
         for seq in (
             "",

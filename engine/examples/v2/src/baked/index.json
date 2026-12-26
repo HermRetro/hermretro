@@ -14,7 +14,7 @@
     "assets/art/composition.py": "904fef1dcf2fb8361c1adaa6817cd275accdd9d39c23b9bb63060ca1aae0dce8",
     "assets/art/draw.py": "d710a06904dbd180b0f8d8e737d7e2d4a9198e73143c8ae7b99766dff07498ef",
     "assets/art/emit_game.py": "21e74dfc9af1b3d99d7f9aef5be9b8db0e87ddd9a4da2a208565494a708e4c67",
-    "assets/art/expressions.py": "3fd3849eb842d6790500a01d7b0b76a375bde3787f12f377d78fc2d67f200b28",
+    "assets/art/expressions.py": "9c15068205920efe88ef7cbb487af15680b77cbceedd6a0625916f7ddd0cc8f0",
     "assets/art/font.py": "dca7e1f3d80c1fcf83a7f65a6c35f6cc569b36b218a585305cc380eafa8c54ef",
     "assets/art/instruments.py": "d311a64005bf4938c74c5399a62c6c20c03fa594d6c781792be4b2e83c4fe0ce",
     "assets/art/kit.py": "7b761bda27d4816dcc6d9980f924ae58e36472a164a449707dc60f798674735e",
@@ -26,7 +26,7 @@
     "assets/art/song.py": "9e764df86592d477072fd22485ba01dbe205c27930d50225840aefcb90a62c86",
     "assets/art/sprites.py": "d1ef216145226c4ebed5008d962d4f12bdc90fb328d105f00081af0a07f9be13",
     "assets/art/streams.py": "87b7703fb6296cb018d3c765974a2eeff559088a3133013ee54f2012b9e6ceda",
-    "assets/art/studio.py": "b40fc98f8b16791f75c403cea1431ce1d64eb8f1e286c6ae2a0029478201d6d5"
+    "assets/art/studio.py": "b986f1fa0ac5a3bb7f833fa1f2e45b1281aac9ab9e9bf6c0df2611a1277e2003"
   },
   "outputs": {
     "art.c": "d297110aca3a79a78b5eb15932a1ce8dab64fdc31525b6cefbb657d4949b87d4",

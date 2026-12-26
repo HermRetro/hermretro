@@ -91,6 +91,11 @@ def check_acceptance(args) -> str:
             )
         else:
             result = run(command, env=env, timeout=ACCEPTANCE_MINUTES * 60)
+    except OSError as error:
+        raise AssertionError(
+            f"could not launch acceptance with {python}: {error}\n"
+            "FIX: check the interpreter and run python tools/ci/prepare_toolchain.py to prepare the emulator."
+        ) from error
     except subprocess.TimeoutExpired as stopped:
         printed = "\n".join(
             tail(output if isinstance(output, str) else (output or b"").decode(errors="replace"), 15)
