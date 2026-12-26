@@ -87,6 +87,16 @@ class BatchFiles(unittest.TestCase):
         (self.batches / batch / batches.BATCH).write_text("{", encoding="utf-8")
         self.refused("STATE_UNAVAILABLE", batches.run_started, batch, "09-other")
 
+    def test_a_damaged_run_entry_is_refused_on_either_side_of_the_selected_run(self):
+        made = self.make()
+        batch, run = made["id"], made["runs"][0]
+        path = self.batches / batch / batches.BATCH
+        for broken in ({}, {"folder": None}, None):
+            for runs in ([broken, run], [run, broken]):
+                with self.subTest(runs=runs):
+                    path.write_text(json.dumps({**made, "runs": runs}), encoding="utf-8")
+                    self.refused("STATE_UNAVAILABLE", batches.run_started, batch, run["folder"])
+
     def test_an_absent_start_is_unknown_but_a_broken_run_record_is_an_error(self):
         made = self.make()
         batch, folder = made["id"], made["runs"][0]["folder"]

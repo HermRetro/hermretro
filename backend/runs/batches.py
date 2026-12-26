@@ -243,10 +243,12 @@ def _open_run(parent: int, folder: str) -> int | None:
 def run_started(batch: str, folder: str):
     """A listed run may not have started yet. A damaged record still fails the read."""
     with _batch(batch) as fd:
-        if not any(run["folder"] == folder for run in _meta(fd)["runs"]):
+        runs = _meta(fd)["runs"]
+        if any(not isinstance(run, dict) or not isinstance(run.get("folder"), str) for run in runs):
+            raise store.unavailable()
+        if not any(run["folder"] == folder for run in runs):
             raise StoreError("BATCH_UNKNOWN", "That benchmark run is not here.")
-        run_fd = _open_run(fd, folder)
-        if run_fd is None:
+        if (run_fd := _open_run(fd, folder)) is None:
             return None
         try:
             record = store.read_json(run_fd, RUN)
@@ -263,7 +265,6 @@ def detail(batch: str, *, files: bool = True) -> dict:
             run_fd = _open_run(fd, run.get("folder"))
             try:
                 if run_fd is None:
-                    result = None
                     if files:
                         run["run"] = run["rating"] = run["kept"] = run["result"] = None
                     continue
