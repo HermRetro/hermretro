@@ -41,7 +41,7 @@ def _layers(colors, poses):
     return min(choices, key=cost)
 
 
-def prepare(name, poses):
+def prepare(name, poses, limit):
     if not poses:
         raise ValueError(f"Give {name} at least one pose")
     frames = {}
@@ -57,7 +57,7 @@ def prepare(name, poses):
             histogram.update(rgb(c) for c in pixels(image) if c[3] > 127)
             frames.setdefault(pose, []).append(image)
 
-    colors = reduce_colors(histogram, 6)
+    colors = reduce_colors(histogram, limit)
     if len(histogram) > len(colors):
         print(f"{name} reduced from {len(histogram)} to {len(colors)} colours across all poses")
     lookup = {c: (*colors[nearest(c, colors)], 255) for c in histogram}

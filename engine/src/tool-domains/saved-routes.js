@@ -80,10 +80,56 @@ export async function savedSteps(options, selectedProject, allowed, v2) {
   return { route: route.steps };
 }
 
-function pressure(samples) {
+// Count each piece on each frame separately. Names are hints for a matching
+// bitmap, never a guess from the tile number (sets can swap under that number).
+function rowLoss(samples, labels) {
+  const sum = (field) => samples.reduce((n, sample) => n + (sample?.[field] ?? 0), 0);
+  const totals = { overFrames: sum("over"), observedFrames: sum("frames") };
+  const seen = new Map();
+  let lost = 0;
+  for (const sample of samples) {
+    const rows = sample?.spriteRows;
+    if (!sample || sample.partial || rows?.partial || (sample.over && !rows)) totals.partial = true;
+    if (!rows) continue;
+    lost += rows.lost;
+    const examples = Object.entries(rows.byImage);
+    if (examples.reduce((n, [, item]) => n + item.count, 0) < rows.lost) totals.partial = true;
+    for (const [image, example] of examples) {
+      const name = labels?.[image];
+      const pose = typeof name === "string" && /^[a-zA-Z_]\w{0,96}$/u.test(name) ? name : undefined;
+      const key = pose ? `pose:${pose}` : image;
+      const prior = seen.get(key);
+      if (prior) prior.count += example.count;
+      else seen.set(key, { ...example, pose });
+    }
+  }
+  if (lost || !totals.partial) totals.lostPieces = lost;
+  if (lost) {
+    totals.examples = [...seen.values()]
+      .sort((a, b) => Number(Boolean(b.pose)) - Number(Boolean(a.pose)) || b.count - a.count)
+      .slice(0, 5);
+  }
+  return totals;
+}
+
+function pressure(samples, v2) {
   const worst = samples?.filter(Boolean).sort((a, b) => b.peak - a.peak)[0];
-  if (!worst || worst.peak <= 10) return {};
+  if (!worst || worst.peak <= 10) return v2 && samples?.some((s) => s?.partial) ? { sprites: { partial: true } } : {};
   const { peak, frame, line, overLineSlots, atRisk, hiddenBlockers } = worst;
+  if (v2) {
+    const counts = rowLoss(samples, v2.spritePoses);
+    return {
+      sprites: {
+        peak,
+        frame,
+        line,
+        hiddenBlockers,
+        ...counts,
+        ...(!counts.lostPieces && { atRisk }),
+        tip: "10 per line. Draw the player and hazards first. Try sprite_flat or fewer effects.",
+      },
+    };
+  }
   return {
     sprites: {
       peak,
@@ -103,15 +149,16 @@ function picture(images, sample) {
   return { image: images.length, frame: sample.frame };
 }
 
-async function check(service, project, digest, { steps: route, quick, screens, inspect }, signal, images) {
+async function check(service, project, digest, { steps: route, quick, screens, inspect }, signal, v2) {
+  const images = v2?.images;
   const boot = await service.run("game.gbc", { restart: true, recording: false }, signal);
   if (!digest || boot.romSha256 !== digest) throw new Error("Build changed before route check.");
   const symbols = await cChecks(project, boot.romSha256);
   if (quick) {
     const probe = inputProbe(symbols, quick);
-    const { sprites, ...response } = await service.inputTest({ ...probe, monitorSprites: true });
+    const { sprites, ...response } = await service.inputTest({ ...probe, monitorSprites: v2 ? "spriteRows" : true });
     const status = response.passed ? "passed" : response.inconclusiveOffsets ? "inconclusive" : "failed";
-    const result = { status, button: quick.button, variable: quick.variable, ...response, ...pressure([sprites]) };
+    const result = { status, button: quick.button, variable: quick.variable, ...response, ...pressure([sprites], v2) };
     if (images) {
       // inputTest compares two temporary copies. Play the same tap on the
       // untouched route instance, allowing a frame to present its result.
@@ -134,10 +181,13 @@ async function check(service, project, digest, { steps: route, quick, screens, i
     copy,
     { route },
     signal,
-    { monitor: {} },
+    { monitor: v2 ? "spriteRows" : {} },
     { perStep: Boolean(images) },
   );
-  const warning = pressure(observation.monitor?.map((sample) => sample.sprites));
+  const warning = pressure(
+    observation.monitor?.map((sample) => sample.sprites),
+    v2,
+  );
   const last = watchResult.route.steps.at(-1);
   if (images) {
     if (inspect?.length) warning.variables = (await symbols.read(service, inspect)).variables;
@@ -176,11 +226,11 @@ function problem(error) {
 }
 
 // Each route starts on clean RAM. The live service, recording and delivery checks stay untouched.
-export async function checkRoutes(project, build, toolchainRoot, signal, quick, images, sharedPlayer) {
+export async function checkRoutes(project, build, toolchainRoot, signal, quick, v2) {
   const report = {};
   let routes;
   try {
-    routes = await load(project, Boolean(images));
+    routes = await load(project, Boolean(v2));
   } catch (error) {
     Object.assign(report, { file: FILE, ...problem(error) });
   }
@@ -188,13 +238,13 @@ export async function checkRoutes(project, build, toolchainRoot, signal, quick, 
   try {
     // A worker takes an exclusive recording lease on its workspace, even with recording off.
     const bytes = await readRegularBytes(build.outputPath, 8 * 1024 * 1024, "ROM", { singleLink: true });
-    const player = sharedPlayer ?? new RoutePlayer(toolchainRoot);
+    const player = v2?.routePlayer ?? new RoutePlayer(toolchainRoot);
     try {
       await player.play(bytes, (service) =>
-        runChecks(service, project, build.rom?.sha256, signal, routes, quick, report, images),
+        runChecks(service, project, build.rom?.sha256, signal, routes, quick, report, v2),
       );
     } finally {
-      if (!sharedPlayer) await player.close();
+      if (!v2?.routePlayer) await player.close();
     }
   } catch (error) {
     return { ...report, ...problem(error) };
@@ -202,11 +252,11 @@ export async function checkRoutes(project, build, toolchainRoot, signal, quick, 
   return report;
 }
 
-async function runChecks(service, project, digest, signal, routes, quick, report, images) {
+async function runChecks(service, project, digest, signal, routes, quick, report, v2) {
   const run = async (options) => {
     if (signal?.aborted) throw new Error("Route checks cancelled.");
     try {
-      return await check(service, project, digest, options, signal, images);
+      return await check(service, project, digest, options, signal, v2);
     } catch (error) {
       return problem(error);
     }

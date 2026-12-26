@@ -39,7 +39,7 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
         params = params.copy()
         hooks = params.pop("hooks", {})
         monitor = params.pop("monitorSprites", False)
-        if type(monitor) is not bool or (monitor and params.get("offsets") != 1):
+        if (type(monitor) is not bool and monitor != "spriteRows") or (monitor and params.get("offsets") != 1):
             raise RequestValidationError("Monitor one input at a time")
         validate(params)
         frame_profile.validate(params["offsets"], hooks)
@@ -52,7 +52,7 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
         candidate.set_emulation_speed(0)
         if profiling:
             return {"profile": frame_profile.measure(candidate, snapshot, worker.cancel_event, **params)}
-        sprites = Sprites() if monitor else None
+        sprites = Sprites(sprite_rows=monitor == "spriteRows") if monitor else None
         result = measure(candidate, snapshot, worker.cancel_event, sprites=sprites, start=worker.frame if monitor else 0, **params)
         if sprites and sprites.over:
             result["sprites"] = sprites.report()

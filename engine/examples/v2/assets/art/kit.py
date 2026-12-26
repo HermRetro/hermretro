@@ -230,12 +230,21 @@ def palette_for(colors):
 
 def sprite(name, **poses):
     """Each pose is a picture or a list of them, clear where nothing is drawn. Up to 3 colours, or 6 in two layers."""
+    _sprite(name, poses, 6)
+
+
+def sprite_flat(name, **poses):
+    """Use at most three colours across all poses. Every 8×16 cell takes at most one object."""
+    _sprite(name, poses, 3)
+
+
+def _sprite(name, poses, limit):
     _name(name)
     if any(existing == name for existing, _, _ in sprites):
         raise ValueError(f"Duplicate sprite {name}")
     for pose in poses:
         _name(pose)
-    frames, layers = prepare(name, poses)
+    frames, layers = prepare(name, poses, limit)
     sprites.append((name, frames, [(palette_for(q), q) for q in layers if q]))
 
 
@@ -314,6 +323,7 @@ def write():
         head += f"#define FREE_PALETTE {MOST_PALETTES}\n"
     fixed, images, common, said = '#include "core.h"\n', [], {}, []
     ends = [at for _, at, _ in sprite_sets] + [len(sprites)]
+    poses_by_piece = {}
 
     def draw(some, images, known):
         nonlocal fixed, head
@@ -324,10 +334,16 @@ def write():
                     objects, lines = [], {}
                     for y, x, p, t in pieces(im, layers):
                         lines[y] = lines.get(y, 0) + 1
-                        f, n = next(((f, known[v]) for f, v in flips(t) if v in known), (0, None))
+                        f, piece = next(((f, v) for f, v in flips(t) if v in known), (0, t))
+                        n = known.get(piece)
                         if n is None:
                             n = known.setdefault(t, len(known))
                             images.append(t)
+                        # Look up the bytes stored in VRAM, including deduplicated flips.
+                        # A shared piece cannot tell us which pose the game drew.
+                        label = f"{name}_{pose}"
+                        if poses_by_piece.setdefault(piece, label) != label:
+                            poses_by_piece[piece] = None
                         objects += [y, x, n % 64 * 2, p | f | (8 if n >= 64 else 0)]
                     peak = max(lines.values(), default=0)
                     if peak > 5:
@@ -402,7 +418,8 @@ def write():
     files["art_shared.c"] = shared
     files["art.h"] = head + "#endif\n"
     print("\n".join(said))
-    publish(files, preview())
+    labels = {bytes(encode(piece)).hex(): label for piece, label in poses_by_piece.items() if label}
+    publish(files, preview(), labels)
 
 
 def shown(s):

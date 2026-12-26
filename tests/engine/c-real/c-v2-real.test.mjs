@@ -167,6 +167,30 @@ test("raw assembly, binary imports and time macros are never reused", {skip}, as
   assert.notEqual(first.result.rom.sha256,result.rom.sha256);
 });
 
+test("V2 counts lost artwork across route steps and identifies it from the bytes on screen", {skip}, async (t) => {
+  const meta = {"hermretro/runtime":2, "hermretro/playtests":true};
+  const {root, write, call} = await cStudio(t, "Lights", meta);
+  const main = await readFile(path.join(root,"src/main.c"),"utf8");
+  await write("src/main.c", main.replace("        collect();",
+    "        for (uint8_t i = 0; i < 12; ++i) spr(star_glow[0], 10 * i, 10, 0);"));
+  await write("play-routes.json", JSON.stringify({crowd:[{inputs:"-:3"},{inputs:"-:5"}]}));
+  const built = await call("rom_build",{quickCheck:{button:"right", variable:"x"}});
+  const check = built.routeChecks.quickCheck;
+  assert.equal(check.status,"passed");
+  assert.equal(check.sprites.examples[0].pose,"star_glow");
+  const [{sprites}] = built.routeChecks.results;
+  assert.deepEqual([sprites.peak,sprites.observedFrames,sprites.overFrames,sprites.lostPieces],[12,8,8,16]);
+  assert.deepEqual(sprites.examples,[{pose:"star_glow", count:16, frame:121, slot:12, x:100, y:10, tile:6, bank:0}]);
+  assert.doesNotMatch(JSON.stringify(built),/spritePoses|byImage/);
+  const index = JSON.parse(await readFile(path.join(root,"src/baked/index.json"),"utf8"));
+  delete index.spritePoses;
+  await write("src/baked/index.json",JSON.stringify(index));
+  const legacy = await call("rom_build");
+  const [example] = legacy.routeChecks.results[0].sprites.examples;
+  assert.equal(example.pose,undefined);
+  assert.equal(example.count,16);
+});
+
 test("long V2 replays preflight every step, capture the ending and keep one recording", {skip}, async (t) => {
   const meta = {"hermretro/runtime":2, "hermretro/playtests":true};
   const {write, attempt, call} = await cStudio(t, "Long", meta);

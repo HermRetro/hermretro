@@ -62,7 +62,7 @@ export function registerBuildTools(server, context) {
       if (project.format !== "c") {
         throw new GameStudioProjectError("PROJECT_BUSY", "The selected project changed while the build started.");
       }
-      const { result: build, sourcesDigest, runtimeVersion } = await buildCGame(project, input);
+      const { result: build, sourcesDigest, runtimeVersion, spritePoses } = await buildCGame(project, input);
       const result = runtimeVersion === 2 && detail !== "full" ? compactRuntimeBuild(build) : build;
       if (result.success) {
         meta["hermretro/build-sources"] = sourcesDigest;
@@ -73,8 +73,7 @@ export function registerBuildTools(server, context) {
             configuredToolchain,
             input.signal,
             quickCheck,
-            runtimeVersion === 2 ? images : undefined,
-            runtimeVersion === 2 ? routePlayer : undefined,
+            runtimeVersion === 2 ? { images, routePlayer, spritePoses } : undefined,
           );
           if (routeChecks) return { ...result, routeChecks };
         }

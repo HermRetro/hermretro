@@ -73,8 +73,17 @@ class V2Assets(unittest.TestCase):
             generated = json.loads(index.read_text())
             self.assertEqual(generated["inputs"], reference["inputs"])
             self.assertEqual(generated["outputs"], reference["outputs"])
+            self.assertEqual(generated["spritePoses"], reference["spritePoses"])
+            self.assertEqual(set(generated["spritePoses"].values()), {"ship_fly", "star_glow"})
+            self.assertTrue(all(len(bytes.fromhex(key)) == 32 for key in generated["spritePoses"]))
             preview = (self.root / "assets/preview.png").read_bytes()
             self.assertEqual(generated["preview"], hashlib.sha256(preview).hexdigest())
+        make = self.art / "make.py"
+        make.write_text(make.read_text().replace("write()", 'sprite("twin", fly=skiff(10))\nwrite()'))
+        self.assertEqual(convert().returncode, 0)
+        labels = json.loads(index.read_text())["spritePoses"]
+        self.assertTrue(set(labels) < set(reference["spritePoses"]))
+        self.assertNotIn("twin_fly", labels.values())
         hand = baked / "art.c"
         hand.write_text("mine")
         self.assertNotEqual(convert().returncode, 0)
@@ -97,6 +106,14 @@ class V2Assets(unittest.TestCase):
         self.assertLessEqual(len(a.getcolors()), 6)
         self.assertLessEqual(len(list(pieces(a, layers))), 30)
         self.assertFalse(list(pieces(c, layers)))
+        kit.sprite_flat("squad", turns=[hero, hero.copy(), blank])
+        _, flat, single = kit.sprites[-1]
+        self.assertEqual(len(single), 1)
+        one, two, empty = flat["turns"]
+        self.assertEqual(one.tobytes(), two.tobytes())
+        self.assertLessEqual(len(one.getcolors()), 3)
+        self.assertEqual(len(list(pieces(one, single))), 15)
+        self.assertFalse(list(pieces(empty, single)))
         with self.assertRaises(ValueError):
             kit.sprite("oversize", run=Image.new("RGBA", (41, 1)))
 

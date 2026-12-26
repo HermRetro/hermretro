@@ -25,7 +25,7 @@ def inputs():
     }
 
 
-def publish(sources, preview):
+def publish(sources, preview, sprite_poses):
     """Produce one manifest last. Refuse to overwrite hand edits, even in the output folder."""
     OUT.mkdir(parents=True, exist_ok=True)
     if OUT.is_symlink() or INDEX.is_symlink():
@@ -52,4 +52,5 @@ def publish(sources, preview):
     for path in stale:
         path.unlink()
     manifest = dict(inputs=inputs(), outputs=current, preview=digest(Path("assets/preview.png")))
+    manifest["spritePoses"] = sprite_poses
     INDEX.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 803,
  "symlink_count": 0,
- "total_bytes": 39333370,
+ "total_bytes": 39340025,
  "suffix_counts": {
   ".js": 447,
   ".c": 66,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "f6b1a44d40f33de3912a4825e4ee7db907c46662053fe85771c535669e86aa67",
+ "aggregate_sha256": "d3cb768d5d66a48787d2f854636a885b826af89985b98b4a2684e49737d75046",
  "entries": [
   {
    "path": "LICENSE",
@@ -87,9 +87,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1941746,
+   "size": 1942809,
    "mode": "0o644",
-   "sha256": "e9a4c0d8e6d9ec55967173e28618a00bfb4585efa410bf64cfd88d7f11e21f15"
+   "sha256": "3dec6901bb639bb5b0ae35f6654f12072f077c619a46b810a16092b9186deeb6"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -360,9 +360,9 @@
   {
    "path": "examples/v2/assets/art/bake.py",
    "type": "file",
-   "size": 2029,
+   "size": 2086,
    "mode": "0o644",
-   "sha256": "c8b15776f8a44de0ef98f6f28def9c8cd9b713330891665c0fefc8ddba006317"
+   "sha256": "064d18520aadf3fc7d58d3448b242458b0cda3ae6f837dbdb1d642595356b7d8"
   },
   {
    "path": "examples/v2/assets/art/draw.py",
@@ -388,9 +388,9 @@
   {
    "path": "examples/v2/assets/art/kit.py",
    "type": "file",
-   "size": 17817,
+   "size": 18573,
    "mode": "0o644",
-   "sha256": "52146f242b07f400bda0463a0909950e346f900b2610b14fe9bec885a27ddccb"
+   "sha256": "1d8da7a224b0f9a93d84ece735a04b326d4c957166d87c851b7ac04d9e45e604"
   },
   {
    "path": "examples/v2/assets/art/make.py",
@@ -430,9 +430,9 @@
   {
    "path": "examples/v2/assets/art/sprites.py",
    "type": "file",
-   "size": 3874,
+   "size": 3885,
    "mode": "0o644",
-   "sha256": "1235a2831e5385eccb9ac8a3b3ca793611226f71cb1eb8d3670b01fb06b24bc8"
+   "sha256": "d1ef216145226c4ebed5008d962d4f12bdc90fb328d105f00081af0a07f9be13"
   },
   {
    "path": "examples/v2/assets/art/streams.py",
@@ -486,9 +486,9 @@
   {
    "path": "examples/v2/src/baked/index.json",
    "type": "file",
-   "size": 1950,
+   "size": 2310,
    "mode": "0o644",
-   "sha256": "2bf648b4c22e132d841ae88f58f833f9289781d679816c8c53971ba684c0c542"
+   "sha256": "a4a6a73fae09c4c73e1a0c9f208056fbcd45140394b9f19b6004654b09c62ff1"
   },
   {
    "path": "examples/v2/src/baked/music.c",
@@ -787,9 +787,9 @@
   {
    "path": "scripts/emulator_worker/input_test.py",
    "type": "file",
-   "size": 5861,
+   "size": 5926,
    "mode": "0o644",
-   "sha256": "93f6dbb8b1b8b823934450df5ef61834f0d9fe8397b925a0753dc7c5aacd9c23"
+   "sha256": "090473953dccf85cf40d3fc3ba3f16fdf84e184c0c3db1bd92ed3576d68faf19"
   },
   {
    "path": "scripts/emulator_worker/inspect_hw.py",
@@ -815,9 +815,9 @@
   {
    "path": "scripts/emulator_worker/quality.py",
    "type": "file",
-   "size": 6673,
+   "size": 8978,
    "mode": "0o644",
-   "sha256": "f81dcd7206b17d75e2304208472d98620fc6136b1a80ee1e575dca342b61f5d6"
+   "sha256": "774158290b8b636abaf69933114720e54f70fa0fee2264330c3949e081306928"
   },
   {
    "path": "scripts/emulator_worker/recording.py",
@@ -1207,16 +1207,16 @@
   {
    "path": "src/build/c-art.js",
    "type": "file",
-   "size": 1942,
+   "size": 2083,
    "mode": "0o644",
-   "sha256": "683abfa1cebffa99b464d3e083877ce5aa38d8fb4a7766ff0d48e173cb54283a"
+   "sha256": "8a265b436b3a7dcb9283dcb423ebf0c75d44b82038f0435bbecdcdc59faff0da"
   },
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 12467,
+   "size": 12509,
    "mode": "0o644",
-   "sha256": "f0874759c12541cf466e3797dabadc631a3a0d64db7a35630148d228c7cee3cf"
+   "sha256": "385476aeb466c044b66b4126c5fd84f2c4b303ea1d96786e2d98e702613d6554"
   },
   {
    "path": "src/build/c-cache.js",
@@ -2432,9 +2432,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 14618,
+   "size": 14601,
    "mode": "0o644",
-   "sha256": "0fbee41fcfd51f32c30fe8069f4a4daf2cad5e042cfa0a66e1a2c60f5700a09f"
+   "sha256": "9396252f9d366b56c16d6bcaf1c58f584efda5ceb9955c3c69927bd31eed21fb"
   },
   {
    "path": "src/tool-domains/chromatic.js",
@@ -2551,9 +2551,9 @@
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 9487,
+   "size": 11359,
    "mode": "0o644",
-   "sha256": "21066d865cc7dce6fca6d137cc84683daed3fc44d27c1de2ec7f35a6338c6d0f"
+   "sha256": "01ff315603c6a87cc7fb46ba333b2bb446f35e380921fd81540835e4381f6724"
   },
   {
    "path": "src/tool-domains/schemas.js",

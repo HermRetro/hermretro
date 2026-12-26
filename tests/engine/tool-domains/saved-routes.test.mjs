@@ -54,7 +54,7 @@ test("V2 file routes pool the same four frame budgets including every possible w
     ending: [wait, wait, wait], shortcut: [{ inputs: "a:3600" }, { inputs: "-:1" }],
   }));
   await assert.rejects(load, /14400/);
-  const result = await checkRoutes(project, {}, undefined, undefined, undefined, []);
+  const result = await checkRoutes(project, {}, undefined, undefined, undefined, { images: [] });
   assert.equal(result.status, "error");
   assert.match(result.problem, /14400/);
 });

@@ -49,4 +49,6 @@ export async function checkArtwork(staging, files) {
   for (const name of hashes.keys()) {
     if (name !== INDEX && (name.startsWith(ART) || name.startsWith(BAKED)) && !expected.has(name)) stale(name);
   }
+  // Optional hints stay local to this build. Earlier games have no pose index.
+  if (isObject(index.spritePoses)) return index.spritePoses;
 }
