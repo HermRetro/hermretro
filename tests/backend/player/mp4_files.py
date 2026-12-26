@@ -42,7 +42,7 @@ HEADER = box(b"ftyp", b"isom", numbers(512), b"isomiso6iso2avc1mp41") + box(
 )
 
 
-def fragment(pictures, sounds, *, listed=0x305, first=KEY_FRAME):
+def fragment(pictures, sounds, *, listed=0x305, first=KEY_FRAME, runs_per_picture=1):
     """``pictures`` and ``sounds``: the time of the first sample, then each sample's length and bytes."""
 
     def runs(offset):
@@ -50,7 +50,8 @@ def fragment(pictures, sounds, *, listed=0x305, first=KEY_FRAME):
             b"traf",
             box(b"tfhd", numbers(0x20020, 1, NO_KEY_FRAME)),
             box(b"tfdt", struct.pack(">IQ", 0x01000000, pictures[0])),
-            box(b"trun", numbers(0x01000000 | listed, len(pictures) - 1, offset, first), _listed(pictures)),
+            box(b"trun", numbers(0x01000000 | listed, len(pictures) - 1, offset, first), _listed(pictures))
+            * runs_per_picture,
         )
         if sounds:
             yield box(

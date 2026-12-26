@@ -1,8 +1,9 @@
 import io
+import struct
 import unittest
 
 from backend.player import mp4
-from tests.backend.player.mp4_files import HEADER, NO_KEY_FRAME, fragment, read, recording
+from tests.backend.player.mp4_files import HEADER, NO_KEY_FRAME, box, fragment, numbers, read, recording
 
 
 def made_ordinary(data):
@@ -118,6 +119,51 @@ class Mp4Test(unittest.TestCase):
             data = ordinary + mp4.PENDING.pack(b"hr-index", header, end)
             with self.subTest(header=header, end=end):
                 self.assertEqual(made_ordinary(data), data)
+
+    def test_only_one_run_per_track_fragment_pointing_inside_the_following_media_box(self):
+        part = fragment([1500, (500, b"abc")], [])
+        offset = part.index(b"trun") + 12
+        media = part.index(b"mdat") + 4
+        for invalid in (
+            fragment([1500, (500, b"abc")], [], runs_per_picture=2),
+            part.replace(b"mdat", b"free"),
+            part[:offset] + numbers(media - 1) + part[offset + 4 :],
+            part[:offset] + numbers(media + 1) + part[offset + 4 :],
+            part[: offset - 4] + numbers(0xFFFFFFFF) + part[offset:],
+        ):
+            data = recording(1) + invalid
+            file = io.BytesIO(data)
+            with self.subTest(invalid=invalid), self.assertRaises(mp4.Unsupported):
+                mp4.make_ordinary(file)
+            self.assertEqual(file.getvalue(), data)
+
+    def test_refusing_the_index_growth_leaves_the_file_as_it_was(self):
+        sent = recording(2)
+        file = io.BytesIO(sent)
+        growth = len(made_ordinary(sent)) - len(sent)
+
+        def refuse(size):
+            self.assertGreaterEqual(size, growth)
+            raise OSError("No space")
+
+        with self.assertRaisesRegex(OSError, "No space"):
+            mp4.make_ordinary(file, reserve_growth=refuse)
+        self.assertEqual(file.getvalue(), sent)
+
+    def test_an_existing_edit_list_is_never_duplicated_or_replaced(self):
+        data = bytearray(recording(2))
+        edits = box(b"edts", box(b"elst", numbers(0, 1, 100, 0, 0x10000)))
+        for name in (b"moov", b"trak"):
+            at = data.index(name) - 4
+            size = struct.unpack_from(">I", data, at)[0]
+            data[at : at + 4] = numbers(size + len(edits))
+        where = data.index(b"mdia") - 4
+        data[where:where] = edits
+        self.assertIsNone(made_ordinary(data[: data.index(b"moof") - 4]))
+        file = io.BytesIO(data)
+        with self.assertRaises(mp4.Unsupported):
+            mp4.make_ordinary(file)
+        self.assertEqual(file.getvalue(), data)
 
     def test_leaves_other_layouts_and_ordinary_files_alone(self):
         for pictures in ([1, (500, b"a")], [0, (500, b"a")]):

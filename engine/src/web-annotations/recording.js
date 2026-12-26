@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
 import { CanvasRecording, stamp } from "./canvas-recording.js";
+import { indexRecording } from "./mp4.js";
 import { RecordingController } from "./recording-controller.js";
-import { parseRecordingSaved } from "./recording-protocol.js";
+import { parseRecordingSaved, RECORDING_LIMIT_ERROR } from "./recording-protocol.js";
 import { mountRecordingElements } from "./recording-elements.js";
 import { mountPreviewErrorDialog } from "./error-dialog.js";
 const MAX_SCREENSHOT_BYTES = 8 * 1024 * 1024;
@@ -279,11 +280,24 @@ export function mountRecordingControl(
       saving: !!saveCapture,
     };
     pending = result;
-    renderPending();
     refreshControls();
-    if (!saveCapture) return;
+    let submitted = false;
     try {
+      if (extension === "mp4") {
+        const { media, omittedBytes, limited } = await indexRecording(result.media);
+        if (disposed || pending !== result) return;
+        result.media = media;
+        result.metadata.bytes = media.size;
+        if (omittedBytes) {
+          result.metadata.status = "partial";
+          result.metadata.omittedBytes += omittedBytes;
+          if (limited) result.metadata.error ??= RECORDING_LIMIT_ERROR;
+        }
+      }
+      renderPending();
+      if (!saveCapture) return;
       // One save attempt only. An uncertain reply keeps the original browser copy.
+      submitted = true;
       const file = await saveCapture({
         kind: result.kind,
         media: result.media,
@@ -315,8 +329,20 @@ export function mountRecordingControl(
     } catch (error) {
       if (disposed || pending !== result) return;
       result.saving = false;
+      const message = error instanceof Error ? error.message : "The local save did not finish.";
+      if (!submitted && result.kind === "video") {
+        result.metadata.status = "partial";
+        result.metadata.error ??= message;
+      }
+      if (!submitted && result.managed) {
+        // No upload can arrive later. Keep the download, and release the managed session after discard.
+        const released = result.metadata.releaseConfirmed === true;
+        if (released) result.managed = undefined;
+        controller.failed(message, released);
+      } else {
+        errorDialog.show("capture-save", message);
+      }
       renderPending();
-      errorDialog.show("capture-save", error instanceof Error ? error.message : "The local save did not finish.");
     } finally {
       if (!disposed) refreshControls();
     }

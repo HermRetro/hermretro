@@ -29,9 +29,12 @@ folder identifies the private local copy so a game update can cancel it before m
 Stage locks distinguish active uploads from abandoned stages during cleanup. The sidecar is installed before the
 media becomes visible. Older captures without sidecars are still listed and served.
 
-Chromium writes a recording as an MP4 in fragments, which macOS plays with sound and picture drifting apart. `mp4.py`
-gives it a full index in place before it is published, without touching a sample. A temporary record after the
-index lets recovery finish writing the header if interrupted. It is removed before publication.
+Chromium writes an MP4 in fragments, which macOS plays with sound and picture drifting apart. The player's
+`engine/src/web-annotations/mp4.js` builds an index before a download or upload, including in a guest game and an engine preview.
+`mp4.py` handles fragmented uploads from older players in place. Both leave the samples at their original offsets.
+
+The same indexer handles Chromatic recordings on disk. A temporary record after the index lets recovery finish
+writing the header if interrupted. It is removed before publication.
 
 `clips.py` keeps a recording of the Chromatic while the page sends it (`device_recording`): a hidden folder in the
 game's `captures/`, so it moves and goes with the game. Finishing publishes it like any other capture. What a crash
@@ -61,7 +64,7 @@ asks Hermes. No folder is known for a guest and nothing is written for one.
 
 ## Front door
 
-`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `capture_root` and `clips` (a game's captures and the Chromatic's clips: `backend/device/`), `get_server`, `guest_url` (a ROM played from memory: Guests, above). Standard library only (never imports `rpcs.py` from `__init__.py`).
+`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `capture_root` and `clips` (a game's captures and the Chromatic's clips: `backend/device/`), `get_server`, `guest_url` (a ROM played from memory: Guests, above), `screenshot_bytes`. Standard library only (never imports `rpcs.py` from `__init__.py`).
 
 ## Tests
 

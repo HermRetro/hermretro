@@ -1,12 +1,12 @@
 /// <reference lib="dom" />
-const MAX_BYTES = 128 * 1024 * 1024;
+import { RECORDING_LIMIT_ERROR, RECORDING_MAX_BYTES } from "./recording-protocol.js";
 const MAX_VISIBILITY_CHANGES = 256;
 const VIDEO_TYPES = [
   "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
   "video/mp4;codecs=avc1.42E01F,opus",
+  "video/mp4",
   "video/webm;codecs=vp9,opus",
   "video/webm;codecs=vp8,opus",
-  "video/mp4",
 ];
 export const stamp = () => ({ utc: new Date().toISOString(), monotonicMs: performance.now() });
 /** Records live browser media only. It never drives or pauses the emulator. */
@@ -171,8 +171,8 @@ export class CanvasRecording {
       };
       recorder.ondataavailable = (event) => {
         if (this.#state === "disposed") return;
-        if (bytes + event.data.size > MAX_BYTES || events.length >= 10_000) {
-          failure ??= "Recording exceeded its local memory limit. Please record a shorter clip.";
+        if (bytes + event.data.size > RECORDING_MAX_BYTES || events.length >= 10_000) {
+          failure ??= RECORDING_LIMIT_ERROR;
           omittedBytes += event.data.size;
           this.stop();
           return;

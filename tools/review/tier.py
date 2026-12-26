@@ -109,3 +109,33 @@ def numstat(text: str) -> list[Changed]:
             else:
                 found += [Changed(next(entries), deleted), Changed(next(entries), added)]
     return found
+
+
+def fixed(outcome: dict) -> bool:
+    return outcome["answer"] in ("fixed", "changed")
+
+
+def after(since, last: dict, head: str) -> tuple[int, str] | None:
+    """The pass that is due at head, and what it reads (PASS or TESTS), or None when none is: after a
+    fixed Important, or commits no answer accounts for, past what needs no pass (tools/review/README.md)."""
+    if last["head"] == head:
+        return None
+    needs = later(since(last["head"], head))
+    if needs == NOTHING:
+        return None
+    if any(o["label"] == "Important" and fixed(o) for o in last["outcomes"]):
+        return last["pass"] + 1, needs
+    # Only commits made after the author took the findings and before the record can answer them, and only when
+    # an answer changed the code: those made while the reviewer read, or after the record, answer nothing.
+    reviewed, taken, recorded = (
+        last["head"],
+        last.get("taken_head", last["head"]),
+        last["recorded_head"],
+    )
+    spans = [(reviewed, taken), (recorded, head)]
+    if not any(fixed(o) for o in last["outcomes"]):
+        spans.append((taken, recorded))
+    unaccounted = [file for old, new in spans if old != new for file in since(old, new)]
+    if unaccounted and later(unaccounted) != NOTHING:
+        return last["pass"] + 1, needs
+    return None
