@@ -11,7 +11,7 @@ import { mountPreviewErrorDialog } from "./error-dialog.js";
 import { listenGameInput } from "./player-keys.js";
 import { remoteInputControls } from "./player-remote-input.js";
 import { watchToolbarPointer } from "./player-toolbar-pointer.js";
-import { savePreviewCapture, verifyPreviewGame } from "./preview-game.js";
+import { readPreviewHistory, savePreviewCapture, verifyPreviewGame } from "./preview-game.js";
 export function playbackHeld() {
   return document.hidden || document.hermretroPlaybackHeld === true;
 }
@@ -50,13 +50,14 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
       ? async (capture) => {
           const currentCapture = () => !disposed && isCurrent();
           await verifyPreviewGame(player, context, currentCapture);
-          return savePreviewCapture(capture, context.captures.generation, currentCapture);
+          return savePreviewCapture(capture, context.captures.generation, currentCapture, context.desktop);
         }
       : undefined,
     view.lastCapture,
     releaseModalInputs,
     () => sourceMode === "emulator",
     view.notices,
+    () => !!context.desktop,
   );
   let annotations = null;
   let prepareRestart;
@@ -134,9 +135,19 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
     if (remoteInput?.active() && (player.isPaused || player.isRewinding || playbackHeld() || annotations?.active()))
       remoteInput.cancel("lifecycle");
     const annotating = annotations?.active() ?? false;
-    const viewState = JSON.stringify([player.isPaused, vm.volume, annotating, busy, unusable, !!annotations, message]);
-    if (viewState === lastViewState) return;
-    lastViewState = viewState;
+    const history = !!context.playerPath || (view.root.dataset.history === "true" && !recordingBusy);
+    const state = JSON.stringify([
+      player.isPaused,
+      vm.volume,
+      annotating,
+      busy,
+      unusable,
+      !!annotations,
+      message,
+      history,
+    ]);
+    if (state === lastViewState) return;
+    lastViewState = state;
     audioControl.setMuted(vm.volume === 0);
     view.setPaused(player.isPaused);
     view.setMuted(vm.volume === 0);
@@ -144,7 +155,7 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
     view.play.disabled = busy || unusable;
     view.sound.disabled = busy || unusable;
     view.restart.disabled = busy;
-    view.history.disabled = busy || unusable || !context.playerPath;
+    view.history.disabled = busy || unusable || !history;
     view.annotate.disabled = !annotations || busy || unusable;
     flash?.setPlayerUnavailable(busy || unusable);
     for (const button of view.gameButtons.values()) button.disabled = busy || unusable || player.isPaused;
@@ -256,12 +267,13 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
     if (!current()) throw new Error("The game preview changed before its state could be read.");
     return result;
   }
-  async function loadState(text, build) {
+  async function loadState(text, build, allowed = current) {
     const restored = await restoreSaveState(
       player,
       text,
       build,
-      () => current() && player.isPaused && !player.isRewinding && !annotations?.active(),
+      () => current() && player.isPaused && !player.isRewinding && !annotations?.active() && allowed(),
+      !!context.desktop,
     );
     if (!current()) throw new Error("The game preview changed before its state could be opened.");
     if (restored.status !== "restored") {
@@ -333,43 +345,51 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
     refresh();
   }
   async function resetGame() {
-    if (!(await leaveAnnotations())) return;
-    releaseInputs();
-    if (!unusable) vm.updateExtRam();
-    if (context.playerPath === "codex-player-control") {
-      if (!prepareRestart) throw new Error("Wait for the preview connection before restarting.");
-      await prepareRestart();
-      if (!current()) throw new Error("The preview changed before restart completed.");
+    const { desktop } = context;
+    // The frame keeps its battery-save hold until reload or explicit cancellation.
+    if (desktop) view.restart.dataset.restarting = "true";
+    let reloading = false;
+    try {
+      if (!(await leaveAnnotations()) || desktop !== context.desktop) return;
+      releaseInputs();
+      if (!unusable) vm.updateExtRam();
+      if (desktop || context.playerPath === "codex-player-control") {
+        if (!prepareRestart) throw new Error("Wait for the preview connection before restarting.");
+        await prepareRestart();
+        if (!current()) throw new Error("The preview changed before restart completed.");
+      }
+      sessionStorage.setItem(`codex-preview-fresh:${context.romSha256}:${context.sourceRevision}`, "1");
+      location.reload();
+      reloading = true;
+    } finally {
+      if (desktop && !reloading) {
+        delete view.restart.dataset.restarting;
+        document.dispatchEvent(new Event("hermretro-restart-complete"));
+      }
     }
-    sessionStorage.setItem(`codex-preview-fresh:${context.romSha256}:${context.sourceRevision}`, "1");
-    location.reload();
   }
   async function openHistory() {
     if (view.history.getAttribute("aria-expanded") === "true") {
       view.hideHistory();
       return;
     }
+    const { desktop } = context;
+    const attached = () =>
+      context.desktop === desktop && (!desktop || recordingControl.recordingState().owner === null);
     const stillRequested = view.beginHistoryRequest();
     if (!(await leaveAnnotations())) return;
-    if (!stillRequested()) return;
+    if (!stillRequested() || !attached()) return;
     pause();
-    const response = await fetch("./codex-states", { mode: "same-origin", redirect: "error", cache: "no-store" });
-    if (!response.ok) throw new Error("Saved moments are unavailable.");
-    const result = await response.json();
-    if (!current() || !stillRequested()) return;
-    view.showHistory(result.states, (id) => {
+    const states = await readPreviewHistory(desktop);
+    if (!current() || !stillRequested() || !attached()) return;
+    view.showHistory(states, (id) => {
       void action(async () => {
-        if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("Invalid saved moment.");
-        const state = await fetch(`./codex-states/${id}.gbstate.json`, {
-          mode: "same-origin",
-          redirect: "error",
-          cache: "no-store",
-        });
-        if (!state.ok) throw new Error("This saved moment is unavailable.");
-        const text = await state.text();
+        if (!attached()) return;
+        const text = await readPreviewHistory(desktop, id);
+        if (!attached()) return;
         const build = await prepareState();
         annotations?.clear();
-        await loadState(text, build);
+        await loadState(text, build, attached);
       });
     });
   }
@@ -515,6 +535,12 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
     beforeRestart: (prepare) => {
       prepareRestart = prepare;
     },
+    desktopHistory(connected) {
+      view.setDesktopHistory(connected);
+      refresh();
+    },
+    canRecover: () => remoteInput?.untouched() && !playbackHeld() && !annotations?.active() && !player.isRewinding,
+    canSnapshot: () => !busy && !unusable && !player.isRewinding && !playbackHeld(),
     inputReadiness: remote.inputReadiness,
     holdInput: remote.holdInput,
     renewInput(id, until) {
@@ -540,12 +566,13 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
       if (!current()) throw new Error("The game preview changed during capture.");
       return serializeSaveState(state);
     },
-    restoreState(text) {
+    restoreState(text, allowed) {
       return stateAction(async () => {
+        const { desktop } = context;
         if (annotations?.active()) throw new Error("Close annotation mode before reopening a saved state.");
         const build = await prepareState();
         annotations?.clear();
-        return loadState(text, build);
+        return loadState(text, build, () => context.desktop === desktop && (!allowed || allowed()));
       });
     },
     dispose() {

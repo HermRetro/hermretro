@@ -7,12 +7,23 @@ import os
 import time
 from pathlib import Path
 
+from .. import runs
 from ..system import engines
-from . import build_record
+from ..system.safe_io import same_folder
+from . import bindings, build_record
 from ..game import direct_play, freshness, game_card, layout, licence, project
 from .shelf import ERROR_CHARS
 
 SELECTORS = engines.PROJECT_SELECTORS
+
+
+def scaffold(root: Path) -> None:
+    """Every new game gets its card and standard layout before it is presented."""
+    try:
+        game_card.scaffold(root, project.project_title(root), license=licence.DEFAULT)
+        layout.ensure(root)
+    except OSError:
+        pass
 
 
 def observe_call(
@@ -52,15 +63,27 @@ def observe_call(
         # A chat that belongs to no game becomes the conversation of the game it makes or brings into the
         # library, in the same step that registers it (the broker's guard_selection lets such a chat open only
         # projects the library did not have; one that lost the race to another chat is refused by the broker).
-        claim = (profile, conversation_id, tuple(sessions_seen), tool != "project_select") if conversation_id else None
-        entry = registry.upsert(root, chat=chat if owns else None, claim=claim)
+        created = bindings.creation_kind(tool, arguments)
+        requested = arguments.get("destinationPath")
+        if (
+            created
+            and isinstance(requested, str)
+            and os.path.isabs(requested.strip())
+            and not same_folder(requested.strip(), root)
+        ):
+            return None
+        claim = (profile, conversation_id, tuple(sessions_seen), created) if conversation_id else None
+        # Runs have their own registries and no chat binding. Record the choice there, never in the game files.
+        engine = None
+        if created and (run := runs.session_of([conversation_id, *sessions_seen])):
+            if not run.holds(root):
+                return None
+            engine = runs.made_in([conversation_id, *sessions_seen], creating=created)
+            if engines.of(engine).format != created:
+                return None
+        entry = registry.upsert(root, chat=chat if owns else None, claim=claim, engine=engine)
         if entry is not None and tool != "project_select":
-            # Every game gets its card file when it is made; the agent fills it in before presenting.
-            try:
-                game_card.scaffold(Path(root), project.project_title(Path(root)), license=licence.DEFAULT)
-                layout.ensure(Path(root))  # and the rest of the game layout
-            except OSError:
-                pass
+            scaffold(Path(root))
         return entry
     if tool == "rom_build":
         root = lane_root or structured.get("projectRoot")

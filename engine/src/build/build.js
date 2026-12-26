@@ -27,6 +27,7 @@ import {
   summarizeBuildDiagnostics,
 } from "./build-diagnostics.js";
 import { runBuildCommand } from "./build-command.js";
+import { standaloneArguments } from "./c-game-settings.js";
 const MAX_TIMEOUT_MS = 600_000;
 const DEFAULT_TIMEOUT_MS = 120_000;
 export async function resolveProjectBuildInput(projectRoot, projectPath) {
@@ -116,8 +117,7 @@ export async function buildRom(options) {
       );
     }
     command = await resolveExistingWithinRoot(toolchainRoot, compiler);
-    const colorFlags = colorMode === "gbc-only" ? ["-Wm-yC"] : colorMode === "gbc" ? ["-Wm-yc"] : [];
-    romArguments = (rom) => [...colorFlags, "-o", rom, source];
+    romArguments = (rom) => standaloneArguments(source, rom, colorMode);
     builder = "gbdk";
   }
   await mkdir(path.dirname(outputPath), { recursive: true });

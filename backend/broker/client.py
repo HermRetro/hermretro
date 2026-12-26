@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import selectors
@@ -58,7 +59,16 @@ LEGACY_BUSY = (
 
 CONTROL_TIMEOUT = 3.0
 QUICK_OPS = frozenset(
-    {"hello", "stats", "activity", "first_run_install", "install_start", "install_status", "install_cancel"}
+    {
+        "hello",
+        "stats",
+        "activity",
+        "first_run_install",
+        "install_start",
+        "install_status",
+        "install_cancel",
+        "discard_rom",
+    }
 )
 
 
@@ -312,6 +322,42 @@ def test_build(client: BrokerClient, root: str, approval: dict | None = None) ->
 
 def page_flash_request(client: BrokerClient, action: str, **fields) -> dict:
     return client.request({"op": "page_flash", "action": action, **fields})
+
+
+def attach_rom(
+    client: BrokerClient, profile: str, stored: str, prefix: str, request: str, suffix: str, data: bytes
+) -> dict:
+    """Pass browser-selected bytes to the broker. Never send a local file name or directory."""
+    return client.request(
+        {
+            "op": "attach_rom",
+            "owner": {"profile": profile, "conversation_id": stored},
+            "prefix": prefix,
+            "requestId": request,
+            "suffix": suffix,
+            "data": base64.b64encode(data).decode("ascii"),
+        }
+    )
+
+
+def discard_rom(profile: str, stored: str, prefix: str, *, request: str | None = None, handle=None) -> None:
+    """Release an upload or a cancelled reservation without starting a broker solely for cleanup."""
+    try:
+        client, _ = try_connect(paths.runtime_dir())
+        if client:
+            with client:
+                client.request(
+                    {
+                        "op": "discard_rom",
+                        "owner": {"profile": profile, "conversation_id": stored},
+                        "prefix": prefix,
+                        "requestId": request,
+                        "romPath": handle,
+                    }
+                )
+    except (OSError, ValueError, BrokerUnavailable):
+        # A lost acknowledgement cannot renew a handle. The broker also expires abandoned uploads.
+        pass
 
 
 def try_connect(state_dir: Path, *, deadline: float | None = None) -> tuple[BrokerClient | None, Exception | None]:

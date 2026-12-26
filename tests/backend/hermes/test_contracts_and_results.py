@@ -49,7 +49,7 @@ class ContractTests(unittest.TestCase):
                 "rom_build": ["replayChecks"],
                 "emulator_step": ["routePath", "routeSteps"],
             }.get(tool["name"], [])
-            filled = {"graphics_reduce": ["sourcePng"]}.get(tool["name"], [])
+            filled = ["sourcePng"] if tool["name"] in {"graphics_reduce", "graphics_grid"} else []
             self.assertEqual(
                 sorted([*schema["parameters"].get("properties", {}), *filled]),
                 sorted([*tool["inputSchema"].get("properties", {}), *extra]),
@@ -212,6 +212,14 @@ class ResultTests(unittest.TestCase):
             self.assertEqual(envelope["content"][1]["image_url"]["url"], "data:image/png;base64," + PNG)
             self.assertEqual(text["notice"], "worker restarted")
             self.assertEqual(text["structuredContent"], {"frame": 150})
+
+    def test_failed_source_builds_keep_their_role_without_a_restore_reference(self):
+        for game_build in (True, False):
+            for result in ({"structuredContent": {"success": False}}, {"isError": True}):
+                response = {"ok": True, "gameBuild": game_build, "result": result}
+                payload = json.loads(results.encode(response, "chromatic_rom_build", None, False))
+                self.assertIs(payload["gameBuild"], game_build)
+                self.assertNotIn("buildRef", payload)
 
     def test_a_build_with_a_ready_player_opens_nothing_and_points_at_present_game(self):
         response = {

@@ -100,7 +100,7 @@ class Lane:
         self.diagnostics_inflight = 0
         self.inflight_writes = 0
         self.last_used = time.monotonic()
-        self.last_write = 0.0
+        self.last_write: float | None = None
         self.recording_until = 0.0  # monotonic: a recording a call started may run and save until then
         self.pending_notice: str | None = None
         # What `activity` reports. Memory only: it describes this worker's life, nothing more.
@@ -109,6 +109,7 @@ class Lane:
         self.last_frame: dict | None = None
         self.last_build: dict | None = None
         self.preview_url: str | None = None
+        self.desktop_preview: dict | None = None
         # Told about every finished call (the broker records the game library through it).
         self.observer: Callable[..., None] | None = None
 
@@ -140,6 +141,12 @@ class Lane:
     ) -> None:
         """Keep a short, display-only record of one finished call; the observer also gets ``sources_before`` (a
         build's source digest from before it started) and ``build_sources`` (the digest a C build reported)."""
+        # The opaque frame's restricted token is private to this worker and Desktop. Never
+        # return it to the model, persist it in the library or include it in diagnostics.
+        meta = result.get("_meta")
+        binding = meta.pop("hermretro/desktop-preview", None) if isinstance(meta, dict) else None
+        if meta == {}:
+            del result["_meta"]
         structured = result.get("structuredContent")
         structured = structured if isinstance(structured, dict) else {}
         failed = bool(result.get("isError")) or structured.get("success") is False
@@ -176,10 +183,27 @@ class Lane:
                 "sha256": structured.get("romSha256") or structured.get("sha256"),
                 "error": entry.get("error"),
             }
-        if tool == "web_preview" and not failed and isinstance(structured.get("url"), str):
+        opened = tool == "web_preview" and (arguments or {}).get("action") in (None, "open", "recover")
+        if opened and not failed and isinstance(structured.get("url"), str):
+            from .. import game
+
             self.preview_url = structured["url"]
+            self.desktop_preview = None
+            if (
+                isinstance(binding, dict)
+                and self.selected_root
+                and binding.get("projectRoot") == self.selected_root
+                and isinstance(binding.get("outputRoot"), str)
+                and ".." not in Path(binding["outputRoot"]).parts
+                and Path(self.selected_root) / "build" in Path(binding["outputRoot"]).parents
+            ):
+                identity = structured.get("exportIdentity")
+                digest = identity.get("inventorySha256") if isinstance(identity, dict) else None
+                self.desktop_preview = {**binding, "openedAt": now, "inventorySha256": digest}
+                result["desktopPreview"] = {"gameId": game.game_id(self.selected_root), "openedAt": now}
         elif tool == "web_preview_close" and not failed and structured.get("closed") is not False:
             self.preview_url = None
+            self.desktop_preview = None
         if self.observer is not None:
             try:
                 self.observer(
@@ -554,7 +578,8 @@ class LaneManager:
                 return
             holder = self.by_owner.get(holder_owner)
             quiet = holder is None or (
-                holder.inflight_writes == 0 and time.monotonic() - holder.last_write >= self.writer_handoff_idle
+                holder.inflight_writes == 0
+                and (holder.last_write is None or time.monotonic() - holder.last_write >= self.writer_handoff_idle)
             )
             if quiet:
                 self.writer_leases[root] = lane.owner

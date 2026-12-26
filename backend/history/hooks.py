@@ -36,9 +36,9 @@ def snapshot_after_build(
         if tool_name != "chromatic_rom_build" or not build_succeeded(result, status):
             return
         args = args if isinstance(args, dict) else {}
-        if args.get("sourcePath"):
-            return  # a standalone C experiment, not the game's build
         payload = host.tool_result_payload(result) or {}
+        if payload.get("gameBuild", "sourcePath" not in args) is not True:
+            return  # A separate C experiment inside an existing game.
         structured = payload["structuredContent"]
         candidates = [structured.get("projectRoot"), args.get("projectPath")]
         try:

@@ -172,6 +172,31 @@ class CallDispatcher:
                 if lane.inflight == 0:
                     lane.current_tool = None
 
+    def _start_standalone(self, lane: Lane, access, arguments: dict, delegated: bool):
+        """The first single-file build uses the normal selection, ownership and build pipeline."""
+        from .. import library
+
+        if delegated or lane.selected_root or not engines.permits(access.engine, "rom_build", arguments):
+            raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
+        broker = self.broker
+        root = access.workspace.parent
+        broker.holds.refuse_held(lane, str(root))
+        broker.selection.guard_selection(
+            lane.owner, lane, "project_create", {"template": "c", "destinationPath": str(root), "select": True}
+        )
+        profile, conversation = lane.owner
+        try:
+            broker.games.start_standalone(profile, conversation, lane.sessions_seen, access.workspace, arguments)
+        except library.BindingError as error:
+            raise Denied(error.code, error.message) from error
+        except OSError as error:
+            raise Denied("PROJECT_PATH", "The standalone C project could not be saved.") from error
+        access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
+        if access.root != root:
+            raise Denied("PROJECT_PATH", "The C project changed before it could be built.")
+        # The descriptor now carries the source and mode. This is the game's own build, never a probe.
+        return access, {"timeoutMs": arguments["timeoutMs"]} if "timeoutMs" in arguments else {}
+
     def call_reserved(
         self,
         lane: Lane,
@@ -206,6 +231,7 @@ class CallDispatcher:
         if tool in SELECTORS:
             broker.selection.guard_selection(lane.owner, lane, tool, arguments)
 
+        source_build = tool == "rom_build" and "sourcePath" in arguments
         access = None
         if origin.get("studio"):
             from .. import library
@@ -214,6 +240,8 @@ class CallDispatcher:
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
             if reason := access.refusal("chromatic_" + tool):
                 raise Denied("REVIEW_REQUIRED", reason)
+            if access.workspace and source_build:
+                access, arguments = self._start_standalone(lane, access, arguments, delegated)
             # Guided check replay is an internal operation, whether or not the agent has the tool.
             replay = (
                 tool in engines.of(access.engine).studio_tools
@@ -221,8 +249,14 @@ class CallDispatcher:
                 and not delegated
                 and access.visible("chromatic_playtest")
             )
+            if not library.workspace.project_paths(access.root, access.engine, tool, arguments):
+                raise Denied("PROJECT_PATH", "Use this game's own project, source and ROM paths.")
             if not replay and not engines.permits(access.engine, tool, arguments):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
+            if access.workspace and (tool == "rom_inspect" or "romPath" in arguments):
+                if tool != "rom_inspect" or delegated or lane.selected_root or lane.rom_workspace:
+                    raise Denied("PROJECT_PATH", "A ROM attached to this chat is for inspection only.")
+                return broker.attachments.inspect(lane, access, arguments)
         elif tool == "emulator_trials":
             raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         broker.installed.guard_installed(lane, tool, kind, arguments)
@@ -249,9 +283,19 @@ class CallDispatcher:
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
         meta = None
         if access:
-            arguments = engines.of(access.engine).worker_arguments(tool, arguments)
+            if tool == "project_discover" and "projectPath" in arguments:
+                # Workers with a project-only grant have no general discovery root.
+                if not lane.selected_root or access.root != Path(lane.selected_root):
+                    raise Denied("PROJECT_PATH", "Select this game before inspecting its project.")
+                arguments = {}
+            chosen = engines.of(access.engine)
+            arguments = chosen.worker_arguments(tool, arguments)
             meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
-            if engines.of(access.engine).authoring_helpers and tool in (
+            if chosen.native_chat:
+                meta["hermretro/modretro"] = True
+                if tool == "emulator_run" and access.visible("chromatic_playtest"):
+                    meta["hermretro/audio"] = True
+            if chosen.authoring_helpers and tool in (
                 "emulator_step",
                 "emulator_replay",
                 "emulator_trials",
@@ -426,6 +470,9 @@ class CallDispatcher:
         }
         if access:
             answer.update(engine=access.engine, nativeChat=access.native_chat)
+        if source_build:
+            # The history hook sees the original arguments even when we built the new game's descriptor.
+            answer["gameBuild"] = "sourcePath" not in arguments
         if player is not None:
             answer["player"] = player
         return answer

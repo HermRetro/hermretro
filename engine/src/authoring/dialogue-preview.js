@@ -5,6 +5,7 @@ import { PNG } from "pngjs";
 import { dialogueTextBox, prepareDialogue } from "./dialogue.js";
 import { resolveUiPalette } from "../graphics/palettes.js";
 import { PNG_SIGNATURE } from "../shared/bytes.js";
+import { modretro } from "../shared/offered.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 const SCREEN_WIDTH = 160;
 const SCREEN_HEIGHT = 144;
@@ -118,7 +119,7 @@ function remapPixel(image, x, y, palette, shades) {
   if (alpha === 0 || (red === 255 && green === 0 && blue === 255)) return undefined;
   return palette[shades.get(`${red},${green},${blue}`) ?? 0];
 }
-function drawFrame(destination, frame, top, height, palette) {
+function drawFrame(destination, frame, top, height, palette, left) {
   if (frame.width < TILE_SIZE * 3 || frame.height < TILE_SIZE * 3) {
     throw new GameStudioProjectError(
       "INVALID_UI_FRAME",
@@ -126,8 +127,7 @@ function drawFrame(destination, frame, top, height, palette) {
     );
   }
   const shades = shadeLookup(frame);
-  const left = 0;
-  const width = SCREEN_WIDTH;
+  const width = SCREEN_WIDTH - left * 2;
   for (let y = 0; y < height; y += 1) {
     const sourceY =
       y < TILE_SIZE
@@ -182,6 +182,22 @@ function avatarAsset(inventory, id) {
   if (!avatar) throw new GameStudioProjectError("AVATAR_NOT_FOUND", `The selected avatar does not exist: ${id}`);
   return avatar;
 }
+function previewBox(event, input, lineCount) {
+  const box = dialogueTextBox(event, input, lineCount);
+  if (!modretro()) return { ...box, inset: 0, avatarX: box.textX - 2 };
+  // Chromatic uses width overrides only for measurement and always renders an inset frame.
+  const textX = (input.avatarId ?? event?.avatarId) ? 5 : 2;
+  return {
+    inset: 1,
+    avatarX: 2,
+    textX,
+    textY: 1,
+    showFrame: true,
+    heightTiles: Math.min(box.maxVisibleLines, 8) + 2,
+    maxVisibleLines: box.maxVisibleLines,
+    maxWidthPx: SCREEN_WIDTH - (textX + 2) * TILE_SIZE,
+  };
+}
 async function renderPage(inventory, font, frame, page, event, layoutInput) {
   const palette = resolveUiPalette(inventory).colors.map(colorFromHex);
   const image = new PNG({ width: SCREEN_WIDTH, height: SCREEN_HEIGHT });
@@ -200,10 +216,10 @@ async function renderPage(inventory, font, frame, page, event, layoutInput) {
     }
   }
   const lines = page.text.split("\n");
-  const box = dialogueTextBox(event, layoutInput, lines.length);
+  const box = previewBox(event, layoutInput, lines.length);
   const height = box.heightTiles * TILE_SIZE;
   const top = event?.position === "top" ? 0 : SCREEN_HEIGHT - height;
-  if (box.showFrame) drawFrame(image, frame, top, height, palette);
+  if (box.showFrame) drawFrame(image, frame, top, height, palette, box.inset * TILE_SIZE);
   else
     for (let y = top; y < top + height; y += 1)
       for (let x = 0; x < SCREEN_WIDTH; x += 1) putPixel(image, x, y, palette[0]);
@@ -219,7 +235,7 @@ async function renderPage(inventory, font, frame, page, event, layoutInput) {
     for (let y = 0; y < 16; y += 1) {
       for (let x = 0; x < 16; x += 1) {
         const color = remapPixel(avatar, x, y, palette, shades);
-        if (color) putPixel(image, textX - 16 + x, textY + y, color);
+        if (color) putPixel(image, box.avatarX * TILE_SIZE + x, textY + y, color);
       }
     }
   }

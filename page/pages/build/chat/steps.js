@@ -1,7 +1,7 @@
 import { DELEGATE_TOOL, PRESENT_TOOL, REPORT_TOOL, ROM_BUILD_TOOL } from '#core/tools.js'
 import { delegationOf } from './helpers.js'
 import { normalizeReport, normalizeUnfinished } from './report.js'
-import { toolBuildRef, toolResultObject } from '#core/tool-results.js'
+import { toolBuildInfo, toolResultObject } from '#core/tool-results.js'
 
 export function toolFailed(payload) {
   const result = toolResultObject(payload?.result)
@@ -60,9 +60,9 @@ export function stepArgs(args) {
 
 export function stepInfo(name, result, exactCall = true) {
   const value = toolResultObject(result)
-  const buildRef = exactCall && name === ROM_BUILD_TOOL ? toolBuildRef(result, value) : null
+  const build = exactCall && name === ROM_BUILD_TOOL ? toolBuildInfo(result, value) : { buildRef: null }
 
-  if (!value && !buildRef) {
+  if (!value && !build.buildRef) {
     return null
   }
 
@@ -84,7 +84,7 @@ export function stepInfo(name, result, exactCall = true) {
     assetPath: text(content.assetPath),
     ...(imported.length ? { assetPaths: imported } : {}),
     outputPath: text(content.outputPath) ?? (text(content.path) && /\.(png|gif)$/i.test(content.path) ? content.path : null),
-    buildRef,
+    ...build,
     images: /(?:^|_)emulator_/.test(String(name)) ? images : images.slice(0, 8),
     note: presented ? text(parsed.studio?.note) : null,
     ...(presented && !parsed.studio?.preview && Number.isFinite(parsed.studio?.presentedAt)

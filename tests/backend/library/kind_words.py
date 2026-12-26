@@ -20,7 +20,6 @@ C_ONLY = (
     "gbdk.json",
     "src/",
     "written in C",
-    'template "c"',
     "chromatic_graphics_to_c",
     "symbol",
     "hermretro:c-game-development",

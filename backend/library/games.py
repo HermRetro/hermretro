@@ -12,6 +12,7 @@ from . import (
     bindings,
     observe as library_observe,
     shelf,
+    standalone,
 )
 from .bindings import BindingError as BindingError
 from .bindings import session_aliases as session_aliases
@@ -120,9 +121,8 @@ class Registry:
         claim: tuple | None = None,
         engine: str | None = None,
     ) -> dict | None:
-        """Add or refresh a game. ``claim`` is ``(profile, conversation id, sessions seen, created)``: in the same locked step,
-        a chat that belongs to no game becomes this game's conversation if it has none (``bindings.claim_in``), so no
-        reader ever sees the game registered without the chat that brought it in."""
+        """Add or refresh a game. ``claim`` is ``(profile, conversation id, sessions seen, created format)``.
+        Bind the game in the same locked step so no reader sees it without the chat that brought it in."""
         real = Path(os.path.realpath(root))
         if not real.is_dir():
             return None
@@ -152,12 +152,12 @@ class Registry:
             entry = self._entry_at(entry, real, now)
             self._update_project(entry, real, now)
             data["games"][identifier] = entry
+            if claim is not None and bindings.claim_in(data, identifier, *claim) and engine is None:
+                engine = entry.get("engine")
             if engine is not None:
                 if entry.get("engine", engine) != engine or not access.compatible(real, engine):
                     raise BindingError("ENGINE_MISMATCH", "The saved engine does not match the project.")
                 entry["engine"] = engine
-            if claim is not None:
-                bindings.claim_in(data, identifier, *claim)
             bindings.record_chat(entry, chat)
             if build is not None:
                 entry["lastBuild"] = build
@@ -170,6 +170,9 @@ class Registry:
             data["games"][identifier] = entry
             self.save(data)
             return project.identified_game(identifier, entry)
+
+    def start_standalone(self, profile, conversation, sessions, folder, args) -> None:
+        standalone.claim(self, profile, conversation, sessions, folder, args)
 
     def move(self, old_root: str, new_root: str) -> tuple[str, str] | None:
         old_id, real = project.game_id(old_root), Path(os.path.realpath(new_root))
@@ -352,8 +355,8 @@ class Registry:
     def chat_kind(self, profile: str | None, stored: str, kind) -> str | None:
         return bindings.chat_kind(self, profile, stored, kind, max_kept=MAX_CHAT_KINDS)
 
-    def kept_kind(self, profile: str | None, ids) -> str | None:
-        return bindings.kept_kind(self, profile, ids)
+    def kept_kind(self, profile: str | None, ids, *, creating: str | None = None) -> str | None:
+        return bindings.kept_kind(self, profile, ids, creating=creating)
 
     def build_cancel(self, stored: str, profile: str | None) -> bool:
         return bindings.build_cancel(self, stored, profile)

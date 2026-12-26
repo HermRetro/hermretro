@@ -93,13 +93,13 @@ class RegistryStore:
 
     def load_binding(
         self, profile: str | None, wanted: frozenset[str], *, kept_ids=()
-    ) -> tuple[str | None, dict | None, str | None]:
+    ) -> tuple[str | None, dict | None, dict | None]:
         """On a miss, resolve an optional kept workflow against the very same registry."""
         try:
             snapshot = self._cached()
             kind, bound = snapshot.binding(profile, wanted)
-            kept = bindings.kept_in(snapshot.data, profile, set(kept_ids)) if kept_ids and kind is None else None
-            return kind, shelf_reads.clone_json(bound), kept
+            kept = bindings.kept_record(snapshot.data, profile, set(kept_ids)) if kept_ids and kind is None else None
+            return kind, shelf_reads.clone_json(bound), shelf_reads.clone_json(kept)
         except (OSError, ValueError, RecursionError) as error:
             raise RegistryError(f"Could not read the game library at {self.path}: {error}") from error
 

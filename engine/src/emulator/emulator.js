@@ -9,6 +9,7 @@ import { assertRuntimeAvailable, emulatorProcess, emulatorProjectRoot } from "./
 import { sanitizeSubprocessEnvironment } from "../platform.js";
 import { MAX_EMULATOR_REVIEW_METADATA_BYTES, MAX_EMULATOR_REPLAY_MS } from "./emulator-limits.js";
 import { EmulatorError } from "./emulator-errors.js";
+import { modretro } from "../shared/offered.js";
 import {
   digestRom,
   validateInteger,
@@ -98,6 +99,7 @@ export class EmulatorService {
       {
         romPath: validatedRom,
         initialFrames,
+        ...(options.soundEmulated === false && { soundEmulated: false }),
         ...(options.cgb === undefined ? {} : { cgb: options.cgb }),
         ...(recording === undefined ? {} : { recording }),
         ...(options.symbols === undefined ? {} : { symbols: options.symbols }),
@@ -291,6 +293,7 @@ export class EmulatorService {
     this.#playPosition = {};
     return this.#request(WORKER_METHODS.checkpointRestore, {
       checkpointId: options.checkpointId,
+      ...(modretro() && { exactRom: true }),
       ...(origin === undefined ? {} : { recordingPath: this.#paths.recordingDirectory(origin) }),
     });
   }

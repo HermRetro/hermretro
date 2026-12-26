@@ -180,10 +180,11 @@ The submitter and any reconnecting viewer explicitly detach before closing the s
 
 - A new project goes to the run's `game/` whatever was asked, and a taken folder is not retried under another name.
 - Selecting a project, or a plugin tool's `project`, is refused unless it is that `game/` (`BENCHMARK_GAME_ONLY`).
-- Creating a project of the other kind than its batch's is refused with a New Game chat's codes and sentences
-  (`CUSTOM_GAMES_OFF` for C in a `gbstudio` batch, `MADE_IN_C` for GB Studio in a `gbdk` one): the broker asks
-  `runs.made_in`, which reads the batch's record, never the switch. The command-line benchmark's chats
-  (`python tools/dev bench run`) are no batch's: the broker holds each to the kind kept for it, as any studio chat's.
+- The broker checks the engine saved for the batch or trial condition. ModRetro can create a GB Studio
+  project or choose standalone C with `project_create` and `template: "c"`. The run's private registry
+  keeps that choice for later turns and for Keep. Comparisons still group both formats under ModRetro.
+  From Scratch and HermRetro require C. A command-line benchmark chat (`python tools/dev bench run`)
+  uses the engine kept for its first turn.
 - The broker's hardware tools, `chromatic_game_publish` and the install of ModRetro's CLI
   (`chromatic_studio_device_cli`) are refused (`BENCHMARK_EMULATOR_ONLY`) before any approval.
 - Hermes's `image_generate` is blocked in a run's chat (`backend/hermes/image_generation.py`): a generated picture

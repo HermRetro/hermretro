@@ -3,9 +3,9 @@
 import json
 from pathlib import Path
 
-from ..build import modes, plan_stages, authoring as build_authoring
+from ..build import modes, pipeline, plan_stages, authoring as build_authoring
 from ..game import project
-from ..library import bindings
+from ..library import Access, bindings
 from ..system import engines
 from . import authoring
 
@@ -35,16 +35,23 @@ CONVERSATION = (
     "Mode: Build It. Answer questions and discuss ideas without editing. Act on clear requests directly. "
     "Choose sensible defaults. Ask only when a missing decision materially changes the game. "
 )
-PREVIEW = (
-    "Show an early playable build via chromatic_present_game with unfinished after testing it. "
-    "Update at meaningful safe points. Never interrupt play, saves or recordings. "
-    "Continue iterating and verify the latest ROM before final delivery."
-)
-BUILD_START = CONVERSATION + PREVIEW
-BUILD_BOUND = CONVERSATION + "Continue the requested game from chat and existing work. " + PREVIEW
-EDIT_GAME = (
-    CONVERSATION + "Change only what was requested. Preserve existing cover art and scope unless asked. " + PREVIEW
-)
+BUILD_START = CONVERSATION
+BUILD_BOUND = CONVERSATION + "Continue the requested game from chat and existing work. "
+EDIT_GAME = CONVERSATION + "Change only what was requested. Preserve existing cover art and scope unless asked. "
+
+
+def preview(text, engine):
+    show = (
+        "chromatic_web_preview for GB Studio or chromatic_present_game with unfinished for standalone C"
+        if "web_preview" in engines.of(engine).tools
+        else "chromatic_present_game with unfinished"
+    )
+    return (
+        f"{text}Show an early playable build via {show} after testing it. "
+        "Update at meaningful safe points. Never interrupt play, saves or recordings. "
+        "Continue iterating and verify the latest ROM before final delivery."
+    )
+
 
 PLAN_START = (
     "Mode: Guided. Stage: brief. Use hermretro:game-planning and its review guide. "
@@ -224,7 +231,34 @@ def choices(stages: dict | None, root: str | None = None) -> str:
     return prefix + (" Approved: " + ", ".join(approved) + "." if approved else "")
 
 
-def context(kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False) -> str:
+def restored(kind: str, bound: dict, profile: str) -> str:
+    """Restore the same choices when the host compacts a turn mid-build."""
+    space = bindings.standalone_workspace(bound) if kind == "pending" else None
+    text = context(kind, bound, profile, resuming=True, workspace=space)
+    access = Access(engines.recorded(bound), mode=modes.recorded(bound, profile))
+    root = bound.get("projectRoot") if kind == "game" else None
+    if root and not access.native_chat and not engines.of(access.engine).authoring_helpers:
+        checks = pipeline.check_summary(Path(root))
+        if checks:
+            text += " Test plan on disk: " + json.dumps(checks, separators=(",", ":"))
+    return text
+
+
+def standalone(workspace: Path) -> str:
+    """Before creation, this chat accepts a ROM for inspection or a single-file game for compilation."""
+    return (
+        "For a ROM attached in New Game, use chromatic_rom_inspect with the supplied attached/ path. "
+        "Inspect it without creating a project or running it. "
+        f"For a standalone C request, write {workspace}/main.c in this chat's workspace. "
+        'Use chromatic_rom_build {"sourcePath":"main.c"} without creating a project first. '
+        "The default is dmg. Use colorMode gbc or gbc-only for color. "
+        "After the first build, use the selected game's chromatic_rom_build {}."
+    )
+
+
+def context(
+    kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False, workspace: Path | None = None
+) -> str:
     """A normal turn answers the previous hold. A mid-turn restore must preserve it."""
     mode = modes.recorded(bound, profile)
     if not mode:
@@ -246,7 +280,9 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
                 return intro + authoring.of(engine).development + " " + PLAN_START
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
         else:
-            start = BUILD_START
+            start = preview(BUILD_START, engine)
+            if workspace and engines.of(engine).native_chat:
+                return f"{intro}{rules(engine)} {start} {standalone(workspace)}"
         return (
             f"{intro}{rules(engine)} "
             f"For a new game request create exactly one new project ({engines.of(engine).new_project}). "
@@ -265,7 +301,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         guidance = (_waiting if held else _stage_or_build)(stages, engine) + choices(stages, root)
     else:
         pending = bindings.initial_plan(bound) is False and not bindings.first_build_delivered(bound)
-        guidance = BUILD_BOUND if pending else EDIT_GAME
+        guidance = preview(BUILD_BOUND if pending else EDIT_GAME, engine)
     if engines.of(engine).authoring_helpers and root and not current:
         guidance = " ".join(filter(None, (guidance, build_authoring.progress(Path(root), bound.get("lastBuild")))))
     if resuming and stages and stages.get("tasks") and not stages.get("closed") and not current:

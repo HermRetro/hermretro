@@ -53,14 +53,25 @@ the native skill pages and `tests/backend/hermes/test_chromatic.py`. The shared 
 still has its own independent contract. Keep additions there out of ModRetro.
 
 - `chromatic.py` adapts the tool prefix, references, player and replies. The studio owns project
-  selection and the canonical ROM. Cross-project discovery, the optional Wrecklight sample
-  and its atlas tool, and standalone C builds are outside this workflow. The worker requires
-  a UUID if the caller supplies an asset ID.
+  selection and the canonical ROM. Discovery stays inside the selected game. The optional Wrecklight
+  sample and its title-specific renderer need a separate source project. The studio adds
+  `project_resource` for native file reads, revision-checked edits, reusable scripts and prefabs.
+  `graphics_grid` runs the sprite diagnostic normally provided by a desktop script.
+  On a vision-capable route, the tool middleware restores the studio's serialized image results
+  so the model sees PNG frames. Text-only chats keep the saved file references.
+- A new ModRetro Build It conversation can create a multi-file C game with `template:"c"`
+  or build one C file in its reserved source folder with `sourcePath`. Before compiling,
+  the first build keeps the file and a `gbdk.json` recipe for the same target (DMG by default).
+  Both use the saved `modretro_c` profile. In an existing game a `sourcePath` build
+  remains a separate probe and leaves the library ROM alone.
 - `backend/system/modretro.py` limits calls to the native options and restores full responses,
   opt-in source debugging and four samples per held-button step. The broker selects
-  those defaults from the chat binding. Guided can replay its checks internally.
-- The two native shared-skill entry pages live at `references/chromatic.md` under
-  pixel-art and rom-debugging. Build It uses the player and ordinary chat for delivery.
+  those defaults from the chat binding and sets `hermretro/modretro` in request metadata.
+  Guided can replay its checks internally. Build It uses the native preview actions in the studio player.
+- The main authoring guide is `game-development/SKILL.md`. The other four native entry pages
+  live at `references/chromatic.md` under pixel-art, rom-debugging, setup and deployment.
+  The chat's skill index and linked pages follow its engine and Recorder availability.
+  Build It uses the player and ordinary chat for delivery.
   Guided and benchmarks keep their own review and reporting procedures. Studio file access,
   project ownership, hardware approval, toolchain preparation and recording retention still apply.
 
@@ -87,7 +98,8 @@ file ownership and source contents again before publishing regular files. Deleti
 
 - RPCs: none.
 - Tools (`tools.py`): every engine tool in `engine/contract/tools.json`, each as `chromatic_<name>`. `chromatic_graphics_reduce` first has its picture made one the engine can take (`picture_source.py`): one outside the game, a JPEG or WebP (read with Hermes's Pillow), or a PNG not named `.png`, goes in the call as a PNG's bytes (`sourcePng`, an argument the agent's schema leaves out), and the engine keeps it beside the output as `<output>.source.png`. Nothing is written before the broker lets the call through.
-- Hooks (`hooks.py`): `pre_tool_call` (hardware approvals; `image_generation.py`: Hermes's `image_generate` is blocked while the `image_generation` setting, "Image generation in the studio", is off, always in a benchmark run's chat, and in every studio chat while a `python tools/dev bench run` goes, each of which holds a lock on `paths.bench_lock()`), `subagent_start`, `subagent_stop`; `post_compaction` (`chat_state.py`: after a context compaction, the chat's next engine tool result leads with `hermretroContext`, where it stands: project, last build, emulator ROM and frame, recording and current game guidance where bound).
+- In a selected ModRetro game, `chromatic_graphics_grid` can copy the bundled sprite chart, stage a generated image or evaluate a keyed grid. The studio supplies the template or reads the bounded image through the same chat's delivery grant, checking the file identity before and after reading. The agent never supplies `sourcePng`. Project PNGs stay inside the worker. Every output is a new file under `art/`. Only GB Studio games offer the optional sprite shade mapping.
+- Hooks (`hooks.py`): `pre_tool_call` (hardware approvals; `image_generation.py`: Hermes's `image_generate` is blocked while the `image_generation` setting, "Image generation in the studio", is off, always in a benchmark run's chat, and in every studio chat while a `python tools/dev bench run` goes, each of which holds a lock on `paths.bench_lock()`), `subagent_start`, `subagent_stop`; `post_compaction` (`chat_state.py`: after a context compaction, the next engine result starts with `hermretroContext` unless a successful ROM build puts `buildRef` first for history matching. The context includes the project, last build, emulator ROM and frame, recording and current game guidance where bound).
 - Skills and the prompt section (`prompt.py`): every `skills/<name>/SKILL.md` with the matching `SKILL_DESCRIPTIONS` entry for the Hermes index, and the `hermretro.guide` section.
 - Events: none.
 

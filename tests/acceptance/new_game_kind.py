@@ -1,20 +1,24 @@
-"""A new game from the New Game page to a game of the kind Custom games gave it, on the real engine through the broker
-and with no model: the New Game conversation as the page starts it (the ``build`` RPC's ``start``, with the switch on
-or off), the context its first turn hears, and the calls that context names, made by this script. With the switch on
-the game is created from the C template, built and presented, and GB Studio's creator is refused; with it off GB
-Studio's creator makes a GB Studio game, exactly as before, and the C template is refused."""
+"""Exercise the studio's new game choices on the real engine, with no model.
+From Scratch builds a C game. ModRetro builds either a GB Studio game or a standalone C game."""
 
+import base64
+import hashlib
+import json
 import re
 from pathlib import Path
 
-from backend import game
+from backend import game, library
 from backend.hermes import host, workflow
 from backend.game.project import game_kind
-from backend.system import paths
+from backend.system import engines, paths
+from tests.acceptance.sprite_grid import recover_sprite
 from tests.acceptance.studio import Stopped, ToolFailure, step, studio_chat
-from tests.support import encode_png
+from tests.support import encode_png, make_rom
 
 C_CHAT = {"conversation_id": "new-c-game", "session_id": "new-c-game", "task_id": "new-c-task"}
+MODRETRO_C_CHAT = {"conversation_id": "modretro-c", "session_id": "modretro-c", "task_id": "modretro-c-task"}
+SINGLE_CHAT = {"conversation_id": "single-c", "session_id": "single-c", "task_id": "single-c-task"}
+ROM_CHAT = {"conversation_id": "rom-chat", "session_id": "rom-chat", "task_id": "rom-chat-task"}
 GB_STUDIO_CHAT = {"conversation_id": "new-gbs-game", "session_id": "new-gbs-game", "task_id": "new-gbs-task"}
 IDEA = "A frog who hops between lily pads to catch flies before sunset."
 CREATORS = re.compile(r"Create exactly one new project \(([^)]*)\)", re.I)
@@ -29,7 +33,17 @@ CARD = {
 
 def check(suite):
     in_chat(suite, C_CHAT, lambda studio: build_and_present(suite, studio, make_in_c(suite, studio)))
-    in_chat(suite, GB_STUDIO_CHAT, lambda studio: (make_in_gb_studio(suite, studio), correct_an_event(suite, studio)))
+    in_chat(suite, GB_STUDIO_CHAT, lambda studio: author_garden(suite, studio))
+    in_chat(suite, MODRETRO_C_CHAT, lambda studio: make_in_modretro_c(suite, studio))
+    in_chat(suite, SINGLE_CHAT, lambda studio: make_single_file(suite, studio))
+    in_chat(suite, ROM_CHAT, lambda studio: inspect_attachment(suite, studio))
+
+
+def author_garden(suite, studio):
+    make_in_gb_studio(suite, studio)
+    correct_an_event(suite, studio)
+    reuse_script(suite, studio)
+    recover_sprite(suite, studio)
 
 
 def in_chat(suite, chat: dict, script) -> None:
@@ -142,53 +156,242 @@ def build_and_present(check, studio, root):
 
 @step(
     "NK3",
-    "Standard allows local C scenes and names only GB Studio creators. The standalone C template is "
-    "refused, and chromatic_project_create_blank makes a GB Studio game whose next turn hears the rules for GB Studio",
+    "ModRetro offers both formats. A blank project creates a GB Studio game with the GB Studio editing tools.",
 )
 def make_in_gb_studio(check, studio):
     context = first_turn(studio, "Bee Garden", False)
-    named = creators(context)
-    refused = refusal(studio, "chromatic_project_create", {"name": "Bee Garden", "template": "c"})
-    tool = "chromatic_project_create_blank" if "chromatic_project_create_blank" in named else "?"
+    tool = "chromatic_project_create_blank" if "chromatic_project_create_blank" in context else "?"
     made = studio.engine(tool, {"name": "Bee Garden", "select": True})
     root = made.get("projectRoot")
     later = turn(studio, "Approved, build it.")
     check(
-        named == "chromatic_project_create or chromatic_project_create_blank"
+        'chromatic_rom_build {"sourcePath":"main.c"}' in context
+        and "chromatic_project_create for a sample" in context
         and "custom C scene" in context
-        and not any(word in context for word in ("gbdk", 'template "c"', "c-game-development", "graphics_to_c"))
-        and refused == "blocked"
+        and 'chromatic_project_create with template "c"' in context
         and not made.get("isError")
         and bool(root)
         and game_kind(Path(root)) == "gbstudio"
-        and "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools" in later
+        and "chromatic_project_resource" in later
+        and ".gbsres" in later
         and "gbdk.json" not in later,
-        named=named,
-        refused=refused,
+        creator=tool,
         made=made.get("error") or root,
     )
 
 
-@step(
-    "NK4",
-    "The GB Studio game's agent hears the nearest events to one GB Studio does not have, and of no tool it lacks",
-)
+@step("NK4", "ModRetro preserves an opaque event, then accepts a guarded correction without event_describe.")
 def correct_an_event(check, studio):
     scene = studio.engine("chromatic_project_inventory")["scenes"][0]["id"]
+    target = {"sceneId": scene}
     event = {"command": "EVENT_MUSIC_PLAYS", "args": {}}
-    edit = {"action": "insert", "target": {"sceneId": scene}, "event": event}
-    refused = studio.engine("chromatic_script_edit", edit)
-    advice = refused.get("error", "")
+    inserted = studio.engine("chromatic_script_edit", {"action": "insert", "target": target, "event": event})
+    event_id = inserted.get("event", {}).get("id")
+    if not event_id:
+        check(False, inserted=inserted.get("error"))
+        return
+    saved = studio.engine("chromatic_script_inspect", {"target": target, "eventId": event_id})
+    corrected = studio.engine(
+        "chromatic_script_edit",
+        {
+            "action": "update",
+            "target": target,
+            "eventId": event_id,
+            "expectedRevision": saved["revision"],
+            "patch": {"command": "EVENT_IDLE"},
+        },
+    )
     lacked = refusal(studio, "chromatic_event_describe", {})
     check(
-        refused.get("isError") is True
-        and "Nearest events: EVENT_MUSIC_PLAY," in advice
-        and "event_describe" not in advice
+        saved.get("events") == [{**event, "id": event_id}]
+        and saved["revision"] == inserted.get("revision")
+        and corrected.get("event") == {"command": "EVENT_IDLE", "args": {}, "id": event_id}
         and lacked == "blocked",
-        advice=advice,
+        saved=saved.get("events"),
+        corrected=corrected.get("error") or corrected.get("event"),
         lacked=lacked,
+    )
+
+
+@step("NK7", "ModRetro compiles two scenes whose actors and triggers call a shared script through native prefabs.")
+def reuse_script(check, studio):
+    def call(tool, **args):
+        result = studio.engine(f"chromatic_{tool}", args)
+        if result.get("isError"):
+            raise ToolFailure(tool, result.get("code"), result.get("error"))
+        return result
+
+    def create(folder, name, event, **options):
+        args = {
+            "resourcePath": f"project/{folder}/{name.lower()}.gbsres",
+            "create": {"name": name, **options},
+            "expectedRevision": call("project_inspect")["revision"],
+            "changes": {"script": {"action": "insert", "event": event}},
+        }
+        preview = call("project_resource", **args, dryRun=True)
+        created = call("project_resource", **args)
+        if created["resource"] != preview["resource"] or preview["revision"] != args["expectedRevision"]:
+            raise ToolFailure("project_resource", "PREVIEW_MISMATCH", name)
+        return created["resource"]["id"]
+
+    inventory = call("project_inventory")
+    start = inventory["scenes"][0]
+    sprite = next(asset["id"] for asset in inventory["assets"] if asset["type"] == "sprite")
+    orchard = call("scene_create", name="Orchard", backgroundId=start["backgroundId"])["scene"]
+    script = create("scripts", "Greeting", {"command": "EVENT_TEXT", "args": {"text": "Welcome!"}})
+    event = {"command": "EVENT_CALL_CUSTOM_EVENT", "args": {"customEventId": script}}
+    gardener = create("prefabs/actors", "Gardener", event, spriteSheetId=sprite)
+    gate = create("prefabs/triggers", "Gate", event)
+    instances = set()
+    for scene in (start, orchard):
+        actor = call("actor_create", sceneId=scene["id"], name="Keeper", spriteSheetId=sprite, x=3, y=5)
+        trigger = call("trigger_create", sceneId=scene["id"], name="Entrance", x=5, y=5)
+        for instance, prefab in ((actor, gardener), (trigger, gate)):
+            path = instance["resourcePath"]
+            revision = call("project_resource", resourcePath=path)["revision"]
+            call("project_resource", resourcePath=path, expectedRevision=revision, changes={"prefabId": prefab})
+            instances.add(path)
+    graph = call("world_dependencies", node={"type": "script", "id": script}, direction="incoming")
+    callers = {
+        ref["owner"]["resourcePath"]
+        for ref in graph["references"]
+        if ref["relation"] == "calls-script" and ref["provenance"] == "effective-prefab"
+    }
+    built = call("rom_build")
+    check(
+        len(instances) == 4 and callers == instances and built.get("success") and Path(built["outputPath"]).is_file(),
+        callers=sorted(callers),
+        build=built.get("error") or built.get("outputPath"),
+    )
+
+
+@step("NK5", "ModRetro builds a C game and a separate sourcePath ROM without replacing the library build.")
+def make_in_modretro_c(check, studio):
+    context = first_turn(studio, "Night Garden", False)
+    made = studio.engine("chromatic_project_create", {"name": "Night Garden", "template": "c", "select": True})
+    if not made.get("projectRoot"):
+        check(False, created=made.get("error"))
+        return
+    root = Path(made["projectRoot"])
+    later = turn(studio, "Build the game.")
+    grid = studio.engine("chromatic_graphics_grid", {"action": "template", "outputPath": "art/grid.png"})
+    probe = root / "scratch" / "probe.c"
+    probe.parent.mkdir(exist_ok=True)
+    probe.write_text("#include <gb/gb.h>\nvoid main(void) { while (1) wait_vbl_done(); }\n")
+    built = studio.engine("chromatic_rom_build")
+    rom = root / "build" / "game.gbc"
+    before = rom.read_bytes() if rom.is_file() else None
+    entry = host.registry().entry_for(str(root)) or {}
+    separate = studio.engine("chromatic_rom_build", {"sourcePath": "scratch/probe.c"})
+    after = host.registry().entry_for(str(root)) or {}
+    check(
+        'chromatic_project_create with template "c"' in context
+        and (entry.get("kind"), entry.get("engine")) == ("gbdk", engines.MODRETRO_C)
+        and grid.get("width") == grid.get("height") == 1024
+        and (root / "art/grid.png").is_file()
+        and (root / "gbdk.json").is_file()
+        and workflow.rules(engines.MODRETRO_C) in later
+        and built.get("success") is True
+        and built.get("outputPath") == str(rom)
+        and before
+        and separate.get("success") is True
+        and separate.get("outputPath") == str(root / "build" / "probe.gb")
+        and (root / "build" / "probe.gb").is_file()
+        and rom.read_bytes() == before
+        and (entry.get("lastBuild") or {}).get("rom") == str(rom)
+        and entry["lastBuild"] == after.get("lastBuild"),
+        engine=entry.get("engine"),
+        grid=grid.get("error"),
+        built=built.get("error") or built.get("outputPath"),
+        separate=separate.get("error") or separate.get("outputPath"),
+    )
+
+
+@step("NK6", "A new ModRetro chat builds main.c in DMG mode, keeps the exact recipe and rebuilds its library ROM.")
+def make_single_file(check, studio):
+    context = first_turn(studio, "Moon Hop", False)
+    chat = studio.chat["session_id"]
+    registry, profile = host.registry(), host.profile_identity()
+    _, pending = registry.binding_for(profile, [chat])
+    folder = library.bindings.standalone_workspace(pending)
+    if not folder or folder.exists() or workflow.standalone(folder) not in context:
+        check(False, workspace=str(folder))
+        return
+    source = folder / "main.c"
+    root = folder.parent
+    code = "#include <gb/gb.h>\nvoid main(void) { while (1) wait_vbl_done(); }\n"
+    # This is a Hermes built-in. Exercise both plugin guards before simulating its file write.
+    args, blocked = studio._pre("write_file", {"path": str(source), "content": code}, studio.chat)
+    if blocked:
+        check(False, blocked=blocked)
+        return
+    folder.mkdir(parents=True)
+    source.write_text(args["content"])
+    first = studio.engine("chromatic_rom_build", {"sourcePath": "main.c"})
+    rom = root / "build" / "game.gb"
+    before = rom.read_bytes() if rom.is_file() else None
+    bound, entry = registry.binding_for(profile, [chat])
+    if bound != "game" or not before:
+        check(False, binding=bound, built=first.get("error") or first.get("outputPath"))
+        return
+    later = turn(studio, "Build the same game again.")
+    again = studio.engine("chromatic_rom_build")
+    check(
+        first.get("success") is True
+        and first.get("outputPath") == str(rom)
+        and entry.get("engine") == engines.MODRETRO_C
+        and (entry.get("lastBuild") or {}).get("rom") == str(rom)
+        and entry["lastBuild"].get("sources") == game.freshness.source_digest(root)
+        and json.loads((root / "gbdk.json").read_text())
+        == {"name": "Moon Hop", "standaloneSource": "src/main.c", "colorMode": "dmg"}
+        and workflow.rules(engines.MODRETRO_C) in later
+        and again.get("success") is True
+        and again.get("outputPath") == str(rom)
+        and rom.read_bytes() == before,
+        engine=entry.get("engine"),
+        first=first.get("error") or first.get("outputPath"),
+        again=again.get("error") or again.get("outputPath"),
     )
 
 
 def cover(x, y):
     return [(30, 70, 40, 255), (240, 200, 80, 255), (90, 160, 220, 255)][(x // 16 + y // 16) % 3]
+
+
+@step("NK8", "A fresh ModRetro chat inspects a user-attached ROM without installing a game or gaining file access.")
+def inspect_attachment(check, studio):
+    stored = studio.chat["session_id"]
+    with studio.selection("gbstudio"):
+        started = studio.rpc("build", {"action": "start", "stored": stored})
+    rom = make_rom()
+    digest = hashlib.sha256(rom).hexdigest()
+    request = {"requestId": "rom-from-page", "storedId": stored}
+    chunk = {"path": "rom.gbc", "offset": 0, "data": base64.b64encode(rom).decode("ascii")}
+    sent = studio.rpc("game_inspect", {**request, "action": "romChunk", "sequence": 0, "chunks": [chunk]})
+    attached = studio.rpc("game_inspect", {**request, "action": "romAttach", "sequence": 1})
+    if not attached.get("ok"):
+        check(False, started=started, sent=sent, attached=attached)
+        return
+    handle = attached["romPath"]
+    context = turn(studio, f"Inspect {handle}", first=True)
+    inspected = studio.engine("chromatic_rom_inspect", {"romPath": handle})
+    refused = refusal(studio, "chromatic_rom_inspect", {"romPath": "other.gbc"})
+    kind, record = host.registry().binding_for(host.profile_identity(), [stored])
+    workspace = library.bindings.standalone_workspace(record)
+    check(
+        "chromatic_rom_inspect" in context
+        and inspected.get("path") == handle
+        and inspected.get("sha256") == attached["sha256"] == digest
+        and inspected.get("sizeBytes") == attached["sizeBytes"] == len(rom)
+        and inspected.get("title") == "TESTGAME"
+        and inspected.get("mapper") == "MBC5"
+        and inspected.get("colorMode") == "gbc"
+        and inspected.get("valid") is True
+        and refused == "blocked"
+        and kind == "pending"
+        and workspace
+        and not workspace.parent.exists(),
+        inspected=inspected,
+        refused=refused,
+        binding=kind,
+    )

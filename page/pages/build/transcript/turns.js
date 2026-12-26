@@ -158,27 +158,30 @@ export function turnParts(turn, root) {
 const COMPILE_STEPS = new Set(['rom_build', 'web_build'])
 
 function lastCompile(turn) {
-  let compile = null
+  let game = null
+  let latest = null
 
   for (const item of turn.items) {
     if (item.kind === 'tools') {
       for (const tool of item.tools) {
-        if (COMPILE_STEPS.has(shortTool(tool.name)) && ['done', 'failed', 'unknown'].includes(tool.state)) {
-          compile = tool
-        }
+        if (!COMPILE_STEPS.has(shortTool(tool.name)) || !['done', 'failed', 'unknown'].includes(tool.state)) continue
+        latest = tool
+        // A source build needs the broker or a matching snapshot to identify it as the game.
+        if (tool.info?.gameBuild ?? !tool.args?.sourcePath) game = tool
       }
     }
   }
 
-  return compile
+  return game ?? latest
 }
 
 function compileState(compile) {
   return compile ? (compile.state === 'done' ? 'built' : compile.state) : null
 }
 
-function isGameBuild(tool) {
-  return shortTool(tool.name) === 'rom_build' && tool.state !== 'failed' && !tool.args?.sourcePath
+function canMatchSnapshot(tool) {
+  // A first sourcePath can create the game. Compact rows need an exact snapshot match to tell.
+  return shortTool(tool.name) === 'rom_build' && tool.state !== 'failed' && tool.info?.gameBuild !== false
 }
 
 export function buildHistory(turns) {
@@ -227,8 +230,8 @@ export function buildHistory(turns) {
       title: report?.title ?? (asked ? (asked.length > 48 ? `${asked.slice(0, 47)}…` : asked) : `Build ${builds.length + 1}`),
       endAt,
       unfinished: Boolean(mergeUnfinished(report?.unfinished, shown)),
-      buildRef: isGameBuild(compile) ? compile.info?.buildRef ?? null : null,
-      resultCall: isGameBuild(compile) ? compile.resultCall ?? null : null,
+      buildRef: canMatchSnapshot(compile) ? compile.info?.buildRef ?? null : null,
+      resultCall: canMatchSnapshot(compile) ? compile.resultCall ?? null : null,
       thumb
     })
   })

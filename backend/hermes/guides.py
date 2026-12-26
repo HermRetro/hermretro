@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from ..system import engines, paths
+from ..toolchain import recorder
 from ..build import modes
 from ..library import Access
 from . import authoring
@@ -37,6 +38,14 @@ _SHARED = {
 _GUIDED_ONLY = _references("gb-studio-routes", "gb-studio-sound", "review", "review-tools")
 
 
+def descriptions(engine):
+    """Keep the skill index in sync with the Recorder-only deployment page."""
+    labels = authoring.of(engine).descriptions
+    if "deployment" in labels and not recorder.available():
+        return {**labels, "deployment": labels["deployment"].replace(" capture its USB video feed,", "")}
+    return labels
+
+
 def allowed(engine, args, components=True, mode=None):
     if not isinstance(args, dict):
         return False
@@ -57,6 +66,10 @@ def allowed(engine, args, components=True, mode=None):
     if page == "SKILL.md":
         return True
     chosen = authoring.of(engine, components)
+    if page in chosen.replaced_pages.get(skill, ()):
+        return False
+    if skill == "deployment" and page == "references/chromatic-capture.md":
+        return page in chosen.pages.get(skill, ()) and recorder.available()
     if chosen.whole_guide and skill == engines.of(engine).guide:
         return True
     if page in _SHARED.get(skill, ()) or page in chosen.pages.get(skill, ()):
@@ -100,6 +113,8 @@ def filter_view(guide, args, engine, components, mode=None):
         content = re.sub(r"\A\[Bundle context: [^\]]+\]\s*", "", content)
         content = re.sub(r"\A---\nname: " + re.escape(skill) + r"\n.*?\n---\n+", "", content, flags=re.DOTALL)
         chosen = authoring.of(engine, components)
+        if skill in chosen.descriptions:
+            guide["description"] = descriptions(engine)[skill]
         if entry := chosen.entry_pages.get(skill):
             content = (paths.PLUGIN_ROOT / "skills" / skill / entry).read_text(encoding="utf-8")
             # Served as SKILL.md, one directory above the source page.
@@ -109,6 +124,8 @@ def filter_view(guide, args, engine, components, mode=None):
             content = "Decide the design and approve your brief. Follow references/documents.md for the brief, backlog, decisions and test plan. Finish and verify the game."
         if hint := chosen.hints.get(skill):
             content = content.rstrip() + "\n\n" + hint
+    if skill == "deployment" and "chromatic-capture.md" in content and not recorder.available():
+        content = "".join(line for line in content.splitlines(keepends=True) if "chromatic-capture.md" not in line)
     if skill == "c-game-development" and not components:
         content = "".join(
             line

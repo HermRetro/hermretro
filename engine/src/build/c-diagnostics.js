@@ -1,3 +1,4 @@
+import { offered } from "../shared/offered.js";
 import path from "node:path";
 
 const ERROR =
@@ -57,7 +58,9 @@ function linkFailure(line) {
       code: "BANKED_FILE_TOO_LARGE",
       message: `${resourcePath} is banked and holds ${size} bytes, more than one bank's ${bank}: everything in one banked file goes in one bank. Nothing was replaced.`,
       resourcePath,
-      suggestedAction: `Make what ${resourcePath} holds fit in one bank, then rebuild: split hand-written data into several files, each starting with #pragma bank 255 and holding at most 16 KiB, and convert a picture again with graphics_to_c in pieces whose tables each fit in a bank (a background's take 2 bytes a map tile and 16 a distinct tile).`,
+      suggestedAction: offered("graphics_to_c")
+        ? `Make what ${resourcePath} holds fit in one bank, then rebuild: split hand-written data into several files, each starting with #pragma bank 255 and holding at most 16 KiB, and convert a picture again with graphics_to_c in pieces whose tables each fit in a bank (a background's take 2 bytes a map tile and 16 a distinct tile).`
+        : `Split ${resourcePath} into files of at most 16 KiB, each starting with #pragma bank 255. Rebuild the game.`,
     };
   }
   const outOfBanks = OUT_OF_BANKS.exec(line);

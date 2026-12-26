@@ -1,6 +1,7 @@
 import { ROM_BUILD_TOOL } from '#core/tools.js'
 import { helperNotice, isHelperNotice } from './helpers.js'
 import { reportOf } from './report.js'
+import { restoredRom } from './rom.js'
 import { stepArgs, stepInfo, toolFailed } from './steps.js'
 import { storedThought } from './thoughts.js'
 import { toolResultObject, unwrapCalls } from '#core/tool-results.js'
@@ -151,7 +152,7 @@ export function historyItems(messages, running = false, display = null, exchange
       if (!followup) {
         closeTurn()
       }
-      items.push({ kind: 'user', text, at, followup })
+      items.push({ kind: 'user', ...restoredRom(text), at, followup })
     } else if (message.role === 'assistant') {
       agentSinceUser = true
 

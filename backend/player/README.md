@@ -19,6 +19,19 @@ The frame, config and ROM verify source freshness, and serving the ROM hashes th
 are bound to that same URL. Requests for a superseded direct build's frame, config, ROM, or captures get 409; static
 player annotation modules and skin art still answer 200.
 
+An explicit ModRetro Build It preview can attach to the existing sandboxed player. The `player` RPC with
+`desktopPreview: true` checks the game, chat, profile, active worker and exact build before returning the
+worker's private frame binding. The normal player URL, tool results and shelf contain no such binding.
+An empty `plugin.hermretro.preview` notification prompts the page to check for an opening since its selection,
+scoped to the stored session. The page also checks at turn end for tools with no event service. An explicit
+open or recovery uses a separate `preview-<pin>/` route, including for custom folders under `build/`.
+`preview.py` checks the worker's inventory digest and hashes the bytes it serves. No browser-supplied path can
+choose a build. The library keeps its own Play target.
+
+The frame verifies the running cartridge before polling for input or state commands. A fresh preview may
+recover a saved state. Connecting to an already running game keeps play intact. Desktop retains its battery
+saves and manual capture path. An attached Restart holds the last saved RAM until reload or cancellation.
+
 `capture_hints.py` remembers up to 8,192 UUID-to-filename pairs for each of the last two games listed,
 newest first, with a 1 MiB budget for each game's filename strings. The player checks the opened directory's
 identity and timestamps. A miss scans that directory. A hit still checks the name's exact spelling, comparing

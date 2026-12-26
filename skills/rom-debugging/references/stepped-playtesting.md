@@ -1,10 +1,33 @@
 # Build, play, fix, and retest
 
+The model editing the game can play it through the
+[ModRetro engine](../../game-development/SKILL.md). Build the native
+project, choose a short controller input, inspect real frames, and decide what
+to do next. The emulator does not advance while the model is thinking.
+
 ## When browser play is unavailable
 
-If the player is unavailable, retain the URL and state. Continue with PyBoy on the exact ROM.
-Use hermretro:setup for missing dependencies. A headless check leaves browser UI, annotation
-and physical hardware unverified.
+If the studio player is unavailable, locked or unreachable, retain its
+URL and state, report that browser limitation, and continue **gameplay** checks
+with the public headless PyBoy tools. Browser access is not a prerequisite.
+Use `chromatic_emulator_run` on the intended exact ROM, `chromatic_emulator_step` for bounded inputs,
+`chromatic_emulator_observe` for the current frame, and `chromatic_emulator_review` for retained
+recording evidence. Use the verified cartridge from the intended build/export.
+If a build is needed, build the selected project. Do not substitute a sample or
+transfer browser save states into PyBoy.
+
+If PyBoy is missing, follow the [setup skill](../../setup/SKILL.md)
+with the `emulator` component under existing task authorization. A real access
+denial, unavailable dependency or uncertain action remains scoped to the
+affected work. Preserve its result and do not replay it or use another route to
+bypass it. Continue only independent authorized checks.
+
+Headless frames establish native-emulator gameplay evidence. Browser UI,
+annotations, browser recordings and physical-device/capture acceptance remain
+separate. Emulator tools do not control hardware. Preserve active user play and
+unresolved saves/recordings. Do not switch browsers or reload a blocked view to
+continue gameplay. When the studio player is available, keep providing the
+visible preview described in the [agent guide](chromatic-preview.md).
 
 ## Play the selected project
 
@@ -30,7 +53,7 @@ chromatic_emulator_step {"buttons":[],"frames":1}
 
 Use the absolute paths returned by tools. Build output paths are relative to the
 selected project; ROM and recording paths are relative to the authorized
-workspace, which may be its parent.
+workspace for this game.
 
 `chromatic_emulator_run` initializes a fresh boot or reuses the same unchanged ROM,
 preserving its current frame and held buttons. `initialFrames` applies only to

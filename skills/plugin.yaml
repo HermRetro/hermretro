@@ -96,6 +96,7 @@ provides_tools:
   - chromatic_game_publish
   - chromatic_graphics_analyze
   - chromatic_graphics_analyze_scene
+  - chromatic_graphics_grid
   - chromatic_graphics_preview_scene
   - chromatic_graphics_reduce
   - chromatic_graphics_to_c
@@ -117,6 +118,7 @@ provides_tools:
   - chromatic_project_inspect
   - chromatic_project_inventory
   - chromatic_project_refresh
+  - chromatic_project_resource
   - chromatic_project_script
   - chromatic_project_select
   - chromatic_rom_build
