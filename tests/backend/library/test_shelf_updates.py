@@ -59,9 +59,10 @@ class ShelfUpdates(unittest.TestCase):
         with self.subTest(cache="missing"):
             self.assertEqual(list(self.listing(reads=0).values()), [missing, missing])
         for invalid in ("{broken", "[]"):
-            with self.subTest(cache=invalid):
-                self.path.write_text(invalid)
-                self.assertEqual(list(self.listing().values()), [None, None])
+            self.path.write_text(invalid)
+            for listing in (1, 2):
+                with self.subTest(cache=invalid, listing=listing):
+                    self.assertEqual(list(self.listing().values()), [None, None])
         paths.write_json_atomic(self.path, {})
         self.assertEqual(list(self.listing().values()), [missing, missing])
 
