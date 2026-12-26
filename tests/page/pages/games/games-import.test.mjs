@@ -23,6 +23,7 @@ for (const available of [true, false]) {
     })
     Uint8Array.prototype.toBase64 = available ? encode : undefined
 
+    const requestId = 'import-1'
     const size = 192 * 1024
     const rom = Buffer.alloc(size + 1, Buffer.from([0xfb, 0xff, 0]))
     const sent = []
@@ -34,20 +35,20 @@ for (const available of [true, false]) {
       { path: 'game/game.gbc', file: new Blob([rom]) },
       { path: 'game/data', file: new Blob([Uint8Array.of(0xff, 0xfe)]) },
       { path: 'game/empty', file: new Blob() }
-    ], 'import', () => true, () => {})
+    ], requestId, () => true, () => {})
 
     assert.equal(encode.mock.callCount(), available ? 4 : 0)
     assert.equal(fallback.mock.callCount(), available ? 0 : 4)
     assert.deepEqual(sent, [
-      { action: 'chunk', requestId: 'import', sequence: 0, chunks: [
+      { action: 'chunk', requestId, sequence: 0, chunks: [
         { path: 'game/game.gbc', offset: 0, data: rom.subarray(0, size).toString('base64') }
       ] },
-      { action: 'chunk', requestId: 'import', sequence: 1, chunks: [
+      { action: 'chunk', requestId, sequence: 1, chunks: [
         { path: 'game/game.gbc', offset: size, data: '+w==' },
         { path: 'game/data', offset: 0, data: '//4=' },
         { path: 'game/empty', offset: 0, data: '' }
       ] },
-      { action: 'files', requestId: 'import', sequence: 2, directory: true }
+      { action: 'files', requestId, sequence: 2, directory: true }
     ])
   })
 }
