@@ -33,6 +33,28 @@ GIT_ENVIRONMENT = {
 class Pass(unittest.TestCase):
     """prepare, take and record in a throwaway repository: a bare origin with dev, and a branch's worktree."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.template = base = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        origin, work = base / "origin.git", base / "work"
+        git(base, "init", "--quiet", "--bare", str(origin))
+        git(base, "init", "--quiet", "-b", "dev", str(work))
+        shutil.copytree(
+            ROOT / "tools" / "review",
+            work / "tools" / "review",
+            ignore=shutil.ignore_patterns("*.py", "__pycache__"),
+        )
+        (work / "AGENTS.md").write_text("# guide\n")
+        (work / ".gitignore").write_text("notes/\n")
+        commit_all(work, "start")
+        git(work, "remote", "add", "origin", str(origin))
+        git(work, "push", "--quiet", "-u", "origin", "dev")
+        git(work, "checkout", "--quiet", "-b", "feat/thing")
+        (work / "backend").mkdir()
+        (work / "backend/thing.py").write_text("X = 1\n")
+        commit_all(work, "thing")
+        git(work, "push", "--quiet", "-u", "origin", "HEAD")
+
     def setUp(self):
         inherited = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         environment = mock.patch.dict(os.environ, {**inherited, **GIT_ENVIRONMENT}, clear=True)
@@ -42,21 +64,8 @@ class Pass(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         base = Path(temp.name)
         self.origin, self.root = base / "origin.git", base / "work"
-        git(base, "init", "--quiet", "--bare", str(self.origin))
-        git(base, "init", "--quiet", "-b", "dev", str(self.root))
-        shutil.copytree(
-            ROOT / "tools" / "review",
-            self.root / "tools" / "review",
-            ignore=shutil.ignore_patterns("*.py", "__pycache__"),
-        )
-        (self.root / "AGENTS.md").write_text("# guide\n")
-        (self.root / ".gitignore").write_text("notes/\n")
-        self.commit("start")
-        git(self.root, "remote", "add", "origin", str(self.origin))
-        git(self.root, "push", "--quiet", "-u", "origin", "dev")
-        git(self.root, "checkout", "--quiet", "-b", "feat/thing")
-        self.write("backend/thing.py", "X = 1\n")
-        self.push("thing")
+        shutil.copytree(self.template, base, dirs_exist_ok=True)
+        git(self.root, "remote", "set-url", "origin", str(self.origin))
         self.body = "## Summary\nA thing.\n\n## Why\nIt was missing.\n\n## Review\nUnder review.\n"
         self.gh_fails = False
         patcher = mock.patch.object(review, "gh", self.fake_gh)
@@ -67,6 +76,15 @@ class Pass(unittest.TestCase):
         (self.review.folder / "decisions.md").write_text("Approved: the thing.\n")
         for n in range(1, 4):
             self.addCleanup(shutil.rmtree, self.review.checkout(n), True)
+
+    def test_copies_do_not_share_refs_or_working_files(self):
+        template = self.template / "work"
+        original = git(template, "rev-parse", "HEAD")
+        self.write("backend/thing.py", "X = 2\n")
+        self.push("only in this copy")
+        self.assertEqual(git(template, "ls-remote", "origin", "feat/thing").split()[0], original)
+        self.assertEqual((template / "backend/thing.py").read_text(), "X = 1\n")
+        self.assertNotEqual(git(self.origin, "rev-parse", "feat/thing"), original)
 
     def write(self, rel: str, text: str) -> None:
         (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
