@@ -48,6 +48,8 @@ The page looks for devices only when someone opens the connection dialog.
 
 - `connect-dialog.jsx` asks before every connection. `devices.js` finds the Chromatics by the names they give
   themselves, opens one exactly as it is (320x288, never scaled) and says what to do when it does not open.
+  The microphone must match the device group or a unique player number. A shortened Mac name also works with
+  a single pair. If the sound belongs to another player or the match is ambiguous, the page opens only the camera.
 - `chromatic-button.jsx` gives the install notice its Record action (`recordAction`). It opens the connection dialog
   wherever the game's emulator is visible. Otherwise it brings up the emulator and waits up to 30 seconds for its
   button. The request expires if the studio connection changes.

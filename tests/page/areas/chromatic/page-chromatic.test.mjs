@@ -618,6 +618,18 @@ await runScenarios([
     }
   },
   {
+    name: 'only another player has audio',
+    body: async helpers => {
+      const { browser, connect, named, view } = await playing(helpers, { sounds: ['Chromatic - Player 02 (374e:0102)'] })
+      await connect()
+      helpers.check('Player 1 records video without opening Player 2’s microphone', () => {
+        assert.equal(browser.microphones.length, 0)
+        assert.deepEqual(view().querySelector('video').srcObject.getTracks().map(({ kind }) => kind), ['video'])
+        assert.ok(!named('Record').disabled && named('Sound').disabled)
+      })
+    }
+  },
+  {
     name: 'which one',
     body: async helpers => {
       const { act, check, settle } = helpers
