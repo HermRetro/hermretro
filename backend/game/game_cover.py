@@ -6,8 +6,10 @@ import os
 import struct
 import zlib
 from functools import lru_cache
+from itertools import chain
 from pathlib import Path
 from stat import S_ISREG
+from typing import NamedTuple
 
 from .shelf_reads import stamp
 
@@ -20,6 +22,7 @@ __all__ = [
     "cover_image",
     "cover_path",
     "decode_png",
+    "sample_png",
 ]
 
 COVER_FILE = "cover.png"
@@ -47,15 +50,50 @@ def _paeth(a: int, b: int, c: int) -> int:
 
 def decode_png(data: bytes) -> tuple[int, int, list[tuple[int, int, int, int]]]:
     """Width, height and RGBA pixels of a non-interlaced 8-bit (or palette) PNG; any damage is a PngError."""
+    return _read_png(data, packed=False)
+
+
+def sample_png(data: bytes, screen: tuple[int, int]) -> tuple[int, bytes]:
+    """Width and packed RGBA, taking the top-left pixel of each block for integer screen scales."""
+    width, height, pixels = _read_png(data, packed=True)
+    scale = width // screen[0]
+    if not scale or (width, height) != (screen[0] * scale, screen[1] * scale):
+        scale = 1
+    if isinstance(pixels, _RgbRows):
+        return width // scale, pixels.sample(width, height, scale)
+    seen = (pixels[y * width + x] for y in range(0, height, scale) for x in range(0, width, scale))
+    return width // scale, bytes(chain.from_iterable(seen))
+
+
+def _read_png(data: bytes, *, packed: bool):
     try:
-        return _decode_png(data)
+        return _decode_png(data, packed=packed)
     except PngError:
         raise
     except (struct.error, IndexError, ValueError, zlib.error) as error:
         raise PngError(f"the PNG data is damaged ({error})") from error
 
 
-def _decode_png(data: bytes) -> tuple[int, int, list[tuple[int, int, int, int]]]:
+class _RgbRows(NamedTuple):
+    raw: bytes
+    channels: int
+
+    def sample(self, width: int, height: int, scale: int) -> bytes:
+        stride = width * self.channels + 1
+        rgba = bytearray()
+        for y in range(0, height, scale):
+            row = self.raw[y * stride + 1 : (y + 1) * stride]
+            if self.channels == 4 and scale == 1:
+                rgba.extend(row)
+                continue
+            packed = bytearray(b"\xff") * (width // scale * 4)
+            for channel in range(self.channels):
+                packed[channel::4] = row[channel :: self.channels * scale]
+            rgba.extend(packed)
+        return bytes(rgba)
+
+
+def _decode_png(data: bytes, *, packed: bool):
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise PngError("not a PNG file")
     position, header, palette, transparency, chunks = 8, None, None, None, []
@@ -99,6 +137,9 @@ def _decode_png(data: bytes) -> tuple[int, int, list[tuple[int, int, int, int]]]
         raise PngError(f"the PNG data is damaged ({error})") from error
     if len(raw) < height * (stride + 1):
         raise PngError("the PNG data is shorter than its size says")
+    # Check every row, including those skipped by sampling. Other encodings need the full decoder.
+    if packed and colour in (2, 6) and not transparency and not any(raw[:: stride + 1]):
+        return width, height, _RgbRows(raw, channels)
     previous = bytearray(stride)
     pixels: list[tuple[int, int, int, int]] = []
     alpha_of = {}
