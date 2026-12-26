@@ -8,6 +8,7 @@ export function createRecordings({ ctx, game, binding, stream, changed }) {
   let finish = null
   let clip = null
   let over = false
+  let history = []
 
   // Start the next encoder before ending the last. Even if it cannot start, finish what was recorded.
   function buffer(keep = false) {
@@ -16,8 +17,9 @@ export function createRecordings({ ctx, game, binding, stream, changed }) {
       const next = remember(stream.getTracks(), () => {
         if (over || finish !== next) return
         finish = null
+        history = []
         changed(null, false)
-      })
+      }, history)
       finish = next
     } catch {
       finish = null
@@ -59,6 +61,7 @@ export function createRecordings({ ctx, game, binding, stream, changed }) {
       } finally {
         if (clip !== created) void created.finish().catch(() => {})
       }
+      history = []
       void last?.(false)
       changed(Date.now(), false)
     },

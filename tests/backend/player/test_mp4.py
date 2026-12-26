@@ -12,6 +12,91 @@ def made_ordinary(data):
 
 
 class Mp4Test(unittest.TestCase):
+    def test_only_chromiums_opus_pre_roll_is_removed_from_the_index(self):
+        for skip, expected in ((3840, 0), (312, 312)):
+            with self.subTest(skip=skip):
+                source = recording(2).replace(b"dOps\0\2\x0f\0", b"dOps\0\2" + struct.pack(">H", skip))
+                ordinary = made_ordinary(source)
+                self.assertEqual(struct.unpack_from(">H", ordinary, ordinary.index(b"dOps") + 6)[0], skip)
+                self.assertEqual(struct.unpack_from(">H", ordinary, ordinary.rindex(b"dOps") + 6)[0], expected)
+
+    def test_only_an_opus_replay_gets_opus_padding(self):
+        pictures = [0, (15_000, b"frame"), (999, b"end")]
+        sounds = [0, (22_560, b"a"), (999, b"b")]
+        for header, packet in (
+            (HEADER.replace(b"dOps\0\2", b"dOps\0\1"), b"\xe0\xff\xfe"),
+            (HEADER.replace(b"Opus", b"mp4a"), None),
+        ):
+            file = io.BytesIO((header + fragment(pictures, sounds)) * 2)
+            self.assertTrue(mp4.make_ordinary(file, last_seconds=30))
+            _, audio = read(file.getvalue())
+            self.assertEqual([data for _, data, _ in audio.samples[2:-2]], [packet] * 24 if packet else [])
+            self.assertEqual(audio.samples[-2][:2], (1, b"a"))
+
+    def test_a_corrupt_gap_cannot_expand_the_file(self):
+        sound = [0, (24_000, b"a"), (999, b"b")]
+        data = HEADER + fragment([0, (2_100_000, b"long")], sound) + HEADER + fragment([0, (500, b"end")], sound)
+        file = io.BytesIO(data)
+        with self.assertRaises(mp4.Unsupported):
+            mp4.make_ordinary(file, last_seconds=30)
+        self.assertEqual(file.getvalue(), data)
+
+    def test_a_replay_pads_the_sound_at_each_restart_without_changing_the_original_packets(self):
+        def run(name, *, muted=False):
+            pictures = [0, (15_000, b"key" + name), (999, b"later")]
+            sounds = [] if muted else [0, (22_560, b"left" + name), (999, b"right" + name)]
+            return HEADER + fragment(pictures, sounds)
+
+        # The first two packets cover 940 ms. A player that decodes them back-to-back needs actual silence.
+        data = run(b"A") + run(b"B", muted=True) + run(b"C") + run(b"D")
+        file = io.BytesIO(data)
+        self.assertTrue(mp4.make_ordinary(file, last_seconds=30))
+        ordinary = file.getvalue()
+        video, audio = read(ordinary)
+        self.assertEqual((video.lasts, audio.lasts), (4, 3.94))
+        self.assertEqual(struct.unpack_from(">H", ordinary, ordinary.rindex(b"dOps") + 6)[0], 0)
+        self.assertEqual(len(audio.samples), 6 + 424 + 24)
+        self.assertEqual(audio.samples[2], (0.94, b"\xe4\xff\xfe", True))
+        self.assertEqual(audio.samples[425], (1.9975, b"\xe4\xff\xfe", True))
+        self.assertEqual(audio.samples[426], (2, b"leftC", True))
+        self.assertEqual(audio.samples[-2:], [(3, b"leftD", True), (3.47, b"rightD", True)])
+        # The audio packets must appear in playback order on disk for Electron to read them.
+        cursor = ordinary.index(b"rightA") + len(b"rightA")
+        for _, sample, _ in audio.samples[2:]:
+            cursor = ordinary.index(sample, cursor) + len(sample)
+        self.assertTrue(mp4.make_ordinary(file, last_seconds=30))
+        self.assertEqual(file.getvalue(), ordinary)
+
+        # Interrupted after the new audio but before the index and pending marker were complete.
+        for end in (len(data) + 13, len(ordinary) - 1):
+            retry = io.BytesIO(data + ordinary[len(data) : end])
+            self.assertTrue(mp4.make_ordinary(retry, last_seconds=30))
+            self.assertEqual(retry.getvalue(), ordinary)
+
+    def test_replay_spans_two_encoder_runs_and_uses_their_media_clocks(self):
+        def run(start, count):
+            out = HEADER
+            for n in range(start, start + count):
+                at = n - start
+                pictures = [at * 30_000, (15_000, f"frame {n}".encode()), (999, b"later")]
+                audio = [at * 48_000, (24_000, f"sound {n}".encode()), (999, b"later")]
+                out += fragment(pictures, audio)
+            return out
+
+        # Two presses of Last 30 s five seconds apart. Both encoders began at zero.
+        for data, first in ((run(0, 31), 1), (run(5, 26) + run(31, 5), 6), (run(7, 24) + run(31, 5) + run(36, 2), 8)):
+            replay = io.BytesIO(data)
+            self.assertTrue(mp4.make_ordinary(replay, last_seconds=30))
+            video, audio = read(replay.getvalue())
+            self.assertEqual((video.lasts, audio.lasts), (30, 30))
+            for track, label in ((video, "frame"), (audio, "sound")):
+                visible = [sample for sample in track.samples if sample[0] >= 0]
+                self.assertEqual([s[0] for s in visible], [n / 2 for n in range(60)])
+                self.assertEqual(
+                    [s[1] for s in visible[::2]], [f"{label} {n}".encode() for n in range(first, first + 30)]
+                )
+                self.assertTrue(visible[0][2])
+
     def test_every_sample_keeps_its_bytes_and_lasts_until_the_next(self):
         picture, sound = read(made_ordinary(recording(3)))
         self.assertEqual(

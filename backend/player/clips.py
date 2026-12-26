@@ -28,7 +28,7 @@ from .captures import (
 )
 from .frame import PlayerError
 
-__all__ = ["ClipError", "append", "begin", "finish"]
+__all__ = ["ClipError", "append", "begin", "finish", "instance"]
 
 FOLDER = ".clip-"
 MAX_BYTES = 2 * 1024**3
@@ -71,10 +71,22 @@ def _open(folder: int, name: str):
         yield stream
 
 
-def begin(root: Path, identifier: str, *, last30: bool = False, mac: bool = False) -> str:
-    clip = secrets.token_hex(16)
+def instance(root: Path, identifier: str) -> str:
+    return CaptureRoot.inspect(root, identifier).instance()
+
+
+def _destination(root: Path, identifier: str, expected: str | None) -> CaptureRoot:
     place = CaptureRoot.inspect(root, identifier)
-    with capture_lock.capture_changes(), capture_directory(place, identifier, create=True) as captures:
+    if expected is not None and expected != place.instance():
+        raise ClipError("GAME_CHANGED", "The game changed before saving.")
+    return place
+
+
+def begin(root: Path, identifier: str, *, last30: bool = False, mac: bool = False, expected: str | None = None) -> str:
+    clip = secrets.token_hex(16)
+    with capture_lock.capture_changes(), ExitStack() as held:
+        place = _destination(root, identifier, expected)
+        captures = held.enter_context(capture_directory(place, identifier, create=True))
         os.mkdir(FOLDER + clip, 0o700, dir_fd=captures)
         with _folder(place, identifier, clip) as (_, folder):
             if last30:
@@ -85,10 +97,10 @@ def begin(root: Path, identifier: str, *, last30: bool = False, mac: bool = Fals
     return clip
 
 
-def append(root: Path, identifier: str, clip: str, at: int, piece: bytes) -> None:
+def append(root: Path, identifier: str, clip: str, at: int, piece: bytes, *, expected: str | None = None) -> None:
     """Store ``piece`` at ``at``. One whose answer was lost can be sent again."""
-    place = CaptureRoot.inspect(root, identifier)
     with capture_lock.capture_changes(), ExitStack() as held:
+        place = _destination(root, identifier, expected)
         try:
             _, folder = held.enter_context(_folder(place, identifier, clip))
             stream = held.enter_context(_open(folder, "pieces"))

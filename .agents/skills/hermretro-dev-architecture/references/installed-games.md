@@ -154,15 +154,16 @@ The page opens the Chromatic's camera and microphone itself
 ([areas/chromatic](../../../../page/areas/README.md#chromatic-the-chromatic-in-the-emulators-place)).
 `device_recording` (`backend/device/gateway/recording_rpcs.py`, studio profile only) stores what it records as a
 clip among the game's captures (`backend/player/clips.py`) and reaches no device. `id` is the game's, or `demo`:
-- `{ action: "prepare" }` → `{ ok, hardware_enabled }`.
-- `{ action: "begin", id, last30?, mac? }` → `{ ok, clip }`. For Last 30 s, `last30: true` limits playback to the last
+- `{ action: "prepare", id }` → `{ ok, hardware_enabled, instance? }`. With hardware tools on, the page keeps the
+  returned `instance` for that connection. It identifies the game and its folder even if a replacement reuses the id.
+- `{ action: "begin", id, instance, last30?, mac? }` → `{ ok, clip }`. For Last 30 s, `last30: true` limits playback to the last
   half minute even when the first fragment starts earlier. The page sends `mac: true` when the Mac captured the
   clip, so playback accounts for the Chromatic's USB sound arriving 40 ms before its picture.
-- `{ action: "append", id, clip, at, data }` → `{ ok }`: a piece in base64, up to 1 MiB, at its place in the recording.
+- `{ action: "append", id, instance, clip, at, data }` → `{ ok }` stores up to 1 MiB in base64 at its place in the recording.
   One whose answer was lost can be sent again.
 - `{ action: "finish", id, clip }` → `{ ok, path }`, also when the clip was saved before.
 
-It refuses with `BAD_PARAMS`, `NO_GAME`, `HARDWARE_DISABLED` (all but `prepare` and `finish`), `OVER` (the recording
+It refuses with `BAD_PARAMS`, `NO_GAME`, `GAME_CHANGED` (a different instance), `HARDWARE_DISABLED` (all but `prepare` and `finish`), `OVER` (the recording
 ended, a part is missing, or it is over 2 GiB), `BUSY` (it is being saved), `CHANGED` (the game or its captures changed
 meanwhile), `NOTHING` (there is nothing to save) or `IO_ERROR`. The page asks again after `BUSY`, `CHANGED` and no
 answer.

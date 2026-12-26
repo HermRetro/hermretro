@@ -27,7 +27,8 @@ async function insist(binding, params) {
 /** A recording stored among the captures of `game` while it is made, one piece after the other. `refused` runs when
  *  no more of it can be stored. */
 export async function createClip(binding, game, { refused = () => {}, last30 = false } = {}) {
-  const { clip } = await askRecording(binding, { action: 'begin', id: game.id, last30, mac: onMac() })
+  const target = { id: game.id, instance: game.instance }
+  const { clip } = await askRecording(binding, { action: 'begin', ...target, last30, mac: onMac() })
   let at = 0
   let waiting = 0
   let stored = Promise.resolve()
@@ -42,7 +43,7 @@ export async function createClip(binding, game, { refused = () => {}, last30 = f
   async function store(data) {
     for (let from = 0; from < data.size; from += PIECE) {
       const piece = data.slice(from, from + PIECE)
-      await insist(binding, { action: 'append', id: game.id, clip, at, data: await base64(piece) })
+      await insist(binding, { action: 'append', ...target, clip, at, data: await base64(piece) })
       at += piece.size
     }
     waiting -= 1

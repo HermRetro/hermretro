@@ -25,7 +25,7 @@ player read again), and a game without its source shows no Ask Hermes in either 
 
 **Starts with the plugin** (`register`): `watchBuilds(ctx)`, which opens the tab beside the chat on a
 presentation and refreshes the live beside-chat tab after builds, and `watchChromatic(ctx)`, which lets go of the
-Chromatic with the studio connection it was opened for. Both players check their own game through
+Chromatic when its studio connection ends or its game is removed or replaced. Both players check their own game through
 `game_build_status` and use the shelf for build notifications when an older backend lacks that RPC.
 
 **Uses from other pages:** `#pages/build/index.js` (is a session a Build conversation, which game Build shows,

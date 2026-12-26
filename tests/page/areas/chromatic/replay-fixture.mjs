@@ -1,0 +1,25 @@
+// The MP4 headers read by the rolling buffer, with the picture bytes named for the test.
+const box = (name, body = '') => {
+  const bytes = Buffer.concat([Buffer.from(`....${name}`), Buffer.from(body)])
+  bytes.writeUInt32BE(bytes.length)
+  return bytes
+}
+const words = (...values) => {
+  const data = Buffer.alloc(values.length * 4)
+  values.forEach((value, at) => data.writeUInt32BE(value, at * 4))
+  return data
+}
+const track = box('trak', Buffer.concat([
+  box('tkhd', words(0x01000003, 0, 0, 0, 0, 1)),
+  box('mdia', Buffer.concat([box('mdhd', words(0x01000000, 0, 0, 0, 0, 1000)), box('hdlr', Buffer.concat([words(0, 0), Buffer.from('vide')]))]))
+]))
+export const HEADER = Buffer.concat([box('ftyp', 'isom'), box('moov', track)])
+export const second = (number, key = true, body = `second ${number}`) => Buffer.concat([
+  box('moof', box('traf', Buffer.concat([
+    box('tfhd', words(0x20020, 1, 0x1010000)), box('tfdt', words(0x01000000, 0, number * 1000)),
+    box('trun', words(0x01000305, 2, 120, key ? 0x2000000 : 0x1010000, 500, 2, 500, 2))
+  ]))),
+  box('mdat', body)
+])
+
+export const replay = text => Buffer.concat([HEADER, second(0, true, text)])

@@ -4,14 +4,8 @@ import { test } from 'node:test'
 
 import { installBrowser } from './browser-fixture.mjs'
 import { encode, remember } from '../../../../page/areas/chromatic/encoder.js'
+import { HEADER, second } from './replay-fixture.mjs'
 
-const box = (name, body = '') => {
-  const bytes = Buffer.from(`....${name}${body}`)
-  bytes.writeUInt32BE(bytes.length)
-  return bytes
-}
-const HEADER = Buffer.concat([box('ftyp', 'isom'), box('moov', 'tracks')])
-const second = number => Buffer.concat([box('moof', `${number}`), box('mdat', `second ${number}`)])
 const text = async blob => Buffer.from(await blob.arrayBuffer()).toString('latin1')
 
 function recording(start, ...rest) {
@@ -45,26 +39,84 @@ test('of a long one the last half minute is kept, behind the header it began wit
   recorder.give(HEADER, second(0))
   for (let number = 1; number <= 40; number++) recorder.give(second(number))
   recorder.last = second(41)
-  const kept = Array.from({ length: 30 }, (_, at) => second(at + 12))
+  const kept = Array.from({ length: 31 }, (_, at) => second(at + 11))
   assert.equal(await text(await end()), await text(new Blob([HEADER, ...kept])))
 })
 
-test('it starts at a piece a player can start at', async () => {
+test('a fragment split across two deliveries retains the key frame before the cutoff and all later pictures', async () => {
   const { end, recorder } = recording(remember)
-  recorder.give(HEADER)
-  for (let number = 1; number <= 30; number++) recorder.give(number === 2 ? box('mdat', 'the rest of a second') : second(number))
-  recorder.last = second(31)
-  assert.ok((await text(await end())).startsWith(await text(new Blob([HEADER, second(3)]))), 'the first piece kept is no start')
+  const parts = Array.from({ length: 38 }, (_, at) => second(at, at !== 7 && at !== 8))
+  recorder.give(HEADER.subarray(0, 5))
+  recorder.give(HEADER.subarray(5), ...parts.slice(0, 6), parts[6].subarray(0, 14))
+  recorder.give(parts[6].subarray(14), parts[7], parts[8].subarray(0, -4))
+  recorder.give(parts[8].subarray(-4), parts[9])
+  for (const piece of parts.slice(10, -1)) recorder.give(piece)
+  recorder.last = parts.at(-1)
+  assert.equal(await text(await end()), await text(new Blob([HEADER, ...parts.slice(6)])))
 })
 
 test('the last half minute follows the clock when Chromium groups fragments together', async () => {
   const { end, recorder } = recording(remember)
   recorder.give(HEADER)
   for (let number = 2; number <= 48; number += 2) {
-    recorder.timecode = 1000 * number
+    recorder.timecode = 1000 * number + (number === 48 ? 12_000 : 0)
     recorder.give(second(number - 1), second(number))
   }
   recorder.last = second(49)
   const kept = Array.from({ length: 31 }, (_, at) => second(at + 19))
   assert.equal(await text(await end()), await text(new Blob([HEADER, ...kept])))
+})
+
+test('the next replay includes the preceding run with its own header, bounded by video time', async () => {
+  const browser = installBrowser()
+  const history = []
+  const run = async (seconds, keep) => {
+    const end = remember(['video'], () => {}, history)
+    const recorder = browser.recorders.at(-1)
+    recorder.give(HEADER)
+    for (let at = 0; at < seconds - 1; at++) recorder.give(second(at))
+    recorder.last = second(seconds - 1)
+    return end(keep)
+  }
+  const segment = (from, length) => [HEADER, ...Array.from({ length }, (_, at) => second(from + at))]
+  assert.equal(await text(await run(55, true)), await text(new Blob(segment(24, 31))))
+  assert.equal(await text(await run(5, true)), await text(new Blob([...segment(29, 26), ...segment(0, 5)])))
+  await run(3, false)
+  assert.equal(await text(await run(4, true)), await text(new Blob([...segment(36, 19), ...segment(0, 5), ...segment(0, 3), ...segment(0, 4)])))
+  assert.equal(await text(await run(45, true)), await text(new Blob(segment(14, 31))))
+})
+
+test('the next run waits for a split final piece and an empty retry adds no header', async () => {
+  const history = []
+  const browser = installBrowser()
+  const start = () => remember(['video'], () => {}, history)
+  const before = start()
+  const first = browser.recorders[0]
+  first.give(HEADER, second(0), second(1).subarray(0, 12))
+  first.last = second(1).subarray(12)
+  const retry = start()
+  browser.recorders[1].last = HEADER
+  const after = start()
+  browser.recorders[2].last = new Blob([HEADER, second(0)])
+  const saved = after()
+  const empty = retry(false)
+  const original = await before()
+  await empty
+  assert.equal(await text(original), await text(new Blob([HEADER, second(0), second(1)])))
+  assert.equal(await text(await saved), await text(new Blob([original, HEADER, second(0)])))
+  assert.equal(history.length, 2)
+})
+
+test('a bad MP4 box stops the buffer and does not hang a later run', async () => {
+  const history = []
+  const browser = installBrowser()
+  let errors = 0
+  const end = remember(['video'], () => errors++, history)
+  browser.recorders[0].last = new Uint8Array(8)
+  await assert.rejects(end(), /Incomplete recording/)
+  assert.equal(errors, 1)
+  const retry = remember(['video'], () => {}, history)
+  const complete = new Blob([HEADER, second(0)])
+  browser.recorders[1].last = complete
+  assert.equal(await text(await retry()), await text(complete))
 })

@@ -93,6 +93,13 @@ class CaptureRoot:
         except OSError as error:
             raise CaptureChanged("The game is no longer there.") from error
 
+    def instance(self) -> str:
+        """The same library id can name a new folder, or the old folder can hold another game."""
+        if self.identity is None:
+            return DEMO_ID
+        device, inode = self.identity
+        return f"{device}:{inode}:{game.layout.game_identity(self.real_path, bounded=True) or ''}"
+
 
 @contextmanager
 def capture_directory(root: CaptureRoot, identifier: str, *, create: bool):
@@ -163,13 +170,20 @@ def save_capture(
     media_type: str,
     metadata,
     asked: bytes | None = None,
+    *,
+    instance: str | None = None,
 ) -> dict:
     """Save an in-memory image through the same publication path as a streamed recording."""
     asked = pauses() if asked is None else asked
     destination = CaptureRoot.inspect(root, identifier)
+
+    def recheck():
+        if instance is not None and instance != destination.instance():
+            raise CaptureChanged("The game changed before saving.")
+
     with staged_media(asked) as stage:
         stage.write(media)
-        return publish_capture(destination, identifier, stage, kind, media_type, metadata, asked)
+        return publish_capture(destination, identifier, stage, kind, media_type, metadata, asked, recheck=recheck)
 
 
 def _occupied(directory: int, name: str) -> bool:

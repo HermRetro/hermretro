@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { gamesStudio } from '../../games-fixture.mjs'
 import { runScenarios } from '../../harness.mjs'
 import { installBrowser } from './browser-fixture.mjs'
+import { replay } from './replay-fixture.mjs'
 import { cameraPicture, gamePicture, PIXELS, shown } from './camera-fixture.mjs'
 
 const BLACK = cameraPicture(new Uint32Array(PIXELS))
@@ -17,7 +18,8 @@ async function playing(helpers, options) {
   const document = dom.window.document
   const asked = []
   const answers = {
-    prepare: () => ({ ok: true, hardware_enabled: true }), begin: () => ({ ok: true, clip: `c${asked.filter(({ action }) => action === 'begin').length}` }),
+    prepare: () => ({ ok: true, hardware_enabled: true, instance: 'comet-1' }),
+    begin: () => ({ ok: true, clip: `c${asked.filter(({ action }) => action === 'begin').length}` }),
     append: () => ({ ok: true }), finish: () => ({ ok: true, path: SAVED })
   }
   const { studio } = await gamesStudio(helpers)
@@ -111,7 +113,7 @@ await runScenarios([
     body: async helpers => {
       const { check, scenario } = helpers
       const { answers, browser, dialog, named, press, studio, toFrame, view } = await playing(helpers)
-      answers.prepare = () => ({ ok: true, hardware_enabled: scenario.paramsByMethod['plugin.hermretro.plugin_setting']?.value ?? false })
+      answers.prepare = () => ({ ok: true, instance: 'comet-1', hardware_enabled: scenario.paramsByMethod['plugin.hermretro.plugin_setting']?.value ?? false })
       scenario.byMethod['plugin.hermretro.plugin_setting'] = { ok: true }
       await press('Chromatic')
       check('with hardware tools off, the dialog offers to turn them on and looks for nothing', () => {
@@ -178,6 +180,56 @@ await runScenarios([
     }
   },
   {
+    name: 'repeated player number',
+    body: async helpers => {
+      const { check, until } = helpers
+      const { browser, named, press, view } = await playing(helpers, { players: [1, 1, 2] })
+      await press('Chromatic')
+      check('duplicate players have distinct names, a unique player keeps its name', () => {
+        assert.ok(named('Player 1 (1)') && named('Player 1 (2)') && named('Player 2'))
+      })
+      await press('Player 1 (2)')
+      await until('the second player opens', view)
+      check('the second button opens that camera', () => assert.equal(browser.cameras[0].constraints.deviceId.exact, 'camera-1-1'))
+    }
+  },
+  {
+    name: 'a different game at the same path',
+    body: async helpers => {
+      const { act, check, emit, settle, until } = helpers
+      const { answers, browser, connect, dialog, press, view } = await playing(helpers)
+      let job = 0
+      const replace = async (id = 'aaa111aaa111') => {
+        const payload = { id: `install-${++job}`, kind: 'install', state: 'succeeded', result: { replaced: { id } } }
+        await act(async () => emit({ type: 'plugin.hermretro.job', payload }))
+        await settle()
+      }
+      await connect()
+      await replace('other')
+      check('another replacement leaves this connection alone', () => assert.ok(view()))
+      await replace()
+      check('an overwrite ends the feed and the old buffer', () => {
+        assert.equal(view(), null)
+        assert.equal(browser.cameras[0].readyState, 'ended')
+        assert.equal(browser.recorders[0].state, 'inactive')
+      })
+      const release = browser.hold()
+      await press('Chromatic')
+      await press('Connect')
+      await replace()
+      await act(async () => release())
+      await until('the pending camera is released', () => browser.cameras[1]?.readyState === 'ended')
+      check('a late camera cannot open on the replacement', () => assert.ok(!view() && !dialog()))
+      await press('Chromatic')
+      answers.prepare = () => ({ ok: true, hardware_enabled: true, instance: 'comet-2' })
+      await press('Connect')
+      check('a missed overwrite still blocks the old dialog', () => {
+        assert.equal(browser.cameras.length, 2)
+        assert.ok(!view() && !dialog())
+      })
+    }
+  },
+  {
     name: 'recording',
     body: async helpers => {
       const { act, check, scenario, settle, until } = helpers
@@ -188,7 +240,7 @@ await runScenarios([
       await press('Record')
       const recorder = browser.recorders.at(-1)
       check('Record starts a clip of what is shown', () => {
-        assert.deepEqual(asked.at(-1), { action: 'begin', id: 'aaa111aaa111', last30: false, mac: false })
+        assert.deepEqual(asked.at(-1), { action: 'begin', id: 'aaa111aaa111', instance: 'comet-1', last30: false, mac: false })
         assert.deepEqual(recorder.tracks, view().querySelector('video').srcObject.getTracks())
         assert.equal(remembering.state, 'inactive', 'nothing else is recorded meanwhile')
         assert.ok(named('Last 30 s').disabled)
@@ -206,25 +258,25 @@ await runScenarios([
       })
       await scenario.notices[0].action.onClick()
       check('its notice leads to the file', () => assert.equal(scenario.revealed, SAVED))
-      browser.recorders.at(-1).last = 'the last seconds'
+      browser.recorders.at(-1).last = replay('the last seconds')
       await press('Last 30 s')
       await until('the last seconds are saved', () => told().length === 2)
       check('what was shown since is kept as a clip of its own, and remembering goes on', () => {
         assert.equal(asked.findLast(({ action }) => action === 'begin').last30, true)
-        assert.deepEqual(pieces(asked).at(-1), ['c2', 'the last seconds'])
+        assert.deepEqual(pieces(asked).at(-1), ['c2', replay('the last seconds').toString()])
         assert.equal(browser.recorders.at(-1).state, 'recording')
       })
       const kept = Promise.withResolvers()
       const { begin } = answers
       answers.begin = () => kept.promise
-      browser.recorders.at(-1).last = 'before Record'
+      browser.recorders.at(-1).last = replay('before Record')
       await press('Last 30 s')
       answers.begin = begin
       await press('Record')
       await act(async () => kept.resolve({ ok: true, clip: 'kept' }))
       await until('they are saved', () => told().length === 3)
       check('a clip begun before they were stored goes on', () => {
-        assert.deepEqual(pieces(asked).at(-1), ['kept', 'before Record'])
+        assert.deepEqual(pieces(asked).at(-1), ['kept', Buffer.concat([replay('the last seconds'), replay('before Record')]).toString()])
         assert.equal(browser.recorders.at(-1).state, 'recording')
       })
       await press('Stop')
@@ -245,8 +297,8 @@ await runScenarios([
       await press('Screenshot')
       await settle()
       check('a screenshot is that picture', () => {
-        const { id, kind, png } = scenario.paramsByMethod['plugin.hermretro.capture_image']
-        assert.deepEqual([id, kind], ['aaa111aaa111', 'screenshot'])
+        const { id, instance, kind, png } = scenario.paramsByMethod['plugin.hermretro.capture_image']
+        assert.deepEqual([id, instance, kind], ['aaa111aaa111', 'comet-1', 'screenshot'])
         isPicture(png, colours)
         assert.deepEqual(told().at(-1), ['success', 'Screenshot saved', 'Show in folder'])
       })
@@ -422,7 +474,7 @@ await runScenarios([
         assert.equal(browser.recorders.length, 1)
         assert.ok(!clock.delays().includes(500))
       })
-      browser.recorders.at(-1).last = 'last seconds'
+      browser.recorders.at(-1).last = replay('last seconds')
       await press('Last 30 s')
       await until('the Mac replay is saved', () => told().length)
       const begun = Promise.withResolvers()
@@ -443,6 +495,7 @@ await runScenarios([
       answers.begin = begin
       await press('Stop')
       browser.microphones[0].play(0, 0)
+      browser.recorders.at(-1).last = replay('before focus')
       await settle()
       await focus()
       await focus()
@@ -454,6 +507,12 @@ await runScenarios([
       check('one that stayed silent is opened once more after that, for the answer to its own question', () => {
         assert.deepEqual(states(browser.microphones), ['ended', 'live'])
         assert.deepEqual(browser.recorders.at(-1).tracks.slice(1), [browser.microphones[1]])
+      })
+      browser.recorders.at(-1).last = replay('after focus')
+      await press('Last 30 s')
+      await until('the replay after focus is saved', () => told().length === 3)
+      check('a silent game keeps its pictures through the microphone retry', () => {
+        assert.equal(pieces(asked).at(-1)[1], Buffer.concat([replay('before focus'), replay('after focus')]).toString())
       })
       await press('Chromatic')
 
@@ -578,7 +637,7 @@ await runScenarios([
         assert.equal(view(), null)
         assert.deepEqual(told().at(-1), ['warning', 'Chromatic hardware tools are off.'])
       })
-      answers.prepare = () => ({ ok: true, hardware_enabled: true })
+      answers.prepare = () => ({ ok: true, hardware_enabled: true, instance: 'comet-1' })
       await connect()
       await press('Record')
       browser.recorders.at(-1).give('one')

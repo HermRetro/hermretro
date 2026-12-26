@@ -22,8 +22,8 @@ def rpc_device_recording(params: dict, ctx) -> dict:
     if action not in ACTIONS:
         return bad(f"action is one of {', '.join(ACTIONS)}.")
     enabled = hardware_enabled(ctx)
-    if action == "prepare":
-        return {"ok": True, "hardware_enabled": enabled}
+    if action == "prepare" and not enabled:
+        return {"ok": True, "hardware_enabled": False}
     if action != "finish" and not enabled:
         return HARDWARE_DISABLED
     game, clip = params.get("id"), str(params.get("clip"))
@@ -31,8 +31,13 @@ def rpc_device_recording(params: dict, ctx) -> dict:
     if root is None:
         return bad("This game is not in the library any more.", "NO_GAME")
     try:
+        if action == "prepare":
+            return {"ok": True, "hardware_enabled": True, "instance": clips.instance(root, game)}
+        expected = params.get("instance") or ""
         if action == "begin":
-            clip = clips.begin(root, game, last30=params.get("last30") is True, mac=params.get("mac") is True)
+            clip = clips.begin(
+                root, game, last30=params.get("last30") is True, mac=params.get("mac") is True, expected=expected
+            )
             return {"ok": True, "clip": clip}
         if action == "finish":
             return {"ok": True, "path": clips.finish(root, game, clip)}
@@ -40,7 +45,7 @@ def rpc_device_recording(params: dict, ctx) -> dict:
         at = params.get("at")
         if piece is None or type(at) is not int or at < 0:
             return bad("A piece is its place in the recording and up to 1 MiB in base64.")
-        clips.append(root, game, clip, at, piece)
+        clips.append(root, game, clip, at, piece, expected=expected)
         return {"ok": True}
     except clips.ClipError as error:
         return bad(str(error), error.code)
