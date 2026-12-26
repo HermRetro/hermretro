@@ -445,6 +445,19 @@ function primaryFile(id, destination) {
   );
 }
 
+// Chromatic 1.0.35 leaves an existing installation alone if its reuse check could not even launch.
+function assertReusableProbe(checked) {
+  assertProbeCleanup(checked);
+  const blocked = checked.probeResults?.find((result) => result.status === "fail" && result.executed === false);
+  if (blocked) {
+    const failure = new Error(
+      `Dependency check could not start: ${blocked.error ?? blocked.name}. Existing tools were left in place.`,
+    );
+    failure.code = "PROBE_NOT_STARTED";
+    throw failure;
+  }
+}
+
 /** Probe failures may be returned reports, not thrown subprocess errors. */
 function assertProbeCleanup(checked) {
   const unconfirmed = (checked.probeResults ?? []).filter((result) => result.exitObserved === false);
@@ -699,7 +712,7 @@ export async function applySetup(options = {}) {
           ) {
             const checked = await probe(report, { probes: ["emulator-import"], signal });
             entry.probes = checked.probeResults;
-            assertProbeCleanup(checked);
+            assertReusableProbe(checked);
             if (checked.probesPassed) {
               emulatorCheck = checked;
               Object.assign(entry, { status: "not-needed", reason: "Existing emulator import check passed" });
@@ -726,7 +739,7 @@ export async function applySetup(options = {}) {
                 ? emulatorCheck
                 : await probe(report, { probes: [namedProbe], signal });
             entry.probes = checked.probeResults;
-            assertProbeCleanup(checked);
+            assertReusableProbe(checked);
             ready = checked.probesPassed === true;
           }
           if (ready) {

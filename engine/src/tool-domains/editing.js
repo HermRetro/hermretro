@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { analyzeDialogue } from "../authoring/dialogue.js";
-import { customProperties, direction, identifier, revision, tileCoordinate } from "./schemas.js";
+import { boundedPath, customProperties, direction, identifier, revision, tileCoordinate } from "./schemas.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { offered } from "../shared/offered.js";
 import { createOnly, updateExisting } from "./annotations.js";
 import { createScene, updateScene, updateSettings } from "../authoring/scene-edits.js";
 import { updateDialogue } from "../authoring/dialogue-edits.js";
 import { createActor } from "../authoring/actors.js";
+import { projectResource } from "../authoring/project-resource.js";
 
 const position = z.number().int().min(-32768).max(32767);
 const sceneDimension = z.number().int().min(1).max(255);
@@ -325,5 +326,29 @@ export function registerEditingTools(server, context) {
           };
         }),
       ),
+  );
+  server.registerTool(
+    "project_resource",
+    {
+      title: "Inspect or edit a native GB Studio resource",
+      description:
+        "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. To update one resource, pass its returned revision as expectedRevision and only fields listed in editable as changes. Paths are relative to the project root.",
+      inputSchema: z
+        .object({
+          resourcePath: boundedPath,
+          expectedRevision: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .optional(),
+          changes: customProperties.optional(),
+        })
+        .strict(),
+      annotations: updateExisting,
+    },
+    async (input) =>
+      safely(() => {
+        const run = input.changes === undefined ? context.runRead : runMutation;
+        return run((project, access) => projectResource(project, access, input));
+      }),
   );
 }

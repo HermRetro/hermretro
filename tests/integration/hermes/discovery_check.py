@@ -101,7 +101,8 @@ class Discovery(unittest.TestCase):
                 refused = bridge("tool_call", {"calls": [call]}, session)
                 self.assertIn("has not answered", refused["error"], refused)
             self.assertEqual("chromatic_component_add" in offered, guide == "c-game-development")
-            self.assertNotIn("chromatic_project_discover", offered)
+            self.assertEqual("chromatic_project_discover" in offered, guide == "game-development")
+            self.assertEqual("chromatic_project_resource" in offered, guide == "game-development")
             if guide == "c-game-development":
                 many = [REVIEW] * guided + sorted(name for name in offered if name.startswith("chromatic_e"))
                 self.assertGreater(len(many), 10)
@@ -114,13 +115,12 @@ class Discovery(unittest.TestCase):
                 self.assertEqual("chromatic_playtest" in offered, guided)
                 step = "chromatic_emulator_step"
                 live = next(t["function"] for t in payload["tools"] if t["function"]["name"] == step)
-                if guided:
-                    hidden = "chromatic_graphics_to_c"
-                    dispatched = []
-                    mixed = self.lookup("tool_describe", {"names": [step, hidden]}, session, dispatched=dispatched)
-                    self.assertEqual(dispatched, [{"names": [step]}])
-                    self.assertEqual(list(mixed["tools"]), [step])
-                    self.assertEqual(mixed["unavailable"], [hidden])
+                hidden = "chromatic_graphics_to_c"
+                dispatched = []
+                mixed = self.lookup("tool_describe", {"names": [step, hidden]}, session, dispatched=dispatched)
+                self.assertEqual(dispatched, [{"names": [step]}])
+                self.assertEqual(list(mixed["tools"]), [step])
+                self.assertEqual(mixed["unavailable"], [hidden])
                 deferred = self.lookup("tool_describe", {"names": [step]}, session)["tools"][step]
                 self.assertEqual(live["parameters"], deferred["parameters"])
                 self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
@@ -129,7 +129,7 @@ class Discovery(unittest.TestCase):
             listing = next(t["function"] for t in tools if t["function"]["name"] == "tool_search")["description"]
             listed = set(re.findall(r"\bchromatic_\w+", listing))
             self.assertTrue(offered <= listed, offered - listed)
-            self.assertEqual(listed - offered, set() if guided else names - offered)
+            self.assertEqual(listed - offered, set() if guided or guide == "game-development" else names - offered)
             for name in sorted(offered - visible):
                 self.exact(name, session)
             visible.update(offered)
@@ -141,9 +141,7 @@ class Discovery(unittest.TestCase):
                     name in self.lookup("tool_describe", {"names": [name]}, session)["tools"], name in offered
                 )
             self.check_guides(session, guide)
-        self.assertEqual(
-            visible, expected - {"chromatic_project_discover", "chromatic_event_describe", "chromatic_music_compose"}
-        )
+        self.assertEqual(visible, expected - {"chromatic_event_describe", "chromatic_music_compose"})
         print(
             f"ok: searched and described {len(visible)} visible studio tools across all six mode and engine pairs",
             flush=True,

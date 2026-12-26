@@ -1,6 +1,6 @@
 ---
 name: game-development
-description: "Create or edit native GB Studio projects and gameplay."
+description: "Create or edit ModRetro games with GB Studio or GBDK."
 version: 1.0.35
 license: MIT
 metadata:
@@ -20,8 +20,8 @@ tools and return to the requested game.
 
 ## Browser previews
 
-For new or iterated projects, use `chromatic_present_game` with an `unfinished` reason to
-show a successful playable build early. Keep it visible while working. Update after meaningful
+Use `chromatic_web_preview` for an early playable GB Studio build in Build It.
+Use `chromatic_present_game` with `unfinished` for a requested level review. Keep it visible while working. Update after meaningful
 successful builds at a safe point without interrupting human play, saves or recordings.
 Resolve unknown outcomes first. Do not arbitrarily reload or autoplay.
 
@@ -34,11 +34,13 @@ Confirm the intended project with `chromatic_session_status {}`. Select this gam
 `.gbsproj` path with `chromatic_project_select` if needed. Create a blank game with
 `chromatic_project_create_blank` or a sample with `chromatic_project_create {"name":"My Game","template":"starter","select":true}`.
 The studio supplies the destination. Use `select:true` to continue in the new project.
+`chromatic_project_discover {}` inspects the selection without changing it.
+For standalone GBDK or a single C file, see [C builds](references/standalone-c.md).
 
 ## Author native resources
 
 - Start with `chromatic_project_inspect {}` and narrow `chromatic_project_inventory` or focused scene/script reads to the part being changed. `chromatic_scene_apply` uses the project `revision`; script edits use the exact target's `chromatic_script_inspect.revision`, and `chromatic_trigger_create` uses `chromatic_scene_inspect.sceneRevision`. Restart after `STALE_CURSOR`. For concurrent editor changes or a destructive global reverse-reference decision, see [revisions and the world index](references/project-authoring.md); the latter needs `chromatic_project_refresh {"mode":"strong"}`.
-- Prefer semantic tools such as `chromatic_scene_apply`, `chromatic_script_edit`, `chromatic_script_transition`, and `chromatic_collision_edit`. Preserve unknown fields, stable resource/event IDs, script branches, collision bytes, plugins, and format versions. Use the studio tools for .gbsproj and .gbsres edits. Import artwork with `chromatic_asset_import`. A distributed `chromatic_scene_apply` has best-effort rollback, not cross-file atomicity.
+- Prefer semantic tools such as `chromatic_scene_apply`, `chromatic_script_edit`, `chromatic_script_transition`, and `chromatic_collision_edit`. Preserve unknown fields, stable resource/event IDs, script branches, collision bytes, plugins, and format versions. When a focused tool cannot express a change, read `chromatic_project_resource` and make the smallest supported edit with its revision. Import artwork with `chromatic_asset_import`. A distributed `chromatic_scene_apply` has best-effort rollback, not cross-file atomicity.
 - Use the project's actual `mono`, `mixed`, or `color` mode. Actor coordinates are normally gameplay tiles; scene `x`/`y` are editor-canvas positions. Keep assets inside the selected project, preserve authored PNGs/sidecars and the reserved UI palette, and keep generated outputs separate from authored resources and existing tracked cartridges.
 - Preserve native `EVENT_TEXT` wording and page boundaries by default; request wrapping or pagination only when the user wants a rewrite. Guard `chromatic_dialogue_update` with the same owner's `chromatic_script_inspect.revision`; use `validation:"reject"` when overflow must block the write. Unknown custom events remain opaque. See [dialogue and resource examples](references/project-authoring.md#dialogue-representation).
 

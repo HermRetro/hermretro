@@ -1,6 +1,7 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import {
   MAX_PATH_SEGMENTS,
+  hasSingleHeader,
   isAuthorizedRequest,
   reject,
   MAX_REQUEST_TARGET_LENGTH,
@@ -62,16 +63,23 @@ function relativeAssetPath(target, capability) {
   return decoded.join(path.sep);
 }
 export async function serveAsset(request, response, active) {
-  if (!isAuthorizedRequest(request, active.status.port)) {
-    reject(response, 403, "Forbidden");
-    return;
-  }
   const target = request.url;
   if (target === undefined || target.length > MAX_REQUEST_TARGET_LENGTH) {
     reject(response, 414, "Invalid request target");
     return;
   }
-  const relative = relativeAssetPath(target, active.capability);
+  // A sandboxed Desktop document has an opaque origin. Its own per-export token grants
+  // just control polling and managed uploads. The normal preview URL remains same-origin.
+  const desktop = request.headers.origin === "null";
+  const binding = active.annotations;
+  const authorized = desktop
+    ? binding?.desktopToken &&
+      hasSingleHeader(request, "origin") &&
+      hasSingleHeader(request, "host") &&
+      request.headers.host === `${LOOPBACK_ADDRESS}:${active.status.port}` &&
+      active.isProjectSelected(binding.projectRoot)
+    : isAuthorizedRequest(request, active.status.port);
+  const relative = authorized ? relativeAssetPath(target, desktop ? binding.desktopToken : active.capability) : null;
   if (relative === null) {
     reject(response, 403, "Forbidden");
     return;
@@ -79,6 +87,29 @@ export async function serveAsset(request, response, active) {
   if (active.idleClosing) {
     reject(response, 503, "The preview is closing");
     return;
+  }
+  if (desktop) {
+    if (
+      ![PLAYER_MOUNT, CAPTURE_MOUNT].includes(relative) ||
+      !["POST", "OPTIONS"].includes(request.method) ||
+      (request.method === "POST" && relative === CAPTURE_MOUNT && !hasSingleHeader(request, "x-codex-recording-id"))
+    ) {
+      reject(response, 403, "Forbidden");
+      return;
+    }
+    response.setHeader("Access-Control-Allow-Origin", "null");
+    if (request.method === "OPTIONS") {
+      response.setHeader("Access-Control-Allow-Private-Network", "true");
+      response.setHeader("Access-Control-Max-Age", "600");
+      response.setHeader("Access-Control-Allow-Methods", "POST");
+      response.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, X-Codex-Preview-State, X-Codex-Preview-Capture, X-Codex-Recording-Id, X-Codex-Recording-View, X-Codex-Recording-Generation",
+      );
+      response.writeHead(204);
+      response.end();
+      return;
+    }
   }
   active.lastBrowserRequest = performance.now();
   active.requests++;
@@ -119,7 +150,7 @@ export async function serveAsset(request, response, active) {
     return;
   }
   if (foldedRelative === CAPTURE_MOUNT || foldedRelative.startsWith(`${CAPTURE_MOUNT}${path.sep}`)) {
-    const operation = serveCaptures(request, response, active, relative);
+    const operation = serveCaptures(request, response, active, relative, desktop);
     active.stateWrites.add(operation);
     try {
       await operation;
@@ -137,7 +168,7 @@ export async function serveAsset(request, response, active) {
     return;
   }
   if (foldedRelative === PLAYER_MOUNT || foldedRelative.startsWith(`${PLAYER_MOUNT}${path.sep}`)) {
-    await servePlayer(request, response, active, relative);
+    await servePlayer(request, response, active, relative, desktop);
     return;
   }
   if (request.method !== "GET" && request.method !== "HEAD") {

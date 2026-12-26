@@ -240,7 +240,7 @@ await runScenarios([
   {
     name: 'page-build-player-switching',
     body: async env => {
-      async function switchAfterPresentation({ act, answered, buildScenario, check, click, emit, mount, page, scenario, settle, typeInto }) {
+      async function switchAfterPresentation({ act, answered, buildScenario, check, click, dom, emit, mount, page, scenario, settle, typeInto }) {
         const frog = playable(frogPost({ session: { storedId: 'st-frog' } }))
         const comet = playable({
           id: 'abc123abc123', title: 'Comet Drift', kind: 'gbstudio', source: true, projectRoot: '/home/u/games/CometDrift', session: { storedId: 'st-comet' }
@@ -276,6 +276,45 @@ await runScenarios([
           build.assertClosed()
           assert.ok(view.node.querySelector('.cs-b-pc-go'))
         })
+        const open = openedAt => ({
+          type: 'tool.complete', session_id: runtime,
+          payload: {
+            name: 'chromatic_web_preview', tool_id: `open-${openedAt}`, args: {},
+            result: { desktopPreview: { gameId: frog.id, openedAt }, structuredContent: { success: true } }
+          }
+        })
+        const opening = open(99.6)
+        opening.payload.result = { truncated: true, output: JSON.stringify(opening.payload.result).slice(0, -8) }
+        await act(async () => { emit(opening) })
+        await settle()
+        const visible = view.node.querySelector('.cs-ip iframe')
+        check('an explicit ModRetro web preview opens the selected Build player while the turn is running', () => {
+          build.assertBusy(true)
+          build.assertPlaying(frog)
+          assert.equal(scenario.workspaces.length, 0)
+        })
+        const commands = []
+        const binding = { token: 'private-to-this-player' }
+        scenario.byMethod['plugin.hermretro.player'] = { ok: true, desktopPreview: binding }
+        visible.contentWindow.postMessage = command => commands.push(command)
+        globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
+        await act(async () => {
+          dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: visible.contentWindow, data: { cs: 'state', ready: true } }))
+        })
+        await settle()
+        check('the ready frame receives only the binding from its Studio gateway', () => {
+          assert.deepEqual(scenario.paramsByMethod['plugin.hermretro.player'], { id: frog.id, desktopPreview: true })
+          assert.deepEqual(commands.find(command => command.type === 'preview')?.binding, binding)
+        })
+        await act(async () => { emit(open(99.7)) })
+        await settle()
+        assert.ok(view.node.querySelector('.cs-ip iframe') === visible, 'reopening the same build preserves play')
+        await build.closePlayer()
+        delete scenario.byMethod['plugin.hermretro.player']
+        delete globalThis.getComputedStyle
+        await act(async () => { emit(open(99.7)) })
+        await settle()
+        check('duplicate preview events keep a player the user closed dismissed', build.assertClosed)
         await build.play()
         await settle()
         build.assertPlaying(frog)

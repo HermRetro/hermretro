@@ -6,8 +6,16 @@ import { leaveLive } from '#shared/player/live.js'
 // Game id → its latest presentation by the agent, from the Emulator page's
 // `emulator.presented` event (build/index.js listens): Build refreshes its launch card.
 export const BUILD_PRESENTED = atom({})
+// An explicit web_preview only opens this visit's player. It never counts as a delivery.
+export const BUILD_PREVIEW = atom({})
 
 export function notePresented({ gameId, ...presentation }) {
+  if (presentation.desktopPreview) {
+    if (!(BUILD_PREVIEW.get()[gameId]?.openedAt >= presentation.openedAt)) {
+      BUILD_PREVIEW.set({ ...BUILD_PREVIEW.get(), [gameId]: presentation })
+    }
+    return
+  }
   BUILD_PRESENTED.set({ ...BUILD_PRESENTED.get(), [gameId]: presentation })
 }
 
@@ -26,7 +34,7 @@ function selectionState(startedChat = null, createdAt = undefined) {
     }
     return pending
   }
-  return { openFor: null, seen: BUILD_PRESENTED.get(), since, capture, startedChat }
+  return { openFor: null, seen: BUILD_PRESENTED.get(), previews: BUILD_PREVIEW.get(), since, capture, startedChat }
 }
 
 export async function playerSelection(startedChat, createdAt) {

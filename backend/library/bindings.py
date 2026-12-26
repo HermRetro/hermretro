@@ -10,7 +10,7 @@ from ..system.errors import CodedError
 from ..game import ownership, project
 from ..build import modes, plan_stages
 
-__all__ = ["first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
+__all__ = ["creation_kind", "first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
 
 MAX_FORMER = 32
 CHAT_KINDS = "chatKinds"
@@ -125,11 +125,21 @@ def kind() -> str:
     return flags.read().engine
 
 
-def new_game_kind(pending: dict) -> str:
+def creation_kind(tool: str, arguments: dict) -> str | None:
+    """The requested format, independent of what files the worker returns."""
+    if tool == "project_create":
+        return "gbdk" if arguments.get("template") == "c" else "gbstudio"
+    return "gbstudio" if tool == "project_create_blank" else None
+
+
+def new_game_kind(pending: dict, *, creating: str | None = None) -> str:
     """Read the saved workflow independently of today's profile settings."""
     chosen = engines.recorded(pending)
     if chosen is None:
         raise BindingError("ENGINE_UNKNOWN", "The saved engine does not match the project format.")
+    # Only an explicit creation can refine the saved engine. Legacy bindings stay in their original format.
+    if creating and pending.get("mode") in (modes.BUILD, modes.GUIDED) and "kind" in pending:
+        return engines.for_creation(chosen, creating) or chosen
     return chosen
 
 
@@ -204,10 +214,10 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
         return new_game_kind(record)
 
 
-def kept_kind(registry, profile: str | None, ids) -> str | None:
+def kept_kind(registry, profile: str | None, ids, *, creating: str | None = None) -> str | None:
     """The kind ``chat_kind`` kept for a chat, None when it kept none."""
     record = _kept_in(registry.load(), profile, {value for value in ids if isinstance(value, str) and value})
-    return new_game_kind(record) if record else None
+    return new_game_kind(record, creating=creating) if record else None
 
 
 def kept_in(data: dict, profile: str | None, ids: set) -> str | None:
@@ -318,23 +328,31 @@ def claim_pending(registry, identifier: str, profile: str | None, ids) -> dict |
         return project.identified_game(identifier, entry)
 
 
-def _adopt(entry: dict, record: dict) -> None:
+def _claim_engine(entry: dict, record: dict, created: str | None) -> str:
+    engine = new_game_kind(record, creating=created)
+    if (
+        (created and created != entry["kind"])
+        or engines.of(engine).format != entry["kind"]
+        or entry.get("engine", engine) != engine
+    ):
+        raise BindingError("ENGINE_MISMATCH", "The project cannot be claimed by this engine.")
+    return engine
+
+
+def _adopt(entry: dict, record: dict, created: str | None = None) -> None:
     """Both the page and broker can finish a claim. Transfer the same pair under the registry lock."""
     mode = modes.recorded(record, record.get("profile"))
     if not mode or entry.get("mode", mode) != mode:
         raise BindingError("INVALID_MODE", modes.INVALID)
-    engine = new_game_kind(record)
-    if engines.of(engine).format != entry["kind"] or entry.get("engine", engine) != engine:
-        raise BindingError("ENGINE_MISMATCH", "The project cannot be claimed by this engine.")
-    entry.update(engine=engine, mode=mode)
+    entry.update(engine=_claim_engine(entry, record, created), mode=mode)
     entry.setdefault("initialPlan", mode == modes.GUIDED)
     plan_stages.carry(entry, record)
     if modes.recorded(entry, record.get("profile")) != mode:
         raise BindingError("INVALID_MODE", modes.INVALID)
 
 
-def _claim_new(data: dict, entry: dict, record: dict) -> None:
-    _adopt(entry, record)
+def _claim_new(data: dict, entry: dict, record: dict, created: str | None = None) -> None:
+    _adopt(entry, record, created)
     entry["session"] = {
         "storedId": record["storedId"],
         "profile": record.get("profile"),
@@ -348,7 +366,7 @@ def _claim_new(data: dict, entry: dict, record: dict) -> None:
 
 
 def claim_in(
-    data: dict, identifier: str, profile: str | None, conversation_id, sessions_seen=(), created=False
+    data: dict, identifier: str, profile: str | None, conversation_id, sessions_seen=(), created: str | None = None
 ) -> bool:
     """Claim a new project in the same locked write that adds the game. A pending chat
     never acquires an existing project merely by selecting it."""
@@ -363,11 +381,11 @@ def claim_in(
         return False
     if kind == "pending":
         if created:
-            _claim_new(data, entry, record)
-        return created
+            _claim_new(data, entry, record, created)
+        return bool(created)
     kept = _kept_in(data, profile, wanted)
-    if created and kept and engines.of(new_game_kind(kept)).format == entry.get("kind"):
-        entry.setdefault("engine", new_game_kind(kept))
+    if created and kept:
+        entry["engine"] = _claim_engine(entry, kept, created)
         entry.setdefault("mode", modes.BUILD)
     aliases = [value for value in sessions_seen if isinstance(value, str) and value and value != conversation_id]
     entry["session"] = {

@@ -453,6 +453,14 @@
       "limit": 25
     }
   ],
+  "chromatic_project_discover": [
+    {}
+  ],
+  "chromatic_project_resource": [
+    {
+      "resourcePath": "project/settings.gbsres"
+    }
+  ],
   "chromatic_project_refresh": [
     {
       "mode": "strong"

@@ -3,6 +3,7 @@ import { GameStudioProjectError } from "./project-error.js";
 import { realpathSync, statSync } from "node:fs";
 import { lstat, realpath, readdir, open, rmdir, unlink, mkdir, readFile } from "node:fs/promises";
 import { sameFile } from "../shared/files.js";
+import { modretro } from "../shared/offered.js";
 import { inventoryProject } from "./project.js";
 const EXCLUDED_TEMPLATE_DIRECTORIES = new Set([".git", ".local", "artifacts", "build", "dist", "node_modules"]);
 export function isWithin(root, candidate) {
@@ -153,7 +154,8 @@ export async function copyTrustedTemplate(source, destination, descriptorPath, c
   for (const entry of entries) {
     if (isExcludedTemplateEntry(entry.name, entry.isDirectory())) continue;
     const sourcePath = path.join(source, entry.name);
-    const destinationPath = path.join(destination, entry.name);
+    const replacement = overrides.get(sourcePath);
+    const destinationPath = path.join(destination, replacement?.name ?? entry.name);
     const details = await lstat(sourcePath);
     if (details.isSymbolicLink()) {
       throw new GameStudioProjectError(
@@ -170,11 +172,7 @@ export async function copyTrustedTemplate(source, destination, descriptorPath, c
     } else if (details.isFile()) {
       // Publish the customized descriptor last, after all editable files exist.
       if (sourcePath !== descriptorPath) {
-        await writeCreatedFile(
-          destinationPath,
-          overrides.get(sourcePath) ?? (await readFile(sourcePath)),
-          createdEntries,
-        );
+        await writeCreatedFile(destinationPath, replacement?.bytes ?? (await readFile(sourcePath)), createdEntries);
       }
     } else {
       throw new GameStudioProjectError(
@@ -185,7 +183,32 @@ export async function copyTrustedTemplate(source, destination, descriptorPath, c
     }
   }
 }
-export async function blankProjectOverrides(template, configuration) {
+// The sample shares the blank template's project, palettes, font and UI. Replace only these files, before
+// publishing the descriptor, so both paths use the same exclusive writes and creation rollback.
+export const GARDEN_TEMPLATE = "garden";
+const ENGINE_FIELDS = "project/engine_field_values.gbsres";
+const GARDEN_FILES = [
+  ["README.md"],
+  ["project/scenes/start/scene.gbsres"],
+  ["assets/backgrounds/blank.png", "garden.png"],
+  ["assets/backgrounds/blank.png.gbsres", "garden.png.gbsres"],
+  ["assets/sprites/marker.png", "sprout.png"],
+  ["assets/sprites/marker.png.gbsres", "sprout.png.gbsres"],
+];
+export async function starterOverrides(template, blank) {
+  const overrides = blank ? await blankProjectOverrides(template, blank) : new Map();
+  if (!modretro()) return overrides;
+  const files = blank ? [[ENGINE_FIELDS]] : [[ENGINE_FIELDS], ...GARDEN_FILES];
+  for (const [relative, name = path.basename(relative)] of files) {
+    const source = path.join(template, "..", GARDEN_TEMPLATE, path.dirname(relative), name);
+    if ((await realpath(source)) !== source || !(await lstat(source)).isFile()) {
+      throw new GameStudioProjectError("INVALID_PROJECT", "The starter must contain only regular files.", source);
+    }
+    overrides.set(path.join(template, relative), { name, bytes: await readFile(source) });
+  }
+  return overrides;
+}
+async function blankProjectOverrides(template, configuration) {
   const inventory = await inventoryProject(template);
   const scene = inventory.scenes[0];
   if (
@@ -227,7 +250,7 @@ export async function blankProjectOverrides(template, configuration) {
   const settingsPath = path.join(template, "project", "settings.gbsres");
   const scenePath = path.join(template, scene.resourcePath);
   const { actors: _actors, triggers: _triggers, resourcePath: _resourcePath, ...sceneData } = scene;
-  const json = (value) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8");
+  const json = (value) => ({ bytes: Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8") });
   return new Map([
     [
       settingsPath,

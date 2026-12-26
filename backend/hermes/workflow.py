@@ -35,16 +35,23 @@ CONVERSATION = (
     "Mode: Build It. Answer questions and discuss ideas without editing. Act on clear requests directly. "
     "Choose sensible defaults. Ask only when a missing decision materially changes the game. "
 )
-PREVIEW = (
-    "Show an early playable build via chromatic_present_game with unfinished after testing it. "
-    "Update at meaningful safe points. Never interrupt play, saves or recordings. "
-    "Continue iterating and verify the latest ROM before final delivery."
-)
-BUILD_START = CONVERSATION + PREVIEW
-BUILD_BOUND = CONVERSATION + "Continue the requested game from chat and existing work. " + PREVIEW
-EDIT_GAME = (
-    CONVERSATION + "Change only what was requested. Preserve existing cover art and scope unless asked. " + PREVIEW
-)
+BUILD_START = CONVERSATION
+BUILD_BOUND = CONVERSATION + "Continue the requested game from chat and existing work. "
+EDIT_GAME = CONVERSATION + "Change only what was requested. Preserve existing cover art and scope unless asked. "
+
+
+def preview(text, engine):
+    show = (
+        "chromatic_web_preview for GB Studio or chromatic_present_game with unfinished for standalone C"
+        if "web_preview" in engines.of(engine).tools
+        else "chromatic_present_game with unfinished"
+    )
+    return (
+        f"{text}Show an early playable build via {show} after testing it. "
+        "Update at meaningful safe points. Never interrupt play, saves or recordings. "
+        "Continue iterating and verify the latest ROM before final delivery."
+    )
+
 
 PLAN_START = (
     "Mode: Guided. Stage: brief. Use hermretro:game-planning and its review guide. "
@@ -246,7 +253,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
                 return intro + authoring.of(engine).development + " " + PLAN_START
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
         else:
-            start = BUILD_START
+            start = preview(BUILD_START, engine)
         return (
             f"{intro}{rules(engine)} "
             f"For a new game request create exactly one new project ({engines.of(engine).new_project}). "
@@ -265,7 +272,7 @@ def context(kind: str, bound: dict, profile: str, first: bool = False, *, resumi
         guidance = (_waiting if held else _stage_or_build)(stages, engine) + choices(stages, root)
     else:
         pending = bindings.initial_plan(bound) is False and not bindings.first_build_delivered(bound)
-        guidance = BUILD_BOUND if pending else EDIT_GAME
+        guidance = preview(BUILD_BOUND if pending else EDIT_GAME, engine)
     if engines.of(engine).authoring_helpers and root and not current:
         guidance = " ".join(filter(None, (guidance, build_authoring.progress(Path(root), bound.get("lastBuild")))))
     if resuming and stages and stages.get("tasks") and not stages.get("closed") and not current:

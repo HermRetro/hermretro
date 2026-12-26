@@ -64,6 +64,7 @@ _AUTHORING = (
     "variable_set",
     "variable_delete",
     "settings_update",
+    "project_resource",
     "engine_field_update",
     "collision_edit",
     "game_info",

@@ -53,12 +53,16 @@ the native skill pages and `tests/backend/hermes/test_chromatic.py`. The shared 
 still has its own independent contract. Keep additions there out of ModRetro.
 
 - `chromatic.py` adapts the tool prefix, references, player and replies. The studio owns project
-  selection and the canonical ROM. Cross-project discovery, the optional Wrecklight sample
-  and its atlas tool, and standalone C builds are outside this workflow. The worker requires
-  a UUID if the caller supplies an asset ID.
+  selection and the canonical ROM. Discovery stays inside the selected game. The optional Wrecklight
+  sample and its title-specific renderer need a separate source project. The studio adds
+  `project_resource` for native file reads and revision-checked changes to supported fields.
+- A new ModRetro conversation can create a C project with `template:"c"`. Its saved
+  `modretro_c` profile uses `gbdk.json` and Chromatic's tools. The settings choices stay the same.
+  A standalone `sourcePath` build in either format leaves the library ROM alone.
 - `backend/system/modretro.py` limits calls to the native options and restores full responses,
   opt-in source debugging and four samples per held-button step. The broker selects
-  those defaults from the chat binding. Guided can replay its checks internally.
+  those defaults from the chat binding and sets `hermretro/modretro` in request metadata.
+  Guided can replay its checks internally. Build It uses the native preview actions in the studio player.
 - The two native shared-skill entry pages live at `references/chromatic.md` under
   pixel-art and rom-debugging. Build It uses the player and ordinary chat for delivery.
   Guided and benchmarks keep their own review and reporting procedures. Studio file access,

@@ -3,7 +3,7 @@ starts it (the ``benchmark_run_start`` RPC, with Custom games on or off), driven
 for Hermes's gateway that plays the run's chat: it reads the text the driver sent and makes the calls it names through
 a broker of its own. With the switch on, GB Studio's creator is refused, the C template makes the game in the run's
 folder, the broker selects and builds it, a new broker selects it again, and the run's result names it, its ROM and
-its kind, so the page offers it, plays it and keeps it as a C game. With it off the chat hears the GB Studio rules, the C template is refused and GB Studio's creator makes the run's game. In a home of its own: the suite's
+its kind, so the page offers it, plays it and keeps it as a C game. With it off the chat hears the GB Studio rules, and GB Studio's creator makes the run's game. In a home of its own: the suite's
 broker reads the user's hermretro home."""
 
 import hashlib
@@ -19,7 +19,7 @@ from backend.runs import batches, store
 from backend.broker.client import ensure_broker
 from backend.hermes.workflow import ON_ITS_OWN, rules
 from backend.game import game_card
-from backend.system import paths
+from backend.system import engines, paths
 from tests.acceptance.fixture import structured, toolchain_home
 
 PROMPT = "Make a game."
@@ -198,15 +198,12 @@ def kept_as_c(suite, batch: str, folder: str, game: Path) -> None:
 def made_in_gb_studio(suite, runtime: Path, game: Path) -> dict:
     client = ensure_broker(runtime)
     suite.brokers.add(client.hello["pid"])
-    other = refused(
-        client, GB_STUDIO_CHAT, "project_create", {"name": "Bench Bee", "template": "c", "destinationPath": str(game)}
-    )
     created = client.call(
         owned(GB_STUDIO_CHAT), "project_create_blank", {"name": "Bench Bee", "destinationPath": str(game)}
     )
     status = structured(client.call(owned(GB_STUDIO_CHAT), "session_status"))
     shut_down(suite, client)
-    return {"refused": other, "created": created, "selected": status.get("projectPath")}
+    return {"created": created, "selected": status.get("projectPath")}
 
 
 def gb_studio_run(suite, batch: str, folder: str, text: str, seen: dict) -> None:
@@ -215,24 +212,21 @@ def gb_studio_run(suite, batch: str, folder: str, text: str, seen: dict) -> None
     result = batches.read_run(batch, folder, batches.RESULT)
     suite.check(
         "BK4",
-        "Standard runs allow local C scenes. The broker refuses the standalone C template "
-        "and the result identifies the created project as GB Studio.",
+        "ModRetro runs offer both formats. The blank template makes a GB Studio game.",
         text
         == PROMPT
         + "\n\n"
         + ON_ITS_OWN
-        + " Create its project with chromatic_project_create or chromatic_project_create_blank. "
+        + f" Create its project with {engines.of(engines.MODRETRO).new_project}. "
         + rules("gbstudio")
         and "custom C scene" in text
-        and not any(word in text for word in ("gbdk", 'template "c"', "c-game-development", "graphics_to_c"))
-        and seen.get("refused") == "CUSTOM_GAMES_OFF"
+        and 'chromatic_project_create with template "c"' in text
         and not (seen.get("created", {}).get("result") or {}).get("isError")
         and len(projects) == 1
         and not (game / "gbdk.json").exists()
         and seen.get("selected") == str(projects[0])
         and batches.record(batch).get("kind") == "gbstudio"
         and result["kind"] == "gbstudio",
-        refused=seen.get("refused"),
         created=structured(seen.get("created") or {}).get("error") or (seen.get("created") or {}).get("denied"),
         selected=seen.get("selected"),
         kind=result.get("kind"),

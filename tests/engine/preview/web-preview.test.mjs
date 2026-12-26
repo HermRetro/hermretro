@@ -86,6 +86,132 @@ test("the assembled page's scripts, and every module they import, are served", a
   assert.equal(service.status().listening, true);
 });
 
+test("Desktop can only poll its selected export, interrupt input and report the visible recording owner", async (t) => {
+  const project = await copyStarter(t);
+  const folder = await webExport(t);
+  const options = annotations(await readFile(path.join(folder, ROM)), project);
+  const projectRoot = options.projectRoot;
+  let selected = true;
+  const service = new WebPreviewService({ assetsRoot: SCRIPTS, isProjectSelected: () => selected });
+  t.after(() => service.stop());
+  const preview = await service.start(folder, options);
+  const binding = service.desktopBinding(preview.url);
+  const base = `http://127.0.0.1:${binding.port}/${binding.token}/`;
+  assert.notEqual(base, preview.url);
+  assert.equal(JSON.stringify(service.status()).includes(binding.token), false);
+  assert.deepEqual(service.desktopBinding((await service.start(folder, options)).url), binding);
+  const route = new URL("codex-player-control", base);
+  const opaque = { origin: "null" };
+  const preflight = await fetch(route, { method: "OPTIONS", headers: opaque });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "null");
+  for (const url of [
+    preview.url,
+    base,
+    route,
+    ...["codex-device", "codex-states", "codex-captures"].map((path) => new URL(path, base)),
+  ]) {
+    assert.equal((await fetch(url, { headers: opaque })).status, 403);
+  }
+  const viewId = randomUUID();
+  const { identity } = await service.control({ action: "status", projectRoot });
+  const recordingStatus = { generation: 1, available: true, visible: true, owner: null, phase: "idle", pending: false };
+  const poll = (fields = {}, origin = "null", endpoint = route) =>
+    fetch(endpoint, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json", "x-codex-preview-state": "1" },
+      body: JSON.stringify({
+        ...identity,
+        viewId,
+        frame: 25,
+        paused: false,
+        recordingStatus,
+        inputStatus: { generation: 1, ready: true, reason: "" },
+        ...fields,
+      }),
+    });
+  assert.equal((await poll({}, "https://example.invalid")).status, 403);
+  assert.equal((await poll({}, "null", new URL("codex-player-control", preview.url))).status, 403);
+  assert.equal((await poll({}, "null", new URL("codex-captures", base))).status, 403);
+  assert.equal((await poll({ snapshot: "unwanted" })).status, 400);
+  selected = false;
+  assert.equal((await poll()).status, 403);
+  selected = true;
+  const opened = await poll({ initialize: true });
+  assert.equal(opened.status, 200);
+  assert.equal((await opened.json()).initialState, null);
+  const status = await service.control({ action: "status", projectRoot });
+  assert.equal(status.players[0].id, viewId);
+  const owner = { ...identity, viewId, listenerId: preview.listenerId };
+  const input = service.control({
+    projectRoot,
+    action: "input",
+    binding: { ...owner, inputGeneration: 1 },
+    buttons: ["a"],
+    durationMs: 200,
+  });
+  const { inputCommand } = await (await poll()).json();
+  assert.deepEqual(inputCommand.buttons, ["a"]);
+  await poll({
+    inputResult: {
+      id: inputCommand.id,
+      generation: 1,
+      outcome: "interrupted",
+      reason: "human_input",
+      applied: true,
+      requestedDurationMs: 200,
+      observedHoldMs: 10,
+      startFrame: 24,
+      endFrame: 25,
+      mcpButtonsReleased: true,
+    },
+  });
+  assert.equal((await input).receipt.reason, "human_input");
+  const { recording } = await service.control({
+    projectRoot,
+    action: "start_recording",
+    recordingBinding: { ...owner, recordingGeneration: 1 },
+    recordingDurationMs: 1000,
+  });
+  assert.equal((await (await poll()).json()).recording.start.id, recording.id);
+  const { savePreviewCapture } = await import("../../../engine/src/web-annotations/preview-game.js");
+  const nativeFetch = globalThis.fetch;
+  const browser = t.mock.method(globalThis, "fetch", (url, options) =>
+    nativeFetch(url, { ...options, headers: { ...options.headers, ...opaque } }),
+  );
+  // A bounded synthetic WebM header is sufficient for a partial recording.
+  const capture = {
+    kind: "video",
+    media: new Blob([Buffer.from("1a45dfa3874282847765626d", "hex")], { type: "video/webm" }),
+    metadata: { status: "partial", game: identity },
+    managed: { id: recording.id, viewId, generation: 1 },
+  };
+  const saved = await savePreviewCapture(capture, "0".repeat(32), () => true, binding);
+  browser.mock.restore();
+  await poll({
+    recordingStatus: {
+      ...recordingStatus,
+      owner: "mcp",
+      phase: "finished",
+      recordingId: recording.id,
+      stopped: true,
+      released: true,
+      saved,
+    },
+  });
+  const read = await service.control({ projectRoot, action: "read_capture", recordingId: recording.id });
+  assert.equal(read.recording.phase, "finished");
+  assert.equal(read.recording.saved.sha256, saved.sha256);
+  await poll();
+  const retire = await poll({
+    inputStatus: undefined,
+    recordingStatus: { ...recordingStatus, retireId: randomUUID() },
+  });
+  assert.equal(retire.status, 200);
+  await service.start(folder, { ...options, sourceRevision: "b".repeat(64) });
+  assert.equal((await poll()).status, 403, "the old binding is invalid even when the port is reused");
+});
+
 test("idle close protects live work and discards only settled stale recording views", async (t) => {
   const project = await copyStarter(t);
   const folder = await webExport(t);
@@ -345,6 +471,63 @@ test("idle shutdown checks PyBoy without terminating an uncertain or recording s
   assert.deepEqual(await attempt(), { idleClosed: true });
   assert.equal(checks, 5);
 });
+
+test(
+  "a running Desktop player attaches in place only after its actual cartridge and runtime match",
+  { timeout: 5000 },
+  async (t) => {
+    const { connectPlayerControl } = await import("../../../engine/src/web-annotations/remote.js");
+    const rom = testRom();
+    const runtime = Buffer.from("0061736d01000000", "hex");
+    const identity = {
+      romSha256: createHash("sha256").update(rom).digest("hex"),
+      runtimeSha256: createHash("sha256").update(runtime).digest("hex"),
+      sourceRevision: "a".repeat(64),
+    };
+    const context = { ...identity, romPath: ROM, captures: { generation: "b".repeat(32) } };
+    const binding = { ...identity, token: "c".repeat(64), port: 12345, generation: "d".repeat(32) };
+    const requests = [];
+    const first = Promise.withResolvers();
+    const page = new EventTarget();
+    let disconnect;
+    globalThis.document = page;
+    globalThis.location = new URL("http://127.0.0.1:12346/desktop/game/index.html");
+    t.after(() => {
+      disconnect?.();
+      delete globalThis.document;
+      delete globalThis.location;
+    });
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+      requests.push(String(url));
+      if (!init) return new Response(url.pathname.endsWith(".wasm") ? runtime : rom);
+      first.resolve(init);
+      return Response.json({ initialState: null });
+    });
+    disconnect = connectPlayerControl({
+      context,
+      player: {
+        isPaused: false,
+        ticks: 0,
+        romDataPtr: 0,
+        module: { HEAPU8: rom, codexRuntimeSha256: identity.runtimeSha256 },
+      },
+      current: () => true,
+      controls: { show: assert.fail },
+    });
+    const bind = (detail) => page.dispatchEvent(new CustomEvent("hermretro-preview", { detail }));
+    bind({ ...binding, sourceRevision: "different" });
+    assert.equal(requests.length, 0);
+    bind(binding);
+    const init = await first.promise;
+    assert.equal(init.mode, "cors");
+    assert.equal(init.credentials, "omit");
+    assert.equal(JSON.parse(init.body).freshStart, true);
+    assert.equal(requests.at(-1), `http://127.0.0.1:12345/${binding.token}/codex-player-control`);
+    bind(binding);
+    assert.equal(requests.length, 3, "the same explicit open does not restart this view");
+    assert.equal(context.captures.generation, "b".repeat(32));
+  },
+);
 
 test("a closing browser retires just its own idle view, leaving suspended and recording views intact", async (t) => {
   const { connectPlayerControl } = await import("../../../engine/src/web-annotations/remote.js");

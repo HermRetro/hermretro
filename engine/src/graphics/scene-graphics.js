@@ -1,5 +1,6 @@
 import path from "node:path";
 import { authoringScripts } from "../events/event-catalog.js";
+import { modretro } from "../shared/offered.js";
 import { analyzeGraphics } from "./graphics.js";
 import { HARDWARE_PALETTE_SLOTS, resolvePaletteSlots, resolveUiPalette } from "./palettes.js";
 import { inventoryProject } from "../project/project.js";
@@ -119,7 +120,11 @@ export async function analyzeSceneGraphics(projectPath, input, access) {
   const backgroundLimit = context.colorMode === "color" ? 384 : 192;
   const spriteAvailability =
     context.colorMode === "color" ? { minimum: 128, maximum: 192 } : { minimum: 64, maximum: 96 };
-  const spriteAnalysis = await analyzeSprites({ ...context, shared: await authoringScripts(context.inventory) });
+  const spriteAnalysis = await analyzeSprites(
+    modretro()
+      ? { ...context, authoredReferences: true }
+      : { ...context, shared: await authoringScripts(context.inventory) },
+  );
   const spriteTileUsageUnknown = spriteAnalysis.sprites.some((sprite) => sprite.tileCount === null);
   const spriteTileUsage = spriteTileUsageUnknown
     ? null
@@ -130,9 +135,11 @@ export async function analyzeSceneGraphics(projectPath, input, access) {
     .filter((slot) => slot < HARDWARE_PALETTE_SLOTS);
   const uiPalette = resolveUiPalette(context.inventory, access);
   const diagnostics = analysis.violations.map(({ severity, code, message }) => ({ severity, code, message }));
-  const unusedSpriteSlots = unusedSpritePaletteSlots(context.scene, context.colorMode, spriteAnalysis);
-  if (unusedSpriteSlots.length > 0)
-    diagnostics.push(unusedSpritePaletteDiagnostic(context.scene, unusedSpriteSlots, spriteAnalysis));
+  if (!modretro()) {
+    const unusedSpriteSlots = unusedSpritePaletteSlots(context.scene, context.colorMode, spriteAnalysis);
+    if (unusedSpriteSlots.length > 0)
+      diagnostics.push(unusedSpritePaletteDiagnostic(context.scene, unusedSpriteSlots, spriteAnalysis));
+  }
   if (context.metadata.autoColor === true) {
     diagnostics.push({
       severity: "warning",

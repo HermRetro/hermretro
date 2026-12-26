@@ -11,7 +11,7 @@ from ..game import descriptors, ownership
 from ..system import engines, paths
 from . import source_files
 
-__all__ = ["allowed", "read_route"]
+__all__ = ["allowed", "project_paths", "read_route"]
 
 PRIVATE = frozenset({".hermretro", ".git", ".hg", ".svn"})
 MANAGED = frozenset({"build", "license", "game.json"})
@@ -23,7 +23,34 @@ def ordinary(path: Path, *, directory=False) -> bool:
     return stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
 
 
-def allowed(root: Path, engine: str, value: str, *, write=False, directory=False, entry=False) -> bool:
+def project_paths(root: Path | None, engine: str, tool: str, args: dict) -> bool:
+    """Discovery and single-file builds stay in this conversation's game, including deferred calls."""
+    if tool == "project_discover" and "projectPath" in args:
+        value = args["projectPath"]
+        return bool(
+            root
+            and isinstance(value, str)
+            and value.strip()
+            and root / value.strip() in (root, descriptors.game_project_file(root))
+        )
+    if tool != "rom_build" or "sourcePath" not in args:
+        return True
+    source = args["sourcePath"]
+    if not root or not isinstance(source, str) or not allowed(root, engine, str(root / source.strip())):
+        return False
+    if (root / source.strip()).suffix.lower() != ".c":
+        return False
+    suffix = ".gbc" if args.get("colorMode") in ("gbc", "gbc-only") else ".gb"
+    output = args.get("outputPath", "build/" + Path(source.strip()).name.removesuffix(".c") + suffix)
+    if not isinstance(output, str):
+        return False
+    path = root / output.strip()
+    if path.suffix.lower() not in (".gb", ".gbc"):
+        return False
+    return allowed(root, engine, str(path), write=True, artifact=True)
+
+
+def allowed(root: Path, engine: str, value: str, *, write=False, directory=False, entry=False, artifact=False) -> bool:
     """Reject ambiguous paths, linked entries, devices, nested games and managed writes."""
     if not isinstance(value, str) or not value or "\0" in value or not root.is_absolute():
         return False
@@ -34,7 +61,9 @@ def allowed(root: Path, engine: str, value: str, *, write=False, directory=False
     top = parts[0].lower()
     if any(part.lower() in PRIVATE or part.startswith(".") for part in parts):
         return False
-    if write and (top in MANAGED or not ownership.editable(root)):
+    # A standalone ROM can also go directly in build/. The broker reserves both game ROM names.
+    output = artifact and top == "build" and len(parts) == 2 and path.suffix.lower() in (".gb", ".gbc")
+    if write and ((top in MANAGED and not output) or not ownership.editable(root)):
         return False
     studio_project = engines.of(engine).format == "gbstudio"
     if not studio_project and top in ("plugins", "project"):

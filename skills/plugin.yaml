@@ -117,6 +117,7 @@ provides_tools:
   - chromatic_project_inspect
   - chromatic_project_inventory
   - chromatic_project_refresh
+  - chromatic_project_resource
   - chromatic_project_script
   - chromatic_project_select
   - chromatic_rom_build

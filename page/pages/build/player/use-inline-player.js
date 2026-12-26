@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useValue } from '#sdk'
-import { BUILD_PRESENTED, StudioPlayerTarget } from '#areas/player/index.js'
+import { BUILD_PRESENTED, BUILD_PREVIEW, StudioPlayerTarget } from '#areas/player/index.js'
+import { LIVE_PLAYER } from '#shared/player/live.js'
 import { buildRuntime } from '#pages/build/chat/store.js'
 import { canPlayInBuild } from './play-card.js'
 import { bindPlaytest } from './use-playtest.js'
@@ -12,6 +13,8 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
   const { openFor, since, capture } = useValue(state)
   const selectedAt = useValue(since)
   const presentations = useValue(BUILD_PRESENTED)
+  const previews = useValue(BUILD_PREVIEW)
+  const preview = previews[gameId]
   const event = presentations[gameId]
   const fromHistory = event?.fromHistory ? event : null
 
@@ -20,10 +23,24 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
   // A new message returns to chat after the current save. Later preview events in
   // this same turn must leave a player opened by the user alone.
   useEffect(() => {
-    if (chat?.busy && gameId && state.get().openFor === gameId) {
+    if (chat?.busy && gameId && state.get().openFor === gameId && !state.get().previewOpen) {
       return leave(() => state.set({ ...state.get(), openFor: null }))
     }
   }, [state, gameId, chat?.busy, leave])
+
+  useEffect(() => {
+    const current = state.get()
+    if (!gameId || !preview || current.previews?.[gameId] === preview || current.since !== since
+      || selectedAt === undefined || chat?.opening) return
+
+    const surface = LIVE_PLAYER.get()
+    const ours = preview.sessionId && (preview.sessionId === chat?.runtime || preview.sessionId === game?.session?.storedId
+      || (game?.session?.storedId && buildRuntime.get(preview.sessionId) === game.session.storedId))
+    const show = ours && visible && (surface === null || surface === `build:${gameId}`)
+      && (selectedAt === null || preview.openedAt > selectedAt)
+    state.set({ ...current, previews, ...(show ? { openFor: gameId, previewOpen: true } : {}) })
+    onLibraryChanged()
+  }, [state, gameId, preview, previews, since, selectedAt, chat?.opening, chat?.runtime, game?.session?.storedId, visible, onLibraryChanged])
 
   useEffect(() => {
     // A preview can refresh Play during a turn. Only a click takes the live player.
@@ -54,6 +71,6 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
     onBound: stored => bindPlaytest(target, gameId, stored),
     onFrame,
     onPlay: useCallback(() => gameId && state.set({ ...state.get(), openFor: gameId }), [state, gameId]),
-    onClosePlayer: () => leave(() => state.set({ ...state.get(), openFor: null, seen: BUILD_PRESENTED.get() }))
+    onClosePlayer: () => leave(() => state.set({ ...state.get(), openFor: null, previewOpen: false, seen: BUILD_PRESENTED.get() }))
   }
 }

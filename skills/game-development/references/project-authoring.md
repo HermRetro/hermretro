@@ -1,5 +1,16 @@
 # Native game project authoring
 
+## Native resource edits
+
+Prefer the scene, script, settings, collision and asset tools. If they lack an option,
+inspect the actual native file, for example
+`chromatic_project_resource {"resourcePath":"project/settings.gbsres"}`.
+Check the returned `editable` fields and the surrounding resource. Send only the changed
+fields in `changes` with the same `resourcePath` and its exact `expectedRevision`.
+On a stale read, inspect again and reconcile the other edits. Keep identifiers,
+references, and unknown fields intact. Verify the result by reading it back and
+building the selected project. If a field is unsupported, report that limitation.
+
 ## Project and resource layout
 
 Modern native game projects store a small JSON project manifest next to granular resource files. An upstream template has this shape:

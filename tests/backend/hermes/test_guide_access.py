@@ -23,7 +23,7 @@ class GuideAccess(unittest.TestCase):
                 continue
             skill, *relative = file.relative_to(SKILLS).parts
             args = {"name": f"hermretro:{skill}", "file_path": "/".join(relative)}
-            audience = [e for e in engines.ENGINES if guides.allowed(e, args, mode="guided")]
+            audience = [e for e in engines.PROFILES if guides.allowed(e, args, mode="guided")]
             self.assertTrue(audience, file)
             if file.suffix != ".md":
                 continue
@@ -37,13 +37,13 @@ class GuideAccess(unittest.TestCase):
                         self.assertIn("error", reply)
                         continue
                     direct = reply["content"]
-                    if engine == engines.MODRETRO:
+                    if engines.of(engine).native_chat:
                         self.assertNotRegex(direct, r"chromatic_(playtest|build_report)|finishRun|replayChecks", file)
                     self.assertNotRegex(
                         direct, r"chromatic_plan_|hermretro:game-planning|FIRST-BUILD|Guided review", file
                     )
                 for other, chosen in engines.ENGINES.items():
-                    if engine != other:
+                    if engines.of(engine).guide != chosen.guide:
                         self.assertNotIn(f"hermretro:{chosen.guide}", page, file)
 
     def test_a_direct_read_cannot_reveal_other_skills_or_sibling_filenames(self):

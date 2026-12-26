@@ -31,6 +31,7 @@ export function listenForCommands(annotate, saves, hold) {
     [CMD.SNAP]: ({ id }) => post({ cs: FROM_FRAME.SNAP, id, url: frameImage(gameCanvas()) }),
     [CMD.HOLD]: () => hold(PAGE, true),
     [CMD.RELEASE]: () => hold(PAGE, false),
+    [CMD.PREVIEW]: ({ binding }) => document.dispatchEvent(new CustomEvent('hermretro-preview', { detail: binding })),
     [CMD.THEME]: ({ css }) => setTheme(css),
     [CMD.VIEW]: ({ view }) => setView(view),
     [CMD.PRESS]: ({ action }) => press(action),

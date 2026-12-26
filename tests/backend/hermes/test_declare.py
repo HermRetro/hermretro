@@ -81,6 +81,7 @@ TOOLS = [
     "chromatic_actor_create",
     "chromatic_dialogue_update",
     "chromatic_settings_update",
+    "chromatic_project_resource",
     "chromatic_graphics_analyze",
     "chromatic_graphics_reduce",
     "chromatic_graphics_to_c",

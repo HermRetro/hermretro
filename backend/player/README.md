@@ -19,6 +19,12 @@ The frame, config and ROM verify source freshness, and serving the ROM hashes th
 are bound to that same URL. Requests for a superseded direct build's frame, config, ROM, or captures get 409; static
 player annotation modules and skin art still answer 200.
 
+An explicit ModRetro Build It preview can attach to the existing sandboxed player. The `player` RPC with
+`desktopPreview: true` checks the game, chat, profile, active worker and exact build before returning the
+worker's private frame binding. The normal player URL, tool results and shelf contain no such binding.
+The frame verifies the running cartridge before polling for input or state commands. Only managed recording
+uploads go to the worker. Desktop keeps its battery saves and manual capture path.
+
 The capture POST checks the frame's game folder, route, ROM checksum and source revision before it reads the form and
 again before publication. `capture_upload.py` reads media into a private stage in the runtime folder in bounded chunks,
 with 2 MiB for metadata and 128 MiB for media. The same publication path saves the annotation image RPC. The

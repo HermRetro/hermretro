@@ -1,3 +1,4 @@
+import { offered } from "../shared/offered.js";
 import { lstat, mkdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { discoverProject } from "./project.js";
@@ -17,11 +18,13 @@ import {
   cleanupCreatedEntries,
   assertCompleteCreation,
   copyTrustedTemplate,
-  blankProjectOverrides,
+  starterOverrides,
+  GARDEN_TEMPLATE,
 } from "./project-creation.js";
 export const BLANK_PROJECT_GAME_TYPES = ["TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK"];
 export const BLANK_PROJECT_COLOR_MODES = ["mono", "mixed", "color"];
 export const PROJECT_TEMPLATES = ["starter", "c"];
+const BUNDLED_TEMPLATES = [...PROJECT_TEMPLATES, GARDEN_TEMPLATE];
 export class ProjectSession {
   runtimeRoot;
   selectedProject;
@@ -199,7 +202,7 @@ export class ProjectSession {
           template,
         );
       }
-      const overrides = blank ? await blankProjectOverrides(template, blank) : undefined;
+      const overrides = input.template === "starter" ? await starterOverrides(template, blank) : undefined;
       const destination = await this.#resolveNewDestination(input.destinationPath);
       const templateProject = await this.#discoverBounded(template, template);
       const descriptor = {
@@ -451,7 +454,7 @@ export class ProjectSession {
   }
   #assertOutsideTemplates(destination) {
     for (const root of this.#bundleRoots) {
-      if (PROJECT_TEMPLATES.some((template) => isWithin(path.join(root, "examples", template), destination))) {
+      if (BUNDLED_TEMPLATES.some((template) => isWithin(path.join(root, "examples", template), destination))) {
         throw new GameStudioProjectError(
           "INVALID_INPUT",
           "The project destination must not be inside a bundled template.",
@@ -567,7 +570,9 @@ export class ProjectSession {
 function cGameError(projectPath) {
   return new GameStudioProjectError(
     "C_GAME",
-    "This game is written in C, so it has no GB Studio data for this tool. Write its source under src/, make its pictures into C with graphics_to_c and build it with rom_build.",
+    offered("graphics_to_c")
+      ? "This game is written in C, so it has no GB Studio data for this tool. Write its source under src/, make its pictures into C with graphics_to_c and build it with rom_build."
+      : "This game is written in C. Edit the files under src/ and build the selected game with rom_build.",
     projectPath,
   );
 }

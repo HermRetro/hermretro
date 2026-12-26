@@ -105,7 +105,7 @@ def make_chat_context(ctx):
             return None
         return {
             "context": f"[hermretro] For a new game in this chat, use {engines.of(made_in).new_project}. "
-            + workflow.BUILD_START
+            + workflow.preview(workflow.BUILD_START, made_in)
             + " "
             + workflow.rules(made_in)
         }

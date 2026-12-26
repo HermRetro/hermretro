@@ -48,13 +48,14 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
       ? async (capture) => {
           const currentCapture = () => !disposed && isCurrent();
           await verifyPreviewGame(player, context, currentCapture);
-          return savePreviewCapture(capture, context.captures.generation, currentCapture);
+          return savePreviewCapture(capture, context.captures.generation, currentCapture, context.desktop);
         }
       : undefined,
     view.lastCapture,
     releaseModalInputs,
     () => sourceMode === "emulator",
     view.notices,
+    () => !!context.desktop,
   );
   let annotations = null;
   let prepareRestart;

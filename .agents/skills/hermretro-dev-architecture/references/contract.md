@@ -143,10 +143,13 @@ Every plugin tool's failure is `{ ok: false, error, code, nextStep? }` (`tool_er
 `nextStep` says what the agent does about it, and `ADAPTER_ERROR` always has one. `chromatic_game_info`,
 `chromatic_present_game` and `chromatic_build_report` act on the chat's own game: a library game is acted on only
 from its own Build conversation. In a game's Build conversation a `project` naming another folder is refused with
-`ONE_GAME_PER_CONVERSATION`; in a New Game conversation, one naming an existing game with `NEW_GAME_ONLY`, and a creator
-of the other kind than its pending record's with `CUSTOM_GAMES_OFF` (a C project for a `gbstudio` record) or
-`MADE_IN_C` (a GB Studio project for a `gbdk` one), and a benchmark run's chat the same by its batch's `kind`; from any
-other chat, a creator of the other kind than the one kept for it, with the same codes, and a library game (named, or found through a chat link left after Stop editing) with `GAME_CHAT_ONLY`. A game
+`ONE_GAME_PER_CONVERSATION`; in a New Game conversation, one naming an existing game with `NEW_GAME_ONLY`, and a GB Studio creator in a C-only chat with `MADE_IN_C`.
+ModRetro chooses GB Studio or standalone C at creation. The broker and registry check the descriptor and save
+the matching profile. Existing games keep their recorded workflow. Discovery and standalone `sourcePath`
+builds stay in that game's folder. The broker reserves the two canonical game ROM names.
+For a native field without a dedicated tool, `chromatic_project_resource` accepts a project-relative
+resource path and requires the exact file revision for changes.
+A library game opened through another chat gets `GAME_CHAT_ONLY`. A game
 with a Build conversation keeps it as its `chat` link whatever other chat touches it. An engine tool the broker cannot run answers
 `UNAVAILABLE` with a `nextStep`; when another copy of the plugin's broker still runs games, it says whether one is
 this chat's own (the plugin folder changed under it) or other chats'.
@@ -182,7 +185,8 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `game_build_status` | `{ id, summary?: true }` | `{ ok, game: { id, title, projectRoot, rom, webExport, web, state, section, source, imported, published, version, flash, chat, session, install }, device: { hardwareEnabled } }`: one game's artifacts and chat routing, with the same field shapes as `games` (chat title is null; `state` skips the source-age check, so it never says `changed`). `INVALID` for an invalid id, `NO_GAME` for an absent entry or project folder, `UNAVAILABLE` for a read failure. |
 | `game_thumb` | `{ id, png }` | `{ ok }`: stores the first title screen for the shelf and preserves any existing thumbnail |
 | `game_image` | `{ id, version }` | `{ ok, thumb, cover }`: the requested `imageVersion` of a registered game's artwork. `thumb` is a PNG data URL or null, and `cover` identifies validated cover art. `CHANGED` asks the caller to resolve the latest image version from its game. `INVALID`, `NO_GAME` and `UNAVAILABLE` describe invalid input, removal and a read failure. |
-| `player` | `{ id? }` (none or `demo`: the demo cartridge) | `{ ok, url, romSha256, title, demo?, buildId?, builtAt?, skins, skin }` on the loopback player server (`skins`: `{ id, name, swatch }` of each device skin; `skin`: the default). A direct frame adds `buildId` and `builtAt`. |
+| `player` | `{ id? }` (none or `demo`: the demo cartridge) | `{ ok, url, romSha256, title, demo?, buildId?, builtAt?, skins, skin, previewEligible? }` on the loopback player server (`skins`: `{ id, name, swatch }` of each device skin; `skin`: the default). A direct frame adds `buildId` and `builtAt`. An eligible Build frame can request a live preview binding. |
+| `player` | `{ id, desktopPreview: true }` | `{ ok, desktopPreview }` for an existing player. Only the owning ModRetro Build It conversation with a live matching export gets a private control binding. A missing match returns null. Keep it out of tool results and storage. |
 | `skins_folder` | none | `{ ok, path }`: the user's skins folder (`<hermretro home>/skins`, made when missing) for the page to show in the file manager; `UNAVAILABLE` when it cannot be made. |
 | `presentations` | `{ since?, cursorOnly? }` | `{ ok, now, presentations[] }`. Each record has `{ gameId, title, t, note, sessionId, conversationId, profile, thisProfile, buildConversation }` (for a game without its source, no `sessionId`, `conversationId` or `buildConversation`: it has no chat). With `cursorOnly: true`, returns the backend time and an empty list without reading the library. |
 | `captures` | `{ id }` | `{ ok, captures[] }`: screenshots and videos saved from the player |

@@ -3,13 +3,28 @@
 from __future__ import annotations
 
 import json
+import re
+import textwrap
 from copy import deepcopy
 from functools import lru_cache, partial
 
 from ..system import engines
 from ..library import Access
 from ..build import modes, pipeline, plan_stages
-from . import iteration, tool_hints, api, authoring, file_feedback, guides, host, prompt, scope, stage_context, workflow
+from . import (
+    deferred,
+    iteration,
+    tool_hints,
+    api,
+    authoring,
+    file_feedback,
+    guides,
+    host,
+    prompt,
+    scope,
+    stage_context,
+    workflow,
+)
 
 
 def _policy(session_id, conversation_id=None):
@@ -57,23 +72,40 @@ def _present_game(schema, policy):
     return result
 
 
-def _listed(text, engine):
-    """Hermes lists every deferred tool for the model. Leave out those this engine never has."""
+def _scoped(policy):
+    return policy.mode == modes.GUIDED or engines.of(policy.engine).native_chat
+
+
+def _listed(text, policy):
+    """Hermes embeds either names or one-line descriptions of deferred tools."""
+    native = engines.of(policy.engine).native_chat
 
     def kept(line):
         if line.startswith("- "):
-            return line if engines.visible(engine, line[2:].partition(":")[0]) else None
+            name, sep, summary = line[2:].partition(":")
+            if not policy.visible(name):
+                return None
+            if native and sep and name.startswith("chromatic_"):
+                # The worker's first sentence can advertise options the studio never offers.
+                own = _schema(name, {"description": summary.strip()}, policy)["description"]
+                first, stop, _ = own.partition(". ")
+                return f"- {name}: " + textwrap.shorten(first + stop.strip(), width=80, placeholder="…")
         if line.startswith("chromatic_"):
-            return ", ".join(name for name in line.split(", ") if engines.visible(engine, name))
+            return ", ".join(name for name in line.split(", ") if policy.visible(name)) or None
         return line
 
-    return "\n".join(line for line in map(kept, text.split("\n")) if line is not None)
+    listed = "\n".join(line for line in map(kept, text.split("\n")) if line is not None)
+    if native and listed != text:
+        # Counts in these headings describe the unfiltered, shared toolset.
+        listed = re.sub(r"^Search \d+ additional tools", "Search additional tools", listed)
+        listed = re.sub(r"^chromatic tools \(\d+\):$", "chromatic tools:", listed, flags=re.MULTILINE)
+    return listed
 
 
 def _schema(name, schema, policy):
     """Scope both an advertised function and a deferred description, without editing Hermes's copy."""
-    if name == "tool_search" and policy.mode == modes.GUIDED:
-        return {**schema, "description": _listed(schema.get("description", ""), policy.engine)}
+    if name == "tool_search" and _scoped(policy):
+        return {**schema, "description": _listed(schema.get("description", ""), policy)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
     if name == "chromatic_build_report" and policy.mode == modes.GUIDED:
@@ -172,6 +204,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                 else msg
                 for msg in request[key]
             ]
+            if engines.of(policy.engine).native_chat:
+                filtered[key] = [deferred.message(msg, policy, _schema) for msg in filtered[key]]
             if reminder:
                 for msg in filtered[key]:
                     if isinstance(msg, dict) and msg.get("role") in ("system", "developer"):
@@ -215,33 +249,17 @@ def _guide(args, next_call, policy):
         return refused
 
 
-_PARAMETERS = "Parameters schema: "
-
-
-def _refused_call(raw, args, session_id, conversation_id):
-    """Hermes answers a call that does not fit with the shared schema. Show the one this engine follows."""
-    if not isinstance(raw, str) or _PARAMETERS not in raw:
-        return raw
-    policy = _policy(session_id, conversation_id)
-    if policy.mode != modes.GUIDED:
-        return raw
-    try:
-        answer = json.loads(raw)
-        said, parameters = answer["error"].split(_PARAMETERS, 1)
-        shared, end = json.JSONDecoder().raw_decode(parameters)
-        own = _schema(args["calls"][0]["name"], {"parameters": shared}, policy)["parameters"]
-        return _compact({**answer, "error": said + _PARAMETERS + _compact(own) + parameters[end:]})
-    except (TypeError, KeyError, IndexError, AttributeError, ValueError):
-        return raw
-
-
 def _described(args, policy):
     """One unavailable name fails the whole request, so ask only for the rest."""
-    names = args.get("names")
+    names = args.get("names") if isinstance(args, dict) else None
     if not isinstance(names, list):
         return args, []
-    shown = [name for name in names if isinstance(name, str) and policy.visible(name)]
-    return ({**args, "names": shown}, [name for name in names if name not in shown]) if shown else (args, [])
+    shown, missing = [], []
+    for name in names:
+        if not isinstance(name, str):
+            return None, []
+        (shown if policy.visible(name) else missing).append(name)
+    return ({**args, "names": shown}, missing) if shown and missing else (args, [])
 
 
 DESCRIBE_LIMIT = 10
@@ -276,7 +294,7 @@ def _describe(args, schemas, policy):
 def _asked(args, policy, schemas):
     """What to ask Hermes, with the unavailable names and the descriptions to add to its answer."""
     missing, overflow = [], {}
-    if policy.mode == modes.GUIDED:
+    if _scoped(policy):
         args, missing = _described(args, policy)
     if engines.of(policy.engine).authoring_helpers:
         args, overflow = _describe(args, schemas, policy)
@@ -298,7 +316,9 @@ def discovery(
         )
     guide = tool_name == "skill_view"
     if tool_name == "tool_call":
-        return _refused_call(next_call(args), args, session_id, conversation_id)
+        raw = next_call(args)
+        policy = _policy(session_id, conversation_id)
+        return deferred.validation(raw, policy, _schema) if _scoped(policy) else raw
     if not guide and tool_name not in ("tool_search", "tool_describe", "skills_list"):
         return next_call(args)
     policy = _policy(session_id, conversation_id)

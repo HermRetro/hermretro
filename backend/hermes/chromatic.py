@@ -4,7 +4,7 @@ import re
 from functools import cache
 
 from ..system import modretro
-from . import contracts
+from . import c_tools, contracts
 
 
 @cache
@@ -21,27 +21,20 @@ def schema(name, advertised, policy):
     parameters = contracts._resolve(tool["inputSchema"], tool["inputSchema"])
     fields = parameters["properties"]
     if name in ("chromatic_project_create", "chromatic_project_create_blank"):
-        # The broker chooses a new directory under the studio library.
-        fields.pop("destinationPath")
         parameters["required"].remove("destinationPath")
-        description = "Create a new editable project with one empty Start scene and minimal resources."
-        if name == "chromatic_project_create":
-            description = "Create an editable project from the bundled starter sample."
-            fields["template"]["enum"] = ["starter"]
-            fields.pop("templateSourcePath")
-        description += " The studio chooses a new folder. Use select:true to continue in it."
-    elif name == "chromatic_rom_build":
-        for key in ("sourcePath", "colorMode", "projectPath", "outputPath"):
-            fields.pop(key)
-        description = (
-            "Build the selected native game project with the official CLI. "
-            "Pass the returned outputPath to rom_inspect or emulator_run."
+        fields["destinationPath"]["description"] = (
+            "Optional new folder under the studio games folder. Omit for the default."
         )
-    elif name == "chromatic_asset_import":
-        # The worker validates explicit asset IDs before writing any sidecars.
-        fields["id"] = {"type": "string", "format": "uuid", "description": "Optional UUID. Omit to generate."}
-    elif name == "chromatic_toolchain_doctor":
-        fields["tasks"]["items"]["enum"].remove("cBuild")
+        description = "Create an editable blank project with one empty Start scene and minimal resources."
+        if name == "chromatic_project_create":
+            description = "Create an editable starter sample or a standalone GBDK game (template c)."
+            fields["template"] = {"type": "string", "enum": ["starter", "c"]}
+            fields.pop("templateSourcePath")
+        description += " The studio supplies a destination. Use select:true to continue in it."
+    elif name == "chromatic_project_discover":
+        description = "Inspect this game's project or its descriptor without changing selection."
+    elif name == "chromatic_rom_build":
+        description += " Omit paths to build this game. A sourcePath builds a separate ROM inside this project."
     elif name == "chromatic_emulator_step":
         description += " Hermes drops a call identical to another in the same response, so give a repeated hold a different sampleCount."
     elif name in ("chromatic_web_preview", "chromatic_device_capture"):
@@ -49,6 +42,31 @@ def schema(name, advertised, policy):
     description = _tool_names().sub(lambda match: contracts.hermes_name(match[0]), description)
     key = "input_schema" if "input_schema" in advertised else "parameters"
     return {**advertised, "description": description, key: parameters}
+
+
+def c_schema(name, advertised, policy):
+    """A standalone game's files are C. Keep the Chromatic emulator and single-file build contract."""
+    if name == "chromatic_playtest":
+        return c_tools.schema(name, advertised, policy)
+    result = schema(name, advertised, policy)
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    if name == "chromatic_project_create":
+        fields["template"]["enum"] = ["c"]
+        result["description"] = "Create a standalone GBDK project with template c. Use select:true to continue in it."
+    elif name == "chromatic_project_select":
+        result["description"] = "Select this game's gbdk.json."
+    elif name == "chromatic_project_inspect":
+        result["description"] = "Read the selected C game's source files and build settings."
+    elif name == "chromatic_rom_build":
+        fields.pop("captureDebugArtifacts")
+        result["description"] = (
+            "Build this game with GBDK. Omit paths to use gbdk.json. "
+            "To compile a single C file separately, pass sourcePath and optional colorMode."
+        )
+    elif name == "chromatic_emulator_run":
+        fields.pop("debugMode")
+        result["description"] = "Boot the exact ROM for stepped play. Keep the returned sessionId."
+    return result
 
 
 def reply(tool, data, text, error):
@@ -77,4 +95,10 @@ def reply(tool, data, text, error):
             data.pop("projectRevision", None)
         elif data.get("projectRevision") == revision:
             data.pop("projectRevision")
+    if tool == "chromatic_scene_apply" and isinstance(data.get("operationResults"), list):
+        # The studio remembers owners for compaction. Chromatic returns only their IDs and paths.
+        data["operationResults"] = [
+            {key: value for key, value in item.items() if key != "resourceType"} if isinstance(item, dict) else item
+            for item in data["operationResults"]
+        ]
     return data, text

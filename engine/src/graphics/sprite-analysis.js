@@ -38,6 +38,22 @@ export function nativeSpriteAnimationIndices(type, flipLeft) {
 function wrapOamScanline(value) {
   return ((value % OAM_COORDINATE_RANGE) + OAM_COORDINATE_RANGE) % OAM_COORDINATE_RANGE;
 }
+// Chromatic inspects sprite fields directly on the authored scene, including unrecognized event types.
+// Match its traversal order and bounds without expanding custom scripts or prefabs.
+function authoredSpriteReferences(scene) {
+  const eventSprites = new Set();
+  const pending = [{ resource: scene, depth: 0 }];
+  for (let visited = 0; pending.length && visited < 20_000; visited++) {
+    const { resource, depth } = pending.pop();
+    if (depth >= 32 || resource === null || typeof resource !== "object") continue;
+    for (const [key, value] of Object.entries(resource)) {
+      if ((key === "spriteSheetId" || key === "spriteId") && typeof value === "string" && value)
+        eventSprites.add(value);
+      pending.push({ resource: value, depth: depth + 1 });
+    }
+  }
+  return { actors: scene.actors, eventSprites, certain: false };
+}
 // GB Studio follows custom script calls this deep (MAX_NESTED_SCRIPT_DEPTH, then one more).
 const SPRITE_SCRIPT_CALL_DEPTH = 6;
 // The actors GB Studio builds a scene with (an actor made from a prefab takes the prefab's sprite and scripts, its
@@ -144,7 +160,9 @@ export async function analyzeSprites(context) {
       : firstPlayerCandidate === null && context.scene.type === "LOGO"
         ? "not-configured"
         : "unresolved";
-  const references = sceneSpriteReferences(context.scene, context.shared);
+  const references = context.authoredReferences
+    ? authoredSpriteReferences(context.scene)
+    : sceneSpriteReferences(context.scene, context.shared);
   const scriptReferences = references.eventSprites;
   const actorSpriteIds = references.actors
     .map((actor) => (typeof actor.spriteSheetId === "string" ? actor.spriteSheetId : ""))
@@ -259,7 +277,7 @@ export async function analyzeSprites(context) {
           tileCount:
             typeof metadata.numTiles === "number" && Number.isSafeInteger(metadata.numTiles) ? metadata.numTiles : null,
           maximumFrameObjects,
-          ...(emptySlots.size ? { emptyAnimationSlots: [...emptySlots] } : {}),
+          ...(!context.authoredReferences && emptySlots.size ? { emptyAnimationSlots: [...emptySlots] } : {}),
           referencedPaletteSlots: Array.from(slots).sort((left, right) => left - right),
           scriptReferenced: scriptReferences.has(id) && !actorSpriteIds.includes(id) && id !== playerSpriteId,
         },
@@ -311,6 +329,10 @@ export async function analyzeSprites(context) {
       geometryComplete = false;
     }
     if (!geometryComplete) actorInstancesWithIncompleteScanlineGeometry += 1;
+    if (context.authoredReferences && typeof actor.paletteId === "string" && actor.paletteId) {
+      const slot = context.objectPalettes.findIndex((palette) => palette?.id === actor.paletteId);
+      if (slot >= 0) referencedSlots.add(slot);
+    }
   }
   return {
     sprites,

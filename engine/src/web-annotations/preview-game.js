@@ -3,8 +3,18 @@ async function digest(bytes) {
   const result = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer);
   return Array.from(new Uint8Array(result), (value) => value.toString(16).padStart(2, "0")).join("");
 }
+export function previewEndpoint(desktop, route) {
+  if (!desktop) return `./${route}`;
+  const { port, token } = desktop;
+  if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^[a-f0-9]{64}$/.test(token))
+    throw new Error("Invalid Desktop preview binding.");
+  return `http://127.0.0.1:${port}/${token}/${route}`;
+}
 /** A single local save attempt. An uncertain response never triggers an automatic retry. */
-export async function savePreviewCapture(capture, generation, current) {
+export async function savePreviewCapture(capture, generation, current, desktop) {
+  // Human captures keep using Desktop's own generation and publication checks.
+  const owner = capture.managed ? desktop : undefined;
+  if (owner) generation = owner.generation;
   if (!current() || !/^[a-f0-9]{32}$/.test(generation))
     throw new Error("The preview changed before saving. Keep the browser download.");
   const metadata = JSON.stringify(capture.metadata);
@@ -22,9 +32,9 @@ export async function savePreviewCapture(capture, generation, current) {
         ? "recording.mp4"
         : "recording.webm",
   );
-  const response = await fetch("./codex-captures", {
+  const response = await fetch(previewEndpoint(owner, "codex-captures"), {
     method: "POST",
-    mode: "same-origin",
+    ...(owner ? { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" } : { mode: "same-origin" }),
     redirect: "error",
     cache: "no-store",
     headers: {

@@ -76,9 +76,11 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     tool = name.removeprefix("chromatic_")
     if not engines.permits(engine, tool, args):
         return False
+    if not library.workspace.project_paths(access.root, engine, tool, args):
+        return False
     for key in ("sourcePath", "operationsPath", "romPath", "recordingPath"):
         if value := args.get(key):
-            if not access.root or value.startswith("~"):
+            if not isinstance(value, str) or not access.root or value.startswith("~"):
                 return False
             path = access.root / value
             if tool == "graphics_reduce" and key == "sourcePath" and image_access.generated(session_id, path):
@@ -140,7 +142,9 @@ def _retry(access, name, args):
     if any(part.startswith(".") for part in parts):
         return "Hidden paths are private. Use a visible game file or a temporary file under scratch/."
     if engines.of(access.engine).format == "gbstudio" and path.suffix.lower() in (".gbsproj", ".gbsres"):
-        return "Use chromatic_project_inspect for project resources and the game tools to edit them."
+        return (
+            "Use chromatic_project_inspect to find resources and chromatic_project_resource for a guarded native edit."
+        )
     if path == root and name in ("search_files", "read_file") and engines.of(access.engine).authoring_helpers:
         return 'List sources with chromatic_project_inspect {"summary":true}. Use an absolute file or subfolder path.'
     if name == "search_files":

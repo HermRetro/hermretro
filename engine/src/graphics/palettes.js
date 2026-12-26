@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 import { inventoryProject } from "../project/project.js";
+import { modretro } from "../shared/offered.js";
 import {
   projectPathExists,
   readProjectJson,
@@ -44,6 +45,12 @@ export async function paletteProject(projectPath, access) {
   };
 }
 function normalizeColors(colors, entryTwo) {
+  if (modretro() && colors.length !== 4) {
+    throw new GameStudioProjectError(
+      "INVALID_PALETTE_COLORS",
+      "A Game Boy Color palette must contain exactly four RGB colors.",
+    );
+  }
   if (colors.length !== 3 && colors.length !== 4) {
     throw new GameStudioProjectError(
       "INVALID_PALETTE_COLORS",
@@ -451,7 +458,7 @@ export async function assignScenePalette(projectPath, input, access) {
     target: input.target,
     slot: input.slot,
     paletteId: input.paletteId,
-    ...(input.target === "sprite" ? spritePaletteView(palette) : {}),
+    ...(input.target === "sprite" && !modretro() ? spritePaletteView(palette) : {}),
   };
 }
 export function validColors(value) {

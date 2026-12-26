@@ -116,6 +116,11 @@ class BrokerControl:
                     "busy": lane.inflight > 0,
                     "current_tool": lane.current_tool,
                     "preview_url": lane.preview_url,
+                    **(
+                        {"desktop_preview": lane.desktop_preview}
+                        if request.get("desktop") is True and lane.preview_url
+                        else {}
+                    ),
                 },
                 "events": list(lane.activity)[-int(request.get("limit") or 40) :],
                 "frame": lane.last_frame if request.get("include_frame", True) else None,

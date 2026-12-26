@@ -26,6 +26,7 @@ const STEP_WORDS = {
   project_select: ['Opening the project', 'Opened the project'],
   project_inspect: ['Reading the project', 'Read the project'],
   project_inventory: ['Listing what\u2019s in the game', 'Listed what\u2019s in the game'],
+  project_resource: ['Checking project data', 'Checked project data'],
   project_discover: ['Looking for the project', 'Found the project'],
   project_refresh: ['Checking the project', 'Checked the project'],
   scene_create: ['Adding a scene', 'Added a scene'],

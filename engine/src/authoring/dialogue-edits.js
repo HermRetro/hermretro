@@ -1,9 +1,15 @@
+import { modretro } from "../shared/offered.js";
 import { isObject, asString } from "../shared/values.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { assignNativeScriptEventIds } from "../events/native-script-events.js";
 import { authoringContext, findScene } from "./scene-edits.js";
 import path from "node:path";
-import { readProjectJsonWithRevision, resourceRevision, writeProjectBytesAtomic } from "../project/project-files.js";
+import {
+  readProjectJsonWithRevision,
+  resourceRevision,
+  stableResourceId,
+  writeProjectBytesAtomic,
+} from "../project/project-files.js";
 import { createHash } from "node:crypto";
 import { withProjectResourceWriteLock } from "../project/project-locks.js";
 function findTextEvent(events, eventId) {
@@ -52,7 +58,12 @@ function applyDialogue(target, input) {
   }
   const created = !event;
   if (!event) {
-    event = { command: "EVENT_TEXT", args: { text: input.text, avatarId: "" }, __type: "event" };
+    event = {
+      ...(modretro() && { id: stableResourceId(asString(target.id), scriptKey, String(script.length), "EVENT_TEXT") }),
+      command: "EVENT_TEXT",
+      args: { text: input.text, avatarId: "" },
+      __type: "event",
+    };
     script.push(event);
     assignNativeScriptEventIds(target);
   } else {

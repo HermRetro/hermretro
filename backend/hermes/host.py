@@ -199,7 +199,7 @@ _STAY_IN_TOOLS = (
 )
 
 
-def _broker_activity(ids: list[str]) -> dict:
+def broker_activity(ids: list[str], *, desktop=False) -> dict:
     if not ids:
         return {}
     client, _ = try_connect(paths.runtime_dir())
@@ -207,9 +207,10 @@ def _broker_activity(ids: list[str]) -> dict:
         return {}
     try:
         with client:
-            return client.request(
-                {"op": "activity", "profile": profile_identity(), "ids": ids, "limit": 1, "include_frame": False}
-            )
+            request = {"op": "activity", "profile": profile_identity(), "ids": ids, "limit": 1, "include_frame": False}
+            if desktop:
+                request["desktop"] = True
+            return client.request(request)
     except (BrokerUnavailable, ValueError):
         return {}
 
@@ -219,7 +220,7 @@ def other_copy_busy(error: OtherCopyBusy, conversation_id: str, session_id: str)
     when that copy cannot be asked (an older version)."""
     own = None
     ids = [value for value in (conversation_id, session_id) if value]
-    answer = _broker_activity(ids)
+    answer = broker_activity(ids)
     if answer.get("ok"):
         own = answer.get("matched") == "chat" and bool((answer.get("lane") or {}).get("alive"))
     where = f" ({error.plugin_root})" if error.plugin_root else ""
@@ -374,6 +375,9 @@ def make_tool_handler(ctx, tool: dict):
                         context = _with_guidance(note, conversation_id, session_id)
             if original == "project_inspect" and args.get("summary") and not is_child(session_id):
                 extra = _summary_extra(response, conversation_id, session_id)
+            preview = (response.get("result") or {}).get("desktopPreview") if original == "web_preview" else None
+            if preview and response.get("nativeChat") and not is_child(session_id):
+                extra = {"desktopPreview": preview}
             return _deliver(response, name, context, extra)
         except OtherCopyBusy as error:
             return json.dumps(other_copy_busy(error, conversation_id, session_id))
@@ -477,7 +481,7 @@ def chat_project(conversation_id: str, session_id: str) -> str | None:
     bound = bound_game(conversation_id, session_id)
     if bound is not None and isinstance(bound.get("projectRoot"), str):
         return bound["projectRoot"]
-    answer = _broker_activity(ids)
+    answer = broker_activity(ids)
     if answer.get("ok") and answer.get("matched") == "chat":
         root = (answer.get("lane") or {}).get("project_root")
         if isinstance(root, str) and root:

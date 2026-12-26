@@ -5,6 +5,7 @@ from backend.system import engines, modretro, paths
 
 CONTRACTS = {tool["name"]: tool for tool in json.loads(paths.PINNED_TOOLS.read_text(encoding="utf-8"))["tools"]}
 NEEDED = {
+    (engines.MODRETRO_C, "project_create"): {"template": "c"},
     (engines.MODRETRO, "project_create"): {"template": "starter"},
     (engines.HERMRETRO, "project_create"): {"template": "c"},
     (engines.SCRATCH, "project_create"): {"template": "c"},
@@ -31,12 +32,12 @@ class Withheld(unittest.TestCase):
     """What the worker hears an agent lacks, and what the studio does with a call that has it anyway."""
 
     def test_a_tool_is_withheld_when_its_engine_does_not_have_it(self):
-        for engine in (*engines.ENGINES, None):
+        for engine in (*engines.PROFILES, None):
             lacks = {name for name in engines.withheld(engine, CONTRACTS) if "." not in name}
             self.assertEqual(lacks, CONTRACTS.keys() - engines.of(engine).tools, engine)
 
     def test_the_studio_refuses_the_withheld_options_and_no_other(self):
-        for engine in engines.ENGINES:
+        for engine in engines.PROFILES:
             for tool in CONTRACTS.keys() & engines.of(engine).tools:
                 for option, schema in CONTRACTS[tool]["inputSchema"]["properties"].items():
                     calls = [{**NEEDED.get((engine, tool), {}), option: value} for value in values(option, schema)]
@@ -45,7 +46,7 @@ class Withheld(unittest.TestCase):
                         self.assertEqual(permitted, f"{tool}.{option}" not in refused(engine))
 
     def test_an_option_is_refused_for_being_there_whatever_its_value(self):
-        for engine in engines.ENGINES:
+        for engine in engines.PROFILES:
             for tool, option in (name.split(".") for name in refused(engine)):
                 with self.subTest(engine=engine, tool=tool, option=option):
                     call = NEEDED.get((engine, tool), {})
@@ -63,7 +64,7 @@ class Withheld(unittest.TestCase):
         published = {name: row["inputSchema"]["properties"].keys() for name, row in modretro.tools().items()}
         self.assertEqual(
             {name: left for name, options in published.items() if (left := modretro.lacks(name, options))},
-            {"project_create": {"templateSourcePath"}, "rom_build": {"sourcePath", "colorMode"}},
+            {"project_create": {"templateSourcePath"}},
         )
 
     def test_modretro_lacks_what_only_the_shared_worker_has(self):

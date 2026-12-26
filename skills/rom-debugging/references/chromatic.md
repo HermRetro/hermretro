@@ -6,7 +6,7 @@ For missing dependencies follow hermretro:setup. Preserve existing saves and evi
 
 ## Browser previews
 
-Use `chromatic_present_game` for the [studio player](player.md).
+Use `chromatic_web_preview` to open the [studio player](player.md) in Build It.
 If unavailable, retain its state and continue with the [headless fallback](stepped-playtesting.md#when-browser-play-is-unavailable).
 Close only temporary sessions you own. Preserve unresolved saves, recordings and commands.
 

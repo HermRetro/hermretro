@@ -1,4 +1,5 @@
 import { stableResourceId } from "../project/project-files.js";
+import { modretro } from "../shared/offered.js";
 import { isObject } from "../shared/values.js";
 import { unbuildableEventMessage } from "./event-definitions.js";
 export const SCRIPT_KEYS = /^(?:script|[A-Za-z][A-Za-z0-9]*Script)$/;
@@ -150,6 +151,9 @@ export function explicitlyPatchedNativeScriptValues(patch) {
   return patched;
 }
 export function assignNativeScriptEventIds(resource) {
+  // Chromatic keeps supplied property arrays verbatim. Only an explicit event or dialogue
+  // insertion supplies a new ID, using the location of that insertion.
+  if (modretro()) return resource;
   const taken = new Set(indexScriptEvents(resource).events.keys());
   const ownerId = typeof resource.id === "string" && resource.id ? resource.id : "resource";
   function assign(events, location, depth) {
@@ -226,6 +230,7 @@ function typedArgumentMessage(event, eventId, key) {
 // Only newly introduced invalid transitions: an unrelated edit is never blamed for malformed events already there.
 // Prefab argument overrides are excluded: their commands live in separately resolved prefab resources.
 export function findInvalidNativeScriptEvent(proposed, previous, options = {}) {
+  const chromatic = modretro();
   const previousIndex = indexScriptEvents(previous);
   const existingEvents = previousIndex.events;
   const historicalWithoutId = previousIndex.orderedEvents
@@ -239,15 +244,19 @@ export function findInvalidNativeScriptEvent(proposed, previous, options = {}) {
   if (proposedEvents.error) return proposedEvents.error;
   for (const event of proposedEvents.orderedEvents) {
     const args = isObject(event.args) ? event.args : {};
-    if (args.__comment) continue;
+    // Chromatic checks transition coordinates even on commented events. Other commands and
+    // their arguments are opaque to the editor, including project-specific event definitions.
+    if (chromatic ? event.command !== "EVENT_SWITCH_SCENE" : args.__comment) continue;
     const eventId = typeof event.id === "string" && event.id ? event.id : "unknown";
     const prior = (eventId === "unknown" ? undefined : existingEvents.get(eventId)) ?? historicalMatch(event);
     const priorArguments = isObject(prior?.args) ? prior.args : {};
-    const revalidate = !prior || prior.command !== event.command || Boolean(priorArguments.__comment);
-    const edited = options.explicitlyPatchedValues?.has(eventId) === true || !equivalentJson(priorArguments, args);
-    const unbuildable =
-      revalidate || edited ? unbuildableEventMessage(event.command, `Event ${eventId}`, options) : undefined;
-    if (unbuildable) return { eventId, message: unbuildable };
+    const revalidate = !prior || prior.command !== event.command || (!chromatic && Boolean(priorArguments.__comment));
+    if (!chromatic) {
+      const edited = options.explicitlyPatchedValues?.has(eventId) === true || !equivalentJson(priorArguments, args);
+      const unbuildable =
+        revalidate || edited ? unbuildableEventMessage(event.command, `Event ${eventId}`, options) : undefined;
+      if (unbuildable) return { eventId, message: unbuildable };
+    }
     const keys = TYPED_EVENT_ARGUMENTS.get(event.command);
     if (!keys) continue;
     for (const key of keys) {

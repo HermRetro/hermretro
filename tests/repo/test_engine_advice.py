@@ -16,16 +16,13 @@ CONTRACTS = {
     for tool in json.loads((ROOT / "engine/contract/tools.json").read_text(encoding="utf-8"))["tools"]
 }
 # What names a tool out of a ModRetro chat's reach: the worker's tool descriptions, which its catalog replaces with
-# ModRetro's own; the module of a tool it lacks; what only a C game reaches; and a next step its replies leave out.
+# ModRetro's own; the module of a tool it lacks; and a next step its replies leave out.
 # Each with how many times, so that one more is noticed.
 UNREAD = {
     "assets/picture-reduce.js": {"graphics_to_c": 1},
-    "build/c-diagnostics.js": {"graphics_to_c": 1},
-    "build/c-memory.js": {"graphics_to_c": 1},
     "events/event-catalog.js": {"event_describe": 1},
     "graphics/c-picture-output.js": {"graphics_to_c": 1},
     "graphics/c-picture.js": {"graphics_reduce": 3},
-    "project/project-session.js": {"graphics_to_c": 1},
     "tool-domains/assets.js": {"asset_import.replace": 1, "music_compose": 2},
     "tool-domains/build.js": {"c_check": 1},
     "tool-domains/editing.js": {"emulator_run.testStart": 1},
@@ -36,7 +33,7 @@ UNREAD = {
     "tool-domains/playtest.js": {"emulator_replay": 1, "emulator_step.debug": 1},
     "tool-domains/results.js": {"event_describe": 2},
     "tool-domains/scripts.js": {"event_describe": 1},
-    "tool-domains/session.js": {"project_discover": 1, "project_inspect.summary": 1},
+    "tool-domains/session.js": {"project_inspect.summary": 1},
     "tool-domains/trials.js": {"emulator_trials": 1},  # HermRetro-only registration.
 }
 

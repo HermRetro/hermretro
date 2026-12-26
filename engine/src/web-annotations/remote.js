@@ -2,6 +2,7 @@
 import { parseRecordingReply } from "./recording-protocol.js";
 import { parseInputCommand, parseInputReceipt } from "./input-protocol.js";
 import { MAX_SAVE_STATE_FILE_BYTES } from "./save-state.js";
+import { previewEndpoint, verifyPreviewGame } from "./preview-game.js";
 const POLL_MS = 750;
 const RETRY_MS = 3_000;
 const SNAPSHOT_MS = 5_000;
@@ -85,35 +86,75 @@ export function onDocumentClose(target, documentId, close) {
     if (documentId) sendDeparture({ departedDocument: documentId });
   });
 }
-function sendDeparture(body) {
-  void fetch("./codex-player-control", {
+function sendDeparture(body, desktop) {
+  void fetch(previewEndpoint(desktop, "codex-player-control"), {
     method: "POST",
-    mode: "same-origin",
-    referrerPolicy: "origin",
-    credentials: "same-origin",
+    mode: desktop ? "cors" : "same-origin",
+    referrerPolicy: desktop ? "no-referrer" : "origin",
+    credentials: desktop ? "omit" : "same-origin",
     redirect: "error",
     keepalive: true,
     headers: { "Content-Type": "application/json", "X-Codex-Preview-State": "1" },
     body: JSON.stringify(body),
   }).catch(() => {});
 }
-/** Poll the private preview route; the official player owns every state change. */
+// The same Desktop frame may already be in use when web_preview opens. Attach after
+// verifying the running cartridge, without a reload, a second player or any restore.
+function listenForDesktop(options) {
+  const { context, current, player } = options;
+  let pending;
+  let disconnect;
+  const bind = ({ detail }) => {
+    if (
+      !current() ||
+      !detail ||
+      detail.token === context.desktop?.token ||
+      !["romSha256", "runtimeSha256", "sourceRevision"].every((key) => detail[key] === context[key])
+    )
+      return;
+    pending = detail;
+    void verifyPreviewGame(player, context, () => pending === detail && current())
+      .then(() => {
+        if (!current() || pending !== detail) return;
+        previewEndpoint(detail, "codex-player-control");
+        disconnect?.(true);
+        context.desktop = detail;
+        disconnect = pollPlayer(options);
+      })
+      .catch(() => {}); // A build or view that changed stays under local control.
+  };
+  document.addEventListener("hermretro-preview", bind);
+  return (departing) => {
+    pending = undefined;
+    document.removeEventListener("hermretro-preview", bind);
+    disconnect?.(departing);
+  };
+}
 export function connectPlayerControl(options) {
+  if (!options.current()) return () => {};
+  if (options.context.playerPath === "codex-player-control") return pollPlayer(options);
+  if (options.context.captures && typeof document !== "undefined") return listenForDesktop(options);
+  return () => {};
+}
+/** Poll the private preview route; the official player owns every state change. */
+function pollPlayer(options) {
   const { context, player, controls, current } = options;
-  if (context.playerPath !== "codex-player-control" || !current()) return () => {};
+  const { desktop } = context;
+  const endpoint = previewEndpoint(desktop, "codex-player-control");
   const viewId = crypto.randomUUID();
   controls.bindRecordingView?.(viewId);
   let freshStart = false;
   try {
     const key = `codex-preview-fresh:${context.romSha256}:${context.sourceRevision}`;
-    freshStart = sessionStorage.getItem(key) === "1";
+    freshStart = !!desktop || sessionStorage.getItem(key) === "1";
     if (freshStart) sessionStorage.removeItem(key);
   } catch {
     /* Storage may be unavailable; retain normal progress recovery. */
   }
   let disposed = false;
   let initialized = false;
-  let automatic = true;
+  // Desktop loads and persists the user's battery save. Only explicit commands use preview states.
+  let automatic = !desktop;
   let nextSnapshotAt = 0;
   let acknowledgedTicks;
   let timer;
@@ -223,10 +264,10 @@ export function connectPlayerControl(options) {
     }
   }
   function dispose(departing = false) {
+    if (disposed) return;
     // Use the same server-validated retirement as Restart. A lost final request must leave the view protected.
     if (
       departing &&
-      !disposed &&
       initialized &&
       !retirement &&
       !inputCommand &&
@@ -238,15 +279,18 @@ export function connectPlayerControl(options) {
     ) {
       const status = controls.recordingState();
       if (status.owner === null && status.phase === "idle" && !status.pending && !status.closeEpoch) {
-        sendDeparture({
-          viewId,
-          romSha256: context.romSha256,
-          runtimeSha256: context.runtimeSha256,
-          sourceRevision: context.sourceRevision,
-          frame: Math.floor(player.ticks / 70_224),
-          paused: player.isPaused,
-          recordingStatus: { ...status, retireId: crypto.randomUUID() },
-        });
+        sendDeparture(
+          {
+            viewId,
+            romSha256: context.romSha256,
+            runtimeSha256: context.runtimeSha256,
+            sourceRevision: context.sourceRevision,
+            frame: Math.floor(player.ticks / 70_224),
+            paused: player.isPaused,
+            recordingStatus: { ...status, retireId: crypto.randomUUID() },
+          },
+          desktop,
+        );
       }
     }
     if (retirement) {
@@ -259,6 +303,14 @@ export function connectPlayerControl(options) {
     controller?.abort();
     controller = undefined;
     controls.cancelInput?.("closed");
+    // Closing the worker need not close the Desktop player. Release only its own idle
+    // recording barrier so the person can keep making local captures after detachment.
+    if (desktop) {
+      const status = controls.recordingState?.();
+      if (status?.closeEpoch && status.owner === null && !status.pending)
+        controls.recordingReply?.({ cancelClose: status.closeEpoch });
+      if (context.desktop === desktop) delete context.desktop;
+    }
   }
   async function poll() {
     timer = undefined;
@@ -286,11 +338,11 @@ export function connectPlayerControl(options) {
           cancelCurrentInput("connection_lost");
           controller?.abort();
         }, 300);
-      const response = await fetch("./codex-player-control", {
+      const response = await fetch(endpoint, {
         method: "POST",
-        mode: "same-origin",
-        referrerPolicy: "origin",
-        credentials: "same-origin",
+        mode: desktop ? "cors" : "same-origin",
+        referrerPolicy: desktop ? "no-referrer" : "origin",
+        credentials: desktop ? "omit" : "same-origin",
         redirect: "error",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Codex-Preview-State": "1" },
@@ -432,6 +484,16 @@ export function connectPlayerControl(options) {
     } catch {
       // Keep results for recovery, but never keep held input across a failed lease.
       if (inputCommand) cancelCurrentInput("connection_lost");
+      const status = desktop && controls.recordingState?.();
+      if (
+        status?.closeEpoch &&
+        status.owner === null &&
+        !status.pending &&
+        !pendingResult &&
+        !inputCommand &&
+        !inputResult
+      )
+        dispose();
       delay = RETRY_MS;
     } finally {
       polling = false;

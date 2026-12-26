@@ -1,3 +1,4 @@
+import { offered } from "../shared/offered.js";
 import { readRegularBytes } from "./build-paths.js";
 import { C_OUTPUT_BUDGET_BYTES } from "./c-commands.js";
 
@@ -88,8 +89,9 @@ function overflowDiagnostic({ key, bank, needed, over }) {
       code: "ROM_BANK_OVERFLOW",
       bank: 0,
       message: `The fixed bank (bank 0) needs ${needed} bytes, ${over} more than its ${BANK_BYTES}: it holds the code and data of every file without #pragma bank, and GBDK's own. Nothing was replaced.`,
-      suggestedAction:
-        "Move data or code into banked files of at most 16 KiB each, then rebuild: start a hand-written one with #pragma bank 255 (large const arrays, or functions marked BANKED; fixed-bank code reads its data between SWITCH_ROM(BANK(name)) and switching back to the CURRENT_BANK it saved), and convert a picture again with graphics_to_c and banked: true, in pieces whose tables each fit in a bank (a background's take 2 bytes a map tile and 16 a distinct tile).",
+      suggestedAction: offered("graphics_to_c")
+        ? "Move data or code into banked files of at most 16 KiB each, then rebuild: start a hand-written one with #pragma bank 255 (large const arrays, or functions marked BANKED; fixed-bank code reads its data between SWITCH_ROM(BANK(name)) and switching back to the CURRENT_BANK it saved), and convert a picture again with graphics_to_c and banked: true, in pieces whose tables each fit in a bank (a background's take 2 bytes a map tile and 16 a distinct tile)."
+        : "Keep each bank within 16 KiB. Move large const arrays and BANKED functions to files starting with #pragma bank 255 and rebuild.",
     };
   }
   if (key === "ram") {

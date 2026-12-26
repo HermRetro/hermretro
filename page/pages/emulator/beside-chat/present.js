@@ -1,10 +1,10 @@
 import { host } from '#sdk'
 import { createRegistration, emit } from '#core/events.js'
-import { toolResultObject, unwrapCalls } from '#core/tool-results.js'
+import { desktopPreview, toolResultObject, unwrapCalls } from '#core/tool-results.js'
 import { buildShowing, isBuildSession } from '#pages/build/index.js'
 import { callBackend } from '#core/backend.js'
 import { RPC_PRESENTATIONS } from '#core/rpc.js'
-import { BUILD_TOOLS, PRESENT_TOOL } from '#core/tools.js'
+import { BUILD_TOOLS, PRESENT_TOOL, WEB_PREVIEW_TOOL } from '#core/tools.js'
 import { BUILD_TICK, presentationsSeen, PRESENTED, sideTabs } from './state.js'
 import { openSideEmulator } from './tab.js'
 
@@ -93,6 +93,12 @@ export function watchBuilds(ctx) {
 
     if (BUILD_TOOLS.has(name)) {
       BUILD_TICK.set(BUILD_TICK.get() + 1)
+      if (name === WEB_PREVIEW_TOOL && !payload.error) {
+        const preview = desktopPreview(payload.result)
+        if (preview && /^[a-f0-9]{12}$/.test(preview.gameId) && Number.isFinite(preview.openedAt)) {
+          emit('emulator.presented', { gameId: preview.gameId, openedAt: preview.openedAt, sessionId: event.session_id, desktopPreview: true })
+        }
+      }
     } else if (name === PRESENT_TOOL) {
       const studio = presentedGame(payload)
 

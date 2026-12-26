@@ -18,18 +18,29 @@ export function toolResultObject(value) {
   return null
 }
 
+function resultPreview(value, parsed) {
+  const output = parsed?.truncated === true ? parsed.output : value
+  return typeof output === 'string' && output.startsWith('<persisted-output>\n')
+    ? output.split(/^Preview \(first [0-9]+ chars\):\n/m, 2)[1]
+    : parsed?.truncated === true ? output : null
+}
+
 /** A ROM result starts with its unique reference, even in Hermes's bounded event or spill preview. */
 export function toolBuildRef(value, parsed) {
   if (typeof parsed?.buildRef === 'string' && parsed.buildRef) {
     return parsed.buildRef
   }
-
-  const output = parsed?.truncated === true ? parsed.output : value
-  const body = typeof output === 'string' && output.startsWith('<persisted-output>\n')
-    ? output.split(/^Preview \(first [0-9]+ chars\):\n/m, 2)[1]
-    : parsed?.truncated === true ? output : null
-
+  const body = resultPreview(value, parsed)
   return /^\{\s*"buildRef"\s*:\s*"([0-9a-f]{32})"\s*[,}]/.exec(body ?? '')?.[1] ?? null
+}
+
+/** The browser export diagnostics can be much larger than the gateway's tool event. */
+export function desktopPreview(value) {
+  const parsed = toolResultObject(value)
+  if (parsed?.desktopPreview) return parsed.desktopPreview
+  const body = resultPreview(value, parsed)
+  const match = /^\{\s*"desktopPreview"\s*:\s*(\{[^{}]{1,128}\})\s*[,}]/.exec(body ?? '')
+  return match ? toolResultObject(match[1]) : null
 }
 
 function jsonValue(value) {

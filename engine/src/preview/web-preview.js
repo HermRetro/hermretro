@@ -96,6 +96,22 @@ export class WebPreviewService {
     if (this.#active === null) return null;
     return { ...copyStatus(this.#active.status), listening: this.#active.server.listening };
   }
+  // Only the broker receives this narrower capability. It expires with this exact export, even
+  // when a rebuild reuses the browser URL. No state history, device routes or static assets.
+  desktopBinding(url) {
+    const active = this.#active;
+    const annotations = active?.annotations;
+    if (!annotations?.players || !annotations.captures || active.status.url !== url) return;
+    annotations.desktopToken ??= randomBytes(CAPABILITY_BYTES).toString("hex");
+    return {
+      ...annotations.players.identityForInput(),
+      projectRoot: annotations.projectRoot,
+      outputRoot: active.status.outputRoot,
+      port: active.status.port,
+      token: annotations.desktopToken,
+      generation: annotations.captures.generation,
+    };
+  }
   async control(input) {
     const active = this.#active;
     const annotations = active?.annotations;

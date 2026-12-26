@@ -1,7 +1,8 @@
 import { jsx, jsxs, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useValue } from '#sdk'
-import { PlayerRouteConfirmed, studioPlayerRequest } from '#core/backend.js'
+import { callStudioOnly, PlayerRouteConfirmed, studioPlayerRequest } from '#core/backend.js'
+import { RPC_PLAYER } from '#core/rpc.js'
 import { useGameImage } from '#areas/games/index.js'
-import { BUILD_PRESENTED, playableIdentity, PlayerAway, PlayerNotice, PlayerRequestsAllowed, PlayerStage, StudioPlayerTarget, usePlayerPrefs, usePlayerQuery, useTitleScreen } from '#areas/player/index.js'
+import { BUILD_PRESENTED, BUILD_PREVIEW, playableIdentity, PlayerAway, PlayerNotice, PlayerRequestsAllowed, PlayerStage, StudioPlayerTarget, usePlayerPrefs, usePlayerQuery, useTitleScreen } from '#areas/player/index.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { claimLive, LIVE_PLAYER, releaseLive } from '#shared/player/live.js'
 import { CMD, SCREEN_H } from '#shared/player/protocol.js'
@@ -173,6 +174,20 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   // A status read can move the player to another turn. With progress off a newer presentation
   // can arrive from history before the shelf refreshes, without any corresponding tool step.
   const latest = useValue(BUILD_PRESENTED)[game.id]
+  const preview = useValue(BUILD_PREVIEW)[game.id]
+  // With gateway progress off, manual Play can still join an already-open preview.
+  const eligible = player.data?.previewEligible
+  useEffect(() => {
+    if ((!preview && !eligible) || !ready || !live || !requestsAllowed || !canUseBackend()) return
+    const frame = frameRef.current
+    let active = true
+    void callStudioOnly(RPC_PLAYER, { id: game.id, desktopPreview: true }, 5000).then(answer => {
+      if (active && frame === frameRef.current && answer?.ok && answer.desktopPreview && canUseBackend()) {
+        bridge.send(CMD.PREVIEW, { binding: answer.desktopPreview })
+      }
+    }).catch(() => {}) // The preview may have closed. Keep the live game and its save intact.
+    return () => { active = false }
+  }, [game.id, frameId, preview, eligible, ready, live, requestsAllowed, canUseBackend, bridge.send])
   const delivered = delivery?.gameId === game.id && delivery.at === game.presentedAt && (!latest || latest.t === delivery.at)
   const candidate = delivered && current && game.imageVersion !== undefined ? game : null
   const image = useGameImage(game, playing)

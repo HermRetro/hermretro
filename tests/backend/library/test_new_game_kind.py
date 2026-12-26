@@ -21,7 +21,7 @@ from tests.support import isolated_home, make_c_game, make_project
 
 ROOT = Path(__file__).resolve().parents[3]
 
-C_WORDS = ("gbdk", 'template "c"', "c-game-development", "graphics_to_c")
+C_WORDS = ("gbdk.json", "c-game-development", "graphics_to_c", "hermretro:from-scratch")
 GB_STUDIO_CREATORS = ("chromatic_project_create_blank", 'template "starter"', "GB Studio")
 STAGES = plan_stages.STAGES
 
@@ -30,22 +30,25 @@ def new_context(name: str | None, start: str, kind: str) -> str:
     creator = (
         'chromatic_project_create, template "c"'
         if kind == "gbdk"
-        else "chromatic_project_create or chromatic_project_create_blank"
+        else 'chromatic_project_create_blank or chromatic_project_create with template "starter" or "c"'
     )
     called = f' called "{name}"' if name else ""
     intro = f"[hermretro] New game{called}. Engine: {engines.of(kind).name}. "
     if start == workflow.PLAN_START:
         return intro + authoring.of(kind).development + " " + start
+    if start == workflow.BUILD_START:
+        start = workflow.preview(start, kind)
     return (
         intro + workflow.rules(kind) + f" For a new game request create exactly one new project ({creator}). " + start
     )
 
 
-def game_context(title: str, root: Path, guidance: str, rules: str) -> str:
-    engine = "From Scratch" if rules == workflow.rules("gbdk") else "ModRetro"
+def game_context(title: str, root: Path, guidance: str, engine: str) -> str:
+    if guidance == workflow.EDIT_GAME:
+        guidance = workflow.preview(guidance, engine)
     return (
-        f'[hermretro] Selected game: "{title}" ({root}). Engine: {engine}. Do not create or open another project. '
-        + rules
+        f'[hermretro] Selected game: "{title}" ({root}). Engine: {engines.of(engine).name}. Do not create or open another project. '
+        + workflow.rules(engine)
         + " "
         + guidance
     )
@@ -121,16 +124,19 @@ class SwitchOff(Context):
                 with self.subTest(name=name, case=case_name):
                     self.assertEqual(self.told(record, case), new_context(name, case[2], "gbstudio"))
 
-    def test_standard_plans_extensions_without_switching_to_a_standalone_c_project(self):
+    def test_modretro_offers_extensions_and_standalone_c_without_other_engines_tools(self):
         record = self.start(False)
         for case_name, case in new_game_cases().items():
             told = self.told(record, case)
             self.assertIn("ModRetro.", told, case_name)
             self.assertIn("custom C scene", told, case_name)
             self.assertIn("project-local extension", told, case_name)
+            self.assertIn("standalone GBDK", told, case_name)
             if case[2] == workflow.PLAN_START:
                 self.assertNotIn("hermretro:game-development", told)
                 self.assertNotIn("chromatic_project_create", told)
+            else:
+                self.assertIn('chromatic_project_create with template "c"', told)
             for word in C_WORDS:
                 self.assertNotIn(word, told, case_name)
             self.assertEqual(foreign("gbstudio", told), [], case_name)
@@ -253,25 +259,33 @@ class ExistingGame(Context):
         for name, (entry, first, guidance) in self.cases().items():
             with self.subTest(case=name):
                 told = self.game(root, first, **entry)
-                self.assertEqual(told, game_context("Dot Run", root, guidance, workflow.rules("gbstudio")))
+                self.assertEqual(told, game_context("Dot Run", root, guidance, "gbstudio"))
                 for word in C_WORDS:
                     self.assertNotIn(word, told)
+
+    def test_modretro_c_games_keep_chromatic_guidance(self):
+        root = make_c_game(self.base)
+        told = self.game(root, engine=engines.MODRETRO_C, kind="gbdk", mode="build_it")
+        self.assertEqual(told, game_context("Dot Run", root, workflow.EDIT_GAME, engines.MODRETRO_C))
+        self.assertIn("gbdk.json", told)
+        self.assertIn("sourcePath", told)
+        self.assertIn("hermretro:game-development", told)
+        for word in ("hermretro:from-scratch", "hermretro:c-game-development", "chromatic_graphics_to_c", "GB Studio"):
+            self.assertNotIn(word, told)
 
     def test_a_c_game_hears_the_rules_for_c(self):
         root = make_c_game(self.base)
         for name, (entry, first, guidance) in self.cases().items():
             with self.subTest(case=name):
                 told = self.game(root, first, **entry)
-                self.assertEqual(told, game_context("Dot Run", root, guidance, workflow.rules("gbdk")))
+                self.assertEqual(told, game_context("Dot Run", root, guidance, "gbdk"))
                 self.assertEqual(foreign("gbdk", told), [])
 
     def test_a_game_without_its_source_hears_the_rules_of_the_kind_its_card_records(self):
         older = self.without_source("older", {})
-        self.assertEqual(
-            self.game(older), game_context("Dot Run", older, workflow.EDIT_GAME, workflow.rules("gbstudio"))
-        )
+        self.assertEqual(self.game(older), game_context("Dot Run", older, workflow.EDIT_GAME, "gbstudio"))
         c_game = self.without_source("c", {"kind": "gbdk"})
-        self.assertEqual(self.game(c_game), game_context("Dot Run", c_game, workflow.EDIT_GAME, workflow.rules("gbdk")))
+        self.assertEqual(self.game(c_game), game_context("Dot Run", c_game, workflow.EDIT_GAME, "gbdk"))
 
     def test_the_c_rules_keep_a_game_in_its_kind(self):
         for word in ("src/", "gbdk.json", "chromatic_rom_build", "chromatic_graphics_to_c", "build/game.gbc"):

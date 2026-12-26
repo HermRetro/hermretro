@@ -8,6 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 import { createGbStudioServer } from "../../engine/src/entry.js";
+import { modretro, offered, withToolProfile } from "../../engine/src/shared/offered.js";
 import { copyStarter } from "./support.mjs";
 
 const CONTRACT = JSON.parse(await readFile(new URL("../../engine/contract/tools.json", import.meta.url), "utf8"));
@@ -242,4 +243,31 @@ test("advice leaves out what the calling chat's agent lacks", async (t) => {
 
   assert.doesNotMatch((await said("script_edit", wrongEvent)).error, /event_describe/, "a call of the studio's own changes nothing");
   assert.match((await said("script_edit", wrongEvent, [])).error, /event_describe/, "an agent that has it hears of it");
+});
+
+test("concurrent calls keep their engine and offered tools across awaits", async () => {
+  const read = async () => {
+    await Promise.resolve();
+    return [modretro(), offered("example")];
+  };
+  const native = { "hermretro/modretro": true, "hermretro/withheld": ["example"] };
+  const other = { "hermretro/modretro": "true", "hermretro/withheld": [] };
+  const results = await Promise.all([withToolProfile(native, read), withToolProfile(other, read), read()]);
+  assert.deepEqual(results, [[true, false], [false, true], [false, true]]);
+});
+
+test("only ModRetro requires a contact sheet to set scene magnification", async (t) => {
+  const project = await copyStarter(t);
+  const client = await connected(t, { projectRoot: project });
+  const sceneId = "12f07015-0a42-504a-8d39-3f689e13ad3a";
+  const _meta = { "hermretro/modretro": true };
+  const name = "graphics_preview_scene";
+  const args = { sceneId, magnification: 2, outputPath: "scratch/single.png" };
+  const refused = await client.callTool({ name, arguments: args, _meta });
+  assert.equal(refused.isError, true);
+  assert.match(refused.structuredContent.error, /sceneIds for contact-sheet layout options/);
+  const studio = await client.callTool({ name, arguments: args });
+  assert.equal(studio.structuredContent.magnification, 2);
+  const sheet = await client.callTool({ name, arguments: { sceneIds: [sceneId], outputPath: "scratch/sheet.png" }, _meta });
+  assert.equal(sheet.structuredContent.magnification, 1);
 });

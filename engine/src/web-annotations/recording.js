@@ -16,6 +16,7 @@ export function mountRecordingControl(
   onErrorOpen,
   isVisible = () => true,
   noticeHost,
+  desktop = () => false,
 ) {
   const doc = host.ownerDocument;
   const {
@@ -163,19 +164,20 @@ export function mountRecordingControl(
       true,
     );
     let downloadUrl = entry.file.url;
-    if (entry.file.kind === "video") {
+    if (entry.file.kind === "video" && !entry.local) {
       const url = new URL(downloadUrl, doc.baseURI);
       url.searchParams.set("download", "1");
       downloadUrl = url.href;
-    } else links.append(link("Open", entry.file.url));
-    links.append(
-      link("Download", downloadUrl, basename(entry.file.path)),
-      link(
-        entry.file.kind === "video" ? "Timing" : "Details",
-        entry.file.metadataUrl,
-        basename(entry.file.metadataPath),
-      ),
-    );
+    } else if (entry.file.kind === "screenshot") links.append(link("Open", entry.file.url));
+    if (downloadUrl) links.append(link("Download", downloadUrl, basename(entry.file.path)));
+    if (entry.file.metadataUrl)
+      links.append(
+        link(
+          entry.file.kind === "video" ? "Timing" : "Details",
+          entry.file.metadataUrl,
+          basename(entry.file.metadataPath),
+        ),
+      );
     const copyPath = action("Copy path", "cgv-toast-action");
     copyPath.addEventListener("click", () => {
       const stillCurrent = () => !disposed && latest === entry && !pending && toastMode === "saved";
@@ -261,6 +263,22 @@ export function mountRecordingControl(
       throw new Error("The saved file URL is not local to this preview.");
     return url.href;
   };
+  const confirmSaved = (capture, file) => {
+    // The Desktop control token deliberately cannot read worker files. Reuse the
+    // last recording's in-memory downloads until a new capture replaces them.
+    const local =
+      capture.managed && desktop() ? { mediaUrl: capture.mediaUrl, metadataUrl: capture.metadataUrl } : null;
+    const url = local ? local.mediaUrl : localAssetUrl(file.url);
+    const metadataUrl = local ? local.metadataUrl : localAssetUrl(file.metadataUrl);
+    if (latest?.local) releaseLocalUrls(latest.local);
+    latest = { file: { ...file, url, metadataUrl }, partial: capture.metadata.status === "partial", local };
+    pending = undefined;
+    try {
+      showSaved();
+    } finally {
+      if (!local) releaseLocalUrls(capture);
+    }
+  };
   const acceptCapture = async (capture) => {
     if (disposed) return;
     const stem =
@@ -301,16 +319,7 @@ export function mountRecordingControl(
       )
         throw new Error("The local save response did not confirm this capture.");
       if (result.managed) controller.saved(parseRecordingSaved(file));
-      latest = {
-        file: { ...file, url: localAssetUrl(file.url), metadataUrl: localAssetUrl(file.metadataUrl) },
-        partial: result.metadata.status === "partial",
-      };
-      pending = undefined;
-      try {
-        showSaved();
-      } finally {
-        releaseLocalUrls(result);
-      }
+      confirmSaved(result, file);
     } catch (error) {
       if (disposed || pending !== result) return;
       result.saving = false;
@@ -371,16 +380,7 @@ export function mountRecordingControl(
         file.metadataUrl !== `./codex-captures/${file.id}/metadata`
       )
         return false;
-      latest = {
-        file: { ...file, url: localAssetUrl(file.url), metadataUrl: localAssetUrl(file.metadataUrl) },
-        partial: capture.metadata.status === "partial",
-      };
-      pending = undefined;
-      try {
-        showSaved();
-      } finally {
-        releaseLocalUrls(capture);
-      }
+      confirmSaved(capture, file);
       return true;
     },
     changed: () => refreshControls(),
@@ -523,6 +523,7 @@ export function mountRecordingControl(
       recording.dispose();
       errorDialog.dispose();
       if (pending) releaseLocalUrls(pending);
+      if (latest?.local) releaseLocalUrls(latest.local);
       pending = undefined;
       latest = undefined;
       button.removeEventListener("click", recordClick);

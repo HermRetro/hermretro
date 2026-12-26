@@ -3,14 +3,15 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 14b1c080d931ddced091edb06702cce1b7cbc0966e9588805a57f5ca250e2124
- * body: sha256 c207c72912a14ea8cae7b02a861f383c6e2504b7170ba0cea7b02aa6b0721533
+ * sources: sha256 d15f4a0ee6a6b1861540bce9e051df32c2a626093508a307ee6280acd0ff63b9
+ * body: sha256 0ba157aac9d514848f18ab82f9b2195227bfddc309af9451cb20f54746287375
  */
 (() => {
   // page/shared/player/protocol.js
   var TO_FRAME = "cmd";
   var CMD = Object.freeze({
     KEY: "key",
+    PREVIEW: "preview",
     SNAP: "snap",
     HOLD: "hold",
     RELEASE: "release",
@@ -597,6 +598,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       [CMD.SNAP]: ({ id }) => post({ cs: FROM_FRAME.SNAP, id, url: frameImage(gameCanvas()) }),
       [CMD.HOLD]: () => hold3(PAGE, true),
       [CMD.RELEASE]: () => hold3(PAGE, false),
+      [CMD.PREVIEW]: ({ binding }) => document.dispatchEvent(new CustomEvent("hermretro-preview", { detail: binding })),
       [CMD.THEME]: ({ css }) => setTheme(css),
       [CMD.VIEW]: ({ view }) => setView(view),
       [CMD.PRESS]: ({ action }) => press(action),

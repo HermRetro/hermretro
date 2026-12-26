@@ -221,6 +221,8 @@ class CallDispatcher:
                 and not delegated
                 and access.visible("chromatic_playtest")
             )
+            if not library.workspace.project_paths(access.root, access.engine, tool, arguments):
+                raise Denied("PROJECT_PATH", "Use this game's own project, source and ROM paths.")
             if not replay and not engines.permits(access.engine, tool, arguments):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         elif tool == "emulator_trials":
@@ -249,9 +251,19 @@ class CallDispatcher:
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
         meta = None
         if access:
-            arguments = engines.of(access.engine).worker_arguments(tool, arguments)
+            if tool == "project_discover" and "projectPath" in arguments:
+                # Workers with a project-only grant have no general discovery root.
+                if not lane.selected_root or access.root != Path(lane.selected_root):
+                    raise Denied("PROJECT_PATH", "Select this game before inspecting its project.")
+                arguments = {}
+            chosen = engines.of(access.engine)
+            arguments = chosen.worker_arguments(tool, arguments)
             meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
-            if engines.of(access.engine).authoring_helpers and tool in (
+            if chosen.native_chat:
+                meta["hermretro/modretro"] = True
+                if tool == "emulator_run" and access.visible("chromatic_playtest"):
+                    meta["hermretro/audio"] = True
+            if chosen.authoring_helpers and tool in (
                 "emulator_step",
                 "emulator_replay",
                 "emulator_trials",

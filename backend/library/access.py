@@ -85,7 +85,7 @@ class Access:
 
 
 def compatible(root: Path, engine: str) -> bool:
-    if not root.is_absolute() or root.resolve() != root or engine not in engines.ENGINES:
+    if not root.is_absolute() or root.resolve() != root or engine not in engines.PROFILES:
         return False
     names = descriptors.project_entries(root)[0]
     if len(names) != 1:
@@ -108,9 +108,14 @@ def resolve(registry, profile: str, ids) -> Access:
     if destination:
         engine, components, turns = runs.workflow(ids)
         root = Path(destination)
-        if not engine or (root.is_dir() and not compatible(root, engine)):
+        if not engine:
             return Access()
-        return Access(engine, root if root.is_dir() else None, components, turns, modes.UNATTENDED)
+        if not root.is_dir():
+            return Access(engine, None, components, turns, modes.UNATTENDED)
+        engine = runs.kinds.game_engine(engine, registry.entry_for(destination))
+        if not engine or not compatible(root, engine):
+            return Access()
+        return Access(engine, root, components, turns, modes.UNATTENDED)
     data = registry.load()
     kind, bound = registry.binding_for(profile, ids, snapshot=data)
     if kind in ("pending", "game"):

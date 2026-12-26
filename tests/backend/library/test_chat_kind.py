@@ -17,13 +17,13 @@ from tests.support import isolated_home, make_library_game, registered_hook
 
 IN_C = (
     '[hermretro] For a new game in this chat, use chromatic_project_create, template "c". '
-    + workflow.BUILD_START
+    + workflow.preview(workflow.BUILD_START, "gbdk")
     + " "
     + workflow.rules("gbdk")
 )
 IN_STUDIO = (
-    "[hermretro] For a new game in this chat, use chromatic_project_create or chromatic_project_create_blank. "
-    + workflow.BUILD_START
+    "[hermretro] For a new game in this chat, use chromatic_project_create_blank or chromatic_project_create with template \"starter\" or \"c\". "
+    + workflow.preview(workflow.BUILD_START, "gbstudio")
     + " "
     + workflow.rules("gbstudio")
 )
@@ -50,6 +50,8 @@ class ChatKind(unittest.TestCase):
 
     def test_switch_off_a_chat_gets_the_gb_studio_rules(self):
         self.assertEqual(self.turn("plain", on=False), IN_STUDIO)
+        self.assertIn("chromatic_web_preview", IN_STUDIO)
+        self.assertIn("chromatic_present_game with unfinished for standalone C", IN_STUDIO)
         self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "gbstudio")
         self.assertNotIn(workflow.rules("gbstudio"), workflow.SYSTEM_PROMPT_SECTION)
 

@@ -9,6 +9,7 @@ import test from "node:test";
 import { PNG } from "pngjs";
 
 import { previewSceneGraphics } from "../../../engine/src/graphics/scene-render.js";
+import { withToolProfile } from "../../../engine/src/shared/offered.js";
 import { copyStarter } from "../support.mjs";
 
 const SCENE = "12f07015-0a42-504a-8d39-3f689e13ad3a";
@@ -73,4 +74,18 @@ test("a background automatic colours cannot keep is limited, and says why", asyn
     result.limitations.some((line) => line.includes("BACKGROUND_TILE_COLOR_LIMIT")),
     JSON.stringify(result.limitations),
   );
+});
+
+test("ModRetro previews retain source pixels and label automatic colorization as unverified", async (t) => {
+  const project = await automaticStarter(t, banded);
+  const result = await withToolProfile({ "hermretro/modretro": true }, () =>
+    previewSceneGraphics(project, { sceneId: SCENE, outputPath: "scratch/modretro.png" }),
+  );
+  const image = PNG.sync.read(await readFile(result.outputPath));
+  assert.deepEqual([image.width, image.height], [160, 144]);
+  assert.deepEqual([...image.data.subarray(0, 3)], BANDS[0]);
+  assert.equal(result.confidence, "limited");
+  assert.equal(result.unsupportedSourcePixels, 160 * 144);
+  assert.equal(Object.hasOwn(result, "colorCorrection"), false);
+  assert.equal(Object.hasOwn(result, "magnification"), false);
 });

@@ -34,15 +34,18 @@ import {
 } from "./png.js";
 import { projectColorMode } from "../graphics/sprite-analysis.js";
 import { NEW_ASSET, RESIZED_ART, prepareReplacement, restoreReplacement, writeReplacement } from "./asset-replace.js";
-import { offered } from "../shared/offered.js";
+import { modretro, offered } from "../shared/offered.js";
 const MAX_BATCH_IMPORTS = 32;
 const IMPORT_ANALYSIS_VIOLATIONS = 8;
 const TILEMAP_ROOM =
   "A scene bound to a tilemap room keeps its background: pointing it at another leaves the room's recipe stale, so change that room through the tilemap tools (tilemap_inspect reads its binding).";
-const changeArt = () =>
-  offered("asset_import.replace")
+function changeArtAdvice() {
+  if (modretro()) return "";
+  const advice = offered("asset_import.replace")
     ? `To replace art with a PNG of the same size, pass replace:true with sourcePath: the asset keeps its ID, so its scenes and actors keep using it. ${RESIZED_ART}`
     : `To change art, ${NEW_ASSET}`;
+  return ` ${advice} ${TILEMAP_ROOM}`;
+}
 export function assetResult(metadata, relativeAssetPath, profile) {
   const kind = metadata._resourceType === "background" ? "background" : "sprite";
   const width = Number(kind === "background" ? metadata.imageWidth : metadata.width);
@@ -77,7 +80,8 @@ function validateImportedBackground(image, autoColor) {
   try {
     validateBackgroundPng(image, autoColor);
   } catch (error) {
-    if (!(error instanceof GameStudioProjectError) || error.code !== "INVALID_BACKGROUND_COLOR") throw error;
+    if (modretro() || !(error instanceof GameStudioProjectError) || error.code !== "INVALID_BACKGROUND_COLOR")
+      throw error;
     assetError(
       error.code,
       `${error.message} Or import it with background.autoColor:true, for automatic palettes from the PNG's colours.`,
@@ -129,6 +133,9 @@ export async function importAssetBatch(projectRoot, input, access) {
   return { imported: prepared.map((item) => item.result), count: prepared.length };
 }
 export async function importContext(root, access) {
+  const claims = { claimedIds: new Set(), claimedPaths: new Set() };
+  // Chromatic's fixed sprite profiles do not depend on the project's grid or display settings.
+  if (modretro()) return claims;
   const settings = (await paletteProject(root, access)).settings;
   return {
     colorMode: projectColorMode(settings),
@@ -138,8 +145,7 @@ export async function importContext(root, access) {
         ? settings.defaultSceneTypeId
         : "TOPDOWN",
     gridSize: await topdownGridSize(root, access),
-    claimedIds: new Set(),
-    claimedPaths: new Set(),
+    ...claims,
   };
 }
 async function topdownGridSize(root, access) {
@@ -178,14 +184,14 @@ async function prepareNewImage(target, input, context, access) {
   if (input.sourcePath && (await projectPathExists(root, destination))) {
     assetError(
       "ASSET_ALREADY_EXISTS",
-      `Refusing to overwrite existing PNG ${relativeDestination}. ${changeArt()} ${TILEMAP_ROOM}`,
+      `Refusing to overwrite existing PNG ${relativeDestination}.${changeArtAdvice()}`,
       destination,
     );
   }
   if (await projectPathExists(root, sidecar)) {
     assetError(
       "ASSET_ALREADY_EXISTS",
-      `Refusing to overwrite existing metadata ${relativeDestination}.gbsres. ${changeArt()} ${TILEMAP_ROOM}`,
+      `Refusing to overwrite existing metadata ${relativeDestination}.gbsres.${changeArtAdvice()}`,
       sidecar,
     );
   }
@@ -282,7 +288,17 @@ export async function prepareImport(root, input, context, access) {
     : await prepareNewImage(target, input, context, access);
   const { bytes, image, metadata, diagnostics = [] } = asset;
   context.claimedPaths.add(destination);
-  const analysis = importAnalysis(image, relativeDestination, input.kind, context);
+  const prepared = {
+    root,
+    destination,
+    sidecar: target.sidecar,
+    bytes,
+    copiesSource: input.sourcePath !== undefined,
+    previous: asset.previous,
+    metadata,
+  };
+  const result = assetResult(metadata, relativeDestination, input.sprite?.profile);
+  if (modretro()) return { ...prepared, result };
   const sprite =
     input.kind === "sprite"
       ? {
@@ -298,17 +314,11 @@ export async function prepareImport(root, input, context, access) {
         }
       : {};
   return {
-    root,
-    destination,
-    sidecar: target.sidecar,
-    bytes,
-    copiesSource: input.sourcePath !== undefined,
-    previous: asset.previous,
-    metadata,
+    ...prepared,
     result: {
-      ...assetResult(metadata, relativeDestination, input.sprite?.profile),
+      ...result,
       ...sprite,
-      analysis,
+      analysis: importAnalysis(image, relativeDestination, input.kind, context),
       ...(diagnostics.length > 0 ? { diagnostics } : {}),
       ...(input.replace ? { replaced: true } : {}),
     },
@@ -421,7 +431,7 @@ export async function importNativeMetadata(projectRoot, input, access) {
         { id, name, filename: path.basename(input.assetPath) },
         existingIds,
         {
-          allowCodePointNames: indexedSource !== undefined,
+          allowCodePointNames: !modretro() && indexedSource !== undefined,
           ...(indexedSource === undefined ? {} : { expectedSourceId: indexedSource.id }),
         },
       );
@@ -441,9 +451,11 @@ export async function importNativeMetadata(projectRoot, input, access) {
         value: {
           ...assetResult(created.metadata, input.assetPath, "native_metadata"),
           idMap: created.idMap,
-          analysis: importAnalysis(image, input.assetPath, "sprite", {
-            colorMode: projectColorMode(snapshot.inventory.settings),
-            spriteMode: snapshot.inventory.settings.spriteMode === "8x8" ? "8x8" : "8x16",
+          ...(!modretro() && {
+            analysis: importAnalysis(image, input.assetPath, "sprite", {
+              colorMode: projectColorMode(snapshot.inventory.settings),
+              spriteMode: snapshot.inventory.settings.spriteMode === "8x8" ? "8x8" : "8x16",
+            }),
           }),
           diagnostics: created.diagnostics,
           counts: created.counts,

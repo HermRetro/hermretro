@@ -52,8 +52,10 @@ reduced CLI build. Keep full-game tests on the ordinary native build path.
 See the [upstream desktop build implementation](https://github.com/chrismaltby/gb-studio/blob/ccb891b2670134ba8237416772eea4ed09d34e1e/src/store/features/buildGame/buildGameMiddleware.ts#L54-L72)
 and [CLI commands](https://github.com/chrismaltby/gb-studio/blob/ccb891b2670134ba8237416772eea4ed09d34e1e/src/apps/gb-studio-cli/gb-studio-cli.ts#L123-L158).
 
-Use `chromatic_present_game` for the studio player and hermretro:rom-debugging
+Use `chromatic_web_preview` for the studio player in Build It and hermretro:rom-debugging
 for direct checks on the returned cartridge. A web export is separate evidence.
+
+To compile a separate source file with GBDK, see [standalone C builds](standalone-c.md).
 
 ## Color and compatibility
 

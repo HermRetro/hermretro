@@ -286,7 +286,7 @@ class ToolGuideTest(unittest.TestCase):
             self.assertNotRegex(
                 page.read_text(), r"(?i)chromatic_device_capture|emulation / device|device capture|USB audio", str(page)
             )
-        return plugin_tools() - conditional - {"chromatic_project_discover"}
+        return plugin_tools() - conditional
 
     def examples(self):
         fixture = ROOT / "tests/engine/fixtures/authoring/worker-examples.json"

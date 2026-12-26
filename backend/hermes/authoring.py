@@ -74,7 +74,8 @@ C = Authoring(
 
 MODRETRO_DEVELOPMENT = (
     "ModRetro. Work in the creator's genuine, editable GB Studio project. Use native events where they fit, "
-    "or a project-local extension such as a custom C scene."
+    "or a project-local extension such as a custom C scene. "
+    "For a new game that calls for direct hardware control, standalone GBDK C is also available."
 )
 HERMRETRO_DEVELOPMENT = "HermRetro. Use hermretro:c-game-development. Optional chromatic_component_search by mechanic or plan:true. Copy editable helpers via chromatic_component_add (pixel_art, kit:lettering, kit:illustration, kit:sprite_sheet, kit:composer, kit:search_batches for resumable solvers)."
 SCRATCH_DEVELOPMENT = "From Scratch. This game is written in C as a standalone GBDK project."
@@ -83,14 +84,16 @@ AUTHORING = {
     engines.MODRETRO: Authoring(
         development=MODRETRO_DEVELOPMENT,
         rules=f"{MODRETRO_DEVELOPMENT} Use hermretro:game-development. "
-        "Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. "
+        "Use focused tools for .gbsres and .gbsproj edits. For other supported fields, read chromatic_project_resource before a revision-checked edit. "
         "Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. "
-        "Select the project before editing. Build with chromatic_rom_build. "
+        'For standalone C use chromatic_project_create with template "c" and select:true. '
+        "Select the project before editing. Build with chromatic_rom_build {}. "
+        "Use chromatic_web_preview for an early playable GB Studio build. Preserve user play, saves and recordings. "
         "If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run "
         "on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. "
         "Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own.",
         pages={
-            "game-development": _references("project-authoring", "extensions-and-build", "tilemaps"),
+            "game-development": _references("project-authoring", "extensions-and-build", "tilemaps", "standalone-c"),
             "pixel-art": _references(
                 "chromatic", "native-pixel-tools", "authoring-and-interchange", "hardware-and-imports"
             ),
@@ -137,6 +140,31 @@ AUTHORING = {
         "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath.",
     ),
 }
+MODRETRO_C_DEVELOPMENT = "ModRetro. Continue this standalone GBDK game in C."
+PROFILES = {
+    **AUTHORING,
+    engines.MODRETRO_C: Authoring(
+        development=MODRETRO_C_DEVELOPMENT,
+        rules=f"{MODRETRO_C_DEVELOPMENT} Use hermretro:game-development. Edit src/ and gbdk.json. "
+        "Build the game with chromatic_rom_build {}. A sourcePath compiles a separate ROM. "
+        "Check the exact game ROM with chromatic_emulator_run, chromatic_emulator_step and chromatic_emulator_observe. "
+        "Keep user play, saves and recordings intact.",
+        pages={
+            "game-development": _references("standalone-c"),
+            "rom-debugging": _references("chromatic-recordings", "standalone-c"),
+        },
+        planned_pages={"rom-debugging": _references("finish")},
+        entry_pages={
+            "game-development": "references/standalone-c.md",
+            "pixel-art": "references/hardware.md",
+            "rom-debugging": "references/standalone-c.md",
+        },
+        hints={"setup": "Check GBDK with chromatic_toolchain_doctor tasks [cBuild] and probes [gbdk-version]."},
+        schema=chromatic.c_schema,
+        reply=chromatic.reply,
+        inspect="Use chromatic_project_inspect {} for sources and build settings.",
+    ),
+}
 UNCHOSEN = Authoring(reply=c_tools.reply, quality_tips=True)
 # The benchmark's HermRetro game made without its component library.
 WITHOUT_COMPONENTS = {
@@ -162,5 +190,5 @@ WITHOUT_COMPONENTS = {
 
 
 def of(engine: str | None, components=True) -> Authoring:
-    chosen = AUTHORING.get(engine, UNCHOSEN)
+    chosen = PROFILES.get(engine, UNCHOSEN)
     return chosen if components else WITHOUT_COMPONENTS.get(engine, chosen)

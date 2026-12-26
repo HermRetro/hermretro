@@ -109,6 +109,7 @@ class Lane:
         self.last_frame: dict | None = None
         self.last_build: dict | None = None
         self.preview_url: str | None = None
+        self.desktop_preview: dict | None = None
         # Told about every finished call (the broker records the game library through it).
         self.observer: Callable[..., None] | None = None
 
@@ -140,6 +141,12 @@ class Lane:
     ) -> None:
         """Keep a short, display-only record of one finished call; the observer also gets ``sources_before`` (a
         build's source digest from before it started) and ``build_sources`` (the digest a C build reported)."""
+        # The opaque frame's restricted token is private to this worker and Desktop. Never
+        # return it to the model, persist it in the library or include it in diagnostics.
+        meta = result.get("_meta")
+        binding = meta.pop("hermretro/desktop-preview", None) if isinstance(meta, dict) else None
+        if meta == {}:
+            del result["_meta"]
         structured = result.get("structuredContent")
         structured = structured if isinstance(structured, dict) else {}
         failed = bool(result.get("isError")) or structured.get("success") is False
@@ -177,9 +184,21 @@ class Lane:
                 "error": entry.get("error"),
             }
         if tool == "web_preview" and not failed and isinstance(structured.get("url"), str):
+            from .. import game
+
             self.preview_url = structured["url"]
+            self.desktop_preview = None
+            if (
+                isinstance(binding, dict)
+                and self.selected_root
+                and binding.get("projectRoot") == self.selected_root
+                and binding.get("outputRoot") == str(game.project.web_dir(Path(self.selected_root)))
+            ):
+                self.desktop_preview = binding
+                result["desktopPreview"] = {"gameId": game.game_id(self.selected_root), "openedAt": now}
         elif tool == "web_preview_close" and not failed and structured.get("closed") is not False:
             self.preview_url = None
+            self.desktop_preview = None
         if self.observer is not None:
             try:
                 self.observer(

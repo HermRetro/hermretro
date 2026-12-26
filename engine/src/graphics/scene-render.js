@@ -9,6 +9,7 @@ import { contactSheetLayout, renderContactSheetPng } from "./contact-sheet.js";
 import { createHash } from "node:crypto";
 import { scaledImage } from "./sprite-preview.js";
 import { analyzeGraphicsImage, quantizeChannel } from "./graphics.js";
+import { modretro } from "../shared/offered.js";
 // What stops GB Studio's automatic colours from keeping every pixel's own colour: it then gives a tile the closest
 // colours of a palette it has.
 const AUTOMATIC_COLOR_LIMITS = [
@@ -68,7 +69,7 @@ async function renderSceneGraphics(context, sourcePath, displayMode, colorCorrec
   ]);
   // GB Studio's automatic colours keep each pixel's own colour, in RGB555, when the background fits the hardware's
   // palettes; in mono it draws the background's shades as any other.
-  const automatic = context.metadata.autoColor === true && displayMode === "color";
+  const automatic = !modretro() && context.metadata.autoColor === true && displayMode === "color";
   const unfit = automatic ? automaticColorFit(context, source) : [];
   if (automatic && unfit.length === 0) {
     limitations.add("Automatic colors: each pixel is its own color as the Game Boy Color holds it (RGB555).");
@@ -126,7 +127,7 @@ async function renderSceneGraphics(context, sourcePath, displayMode, colorCorrec
       width: source.width,
       height: source.height,
       displayMode,
-      colorCorrection,
+      ...(!modretro() && { colorCorrection }),
       provenance: "authored-source-projection",
       emulatorFrame: false,
       confidence: automatic
@@ -155,7 +156,7 @@ export async function previewSceneGraphics(projectPath, input, access) {
   }
   const context = await loadSceneGraphicsContext(projectPath, input.sceneId, access);
   const pixels = context.width * context.height * 64;
-  const magnification = input.magnification ?? (pixels * 4 <= MAX_PREVIEW_PIXELS ? 2 : 1);
+  const magnification = input.magnification ?? (!modretro() && pixels * 4 <= MAX_PREVIEW_PIXELS ? 2 : 1);
   if (
     !Number.isSafeInteger(magnification) ||
     magnification < 1 ||
@@ -196,7 +197,7 @@ export async function previewSceneGraphics(projectPath, input, access) {
   } finally {
     await file.close();
   }
-  return { ...rendered.metadata, magnification, outputPath: confirmedOutput };
+  return { ...rendered.metadata, ...(!modretro() && { magnification }), outputPath: confirmedOutput };
 }
 export async function previewSceneContactSheet(projectPath, input, access) {
   if (
@@ -251,7 +252,7 @@ export async function previewSceneContactSheet(projectPath, input, access) {
     });
     selected.push({ context, sourcePath });
   }
-  if (input.magnification === undefined) {
+  if (!modretro() && input.magnification === undefined) {
     const dimensions = selected.map(({ context }) => ({ width: context.width * 8, height: context.height * 8 }));
     magnification = contactSheetLayout(dimensions, columns, 2).fits ? 2 : 1;
   }

@@ -43,6 +43,11 @@ when the agent is ready to present the game after making it, never for the whole
   `useOnScreen` in `tab.js`), and the Emulator page's Open beside the chat goes to the chat (`host.navigate('/')`, Hermes's new chat: resuming the
   chat the user left would need its exact owner and tab, which the SDK does not hand a page). `chromatic_rom_build` / `chromatic_web_preview`
   completions bump a counter so open beside-chat tabs check their game at once.
+- **ModRetro Build It.** Opening or recovering the canonical export with `chromatic_web_preview` also emits
+  `desktopPreview: { gameId, openedAt }` in the live tool result. The selected Build conversation opens its
+  player if the surface is free. Repeated opens attach to the existing game. The event stays separate from a
+  completed presentation, and a replay cannot reopen a dismissed player. Status and input never trigger an open.
+  With tool progress off, manual Play uses the player's `previewEligible` flag to request a matching live binding.
 - **Fallback.** The gateway sends `tool.complete` only while the chat's tool progress is not `off`, so every
   `message.complete` (600 ms later) calls RPC `presentations` with `since` = the backend's `now` from the
   previous answer minus 1 s and presents the newest one per game. The first answer uses the backend's
@@ -156,6 +161,13 @@ Params `{ "id": "…" }`. Result `{ "url": "http://127.0.0.1:<port>/<token>/<id>
 A direct result adds `buildId` and `builtAt` and returns a `direct-<buildId>/index.html` URL. The ID binds the
 canonical ROM hash, source revision and effective settings. Opening a new frame or fetching its ROM requires the
 current receipt and ROM; captures also require that frame's own generation and build.
+
+For a live ModRetro preview, `{ id, desktopPreview: true }` asks for a binding to the worker that the Build
+conversation already owns. The gateway verifies the profile, conversation, project, source revision, ROM and
+runtime. Only the current player receives the binding in the `preview` frame command. The frame checks its loaded
+cartridge and runtime again before connecting. The worker accepts this per-export token only on control polls
+and managed recording uploads from the sandbox. Manual captures and battery saves stay on the Desktop server.
+No state loads or saves automatically through the connection.
 
 `{ "id": "demo" }` or `{}` opens the demo cartridge (`"demo": true` in the result): GB Studio's default browser player bundled in `player/web/` (MIT notices in `player/web/LICENSES/`) with verified Binjgb and ModRetro's demo built on demand by GBDK from `examples/hello-color/main.c`, served as `rom/hello-color.gbc`. During setup a request with `preparing: true` may receive `pending: true` until the SDK and runtime are ready. No project is involved; its captures go to `<library dir>/captures/demo` (`captures`/`capture_image` accept `demo` too).
 
