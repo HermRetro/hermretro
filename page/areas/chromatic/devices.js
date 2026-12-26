@@ -3,6 +3,7 @@ const SOUND = /Chromatic(?: - Player (\d+))?/
 const REPEATED = ['default', 'communications']
 const NONE = 'No Chromatic found'
 
+export const onMac = () => navigator.userAgent.includes('Macintosh')
 export const playerOf = (label, pattern = CAMERA) => Number(pattern.exec(label)?.[1])
 
 /** A Mac cuts the last letter off a microphone's name, so its player number only counts where it matches. */

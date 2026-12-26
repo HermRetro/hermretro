@@ -33,6 +33,8 @@ __all__ = ["ClipError", "append", "begin", "finish"]
 FOLDER = ".clip-"
 MAX_BYTES = 2 * 1024**3
 ABANDONED_SECONDS = 60
+# In Capture Lab on Apple silicon, the Chromatic's USB clicks arrived 39–41 ms before their flashes.
+MAC_SOUND_DELAY = 0.040
 METADATA = {"schemaVersion": 1, "source": "chromatic", "width": 640, "height": 576}
 
 logger = logging.getLogger(__name__)
@@ -69,7 +71,7 @@ def _open(folder: int, name: str):
         yield stream
 
 
-def begin(root: Path, identifier: str, *, last30: bool = False) -> str:
+def begin(root: Path, identifier: str, *, last30: bool = False, mac: bool = False) -> str:
     clip = secrets.token_hex(16)
     place = CaptureRoot.inspect(root, identifier)
     with capture_lock.capture_changes(), capture_directory(place, identifier, create=True) as captures:
@@ -77,6 +79,8 @@ def begin(root: Path, identifier: str, *, last30: bool = False) -> str:
         with _folder(place, identifier, clip) as (_, folder):
             if last30:
                 staging.new_file(folder, "last30", "wb").close()
+            if mac:
+                staging.new_file(folder, "mac", "wb").close()
             staging.new_file(folder, "pieces", "wb").close()
     return clip
 
@@ -159,8 +163,13 @@ def _save(root: Path, identifier: str, clip: str, *, quiet_before: float | None 
 def _publish(place: CaptureRoot, identifier: str, clip: str, folder: int, asked: bytes) -> None:
     with _open(folder, "media") as stream:
         created = datetime.fromtimestamp(os.fstat(stream.fileno()).st_mtime, UTC)
+        markers = os.listdir(folder)
         with suppress(mp4.Unsupported):
-            if not mp4.make_ordinary(stream, last_seconds=30 if "last30" in os.listdir(folder) else None):
+            if not mp4.make_ordinary(
+                stream,
+                last_seconds=30 if "last30" in markers else None,
+                sound_delay=MAC_SOUND_DELAY if "mac" in markers else 0,
+            ):
                 return
         media, extra = CaptureMedia(folder, stream), {"clip": clip}
         publish_capture(place, identifier, media, "video", "video/mp4", METADATA, asked, extra=extra, created=created)
