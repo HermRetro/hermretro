@@ -341,38 +341,64 @@ def _sidecar_metadata(directory: int, name: str) -> dict:
         return {}
 
 
-def list_captures(root: Path, identifier: str) -> list[dict]:
+def _listed_captures(directory: int, root: Path, identifier: str) -> list[dict]:
     folder = captures_dir(root, identifier)
     found = []
+    with os.scandir(directory) as entries:
+        for name, mime, cid in _media_entries(entries, identifier):
+            try:
+                with _open_regular(directory, name) as (_, info):
+                    sidecar = _sidecar_metadata(directory, name)
+            except OSError:
+                continue
+            kind = sidecar.get("kind")
+            created = sidecar.get("createdAt")
+            found.append(
+                {
+                    "id": cid,
+                    "path": str(folder / name),
+                    "kind": kind if isinstance(kind, str) else ("screenshot" if mime == "image/png" else "video"),
+                    "createdAt": created
+                    if isinstance(created, str)
+                    else datetime.fromtimestamp(info.st_mtime, UTC)
+                    .isoformat(timespec="milliseconds")
+                    .replace("+00:00", "Z"),
+                    "file": name,
+                }
+            )
+    found.sort(key=lambda c: c["createdAt"], reverse=True)
+    return found
+
+
+def list_captures(root: Path, identifier: str) -> list[dict]:
     try:
-        with _read_directory(root, identifier) as directory, os.scandir(directory) as entries:
+        with _read_directory(root, identifier) as directory:
             stamp = capture_hints.directory_stamp(directory)
-            for name, mime, cid in _media_entries(entries, identifier):
-                try:
-                    with _open_regular(directory, name) as (_, info):
-                        sidecar = _sidecar_metadata(directory, name)
-                except OSError:
-                    continue
-                kind = sidecar.get("kind")
-                created = sidecar.get("createdAt")
-                found.append(
-                    {
-                        "id": cid,
-                        "path": str(folder / name),
-                        "kind": kind if isinstance(kind, str) else ("screenshot" if mime == "image/png" else "video"),
-                        "createdAt": created
-                        if isinstance(created, str)
-                        else datetime.fromtimestamp(info.st_mtime, UTC)
-                        .isoformat(timespec="milliseconds")
-                        .replace("+00:00", "Z"),
-                        "file": name,
-                    }
-                )
+            found = _listed_captures(directory, root, identifier)
     except OSError:
         return []
-    found.sort(key=lambda c: c["createdAt"], reverse=True)
     capture_hints.remember(identifier, stamp, found)
     return found
+
+
+def screenshot_bytes(root: Path, identifier: str, *, max_bytes: int):
+    """Read newest first from the directory we listed. Only open images as the caller needs them."""
+    try:
+        with _read_directory(root, identifier) as directory:
+            for item in _listed_captures(directory, root, identifier):
+                if item["kind"] != "screenshot" or not item["file"].lower().endswith(".png"):
+                    continue
+                try:
+                    with _open_regular(directory, item["file"]) as (stream, info):
+                        if info.st_size > max_bytes:
+                            continue
+                        data = stream.read(max_bytes + 1)
+                except OSError:
+                    continue
+                if len(data) <= max_bytes:
+                    yield data
+    except OSError:
+        return
 
 
 def _find_media(directory: int, identifier: str, cid: str) -> str:

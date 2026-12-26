@@ -113,21 +113,25 @@ def _decode_png(data: bytes) -> tuple[int, int, list[tuple[int, int, int, int]]]
         start = row * (stride + 1)
         kind = raw[start]
         line = bytearray(raw[start + 1 : start + 1 + stride])
-        for index in range(stride):
-            left = line[index - step] if index >= step else 0
-            up = previous[index]
-            corner = previous[index - step] if index >= step else 0
-            if kind == 1:
-                line[index] = (line[index] + left) & 0xFF
-            elif kind == 2:
-                line[index] = (line[index] + up) & 0xFF
-            elif kind == 3:
-                line[index] = (line[index] + ((left + up) >> 1)) & 0xFF
-            elif kind == 4:
-                line[index] = (line[index] + _paeth(left, up, corner)) & 0xFF
-            elif kind != 0:
-                raise PngError("the PNG data is damaged (unknown row filter)")
+        if kind:
+            for index in range(stride):
+                left = line[index - step] if index >= step else 0
+                up = previous[index]
+                corner = previous[index - step] if index >= step else 0
+                if kind == 1:
+                    line[index] = (line[index] + left) & 0xFF
+                elif kind == 2:
+                    line[index] = (line[index] + up) & 0xFF
+                elif kind == 3:
+                    line[index] = (line[index] + ((left + up) >> 1)) & 0xFF
+                elif kind == 4:
+                    line[index] = (line[index] + _paeth(left, up, corner)) & 0xFF
+                else:
+                    raise PngError("the PNG data is damaged (unknown row filter)")
         previous = line
+        if colour == 6:
+            pixels.extend(struct.iter_unpack("4B", line))
+            continue
         if depth < 8:
             per_byte, mask = 8 // depth, (1 << depth) - 1
             values = [(line[x // per_byte] >> (8 - depth * (x % per_byte + 1))) & mask for x in range(width)]
@@ -152,11 +156,9 @@ def _decode_png(data: bytes) -> tuple[int, int, list[tuple[int, int, int, int]]]
                 pixels.append((chunk[0], chunk[0], chunk[0], 0 if key == chunk[0] else 255))
             elif colour == 4:
                 pixels.append((chunk[0], chunk[0], chunk[0], chunk[1]))
-            elif colour == 2:
+            else:  # RGB
                 rgb = (chunk[0], chunk[1], chunk[2])
                 pixels.append((*rgb, 0 if key == rgb else 255))
-            else:
-                pixels.append((chunk[0], chunk[1], chunk[2], chunk[3]))
     return width, height, pixels
 
 

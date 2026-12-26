@@ -4,7 +4,7 @@ library only.
 Front door: what other features may use.
 """
 
-from .captures import captures_paused
+from .captures import captures_paused, screenshot_bytes
 from .frame import DEMO, DEMO_ID, PlayerError
 from .server import get_server, guest_url
 
@@ -18,6 +18,7 @@ __all__ = [
     "captures_paused",
     "get_server",
     "guest_url",
+    "screenshot_bytes",
 ]
 
 EVENTS: dict[str, str] = {}

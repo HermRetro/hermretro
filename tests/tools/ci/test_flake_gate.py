@@ -93,7 +93,7 @@ class Rounds(unittest.TestCase):
     def test_a_file_queued_behind_a_failure_does_not_start(self):
         seen = []
         tests = {"tests/a/test_timing.py": ["timing"], "tests/a/test_steady.py": ["steady"]}
-        with mock.patch.object(flake_gate.os, "cpu_count", return_value=1):
+        with mock.patch.object(flake_gate.common, "available_cpus", return_value=1):
             ran, failure = flake_gate.rounds(tests, lambda cmd: seen.append(cmd) or result(1, "slow"), budget=60)
         self.assertEqual((ran, seen), (1, [["timing"]]))
         self.assertEqual(failure, "tests/a/test_timing.py failed in round 1:\nslow")
@@ -108,7 +108,7 @@ class Rounds(unittest.TestCase):
 
         tests = {name: [name] for name in ("tests/a/test_1.py", "tests/a/test_2.py", "tests/a/test_3.py")}
         with (
-            mock.patch.object(flake_gate.os, "cpu_count", return_value=1),
+            mock.patch.object(flake_gate.common, "available_cpus", return_value=1),
             mock.patch.object(flake_gate, "time", SimpleNamespace(monotonic=lambda: clock[0])),
         ):
             ran, failure = flake_gate.rounds(tests, takes_100_s, budget=150)
