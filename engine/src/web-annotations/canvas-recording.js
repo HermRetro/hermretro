@@ -4,9 +4,9 @@ const MAX_VISIBILITY_CHANGES = 256;
 const VIDEO_TYPES = [
   "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
   "video/mp4;codecs=avc1.42E01F,opus",
+  "video/mp4",
   "video/webm;codecs=vp9,opus",
   "video/webm;codecs=vp8,opus",
-  "video/mp4",
 ];
 export const stamp = () => ({ utc: new Date().toISOString(), monotonicMs: performance.now() });
 /** Records live browser media only. It never drives or pauses the emulator. */

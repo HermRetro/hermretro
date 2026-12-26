@@ -125,9 +125,10 @@ class CaptureMedia:
         self.size += len(chunk)
         self.prefix += bytes(chunk[: len(game.PNG_MAGIC) - len(self.prefix)])
 
-    def index(self) -> None:
+    def index(self, reserve_growth) -> None:
         try:
-            mp4.make_ordinary(self.stream)
+            if not mp4.make_ordinary(self.stream, reserve_growth=reserve_growth):
+                raise PlayerError("Capture media is empty.")
         except mp4.Unsupported:
             return
         self.stream.seek(0)
@@ -225,9 +226,6 @@ def publish_capture(
 ) -> dict:
     """Make the media visible once its matching sidecar is in place. Return the player's existing receipt."""
     extension = media.extension(kind, media_type)
-    if extension == ".mp4":
-        media.index()
-    media.stream.flush()
     encoded_metadata = json.dumps(metadata, ensure_ascii=False, separators=(",", ":")).encode(
         "utf-8", errors="backslashreplace"
     )
@@ -268,6 +266,9 @@ def publish_capture(
         }
 
     with ExitStack() as copy:
+        if extension == ".mp4":
+            media.index(lambda growth: copy.enter_context(reserve_bytes(growth)))
+        media.stream.flush()
         with capture_lock.capture_changes() as current:
             check(current)
             directory = copy.enter_context(_capture_directory(root, identifier, create=True))

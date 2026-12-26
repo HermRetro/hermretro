@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { CanvasRecording, stamp } from "./canvas-recording.js";
+import { indexRecording } from "./mp4.js";
 import { RecordingController } from "./recording-controller.js";
 import { parseRecordingSaved } from "./recording-protocol.js";
 import { mountRecordingElements } from "./recording-elements.js";
@@ -279,10 +280,16 @@ export function mountRecordingControl(
       saving: !!saveCapture,
     };
     pending = result;
-    renderPending();
     refreshControls();
-    if (!saveCapture) return;
     try {
+      if (extension === "mp4") {
+        const media = await indexRecording(result.media);
+        if (disposed || pending !== result) return;
+        result.media = media;
+        result.metadata.bytes = media.size;
+      }
+      renderPending();
+      if (!saveCapture) return;
       // One save attempt only. An uncertain reply keeps the original browser copy.
       const file = await saveCapture({
         kind: result.kind,

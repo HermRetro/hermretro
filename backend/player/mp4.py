@@ -58,9 +58,18 @@ def _changed(name: bytes, body: bytes, changes: dict) -> bytes:
 
 
 def _timed(name: bytes, body: bytes, at: int, length: int) -> bytes:
-    if body[0] != 1:
-        raise Unsupported("A header has 32-bit times.")
+    if body[:1] != b"\x01" or len(body) < at + 8:
+        raise Unsupported("A header has no 64-bit duration.")
     return _box(name, body[:at], struct.pack(">Q", length), body[at + 8 :])
+
+
+def _fragment(data: bytes):
+    for part, body in _boxes(data):
+        if part == b"traf":
+            fields = list(_boxes(body))
+            if sum(name == b"trun" for name, _ in fields) != 1:
+                raise Unsupported("Expected one sample run per track fragment.")
+            yield dict(fields)
 
 
 class _Track:
@@ -78,20 +87,24 @@ class _Track:
     def starts_at(self) -> float:
         return self.start / self.timescale
 
-    def add(self, fragment: int, parts: dict[bytes, bytes]) -> None:
+    def add(self, fragment: int, parts: dict[bytes, bytes], media_start: int, media_end: int) -> None:
         layout, _, flags = struct.unpack(">3I", parts[b"tfhd"])
         listed, count, offset = struct.unpack_from(">IIi", parts[b"trun"])
         first = listed & FIRST_FLAGS
         if (
             layout != FROM_FRAGMENT_WITH_FLAGS
             or listed & 0xFFFFFF ^ first != OFFSET_LENGTHS_SIZES
-            or parts[b"tfdt"][0] != 1
+            or parts[b"tfdt"][:1] != b"\x01"
+            or len(parts[b"trun"]) != 12 + first + count * 8
         ):
             raise Unsupported("A fragment is described another way.")
         if not count:
             # Chromium uses time zero for an empty run, even in the middle of a recording.
             return
         samples = struct.unpack_from(f">{2 * count}I", parts[b"trun"], 12 + first)
+        start = fragment + offset
+        if start < media_start or start + sum(samples[1::2]) > media_end:
+            raise Unsupported("Samples fall outside the following media box.")
         if first:
             flags = struct.unpack_from(">I", parts[b"trun"], 12)[0]
         if not flags & NOT_A_KEY_FRAME:
@@ -100,12 +113,14 @@ class _Track:
         self.lengths += samples[::2]
         self.sizes += samples[1::2]
         self.end += sum(samples[::2])
-        self.chunks.append((fragment + offset, count))
+        self.chunks.append((start, count))
 
     def _reach(self, at: int) -> None:
         """Chromium guesses how long the last sample of a fragment lasts. It lasts until the next fragment."""
         if self.lengths:
             self.lengths[-1] += at - self.end
+            if self.lengths[-1] < 0:
+                raise Unsupported("A fragment starts before the previous sample.")
         else:
             self.start = at
         self.end = at
@@ -116,9 +131,10 @@ class _Track:
         length = sum(self.lengths)
         wait = self.starts_at - picture_at
         skipped = max(0, round(-wait * self.timescale))
+        delay = max(0, round(wait * clock))
         edits = [(round((length - skipped) / self.timescale * clock), skipped, NORMAL_SPEED)]
-        if wait > 0:
-            edits.insert(0, (round(wait * clock), NOTHING, NORMAL_SPEED))
+        if delay:
+            edits.insert(0, (delay, NOTHING, NORMAL_SPEED))
         lasting = sum(edit[0] for edit in edits)
         runs, chunk = [], 1
         for count, same in groupby(count for _, count in self.chunks):
@@ -153,12 +169,14 @@ class _Track:
 
 def _index(movie: bytes, tracks: list[_Track]) -> bytes:
     clock = struct.unpack_from(">I", movie, 20)[0]
+    if not clock or not all(track.timescale for track in tracks):
+        raise Unsupported("No timed samples.")
     picture_at = next((track.starts_at for track in tracks if track.video), min(track.starts_at for track in tracks))
     indexed = [track.indexed(clock, picture_at) for track in tracks]
     return _box(b"moov", _timed(b"mvhd", movie, 24, max(lasting for lasting, _ in indexed)), *(t for _, t in indexed))
 
 
-def make_ordinary(stream) -> bool:
+def make_ordinary(stream, *, reserve_growth=None) -> bool:
     """Whether there is anything to play. A recording cut off anywhere keeps its whole fragments. An ordinary MP4 stays
     as it is."""
     size = stream.seek(0, os.SEEK_END)
@@ -175,12 +193,14 @@ def make_ordinary(stream) -> bool:
                 header, movie = at, dict(parts)[b"mvhd"]
                 tracks = {track.number: track for track in (_Track(data) for part, data in parts if part == b"trak")}
             elif name == b"moof":
-                fragment = [dict(_boxes(data)) for part, data in _boxes(stream.read(after - body)) if part == b"traf"]
+                fragment = _fragment(stream.read(after - body))
                 media = _file_box(stream, after, size)
                 if media is None:
                     break
+                if media[0] != b"mdat":
+                    raise Unsupported("A fragment has no media box.")
                 for parts in fragment:
-                    tracks[struct.unpack_from(">I", parts[b"tfhd"], 4)[0]].add(at, parts)
+                    tracks[struct.unpack_from(">I", parts[b"tfhd"], 4)[0]].add(at, parts, media[1], media[2])
                 after = end = media[2]
             at = after
         recorded = [track for track in tracks.values() if track.sizes]
@@ -189,6 +209,9 @@ def make_ordinary(stream) -> bool:
         index = _index(movie, recorded)
     except (KeyError, struct.error) as error:
         raise Unsupported("A part is missing or too large.") from error
+    growth = end + len(index) - size
+    if reserve_growth is not None and growth > 0:
+        reserve_growth(growth)
     stream.truncate(end)
     stream.seek(end)
     stream.write(index)

@@ -20,7 +20,7 @@ from backend.player.server import PlayerServer
 from backend.setup.reset import parts as reset
 from backend.system import capture_lock, capture_staging
 from tests.backend.player.http_client import fetch, multipart
-from tests.backend.player.mp4_files import read, recording
+from tests.backend.player.mp4_files import HEADER, fragment, read, recording
 from tests.backend.player.test_player_server import make_export
 from tests.support import isolated_home
 
@@ -202,6 +202,27 @@ class CaptureStreamTest(unittest.TestCase):
         self.assertEqual([len(track.samples) for track in read(kept)], [9, 6])
         self.assertEqual((sidecar["bytes"], sidecar["sha256"]), (len(kept), hashlib.sha256(kept).hexdigest()))
         self.assertEqual(receipt["bytes"], len(sent), "the player compares it with what it sent")
+        self.assert_no_stage()
+
+    def test_an_indexed_mp4_keeps_its_reservation_until_published(self):
+        publish = captures._publish
+        reservations = []
+
+        def count(directory, name, stage, sidecar):
+            size = os.stat("media", dir_fd=stage).st_size
+            reservations.append((self.server.uploads.reserved, size + len(sidecar)))
+            publish(directory, name, stage, sidecar)
+
+        with mock.patch.object(captures, "_publish", count):
+            self.post_media(recording(3), media_type=b"video/mp4")
+        self.assertEqual(len(reservations), 1)
+        self.assertGreaterEqual(*reservations[0])
+        self.assertEqual(self.server.uploads.reserved, 0)
+
+    def test_no_receipt_for_an_mp4_without_a_single_complete_sample(self):
+        for media in (HEADER + fragment([0], [0]), recording(1)[:-1]):
+            self.post_media(media, media_type=b"video/mp4", expected=400)
+        self.assertFalse((self.root / "captures").exists())
         self.assert_no_stage()
 
     def test_generation_refusals_do_not_wait_for_reading_the_body(self):

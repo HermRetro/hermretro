@@ -37,6 +37,7 @@ export const ANNOTATION_FILES = [
   "flash-diagnostics.js",
   "recording.js",
   "canvas-recording.js",
+  "mp4.js",
   "video-capture.js",
   "recording-elements.js",
   "recording-protocol.js",
