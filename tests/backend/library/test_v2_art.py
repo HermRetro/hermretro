@@ -112,6 +112,35 @@ class Conversion(unittest.TestCase):
             self.assertIn("error", self.helper())
         self.assertEqual(target.read_bytes(), before)
 
+    def test_the_generator_can_import_pillow_without_reading_its_neighbours(self):
+        if sys.platform.startswith("linux") and not Path("/usr/bin/bwrap").is_file():
+            self.skipTest("bubblewrap unavailable")
+        # A virtual environment's package directory is outside the base Python runtime.
+        packages = self.home.base / "site-packages"
+        pillow = packages / "PIL"
+        pillow.mkdir(parents=True)
+        init = pillow / "__init__.py"
+        init.write_text("from . import Image\n")
+        (pillow / "Image.py").write_text("label = 'isolated image'\n")
+        (packages / "neighbour.py").write_text("label = 'other package'\n")
+        self.generator.write_text("""from PIL import Image
+print(Image.label)
+try:
+    import neighbour
+except ImportError:
+    pass
+else:
+    raise AssertionError("Another installed package was visible")
+""")
+        spec = importlib.util.spec_from_file_location("PIL", init)
+        find = importlib.util.find_spec
+        with patch.object(importlib.util, "find_spec", lambda name: spec if name == "PIL" else find(name)):
+            result = self.helper()
+        if "bwrap:" in result.get("error", "") and "permitted" in result["error"]:
+            self.skipTest("User namespaces unavailable")
+        self.assertTrue(result.get("ok"), result)
+        self.assertEqual(result["output"].strip(), "isolated image")
+
     def test_real_sandbox_regenerates_the_art_index_and_keeps_unrelated_sources(self):
         if not importlib.util.find_spec("PIL"):
             self.skipTest("Pillow unavailable")

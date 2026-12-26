@@ -185,7 +185,8 @@ def handle(args, session_id=None, conversation_id=None, **_kwargs):
         scope = access.resolve(registry, profile, ids)
         script = Path(args["script"])
         params = args.get("args", [])
-        artwork = engines.of(scope.engine).runtime_version == 2 and script == ART_SCRIPT
+        v2 = engines.of(scope.engine).runtime_version == 2
+        artwork = v2 and script == ART_SCRIPT
         _check(scope, registry, profile, ids, artwork=artwork)
         if (
             not script.parts
@@ -210,7 +211,7 @@ def handle(args, session_id=None, conversation_id=None, **_kwargs):
                 and any(Path(name) in before for name in ART_FILES)
             )
             try:
-                code, output = script_runner.run(work, str(script), params, prefer_art)
+                code, output = script_runner.run(work, str(script), params, prefer_art, v2)
             except subprocess.TimeoutExpired:
                 if not engines.of(scope.engine).authoring_helpers:
                     raise
