@@ -39,8 +39,10 @@ function timing(fragment, video) {
     let end = at
     for (let index = 0; index < count; index++) {
       // As in backend/player/mp4.py, use the preceding sample's duration for the final picture.
-      const sample = index === count - 1 && index ? index - 1 : index
-      end += trun.getUint32(12 + first + 8 * sample)
+      const start = end
+      const last = index === count - 1 && video.previous !== undefined
+      end += last ? start - video.previous : trun.getUint32(12 + first + 8 * index)
+      video.previous = start
     }
     return { key: !(flags & NOT_KEY), start: at / video.clock, end: end / video.clock }
   }

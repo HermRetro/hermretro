@@ -131,8 +131,8 @@ export function useStudioEmulator({
   const chromatic = useChromatic(game)
   const visible = playerVisible && !optionsOpen && !chromatic
   const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible })
-  const snap = chromatic?.snap ?? bridge.snap
-  const ask = useCallback(() => askAboutGame(ctx, game, snap, canUseBackend), [ctx, game, snap, canUseBackend])
+  const { snap, saveForChat } = chromatic ?? bridge
+  const ask = useCallback(() => askAboutGame(ctx, game, { snap, saveForChat }, canUseBackend), [ctx, game, snap, saveForChat, canUseBackend])
 
   const artwork = buildStatus.isError ? null : current
   const image = useGameImage(artwork, actionsReady && onEmulator && pageLive)

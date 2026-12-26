@@ -132,7 +132,7 @@ def rpc_capture_image(ctx):
                 return {"ok": False, "error": "Unknown game."}
             png = game.thumbnails.decode_png(params.get("png"), 4 * 1024 * 1024)
             kind = "screenshot" if params.get("kind") == "screenshot" else "annotation"
-            instance = (params.get("instance") or "") if kind == "screenshot" else None
+            instance = (params.get("instance") or "") if kind == "screenshot" or "instance" in params else None
             receipt = player_captures.save_capture(root, identifier, kind, png, "image/png", None, instance=instance)
             return {"ok": True, "path": receipt["path"]}
         except (ValueError, frame.PlayerError) as error:

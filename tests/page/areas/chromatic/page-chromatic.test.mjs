@@ -740,8 +740,8 @@ await runScenarios([
       const { check, click, dom, mount, scenario, settle, tab, until } = helpers
       const { browser, connect, named, press, studio, view } = await playing(helpers)
       const sent = []
-      scenario.byMethod['plugin.hermretro.capture_image'] = ({ png }) => {
-        sent.push(png)
+      scenario.byMethod['plugin.hermretro.capture_image'] = ({ png, instance }) => {
+        sent.push({ png, instance })
         return { ok: true, path: '/games/comet/captures/shot.png' }
       }
       const askAbout = async (colours, scope = studio.node) => {
@@ -759,7 +759,10 @@ await runScenarios([
       await studio.rerender()
       await askAbout(gamePicture(1))
       await until('a picture was sent', () => sent.length)
-      check('Ask Hermes shows it what the Chromatic shows', () => isPicture(sent[0], gamePicture(1)))
+      check('Ask Hermes uses the connected copy of the game', () => {
+        assert.equal(sent[0].instance, 'comet-1')
+        isPicture(sent[0].png, gamePicture(1))
+      })
       await tab('Emulator')
       await press('Chromatic')
 
@@ -785,7 +788,16 @@ await runScenarios([
       })
       await askAbout(gamePicture(2), side.node)
       await until('another picture was sent', () => sent.length === 2)
-      check('and is what Ask Hermes shows', () => isPicture(sent[1], gamePicture(2)))
+      check('the chat tab uses the same connection for Ask Hermes', () => {
+        assert.equal(sent[1].instance, 'comet-1')
+        isPicture(sent[1].png, gamePicture(2))
+      })
+      await settle()
+      const previous = scenario.inserted.length
+      scenario.byMethod['plugin.hermretro.capture_image'] = { ok: false, error: 'The game changed before saving.' }
+      await askAbout(gamePicture(3), side.node)
+      await until('the picture was refused', () => scenario.notices.some(n => n.message.includes('game changed')))
+      check('a refused Chromatic frame never opens a prompt for the new game', () => assert.equal(scenario.inserted.length, previous))
       await side.close()
     }
   },

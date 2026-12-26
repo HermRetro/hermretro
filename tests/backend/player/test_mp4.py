@@ -12,6 +12,17 @@ def made_ordinary(data):
 
 
 class Mp4Test(unittest.TestCase):
+    def test_audio_that_runs_past_the_picture_does_not_delay_the_next_run(self):
+        file = io.BytesIO(recording(3) * 3)
+        self.assertTrue(mp4.make_ordinary(file, last_seconds=30))
+        video, audio = read(file.getvalue())
+        self.assertEqual([t for t, sample, _ in video.samples if sample == b"picture 0 a"], [0, 0.15, 0.3])
+        self.assertEqual([t for t, sample, _ in audio.samples if sample == b"sound 0 a"], [0, 0.15, 0.3])
+        self.assertEqual(
+            [time for time, _, _ in audio.samples], [0, 0.06, 0.12, 0.15, 0.21, 0.27, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6]
+        )
+        self.assertEqual(audio.samples[-1][1], b"sound 2 bc")
+
     def test_only_chromiums_opus_pre_roll_is_removed_from_the_index(self):
         for skip, expected in ((3840, 0), (312, 312)):
             with self.subTest(skip=skip):

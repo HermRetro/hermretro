@@ -112,11 +112,16 @@ export async function connect({ ctx, game, binding, device }, wanted) {
     if (code === 'NO_GAME' || (enabled && instance !== game.instance)) disconnect()
   }
 
+  async function saveFrame(kind) {
+    const png = await feed.snap()
+    if (signal.aborted) return
+    const saved = await requestAt(binding, RPC_CAPTURE_IMAGE, { id: game.id, instance: game.instance, png, kind })
+    if (!signal.aborted) return saved
+  }
+
   async function screenshot() {
-    const { path } = await requestAt(binding, RPC_CAPTURE_IMAGE, {
-      id: game.id, instance: game.instance, png: await feed.snap(), kind: 'screenshot'
-    })
-    tell(ctx, 'success', 'Screenshot saved', path)
+    const saved = await saveFrame('screenshot')
+    if (saved) tell(ctx, 'success', 'Screenshot saved', saved.path)
   }
 
   const orTell = work => () => work().catch(error => tell(ctx, 'error', error.message))
@@ -131,7 +136,8 @@ export async function connect({ ctx, game, binding, device }, wanted) {
   if (!wanted()) return feed.stop()
   CHROMATIC.get()?.disconnect()
   CHROMATIC.set({
-    game, binding, stream: feed.stream, since: null, views: 0, ready: false, silent: true, snap: feed.snap, disconnect, watch,
+    game, binding, stream: feed.stream, since: null, views: 0, ready: false, silent: true, disconnect, watch,
+    saveForChat: orTell(() => saveFrame('annotation')),
     record: orTell(record), stop: () => recordings.stop(), keepLast: orTell(recordings.keepLast), screenshot: orTell(screenshot)
   })
   const timer = setInterval(check, CHECK_EVERY)

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import { installBrowser } from './browser-fixture.mjs'
 import { encode, remember } from '../../../../page/areas/chromatic/encoder.js'
-import { HEADER, second } from './replay-fixture.mjs'
+import { finalPictures, HEADER, second } from './replay-fixture.mjs'
 
 const text = async blob => Buffer.from(await blob.arrayBuffer()).toString('latin1')
 
@@ -53,6 +53,16 @@ test('a fragment split across two deliveries retains the key frame before the cu
   for (const piece of parts.slice(10, -1)) recorder.give(piece)
   recorder.last = parts.at(-1)
   assert.equal(await text(await end()), await text(new Blob([HEADER, ...parts.slice(6)])))
+})
+
+test('a lone final picture uses the preceding picture across a fragment boundary', async () => {
+  const { end, recorder } = recording(remember)
+  const fragments = [second(0), second(1), ...finalPictures]
+  recorder.give(HEADER, ...fragments.slice(0, -1))
+  recorder.last = fragments.at(-1)
+  // Ends at 30.992 s. The guessed 31.008 s would discard the key frame at zero.
+  const kept = await end()
+  assert.equal(await text(kept), await text(new Blob([HEADER, ...fragments])))
 })
 
 test('the last half minute follows the clock when Chromium groups fragments together', async () => {

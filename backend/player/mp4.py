@@ -133,7 +133,7 @@ class _Track:
             raise Unsupported("Samples fall outside the following media box.")
         if first:
             flags = struct.unpack_from(">I", parts[b"trun"], 12)[0]
-        if not flags & NOT_A_KEY_FRAME:
+        if self.video and not flags & NOT_A_KEY_FRAME:
             self.keys.append((len(self.sizes) + 1,))
         self._reach(struct.unpack_from(">Q", parts[b"tfdt"], 4)[0])
         self.lengths += samples[::2]
@@ -162,7 +162,7 @@ class _Track:
         if self.timescale != other.timescale or self.description != other.description:
             raise Unsupported("The recording format changed.")
         # The last sound packet can cross the boundary. Keep its start and align the next run to the picture.
-        self._reach(max(at, self.end - self.lengths[-1] + 1))
+        self._reach(max(at, self.end - self.lengths[-1] + 1) if self.lengths else at)
         self.keys.extend((number + len(self.sizes),) for (number,) in other.keys)
         self.sizes.extend(other.sizes)
         self.lengths.extend(other.lengths)
@@ -226,6 +226,13 @@ class _ReplayAudio:
         self.filled = 0
 
     def join(self, before: _Track, after: _Track, at: int) -> None:
+        # A stalled camera can leave several sound packets entirely past the last picture.
+        while before.lengths and before.end - before.lengths[-1] >= at:
+            before.end -= before.lengths.pop()
+            before.sizes.pop()
+            offset, samples = before.chunks.pop()
+            if samples > 1:
+                before.chunks.append((offset, samples - 1))
         if not before.silence or before.timescale != 48_000:
             return
         count = round((at - before.end) / OPUS_STEP)

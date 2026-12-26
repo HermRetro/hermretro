@@ -14,12 +14,17 @@ const track = box('trak', Buffer.concat([
   box('mdia', Buffer.concat([box('mdhd', words(0x01000000, 0, 0, 0, 0, 1000)), box('hdlr', Buffer.concat([words(0, 0), Buffer.from('vide')]))]))
 ]))
 export const HEADER = Buffer.concat([box('ftyp', 'isom'), box('moov', track)])
-export const second = (number, key = true, body = `second ${number}`) => Buffer.concat([
+const pictures = (at, key, body, durations) => Buffer.concat([
   box('moof', box('traf', Buffer.concat([
-    box('tfhd', words(0x20020, 1, 0x1010000)), box('tfdt', words(0x01000000, 0, number * 1000)),
-    box('trun', words(0x01000305, 2, 120, key ? 0x2000000 : 0x1010000, 500, 2, 500, 2))
+    box('tfhd', words(0x20020, 1, 0x1010000)), box('tfdt', words(0x01000000, 0, at)),
+    box('trun', words(0x01000305, durations.length, 104 + 8 * durations.length, key ? 0x2000000 : 0x1010000,
+      ...durations.flatMap(duration => [duration, 2])))
   ]))),
   box('mdat', body)
 ])
 
+export const second = (number, key = true, body = `second ${number}`) => pictures(number * 1000, key, body, [500, 500])
 export const replay = text => Buffer.concat([HEADER, second(0, true, text)])
+
+// The flush guessed 33 ms for the lone picture. Its predecessor actually lasted only 17 ms.
+export const finalPictures = [pictures(30_941, true, 'prior', [17, 17]), pictures(30_975, false, 'last', [33])]

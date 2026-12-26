@@ -41,10 +41,15 @@ class DeviceRecording(unittest.TestCase):
         save = player_rpcs.rpc_capture_image(self.ctx)
         self.assertFalse(save({**screenshot, "instance": self.instance})["ok"])
         self.assertFalse(save(screenshot)["ok"])
+        annotation = {"id": self.game, "png": screenshot["png"], "kind": "annotation"}
+        self.assertFalse(save({**annotation, "instance": self.instance})["ok"])
+        self.assertFalse(save({**annotation, "instance": None})["ok"])
         self.assertEqual(len(list((self.root / "captures").iterdir())), 1)
         fresh = self.call("prepare")["instance"]
         self.assertTrue(self.call("begin", instance=fresh)["ok"])
         self.assertTrue(save({**screenshot, "instance": fresh})["ok"])
+        self.assertTrue(save({**annotation, "instance": fresh})["ok"])
+        self.assertTrue(save(annotation)["ok"])
 
     def send(self, clip, data=None, at=0):
         return self.call("append", clip=clip, at=at, data=base64.b64encode(data or recording(3)).decode())
