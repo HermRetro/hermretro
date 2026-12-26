@@ -20,13 +20,24 @@ class CaptureReadTest(unittest.TestCase):
         self.directory = self.root / "captures"
         self.directory.mkdir(parents=True)
 
-    def test_large_listing_serves_every_url_without_another_scan(self):
+    def test_large_listing_serves_every_url_without_another_scan_on_case_sensitive_storage(self):
         for index in range(1_000):
             name = f"{index}.PNG"
             (self.directory / name).write_bytes(name.encode())
         rows = captures.list_captures(self.root, GAME)
         self.assertEqual(len(rows), 1_000)
-        with mock.patch.object(os, "scandir", side_effect=AssertionError("rescanned the gallery")):
+        inspect = os.stat
+
+        def case_sensitive(path, *args, **kwargs):
+            if kwargs.get("dir_fd") is not None and path.endswith(".png"):
+                raise FileNotFoundError(path)
+            return inspect(path, *args, **kwargs)
+
+        with (
+            mock.patch.object(os, "stat", case_sensitive),
+            mock.patch.object(os, "scandir", side_effect=AssertionError("rescanned the gallery")),
+            mock.patch.object(captures, "capture_id", side_effect=AssertionError("rehashed listed filenames")),
+        ):
             for row in rows:
                 with captures.open_capture(self.root, GAME, row["id"], metadata=False) as (name, stream, mime):
                     self.assertEqual((name, stream.read(), mime), (row["file"], row["file"].encode(), "image/png"))
@@ -40,7 +51,7 @@ class CaptureReadTest(unittest.TestCase):
         # In-place edits and hard links outside the folder do not change its directory stamp.
         media.write_bytes(b"edited")
         sidecar.write_bytes(b'{"kind":"edited"}')
-        with mock.patch.object(os, "scandir", side_effect=AssertionError("expected a listed name")):
+        with mock.patch.object(captures, "capture_id", side_effect=AssertionError("expected a listed name")):
             with captures.open_capture(self.root, GAME, cid, metadata=False) as (_, stream, mime):
                 self.assertEqual((stream.read(), mime), (b"edited", "video/mp4"))
             with captures.open_capture(self.root, GAME, cid, metadata=True) as (_, stream, mime):
@@ -59,19 +70,19 @@ class CaptureReadTest(unittest.TestCase):
         (other / "captures").mkdir(parents=True)
         (other / "captures" / name).write_bytes(b"other")
         cid = captures.list_captures(self.root, GAME)[0]["id"]
-        with mock.patch.object(os, "scandir", wraps=os.scandir) as scans:
+        with mock.patch.object(captures, "capture_id", wraps=captures.capture_id) as ids:
             with captures.open_capture(self.root, GAME, cid, metadata=False) as (_, stream, _):
                 self.assertEqual(stream.read(), b"original")
-            self.assertEqual(scans.call_count, 0)
+            ids.assert_not_called()
             with captures.open_capture(other, GAME, cid, metadata=False) as (_, stream, _):
                 self.assertEqual(stream.read(), b"other")
-            self.assertEqual(scans.call_count, 1)
+            ids.assert_called_once_with(GAME, name)
             with (
                 self.assertRaises(FileNotFoundError),
                 captures.open_capture(self.root, "bbb222bbb222", cid, metadata=False),
             ):
                 self.fail("another game's ID was accepted")
-            self.assertEqual(scans.call_count, 2)
+            self.assertEqual(ids.call_args_list, [mock.call(GAME, name), mock.call("bbb222bbb222", name)])
 
     def test_evicted_names_and_games_still_scan_on_demand(self):
         for index in range(3):
@@ -79,19 +90,19 @@ class CaptureReadTest(unittest.TestCase):
             (self.directory / f"{index}.png.json").write_text(json.dumps({"createdAt": str(index)}))
         with mock.patch.object(capture_hints, "MAX_NAMES", 2):
             newest, _, oldest = captures.list_captures(self.root, GAME)
-        with mock.patch.object(os, "scandir", wraps=os.scandir) as scans:
+        with mock.patch.object(captures, "capture_id", wraps=captures.capture_id) as ids:
             with captures.open_capture(self.root, GAME, newest["id"], metadata=False) as (_, stream, _):
                 self.assertEqual(stream.read(), b"2")
-            self.assertEqual(scans.call_count, 0)
+            ids.assert_not_called()
             with captures.open_capture(self.root, GAME, oldest["id"], metadata=False) as (_, stream, _):
                 self.assertEqual(stream.read(), b"0")
-            self.assertEqual(scans.call_count, 1)
+            ids.assert_called_with(GAME, oldest["file"])
         for other in ("bbb222bbb222", "ccc333ccc333"):
             captures.list_captures(self.root, other)
-        with mock.patch.object(os, "scandir", wraps=os.scandir) as scans:
+        with mock.patch.object(captures, "capture_id", wraps=captures.capture_id) as ids:
             with captures.open_capture(self.root, GAME, newest["id"], metadata=False) as (_, stream, _):
                 self.assertEqual(stream.read(), b"2")
-            self.assertEqual(scans.call_count, 1)
+            ids.assert_called_with(GAME, newest["file"])
 
     def test_filename_memory_budget_preserves_newest_and_scans_for_overflow(self):
         names = ["new-🌿.png", "old-🌿.png"]
@@ -122,8 +133,12 @@ class CaptureReadTest(unittest.TestCase):
                 # Model an aliasing mount even on a case-sensitive disk. Leave enumeration untouched.
                 def alias(call, old=old, new=new):
                     def wrapped(path, *args, **kwargs):
-                        if kwargs.get("dir_fd") is not None and path in (old, old.swapcase()):
-                            path = new
+                        if kwargs.get("dir_fd") is not None:
+                            if path == old:
+                                path = new
+                            elif path == old.swapcase() and path != new:
+                                # Normalization-insensitive storage can still distinguish case.
+                                raise FileNotFoundError(path)
                         return call(path, *args, **kwargs)
 
                     return wrapped
@@ -157,13 +172,13 @@ class CaptureReadTest(unittest.TestCase):
             mock.patch.object(host_os, "MACOS", True),
             mock.patch.object(os, "stat", lambda path, *a, **kw: inspect(alias(path), *a, **kw)),
             mock.patch.object(os, "open", lambda path, *a, **kw: open_fd(alias(path), *a, **kw)),
-            mock.patch.object(host_os, "open_file_name", side_effect=[name.swapcase(), OSError("unavailable")]),
+            mock.patch.object(host_os, "open_file_name", side_effect=[name, name.swapcase(), OSError("unavailable")]),
             mock.patch.object(os, "scandir", wraps=os.scandir) as scans,
         ):
-            for _ in range(2):
+            for expected_scans in (0, 1, 2):
                 with captures.open_capture(self.root, GAME, cid, metadata=False) as (_, stream, _):
                     self.assertEqual(stream.read(), b"clip")
-            self.assertEqual(scans.call_count, 2)
+                self.assertEqual(scans.call_count, expected_scans)
 
     def test_stale_hint_respects_removals_and_replacements(self):
         # Exercise hits even if a coarse filesystem does not report a directory change.
@@ -171,7 +186,9 @@ class CaptureReadTest(unittest.TestCase):
         media = self.directory / "screen.png"
         media.write_bytes(b"original")
         cid = captures.list_captures(self.root, GAME)[0]["id"]
-        self.enterContext(mock.patch.object(os, "scandir", side_effect=AssertionError("expected a stale hint")))
+        self.enterContext(
+            mock.patch.object(captures, "capture_id", side_effect=AssertionError("expected a stale hint"))
+        )
         media.unlink()
         with self.assertRaises(FileNotFoundError), captures.open_capture(self.root, GAME, cid, metadata=True):
             self.fail("metadata survived media removal")
@@ -198,16 +215,16 @@ class CaptureReadTest(unittest.TestCase):
         media.rename(renamed)
         # Make a changed directory timestamp deterministic even on coarse filesystems.
         os.utime(self.directory, (1_600_000_000, 1_600_000_000))
-        with mock.patch.object(os, "scandir", wraps=os.scandir) as scans:
+        with mock.patch.object(captures, "capture_id", wraps=captures.capture_id) as ids:
             with self.assertRaises(FileNotFoundError), captures.open_capture(self.root, GAME, cid, metadata=False):
                 self.fail("the old spelling was accepted")
-            self.assertEqual(scans.call_count, 1)
+            ids.assert_called_once_with(GAME, renamed.name)
         rows = captures.list_captures(self.root, GAME)
         self.assertEqual([row["file"] for row in rows], [renamed.name])
-        with mock.patch.object(os, "scandir", wraps=os.scandir) as scans:
+        with mock.patch.object(captures, "capture_id", wraps=captures.capture_id) as ids:
             with captures.open_capture(self.root, GAME, rows[0]["id"], metadata=True) as (name, stream, _):
                 self.assertEqual((name, stream), (renamed.name, None))
-            self.assertEqual(scans.call_count, 0)
+            ids.assert_not_called()
             for name in (media.name, ".hidden.png", "other.txt"):
                 with (
                     self.assertRaises(FileNotFoundError),
