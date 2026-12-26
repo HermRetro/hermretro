@@ -6,7 +6,7 @@ import { watchSize } from '#shared/ui/watch-size.js'
 
 /** Lies over the whole stage of the emulator it stands in for, full screen included. */
 export function ChromaticView({ chromatic }) {
-  const { stream, ready, silent, since, watch, record, stop, keepLast, screenshot } = chromatic
+  const { stream, ready, silent, since, buffering, watch, record, stop, keepLast, screenshot } = chromatic
   const screen = useRef(null)
   const video = useRef(null)
   const [size, setSize] = useState({})
@@ -27,7 +27,7 @@ export function ChromaticView({ chromatic }) {
         ? <AsyncButton icon="debug-stop" key="stop" run={stop} variant="default">Stop</AsyncButton>
         : <AsyncButton disabled={!ready} icon="record" key="record" run={record} variant="default">Record</AsyncButton>}
       {since && <span className="cs-chroma-time"><Elapsed since={since} /></span>}
-      <AsyncButton disabled={!ready || Boolean(since)} icon="history" run={keepLast} variant="ghost">Last 30 s</AsyncButton>
+      <AsyncButton disabled={!ready || !buffering} icon="history" run={keepLast} variant="ghost">Last 30 s</AsyncButton>
       <AsyncButton icon="device-camera" run={screenshot} variant="ghost">Screenshot</AsyncButton>
       <Tip label="Sound">
         <span style={{ display: 'inline-flex' }}>

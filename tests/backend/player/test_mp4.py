@@ -53,24 +53,42 @@ class Mp4Test(unittest.TestCase):
         long = fragment([1500, (500, bytes(5000))], [])[:-1]
         self.assertEqual(made_ordinary(recording(1) + long), made_ordinary(recording(1)))
 
-    def test_stopping_between_its_writes_loses_nothing(self):
+    def test_an_interruption_even_partway_through_the_new_header_loses_nothing(self):
         class Stops(io.BytesIO):
             writes = 0
 
             def write(self, data):
-                if self.writes == self.stop_at:
-                    super().write(data[: len(data) // 2] if self.stop_at == 0 else b"")
+                if self.writes == stop_at:
+                    super().write(data[:cut])
                     raise OSError("stopped")
                 self.writes += 1
                 return super().write(data)
 
-        for stop_at in (0, 1):
-            with self.subTest(stop_at=stop_at):
+        expected = made_ordinary(recording(3))
+        for stop_at, cut in [(0, 90), (0, -1), *((1, n) for n in range(17))]:
+            with self.subTest(stop_at=stop_at, cut=cut):
                 file = Stops(recording(3))
-                file.stop_at = stop_at
                 with self.assertRaises(OSError):
                     mp4.make_ordinary(file)
-                self.assertEqual(made_ordinary(file.getvalue()), made_ordinary(recording(3)))
+                self.assertEqual(made_ordinary(file.getvalue()), expected)
+
+    def test_an_index_is_complete_before_the_header_changes(self):
+        class ShortWrite(io.BytesIO):
+            def write(self, data):
+                return super().write(data[:-1])
+
+        file = ShortWrite(recording(2))
+        with self.assertRaises(OSError):
+            mp4.make_ordinary(file)
+        self.assertEqual(made_ordinary(file.getvalue()), made_ordinary(recording(2)))
+
+    def test_a_marker_without_the_matching_file_and_index_cannot_change_an_ordinary_video(self):
+        ordinary = made_ordinary(recording(2))
+        first = int.from_bytes(ordinary[:4], "big")
+        for header, end in ((0, 1), (first + 1, len(recording(2))), (first, len(HEADER))):
+            data = ordinary + mp4.PENDING.pack(b"hr-index", header, end)
+            with self.subTest(header=header, end=end):
+                self.assertEqual(made_ordinary(data), data)
 
     def test_leaves_other_layouts_and_ordinary_files_alone(self):
         for pictures in ([1, (500, b"a")], [0, (500, b"a")]):

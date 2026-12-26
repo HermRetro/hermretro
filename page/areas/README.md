@@ -8,8 +8,8 @@ door, which exports what others use and nothing more:
   reads let go when a game is removed (`removed-games.js`).
 - `models/`: the model browser, starred models, provider logos, the catalog, options, defaults, choices and the
   start plan, for Build, Benchmark, setup and the Settings menu.
-- `player/`: the one studio player kept across pages (`stage.js`, `query.js`, `use-studio-emulator.js`), the
-  player's prefs, captures and the Build player's visit.
+- `player/`: the one studio player kept across pages (`stage.js`, `query.js`, `use-studio-emulator.js`), opened on a
+  game from anywhere (`open-emulator.js`), the player's prefs, captures and the Build player's visit.
 - `chromatic/`: the user's own Chromatic in the emulator's place, live and recorded (below).
 - `update/`: updating hermretro from the page (the header chip, the update dialog and its steps,
   the release notes, the state pages read as `shell.pluginUpdate`, and the lock pages check while it runs).
@@ -44,12 +44,13 @@ On a new installation the studio shell opens the welcome screen from here. The f
 
 To the computer a Chromatic is a camera and a microphone. The page opens both itself, after its own dialog, and the
 backend only stores what it records ([Recording the Chromatic](../../.agents/skills/hermretro-dev-architecture/references/installed-games.md#recording-the-chromatic)).
-Until the button in the emulator's bar is pressed nothing here runs.
+The page looks for devices only when someone opens the connection dialog.
 
 - `connect-dialog.jsx` asks before every connection. `devices.js` finds the Chromatics by the names they give
   themselves, opens one exactly as it is (320x288, never scaled) and says what to do when it does not open.
-- `chromatic-button.jsx` also gives a notice its Record action (`recordAction`), which opens the game's emulator and
-  that dialog: Games offers it after Install on Chromatic.
+- `chromatic-button.jsx` gives the install notice its Record action (`recordAction`). It opens the connection dialog
+  wherever the game's emulator is visible. Otherwise it brings up the emulator and waits up to 30 seconds for its
+  button. The request expires if the studio connection changes.
 - `session.js` holds the one Chromatic a window shows, whichever page is open. It lets go of it two minutes after its
   view was last on screen, when hardware tools are turned off or the studio connection changes. A recording goes on out
   of view, marked on the Emulator's tab, and is saved after an hour.
@@ -58,5 +59,7 @@ Until the button in the emulator's bar is pressed nothing here runs.
   window is next in front and it was silent so far.
 - `picture.js` and its worker give back the game's own 160x144 pixels, four times their size as the emulator's
   recordings have them. The worker is `worker.js` and `decoder.js` as text: nothing in them may reach their module.
-- `recordings.js` runs one encoder (`encoder.js`) at a time: it remembers the last 30 seconds, or hands a clip over to
-  the backend a second at a time (`clip.js`), so what was recorded outlives a crash or a changed studio connection.
+- `recordings.js` runs one encoder (`encoder.js`) at a time. It keeps a rolling 30 seconds by the recorder's clock,
+  or sends a clip to the backend piece by piece (`clip.js`). Complete fragments stored there survive a crash or a
+  change of studio connection. A failed rolling buffer leaves Record and Screenshot available, and Stop still
+  saves the clip. A late failure belongs to the clip that sent the piece.

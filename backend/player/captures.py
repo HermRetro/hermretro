@@ -353,6 +353,19 @@ def _sidecar_metadata(directory: int, name: str) -> dict:
         return {}
 
 
+def clear_clip_sidecar(directory: int, identifier: str, clip: str) -> None:
+    """A crash between publication's two renames left the clip in its folder and its sidecar outside."""
+    for name in os.listdir(directory):
+        if not name.endswith(".mp4.json"):
+            continue
+        media = name.removesuffix(".json")
+        if _occupied(directory, media):
+            continue
+        record = _sidecar_metadata(directory, media)
+        if record.get("clip") == clip and record.get("game") == identifier and record.get("media") == media:
+            staging.unlink(directory, name)
+
+
 def list_captures(root: Path, identifier: str) -> list[dict]:
     folder = captures_dir(root, identifier)
     found = []

@@ -1,5 +1,6 @@
 import { atom, host, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
 import { recordAction } from '#areas/chromatic/index.js'
+import { openEmulator } from '#areas/player/index.js'
 import { ID } from '#core/ids.js'
 import { askDevice } from './ask.js'
 
@@ -37,15 +38,17 @@ export function flashLabel(record) {
   return ENDED[record?.outcome] ?? null
 }
 
-function tell(record, action) {
+function tell(ctx, record) {
   if (record.outcome === 'succeeded') {
+    const action = recordAction(record.game, () => openEmulator(ctx, record.game))
+
     host.notify({ kind: 'success', message: `Installed on Chromatic: ${record.title ?? 'the game'}`, action, durationMs: 10_000 })
   } else if (record.outcome === 'failed' || record.outcome === 'refused') {
     host.notify({ kind: 'error', message: `Install failed${record.error ? `: ${record.error}` : '.'}` })
   }
 }
 
-function observe(records, actionFor) {
+function observe(ctx, records) {
   for (const record of records) {
     const followed = FOLLOWED.get(record.requestId)
 
@@ -55,13 +58,12 @@ function observe(records, actionFor) {
       }
     } else if (followed === 'following') {
       FOLLOWED.set(record.requestId, 'told')
-      tell(record, actionFor(record.game))
+      tell(ctx, record)
     }
   }
 }
 
-/** `play` opens the emulator of one of `games`, where that is not on screen already. */
-export function useDeviceOps(games, play) {
+export function useDeviceOps(ctx, games) {
   const queryClient = useQueryClient()
   const follow = useValue(FOLLOW)
   const removals = useValue(REMOVED)
@@ -81,7 +83,6 @@ export function useDeviceOps(games, play) {
   })
   const fresh = status.data?.ok === true ? Object.values(status.data.records ?? {}).filter(record => record?.game) : []
   const ops = Object.fromEntries([...shelf, ...fresh].map(record => [record.game, record]))
-  const actionFor = id => games?.some(game => game.id === id) ? recordAction(id, play) : undefined
 
   useEffect(() => {
     if (follow > 0) {
@@ -90,7 +91,7 @@ export function useDeviceOps(games, play) {
   }, [follow])
 
   useEffect(() => {
-    observe(fresh, actionFor)
+    observe(ctx, fresh)
 
     if (fresh.some(record => record.phase === 'settled' && FOLLOWED.get(record.requestId) === 'told')) {
       void queryClient.invalidateQueries({ queryKey: [ID, 'games'] })
@@ -105,7 +106,7 @@ export function useDeviceOps(games, play) {
     } else if (answer.record?.outcome === 'unknown') {
       host.notify({ kind: 'info', message: 'The install outcome is still unknown.' })
     } else if (answer.record) {
-      tell(answer.record, actionFor(game.id))
+      tell(ctx, answer.record)
     }
 
     void queryClient.invalidateQueries({ queryKey: [ID, 'games'] })

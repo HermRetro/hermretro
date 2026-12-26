@@ -32,7 +32,7 @@ def rpc_device_recording(params: dict, ctx) -> dict:
         return bad("This game is not in the library any more.", "NO_GAME")
     try:
         if action == "begin":
-            return {"ok": True, "clip": clips.begin(root, game)}
+            return {"ok": True, "clip": clips.begin(root, game, last30=params.get("last30") is True)}
         if action == "finish":
             return {"ok": True, "path": clips.finish(root, game, clip)}
         piece = _piece(params.get("data"))
@@ -48,9 +48,10 @@ def rpc_device_recording(params: dict, ctx) -> dict:
 
 
 def _piece(data) -> bytes | None:
-    if not isinstance(data, str) or len(data) > MAX_PIECE * 4 // 3 + 4:
+    if not isinstance(data, str) or len(data) > (MAX_PIECE + 2) // 3 * 4:
         return None
     try:
-        return base64.b64decode(data, validate=True)
+        piece = base64.b64decode(data, validate=True)
+        return piece if 0 < len(piece) <= MAX_PIECE else None
     except ValueError:
         return None

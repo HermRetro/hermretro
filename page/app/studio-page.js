@@ -215,6 +215,10 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
   const continuity = usePlayerContinuity({ backend, canOpenPlayer, status, statusKey, page, buildPlayer })
   const { pageLive, frameRef, readMetadata, retainingBuild, actionsReady, canUseBackend, canHandoff, canMovePlayer } = continuity
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const leaveOptions = useCallback(id => {
+    setOptionsOpen(false)
+    go(id)
+  }, [go])
   const optionsFor = String(useValue(activeVisit).id)
   const showingOptions = !gated && optionsOpen
   const reset = useReset(ctx)
@@ -225,7 +229,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     canOpenPlayer,
     ctx,
     gated,
-    go,
+    go: leaveOptions,
     isCurrentGateway,
     optionsOpen,
     page,
@@ -240,6 +244,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
     setupModel: flow.setupModel,
     ctx: preparing || page === 'build' || page === 'games' ? buildCtx : ctx,
     page,
+    optionsOpen: showingOptions,
     go,
     refresh,
     refreshing,
@@ -342,10 +347,7 @@ function StudioContents({ ctx, buildCtx, backendState, setPolling, flow }) {
               StudioNav,
               {
                 nav: { page, playing: Boolean(stage && emulator.game && emulator.player.data?.url) },
-                onGo: id => {
-                  setOptionsOpen(false)
-                  go(id)
-                },
+                onGo: leaveOptions,
                 onRefresh: refresh,
                 progress: flow.buildReady ? jsx(InstallStatus, { flow }, flow.data.operation) : null,
                 options: {

@@ -109,6 +109,7 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
   class Recorder {
     static isTypeSupported = type => type === 'video/mp4;codecs=avc1.42E01F,opus'
     state = 'inactive'
+    timecode = 0
 
     constructor(stream, options) {
       Object.assign(this, { tracks: stream.getTracks(), options })
@@ -116,11 +117,13 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
     }
 
     start(every) {
+      if (browser.refuse.recording) throw new Error('Encoder unavailable.')
       Object.assign(this, { state: 'recording', every })
     }
 
     give(...parts) {
-      this.ondataavailable({ data: new Blob(parts) })
+      this.ondataavailable({ data: new Blob(parts), timecode: this.timecode })
+      this.timecode += this.every
     }
 
     stop() {
@@ -137,6 +140,7 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
 
   class PageWorker {
     constructor(source) {
+      if (browser.refuse.worker) throw new Error('Worker unavailable.')
       const stopped = { now: false }
       const context = vm.createContext({
         OffscreenCanvas: Canvas,

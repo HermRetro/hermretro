@@ -37,6 +37,33 @@ class DeviceRecording(unittest.TestCase):
         for action in recording_rpcs.ACTIONS:
             self.assertEqual(self.call(action, other)["code"], "NOT_STUDIO")
 
+    def test_last_30_uses_media_time_and_survives_a_restart(self):
+        # Each test fragment has 50 ms of video. The buffer includes the whole fragment at its start.
+        data = recording(621, start=3600)
+        for recent, duration in ((False, 31.05), (True, 30)):
+            with self.subTest(recent=recent):
+                clip = self.call("begin", last30=recent)["clip"]
+                self.assertTrue(self.send(clip, data)["ok"])
+                with mock.patch.object(clips, "ABANDONED_SECONDS", -1):
+                    clips.recover(self.root, self.game)
+                saved = self.call("finish", clip=clip)
+                picture, sound = read(Path(saved["path"]).read_bytes())
+                self.assertEqual(picture.lasts, duration)
+                if recent:
+                    self.assertEqual(sound.lasts, 30)
+                    self.assertEqual(picture.samples[0][0], -1.05)
+                    self.assertEqual(sound.samples[0][0], -1.05)
+                    self.assertEqual(picture.samples[63][:2], (0, b"picture 21 a"))
+                else:
+                    self.assertEqual(picture.samples[0][0], 0)
+
+    def test_last_30_keeps_a_shorter_clip_from_the_start(self):
+        clip = self.call("begin", last30=True)["clip"]
+        self.assertTrue(self.send(clip, recording(3, start=80, sound_after=0.025))["ok"])
+        picture, sound = read(Path(self.call("finish", clip=clip)["path"]).read_bytes())
+        self.assertEqual((picture.samples[0][0], sound.samples[0][0]), (0, 0.025))
+        self.assertEqual(picture.lasts, 0.15)
+
     def test_turning_the_hardware_tools_off_stops_a_recording_and_keeps_what_it_has(self):
         clip = self.call("begin")["clip"]
         self.send(clip)
@@ -49,12 +76,24 @@ class DeviceRecording(unittest.TestCase):
     def test_what_is_not_a_piece_or_a_game_is_refused(self):
         clip = self.call("begin")["clip"]
         long = "A" * (recording_rpcs.MAX_PIECE * 4 // 3 + 8)
-        for piece in ({"at": 0}, {"at": -1, "data": "AAAA"}, {"at": "0", "data": "AAAA"}, {"at": 0, "data": "?"}):
+        for piece in (
+            {"at": 0},
+            {"at": -1, "data": "AAAA"},
+            {"at": "0", "data": "AAAA"},
+            {"at": 0, "data": "?"},
+            {"at": 0, "data": ""},
+        ):
             self.assertEqual(self.call("append", clip=clip, **piece)["code"], "BAD_PARAMS", piece)
         self.assertEqual(self.call("append", clip=clip, at=0, data=long)["code"], "BAD_PARAMS")
         self.assertEqual(self.call("start")["code"], "BAD_PARAMS")
         self.assertEqual(self.call("begin", id="nowhere")["code"], "NO_GAME")
         self.assertEqual(self.call("finish", clip=clip)["code"], "NOTHING")
+
+    def test_the_piece_limit_is_on_decoded_bytes(self):
+        clip = self.call("begin")["clip"]
+        with mock.patch.object(recording_rpcs, "MAX_PIECE", 4):
+            self.assertEqual(self.send(clip, b"12345")["code"], "BAD_PARAMS")
+            self.assertTrue(self.send(clip, b"1234")["ok"])
 
     def test_a_full_disk_is_said_in_its_own_words(self):
         full = OSError(28, "No space left on device")
