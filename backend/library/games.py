@@ -71,10 +71,16 @@ class Registry:
     def get(self, identifier: str, *, snapshot: dict | None = None) -> dict | None:
         if not project.valid_id(identifier):
             return None
-        entry = (self.load() if snapshot is None else snapshot)["games"].get(identifier)
+        entry = self.store.load_game(identifier) if snapshot is None else snapshot["games"].get(identifier)
         if isinstance(entry, dict) and isinstance(entry.get("projectRoot"), str):
             return project.identified_game(identifier, entry)
         return None
+
+    def registered_root(self, identifier: str) -> Path | None:
+        """A missing game has no root, but a malformed record makes the game unavailable."""
+        missing = object()
+        entry = self.store.load_game(identifier, missing)
+        return None if entry is missing else shelf.registered_root(entry)
 
     @staticmethod
     def _update_project(entry: dict, real: Path, now: float) -> None:
