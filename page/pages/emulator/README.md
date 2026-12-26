@@ -5,11 +5,12 @@ shown); this page's `Page` (`emulator-page.js`) adds the bar above it (`emulator
 (`over-player.js`: the rebuilt banner, or the user's Chromatic over all of it, `#areas/chromatic`);
 the captures strip (`captures/captures.jsx`, shown while the bar's captures toggle is open, refetched
 every 5 s) lists the `captures` RPC (`backend/player/rpcs.py`, which reads `list_captures` in
-`backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`). Under an MP4 its GIF button
-(`captures/gif-button.jsx`) takes six seconds from where that video stands. `captures/pictures.js` reads them from the
-file. `captures/gif.js` fits the GIF under the 3 MB cover limit by reducing the scale from 3 to 1 and, only if needed,
-showing fewer pictures for the same duration. `capture_image` keeps it with the others, checking that the game
-listed by `captures` still owns this folder at publication.
+`backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`). Under an MP4 or WebM the GIF
+button (`captures/gif-button.jsx`) takes up to six seconds from where that video stands. `captures/pictures.js` uses
+a separate player to read the frames and find the end of a WebM with no duration in its header.
+`captures/gif.js` fits the GIF under the 3 MB cover limit by reducing the scale from 3 to 1 and, only if needed,
+showing fewer pictures for the same duration. `capture_image` checks that the game still owns this folder
+and that no reset has cleared the captures since the page listed the video.
 The descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
 the agent presents a game: a tab of the tool panel in Hermes's new layout, where it takes the game once it is on screen,
 a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere, a red one while a Chromatic is recorded where nobody sees it (`Badge`).

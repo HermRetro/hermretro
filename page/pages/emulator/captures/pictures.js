@@ -54,6 +54,11 @@ export async function readPictures(url, from) {
   const video = Object.assign(document.createElement('video'), { crossOrigin: 'anonymous', preload: 'auto', src: url })
   try {
     await until(video, 'loadeddata')
+    // MediaRecorder can leave a WebM without a duration. Seeking past the end lets the decoder find it.
+    if (!Number.isFinite(video.duration)) {
+      video.currentTime = Number.MAX_SAFE_INTEGER
+      await until(video, 'seeked')
+    }
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw unreadable()
     return await sample(video, from)
   } finally {

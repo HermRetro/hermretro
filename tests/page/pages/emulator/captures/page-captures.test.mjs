@@ -22,6 +22,10 @@ function installVideos(window, { duration, paint }) {
       configurable: true,
       get() { return this.second ?? 0 },
       set(second) {
+        if (videos.end && second > videos.end) {
+          videos.duration = videos.end
+          second = videos.end
+        }
         this.second = second
         queueMicrotask(() => { this.shown = second })
         later(this, 'seeked')
@@ -54,7 +58,7 @@ async function strip(helpers, list, video) {
     saved.push(params)
     return { ok: true, path: FOLDER + 'new.gif' }
   }
-  scenario.captures = answered({ ok: true, instance: 'current-copy', captures: list.map(capture) })
+  scenario.captures = answered({ ok: true, instance: 'current-copy', epoch: 'before-reset', captures: list.map(capture) })
   scenario.player = answered({ url: 'http://127.0.0.1:4567/tok/aaa111aaa111/index.html', romSha256: 'sha-one', title: 'Comet Drift' })
   await click('Play')
   await click('Captures')
@@ -95,9 +99,9 @@ await runScenarios([
       const { busy, figure, makeGif, saved, videos } = await strip(helpers, ['clip.mp4', 'old.webm', 'shot.png', 'made.gif'], {
         duration: 60, paint: painted
       })
-      check('videos play, screenshots and GIFs are shown, and only an MP4 can become a GIF', () => {
+      check('MP4 and WebM videos can become GIFs, screenshots and GIFs are shown', () => {
         assert.deepEqual(['clip.mp4', 'old.webm', 'shot.png', 'made.gif'].map(name =>
-          [figure(name).firstChild.tagName, figure(name).querySelector('button')?.textContent]), [['VIDEO', 'GIF'], ['VIDEO', undefined], ['IMG', undefined], ['IMG', undefined]])
+          [figure(name).firstChild.tagName, figure(name).querySelector('button')?.textContent]), [['VIDEO', 'GIF'], ['VIDEO', 'GIF'], ['IMG', undefined], ['IMG', undefined]])
       })
       figure('clip.mp4').querySelector('video').currentTime = 10
       const gif = await makeGif('clip.mp4')
@@ -114,7 +118,7 @@ await runScenarios([
         assert.deepEqual([busy, figure('clip.mp4').querySelector('button').disabled], [[true], false])
       })
       check('it is saved among the captures of the game', () => {
-        assert.deepEqual(saved.map(({ id, instance }) => [id, instance]), [['aaa111aaa111', 'current-copy']])
+        assert.deepEqual(saved.map(({ id, instance, epoch }) => [id, instance, epoch]), [['aaa111aaa111', 'current-copy', 'before-reset']])
         const [{ kind, message, action }] = scenario.notices
         assert.deepEqual([kind, message, action.label], ['success', 'GIF saved', 'Show in folder'])
         assert.ok(scenario.invalidated.some(key => key?.[1] === 'captures'))
@@ -137,6 +141,23 @@ await runScenarios([
       scenario.byMethod['plugin.hermretro.capture_image'] = { ok: false, error: 'Unknown game.' }
       await makeGif('clip.mp4')
       check('one that cannot be saved says why', () => assert.deepEqual(scenario.notices.map(({ kind, message }) => [kind, message]), [['error', 'Unknown game.']]))
+    }
+  },
+  {
+    name: 'a WebM recording without a duration in the header',
+    body: async helpers => {
+      const { figure, makeGif, videos } = await strip(helpers, ['recording.webm'], { duration: Infinity, paint: painted })
+      videos.end = 8
+      const player = figure('recording.webm').querySelector('video')
+      player.currentTime = 7
+      const gif = await makeGif('recording.webm')
+      helpers.check('the decoder finds the end and keeps the last six seconds without moving the player', () => {
+        assert.equal(gif.pictures.length, 180)
+        assert.equal(gif.pictures[0].pixels[0], tint(2))
+        assert.equal(gif.pictures.at(-1).pixels[0], tint(7.96))
+        assert.equal(player.currentTime, 7)
+        assert.equal(videos.opened.at(-1)[0], '')
+      })
     }
   },
   {
