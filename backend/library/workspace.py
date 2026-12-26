@@ -90,7 +90,7 @@ def _search_directory(folder: Path):
             os.close(fd)
 
 
-def searchable(root: Path, engine: str, value: str) -> bool:
+def searchable(root: Path, engine: str, value: str, *, root_stamp: list[int] | None = None) -> bool:
     """Check ancestors for nested games, then every entry native search can reach."""
     parts = _candidate(root, engine, value)
     if not parts:
@@ -100,7 +100,7 @@ def searchable(root: Path, engine: str, value: str) -> bool:
     pending = [path, *path.parents[: len(parts) - 1]]
     files = []
     try:
-        stamps = {root: file_identity.stamp(root.lstat())}
+        stamps = {root: root_stamp or file_identity.stamp(root.lstat())}
         while pending:
             folder = pending.pop()
             searching = folder.is_relative_to(path)

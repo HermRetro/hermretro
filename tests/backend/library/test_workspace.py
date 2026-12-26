@@ -4,9 +4,10 @@ import os
 import unittest
 from unittest.mock import patch
 
+from backend.game import descriptors
 from backend.library import workspace
 from backend.system import engines
-from tests.support import isolated_home, make_c_game
+from tests.support import CTX, isolated_home, make_c_game, make_library_game, registered_hook
 
 
 class WorkspaceSearch(unittest.TestCase):
@@ -78,6 +79,25 @@ class WorkspaceSearch(unittest.TestCase):
 
     def test_refuses_a_second_project_descriptor_added_at_the_game_root(self):
         self.assertFalse(self.search_while_listing_levels(self.src, (self.root / "Other.gbsproj").touch))
+
+    def test_refuses_a_second_descriptor_added_just_after_the_root_listing(self):
+        _, root = make_library_game(self.home, chat="trial", c=True)
+        hook = registered_hook("pre_tool_call", CTX)
+        args = {"path": str(root / "src"), "pattern": "main"}
+        self.assertIsNone(hook(session_id="trial", tool_name="search_files", args=args))
+        listing = descriptors.project_entries
+
+        def add_descriptor(folder):
+            entries = listing(folder)
+            if folder == root:
+                (root / "Other.gbsproj").touch()
+            return entries
+
+        with patch.object(descriptors, "project_entries", side_effect=add_descriptor) as scan:
+            result = hook(session_id="trial", tool_name="search_files", args=args)
+            scan.assert_called_once_with(root)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["action"], "block")
 
     def test_refuses_a_link_added_outside_the_searched_directory_during_the_walk(self):
         def link_main():
