@@ -214,8 +214,9 @@ so a new header part goes in its own file in `header/`, with a row in the table 
 
 `snapshotFor` (`header/build-snapshots.js`) matches ROM builds using the result's `buildRef`. When the compact
 transcript omits the result body, it requires the call ID and exact tool-result timestamp confirmed
-by the `builds` RPC for the bound conversation. Compact ROM results without that evidence show an
-unknown outcome. A raw validation error from a single wrapped tool call is paired with that step by
+by the `builds` RPC for the bound conversation. A later single-file probe in the same turn leaves
+the confirmed game build and its restore point in place. Compact ROM results without that evidence
+show an unknown outcome. A raw validation error from a single wrapped tool call is paired with that step by
 its outer call ID. When Hermes rejects a batch, the trace shows the error once on its first visible
 step. Each member keeps its failed state for build history. Optimistic follow-ups in a running turn share the original request's work and build.
 Legacy snapshots that have no exact match and before-restore backups get their own dated Restore rows.

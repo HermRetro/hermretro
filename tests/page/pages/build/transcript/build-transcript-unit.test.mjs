@@ -112,15 +112,15 @@ await (async () => {
 
   test('a single-file first build restores by its saved reference, a later probe has none to match', () => {
     const snapshots = [{ id: '42', buildRefs: [ref] }]
-    const complete = (sourcePath, buildRef, gameBuild) => {
-      const payload = { name: rom, args: { sourcePath }, tool_id: callId, result: { buildRef, gameBuild } }
-      const chat = reduceChat({ items: [] }, { type: 'tool.complete', payload })
-
-      return buildsFor(chat.items)[0]
-    }
-
-    assert.deepEqual(snapshotFor(complete('main.c', ref, true), snapshots), { id: '42', buildRef: ref })
-    const probe = complete('src/main.c', secondRef, false)
+    const complete = (sourcePath, buildRef, gameBuild) => ({
+      type: 'tool.complete', payload: { name: rom, args: { sourcePath }, tool_id: sourcePath, result: { buildRef, gameBuild } }
+    })
+    const first = complete('main.c', ref, true)
+    const variant = complete('src/main.c', secondRef, false)
+    const build = (...events) => buildsFor(events.reduce(reduceChat, { items: [] }).items)[0]
+    assert.deepEqual(snapshotFor(build(first), snapshots), { id: '42', buildRef: ref })
+    assert.deepEqual(snapshotFor(build(first, variant), snapshots), { id: '42', buildRef: ref })
+    const probe = build(variant)
     assert.equal(probe.buildRef, null)
     assert.equal(snapshotFor(probe, snapshots), null)
   })

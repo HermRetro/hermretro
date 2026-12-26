@@ -194,6 +194,8 @@ await runScenarios([
         { role: 'user', text: 'make the frog jump', timestamp: 1000 },
         { role: 'tool', name: 'tool_call', tool_call_id: 'first', timestamp: 1002,
           args: { calls: [{ name: 'chromatic_rom_build', arguments: { sourcePath: 'main.c' } }] } },
+        { role: 'tool', name: 'tool_call', tool_call_id: 'variant', timestamp: 1002.5,
+          args: { calls: [{ name: 'chromatic_rom_build', arguments: { sourcePath: 'src/main.c' } }] } },
         { role: 'assistant', text: 'Done.', timestamp: 1003 },
         ...turn('missing', 2000, 'make it jump higher'),
         ...turn('latest', 3000, 'make it jump even higher'),

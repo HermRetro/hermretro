@@ -88,8 +88,9 @@ on Chromatic own their records in their features' root halves. `backend/runs/` o
   over a change made meanwhile (read again just before the write; a changed or linked config keeps what it has).
   Checked by `tests/backend/setup/test_studio_profile.py`, `test_studio_soul.py`, `test_turn_limit.py`, `test_disabled_toolsets.py` and
   `tests/backend/hermes/test_registration.py`.
-- After a context compaction (any kind but `prune_tool_results`), the chat's next engine tool result that reached the
-  engine leads with `hermretroContext`, images or not: the project, the last build and its SHA-256, the live
+- After a context compaction (any kind but `prune_tool_results`), the chat's next tool result from the engine
+  starts with `hermretroContext` unless a successful ROM build puts `buildRef` first for history matching.
+  The context includes the project, the last build and its SHA-256, the live
   emulator session's ROM and frame, its recording (path, session id, branch, status). A bound main chat also gets
   its engine, mode, current stage and approved choices from the library. This read does not answer a review.
   The note asks for only the needed skills and schemas. It reflects the result that carries it
