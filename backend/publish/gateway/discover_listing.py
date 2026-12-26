@@ -59,8 +59,6 @@ def _chunk(kind, body):
 
 
 def _rgb(data, compressed, error, keyed):
-    # Probe and published images have unfiltered RGBA and RGB rows respectively.
-    # Validate and strip alpha in bulk instead of constructing a tuple per pixel.
     depth, colour = data[24:26]
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(colour)
     require(channels and (depth == 8 or colour in (0, 3) and depth in (1, 2, 4)), error)
@@ -69,14 +67,24 @@ def _rgb(data, compressed, error, keyed):
     stream = zlib.decompressobj()
     raw = bytearray(stream.decompress(compressed, size + 1))
     require(len(raw) == size and stream.eof and not stream.unused_data, error)
-    if not keyed and colour in (2, 6):
-        alpha = colour == 6
-        if not any(raw[::stride]):
-            del raw[::stride]
-            if alpha:
-                require(raw[3::4] == b"\xff" * (160 * 144), error)
-                del raw[3::4]
-            return raw
+    # Probe and published images are unfiltered. Chrome captures can use Up on every row.
+    filters = raw[::stride]
+    if not keyed and colour in (2, 6) and filters in (bytes(144), b"\x02" * 144):
+        del raw[::stride]
+        if filters[0] == 2:
+            # Up adds each byte to the one above, modulo 256. Sum a row at once.
+            # Each 16-bit slot holds up to 144 * 255 without carrying into its neighbour.
+            row_size = stride - 1
+            padded = bytearray(2 * row_size)
+            total = 0
+            for start in range(0, len(raw), row_size):
+                padded[::2] = raw[start : start + row_size]
+                total += int.from_bytes(padded, "little")
+                raw[start : start + row_size] = total.to_bytes(len(padded), "little")[::2]
+        if colour == 6:
+            require(raw[3::4] == b"\xff" * (160 * 144), error)
+            del raw[3::4]
+        return raw
     width, height, pixels = game_cover.decode_png(data)
     require((width, height) == (160, 144) and all(pixel[3] == 255 for pixel in pixels), error)
     return bytes(channel for pixel in pixels for channel in pixel[:3])
