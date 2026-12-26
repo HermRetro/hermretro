@@ -9,17 +9,25 @@ export function captureVideo(canvas, video) {
   context.imageSmoothingEnabled = false;
   const stream = copy.captureStream(60);
   const render = video.renderTexture;
+  let idle = false;
   const draw = () => context.drawImage(canvas, 0, 0, copy.width, copy.height);
   video.renderTexture = () => {
     render.call(video);
     draw();
+    idle = false;
   };
   draw();
+  // Keep a still picture through the silent tail if the recording ends while paused.
+  const repeat = setInterval(() => {
+    if (idle) context.drawImage(copy, 0, 0, copy.width, copy.height);
+    idle = true;
+  }, 100);
   return {
     stream,
     width: copy.width,
     height: copy.height,
     release() {
+      clearInterval(repeat);
       video.renderTexture = render;
     },
   };
