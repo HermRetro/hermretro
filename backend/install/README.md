@@ -348,11 +348,12 @@ source and time in `delisted` until a newer observation replaces it. `start(regi
 `updates.batch.lock` without waiting (held: `checking: true`, nothing started) and checks downloaded games whose
 `attemptAt` is more than 15 minutes old. Up to four workers check Git sources and the shared Discover catalogue.
 Both `game_check_updates` and its older name `game_updates` skip disabled Discover games before scheduling.
-Workers check the installed source again before writing `attemptAt`, so even a failed check counts. Due Discover
-games share one write for their attempts and one catalogue revision across pages, timestamped when the first request
-starts so a later delisting wins. A failed read keeps each game's last observation. On success, the worker reopens
-the cache under `updates.lock`, rechecks each identity and source, and saves the results together before notifying
-the page. Installs and updates always check approval again independently.
+Workers check the installed source again before writing `attemptAt`, so even a failed check counts. Discover records
+attempts in groups of up to 64 games before fetching one catalogue revision across pages. Only games whose attempts
+were saved take part. The first request timestamps the revision so a later delisting wins. A failed fetch keeps each
+game's last observation. For each group of results the worker reopens the cache under `updates.lock`, rechecks each
+identity and source, and saves the results before notifying the page. A cache I/O failure skips just that group.
+Installs and updates always check approval again independently.
 A result is kept only while its
 `canonical` and `ref` are the install record's now, replacing a `seen` that is empty, for another branch, or older;
 an update and a Reinstall write what their own fetch saw by the same rule, its `at` when the fetch's remote answered

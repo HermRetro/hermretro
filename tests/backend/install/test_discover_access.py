@@ -348,3 +348,100 @@ class DiscoverAccess(DiscoverFixture):
         saved = install_updates.read()
         self.assertEqual(saved.keys(), {self.card(root)["id"] for root in roots})
         self.assertTrue(all(row["attemptAt"] and row["seen"] is None for row in saved.values()))
+
+    def test_failed_attempt_and_result_writes_affect_only_their_own_groups(self):
+        first, second = self.installed(), self.second_game()
+        self.entry = {**self.entry, "id": "789", "title": "Third game"}
+        self.listed.append(self.entry)
+        ids = {self.card(root)["id"] for root in (first, second, self.installed())}
+        write = paths.write_json_atomic
+        failed_attempt, failed_result, at_fetch = [], [], []
+        notices = []
+
+        def save(path, data, **kwargs):
+            if path == paths.library_dir() / install_updates.CACHE:
+                if not failed_attempt:
+                    failed_attempt.extend(data)
+                    raise OSError("attempt write failed")
+                if at_fetch and not failed_result:
+                    failed_result.extend(key for key, row in data.items() if row["seen"])
+                    raise OSError("result write failed")
+            write(path, data, **kwargs)
+
+        def fetch():
+            at_fetch.append(install_updates.read())
+            return self.listed
+
+        def notify(event, payload):
+            notices.append((payload["game"], install_updates.read()))
+
+        with (
+            mock.patch.object(install_updates, "DISCOVER_GROUP", 1),
+            mock.patch.object(paths, "write_json_atomic", save),
+            mock.patch.object(discover, "catalogue", fetch),
+            mock.patch.object(install_rpcs, "broadcast", notify),
+            self.assertLogs(install_updates.__name__, level="ERROR"),
+        ):
+            self.assertTrue(self.scan(True))
+        self.assertEqual(len(at_fetch), 1)
+        [attempts] = at_fetch
+        [skipped] = failed_attempt
+        [unsaved] = failed_result
+        [accepted] = ids - {skipped, unsaved}
+        self.assertEqual(attempts.keys(), {unsaved, accepted})
+        self.assertTrue(all(row["attemptAt"] and row["seen"] is None for row in attempts.values()))
+        saved = install_updates.read()
+        self.assertNotIn(skipped, saved)
+        self.assertEqual(saved[unsaved], attempts[unsaved])
+        self.assertEqual(saved[accepted]["seen"]["commit"], self.entry["commit"])
+        self.assertEqual(notices, [(accepted, saved)])
+
+    def test_a_transient_cache_read_error_does_not_erase_a_concurrent_observation(self):
+        root = self.installed()
+        identity = self.card(root)["id"]
+        read = install_updates.read
+        before = []
+
+        def fetch():
+            install_updates.observe(root, install_updates.delisted(discover.source("123")))
+            before.append(read())
+            return self.listed
+
+        def unavailable():
+            if before:
+                raise OSError("cache temporarily unavailable")
+            return read()
+
+        with (
+            mock.patch.object(discover, "catalogue", fetch),
+            mock.patch.object(install_updates, "read", unavailable),
+            mock.patch.object(install_rpcs, "broadcast") as notify,
+            self.assertLogs(install_updates.__name__, level="ERROR"),
+        ):
+            self.assertTrue(self.scan(True))
+            self.assertIn("delisted", before[0][identity])
+            self.assertEqual(read(), before[0])
+        notify.assert_not_called()
+
+    def test_a_later_group_sees_a_newer_observation_between_saves(self):
+        first, second = self.installed(), self.second_game()
+        roots = {self.card(root)["id"]: root for root in (first, second)}
+        notices = []
+
+        def notify(event, payload):
+            notices.append(payload["game"])
+            [other] = roots.keys() - {payload["game"]}
+            source = install_source.resolve(release.installed(roots[other])["source"])
+            install_updates.observe(roots[other], install_updates.delisted(source))
+
+        with (
+            mock.patch.object(install_updates, "DISCOVER_GROUP", 1),
+            mock.patch.object(install_rpcs, "broadcast", notify),
+        ):
+            self.assertTrue(self.scan(True))
+        self.assertEqual(len(notices), 1)
+        [announced] = notices
+        [other] = roots.keys() - {announced}
+        saved = install_updates.read()
+        self.assertIsNotNone(saved[announced]["seen"])
+        self.assertIn("delisted", saved[other])

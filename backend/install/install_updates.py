@@ -26,6 +26,7 @@ BATCH_LOCK = "updates.batch.lock"
 FILES = (CACHE, LOCK, BATCH_LOCK)
 FLOOR_SECONDS = 900
 AT_ONCE = 4
+DISCOVER_GROUP = 64  # limit how many install records one cache lock and one failed write can cover
 
 
 def read() -> dict:
@@ -41,13 +42,15 @@ def read() -> dict:
 
 
 @contextmanager
-def _changing():
+def _changing(*, strict_io: bool = False):
     folder = paths.library_dir()
     with file_lock(folder / LOCK, dir_mode=0o700):
         try:
             data = read()
-        except (OSError, ValueError):
-            data = {}  # an unreadable cache is only lost observations: the next check makes it again
+        except (OSError, ValueError) as error:
+            if strict_io and isinstance(error, OSError):
+                raise  # a temporary read failure must not overwrite other groups with an empty cache
+            data = {}  # rebuild malformed cache data on the next check
         yield data
         paths.write_json_atomic(folder / CACHE, data)
 
@@ -261,18 +264,23 @@ def _due(registry) -> tuple[list[Path], list[Path]]:
     return roots, discovered
 
 
+def _groups(games: list):
+    for start in range(0, len(games), DISCOVER_GROUP):
+        yield games[start : start + DISCOVER_GROUP]
+
+
 def _batch(handle, roots: list[Path], discovered: list[Path], broadcast, allow_local: bool) -> None:
     try:
         with changes_open(), ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
             catalogue = _Catalogue()
-            if discovered:
+            pending = []
+            for group in _groups(discovered):
                 try:
-                    pending = _discover_attempts(discovered, roots)
+                    pending.extend(_discover_attempts(group, roots))
                 except OSError:
                     logger.exception("Could not record Discover attempts")
-                    pending = []
-                if pending:
-                    pool.submit(contextvars.copy_context().run, _check_discover, pending, broadcast, catalogue)
+            if pending:
+                pool.submit(contextvars.copy_context().run, _check_discover, pending, broadcast, catalogue)
             for root in roots:
                 pool.submit(contextvars.copy_context().run, _check, root, broadcast, allow_local, catalogue)
     except SwapError:  # a reset running now: the next page visit checks again
@@ -284,7 +292,7 @@ def _batch(handle, roots: list[Path], discovered: list[Path], broadcast, allow_l
 def _discover_attempts(roots: list[Path], ordinary: list[Path]) -> list[tuple[Path, str, Source]]:
     # One request for all of these games. Commit every attempt before starting it, even on an outage.
     pending = []
-    with _changing() as data:
+    with _changing(strict_io=True) as data:
         for root in roots:
             try:
                 identity = layout.game_identity(root)
@@ -302,27 +310,28 @@ def _discover_attempts(roots: list[Path], ordinary: list[Path]) -> list[tuple[Pa
 
 
 def _check_discover(pending: list[tuple[Path, str, Source]], broadcast, catalogue: _Catalogue) -> None:
-    try:
-        results = [(root, identity, catalogue.observation(source)) for root, identity, source in pending]
-    except (OSError, ValueError, SourceError):
-        return
-    try:
-        changed = _save_discover(results)
-    except OSError:
-        logger.exception("Could not save Discover observations")
-        return
-    if broadcast is not None:
-        for identity in changed:
-            try:
-                broadcast("updates", {"game": identity})
-            except Exception:
-                logger.exception("Could not announce a Discover update")
+    for group in _groups(pending):
+        try:
+            results = [(root, identity, catalogue.observation(source)) for root, identity, source in group]
+        except (OSError, ValueError, SourceError):
+            return
+        try:
+            changed = _save_discover(results)
+        except OSError:
+            logger.exception("Could not save Discover observations")
+            continue
+        if broadcast is not None:
+            for identity in changed:
+                try:
+                    broadcast("updates", {"game": identity})
+                except Exception:
+                    logger.exception("Could not announce a Discover update")
 
 
 def _save_discover(results: list[tuple[Path, str, dict]]) -> list[str]:
     # Reopen the latest cache. A game may have been removed, replaced or updated during the request.
     changed = []
-    with _changing() as data:
+    with _changing(strict_io=True) as data:
         for root, identity, seen in results:
             try:
                 if not isinstance(data.get(identity), dict) or layout.game_identity(root) != identity:
