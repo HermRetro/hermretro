@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
+import { resolveObjectURL } from "node:buffer";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { expectedCopies } from "../expected.mjs";
 import { recordingMedia } from "./media-stand-ins.mjs";
+import { header, recording } from "./recording-mp4.mjs";
 import { until } from "../native-capture-fixture.mjs";
 import { playerWindow, steps, treeReader } from "./player-browser.mjs";
 
 const matches = expectedCopies(new URL("./player-recording/", import.meta.url));
 const { mountRecordingControl } = await import("../../../engine/src/web-annotations/recording.js");
+const { captureVideo } = await import("../../../engine/src/web-annotations/video-capture.js");
 const PAGE =
   '<!doctype html><html><head><title>Hello Color</title></head><body><canvas id="mainCanvas" width="160" height="144"></canvas><div class="cgv-recording"></div><div class="cgv-notices"></div><button id="last-capture" type="button" disabled>Last capture</button></body></html>';
 const IDENTITY = { romSha256: "a".repeat(64), runtimeSha256: "b".repeat(64), sourceRevision: "c".repeat(40) };
@@ -34,6 +37,7 @@ function mounted(t, { save = "ok", visible = () => true } = {}) {
   const browser = playerWindow(t, { page: PAGE });
   const media = recordingMedia(t, browser);
   const saves = [];
+  let submitted;
   const errorsOpened = [];
   let answer = save;
   let release;
@@ -42,6 +46,7 @@ function mounted(t, { save = "ok", visible = () => true } = {}) {
   const saveCapture =
     save &&
     (async (capture) => {
+      submitted = capture;
       const id = capture.managed ? CAPTURE : `0f0f0f0f-0000-4000-8000-${String(saves.length + 1).padStart(12, "0")}`;
       saves.push({
         kind: capture.kind,
@@ -64,14 +69,16 @@ function mounted(t, { save = "ok", visible = () => true } = {}) {
         bytes: capture.media.size,
         sha256: "d".repeat(64),
         createdAt: "2026-11-29T00:00:00.000Z",
-        path: `/projects/hello/captures/${capture.kind}-${saves.length}.${capture.kind === "video" ? "webm" : "png"}`,
+        path: `/projects/hello/captures/${capture.kind}-${saves.length}.${/\w+\/(\w+)/.exec(capture.media.type)[1]}`,
         metadataPath: `/projects/hello/captures/${capture.kind}-${saves.length}.json`,
         url: `./codex-captures/${id}/media`,
         metadataUrl: `./codex-captures/${id}/metadata`,
       };
     });
+  const canvas = document.querySelector("#mainCanvas");
   const control = mountRecordingControl(
-    document.querySelector("#mainCanvas"),
+    canvas,
+    () => captureVideo(canvas, media.video),
     media.audioCapture,
     document.querySelector(".cgv-recording"),
     IDENTITY,
@@ -118,6 +125,7 @@ function mounted(t, { save = "ok", visible = () => true } = {}) {
     toastLink,
     closeError,
     errorsOpened,
+    submitted: () => submitted,
     answer: (value) => (answer = value),
     /** The save held (`answer("hold")`) let through. */
     release: () => release(),
@@ -200,11 +208,149 @@ test("a recording made and saved", async (t) => {
   click('[data-action="record-video"]');
   await read("stopped: saved");
   s.add("audio released", media.released);
+  media.types = ["video/webm;codecs=vp8,opus"];
+  click('[data-action="record-video"]');
+  click('[data-action="record-video"]');
+  await read("a browser without H.264 or VP9: recorded and saved as VP8");
+  await s.check("recording");
+});
+
+test("the browser's default MP4 codecs take priority over WebM", async (t) => {
+  const { media, click } = mounted(t);
   media.types = ["video/webm;codecs=vp8,opus", "video/mp4"];
   click('[data-action="record-video"]');
+  assert.equal(media.recorder().mimeType, "video/mp4");
   click('[data-action="record-video"]');
-  await read("a browser without VP9: recorded and saved as VP8");
-  await s.check("recording");
+  await media.settle();
+});
+
+for (const save of [false, "hold"]) {
+  test(`an indexed MP4 is ready before the ${save ? "preview save" : "guest download"}`, async (t) => {
+    const { media, click, toastLink, submitted, release } = mounted(t, { save });
+    click('[data-action="record-video"]');
+    media.recorder().stop(recording());
+    await media.settle();
+    await until(() => toastLink("Download"), "local MP4 download");
+    const local = resolveObjectURL(toastLink("Download").href);
+    const timing = JSON.parse(await resolveObjectURL(toastLink("Timing").href).text());
+    const bytes = Buffer.from(await local.arrayBuffer());
+    assert.equal(bytes.toString("ascii", 20, 24), "mdat");
+    assert.equal(timing.bytes, bytes.length);
+    if (save) {
+      assert.deepEqual(Buffer.from(await submitted().media.arrayBuffer()), bytes);
+      assert.equal(submitted().metadata.bytes, bytes.length);
+      release();
+    }
+  });
+}
+
+test("an empty fragmented MP4 stays in the browser without a save attempt", async (t) => {
+  const { media, click, toastLink, submitted, errorsOpened } = mounted(t);
+  click('[data-action="record-video"]');
+  media.recorder().stop(header);
+  await media.settle();
+  assert.equal(submitted(), undefined);
+  assert.equal(errorsOpened.length, 1);
+  assert.equal(resolveObjectURL(toastLink("Download").href).size, header.length);
+});
+
+test("a managed recording that fails before upload can be discarded and settled", async (t) => {
+  const { media, control, toastLink, submitted, closeError, element } = mounted(t);
+  control.bindView("view-1");
+  const now = Date.now();
+  control.recordingReply({
+    start: { id: RECORDING, generation: 0, durationMs: 5000, startBy: now + 60000, stopBy: now + 60000 },
+  });
+  const incomplete = header.subarray(0, 15);
+  media.recorder().stop(incomplete);
+  await media.settle();
+  const failed = control.recordingState();
+  assert.equal(failed.phase, "failed");
+  assert.equal(failed.released, true);
+  assert.equal(failed.stopped, true);
+  assert.equal(submitted(), undefined);
+  assert.equal(resolveObjectURL(toastLink("Download").href).size, incomplete.length);
+  const timing = JSON.parse(await resolveObjectURL(toastLink("Timing").href).text());
+  assert.equal(timing.status, "partial");
+  assert.match(timing.error, /empty/);
+  closeError();
+  toastLink("Discard unsaved").click();
+  control.recordingReply({ settled: RECORDING });
+  assert.equal(control.recordingState().phase, "idle");
+  assert.equal(element('[data-action="record-video"]').disabled, false);
+});
+
+test("a managed upload with an uncertain reply still keeps its original owner and download", async (t) => {
+  const { media, control, toastLink, submitted, closeError, errorsOpened } = mounted(t, { save: "Lost reply" });
+  control.bindView("view-1");
+  const now = Date.now();
+  control.recordingReply({
+    start: { id: RECORDING, generation: 0, durationMs: 5000, startBy: now + 60000, stopBy: now + 60000 },
+  });
+  media.recorder().stop(recording());
+  await media.settle();
+  await until(() => errorsOpened.length > 0, "the lost reply");
+  closeError();
+  assert.equal(control.recordingState().owner, "mcp");
+  assert.equal(control.recordingState().phase, "saving");
+  assert.equal(toastLink("Discard unsaved").disabled, true);
+  assert.equal(resolveObjectURL(toastLink("Download").href).size, submitted().media.size);
+});
+
+test("a partial fragment is omitted and its bytes are counted in the submitted metadata", async (t) => {
+  const { media, click, submitted } = mounted(t);
+  const raw = recording();
+  click('[data-action="record-video"]');
+  media.recorder().stop(raw.subarray(0, -1));
+  await media.settle();
+  const capture = submitted();
+  assert.equal(capture.metadata.status, "partial");
+  assert.equal(capture.metadata.omittedBytes, raw.length - 1 - (raw.lastIndexOf("moof") - 4));
+  assert.equal(capture.metadata.bytes, capture.media.size);
+});
+
+test("a recording is of the game's picture enlarged, copied each time the game draws", async (t) => {
+  const { media, control, click, closeError } = mounted(t);
+  const { renderTexture } = media.video;
+  const copy = { from: [160, 144], to: [0, 0, 640, 576], smooth: false };
+  click('[data-action="record-video"]');
+  assert.deepEqual(media.drawn, [copy]);
+  media.video.renderTexture();
+  media.video.renderTexture();
+  assert.deepEqual(media.drawn, [copy, "game", copy, "game", copy]);
+  const [{ canvas }] = media.recorder().stream.getVideoTracks();
+  assert.deepEqual([canvas.width, canvas.height], [640, 576]);
+  click('[data-action="record-video"]');
+  await media.settle();
+  assert.equal(media.video.renderTexture, renderTexture, "stopped");
+  media.audio = "ended";
+  click('[data-action="record-video"]');
+  assert.equal(media.video.renderTexture, renderTexture, "refused");
+  closeError();
+  media.audio = "live";
+  click('[data-action="record-video"]');
+  assert.notEqual(media.video.renderTexture, renderTexture, "recording");
+  control.dispose();
+  assert.equal(media.video.renderTexture, renderTexture, "taken down");
+});
+
+test("a pause holds the last recorded picture until the recording stops", (t) => {
+  const browser = playerWindow(t, { page: PAGE });
+  const media = recordingMedia(t, browser);
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const recording = captureVideo(document.querySelector("#mainCanvas"), media.video);
+  const repeat = { from: [640, 576], to: [0, 0, 640, 576], smooth: false };
+  t.mock.timers.tick(17);
+  media.video.renderTexture();
+  t.mock.timers.tick(17);
+  assert.equal(media.drawn.length, 3, "no repeats while the game draws");
+  t.mock.timers.tick(17);
+  assert.deepEqual(media.drawn.slice(3), [repeat], "a quick stop after pausing still has a picture");
+  t.mock.timers.tick(17);
+  assert.deepEqual(media.drawn.slice(3), [repeat, repeat]);
+  recording.release();
+  t.mock.timers.tick(300);
+  assert.equal(media.drawn.length, 5);
 });
 
 test("the ways a capture fails", async (t) => {

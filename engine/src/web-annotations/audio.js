@@ -71,7 +71,8 @@ export function mountAudioControl(audio, context, getVolume = () => 0.5) {
       if (disposed) return;
       paused = true;
       resetTime();
-      originals.pause.call(audio);
+      // Suspending the context cuts the pause out of the recording's sound while the picture clock advances.
+      if (!captures.size) originals.pause.call(audio);
     },
     resume() {
       if (disposed) return;
@@ -115,21 +116,33 @@ export function mountAudioControl(audio, context, getVolume = () => 0.5) {
       if (!audio.started || context.state !== "running") {
         return { unavailableReason: !audio.started ? "not-started" : "not-running", release() {} };
       }
+      // Chromium stops delivering samples when the last game buffer disconnects, even on a running context.
+      const silence = context.createConstantSource();
+      silence.offset.value = 0;
       const destination = context.createMediaStreamDestination();
+      let started = false;
+      const close = () => {
+        if (started) silence.stop();
+        silence.disconnect();
+        for (const track of destination.stream.getTracks()) track.stop();
+        destination.disconnect();
+      };
       let released = false;
       const release = () => {
         if (released) return;
         released = true;
         captures.delete(release);
         output.disconnect(destination);
-        for (const track of destination.stream.getTracks()) track.stop();
-        destination.disconnect();
+        close();
+        if (paused && !captures.size) originals.pause.call(audio);
       };
       try {
+        silence.connect(destination);
+        silence.start();
+        started = true;
         output.connect(destination);
       } catch (error) {
-        for (const track of destination.stream.getTracks()) track.stop();
-        destination.disconnect();
+        close();
         throw error;
       }
       captures.add(release);

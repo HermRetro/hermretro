@@ -56,6 +56,7 @@ bundler also refuses a page JavaScript/JSX source file above 400 (`page/` suppor
 ## Commands
 
 ```sh
+python tools/dev bounded -- node tests/page/app/registry.test.mjs  # one Linux test or build in its own scope
 python tools/dev setup           # once per checkout, again when a tools/ lockfile changes (Node 22 or newer)
 python tools/check.py            # fast checks: unit, bundle, engine, lint, page, credentials, scan
 python tools/check.py plan       # affected tests and CI groups (--json for scripts, --base REF to change origin/dev)
@@ -117,7 +118,7 @@ Read CI with `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flak
 `gh run rerun <run> --failed`, never the whole run.
 
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, use `--bounded` from a shared agent session.
-It also takes named checks or `full`, and applies the same limits to test-owned Python, Node, broker and compiler processes.
+Bounded runs queue across the user’s worktrees before starting the timer. Named checks and `full` apply the same limits to test-owned Python, Node, broker and compiler processes.
 
 ### Releasing
 
@@ -161,9 +162,10 @@ See the testing guide for the checks and recovery.
    `hermretro`; the page's chats go only there (`HERMRETRO_EVERY_PROFILE=1` in the gateway's environment lifts it
    while developing).
 6. **Hardware.** The hardware actions (`flash`, `play`, `setup`, capture) stay behind the user's `hardware_enabled`
-   setting and go through Hermes's approval prompt (`pre_tool_call` in `backend/hermes/hooks.py`) or, for the Games
-   page's Install on Chromatic, hermretro's own confirm dialog, every time (`backend/device/gateway/device_rpcs.py`,
-   `backend/broker/page_flash.py`); tests and CI never run them. The sole exception to per-action prompts is the
+   setting and go through Hermes's approval prompt (`pre_tool_call` in `backend/hermes/hooks.py`) or, on the page,
+   hermretro's own dialog, every time: for Install on Chromatic (`backend/device/gateway/device_rpcs.py`,
+   `backend/broker/page_flash.py`), and for connecting the Chromatic the emulator shows and the user records
+   (`page/areas/chromatic/`); tests and CI never run them. The sole exception to per-action prompts is the
    developer-only Mac comparison (`01 batch` in `engine/native/capture/README.md`). One interactive Hermes approval
    covers its fixed Player 01 clips for at most 45 minutes in a temporary profile. Neither stops a process running as the user:
    Hermes skips its prompt when Approvals are off, and the agent's terminal can run the toolchain's Chromatic CLI

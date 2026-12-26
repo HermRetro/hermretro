@@ -3,11 +3,13 @@ import { remember } from '#shared/storage.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { claimLive, leaveLive, releaseLive } from '#shared/player/live.js'
 import { studioError, studioPlayerRequest } from '#core/backend.js'
+import { useChromatic } from '#areas/chromatic/index.js'
 import { useGameImage, useGamesShelf, useRemovedGames } from '#areas/games/index.js'
 import { DEMO_ID, ID } from '#core/ids.js'
 import { readGameBuildStatus } from './build-status.js'
 import { annotateGame, askAboutGame } from './capture.js'
 import { EMULATOR_GAME, pickedGame, useMountedGame } from './continuity.js'
+import { lendEmulator } from './open-emulator.js'
 import { usePlayerQuery } from './query.js'
 import { playableUpdate } from './stage.js'
 import { useTitleScreen } from './title-screen.js'
@@ -126,13 +128,16 @@ export function useStudioEmulator({
     ? `${opened}:${player.data.url}`
     : null
   const playerVisible = Boolean(showPlayerStage || frameKey) && pageLive && onEmulator
-  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible: playerVisible && !optionsOpen })
-  const ask = useCallback(() => askAboutGame(ctx, game, bridge.snap, canUseBackend), [ctx, game, bridge.snap, canUseBackend])
+  const chromatic = useChromatic(game)
+  const visible = playerVisible && !optionsOpen && !chromatic
+  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data, canUseBackend), visible })
+  const { snap, saveForChat } = chromatic ?? bridge
+  const ask = useCallback(() => askAboutGame(ctx, game, { snap, saveForChat }, canUseBackend), [ctx, game, snap, saveForChat, canUseBackend])
 
   const artwork = buildStatus.isError ? null : current
   const image = useGameImage(artwork, actionsReady && onEmulator && pageLive)
   const thumbnailGame = actionsReady && onEmulator && pageLive && artwork?.id === game?.id && image && !image.thumb ? artwork?.id : null
-  const playing = playerVisible && bridge.frame.ready && !bridge.frame.paused
+  const playing = visible && bridge.frame.ready && !bridge.frame.paused
   const onFrameLoad = useTitleScreen({ ctx, frameKey, frameRef, gameId: thumbnailGame, playing, snap: bridge.snap, canUseBackend })
 
   // The game played here changes once the frame running the last one kept its save.
@@ -144,6 +149,8 @@ export function useStudioEmulator({
     })
     go('emulator')
   }, [ctx, go, seedPlay])
+  // Returning from an install notice must preserve a game already in progress.
+  useEffect(() => lendEmulator(id => (id === emu.id ? go('emulator') : play(id))), [emu.id, go, play])
 
   return {
     ask,

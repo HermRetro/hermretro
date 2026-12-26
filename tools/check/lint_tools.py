@@ -73,8 +73,8 @@ LINT_MISSING_TOOLS = 3
 
 
 def page_lint(node: str) -> list[str]:
-    return [node, "tools/bundle/lint-page.mjs"]
+    return [node, "tools/check/lint-runner.mjs", "page"]
 
 
 def engine_lint(node: str) -> list[str]:
-    return [node, "tools/engine/lint.mjs"]
+    return [node, "tools/check/lint-runner.mjs", "engine"]
