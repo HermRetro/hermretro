@@ -137,13 +137,14 @@ class Review:
     def view(self, expected: str) -> dict:
         fields = "title,body,headRefName,headRefOid,baseRefName,state,isCrossRepository"
         view = json.loads(gh(self.root, "pr", "view", self.branch, "--json", fields))
-        if (view["headRefName"], view["headRefOid"], view["baseRefName"], view["state"], view["isCrossRepository"]) != (
-            self.branch,
-            expected,
-            "dev",
-            "OPEN",
-            False,
-        ):
+        target = self.branch, expected, "dev", "OPEN", False
+        if (
+            view["headRefName"],
+            view["headRefOid"],
+            view["baseRefName"],
+            view["state"],
+            view["isCrossRepository"],
+        ) != target:
             raise ReviewError("the live pull request does not match the expected branch and commit")
         return view
 
