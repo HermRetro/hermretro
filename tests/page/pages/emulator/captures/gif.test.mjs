@@ -93,10 +93,15 @@ test('of more colours than a GIF can have, the rarest are shown as the nearest',
 
 test('the page goes on between two pictures, without a timer: those take a second in a hidden window', async ({ mock }) => {
   const timers = mock.method(globalThis, 'setTimeout')
+  const pictures = Array.from({ length: 20 }, () => picture(Array(160 * 144).fill(0)))
+  // A fast machine can encode several pictures in a millisecond. Count event loop turns, independent of the clock.
   let turns = 0
-  const page = setInterval(() => { turns++ })
-  await made(160, 144, Array.from({ length: 20 }, () => picture(Array(160 * 144).fill(0))))
-  clearInterval(page)
-  assert.ok(turns >= 10, `${turns} turns`)
+  function tick() {
+    turns++
+    if (turns < pictures.length) setImmediate(tick)
+  }
+  setImmediate(tick)
+  await encodeGif({ width: 160, height: 144, pictures }, 1)
+  assert.ok(turns >= pictures.length - 1, `${turns} turns`)
   assert.equal(timers.mock.callCount(), 0)
 })
