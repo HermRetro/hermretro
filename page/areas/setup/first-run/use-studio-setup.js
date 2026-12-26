@@ -1,7 +1,8 @@
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
+import { requestAt } from '#core/binding.js'
 import { routingVisit } from '#core/routing.js'
 import { RPC_DOCTOR, RPC_FIRST_RUN, RPC_REMOVE_TOOLS, RPC_STATUS } from '#core/rpc.js'
-import { readFirstRun, requestAt, restartNeeded } from './route.js'
+import { readFirstRun, restartNeeded } from './route.js'
 
 function sender(current) {
   return (action, extra = {}, timeout) => {

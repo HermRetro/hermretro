@@ -19,11 +19,15 @@ capped at 104 bytes on macOS).
 ## Player captures
 
 `publish_capture` in `backend/player/captures.py` writes each screenshot or recording (a page-sent game screen reaches it through `save_capture`) as `<project>/captures/<stamp>-<kind>.<png|webm|mp4>`:
-`<stamp>` is the UTC save time, `YYYY-MM-DDTHH-MM-SS-mmmZ` (`_stamp`), `<kind>` is `screenshot`, `video` or
+`<stamp>` is the UTC save time (the last write for a Chromatic recording),
+`YYYY-MM-DDTHH-MM-SS-mmmZ` (`_stamp`), `<kind>` is `screenshot`, `video` or
 `annotation` (a page-sent game screen), and a name already taken gets `-2`, `-3`… (`_free_name`). Beside it,
 `<file>.json` holds `id`, `kind`, `media` (the file name), `mimeType`, `bytes`, `sha256`, `createdAt`, `game` (the game id),
-`romSha256` and `sourceRevision` (the build it came from; player saves only) and `metadata` (what the engine sent, null
-for an `annotation`). Which RPCs read and write them: [Captures](../../../../backend/library/README.md#captures).
+`romSha256` and `sourceRevision` (the build it came from; player saves only), `clip` (a recording of the Chromatic only)
+and `metadata` (what the engine or the recording sent, null for an image from the page). A recording of the Chromatic
+that is not saved yet is a hidden folder there, `.clip-<id>`, whose file is `pieces`, or `media` once it is being saved.
+An empty `last30` beside it tells recovery to play only the last half minute, even if a piece began earlier.
+Which RPCs read and write them: [Captures](../../../../backend/library/README.md#captures).
 
 ## Calling a page RPC by hand
 

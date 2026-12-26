@@ -150,8 +150,8 @@ listings, artwork, licenses, game downloads and updates.
 Chromatic access is off by default. After you accept ModRetro’s terms, HermRetro can download and
 verify ModRetro’s device software from npm to detect devices, install drivers, stream games and write
 cartridges. Writing a cartridge erases the previous game and can destroy saves.
-Chat actions follow your Hermes approval settings. **Install on Chromatic** asks for confirmation every
-time. Recording requires separate camera and USB audio permissions.
+Chat actions follow your Hermes approval settings. **Install on Chromatic** and the Emulator’s
+**Chromatic** button ask every time. Recording requires separate camera and USB audio permissions.
 
 </details>
 
@@ -266,12 +266,15 @@ activation and firmware.
 <details>
 <summary><strong>Can I record from a physical device?</strong></summary>
 
-[HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder) has no approved release yet. It
-requires a Mac with Apple silicon running macOS 13 or later. The recording tools are under
-**Settings → Chromatic → HermRetro Recorder**.
+Yes, on Linux and macOS. Connect your Chromatic with a USB cable, open its game in the **Emulator** and press
+**Chromatic**. You can watch it there, record videos, keep the last 30 seconds and take screenshots, which are
+saved with the game’s captures. This needs current Chromatic firmware. macOS asks for the camera and the
+microphone, because a Chromatic sends its picture and sound as those.
 
-Recording requires separate permissions for the camera and paired USB audio. Removing the recorder keeps
-your saved media.
+Recordings that Hermes makes in a chat need
+[HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder), which has no approved release yet. It
+requires a Mac with Apple silicon running macOS 13 or later. The recording tools are under
+**Settings → Chromatic → HermRetro Recorder**. Removing the recorder keeps your saved media.
 
 </details>
 

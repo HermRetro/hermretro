@@ -442,6 +442,16 @@ class PlayerRpcs(unittest.TestCase):
         self.assertEqual((status, body), (200, PNG))
         self.assertFalse(player_rpcs.rpc_capture_image(self.ctx)({"id": self.gid, "png": "data:text/plain,hi"})["ok"])
 
+    def test_a_captured_image_is_the_users_screenshot_only_when_it_says_so(self):
+        png = "data:image/png;base64," + base64.b64encode(PNG).decode()
+        for kind, kept in (("screenshot", "screenshot"), ("video", "annotation"), (None, "annotation")):
+            instance = captures.CaptureRoot.inspect(self.root, self.gid).instance()
+            saved = player_rpcs.rpc_capture_image(self.ctx)(
+                {"id": self.gid, "png": png, "kind": kind, "instance": instance}
+            )
+            sidecar = json.loads(Path(saved["path"] + ".json").read_bytes())
+            self.assertEqual(sidecar["kind"], kept)
+
     def test_captures_list_the_newest_first(self):
         # The sidecar's createdAt decides the order, not the file name or the folder's order.
         folder = captures.captures_dir(self.root, self.gid)

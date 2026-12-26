@@ -116,16 +116,15 @@ export function PlayerStage({ game, gameError, player, visible, ready = false, f
   return jsxs('div', { 'aria-hidden': visible ? undefined : true, className: visible ? 'cs-rp-stage' : 'cs-rp-stage off', 'data-shown': shown || undefined, ref: stageRef, children: [inner, over] })
 }
 
-export function PlayerAway({ where, onBring }) {
-  return jsx('div', {
-    className: 'cs-rp-stage',
-    children: jsxs('div', {
-      className: 'cs-rp-msg cs-rp-away',
-      children: [
-        jsx('p', { className: 'cs-eyebrow', children: where }),
-        jsx(Lede, { children: 'The game runs in one place at a time. Bringing it here starts it again from the title screen.' }),
-        jsxs(Button, { onClick: onBring, size: 'sm', variant: 'default', children: [jsx(Codicon, { name: 'arrow-swap', size: 14 }), 'Bring it here'] })
-      ]
-    })
+export function PlayerAway({ where, onBring, stageRef, over = null }) {
+  const message = jsxs('div', {
+    className: 'cs-rp-msg cs-rp-away',
+    children: [
+      jsx('p', { className: 'cs-eyebrow', children: where }),
+      jsx(Lede, { children: 'The game runs in one place at a time. Bringing it here starts it again from the title screen.' }),
+      jsxs(Button, { onClick: onBring, size: 'sm', variant: 'default', children: [jsx(Codicon, { name: 'arrow-swap', size: 14 }), 'Bring it here'] })
+    ]
   })
+
+  return jsxs('div', { className: 'cs-rp-stage', ref: stageRef, children: [message, over] })
 }

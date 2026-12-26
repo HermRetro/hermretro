@@ -1,12 +1,13 @@
 # backend/device
 
-Putting a game on the Chromatic from the Games page. Its root half, which the broker loads, says which ROM may be
-flashed (`flash_rules.py`) and keeps the page flash records and flash receipts (`device_records.py`). Its RPC needs
-Hermes and sits in `gateway/`.
+Putting a game on the Chromatic from the Games page, and storing what the page records of one. Its root half, which the
+broker loads, says which ROM may be flashed (`flash_rules.py`) and keeps the page flash records and flash receipts
+(`device_records.py`). Its RPCs need Hermes and sit in `gateway/`.
 
 ## What it adds
 
-- RPCs (`gateway/device_rpcs.py`, the studio profile only): `device_install`.
+- RPCs (the studio profile only): `device_install` (`gateway/device_rpcs.py`), `device_recording`
+  (`gateway/recording_rpcs.py`).
 - Tools: none.
 - Hooks: none.
 - Events emitted: none. Listens to: none.
@@ -30,3 +31,10 @@ checked ROM exactly (with its source, only with its author's checksum or a build
 alone its kept ROM. The broker does the rest (`backend/broker/page_flash.py`). `backend/device/device_records.py` holds what this
 computer knows of the games it put on a Chromatic (`<hermretro home>/device/`): each game's newest page flash, and the
 flash receipts the dialog's `Last flashed from this computer` reads.
+
+## Recording the Chromatic
+
+The page opens the Chromatic's camera and microphone itself, after hermretro's own dialog
+([areas/chromatic](../../page/areas/README.md#chromatic-the-chromatic-in-the-emulators-place)). `device_recording`
+reports whether hardware tools are on and which copy of the game owns the connection. It stores pieces only
+while that game and folder still match (`backend/player/clips.py`).

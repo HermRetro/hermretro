@@ -7,7 +7,7 @@ from .. import game
 from ..hermes import host
 from ..hermes.declare import rpc
 from . import captures as player_captures
-from . import frame, server as player_server, skins
+from . import clips, frame, server as player_server, skins
 
 logger = host.logger
 
@@ -97,6 +97,7 @@ def rpc_captures(ctx):
             if root is None:
                 return {"ok": False, "error": "Unknown game.", "captures": []}
             srv = player_server.get_server(host.game_root)
+            clips.recover(root, identifier)
             found = player_captures.list_captures(root, identifier)
             return {
                 "ok": True,
@@ -119,8 +120,8 @@ def rpc_captures(ctx):
 
 @rpc("capture_image")
 def rpc_capture_image(ctx):
-    """Save a game-screen image (Ask Hermes / annotate) under the project's captures folder, so the
-    chat text can name a file the agent opens itself."""
+    """Save a game-screen image under the project's captures folder: a frame for the chat (Ask Hermes / annotate), whose
+    text can name a file the agent opens itself, or the user's own ``screenshot`` of the Chromatic."""
 
     def capture_image(params, **_kwargs):
         try:
@@ -130,7 +131,9 @@ def rpc_capture_image(ctx):
             if root is None:
                 return {"ok": False, "error": "Unknown game."}
             png = game.thumbnails.decode_png(params.get("png"), 4 * 1024 * 1024)
-            receipt = player_captures.save_capture(root, identifier, "annotation", png, "image/png", None)
+            kind = "screenshot" if params.get("kind") == "screenshot" else "annotation"
+            instance = (params.get("instance") or "") if kind == "screenshot" or "instance" in params else None
+            receipt = player_captures.save_capture(root, identifier, kind, png, "image/png", None, instance=instance)
             return {"ok": True, "path": receipt["path"]}
         except (ValueError, frame.PlayerError) as error:
             return {"ok": False, "error": str(error)}
