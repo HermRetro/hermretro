@@ -80,6 +80,26 @@ class BatchFiles(unittest.TestCase):
             json.loads((self.batches / made["id"] / "batch.json").read_text())["runs"][0]["state"], "waiting"
         )
 
+    def test_only_a_listed_run_can_supply_a_start_time(self):
+        batch = self.make()["id"]
+        batches.write_run(batch, "09-other", batches.RUN, {"started": 123})
+        self.refused("BATCH_UNKNOWN", batches.run_started, batch, "09-other")
+        (self.batches / batch / batches.BATCH).write_text("{", encoding="utf-8")
+        self.refused("STATE_UNAVAILABLE", batches.run_started, batch, "09-other")
+
+    def test_an_absent_start_is_unknown_but_a_broken_run_record_is_an_error(self):
+        made = self.make()
+        batch, folder = made["id"], made["runs"][0]["folder"]
+        self.assertIsNone(batches.run_started(batch, folder))
+        path = self.batches / batch / folder / batches.RUN
+        path.parent.mkdir()
+        self.assertIsNone(batches.run_started(batch, folder))
+        path.write_text("{", encoding="utf-8")
+        self.refused("STATE_UNAVAILABLE", batches.run_started, batch, folder)
+        path.rename(path.with_suffix(".bad"))
+        path.symlink_to(self.batches / batch / batches.BATCH)
+        self.refused("STATE_UNAVAILABLE", batches.run_started, batch, folder)
+
     def test_events_are_appended_whole_and_a_broken_line_is_skipped(self):
         made = self.make()
         folder = made["runs"][0]["folder"]

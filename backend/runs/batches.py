@@ -45,6 +45,7 @@ __all__ = [
     "read",
     "read_run",
     "record",
+    "run_started",
     "set_active",
     "follow_session",
     "sub",
@@ -232,18 +233,34 @@ def read(batch: str) -> dict:
     return detail(batch, files=False)
 
 
+def _open_run(parent: int, folder: str) -> int | None:
+    try:
+        return sub(parent, folder) if isinstance(folder, str) and RUN_FOLDER.fullmatch(folder) else None
+    except StoreError:
+        return None
+
+
+def run_started(batch: str, folder: str):
+    """A listed run may not have started yet. A damaged record still fails the read."""
+    with _batch(batch) as fd:
+        if not any(run["folder"] == folder for run in _meta(fd)["runs"]):
+            raise StoreError("BATCH_UNKNOWN", "That benchmark run is not here.")
+        run_fd = _open_run(fd, folder)
+        if run_fd is None:
+            return None
+        try:
+            record = store.read_json(run_fd, RUN)
+            return record.get("started") if isinstance(record, dict) else None
+        finally:
+            os.close(run_fd)
+
+
 def detail(batch: str, *, files: bool = True) -> dict:
     """Each result is read once: the run's state and what is answered come from the same read."""
     with _batch(batch) as fd:
         body = _meta(fd)
         for run in body["runs"]:
-            folder = run.get("folder")
-            run_fd = None
-            if isinstance(folder, str) and RUN_FOLDER.fullmatch(folder):
-                try:
-                    run_fd = sub(fd, folder)
-                except StoreError:
-                    run_fd = None
+            run_fd = _open_run(fd, run.get("folder"))
             try:
                 if run_fd is None:
                     result = None
