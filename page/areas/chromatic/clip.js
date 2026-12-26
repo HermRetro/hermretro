@@ -25,8 +25,8 @@ async function insist(binding, params) {
 
 /** A recording stored among the captures of `game` while it is made, one piece after the other. `refused` runs when
  *  no more of it can be stored. */
-export async function createClip(binding, game, refused = () => {}) {
-  const { clip } = await askRecording(binding, { action: 'begin', id: game.id })
+export async function createClip(binding, game, { refused = () => {}, last30 = false } = {}) {
+  const { clip } = await askRecording(binding, { action: 'begin', id: game.id, last30 })
   let at = 0
   let waiting = 0
   let stored = Promise.resolve()

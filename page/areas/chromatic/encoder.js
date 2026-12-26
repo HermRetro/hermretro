@@ -1,16 +1,16 @@
 const TYPE = 'video/mp4;codecs=avc1.42E01F,opus'
 const SECOND = 1000
-const REMEMBERED = 30
+const REMEMBERED = 30 * SECOND
 
 export const canRecord = () => Boolean(navigator.mediaDevices && window.MediaStreamTrackProcessor &&
   window.MediaStreamTrackGenerator && window.MediaRecorder?.isTypeSupported(TYPE))
 
-/** Encodes `tracks` as MP4 and hands each second to `take`, as the emulator's recorder does. What it returns ends the
+/** Encodes `tracks` as MP4 and hands each piece to `take`, as the emulator's recorder does. What it returns ends the
  *  recording and answers once the last piece was handed over; `broke` runs when the encoder ends it. */
 export function encode(tracks, take, broke = () => {}) {
   const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType: TYPE, videoKeyFrameIntervalDuration: SECOND })
   const { promise: ended, resolve } = Promise.withResolvers()
-  recorder.ondataavailable = ({ data }) => { if (data.size) take(data) }
+  recorder.ondataavailable = ({ data, timecode }) => { if (data.size) take(data, timecode) }
   recorder.onerror = broke
   recorder.onstop = resolve
   recorder.start(SECOND)
@@ -23,21 +23,23 @@ export function encode(tracks, take, broke = () => {}) {
 const boxSize = async (blob, at) => new DataView(await blob.slice(at, at + 4).arrayBuffer()).getUint32(0)
 const startsFragment = async piece => await piece.slice(4, 8).text() === 'moof'
 
-/** Encodes `tracks` and keeps only the newest half minute. What it returns ends that and answers with its file: the
- *  first piece's header, then the pieces kept, from the first a player can start at. */
-export function remember(tracks) {
+/** Chromium can put several fragments into one piece. Keep the whole piece crossing the cutoff so the decoder
+ *  has its key frame. The saved MP4's index starts playback at the exact cutoff. */
+export function remember(tracks, broke) {
   const pieces = []
   let first
-  const end = encode(tracks, piece => {
+  const end = encode(tracks, (piece, time) => {
     first ??= piece
-    pieces.push(piece)
-    if (pieces.length > REMEMBERED) pieces.shift()
-  })
-  return async () => {
+    pieces.push({ piece, time })
+    while (pieces[0].time <= time - REMEMBERED) pieces.shift()
+  }, broke)
+  return async (keep = true) => {
     await end()
-    if (!first || pieces[0] === first) return new Blob(pieces)
-    while (pieces.length && !await startsFragment(pieces[0])) pieces.shift()
+    if (!keep) return
+    const kept = pieces.map(({ piece }) => piece)
+    if (!first || kept[0] === first) return new Blob(kept)
+    while (kept.length && !await startsFragment(kept[0])) kept.shift()
     const names = await boxSize(first, 0)
-    return new Blob([first.slice(0, names + await boxSize(first, names)), ...pieces])
+    return new Blob([first.slice(0, names + await boxSize(first, names)), ...kept])
   }
 }

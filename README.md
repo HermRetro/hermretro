@@ -150,8 +150,8 @@ listings, artwork, licenses, game downloads and updates.
 Chromatic access is off by default. After you accept ModRetro’s terms, HermRetro can download and
 verify ModRetro’s device software from npm to detect devices, install drivers, stream games and write
 cartridges. Writing a cartridge erases the previous game and can destroy saves.
-Chat actions follow your Hermes approval settings. **Install on Chromatic** asks for confirmation every
-time. Recording requires separate camera and USB audio permissions.
+Chat actions follow your Hermes approval settings. **Install on Chromatic** and the Emulator’s
+**Chromatic** button ask every time. Recording requires separate camera and USB audio permissions.
 
 </details>
 

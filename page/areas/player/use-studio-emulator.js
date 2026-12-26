@@ -9,6 +9,7 @@ import { DEMO_ID, ID } from '#core/ids.js'
 import { readGameBuildStatus } from './build-status.js'
 import { annotateGame, askAboutGame } from './capture.js'
 import { EMULATOR_GAME, pickedGame, useMountedGame } from './continuity.js'
+import { lendEmulator } from './open-emulator.js'
 import { usePlayerQuery } from './query.js'
 import { playableUpdate } from './stage.js'
 import { useTitleScreen } from './title-screen.js'
@@ -148,6 +149,8 @@ export function useStudioEmulator({
     })
     go('emulator')
   }, [ctx, go, seedPlay])
+  // Returning from an install notice must preserve a game already in progress.
+  useEffect(() => lendEmulator(id => (id === emu.id ? go('emulator') : play(id))), [emu.id, go, play])
 
   return {
     ask,

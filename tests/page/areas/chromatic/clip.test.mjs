@@ -23,7 +23,7 @@ function backend(append = () => ({ ok: true })) {
   return asked
 }
 const pieces = asked => asked.filter(({ action }) => action === 'append').map(({ at, data }) => [at, Buffer.from(data, 'base64').toString()])
-const begin = refused => createClip(studioBinding(), { id: 'frog' }, refused)
+const begin = refused => createClip(studioBinding(), { id: 'frog' }, { refused })
 
 test('pieces are stored one after the other, a large one in parts', async () => {
   const answers = []

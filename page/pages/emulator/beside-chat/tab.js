@@ -190,7 +190,8 @@ function SideEmulator({ ctx, initialGame, paneId }) {
                 onAsk: () => askAboutGame(ctx, game, chromatic?.snap ?? bridge.snap),
                 onFull: () => void stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
                 onToggleCaptures: () => setCapturesOpen(open => !open),
-                player
+                player,
+                visible: shown
               }, 'bar'),
               note
                 ? jsxs('div', {

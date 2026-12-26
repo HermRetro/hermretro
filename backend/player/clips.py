@@ -9,6 +9,7 @@ import os
 import re
 import secrets
 import shutil
+import stat
 import time
 from contextlib import ExitStack, contextmanager, suppress
 from datetime import UTC, datetime
@@ -16,7 +17,15 @@ from pathlib import Path
 
 from ..system import capture_lock, capture_staging as staging
 from . import mp4
-from .captures import CaptureMedia, CaptureRoot, capture_directory, captures_dir, list_captures, publish_capture
+from .captures import (
+    CaptureMedia,
+    CaptureRoot,
+    capture_directory,
+    captures_dir,
+    clear_clip_sidecar,
+    list_captures,
+    publish_capture,
+)
 from .frame import PlayerError
 
 __all__ = ["ClipError", "append", "begin", "finish"]
@@ -48,16 +57,26 @@ def _folder(place: CaptureRoot, identifier: str, clip: str):
             os.close(folder)
 
 
+@contextmanager
 def _open(folder: int, name: str):
-    return os.fdopen(os.open(name, os.O_RDWR | os.O_NOFOLLOW, dir_fd=folder), "r+b")
+    fd = os.open(name, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+    with os.fdopen(fd, "r+b") as stream:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise OSError("Expected an unshared recording file.")
+        if info.st_size > MAX_BYTES:
+            raise ClipError("OVER", "The recording is too large.")
+        yield stream
 
 
-def begin(root: Path, identifier: str) -> str:
+def begin(root: Path, identifier: str, *, last30: bool = False) -> str:
     clip = secrets.token_hex(16)
     place = CaptureRoot.inspect(root, identifier)
     with capture_lock.capture_changes(), capture_directory(place, identifier, create=True) as captures:
         os.mkdir(FOLDER + clip, 0o700, dir_fd=captures)
         with _folder(place, identifier, clip) as (_, folder):
+            if last30:
+                staging.new_file(folder, "last30", "wb").close()
             staging.new_file(folder, "pieces", "wb").close()
     return clip
 
@@ -71,11 +90,17 @@ def append(root: Path, identifier: str, clip: str, at: int, piece: bytes) -> Non
             stream = held.enter_context(_open(folder, "pieces"))
         except FileNotFoundError as error:
             raise ClipError("OVER", "This recording has ended.") from error
-        if at > stream.seek(0, os.SEEK_END):
+        size = stream.seek(0, os.SEEK_END)
+        if at > size:
             raise ClipError("OVER", "A part of the recording is missing.")
         if at + len(piece) > MAX_BYTES:
             raise ClipError("OVER", "The recording is too large.")
-        stream.seek(at)
+        if at < size:
+            stream.seek(at)
+            overlap = min(len(piece), size - at)
+            if stream.read(overlap) != piece[:overlap]:
+                raise ClipError("OVER", "A stored part of the recording differs.")
+            piece = piece[overlap:]
         stream.write(piece)
 
 
@@ -93,13 +118,18 @@ def recover(root: Path, identifier: str) -> None:
     abandoned = time.time() - ABANDONED_SECONDS
     for folder in list(captures_dir(root, identifier).glob(FOLDER + "*")):
         try:
-            if max(path.lstat().st_mtime for path in (folder, *folder.iterdir())) < abandoned:
-                _save(root, identifier, folder.name.removeprefix(FOLDER))
+            _save(root, identifier, folder.name.removeprefix(FOLDER), quiet_before=abandoned)
         except (PlayerError, OSError):
             logger.warning("hermretro: a recording of the Chromatic is not saved yet", exc_info=True)
 
 
-def _save(root: Path, identifier: str, clip: str) -> None:
+def _quiet(folder: int, before: float) -> bool:
+    return os.fstat(folder).st_mtime < before and all(
+        os.stat(name, dir_fd=folder, follow_symlinks=False).st_mtime < before for name in os.listdir(folder)
+    )
+
+
+def _save(root: Path, identifier: str, clip: str, *, quiet_before: float | None = None) -> None:
     place = CaptureRoot.inspect(root, identifier)
     with ExitStack() as held:
         with capture_lock.capture_changes() as asked:
@@ -107,26 +137,30 @@ def _save(root: Path, identifier: str, clip: str) -> None:
                 captures, folder = held.enter_context(_folder(place, identifier, clip))
             except FileNotFoundError:
                 return
+            if quiet_before is not None and not _quiet(folder, quiet_before):
+                return
             try:
                 fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
                 raise ClipError("BUSY", "The recording is being saved.") from error
-            with suppress(FileNotFoundError):
+            try:
                 os.rename("pieces", "media", src_dir_fd=folder, dst_dir_fd=folder)
+                sealed = True
+            except FileNotFoundError:
+                sealed = "media" in os.listdir(folder)
+                if sealed:
+                    clear_clip_sidecar(captures, identifier, clip)
             staging.unlink(folder, "metadata")
-        _publish(place, identifier, clip, folder, asked)
+        if sealed:
+            _publish(place, identifier, clip, folder, asked)
         shutil.rmtree(FOLDER + clip, ignore_errors=True, dir_fd=captures)
 
 
 def _publish(place: CaptureRoot, identifier: str, clip: str, folder: int, asked: bytes) -> None:
-    try:
-        media = _open(folder, "media")
-    except FileNotFoundError:  # saved already, before a crash
-        return
-    with media as stream:
+    with _open(folder, "media") as stream:
         created = datetime.fromtimestamp(os.fstat(stream.fileno()).st_mtime, UTC)
         with suppress(mp4.Unsupported):
-            if not mp4.make_ordinary(stream):
+            if not mp4.make_ordinary(stream, last_seconds=30 if "last30" in os.listdir(folder) else None):
                 return
         media, extra = CaptureMedia(folder, stream), {"clip": clip}
         publish_capture(place, identifier, media, "video", "video/mp4", METADATA, asked, extra=extra, created=created)

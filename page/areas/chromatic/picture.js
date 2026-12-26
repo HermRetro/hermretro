@@ -10,12 +10,19 @@ let source
 export function createPicture({ lit, failed }) {
   source ??= URL.createObjectURL(new Blob([`(${pictureWorker})(${createDecoder})`], { type: 'text/javascript' }))
   const worker = new Worker(source)
-  const track = new window.MediaStreamTrackGenerator({ kind: 'video' })
+  let track
   const { promise: stopped, resolve: stop } = Promise.withResolvers()
-  const { writable } = track
-  worker.onmessage = ({ data }) => data === 'lit' ? lit() : failed()
-  worker.onerror = failed
-  worker.postMessage({ writable }, [writable])
+  try {
+    track = new window.MediaStreamTrackGenerator({ kind: 'video' })
+    const { writable } = track
+    worker.onmessage = ({ data }) => data === 'lit' ? lit() : failed()
+    worker.onerror = failed
+    worker.postMessage({ writable }, [writable])
+  } catch (error) {
+    worker.terminate()
+    track?.stop()
+    throw error
+  }
 
   return {
     track,

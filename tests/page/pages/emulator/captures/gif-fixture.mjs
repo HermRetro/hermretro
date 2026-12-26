@@ -40,7 +40,10 @@ function unpack(data, bits) {
 /** Each picture is { delay, bytes, pixels }, a pixel being its colour as a number, 0xrrggbb, or UNDRAWN. */
 export function readGif(bytes) {
   let at = 6
-  const byte = () => bytes[at++]
+  const byte = () => {
+    if (at >= bytes.length) throw new Error('incomplete GIF')
+    return bytes[at++]
+  }
   const word = () => byte() | (byte() << 8)
   const blocks = () => {
     const data = []

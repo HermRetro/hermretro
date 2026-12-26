@@ -6,7 +6,7 @@ import { Slot } from '#core/slots.js'
 import { AsyncButton } from '#shared/ui/page.js'
 import { Captures } from './captures/captures.jsx'
 
-export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onAsk, onToggleCaptures, onFull, backendReady = true }) {
+export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOpen, onAsk, onToggleCaptures, onFull, visible, backendReady = true }) {
   const onDemo = game?.id === DEMO_ID
   const shown = useChromatic(game) ?? player?.data?.url
 
@@ -19,7 +19,7 @@ export function EmulatorBar({ ctx, game, player, focused, hardwareOn, capturesOp
         children: jsxs('span', { className: focused ? 'cs-rp-focus on' : 'cs-rp-focus', children: [jsx('i', {}), jsx('span', { className: 'cs-lbl', children: 'Keyboard' })] })
       }),
       backendReady && game && !onDemo ? jsx(Slot, { name: 'emulator.barActions', props: { ctx, game, hardwareOn } }) : null,
-      jsx(ChromaticButton, { ctx, disabled: !backendReady || !game, game }),
+      jsx(ChromaticButton, { ctx, disabled: !backendReady || !game, game, visible }),
       chatless(game) ? null : jsx(AsyncButton, { disabled: !backendReady || !shown, icon: 'comment-discussion', run: onAsk, title: "Puts this frame and a note into the game's chat, not sent", variant: 'ghost', children: 'Ask Hermes' }),
       jsx(Tip, {
         label: 'Screenshots and videos of this game',

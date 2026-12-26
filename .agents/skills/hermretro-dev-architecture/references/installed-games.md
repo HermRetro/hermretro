@@ -155,7 +155,8 @@ The page opens the Chromatic's camera and microphone itself
 `device_recording` (`backend/device/gateway/recording_rpcs.py`, studio profile only) stores what it records as a
 clip among the game's captures (`backend/player/clips.py`) and reaches no device. `id` is the game's, or `demo`:
 - `{ action: "prepare" }` → `{ ok, hardware_enabled }`.
-- `{ action: "begin", id }` → `{ ok, clip }`.
+- `{ action: "begin", id, last30? }` → `{ ok, clip }`. For Last 30 s, `last30: true` limits playback to the last
+  half minute even when the first fragment starts earlier.
 - `{ action: "append", id, clip, at, data }` → `{ ok }`: a piece in base64, up to 1 MiB, at its place in the recording.
   One whose answer was lost can be sent again.
 - `{ action: "finish", id, clip }` → `{ ok, path }`, also when the clip was saved before.

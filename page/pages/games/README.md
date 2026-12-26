@@ -105,8 +105,8 @@ the scan's diagnostics show at every step after it. If discovery finishes after 
 The card follows the write (`device/use-device-ops.js`:
 `device_install status` every second while one runs, the card busy; its end in `host.notify` once, for a write this
 page started even when it first sees it ended; `Installed on Chromatic`, `Install failed`, or `Install outcome unknown`
-and Check, on its card). The notice of a game installed offers Record, which opens the game's emulator and asks for the
-Chromatic (`#areas/chromatic`). Disabled with `Build it
+and Check, on its card). After a successful install, Record opens the Chromatic connection dialog in the game's
+emulator, bringing it into view first if needed (`#areas/chromatic`). Disabled with `Build it
 first`, `Changed since its build`, `ROM changed`, `No checksum from its author` or `Busy`.
 
 **Delete** (`delete/delete-dialog.js`): the menu's Delete reads `game_delete plan` and asks `Delete <title>?` with the

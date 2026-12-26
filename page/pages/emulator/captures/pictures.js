@@ -4,10 +4,20 @@ const HEIGHT = 144
 const SCALE = 4
 const SECONDS = 6
 const DELAYS = [3, 3, 4]
+const READ_TIMEOUT = 15_000
+const unreadable = () => new Error('The video could not be read.')
 
 const until = (video, event) => new Promise((resolve, reject) => {
-  video[`on${event}`] = resolve
-  video.onerror = () => reject(new Error('The video could not be read.'))
+  const timer = setTimeout(() => finish(false), READ_TIMEOUT)
+  function finish(ok) {
+    clearTimeout(timer)
+    video[`on${event}`] = null
+    video.onerror = null
+    if (ok) resolve()
+    else reject(unreadable())
+  }
+  video[`on${event}`] = () => finish(true)
+  video.onerror = () => finish(false)
 })
 
 /** Each game pixel's colour, 5 bits a channel, from the four pixels in its middle: compression changes them least. */
@@ -20,22 +30,33 @@ function coloursOf({ data, width }) {
   })
 }
 
-/** Six seconds of the recording at `url` from `from` on, or its last six, as 30 pictures a second for a GIF. */
-export async function readPictures(url, from) {
-  const video = Object.assign(document.createElement('video'), { crossOrigin: 'anonymous', preload: 'auto', src: url })
-  await until(video, 'loadeddata')
+async function sample(video, from) {
   const canvas = new OffscreenCanvas(SCALE * WIDTH, SCALE * HEIGHT)
   const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true })
   context.imageSmoothingEnabled = false
   const start = Math.max(0, Math.min(from, video.duration - SECONDS))
-  const hundredths = 100 * Math.min(SECONDS, video.duration)
+  const hundredths = Math.max(2, Math.round(100 * Math.min(SECONDS, video.duration)))
   const pictures = []
   for (let at = 0; at < hundredths; at += pictures.at(-1).delay) {
     video.currentTime = start + at / 100
     await until(video, 'seeked')
     context.drawImage(video, 0, 0, canvas.width, canvas.height)
-    pictures.push({ colours: coloursOf(context.getImageData(0, 0, canvas.width, canvas.height)), delay: DELAYS[pictures.length % 3] })
+    const interval = DELAYS[pictures.length % DELAYS.length]
+    // A one-tick frame can be shown for a tenth of a second. Add that tick to the previous frame.
+    const delay = hundredths - at < interval + 2 ? hundredths - at : interval
+    pictures.push({ colours: coloursOf(context.getImageData(0, 0, canvas.width, canvas.height)), delay })
   }
-  video.src = ''
   return { width: WIDTH, height: HEIGHT, pictures }
+}
+
+/** Six seconds of the recording at `url` from `from` on, or its last six, as 30 pictures a second for a GIF. */
+export async function readPictures(url, from) {
+  const video = Object.assign(document.createElement('video'), { crossOrigin: 'anonymous', preload: 'auto', src: url })
+  try {
+    await until(video, 'loadeddata')
+    if (!Number.isFinite(video.duration) || video.duration <= 0) throw unreadable()
+    return await sample(video, from)
+  } finally {
+    video.src = ''
+  }
 }
