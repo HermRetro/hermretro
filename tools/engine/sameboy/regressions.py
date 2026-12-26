@@ -26,7 +26,7 @@ def fixtures(work: Path, toolchain: Path, names: list[str]) -> dict[str, Path]:
     for name in names:
         project = work / name
         src = project / "src"
-        if name in {"display", "world", "starter", "crowd"}:
+        if name in {"display", "world", "starter", "crowd", "camera"}:
             shutil.copytree(TEMPLATE, project, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         else:
             src.mkdir(parents=True)
@@ -92,6 +92,24 @@ def crowd(probe: Probe, game: Path) -> None:
             start = 0x2000 + 256 * i
             require(run.video[start : start + 256] == bytes([0x60 + i]) * 256, f"Incomplete transfer {i}")
     print("Crowd passed 64 ticks at full OAM with no missed blanks, then four queued transfers.")
+
+
+def camera(probe: Probe, game: Path) -> None:
+    """Check both hardware maps after the last jump, including wrapped rows and attributes."""
+    for fill in (0, 255, -1):
+        run = probe.run(game, bytes(1200), fill=fill)
+        run.check()
+        step, row, column = run.ram[0xC00:0xC03]
+        require(step == 0x5A, f"Camera stopped at step {step}, row {row}, column {column}")
+        require(run.ram[0xC04:0xC06] == bytes(2), "Six-block camera jump missed a VBlank")
+        for y in range(16):
+            for x in range(16):
+                at = y * 64 + x * 2
+                pixels = bytes(((x ^ y) + i) & 3 for i in range(4))
+                for bank, expected in ((0x1800, pixels), (0x3800, pixels[::-1])):
+                    actual = bytes(run.video[bank + at + i] for i in (0, 1, 32, 33))
+                    require(actual == expected, f"Wrong map block at {x}, {y} in {bank:#x}")
+    print("Camera passed overlapping jumps, edge changes and both map limits.")
 
 
 def expect(rom: Path, run: Run, **values: int) -> None:

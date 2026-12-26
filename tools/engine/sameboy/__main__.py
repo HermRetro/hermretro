@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from core import MAX_FRAMES, Probe, controller
-from regressions import crowd, display, fixtures, play, require, saves
+from regressions import camera, crowd, display, fixtures, play, require, saves
 
 
 def main() -> None:
@@ -44,10 +44,13 @@ def main() -> None:
             run.check()
             return
         games = fixtures(
-            work, args.toolchain.resolve(), ["unsafe", "display", "compiler", "save", "world", "starter", "crowd"]
+            work,
+            args.toolchain.resolve(),
+            ["unsafe", "display", "compiler", "save", "world", "starter", "crowd", "camera"],
         )
         display(probe, games)
         crowd(probe, games["crowd"])
+        camera(probe, games["camera"])
         play(probe, games)
         run = probe.run(games["compiler"], bytes(245))
         run.check()

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 803,
  "symlink_count": 0,
- "total_bytes": 39340495,
+ "total_bytes": 39342366,
  "suffix_counts": {
   ".js": 447,
   ".c": 66,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "528075ff5478531c55f697f5820fb790ad95ab94b985d1c3ffa1b88418aef2fa",
+ "aggregate_sha256": "141eec3183d52cb9b0711ede226952695b9bdec211f43ebe68a22113ed058ffd",
  "entries": [
   {
    "path": "LICENSE",
@@ -535,9 +535,9 @@
   {
    "path": "examples/v2/src/core.c",
    "type": "file",
-   "size": 11891,
+   "size": 12025,
    "mode": "0o644",
-   "sha256": "c81bd54f03f5e3e1d5fc166c04472a14ed29a2c7218a8668fd6bc412f424694f"
+   "sha256": "d7908a90f8de2b30e3ce8215c293f1aca1c86a7cae6d28068a971f54f4145411"
   },
   {
    "path": "examples/v2/src/core.h",
@@ -556,9 +556,9 @@
   {
    "path": "examples/v2/src/map.c",
    "type": "file",
-   "size": 4711,
+   "size": 6448,
    "mode": "0o644",
-   "sha256": "1ee15f68d9a20964550884044b35c70672ffb274f741e24bd8ee20b2385d1dcb"
+   "sha256": "c3cf83cfdb5a450698608a72d8d80d93321edf97b2bdeae9078f43dc02f8c7cd"
   },
   {
    "path": "examples/v2/src/move.c",

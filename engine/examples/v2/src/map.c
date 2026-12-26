@@ -59,35 +59,64 @@ __asm
     reti
 __endasm; }
 static uint8_t *cell(uint8_t c, uint8_t r) { return (uint8_t *)(((uint16_t)rows[128 + r] << 8) | rows[r]) + c; }
-static void draw_block(uint16_t c, uint8_t r, const uint8_t *blocks) {
+/* A block occupies two cells in each of two adjacent rows. */
+static void put_tiles(uint16_t at, const uint8_t *b) {
+    uint8_t *d = cells + at;
+    *d++ = *b++; *d = *b++;
+    d += 31;
+    *d++ = *b++; *d = *b++;
+    d = attrs + at;
+    *d++ = *b++; *d = *b++;
+    d += 31;
+    *d++ = *b++; *d = *b;
+}
+static void draw_column(uint16_t c, uint8_t r, uint8_t h) {
     uint16_t at = ((uint16_t)(r & 15) << 6) + ((c & 15) << 1);
-    uint8_t *d = &cells[at];
-    const uint8_t *b;
-    if (c >= scene_w) c = scene_w - 1;
-    if (r >= scene_h) r = scene_h - 1;
-    b = blocks + ((uint16_t)peek(cell((uint8_t)c, r)) << 3);
-    d[0] = *b++; d[1] = *b++; d[32] = *b++; d[33] = *b++;
-    d = &attrs[at];
-    d[0] = *b++; d[1] = *b++; d[32] = *b++; d[33] = *b;
+    uint8_t x = c >= scene_w ? scene_w - 1 : c;
+    uint8_t last = scene_h - 1;
+    const uint8_t *p = cell(x, r < last ? r : last);
+    for (;;) {
+        uint8_t id = peek(p);
+        const uint8_t *tiles = current.blocks + ((uint16_t)id << 3);
+        /* Advance two tile rows at a time. Below the bottom edge we can
+           reuse the same definition without another map bank switch. */
+        do {
+            put_tiles(at, tiles);
+            if (!--h) return;
+            at = (at + 64) & 1023;
+        } while (r >= last);
+        ++r;
+        p += scene_w + 1u;
+    }
 }
 static void draw_blocks(uint16_t c, uint8_t r, uint8_t w, uint8_t h) {
-    uint8_t x, bank = CURRENT_BANK;
+    uint8_t bank = CURRENT_BANK;
     SWITCH_ROM(current.bank);
-    for (; h; h--, r++) for (x = 0; x != w; x++) draw_block(c + x, r, current.blocks);
+    do {
+        draw_column(c, r, h);
+        ++c;
+    } while (--w);
     SWITCH_ROM(bank);
     cells_changed = 1;
 }
 static void follow(void) {
     uint8_t c = (uint8_t)(cam_x >> 4), r = (uint8_t)(cam_y >> 4);
     uint8_t n = strip_count ? 16 : 11;                 /* strips may show any part of the 16 x 16 blocks */
-    if (drawn != n || (uint8_t)(c - left + 1) > 2 || (uint8_t)(r - top + 1) > 2) draw_blocks(c, r, n, n);
+    /* A vertical step of eight pixels changes the first of the 19 rows
+       frame() sends even when all the same blocks are still in view. */
+    if ((uint8_t)(cam_y >> 3) != line) { line = (uint8_t)(cam_y >> 3); view_moved = 1; }
+    if (drawn == n && c == left && r == top) return;
+    /* Cells wrap every 16 blocks. A camera jump can keep the rectangle
+       shared with the old view. Draw each newly exposed block just once. */
+    uint8_t dx = c >= left ? c - left : left - c;
+    uint8_t dy = r >= top ? r - top : top - r;
+    if (drawn != n || dx >= n || dy >= n) draw_blocks(c, r, n, n);
     else {
-        if (c != left) draw_blocks(c > left ? c + n - 1 : c, r, 1, n);
-        if (r != top) draw_blocks(c, r > top ? r + n - 1 : r, n, 1);
+        if (dx) draw_blocks(c > left ? (uint16_t)left + n : c, r, dx, n);
+        if (dy) draw_blocks(c > left ? c : left, r > top ? top + n : r, n - dx, dy);
     }
-    if (!drawn || c != left || r != top) view_moved = 1;
     left = c; top = r; drawn = n;
-    if ((uint8_t)(cam_y >> 3) != line) { line = (uint8_t)(cam_y >> 3); view_moved = 1; }   /* frame() sends 19 lines from this one */
+    view_moved = 1;
 }
 
 void scene(const scene_t *s) {
@@ -135,7 +164,24 @@ uint8_t at(int16_t x, int16_t y) { return kinds[block(x, y)]; }
 void block_put(uint8_t c, uint8_t r, uint8_t b) {
     if (c >= scene_w || r >= scene_h || b >= current.block_count) return;
     poke(cell(c, r), b);
-    if ((uint8_t)(c - left) < drawn && (uint8_t)(r - top) < drawn) draw_blocks(c, r, 1, 1);
+    /* Check before narrowing. The right edge of a wide map may extend
+       past column 255. A change at column 0 must not wrap into it. */
+    if (c < left || r < top || c - left >= drawn || r - top >= drawn) return;
+    /* Strips can expose the entire cache. A smaller scene may also show
+       the repeated edge beyond the last block of an ordinary view. */
+    if ((drawn == 16 || scene_w < 10 || scene_h < 9) && (c == scene_w - 1 || r == scene_h - 1)) {
+        uint8_t w = c == scene_w - 1 ? drawn - (c - left) : 1;
+        uint8_t h = r == scene_h - 1 ? drawn - (r - top) : 1;
+        draw_blocks(c, r, w, h);
+        return;
+    }
+    /* A single edit already knows the block. Skip a second bank switch to read it. */
+    uint8_t bank = CURRENT_BANK;
+    uint16_t at = ((uint16_t)(r & 15) << 6) + ((c & 15) << 1);
+    SWITCH_ROM(current.bank);
+    put_tiles(at, current.blocks + ((uint16_t)b << 3));
+    SWITCH_ROM(bank);
+    cells_changed = 1;
 }
 void block_clear(uint8_t c, uint8_t r) {
     uint8_t b, bank = CURRENT_BANK;

@@ -289,24 +289,24 @@ uint8_t frame_in(uint8_t time, uint8_t delay, uint8_t count) {
     return time / delay % count;
 }
 
-/* Keep the four-byte copy loop off the stack on the SM83. Only game code
-   writes shadow OAM. The interrupt reads it after frame() marks it ready. */
-static uint8_t origin_x, origin_y, mirror, flags_add;
+/* Only game code writes shadow OAM. The interrupt reads it after frame()
+   marks it ready. Compute the flips once per pose, outside the copy loop. */
+static uint8_t origin_x, origin_y, mirror, flags_add, mask_x, mask_y;
 static void pieces(const uint8_t *f, uint8_t n) {
     uint8_t *o = (uint8_t *)shadow_OAM + oam_at;
     do {
-        uint8_t row = (mirror & FLIP_Y) ? origin_y - f[0] : origin_y + f[0];
-        uint8_t column = (mirror & FLIP) ? origin_x - f[1] : origin_x + f[1];
+        uint8_t row = origin_y + (*f++ ^ mask_y);
+        uint8_t column = origin_x + (*f++ ^ mask_x);
         /* A sprite hidden by X=0 still uses one of ten slots on a line. */
         if (column && column < 168 && row && row < 160) {
             *o++ = row;
             *o++ = column;
-            *o++ = f[2];
-            *o++ = (f[3] ^ mirror) + flags_add;
-            oam_at += 4;
+            *o++ = f[0];
+            *o++ = (f[1] ^ mirror) + flags_add;
         }
-        f += 4;
+        f += 2;
     } while (--n);
+    oam_at = (uint8_t)(o - (uint8_t *)shadow_OAM);
 }
 
 void spr(const uint8_t *f, int16_t x, int16_t y, uint8_t flags) {
@@ -318,8 +318,11 @@ void spr(const uint8_t *f, int16_t x, int16_t y, uint8_t flags) {
        matching flip the converter already used to share an image. */
     mirror = flags & (FLIP | FLIP_Y);
     flags_add = flags & ~(FLIP | FLIP_Y);
-    origin_x = (uint8_t)x - (uint8_t)cam_x + (mirror & FLIP ? sprite_width(f) : 8);
-    origin_y = (uint8_t)y - (uint8_t)cam_y + (mirror & FLIP_Y ? sprite_height(f) : 16);
+    /* For a reflected offset d, add ~d + 1 (that is, -d) in one byte. */
+    mask_x = mirror & FLIP ? 255 : 0;
+    mask_y = mirror & FLIP_Y ? 255 : 0;
+    origin_x = (uint8_t)x - (uint8_t)cam_x + (mask_x ? sprite_width(f) + 1 : 8);
+    origin_y = (uint8_t)y - (uint8_t)cam_y + (mask_y ? sprite_height(f) + 1 : 16);
     pieces(f + 3, n);
 }
 
