@@ -65,8 +65,12 @@ class SnapshotListing(unittest.TestCase):
     def test_same_size_edits_replacements_and_deletion_with_the_original_mtime(self):
         self.path.parent.mkdir(parents=True)
         self.path.write_text('{"builds":[1]}')
-        original = self.path.stat().st_mtime_ns
-        self.assertEqual(self.listed()[0]["builds"], [1])
+        info = self.path.stat()
+        original = info.st_mtime_ns
+        # Make ctime distinct even when both writes fall in one filesystem clock tick.
+        before = os.stat_result(info, {"st_mtime_ns": original, "st_ctime_ns": 1})
+        with mock.patch.object(Path, "stat", return_value=before), mock.patch.object(os, "fstat", return_value=before):
+            self.assertEqual(self.listed()[0]["builds"], [1])
         self.path.write_text('{"builds":[2]}')
         os.utime(self.path, ns=(original, original))
         self.assertEqual(self.listed()[0]["builds"], [2])
