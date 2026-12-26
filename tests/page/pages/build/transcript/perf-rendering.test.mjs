@@ -154,6 +154,65 @@ test('useBuildChat and useBuildChatStates skip re-renders when another session s
   }
 })
 
+test('useBuildChat skips buffered words but renders activity, timestamps and sealed text', async context => {
+  const dom = new JSDOM('<!doctype html><main></main>')
+  globalThis.window = dom.window
+  globalThis.document = dom.window.document
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  context.mock.timers.enable({ apis: ['Date'], now: 1_000 })
+
+  const { act } = await import('react')
+  const { createRoot } = await import('react-dom/client')
+  const { jsx } = await import('react/jsx-runtime')
+  const { BUILD_CHATS, patchChat, useBuildChat } = await import('#pages/build/chat/store.js')
+  const { reduceChat } = await import('#pages/build/chat/reducer.js')
+  const root = createRoot(document.querySelector('main'))
+  const views = []
+  function Probe({ stored }) {
+    views.push(useBuildChat(stored))
+    return null
+  }
+  const select = stored => act(async () => root.render(jsx(Probe, { stored })))
+  const event = (type, seq, payload) => act(async () => patchChat('a', chat => reduceChat(chat, { type, seq, payload })))
+
+  try {
+    BUILD_CHATS.set({
+      a: { stored: 'a', busy: true, activity: 'thinking', lastEventAt: Date.now(), items: [], segments: {} },
+      b: { stored: 'b', busy: false, items: [] }
+    })
+    await select('a')
+    await event('message.delta', 1, { text: 'Jump', offset: 0 })
+    assert.equal(views.at(-1).activity, 'writing')
+    const writing = views.length
+    await event('message.delta', 2, { text: ' higher', offset: 4 })
+    await event('message.delta', 3, { text: ' higher', offset: 4 })
+    assert.equal(views.length, writing, 'appending and replaying buffered words both leave the view alone')
+    assert.equal(BUILD_CHATS.get().a.reply.text, 'Jump higher')
+    assert.equal(BUILD_CHATS.get().a.seq, 3)
+
+    context.mock.timers.tick(600)
+    await event('message.delta', 4, { text: '!', offset: 11 })
+    assert.equal(views.at(-1).lastEventAt, Date.now())
+    assert.deepEqual(views.at(-1).items, [])
+    await event('message.delta', 5, {})
+    assert.equal(views.at(-1).items[0].text, 'Jump higher!', 'a segment ending changes only the transcript')
+    await event('clarify.request', 6, { request_id: 'question' })
+    assert.equal(views.at(-1).waiting, true)
+    assert.deepEqual(views.at(-1).items.map(item => item.text ?? item.requestId), ['Jump higher!', 'question'])
+
+    await select('b')
+    await event('message.complete', 7, { status: 'interrupted' })
+    assert.equal(views.at(-1).stored, 'b')
+    await select('a')
+    assert.equal(views.at(-1).busy, false)
+    assert.equal(views.at(-1).items.at(-1).status, 'interrupted')
+  } finally {
+    await act(async () => root.unmount())
+    BUILD_CHATS.set({})
+    dom.window.close()
+  }
+})
+
 test('contributionsActive gates 5s polling to active PRs, drafts, pending work, setup, or an open modal', async () => {
   const { contributionsActive } = await import('#pages/build/header/contributions.jsx')
 
