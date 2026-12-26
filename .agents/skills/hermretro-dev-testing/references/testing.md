@@ -5,8 +5,10 @@
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, run local checks from a shared agent session
 with `python tools/check.py --bounded`. Pass named checks, `full` or `--strict` as usual. The test run and its
 children share a temporary scope with at most 6 GiB of RAM or one quarter of physical memory, whichever is
-smaller, 512 MiB of swap, up to six available CPUs and a 45-minute backstop. Limits apply per run. Available
-memory in capped parent groups is checked at startup, and concurrent runs can consume the same headroom.
+smaller, 512 MiB of swap, up to six available CPUs and a 45-minute backstop. Bounded runs sharing a user
+runtime directory queue across worktrees before the timer starts. Run a bounded command only from outside
+another bounded run. The launcher checks parent memory limits and prefers distinct physical cores within the
+allowed CPU mask. Unit shards and the flake gate size their workers to the CPUs available to the process.
 A failed launch reports how to inspect the scope. On macOS and in CI, use the regular commands below.
 
 To time a first visit in a configured Desktop development sandbox, run
@@ -298,10 +300,10 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   setup failure qualifies for an owner-requested infrastructure retry. Inspect compiler failures before retrying.
 - **Changed tests under load** (`tools/ci/flake_gate.py`, a job of its own when a pull request changes `tests/`):
   each test file the pull request adds or edits (a unit module, an engine test, a page test) runs up to 20 rounds
-  beside two busy processes per core. No file starts after two minutes or after a failure, and a file still
+  beside two busy processes per logical CPU available to the process. No file starts after two minutes or
+  after a failure, and a file still
   running two minutes after it started is stopped, with its process group, and fails. A test that passes by
-  timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally (it keeps every
-  core busy while it runs).
+  timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally. The standalone command inherits the caller's CPU allocation.
 - **A merge does not repeat its pull request** (`passed_on_pull_request` in `tools/ci/selection.py`). The last step of
   a pull request's **All checks pass** is named `Passed <tree> on <parent>`. The push's CI run has only the repository
   tests when the newest run of the merged pull request carries its own tree and parent there and the parent's push
