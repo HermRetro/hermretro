@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 8af0164bb812850bf110bfff9a930af34457979aedaafe95f8df3bb82c234226
- * body: sha256 4be2303b3e0a675e96d370fa1f2461ae8d2224574cd695e1289badbed41ba12f
+ * sources: sha256 8783d0af373e1f9334a7c0adec5a879f76d114bc2c795934a66a9d7d5e52c832
+ * body: sha256 d98633b3330ad2a148fcef12b46250027412937179d8048a8641f7f417255c42
  */
 import{atom as Se,Button as H,Codicon as P,CopyButton as mc,Dialog as yt,DialogContent as vt,DialogFooter as Lt,DialogHeader as mt,DialogTitle as ht,host as L,Input as hc,ListRow as Og,MessageTextContent as Ka,
 PALETTE_AREA as Gg,randomUuid as Lr,ROUTES_AREA as bf,SandboxedFrame as Lg,ScrollArea as tD,SegmentedControl as Fg,SIDEBAR_NAV_AREA as Ug,Tip as Bt,ToolsetConfigPanel as $g,useQuery as Pe,useQueryClient as He,
@@ -338,11 +338,11 @@ left:g|y<<8|g<<16|y<<24};let[v,w,A,x]=[b&255,b>>8&255,b>>16&255,b>>>24],E=m(g,v,
 likely)+Math.abs(O-C.likely)+(B?8:0);_.fits&&M<K&&(S={..._,u:R,v:O},K=M)}if(!S){let[R,O]=[o(E.likely,255),o(C.likely,255)];S={...l(h,R,O),u:R,v:O,fits:!1}}return{...S,left:S.u|S.v<<8|s(v,S.u)<<16|s(w,
 S.v)<<24}}return function(g,y,b,k){let[v,w,A={offset:w.offset+1,stride:w.stride}]=y,x=y.length===2?2:1,E=0;for(let C=0,S=0;C<144;C++){let[K,R,O]=[v.offset+2*C*v.stride,w.offset+C*w.stride,A.offset+C*A.
 stride],_=0;for(let B=0;B<160;B++,S++){let M=g[K+2*B],U=g[R+x*B],G=g[O+x*B],F=B?b:0,z=F?_:0,j=M|U<<8|G<<16|F<<24,T=(Math.imul(j,2654435761)^Math.imul(z,2246822519))>>>16<<2;if(r[T]!==j||r[T+1]!==z){let $=p(
-M,U,G,z,F);r.set([j,z,u($),$.left],T)}let W=r[T+2];W>=0&&E++,k[S]=W|-16777216,_=r[T+3]}}return E}}function Qy(e){let r=new OffscreenCanvas(160,144),o=new OffscreenCanvas(640,576),s=r.getContext("2d"),l=o.getContext("2d",{alpha:!1}),a=s.createImageData(160,144),c=new Uint32Array(a.data.buffer),u=e(),
-d=new Uint8Array(0),m=0,p=0,h=!1,g;l.imageSmoothingEnabled=!1;function y(v){let w=u(d,v,m,c);if(!(!w||Date.now()<p)){p=Date.now()+1e3;for(let A of[0,1,2]){let x=u(d,v,A,c);x*2<w&&([w,m]=[x,A])}u(d,v,m,
-c)}}async function b(v){let w=v.allocationSize();d.length!==w&&(d=new Uint8Array(w)),y(await v.copyTo(d)),s.putImageData(a,0,0),l.drawImage(r,0,0,o.width,o.height),!h&&c.some(A=>A!==4278190080)&&(h=!0,
-postMessage("lit")),await g.write(new VideoFrame(o,{timestamp:v.timestamp}))}async function k(v){for(;;){let{value:w,done:A}=await v.read();if(A)return;try{await b(w)}finally{w.close()}}}onmessage=({data:{
-readable:v,writable:w,snap:A}})=>{w&&(g=w.getWriter()),v&&k(v.getReader()).catch(()=>postMessage("failed")),A&&r.convertToBlob().then(x=>A.postMessage(x))}}var hN=30,Jy;function Zy({lit:e,failed:t}){Jy??=URL.createObjectURL(new Blob([`(${Qy})(${Vy})`],{type:"text/javascript"}));let n=new Worker(Jy),r,{promise:o,resolve:s}=Promise.withResolvers();try{r=new window.
+M,U,G,z,F);r.set([j,z,u($),$.left],T)}let W=r[T+2];W>=0&&E++,k[S]=W|-16777216,_=r[T+3]}}return E}}function Qy(e){let r=new OffscreenCanvas(160,144),o=new OffscreenCanvas(640,576),s=r.getContext("2d"),l=o.getContext("2d",{alpha:!1,willReadFrequently:!0}),a=s.createImageData(160,144),c=new Uint32Array(
+a.data.buffer),u=e(),d=new Uint8Array(0),m=0,p=0,h=!1,g;l.imageSmoothingEnabled=!1;function y(v){let w=u(d,v,m,c);if(!(!w||Date.now()<p)){p=Date.now()+1e3;for(let A of[0,1,2]){let x=u(d,v,A,c);x*2<w&&
+([w,m]=[x,A])}u(d,v,m,c)}}async function b(v){let w=v.allocationSize();d.length!==w&&(d=new Uint8Array(w)),y(await v.copyTo(d)),s.putImageData(a,0,0),l.drawImage(r,0,0,o.width,o.height),!h&&c.some(A=>A!==
+4278190080)&&(h=!0,postMessage("lit")),await g.write(new VideoFrame(o,{timestamp:v.timestamp}))}async function k(v){for(;;){let{value:w,done:A}=await v.read();if(A)return;try{await b(w)}finally{w.close()}}}
+onmessage=({data:{readable:v,writable:w,snap:A}})=>{w&&(g=w.getWriter()),v&&k(v.getReader()).catch(()=>postMessage("failed")),A&&r.convertToBlob().then(x=>A.postMessage(x))}}var hN=30,Jy;function Zy({lit:e,failed:t}){Jy??=URL.createObjectURL(new Blob([`(${Qy})(${Vy})`],{type:"text/javascript"}));let n=new Worker(Jy),r,{promise:o,resolve:s}=Promise.withResolvers();try{r=new window.
 MediaStreamTrackGenerator({kind:"video"});let{writable:l}=r;n.onmessage=({data:a})=>a==="lit"?e():t(),n.onerror=t,n.postMessage({writable:l},[l])}catch(l){throw n.terminate(),r?.stop(),l}return{track:r,
 watch(l){let{readable:a}=new window.MediaStreamTrackProcessor({track:l,maxBufferSize:hN});n.postMessage({readable:a},[a])},async snap(){let{port1:l,port2:a}=new MessageChannel,c=new Promise(d=>{l.onmessage=
 ({data:m})=>d(m)});n.postMessage({snap:a},[a]);let u=await Promise.race([c,o]);return l.close(),u?`data:image/png;base64,${await Io(u)}`:""},stop(){n.terminate(),r.stop(),s()}}}var gN=5e3,bN=500,yN=e=>new Promise(t=>{let n=setTimeout(r,gN);function r(){clearTimeout(n),window.removeEventListener("focus",r),e.removeEventListener("abort",r),t()}window.addEventListener("focus",r),
@@ -477,7 +477,7 @@ ot save update progress."}}if(a&&a!==ve())return{kind:"partial",error:"The activ
 offer??c?.offer,R=S.length>0,O=v.external??Lp(K,E.sha??c?.sha,c?c.expected:s);return y({result:"updated",restart:R,gateways:S,processes:w,at:Date.now(),...O}),{kind:"updated",restart:R}}async function fl({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:l,waitMs:a,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await wv({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:a,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Me,process:d.process}:{kind:"failed",error:d.error}}var Hp="0.28.2:8af0164bb812850bf110bfff9a930af34457979aedaafe95f8df3bb82c234226";async function Av(e,t,n){let r=ve(),o=await Gs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Me,process:d.process}:{kind:"failed",error:d.error}}var Hp="0.28.2:8783d0af373e1f9334a7c0adec5a879f76d114bc2c795934a66a9d7d5e52c832";async function Av(e,t,n){let r=ve(),o=await Gs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Me?await Gs({profile:Me},r):null;if(n&&e.profile!==Me&&!s)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[a,c,u]=await Promise.all([tu(o),s&&tu(s),l&&ul(o)]);if(r!==ve())throw new Error(
 "The Hermes profile changed.");let d=[[a,e.profile]];if(s&&d.push([c,Me]),l){if(!u)return{restartFor:"manager"};if(Fp(t,u)){let h=yv(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.

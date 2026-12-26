@@ -65,7 +65,8 @@ class Canvas {
     Object.assign(this, { width, height })
   }
 
-  getContext() {
+  getContext(_kind, options) {
+    this.options = { ...options }
     return {
       createImageData: (width, height) => ({ data: new Uint8ClampedArray(4 * width * height) }),
       putImageData: ({ data }) => { this.pixels = new Uint32Array(data.buffer.slice(0)) },
@@ -144,7 +145,11 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
       const stopped = { now: false }
       const context = vm.createContext({
         OffscreenCanvas: Canvas,
-        VideoFrame: class { constructor({ width, height, pixels }, { timestamp }) { Object.assign(this, { width, height, pixels, timestamp }) } },
+        VideoFrame: class {
+          constructor({ width, height, pixels, options }, { timestamp }) {
+            Object.assign(this, { width, height, pixels, options, timestamp })
+          }
+        },
         postMessage: data => { if (!stopped.now) this.onmessage({ data }) },
         onmessage: null
       })

@@ -238,6 +238,9 @@ await runScenarios([
         assert.deepEqual([width, height, timestamp, frame.closed], [640, 576, 1234, true])
         assert.ok(pixels.every((pixel, at) => pixel === shown(colours[at])))
       })
+      check('the enlarged canvas requests frequent reads for the encoder', () => {
+        assert.deepEqual(browser.pictures[0].options, { alpha: false, willReadFrequently: true })
+      })
       scenario.byMethod['plugin.hermretro.capture_image'] = { ok: true, path: '/games/comet/captures/shot.png' }
       await press('Screenshot')
       await settle()

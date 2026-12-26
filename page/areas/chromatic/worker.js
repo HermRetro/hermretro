@@ -6,7 +6,9 @@ export function pictureWorker(createDecoder) {
   const small = new OffscreenCanvas(160, 144)
   const large = new OffscreenCanvas(160 * SCALE, 144 * SCALE)
   const exact = small.getContext('2d')
-  const enlarged = large.getContext('2d', { alpha: false })
+  // Every VideoFrame reads this canvas back. With a GPU canvas on a Mac, repainting the timer
+  // alongside the preview made the encoder skip pictures even when the worker kept up.
+  const enlarged = large.getContext('2d', { alpha: false, willReadFrequently: true })
   const image = exact.createImageData(160, 144)
   const pixels = new Uint32Array(image.data.buffer)
   const decode = createDecoder()
