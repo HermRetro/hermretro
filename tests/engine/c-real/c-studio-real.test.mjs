@@ -300,6 +300,39 @@ void main(void) {
   assert.equal(replay.structuredContent.verification.steps[0].values.current, 7);
 });
 
+test("bare V2 can use both ends of all sixteen cartridge RAM banks without a journal", { skip }, async (t) => {
+  const { call, write, root } = await cStudio(t, "Archive", { ...meta, "hermretro/foundation": "bare" });
+  const settings = JSON.parse(await readFile(path.join(root, "gbdk.json"), "utf8"));
+  await write("gbdk.json", JSON.stringify({ ...settings, saveKiB: 128 }));
+  await write("src/main.c", `#include <gb/gb.h>
+uint8_t verified;
+void main(void) {
+    volatile uint8_t *ram = (volatile uint8_t *)0xA000;
+    uint8_t bank;
+    ENABLE_RAM;
+    for (bank = 0; bank < 16; ++bank) {
+        SWITCH_RAM(bank);
+        ram[0] = bank + 1;
+        ram[8191] = bank + 17;
+    }
+    for (bank = 0; bank < 16; ++bank) {
+        SWITCH_RAM(bank);
+        if (ram[0] == bank + 1 && ram[8191] == bank + 17) ++verified;
+    }
+    DISABLE_RAM;
+    for (;;) vsync();
+}
+`);
+  const banks = [{ inputs: "-:30", expect: { variables: { verified: 16 } } }];
+  await write("play-routes.json", JSON.stringify({ banks }));
+  const build = await call("rom_build");
+  assert.equal(build.success, true, JSON.stringify(build.diagnostics));
+  const rom = await readFile(build.rom.path);
+  assert.equal(rom[0x147], 0x1b);
+  assert.equal(rom[0x149], 0x04);
+  assert.equal(build.routeChecks.results[0].status, "passed", JSON.stringify(build.routeChecks));
+});
+
 test("Python preview is tentative, data banks stay independent, copied C is editable", { skip }, async (t) => {
   const studio = await cStudio(t, "Harbor", meta);
   const { root, write, call } = studio;

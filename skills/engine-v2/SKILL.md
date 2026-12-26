@@ -23,4 +23,4 @@ For a specific reusable piece, `chromatic_component_search` accepts a query. Ins
 
 All paths use `chromatic_rom_build {}`, symbols, debugging, optional `play-routes.json` and live play. Test the defining behavior early, then verify the complete brief on the latest ROM. Check waiting as deliberately as input. Report real compromises and uncovered behavior. A missing helper is a reason to write your own code.
 
-[Rules and C](references/studio.md) · [Art](references/art.md) · [Checks and replay](references/play.md) · [Runtime](references/runtime.md) · [Sound](references/sound.md) · [Design](references/design.md)
+[Rules and C](references/studio.md) · [Art](references/art.md) · [Checks and replay](references/play.md) · [Runtime and storage](references/runtime.md) · [Sound](references/sound.md) · [Design](references/design.md)
