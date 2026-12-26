@@ -10,11 +10,13 @@ const capture = name => ({ path: FOLDER + name, url: `http://127.0.0.1:4567/tok/
 
 /** Videos of `duration` seconds, whose picture at a second is `paint(second, pixels)`, four times the game's size. */
 function installVideos(window, { duration, paint }) {
-  const videos = { opened: [], refuse: false }
+  const videos = { opened: [], refuse: false, duration }
   const { prototype } = window.HTMLVideoElement
-  const later = (video, event) => queueMicrotask(() => (videos.refuse ? video.onerror : video[`on${event}`])?.())
+  const later = (video, event) => queueMicrotask(() => {
+    if (videos.stall !== event) (videos.refuse === event ? video.onerror : video[`on${event}`])?.()
+  })
   Object.defineProperties(prototype, {
-    duration: { value: duration },
+    duration: { get: () => videos.duration },
     src: { configurable: true, set(url) { videos.opened.push([url, this.crossOrigin]); later(this, 'loadeddata') } },
     currentTime: {
       configurable: true,
@@ -59,12 +61,13 @@ async function strip(helpers, list, video) {
   const figure = name => [...studio.node.querySelectorAll('.cs-rp-caps figure')].find(node => node.textContent.includes(name))
   const makeGif = async name => {
     scenario.notices.length = 0
+    const before = saved.length
     const button = figure(name).querySelector('button')
     await act(async () => button.click())
     busy.push(button.disabled)
     await until('it was told', () => scenario.notices.length, 2_000)
     await settle()
-    return saved.at(-1)?.gif && readGif(Buffer.from(saved.at(-1).gif, 'base64'))
+    return saved[before]?.gif && readGif(Buffer.from(saved[before].gif, 'base64'))
   }
   return { busy, figure, makeGif, saved, videos }
 }
@@ -120,12 +123,16 @@ await runScenarios([
       const last = await makeGif('clip.mp4')
       check('near its end, its last six', () => assert.equal(last.pictures[0].pixels[0], tint(54)))
 
-      videos.refuse = true
-      await makeGif('clip.mp4')
-      check('a video that cannot be read says so, and can be tried again', () => {
-        assert.deepEqual(scenario.notices.map(({ kind, message }) => [kind, message]), [['error', 'The video could not be read.']])
-        assert.equal(figure('clip.mp4').querySelector('button').disabled, false)
-      })
+      for (const event of ['loadeddata', 'seeked']) {
+        videos.refuse = event
+        await makeGif('clip.mp4')
+        check(`a failure at ${event} releases the decoder and the button`, () => {
+          assert.deepEqual(scenario.notices.map(({ kind, message }) => [kind, message]), [['error', 'The video could not be read.']])
+          assert.equal(figure('clip.mp4').querySelector('button').disabled, false)
+          assert.deepEqual(videos.opened.at(-1), ['', 'anonymous'])
+          assert.equal(saved.length, 2)
+        })
+      }
       videos.refuse = false
       scenario.byMethod['plugin.hermretro.capture_image'] = { ok: false, error: 'Unknown game.' }
       await makeGif('clip.mp4')
@@ -135,11 +142,47 @@ await runScenarios([
   {
     name: 'a video of two seconds',
     body: async helpers => {
-      const { makeGif } = await strip(helpers, ['clip.mp4'], { duration: 2, paint: painted })
+      const { makeGif, videos } = await strip(helpers, ['clip.mp4'], { duration: 2, paint: painted })
       const { pictures } = await makeGif('clip.mp4')
       helpers.check('all of it', () => {
         assert.equal(pictures.length, 60)
         assert.deepEqual([0, 59].map(at => pictures[at].pixels[0]), [tint(0), tint(1.96)])
+      })
+      videos.duration = 0.07
+      const last = await makeGif('clip.mp4')
+      helpers.check('a partial final frame keeps its time without a one-tick flash', () => {
+        assert.deepEqual(last.pictures.map(({ delay }) => delay), [3, 4])
+      })
+    }
+  },
+  {
+    name: 'an unreadable duration or a stalled seek',
+    body: async helpers => {
+      const { act, check, holdTimers, scenario, settle } = helpers
+      const { makeGif, figure, saved, videos } = await strip(helpers, ['clip.mp4'], { duration: 0, paint: painted })
+      for (const duration of [0, NaN, Infinity]) {
+        videos.duration = duration
+        await makeGif('clip.mp4')
+        check(`no export for a duration of ${duration}`, () => {
+          assert.equal(saved.length, 0)
+          assert.equal(scenario.notices.at(-1).kind, 'error')
+          assert.deepEqual(videos.opened.at(-1), ['', 'anonymous'])
+        })
+      }
+      videos.duration = 2
+      videos.stall = 'seeked'
+      scenario.notices.length = 0
+      const clock = holdTimers(10_000)
+      const button = figure('clip.mp4').querySelector('button')
+      await act(async () => button.click())
+      await settle()
+      assert.ok(button.disabled)
+      await clock.fire()
+      check('a seek that never completes releases the video and allows a retry', () => {
+        assert.equal(saved.length, 0)
+        assert.equal(scenario.notices.at(-1).kind, 'error')
+        assert.equal(button.disabled, false)
+        assert.deepEqual(videos.opened.at(-1), ['', 'anonymous'])
       })
     }
   },
@@ -151,14 +194,19 @@ await runScenarios([
         last = (Math.imul(last, 1103515245) + 12345) & 0x7fffffff
         return 0xff000000 | (last >> 7)
       }
-      const { makeGif } = await strip(helpers, ['clip.mp4'], {
-        duration: 2,
+      const { makeGif, saved } = await strip(helpers, ['clip.mp4'], {
+        duration: 6,
         paint: (_, pixels, width) => pixels.forEach((__, at) => {
           pixels[at] = at % 4 ? pixels[at - 1] : Math.floor(at / width) % 4 ? pixels[at - width] : noise()
         })
       })
       const gif = await makeGif('clip.mp4')
-      helpers.check('smaller, where it would be too large for a cover', () => assert.ok(gif.width < 480, `${gif.width}`))
+      helpers.check('even six seconds of noise fit the cover limit and keep their full duration', () => {
+        assert.ok(Buffer.from(saved[0].gif, 'base64').length <= 3_000_000)
+        assert.deepEqual([gif.width, gif.height, gif.pictures.length], [160, 144, 90])
+        assert.equal(gif.pictures.reduce((sum, { delay }) => sum + delay, 0), 600)
+        assert.deepEqual(gif.pictures.slice(0, 3).map(({ delay }) => delay), [6, 7, 7])
+      })
     }
   }
 ])

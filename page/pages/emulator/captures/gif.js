@@ -1,6 +1,7 @@
 // An animated GIF of a game's pictures, 255 colours for all of them. In each only the pixels that changed are drawn:
 // the first place of the palette stands for one that stays as it was.
 const CODES = 4096
+const COVER_BYTES = 3_000_000
 // In steps of 5 bits, all three channels together. Compressing a video makes many colours out of one.
 const NOISE = 4
 const COMMONER = 8
@@ -18,6 +19,7 @@ const pause = () => new Promise(resolve => {
   const { port1, port2 } = new MessageChannel()
   port1.onmessage = () => {
     port1.close()
+    port2.close()
     resolve()
   }
   port2.postMessage(null)
@@ -44,6 +46,7 @@ function paletteOf(pictures) {
 }
 
 function enlarge(values, width, scale) {
+  if (scale === 1) return values
   const wide = width * scale
   const large = new Uint8Array(values.length * scale * scale)
   values.forEach((value, at) => {
@@ -107,20 +110,29 @@ function createCompressor(bits) {
 }
 
 function blocks(packed) {
-  const bytes = []
-  for (let at = 0; at < packed.length; at += 255) bytes.push(Math.min(255, packed.length - at), ...packed.slice(at, at + 255))
-  return [...bytes, 0]
+  const bytes = new Uint8Array(packed.length + Math.ceil(packed.length / 255) + 1)
+  let next = 0
+  for (let at = 0; at < packed.length; at += 255) {
+    const block = packed.slice(at, at + 255)
+    bytes[next++] = block.length
+    bytes.set(block, next)
+    next += block.length
+  }
+  return bytes
 }
 
 /** `pictures` are { colours, delay }: 5 bits a channel, and hundredths of a second. Each pixel becomes `scale` wide. The
- *  page goes on between two pictures. */
-export async function encodeGif({ width, height, pictures }, scale) {
+ *  page goes on between two pictures. Stop as soon as the GIF would exceed `limit` bytes. */
+export async function encodeGif({ width, height, pictures }, scale, limit = Infinity) {
   const { palette, places } = paletteOf(pictures)
   const bits = Math.max(2, Math.ceil(Math.log2(palette.length)))
   const size = [...word(width * scale), ...word(height * scale)]
   const table = Array.from({ length: 1 << bits }, (_, place) => rgb(palette[place] ?? 0)).flat()
   const forever = [0x21, 0xff, 11, ...text('NETSCAPE2.0'), 3, 1, 0, 0, 0]
-  const parts = [[...text('GIF89a'), ...size, 0xf0 | (bits - 1), 0, 0, ...table, ...forever]]
+  const header = Uint8Array.from([...text('GIF89a'), ...size, 0xf0 | (bits - 1), 0, 0, ...table, ...forever])
+  const trailer = Uint8Array.of(0x3b)
+  const parts = [header]
+  let bytes = header.length + trailer.length
   const compress = createCompressor(bits)
   const shown = new Uint8Array(width * height)
 
@@ -130,9 +142,33 @@ export async function encodeGif({ width, height, pictures }, scale) {
       shown[at] = same ? was : places[colours[at]]
       return shown[at] === was ? 0 : shown[at]
     })
-    const packed = compress(enlarge(changed, width, scale))
-    parts.push([0x21, 0xf9, 4, 5, ...word(delay), 0, 0, 0x2c, 0, 0, 0, 0, ...size, 0, bits], blocks(packed))
+    const frame = Uint8Array.from([0x21, 0xf9, 4, 5, ...word(delay), 0, 0, 0x2c, 0, 0, 0, 0, ...size, 0, bits])
+    const data = blocks(compress(enlarge(changed, width, scale)))
+    bytes += frame.length + data.length
+    if (bytes > limit) return null
+    parts.push(frame, data)
     await pause()
   }
-  return new Blob([...parts, [0x3b]].map(part => Uint8Array.from(part)), { type: 'image/gif' })
+  return new Blob([...parts, trailer], { type: 'image/gif' })
+}
+
+/** At game size a very busy clip can still be too large for an itch.io cover. Hold each picture for the time of
+ *  two before trying again, so the clip lasts just as long. */
+export async function coverGif({ width, height, pictures }) {
+  let scale = 3
+  for (;;) {
+    const gif = await encodeGif({ width, height, pictures }, scale, COVER_BYTES)
+    if (gif) return gif
+    if (scale > 1) {
+      scale--
+      continue
+    }
+    if (pictures.length < 2) throw new Error('The GIF is too large.')
+    const fewer = []
+    for (let at = 0; at < pictures.length; at += 2) {
+      const { colours, delay } = pictures[at]
+      fewer.push({ colours, delay: delay + (pictures[at + 1]?.delay ?? 0) })
+    }
+    pictures = fewer
+  }
 }

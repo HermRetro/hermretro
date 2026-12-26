@@ -20,6 +20,15 @@ function numbers(seed) {
   }
 }
 
+test('the byte limit includes the last block and trailer', async () => {
+  const clip = { width: 1, height: 1, pictures: [picture([1]), picture([5])] }
+  const gif = await encodeGif(clip, 1)
+  const bytes = new Uint8Array(await gif.arrayBuffer())
+  assert.throws(() => readGif(bytes.subarray(0, -1)), /incomplete GIF/)
+  assert.equal((await encodeGif(clip, 1, gif.size)).size, gif.size)
+  assert.equal(await encodeGif(clip, 1, gif.size - 1), null)
+})
+
 test('each picture is shown as it was, enlarged, for its time, over and over', async () => {
   const [A, B, C, black] = [colour(31, 0, 0), colour(0, 31, 0), colour(4, 9, 30), 0]
   const pictures = [picture([A, B, C, black, A, B], 3), picture([A, B, C, C, black, B], 3), picture([B, B, B, B, B, B], 4)]

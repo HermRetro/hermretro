@@ -6,10 +6,10 @@ shown); this page's `Page` (`emulator-page.js`) adds the bar above it (`emulator
 the captures strip (`captures/captures.jsx`, shown while the bar's captures toggle is open, refetched
 every 5 s) lists the `captures` RPC (`backend/player/rpcs.py`, which reads `list_captures` in
 `backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`). Under an MP4 its GIF button
-(`captures/gif-button.jsx`) takes six seconds from where that video stands: `captures/pictures.js` reads them from the
-file, `captures/gif.js` makes the GIF, at most the 3 MB itch.io takes as a cover, and `capture_image` keeps it with the
-others;
-the descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
+(`captures/gif-button.jsx`) takes six seconds from where that video stands. `captures/pictures.js` reads them from the
+file. `captures/gif.js` fits the GIF under the 3 MB cover limit by reducing the scale from 3 to 1 and, only if needed,
+showing fewer pictures for the same duration. `capture_image` keeps it with the others.
+The descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
 the agent presents a game: a tab of the tool panel in Hermes's new layout, where it takes the game once it is on screen,
 a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere, a red one while a Chromatic is recorded where nobody sees it (`Badge`).
 Padding `flush`, no footer.
