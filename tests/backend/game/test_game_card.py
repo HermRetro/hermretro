@@ -111,6 +111,14 @@ class CoverCheck(unittest.TestCase):
         self.assertIn("not a PNG", game_card.check_cover(self.png("fake.png", b"GIF89a..."))["problem"])
         self.assertIn("does not exist", game_card.check_cover(self.base / "none.png")["problem"])
 
+    def test_unfiltered_cover_retains_every_channel_and_rejects_bad_rows(self):
+        pixels = [(i % 256, i // 160, i % 17, 255 - i % 256) for i in range(160 * 144)]
+        raw = b"".join(b"\0" + bytes(v for p in pixels[i : i + 160] for v in p) for i in range(0, len(pixels), 160))
+        self.assertEqual(game_cover.decode_png(with_rows(raw)), (160, 144, pixels))
+        for bad in (b"\x05" + raw[1:], raw[:-1]):
+            with self.assertRaises(game_cover.PngError):
+                game_cover.decode_png(with_rows(bad))
+
     def test_png_row_filters_are_decoded(self):
         # Paeth/Up/Sub-filtered rows, as image editors write them, decode to the same pixels.
         import struct
@@ -123,11 +131,14 @@ class CoverCheck(unittest.TestCase):
             distances = (abs(p - a), abs(p - b), abs(p - c))
             return (a, b, c)[distances.index(min(distances))]
 
-        width, height = 4, 3
+        width, height = 4, 5
         # Varied channels: a Paeth row over a flat picture picks the same byte under almost any
         # predictor, which would hide a change to the decoder's rule.
         source = [
-            [((x * 37 + y * 91) % 256, (x * 53 + y * 17) % 256, (x * 11 + y * 71) % 256, 255) for x in range(width)]
+            [
+                ((x * 37 + y * 91) % 256, (x * 53 + y * 17) % 256, (x * 11 + y * 71) % 256, (x * 41 + y * 49) % 256)
+                for x in range(width)
+            ]
             for y in range(height)
         ]
         # The Paeth row (y=2) must contain a byte where the three neighbours disagree and the spec picks the
@@ -141,14 +152,14 @@ class CoverCheck(unittest.TestCase):
         self.assertEqual(paeth(left, up, corner), 8, "the upper-left byte is the Paeth predictor here")
         rows = b""
         previous = bytes(width * 4)
-        for y, filter_type in enumerate((1, 2, 4)):
+        for y, filter_type in enumerate((1, 2, 4, 0, 3)):
             line = bytes(v for pixel in source[y] for v in pixel)
             out = bytearray()
             for i, value in enumerate(line):
                 left = line[i - 4] if i >= 4 else 0
                 up = previous[i]
                 corner = previous[i - 4] if i >= 4 else 0
-                predictor = {1: left, 2: up, 4: paeth(left, up, corner)}[filter_type]
+                predictor = {0: 0, 1: left, 2: up, 3: (left + up) // 2, 4: paeth(left, up, corner)}[filter_type]
                 out.append((value - predictor) & 0xFF)
             rows += bytes([filter_type]) + bytes(out)
             previous = line
