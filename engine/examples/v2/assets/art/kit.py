@@ -2,6 +2,7 @@
 
 import itertools
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image
@@ -42,11 +43,16 @@ def flips(t, w=8):
     return [(0, t), (0x20, sum(side, ())), (0x40, sum(lines[::-1], ())), (0x60, sum(side[::-1], ()))]
 
 
+@lru_cache(maxsize=4096)
+def _planes(row):
+    """Most rows recur in the scenery, the alphabet and flipped poses."""
+    return tuple(sum((v >> bit & 1) << (7 - i) for i, v in enumerate(row)) for bit in (0, 1))
+
+
 def encode(t):
     out = []
     for y in range(0, len(t), 8):
-        for bit in (0, 1):
-            out.append(sum((v >> bit & 1) << (7 - i) for i, v in enumerate(t[y : y + 8])))
+        out.extend(_planes(tuple(t[y : y + 8])))
     return out
 
 
@@ -137,7 +143,7 @@ def scene(name, picture, grid=None, kinds=None, things=None, spots="", extra=Non
             if q in front:
                 over_all[len(plan)] = over
         where.append(add(im, k))
-    pals, cells, wanted = fit(parts, MOST_PALETTES)
+    pals, cells, wanted = fit(parts, MOST_PALETTES, convert=lru_cache(maxsize=4096)(rgb))
     ahead = {}
     for i, over in over_all.items():
         for n, (y, x) in enumerate(itertools.product((0, 8), (0, 8)), i * 4):
@@ -221,9 +227,7 @@ def palette_for(colors):
             p.extend(c for c in colors if c not in p)
             return first + i, p
     if first + len(own) >= 8:
-        raise ValueError(
-            "Sprites need more than eight palettes. Share colours or switch a sprite_set between scenes."
-        )
+        raise ValueError("Sprites need more than eight palettes. Share colours or switch a sprite_set between scenes.")
     own.append(list(colors))
     return first + len(own) - 1, own[-1]
 
@@ -310,9 +314,11 @@ def colors_of(palettes):
     return sum(([0] + [word(c) for c in p] + [0] * (3 - len(p)) for p in palettes), [])
 
 
-def write():
+def write(*, program=None, checks=None, game=None):
     files = dict(sounds)
     head = "#ifndef ART_H\n#define ART_H\n"
+    if program is not None:
+        head += "#define HR_STUDIO 1\n"
     head += '#include "music.h"\n' if "music.h" in files else ""
     head += "".join(f"#define {n} {v}\n" for n, v in kinds_of.items() if v > 2)
     if MOST_TILES < 416:
@@ -359,12 +365,10 @@ def write():
 
     draw(sprites[: ends[0]], images, common)
     said.append(f"sprites: {len(images)} images of 128, {len(sprite_palettes)} palettes of 8")
-    shared = '#pragma bank 255\n#include "core.h"\nBANKREF(art_shared)\n' + array("art_font", font := glyphs())
+    shared = '#pragma bank 255\n#include <gb/gb.h>\nBANKREF(art_shared)\n' + array("art_font", font := glyphs())
     shared += array("art_sprites", [b for t in images for b in encode(t)])
     shared += array("art_text_colors", [word(rgb(c)) for c in text_colors], "uint16_t")
-    shared += array(
-        "art_sprite_colors", colors_of(sprite_palettes) + [0] * (32 - 4 * len(sprite_palettes)), "uint16_t"
-    )
+    shared += array("art_sprite_colors", colors_of(sprite_palettes) + [0] * (32 - 4 * len(sprite_palettes)), "uint16_t")
     fixed += f"const uint8_t art_sprite_count = {len(images)};\n"
     fixed += array("art_letters", letter_sizes(font))
     for (name, start, palettes), end in zip(sprite_sets, ends[1:], strict=True):
@@ -374,27 +378,28 @@ def write():
             f"  with set_{name}: {len(images) + len(own)} images, {len(sprite_palettes) + len(palettes)} palettes"
         )
         files[f"art_set_{name}.c"] = (
-            f'#pragma bank 255\n#include "core.h"\nBANKREF(art_set_{name})\n'
+            f'#pragma bank 255\n#include <gb/gb.h>\nBANKREF(art_set_{name})\n'
             + array(f"art_set_{name}_tiles", [b for t in own for b in encode(t)])
             + array(f"art_set_{name}_colors", colors_of(palettes), "uint16_t")
         )
         fixed += f"BANKREF_EXTERN(art_set_{name})\nextern const uint8_t art_set_{name}_tiles[];\nextern const uint16_t art_set_{name}_colors[];\n"
         fixed += f"const set_t set_{name} = {{BANK(art_set_{name}), {len(images)}, {len(own)}, {len(sprite_palettes)}, {len(palettes)}, art_set_{name}_tiles, art_set_{name}_colors}};\n"
         head += f"extern const set_t set_{name};\n"
-    head += "BANKREF_EXTERN(art_shared)\nextern const uint8_t art_font[], art_letters[], art_sprites[], art_sprite_count;\n"
+    head += (
+        "BANKREF_EXTERN(art_shared)\nextern const uint8_t art_font[], art_letters[], art_sprites[], art_sprite_count;\n"
+    )
     head += "extern const uint16_t art_text_colors[], art_sprite_colors[];\n"
     extras = {}
     for s in scenes:
         n = s["name"]
-        c = f'#pragma bank 255\n#include "core.h"\nBANKREF(art_{n})\n' + array(f"art_{n}_map", s["map"])
+        c = f'#pragma bank 255\n#include <gb/gb.h>\nBANKREF(art_{n})\n' + array(f"art_{n}_map", s["map"])
         c += array(f"art_{n}_tiles", [b for t in s["tiles"] for b in encode(t)])
         c += array(f"art_{n}_blocks", [v for b in s["blocks"] for v in b[0]])
         k, u = [b[1] for b in s["blocks"]], [b[2] if b[2] >= 0 else i for i, b in enumerate(s["blocks"])]
         c += array(f"art_{n}_kinds", (k + [0] * 256)[:254] + [1, 0]) + array(f"art_{n}_under", u)
         c += array(
             f"art_{n}_colors",
-            sum(([word(q) for q in (p + p[-1:] * 4)[:4]] for p in s["pals"]), [])
-            + [0] * (28 - 4 * len(s["pals"])),
+            sum(([word(q) for q in (p + p[-1:] * 4)[:4]] for p in s["pals"]), []) + [0] * (28 - 4 * len(s["pals"])),
             "uint16_t",
         )
         files[f"art_{n}.c"] = c
@@ -419,19 +424,35 @@ def write():
     files["art.h"] = head + "#endif\n"
     print("\n".join(said))
     labels = {bytes(encode(piece)).hex(): label for piece, label in poses_by_piece.items() if label}
-    publish(files, preview(), labels)
+    if program:
+        if program.keys() & files.keys():
+            raise ValueError("Choose scene names outside the hr_* prefix")
+        files.update(program)
+    if game is None:
+        game = {
+            "scenes": [s["name"] for s in scenes],
+            "poses": [f"{name}_{pose}" for name, poses, _ in sprites for pose in poses],
+        }
+    publish(files, preview(), labels, checks, game)
 
 
 def shown(s):
     im = Image.new("RGB", (s["w"] * 16, s["h"] * 16))
+    rendered = {}
     for i, b in enumerate(s["map"]):
         q = s["blocks"][b][0]
         for k in range(4):
             a = q[4 + k]
-            t = dict(flips(s["tiles"][q[k] + (160 if a & 8 else 0)]))[a & 0x60]
-            cell = Image.new("RGB", (8, 8))
-            cell.putdata([s["pals"][a & 7][v] for v in t])
-            im.paste(cell, (i % s["w"] * 16 + k % 2 * 8, i // s["w"] * 16 + k // 2 * 8))
+            key = q[k], a & 0x7F
+            if key not in rendered:
+                t = s["tiles"][q[k] + (160 if a & 8 else 0)]
+                if a & 0x60:
+                    t = dict(flips(t))[a & 0x60]
+                cell = Image.new("RGB", (8, 8))
+                palette = s["pals"][a & 7]
+                cell.putdata([palette[v] for v in t])
+                rendered[key] = cell
+            im.paste(rendered[key], (i % s["w"] * 16 + k % 2 * 8, i // s["w"] * 16 + k // 2 * 8))
     return im
 
 

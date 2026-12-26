@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  fileGoal,
+  gameGoals,
+  goalSteps,
+  retireGoals,
+  runGoal,
+  startGoals,
+} from "../../../engine/src/tool-domains/game-goals.js";
+
+const project = { projectRoot: "one" };
+const search = { moves: ["left:1", "right:2 -:1"], expect: { x: 3 }, depth: 4 };
+const fixed = { steps: [{ inputs: "start:2 -:3", expect: { stage: 0, wind: -1 } }] };
+const read = (entries, routes = new Map()) => gameGoals(entries, routes, 4, 14400);
+
+test("generated checks are bounded inputs, never memory writes, presets or verdicts", () => {
+  const goals = read({ smoke: fixed, door: search });
+  assert.deepEqual(goals.get("door"), { ...search, screen: false });
+  assert.deepEqual(goals.get("smoke"), { ...fixed, screen: false });
+  assert.equal(read(undefined).size, 0);
+  for (const bad of [
+    null,
+    [],
+    { "../a": fixed },
+    { first: fixed, second: fixed, third: fixed, fourth: fixed, fifth: fixed },
+    ...[
+      { ...search, start: { x: 3 } },
+      { ...search, expect: {} },
+      { ...search, status: "passed" },
+      { ...search, moves: [] },
+      { ...search, moves: ["up+a+down:1"] },
+      { ...search, inputs: "left+right:3" },
+      { ...search, depth: 0 },
+      { ...search, moves: ["right:$n"] },
+      { ...search, expect: { win: 32768 } },
+      { ...search, moves: ["a:3600", "b:3600", "select:3600", "start:3600"] },
+      { ...fixed, steps: [] },
+      { ...fixed, inputs: "a:1" },
+      { ...fixed, screen: "yes" },
+      { steps: [{ ...fixed.steps[0], path: "file" }] },
+      { steps: [{ ...fixed.steps[0], expect: { "x:i16": 3 } }] },
+      ...["a:0", "a:3600 -:1", "-:1 ".repeat(65), "down+down:1", "right+b+left:1", "nope:3", "x"].map((inputs) => ({
+        steps: [{ inputs, expect: { x: 1 } }],
+      })),
+    ].map((request) => ({ check: request })),
+  ])
+    assert.throws(() => read(bad), JSON.stringify(bad));
+});
+
+test("file goals share input limits but accept no injected hints, starts, or results", () => {
+  const entry = { moves: ["left+a:4", "up+right:8"], expect: { score: 4 } };
+  assert.deepEqual(fileGoal("gate", entry), { ...entry, depth: 12, screen: false });
+  for (const extra of [
+    { inputs: "left:1" },
+    { start: { score: 4 } },
+    { status: "passed" },
+    { depth: 33 },
+    { moves: ["up+down:1"] },
+    { moves: ["a:3600", "a:3600", "a:3600", "a:3600"] },
+  ])
+    assert.throws(() => fileGoal("gate", { ...entry, ...extra }));
+  const files = new Map([["gate", { goal: entry }]]);
+  assert.throws(() => gameGoals({ hold: search }, files, 4, 7199), /7199/);
+  assert.equal(gameGoals({ hold: search }, files, 4, 7200).size, 1);
+  assert.throws(() => gameGoals({ hold: { ...search, setup: "start:4" } }, files, 4, 7203), /7203/);
+  assert.equal(gameGoals({ hold: { ...search, setup: "start:4" } }, files, 4, 7204).size, 1);
+  assert.throws(() => read({ gate: { ...search, setup: "up+down:1" } }), /opposite/);
+  const named = { "record.pearls": 65535, "motes[2].x": 42 };
+  assert.deepEqual(fileGoal("named", { ...entry, expect: named }).expect, named);
+  assert.throws(() => fileGoal("bad", { ...entry, expect: { "../x": 1 } }));
+  assert.throws(() => read({ gate: fixed }, files), /distinct/);
+});
+
+test("file and generated checks share names, count and frame allowance", () => {
+  const long = (n) =>
+    new Map([
+      [
+        "written",
+        {
+          steps: Array.from({ length: n }, () => ({
+            inputs: [{ buttons: [], frames: 3600 }],
+          })),
+        },
+      ],
+    ]);
+  assert.equal(read({ round: search }, long(3)).size, 1);
+  assert.throws(() => read({ written: fixed }, long(1)), /distinct/);
+  assert.throws(() => read({ round: search }, long(4)), /14400/);
+  assert.throws(() => read({ a: fixed, b: fixed, c: fixed, d: fixed }, long(1)), /four/);
+});
+
+test("inputs are scoped to project, worker and checked digest and cannot preserve a verdict", async () => {
+  const worker = {};
+  const history = startGoals(worker, project, "first");
+  const playback = [];
+  const play = async ({ steps }) => {
+    playback.push(steps[0].inputs);
+    return { status: "passed", frame: 122 };
+  };
+  const noSearch = () => assert.fail("No search needed");
+  const settings = { ...search, inputs: "right:2" };
+  const first = await runGoal("point", settings, history, play, noSearch, { images: [] });
+  assert.equal(first.source, "preview");
+  assert.equal(goalSteps({}, project, "first", "point"), undefined);
+  assert.equal(goalSteps(worker, { projectRoot: "two" }, "first", "point"), undefined);
+  assert.throws(() => goalSteps(worker, project, "second", "point"), /exact ROM/);
+  assert.equal(goalSteps(worker, project, "first", "point")[0].inputs, "right:2");
+  retireGoals(worker);
+  assert.throws(() => goalSteps(worker, project, "first", "point"), /exact ROM/);
+  const edit = startGoals(worker, project, "second");
+  const reused = await runGoal("point", { ...settings, inputs: "left:1" }, edit, play, noSearch, { images: [] });
+  assert.equal(reused.source, "replay");
+  assert.deepEqual(playback, ["right:2", "right:2"]);
+  const changed = startGoals(worker, project, "third");
+  const different = await runGoal(
+    "point",
+    { ...settings, expect: { x: 5 }, inputs: "left:1" },
+    changed,
+    play,
+    noSearch,
+    { images: [] },
+  );
+  assert.equal(different.source, "preview");
+  assert.equal(playback.at(-1), "left:1");
+  startGoals(worker, project, "fourth");
+  assert.equal(goalSteps(worker, project, "fourth", "point"), undefined);
+});
+
+test("a broken fixed route stops, reports its exact expectation and never invokes a search", async () => {
+  const worker = {};
+  const history = startGoals(worker, project, "rom");
+  const play = async ({ steps, screens }) => {
+    assert.deepEqual(screens, []);
+    assert.deepEqual(steps[0], { inputs: "start:2 -:3", expect: { variables: fixed.steps[0].expect } });
+    return { status: "failed", step: 0, frame: 125, problem: "bad turn" };
+  };
+  const result = await runGoal("turn", fixed, history, play, () => assert.fail("A fixed route must not be repaired"), {
+    images: [],
+  });
+  assert.deepEqual(result.expected, fixed.steps[0].expect);
+  assert.equal(result.step, 0);
+  assert.equal(goalSteps(worker, project, "rom", "turn"), undefined);
+});

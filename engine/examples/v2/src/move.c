@@ -1,5 +1,5 @@
 #pragma bank 255
-#include "core.h"
+#include "runtime.h"
 
 /* Speeds are signed 8.8 fixed point. The unsigned fractions keep position
    continuous when reversing, even for a one-unit nudge to the left. */

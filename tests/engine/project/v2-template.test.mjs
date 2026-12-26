@@ -22,6 +22,30 @@ test("the private capability chooses V2 for a new C game without changing public
   }
 });
 
+test("V2 summaries distinguish converted art and route names from tested goals", async (t) => {
+  const { call, attempt, write } = await cStudio(t, "Bay", { "hermretro/runtime": 2 });
+  await write("play-routes.json", JSON.stringify({ "lost-star": [], "cross": { moves: [] } }));
+  const info = await call("project_inspect", { summary: true });
+  assert.deepEqual(info.lastConversion.scenes, ["coast"]);
+  assert.deepEqual(info.lastConversion.poses, ["ship_fly", "star_glow"]);
+  assert.equal(info.lastConversion.rooms, undefined);
+  assert.deepEqual(info.routeNames, ["lost-star", "cross"]);
+  assert.equal(info.routeChecks, undefined);
+  assert.ok(info.bakedFiles > 0);
+  assert.ok(info.sources.includes("src/main.c"));
+  assert.ok(info.sources.every((name) => !name.startsWith("src/baked/")));
+  const legacy = (await attempt("project_inspect", {summary:true}, {})).structuredContent;
+  assert.equal(legacy.lastConversion, undefined);
+  assert.equal(legacy.routeNames, undefined);
+  assert.ok(legacy.sources.includes("src/baked/art.c"));
+  await write("src/baked/index.json", JSON.stringify({ game: { scenes:["../escape"], poses: [] } }));
+  await write("play-routes.json", JSON.stringify({ "wrong name": [] }));
+  const invalid = await call("project_inspect", { summary: true });
+  assert.equal(invalid.lastConversion, undefined);
+  assert.equal(invalid.routeNames, undefined);
+  assert.ok(invalid.sources.includes("src/baked/art.c"));
+});
+
 test("unconverted V2 art is refused before compiler startup, with no implicit execution", async (t) => {
   const compiler = await standInToolchain(t);
   const previous = process.env.GB_STUDIO_TOOLCHAIN_ROOT;

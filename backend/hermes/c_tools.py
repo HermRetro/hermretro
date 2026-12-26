@@ -23,22 +23,36 @@ _ADAPTED = frozenset(
 
 def runtime_schema(name, advertised, policy):
     result = assisted_schema(name, advertised, policy)
-    if name == "chromatic_rom_build":
-        result["description"] += " V2 routes take steps, inspect and screens. A miss includes the failing frame."
-        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    if name == "chromatic_project_inspect":
+        result["description"] = "Use summary:true for converted rooms, fields, checks and C sources."
+    elif name == "chromatic_project_create" and "destinationPath" in fields:
+        fields["destinationPath"]["description"] = "Only by request, under the Studio games folder."
+    elif name == "chromatic_emulator_inspect" and "symbol" in fields:
+        fields["symbol"]["description"] = (
+            "Memory on the current build. A fixed C symbol replaces region, offset and bank. "
+            "Read 1–256 bytes. Length 1 or 2 adds unsigned value."
+        )
+    elif name == "chromatic_rom_build":
+        result["description"] = (
+            "Build and test Game checks, play-routes.json (steps, inspect and screens or moves and expect) and optional quickCheck. "
+            "Read routeChecks for the first miss."
+        )
         if "detail" in fields:
-            fields["detail"]["description"] = "Full adds toolchain arguments and the cartridge header."
+            fields["detail"]["description"] = "Full adds arguments, header and passing game inputs."
     elif name == "chromatic_emulator_step":
-        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "sampleCount" in fields:
+            fields["sampleCount"]["description"] = "Even samples with buttons and frames. Default last frame only."
         if "savedRoute" in fields:
-            fields["savedRoute"]["description"] = (
-                "Play a named play-routes.json route from the live frame. "
-                "8 steps of up to 64 inputs and 3600 frames each. 14400 frames per file."
+            fields["savedRoute"]["description"] = "Play a passing game check or play-routes.json route from this frame."
+        if "route" in fields:
+            fields["route"]["description"] = (
+                "Stop on a miss. Use expect.variables. 8 steps, 64 inputs, 3600 frames total. Only image options and detail alongside."
             )
     elif name == "chromatic_project_script":
         result = deepcopy(result)
         result["description"] = (
-            "Convert edited artwork with assets/art/make.py, retiring its obsolete generated files. "
+            "Convert game rules and artwork with assets/art/make.py, retiring its obsolete generated files. "
             "Other offline helpers can write files under the usual rules. " + tool_hints.SCRIPT_LIMITS
         )
         fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})

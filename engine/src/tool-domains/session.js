@@ -141,12 +141,12 @@ export function registerSessionTools(server, context) {
       inputSchema: z.object({ summary: z.boolean().optional() }).strict(),
       annotations: readOnly,
     },
-    async ({ summary }) =>
+    async ({ summary }, extra) =>
       safely(async () => {
         if (summary && (await selectedProject()).format === "c")
           return context.runProjectRead((project) => {
             if (project.format !== "c") throw new Error("Selection changed. Inspect again.");
-            return cSummary(project);
+            return cSummary(project, extra?._meta?.["hermretro/runtime"]);
           });
         return runRead((project, access) =>
           summary

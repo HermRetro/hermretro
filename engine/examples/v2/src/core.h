@@ -101,6 +101,13 @@ uint8_t overlap(const thing_t *a, const thing_t *b) BANKED;
 
 /* ---- sound, played from vertical blank ---- */
 #include "band.h"
+/* Only the game and its art index depend on the changing names of scenes and poses. */
+#ifdef HR_NO_ART
+BANKREF_EXTERN(art_shared)
+extern const uint8_t art_font[], art_letters[], art_sprites[], art_sprite_count;
+extern const uint16_t art_text_colors[], art_sprite_colors[];
+#else
 #include "baked/art.h"
+#endif
 #include "save.h"
 #endif

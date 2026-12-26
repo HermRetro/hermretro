@@ -19,6 +19,91 @@ def pair(name, value, identifier="one", path="a.c"):
 
 
 class FileFeedback(unittest.TestCase):
+    def test_v2_inspection_keeps_changes_and_only_references_this_project_in_this_request(self):
+        def inspect(root="/game", **extra):
+            result = {
+                "projectRoot": root,
+                "format": "c",
+                "settings": {"title": "Blue", "saveKiB": 8, "colorMode": "gbc-only"},
+                "lastConversion": {"rooms": 2, "fields": ["x", "y"], "checks": ["ending"]},
+                "routeNames": ["test-dock"],
+                "sources": ["src/main.c", "src/flight.c", "src/core.c", "src/core.h"],
+                **extra,
+            }
+            messages = pair("chromatic_project_inspect", json.dumps({"structuredContent": result}))
+            messages[0]["tool_calls"][0]["function"]["arguments"] = {"summary": True}
+            return messages
+
+        changed = inspect(lastConversion={"rooms": 3, "checks": ["landing"]}, routeNames=["test-dock", "launch"])
+        warning = inspect(diagnostics=[{"warning": "Unrecognized artwork"}])
+        messages = inspect() + inspect("/other") + changed + warning
+        self.assertEqual(file_feedback.compact(messages), messages)
+        self.assertEqual(file_feedback.compact(changed, studio=True), changed)
+        compact = file_feedback.compact(messages, studio=True)
+        self.assertEqual(compact[:4], messages[:4])
+        self.assertEqual(compact[-1], warning[-1])
+        fields = json.loads(compact[5]["content"])["structuredContent"]
+        self.assertEqual(fields["unchangedSincePreviousInspection"], ["settings", "sources"])
+        self.assertEqual(fields["lastConversion"], {"rooms": 3, "checks": ["landing"]})
+        self.assertEqual(fields["routeNames"], ["test-dock", "launch"])
+        self.assertIn("sources", json.loads(messages[5]["content"])["structuredContent"])
+
+    def test_v2_reports_only_known_repetitions_in_this_request(self):
+        check = {"name": "arrival", "status": "passed", "frame": 144, "source": "replay"}
+        problem = {"name": "spare", "status": "failed", "problem": "expected 3", "frame": 200, "observed": {"x": 2}}
+        data = {
+            "builder": "gbdk",
+            "success": True,
+            "outputPath": "build/game.gbc",
+            "budget": {
+                "bankBytes": 16384,
+                "fixedRemaining": 597,
+                "tightestSwitchable": {"bank": 3, "used": 7219, "remaining": 9165},
+            },
+            "routeChecks": {"results": [check, problem]},
+        }
+
+        def build(**changes):
+            value = {"structuredContent": {**data, **changes}}
+            return pair("chromatic_rom_build", json.dumps(value))
+
+        messages = build() + build() + build(outputPath="elsewhere/game.gbc") + build()
+        shortened = file_feedback.compact(messages, studio=True)
+        before, second, different, last = [json.loads(m["content"])["structuredContent"] for m in shortened[1::2]]
+        self.assertEqual(before, data)
+        self.assertEqual(second["routeChecks"], {"passedAgain": ["arrival"], "results": [problem]})
+        self.assertEqual(different["budget"], data["budget"])
+        self.assertIn("Unchanged", second["budget"])
+        self.assertEqual(last, second)
+        self.assertEqual(
+            json.loads(file_feedback.compact(build(), studio=True)[1]["content"])["structuredContent"], data
+        )
+        self.assertEqual(json.loads(file_feedback.compact(messages)[3]["content"])["structuredContent"], data)
+        self.assertEqual(json.loads(messages[3]["content"])["structuredContent"], data)
+        full = build()
+        full[0]["tool_calls"][0]["function"]["arguments"] = {"detail": "full"}
+        self.assertEqual(file_feedback.compact(build() + full, studio=True)[3], full[1])
+
+    def test_v2_keeps_conversion_changes_palette_notices_and_user_output(self):
+        scene = "roof: 10x9 blocks, 24 tiles of 416, 8 different blocks of 254, 4 palettes"
+        warning = scene + " (from 19 colour sets), 1 of 360 tiles changed colour"
+
+        def bake(text):
+            result = pair(
+                "chromatic_project_script", json.dumps({"ok": True, "output": text, "changed": ["src/baked/art.c"]})
+            )
+            result[0]["tool_calls"][0]["function"]["arguments"] = {"script": "assets/art/make.py"}
+            return result
+
+        output = scene + "\n" + warning + "\nMOVES 3"
+        messages = bake(output) + bake(output) + bake(scene.replace("24", "33"))
+        changes = file_feedback.compact(messages, studio=True)
+        self.assertIn("make.py", changes[1]["content"])
+        repeated = json.loads(changes[3]["content"])
+        self.assertEqual(repeated["output"], warning + "\nMOVES 3")
+        self.assertEqual(repeated["changed"], ["src/baked/art.c"])
+        self.assertIn("33 tiles", changes[-1]["content"])
+
     def test_project_opening_suggests_editable_helpers_before_a_brief_only_for_parent_with_components(self):
         raw = json.dumps({"structuredContent": {"format": "c", "projectRoot": "/game"}, "notice": "first build"})
         args = {"template": "c", "select": True}

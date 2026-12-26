@@ -33,12 +33,40 @@ class V2Assets(unittest.TestCase):
         palettes, cells, _ = fit(small, 1)
         self.assertEqual([[palettes[p][v] for v in tile] for p, tile, _ in cells], small)
         self.assertFalse(any(changed for _, _, changed in cells))
+        self.assertEqual(fit([list(map(list, tile)) for tile in small], 1), fit(small, 1))
         picture = [[(i * 3, j * 4, (j + i) & 255) for j in range(64)] for i in range(48)]
         fitted = fit(picture, 7)
         self.assertEqual(fit(picture, 7), fitted)
         self.assertLessEqual(len(fitted[0]), 7)
         self.assertTrue(all(1 <= len(p) <= 4 for p in fitted[0]))
         self.assertTrue(all(max(tile) < len(fitted[0][p]) for p, tile, _ in fitted[1]))
+
+    @unittest.skipUnless(PILLOW, "Pillow unavailable")
+    def test_tile_previews_share_only_identical_bank_palette_and_orientation(self):
+        from kit import encode, shown
+
+        # Asymmetric corners make the four reflections distinguishable.
+        tile = tuple([1] + [0] * 6 + [2] + [0] * 48 + [3] + [0] * 7)
+        other = tuple(3 - v for v in tile)
+        row = [128, 1] + [0, 0] * 6 + [128, 128]
+        self.assertEqual(encode(list(tile)), row)
+        self.assertEqual(encode(tile + other), row + [v ^ 255 for v in row])
+        colors = [(n * 64, 0, 0) for n in range(4)]
+        blues = [(0, 0, n * 64) for n in range(4)]
+        scene = {
+            "w": 3,
+            "h": 1,
+            "map": [0, 1, 0],
+            "blocks": [([0] * 4 + [0, 32, 64, 96],), ([0] * 4 + [1, 8, 128, 105],)],
+            "tiles": [tile] * 160 + [other],
+            "pals": [colors, blues],
+        }
+        preview = shown(scene)
+        corners = [preview.getpixel((x, y)) for x in range(0, 48, 8) for y in (0, 8)]
+        first = [colors[n] for n in (1, 3, 2, 0)]
+        self.assertEqual(corners, first + [blues[1], colors[1], colors[2], blues[3]] + first)
+        scene["pals"][0] = blues
+        self.assertEqual(shown(scene).getpixel((0, 0)), blues[1])
 
     def test_merges_always_fit_and_flat_foreground_preserves_transparency(self):
         from palette import merge, see_through

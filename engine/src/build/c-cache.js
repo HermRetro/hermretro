@@ -66,7 +66,11 @@ export async function compilationCache(roots, files, settings) {
   const stats = { reused: 0, compiled: 0 };
   let identity;
   try {
-    identity = sha256Hex(JSON.stringify([path.dirname(staging), settings, [...byPath.keys()], await toolchain(gbdk)]));
+    // Adding a generated data bank must not invalidate the runtime. Its
+    // translation unit still has its own content hash and is linked afresh.
+    // Below we exclude units that could reach another .c through #include.
+    const names = [...byPath.keys()].filter((name) => !/^src\/baked\/(?:art|music)_\w+\.c$/.test(name));
+    identity = sha256Hex(JSON.stringify([path.dirname(staging), settings, names, await toolchain(gbdk)]));
   } catch {
     // A nonstandard installation must still build normally.
   }
@@ -108,6 +112,9 @@ export async function compilationCache(roots, files, settings) {
     const depends = new Map();
     for (const file of dependencyFiles(list.toString("utf8"))) {
       const resolved = path.resolve(staging, file);
+      // A new bank can shadow a previously included C file, including one
+      // from a toolchain. Keep all such cases out of the cache.
+      if (/\.c$/i.test(resolved) && resolved !== path.resolve(staging, source)) return;
       if (resolved.startsWith(path.join(gbdk, "include") + path.sep)) continue;
       const name = slashed(path.relative(staging, resolved));
       if (!byPath.has(name)) return;

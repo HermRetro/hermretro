@@ -140,11 +140,11 @@ def _clusters(histograms, weights, limit):
     return palettes
 
 
-def fit(cells, most):
+def fit(cells, most, *, convert=rgb):
     """Return palettes, per-cell palette and indices, and the number of colour sets seen."""
     if not cells or not 1 <= most <= 7:
         raise ValueError("Supply a drawing and 1 to 7 background palettes")
-    cells = [tuple(map(rgb, cell)) for cell in cells]
+    cells = [tuple(map(convert, cell)) for cell in cells]
     weights = Counter(cells)
     histograms = [Counter(cell) for cell in weights]
     palettes = _pack(histograms, most)
@@ -184,9 +184,7 @@ def see_through(palettes, cells, ahead):
         palettes[i][:] = [palettes[i][v] for v in order]
         if len(palettes[i]) == 1:
             palettes[i].append(palettes[i][0])
-        cells[:] = [
-            (p, tuple(map(order.index, tile)), lost) if p == i else (p, tile, lost) for p, tile, lost in cells
-        ]
+        cells[:] = [(p, tuple(map(order.index, tile)), lost) if p == i else (p, tile, lost) for p, tile, lost in cells]
     for index, mask in ahead.items():
         p, tile, lost = cells[index]
         other = 1 + nearest(palettes[p][0], palettes[p][1:])

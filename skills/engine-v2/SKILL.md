@@ -11,15 +11,25 @@ metadata:
 
 # HermRetro V2
 
-1. Create with `chromatic_project_create {"name":"Your game","template":"c","select":true}`. Resume with `chromatic_project_inspect {"summary":true}`. Keep existing games in their original format.
-2. After approvals, try one original action in `src/main.c` within five minutes. Use temporary art and a real goal. The starter demonstrates `chromatic_rom_build {"quickCheck":{"button":"right","variable":"x"}}`. Adapt the button and state. Check `success`, `routeChecks` and the picture.
-3. Revisit the full design. Give each area a decision, a way to learn it and a payoff. Include a reachable ending and a quick retry.
-4. Edit or replace any runtime file. Read `src/core.h`. Each tick, read `held` and `pressed`, update the world, call `spr` per actor, then `frame()`.
-5. Edit `assets/art/make.py`. After changes under `assets/art/`, run `chromatic_project_script {"script":"assets/art/make.py"}`. Inspect `assets/preview.png` and the ROM. Keep hand edits outside `src/baked/`.
-6. Play each challenge, losses and recovery. Recheck with recorded input on the final ROM. Follow hermretro:game-delivery.
+Start with `chromatic_project_create {"name":"Dusk","template":"c","select":true}` or resume with `chromatic_project_inspect {"summary":true}`. Keep existing formats.
 
-* [Play and diagnose](references/play.md) for saved routes, screenshots, variables, build errors and replay.
-* [Runtime](references/runtime.md) for scrolling, actors, camera, dialogue, animation, memory and saves.
-* [Artwork](references/art.md) for painted backgrounds, sprites, lettering and palettes.
-* [Sound](references/sound.md) for instruments, sections, layers and effects.
-* [Game design](references/design.md) for optional ideas, pacing, variety and a finish pass.
+Write `assets/art/make.py` to generate editable C. `Game` packs rooms, actors, triggers, controls and tests. Use `g.native` for custom code or write `src/main.c` directly. Both can use `Paint` and goal search.
+
+```python
+from studio import Game,Paint,scene,motif,sprite_flat
+p=Paint(160,144,"241737 583855 feb669")
+scene("dusk",p.sky([0,1,2]).image)
+sprite_flat("moth",fly=motif("1..1 1221 .11.","fff393 ff7052",scale=2))
+g=Game(x=16,y=72,wind=1)
+g.on("tapA","wind=-wind")
+g.on(1,"x=clamp(x+dx,4,155); y=clamp(y+wind,6,128)")
+g.on("x>142 and y<32","win()")
+g.draw("moth_fly",mirror="wind<0")
+g.hud("SUNRISE",when="won")
+g.check("turn","a:4",wind=-1,screen=True)
+g.write()
+```
+
+After edits in `assets/art/`, run `chromatic_project_script {"script":"assets/art/make.py"}`. Keep hand edits outside `src/baked/`. Read `success` and `routeChecks` from `chromatic_rom_build {}`. Record an ending check with `chromatic_emulator_run {"romPath":"<path>","verify":"finish"}` or play manually per hermretro:game-delivery.
+
+[Rules and C](references/studio.md) · [Art](references/art.md) · [Checks and replay](references/play.md) · [Runtime](references/runtime.md) · [Sound](references/sound.md) · [Design](references/design.md)

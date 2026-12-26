@@ -297,6 +297,8 @@ ENGINES[HERMRETRO_V2] = replace(
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
+    if tool == "emulator_run" and "verify" in args and (engine != HERMRETRO_V2 or args.keys() != {"romPath", "verify"}):
+        return False
     return tool in chosen.tools and not chosen.lacks(tool, args.keys()) and chosen.accepts(tool, args)
 
 

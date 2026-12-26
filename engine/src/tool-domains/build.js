@@ -1,4 +1,5 @@
 import { tryInput } from "./play-feedback.js";
+import { retireGoals } from "./game-goals.js";
 import { checkRoutes } from "./saved-routes.js";
 import { projectWarnings } from "../project/project-summary.js";
 import path from "node:path";
@@ -62,7 +63,8 @@ export function registerBuildTools(server, context) {
       if (project.format !== "c") {
         throw new GameStudioProjectError("PROJECT_BUSY", "The selected project changed while the build started.");
       }
-      const { result: build, sourcesDigest, runtimeVersion, spritePoses } = await buildCGame(project, input);
+      if (input.runtimeVersion === 2) retireGoals(routePlayer);
+      const { result: build, sourcesDigest, runtimeVersion, spritePoses, checks } = await buildCGame(project, input);
       const result = runtimeVersion === 2 && detail !== "full" ? compactRuntimeBuild(build) : build;
       if (result.success) {
         meta["hermretro/build-sources"] = sourcesDigest;
@@ -73,7 +75,7 @@ export function registerBuildTools(server, context) {
             configuredToolchain,
             input.signal,
             quickCheck,
-            runtimeVersion === 2 ? { images, routePlayer, spritePoses } : undefined,
+            runtimeVersion === 2 ? { images, routePlayer, spritePoses, checks, detail } : undefined,
           );
           if (routeChecks) return { ...result, routeChecks };
         }

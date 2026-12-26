@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 from backend import game
+from backend.build.finish_run import read_run
 from backend.hermes import host, workflow
 from backend.game.project import game_kind
 from backend.system import paths
@@ -217,6 +218,8 @@ def make_v2(check, studio):
     result = (built.get("routeChecks", {}).get("results") or [{}])[0]
     variables = result.get("variables", [])
     entry = host.registry().get(game.game_id(str(root))) or {}
+    current_sources = game.freshness.source_digest(root)
+    recorded = play_v2_ending(studio, root)
     check(
         "hermretro:engine-v2" in context
         and first.get("routeChecks", {}).get("quickCheck", {}).get("status") == "passed"
@@ -228,11 +231,54 @@ def make_v2(check, studio):
         and variables[0]["value"] > 32
         and entry.get("engine") == "hermretro_v2"
         and entry["lastBuild"]["sha256"] == built["rom"]["sha256"] != first["rom"]["sha256"]
-        and entry["lastBuild"]["sources"] == game.freshness.source_digest(root),
+        and entry["lastBuild"]["sources"] == current_sources
+        and recorded["passed"],
+        recording=recorded,
         first=first.get("error") or first.get("routeChecks") or first.get("diagnostics"),
         second=payload.get("error") or built.get("routeChecks") or built.get("diagnostics"),
         cache=built.get("incremental"),
     )
+
+
+def play_v2_ending(studio, root):
+    """Keep the editable C game and its file route, then exercise the optional rules and final recording."""
+    script = "assets/art/make.py"
+    (root / script).write_text(
+        """from studio import Game, Paint, scene
+scene("marsh", Paint(160, 144, "152d49 fffcbd").oval(27, 13, 43, 29, 1).image)
+g = Game(x=24, y=72)
+g.walk()
+g.on("tapA and x >= 32", "win()")
+g.hud("DAWN", when="won")
+g.route("sunrise", ("right:12 -:2", {"x": 36}), ("a:4", {"won": 1}))
+g.write()
+"""
+    )
+    converted = studio.call("chromatic_project_script", {"script": script})
+    if not converted.get("ok"):
+        raise ToolFailure("project_script", "V2_ART", converted.get("error"))
+    summary = studio.engine("chromatic_project_inspect", {"summary": True}).get("lastConversion", {})
+    built = studio.engine("chromatic_rom_build")
+    if not built.get("success"):
+        raise ToolFailure("rom_build", "V2_RULES", built.get("diagnostics") or built.get("error"))
+    rom = built["rom"]
+    verified = studio.engine("chromatic_emulator_run", {"romPath": rom["path"], "verify": "sunrise"})
+    steps = verified.get("verification", {}).get("steps", [])
+    run, error = read_run(root, verified.get("finishRun", ""))
+    return {
+        "passed": bool(
+            summary.get("checks") == ["sunrise"]
+            and run
+            and run["outcome"] == "passed"
+            and run["frames"] == verified.get("frame")
+            and verified.get("romSha256") == rom["sha256"]
+            and [step["values"] for step in steps] == [{"x": 36}, {"won": 1}]
+        ),
+        "checks": summary.get("checks"),
+        "outcome": run and run["outcome"],
+        "steps": steps,
+        "problem": error or verified.get("error"),
+    }
 
 
 def cover(x, y):

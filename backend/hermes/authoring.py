@@ -80,7 +80,7 @@ HERMRETRO_DEVELOPMENT = "HermRetro. Use hermretro:c-game-development. Optional c
 SCRATCH_DEVELOPMENT = "From Scratch. This game is written in C as a standalone GBDK project."
 
 V2_DEVELOPMENT = (
-    "HermRetro V2. Use hermretro:engine-v2. The C runtime and artwork in the game are yours to edit or replace."
+    "HermRetro V2. Use hermretro:engine-v2. Start with studio.Game for rules, art and tests. Mix in or replace with C."
 )
 
 AUTHORING = {
@@ -144,9 +144,10 @@ AUTHORING = {
         C,
         shortens_files=True,
         development=V2_DEVELOPMENT,
-        rules=f"{V2_DEVELOPMENT} After planning, try the original mechanic in src/main.c within five minutes. "
-        "Build and play with chromatic_rom_build and quickCheck. Then design the full game around what worked. "
-        "After editing assets/art, run chromatic_project_script on assets/art/make.py. Record final play on the delivery ROM.",
+        rules=f"{V2_DEVELOPMENT} After planning, test an original action within five minutes with Game.check or quickCheck. "
+        "Convert assets/art/make.py edits via chromatic_project_script, then chromatic_rom_build {}. "
+        "Record the ending via chromatic_emulator_run verify or manual play.",
+        inspect="Use chromatic_project_inspect with summary:true for the last conversion, fields, checks and C sources.",
         hints={
             **C.hints,
             "pixel-art": "See hermretro:engine-v2 references/art.md for the editable converter and scene preview.",

@@ -254,11 +254,16 @@ class CallDispatcher:
             meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
             if chosen.runtime_version is not None and tool in (
                 "project_create",
+                "project_inspect",
                 "rom_build",
                 "c_check",
                 "emulator_step",
             ):
                 meta["hermretro/runtime"] = chosen.runtime_version
+            if chosen.runtime_version == 2 and tool == "emulator_run" and "verify" in arguments:
+                arguments = dict(arguments)
+                meta["hermretro/runtime"] = 2
+                meta["hermretro/verify"] = arguments.pop("verify")
             if chosen.authoring_helpers and tool in (
                 "emulator_step",
                 "emulator_replay",

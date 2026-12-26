@@ -92,6 +92,13 @@ def hermes_schema(tool: dict) -> dict:
                 f"Optional. Default: {games}/<name>. Only for a folder the user "
                 f"asked for under the Studio games folder."
             )
+    if tool["name"] == "emulator_run":
+        # V2-only broker argument. Registered before a chat has selected an engine.
+        parameters["properties"]["verify"] = {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$",
+            "description": "With romPath alone, record a passing V2 check or file route ending in expect.variables from boot. Returns finishRun on success.",
+        }
     if tool["name"] == "emulator_step":
         parameters["properties"].update(
             routePath={

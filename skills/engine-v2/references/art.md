@@ -2,6 +2,26 @@
 
 The converter runs on demand. Keep the inputs and helper modules in `assets/art/`. Edit `make.py`, then use `chromatic_project_script {"script":"assets/art/make.py"}`. Inspect `assets/preview.png`, `src/baked/art.h` and a real game frame. The preview combines fitted maps and enlarged sprite frames. The ROM adds lighting, scroll, HUD, sprite priority and the ten-object scanline limit.
 
+## Layers on a pixel grid
+
+```python
+from studio import Paint, motif, poses, scene, sprite_flat
+p=Paint(176,144,"101831 29305b 916181 f5b04b ffee9d",seed=4)
+p.sky([0,1,2],0,71).scatter(24,(0,0,175,28),4)
+p.oval(48,10,82,44,3).light(65,26,30,{0:1,1:2,3:4},solid=9)
+arch=Paint(18,50,p.inks,fill=None).panel((0,0,17,49),[0,2,1])
+arch.box(4,6,13,14,3)
+p.repeat(arch,[(x,22) for x in range(0,176,20)])
+p.reflect(72,{1:0,3:2},ripple=2)
+p.label(80,112,"LOW TIDE",4,anchor="center",shadow=0)
+scene("quay",p.image)
+body=motif(".1.. .112 1122 1111 .11.","ffda66 fffbe0",mirror=True,edge="101831")
+tail=motif("1. 11","ffda66")
+sprite_flat("bird",soar=poses(body,[dict(layers=[(tail,1,4)]),dict(y=-1,layers=[(tail,1,6)])],size=(16,12)))
+```
+
+`Paint` holds a Pillow image, a drawing pen and a seeded `rng`. Use zero-based inks or hex. Inclusive shapes return the canvas for chaining. Try `line(points,c,width)`, `poly(points,c)`, `star(x,y,radius,points,c)`, `box(x,y,right,bottom,c)`, `place(image,x,y,flip=True)`. The optional `light` palette map gives a dithered glow or shadow. `repeat` accepts an image or a function of index,x,y. `motif` uses marks 1–9 then a–z, or pass your own colour dictionary. `scale=2` doubles pixels. Each `poses` entry can set `part x y flip mirror recolor layers`. With `Game`, use `g.draw("bird_soar")` and `g.write()`. With your own C loop, use `kit.write()`.
+
 ## A painted room with collision
 
 Use Pillow, a character grid, imported images or any combination. Each grid character covers 16×16 pixels. This example creates a floor, a ledge, a collectable with scenery behind it and a spawn marker. Give `scene` a picture whose size matches the entire grid.

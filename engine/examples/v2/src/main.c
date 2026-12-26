@@ -1,6 +1,7 @@
 #pragma bank 255
 #include "core.h"
 
+#ifndef HR_STUDIO
 /* Fly with the pad. A bursts forward. Light all four stars, then fly back. */
 int16_t x = 24, y = 58;
 uint8_t stars, boost, facing, trips, on_star;
@@ -64,3 +65,4 @@ void game(void) BANKED {
         }
     }
 }
+#endif

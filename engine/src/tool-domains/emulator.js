@@ -1,5 +1,6 @@
 import { spriteFrame, stepProbes, runGame, tryInput } from "./play-feedback.js";
 import { checkLayout } from "./screen-layout.js";
+import { verifyGame } from "./game-verification.js";
 import { savedSteps } from "./saved-routes.js";
 import { playStep, stepReport } from "./emulator-route.js";
 import { z } from "zod";
@@ -133,16 +134,18 @@ export function registerEmulatorTools(server, context) {
       annotations: replaceSession,
     },
     async (input, extra) =>
-      safely(() => {
-        if (input.testStart) {
-          return emulator.perform(
-            (signal) => context.runProjectArtifact((project) => runSceneTest(project, emulator, input, signal)),
-            extra.signal,
-          );
-        }
-        if (!input.romPath) throw new Error("Provide the exact romPath returned by the build.");
-        return emulator.perform((signal) => runGame(emulator, selectedProject, input, signal), extra.signal);
-      }),
+      extra._meta?.["hermretro/verify"] !== undefined && extra._meta?.["hermretro/runtime"] === 2
+        ? verifyGame(context, input, extra)
+        : safely(() => {
+            if (input.testStart) {
+              return emulator.perform(
+                (signal) => context.runProjectArtifact((project) => runSceneTest(project, emulator, input, signal)),
+                extra.signal,
+              );
+            }
+            if (!input.romPath) throw new Error("Provide the exact romPath returned by the build.");
+            return emulator.perform((signal) => runGame(emulator, selectedProject, input, signal), extra.signal);
+          }),
   );
   server.registerTool(
     "emulator_replay",
@@ -458,7 +461,7 @@ export function registerEmulatorTools(server, context) {
             ({ steps, search } = result);
           } else if (options.savedRoute !== undefined) {
             fileRoute = extra._meta?.["hermretro/runtime"] === 2;
-            steps = await savedSteps(options, selectedProject, allowed, fileRoute);
+            steps = await savedSteps(options, selectedProject, allowed, fileRoute, context);
           }
           const { observation, liveState, watchResult } = await playStep(
             emulator,

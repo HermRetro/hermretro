@@ -4,6 +4,21 @@
 
 For a new input, use `{"quickCheck":{"button":"right","variable":"x"}}` on the build. Optional `hold` is 1–8 frames, `within` is 1–60 and must cover the hold. With `expected`, a result also reachable by waiting is inconclusive. The returned image shows a replay of the tap on the isolated copy. The numeric comparison reports the first response. The image can be a frame later.
 
+## Checks in a game script
+
+Before `g.write()`, add any of these using your own controls and fixed globals.
+
+```python
+g.check("turn","b:2 -:3",face=1,screen=True)
+g.goal("open",["right:12","a:2 -:4","left:8"],{"gate":1},depth=8)
+g.route("finish",("right:24 a:3 -:6",{"gate":1}),("right:60 -:8",{"won":1}))
+```
+
+* `g.play("right:6")` previews state in Python from reset. One simulated tick per input frame, no rendering, stalls or native C. Print just the fields you need. Real frames can land partway through a tick or scene load. Hold taps for a few frames and release between presses. Leave time for scene loads. Use one direction per axis.
+* A fixed check or route never changes its inputs. A goal tries a previously successful sequence again, then a suggested path from the preview. If needed, it searches on copies of the new ROM with the supplied moves (1–12 choices, depth 1–32). A bounded search can miss a possible path. Try shorter moves around the first obstacle. Native and detached games skip the preview. To reach a menu or later room before searching, pass `setup="start:5 -:60"`. Both the trial and the recording replay those inputs from boot.
+* Only real input playback from a fresh boot can pass. The first broken step returns the frame, expected and observed state, and screenshot. Add `screen=True` for the last picture on success. Use `detail:"full"` on the build for the exact passing steps. Checks share the four-route, 14,400-frame allowance below. Each goal reserves 3,600 frames plus setup. Use up to 1,500 characters per input string.
+* `chromatic_emulator_step {"savedRoute":"open"}` plays that build's passing inputs from the current frame. For an ending, build with an end-to-end route. Run `chromatic_emulator_run {"romPath":"<returned path>","verify":"finish"}`. This replaces the live session, starts a new recording, plays the passing game check from boot on the same ROM, stops the recording and returns `finishRun` plus step values and action indices on success. Check the result. Use that session only if it actually covers the ending. Bind plan checks separately where required. A new worker needs a new build. Manual play and longer recordings still work.
+
 ## A saved route
 
 Keep `play-routes.json` in the project root. Change this example to fit the game. With the original starter, this stops when the player flies past x=35 and again on the first pickup.
@@ -22,7 +37,9 @@ Keep `play-routes.json` in the project root. Change this example to fit the game
 }
 ```
 
-Build again. Each named route boots the new ROM on its own copy. For a long run, put a checkpoint at each delivery or encounter. Split longer inputs between steps without inserting a release. Keep a short smoke test while editing and replay the full ending before delivery. Read `routeChecks.results` alongside `success`. A good build can still have a failing route. Only a reached condition or a verified expectation can earn `passed`. A run with input alone says `played`. A miss stops at that step and reports what the game showed. Any source references point to uses of the variable in the compiler listing.
+For path search in a C game, add a goal alongside the fixed routes. For example, `"dock":{"moves":["left:4","right:4","up+a:2 -:2"],"expect":{"x":48},"depth":12}`. Give 1–12 alternative sequences and 1–8 fixed globals. Depth defaults to 12. Optional `setup` gives input before searching. Each goal reserves 3,600 frames plus setup. If the goal passes, `savedRoute` and `verify` can use the found inputs.
+
+Build again. Each named route boots the new ROM on its own copy. To record an ending in a hand-written C game, end the route with `expect.variables` and pass its name as `verify` with the returned `romPath`. Changing the steps or checks requires another build. For a long run, put a checkpoint at each delivery or encounter. Split longer inputs between steps without inserting a release. Keep a short smoke test while editing and replay the full ending before delivery. Read `routeChecks.results` alongside `success`. A good build can still have a failing route. Only a reached condition or a verified expectation can earn `passed`. A run with input alone says `played`. A miss stops at that step and reports what the game showed. Any source references point to uses of the variable in the compiler listing.
 
 * Up to four routes and 14,400 frames in the 32 KiB file. Each route takes up to eight steps. Each step takes up to 64 inputs and 3,600 frames. `a:2 -:6 right+b:20` taps A, releases everything, then holds Right and B. Include a release before repeating a tap.
 * `until` waits for `equals`, `notEquals`, `below`, `above` or `changes:true`. Use one comparison. `expect.variables` checks up to eight values at the step's end. The final `inspect` reads up to eight more.

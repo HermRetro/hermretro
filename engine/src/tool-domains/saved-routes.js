@@ -6,6 +6,7 @@ import { RoutePlayer } from "../emulator/route-player.js";
 import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { expandInputs } from "./input-sequence.js";
 import { emulatorSchemas } from "./emulator-schemas.js";
+import { checkController, fileGoal, gameGoals, goalFrames, goalSteps, runGoal, startGoals } from "./game-goals.js";
 import { inputProbe } from "./play-feedback.js";
 import { playStep } from "./emulator-route.js";
 import { identifier } from "./schemas.js";
@@ -39,6 +40,14 @@ async function load(project, v2) {
     if (!emulatorSchemas.emulatorStep.shape.savedRoute.safeParse(name).success)
       throw new Error("Start each route name with a letter. Use 1–32 letters, digits, _ or -.");
     if (!v2 && !Array.isArray(request)) throw new Error(`${name}: use an array of route steps.`);
+    if (v2 && request && Object.hasOwn(request, "moves")) {
+      const goal = fileGoal(name, request);
+      frames += goalFrames(goal);
+      if (frames > MAX_FILE_FRAMES)
+        throw new Error(`${name}: reserve 3600 frames plus setup per goal within ${MAX_FILE_FRAMES}.`);
+      entries.set(name, { goal });
+      continue;
+    }
     const parsed = routeRequest.safeParse(Array.isArray(request) ? { steps: request } : request);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
@@ -68,15 +77,42 @@ async function load(project, v2) {
   return entries;
 }
 
-export async function savedSteps(options, selectedProject, allowed, v2) {
+// Live savedRoute always reads the latest file. A delivery recording may
+// only use the same steps and assertions that passed on this build.
+export async function verifiedSteps(player, project, digest, name) {
+  const generated = goalSteps(player, project, digest, name);
+  if (generated) return generated;
+  const current = (await load(project, true))?.get(name);
+  const steps = current && goalSteps(player, project, digest, name, current.goal ?? current.steps);
+  if (!steps) throw new Error("Rebuild and pass that check with a final variable expectation first. Nothing advanced.");
+  for (const step of steps) checkController(expandInputs(step).inputs);
+  return steps;
+}
+
+export async function savedSteps(options, selectedProject, allowed, v2, context) {
   if (!allowed) throw new Error("Saved routes require a HermRetro chat.");
   if (Object.keys(options).length !== 1) throw new Error("Use savedRoute alone with image options or detail.");
   const project = await selectedProject();
   if (project.format !== "c") throw new Error("Select a HermRetro game.");
+  if (v2) {
+    const steps = goalSteps(context?.routePlayer, project, context?.emulator.service.romDigest, options.savedRoute);
+    if (steps) return { route: steps };
+  }
   const routes = await load(project, v2);
   const route = routes?.get(options.savedRoute);
   if (!route)
     throw new Error(`Unknown route in ${FILE}. Available: ${[...(routes?.keys() ?? [])].join(", ") || "none"}`);
+  if (route.goal) {
+    const steps = goalSteps(
+      context?.routePlayer,
+      project,
+      context?.emulator.service.romDigest,
+      options.savedRoute,
+      route.goal,
+    );
+    if (!steps) throw new Error("Build and pass this goal first.");
+    return { route: steps };
+  }
   return { route: route.steps };
 }
 
@@ -149,11 +185,15 @@ function picture(images, sample) {
   return { image: images.length, frame: sample.frame };
 }
 
-async function check(service, project, digest, { steps: route, quick, screens, inspect }, signal, v2) {
-  const images = v2?.images;
+async function fresh(service, project, digest, signal) {
+  if (signal?.aborted) throw new Error("Route checks cancelled.");
   const boot = await service.run("game.gbc", { restart: true, recording: false }, signal);
   if (!digest || boot.romSha256 !== digest) throw new Error("Build changed before route check.");
-  const symbols = await cChecks(project, boot.romSha256);
+  return { service, symbols: await cChecks(project, boot.romSha256) };
+}
+
+async function check({ service, symbols }, { steps: route, quick, screens, inspect }, signal, v2) {
+  const images = v2?.images;
   if (quick) {
     const probe = inputProbe(symbols, quick);
     const { sprites, ...response } = await service.inputTest({ ...probe, monitorSprites: v2 ? "spriteRows" : true });
@@ -182,7 +222,7 @@ async function check(service, project, digest, { steps: route, quick, screens, i
     { route },
     signal,
     { monitor: v2 ? "spriteRows" : {} },
-    { perStep: Boolean(images) },
+    { perStep: Boolean(v2) },
   );
   const warning = pressure(
     observation.monitor?.map((sample) => sample.sprites),
@@ -228,20 +268,28 @@ function problem(error) {
 // Each route starts on clean RAM. The live service, recording and delivery checks stay untouched.
 export async function checkRoutes(project, build, toolchainRoot, signal, quick, v2) {
   const report = {};
-  let routes;
+  let routes, goals;
   try {
     routes = await load(project, Boolean(v2));
   } catch (error) {
     Object.assign(report, { file: FILE, ...problem(error) });
   }
-  if (!quick && !routes?.size) return report.file ? report : undefined;
+  const history = v2 && startGoals(v2.routePlayer, project, build.rom?.sha256, routes);
+  if (!report.file && v2) {
+    try {
+      goals = gameGoals(v2.checks, routes ?? new Map(), MAX_ROUTES, MAX_FILE_FRAMES);
+    } catch (error) {
+      Object.assign(report, { file: "src/baked/index.json", ...problem(error) });
+    }
+  }
+  if (!quick && !routes?.size && !goals?.size) return report.file ? report : undefined;
   try {
     // A worker takes an exclusive recording lease on its workspace, even with recording off.
     const bytes = await readRegularBytes(build.outputPath, 8 * 1024 * 1024, "ROM", { singleLink: true });
     const player = v2?.routePlayer ?? new RoutePlayer(toolchainRoot);
     try {
       await player.play(bytes, (service) =>
-        runChecks(service, project, build.rom?.sha256, signal, routes, quick, report, v2),
+        runChecks(service, project, build.rom?.sha256, signal, routes, quick, report, v2, goals, history),
       );
     } finally {
       if (!v2?.routePlayer) await player.close();
@@ -252,18 +300,36 @@ export async function checkRoutes(project, build, toolchainRoot, signal, quick, 
   return report;
 }
 
-async function runChecks(service, project, digest, signal, routes, quick, report, v2) {
-  const run = async (options) => {
+async function runChecks(service, project, digest, signal, routes, quick, report, v2, goals, history) {
+  const boot = async (setup) => {
+    const copy = await fresh(service, project, digest, signal);
+    if (setup) await service.playStep(expandInputs({ inputs: setup }), signal);
+    return copy;
+  };
+  const play = async (options) => check(await boot(), options, signal, v2);
+  const run = async (action) => {
     if (signal?.aborted) throw new Error("Route checks cancelled.");
     try {
-      return await check(service, project, digest, options, signal, v2);
+      return await action();
     } catch (error) {
       return problem(error);
     }
   };
-  if (quick) report.quickCheck = await run({ quick });
-  if (routes?.size) {
+  if (quick) report.quickCheck = await run(() => play({ quick }));
+  if (routes?.size || goals?.size) {
     report.results = [];
-    for (const [name, route] of routes) report.results.push({ name, ...(await run(route)) });
+    for (const [name, route] of routes ?? []) {
+      const { goal, steps } = route;
+      const row = await run(() => (goal ? runGoal(name, goal, history, play, boot, v2) : play(route)));
+      if (v2 && steps) {
+        if (row.status === "passed" && steps.at(-1).expect?.variables) history.remember(name, steps);
+        if (row.status === "failed" && steps[row.step]?.expect) row.expected = steps[row.step].expect.variables;
+      }
+      report.results.push({ name, ...row });
+    }
+    for (const [name, spec] of goals ?? []) {
+      const row = await run(() => runGoal(name, spec, history, play, boot, v2));
+      report.results.push({ name, ...row });
+    }
   }
 }

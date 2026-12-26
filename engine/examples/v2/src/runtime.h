@@ -1,7 +1,9 @@
 #ifndef RUNTIME_H
 #define RUNTIME_H
 /* Shared by the frame, map and text code. Game code only needs core.h. */
+#define HR_NO_ART
 #include "core.h"
+#undef HR_NO_ART
 
 #define GLYPH 128
 #define TEXT_PALETTE 7

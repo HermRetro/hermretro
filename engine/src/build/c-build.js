@@ -176,7 +176,7 @@ async function runCCompiler(project, options, check) {
       );
     }
     const settings = readCGameSettings(await readFile(path.join(staging, descriptor)), options.runtimeVersion);
-    const spritePoses = settings.v2 ? await checkArtwork(staging, files) : undefined;
+    const artwork = settings.v2 ? await checkArtwork(staging, files) : undefined;
     const available = files.map((file) => file.path).filter((file) => /^src\/.+\.[cs]$/.test(file));
     const sources = check?.files ?? available;
     if (
@@ -286,7 +286,7 @@ async function runCCompiler(project, options, check) {
         rom,
       },
       sourcesDigest: sourcesDigest(files),
-      ...(settings.v2 && { runtimeVersion: 2, spritePoses }),
+      ...(settings.v2 && { runtimeVersion: 2, ...artwork }),
     };
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => {});
