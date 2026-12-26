@@ -33,8 +33,8 @@ await runScenario(async ({ act, answered, buildScenario, check, dom, emit, rende
   const before = images()
   assert.ok(before > 0 && busy())
   assert.equal(latest().refetchInterval, 2_000)
-  const first = client.getQueryData(queryKey)
   await poll([job])
+  const first = client.getQueryData(queryKey)
   await poll([job])
   check('polls still reconcile fresh replies without drawing the shelf again after a job event', () => {
     assert.ok(client.getQueryData(queryKey).askedAt > first.askedAt)
