@@ -1,3 +1,4 @@
+import fcntl
 import io
 import subprocess
 import sys
@@ -11,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from check import check_resources as resources
-from check import cli
+from check import cli, common
 
 
 class BoundedChecks(unittest.TestCase):
@@ -22,6 +23,46 @@ class BoundedChecks(unittest.TestCase):
         ):
             self.assertEqual(cli.main(["fix", "--bounded", "--strict", "--hermes-source=/tmp/$source dir"]), 7)
         launch.assert_called_once_with(ROOT, ["--strict", "--hermes-source=/tmp/$source dir", "fix"])
+
+    def test_budget_serializes_worktrees_and_releases_even_on_failure(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.dict(resources.os.environ, XDG_RUNTIME_DIR=temp):
+            path = Path(temp) / "hermretro-check.lock"
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                with resources._budget() as (fd, lock):
+                    self.assertEqual(lock, str(path))
+                    with path.open() as other, self.assertRaises(BlockingIOError):
+                        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    with mock.patch.dict(resources.os.environ, HERMRETRO_CHECK_LOCK=lock):
+                        with self.assertRaisesRegex(OSError, "nest"), resources._budget():
+                            self.fail("nested run would wait for itself")
+                    raise RuntimeError("interrupted")
+            with path.open() as other:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_budget_refuses_a_link_in_the_runtime_directory(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.dict(resources.os.environ, XDG_RUNTIME_DIR=temp):
+            (Path(temp) / "hermretro-check.lock").symlink_to(Path(temp) / "target")
+            with self.assertRaises(OSError), resources._budget():
+                self.fail("followed a link")
+
+    def test_allowed_cores_before_siblings_with_a_stable_fallback(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(resources, "TOPOLOGY", Path(temp)):
+            mask = {0, 1, 3, 4, 5, 6, 7, 9}
+            self.assertEqual(resources._cpu_selection(mask), [0, 1, 3, 4, 5, 6])
+            for cpu in mask:
+                path = Path(temp) / f"cpu{cpu}/topology/thread_siblings_list"
+                path.parent.mkdir(parents=True)
+                path.write_text(f"{cpu // 2 * 2}-{cpu // 2 * 2 + 1}")
+            self.assertEqual(resources._cpu_selection(mask), [0, 3, 4, 6, 9, 1])
+            self.assertEqual(resources._cpu_selection({3, 7}), [3, 7])
+
+    def test_worker_counts_respect_affinity_and_fall_back_to_host(self):
+        with (
+            mock.patch.object(common.os, "cpu_count", return_value=20),
+            mock.patch.object(common.os, "sched_getaffinity", side_effect=[{2, 5}, OSError()], create=True),
+        ):
+            self.assertEqual(common.available_cpus(), 2)
+            self.assertEqual(common.available_cpus(), 20)
 
     def test_kernel_controls_must_match_and_leave_room_in_shared_cgroup(self):
         with tempfile.TemporaryDirectory() as temp, mock.patch.object(resources, "CGROUP_ROOT", Path(temp)):
@@ -65,6 +106,8 @@ class BoundedChecks(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0)
 
         with (
+            tempfile.TemporaryDirectory() as temp,
+            mock.patch.dict(resources.os.environ, XDG_RUNTIME_DIR=temp),
             mock.patch.object(resources.sys, "platform", "linux"),
             mock.patch.object(resources.shutil, "which", side_effect=lambda name: name),
             mock.patch.object(resources.Path, "is_file", return_value=True),

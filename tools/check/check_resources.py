@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import fcntl
 import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 MIB = 1024**2
@@ -17,6 +20,49 @@ MAX_CPUS = 6
 MAX_MEMORY = 6144 * MIB
 MAX_SWAP = 512 * MIB
 MIN_SYSTEMD_VERSION = 254  # systemd-run --expand-environment=no
+
+
+TOPOLOGY = Path("/sys/devices/system/cpu")
+
+
+def _cpu_selection(allowed: set[int]) -> list[int]:
+    """Use one CPU per core before using a second hardware thread on any core."""
+    selected, siblings, cores = [], [], set()
+    for cpu in sorted(allowed):
+        try:
+            core = (TOPOLOGY / f"cpu{cpu}/topology/thread_siblings_list").read_text().strip()
+        except OSError:
+            return sorted(allowed)[:MAX_CPUS]
+        (siblings if core in cores else selected).append(cpu)
+        cores.add(core)
+        if len(selected) == MAX_CPUS:
+            break
+    return (selected + siblings)[:MAX_CPUS]
+
+
+@contextmanager
+def _budget():
+    """Serialize bounded launches across worktrees. Never unlink a lock another caller may hold."""
+    directory = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise OSError("expected a private user runtime directory")
+    path = directory / "hermretro-check.lock"
+    if os.environ.get("HERMRETRO_CHECK_LOCK") == str(path):
+        raise OSError("cannot nest bounded checks within the same budget")
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise OSError("expected a private regular check lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("Waiting for another bounded run to finish", file=sys.stderr, flush=True)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        yield fd, str(path)
+    finally:
+        os.close(fd)
 
 
 def _problem(reason: str, fix: str) -> int:
@@ -97,13 +143,23 @@ def run_bounded(root: Path, check_args: list[str]) -> int:
         *check_args,
     ]
     try:
-        status = subprocess.run(command, cwd=root, check=False).returncode
+        with _budget() as (fd, path):
+            # Queue outside the runtime limit. The scope process also holds the lock
+            # if the parent exits before it can clean up.
+            try:
+                status = subprocess.run(
+                    command,
+                    cwd=root,
+                    check=False,
+                    pass_fds=(fd,),
+                    env={**os.environ, "HERMRETRO_CHECK_LOCK": path},
+                ).returncode
+            finally:
+                _finish_scope(systemctl, unit)
     except OSError as error:
-        return _problem(str(error), "check that systemd-run can start a user scope")
+        return _problem(str(error), "check the user runtime directory and systemd user session")
     except KeyboardInterrupt:
         status = 130
-    finally:
-        _finish_scope(systemctl, unit)
     if status:
         print(f"FIX: read the check failure above or run {log} for the scope's exit reason", file=sys.stderr)
     return 128 - status if status < 0 else status
@@ -127,7 +183,7 @@ def _inside_scope(systemctl: str, unit: str, memory: int, command: list[str]) ->
         if group is None or str(os.getpid()) not in (group / "cgroup.procs").read_text().split():
             raise OSError("systemd did not put the checker in its own scope")
         _verify_scope(group, memory)
-        cpus = sorted(os.sched_getaffinity(0))[:MAX_CPUS]
+        cpus = _cpu_selection(os.sched_getaffinity(0))
         os.sched_setaffinity(0, cpus)
         # systemd sets this itself. A test-owned broker must stay under the same budget as the test.
         os.environ.pop("INVOCATION_ID", None)

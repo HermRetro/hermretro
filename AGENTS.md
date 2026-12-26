@@ -117,7 +117,7 @@ Read CI with `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flak
 `gh run rerun <run> --failed`, never the whole run.
 
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, use `--bounded` from a shared agent session.
-It also takes named checks or `full`, and applies the same limits to test-owned Python, Node, broker and compiler processes.
+Bounded runs queue across the user’s worktrees before starting the timer. Named checks and `full` apply the same limits to test-owned Python, Node, broker and compiler processes.
 
 ### Releasing
 

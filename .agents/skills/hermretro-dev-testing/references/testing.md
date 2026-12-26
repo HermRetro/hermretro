@@ -5,8 +5,10 @@
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, run local checks from a shared agent session
 with `python tools/check.py --bounded`. Pass named checks, `full` or `--strict` as usual. The test run and its
 children share a temporary scope with at most 6 GiB of RAM or one quarter of physical memory, whichever is
-smaller, 512 MiB of swap, up to six available CPUs and a 45-minute backstop. Limits apply per run. Available
-memory in capped parent groups is checked at startup, and concurrent runs can consume the same headroom.
+smaller, 512 MiB of swap, up to six available CPUs and a 45-minute backstop. Bounded runs sharing a user
+runtime directory queue across worktrees before the timer starts. Run a bounded command only from outside
+another bounded run. The launcher checks parent memory limits and prefers distinct physical cores within the
+allowed CPU mask. Unit shards and the flake gate size their workers to the CPUs available to the process.
 A failed launch reports how to inspect the scope. On macOS and in CI, use the regular commands below.
 
 To time a first visit in a configured Desktop development sandbox, run
