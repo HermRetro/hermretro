@@ -8,7 +8,6 @@ import { BUILD_CHATS, chatRequest, patchChat } from './store.js'
 // `request.answer` / `approval.respond`.
 // Live replacement keeps the same timers. A new registration after final disposal gets
 // a different map, so replies from the previous lifetime cannot affect the new one.
-const CHECK_TIMEOUT = 20_000
 let promptChecks = null
 
 export function startPromptChecks() {
@@ -23,6 +22,15 @@ export function stopPromptChecks() {
 function cancelCheck(check) {
   clearTimeout(check.timer)
   check.expire?.()
+}
+
+// The reducer can mark a visible card answered. A card still on the wire needs the same protection.
+export function notePromptSettlement(stored, id) {
+  const check = promptChecks?.get(stored)
+  if (!check?.expire || !id) return
+  check.settled ??= new Set()
+  check.settled.add(id)
+  check.againAt = 0
 }
 
 function sameTurn(chat, check) {
@@ -45,11 +53,11 @@ function promptArrived(before, current) {
   return unanswered.some(item => !known.has(item.requestId))
 }
 
-function mergeOpenRequests(chat, open) {
+function mergeOpenRequests(chat, open, settled) {
   const ids = new Set(open.map(request => request.id))
   const known = requestIds(chat)
   const added = open
-    .filter(request => !known.has(request.id))
+    .filter(request => !known.has(request.id) && !settled?.has(request.id))
     .map(request => ({ kind: request.method === 'approval' ? 'approval' : 'clarify', requestId: request.id, payload: request.params ?? {} }))
   const sealed = added.length ? sealText(chat) : chat
   // A card whose request is gone was answered somewhere else (the full chat) or timed out.
@@ -62,7 +70,7 @@ function mergeOpenRequests(chat, open) {
     : chat
 }
 
-function applySnapshot(chat, snapshot) {
+function applySnapshot(chat, snapshot, settled) {
   // After a few misses the status line says it is reconnecting.
   if (!snapshot) return { ...chat, unreachable: (chat.unreachable ?? 0) + 1 }
 
@@ -71,7 +79,7 @@ function applySnapshot(chat, snapshot) {
   )
   const pending = snapshot.pending ?? snapshot.info?.pending_submissions
   const next = withPending(chat, pending, snapshot.running)
-  const merged = mergeOpenRequests(next.unreachable ? { ...next, unreachable: 0 } : next, open)
+  const merged = mergeOpenRequests(next.unreachable ? { ...next, unreachable: 0 } : next, open, settled)
 
   // The gateway says the turn is over (its end was missed, e.g. across a reconnect): stop waiting.
   return snapshot.running === false && !open.length && merged.busy ? endTurn(merged, 'complete') : merged
@@ -88,10 +96,12 @@ async function checkOpenRequests(stored, check) {
   }
 
   // Keep the slot through the read. Retire it locally even if the transport never settles.
+  // After a miss, give a slow connection the full Desktop RPC budget on retry.
+  const timeout = chat.unreachable ? 30_000 : 20_000
   const { promise: expired, resolve } = Promise.withResolvers()
   check.expire = resolve
-  check.timer = setTimeout(resolve, CHECK_TIMEOUT)
-  const read = chatRequest('session.resume', { session_id: stored, omit_messages: true }, CHECK_TIMEOUT)
+  check.timer = setTimeout(resolve, timeout)
+  const read = chatRequest('session.resume', { session_id: stored, omit_messages: true }, timeout)
   const snapshot = await Promise.race([read.catch(() => null), expired])
   if (promptChecks !== checks || checks.get(stored) !== check) return
   clearTimeout(check.timer)
@@ -105,7 +115,7 @@ async function checkOpenRequests(stored, check) {
     return
   }
 
-  patchChat(stored, state => applySnapshot(state, snapshot))
+  patchChat(stored, state => applySnapshot(state, snapshot, check.settled))
   if (promptChecks !== checks) return
   const next = BUILD_CHATS.get()[stored]
   if (!next?.busy && next?.heldPick) {

@@ -135,6 +135,50 @@ test('answering the first card cannot let an older snapshot close a newer questi
   assert.deepEqual(chat().items.filter(item => !item.answered).map(item => item.requestId), ['q-2'])
 })
 
+for (const method of ['approval', 'clarify']) {
+  test(method + ' settled before its first snapshot never opens or blocks the next prompt', async t => {
+    const { reads, tick } = polling(t)
+    await tick(1_200)
+    const id = method === 'approval' ? { prompt_id: 'closed' } : { request_id: 'closed' }
+    await tick(600)
+    event(method + '.settled', id)
+    await tick(4_400)
+    assert.equal(reads.length, 1)
+    reads[0].resolve({ running: true, open_requests: [{ method, id: 'closed' }] })
+    await tick(0)
+    assert.equal(chat().items.length, 0)
+    await tick(1)
+    assert.equal(reads.length, 2)
+    // An older replay is ignored by the event reducer. It must not hide a current request.
+    emit({ type: 'tool.generating', session_id: 'live', seq: 3 })
+    emit({ type: 'approval.settled', session_id: 'live', seq: 2, payload: { prompt_id: 'ap-1' } })
+    reads[1].resolve(waiting)
+    await tick(0)
+    assert.ok(chat().waiting)
+    assert.equal(chat().items[0].requestId, 'ap-1')
+    event('approval.settled', { prompt_id: 'ap-1' })
+    assert.ok(!chat().waiting)
+  })
+}
+
+test('a retry allows a slow gateway the full Desktop request deadline', async t => {
+  const { reads, tick } = polling(t)
+  await tick(1_200)
+  const first = scenario.timeoutByMethod['session.resume']
+  await tick(first)
+  await tick(4_000)
+  assert.equal(reads.length, 2)
+  assert.equal(scenario.timeoutByMethod['session.resume'], 30_000)
+  await tick(25_000)
+  reads[1].resolve(waiting)
+  await tick(0)
+  assert.ok(chat().waiting)
+  assert.equal(chat().unreachable, 0)
+  reads[0].resolve({ running: false })
+  await tick(0)
+  assert.ok(chat().busy && chat().waiting)
+})
+
 test('a dropped read times out without events, retries, and cannot overwrite a newer approval', async t => {
   const { reads, tick } = polling(t)
   await tick(1_200)
