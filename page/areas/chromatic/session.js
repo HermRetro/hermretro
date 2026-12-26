@@ -5,7 +5,8 @@ import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_CAPTURE_IMAGE } from '#core/rpc.js'
 import { tell } from '#shared/ui/notice.js'
 import { askRecording } from './clip.js'
-import { onMac, openFeed } from './feed.js'
+import { onMac } from './devices.js'
+import { openFeed } from './feed.js'
 import { createRecordings } from './recordings.js'
 
 const CHECK_EVERY = 10_000

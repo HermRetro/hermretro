@@ -64,6 +64,27 @@ class DeviceRecording(unittest.TestCase):
         self.assertEqual((picture.samples[0][0], sound.samples[0][0]), (0, 0.025))
         self.assertEqual(picture.lasts, 0.15)
 
+    def test_only_a_mac_recording_moves_the_sound_later(self):
+        data = recording(3, start=80, sound_after=-0.025)
+        for mac, first in ((True, 0.015), (False, -0.025), ("false", -0.025)):
+            with self.subTest(mac=mac):
+                clip = self.call("begin", mac=mac)["clip"]
+                self.assertTrue(self.send(clip, data)["ok"])
+                path = Path(self.call("finish", clip=clip)["path"])
+                picture, sound = read(path.read_bytes())
+                self.assertEqual((picture.samples[0][0], sound.samples[0][0]), (0, first))
+                self.assertEqual(sound.samples[-1][1], b"sound 2 bc")
+
+    def test_mac_replay_keeps_its_sound_offset_and_cutoff_through_recovery(self):
+        clip = self.call("begin", last30=True, mac=True)["clip"]
+        self.assertTrue(self.send(clip, recording(621, start=3600))["ok"])
+        with mock.patch.object(clips, "ABANDONED_SECONDS", -1):
+            clips.recover(self.root, self.game)
+        path = Path(self.call("finish", clip=clip)["path"])
+        picture, sound = read(path.read_bytes())
+        self.assertEqual((picture.lasts, sound.lasts), (30, 30))
+        self.assertEqual((picture.samples[0][0], sound.samples[0][0]), (-1.05, -1.01))
+
     def test_turning_the_hardware_tools_off_stops_a_recording_and_keeps_what_it_has(self):
         clip = self.call("begin")["clip"]
         self.send(clip)
