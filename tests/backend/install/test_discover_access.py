@@ -286,7 +286,6 @@ class DiscoverAccess(DiscoverFixture):
 
         def replaced():
             layout.write_state(first, layout.IDENTITY_FILE, {"id": replacement})
-            install_updates.forget(original)
             return self.listed
 
         with (
@@ -295,8 +294,27 @@ class DiscoverAccess(DiscoverFixture):
         ):
             self.assertTrue(self.scan(True))
         other = self.card(second)["id"]
-        self.assertEqual(install_updates.read().keys(), {other})
+        saved = install_updates.read()
+        self.assertEqual(saved.keys(), {original, other})
+        self.assertIsNotNone(saved[original]["attemptAt"])
+        self.assertIsNone(saved[original]["seen"])
         notify.assert_called_once_with("updates", {"game": other})
+
+    def test_the_batch_does_not_recreate_an_attempt_forgotten_during_the_request(self):
+        root = self.installed()
+        identity = self.card(root)["id"]
+
+        def forgotten():
+            install_updates.forget(identity)
+            return self.listed
+
+        with (
+            mock.patch.object(discover, "catalogue", forgotten),
+            mock.patch.object(install_rpcs, "broadcast") as notify,
+        ):
+            self.assertTrue(self.scan(True))
+        self.assertEqual(install_updates.read(), {})
+        notify.assert_not_called()
 
     def test_a_failed_attempt_write_blocks_the_request_and_a_failed_result_write_blocks_notifications(self):
         roots = self.installed(), self.second_game()
