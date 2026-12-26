@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.hermes import chat_state, playtesting, results
+from backend.system import engines
 from tests.support import isolated_home
 
 SHA = "a" * 64
@@ -40,6 +41,14 @@ class GameQuality(unittest.TestCase):
 
     def step(self, *buttons):
         return self.call("emulator_step", {"frame": 20}, {"buttons": list(buttons), "frames": 3}).get("notice")
+
+    def test_only_v2_opens_with_game_rules_and_checks(self):
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
+            with self.subTest(engine=engine):
+                created = self.call("project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engine)
+                notice = created.get("notice", "")
+                for tip in ("studio.Game", "g.check", "assets/art/make.py"):
+                    self.assertEqual(tip in notice, engine == engines.HERMRETRO_V2, notice)
 
     def test_v2_route_already_played_the_first_build_and_keeps_space_warnings(self):
         data = {

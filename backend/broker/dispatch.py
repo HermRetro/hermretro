@@ -260,9 +260,9 @@ class CallDispatcher:
                 "emulator_step",
             ):
                 meta["hermretro/runtime"] = chosen.runtime_version
-            if chosen.runtime_version == 2 and tool == "emulator_run" and "verify" in arguments:
+            if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
                 arguments = dict(arguments)
-                meta["hermretro/runtime"] = 2
+                meta["hermretro/runtime"] = chosen.runtime_version
                 meta["hermretro/verify"] = arguments.pop("verify")
             if chosen.authoring_helpers and tool in (
                 "emulator_step",

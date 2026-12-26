@@ -76,7 +76,7 @@ def _schema(name, schema, policy):
         return {**schema, "description": _listed(schema.get("description", ""), policy.engine)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
-    if name == "chromatic_emulator_run" and policy.engine != engines.HERMRETRO_V2:
+    if name == "chromatic_emulator_run" and not engines.of(policy.engine).game_checks:
         schema = deepcopy(schema)
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("verify", None)
     if name == "chromatic_build_report" and policy.mode == modes.GUIDED:
@@ -185,7 +185,7 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                 partial(
                     file_feedback.compact,
                     files=chosen.shortens_files,
-                    studio=policy.engine == engines.HERMRETRO_V2,
+                    studio=engines.of(policy.engine).game_checks,
                     components=chosen.shortens_files
                     and policy.components
                     and not policy.child

@@ -194,8 +194,10 @@ def observe(state, tool, args, data, *, response=None):
     review = state.get("quality")
     if tool == "project_create" and args.get("template") == "c" and args.get("select"):
         state["firstPlay"] = True
-        if state.get("engine") == engines.HERMRETRO_V2:
-            return "Start with an original action in assets/art/make.py or src/main.c. Test before expanding."
+        if engines.of(state.get("engine")).game_checks:
+            return (
+                "Try one original rule with studio.Game and g.check in assets/art/make.py. Mix in custom C as needed."
+            )
         return "Fast first build: try one real mechanic in src/main.c with temporary graphics. Build and test it before expanding."
     if tool == "emulator_run":
         state.pop("firstPlay", None)

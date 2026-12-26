@@ -40,6 +40,11 @@ class Engine:
     authoring_helpers: bool = False
     runtime_version: int | None = None
 
+    @property
+    def game_checks(self) -> bool:
+        """The runtime can convert game rules and record checked controller routes."""
+        return self.runtime_version == 2
+
 
 def of(engine: str | None) -> Engine:
     return ENGINES.get(engine, UNCHOSEN)
@@ -297,7 +302,7 @@ ENGINES[HERMRETRO_V2] = replace(
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:
     chosen = of(engine)
-    if tool == "emulator_run" and "verify" in args and (engine != HERMRETRO_V2 or args.keys() != {"romPath", "verify"}):
+    if tool == "emulator_run" and "verify" in args and (not chosen.game_checks or args.keys() != {"romPath", "verify"}):
         return False
     return tool in chosen.tools and not chosen.lacks(tool, args.keys()) and chosen.accepts(tool, args)
 
