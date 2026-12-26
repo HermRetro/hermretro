@@ -25,16 +25,17 @@ const startsFragment = async piece => await piece.slice(4, 8).text() === 'moof'
 
 /** Chromium can put several fragments into one piece. Keep the whole piece crossing the cutoff so the decoder
  *  has its key frame. The saved MP4's index starts playback at the exact cutoff. */
-export function remember(tracks) {
+export function remember(tracks, broke) {
   const pieces = []
   let first
   const end = encode(tracks, (piece, time) => {
     first ??= piece
     pieces.push({ piece, time })
     while (pieces[0].time <= time - REMEMBERED) pieces.shift()
-  })
-  return async () => {
+  }, broke)
+  return async (keep = true) => {
     await end()
+    if (!keep) return
     const kept = pieces.map(({ piece }) => piece)
     if (!first || kept[0] === first) return new Blob(kept)
     while (kept.length && !await startsFragment(kept[0])) kept.shift()

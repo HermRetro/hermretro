@@ -44,7 +44,9 @@ export async function connect({ ctx, game, binding, device }, wanted) {
   const { signal } = life
   const feed = await openFeed(device, reason => disconnect(reason))
   const show = changes => { if (!signal.aborted) CHROMATIC.set({ ...CHROMATIC.get(), ...changes }) }
-  const recordings = createRecordings({ ctx, game, binding, stream: feed.stream, changed: since => show({ since }) })
+  const recordings = createRecordings({
+    ctx, game, binding, stream: feed.stream, changed: (since, buffering) => show({ since, buffering })
+  })
   let seen = Date.now()
 
   function disconnect(reason) {

@@ -153,6 +153,31 @@ await runScenarios([
     }
   },
   {
+    name: 'a connection that can no longer start',
+    body: async helpers => {
+      const { check } = helpers
+      const { answers, browser, dialog, named, press, view } = await playing(helpers)
+      const { prepare } = answers
+      await press('Chromatic')
+      answers.prepare = () => ({ ok: true, hardware_enabled: false })
+      await press('Connect')
+      check('turning off hardware tools with the dialog open prevents opening the camera', () => {
+        assert.equal(browser.cameras.length, 0)
+        assert.ok(named('Enable hardware tools'))
+      })
+      await press('Cancel')
+      answers.prepare = prepare
+      browser.refuse.worker = true
+      await press('Chromatic')
+      await press('Connect')
+      check('when the worker cannot start, the camera is released and the dialog can be retried', () => {
+        assert.equal(browser.cameras[0].readyState, 'ended')
+        assert.ok(dialog() && named('Try again') && !view())
+      })
+      await press('Cancel')
+    }
+  },
+  {
     name: 'recording',
     body: async helpers => {
       const { act, check, scenario, settle, until } = helpers
@@ -295,6 +320,66 @@ await runScenarios([
     }
   },
   {
+    name: 'a late refusal',
+    body: async helpers => {
+      const { act, check, until } = helpers
+      const { answers, asked, browser, connect, named, press, told } = await playing(helpers)
+      const response = Promise.withResolvers()
+      await connect()
+      await press('Record')
+      answers.append = () => response.promise
+      browser.recorders.at(-1).give('waiting')
+      await until('the first piece is on its way', () => pieces(asked).length)
+      await press('Stop')
+      answers.append = () => ({ ok: true })
+      await press('Record')
+      const second = browser.recorders.at(-1)
+      await act(async () => response.resolve({ ok: false, code: 'IO_ERROR', error: 'Disk full.' }))
+      await until('it says what happened to the first clip', () => told().length)
+      check('a refused piece of a previous clip never stops the current one', () => {
+        assert.equal(second.state, 'recording')
+        assert.ok(named('Stop'))
+        assert.equal(told()[0][1], 'Disk full.')
+      })
+      await press('Stop')
+    }
+  },
+  {
+    name: 'an encoder that cannot restart',
+    body: async helpers => {
+      const { act, check, until } = helpers
+      const { asked, browser, connect, named, press, told } = await playing(helpers)
+      await connect()
+      await press('Record')
+      const recorder = browser.recorders.at(-1)
+      recorder.give('saved')
+      recorder.last = 'ending'
+      browser.refuse.recording = true
+      await press('Stop')
+      await until('the clip is saved', () => told().some(([, message]) => message === 'Video saved'))
+      check('when the next buffer fails the previous clip still gets all its pieces', () => {
+        assert.deepEqual(pieces(asked), [['c1', 'saved'], ['c1', 'ending']])
+        assert.equal(recorder.state, 'inactive')
+        assert.ok(!named('Record').disabled && named('Last 30 s').disabled)
+      })
+      await press('Record')
+      check('a failed start releases its empty recording without losing the camera', () => {
+        assert.equal(asked.at(-1).action, 'finish')
+        assert.equal(told().at(-1)[1], 'Encoder unavailable.')
+        assert.equal(browser.cameras.at(-1).readyState, 'live')
+      })
+      delete browser.refuse.recording
+      await press('Record')
+      await press('Stop')
+      check('another recording starts the buffer again', () => assert.ok(!named('Last 30 s').disabled))
+      await act(async () => browser.recorders.at(-1).fail())
+      check('the page never offers a buffer that stopped early', () => {
+        assert.ok(!named('Record').disabled && named('Last 30 s').disabled)
+      })
+      await press('Chromatic')
+    }
+  },
+  {
     name: 'on a Mac',
     body: async helpers => {
       const { act, check, dom, holdTimers, settle, until } = helpers
@@ -324,6 +409,7 @@ await runScenarios([
       await lit()
       check('the sound follows the first picture at once, and the camera stays', () => {
         assert.deepEqual([browser.cameras.length, browser.microphones.length], [3, 1])
+        assert.ok(!clock.delays().includes(5_000), 'the retry timer is cancelled')
       })
       const begun = Promise.withResolvers()
       const { begin } = answers

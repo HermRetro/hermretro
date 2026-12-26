@@ -61,4 +61,5 @@ The page looks for devices only when someone opens the connection dialog.
   recordings have them. The worker is `worker.js` and `decoder.js` as text: nothing in them may reach their module.
 - `recordings.js` runs one encoder (`encoder.js`) at a time. It keeps a rolling 30 seconds by the recorder's clock,
   or sends a clip to the backend piece by piece (`clip.js`). Complete fragments stored there survive a crash or a
-  change of studio connection.
+  change of studio connection. A failed rolling buffer leaves Record and Screenshot available, and Stop still
+  saves the clip. A late failure belongs to the clip that sent the piece.

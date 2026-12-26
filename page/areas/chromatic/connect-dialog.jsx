@@ -44,11 +44,16 @@ export function ConnectDialog({ ctx, game, onClose }) {
   })
 
   const connectTo = device => attempt('Connecting…', async () => {
-    await connect({ ctx, game, binding, device }, () => open.current && bindingCurrent(binding))
+    const wanted = () => open.current && bindingCurrent(binding)
+    const { hardware_enabled: enabled } = await askRecording(binding, { action: 'prepare' })
+    if (!wanted()) return
+    if (!enabled) return setState({ off: true })
+    await connect({ ctx, game, binding, device }, wanted)
     if (open.current) onClose()
   })
 
   useEffect(() => {
+    open.current = true
     void find()
     return () => { open.current = false }
   }, [])

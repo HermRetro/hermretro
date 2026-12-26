@@ -117,6 +117,7 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
     }
 
     start(every) {
+      if (browser.refuse.recording) throw new Error('Encoder unavailable.')
       Object.assign(this, { state: 'recording', every })
     }
 
@@ -139,6 +140,7 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
 
   class PageWorker {
     constructor(source) {
+      if (browser.refuse.worker) throw new Error('Worker unavailable.')
       const stopped = { now: false }
       const context = vm.createContext({
         OffscreenCanvas: Canvas,

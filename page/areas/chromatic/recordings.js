@@ -2,18 +2,28 @@ import { createClip } from './clip.js'
 import { encode, remember } from './encoder.js'
 import { tell } from './notice.js'
 
-/** What is recorded of `stream` for `game`: always its last half minute, or a clip from Record to Stop, whose start is
- *  `changed`'s argument (null once it stopped). */
+/** What is recorded of `stream` for `game`. `changed` gets the start of an active recording and whether the
+ *  last half minute is available. */
 export function createRecordings({ ctx, game, binding, stream, changed }) {
-  let finish = async () => {}
+  let finish = null
   let clip = null
   let over = false
 
-  // One encoder runs at a time. The next one starts before the last one ends, so nothing between them is lost.
-  function encodeNext(start) {
+  // Start the next encoder before ending the last. Even if it cannot start, finish what was recorded.
+  function buffer(keep = false) {
     const last = finish
-    finish = start(stream.getTracks())
-    return last()
+    try {
+      const next = remember(stream.getTracks(), () => {
+        if (over || finish !== next) return
+        finish = null
+        changed(null, false)
+      })
+      finish = next
+    } catch {
+      finish = null
+    }
+    changed(null, Boolean(finish))
+    return last?.(keep)
   }
 
   async function save(recorded, reason) {
@@ -30,24 +40,31 @@ export function createRecordings({ ctx, game, binding, stream, changed }) {
     if (!clip) return
     const recorded = clip
     clip = null
-    changed(null)
-    await encodeNext(remember)
+    await buffer()
     await save(recorded, reason)
   }
 
   return {
     stop,
     /** Remembers `stream` as it is now: after its tracks changed. */
-    remember: () => encodeNext(remember),
+    remember: () => buffer(),
     async record() {
-      const created = await createClip(binding, game, { refused: () => void stop() })
-      if (over) return
-      void encodeNext(tracks => encode(tracks, created.add, () => void stop('The recording stopped.')))
-      clip = created
-      changed(Date.now())
+      const stopThis = reason => { if (clip === created) void stop(reason) }
+      const created = await createClip(binding, game, { refused: stopThis })
+      const last = finish
+      try {
+        if (over) return
+        finish = encode(stream.getTracks(), created.add, () => stopThis('The recording stopped.'))
+        clip = created
+      } finally {
+        if (clip !== created) void created.finish().catch(() => {})
+      }
+      void last?.(false)
+      changed(Date.now(), false)
     },
     async keepLast() {
-      const kept = await encodeNext(remember)
+      const kept = await buffer(true)
+      if (!kept) return
       const created = await createClip(binding, game, { last30: true })
       created.add(kept)
       await save(created)
@@ -57,7 +74,7 @@ export function createRecordings({ ctx, game, binding, stream, changed }) {
       const recorded = clip
       clip = null
       over = true
-      await finish()
+      await finish?.(false)
       if (recorded) await save(recorded, reason)
     }
   }
