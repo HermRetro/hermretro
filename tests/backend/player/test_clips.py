@@ -95,6 +95,16 @@ class ClipsTest(unittest.TestCase):
                 clips.append(self.root, GAME, ended, 0, b"x")
             self.assertEqual(raised.exception.code, "OVER")
 
+    def test_a_retry_can_complete_a_partial_write_but_cannot_change_a_stored_piece(self):
+        data = recording(3)
+        clip = self.record(size=len(data) - 5)
+        at = len(data) - 20
+        with self.assertRaises(clips.ClipError) as refused:
+            clips.append(self.root, GAME, clip, at, b"wrong")
+        self.assertEqual(refused.exception.code, "OVER")
+        clips.append(self.root, GAME, clip, at, data[at:])
+        self.assertEqual((self.folder(clip) / "pieces").read_bytes(), data)
+
     def test_a_clip_is_named_by_its_id_never_by_a_path(self):
         clip, elsewhere = self.record(), self.root / "src" / "pieces"
         elsewhere.parent.mkdir()
@@ -131,6 +141,37 @@ class ClipsTest(unittest.TestCase):
                 self.assertEqual([len(t.samples) for t in read(Path(saved[clip]).read_bytes())], [9, 6])
                 self.assertEqual(clips.finish(self.root, GAME, clip), saved[clip])
                 self.assertFalse(self.folder(clip).exists())
+        self.assertEqual(set(self.saved()), set(saved), "no stray sidecar after a crash between renames")
+
+    def test_recovery_refuses_shared_or_oversized_files(self):
+        clip = self.record()
+        elsewhere = self.root / "source"
+        elsewhere.hardlink_to(self.folder(clip) / "pieces")
+        with self.assertRaises(OSError):
+            clips.append(self.root, GAME, clip, len(recording(3)), b"extra")
+        self.left_behind(clip)
+        with self.assertLogs("backend.player.clips", level="WARNING"):
+            clips.recover(self.root, GAME)
+        self.assertEqual(elsewhere.read_bytes(), recording(3))
+        self.assertEqual(captures.list_captures(self.root, GAME), [])
+        large = self.record()
+        with mock.patch.object(clips, "MAX_BYTES", 20), self.assertRaisesRegex(clips.ClipError, "too large"):
+            clips.finish(self.root, GAME, large)
+        clips.finish(self.root, GAME, large)
+
+    def test_retry_leaves_other_captures_and_their_metadata_alone(self):
+        clip = self.record()
+        folder = self.folder(clip)
+        (folder / "pieces").rename(folder / "media")
+        for name, value in (("other", {"clip": "elsewhere"}), ("different", {"game": "elsewhere"}), ("taken", {})):
+            target = folder.parent / (name + ".mp4")
+            record = {"game": GAME, "clip": clip, "media": target.name, **value}
+            (folder.parent / (target.name + ".json")).write_text(json.dumps(record))
+        (folder.parent / "taken.mp4").write_bytes(b"already there")
+        clips.finish(self.root, GAME, clip)
+        for name in ("other", "different", "taken"):
+            self.assertTrue((folder.parent / (name + ".mp4.json")).exists())
+        self.assertEqual((folder.parent / "taken.mp4").read_bytes(), b"already there")
 
     def test_nothing_is_kept_of_a_recording_without_a_whole_fragment(self):
         for size in (0, 10, len(HEADER), len(recording(1)) - 1):
@@ -164,6 +205,22 @@ class ClipsTest(unittest.TestCase):
         with self.assertLogs("backend.player.clips", level="WARNING"):
             clips.recover(self.root, GAME)
         self.assertEqual({c["clip"] for c in captures.list_captures(self.root, GAME)}, {broken, fine})
+
+    def test_recovery_does_not_end_a_recording_that_resumed_while_waiting_for_the_lock(self):
+        clip = self.record(1)
+        self.left_behind(clip)
+        save = clips._save
+
+        def after_an_append(*args, **kwargs):
+            at = len(recording(1))
+            clips.append(self.root, GAME, clip, at, recording(2)[at:])
+            return save(*args, **kwargs)
+
+        with mock.patch.object(clips, "_save", after_an_append):
+            clips.recover(self.root, GAME)
+        at = len(recording(2))
+        clips.append(self.root, GAME, clip, at, recording(3)[at:])
+        self.assertEqual([len(t.samples) for t in read(Path(clips.finish(self.root, GAME, clip)).read_bytes())], [9, 6])
 
     def test_a_clip_being_saved_is_left_to_whoever_saves_it(self):
         clip = self.record()

@@ -2,7 +2,7 @@
 it is written, macOS lets sound and picture drift apart by seconds a minute.
 
 No sample moves. A full index goes after the fragments, then the start of the header becomes the start of one media box
-that covers them all. Until that last write the file is still the recording as it arrived.
+that covers them all. A temporary record after the index lets a retry repeat even a partly written header.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ FIRST_FLAGS = 0x4
 OFFSET_LENGTHS_SIZES = 0x301
 NOTHING = 0xFFFFFFFF
 NORMAL_SPEED = 0x10000
+PENDING = struct.Struct(">8sQQ")
 
 
 class Unsupported(ValueError):
@@ -85,7 +86,7 @@ class _Track:
         if (
             layout != FROM_FRAGMENT_WITH_FLAGS
             or listed & 0xFFFFFF ^ first != OFFSET_LENGTHS_SIZES
-            or parts[b"tfdt"][0] != 1
+            or parts[b"tfdt"][:1] != b"\x01"
         ):
             raise Unsupported("A fragment is described another way.")
         samples = struct.unpack_from(f">{2 * count}I", parts[b"trun"], 12 + first)
@@ -174,10 +175,42 @@ def _index(movie: bytes, tracks: list[_Track], last_seconds: int | None) -> byte
     return _box(b"moov", _timed(b"mvhd", movie, 24, max(lasting for lasting, _ in indexed)), *(t for _, t in indexed))
 
 
+def _write(stream, data: bytes) -> None:
+    if stream.write(data) != len(data):
+        raise OSError("Could not write the whole MP4 index.")
+    stream.flush()
+
+
+def _commit(stream, header: int, end: int, size: int) -> None:
+    stream.seek(header)
+    _write(stream, struct.pack(">I4sQ", 1, b"mdat", end - header))
+    stream.truncate(size)
+
+
+def _resume(stream, size: int) -> bool:
+    """Only a complete index, between the original media and our pending record, can replace a damaged header."""
+    final = size - PENDING.size
+    if final < 0:
+        return False
+    stream.seek(final)
+    marker, header, end = PENDING.unpack(stream.read(PENDING.size))
+    if marker != b"hr-index" or not 0 < header < end < final or end - header < 16:
+        return False
+    first = _file_box(stream, 0, header)
+    if not first or first[0] != b"ftyp" or first[2] != header:
+        return False
+    if _file_box(stream, end, final) != (b"moov", end + 8, final):
+        return False
+    _commit(stream, header, end, final)
+    return True
+
+
 def make_ordinary(stream, *, last_seconds: int | None = None) -> bool:
     """Keep whole fragments and optionally play only the last seconds. Return whether there is anything to play.
     An ordinary MP4 stays as it is."""
     size = stream.seek(0, os.SEEK_END)
+    if _resume(stream, size):
+        return True
     at = header = end = 0
     movie, tracks = None, {}
     try:
@@ -195,6 +228,8 @@ def make_ordinary(stream, *, last_seconds: int | None = None) -> bool:
                 media = _file_box(stream, after, size)
                 if media is None:
                     break
+                if media[0] != b"mdat":
+                    raise Unsupported("A fragment has no media box.")
                 for parts in fragment:
                     tracks[struct.unpack_from(">I", parts[b"tfhd"], 4)[0]].add(at, parts)
                 after = end = media[2]
@@ -206,9 +241,6 @@ def make_ordinary(stream, *, last_seconds: int | None = None) -> bool:
         raise Unsupported("A part is missing or too large.") from error
     stream.truncate(end)
     stream.seek(end)
-    stream.write(index)
-    stream.flush()
-    stream.seek(header)
-    stream.write(struct.pack(">I4sQ", 1, b"mdat", end - header))
-    stream.flush()
+    _write(stream, index + PENDING.pack(b"hr-index", header, end))
+    _commit(stream, header, end, end + len(index))
     return True

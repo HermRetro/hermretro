@@ -30,7 +30,8 @@ Stage locks distinguish active uploads from abandoned stages during cleanup. The
 media becomes visible. Older captures without sidecars are still listed and served.
 
 Chromium writes a recording as an MP4 in fragments, which macOS plays with sound and picture drifting apart. `mp4.py`
-gives it a full index in place before it is published, without touching a sample.
+gives it a full index in place before it is published, without touching a sample. A temporary record after the
+index lets recovery finish writing the header if interrupted. It is removed before publication.
 
 `clips.py` keeps a recording of the Chromatic while the page sends it (`device_recording`): a hidden folder in the
 game's `captures/`, so it moves and goes with the game. Finishing publishes it like any other capture. What a crash

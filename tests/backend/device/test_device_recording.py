@@ -76,12 +76,24 @@ class DeviceRecording(unittest.TestCase):
     def test_what_is_not_a_piece_or_a_game_is_refused(self):
         clip = self.call("begin")["clip"]
         long = "A" * (recording_rpcs.MAX_PIECE * 4 // 3 + 8)
-        for piece in ({"at": 0}, {"at": -1, "data": "AAAA"}, {"at": "0", "data": "AAAA"}, {"at": 0, "data": "?"}):
+        for piece in (
+            {"at": 0},
+            {"at": -1, "data": "AAAA"},
+            {"at": "0", "data": "AAAA"},
+            {"at": 0, "data": "?"},
+            {"at": 0, "data": ""},
+        ):
             self.assertEqual(self.call("append", clip=clip, **piece)["code"], "BAD_PARAMS", piece)
         self.assertEqual(self.call("append", clip=clip, at=0, data=long)["code"], "BAD_PARAMS")
         self.assertEqual(self.call("start")["code"], "BAD_PARAMS")
         self.assertEqual(self.call("begin", id="nowhere")["code"], "NO_GAME")
         self.assertEqual(self.call("finish", clip=clip)["code"], "NOTHING")
+
+    def test_the_piece_limit_is_on_decoded_bytes(self):
+        clip = self.call("begin")["clip"]
+        with mock.patch.object(recording_rpcs, "MAX_PIECE", 4):
+            self.assertEqual(self.send(clip, b"12345")["code"], "BAD_PARAMS")
+            self.assertTrue(self.send(clip, b"1234")["ok"])
 
     def test_a_full_disk_is_said_in_its_own_words(self):
         full = OSError(28, "No space left on device")

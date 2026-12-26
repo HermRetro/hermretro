@@ -48,9 +48,10 @@ def rpc_device_recording(params: dict, ctx) -> dict:
 
 
 def _piece(data) -> bytes | None:
-    if not isinstance(data, str) or len(data) > MAX_PIECE * 4 // 3 + 4:
+    if not isinstance(data, str) or len(data) > (MAX_PIECE + 2) // 3 * 4:
         return None
     try:
-        return base64.b64decode(data, validate=True)
+        piece = base64.b64decode(data, validate=True)
+        return piece if 0 < len(piece) <= MAX_PIECE else None
     except ValueError:
         return None
