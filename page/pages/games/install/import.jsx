@@ -1,6 +1,7 @@
 import { Codicon, useRef } from '#sdk'
 import { callStudioOnly } from '#core/backend.js'
 import { RPC_GAME_INSPECT } from '#core/rpc.js'
+import { base64 } from '#shared/base64.js'
 
 const LIMIT = 64 * 1024 * 1024
 const CHUNK = 192 * 1024
@@ -40,13 +41,6 @@ async function folderFiles(entries) {
   return files
 }
 
-async function encode(blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return btoa(binary)
-}
-
 export async function transferFiles(selection, requestId, active, progress) {
   const files = await selection
   if (!files.length) throw new Error('The folder is empty.')
@@ -73,7 +67,7 @@ export async function transferFiles(selection, requestId, active, progress) {
         if (!active()) return null
         const part = file.slice(offset, offset + CHUNK)
         if (bytes + part.size > CHUNK || chunks.length >= 64) await flush()
-        chunks.push({ path, offset, data: await encode(part) })
+        chunks.push({ path, offset, data: await base64(part) })
         bytes += part.size
       }
     }

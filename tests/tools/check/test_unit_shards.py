@@ -125,7 +125,7 @@ class Reports(unittest.TestCase):
         def row_of(modules):
             with (
                 mock.patch.object(unit_home, "test_modules", return_value=modules),
-                mock.patch.object(unit_shards.os, "cpu_count", return_value=4),
+                mock.patch.object(unit_shards.common, "available_cpus", return_value=4),
                 mock.patch.object(unit_shards, "weights", return_value=dict.fromkeys(modules, 1.0)),
                 mock.patch.object(unit_shards, "save"),
             ):
@@ -260,7 +260,7 @@ class Reports(unittest.TestCase):
 
         with (
             mock.patch.object(unit_home, "test_modules", return_value=[home_writer, tmp_writer]),
-            mock.patch.object(unit_shards.os, "cpu_count", return_value=4),
+            mock.patch.object(unit_shards.common, "available_cpus", return_value=4),
         ):
             row, failure = unit_shards.run_suite(ROOT, fake_run, tempfile.gettempdir())
         self.assertEqual(row, "")

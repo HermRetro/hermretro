@@ -5,7 +5,9 @@ folder under any case, and one that keeps case apart keeps two folders differing
 from __future__ import annotations
 
 import os
+from itertools import groupby
 from pathlib import Path
+from stat import S_ISDIR
 
 from . import layout, play, project
 from .project import game_project_file
@@ -18,7 +20,9 @@ __all__ = [
     "identities",
     "owner_in",
     "record_dirs",
+    "root_identities",
     "root_index",
+    "root_paths",
 ]
 
 
@@ -48,19 +52,76 @@ def _identity(path: Path) -> tuple[int, int] | None:
     return (info.st_dev, info.st_ino)
 
 
-def root_index(games: dict) -> dict[tuple[int, int], tuple[str, dict, Path]]:
-    index: dict[tuple[int, int], tuple[str, dict, Path]] = {}
+def _registered(games: dict):
     for identifier, entry in games.items():
         if not project.valid_id(identifier) or not isinstance(entry, dict):
             continue
         root = entry.get("projectRoot")
         if not isinstance(root, str) or not root:
             continue
-        real = Path(os.path.realpath(root))
-        identity = _identity(real) if real.is_dir() else None
+        yield identifier, entry, root
+
+
+_RootPaths = tuple[tuple[str, tuple[str, ...]], ...]
+
+
+def _parent(root: str) -> str:
+    parent, _, name = root.rpartition(os.sep)
+    return parent if name not in ("", ".", "..") else ""
+
+
+def root_paths(games: dict) -> _RootPaths:
+    """Group adjacent siblings without changing registry order. Keep only the original spellings."""
+    paths = (root for _, _, root in _registered(games))
+    return tuple((parent, tuple(group)) for parent, group in groupby(paths, _parent))
+
+
+def _resolved_root(root: str) -> tuple[Path, tuple[int, int] | None]:
+    real = Path(os.path.realpath(root))
+    return real, _identity(real) if real.is_dir() else None
+
+
+def root_index(games: dict) -> dict[tuple[int, int], tuple[str, dict, Path]]:
+    index: dict[tuple[int, int], tuple[str, dict, Path]] = {}
+    for identifier, entry, root in _registered(games):
+        real, identity = _resolved_root(root)
         if identity is not None:
             index.setdefault(identity, (identifier, entry, real))
     return index
+
+
+def _plain_parent(parent: str) -> bool:
+    try:
+        return parent not in ("", os.sep) and os.path.realpath(parent, strict=True) == parent
+    except (OSError, ValueError):
+        return False
+
+
+def _root_identity(root: str, plain_parent: bool) -> tuple[int, int] | None:
+    # For an ordinary directory in a canonical parent, lstat gives both its type
+    # and identity. Links, unusual spellings and errors need the full resolver.
+    if plain_parent:
+        try:
+            info = os.lstat(root)
+            if S_ISDIR(info.st_mode):
+                return info.st_dev, info.st_ino
+        except (OSError, ValueError):
+            pass
+    return _resolved_root(root)[1]
+
+
+def root_identities(groups: _RootPaths) -> set[tuple[int, int]]:
+    """The keys of root_index, checking shared parents once per lookup."""
+    folders = set()
+    parents = {}
+    for parent, roots in groups:
+        if parent not in parents:
+            parents[parent] = _plain_parent(parent)
+        plain = parents[parent]
+        for root in roots:
+            if (identity := _root_identity(root, plain)) is not None:
+                folders.add(identity)
+    return folders
 
 
 def identities(folders) -> dict[tuple[int, int], Path]:

@@ -29,10 +29,10 @@ from .versions import (
     _asset_file,
     _asset_kind,
     _available_versions,
-    _image_root,
     _image_size,
     _is_frames,
     _preview_history,
+    _preview_root,
     _read_image,
     _restore_version,
     _same_folder,
@@ -81,7 +81,7 @@ def rpc_asset(ctx):
             mime = ASSET_SUFFIXES.get(real.suffix.lower())
             if mime is None or not (gone or real.is_file()):
                 return {"ok": False, "code": "NOT_IMAGE", "error": "Not an image."}
-            root = _image_root(real)
+            root = _preview_root(real)
             if root is None:
                 return {"ok": False, "code": "OUTSIDE", "error": "Only images in your games are shown here."}
             if not _shown_in(root, params.get("root")):
@@ -202,7 +202,7 @@ def rpc_asset_info(ctx):
     def asset_info(params, **_kwargs):
         try:
             params = params if isinstance(params, dict) else {}
-            found = _asset_file(params.get("path"), params.get("root"))
+            found = _asset_file(params.get("path"), params.get("root"), find_root=_preview_root)
             if not found:
                 return {"ok": False, "code": "OUTSIDE", "error": "Only images in this game are shown here."}
             real, root = found
