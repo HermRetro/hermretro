@@ -6,12 +6,12 @@ import json
 import threading
 from collections import OrderedDict
 from contextlib import contextmanager
-from functools import lru_cache, partial
+from functools import cached_property, lru_cache, partial
 from pathlib import Path
 from stat import S_ISREG
 
 from . import bindings
-from ..game import shelf_reads
+from ..game import ownership, shelf_reads
 from ..system.locks import file_lock
 from ..system.safe_io import atomic_write_bytes as atomic_write
 
@@ -47,6 +47,10 @@ class _Snapshot:
         self.data = data
         self.binding = lru_cache(maxsize=1)(partial(bindings.matched_record, data))
 
+    @cached_property
+    def root_paths(self):
+        return ownership.root_paths(self.data["games"])
+
 
 class RegistryStore:
     """File-locked read/write persistence for ``games.json``."""
@@ -79,6 +83,13 @@ class RegistryStore:
             return shelf_reads.clone_json(games[identifier]) if identifier in games else default
         except (OSError, ValueError, RecursionError) as error:
             raise RegistryError(f"Could not read the game library at {self.path}: {error}") from error
+
+    def root_identities(self) -> set[tuple[int, int]]:
+        try:
+            roots = self._cached().root_paths
+        except (OSError, ValueError, RecursionError) as error:
+            raise RegistryError(f"Could not read the game library at {self.path}: {error}") from error
+        return ownership.root_identities(roots)
 
     def load_binding(
         self, profile: str | None, wanted: frozenset[str], *, kept_ids=()
