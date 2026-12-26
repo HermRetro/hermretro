@@ -4,7 +4,8 @@
     python tools/py/setup.py --force   start again from an empty .dev/py
 
 pip installs with --require-hashes --only-binary=:all:, so only the exact published wheels whose SHA-256 is
-listed in requirements.txt can land, and nothing is built or run at install time. Running it again is quick:
+listed in requirements.txt can land. New local worktrees can unpack just the CLI from a cached wheel after
+checking the same hashes. Use --force for a full pip installation. Running it again is quick:
 it does nothing while requirements.txt is unchanged and the tools still start. .dev/ is git-ignored.
 """
 
@@ -13,10 +14,17 @@ from __future__ import annotations
 import argparse
 import errno
 import hashlib
+import io
+import os
+import re
 import shutil
+import stat
 import subprocess
 import sys
+import sysconfig
+import tempfile
 import venv
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +32,7 @@ REQUIREMENTS = ROOT / "tools" / "py" / "requirements.txt"
 VENV = ROOT / ".dev" / "py"
 STAMP = VENV / "requirements.sha256"
 RUFF = VENV / "bin" / "ruff"
+MAX_WHEEL = 32 * 1024 * 1024
 
 
 def wanted() -> str:
@@ -37,6 +46,68 @@ def ready() -> bool:
         return subprocess.run([str(RUFF), "--version"], capture_output=True, timeout=30).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def wheel_pin(requirements: bytes) -> tuple[str, set[str]] | None:
+    """Only handle the single, fully hashed Ruff pin. Leave any other requirements to pip."""
+    lines = [line for line in requirements.decode().splitlines() if not line.lstrip().startswith("#")]
+    text = "\n".join(lines).replace("\\\n", " ").strip()
+    match = re.fullmatch(r"ruff==(\d+\.\d+\.\d+)(?:[ \t]+--hash=sha256:[a-f0-9]{64})+", text)
+    if match:
+        return match[1], set(re.findall(r"--hash=sha256:([a-f0-9]{64})", text))
+    return None
+
+
+def cache_path(digest: str) -> Path:
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    platform = sysconfig.get_platform()
+    return base / "hermretro-dev" / "ruff" / f"{platform}-{sys.implementation.cache_tag}-{digest}.whl"
+
+
+def restore(wheel: Path, version: str, hashes: set[str]) -> bool:
+    """Never open the wheel a second time between checking its bytes and installing the CLI."""
+    try:
+        fd = os.open(wheel, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as source:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return False
+            data = source.read(MAX_WHEEL + 1)
+        if len(data) > MAX_WHEEL or hashlib.sha256(data).hexdigest() not in hashes:
+            return False
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            binary = archive.read(f"ruff-{version}.data/scripts/ruff")
+        venv.EnvBuilder(with_pip=False).create(VENV)
+        RUFF.write_bytes(binary)
+        RUFF.chmod(0o755)
+        probe = subprocess.run([str(RUFF), "--version"], capture_output=True, timeout=30)
+        return probe.returncode == 0 and probe.stdout.strip() == f"ruff {version}".encode()
+    except (OSError, KeyError, zipfile.BadZipFile, subprocess.SubprocessError):
+        return False
+
+
+def install(wheel: Path | None, requirements: bytes) -> int:
+    pip = [str(VENV / "bin" / "python"), "-m", "pip"]
+    options = ["--disable-pip-version-check", "--no-input", "--require-hashes", "--only-binary=:all:"]
+    with tempfile.TemporaryDirectory(dir=VENV) as tmp:
+        folder = Path(tmp)
+        pins = folder / "requirements.txt"
+        pins.write_bytes(requirements)
+        options.extend(["-r", str(pins)])
+        if wheel:
+            # Let pip select the platform wheel. Even if caching fails, use the verified download locally.
+            download = subprocess.run([*pip, "download", "--dest", tmp, *options])
+            files = list(folder.glob("ruff-*.whl"))
+            if not download.returncode and len(files) == 1:
+                options.extend(["--no-index", "--find-links", tmp])
+                try:
+                    wheel.parent.mkdir(parents=True, exist_ok=True)
+                    with tempfile.TemporaryDirectory(dir=wheel.parent) as staging:
+                        copy = Path(staging) / "ruff.whl"
+                        shutil.copyfile(files[0], copy)
+                        copy.replace(wheel)
+                except OSError:
+                    pass
+        return subprocess.run([*pip, "install", *options]).returncode
 
 
 MISSING_VENV = ("no module named ensurepip", "ensurepip is not available", "no module named venv")
@@ -84,43 +155,38 @@ def main(argv: list[str] | None = None) -> int:
     if not args.force and ready():
         print(f"ok: {VENV.relative_to(ROOT)} is up to date")
         return 0
+    requirements = REQUIREMENTS.read_bytes()
+    digest = hashlib.sha256(requirements).hexdigest()
+    pin = None if args.force or "CI" in os.environ or "GITHUB_ACTIONS" in os.environ else wheel_pin(requirements)
+    wheel = cache_path(digest) if pin else None
     if VENV.exists():
         shutil.rmtree(VENV)
     print(f"creating {VENV.relative_to(ROOT)} with {sys.executable}", flush=True)
-    try:
-        venv.EnvBuilder(with_pip=True, clear=True).create(VENV)
-    except (OSError, subprocess.CalledProcessError) as error:
-        output = said(error)
-        shown = f"\n{output}" if output else ""
-        print(f"could not create the venv: {error}{shown}\nFIX: {venv_fix(error)}")
+    reused = wheel and pin and restore(wheel, *pin)
+    if not reused:
+        try:
+            venv.EnvBuilder(with_pip=True, clear=True).create(VENV)
+        except (OSError, subprocess.CalledProcessError) as error:
+            output = said(error)
+            shown = f"\n{output}" if output else ""
+            print(f"could not create the venv: {error}{shown}\nFIX: {venv_fix(error)}")
+            return 1
+        if install(wheel, requirements):
+            print(
+                "pip could not install the pinned tools\nFIX: read pip's message above (network, or no wheel for "
+                "this system); then run python tools/py/setup.py --force"
+            )
+            return 1
+    if digest != wanted():
+        print("requirements.txt changed during setup\nFIX: run python tools/py/setup.py again")
         return 1
-    python = VENV / "bin" / "python"
-    result = subprocess.run(
-        [
-            str(python),
-            "-m",
-            "pip",
-            "install",
-            "--disable-pip-version-check",
-            "--no-input",
-            "--require-hashes",
-            "--only-binary=:all:",
-            "-r",
-            str(REQUIREMENTS),
-        ]
-    )
-    if result.returncode:
-        print(
-            "pip could not install the pinned tools\nFIX: read pip's message above (network, or no wheel for "
-            "this system); then run python tools/py/setup.py --force"
-        )
-        return 1
-    STAMP.write_text(wanted() + "\n")
+    STAMP.write_text(digest + "\n")
     if not ready():
         print(f"{RUFF.relative_to(ROOT)} does not start\nFIX: python tools/py/setup.py --force")
         return 1
     version = subprocess.run([str(RUFF), "--version"], capture_output=True, text=True).stdout.strip()
-    print(f"ok: {version} in {VENV.relative_to(ROOT)}")
+    origin = " from a verified wheel" if reused else ""
+    print(f"ok: {version}{origin} in {VENV.relative_to(ROOT)}")
     return 0
 
 

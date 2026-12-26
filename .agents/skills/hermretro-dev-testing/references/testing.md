@@ -159,8 +159,12 @@ These tests are not engine files: adding one changes no manifest.
 ## Linting and formatting the Python
 
 ruff is pinned to one version with the SHA-256 of every published file (`tools/py/requirements.txt`);
-`python tools/py/setup.py` makes a venv of the Python running it in `.dev/py` (git-ignored) and installs it with
-`pip --require-hashes --only-binary=:all:`, so nothing else can land and nothing is built. Run again, it returns
+`python tools/py/setup.py` makes a venv in `.dev/py` (git-ignored). The first install uses
+`pip --require-hashes --only-binary=:all:`. A new local worktree can reuse the wheel under
+`${XDG_CACHE_HOME:-~/.cache}/hermretro-dev/ruff/` for the same platform, Python and requirements.
+Setup checks the wheel's hash again and unpacks only the Ruff executable into the new venv, without pip.
+A miss or unusable executable falls back to pip. CI and `python tools/py/setup.py --force` use the full pip install.
+Run again, it returns
 at once unless `requirements.txt` changed (then `lint` says so and names the command). Settings, in
 `tools/py/ruff.toml`: lines up to 120 characters, Python 3.11 syntax, the rule groups E9 F B PLE UP SIM and RUF100
 (with the few ignores it lists and why), quotes kept as written. The vendored player, `skills/`, `tools/npm/` and `.dev/`
