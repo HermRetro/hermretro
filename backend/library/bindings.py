@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Set
 from pathlib import Path
 
 from ..system import engines, flags
@@ -30,7 +31,7 @@ def session_aliases(binding: dict) -> list[str]:
     return [alias for alias in aliases if isinstance(alias, str)] if isinstance(aliases, list) else []
 
 
-def _session_matches(binding, profile: str | None, wanted: set) -> bool:
+def _session_matches(binding, profile: str | None, wanted: Set[str]) -> bool:
     if not isinstance(binding, dict) or not isinstance(binding.get("storedId"), str):
         return False
     if profile is not None and binding.get("profile") not in (None, profile):
@@ -110,14 +111,25 @@ def record_chat(entry: dict, chat: dict | None) -> None:
         entry["chat"] = chat
 
 
+def wanted_ids(ids) -> frozenset[str]:
+    return frozenset(value for value in ids if isinstance(value, str) and value)
+
+
+def matched_record(data: dict, profile: str | None, wanted: frozenset[str]) -> tuple[str | None, dict | None]:
+    kind, identifier, entry = _binding_in(data, profile, wanted)
+    return kind, project.identified_game(identifier, entry) if kind == "game" else entry
+
+
 def binding_for(registry, profile: str | None, ids, snapshot: dict | None = None) -> tuple[str | None, dict | None]:
     """What a chat is: ``("game", entry)``, ``("pending", record)`` or ``(None, None)``; read from ``snapshot`` when
     given (one read serves a whole check)."""
-    wanted = {value for value in ids if isinstance(value, str) and value}
+    wanted = wanted_ids(ids)
     if not wanted:
         return None, None
-    kind, identifier, entry = _binding_in(registry.load() if snapshot is None else snapshot, profile, wanted)
-    return kind, project.identified_game(identifier, entry) if kind == "game" else entry
+    if snapshot is not None:
+        return matched_record(snapshot, profile, wanted)
+    kind, bound, _ = registry.store.load_binding(profile, wanted)
+    return kind, bound
 
 
 def kind() -> str:
@@ -443,7 +455,7 @@ def plan_in(profile: str | None, *, game: str | None = None, ids=()):
     return find
 
 
-def _binding_in(data: dict, profile: str | None, wanted: set) -> tuple[str | None, str | None, dict | None]:
+def _binding_in(data: dict, profile: str | None, wanted: Set[str]) -> tuple[str | None, str | None, dict | None]:
     for identifier, entry in data["games"].items():
         if (
             project.valid_id(identifier)

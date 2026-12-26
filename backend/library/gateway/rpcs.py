@@ -231,8 +231,7 @@ def rpc_game_image(ctx):
             return {"ok": False, "code": "INVALID", "error": "A game id and image version are required."}
         try:
             registry = host.registry()
-            entries = registry.load()["games"]
-            root = shelf.registered_root(entries[identifier]) if identifier in entries else None
+            root = registry.registered_root(identifier)
             if root is None:
                 return {"ok": False, "code": "NO_GAME", "error": "Unknown game."}
             thumb_path = registry.thumb_path(identifier)

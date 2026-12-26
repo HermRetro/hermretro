@@ -222,8 +222,8 @@ async function environment({ act, createRoot, dom, emit, host, plugin, scenario 
   // A test that answers the player frame itself: the bridge's wait for an answer (2.5 s) then never runs out.
   const frameAnswersWait = () => { framesAnswer = true }
   const settle = async (ms = 20) => { await act(async () => { await new Promise(resolve => realSetTimeout(resolve, ms)) }) }
-  const until = async (what, met) => {
-    for (let turn = 0; turn < 100 && !met(); turn++) await settle()
+  const until = async (what, met, turns = 100) => {
+    for (let turn = 0; turn < turns && !met(); turn++) await settle()
     assert.ok(met(), what)
   }
   const button = label => [...dom.window.document.querySelectorAll('button')].find(node => node.textContent.includes(label))

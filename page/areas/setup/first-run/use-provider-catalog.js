@@ -1,8 +1,9 @@
 import { host, useLayoutEffect, useQueryClient, useRef, useState } from '#sdk'
+import { bindingCurrent } from '#core/binding.js'
 import { ID, providerSettings } from '#core/ids.js'
 import { useModelReturn } from '#areas/models/index.js'
 import { ambientConnection } from '#core/routing.js'
-import { bindingCurrent, studioModels } from './route.js'
+import { studioModels } from './route.js'
 
 /** The installing profile may drive setup, but only the studio can supply models. */
 export function useProviderCatalog(binding, { paused, beforeLoad } = {}) {

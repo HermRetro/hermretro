@@ -41,7 +41,16 @@ from check.common import ROOT, Skip, cache_shipped_files, run, shipped_files, ta
 from check.credentials import check_credentials
 from check.engine import check_engine
 from check.lint import check_lint
-from check.lint_tools import LINT_SETUP, RUFF_CHECK, RUFF_FORMAT, RUFF_SETUP, lint_tools_missing, ruff_missing
+from check.lint_tools import (
+    LINT_SETUP,
+    RUFF_CHECK,
+    RUFF_FORMAT,
+    RUFF_SETUP,
+    engine_lint,
+    lint_tools_missing,
+    page_lint,
+    ruff_missing,
+)
 from check.page import check_page
 from check.scan import check_scan
 from check.unit import check_unit
@@ -62,8 +71,8 @@ def apply_fixes() -> bool:
     before = tree_digest()
     steps = [RUFF_CHECK[:2] + ["--fix", "--quiet", *RUFF_CHECK[2:]], RUFF_FORMAT]
     if node := shutil.which("node"):
-        steps.append([node, "tools/bundle/lint-page.mjs", "--fix"])
-        steps.append([node, "tools/engine/lint.mjs", "--fix"])
+        steps.append([*page_lint(node), "--fix"])
+        steps.append([*engine_lint(node), "--fix"])
     else:
         print("node is not installed: the page lint's fixes and the engine's format were not applied")
     for cmd in steps:

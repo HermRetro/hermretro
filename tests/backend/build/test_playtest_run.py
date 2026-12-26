@@ -5,7 +5,7 @@ from unittest import mock
 
 from backend.hermes import chat_state, host as hermes_host, playtesting, results
 from tests.support import FakeBrokerClient
-from backend.build import pipeline, playtest, playtest_run
+from backend.build import pipeline, playtest, playtest_run, recordings
 from backend.build.gateway import playtest_tools, report_tools
 from tests.backend.build.playtest_fakes import (
     MiB,
@@ -204,6 +204,24 @@ class FinishRun(PlaytestCase):
             self.assertEqual(entry["result"], "error", problem)
             self.assertIn(problem, entry["problems"][-1])
             self.assertIsNone(result["finishRun"])
+
+    def test_replays_are_checked_for_removal_only_when_the_next_one_would_exceed_a_limit(self):
+        state = playtest.read(self.root)
+        runs = [
+            write_recording(self.runs / f"f1-2026010{day}-000000-000000", limits={"maxBytes": 320 * MiB})
+            for day in range(1, 4)
+        ]
+        with mock.patch.object(recordings, "removable", wraps=recordings.removable) as removable:
+            playtest_run._make_room(self.root, 64 * MiB, state)  # exactly four runs and 1 GiB
+            removable.assert_not_called()
+        self.assertEqual(sorted(self.runs.iterdir()), runs)
+
+        playtest_run._make_room(self.root, 64 * MiB + 1, state)  # one byte over
+        self.assertEqual(sorted(self.runs.iterdir()), runs[1:])
+        for day in (4, 5):
+            runs.append(write_recording(self.runs / f"f1-2026010{day}-000000-000000"))
+        playtest_run._make_room(self.root, 64 * MiB, state)  # only the count is over
+        self.assertEqual(sorted(self.runs.iterdir()), runs[2:])
 
     def test_room_is_made_by_count_and_bytes_and_never_from_what_is_named(self):
         old = "2026-01-01T00:00:00+00:00"

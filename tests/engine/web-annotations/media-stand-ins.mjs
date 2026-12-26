@@ -1,7 +1,7 @@
 // What a browser records the game with, for the player's recording control (engine/src/web-annotations/recording.js)
 // in jsdom, which has none of it: a MediaStream of tracks, a MediaRecorder the test drives (its data and its end come
-// when the test says, each as a task the browser queues), the canvas's captureStream and toBlob, and the game's
-// audio capture. Each is as small as the control's use of it.
+// when the test says, each as a task the browser queues), the canvas's captureStream, 2D context and toBlob, the
+// game's video and its audio capture. Each is as small as the control's use of it.
 import { setTimeout as delay } from "node:timers/promises";
 
 // The smallest PNG a canvas encodes: its signature, then one opaque pixel.
@@ -13,24 +13,28 @@ const PNG = Buffer.from(
 
 /**
  * The recording globals in place until the test ends, and `media`, what the test changes and reads: `recorders`
- * (each one made), `types` (what MediaRecorder supports), `audio` (what the game's audio capture gives: "live",
- * "unavailable", "ended", or "missing", a stream without its track), `screenshot` (the canvas's next PNG, or null for none) and `capture` (whether the canvas
- * can stream).
+ * (each one made), `types` (what MediaRecorder supports: Hermes Desktop's on Linux), `audio` (what the game's audio
+ * capture gives: "live", "unavailable", "ended", or "missing", a stream without its track), `screenshot` (the canvas's
+ * next PNG, or null for none), `capture` (whether the canvas can stream), `video` (the emulator's, which draws the game)
+ * and `drawn` (what was drawn, in order: "game" by it, and each copy of one canvas on another).
  */
 export function recordingMedia(t, browser) {
   const { window } = browser;
   const media = {
     recorders: [],
     released: 0,
-    types: ["video/webm;codecs=vp9,opus"],
+    types: ["video/mp4;codecs=avc1.42E01F,opus", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus"],
     audio: "live",
     screenshot: new Blob([PNG], { type: "image/png" }),
     capture: true,
+    video: { renderTexture: () => media.drawn.push("game") },
+    drawn: [],
   };
   class MediaStreamTrack {
-    constructor(kind, readyState = "live") {
+    constructor(kind, readyState = "live", canvas = null) {
       this.kind = kind;
       this.readyState = readyState;
+      this.canvas = canvas;
     }
     stop() {
       this.readyState = "ended";
@@ -97,9 +101,16 @@ export function recordingMedia(t, browser) {
   Object.defineProperty(canvas, "captureStream", {
     configurable: true,
     get() {
-      return media.capture ? () => new MediaStream([new MediaStreamTrack("video")]) : undefined;
+      return media.capture ? () => new MediaStream([new MediaStreamTrack("video", "live", this)]) : undefined;
     },
   });
+  canvas.getContext = function () {
+    return {
+      drawImage(source, x, y, width, height) {
+        media.drawn.push({ from: [source.width, source.height], to: [x, y, width, height], smooth: this.imageSmoothingEnabled });
+      },
+    };
+  };
   canvas.toBlob = function (callback, type) {
     media.toBlob = type;
     setTimeout(() => callback(media.screenshot), 0);
