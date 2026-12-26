@@ -86,13 +86,24 @@ class AcceptanceParts(unittest.TestCase):
         ran = mock.Mock(return_value=SimpleNamespace(returncode=0, stdout="PASS E1 one broker\n", stderr=""))
         with mock.patch.object(acceptance, "run", ran):
             self.assertEqual(acceptance.check_acceptance(SimpleNamespace(part=parts)), "1 passed")
-        return ran.call_args.args[0][1:]
+        return ran.call_args.args[0]
 
     def test_a_named_part_reaches_the_suite(self):
-        self.assertEqual(self.suite_command(["play"]), ["tests/acceptance/broker_acceptance.py", "play"])
+        self.assertEqual(
+            self.suite_command(["play"]), [sys.executable, "tests/acceptance/broker_acceptance.py", "play"]
+        )
 
     def test_with_no_part_named_the_suite_runs_whole(self):
-        self.assertEqual(self.suite_command([]), ["tests/acceptance/broker_acceptance.py"])
+        self.assertEqual(self.suite_command([])[1:], ["tests/acceptance/broker_acceptance.py"])
+
+    def test_only_suites_with_v2_art_need_a_python_with_pillow(self):
+        prepared = self.home.base / "toolchain/toolchain/.local/pyboy-venv/bin/python"
+        with mock.patch.object(acceptance.importlib.util, "find_spec", return_value=None):
+            for parts in ([], ["compiler"], ["compiler", "play"]):
+                self.assertEqual(self.suite_command(parts)[0], str(prepared))
+            self.assertEqual(self.suite_command(["play"])[0], sys.executable)
+        with mock.patch.object(acceptance.importlib.util, "find_spec", return_value=object()):
+            self.assertEqual(self.suite_command(["compiler"])[0], sys.executable)
 
     def test_ci_names_every_part_of_the_suite(self):
         suite = ast.parse((ROOT / "tests/acceptance/broker_acceptance.py").read_text())
