@@ -3,6 +3,7 @@ import { connectInputOwner } from "./input-owner.js";
 import { createInputLatch, remapSelectKey } from "./input.js";
 import { mountAudioControl } from "./audio.js";
 import { mountRecordingControl } from "./recording.js";
+import { captureVideo } from "./video-capture.js";
 import { captureSaveState, restoreSaveState, serializeSaveState } from "./save-state.js";
 import { createPlayerView } from "./view.js";
 import { mountFlashControl } from "./flash.js";
@@ -37,6 +38,7 @@ export function mountPlayerControls(canvas, original, context, isCurrent) {
   const audioControl = mountAudioControl(player.audio, Audio.ctx, () => vm.volume);
   const recordingControl = mountRecordingControl(
     canvas,
+    () => captureVideo(canvas, player.video),
     () => audioControl.capture(),
     view.recording,
     {

@@ -1,6 +1,8 @@
 /** Small shared browser/MCP recording protocol; never carries media bytes. */
 export const RECORDING_DEFAULT_MS = 180_000;
 export const RECORDING_MAX_MS = 600_000;
+export const RECORDING_MAX_BYTES = 128 * 1024 * 1024;
+export const RECORDING_LIMIT_ERROR = "Recording exceeded its local memory limit. Please record a shorter clip.";
 export const RECORDING_DRAIN_MS = 30_000;
 export const RECORDING_LEASE_MS = 2_500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -97,7 +99,7 @@ export function parseRecordingSaved(value) {
     "metadataUrl",
   ]);
   recordingId(r.id);
-  integer(r.bytes, 1, 128 * 1024 * 1024);
+  integer(r.bytes, 1, RECORDING_MAX_BYTES);
   if (
     r.kind !== "video" ||
     typeof r.sha256 !== "string" ||
