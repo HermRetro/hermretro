@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import os
 import stat
-from functools import partial
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..game import descriptors, ownership
-from ..system import engines, paths
+from ..system import capture_staging, engines, file_identity, paths
 from . import source_files
 
 __all__ = ["allowed", "read_route"]
@@ -23,27 +23,43 @@ def ordinary(path: Path, *, directory=False) -> bool:
     return stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
 
 
-def allowed(root: Path, engine: str, value: str, *, write=False, directory=False, entry=False) -> bool:
-    """Reject ambiguous paths, linked entries, devices, nested games and managed writes."""
+def _private(name: str) -> bool:
+    return name.startswith(".") or name.lower() in PRIVATE
+
+
+def _resource(name: str) -> bool:
+    return name.lower().endswith((".gbsproj", ".gbsres"))
+
+
+def _candidate(root: Path, engine: str, value: str, *, write=False, entry=False) -> tuple[str, ...]:
+    """Check the requested name before inspecting it or walking its contents."""
     if not isinstance(value, str) or not value or "\0" in value or not root.is_absolute():
-        return False
+        return ()
     path = Path(value)
     if not path.is_relative_to(root) or ".." in path.parts or path == root or root.resolve() != root:
-        return False
+        return ()
     parts = path.relative_to(root).parts
     top = parts[0].lower()
-    if any(part.lower() in PRIVATE or part.startswith(".") for part in parts):
-        return False
+    if any(_private(part) for part in parts):
+        return ()
     if write and (top in MANAGED or not ownership.editable(root)):
-        return False
+        return ()
     studio_project = engines.of(engine).format == "gbstudio"
     if not studio_project and top in ("plugins", "project"):
-        return False
-    if path.suffix.lower() in (".gbsproj", ".gbsres"):
-        return False
+        return ()
+    if _resource(path.name):
+        return ()
     if path.name.lower() == "gbdk.json" and (
         studio_project or entry or len(parts) != 1 or path.name not in descriptors.project_entries(root)[0]
     ):
+        return ()
+    return parts
+
+
+def allowed(root: Path, engine: str, value: str, *, write=False, directory=False, entry=False) -> bool:
+    """Reject ambiguous paths, linked entries, devices, nested games and managed writes."""
+    parts = _candidate(root, engine, value, write=write, entry=entry)
+    if not parts:
         return False
     here = root
     for index, part in enumerate(parts):
@@ -59,17 +75,47 @@ def allowed(root: Path, engine: str, value: str, *, write=False, directory=False
     return True
 
 
-def _whole(value: str, accepted) -> bool:
-    """Native search may recurse. Refuse a tree containing a link or another project's data."""
-    return accepted(value, directory=True) and all(
-        accepted(str(Path(parent, name)), directory=name in dirs)
-        for parent, dirs, files in os.walk(value)
-        for name in dirs + files
-    )
+@contextmanager
+def _search_directory(folder: Path):
+    """Open a queued directory without following a link in any component."""
+    with capture_staging.open_path(folder.parent) as parent:
+        fd = os.open(folder.name, capture_staging.READ_DIRECTORY, dir_fd=parent)
+        try:
+            yield fd
+        finally:
+            os.close(fd)
 
 
 def searchable(root: Path, engine: str, value: str) -> bool:
-    return _whole(value, partial(allowed, root, engine))
+    """Check ancestors for nested games, then every entry native search can reach."""
+    parts = _candidate(root, engine, value)
+    if not parts:
+        return False
+    path = root.joinpath(*parts)
+    pending = [path, *path.parents[: len(parts) - 1]]
+    checked = {}
+    try:
+        while pending:
+            folder = pending.pop()
+            searching = folder.is_relative_to(path)
+            with _search_directory(folder) as fd, os.scandir(fd) as entries:
+                checked[folder] = file_identity.stamp(os.fstat(fd))
+                for item in entries:
+                    if descriptors.is_project_name(item.name):
+                        return False
+                    if not searching:
+                        continue
+                    if _private(item.name) or _resource(item.name):
+                        return False
+                    child = folder / item.name
+                    if item.is_dir(follow_symlinks=False):
+                        pending.append(child)
+                    elif not ordinary(child):
+                        return False
+        # A new descriptor or a replaced directory invalidates the earlier listing.
+        return root.resolve() == root and all(file_identity.stamp(p.lstat()) == stamp for p, stamp in checked.items())
+    except OSError:
+        return False
 
 
 def _studio_entry(value: str, *, directory=False) -> bool:
@@ -88,7 +134,15 @@ def _studio_entry(value: str, *, directory=False) -> bool:
 
 def studio_source(value: str, *, search=False) -> bool:
     """GB Studio's own C, to read and never to write. The rest of the toolchain stays closed."""
-    return _studio_entry(value) or (search and _whole(value, _studio_entry))
+    return _studio_entry(value) or (
+        search
+        and _studio_entry(value, directory=True)
+        and all(
+            _studio_entry(str(Path(parent, name)), directory=name in dirs)
+            for parent, dirs, files in os.walk(value)
+            for name in dirs + files
+        )
+    )
 
 
 def read_route(root: Path, engine: str, value: str) -> bytes:
