@@ -389,6 +389,13 @@ def cmd_bench_guided(args) -> int:
     return 0
 
 
+def positive_jobs(text: str) -> int:
+    jobs = int(text)
+    if jobs < 1:
+        raise argparse.ArgumentTypeError("jobs must be positive")
+    return jobs
+
+
 def cmd_bench(args) -> int:
     import bench
     from bench import compare as bench_compare
@@ -432,7 +439,16 @@ def cmd_bench(args) -> int:
         with bench.no_pictures(hermes.STUDIO) as plugin_home:
             if repair and plugin_home.resolve() != bench.paths.hermretro_home().resolve():
                 raise bench.BenchError("The studio uses another HermRetro home. Use its home for the repair trial.")
-            folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, kind, plugin_home=plugin_home)
+            folder = bench.run(
+                prompts,
+                hermes.STUDIO,
+                profile,
+                runs,
+                TOP,
+                kind,
+                plugin_home=plugin_home,
+                jobs=getattr(args, "jobs", None),
+            )
         if repair:
             return bench_repair.score(folder)
         try:
@@ -504,12 +520,15 @@ def parser() -> argparse.ArgumentParser:
     which.add_argument("--sessions", nargs="+", help="report: these session ids instead of a run")
     shared.add_argument(
         "--against",
-        help="compare: this earlier run (default: the newest finished one before it with exactly its games)",
+        help="compare: this earlier run (default: the newest finished one before it with the same games and concurrency limit)",
     )
     verbs = benchmark.add_subparsers(dest="verb", required=True)
     for verb in ("run", "report", "compare"):
-        verbs.add_parser(verb, parents=[shared])
+        command = verbs.add_parser(verb, parents=[shared])
+        if verb == "run":
+            command.add_argument("--jobs", type=positive_jobs, help="maximum simultaneous chats (default all)")
     genres = verbs.add_parser("genres", description="Run HermRetro genre trials. One real chat per brief per round.")
+    genres.add_argument("--jobs", type=positive_jobs, help="maximum simultaneous chats per round (default all)")
     genres.add_argument("games", nargs="*", help="Genre names (default all eight)")
     genres.add_argument("--repeat", type=int, choices=range(1, 11), default=1, help="Sequential rounds")
     repair = verbs.add_parser(
