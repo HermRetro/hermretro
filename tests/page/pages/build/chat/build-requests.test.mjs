@@ -5,6 +5,7 @@ import { registerAliases } from '../../../aliases.mjs'
 registerAliases()
 
 const { emit, scenario } = await import('../../../sdk-stub.mjs')
+const { answerBuildPrompt } = await import('#pages/build/chat/actions.js')
 const { watchBuildChats } = await import('#pages/build/chat/events.js')
 const { buildRuntime, BUILD_CHATS } = await import('#pages/build/chat/store.js')
 
@@ -111,6 +112,27 @@ test('a snapshot sent before an approval event cannot close the new card or end 
   await tick(0)
   assert.equal(chat().items.length, 1)
   assert.equal(chat().items[0].answered, undefined)
+})
+
+test('answering the first card cannot let an older snapshot close a newer question', async t => {
+  const { reads, tick } = polling(t)
+  scenario.byMethod['approval.respond'] = { ok: true }
+  t.after(() => { delete scenario.byMethod['approval.respond'] })
+  event('approval.request', { request_id: 'ap-1' })
+  await tick(1_200)
+  event('clarify.request', { request_id: 'q-2' })
+  await answerBuildPrompt('game', chat().items[0], 'deny')
+  assert.equal(chat().items[0].answered, 'deny')
+
+  reads[0].resolve(waiting)
+  await tick(0)
+  assert.equal(chat().items[1].answered, undefined)
+  await tick(1)
+  assert.equal(reads.length, 2)
+  reads[1].resolve({ running: true, open_requests: [{ method: 'clarify', id: 'q-2' }] })
+  await tick(0)
+  assert.ok(chat().busy)
+  assert.deepEqual(chat().items.filter(item => !item.answered).map(item => item.requestId), ['q-2'])
 })
 
 test('a dropped read times out without events, retries, and cannot overwrite a newer approval', async t => {

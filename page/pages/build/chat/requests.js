@@ -37,9 +37,12 @@ function toolRunning(chat) {
 const requestIds = chat => new Set(chat.items.filter(item => item.requestId).map(item => item.requestId))
 
 function promptArrived(before, current) {
-  if (!current.waiting || current.items === before.items) return false
+  if (current.items === before.items) return false
+  // Answering one card clears waiting even if another card still needs an answer.
+  const unanswered = current.items.filter(item => item.requestId && !item.answered)
+  if (!unanswered.length) return false
   const known = requestIds(before)
-  return current.items.some(item => item.requestId && !item.answered && !known.has(item.requestId))
+  return unanswered.some(item => !known.has(item.requestId))
 }
 
 function mergeOpenRequests(chat, open) {
