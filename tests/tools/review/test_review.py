@@ -87,7 +87,17 @@ class Pass(unittest.TestCase):
         if self.gh_fails:
             raise review.ReviewError("gh: no network")
         if args[:2] == ("pr", "view"):
-            return json.dumps({"title": "feat(thing): a thing", "body": self.body})
+            return json.dumps(
+                {
+                    "title": "feat(thing): a thing",
+                    "body": self.body,
+                    "headRefName": "feat/thing",
+                    "headRefOid": git(self.origin, "rev-parse", "refs/heads/feat/thing"),
+                    "state": "OPEN",
+                    "baseRefName": "dev",
+                    "isCrossRepository": False,
+                }
+            )
         if args[:2] == ("pr", "edit"):
             self.body = Path(args[args.index("--body-file") + 1]).read_text()
             return ""
@@ -139,6 +149,80 @@ class Pass(unittest.TestCase):
         self.assertIn(f"git diff {head}..", brief)
         self.assertIn("what changed since pass 1", brief)
         self.assertIn(str(self.review.pass_folder(1)), brief, "earlier passes' findings")
+
+    def fix_locally(self, n):
+        self.review.prepare(n)
+        (self.review.pass_folder(n) / "findings.md").write_text("## Important: backend/thing.py:1 X\n")
+        self.review.take(n)
+        self.fill_answers(n, ["fixed"])
+        self.write("backend/thing.py", f"X = {n + 1}\n")
+        self.commit("local fix")
+
+    def test_local_passes_publish_together_after_a_single_push(self):
+        initial = self.body
+        for n in (1, 2):
+            self.fix_locally(n)
+            self.assertIn("Unpublished", self.review.record(n, "model", local=True))
+            self.assertEqual(self.body, initial)
+            self.assertIn(f"Pass {n + 1} is due", self.review.status())
+        self.review.prepare(3)
+        self.assertEqual(git(self.review.checkout(3), "rev-parse", "HEAD"), self.review.head())
+        (self.review.pass_folder(3) / "findings.md").write_text("No findings.\n")
+        self.review.take(3)
+        with self.assertRaisesRegex(review.ReviewError, "not pushed"):
+            self.review.record(3, "model")
+        git(self.root, "push", "--quiet")
+        self.assertIn("No other pass", self.review.record(3, "model"))
+        self.assertIn("Pass 1, standard (model): 1 Important fixed", self.body)
+        self.assertIn("pass 3, standard (model): no findings", self.body)
+        self.assertNotIn("Unpublished", self.review.status())
+
+    def test_local_record_requires_another_permitted_pass_and_clean_worktree(self):
+        self.review.prepare(1)
+        (self.review.pass_folder(1) / "findings.md").write_text("No findings.\n")
+        self.review.take(1)
+        with self.assertRaisesRegex(review.ReviewError, "intermediate"):
+            self.review.record(1, "model", local=True)
+        self.write("backend/thing.py", "X = 2\n")
+        with self.assertRaisesRegex(review.ReviewError, "uncommitted"):
+            self.review.record(1, "model", local=True)
+        self.commit("unaccounted")
+        with mock.patch.object(review, "CAP", 1), self.assertRaisesRegex(review.ReviewError, "intermediate"):
+            self.review.record(1, "model", local=True)
+
+    def test_reverting_a_local_fix_can_leave_only_publication_due(self):
+        self.fix_locally(1)
+        self.review.record(1, "model", local=True)
+        self.write("backend/thing.py", "X = 1\n")
+        self.commit("revert")
+        self.assertIn("review publish", self.review.status())
+        with self.assertRaisesRegex(review.ReviewError, "not pushed"):
+            self.review.publish()
+        git(self.root, "push", "--quiet")
+        self.assertIn("No other pass", self.review.publish())
+        self.assertIn("Pass 1, standard", self.body)
+
+    def test_moved_remote_blocks_local_preparation_and_publication_retries(self):
+        self.fix_locally(1)
+        self.review.record(1, "model", local=True)
+        original = git(self.origin, "rev-parse", "feat/thing")
+        git(self.origin, "update-ref", "refs/heads/feat/thing", "dev")
+        with self.assertRaisesRegex(review.ReviewError, "live pull request"):
+            self.review.prepare(2)
+        git(self.origin, "update-ref", "refs/heads/feat/thing", original)
+        self.review.prepare(2)
+        (self.review.pass_folder(2) / "findings.md").write_text("No findings.\n")
+        self.review.take(2)
+        git(self.root, "push", "--quiet")
+        self.gh_fails = True
+        with self.assertRaisesRegex(review.ReviewError, "network"):
+            self.review.record(2, "model")
+        self.gh_fails = False
+        git(self.origin, "update-ref", "refs/heads/feat/thing", original)
+        with self.assertRaisesRegex(review.ReviewError, "live pull request"):
+            self.review.record(2, "model")
+        self.assertIn("Unpublished", self.review.status())
+        self.assertIn("Under review", self.body)
 
     def test_commits_no_answer_accounts_for_need_a_pass(self):
         self.review.prepare(1)
