@@ -75,6 +75,8 @@ def _fragment(data: bytes):
 class _Track:
     def __init__(self, trak: bytes):
         parts = dict(_boxes(trak))
+        if b"edts" in parts:
+            raise Unsupported("The track already has an edit list.")
         media = dict(_boxes(parts[b"mdia"]))
         self.trak = trak
         self.number = struct.unpack_from(">I", parts[b"tkhd"], 20)[0]

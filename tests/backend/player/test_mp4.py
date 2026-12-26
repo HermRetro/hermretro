@@ -1,8 +1,9 @@
 import io
+import struct
 import unittest
 
 from backend.player import mp4
-from tests.backend.player.mp4_files import HEADER, NO_KEY_FRAME, fragment, numbers, read, recording
+from tests.backend.player.mp4_files import HEADER, NO_KEY_FRAME, box, fragment, numbers, read, recording
 
 
 def made_ordinary(data):
@@ -112,6 +113,20 @@ class Mp4Test(unittest.TestCase):
         with self.assertRaisesRegex(OSError, "No space"):
             mp4.make_ordinary(file, reserve_growth=refuse)
         self.assertEqual(file.getvalue(), sent)
+
+    def test_an_existing_edit_list_is_never_duplicated_or_replaced(self):
+        data = bytearray(recording(2))
+        edits = box(b"edts", box(b"elst", numbers(0, 1, 100, 0, 0x10000)))
+        for name in (b"moov", b"trak"):
+            at = data.index(name) - 4
+            size = struct.unpack_from(">I", data, at)[0]
+            data[at : at + 4] = numbers(size + len(edits))
+        where = data.index(b"mdia") - 4
+        data[where:where] = edits
+        file = io.BytesIO(data)
+        with self.assertRaises(mp4.Unsupported):
+            mp4.make_ordinary(file)
+        self.assertEqual(file.getvalue(), data)
 
     def test_leaves_other_layouts_and_ordinary_files_alone(self):
         for pictures in ([1, (500, b"a")], [0, (500, b"a")]):

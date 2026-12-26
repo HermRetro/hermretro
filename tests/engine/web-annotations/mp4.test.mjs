@@ -24,7 +24,7 @@ function tables(index, name) {
 test("the index preserves sample locations, seeking, fragment times and the 25 ms audio delay", async () => {
   const raw = recording();
   const original = mp4(raw);
-  const indexed = await indexRecording(original);
+  const { media: indexed } = await indexRecording(original);
   assert.equal(indexed.type, original.type);
   const data = await bytes(indexed);
   assert.equal(data.readBigUInt64BE(24), BigInt(raw.length - 16));
@@ -40,7 +40,7 @@ test("the index preserves sample locations, seeking, fragment times and the 25 m
     [2, data.indexOf("aud0"), data.indexOf("aud1")],
   ]);
   assert.deepEqual(tables(index, "elst"), [[1, 67, 0, 65536], [2, 25, 0xffffffff, 65536, 67, 0, 65536]]);
-  assert.equal(await indexRecording(indexed), indexed);
+  assert.equal((await indexRecording(indexed)).media, indexed);
 });
 
 test("other MP4 layouts, repeated runs and out-of-range samples keep the original file", async () => {
@@ -48,15 +48,33 @@ test("other MP4 layouts, repeated runs and out-of-range samples keep the origina
   missing.write("free", missing.lastIndexOf("mdat"));
   for (const raw of [missing, recording({ repeat: true }), recording({ offset: -1 }), recording({ offset: 5 })]) {
     const original = mp4(raw);
-    assert.equal(await indexRecording(original), original);
+    assert.equal((await indexRecording(original)).media, original);
   }
 });
 
 test("a recording cut short keeps its complete fragments, or reports an empty capture", async () => {
   const raw = recording();
   const first = raw.subarray(0, raw.lastIndexOf("moof") - 4);
-  const kept = await bytes(await indexRecording(mp4(first)));
-  assert.deepEqual(await bytes(await indexRecording(mp4(raw.subarray(0, -1)))), kept);
+  const kept = await bytes((await indexRecording(mp4(first))).media);
+  assert.deepEqual(await bytes((await indexRecording(mp4(raw.subarray(0, -1)))).media), kept);
   await assert.rejects(indexRecording(mp4(first.subarray(0, -1))), /empty/);
   await assert.rejects(indexRecording(mp4(header)), /empty/);
+  await assert.rejects(indexRecording(mp4(header.subarray(0, 16))), /empty/);
+  await assert.rejects(indexRecording(mp4(header.subarray(0, 19))), /empty/);
+  await assert.rejects(indexRecording(mp4(header.subarray(0, -1))), /empty/);
+});
+
+test("the upload budget includes the index and keeps the longest complete prefix", async () => {
+  const raw = recording();
+  const first = raw.subarray(0, raw.lastIndexOf("moof") - 4);
+  const one = await indexRecording(mp4(first));
+  const both = await indexRecording(mp4(raw));
+  assert.ok(both.media.size > raw.length);
+  assert.equal((await indexRecording(mp4(raw), both.media.size)).omittedBytes, 0);
+  for (const limit of [one.media.size, both.media.size - 1]) {
+    const { media, omittedBytes } = await indexRecording(mp4(raw), limit);
+    assert.deepEqual(await bytes(media), await bytes(one.media));
+    assert.equal(omittedBytes, raw.length - first.length);
+  }
+  await assert.rejects(indexRecording(mp4(raw), one.media.size - 1), /limit/);
 });

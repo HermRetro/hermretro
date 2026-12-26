@@ -1,3 +1,5 @@
+import { RECORDING_LIMIT_ERROR, RECORDING_MAX_BYTES } from "./recording-protocol.js";
+
 // Chromium's fragmented MP4 drifts in macOS players. Give downloads and uploads the same
 // sample tables as backend/player/mp4.py. Only headers enter memory, never the encoded tracks.
 class Unsupported extends Error {}
@@ -167,64 +169,108 @@ class Track {
   }
 }
 
-async function indexed(file) {
-  let at = 0;
-  let header, movie, end;
+function makeIndex(movie, bodies, fragments, count) {
   const tracks = new Map();
-  while (at < file.size) {
-    const part = await fileBox(file, at);
-    if (!part) break;
-    if (part.name === "moov") {
-      if (movie) return file;
-      const fields = children(await read(file, part.body, part.end));
-      if (!fields.some(([name]) => name === "mvex")) return file;
-      header = at;
-      movie = field(fields, "mvhd");
-      for (const [name, data] of fields) {
-        if (name !== "trak") continue;
-        const track = new Track(data);
-        check(!tracks.has(track.id));
-        tracks.set(track.id, track);
-      }
-    } else if (part.name === "moof") {
-      check(movie);
-      const media = await fileBox(file, part.end);
-      if (!media) break;
-      check(media.name === "mdat");
-      for (const [name, data] of children(await read(file, part.body, part.end))) {
-        if (name !== "traf") continue;
-        const fields = children(data);
-        const track = tracks.get(view(field(fields, "tfhd")).getUint32(4));
-        check(track);
-        track.add(at, fields, media);
-      }
-      at = end = media.end;
-      continue;
-    }
-    at = part.end;
+  for (const body of bodies) {
+    const track = new Track(body);
+    check(!tracks.has(track.id));
+    tracks.set(track.id, track);
   }
-  if (!movie) return file;
+  for (let i = 0; i < count; i++) {
+    const { at, runs, media } = fragments[i];
+    for (const fields of runs) {
+      const track = tracks.get(view(field(fields, "tfhd")).getUint32(4));
+      check(track);
+      track.add(at, fields, media);
+    }
+  }
   const recorded = [...tracks.values()].filter((track) => track.sizes.length);
-  if (!recorded.length) throw new Error("Capture media is empty.");
+  if (!recorded.length) return;
   const clock = view(movie).getUint32(20);
   check(clock);
   const pictureAt = (recorded.find((track) => track.video) ?? recorded[0]).start;
   const entries = recorded.map((track) => track.index(clock, pictureAt));
   const duration = Math.max(...entries.map((entry) => entry.duration));
-  const index = box("moov", timed("mvhd", movie, 24, duration), ...entries.map((entry) => entry.track));
-  // Replace the old header with one extended mdat spanning all fragments. No sample offset changes.
-  const media = box("mdat", new Uint8Array(8));
-  view(media).setUint32(0, 1);
-  view(media).setBigUint64(8, BigInt(end - header));
-  return new Blob([file.slice(0, header), media, file.slice(header + 16, end), index], { type: file.type });
+  return box("moov", timed("mvhd", movie, 24, duration), ...entries.map((entry) => entry.track));
 }
 
-export async function indexRecording(file) {
+// Usually the entire recording fits. Near the limit, search only the cached headers for the
+// longest playable prefix, including the size of that prefix's own index.
+function fit(movie, bodies, fragments, limit) {
+  let count = fragments.length;
+  const whole = makeIndex(movie, bodies, fragments, count);
+  if (!whole) throw new Error("Capture media is empty.");
+  const end = fragments.at(-1).media.end;
+  if (end + whole.length <= limit) return { end, index: whole, limited: false };
+  let first = 1;
+  let last = count - 1;
+  let best;
+  while (first <= last) {
+    count = Math.floor((first + last) / 2);
+    const index = makeIndex(movie, bodies, fragments, count);
+    const end = fragments[count - 1].media.end;
+    if (index && end + index.length > limit) last = count - 1;
+    else {
+      if (index) best = { end, index, limited: true };
+      first = count + 1;
+    }
+  }
+  if (!best) throw new Error(RECORDING_LIMIT_ERROR);
+  return best;
+}
+
+async function indexed(file, limit) {
+  let at = 0;
+  let header, movie, typeEnd;
+  const bodies = [];
+  const fragments = [];
+  while (at < file.size) {
+    const part = await fileBox(file, at);
+    if (!part) break;
+    if (part.name === "ftyp" && at === 0) typeEnd = part.end;
+    if (part.name === "moov") {
+      check(!movie);
+      const fields = children(await read(file, part.body, part.end));
+      check(fields.some(([name]) => name === "mvex"));
+      header = at;
+      movie = field(fields, "mvhd");
+      for (const [name, data] of fields) if (name === "trak") bodies.push(data);
+    } else if (part.name === "moof") {
+      check(movie);
+      const media = await fileBox(file, part.end);
+      if (!media) break;
+      check(media.name === "mdat");
+      const runs = [];
+      for (const [name, data] of children(await read(file, part.body, part.end))) {
+        if (name === "traf") runs.push(children(data));
+      }
+      fragments.push({ at, runs, media });
+      at = media.end;
+      continue;
+    }
+    at = part.end;
+  }
+  if (!movie && at === typeEnd) {
+    const prefix = await read(file, at, at + 8);
+    if (prefix.length < 8 || nameAt(prefix, 4) === "moov") throw new Error("Capture media is empty.");
+  }
+  check(movie);
+  const { end, index, limited } = fit(movie, bodies, fragments, limit);
+  // Replace the old header with one extended mdat spanning all fragments. No sample offset changes.
+  const data = box("mdat", new Uint8Array(8));
+  view(data).setUint32(0, 1);
+  view(data).setBigUint64(8, BigInt(end - header));
+  const media = new Blob([file.slice(0, header), data, file.slice(header + 16, end), index], { type: file.type });
+  return { media, omittedBytes: limited || at < file.size ? file.size - end : 0, limited };
+}
+
+export async function indexRecording(file, limit = RECORDING_MAX_BYTES) {
   try {
-    return await indexed(file);
+    return await indexed(file, limit);
   } catch (error) {
     // Other browsers may produce a different, already playable layout.
-    if (error instanceof Unsupported || error instanceof RangeError) return file;
+    if (error instanceof Unsupported || error instanceof RangeError)
+      return { media: file, omittedBytes: 0, limited: false };
     throw error;
   }
 }

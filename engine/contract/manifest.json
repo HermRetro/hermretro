@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 764,
  "symlink_count": 0,
- "total_bytes": 39120749,
+ "total_bytes": 39123505,
  "suffix_counts": {
   ".js": 442,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "13b699581d2d1bec2033d93ae40cfa92f536507271872d8870cfd0271e9d2d17",
+ "aggregate_sha256": "d26cb3ff742b1aecb4b1ec3a61f3ee68a212d9a4b8a8f5ad5f152975f0104cbe",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1925613,
+   "size": 1925609,
    "mode": "0o600",
-   "sha256": "3d34116a9349c5034f9ef83e6cc962c51492b65d08fd509f47a11a1c83bd43ba"
+   "sha256": "d7deae14c6cca150c8bacb7a4a641a36fe581ee3ea0f933006755e93da25b93c"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -2375,9 +2375,9 @@
   {
    "path": "src/web-annotations/canvas-recording.js",
    "type": "file",
-   "size": 10954,
+   "size": 10960,
    "mode": "0o644",
-   "sha256": "b497725d3ea467b5bd7954c6467d1301e1a2e2e9910f2fbe6d72aadc2c08e422"
+   "sha256": "ce6324cbabecbe121daa48afb26284b5e95041fdce9777b7e6f029207b16af70"
   },
   {
    "path": "src/web-annotations/control-tooltips.js",
@@ -2487,9 +2487,9 @@
   {
    "path": "src/web-annotations/mp4.js",
    "type": "file",
-   "size": 8296,
+   "size": 10055,
    "mode": "0o644",
-   "sha256": "8ef5e5d7bad357116e6f16039fdf9e431f845e34d704717903411ae9cddee410"
+   "sha256": "e570ebce4bf27652ecf37ae91b10aa610cd367cb0773aa3c5b654fc45005f5ae"
   },
   {
    "path": "src/web-annotations/native.js",
@@ -2550,16 +2550,16 @@
   {
    "path": "src/web-annotations/recording-protocol.js",
    "type": "file",
-   "size": 6613,
+   "size": 6782,
    "mode": "0o644",
-   "sha256": "2e7c2bd24acf6e8aa577d0e8e45b258f18f4d5347a0803e973d792b6a1c598b7"
+   "sha256": "9cb88714538a1432d273a6b7dd8bfa51d18410b54aa4e110091af8b02d7217eb"
   },
   {
    "path": "src/web-annotations/recording.js",
    "type": "file",
-   "size": 19563,
+   "size": 20389,
    "mode": "0o644",
-   "sha256": "eff03724b7c69bd76ebd5550498032bf660512bfa7510e4f1fc52fd54a1286db"
+   "sha256": "1ead282cf7f8d794becc690fae4b3792baf5b7d96cc2882f30525228c0c6f28c"
   },
   {
    "path": "src/web-annotations/remote.js",

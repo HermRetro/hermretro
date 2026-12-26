@@ -254,6 +254,60 @@ test("an empty fragmented MP4 stays in the browser without a save attempt", asyn
   assert.equal(resolveObjectURL(toastLink("Download").href).size, header.length);
 });
 
+test("a managed recording that fails before upload can be discarded and settled", async (t) => {
+  const { media, control, toastLink, submitted, closeError, element } = mounted(t);
+  control.bindView("view-1");
+  const now = Date.now();
+  control.recordingReply({
+    start: { id: RECORDING, generation: 0, durationMs: 5000, startBy: now + 60000, stopBy: now + 60000 },
+  });
+  media.recorder().stop(header);
+  await media.settle();
+  const failed = control.recordingState();
+  assert.equal(failed.phase, "failed");
+  assert.equal(failed.released, true);
+  assert.equal(failed.stopped, true);
+  assert.equal(submitted(), undefined);
+  assert.equal(resolveObjectURL(toastLink("Download").href).size, header.length);
+  const timing = JSON.parse(await resolveObjectURL(toastLink("Timing").href).text());
+  assert.equal(timing.status, "partial");
+  assert.match(timing.error, /empty/);
+  closeError();
+  toastLink("Discard unsaved").click();
+  control.recordingReply({ settled: RECORDING });
+  assert.equal(control.recordingState().phase, "idle");
+  assert.equal(element('[data-action="record-video"]').disabled, false);
+});
+
+test("a managed upload with an uncertain reply still keeps its original owner and download", async (t) => {
+  const { media, control, toastLink, submitted, closeError, errorsOpened } = mounted(t, { save: "Lost reply" });
+  control.bindView("view-1");
+  const now = Date.now();
+  control.recordingReply({
+    start: { id: RECORDING, generation: 0, durationMs: 5000, startBy: now + 60000, stopBy: now + 60000 },
+  });
+  media.recorder().stop(recording());
+  await media.settle();
+  await until(() => errorsOpened.length > 0, "the lost reply");
+  closeError();
+  assert.equal(control.recordingState().owner, "mcp");
+  assert.equal(control.recordingState().phase, "saving");
+  assert.equal(toastLink("Discard unsaved").disabled, true);
+  assert.equal(resolveObjectURL(toastLink("Download").href).size, submitted().media.size);
+});
+
+test("a partial fragment is omitted and its bytes are counted in the submitted metadata", async (t) => {
+  const { media, click, submitted } = mounted(t);
+  const raw = recording();
+  click('[data-action="record-video"]');
+  media.recorder().stop(raw.subarray(0, -1));
+  await media.settle();
+  const capture = submitted();
+  assert.equal(capture.metadata.status, "partial");
+  assert.equal(capture.metadata.omittedBytes, raw.length - 1 - (raw.lastIndexOf("moof") - 4));
+  assert.equal(capture.metadata.bytes, capture.media.size);
+});
+
 test("a recording is of the game's picture enlarged, copied each time the game draws", async (t) => {
   const { media, control, click, closeError } = mounted(t);
   const { renderTexture } = media.video;
