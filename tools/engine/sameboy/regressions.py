@@ -120,7 +120,13 @@ def play(probe: Probe, games: dict[str, Path]) -> None:
     expect(starter, probe.run(starter, idle), x=24, stars=0, trips=0)
     expect(starter, probe.run(starter, idle + right * 100), x=123, cam_x=51, stars=1)
     route = right * 65 + rising * 12 + right * 52 + falling * 25 + right * 45 + rising * 12 + right * 60
-    expect(starter, probe.run(starter, idle + route), trips=1, cam_x=160)
+    expect(starter, probe.run(starter, idle + bytes([16]) * 2), boost=7, x=28)
+    finish = probe.run(starter, idle + route[:-25])
+    expect(starter, finish, trips=1, stars=15)
+    require(finish.sprites[8:24:4] == bytes([21]) * 4, "Missing star on the completed trip")
+    expect(starter, probe.run(starter, idle + route + bytes(24)), trips=1, stars=0, cam_x=160)
+    back = right * 32 + bytes([2]) * 45
+    expect(starter, probe.run(starter, idle + route + back), trips=1, stars=8, late=0)
     loop = (bytes([17, 1]) + right * 30 + bytes([2]) * 32) * 40
     expect(starter, probe.run(starter, bytes(120) + loop), late=0)
     print("Starter passed idle, first pickup, scrolling, a full trip and two music loops with boosts.")

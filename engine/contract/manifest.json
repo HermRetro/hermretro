@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 803,
  "symlink_count": 0,
- "total_bytes": 39331110,
+ "total_bytes": 39331487,
  "suffix_counts": {
   ".js": 447,
   ".c": 66,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "e91e9188f4a0ad0c43204bb25634d5358d20ad2e334afd6f833ab7ce6e38b8df",
+ "aggregate_sha256": "227a77d04421b514eb153d3ffa6b3ad6cfae4db997c32152c504a895f3deabc2",
  "entries": [
   {
    "path": "LICENSE",
@@ -87,9 +87,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1941219,
+   "size": 1941264,
    "mode": "0o644",
-   "sha256": "0fefa4ad4b0827619a7c282d5656ade6ffae8a7f72fc82a2358566c76d6a8d22"
+   "sha256": "b19197cc44c60c4963c4945e6b2967ea87bb99071d832e0e1062eb81ef8592c5"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -549,9 +549,9 @@
   {
    "path": "examples/v2/src/main.c",
    "type": "file",
-   "size": 1695,
+   "size": 1882,
    "mode": "0o644",
-   "sha256": "99974e1e3269b40aef4ee744c1ce878e407cc02f642077f7f4e7f4b3688ee01d"
+   "sha256": "dbbb5ddb07b528d44452e55636c43516af9659db5c7910fc5d5e6a3f1772a5f5"
   },
   {
    "path": "examples/v2/src/map.c",
@@ -1221,9 +1221,9 @@
   {
    "path": "src/build/c-cache.js",
    "type": "file",
-   "size": 5856,
+   "size": 5885,
    "mode": "0o644",
-   "sha256": "b1ca1eeb67b2cad7c8c9fea7a7f4486905258c82df5a1a7dddee1c007aa8c3d5"
+   "sha256": "7414d95e3ed48c9eb1a10e819a3d1572fe50fce6014b5a307d2e84b6f4e846aa"
   },
   {
    "path": "src/build/c-cartridge.js",
@@ -1256,9 +1256,9 @@
   {
    "path": "src/build/c-game-settings.js",
    "type": "file",
-   "size": 4370,
+   "size": 4486,
    "mode": "0o644",
-   "sha256": "6bb2b213d97d188085bf764281035ea3aa90e7d9302f47acadde664e9a235e54"
+   "sha256": "3d3e6283863917a9ad1722dfe5802397c21b446293367a9e8397c0eaab0d9f41"
   },
   {
    "path": "src/build/c-memory.js",

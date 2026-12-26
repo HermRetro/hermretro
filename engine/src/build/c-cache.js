@@ -27,8 +27,7 @@ function remember(key, item) {
 }
 
 const slashed = (name) => name.split(path.sep).join("/");
-const volatile = (bytes) =>
-  /__(?:TIME__|DATE__|TIMESTAMP__|has_include)/.test(bytes.toString("latin1").replace(/\\\r?\n/g, ""));
+const volatile = (text) => /__(?:TIME__|DATE__|TIMESTAMP__|has_include)/.test(text.replace(/\\\r?\n/g, ""));
 
 // A new header can shadow a previous dependency. Include names as well as the
 // bytes of the compiler and headers. The linker and libraries run fresh.
@@ -44,7 +43,7 @@ async function toolchain(gbdk) {
       if (entry.isDirectory()) await visit(name);
       else {
         const bytes = await readRegularBytes(path.join(gbdk, name), remaining, name);
-        if (dir !== "bin" && volatile(bytes)) throw new Error("Variable preprocessor input");
+        if (dir !== "bin" && volatile(bytes.toString("latin1"))) throw new Error("Variable preprocessor input");
         remaining -= bytes.length;
         digest.update(name).update("\0").update(sha256Hex(bytes));
       }
@@ -100,7 +99,7 @@ export async function compilationCache(roots, files, settings) {
     // Keep checked warnings in command order and charge them to each build's
     // output budget. Never replay a path from an earlier staging directory.
     const output = { stdout: outcome.stdout ?? "", stderr: outcome.stderr ?? "" };
-    if (output.stdout.includes(staging) || output.stderr.includes(staging)) return;
+    if (Object.values(output).some((text) => text.includes(staging) || volatile(text))) return;
     const files = await Promise.all(objectFiles(object).map(read));
     const [code, assembly, list] = files;
     if (!code.length || !assembly.length || !list.length) return;
@@ -112,7 +111,7 @@ export async function compilationCache(roots, files, settings) {
       if (resolved.startsWith(path.join(gbdk, "include") + path.sep)) continue;
       const name = slashed(path.relative(staging, resolved));
       if (!byPath.has(name)) return;
-      if (!stable.has(name)) stable.set(name, !volatile(await read(name)));
+      if (!stable.has(name)) stable.set(name, !volatile((await read(name)).toString("latin1")));
       if (!stable.get(name)) return;
       depends.set(name, byPath.get(name));
     }

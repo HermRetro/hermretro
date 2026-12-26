@@ -63,7 +63,8 @@ export function readCGameSettings(bytes, runtimeVersion) {
 export function compileArguments(source, object, listing = false) {
   // V2 reads the optimizer's annotations in the assembly comments. Keep the
   // target, optimizer and linker settings identical to the ordinary C build.
-  const notes = listing && source.endsWith(".c") ? ["-Wf--i-code-in-asm"] : [];
+  // Ask the preprocessor to report time macros even when a macro pasted their names together.
+  const notes = listing && source.endsWith(".c") ? ["-Wf--i-code-in-asm", "-Wf-Wp-Wdate-time"] : [];
   return ["-Isrc", "-Wf-MD", ...notes, "-c", "-o", object, source];
 }
 

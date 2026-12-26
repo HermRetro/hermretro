@@ -54,6 +54,27 @@ class Conversion(unittest.TestCase):
             self.assertTrue(self.helper()["ok"])
             run.assert_called_once()
 
+    def test_artwork_needs_the_matching_descriptor_before_running_and_publishing(self):
+        descriptor = self.root / "gbdk.json"
+        with patch.object(script_runner, "run") as runner:
+            for value in ({}, {"hermretro": 1}, {"hermretro": "2"}, []):
+                descriptor.write_text(json.dumps(value))
+                self.assertIn("error", self.helper())
+            runner.assert_not_called()
+        descriptor.write_text('{"hermretro": 2}')
+        original = self.baked / "art.h"
+        before = original.read_bytes()
+
+        def change_choice(work, *_):
+            descriptor.write_text("{}")
+            (work / "src/baked/art.h").write_text("changed")
+            return 0, ""
+
+        with patch.object(script_runner, "run", side_effect=change_choice) as runner:
+            self.assertIn("error", self.helper())
+            runner.assert_called_once()
+        self.assertEqual(original.read_bytes(), before)
+
     def test_an_old_generated_output_can_be_retired_but_hand_edits_stay(self):
         def convert(work, *_):
             old = work / "src/baked/art_old.c"

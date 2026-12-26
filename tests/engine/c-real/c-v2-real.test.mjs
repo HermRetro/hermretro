@@ -126,19 +126,44 @@ test("warm builds preserve checked compiler warnings until their dependency chan
   assert.doesNotMatch(JSON.stringify(fixed.diagnostics),/old level/);
 });
 
+test("separate sources with the same basename and a shared static function keep their own types", {skip}, async (t) => {
+  const game = await cGame(t, {
+    "gbdk.json":descriptor,
+    "src/both.h":"#include <stdint.h>\nstatic uint16_t bump(uint16_t v) {return v+1;}\n",
+    "src/a/move.c":'#include "both.h"\nint16_t speed=-10;\nvoid walk(void) {speed=bump(speed);}\n',
+    "src/b/move.c":'#include "both.h"\nuint16_t pace=270;\nvoid jog(void) {pace=bump(pace);}\n',
+    "src/main.c":"void walk(void); void jog(void); void main(void) {walk(); jog(); for (;;) {}}\n",
+  });
+  const {result:ordinary} = await game.build({toolchainRoot});
+  const {result} = await game.build(options);
+  assert.ok(ordinary.success,JSON.stringify(ordinary.diagnostics));
+  assert.ok(result.success,JSON.stringify(result.diagnostics));
+  assert.equal(result.rom.sha256,ordinary.rom.sha256);
+  const {types} = JSON.parse(await readFile(result.rom.path + ".debug/build.json","utf8"));
+  assert.equal(types.speed.type,"i16");
+  assert.equal(types.speed.source,"src/a/move.c");
+  assert.equal(types.pace.type,"u16");
+  assert.equal(types.pace.source,"src/b/move.c");
+  await writeFile(path.join(game.root,"src/both.h"),"#include <stdint.h>\nstatic uint16_t bump(uint16_t v) {return v+3;}\n");
+  const {result:edited} = await game.build(options);
+  assert.equal(edited.incremental.reused,1);
+  assert.notEqual(edited.rom.sha256,result.rom.sha256);
+});
+
 test("raw assembly, binary imports and time macros are never reused", {skip}, async (t) => {
   const game = await cGame(t, {
     "gbdk.json":descriptor,
     "src/data.c":'#include <gbdk/incbin.h>\nINCBIN(blob, "assets/pixel.bin")\n',
     "assets/pixel.bin":"abc",
     "src/clock.c":'const char now[] = __TIME__;\n',
+    "src/stamp.c":'#define JOIN(a,b) a##b\nconst char stamped[] = JOIN(__TI,ME__);\n',
     "src/pulse.s":"\t.module pulse\n\t.area _CODE\n_pulse::\n\t.db 42\n",
   });
   const first = await game.build(options);
   assert.equal(first.result.success, true, JSON.stringify(first.result.diagnostics));
   await writeFile(path.join(game.root,"assets/pixel.bin"),"def");
   const {result} = await game.build(options);
-  assert.deepEqual(result.incremental,{compiled:3, reused:1});
+  assert.deepEqual(result.incremental,{compiled:4, reused:1});
   assert.notEqual(first.result.rom.sha256,result.rom.sha256);
 });
 

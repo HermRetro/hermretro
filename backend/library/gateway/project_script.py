@@ -128,7 +128,7 @@ def _publish(scope, work, before, registry, profile, ids, *, artwork=False):
         changes[target] = data
     retired = _retired(scope, work, before, changes) if artwork else {}
     targets = [*changes, *retired]
-    current = _check(scope, registry, profile, ids)
+    current = _check(scope, registry, profile, ids, artwork=artwork)
     if not all(current.writable(str(path)) for path in targets):
         raise ValueError(plan_stages.KEPT)
     message = file_guard.refusal([(str(path), False) for path in targets], registry, profile, ids)
@@ -146,12 +146,17 @@ def _publish(scope, work, before, registry, profile, ids, *, artwork=False):
     return [str(path.relative_to(scope.root)) for path in targets]
 
 
-def _check(scope, registry, profile, ids):
+def _check(scope, registry, profile, ids, *, artwork=False):
     current = access.resolve(registry, profile, ids)
     if not scope.root or current != scope:
         raise ValueError("Select the current game first.")
     if message := current.refusal(NAME):
         raise ValueError(message)
+    if artwork:
+        version = engines.of(current.engine).runtime_version
+        game = json.loads(source_files.read(current.root / "gbdk.json"))
+        if not isinstance(game, dict) or game.get("hermretro") != version:
+            raise ValueError("This game has not selected the runtime in gbdk.json.")
     return current
 
 
@@ -178,10 +183,10 @@ def handle(args, session_id=None, conversation_id=None, **_kwargs):
         ids = [value for value in (conversation_id, session_id) if value]
         registry, profile = host.registry(), host.profile_identity()
         scope = access.resolve(registry, profile, ids)
-        _check(scope, registry, profile, ids)
         script = Path(args["script"])
         params = args.get("args", [])
         artwork = engines.of(scope.engine).runtime_version == 2 and script == ART_SCRIPT
+        _check(scope, registry, profile, ids, artwork=artwork)
         if (
             not script.parts
             or (not artwork and script.parts[0] not in ("scratch", "art"))
