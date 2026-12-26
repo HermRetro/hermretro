@@ -18,6 +18,7 @@ from pathlib import Path
 from .. import game
 from ..system import capture_lock, capture_staging as staging, paths
 from ..system.safe_io import rename_unoccupied
+from . import capture_hints
 from .capture_upload import CHUNK
 from .frame import DEMO_ID, PlayerError, is_demo
 
@@ -345,6 +346,7 @@ def list_captures(root: Path, identifier: str) -> list[dict]:
     found = []
     try:
         with _read_directory(root, identifier) as directory, os.scandir(directory) as entries:
+            stamp = capture_hints.directory_stamp(directory)
             for name, mime, cid in _media_entries(entries, identifier):
                 try:
                     with _open_regular(directory, name) as (_, info):
@@ -369,20 +371,27 @@ def list_captures(root: Path, identifier: str) -> list[dict]:
     except OSError:
         return []
     found.sort(key=lambda c: c["createdAt"], reverse=True)
+    capture_hints.remember(identifier, stamp, found)
     return found
+
+
+def _find_media(directory: int, identifier: str, cid: str) -> tuple[str, str]:
+    name = capture_hints.lookup(directory, identifier, cid)
+    if name is not None:
+        return name, MEDIA_EXTENSIONS[Path(name).suffix.lower()]
+    with os.scandir(directory) as entries:
+        for name, mime, candidate in _media_entries(entries, identifier):
+            if candidate == cid:
+                return name, mime
+    raise FileNotFoundError(cid)
 
 
 @contextmanager
 def open_capture(root: Path, identifier: str, cid: str, *, metadata: bool):
     """A capture with no sidecar (made before sidecars) yields no metadata stream."""
     with ExitStack() as files:
-        with _read_directory(root, identifier) as directory, os.scandir(directory) as entries:
-            for filename, media_type, candidate in _media_entries(entries, identifier):
-                if candidate == cid:
-                    name, mime = filename, media_type
-                    break
-            else:
-                raise FileNotFoundError(cid)
+        with _read_directory(root, identifier) as directory:
+            name, mime = _find_media(directory, identifier, cid)
             stream, _ = files.enter_context(_open_regular(directory, name))
             if metadata:
                 stream, _ = files.enter_context(_open_regular(directory, name + ".json", missing_ok=True))
