@@ -172,7 +172,8 @@ test("V2 counts lost artwork across route steps and identifies it from the bytes
   const {root, write, call} = await cStudio(t, "Lights", meta);
   const main = await readFile(path.join(root,"src/main.c"),"utf8");
   await write("src/main.c", main.replace("        collect();",
-    "        for (uint8_t i = 0; i < 12; ++i) spr(star_glow[0], 10 * i, 10, 0);"));
+    `        for (uint8_t i = 0; i < 12; ++i) spr(star_glow[0], 10 * i, 10, 0);
+        spr(star_glow[0], 143 - sprite_width(star_glow[0]), 80, FLIP | FLIP_Y);`));
   await write("play-routes.json", JSON.stringify({crowd:[{inputs:"-:3"},{inputs:"-:5"}]}));
   const built = await call("rom_build",{quickCheck:{button:"right", variable:"x"}});
   const check = built.routeChecks.quickCheck;
@@ -189,6 +190,11 @@ test("V2 counts lost artwork across route steps and identifies it from the bytes
   const [example] = legacy.routeChecks.results[0].sprites.examples;
   assert.equal(example.pose,undefined);
   assert.equal(example.count,16);
+  await call("emulator_run", {romPath:legacy.rom.path});
+  const {objects} = await call("emulator_inspect", {view:"oam",visibleOnly:true,limit:40});
+  const star = objects.find(o => o.index===14);
+  // The artwork is seven pixels high. Nine transparent rows lead it after reflection.
+  assert.deepEqual([star.x,star.y,star.tile,star.attributes],[135,71,6,0x61]);
 });
 
 test("long V2 replays preflight every step, capture the ending and keep one recording", {skip}, async (t) => {

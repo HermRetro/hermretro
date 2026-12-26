@@ -50,8 +50,12 @@ void say(const char *s);                 /* types a message at the bottom, three
 
 /* ---- sprites: one of art.h's frames, world position of its top left corner ---- */
 #define FLIP 0x20
+#define FLIP_Y 0x40
+/* A generated pose starts with piece count, width, height, then four bytes per piece. */
+#define sprite_width(f) ((f)[1])
+#define sprite_height(f) ((f)[2])
 #define BEHIND 0x80                       /* flag of spr(): behind the whole background but its colour 0 */
-void spr(const uint8_t *frame, int16_t x, int16_t y, uint8_t flags);   /* FLIP, plus n for a palette n further on */
+void spr(const uint8_t *frame, int16_t x, int16_t y, uint8_t flags);   /* FLIP and/or FLIP_Y, plus n to offset the palette */
 
 typedef struct { uint8_t bank, first, count, palette, palettes; const uint8_t *tiles; const uint16_t *colors; } set_t;
 /* Tables from the art converter carry their length in the declaration. */

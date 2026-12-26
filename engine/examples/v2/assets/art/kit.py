@@ -349,7 +349,7 @@ def write():
                     if peak > 5:
                         said.append(f"{name}_{pose} frame {k} uses {peak} of 10 sprites on one scanline")
                     names.append(f"{name}_{pose}{k}")
-                    fixed += "static " + array(names[-1], [len(objects) // 4, im.width, *objects])
+                    fixed += "static " + array(names[-1], [len(objects) // 4, im.width, im.height, *objects])
                 fixed += f"const uint8_t *const {name}_{pose}[] = {{{','.join(names)}}};\n"
                 head += f"extern const uint8_t *const {name}_{pose}[{len(names)}];\n"
         if len(known) > 128:

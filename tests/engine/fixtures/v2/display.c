@@ -2,9 +2,11 @@
 #include "core.h"
 
 /* Large enough to make a broken count loop deterministic. */
-static const uint8_t empty[1026] = {0, 8};
-static const uint8_t huge[1026] = {255, 8};
-static const uint8_t one[] = {1, 8, 0, 0, 6, 0};
+static const uint8_t empty[1026] = {0, 8, 16};
+static const uint8_t huge[1026] = {255, 8, 16};
+static const uint8_t one[] = {1, 8, 16, 0, 0, 6, 0};
+/* An odd-sized frame that already shares flipped tiles. */
+static const uint8_t pair[] = {2, 13, 21, 0,0,8,FLIP_Y, 16,8,10,FLIP};
 volatile uint8_t __at(0xCC00) complete;
 uint8_t __at(0xCE00) tile[16];
 
@@ -38,6 +40,8 @@ void game(void) BANKED {
         spr(one, 16, -16, 0);
         spr(empty, 0, 0, 0);
         spr(huge, 0, 0, 0);
+        spr(pair, 40, 26, FLIP | FLIP_Y | BEHIND | 1);
+        spr(pair, 52, 44, FLIP_Y);
         frame();
     }
     /* B asks for the final drain. Without it the display should be within one tick. */

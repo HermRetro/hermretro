@@ -64,7 +64,8 @@ def display(probe: Probe, games: dict[str, Path]) -> None:
             for address, expected in ((0, upper), (17 * 32, 120)):
                 require(run.video[0x1800 + address] == expected, f"Stale tile at {address}")
                 require(run.video[0x3800 + address] == expected & 7, f"Stale attributes at {address}")
-            require(run.sprites[:5] == bytes([25, 16, 6, 0, 0]), "Sprite overflow")
+            sprites = bytes([25, 16, 6, 0, 47, 53, 8, 0xA1, 31, 45, 10, 0xC1, 65, 60, 8, 0, 49, 68, 10, 0x60, 0])
+            require(run.sprites[: len(sprites)] == sprites, "Sprite clipping, flips or overflow")
             require(run.video[0x2100] == 120, "Starved tile upload")
     print("Display passed with zero, set and randomized initial RAM. Unsafe control detected.")
 
@@ -76,7 +77,7 @@ def crowd(probe: Probe, game: Path) -> None:
         x = 40 + (48 if i % 2 else 0)
         for part in range(4):
             offset = 3 - part if i % 2 else part
-            expected.extend((32 + i // 2 * 32, x + 8 * offset, 2 + part * 2, part | (32 if i % 2 else 0)))
+            expected.extend((32 + i // 2 * 32, x + 8 * offset, 2 + part * 2, part | ((i & 3) << 5)))
     for y in range(32, 129, 32):
         expected.extend((y, 144, 10, 128, y, 152, 12, 129))
     for fill in (0, 255, -1):

@@ -4,7 +4,7 @@
     "assets/art/draw.py": "d710a06904dbd180b0f8d8e737d7e2d4a9198e73143c8ae7b99766dff07498ef",
     "assets/art/font.py": "dca7e1f3d80c1fcf83a7f65a6c35f6cc569b36b218a585305cc380eafa8c54ef",
     "assets/art/instruments.py": "d311a64005bf4938c74c5399a62c6c20c03fa594d6c781792be4b2e83c4fe0ce",
-    "assets/art/kit.py": "1d8da7a224b0f9a93d84ece735a04b326d4c957166d87c851b7ac04d9e45e604",
+    "assets/art/kit.py": "59146e326d2cbf740be04eb2dafa4f211d6cf2158b1a1f329ed8ba7e82f8ad54",
     "assets/art/make.py": "9ebb87b2a0e419b70ed0f689cb1eca0079f3bb56920e45fc87b7724a952e11a5",
     "assets/art/music.song": "f0a5b025da10886e9cad1ab803ab9e8ad1697d936fad00a421b8935675b99447",
     "assets/art/palette.py": "4e5b8789dbf566b456e1cdfd03c48ecca469c25a0802adff4ea3e2fffd8020fd",
@@ -14,7 +14,7 @@
     "assets/art/streams.py": "87b7703fb6296cb018d3c765974a2eeff559088a3133013ee54f2012b9e6ceda"
   },
   "outputs": {
-    "art.c": "a4d69a7f4750c81afb1c78934f6321b93a3101ef3a7b9fc8a085e5bd0bea48d7",
+    "art.c": "d297110aca3a79a78b5eb15932a1ce8dab64fdc31525b6cefbb657d4949b87d4",
     "art.h": "9d4d408fde96d7b574ad0e63fb11bc680999a5c93f34ed9455741129aed11858",
     "art_coast.c": "fc2c0d0539dcd9a3998bd99dbb0463ad82a466a17ef8ae24070f679728149043",
     "art_shared.c": "3c7b4f75b14c5033a62df35a6aadcffa1e4476f0a1e1642f0e53e962b745d54d",

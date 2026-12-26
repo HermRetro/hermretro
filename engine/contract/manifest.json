@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 803,
  "symlink_count": 0,
- "total_bytes": 39340025,
+ "total_bytes": 39340495,
  "suffix_counts": {
   ".js": 447,
   ".c": 66,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "d3cb768d5d66a48787d2f854636a885b826af89985b98b4a2684e49737d75046",
+ "aggregate_sha256": "528075ff5478531c55f697f5820fb790ad95ab94b985d1c3ffa1b88418aef2fa",
  "entries": [
   {
    "path": "LICENSE",
@@ -388,9 +388,9 @@
   {
    "path": "examples/v2/assets/art/kit.py",
    "type": "file",
-   "size": 18573,
+   "size": 18584,
    "mode": "0o644",
-   "sha256": "1d8da7a224b0f9a93d84ece735a04b326d4c957166d87c851b7ac04d9e45e604"
+   "sha256": "59146e326d2cbf740be04eb2dafa4f211d6cf2158b1a1f329ed8ba7e82f8ad54"
   },
   {
    "path": "examples/v2/assets/art/make.py",
@@ -458,9 +458,9 @@
   {
    "path": "examples/v2/src/baked/art.c",
    "type": "file",
-   "size": 1157,
+   "size": 1165,
    "mode": "0o644",
-   "sha256": "a4d69a7f4750c81afb1c78934f6321b93a3101ef3a7b9fc8a085e5bd0bea48d7"
+   "sha256": "d297110aca3a79a78b5eb15932a1ce8dab64fdc31525b6cefbb657d4949b87d4"
   },
   {
    "path": "examples/v2/src/baked/art.h",
@@ -488,7 +488,7 @@
    "type": "file",
    "size": 2310,
    "mode": "0o644",
-   "sha256": "a4a6a73fae09c4c73e1a0c9f208056fbcd45140394b9f19b6004654b09c62ff1"
+   "sha256": "1391ce8ec3bd0e6b919d02428510af57deae39e31ad68ff74837be1ecbeb494b"
   },
   {
    "path": "examples/v2/src/baked/music.c",
@@ -535,16 +535,16 @@
   {
    "path": "examples/v2/src/core.c",
    "type": "file",
-   "size": 11626,
+   "size": 11891,
    "mode": "0o644",
-   "sha256": "42ba48d882f917d809a35fdb659d7a35d4fa2587cab2c858eaadbf27d9106171"
+   "sha256": "c81bd54f03f5e3e1d5fc166c04472a14ed29a2c7218a8668fd6bc412f424694f"
   },
   {
    "path": "examples/v2/src/core.h",
    "type": "file",
-   "size": 5738,
+   "size": 5924,
    "mode": "0o644",
-   "sha256": "f25264e989786377647867b87abb46695e9884dd4191ad412dfe2a6938d46297"
+   "sha256": "2092670a65894594f5e5fb28db9f342eca75c5d6c4e663d8600bc6447daccdad"
   },
   {
    "path": "examples/v2/src/main.c",

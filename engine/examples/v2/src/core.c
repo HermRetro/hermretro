@@ -295,8 +295,8 @@ static uint8_t origin_x, origin_y, mirror, flags_add;
 static void pieces(const uint8_t *f, uint8_t n) {
     uint8_t *o = (uint8_t *)shadow_OAM + oam_at;
     do {
-        uint8_t row = origin_y + f[0];
-        uint8_t column = mirror ? origin_x - f[1] : origin_x + f[1];
+        uint8_t row = (mirror & FLIP_Y) ? origin_y - f[0] : origin_y + f[0];
+        uint8_t column = (mirror & FLIP) ? origin_x - f[1] : origin_x + f[1];
         /* A sprite hidden by X=0 still uses one of ten slots on a line. */
         if (column && column < 168 && row && row < 160) {
             *o++ = row;
@@ -314,11 +314,13 @@ void spr(const uint8_t *f, int16_t x, int16_t y, uint8_t flags) {
     if (!n || n > ((uint8_t)(160u - oam_at) >> 2)) return;
     if ((uint16_t)x - (uint16_t)cam_x + 40u >= 200u ||
         (uint16_t)y - (uint16_t)cam_y + 40u >= 184u) return;
-    mirror = flags & FLIP;
-    flags_add = flags & ~FLIP;
-    origin_x = (uint8_t)x - (uint8_t)cam_x + (mirror ? f[1] : 8);
-    origin_y = (uint8_t)y - (uint8_t)cam_y + 16;
-    pieces(f + 2, n);
+    /* Use the artwork's unpadded dimensions. Both flips also undo a
+       matching flip the converter already used to share an image. */
+    mirror = flags & (FLIP | FLIP_Y);
+    flags_add = flags & ~(FLIP | FLIP_Y);
+    origin_x = (uint8_t)x - (uint8_t)cam_x + (mirror & FLIP ? sprite_width(f) : 8);
+    origin_y = (uint8_t)y - (uint8_t)cam_y + (mirror & FLIP_Y ? sprite_height(f) : 16);
+    pieces(f + 3, n);
 }
 
 static void load_sprites(uint8_t first, uint8_t n, const uint8_t *d) {      /* images of 8 x 16, 64 in each video bank */

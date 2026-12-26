@@ -9,8 +9,8 @@ static const uint16_t palette[28] = {0, 31, 992, 32767};
 static const scene_t stage = {
     BANK(stage), 16, 16, 1, 1, empty, empty, empty, empty, empty, 0, palette
 };
-static const uint8_t four[] = {4, 32, 0,0,2,0, 0,8,4,1, 0,16,6,2, 0,24,8,3};
-static const uint8_t two[] = {2, 16, 0,0,10,0, 0,8,12,1};
+static const uint8_t four[] = {4, 32, 16, 0,0,2,0, 0,8,4,1, 0,16,6,2, 0,24,8,3};
+static const uint8_t two[] = {2, 16, 16, 0,0,10,0, 0,8,12,1};
 volatile uint8_t __at(0xCBF0) complete;
 volatile uint16_t __at(0xCBF2) missed;
 uint8_t __at(0xCC00) images[1024];
@@ -21,7 +21,7 @@ static void draw(void) {
     for (i = 0; i < 8; ++i) {
         thing_t *a = &crowd[i];
         move(a);
-        spr(four, a->x, a->y, i & 1 ? FLIP : 0);
+        spr(four, a->x, a->y, (i & 1 ? FLIP : 0) | (i & 2 ? FLIP_Y : 0));
     }
     for (i = 0; i < 4; ++i) spr(two, 136, 16 + i * 32, BEHIND);
     spr(two, 0, 0, 0);  /* full, including the last legal slot */
