@@ -62,13 +62,26 @@ class WorkspaceSearch(unittest.TestCase):
         with patch.object(os, "scandir", side_effect=PermissionError):
             self.assertFalse(self.searchable(self.src))
 
-    def test_rechecks_ancestors_if_a_nested_game_appears_during_the_walk(self):
+    def search_while_listing_levels(self, folder, change):
         scan = os.scandir
 
-        def change_src(path):
+        def listing(path):
             if os.path.samefile(path, self.folder):
-                (self.src / "gbdk.json").touch()
+                change()
             return scan(path)
 
-        with patch.object(os, "scandir", change_src):
-            self.assertFalse(self.searchable(self.folder))
+        with patch.object(os, "scandir", listing):
+            return self.searchable(folder)
+
+    def test_rechecks_ancestors_if_a_nested_game_appears_during_the_walk(self):
+        self.assertFalse(self.search_while_listing_levels(self.folder, (self.src / "gbdk.json").touch))
+
+    def test_refuses_a_second_project_descriptor_added_at_the_game_root(self):
+        self.assertFalse(self.search_while_listing_levels(self.src, (self.root / "Other.gbsproj").touch))
+
+    def test_refuses_a_link_added_outside_the_searched_directory_during_the_walk(self):
+        def link_main():
+            os.link(self.src / "main.c", self.home.base / "other.c")
+
+        self.assertTrue(self.searchable(self.src))
+        self.assertFalse(self.search_while_listing_levels(self.src, link_main))

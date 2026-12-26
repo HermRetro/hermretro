@@ -18,9 +18,13 @@ MANAGED = frozenset({"build", "license", "game.json"})
 SCRIPT_FOLDERS = frozenset({"src", "art", "scratch", "assets", "docs", "plugins"})
 
 
+def _single_file(info: os.stat_result) -> bool:
+    return stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+
+
 def ordinary(path: Path, *, directory=False) -> bool:
     info = path.lstat()
-    return stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+    return stat.S_ISDIR(info.st_mode) if directory else _single_file(info)
 
 
 def _private(name: str) -> bool:
@@ -92,14 +96,17 @@ def searchable(root: Path, engine: str, value: str) -> bool:
     if not parts:
         return False
     path = root.joinpath(*parts)
+    # Visit ancestors first. Only descriptor names matter outside the requested subtree.
     pending = [path, *path.parents[: len(parts) - 1]]
-    checked = {}
+    files = []
     try:
+        stamps = {root: file_identity.stamp(root.lstat())}
         while pending:
             folder = pending.pop()
             searching = folder.is_relative_to(path)
+            names = []
             with _search_directory(folder) as fd, os.scandir(fd) as entries:
-                checked[folder] = file_identity.stamp(os.fstat(fd))
+                stamps[folder] = file_identity.stamp(os.fstat(fd))
                 for item in entries:
                     if descriptors.is_project_name(item.name):
                         return False
@@ -107,13 +114,21 @@ def searchable(root: Path, engine: str, value: str) -> bool:
                         continue
                     if _private(item.name) or _resource(item.name):
                         return False
-                    child = folder / item.name
-                    if item.is_dir(follow_symlinks=False):
-                        pending.append(child)
-                    elif not ordinary(child):
+                    info = item.stat(follow_symlinks=False)
+                    if stat.S_ISDIR(info.st_mode):
+                        pending.append(folder / item.name)
+                    elif _single_file(info):
+                        names.append(item.name)
+                    else:
                         return False
+            if names:
+                files.append((str(folder), names))
+        # A hard link created elsewhere changes the file's link count without touching this directory.
+        for parent, names in files:
+            if not all(_single_file(os.lstat(os.path.join(parent, name))) for name in names):
+                return False
         # A new descriptor or a replaced directory invalidates the earlier listing.
-        return root.resolve() == root and all(file_identity.stamp(p.lstat()) == stamp for p, stamp in checked.items())
+        return root.resolve() == root and all(file_identity.stamp(p.lstat()) == stamp for p, stamp in stamps.items())
     except OSError:
         return False
 
