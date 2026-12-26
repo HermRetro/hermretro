@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 815,
  "symlink_count": 0,
- "total_bytes": 39442608,
+ "total_bytes": 39444238,
  "suffix_counts": {
   ".js": 451,
   ".c": 67,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "5c2d260e566cdf9dd000728eab09c1261120726c90b1c6271bb299b6f6336a64",
+ "aggregate_sha256": "654af7ad4000909a95a1daa0aa92c37892c67cd867206bdefea302c58f70cac3",
  "entries": [
   {
    "path": "LICENSE",
@@ -87,9 +87,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1952422,
+   "size": 1952856,
    "mode": "0o644",
-   "sha256": "20ad07e00e18e8b19d8a40b434f9398a60a49c56ccfab7e337cff651c140b320"
+   "sha256": "32bbed2add84580699b436a9fcdf5ae028d741d427cec4adb24d75187d9b3317"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -388,9 +388,9 @@
   {
    "path": "examples/v2/assets/art/emit_game.py",
    "type": "file",
-   "size": 10854,
+   "size": 10860,
    "mode": "0o644",
-   "sha256": "cadf7c97f6c149b3da1c96215dcb808babd0a48efadeaf4027fb549000331363"
+   "sha256": "21e74dfc9af1b3d99d7f9aef5be9b8db0e87ddd9a4da2a208565494a708e4c67"
   },
   {
    "path": "examples/v2/assets/art/expressions.py",
@@ -479,9 +479,9 @@
   {
    "path": "examples/v2/assets/art/studio.py",
    "type": "file",
-   "size": 15668,
+   "size": 15773,
    "mode": "0o644",
-   "sha256": "aed7f630e9aa0fe82b2fb2a18a4bf1015de956932c9ffe9553fcdfe1981e45af"
+   "sha256": "b40fc98f8b16791f75c403cea1431ce1d64eb8f1e286c6ae2a0029478201d6d5"
   },
   {
    "path": "examples/v2/assets/preview.png",
@@ -530,7 +530,7 @@
    "type": "file",
    "size": 3018,
    "mode": "0o644",
-   "sha256": "9c025d9bf0b6f04065048e773bf738af5d504cf9a4f547817d9c785368c1f081"
+   "sha256": "77bf117145074d0ead1d8d97c25a681245ebb2381d9388962dd21e3173a334df"
   },
   {
    "path": "examples/v2/src/baked/music.c",
@@ -1263,9 +1263,9 @@
   {
    "path": "src/build/c-art.js",
    "type": "file",
-   "size": 2131,
+   "size": 2767,
    "mode": "0o644",
-   "sha256": "61a0e0e6131d88aaea727efa897ac7b04adfc1127545bda4ce9cf7958a66051b"
+   "sha256": "d3cfbfe7ef29946da975a5a9064da4dae03d85b3e95cdc693571d4a7d79fbcd4"
   },
   {
    "path": "src/build/c-build.js",
@@ -2544,9 +2544,9 @@
   {
    "path": "src/tool-domains/game-goals.js",
    "type": "file",
-   "size": 7337,
+   "size": 7534,
    "mode": "0o644",
-   "sha256": "289926a239c62e4ecc86ae1b1d982ccfb9355ad42f09192d50f05e431c5fcfb2"
+   "sha256": "47af9cf15173ba18c914d1345cd5026cbbe07da71bb6a010c61bf0277c938d07"
   },
   {
    "path": "src/tool-domains/game-verification.js",
@@ -2621,9 +2621,9 @@
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 14301,
+   "size": 14553,
    "mode": "0o644",
-   "sha256": "932170f9fe98c4d476d2654bb46ca8e06055a9c17d4ad8602c90191d991e3e91"
+   "sha256": "0bb75732dc16550dd12f8ac0117aa466462ba998eadf3fc85d58c9dc179155de"
   },
   {
    "path": "src/tool-domains/schemas.js",

@@ -188,7 +188,7 @@ def loop(game, globals_, own_loop):
     includes = independent(game)
     if includes != UNIT:
         if "sfx_play(" in body or "music_play(" in body:
-            includes += '#include "music.h"\n'
+            includes += '#include "baked/music.h"\n'
         includes += "".join(f"extern const uint8_t *const {n}[4];\n" for n in sorted(game.bursts))
     return module(body, includes)
 

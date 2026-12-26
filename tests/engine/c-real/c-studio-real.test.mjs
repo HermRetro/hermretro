@@ -88,6 +88,21 @@ test(
       assert.equal(denied.isError, true);
     assert.equal((await call("emulator_status")).frame, replay.frame);
 
+    // Re-converting just the checks leaves the old ROM on disk. Neither a
+    // live step nor delivery may replay an assertion the author replaced.
+    for (const changed of [
+      switches.replace("won=1,score=3", "won=0,score=3"),
+      switches.replace('g.route("finish"', 'g.route("renamed"'),
+    ]) {
+      await convert(studio, changed);
+      const live = await attempt("emulator_step", { savedRoute: "finish" });
+      for (const refused of [live, await verify("finish")]) {
+        assert.equal(refused.isError, true);
+        assert.match(refused.content[0].text, /Route changed/);
+      }
+      assert.equal((await call("emulator_status")).frame, replay.frame);
+    }
+
     // One room value changes. New bytes must pass the same inputs before the
     // recipe is available on the new cartridge. The live old ROM stays put.
     await convert(studio, switches.replace("z=-24", "z=-26"));
@@ -137,6 +152,9 @@ test("hand-written C records only the unchanged passing file route with a final 
   await save();
   const built = await call("rom_build");
   const romPath = built.rom.path;
+  const invalid = built.routeChecks.results.find(({ name }) => name === "impossible");
+  assert.equal(invalid.status, "error");
+  assert.match(invalid.problem, /opposite directions/);
   const verify = (name) => attempt("emulator_run", { romPath }, { ...meta, "hermretro/verify": name });
   const result = await verify("first-star");
   assert.notEqual(result.isError, true, JSON.stringify(result.content[0]));
@@ -149,6 +167,10 @@ test("hand-written C records only the unchanged passing file route with a final 
   assert.equal(verification.steps[1].values, undefined);
   for (const name of ["unchecked", "waiting", "impossible"]) assert.equal((await verify(name)).isError, true);
   const live = await call("emulator_run", { romPath, restart: true });
+  const opposite = await attempt("emulator_step", { savedRoute: "impossible" });
+  assert.equal(opposite.isError, true);
+  assert.match(opposite.content[0].text, /opposite directions/);
+  assert.equal((await call("emulator_status")).frame, live.frame);
   steps[0].inputs = "-:7";
   await save();
   const stale = await verify("first-star");
@@ -336,7 +358,12 @@ void main(void) {
 test("Python preview is tentative, data banks stay independent, copied C is editable", { skip }, async (t) => {
   const studio = await cStudio(t, "Harbor", meta);
   const { root, write, call } = studio;
-  const source = switches.slice(0, switches.indexOf('g.route("bad"')) + "g.write()\n";
+  const source = switches.slice(0, switches.indexOf('g.route("bad"')) + `
+from studio import songs
+songs("assets/art/music.song")
+g.on("tapA", "sound(blip)")
+g.write()
+`;
   await convert(studio, source);
   const built = await call("rom_build");
   const step = built.routeChecks.results.find((r) => r.name === "first");

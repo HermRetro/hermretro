@@ -2,11 +2,26 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { isObject } from "../shared/values.js";
+import { readRegularBytes } from "./build-paths.js";
+import { C_SOURCE_LIMITS } from "./c-sources.js";
 
 const INDEX = "src/baked/index.json";
 const ART = "assets/art/";
 const BAKED = "src/baked/";
 const PREVIEW = "assets/preview.png";
+
+// A conversion can replace a check without changing a single byte of the ROM.
+export async function currentCheck(root, name) {
+  try {
+    const bytes = await readRegularBytes(path.join(root, INDEX), C_SOURCE_LIMITS.fileBytes, INDEX, {
+      singleLink: true,
+    });
+    const checks = JSON.parse(bytes.toString("utf8"))?.checks;
+    if (isObject(checks) && Object.hasOwn(checks, name)) return checks[name];
+  } catch (cause) {
+    throw new Error("Cannot read the latest game checks. Convert and build again.", { cause });
+  }
+}
 
 function stale(file) {
   throw new GameStudioProjectError(

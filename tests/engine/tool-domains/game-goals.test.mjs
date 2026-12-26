@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { cGame } from "../c-game-fixture.mjs";
 import {
   fileGoal,
   gameGoals,
@@ -90,24 +91,27 @@ test("file and generated checks share names, count and frame allowance", () => {
   assert.throws(() => read({ a: fixed, b: fixed, c: fixed, d: fixed }, long(1)), /four/);
 });
 
-test("inputs are scoped to project, worker and checked digest and cannot preserve a verdict", async () => {
+test("inputs are scoped to project, worker and checked digest and cannot preserve a verdict", async (t) => {
   const worker = {};
-  const history = startGoals(worker, project, "first");
+  const settings = { ...search, inputs: "right:2" };
+  const checks = { point: settings };
+  const { root } = await cGame(t, { "src/baked/index.json": JSON.stringify({ checks }) });
+  const project = { projectRoot: root };
+  const history = startGoals(worker, project, "first", undefined, checks);
   const playback = [];
   const play = async ({ steps }) => {
     playback.push(steps[0].inputs);
     return { status: "passed", frame: 122 };
   };
   const noSearch = () => assert.fail("No search needed");
-  const settings = { ...search, inputs: "right:2" };
   const first = await runGoal("point", settings, history, play, noSearch, { images: [] });
   assert.equal(first.source, "preview");
-  assert.equal(goalSteps({}, project, "first", "point"), undefined);
-  assert.equal(goalSteps(worker, { projectRoot: "two" }, "first", "point"), undefined);
-  assert.throws(() => goalSteps(worker, project, "second", "point"), /exact ROM/);
-  assert.equal(goalSteps(worker, project, "first", "point")[0].inputs, "right:2");
+  assert.equal(await goalSteps({}, project, "first", "point"), undefined);
+  assert.equal(await goalSteps(worker, { projectRoot: "two" }, "first", "point"), undefined);
+  await assert.rejects(goalSteps(worker, project, "second", "point"), /exact ROM/);
+  assert.equal((await goalSteps(worker, project, "first", "point"))[0].inputs, "right:2");
   retireGoals(worker);
-  assert.throws(() => goalSteps(worker, project, "first", "point"), /exact ROM/);
+  await assert.rejects(goalSteps(worker, project, "first", "point"), /exact ROM/);
   const edit = startGoals(worker, project, "second");
   const reused = await runGoal("point", { ...settings, inputs: "left:1" }, edit, play, noSearch, { images: [] });
   assert.equal(reused.source, "replay");
@@ -124,7 +128,7 @@ test("inputs are scoped to project, worker and checked digest and cannot preserv
   assert.equal(different.source, "preview");
   assert.equal(playback.at(-1), "left:1");
   startGoals(worker, project, "fourth");
-  assert.equal(goalSteps(worker, project, "fourth", "point"), undefined);
+  assert.equal(await goalSteps(worker, project, "fourth", "point"), undefined);
 });
 
 test("a broken fixed route stops, reports its exact expectation and never invokes a search", async () => {
@@ -140,5 +144,5 @@ test("a broken fixed route stops, reports its exact expectation and never invoke
   });
   assert.deepEqual(result.expected, fixed.steps[0].expect);
   assert.equal(result.step, 0);
-  assert.equal(goalSteps(worker, project, "rom", "turn"), undefined);
+  assert.equal(await goalSteps(worker, project, "rom", "turn"), undefined);
 });

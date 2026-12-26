@@ -2,6 +2,7 @@
 // Keep only input recipes between builds. Every verdict comes from a new boot.
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { currentCheck } from "../build/c-art.js";
 import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 import { expandInputs } from "./input-sequence.js";
@@ -110,7 +111,7 @@ export function retireGoals(player) {
   const recent = sessions.get(player);
   if (recent) recent.digest = undefined;
 }
-export function startGoals(player, project, digest, routes) {
+export function startGoals(player, project, digest, routes, checks) {
   const last = player && sessions.get(player);
   const recipes = new Map();
   const root = project.projectRoot;
@@ -122,18 +123,20 @@ export function startGoals(player, project, digest, routes) {
     },
     remember(name, steps, signature) {
       const route = routes?.get(name);
-      recipes.set(name, { signature, steps, file: route?.goal ?? route?.steps });
+      recipes.set(name, { signature, steps, file: route?.goal ?? route?.steps, generated: checks?.[name] });
     },
   };
 }
 
-export function goalSteps(player, project, digest, name, file) {
+export async function goalSteps(player, project, digest, name, file) {
   const recent = player && sessions.get(player);
   if (recent?.root !== project.projectRoot) return;
   const recipe = recent?.recipes.get(name);
   if (!recipe || Boolean(recipe.file) !== Boolean(file)) return;
-  if (file && !isDeepStrictEqual(file, recipe.file)) throw new Error("Route changed. Build again before verifying.");
   if (!digest || digest !== recent.digest) throw new Error("Boot the exact ROM from the last checked build.");
+  const current = file ?? (await currentCheck(project.projectRoot, name));
+  if (!current || !isDeepStrictEqual(current, recipe.file ?? recipe.generated))
+    throw new Error("Route changed. Build again before verifying.");
   return recipe.steps;
 }
 

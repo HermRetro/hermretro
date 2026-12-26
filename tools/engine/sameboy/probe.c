@@ -10,6 +10,8 @@ enum { VRAM, OAM, PALETTE, DMA, LCD_OFF, SRAM_OFF, COUNT };
 static unsigned faults[COUNT], frames, writes, transfers, first_pc, pc, first_frame;
 static unsigned min_sp = 0xE000;
 static uint8_t *keys;
+static unsigned length;
+static bool latched;
 static uint32_t pixels[160 * 144];
 static uint8_t journal[4096][3];
 
@@ -66,21 +68,25 @@ static uint8_t reading(GB_gameboy_t *gb, uint16_t address, uint8_t value) {
 }
 
 static void vblank(GB_gameboy_t *gb, GB_vblank_type_t type) {
-    if (gb->boot_rom_finished) GB_set_key_mask(gb, keys[frames++]);
+    if (!gb->boot_rom_finished || frames == length) return;
+    /* A mask takes effect over the interval after the VBlank that latched it. */
+    if (latched) ++frames;
+    if (frames < length) GB_set_key_mask(gb, keys[frames]);
+    latched = true;
 }
 
 static void quiet(GB_gameboy_t *gb, const char *message, GB_log_attributes_t attr) {}
 
 int main(int argc, char **argv) {
     if (argc != 5) return 2;
-    unsigned length = strtoul(argv[3], NULL, 10);
+    length = strtoul(argv[3], NULL, 10);
     if (!length || length > 36000) return 2;
     int fill = atoi(argv[4]);
     GB_random_seed(1);
     GB_gameboy_t *gb = GB_init(GB_alloc(), GB_MODEL_CGB_E);
     GB_set_log_callback(gb, quiet);
     if (GB_load_boot_rom(gb, argv[1]) || GB_load_rom(gb, argv[2])) return 3;
-    keys = calloc(length + 1, 1);
+    keys = malloc(length);
     if (!keys || fread(keys, 1, length, stdin) != length) return 4;
     if (fill >= 0) memset(gb->ram, fill, gb->ram_size);
     if (gb->mbc_ram_size) {

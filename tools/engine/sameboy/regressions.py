@@ -137,9 +137,10 @@ def play(probe: Probe, games: dict[str, Path]) -> None:
     idle = bytes(110)
     right, rising, falling = b"\x01", b"\x05", b"\x09"
     expect(starter, probe.run(starter, idle), x=24, stars=0, trips=0)
-    expect(starter, probe.run(starter, idle + right * 100), x=123, cam_x=51, stars=1)
+    expect(starter, probe.run(starter, idle + right * 100), x=124, cam_x=52, stars=1)
     route = right * 65 + rising * 12 + right * 52 + falling * 25 + right * 45 + rising * 12 + right * 60
-    expect(starter, probe.run(starter, idle + bytes([16]) * 2), boost=7, x=28)
+    expect(starter, probe.run(starter, idle + bytes([16])), boost=7, x=28)
+    expect(starter, probe.run(starter, idle + bytes([16]) * 2), boost=6, x=32)
     finish = probe.run(starter, idle + route[:-25])
     expect(starter, finish, trips=1, stars=15)
     require(finish.sprites[8:24:4] == bytes([21]) * 4, "Missing star on the completed trip")

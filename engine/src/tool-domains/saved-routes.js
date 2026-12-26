@@ -77,15 +77,19 @@ async function load(project, v2) {
   return entries;
 }
 
+function checkDirections(steps) {
+  for (const step of steps) checkController(expandInputs(step).inputs);
+}
+
 // Live savedRoute always reads the latest file. A delivery recording may
 // only use the same steps and assertions that passed on this build.
 export async function verifiedSteps(player, project, digest, name) {
-  const generated = goalSteps(player, project, digest, name);
+  const generated = await goalSteps(player, project, digest, name);
   if (generated) return generated;
   const current = (await load(project, true))?.get(name);
-  const steps = current && goalSteps(player, project, digest, name, current.goal ?? current.steps);
+  const steps = current && (await goalSteps(player, project, digest, name, current.goal ?? current.steps));
   if (!steps) throw new Error("Rebuild and pass that check with a final variable expectation first. Nothing advanced.");
-  for (const step of steps) checkController(expandInputs(step).inputs);
+  checkDirections(steps);
   return steps;
 }
 
@@ -95,7 +99,12 @@ export async function savedSteps(options, selectedProject, allowed, v2, context)
   const project = await selectedProject();
   if (project.format !== "c") throw new Error("Select a HermRetro game.");
   if (v2) {
-    const steps = goalSteps(context?.routePlayer, project, context?.emulator.service.romDigest, options.savedRoute);
+    const steps = await goalSteps(
+      context?.routePlayer,
+      project,
+      context?.emulator.service.romDigest,
+      options.savedRoute,
+    );
     if (steps) return { route: steps };
   }
   const routes = await load(project, v2);
@@ -103,7 +112,7 @@ export async function savedSteps(options, selectedProject, allowed, v2, context)
   if (!route)
     throw new Error(`Unknown route in ${FILE}. Available: ${[...(routes?.keys() ?? [])].join(", ") || "none"}`);
   if (route.goal) {
-    const steps = goalSteps(
+    const steps = await goalSteps(
       context?.routePlayer,
       project,
       context?.emulator.service.romDigest,
@@ -113,6 +122,7 @@ export async function savedSteps(options, selectedProject, allowed, v2, context)
     if (!steps) throw new Error("Build and pass this goal first.");
     return { route: steps };
   }
+  if (v2) checkDirections(route.steps);
   return { route: route.steps };
 }
 
@@ -274,7 +284,7 @@ export async function checkRoutes(project, build, toolchainRoot, signal, quick, 
   } catch (error) {
     Object.assign(report, { file: FILE, ...problem(error) });
   }
-  const history = v2 && startGoals(v2.routePlayer, project, build.rom?.sha256, routes);
+  const history = v2 && startGoals(v2.routePlayer, project, build.rom?.sha256, routes, v2.checks);
   if (!report.file && v2) {
     try {
       goals = gameGoals(v2.checks, routes ?? new Map(), MAX_ROUTES, MAX_FILE_FRAMES);
@@ -320,7 +330,11 @@ async function runChecks(service, project, digest, signal, routes, quick, report
     report.results = [];
     for (const [name, route] of routes ?? []) {
       const { goal, steps } = route;
-      const row = await run(() => (goal ? runGoal(name, goal, history, play, boot, v2) : play(route)));
+      const row = await run(() => {
+        if (goal) return runGoal(name, goal, history, play, boot, v2);
+        if (v2) checkDirections(steps);
+        return play(route);
+      });
       if (v2 && steps) {
         if (row.status === "passed" && steps.at(-1).expect?.variables) history.remember(name, steps);
         if (row.status === "failed" && steps[row.step]?.expect) row.expected = steps[row.step].expect.variables;

@@ -167,7 +167,20 @@ g.write(own_loop=True)
         ):
             with self.subTest(action=action), self.assertRaises(ValueError):
                 g.on(1, action)
-        for key in ("age", "x", "tapA", "hr_i", "not a name", "float", "rain"):
+        for key in (
+            "age",
+            "x",
+            "tapA",
+            "hr_i",
+            "not a name",
+            "float",
+            "rain",
+            "scene_map",
+            "rows",
+            "save_load",
+            "save_store",
+            "SAVE_CAPACITY",
+        ):
             with self.assertRaises(ValueError):
                 g.state(**{key: 2})
         self.studio.scene("night", self.studio.Paint(160, 144, "000000").image)

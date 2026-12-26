@@ -57,6 +57,12 @@ def rebind(root, engine, check, reviewed):
         return "Incomplete binding. Record and bind this check again."
     item = {"check": check, **{k: old[k] for k in ("branchId", "toActionIndex", "expect")}}
     _, problems = playtest.bind_many(
-        root, engine, old["recording"], [item], replacing=old, definition_seen=playtest.definition(plan, key)
+        root,
+        engine,
+        old["recording"],
+        [item],
+        replacing=old,
+        definition_seen=playtest.definition(plan, key),
+        compiled_types=engine.compiled_types(root),
     )
     return " ".join(problems)

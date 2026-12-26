@@ -18,6 +18,7 @@ __all__ = [
     "ROM_STEM",
     "build_cli",
     "built_rom_sha256",
+    "c_runtime_version",
     "canonical_rom",
     "descriptor_name",
     "file_sha256",
@@ -214,6 +215,16 @@ def _c_project_json(path: Path) -> dict:
     except (OSError, ValueError, RecursionError):
         return {}
     return value if isinstance(value, dict) else {}
+
+
+def c_runtime_version(root: Path) -> int | None:
+    """The runtime requested by this C project. The chat must also support it."""
+    path = game_project_file(root)
+    if path and path.name.lower() == C_PROJECT_FILE:
+        version = _c_project_json(path).get("hermretro")
+        if type(version) is int:
+            return version
+    return None
 
 
 def _name(value: dict) -> str | None:
