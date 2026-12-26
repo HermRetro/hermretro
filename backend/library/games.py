@@ -416,6 +416,7 @@ class Registry:
         data = self.load() if snapshot is None else snapshot
         games = []
         unavailable = []
+        updates = install_updates.ListingUpdates()
         entries = data["games"].items()
         slots = {"mine": FIRST_CARDS_PER_SECTION, "downloaded": FIRST_CARDS_PER_SECTION}
         if catalog:
@@ -440,6 +441,7 @@ class Registry:
                         root,
                         self.thumb,
                         summary=summary,
+                        updates=updates,
                         thumb_path=thumb_path,
                         defer_direct=section is not None and slots[section] == 0,
                     )

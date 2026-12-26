@@ -15,7 +15,7 @@ from . import discover, install_check, install_git, install_github
 from .install_locks import changes_open
 from .install_source import Source, resolve
 
-__all__ = ["FILES", "forget", "observe", "update_info"]
+__all__ = ["FILES", "ListingUpdates", "forget", "observe", "update_info"]
 
 CACHE = "updates.json"
 LOCK = "updates.lock"
@@ -83,13 +83,37 @@ def _followed(record: dict) -> tuple:
     return source.get("canonical"), source.get("ref")
 
 
-def update_info(root: Path) -> dict | None:
+class ListingUpdates:
+    """One shelf listing can reuse even a large updates file until an install or check replaces it."""
+
+    def __init__(self):
+        self._revision = None
+        self._entries = None
+
+    def entry(self, identity: str):
+        revision = shelf_reads.stamp((paths.library_dir() / CACHE).stat())
+        if revision != self._revision:
+            try:
+                self._entries = read()
+            except ValueError:
+                self._entries = None  # Don't parse a corrupt file again for every game.
+            self._revision = revision
+        if self._entries is None:
+            raise ValueError("Invalid update cache.")
+        return self._entries.get(identity)
+
+
+def update_info(root: Path, *, updates: ListingUpdates | None = None) -> dict | None:
     record = release.installed(Path(root))
     identity = layout.game_identity(Path(root))
+    entry = None
     try:
-        entry = shelf_reads.read_json(paths.library_dir() / CACHE, key=identity) if identity else None
+        if identity and updates is not None:
+            entry = updates.entry(identity)
+        elif identity:
+            entry = shelf_reads.read_json(paths.library_dir() / CACHE, key=identity)
     except FileNotFoundError:
-        entry = None
+        pass
     except (OSError, ValueError):
         return None
     seen = entry.get("seen") if isinstance(entry, dict) and isinstance(entry.get("seen"), dict) else None
