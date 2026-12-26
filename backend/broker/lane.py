@@ -100,7 +100,7 @@ class Lane:
         self.diagnostics_inflight = 0
         self.inflight_writes = 0
         self.last_used = time.monotonic()
-        self.last_write = 0.0
+        self.last_write: float | None = None
         self.recording_until = 0.0  # monotonic: a recording a call started may run and save until then
         self.pending_notice: str | None = None
         # What `activity` reports. Memory only: it describes this worker's life, nothing more.
@@ -578,7 +578,8 @@ class LaneManager:
                 return
             holder = self.by_owner.get(holder_owner)
             quiet = holder is None or (
-                holder.inflight_writes == 0 and time.monotonic() - holder.last_write >= self.writer_handoff_idle
+                holder.inflight_writes == 0
+                and (holder.last_write is None or time.monotonic() - holder.last_write >= self.writer_handoff_idle)
             )
             if quiet:
                 self.writer_leases[root] = lane.owner
