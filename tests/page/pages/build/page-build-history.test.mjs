@@ -180,7 +180,7 @@ await runScenarios([
     body: async ({ buildScenario, scenario, page, click, settle, mount, check, answered, emit, act }) => {
       const game = 'fff666fff666'
       buildScenario({ selected: game })
-      scenario.games = answered({ games: [{ id: game, title: 'Frog Post', source: true, projectRoot: '/home/u/games/FrogPost', kind: 'gbstudio',
+      scenario.games = answered({ games: [{ id: game, title: 'Frog Post', source: true, projectRoot: '/home/u/games/FrogPost', kind: 'gbdk',
         state: 'changed', rom: null, webExport: true, thumb: null, chat: null, error: null, session: { storedId: 'st-frog' } }],
       device: { hardwareEnabled: false, skipped: true } })
       const turn = (id, at, title) => [
@@ -193,13 +193,13 @@ await runScenarios([
       scenario.byMethod['session.resume'] = params => ({ session_id: `rt-of-${params.session_id}`, running: false, messages: params.omit_messages ? [] : [
         { role: 'user', text: 'make the frog jump', timestamp: 1000 },
         { role: 'tool', name: 'tool_call', tool_call_id: 'first', timestamp: 1002,
-          args: { calls: [{ name: 'chromatic_rom_build', arguments: {} }] } },
+          args: { calls: [{ name: 'chromatic_rom_build', arguments: { sourcePath: 'main.c' } }] } },
         { role: 'assistant', text: 'Done.', timestamp: 1003 },
         ...turn('missing', 2000, 'make it jump higher'),
         ...turn('latest', 3000, 'make it jump even higher'),
         { role: 'user', text: 'build again', timestamp: 3500 },
         { role: 'tool', name: 'tool_call', tool_call_id: 'first', timestamp: 3502,
-          args: { calls: [{ name: 'chromatic_rom_build', arguments: {} }] } }
+          args: { calls: [{ name: 'chromatic_rom_build', arguments: { sourcePath: 'src/main.c' } }] } }
       ] })
       scenario.byMethod['plugin.hermretro.builds'] = { ok: true, builds: [
         { id: '46', at: 3_002_500, builds: [], buildRefs: ['latest'], reason: 'build' },
@@ -248,7 +248,8 @@ await runScenarios([
         assert.deepEqual(saved.map(row => row.querySelector('b').textContent), ['Saved snapshot', 'Saved snapshot', 'Before-restore backup'])
         assert.ok(saved.every(row => !row.querySelector('.cs-b-bn') && !row.textContent.includes('Show')))
       })
-      check('compact rows confirm only their exact outcome and leave the reused ID unknown', () => {
+      check('compact rows confirm the first single-file game build and leave a later probe with the same ID unknown', () => {
+        assert.doesNotMatch(view.node.querySelector('.cs-b-bc[data-build="1"]').textContent, /Outcome unknown/)
         assert.doesNotMatch(first.textContent, /outcome unknown/)
         assert.match(reused.textContent, /outcome unknown/)
         const unknown = view.node.querySelector('.cs-b-bc[data-build="4"]')

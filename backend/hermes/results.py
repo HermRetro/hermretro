@@ -177,7 +177,7 @@ def encode(
     extra: dict | None = None,
 ):
     """Return a JSON string, or the Hermes multimodal envelope when images are attached. ``context`` (where the chat
-    stands, after a compaction) leads a result that reached the engine as ``hermretroContext``; ``extra`` holds
+    stands, after a compaction) follows any build reference as ``hermretroContext``; ``extra`` holds
     hermretro's own fields about the result (a build's ``testPlan``), after the build reference."""
     if response.get("denied"):
         denied = response["denied"]
@@ -205,7 +205,6 @@ def encode(
     result = response["result"]
     texts = [block.get("text", "") for block in result.get("content") or [] if block.get("type") == "text"]
     other = [block.get("type") for block in result.get("content") or [] if block.get("type") not in ("text", "image")]
-    # First, so a preview or a shortened result still holds it.
     payload: dict = {CONTEXT_KEY: context} if context else {}
     text = "\n".join(t for t in texts if t)
     structured = result.get("structuredContent")
@@ -227,8 +226,10 @@ def encode(
         and structured.get("success") is True
         and not result.get("isError")
     ):
-        # Keep the reference ahead of verbose diagnostics in any leading preview.
-        payload["buildRef"] = uuid4().hex
+        # A compact resume confirms the reference at the start of the stored result or spill preview.
+        payload = {"buildRef": uuid4().hex, **payload}
+        if "gameBuild" in response:
+            payload["gameBuild"] = response["gameBuild"]
     payload.update(extra or {})
     if text and not (result.get("isError") and structured):
         payload["result"] = text

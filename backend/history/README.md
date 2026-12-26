@@ -21,7 +21,9 @@ Only successful builds are kept here; whether each build passed is recorded by t
   are copied from the live project. Builds rehash staged files whose stamps changed after copying.
   Restore reads back the entire backup. Both paths recheck live file stamps before publishing. Each snapshot remains usable on its own after pruning.
 
-A successful ROM build's tool result carries a unique `buildRef`. The history hook adds it to the kept
+A successful ROM build's tool result carries a unique `buildRef`. For a `sourcePath` build the broker
+sets `gameBuild` to true for the first build that creates the game and false for a separate experiment.
+The history hook skips experiments and adds each game build's reference to the kept
 snapshot's `buildRefs`, including when unchanged files reuse an existing snapshot. It also records the
 Hermes tool call ID for the game's bound conversation. When a compact resume omits the body, the
 Build page matches the call ID and exact result timestamp against a stored result that carries the

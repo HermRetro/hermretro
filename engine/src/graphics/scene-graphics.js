@@ -120,11 +120,11 @@ export async function analyzeSceneGraphics(projectPath, input, access) {
   const backgroundLimit = context.colorMode === "color" ? 384 : 192;
   const spriteAvailability =
     context.colorMode === "color" ? { minimum: 128, maximum: 192 } : { minimum: 64, maximum: 96 };
-  const spriteAnalysis = await analyzeSprites(
-    modretro()
-      ? { ...context, authoredReferences: true }
-      : { ...context, shared: await authoringScripts(context.inventory) },
-  );
+  const spriteAnalysis = await analyzeSprites({
+    ...context,
+    shared: await authoringScripts(context.inventory),
+    authoredReferences: modretro(),
+  });
   const spriteTileUsageUnknown = spriteAnalysis.sprites.some((sprite) => sprite.tileCount === null);
   const spriteTileUsage = spriteTileUsageUnknown
     ? null

@@ -110,6 +110,21 @@ await (async () => {
     }
   })
 
+  test('a single-file first build restores by its saved reference, a later probe has none to match', () => {
+    const snapshots = [{ id: '42', buildRefs: [ref] }]
+    const complete = (sourcePath, buildRef, gameBuild) => {
+      const payload = { name: rom, args: { sourcePath }, tool_id: callId, result: { buildRef, gameBuild } }
+      const chat = reduceChat({ items: [] }, { type: 'tool.complete', payload })
+
+      return buildsFor(chat.items)[0]
+    }
+
+    assert.deepEqual(snapshotFor(complete('main.c', ref, true), snapshots), { id: '42', buildRef: ref })
+    const probe = complete('src/main.c', secondRef, false)
+    assert.equal(probe.buildRef, null)
+    assert.equal(snapshotFor(probe, snapshots), null)
+  })
+
   test('compact resume retains the exact result timestamp with a reused call ID', () => {
     const buildRow = { role: 'tool', tool_call_id: callId, timestamp: 2, ...deferred }
     const messages = [{ role: 'user', text: 'Build the game', timestamp: 1 }, buildRow]

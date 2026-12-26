@@ -150,6 +150,14 @@ export function explicitlyPatchedNativeScriptValues(patch) {
   }
   return patched;
 }
+function availableEventId(taken, parts) {
+  let id = stableResourceId(...parts);
+  for (let salt = 1; taken.has(id); salt++) id = stableResourceId(...parts, String(salt));
+  return id;
+}
+export function insertedEventId(resource, ...parts) {
+  return availableEventId(indexScriptEvents(resource).events, parts);
+}
 export function assignNativeScriptEventIds(resource) {
   // Chromatic keeps supplied property arrays verbatim. Only an explicit event or dialogue
   // insertion supplies a new ID, using the location of that insertion.
@@ -163,8 +171,7 @@ export function assignNativeScriptEventIds(resource) {
       const position = `${location}/${index}`;
       if (typeof event.id !== "string" || !event.id) {
         const parts = [ownerId, position, typeof event.command === "string" ? event.command : "event"];
-        let id = stableResourceId(...parts);
-        for (let salt = 1; taken.has(id); salt++) id = stableResourceId(...parts, String(salt));
+        const id = availableEventId(taken, parts);
         taken.add(id);
         event.id = id;
       }

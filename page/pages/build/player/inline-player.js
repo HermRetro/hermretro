@@ -70,12 +70,14 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   useEffect(() => () => releaseLive(surface), [surface])
 
-  const [reload, setReload] = useState(0)
+  // Pin each attempt to its opening. New notices can update the next retry without replacing a live frame.
+  const [{ reload, previewAt }, setAttempt] = useState(() => ({ reload: 0, previewAt: game.previewAt }))
+  const refresh = () => setAttempt({ reload: reload + 1, previewAt: game.previewAt })
   const [prefs, setPrefs] = usePlayerPrefs(ctx)
   const routeConfirmed = canOpenPlayer()
   const requestsAllowed = useContext(PlayerRequestsAllowed) && routeConfirmed
   const { key: target, actionsReady, canUseBackend } = useContext(StudioPlayerTarget)
-  const explicit = useMemo(() => game.previewAt ? { previewAt: game.previewAt, sessionId: stored } : null, [game.previewAt, stored])
+  const explicit = useMemo(() => previewAt ? { previewAt, sessionId: stored } : null, [previewAt, stored])
   const { player, opened } = usePlayerQuery({
     scope: 'build',
     id: game.id,
@@ -277,7 +279,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     ? jsxs('div', {
         className: pin ? 'cs-ip-stage marking' : 'cs-ip-stage',
         children: [
-          jsx(PlayerNotice, { game, onRefresh: () => setReload(value => value + 1), player, refreshing: player.isFetching }),
+          jsx(PlayerNotice, { game, onRefresh: refresh, player, refreshing: player.isFetching }),
           // The screen element goes full screen; the game inside it keeps a whole-number size.
           jsx('div', {
             className: 'cs-ip-screen',

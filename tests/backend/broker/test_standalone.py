@@ -6,9 +6,11 @@ from unittest.mock import patch
 
 from backend import game, library
 from backend.broker.broker import Denied
-from backend.hermes import catalog, host, scope
+from backend.hermes import catalog, host, results, scope
+from backend.history import rpcs as history_rpcs
 from backend.system import engines
 from tests.backend.broker.test_new_game_kind import BrokerCase
+from tests.support import registered_hook
 
 
 class Standalone(BrokerCase):
@@ -87,6 +89,37 @@ class Standalone(BrokerCase):
                 self.assertIsNot(self.engines[-1], worker)
                 self.assertEqual(self.engines[-1].calls[-1], ("rom_build", {"detail": "full", "outputPath": rom}))
                 self.assertEqual(self.access(chat).engine, engines.MODRETRO_C)
+
+    def test_history_restores_the_first_game_build_and_excludes_later_single_file_probes(self):
+        chat = "history"
+        source = self.draft(chat)
+        original = source.read_text()
+        hook = registered_hook("post_tool_call")
+
+        def compile_and_record(call, **args):
+            reply = self.build(chat, **args)
+            tool = "chromatic_rom_build"
+            result = results.encode(reply, tool, None, False, context="Resumed chat")
+            payload = json.loads(result)
+            self.assertEqual(next(iter(payload)), "buildRef", "compact history confirms the stored prefix")
+            hook(tool_name=tool, args=args, result=result, conversation_id=chat, session_id=chat, tool_call_id=call)
+            return payload
+
+        first = compile_and_record("first", sourcePath="main.c")
+        self.assertIs(first["gameBuild"], True)
+        source.write_text("void main(void) { for (;;) {} }")
+        probe = compile_and_record("probe", sourcePath="src/main.c")
+        self.assertIs(probe["gameBuild"], False)
+        second = compile_and_record("second")
+        game_id = game.game_id(source.parent.parent)
+        newer, older = history_rpcs.rpc_builds(None)({"game": game_id})["builds"]
+        self.assertEqual(older["buildRefs"], [first["buildRef"]])
+        self.assertEqual(newer["buildRefs"], [second["buildRef"]])
+        restored = history_rpcs.rpc_build_restore(None)(
+            {"game": game_id, "id": older["id"], "buildRef": first["buildRef"]}
+        )
+        self.assertTrue(restored["ok"], restored)
+        self.assertEqual(source.read_text(), original)
 
     def test_workspace_is_private_to_a_build_it_chat_through_compaction(self):
         source = self.draft("original")

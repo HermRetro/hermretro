@@ -104,6 +104,47 @@ test("ModRetro reads actor palettes and sprite fields directly from the authored
   assert.equal(studio.sprites.assets.some(({ id }) => id === sprite.id), false);
 });
 
+test("ModRetro budgets the linked actor's sprite and the shared script its prefab calls", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  const sourcePath = await solidSprite(root, 16);
+  const sprite = (name) => chromatic(() => importAsset(root, {
+    sourcePath, assetPath: `assets/sprites/${name}.png`, kind: "sprite", sprite: { profile: "static" },
+  }));
+  const local = await sprite("local");
+  const disguise = await sprite("disguise");
+  // Eleven objects across, all reusing the same pattern.
+  const guard = await importAsset(root, {
+    sourcePath: await solidSprite(root, 88), assetPath: "assets/sprites/guard.png", kind: "sprite",
+    sprite: { profile: "metasprite", frameWidth: 88, frameHeight: 16 },
+  });
+  await write(root, "project/scenes/start/actors/guard.gbsres", actor(ACTOR_A, "Guard", [], {
+    spriteSheetId: local.id,
+    prefabId: "guard",
+    prefabScriptOverrides: { show: { id: "show", args: { customEventId: "change" } } },
+  }));
+  await write(root, "project/prefabs/actors/guard.gbsres", {
+    _resourceType: "actorPrefab", id: "guard", spriteSheetId: guard.id,
+    script: [event("show", "EVENT_CALL_CUSTOM_EVENT", { customEventId: "original" })],
+  });
+  for (const [id, spriteSheetId] of [["original", local.id], ["change", disguise.id]]) {
+    await write(root, `project/scripts/${id}.gbsres`, {
+      _resourceType: "script", id, script: [event(id, "EVENT_ACTOR_SET_SPRITE", { actorId: "$self$", spriteSheetId })],
+    });
+  }
+  const { sprites, budgets, diagnosticCounts } = await chromatic(() =>
+    analyzeSceneGraphics(project, { sceneId: START, includeStaticOam: true }),
+  );
+  assert.equal(sprites.uniqueAssetCount, 3);
+  assert.equal(sprites.assets.some(({ id }) => id === local.id), false);
+  assert.equal(sprites.assets.find(({ id }) => id === guard.id)?.scriptReferenced, false);
+  assert.equal(sprites.assets.find(({ id }) => id === disguise.id)?.scriptReferenced, true);
+  assert.equal(budgets.engine.sprites.used, 5 + 1 + 2);
+  assert.equal(budgets.hardware.oamObjects.estimate, 2 + 11);
+  assert.equal(budgets.hardware.scanlines.maximumStaticEstimate, 11);
+  assert.equal(diagnosticCounts.STATIC_OAM_SCANLINE_LIMIT_EXCEEDED, 1);
+});
+
 test("ModRetro rejects three-color palettes and preserves the native manual-shade error", async (t) => {
   const project = await copyStarter(t);
   const root = path.dirname(project);

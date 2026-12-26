@@ -85,6 +85,7 @@ export function stepInfo(name, result, exactCall = true) {
     ...(imported.length ? { assetPaths: imported } : {}),
     outputPath: text(content.outputPath) ?? (text(content.path) && /\.(png|gif)$/i.test(content.path) ? content.path : null),
     buildRef,
+    ...(parsed.gameBuild === false ? { gameBuild: false } : {}),
     images: /(?:^|_)emulator_/.test(String(name)) ? images : images.slice(0, 8),
     note: presented ? text(parsed.studio?.note) : null,
     ...(presented && !parsed.studio?.preview && Number.isFinite(parsed.studio?.presentedAt)

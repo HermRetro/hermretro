@@ -231,6 +231,7 @@ class CallDispatcher:
         if tool in SELECTORS:
             broker.selection.guard_selection(lane.owner, lane, tool, arguments)
 
+        source_build = tool == "rom_build" and "sourcePath" in arguments
         access = None
         if origin.get("studio"):
             from .. import library
@@ -239,7 +240,7 @@ class CallDispatcher:
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
             if reason := access.refusal("chromatic_" + tool):
                 raise Denied("REVIEW_REQUIRED", reason)
-            if access.workspace and tool == "rom_build" and "sourcePath" in arguments:
+            if access.workspace and source_build:
                 access, arguments = self._start_standalone(lane, access, arguments, delegated)
             # Guided check replay is an internal operation, whether or not the agent has the tool.
             replay = (
@@ -469,6 +470,9 @@ class CallDispatcher:
         }
         if access:
             answer.update(engine=access.engine, nativeChat=access.native_chat)
+        if source_build:
+            # The history hook sees the original arguments even when we built the new game's descriptor.
+            answer["gameBuild"] = "sourcePath" not in arguments
         if player is not None:
             answer["player"] = player
         return answer

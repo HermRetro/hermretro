@@ -537,6 +537,43 @@ await runScenarios([
       await switchAfterPresentation(env)
     }
   },
+  {
+    name: 'page-build-preview-retry',
+    liveQueries: ['player'],
+    body: async ({ act, answered, buildScenario, check, click, emit, mount, page, scenario, settle }) => {
+      const game = frogPost({ session: { storedId: 'st-frog' }, webExport: false, state: 'unbuilt' })
+      buildScenario({ selected: game.id })
+      scenario.games = answered({ games: [game] })
+      scenario.byMethod['session.resume'] = resumeConversation()
+      scenario.byMethod['plugin.hermretro.presentations'] = { ok: true, now: 80, presentations: [] }
+      const attempts = []
+      let openedAt = 81
+      scenario.byMethod['plugin.hermretro.player'] = params => {
+        if ('previewSince' in params) return { ok: true, preview: { gameId: game.id, openedAt, sessionId: 'st-frog' } }
+        attempts.push(params.previewAt)
+        if (params.previewAt !== 82) throw new Error('Preview unavailable')
+        return { ok: true, url: playerUrl(game.id), previewPin: 'new' }
+      }
+      const view = await mount(page)
+      await settle()
+      const wake = async () => {
+        await act(async () => { emit({ type: 'plugin.hermretro.preview', payload: {} }) })
+        await settle()
+      }
+      await wake()
+      assert.ok(view.node.querySelector('.cs-ip .cs-rp-note'))
+      openedAt = 82
+      await wake()
+      assert.deepEqual(attempts, [81])
+      await click('Refresh', view.node.querySelector('.cs-ip'))
+      await settle()
+      check('Refresh opens the newer preview after the first failed', () => {
+        assert.deepEqual(attempts, [81, 82])
+        buildView(view.node, act, scenario).assertPlaying(game)
+      })
+      await view.close()
+    }
+  },
   ...['event', 'turn-end'].map(signal => ({
     name: `page-build-player-explicit-preview-without-progress-${signal}`,
     liveQueries: ['player'],

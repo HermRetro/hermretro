@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 778,
  "symlink_count": 0,
- "total_bytes": 39291010,
+ "total_bytes": 39291202,
  "suffix_counts": {
   ".js": 449,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "b7934540c736f4de3bf262d731380b1a0e60d9775d586126b8e0d765475f7afb",
+ "aggregate_sha256": "69e161c8bd812d0d4f59c286c3e44383836beefccbe650c2534757e7cc83190d",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1972107,
+   "size": 1972139,
    "mode": "0o644",
-   "sha256": "65c48c240c0ae84893282b152040c13e6085ad8210886a49cf265f920df608cc"
+   "sha256": "6a2683f4c74c6bd43d3dd1b2c0d53c2c3c72b5806839e21d27880ce337d32893"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -877,9 +877,9 @@
   {
    "path": "src/authoring/dialogue-edits.js",
    "type": "file",
-   "size": 6438,
+   "size": 6450,
    "mode": "0o644",
-   "sha256": "ca90eeccd41bcf9ffea1a5fd710c52db79994c689a8e20af25f0b719cd768a62"
+   "sha256": "1dce5d7cb8f1b9be117485120cbb6c7a52c203055456eb3152471590c6c714bf"
   },
   {
    "path": "src/authoring/dialogue-font.js",
@@ -912,9 +912,9 @@
   {
    "path": "src/authoring/game-scripts.js",
    "type": "file",
-   "size": 23308,
+   "size": 23315,
    "mode": "0o644",
-   "sha256": "0f703f9ffd22019d20eae9ac8d9c99b50103c10fa321d3e8d3c16d923f4abb77"
+   "sha256": "a3b2e324f2f8ac5f73baeab2d1c57896fe77be3c3891b874b3f14684708db44b"
   },
   {
    "path": "src/authoring/game-variables.js",
@@ -1710,9 +1710,9 @@
   {
    "path": "src/events/native-script-events.js",
    "type": "file",
-   "size": 11249,
+   "size": 11471,
    "mode": "0o644",
-   "sha256": "42a904f8a862d3f8c3d5632f8ef8c5e02816d573beb50791ce993c8fa63230dc"
+   "sha256": "2d3e73d409a63ea4acd241e6d2e9bbcdb5ac6e3438e55996a7372afc47ba34b5"
   },
   {
    "path": "src/events/script-conflicts.js",
@@ -1843,9 +1843,9 @@
   {
    "path": "src/graphics/scene-graphics.js",
    "type": "file",
-   "size": 17984,
+   "size": 17954,
    "mode": "0o644",
-   "sha256": "bc6d6bde1e0cd14f937b437a4a6b75860194081e88a9d04b944ee16028eb83af"
+   "sha256": "11cd5f870521ff0805bab6f2a42e313bc2275904f451548e603567f1149dcd96"
   },
   {
    "path": "src/graphics/scene-render.js",
@@ -1857,9 +1857,9 @@
   {
    "path": "src/graphics/sprite-analysis.js",
    "type": "file",
-   "size": 21795,
+   "size": 21744,
    "mode": "0o644",
-   "sha256": "ba7a019a4c2016a1083548a8b536f4c5d05ef54d39e739c53e9195f080a19fdb"
+   "sha256": "5e26f3ffd27b2fdae697ec509fd3b494213b46da870b505d5a611b4445f4f73d"
   },
   {
    "path": "src/graphics/sprite-preview.js",

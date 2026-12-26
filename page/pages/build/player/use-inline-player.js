@@ -65,7 +65,8 @@ export function useInlinePlayer({ state, mountedGame, leave }, game, chat, visib
     const surface = LIVE_PLAYER.get()
     const ours = preview.sessionId && (preview.sessionId === chat?.runtime || preview.sessionId === sessionId
       || (sessionId && buildRuntime.get(preview.sessionId) === sessionId))
-    const show = ours && visible && current.openFor !== gameId && (surface === null || surface === `build:${gameId}`)
+    // A newer preview is also the retry target for a failed open. Never convert a manual Play into a preview.
+    const show = ours && visible && (current.openFor !== gameId || current.previewOpen) && (surface === null || surface === `build:${gameId}`)
       && (selectedAt === null || preview.openedAt > selectedAt)
     state.set({ ...current, previews, ...(show ? { openFor: gameId, previewOpen: preview.openedAt } : {}) })
     onLibraryChanged()

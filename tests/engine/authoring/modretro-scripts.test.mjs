@@ -36,6 +36,18 @@ test("ModRetro preserves opaque commands, native arguments and deterministic IDs
   assert.deepEqual(await inspectScript(project, { target }), saved);
 });
 
+test("ModRetro prepends repeated commands deterministically without renumbering existing events", () => {
+  const prepend = (owner, text, id) =>
+    chromatic(() => applyScriptEdit(owner, { ...insert({ command: "EVENT_TEXT", args: { text }, id }), index: 0 }));
+  const first = prepend({ id: START, script: [] }, "End");
+  const second = prepend(first.resource, "Middle");
+  const third = prepend(second.resource, "Start");
+  assert.deepEqual(prepend(second.resource, "Start"), third);
+  assert.deepEqual(third.resource.script, [third.event, second.event, first.event]);
+  assert.equal(new Set(third.resource.script.map((event) => event.id)).size, 3);
+  assert.throws(() => prepend(third.resource, "Duplicate", first.event.id), { code: "DUPLICATE_EVENT_ID" });
+});
+
 test("ModRetro still checks switch destinations, typed coordinates and the entire batch before writing", async (t) => {
   const project = await copyStarter(t);
   const before = await projectFiles(project);

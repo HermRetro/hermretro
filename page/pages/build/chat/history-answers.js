@@ -17,7 +17,7 @@ async function thoughtsShown(runtime) {
 /** Compact history leaves ROM results unknown until a kept snapshot corroborates the exact row. */
 async function confirmedBuilds(stored, game, items) {
   const unresolved = items.flatMap(item => item.kind === 'tools' ? item.tools : [])
-    .filter(tool => tool.name === ROM_BUILD_TOOL && tool.state === 'unknown' && tool.resultCall && !tool.args?.sourcePath)
+    .filter(tool => tool.name === ROM_BUILD_TOOL && tool.state === 'unknown' && tool.resultCall)
   if (!game || !unresolved.length) {
     return new Set()
   }

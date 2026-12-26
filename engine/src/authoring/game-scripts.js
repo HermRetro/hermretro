@@ -1,15 +1,11 @@
 import path from "node:path";
 import { inventoryProject } from "../project/project.js";
-import {
-  readProjectJsonWithRevision,
-  resourceRevision,
-  stableResourceId,
-  writeProjectJsonAtomic,
-} from "../project/project-files.js";
+import { readProjectJsonWithRevision, resourceRevision, writeProjectJsonAtomic } from "../project/project-files.js";
 import {
   assignNativeScriptEventIds,
   explicitlyPatchedNativeScriptValues,
   findInvalidNativeScriptEvent,
+  insertedEventId,
 } from "../events/native-script-events.js";
 import { modretro } from "../shared/offered.js";
 import { isObject } from "../shared/values.js";
@@ -260,10 +256,12 @@ export function applyScriptEdit(resource, input, options = {}) {
     }
     index = insertionIndex(events, input);
     event = structuredClone(input.event);
+    events.splice(index, 0, event);
     // Chromatic derives an ID for the inserted event only. A supplied child tree must already
     // have IDs, and an edit never fills missing IDs in unrelated branches.
     if (modretro()) {
-      event.id ??= stableResourceId(
+      event.id ??= insertedEventId(
+        cloned,
         String(resource.id ?? "resource"),
         scriptKey,
         JSON.stringify(input.target.branchPath ?? []),
@@ -271,7 +269,6 @@ export function applyScriptEdit(resource, input, options = {}) {
         String(event.command ?? "event"),
       );
     }
-    events.splice(index, 0, event);
   } else {
     if (!input.eventId) throw new GameStudioProjectError("INVALID_INPUT", `${input.action} requires an eventId`);
     index = events.findIndex((candidate) => candidate.id === input.eventId);
