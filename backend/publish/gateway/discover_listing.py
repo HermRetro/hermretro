@@ -7,6 +7,7 @@ import json
 import re
 import struct
 import zlib
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 from ...game import PNG_MAGIC, file_sha256, game_cover, game_id, layout, thumbnails
@@ -161,7 +162,14 @@ def picker_image(encoded):
 def saved_screenshots(root):
     """The newest screenshots of the game that a listing can show, each picture once."""
     found = {}
+    # Invalid files and alternate encodings don't count toward the picture limit.
+    recent = deque(maxlen=SAVED_SHOTS)
     for data in screenshot_bytes(root, game_id(root), max_bytes=game_cover.MAX_COVER_BYTES):
+        # Keep room for a 90 KiB RGBA frame plus PNG overhead, without retaining large metadata.
+        if len(data) <= 96 * 1024:
+            if data in recent:
+                continue
+            recent.append(data)
         try:
             image = _normalize(data, "")
         except JobError:

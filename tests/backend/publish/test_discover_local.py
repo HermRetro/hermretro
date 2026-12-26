@@ -363,6 +363,38 @@ class DiscoverLocal(PublishBase):
             self.assertEqual(listing.saved_screenshots(self.root), [listing.picker_image(picture)])
         self.assertEqual(scan.call_count, 1)
 
+    def test_saved_screenshots_skip_recent_repeats_per_scan_and_merge_equivalent_pixels(self):
+        def frame(shade, alpha=255):
+            return local._png(bytes((shade, 0, 0, alpha)) * (160 * 144))
+
+        first, second = frame(10), frame(20)
+        expected = [listing.picker_image(shot) for shot in (first, second)]
+        # The published RGB image and local RGBA capture have different bytes but the same pixels.
+        images = [base64.b64decode(shot) for shot in (first, frame(20, 0), second, expected[0])]
+        images.append(b"broken")
+        with (
+            patch.object(listing, "screenshot_bytes", return_value=images * 3),
+            patch.object(listing, "_normalize", wraps=listing._normalize) as normalize,
+        ):
+            for _ in range(2):
+                self.assertEqual(listing.saved_screenshots(self.root), expected)
+        self.assertEqual(normalize.call_count, 2 * len(images))
+
+    def test_large_inputs_do_not_displace_recent_frames_or_bypass_normalization(self):
+        frame = local._png(bytes((80, 150, 200, 255)) * (160 * 144))
+        other = local._png(bytes((40, 10, 30, 255)) * (160 * 144))
+        data = base64.b64decode(frame)
+        large = base64.b64decode(other).ljust(game_cover.MAX_COVER_BYTES - 1, b"x")
+        variants = [large + bytes([i]) for i in range(listing.SAVED_SHOTS)]
+        images = [data, *variants, data]
+        expected = [listing.picker_image(shot) for shot in (frame, other)]
+        with (
+            patch.object(listing, "screenshot_bytes", return_value=images),
+            patch.object(listing, "_normalize", wraps=listing._normalize) as normalize,
+        ):
+            self.assertEqual(listing.saved_screenshots(self.root), expected)
+        self.assertEqual(normalize.call_count, 1 + len(variants))
+
     def test_probe_png_requires_complete_bounded_opaque_pixels(self):
         frame = b"\xff\0\0\xff" * (160 * 144)
         png = base64.b64decode(local._png(frame))
