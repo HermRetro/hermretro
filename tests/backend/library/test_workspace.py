@@ -20,12 +20,15 @@ class WorkspaceSearch(unittest.TestCase):
     def searchable(self, path):
         return workspace.searchable(self.root, engines.HERMRETRO, str(path))
 
+    def assert_search(self, path, *, allowed, listings):
+        with patch.object(os, "scandir", wraps=os.scandir) as scan:
+            self.assertIs(self.searchable(path), allowed)
+            self.assertEqual(scan.call_count, listings)
+
     def test_lists_each_directory_once_and_rechecks_files_on_the_next_search(self):
         for i in range(32):
             (self.folder / f"level{i}.c").touch()
-        with patch.object(os, "scandir", wraps=os.scandir) as scan:
-            self.assertTrue(self.searchable(self.src))
-            self.assertEqual(scan.call_count, 2)
+        self.assert_search(self.src, allowed=True, listings=2)
 
         os.link(self.folder / "level31.c", self.home.base / "outside.c")
         self.assertFalse(self.searchable(self.src))
@@ -38,7 +41,7 @@ class WorkspaceSearch(unittest.TestCase):
                 (inner / name).mkdir(parents=True)
                 (inner / "code").mkdir()
                 self.assertFalse(self.searchable(inner / "code"))
-                self.assertFalse(self.searchable(outer))
+                self.assert_search(outer, allowed=False, listings=3)
 
     def test_checks_only_the_requested_subtree_for_unreadable_entries(self):
         for index, name in enumerate((".private", "scene.GBSRES", "alias", "pipe")):
@@ -53,7 +56,7 @@ class WorkspaceSearch(unittest.TestCase):
                 else:
                     target.touch()
                 self.assertFalse(self.searchable(folder))
-        self.assertTrue(self.searchable(self.folder))
+        self.assert_search(self.folder, allowed=True, listings=2)
 
     def test_refuses_a_tree_it_cannot_finish_reading(self):
         with patch.object(os, "scandir", side_effect=PermissionError):
