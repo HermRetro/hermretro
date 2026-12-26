@@ -50,6 +50,10 @@ class Registry:
     def load(self) -> dict:
         return self.store.load()
 
+    def root_identities(self) -> set[tuple[int, int]]:
+        """Current directory identities of all registered game folders."""
+        return self.store.root_identities()
+
     def save(self, data: dict) -> None:
         self.store.save(data)
 

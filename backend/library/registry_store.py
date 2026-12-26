@@ -6,17 +6,19 @@ import json
 import threading
 from collections import OrderedDict
 from contextlib import contextmanager
+from functools import cached_property, lru_cache, partial
 from pathlib import Path
 from stat import S_ISREG
 
-from ..game import shelf_reads
+from . import bindings
+from ..game import ownership, shelf_reads
 from ..system.locks import file_lock
 from ..system.safe_io import atomic_write_bytes as atomic_write
 
 VERSION = 1
 
 _CACHE_LOCK = threading.Lock()
-_CACHE: OrderedDict[tuple[Path, tuple[int, ...]], dict] = OrderedDict()
+_CACHE: OrderedDict[tuple[Path, tuple[int, ...]], _Snapshot] = OrderedDict()
 _CACHE_MAX = 16
 
 
@@ -36,6 +38,18 @@ def keep_private(directory: Path) -> None:
 
 class RegistryError(OSError):
     """The library exists but could not be read safely."""
+
+
+class _Snapshot:
+    """Private to one parsed registry. Only detached copies of records leave the store."""
+
+    def __init__(self, data: dict):
+        self.data = data
+        self.binding = lru_cache(maxsize=1)(partial(bindings.matched_record, data))
+
+    @cached_property
+    def root_paths(self):
+        return ownership.root_paths(self.data["games"])
 
 
 class RegistryStore:
@@ -62,7 +76,7 @@ class RegistryStore:
 
     def _read(self, identifier: str | None = None, default=None):
         try:
-            data = self._cached()
+            data = self._cached().data
             if identifier is None:
                 return shelf_reads.clone_json(data)
             games = data["games"]
@@ -70,12 +84,31 @@ class RegistryStore:
         except (OSError, ValueError, RecursionError) as error:
             raise RegistryError(f"Could not read the game library at {self.path}: {error}") from error
 
-    def _cached(self) -> dict:
-        """Cache entries are never mutated. Readers can copy from them after releasing the lock."""
+    def root_identities(self) -> set[tuple[int, int]]:
+        try:
+            roots = self._cached().root_paths
+        except (OSError, ValueError, RecursionError) as error:
+            raise RegistryError(f"Could not read the game library at {self.path}: {error}") from error
+        return ownership.root_identities(roots)
+
+    def load_binding(
+        self, profile: str | None, wanted: frozenset[str], *, kept_ids=()
+    ) -> tuple[str | None, dict | None, dict | None]:
+        """On a miss, resolve an optional kept workflow against the very same registry."""
+        try:
+            snapshot = self._cached()
+            kind, bound = snapshot.binding(profile, wanted)
+            kept = bindings.kept_record(snapshot.data, profile, set(kept_ids)) if kept_ids and kind is None else None
+            return kind, shelf_reads.clone_json(bound), shelf_reads.clone_json(kept)
+        except (OSError, ValueError, RecursionError) as error:
+            raise RegistryError(f"Could not read the game library at {self.path}: {error}") from error
+
+    def _cached(self) -> _Snapshot:
+        """Parsed records are never mutated. Readers can copy from them after releasing the lock."""
         try:
             info = self.path.lstat()
         except FileNotFoundError:
-            return {"version": VERSION, "games": {}, "presentations": [], "pending": {}}
+            return _Snapshot({"version": VERSION, "games": {}, "presentations": [], "pending": {}})
         if not S_ISREG(info.st_mode):
             info = self.path.stat()
             if not S_ISREG(info.st_mode):
@@ -95,7 +128,7 @@ class RegistryStore:
         if not isinstance(data.get("presentations", []), list) or not isinstance(data.get("pending", {}), dict):
             raise ValueError("Invalid presentations or pending records.")
         # Preserve unknown keys and individual records, even if a reader skips malformed metadata.
-        parsed = {"version": VERSION, "presentations": [], "pending": {}, **data}
+        parsed = _Snapshot({"version": VERSION, "presentations": [], "pending": {}, **data})
         with _CACHE_LOCK:
             _CACHE[key] = parsed
             _CACHE.move_to_end(key)

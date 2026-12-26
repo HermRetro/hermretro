@@ -137,8 +137,7 @@ def resolve(registry, profile: str, ids) -> Access:
         else:
             root = None
         return _bound(engine, root, components=components, turn_limit=turns, mode=modes.UNATTENDED)
-    data = registry.load()
-    kind, bound = registry.binding_for(profile, ids, snapshot=data)
+    kind, bound, record = registry.store.load_binding(profile, bindings.wanted_ids(ids), kept_ids=ids)
     if kind in ("pending", "game"):
         mode = modes.recorded(bound, profile)
         if not mode:
@@ -148,6 +147,5 @@ def resolve(registry, profile: str, ids) -> Access:
         if kind == "pending":
             return Access(engine, mode=mode, stages=stages, workspace=bindings.standalone_workspace(bound))
         return _bound(engine, Path(bound["projectRoot"]), mode=mode, stages=stages)
-    record = bindings.kept_record(data, profile, set(ids))
     engine = engines.recorded(record) if record else None
     return Access(engine, mode=modes.BUILD if engine else None, workspace=bindings.standalone_workspace(record))
