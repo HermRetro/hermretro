@@ -80,6 +80,8 @@ test('a failed, warned, missing, suppressed or concurrently edited page never se
   const reports = [{ errors: ['error'] }, { warnings: ['warning'] }, { missing: {} }, { allowed: ['no-var'] }]
   for (const result of reports) await check({}, result)
   await check({}, () => write('page/index.jsx', 'edited while fixing'))
+  // A stale record would use the pre-edit fingerprint. Restore those bytes before checking again.
+  write('page/index.jsx', '{}')
   await check()
   assert.equal(runs(), reports.length + 2)
   await check()
