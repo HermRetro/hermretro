@@ -28,3 +28,10 @@ export const replay = text => Buffer.concat([HEADER, second(0, true, text)])
 
 // The flush guessed 33 ms for the lone picture. Its predecessor actually lasted only 17 ms.
 export const finalPictures = [pictures(30_941, true, 'prior', [17, 17]), pictures(30_975, false, 'last', [33])]
+
+// One picture follows a stall and the next fragment arrives 17 ms later.
+export const stalledPictures = [
+  pictures(30_000, true, 'prior', [500, 500]),
+  pictures(30_800, false, 'alone', [33]),
+  pictures(30_817, false, 'next', [17, 17])
+]

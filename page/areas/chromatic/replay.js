@@ -44,7 +44,7 @@ function timing(fragment, video) {
       end += last ? start - video.previous : trun.getUint32(12 + first + 8 * index)
       video.previous = start
     }
-    return { key: !(flags & NOT_KEY), start: at / video.clock, end: end / video.clock }
+    return { key: !(flags & NOT_KEY), start: at / video.clock, last: video.previous / video.clock, end: end / video.clock }
   }
 }
 
@@ -72,6 +72,7 @@ export function replayRun(history, failed) {
   const run = { done, header: [], groups: [], end: 0, bytes: 0 }
   history.push(run)
   let tail = new Blob()
+  let finalEnd = 0
   let video, fragment, problem
 
   async function read(piece) {
@@ -98,7 +99,11 @@ export function replayRun(history, failed) {
         group.pieces.push(fragment, box)
         group.bytes += fragment.size + box.size
       }
-      if (picture) run.end = picture.end
+      if (picture) {
+        // Only the next fragment or the end of the run settles how long this picture lasts.
+        run.end = picture.last
+        finalEnd = picture.end
+      }
       fragment = null
       forget(history)
     }
@@ -114,8 +119,12 @@ export function replayRun(history, failed) {
     async finish(keep) {
       try {
         await reading
-        const index = history.indexOf(run)
         const include = run.groups.length > 0 && !problem
+        if (include) {
+          run.end = finalEnd
+          forget(history)
+        }
+        const index = history.indexOf(run)
         if (!include && index >= 0) history.splice(index, 1)
         if (!keep) return
         if (problem) throw problem

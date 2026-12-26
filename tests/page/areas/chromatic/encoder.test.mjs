@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import { installBrowser } from './browser-fixture.mjs'
 import { encode, remember } from '../../../../page/areas/chromatic/encoder.js'
-import { finalPictures, HEADER, second } from './replay-fixture.mjs'
+import { finalPictures, HEADER, second, stalledPictures } from './replay-fixture.mjs'
 
 const text = async blob => Buffer.from(await blob.arrayBuffer()).toString('latin1')
 
@@ -63,6 +63,24 @@ test('a lone final picture uses the preceding picture across a fragment boundary
   // Ends at 30.992 s. The guessed 31.008 s would discard the key frame at zero.
   const kept = await end()
   assert.equal(await text(kept), await text(new Blob([HEADER, ...fragments])))
+})
+
+test('the gap before a lone picture cannot evict history while its duration is unknown', async () => {
+  const { end, recorder } = recording(remember)
+  const fragments = [second(0), second(1), ...stalledPictures]
+  recorder.give(HEADER)
+  recorder.last = new Blob(fragments)
+  // The next fragment puts the end at 30.851 s. Repeating the 300 ms gap would discard the first second.
+  assert.equal(await text(await end()), await text(new Blob([HEADER, ...fragments])))
+})
+
+test('closing the run settles the last picture and trims the excess before the save', async () => {
+  const { end, recorder } = recording(remember)
+  const fragments = [second(0), second(1), ...stalledPictures.slice(0, -1)]
+  recorder.give(HEADER)
+  recorder.last = new Blob(fragments)
+  // With no following fragment, the last picture extends to 31.100 s and the key frame at one second is enough.
+  assert.equal(await text(await end()), await text(new Blob([HEADER, ...fragments.slice(1)])))
 })
 
 test('the last half minute follows the clock when Chromium groups fragments together', async () => {

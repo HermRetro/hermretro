@@ -737,12 +737,13 @@ await runScenarios([
   {
     name: 'Ask Hermes, and beside the chat',
     body: async helpers => {
-      const { check, click, dom, mount, scenario, settle, tab, until } = helpers
+      const { check, click, currentTab, dom, mount, scenario, settle, tab, until } = helpers
       const { browser, connect, named, press, studio, view } = await playing(helpers)
       const sent = []
+      const draft = () => studio.node.querySelector('textarea[aria-label="Message Hermes"]')?.value ?? ''
       scenario.byMethod['plugin.hermretro.capture_image'] = ({ png, instance }) => {
         sent.push({ png, instance })
-        return { ok: true, path: '/games/comet/captures/shot.png' }
+        return { ok: true, path: `/games/comet/captures/shot-${sent.length}.png` }
       }
       const askAbout = async (colours, scope = studio.node) => {
         browser.cameras.at(-1).send(cameraPicture(colours))
@@ -787,17 +788,21 @@ await runScenarios([
         assert.equal(held(toFrame), 'hold')
       })
       await askAbout(gamePicture(2), side.node)
-      await until('another picture was sent', () => sent.length === 2)
+      await until('the second screenshot reached Build', () => draft().includes('/games/comet/captures/shot-2.png'))
       check('the chat tab uses the same connection for Ask Hermes', () => {
+        assert.equal(currentTab(), 'Build')
         assert.equal(sent[1].instance, 'comet-1')
         isPicture(sent[1].png, gamePicture(2))
       })
-      await settle()
-      const previous = scenario.inserted.length
+      const previous = draft()
+      await tab('Emulator')
       scenario.byMethod['plugin.hermretro.capture_image'] = { ok: false, error: 'The game changed before saving.' }
       await askAbout(gamePicture(3), side.node)
       await until('the picture was refused', () => scenario.notices.some(n => n.message.includes('game changed')))
-      check('a refused Chromatic frame never opens a prompt for the new game', () => assert.equal(scenario.inserted.length, previous))
+      await settle()
+      check('a refused Chromatic frame leaves the player open', () => assert.equal(currentTab(), 'Emulator'))
+      await tab('Build')
+      check('a refused Chromatic frame leaves the game draft alone', () => assert.equal(draft(), previous))
       await side.close()
     }
   },
