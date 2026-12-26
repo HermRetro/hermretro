@@ -89,6 +89,9 @@ class _Track:
             or parts[b"tfdt"][:1] != b"\x01"
         ):
             raise Unsupported("A fragment is described another way.")
+        if not count:
+            # Chromium uses time zero for an empty run, even in the middle of a recording.
+            return
         samples = struct.unpack_from(f">{2 * count}I", parts[b"trun"], 12 + first)
         if first:
             flags = struct.unpack_from(">I", parts[b"trun"], 12)[0]
@@ -234,9 +237,10 @@ def make_ordinary(stream, *, last_seconds: int | None = None) -> bool:
                     tracks[struct.unpack_from(">I", parts[b"tfhd"], 4)[0]].add(at, parts)
                 after = end = media[2]
             at = after
-        if not end:
+        recorded = [track for track in tracks.values() if track.sizes]
+        if not recorded:
             return False
-        index = _index(movie, [track for track in tracks.values() if track.sizes], last_seconds)
+        index = _index(movie, recorded, last_seconds)
     except (KeyError, struct.error) as error:
         raise Unsupported("A part is missing or too large.") from error
     stream.truncate(end)
