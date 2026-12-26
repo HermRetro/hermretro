@@ -11,6 +11,8 @@ from . import clips, frame, server as player_server, skins
 
 logger = host.logger
 
+MAX_IMAGE = 4 * 1024 * 1024
+
 
 def _skins() -> dict:
     """The device skins for the page's player menu, and the one a player starts in."""
@@ -97,10 +99,14 @@ def rpc_captures(ctx):
             if root is None:
                 return {"ok": False, "error": "Unknown game.", "captures": []}
             srv = player_server.get_server(host.game_root)
+            epoch = player_captures.pauses()
+            instance = clips.instance(root, identifier)
             clips.recover(root, identifier)
             found = player_captures.list_captures(root, identifier)
             return {
                 "ok": True,
+                "instance": instance,
+                "epoch": epoch.hex(),
                 "captures": [
                     {
                         "path": c["path"],
@@ -121,7 +127,8 @@ def rpc_captures(ctx):
 @rpc("capture_image")
 def rpc_capture_image(ctx):
     """Save a game-screen image under the project's captures folder: a frame for the chat (Ask Hermes / annotate), whose
-    text can name a file the agent opens itself, or the user's own ``screenshot`` of the Chromatic."""
+    text can name a file the agent opens itself, the user's own ``screenshot`` of the Chromatic, or a ``gif`` made of a
+    recording."""
 
     def capture_image(params, **_kwargs):
         try:
@@ -130,10 +137,18 @@ def rpc_capture_image(ctx):
             root = player_captures.capture_root(identifier, host.game_root)
             if root is None:
                 return {"ok": False, "error": "Unknown game."}
-            png = game.thumbnails.decode_png(params.get("png"), 4 * 1024 * 1024)
-            kind = "screenshot" if params.get("kind") == "screenshot" else "annotation"
-            instance = (params.get("instance") or "") if kind == "screenshot" or "instance" in params else None
-            receipt = player_captures.save_capture(root, identifier, kind, png, "image/png", None, instance=instance)
+            asked = player_captures.pauses()
+            if "gif" in params:
+                # The page may have been encoding a recording that a reset has since removed.
+                if params.get("epoch") != asked.hex():
+                    raise frame.PlayerError("The captures were reset before the GIF was ready.")
+                kind, mime = "animation", "image/gif"
+                image = game.thumbnails.decode_gif(params["gif"], MAX_IMAGE)
+            else:
+                kind, mime = "screenshot" if params.get("kind") == "screenshot" else "annotation", "image/png"
+                image = game.thumbnails.decode_png(params.get("png"), MAX_IMAGE)
+            instance = (params.get("instance") or "") if kind != "annotation" or "instance" in params else None
+            receipt = player_captures.save_capture(root, identifier, kind, image, mime, None, asked, instance=instance)
             return {"ok": True, "path": receipt["path"]}
         except (ValueError, frame.PlayerError) as error:
             return {"ok": False, "error": str(error)}

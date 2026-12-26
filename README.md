@@ -268,8 +268,9 @@ activation and firmware.
 
 Yes, on Linux and macOS. Connect your Chromatic with a USB cable, open its game in the **Emulator** and press
 **Chromatic**. You can watch it there, record videos, keep the last 30 seconds and take screenshots, which are
-saved with the game’s captures. This needs current Chromatic firmware. macOS asks for the camera and the
-microphone, because a Chromatic sends its picture and sound as those.
+saved with the game’s captures. Press **GIF** under a video there to keep six seconds of it for the game’s page on
+itch.io. This needs current Chromatic firmware. macOS asks for the camera and the microphone, because a Chromatic
+sends its picture and sound as those.
 
 Recordings that Hermes makes in a chat need
 [HermRetro Recorder](https://github.com/HermRetro/hermretro-recorder), which has no approved release yet. It

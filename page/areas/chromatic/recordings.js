@@ -1,6 +1,6 @@
+import { tell } from '#shared/ui/notice.js'
 import { createClip } from './clip.js'
 import { encode, remember } from './encoder.js'
-import { tell } from './notice.js'
 
 /** What is recorded of `stream` for `game`. `changed` gets the start of an active recording and whether the
  *  last half minute is available. */

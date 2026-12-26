@@ -22,11 +22,17 @@ from backend.system import paths
 from backend.player import captures, frame, rpcs as player_rpcs
 from backend.player import server as player_server
 from backend.player import skins
+from backend.setup.reset import parts as reset
 from tests.backend.player.http_client import fetch, multipart
 from tests.support import isolated_home, make_installed_game, make_rom
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+# Two frames from encodeGif: one red pixel, then blue.
+GIF = base64.b64decode(
+    "R0lGODlhAQABAPEAAAAAAP8AAAAA/wAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQF"
+    "CgAAACwAAAAAAQABAAACAkwBACH5BAUKAAAALAAAAAABAAEAAAICVAEAOw=="
 )
 INDEX = """<!DOCTYPE html>
 <html>
@@ -451,6 +457,64 @@ class PlayerRpcs(unittest.TestCase):
             )
             sidecar = json.loads(Path(saved["path"] + ".json").read_bytes())
             self.assertEqual(sidecar["kind"], kept)
+
+    def test_a_gif_is_kept_among_the_captures(self):
+        listed = player_rpcs.rpc_captures(self.ctx)({"id": self.gid})
+        request = {"id": self.gid, "gif": base64.b64encode(GIF).decode(), "epoch": listed["epoch"]}
+        save = player_rpcs.rpc_capture_image(self.ctx)
+        instance = listed["instance"]
+        self.assertFalse(save(request)["ok"])
+        self.assertFalse(save({**request, "instance": "previous"})["ok"])
+        with mock.patch.object(player_rpcs, "MAX_IMAGE", len(GIF) - 1):
+            too_big = save({**request, "instance": instance})
+            self.assertFalse(too_big["ok"])
+            self.assertIn("larger than", too_big["error"])
+        saved = save({**request, "instance": instance})
+        self.assertEqual(Path(saved["path"]).read_bytes(), GIF)
+        [listed] = player_rpcs.rpc_captures(self.ctx)({"id": self.gid})["captures"]
+        self.assertEqual((listed["path"], listed["kind"]), (saved["path"], "animation"))
+        _status, headers, body = fetch(listed["url"])
+        self.assertEqual((headers["Content-Type"], body), ("image/gif", GIF))
+        refused = save({**request, "instance": instance, "gif": base64.b64encode(PNG).decode()})
+        self.assertEqual(refused, {"ok": False, "error": "gif is not a GIF image."})
+
+    def test_a_gif_started_before_a_reset_cannot_bring_the_captures_back(self):
+        root = captures.demo_captures_root()
+        video = captures.save_capture(root, frame.DEMO_ID, "video", b"recording", "video/webm", None)
+        folder = Path(video["path"]).parent
+        listing = player_rpcs.rpc_captures(self.ctx)
+        save = player_rpcs.rpc_capture_image(self.ctx)
+        before = listing({"id": frame.DEMO_ID})
+        self.assertEqual([item["path"] for item in before["captures"]], [video["path"]])
+        request = {"id": frame.DEMO_ID, "gif": base64.b64encode(GIF).decode(), "instance": before["instance"]}
+        self.assertTrue(reset.clear("logs", paths.library_dir(), [])["ok"])
+        self.assertFalse(folder.exists())
+        self.assertFalse(save({**request, "epoch": before.get("epoch")})["ok"])
+        self.assertFalse(save(request)["ok"])
+        self.assertFalse(folder.exists())
+        after = listing({"id": frame.DEMO_ID})
+        self.assertEqual(before["instance"], after["instance"])
+        self.assertNotEqual(before["epoch"], after["epoch"])
+        self.assertTrue(save({**request, "epoch": after["epoch"]})["ok"])
+
+    def test_reset_while_a_gif_is_being_decoded_also_refuses_publication(self):
+        listing = player_rpcs.rpc_captures(self.ctx)({"id": self.gid})
+        request = {
+            "id": self.gid,
+            "gif": base64.b64encode(GIF).decode(),
+            "instance": listing["instance"],
+            "epoch": listing["epoch"],
+        }
+
+        def decode(*_args):
+            with captures.captures_paused():
+                return GIF
+
+        with mock.patch.object(player_rpcs.game.thumbnails, "decode_gif", side_effect=decode):
+            result = player_rpcs.rpc_capture_image(self.ctx)(request)
+        self.assertFalse(result["ok"])
+        self.assertIn("reset", result["error"])
+        self.assertFalse((self.root / "captures").exists())
 
     def test_captures_list_the_newest_first(self):
         # The sidecar's createdAt decides the order, not the file name or the folder's order.
