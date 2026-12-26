@@ -35,6 +35,23 @@ class CaptureReadTest(unittest.TestCase):
             [("screen.png", "screenshot")],
         )
 
+    def test_screenshots_read_the_listed_directory_once_and_skip_large_or_linked_files(self):
+        (self.directory / "screen.PNG").write_bytes(b"image")
+        (self.directory / "large.png").write_bytes(b"bigger")
+        (self.directory / "link.png").symlink_to(self.directory / "screen.PNG")
+        replacement = self.base / "replacement"
+        replacement.mkdir()
+        (replacement / "screen.PNG").write_bytes(b"other")
+        scandir = os.scandir
+
+        def move_then_scan(directory):
+            self.directory.rename(self.root / "old-captures")
+            replacement.rename(self.directory)
+            return scandir(directory)
+
+        with mock.patch.object(captures.os, "scandir", side_effect=move_then_scan):
+            self.assertEqual(list(captures.screenshot_bytes(self.root, GAME, max_bytes=5)), [b"image"])
+
     def test_listing_does_not_follow_replaced_directory_components(self):
         (self.directory / "screen.png").write_bytes(b"screen")
         for directory in (self.directory, self.root, self.root.parent):

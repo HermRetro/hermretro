@@ -51,7 +51,7 @@ asks Hermes. No folder is known for a guest and nothing is written for one.
 
 ## Front door
 
-`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `get_server`, `guest_url` (a ROM played from memory: Guests, above). Standard library only (never imports `rpcs.py` from `__init__.py`).
+`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `get_server`, `guest_url` (a ROM played from memory: Guests, above), `screenshot_bytes`. Standard library only (never imports `rpcs.py` from `__init__.py`).
 
 ## Tests
 

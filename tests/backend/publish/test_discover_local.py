@@ -10,11 +10,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from backend.game import cartridge, game_cover, release
+from backend.publish.gateway import discover
 from backend.publish.gateway import discover_listing as listing
 from backend.publish.gateway import discover_local as local
 from backend.publish.gateway import publish_settle
 from tests.backend.publish.publish_fakes import PublishBase
-from tests.support import make_rom
+from tests.support import encode_png, make_rom
 
 
 def program(code, *, fill=0, entry="00 c3 50 01", colour=True):
@@ -327,6 +328,40 @@ class DiscoverLocal(PublishBase):
             [f"--allow-fs-read={local.paths.PLUGIN_ROOT / 'player/web/js'}"],
         )
         self.assertTrue(command[-1].endswith("/backend/publish/gateway/discover_probe.cjs"))
+
+    def test_saved_screenshots_come_first_newest_first_and_only_in_the_listing_size(self):
+        captures = self.root / "captures"
+        captures.mkdir()
+
+        def shot(shade):
+            return local._png(bytes((shade, shade, shade, 255)) * (160 * 144))
+
+        def save(name, data, taken):
+            (captures / name).write_bytes(data)
+            os.utime(captures / name, (taken, taken))
+
+        for age in range(12):
+            save(f"{age}.png", base64.b64decode(shot(age)), 1_000 - age)
+        newest = base64.b64decode(shot(0))
+        save("same picture.png", newest, 1_001)
+        save("clip.mp4", b"video", 1_002)
+        save("asked about.png", base64.b64decode(shot(100)), 1_005)
+        (captures / "asked about.png.json").write_text('{"kind": "annotation"}')
+        save("cut off.png", newest[:60], 1_003)
+        save("super game boy.png", encode_png(256, 224, lambda x, y: (100, 50, 25, 255)), 1_004)
+        with patch.object(local, "_probe", return_value=("passed", "Sampled", (shot(200),))):
+            report = discover.handle(self.root, {"action": "discoverCheck"})
+        self.assertEqual(report["screenshots"], [listing.picker_image(shot(shade)) for shade in (*range(9), 200)])
+
+    def test_duplicate_screenshots_only_need_one_directory_scan(self):
+        folder = self.root / "captures"
+        folder.mkdir()
+        picture = local._png(bytes((80, 150, 200, 255)) * (160 * 144))
+        for number in range(15):
+            (folder / f"{number}.png").write_bytes(base64.b64decode(picture))
+        with patch.object(os, "scandir", wraps=os.scandir) as scan:
+            self.assertEqual(listing.saved_screenshots(self.root), [listing.picker_image(picture)])
+        self.assertEqual(scan.call_count, 1)
 
     def test_probe_png_requires_complete_bounded_opaque_pixels(self):
         frame = b"\xff\0\0\xff" * (160 * 144)

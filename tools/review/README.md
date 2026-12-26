@@ -46,6 +46,20 @@ writes the findings, `take --pass <n>` removes the checkout and starts `answers.
 `record --pass <n> --model <model>` refuses unanswered findings, writes the Review section and says whether
 another pass is due. Run `status` to see where the review stands.
 
+### Optional local passes
+
+To avoid restarting CI between fixes, leave the first pass on the pushed PR and commit each pass's
+fixes after `take`. Use `record --pass <n> --model <model> --local` only when another pass is due
+within the three-pass limit. This saves the answers locally, leaves the PR unchanged and delays CI
+feedback. Prepare the next pass as usual. It reads the committed local changes in its own checkout.
+Keep the branch tracking its namesake on origin and keep the unpublished commits and review notes.
+
+After checking the final fixes, push once and record without `--local`. Publication checks the live PR
+branch and commit, then writes all passes together. If a revert removes the need for the next pass,
+revise the affected answers in `answers.md` with a reason for each reverted fix. If some edits survive, add a fresh
+reason to each retained `fixed` or `changed` answer to confirm it still applies. Push and run
+`python tools/dev review publish`. Check `status` and verify CI on the final pushed commit.
+
 ## Findings and answers
 
 A reviewer writes each finding as a heading, most important first, its evidence beneath it:

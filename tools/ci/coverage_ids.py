@@ -43,7 +43,13 @@ def validate(report, system, part, attempt, *, manifest=None):
         raise ValueError("unexpected acceptance groups")
     if manifest is None:
         manifest = json.loads(Path(__file__).with_name("acceptance_ids.json").read_text())
-    wanted = [name for group in ["startup", *groups] for name in manifest[group].split()]
+    startup = manifest["startup"].split()
+    if part == "compiler":
+        # Only the standalone compiler job builds no startup ROMs.
+        if startup.count("O3") != 1:
+            raise ValueError("expected one O3 startup check in the acceptance manifest")
+        startup.remove("O3")
+    wanted = startup + [name for group in groups for name in manifest[group].split()]
     found = [row["id"] for row in report["checks"]]
     if len(wanted) != len(set(wanted)) or Counter(found) != Counter(wanted):
         raise ValueError(f"missing {Counter(wanted) - Counter(found)}, extra {Counter(found) - Counter(wanted)}")
