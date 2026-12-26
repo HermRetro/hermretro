@@ -99,6 +99,21 @@ class BoundedChecks(unittest.TestCase):
             with path.open() as other:
                 fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
+    def test_a_contended_budget_waits_for_the_same_lock_before_yielding(self):
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            mock.patch.dict(resources.os.environ, XDG_RUNTIME_DIR=temp),
+            mock.patch.object(fcntl, "flock", side_effect=[BlockingIOError(), None]) as acquire,
+            resources._budget() as (fd, _),
+        ):
+            self.assertEqual(
+                acquire.call_args_list,
+                [
+                    mock.call(fd, fcntl.LOCK_EX | fcntl.LOCK_NB),
+                    mock.call(fd, fcntl.LOCK_EX),
+                ],
+            )
+
     def test_budget_refuses_a_link_in_the_runtime_directory(self):
         with tempfile.TemporaryDirectory() as temp, mock.patch.dict(resources.os.environ, XDG_RUNTIME_DIR=temp):
             (Path(temp) / "hermretro-check.lock").symlink_to(Path(temp) / "target")

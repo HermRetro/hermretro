@@ -300,10 +300,10 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   setup failure qualifies for an owner-requested infrastructure retry. Inspect compiler failures before retrying.
 - **Changed tests under load** (`tools/ci/flake_gate.py`, a job of its own when a pull request changes `tests/`):
   each test file the pull request adds or edits (a unit module, an engine test, a page test) runs up to 20 rounds
-  beside two busy processes per core. No file starts after two minutes or after a failure, and a file still
+  beside two busy processes per logical CPU available to the process. No file starts after two minutes or
+  after a failure, and a file still
   running two minutes after it started is stopped, with its process group, and fails. A test that passes by
-  timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally (it keeps every
-  core busy while it runs).
+  timing fails a round here, in the pull request that wrote it. `python tools/ci/flake_gate.py $(git merge-base origin/dev HEAD) HEAD` runs it locally. The standalone command inherits the caller's CPU allocation.
 - **A merge does not repeat its pull request** (`passed_on_pull_request` in `tools/ci/selection.py`). The last step of
   a pull request's **All checks pass** is named `Passed <tree> on <parent>`. The push's CI run has only the repository
   tests when the newest run of the merged pull request carries its own tree and parent there and the parent's push
