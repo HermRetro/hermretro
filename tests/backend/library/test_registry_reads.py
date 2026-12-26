@@ -22,6 +22,67 @@ class RegistryReads(unittest.TestCase):
         self.ctx.get_config.return_value = True
         self.status = rpcs.rpc_game_build_status(self.ctx)
 
+    def test_game_and_artwork_reads_never_copy_another_game(self):
+        other = self.registry.upsert(str(self.second))["id"]
+        revision = self.status({"id": self.game, "summary": True})["game"]["imageVersion"]
+        image = rpcs.rpc_game_image(self.ctx)
+        clone = shelf_reads.clone_json
+
+        def copy(value):
+            if isinstance(value, dict) and value.get("id") == other:
+                self.fail("Copied an unrelated game")
+            return clone(value)
+
+        with mock.patch.object(shelf_reads, "clone_json", copy):
+            self.assertEqual(host.game_root(self.game), self.root)
+            self.assertIsNone(self.registry.get("0" * 12))
+            self.assertTrue(image({"id": self.game, "version": revision})["cover"])
+
+    def test_game_and_snapshot_reads_keep_nested_values_private(self):
+        self.registry.bind(self.game, "first", None)
+        data = self.registry.load()
+        data["games"][self.game]["id"] = "wrong"
+        self.registry.save(data)
+        for _ in range(2):
+            read = self.registry.get(self.game)
+            self.assertEqual(read["id"], self.game)
+            self.assertEqual(read["session"]["aliases"], [])
+            read["session"]["aliases"].append("changed")
+        snapshot = self.registry.load()
+        self.assertEqual(snapshot, data)
+        snapshot["games"][self.game]["session"]["aliases"].append("snapshot")
+        self.assertEqual(self.registry.get(self.game)["session"]["aliases"], [])
+        self.assertEqual(self.registry.load(), data)
+
+    def test_replacement_with_same_size_and_mtime_leaves_only_the_explicit_snapshot_unchanged(self):
+        path = self.registry.path
+        snapshot = self.registry.load()
+        image = rpcs.rpc_game_image(self.ctx)
+        revision = self.status({"id": self.game, "summary": True})["game"]["imageVersion"]
+        request = {"id": self.game, "version": revision}
+        self.assertTrue(image(request)["cover"])
+        info = path.stat()
+        replacement = path.with_suffix(".tmp")
+        replacement.write_bytes(path.read_bytes().replace(b"first-game", b"other-game"))
+        self.assertEqual(replacement.stat().st_size, info.st_size)
+        os.utime(replacement, ns=(info.st_atime_ns, info.st_mtime_ns))
+        replacement.replace(path)
+        self.assertEqual(image(request)["code"], "NO_GAME")
+        self.assertEqual(self.registry.get(self.game)["projectRoot"], str(self.root.with_name("other-game")))
+        self.assertEqual(self.registry.get(self.game, snapshot=snapshot)["projectRoot"], str(self.root))
+
+    def test_game_and_artwork_distinguish_missing_and_malformed_records(self):
+        image = rpcs.rpc_game_image(self.ctx)
+        request = {"id": self.game, "version": "0" * 24}
+        for entry in (None, [], {"projectRoot": 123}):
+            with self.subTest(entry=entry):
+                self.registry.save({"games": {self.game: entry}})
+                self.assertIsNone(self.registry.get(self.game))
+                self.assertEqual(image(request)["code"], "UNAVAILABLE")
+        self.registry.path.unlink()
+        self.assertIsNone(self.registry.get(self.game))
+        self.assertEqual(image(request)["code"], "NO_GAME")
+
     def test_root_identities_use_only_valid_records_from_this_registry_version(self):
         data = self.registry.load()
         data["games"].update(
@@ -70,6 +131,8 @@ class RegistryReads(unittest.TestCase):
         ):
             with self.subTest(contents=contents):
                 self.registry.path.write_bytes(contents)
+                with self.assertRaises(games.RegistryError):
+                    self.registry.get(self.game)
                 for mutate in (
                     lambda: self.registry.upsert(str(self.second)),
                     lambda: self.registry.build_start("pending-id", None),

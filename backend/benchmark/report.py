@@ -33,14 +33,6 @@ RESULT_FIELDS = (
 )
 
 
-def _run_of(batch: str, folder: str) -> dict:
-    body = results.view(batch)
-    run = next((run for run in body["runs"] if run["folder"] == folder), None)
-    if run is None:
-        raise store.StoreError("BATCH_UNKNOWN", "That benchmark run is not here.")
-    return run
-
-
 def _steps(events: list[dict], started) -> list[dict]:
     """Calls of one tool that follow each other are one step; ``at`` is the seconds from the run's start to the
     step's first call ending."""
@@ -84,7 +76,7 @@ def _told(batch: str, folder: str, started) -> dict:
 
 
 def timeline(batch: str, folder: str) -> dict:
-    return _told(batch, folder, _run_of(batch, folder)["started"])
+    return _told(batch, folder, batches.run_started(batch, folder))
 
 
 def _homes() -> list[str]:

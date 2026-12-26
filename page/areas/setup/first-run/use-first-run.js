@@ -1,11 +1,12 @@
 import { startProfile } from './start-profile.js'
 import { host, useCallback, useEffect, useRef, useState, useValue } from '#sdk'
+import { bindingCurrent, requestAt } from '#core/binding.js'
 import { restoreWorkspace, studioWorkspace } from '#core/workspace.js'
 import { IDLE_INTERVAL, returningStudio, toolChanges, verifiedStudio } from '#core/returning.js'
 
 import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_FIRST_RUN, RPC_INSTALL } from '#core/rpc.js'
-import { bindingCurrent, DISCOVERY_WINDOW, readFirstRun, requestAt, restartNeeded } from './route.js'
+import { DISCOVERY_WINDOW, readFirstRun, restartNeeded } from './route.js'
 
 const terminal = new Set(['failed', 'cancelled', 'interrupted'])
 const RESTART = 'Restart Hermes to finish.'

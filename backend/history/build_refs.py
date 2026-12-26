@@ -1,12 +1,30 @@
 from __future__ import annotations
 
+import json
+import os
 import re
+from functools import lru_cache
 from pathlib import Path
 
+from ..game import shelf_reads
 from ..hermes import api as hermes_api
 
 _BUILD_REF_PREFIX = re.compile(r'^\{\s*"buildRef"\s*:\s*"([0-9a-f]{32})"\s*[,}]')
 _SPILL_PREVIEW = re.compile(r"^Preview \(first [0-9]+ chars\):\n", re.MULTILINE)
+_LISTING_FIELDS = ("identity", "at", "builds", "files", "bytes", "reason", "buildRefs", "buildCalls", "from", "backup")
+
+
+@lru_cache(maxsize=128)
+def cached_listing(path: Path, revision: tuple[int, ...]) -> dict | None:
+    """Keep only the fields needed by other_game and public_snapshot, never the per-file digests and stamps."""
+    with path.open(encoding="utf-8") as source:
+        text = source.read()
+        if shelf_reads.stamp(os.fstat(source.fileno())) != revision:
+            raise OSError("The snapshot metadata changed during the read")
+    meta = json.loads(text)
+    if not isinstance(meta, dict):
+        return None
+    return {key: meta[key] for key in _LISTING_FIELDS if key in meta}
 
 
 def build_history(meta: dict, key: str) -> list:
@@ -42,7 +60,7 @@ def public_snapshot(meta: dict, identifier: str, stored: str | None = None) -> d
         answer["from"] = meta["from"]
     if isinstance(meta.get("backup"), dict):
         answer["backup"] = meta["backup"]
-    return answer
+    return shelf_reads.clone_json(answer)
 
 
 def record_build(meta: dict, at: int, build_ref: str | None, build_call: tuple[str, str] | None) -> None:

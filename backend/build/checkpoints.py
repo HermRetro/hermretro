@@ -98,8 +98,18 @@ def _change(current: str, old: str) -> dict:
     start = 0
     end = 0
     limit = min(len(current), len(old))
+    # Skip equal blocks at each end, then locate the exact edit within the first mismatch.
+    block = 1024
+    while start + block <= limit and current[start : start + block] == old[start : start + block]:
+        start += block
     while start < limit and current[start] == old[start]:
         start += 1
+    while end + block <= limit - start:
+        current_stop = len(current) - end
+        old_stop = len(old) - end
+        if current[current_stop - block : current_stop] != old[old_stop - block : old_stop]:
+            break
+        end += block
     while end < limit - start and current[-1 - end] == old[-1 - end]:
         end += 1
     start = current.rfind("\n", 0, start) + 1

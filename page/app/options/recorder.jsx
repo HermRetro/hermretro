@@ -1,6 +1,5 @@
 import { host, useEffect, useRef, useState } from '#sdk'
-import { bindingCurrent, requestAt } from '#areas/setup/index.js'
-import { routeRevisions, routingVisit, studioTarget } from '#core/routing.js'
+import { bindingCurrent, requestAt, studioBinding } from '#core/binding.js'
 import { RPC_RECORDER } from '#core/rpc.js'
 import { OptionsDialog } from '#shared/ui/options-dialog.js'
 import { actionRow, infoRow, screenRow } from './rows.js'
@@ -49,12 +48,12 @@ function useRecorder() {
   }
 
   useEffect(() => {
-    const studio = studioTarget()
-    if (!studio) {
+    const binding = studioBinding()
+    if (binding.route === undefined) {
       setPlan({ state: 'unreleased' })
       return
     }
-    target.current = { owner: routingVisit(), revision: routeRevisions.get(), route: studio.route }
+    target.current = binding
     void run('status')
     return () => { target.current = null }
   }, [])

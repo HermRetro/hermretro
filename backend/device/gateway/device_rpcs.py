@@ -15,6 +15,11 @@ from ...game import layout
 from ...library.gateway import answered_with_ctx, bad, game_param, game_root
 
 ACTIONS = ("prepare", "devices", "confirm", "flash", "status", "cancel", "check")
+HARDWARE_DISABLED = {
+    "ok": False,
+    "code": "HARDWARE_DISABLED",
+    "error": "Turn on Chromatic hardware in hermretro's settings.",
+}
 
 
 def _broker(action: str, **fields) -> dict:
@@ -32,7 +37,7 @@ def _broker(action: str, **fields) -> dict:
     return answer
 
 
-def _hardware(ctx) -> bool:
+def hardware_enabled(ctx) -> bool:
     return bool(ctx.get_config("hardware_enabled", False))
 
 
@@ -50,19 +55,19 @@ def rpc_device_install(params: dict, ctx) -> dict:
         root = game_root(game)
         if action == "check":
             return _broker("check", identity=layout.game_identity(root))
-        if action == "devices" and not _hardware(ctx):
-            return {
-                "ok": False,
-                "code": "HARDWARE_DISABLED",
-                "error": "Turn on Chromatic hardware in hermretro's settings.",
-            }
+        if action == "devices" and not hardware_enabled(ctx):
+            return HARDWARE_DISABLED
         entry = host.registry().get(game) or {}
         found = flash_rules.checked(root, entry.get("lastBuild"))
         if not found["ok"]:
             return found
         if action == "prepare":
             try:
-                return {"ok": True, "download": prepared_copies.device_setup(), "hardware_enabled": _hardware(ctx)}
+                return {
+                    "ok": True,
+                    "download": prepared_copies.device_setup(),
+                    "hardware_enabled": hardware_enabled(ctx),
+                }
             except provision.ProvisionError as error:
                 return {"ok": False, "code": error.code, "error": str(error)}
         return _broker("devices", game=game, root=str(root), profile=profile, hardware_enabled=True)
@@ -76,4 +81,4 @@ def rpc_device_install(params: dict, ctx) -> dict:
     confirm = params.get("confirm")
     if not isinstance(confirm, str) or not confirm:
         return bad("confirm is the confirmation the dialog was given.")
-    return _broker("flash", session=session, confirm=confirm, profile=profile, hardware_enabled=_hardware(ctx))
+    return _broker("flash", session=session, confirm=confirm, profile=profile, hardware_enabled=hardware_enabled(ctx))

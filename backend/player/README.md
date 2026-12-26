@@ -19,6 +19,12 @@ The frame, config and ROM verify source freshness, and serving the ROM hashes th
 are bound to that same URL. Requests for a superseded direct build's frame, config, ROM, or captures get 409; static
 player annotation modules and skin art still answer 200.
 
+`capture_hints.py` remembers up to 8,192 UUID-to-filename pairs for each of the last two games listed,
+newest first, with a 1 MiB budget for each game's filename strings. The player checks the opened directory's
+identity and timestamps. A miss scans that directory. A hit still checks the name's exact spelling, comparing
+directory entries directly when another spelling could resolve to the same file and the filesystem cannot
+confirm the name. Every read opens and validates the current media and any requested sidecar.
+
 The capture POST checks the frame's game folder, route, ROM checksum and source revision before it reads the form and
 again before publication. `capture_upload.py` reads media into a private stage in the runtime folder in bounded chunks,
 with 2 MiB for metadata and 128 MiB for media. The same publication path saves the annotation image RPC. The
@@ -32,6 +38,26 @@ media becomes visible. Older captures without sidecars are still listed and serv
 Chromium writes an MP4 in fragments, which macOS plays with sound and picture drifting apart. The player's
 `engine/src/web-annotations/mp4.js` builds an index before a download or upload, including in a guest game and an engine preview.
 `mp4.py` handles fragmented uploads from older players in place. Both leave the samples at their original offsets.
+
+The same indexer handles Chromatic recordings on disk. A temporary record after the index lets recovery finish
+writing the header if interrupted. It is removed before publication.
+
+`clips.py` keeps a recording of the Chromatic while the page sends it (`device_recording`): a hidden folder in the
+game's `captures/`, so it moves and goes with the game. Finishing publishes it like any other capture. What a crash
+left behind is published the next time the captures are listed, once nothing was added to it for a minute.
+The game identity and the open folder's device and inode identify the copy approved in Connect. A replacement
+at the same library path cannot receive its screenshots or new recording data.
+For Last 30 s the folder also holds a `last30` marker. Each save flushes the encoder. A later replay can span
+several runs, each with its own header. The indexer joins their video timelines and aligns each run's audio
+with its own picture. If a restart left a gap, it appends silent Opus packets and the following sound in playback
+order. The originals stay in place for crash recovery. Chromium's Opus header advertises 80 ms of pre-roll
+even on a fresh recording. Clearing that field keeps Electron from skipping the first 80 ms of real sound.
+The first piece can start before the half-minute mark.
+The MP4 index keeps the key frame for decoding and starts playback of both tracks at the cutoff.
+The page identifies recordings made on a Mac because the gateway can run on another computer.
+Capture Lab measured the Chromatic's USB sound arriving about 40 ms before the picture on macOS.
+A `mac` marker tells the indexer to delay playback of the sound by that amount, including for replays
+and clips recovered after a crash.
 
 **Guests** (`guests.py`): a ROM that is in no library folder (a benchmark run's game) plays from the server's
 memory. `guest_url(rom, colour, title)` keeps the bytes under a fresh 256-bit token of their own and answers
@@ -51,7 +77,7 @@ asks Hermes. No folder is known for a guest and nothing is written for one.
 
 ## Front door
 
-`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `get_server`, `guest_url` (a ROM played from memory: Guests, above), `screenshot_bytes`. Standard library only (never imports `rpcs.py` from `__init__.py`).
+`backend.player`: `CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `captures_paused` (no capture is written while it is held: the factory reset; `saves=True` for its Games part), `capture_root` and `clips` (a game's captures and the Chromatic's clips: `backend/device/`), `get_server`, `guest_url` (a ROM played from memory: Guests, above), `screenshot_bytes`. Standard library only (never imports `rpcs.py` from `__init__.py`).
 
 ## Tests
 

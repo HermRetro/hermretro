@@ -10,7 +10,7 @@ import re
 import shutil
 import stat
 import uuid
-from contextlib import ExitStack, contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,9 +21,10 @@ from ..system.safe_io import rename_unoccupied
 from . import mp4
 from .capture_upload import CHUNK
 from .frame import DEMO_ID, PlayerError, is_demo
+from . import capture_hints
 
 CAPTURE_NAMESPACE = uuid.UUID("5d0c7f39-3b8e-4f4f-9a43-2f6c3c7d1a11")
-MEDIA_EXTENSIONS = {".png": "image/png", ".webm": "video/webm", ".mp4": "video/mp4"}
+MEDIA_EXTENSIONS = {".png": "image/png", ".gif": "image/gif", ".webm": "video/webm", ".mp4": "video/mp4"}
 
 
 def pauses() -> bytes:
@@ -93,9 +94,16 @@ class CaptureRoot:
         except OSError as error:
             raise CaptureChanged("The game is no longer there.") from error
 
+    def instance(self) -> str:
+        """The same library id can name a new folder, or the old folder can hold another game."""
+        if self.identity is None:
+            return DEMO_ID
+        device, inode = self.identity
+        return f"{device}:{inode}:{game.layout.game_identity(self.real_path, bounded=True) or ''}"
+
 
 @contextmanager
-def _capture_directory(root: CaptureRoot, identifier: str, *, create: bool):
+def capture_directory(root: CaptureRoot, identifier: str, *, create: bool):
     demo = is_demo(identifier)
     with staging.open_path(root.real_path, create=create and demo) as project:
         if root.identity is not None and root.identity != staging.identity(project):
@@ -115,7 +123,7 @@ class CaptureMedia:
 
     def __init__(self, directory: int, stream):
         self.directory, self.stream = directory, stream
-        self.size = 0
+        self.size = stream.seek(0, os.SEEK_END)
         self.prefix = b""
         self.digest = hashlib.sha256()
 
@@ -126,11 +134,9 @@ class CaptureMedia:
         self.prefix += bytes(chunk[: len(game.PNG_MAGIC) - len(self.prefix)])
 
     def index(self, reserve_growth) -> None:
-        try:
+        with suppress(mp4.Unsupported):
             if not mp4.make_ordinary(self.stream, reserve_growth=reserve_growth):
                 raise PlayerError("Capture media is empty.")
-        except mp4.Unsupported:
-            return
         self.stream.seek(0)
         self.digest = hashlib.file_digest(self.stream, "sha256")
         self.size = self.stream.tell()
@@ -144,6 +150,8 @@ class CaptureMedia:
             return ".png"
         if kind == "screenshot":
             raise PlayerError("A screenshot must be a PNG image.")
+        if self.prefix.startswith(game.GIF_MAGIC):
+            return ".gif"
         return ".mp4" if "mp4" in media_type.lower() else ".webm"
 
 
@@ -165,13 +173,20 @@ def save_capture(
     media_type: str,
     metadata,
     asked: bytes | None = None,
+    *,
+    instance: str | None = None,
 ) -> dict:
     """Save an in-memory image through the same publication path as a streamed recording."""
     asked = pauses() if asked is None else asked
     destination = CaptureRoot.inspect(root, identifier)
+
+    def recheck():
+        if instance is not None and instance != destination.instance():
+            raise CaptureChanged("The game changed before saving.")
+
     with staged_media(asked) as stage:
         stage.write(media)
-        return publish_capture(destination, identifier, stage, kind, media_type, metadata, asked)
+        return publish_capture(destination, identifier, stage, kind, media_type, metadata, asked, recheck=recheck)
 
 
 def _occupied(directory: int, name: str) -> bool:
@@ -221,6 +236,7 @@ def publish_capture(
     asked: bytes,
     *,
     extra: dict | None = None,
+    created: datetime | None = None,
     recheck=None,
     reserve_bytes=nullcontext,
 ) -> dict:
@@ -236,7 +252,7 @@ def publish_capture(
             recheck()
 
     def publish(directory, stage):
-        now = datetime.now(UTC)
+        now = created or datetime.now(UTC)
         name = _free_name(directory, f"{_stamp(now)}-{kind}", extension)
         cid = capture_id(identifier, name)
         info = {
@@ -271,7 +287,7 @@ def publish_capture(
         media.stream.flush()
         with capture_lock.capture_changes() as current:
             check(current)
-            directory = copy.enter_context(_capture_directory(root, identifier, create=True))
+            directory = copy.enter_context(capture_directory(root, identifier, create=True))
             try:
                 return publish(directory, media.directory)
             except OSError as error:
@@ -288,7 +304,7 @@ def publish_capture(
         with capture_lock.capture_changes() as current:
             check(current)
             try:
-                active = copy.enter_context(_capture_directory(root, identifier, create=False))
+                active = copy.enter_context(capture_directory(root, identifier, create=False))
             except FileNotFoundError as error:
                 raise CaptureChanged(PREVIEW_CHANGED) from error
             if staging.identity(active) != staging.identity(directory) or not _occupied(local, "media"):
@@ -301,7 +317,7 @@ def _read_directory(root: Path, identifier: str):
     path = root.absolute()
     if is_demo(identifier):
         path = Path(os.path.realpath(path.parent, strict=True)) / path.name
-    return _capture_directory(CaptureRoot(root, path, None), identifier, create=False)
+    return capture_directory(CaptureRoot(root, path, None), identifier, create=False)
 
 
 def _media_entries(entries, identifier: str):
@@ -353,6 +369,19 @@ def _sidecar_metadata(directory: int, name: str) -> dict:
         return {}
 
 
+def clear_clip_sidecar(directory: int, identifier: str, clip: str) -> None:
+    """A crash between publication's two renames left the clip in its folder and its sidecar outside."""
+    for name in os.listdir(directory):
+        if not name.endswith(".mp4.json"):
+            continue
+        media = name.removesuffix(".json")
+        if _occupied(directory, media):
+            continue
+        record = _sidecar_metadata(directory, media)
+        if record.get("clip") == clip and record.get("game") == identifier and record.get("media") == media:
+            staging.unlink(directory, name)
+
+
 def _listed_captures(directory: int, root: Path, identifier: str) -> list[dict]:
     folder = captures_dir(root, identifier)
     found = []
@@ -376,6 +405,7 @@ def _listed_captures(directory: int, root: Path, identifier: str) -> list[dict]:
                     .isoformat(timespec="milliseconds")
                     .replace("+00:00", "Z"),
                     "file": name,
+                    "clip": sidecar.get("clip"),
                 }
             )
     found.sort(key=lambda c: c["createdAt"], reverse=True)
@@ -385,9 +415,12 @@ def _listed_captures(directory: int, root: Path, identifier: str) -> list[dict]:
 def list_captures(root: Path, identifier: str) -> list[dict]:
     try:
         with _read_directory(root, identifier) as directory:
-            return _listed_captures(directory, root, identifier)
+            stamp = capture_hints.directory_stamp(directory)
+            found = _listed_captures(directory, root, identifier)
     except OSError:
         return []
+    capture_hints.remember(identifier, stamp, found)
+    return found
 
 
 def screenshot_bytes(root: Path, identifier: str, *, max_bytes: int):
@@ -410,18 +443,25 @@ def screenshot_bytes(root: Path, identifier: str, *, max_bytes: int):
         return
 
 
+def _find_media(directory: int, identifier: str, cid: str) -> str:
+    with os.scandir(directory) as entries:
+        for name, _, candidate in _media_entries(entries, identifier):
+            if candidate == cid:
+                return name
+    raise FileNotFoundError(cid)
+
+
 @contextmanager
 def open_capture(root: Path, identifier: str, cid: str, *, metadata: bool):
     """A capture with no sidecar (made before sidecars) yields no metadata stream."""
     with ExitStack() as files:
-        with _read_directory(root, identifier) as directory, os.scandir(directory) as entries:
-            for filename, media_type, candidate in _media_entries(entries, identifier):
-                if candidate == cid:
-                    name, mime = filename, media_type
-                    break
-            else:
-                raise FileNotFoundError(cid)
-            stream, _ = files.enter_context(_open_regular(directory, name))
+        with _read_directory(root, identifier) as directory:
+            hint = capture_hints.lookup(directory, identifier, cid)
+            name = hint or _find_media(directory, identifier, cid)
+            stream, info = files.enter_context(_open_regular(directory, name))
+            if hint:
+                capture_hints.check_spelling(directory, name, info, _open_regular)
+            mime = MEDIA_EXTENSIONS[Path(name).suffix.lower()]
             if metadata:
                 stream, _ = files.enter_context(_open_regular(directory, name + ".json", missing_ok=True))
                 mime = "application/json; charset=utf-8"
