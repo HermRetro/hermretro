@@ -1,7 +1,7 @@
 import { ToolsetConfigPanel, jsx, useMemo } from '#sdk'
+import { bindingCurrent } from '#core/binding.js'
 import { STUDIO_PROFILE } from '#core/ids.js'
 import { ambientConnection } from '#core/routing.js'
-import { bindingCurrent } from './route.js'
 
 export function ImageSettings({ binding }) {
   const connectionId = binding?.route?.connectionId ?? ambientConnection()

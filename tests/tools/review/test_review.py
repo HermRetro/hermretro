@@ -33,6 +33,28 @@ GIT_ENVIRONMENT = {
 class Pass(unittest.TestCase):
     """prepare, take and record in a throwaway repository: a bare origin with dev, and a branch's worktree."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.template = base = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        origin, work = base / "origin.git", base / "work"
+        git(base, "init", "--quiet", "--bare", str(origin))
+        git(base, "init", "--quiet", "-b", "dev", str(work))
+        shutil.copytree(
+            ROOT / "tools" / "review",
+            work / "tools" / "review",
+            ignore=shutil.ignore_patterns("*.py", "__pycache__"),
+        )
+        (work / "AGENTS.md").write_text("# guide\n")
+        (work / ".gitignore").write_text("notes/\n")
+        commit_all(work, "start")
+        git(work, "remote", "add", "origin", str(origin))
+        git(work, "push", "--quiet", "-u", "origin", "dev")
+        git(work, "checkout", "--quiet", "-b", "feat/thing")
+        (work / "backend").mkdir()
+        (work / "backend/thing.py").write_text("X = 1\n")
+        commit_all(work, "thing")
+        git(work, "push", "--quiet", "-u", "origin", "HEAD")
+
     def setUp(self):
         inherited = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
         environment = mock.patch.dict(os.environ, {**inherited, **GIT_ENVIRONMENT}, clear=True)
@@ -42,21 +64,8 @@ class Pass(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         base = Path(temp.name)
         self.origin, self.root = base / "origin.git", base / "work"
-        git(base, "init", "--quiet", "--bare", str(self.origin))
-        git(base, "init", "--quiet", "-b", "dev", str(self.root))
-        shutil.copytree(
-            ROOT / "tools" / "review",
-            self.root / "tools" / "review",
-            ignore=shutil.ignore_patterns("*.py", "__pycache__"),
-        )
-        (self.root / "AGENTS.md").write_text("# guide\n")
-        (self.root / ".gitignore").write_text("notes/\n")
-        self.commit("start")
-        git(self.root, "remote", "add", "origin", str(self.origin))
-        git(self.root, "push", "--quiet", "-u", "origin", "dev")
-        git(self.root, "checkout", "--quiet", "-b", "feat/thing")
-        self.write("backend/thing.py", "X = 1\n")
-        self.push("thing")
+        shutil.copytree(self.template, base, dirs_exist_ok=True)
+        git(self.root, "remote", "set-url", "origin", str(self.origin))
         self.body = "## Summary\nA thing.\n\n## Why\nIt was missing.\n\n## Review\nUnder review.\n"
         self.gh_fails = False
         patcher = mock.patch.object(review, "gh", self.fake_gh)
@@ -67,6 +76,15 @@ class Pass(unittest.TestCase):
         (self.review.folder / "decisions.md").write_text("Approved: the thing.\n")
         for n in range(1, 4):
             self.addCleanup(shutil.rmtree, self.review.checkout(n), True)
+
+    def test_copies_do_not_share_refs_or_working_files(self):
+        template = self.template / "work"
+        original = git(template, "rev-parse", "HEAD")
+        self.write("backend/thing.py", "X = 2\n")
+        self.push("only in this copy")
+        self.assertEqual(git(template, "ls-remote", "origin", "feat/thing").split()[0], original)
+        self.assertEqual((template / "backend/thing.py").read_text(), "X = 1\n")
+        self.assertNotEqual(git(self.origin, "rev-parse", "feat/thing"), original)
 
     def write(self, rel: str, text: str) -> None:
         (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -87,7 +105,17 @@ class Pass(unittest.TestCase):
         if self.gh_fails:
             raise review.ReviewError("gh: no network")
         if args[:2] == ("pr", "view"):
-            return json.dumps({"title": "feat(thing): a thing", "body": self.body})
+            return json.dumps(
+                {
+                    "title": "feat(thing): a thing",
+                    "body": self.body,
+                    "headRefName": "feat/thing",
+                    "headRefOid": git(self.origin, "rev-parse", "refs/heads/feat/thing"),
+                    "state": "OPEN",
+                    "baseRefName": "dev",
+                    "isCrossRepository": False,
+                }
+            )
         if args[:2] == ("pr", "edit"):
             self.body = Path(args[args.index("--body-file") + 1]).read_text()
             return ""
@@ -139,6 +167,125 @@ class Pass(unittest.TestCase):
         self.assertIn(f"git diff {head}..", brief)
         self.assertIn("what changed since pass 1", brief)
         self.assertIn(str(self.review.pass_folder(1)), brief, "earlier passes' findings")
+
+    def fix_locally(self, n):
+        self.review.prepare(n)
+        (self.review.pass_folder(n) / "findings.md").write_text("## Important: backend/thing.py:1 X\n")
+        self.review.take(n)
+        self.fill_answers(n, ["fixed"])
+        self.write("backend/thing.py", f"X = {n + 1}\n")
+        self.commit("local fix")
+
+    def test_local_passes_publish_together_after_a_single_push(self):
+        initial = self.body
+        for n in (1, 2):
+            self.fix_locally(n)
+            self.assertIn("Unpublished", self.review.record(n, "model", local=True))
+            self.assertEqual(self.body, initial)
+            self.assertIn(f"Pass {n + 1} is due", self.review.status())
+        self.review.prepare(3)
+        self.assertEqual(git(self.review.checkout(3), "rev-parse", "HEAD"), self.review.head())
+        (self.review.pass_folder(3) / "findings.md").write_text("No findings.\n")
+        self.review.take(3)
+        with self.assertRaisesRegex(review.ReviewError, "not pushed"):
+            self.review.record(3, "model")
+        git(self.root, "push", "--quiet")
+        self.assertIn("No other pass", self.review.record(3, "model"))
+        self.assertIn("Pass 1, standard (model): 1 Important fixed", self.body)
+        self.assertIn("pass 3, standard (model): no findings", self.body)
+        self.assertNotIn("Unpublished", self.review.status())
+
+    def test_local_record_requires_another_permitted_pass_and_clean_worktree(self):
+        self.review.prepare(1)
+        (self.review.pass_folder(1) / "findings.md").write_text("No findings.\n")
+        self.review.take(1)
+        with self.assertRaisesRegex(review.ReviewError, "intermediate"):
+            self.review.record(1, "model", local=True)
+        self.write("backend/thing.py", "X = 2\n")
+        with self.assertRaisesRegex(review.ReviewError, "uncommitted"):
+            self.review.record(1, "model", local=True)
+        self.commit("unaccounted")
+        with mock.patch.object(review, "CAP", 1), self.assertRaisesRegex(review.ReviewError, "intermediate"):
+            self.review.record(1, "model", local=True)
+
+    def test_reverting_a_local_fix_can_leave_only_publication_due(self):
+        self.fix_locally(1)
+        self.review.record(1, "model", local=True)
+        self.write("backend/thing.py", "X = 1\n")
+        self.commit("revert")
+        self.assertIn("review publish", self.review.status())
+        with self.assertRaisesRegex(review.ReviewError, "not pushed"):
+            self.review.publish()
+        git(self.root, "push", "--quiet")
+        with self.assertRaisesRegex(review.ReviewError, "reverted fixes"):
+            self.review.publish()
+        self.assertIn("Under review", self.body)
+        path = self.review.pass_folder(1) / "answers.md"
+        path.write_text("## Important: backend/thing.py:1 X\nAnswer: intentional\n")
+        with self.assertRaisesRegex(findings.FindingsError, "say why"):
+            self.review.publish()
+        path.write_text("## Important: backend/thing.py:1 X\nAnswer: intentional — X is a public constant\n")
+        self.assertIn("No other pass", self.review.publish())
+        self.assertIn("Pass 1, standard (model): 1 Important intentional", self.body)
+        self.assertIn("X is a public constant", self.body)
+        self.assertNotIn("Important fixed", self.body)
+        self.assertEqual(self.review.recorded()[0]["outcomes"][0]["answer"], "intentional")
+
+    def test_partial_revert_requires_confirmation_of_a_surviving_fix(self):
+        self.review.prepare(1)
+        folder = self.review.pass_folder(1)
+        important = "## Important: backend/thing.py:1 X\n"
+        nit = "## Nit: README.md:1 wording\n"
+        (folder / "findings.md").write_text(important + nit)
+        self.review.take(1)
+        self.fill_answers(1, ["fixed", "fixed — clarified wording"])
+        self.write("backend/thing.py", "X = 2\n")
+        self.write("README.md", "# Useful title\n")
+        self.commit("both fixes")
+        self.review.record(1, "model", local=True)
+        self.write("backend/thing.py", "X = 1\n")
+        self.push("revert code only")
+        path = folder / "answers.md"
+        revised = important + "Answer: intentional — public constant\n" + nit
+        for answer in ("fixed", "fixed — clarified wording"):
+            path.write_text(revised + f"Answer: {answer}\n")
+            with self.assertRaisesRegex(review.ReviewError, "partial revert needs confirmation"):
+                self.review.publish()
+        self.assertIn("Under review", self.body)
+        path.write_text(revised + "Answer: fixed — the clearer title remains after reverting the code\n")
+        self.review.publish()
+        self.assertIn("Pass 1, standard (model): 1 Important intentional, 1 Nit fixed", self.body)
+        self.assertIn("public constant", self.body)
+
+    def test_status_identifies_the_local_commit_lost_to_an_amend(self):
+        self.fix_locally(1)
+        self.review.record(1, "model", local=True)
+        old = self.review.head()
+        git(self.root, "commit", "--amend", "-qm", "replacement")
+        with self.assertRaisesRegex(review.ReviewError, old + r"\nFIX: recover"):
+            self.review.status()
+
+    def test_moved_remote_blocks_local_preparation_and_publication_retries(self):
+        self.fix_locally(1)
+        self.review.record(1, "model", local=True)
+        original = git(self.origin, "rev-parse", "feat/thing")
+        git(self.origin, "update-ref", "refs/heads/feat/thing", "dev")
+        with self.assertRaisesRegex(review.ReviewError, "live pull request"):
+            self.review.prepare(2)
+        git(self.origin, "update-ref", "refs/heads/feat/thing", original)
+        self.review.prepare(2)
+        (self.review.pass_folder(2) / "findings.md").write_text("No findings.\n")
+        self.review.take(2)
+        git(self.root, "push", "--quiet")
+        self.gh_fails = True
+        with self.assertRaisesRegex(review.ReviewError, "network"):
+            self.review.record(2, "model")
+        self.gh_fails = False
+        git(self.origin, "update-ref", "refs/heads/feat/thing", original)
+        with self.assertRaisesRegex(review.ReviewError, "live pull request"):
+            self.review.record(2, "model")
+        self.assertIn("Unpublished", self.review.status())
+        self.assertIn("Under review", self.body)
 
     def test_commits_no_answer_accounts_for_need_a_pass(self):
         self.review.prepare(1)

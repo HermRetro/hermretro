@@ -2,6 +2,7 @@
 
   setup             make this checkout ready: the pinned npm tools (page and engine) and ruff (does only what
                     is missing)
+  bounded -- CMD    run one local test or build in a memory-limited Linux scope, from the checkout root
   status            which checkout each profile loads, and whether a gateway is running
   live [PATH|main]  make this checkout (or PATH, or the main checkout) the one Hermes loads, and reload it
   reload            reload the plugin in the running gateway after a backend change (no restart)
@@ -18,7 +19,7 @@
   remote HOST       the unit tests of this checkout's HEAD on another machine over ssh, for a change that
                     must hold on a system this one is not
   review VERB       a pull request's review (tools/review/README.md): prepare, take and record a pass's brief,
-                    findings and answers (--pass N), or say where it stands (status)
+                    findings and answers (--pass N), check status or publish a local review
   bench VERB        the benchmark: every game in tools/dev/bench/games/ made at once by a one-shot chat in the
                     studio profile (run, which waits for them all), what each cost (report), and each game against
                     an earlier run's (compare: exit 1 when one got clearly worse, 2 when one could not be judged).
@@ -78,6 +79,15 @@ def desktop_source(given: str | None) -> Path:
         / "apps"
         / "desktop"
     ).resolve()
+
+
+def cmd_bounded(args) -> int:
+    from ..check.check_resources import run_command
+
+    if args.argv[:1] != ["--"]:
+        print("FIX: python tools/dev bounded -- COMMAND [ARG ...]", file=sys.stderr)
+        return 2
+    return run_command(TOP, args.argv[1:])
 
 
 def cmd_setup(args) -> int:
@@ -333,6 +343,12 @@ def cmd_review(args) -> int:
     from .. import review
 
     branch = review.Review(Path.cwd())
+    if args.local and args.verb != "record":
+        print("--local is only for review record", file=sys.stderr)
+        return 2
+    if args.verb == "publish":
+        print(branch.publish())
+        return 0
     if args.verb == "status":
         print(branch.status())
         return 0
@@ -347,7 +363,7 @@ def cmd_review(args) -> int:
         if not args.model:
             print("review record needs --model (the model the pass's reviewer ran)", file=sys.stderr)
             return 2
-        print(branch.record(args.pass_, args.model))
+        print(branch.record(args.pass_, args.model, local=args.local))
     return 0
 
 
@@ -377,6 +393,13 @@ def cmd_bench_guided(args) -> int:
         folder = guided.run(prompt, hermes.STUDIO, profile, TOP, args.think)
     print(guided.report(profile, folder))
     return 0
+
+
+def positive_jobs(text: str) -> int:
+    jobs = int(text)
+    if jobs < 1:
+        raise argparse.ArgumentTypeError("jobs must be positive")
+    return jobs
 
 
 def cmd_bench(args) -> int:
@@ -422,7 +445,16 @@ def cmd_bench(args) -> int:
         with bench.no_pictures(hermes.STUDIO) as plugin_home:
             if repair and plugin_home.resolve() != bench.paths.hermretro_home().resolve():
                 raise bench.BenchError("The studio uses another HermRetro home. Use its home for the repair trial.")
-            folder = bench.run(prompts, hermes.STUDIO, profile, runs, TOP, kind, plugin_home=plugin_home)
+            folder = bench.run(
+                prompts,
+                hermes.STUDIO,
+                profile,
+                runs,
+                TOP,
+                kind,
+                plugin_home=plugin_home,
+                jobs=getattr(args, "jobs", None),
+            )
         if repair:
             return bench_repair.score(folder)
         try:
@@ -438,6 +470,9 @@ def parser() -> argparse.ArgumentParser:
     )
     commands = top.add_subparsers(dest="command", required=True)
     commands.add_parser("setup").set_defaults(run=cmd_setup)
+    bounded = commands.add_parser("bounded")
+    bounded.add_argument("argv", nargs=argparse.REMAINDER, help="-- COMMAND [ARG ...]")
+    bounded.set_defaults(run=cmd_bounded)
     commands.add_parser("status").set_defaults(run=cmd_status)
     live = commands.add_parser("live")
     live.add_argument("path", nargs="?", help="a checkout, or `main` for the main checkout (default: this one)")
@@ -476,10 +511,13 @@ def parser() -> argparse.ArgumentParser:
     elsewhere.add_argument("host", help="the machine, as ssh names it")
     elsewhere.set_defaults(run=cmd_remote)
     reviewing = commands.add_parser("review")
-    reviewing.add_argument("verb", choices=["prepare", "take", "record", "status"])
+    reviewing.add_argument("verb", choices=["prepare", "take", "record", "status", "publish"])
     reviewing.add_argument("--pass", dest="pass_", type=int, help="the pass (prepare, take, record)")
     reviewing.add_argument("--model", help="record: the model the pass's reviewer ran")
     reviewing.add_argument("--over-cap", action="store_true", help="prepare: a pass past the third, the owner asked")
+    reviewing.add_argument(
+        "--local", action="store_true", help="record: keep an intermediate pass local until the final push"
+    )
     reviewing.set_defaults(run=cmd_review)
     benchmark = commands.add_parser("bench")
     shared = argparse.ArgumentParser(add_help=False)
@@ -491,12 +529,15 @@ def parser() -> argparse.ArgumentParser:
     which.add_argument("--sessions", nargs="+", help="report: these session ids instead of a run")
     shared.add_argument(
         "--against",
-        help="compare: this earlier run (default: the newest finished one before it with exactly its games)",
+        help="compare: this earlier run (default: the newest finished one before it with the same games and concurrency limit)",
     )
     verbs = benchmark.add_subparsers(dest="verb", required=True)
     for verb in ("run", "report", "compare"):
-        verbs.add_parser(verb, parents=[shared])
+        command = verbs.add_parser(verb, parents=[shared])
+        if verb == "run":
+            command.add_argument("--jobs", type=positive_jobs, help="maximum simultaneous chats (default all)")
     genres = verbs.add_parser("genres", description="Run HermRetro genre trials. One real chat per brief per round.")
+    genres.add_argument("--jobs", type=positive_jobs, help="maximum simultaneous chats per round (default all)")
     genres.add_argument("games", nargs="*", help="Genre names (default all eight)")
     genres.add_argument("--repeat", type=int, choices=range(1, 11), default=1, help="Sequential rounds")
     repair = verbs.add_parser(

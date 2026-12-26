@@ -73,10 +73,12 @@ applies only where its paths cover the file. Don't report:
 - The plugin's tools, skills, hooks and prompt register only in the `hermretro` profile, unless
   `HERMRETRO_EVERY_PROFILE=1` is in the gateway's environment (development).
 - The hardware actions stay behind the user's `hardware_enabled` setting and go through Hermes's approval prompt
-  (`pre_tool_call` in `backend/hermes/hooks.py`) or, for the Games page's Install on Chromatic, hermretro's own
-  confirm dialog every time (`backend/device/gateway/device_rpcs.py`, `backend/broker/page_flash.py`): a single-use
-  confirmation bound to the profile, the game as reviewed, its ROM's SHA-256 and size and the device, which no agent
-  tool, skill, chat, player frame or capture route reaches. Neither guards against a process running as the user.
+  (`pre_tool_call` in `backend/hermes/hooks.py`) or, on the page, hermretro's own dialog every time. For Install on
+  Chromatic (`backend/device/gateway/device_rpcs.py`, `backend/broker/page_flash.py`) that is a single-use
+  confirmation bound to the profile, the game as reviewed, its ROM's SHA-256 and size and the device. For the
+  Chromatic the emulator shows and the user records (`page/areas/chromatic/`,
+  `backend/device/gateway/recording_rpcs.py`) it comes before every connection. No agent tool, skill, chat, player
+  frame or capture route reaches either. Neither guards against a process running as the user.
 
 ## `backend/broker/**`
 
