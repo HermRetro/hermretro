@@ -103,8 +103,8 @@ def previous_run(run: Path) -> Path:
             candidates.append((when, folder))
     if not candidates:
         raise BenchError(
-            f"no finished run before {run.name} in {run.parent} made exactly {', '.join(sorted(wanted))}: "
-            "name one with --against FOLDER"
+            f"no finished run before {run.name} in {run.parent} made exactly {', '.join(sorted(wanted))} "
+            f"with a concurrency limit of {concurrency(record)}. Name one with --against FOLDER"
         )
     return max(candidates)[1]
 

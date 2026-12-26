@@ -142,7 +142,7 @@ class PreviousRunTest(unittest.TestCase):
     def test_no_earlier_run_with_exactly_the_games(self):
         self.run_folder("20261125-040000", ["1-lantern", "2-bolt", "3-starling"], started=400)
         run = self.run_folder("20261125-094708", ["2-bolt", "3-starling"], started=900)
-        message = "no finished run before 20261125-094708 .* made exactly 2-bolt, 3-starling: name one with --against"
+        message = "no finished run before 20261125-094708 .* made exactly 2-bolt, 3-starling with a concurrency limit of 2. Name one with --against"
         with self.assertRaisesRegex(bench.BenchError, message):
             bench_compare.previous_run(run)
 

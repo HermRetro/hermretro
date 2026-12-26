@@ -507,7 +507,7 @@ def parser() -> argparse.ArgumentParser:
     which.add_argument("--sessions", nargs="+", help="report: these session ids instead of a run")
     shared.add_argument(
         "--against",
-        help="compare: this earlier run (default: the newest finished one before it with exactly its games)",
+        help="compare: this earlier run (default: the newest finished one before it with the same games and concurrency limit)",
     )
     verbs = benchmark.add_subparsers(dest="verb", required=True)
     for verb in ("run", "report", "compare"):

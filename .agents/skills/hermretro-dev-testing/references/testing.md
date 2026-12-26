@@ -676,7 +676,8 @@ calls and tokens include the work done while that card was open. Compare runs wi
 
 Use `python tools/dev bench run --jobs 2` or `python tools/dev bench genres --jobs 2` on a busy machine.
 Each finished chat frees a slot. The run records the effective limit and each chat's launch time.
-The wall time excludes waiting for a slot. Automatic comparison matches that limit and treats older
+Use the run folder to exclude the queue from wall time. With `report --sessions` or older records,
+timing begins at the start of the session chain. Automatic comparison matches the limit and treats older
 runs as starting every game together. Use `--against` to choose an explicit comparison.
 In separate agent experiments, finish and save the games before launching judges. Keep batches small
 enough to leave memory for the editor and compiler. The CLI limit applies only to its own clients.
@@ -718,7 +719,7 @@ each game (`tools/dev/bench/sessions.py` finds its sessions by Hermes's own rule
 `parent_session_id` is a delegation when its `_delegate_from` names that parent, a continuation when that parent ended
 in `compression` and it is no tool's and names no fork from it; the chat is its chain of continuations, from the first
 to the last, and a subagent is a delegation and every continuation or delegation under it; a branch or reset is
-neither): wall time from the chain's start to its last end, estimated cost and model calls (auxiliary ones such as compaction summaries included, and
+neither): wall time from launch (or the chain's start if later or launch is unknown) to its last end, estimated cost and model calls (auxiliary ones such as compaction summaries included, and
 counted apart), tool calls (counted from the stored results: the session's own count leaves out what a compaction
 removed), `chromatic_emulator_step` calls, builds and failed builds (`success: false` from the compiler counts),
 compactions, the subagents it delegated to and their cost (their cost and model calls are in the game's, their
@@ -770,7 +771,7 @@ changes. Compare the same route with native contact sheets and fewer intermediat
 
 `python tools/dev bench compare` sets a run (`--run <folder>`, default the newest) beside an earlier one
 (`--against <folder>`, default the newest finished run that started before it in the same folder, by `run.json`'s
-start, and made exactly its games), each named with the selected engine (`GB Studio`, `HermRetro` or `C` for From Scratch).
+start, with the same games and effective concurrency limit), each named with the selected engine (`GB Studio`, `HermRetro` or `C` for From Scratch).
 Older runs use the saved format, defaulting to `GB Studio` without one. For each game both made, compare every measure of the report in each run and its
 change, both sessions and the error codes whose count changed, then the games that got clearly worse. With no such
 run it says so; name one with `--against`. A named run of other games is compared too, with `workload differs`: the
@@ -801,7 +802,7 @@ same way. Its tests use fixture runs and a fixture database (`tests/tools/dev/be
 
 Run Bolt and Starling on each release candidate: `python tools/dev bench run bolt starling` (in the background) on
 the candidate, then `python tools/dev bench compare --against <folder>`, naming the last release's Bolt and Starling
-run (without `--against`, the newest earlier run of exactly those two), and read the session of any game it calls
+run (without `--against`, the newest earlier finished run of exactly those two with the same concurrency limit), and read the session of any game it calls
 clearly worse, and of any it could not judge, before releasing. While `bench run` goes, no studio chat generates a
 picture: a picture's cost would differ from one run to the next. Each run holds a lock on
 `<hermretro home>/bench-run.lock` (`paths.bench_lock`), in the home the gateway's `status` names, which
