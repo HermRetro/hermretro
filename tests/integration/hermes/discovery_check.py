@@ -154,6 +154,24 @@ class Discovery(unittest.TestCase):
                 args["file_path"] = "templates/pieces/body.c"
             reply = bridge("skill_view", args, session)
             self.assertEqual("error" not in reply, guide == name, (name, session, reply.get("error")))
+        if session == "direct":
+            index = self.lookup("skills_list", {}, session)
+            descriptions = {item["name"]: item["description"] for item in index["skills"]}
+            for name, heading in (
+                ("game-development", "ModRetro Chromatic authoring"),
+                ("pixel-art", "ModRetro Chromatic pixel art"),
+                ("rom-debugging", "ModRetro Chromatic ROM debugging"),
+                ("setup", "Prepare game dependencies"),
+                ("deployment", "ModRetro Chromatic deployment"),
+            ):
+                key = f"hermretro:{name}"
+                reply = self.lookup("skill_view", {"name": key}, session)
+                self.assertTrue(reply["content"].startswith(f"# {heading}\n"), (name, reply["content"][:120]))
+                self.assertGreater(len(descriptions[key]), 60)
+                self.assertEqual(reply["description"], descriptions[key])
+            self.assertNotIn("USB video", descriptions["hermretro:deployment"])
+            self.assertNotIn("chromatic_device_capture", reply["content"])
+            self.assertNotIn("chromatic-capture.md", reply["content"])
 
     def lookup(self, tool, args, session, *, dispatched=None):
         # The raw bridge is below the agent's discovery middleware. Exercise the same outer call as a turn.

@@ -1,4 +1,4 @@
-"""HTTP response handling shared by the loopback player routes."""
+"""HTTP request and response handling shared by the loopback player routes."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import mimetypes
 import os
 import re
 import socketserver
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -23,6 +24,7 @@ from .assets import (
     export_file,
     read_hashed_asset,
 )
+from .capture_upload import BodyReader, UploadError
 from .frame import SHELL_CONFIG, demo_web_dir
 
 MIME = {
@@ -56,6 +58,39 @@ def _mime(path: Path) -> str:
 
 class PlayerHTTPResponse(BaseHTTPRequestHandler):
     _body_unread = False
+
+    @contextmanager
+    def _post_body(self, length: int):
+        if length and self.request_version >= "HTTP/1.1" and self.headers.get("Expect", "").lower() == "100-continue":
+            self.send_response_only(100)
+            self.end_headers()
+        timeout = self.connection.gettimeout()
+        reader = BodyReader(self.rfile, length, self.connection.settimeout)
+        try:
+            yield reader
+        finally:
+            self.connection.settimeout(timeout)
+            self._body_unread = bool(reader.remaining)
+
+    def _post_length(self, limit: int) -> int:
+        lengths = self.headers.get_all("Content-Length", [])
+        if self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1:
+            raise UploadError(400, "Expected a single Content-Length.")
+        if not re.fullmatch(r"[0-9]+", lengths[0]):
+            raise UploadError(400, "Invalid Content-Length.")
+        length = lengths[0].lstrip("0") or "0"
+        if len(length) > len(str(limit)) or int(length) > limit:
+            raise UploadError(413, "Too large.")
+        count = int(length)
+        self._body_unread = bool(count)
+        return count
+
+    def _body(self, length: int) -> bytes:
+        with self._post_body(length) as reader:
+            body = bytearray()
+            while reader.remaining:
+                body.extend(reader.read())
+        return bytes(body)
 
     def _headers(
         self,

@@ -304,12 +304,30 @@ await runScenarios([
         })
         await settle()
         check('the ready frame receives only the binding from its Studio gateway', () => {
-          assert.deepEqual(scenario.paramsByMethod['plugin.hermretro.player'], { id: frog.id, desktopPreview: true })
-          assert.deepEqual(commands.find(command => command.type === 'preview')?.binding, binding)
+          assert.deepEqual(scenario.paramsByMethod['plugin.hermretro.player'], {
+            id: frog.id, sessionId: 'st-frog', desktopPreview: true, previewAt: 99.6, previewPin: 'pinned-export'
+          })
+          assert.deepEqual(commands.find(command => command.type === 'preview')?.binding, { ...binding, recover: true })
         })
+        await act(async () => {
+          dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: visible.contentWindow, data: { cs: 'state', ready: true, history: true } }))
+          view.node.querySelector('button[aria-label="More"]').click()
+        })
+        await click('Saved states', view.node.querySelector('.cs-ip-pop'))
+        assert.ok(commands.some(command => command.type === 'press' && command.action === 'history'))
         await act(async () => { emit(open(99.7)) })
         await settle()
+        assert.deepEqual(commands.filter(command => command.type === 'preview').at(-1)?.binding, binding, 'a second open does not recover over play')
         assert.ok(view.node.querySelector('.cs-ip iframe') === visible, 'reopening the same build preserves play')
+        const reload = async data => act(async () => {
+          dom.window.dispatchEvent(new dom.window.MessageEvent('message', { source: visible.contentWindow, data }))
+        })
+        const count = commands.filter(command => command.type === 'preview').length
+        await reload({ cs: 'listening' })
+        await reload({ cs: 'state', ready: true })
+        await settle()
+        assert.equal(commands.filter(command => command.type === 'preview').length, count + 1, 'Restart reattaches to the same worker')
+        assert.deepEqual(commands.filter(command => command.type === 'preview').at(-1)?.binding, binding)
         await build.closePlayer()
         delete scenario.byMethod['plugin.hermretro.player']
         delete globalThis.getComputedStyle
@@ -515,10 +533,56 @@ await runScenarios([
       env.holdTimers()
       env.scenario.byMethod['session.resume'] = resumeConversation()
       env.scenario.byMethod['prompt.submit'] = { ok: true }
-      env.scenario.player = ([, , , gameId]) => env.answered({ url: playerUrl(gameId) })
+      env.scenario.player = ([, , , gameId]) => env.answered({ url: playerUrl(gameId), previewPin: 'pinned-export' })
       await switchAfterPresentation(env)
     }
   },
+  ...['event', 'turn-end'].map(signal => ({
+    name: `page-build-player-explicit-preview-without-progress-${signal}`,
+    liveQueries: ['player'],
+    body: async ({ act, answered, buildScenario, check, click, emit, mount, page, scenario, settle, typeInto }) => {
+      const game = frogPost({ session: { storedId: 'st-frog' }, webExport: false, state: 'unbuilt' })
+      const runtime = 'rt-of-st-frog'
+      buildScenario({ selected: game.id })
+      scenario.games = answered({ games: [game] })
+      scenario.byMethod['session.resume'] = resumeConversation()
+      scenario.byMethod['plugin.hermretro.presentations'] = { ok: true, now: 80, presentations: [] }
+      const preview = { gameId: game.id, openedAt: 81, sessionId: 'st-frog' }
+      const requests = []
+      scenario.byMethod['plugin.hermretro.player'] = params => {
+        requests.push(params)
+        return 'previewSince' in params ? { ok: true, preview } : { ok: true, url: playerUrl(game.id), previewPin: 'custom' }
+      }
+      const view = await mount(page)
+      const build = buildView(view.node, act, scenario)
+      await settle()
+      build.assertClosed()
+      await typeInto(view.node.querySelector('textarea[aria-label="Message Hermes"]'), 'open my preview')
+      await click('Send', view.node.querySelector('.cs-b-comp'))
+      build.assertClosed()
+      const completed = { type: 'message.complete', session_id: runtime, payload: { text: 'Ready.' } }
+      const wake = { type: 'plugin.hermretro.preview', payload: {} }
+      await act(async () => { emit({ ...wake, replayed: true }) })
+      await settle()
+      assert.equal(requests.length, 0)
+      await act(async () => { emit(signal === 'event' ? wake : completed) })
+      await settle()
+      check(`a verified custom export opens without a shelf build or tool progress (${signal})`, () => {
+        build.assertBusy(signal === 'event')
+        assert.deepEqual(requests, [
+          { id: game.id, sessionId: 'st-frog', previewSince: 80 },
+          { id: game.id, sessionId: 'st-frog', previewAt: 81 }
+        ])
+        build.assertPlaying(game)
+        assert.ok(!view.node.querySelector('.cs-b-pc-go'), 'the custom preview adds no shelf Play card')
+      })
+      await build.closePlayer()
+      await act(async () => { emit({ type: 'message.complete', session_id: runtime, payload: { text: 'Same game.' } }) })
+      await settle()
+      check(`a repeat lookup leaves a dismissed player closed (${signal})`, build.assertClosed)
+      await view.close()
+    }
+  })),
   {
     name: 'page-build-speed',
     body: async ({ buildScenario, act, dom, emit, scenario, page, click, settle, typeInto, key, mount, check, answered, holdTimers }) => {

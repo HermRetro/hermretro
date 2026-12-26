@@ -12,7 +12,7 @@ import logging
 import re
 import secrets
 import threading
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -22,7 +22,7 @@ from .. import game, library
 from ..system import paths
 from . import skins
 from .assets import ANNOTATION_FILE, ANNOTATION_VERSION, annotation_snapshot, export_file
-from .capture_upload import MAX_FORM, BodyReader, UploadBudget, UploadError, form_boundary, read_capture
+from .capture_upload import MAX_FORM, UploadBudget, UploadError, form_boundary, read_capture
 from .captures import (
     PREVIEW_CHANGED,
     CaptureChanged,
@@ -51,19 +51,20 @@ from .frame import (
     shell_rom_path,
 )
 from .http_response import MIME, LoopbackHTTPServer
+from .preview import PreviewExports
 
 logger = logging.getLogger(__name__)
 
 MAX_JSON_BYTES = 64 * 1024
 PEER_DISCONNECTED = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
-# Bind a frame to its installed ROM or direct build identity.
-PINNED = re.compile(r"(rom|direct)-([0-9a-f]{64})(?:/(.*))?")
+# Bind a frame to its installed ROM, direct build or verified web export.
+PINNED = re.compile(r"(rom|direct|preview)-([0-9a-f]{64})(?:/(.*))?")
 
 
 @dataclass(frozen=True)
 class _Generation:
     root: CaptureRoot
-    pin: tuple[str | None, str | None]
+    pin: tuple[str | None, str | None, str | None]
     rom_sha: str
     source_revision: str
 
@@ -78,6 +79,7 @@ class PlayerServer:
         self.uploads = UploadBudget()
         self.annotation_versions: dict[str, dict[str, bytes]] = {}
         self.guests = Guests()
+        self.previews = PreviewExports()
         self.lock = threading.Lock()
         server = LoopbackHTTPServer(("127.0.0.1", 0), _Handler)
         server.daemon_threads = True
@@ -236,15 +238,28 @@ class _Handler(GuestRoutes):
         rel = self._relative(parts[3:])
         if rel is None:
             return None
-        self.pin = self.direct_pin = None
+        self.pin = self.direct_pin = self.preview = None
         pinned = PINNED.fullmatch(rel)
         if pinned:
-            if pinned[1] == "direct":
+            if pinned[1] == "preview":
+                self.preview = player.previews.lookup(identifier, Path(root), pinned[2])
+            elif pinned[1] == "direct":
                 self.direct_pin = pinned[2]
             else:
                 self.pin = pinned[2]
             rel = pinned[3] or ""
         return identifier, Path(root), rel
+
+    def _pins(self):
+        return self.pin, self.direct_pin, self.preview.pin if self.preview else None
+
+    def _build(self, identifier: str, root: Path, direct: dict | None, previous=None) -> dict:
+        if self.preview:
+            return self.preview.build()
+        if direct is not None:
+            self._direct_rom(root, direct)
+            return direct_build(root, direct)
+        return build_for(identifier, root, previous=previous)
 
     def _direct(self, player: PlayerServer, identifier: str, root: Path, *, verify_sources=False) -> dict | None:
         if self.direct_pin is None:
@@ -298,6 +313,11 @@ class _Handler(GuestRoutes):
                 annotation = rel[len(ANNOTATION_MOUNT) + 1 :]
                 if not annotation.startswith("binjgb-"):
                     return self._annotation(player, annotation, demo_web_dir)
+                if self.preview:
+                    sha = self.preview.hashes["js/binjgb.wasm"]
+                    if annotation != f"binjgb-{sha}.wasm":
+                        return self._text(404, "Not found.")
+                    return self._verified_asset(self.preview.read("js/binjgb.wasm"), MIME[".wasm"], sha, immutable=True)
                 direct = self._direct(player, identifier, root, verify_sources=False)
                 shell = direct is not None or is_demo(identifier)
                 return self._annotation(
@@ -333,39 +353,6 @@ class _Handler(GuestRoutes):
     def handle_expect_100(self):
         # Check the capture's route, pins and limits before inviting the client to send the body.
         return True if self.command == "POST" else super().handle_expect_100()
-
-    @contextmanager
-    def _post_body(self, length: int):
-        if length and self.request_version >= "HTTP/1.1" and self.headers.get("Expect", "").lower() == "100-continue":
-            self.send_response_only(100)
-            self.end_headers()
-        timeout = self.connection.gettimeout()
-        reader = BodyReader(self.rfile, length, self.connection.settimeout)
-        try:
-            yield reader
-        finally:
-            self.connection.settimeout(timeout)
-            self._body_unread = bool(reader.remaining)
-
-    def _post_length(self, limit: int) -> int:
-        lengths = self.headers.get_all("Content-Length", [])
-        if self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1:
-            raise UploadError(400, "Expected a single Content-Length.")
-        if not re.fullmatch(r"[0-9]+", lengths[0]):
-            raise UploadError(400, "Invalid Content-Length.")
-        length = lengths[0].lstrip("0") or "0"
-        if len(length) > len(str(limit)) or int(length) > limit:
-            raise UploadError(413, "Too large.")
-        count = int(length)
-        self._body_unread = bool(count)
-        return count
-
-    def _body(self, length: int) -> bytes:
-        with self._post_body(length) as reader:
-            body = bytearray()
-            while reader.remaining:
-                body.extend(reader.read())
-        return bytes(body)
 
     def _keep_save(self, identifier: str, length: int):
         asked = game.saves.save_epoch()
@@ -405,7 +392,7 @@ class _Handler(GuestRoutes):
                     request = {}
                 generation = request.get("generation") if isinstance(request, dict) else None
                 direct = self._direct(player, identifier, root, verify_sources=False)
-                rom_sha = direct["romSha256"] if direct is not None else build_for(identifier, root)["romSha256"]
+                rom_sha = self._build(identifier, root, direct)["romSha256"]
                 # Installing from inside the player stays off: the Studio's own Install on Chromatic is a page
                 # button with hermretro's own confirm dialog (device_install). Nothing is proxied to a device.
                 return self._json(
@@ -436,9 +423,7 @@ class _Handler(GuestRoutes):
 
     def _frame(self, player: PlayerServer, root: Path, identifier: str, direct: dict | None):
         destination = CaptureRoot.inspect(root, identifier)
-        if direct is not None:
-            self._direct_rom(root, direct)
-        build = direct_build(root, direct) if direct is not None else build_for(identifier, root)
+        build = self._build(identifier, root, direct)
         if self.pin and build["romSha256"] != self.pin:
             return self._text(409, STALE_PLAYER)
         # A HEAD response needs the document length without issuing a capture token.
@@ -448,13 +433,18 @@ class _Handler(GuestRoutes):
                 raise CaptureChanged(PREVIEW_CHANGED)
             generation = player.issue_generation(
                 identifier,
-                _Generation(destination, (self.pin, self.direct_pin), build["romSha256"], build["sourceRevision"]),
+                _Generation(destination, self._pins(), build["romSha256"], build["sourceRevision"]),
             )
         save = game.saves.battery_save(library.Registry(paths.library_dir()), identifier)
         document = frame_document(build, generation, player.annotation_path(), save)
         return self._send(200, document, "text/html; charset=utf-8")
 
     def _export_file(self, root: Path, rel: str, identifier: str = "", *, direct: dict | None = None):
+        if self.preview:
+            if rel not in self.preview.hashes:
+                return self._text(404, "Not found.")
+            mime = MIME.get(Path(rel).suffix.lower(), "application/octet-stream")
+            return self._verified_asset(self.preview.read(rel), mime, self.preview.hashes[rel])
         if is_demo(identifier):
             if rel == DEMO_ROM_PATH:
                 rom = player_runtime.demo()
@@ -545,7 +535,7 @@ class _Handler(GuestRoutes):
         asked = pauses()
         token = self.headers.get("x-codex-preview-capture", "")
         generation = player.generation(identifier, token)
-        if generation is None or generation.pin != (self.pin, self.direct_pin):
+        if generation is None or generation.pin != self._pins():
             raise CaptureChanged(PREVIEW_CHANGED)
         types = self.headers.get_all("Content-Type", [])
         if len(types) != 1:
@@ -563,11 +553,7 @@ class _Handler(GuestRoutes):
             try:
                 root = Path(current)
                 direct = self._direct(player, identifier, root, verify_sources=True)
-                if direct is not None:
-                    self._direct_rom(root, direct)
-                build = (
-                    direct_build(root, direct) if direct is not None else build_for(identifier, root, previous=previous)
-                )
+                build = self._build(identifier, root, direct, previous)
             except (PlayerError, OSError) as error:
                 raise CaptureChanged(PREVIEW_CHANGED) from error
             if (build["romSha256"], build["sourceRevision"]) != (generation.rom_sha, generation.source_revision):

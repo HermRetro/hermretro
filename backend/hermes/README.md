@@ -56,15 +56,19 @@ still has its own independent contract. Keep additions there out of ModRetro.
   selection and the canonical ROM. Discovery stays inside the selected game. The optional Wrecklight
   sample and its title-specific renderer need a separate source project. The studio adds
   `project_resource` for native file reads and revision-checked changes to supported fields.
-- A new ModRetro conversation can create a C project with `template:"c"`. Its saved
-  `modretro_c` profile uses `gbdk.json` and Chromatic's tools. The settings choices stay the same.
-  A standalone `sourcePath` build in either format leaves the library ROM alone.
+- A new ModRetro Build It conversation can create a multi-file C game with `template:"c"`
+  or build one C file in its reserved source folder with `sourcePath`. Before compiling,
+  the first build keeps the file and a `gbdk.json` recipe for the same target (DMG by default).
+  Both use the saved `modretro_c` profile. In an existing game a `sourcePath` build
+  remains a separate probe and leaves the library ROM alone.
 - `backend/system/modretro.py` limits calls to the native options and restores full responses,
   opt-in source debugging and four samples per held-button step. The broker selects
   those defaults from the chat binding and sets `hermretro/modretro` in request metadata.
   Guided can replay its checks internally. Build It uses the native preview actions in the studio player.
-- The two native shared-skill entry pages live at `references/chromatic.md` under
-  pixel-art and rom-debugging. Build It uses the player and ordinary chat for delivery.
+- The main authoring guide is `game-development/SKILL.md`. The other four native entry pages
+  live at `references/chromatic.md` under pixel-art, rom-debugging, setup and deployment.
+  The chat's skill index and linked pages follow its engine and Recorder availability.
+  Build It uses the player and ordinary chat for delivery.
   Guided and benchmarks keep their own review and reporting procedures. Studio file access,
   project ownership, hardware approval, toolchain preparation and recording retention still apply.
 

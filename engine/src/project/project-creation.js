@@ -183,12 +183,12 @@ export async function copyTrustedTemplate(source, destination, descriptorPath, c
     }
   }
 }
-// The sample shares the blank template's project, palettes, font and UI. Replace only these files, before
-// publishing the descriptor, so both paths use the same exclusive writes and creation rollback.
+// Chromatic's starter and blank games share a room, directional player and movement defaults.
+// Overlay the garden before applying the requested scene type and color mode.
 export const GARDEN_TEMPLATE = "garden";
-const ENGINE_FIELDS = "project/engine_field_values.gbsres";
 const GARDEN_FILES = [
   ["README.md"],
+  ["project/engine_field_values.gbsres"],
   ["project/scenes/start/scene.gbsres"],
   ["assets/backgrounds/blank.png", "garden.png"],
   ["assets/backgrounds/blank.png.gbsres", "garden.png.gbsres"],
@@ -196,21 +196,25 @@ const GARDEN_FILES = [
   ["assets/sprites/marker.png.gbsres", "sprout.png.gbsres"],
 ];
 export async function starterOverrides(template, blank) {
-  const overrides = blank ? await blankProjectOverrides(template, blank) : new Map();
-  if (!modretro()) return overrides;
-  const files = blank ? [[ENGINE_FIELDS]] : [[ENGINE_FIELDS], ...GARDEN_FILES];
-  for (const [relative, name = path.basename(relative)] of files) {
+  const overrides = new Map();
+  if (modretro()) await addGarden(template, overrides);
+  if (blank) await configureBlank(template, blank, overrides);
+  return overrides;
+}
+async function addGarden(template, overrides) {
+  for (const [relative, name = path.basename(relative)] of GARDEN_FILES) {
     const source = path.join(template, "..", GARDEN_TEMPLATE, path.dirname(relative), name);
     if ((await realpath(source)) !== source || !(await lstat(source)).isFile()) {
       throw new GameStudioProjectError("INVALID_PROJECT", "The starter must contain only regular files.", source);
     }
     overrides.set(path.join(template, relative), { name, bytes: await readFile(source) });
   }
-  return overrides;
 }
-async function blankProjectOverrides(template, configuration) {
+async function configureBlank(template, configuration, overrides) {
   const inventory = await inventoryProject(template);
-  const scene = inventory.scenes[0];
+  const base = inventory.scenes[0];
+  const replacement = base && overrides.get(path.join(template, base.resourcePath));
+  const scene = replacement ? { ...base, ...JSON.parse(replacement.bytes.toString("utf8")) } : base;
   if (
     inventory.format !== "distributed" ||
     inventory.scenes.length !== 1 ||
@@ -251,11 +255,9 @@ async function blankProjectOverrides(template, configuration) {
   const scenePath = path.join(template, scene.resourcePath);
   const { actors: _actors, triggers: _triggers, resourcePath: _resourcePath, ...sceneData } = scene;
   const json = (value) => ({ bytes: Buffer.from(`${JSON.stringify(value, null, 2)}\n`, "utf8") });
-  return new Map([
-    [
-      settingsPath,
-      json({ ...inventory.settings, defaultSceneTypeId: configuration.gameType, colorMode: configuration.colorMode }),
-    ],
-    [scenePath, json({ ...sceneData, type: configuration.gameType })],
-  ]);
+  overrides.set(
+    settingsPath,
+    json({ ...inventory.settings, defaultSceneTypeId: configuration.gameType, colorMode: configuration.colorMode }),
+  );
+  overrides.set(scenePath, json({ ...sceneData, type: configuration.gameType }));
 }

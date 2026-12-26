@@ -69,7 +69,7 @@ export async function serveAsset(request, response, active) {
     return;
   }
   // A sandboxed Desktop document has an opaque origin. Its own per-export token grants
-  // just control polling and managed uploads. The normal preview URL remains same-origin.
+  // just control polling, state history and managed uploads. The normal preview URL remains same-origin.
   const desktop = request.headers.origin === "null";
   const binding = active.annotations;
   const authorized = desktop
@@ -89,9 +89,13 @@ export async function serveAsset(request, response, active) {
     return;
   }
   if (desktop) {
+    const history = relative === STATE_MOUNT || relative.startsWith(STATE_MOUNT + path.sep);
+    const method = history ? "GET" : "POST";
     if (
-      ![PLAYER_MOUNT, CAPTURE_MOUNT].includes(relative) ||
-      !["POST", "OPTIONS"].includes(request.method) ||
+      (!history && ![PLAYER_MOUNT, CAPTURE_MOUNT].includes(relative)) ||
+      (request.method !== method && request.method !== "OPTIONS") ||
+      (request.method === "GET" &&
+        (!hasSingleHeader(request, "x-codex-preview-state") || request.headers["x-codex-preview-state"] !== "1")) ||
       (request.method === "POST" && relative === CAPTURE_MOUNT && !hasSingleHeader(request, "x-codex-recording-id"))
     ) {
       reject(response, 403, "Forbidden");
@@ -101,7 +105,7 @@ export async function serveAsset(request, response, active) {
     if (request.method === "OPTIONS") {
       response.setHeader("Access-Control-Allow-Private-Network", "true");
       response.setHeader("Access-Control-Max-Age", "600");
-      response.setHeader("Access-Control-Allow-Methods", "POST");
+      response.setHeader("Access-Control-Allow-Methods", method);
       response.setHeader(
         "Access-Control-Allow-Headers",
         "Content-Type, X-Codex-Preview-State, X-Codex-Preview-Capture, X-Codex-Recording-Id, X-Codex-Recording-View, X-Codex-Recording-Generation",
@@ -164,7 +168,7 @@ export async function serveAsset(request, response, active) {
     return;
   }
   if (foldedRelative === STATE_MOUNT || foldedRelative.startsWith(`${STATE_MOUNT}${path.sep}`)) {
-    await serveHistory(request, response, active, relative);
+    await serveHistory(request, response, active, relative, desktop);
     return;
   }
   if (foldedRelative === PLAYER_MOUNT || foldedRelative.startsWith(`${PLAYER_MOUNT}${path.sep}`)) {

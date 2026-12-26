@@ -28,9 +28,17 @@ Use a trusted local copy of the 1.0.35 plugin. From the repository root, run
 Pass the plugin directory and a prepared toolchain containing `.local/`. Omit the toolchain for
 authoring checks alone. Each server has a temporary home and workspace. The comparison checks the published
 contract, creates projects, edits resources and compares gameplay settings and generated previews.
-With the toolchain it also compiles and steps GB Studio and single-file C games. No device is involved.
+With the toolchain it also compiles and steps GB Studio and single-file C games, checks recordings,
+and reopens previews. This covers 74 of 81 names. The comparison skips the five device actions,
+dependency installation and the Wrecklight-specific renderer.
+
+Run `python tools/engine/compare_chromatic_skills.py PLUGIN` to check the five full skill descriptions,
+all entry and reference pages, and their section order as seen in ModRetro Build It with Recorder.
+Use `--diff` to review changes to wording, links and examples. This check reads local guides only.
 Use `python tools/dev studio scenario modretro-preview` to exercise the same starter and open its
-preview through the scripted Hermes sandbox.
+preview through the scripted Hermes sandbox. After playing, close the player and send
+`Reopen the garden preview` to test paused recovery, or `Open a second garden export` to
+check a custom folder. The ordinary Play button keeps its library target.
 
 The broker chooses the ModRetro behavior for each request. Ordinary studio calls and the other engines
 keep their own defaults. The [Hermes adapter](../backend/hermes/README.md#modretro-chromatic-compatibility)
@@ -45,7 +53,7 @@ handles the game library, separate C files, tool names and assisted native resou
 | `contract/` | hermretro's record of the engine: its tool contracts and file manifest |
 | `CHANGES.md` | Also part of the record: where the engine came from and how to read hermretro's changes to it |
 | `scripts/` | The launcher, setup and doctor, the emulator worker and the Chromatic CLI runtime, used as they are (the bundle imports some of them) |
-| `examples/` | The templates new games are made from (`starter` for blank games, `garden` for the ModRetro sample and `c` for GBDK) and the `hello-color` demo source |
+| `examples/` | The base template (`starter`), ModRetro's blank games and sample (`garden`), the GBDK template (`c`) and the `hello-color` demo source |
 | `assets/music/` | The bundled music tracks |
 | `native/capture/` | Release pins for the optional Mac recorder and the Linux helper manifest |
 | `third-party/chromatic-cli/` | The provenance, SBOM and notice of ModRetro's Chromatic CLI, which setup downloads |

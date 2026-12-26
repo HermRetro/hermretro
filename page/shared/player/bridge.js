@@ -170,7 +170,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
       [FROM_FRAME.STATE]: data => {
         if (!painted.current) paint(true)
         bindings.current = bindingsFor(data.controls)
-        setState({ key: latest.current.frameKey, buttons: bindings.current.buttons, ready: true, paused: Boolean(data.paused), muted: Boolean(data.muted), annotating: Boolean(data.annotating), recording: Boolean(data.recording) })
+        setState({ key: latest.current.frameKey, buttons: bindings.current.buttons, ready: true, history: Boolean(data.history), paused: Boolean(data.paused), muted: Boolean(data.muted), annotating: Boolean(data.annotating), recording: Boolean(data.recording) })
       },
       [FROM_FRAME.MARKS]: data => setMarks(cleanMarks(data.marks)),
       [FROM_FRAME.TAKEN]: data => answer(data.id, { image: cleanImage(data.image), marks: cleanMarks(data.marks) }),

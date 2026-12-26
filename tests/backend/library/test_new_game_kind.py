@@ -26,7 +26,7 @@ GB_STUDIO_CREATORS = ("chromatic_project_create_blank", 'template "starter"', "G
 STAGES = plan_stages.STAGES
 
 
-def new_context(name: str | None, start: str, kind: str) -> str:
+def new_context(name: str | None, start: str, kind: str, workspace: Path | None = None) -> str:
     creator = (
         'chromatic_project_create, template "c"'
         if kind == "gbdk"
@@ -38,6 +38,8 @@ def new_context(name: str | None, start: str, kind: str) -> str:
         return intro + authoring.of(kind).development + " " + start
     if start == workflow.BUILD_START:
         start = workflow.preview(start, kind)
+        if workspace:
+            return f"{intro}{workflow.rules(kind)} {start} {workflow.standalone(workspace)}"
     return (
         intro + workflow.rules(kind) + f" For a new game request create exactly one new project ({creator}). " + start
     )
@@ -122,7 +124,9 @@ class SwitchOff(Context):
             self.assertEqual(record["kind"], "gbstudio")
             for case_name, case in new_game_cases().items():
                 with self.subTest(name=name, case=case_name):
-                    self.assertEqual(self.told(record, case), new_context(name, case[2], "gbstudio"))
+                    workspace = bindings.standalone_workspace(record)
+                    self.assertIsNotNone(workspace)
+                    self.assertEqual(self.told(record, case), new_context(name, case[2], "gbstudio", workspace))
 
     def test_modretro_offers_extensions_and_standalone_c_without_other_engines_tools(self):
         record = self.start(False)
@@ -139,7 +143,9 @@ class SwitchOff(Context):
                 self.assertIn('chromatic_project_create with template "c"', told)
             for word in C_WORDS:
                 self.assertNotIn(word, told, case_name)
-            self.assertEqual(foreign("gbstudio", told), [], case_name)
+            # A chat's C file can be in src/ without granting any of the other workflows' tools.
+            path = str(bindings.standalone_workspace(record))
+            self.assertEqual(foreign("gbstudio", told.replace(path, "<workspace>")), [], case_name)
 
     def test_a_pending_record_from_before_kinds_is_a_gb_studio_game(self):
         record = {key: value for key, value in self.start(True).items() if key not in ("kind", "engine", "mode")}

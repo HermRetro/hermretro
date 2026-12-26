@@ -34,11 +34,27 @@ def schema(name, advertised, policy):
     elif name == "chromatic_project_discover":
         description = "Inspect this game's project or its descriptor without changing selection."
     elif name == "chromatic_rom_build":
-        description += " Omit paths to build this game. A sourcePath builds a separate ROM inside this project."
+        if getattr(policy, "workspace", None):
+            fields["sourcePath"]["description"] = "One .c file in this chat's workspace. Omit projectPath."
+            fields["outputPath"]["description"] = "Omit for a new C game. The library chooses its ROM path."
+            description += (
+                " For a new single-file game, use sourcePath in the chat workspace with optional colorMode "
+                "(dmg by default, gbc or gbc-only). Omit outputPath. This selects the game. Rebuild with {}."
+            )
+        else:
+            description += " Omit paths to build this game. A sourcePath builds a separate ROM inside this project."
     elif name == "chromatic_emulator_step":
         description += " Hermes drops a call identical to another in the same response, so give a repeated hold a different sampleCount."
     elif name in ("chromatic_web_preview", "chromatic_device_capture"):
         description = description.replace("Codex's built-in browser", "the studio player")
+        if name == "chromatic_web_preview":
+            description = description.replace("its built-in browser view", "the studio player").replace(
+                "outputPath, timeoutMs and force apply only to open.",
+                "Use outputPath and timeoutMs for open or recover. Only open can force a rebuild.",
+            )
+            fields["outputPath"]["description"] = (
+                "Open or recover a verified export under build/. Defaults to build/web."
+            )
     description = _tool_names().sub(lambda match: contracts.hermes_name(match[0]), description)
     key = "input_schema" if "input_schema" in advertised else "parameters"
     return {**advertised, "description": description, key: parameters}
@@ -55,14 +71,20 @@ def c_schema(name, advertised, policy):
         result["description"] = "Create a standalone GBDK project with template c. Use select:true to continue in it."
     elif name == "chromatic_project_select":
         result["description"] = "Select this game's gbdk.json."
+        fields["projectPath"]["description"] = "Path to this game's gbdk.json."
     elif name == "chromatic_project_inspect":
         result["description"] = "Read the selected C game's source files and build settings."
     elif name == "chromatic_rom_build":
         fields.pop("captureDebugArtifacts")
+        fields["projectPath"]["description"] = "Omit to build the selected gbdk.json. Incompatible with sourcePath."
+        fields["sourcePath"]["description"] = "For a separate ROM only, name a .c file inside this project."
+        fields["outputPath"]["description"] = "Omit for the game's ROM. A separate build must use another ROM path."
         result["description"] = (
             "Build this game with GBDK. Omit paths to use gbdk.json. "
             "To compile a single C file separately, pass sourcePath and optional colorMode."
         )
+    elif name == "chromatic_graphics_analyze":
+        fields.pop("colorMode")
     elif name == "chromatic_emulator_run":
         fields.pop("debugMode")
         result["description"] = "Boot the exact ROM for stepped play. Keep the returned sessionId."

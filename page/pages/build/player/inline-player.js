@@ -75,15 +75,17 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const routeConfirmed = canOpenPlayer()
   const requestsAllowed = useContext(PlayerRequestsAllowed) && routeConfirmed
   const { key: target, actionsReady, canUseBackend } = useContext(StudioPlayerTarget)
+  const explicit = useMemo(() => game.previewAt ? { previewAt: game.previewAt, sessionId: stored } : null, [game.previewAt, stored])
   const { player, opened } = usePlayerQuery({
     scope: 'build',
     id: game.id,
     reload,
     game,
-    queryFn: studioPlayerRequest(game.id, canOpenPlayer),
+    queryFn: studioPlayerRequest(game.id, canOpenPlayer, explicit),
+    preview: explicit,
     enabled: live,
     canRequest: routeConfirmed,
-    followBuild: true,
+    followBuild: !explicit,
     target
   })
 
@@ -168,26 +170,32 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const query = useMemo(() => `view=${prefs.view}&color=${finish}`, [frameId])
   const ready = Boolean(player.data?.url) && bridge.frame.ready
   // Only an explicitly empty shelf slot needs a frame. A retained player may still be saving the previous build.
-  const current = game.state === 'ready' && game.rom?.sha256 && game.rom.sha256 === player.data?.romSha256
+  const current = !explicit && game.state === 'ready' && game.rom?.sha256 && game.rom.sha256 === player.data?.romSha256
     && playableIdentity(game) === (player.data.buildId ?? player.data.romSha256)
   const playing = live && ready && actionsReady && requestsAllowed && !bridge.frame.paused && !pin && !annotate.active
   // A status read can move the player to another turn. With progress off a newer presentation
   // can arrive from history before the shelf refreshes, without any corresponding tool step.
   const latest = useValue(BUILD_PRESENTED)[game.id]
   const preview = useValue(BUILD_PREVIEW)[game.id]
-  // With gateway progress off, manual Play can still join an already-open preview.
+  // A new preview can attach to a matching running game. Only the frame it opened may recover a saved moment.
+  const attached = useRef(null)
+  const previewPin = player.data?.previewPin
   const eligible = player.data?.previewEligible
   useEffect(() => {
-    if ((!preview && !eligible) || !ready || !live || !requestsAllowed || !canUseBackend()) return
+    if ((!preview && (!eligible || explicit)) || !ready || !live || !requestsAllowed || !canUseBackend()) return
     const frame = frameRef.current
     let active = true
-    void callStudioOnly(RPC_PLAYER, { id: game.id, desktopPreview: true }, 5000).then(answer => {
+    const params = { id: game.id, desktopPreview: true }
+    if (explicit) Object.assign(params, { ...explicit, previewAt: preview.openedAt, previewPin })
+    void callStudioOnly(RPC_PLAYER, params, 5000).then(answer => {
       if (active && frame === frameRef.current && answer?.ok && answer.desktopPreview && canUseBackend()) {
-        bridge.send(CMD.PREVIEW, { binding: answer.desktopPreview })
+        const recover = explicit && explicit.previewAt === preview.openedAt && attached.current !== frame
+        attached.current = frame
+        bridge.send(CMD.PREVIEW, { binding: recover ? { ...answer.desktopPreview, recover: true } : answer.desktopPreview })
       }
     }).catch(() => {}) // The preview may have closed. Keep the live game and its save intact.
     return () => { active = false }
-  }, [game.id, frameId, preview, eligible, ready, live, requestsAllowed, canUseBackend, bridge.send])
+  }, [game.id, frameId, preview, explicit, previewPin, eligible, ready, live, requestsAllowed, canUseBackend, bridge.send])
   const delivered = delivery?.gameId === game.id && delivery.at === game.presentedAt && (!latest || latest.t === delivery.at)
   const candidate = delivered && current && game.imageVersion !== undefined ? game : null
   const image = useGameImage(game, playing)

@@ -1,4 +1,4 @@
-import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { isMissing } from "../project/project-creation.js";
@@ -12,25 +12,23 @@ import {
   writeBuildLog,
 } from "./build-diagnostics.js";
 import { sourcesDigest, stageCSources } from "./c-sources.js";
-import { expectedCartridge, linkArguments, readCGameSettings } from "./c-game-settings.js";
+import { expectedCartridge, linkArguments, standaloneArguments } from "./c-game-settings.js";
 import { cartridgeProblems } from "./c-cartridge.js";
 import { combined, compileAndLink } from "./c-commands.js";
 import { outsideGameDiagnostic } from "./c-dependencies.js";
 import { cOutputDiagnostics } from "./c-diagnostics.js";
 import { compactBudget, mapReport } from "./c-memory.js";
 
-const DEFAULT_OUTPUT = path.join("build", "game.gbc");
 const DEFAULT_TIMEOUT_MS = 120_000;
 // GBDK 4.5.0's lcc aborts with a buffer overflow when the folder it runs from is longer than this (measured).
 export const LCC_FOLDER_MAX_BYTES = 115;
-const STAGED_ROM = "build/game.gbc";
 const STAGED_MAP = "build/game.map";
 const DEBUG_FILES = ["game.map", "game.noi", "game.sym"];
 
-async function outputWithinGame(root, requested = DEFAULT_OUTPUT) {
-  const output = await resolveOutputWithinRoot(root, requested);
-  if (path.extname(output).toLowerCase() !== ".gbc") {
-    throw new GameStudioProjectError("INVALID_INPUT", "A game written in C builds a .gbc ROM inside the game.");
+async function outputWithinGame(root, requested, extension) {
+  const output = await resolveOutputWithinRoot(root, requested ?? `build/game${extension}`);
+  if (path.extname(output).toLowerCase() !== extension) {
+    throw new GameStudioProjectError("INVALID_INPUT", `A game written in C builds a ${extension} ROM inside the game.`);
   }
   await mkdir(path.dirname(output), { recursive: true });
   await resolveOutputWithinRoot(root, output);
@@ -61,11 +59,15 @@ async function findLcc(root, configuredRoot) {
   return lcc;
 }
 
-async function commitBuild(staging, output, sha256) {
+async function commitBuild(staging, output, stagedRom, debugSha256) {
+  if (debugSha256 === undefined) {
+    await rename(path.join(staging, stagedRom), output);
+    return realpath(output);
+  }
   const debug = path.join(staging, "debug");
   await mkdir(debug);
   for (const file of DEBUG_FILES) await rename(path.join(staging, "build", file), path.join(debug, file));
-  await writeFile(path.join(debug, "build.json"), `${JSON.stringify({ romSha256: sha256 }, null, 2)}\n`);
+  await writeFile(path.join(debug, "build.json"), `${JSON.stringify({ romSha256: debugSha256 }, null, 2)}\n`);
   const destination = `${output}.debug`;
   const previous = path.join(staging, "previous-debug");
   let kept = true;
@@ -77,7 +79,7 @@ async function commitBuild(staging, output, sha256) {
   try {
     await rename(debug, destination);
     installed = true;
-    await rename(path.join(staging, STAGED_ROM), output);
+    await rename(path.join(staging, stagedRom), output);
   } catch (error) {
     if (installed) await rm(destination, { recursive: true, force: true });
     if (kept) await rename(previous, destination);
@@ -96,7 +98,7 @@ function refuseOtherArguments(project, { colorMode, captureDebugArtifacts, proje
   if (captureDebugArtifacts !== undefined) {
     throw new GameStudioProjectError(
       "INVALID_INPUT",
-      "A game written in C always keeps its symbols beside its ROM (build/game.gbc.debug), so captureDebugArtifacts does not apply.",
+      "A multi-file C game always keeps its symbols beside its ROM. A standalone C build has none. Omit captureDebugArtifacts.",
     );
   }
   if (projectPath !== undefined && path.resolve(project.projectRoot, projectPath) !== project.projectPath) {
@@ -152,7 +154,6 @@ async function runCCompiler(project, options, check) {
   refuseOtherArguments(project, options);
   const { outputPath, timeoutMs = DEFAULT_TIMEOUT_MS, toolchainRoot, signal } = options;
   const root = await realpath(project.projectRoot);
-  const output = check ? undefined : await outputWithinGame(root, outputPath);
   const lcc = await findLcc(root, toolchainRoot);
   const startedAt = performance.now();
   const deadline = startedAt + timeoutMs;
@@ -162,17 +163,19 @@ async function runCCompiler(project, options, check) {
   const staging = await realpath(await mkdtemp(path.join(build, ".c-build-")));
   try {
     const descriptor = await onDiskName(project.projectPath);
-    const files = await stageCSources(root, staging, descriptor);
-    if (!files.some((file) => file.path === descriptor)) {
+    const { files, settings } = await stageCSources(root, staging, descriptor);
+    const standalone = Boolean(settings.standaloneSource);
+    const extension = settings.colorMode === "dmg" ? ".gb" : ".gbc";
+    const output = check ? undefined : await outputWithinGame(root, outputPath, extension);
+    const available = files.map((file) => file.path).filter((file) => /^src\/.+\.[cs]$/.test(file));
+    if (standalone && !available.includes(settings.standaloneSource)) {
       throw new GameStudioProjectError(
-        "PROJECT_NOT_FOUND",
-        `The selected project does not exist: ${project.projectPath}`,
-        project.projectPath,
+        "INVALID_C_SOURCES",
+        `The standalone source ${settings.standaloneSource} is missing.`,
+        settings.standaloneSource,
       );
     }
-    const settings = readCGameSettings(await readFile(path.join(staging, descriptor)));
-    const available = files.map((file) => file.path).filter((file) => /^src\/.+\.[cs]$/.test(file));
-    const sources = check?.files ?? available;
+    const sources = check?.files ?? (standalone ? [settings.standaloneSource] : available);
     if (
       check?.files &&
       (!sources.length || new Set(sources).size !== sources.length || sources.some((file) => !available.includes(file)))
@@ -187,16 +190,21 @@ async function runCCompiler(project, options, check) {
       );
     }
     const objects = sources.map((source) => `build/obj/${source}.o`);
-    const linkArgs = check?.files ? undefined : linkArguments(settings, objects, STAGED_ROM);
+    const stagedRom = `build/game${extension}`;
+    const linkArgs = check?.files
+      ? undefined
+      : standalone
+        ? standaloneArguments(path.join(staging, settings.standaloneSource), stagedRom, settings.colorMode)
+        : linkArguments(settings, objects, stagedRom);
     const roots = { staging, gbdk: path.dirname(path.dirname(lcc)) };
-    const compiled = await compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs });
+    const compiled = await compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs, standalone });
     const { error, stop, exitCode, stdout, stderr } = combined(compiled.outcomes);
     const ok = !error && !stop && !compiled.outside;
     const linked = ok && linkArgs !== undefined;
     const checked = linked
-      ? await cartridgeProblems(path.join(staging, STAGED_ROM), expectedCartridge(settings))
+      ? await cartridgeProblems(path.join(staging, stagedRom), expectedCartridge(settings))
       : undefined;
-    const memory = linked ? await mapReport(path.join(staging, STAGED_MAP), compiled.placed) : undefined;
+    const memory = linked && !standalone ? await mapReport(path.join(staging, STAGED_MAP), compiled.placed) : undefined;
     const cancelled = stop?.cancelled === true || signal?.aborted === true;
     const timedOut = stop?.timedOut === true || (ok && performance.now() > deadline);
     const ended = [
@@ -235,7 +243,12 @@ async function runCCompiler(project, options, check) {
       ],
     });
     if (check) return { success, budget: memory?.budget, ...report };
-    const rom = success ? { ...checked.rom, path: await commitBuild(staging, output, checked.rom.sha256) } : null;
+    const rom = success
+      ? {
+          ...checked.rom,
+          path: await commitBuild(staging, output, stagedRom, standalone ? undefined : checked.rom.sha256),
+        }
+      : null;
     const log = await writeBuildLog(root, output, {
       command: lcc,
       args: linkArgs,

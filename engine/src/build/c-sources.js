@@ -4,6 +4,7 @@ import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { isMissing } from "../project/project-creation.js";
 import { readRegularBytes } from "./build-paths.js";
+import { readCGameSettings } from "./c-game-settings.js";
 
 export const C_SOURCE_LIMITS = Object.freeze({
   files: 5_000,
@@ -95,11 +96,27 @@ export async function stageCSources(root, staging, descriptor) {
     }
     directories.add(path.dirname(path.join(staging, relative)));
   }
+  if (!listed.some((file) => file.name === descriptor)) {
+    const projectPath = path.join(root, descriptor);
+    throw new GameStudioProjectError(
+      "PROJECT_NOT_FOUND",
+      `The selected project does not exist: ${projectPath}`,
+      projectPath,
+    );
+  }
+  // Read the descriptor once. The same bytes choose the recipe, land in the staged copy and enter the digest.
+  const project = await readRegularBytes(path.join(root, descriptor), C_SOURCE_LIMITS.fileBytes, descriptor);
+  const settings = readCGameSettings(project);
   await stageAll([...directories], (dir) => mkdir(dir, { recursive: true }));
   const files = new Array(listed.length);
   let total = 0;
   await stageAll(listed, async ({ relative, name }, index) => {
-    const bytes = await readRegularBytes(path.join(root, relative), C_SOURCE_LIMITS.fileBytes, name);
+    const bytes =
+      name === descriptor
+        ? project
+        : await readRegularBytes(path.join(root, relative), C_SOURCE_LIMITS.fileBytes, name, {
+            singleLink: Boolean(settings.standaloneSource),
+          });
     total += bytes.length;
     if (total > C_SOURCE_LIMITS.totalBytes) {
       throw invalidSources(
@@ -109,7 +126,7 @@ export async function stageCSources(root, staging, descriptor) {
     await writeFile(path.join(staging, relative), bytes, { flag: "wx" });
     files[index] = { path: name, sha256: createHash("sha256").update(bytes).digest("hex") };
   });
-  return files.sort((left, right) => byUtf8(left.path, right.path));
+  return { files: files.sort((left, right) => byUtf8(left.path, right.path)), settings };
 }
 
 /** The digest of a game's sources, as hermretro's library computes it (`freshness.digest_from`). */

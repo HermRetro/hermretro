@@ -6,8 +6,10 @@ import { nativeImportPath, readNativeImportSnapshot } from "../project/native-im
 import { writeProjectBytesAtomic } from "../project/project-files.js";
 import { withProjectResourceWriteLock } from "../project/project-locks.js";
 import { sha256Hex } from "../shared/bytes.js";
+import { modretro } from "../shared/offered.js";
 import { isObject } from "../shared/values.js";
 import { utf16Max } from "../zod-validation.js";
+import { applyScriptEdit } from "./game-scripts.js";
 
 const MAX_RESOURCE_BYTES = 1024 * 1024;
 const animSpeed = z.number().int().min(0).max(255);
@@ -37,8 +39,52 @@ const settings = {
   colorCorrection: z.enum(["default", "none"]),
 };
 
-// The path and on-disk kind must agree. Leave IDs, references, scripts and file names to their dedicated tools.
-function editableFields(resourcePath, kind) {
+// A prefab's instances can override arguments by event ID. Never replace the entire
+// script (or a branch) just to change one argument in its shared definition.
+const identifier = utf16Max(z.string().trim().min(1), 256);
+const branchPath = z
+  .array(z.object({ eventId: identifier, branch: identifier }).strict())
+  .max(64)
+  .optional();
+const placement = {
+  index: z.number().int().min(0).max(10_000).optional(),
+  beforeEventId: identifier.optional(),
+  afterEventId: identifier.optional(),
+};
+const argumentPatch = z
+  .object({ args: z.custom((value) => isObject(value) && Object.keys(value).length > 0) })
+  .strict();
+const eventEdit = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("insert"), branchPath, event: z.custom(isObject), ...placement }).strict(),
+  z.object({ action: z.literal("update"), branchPath, eventId: identifier, patch: argumentPatch }).strict(),
+  z.object({ action: z.literal("move"), branchPath, eventId: identifier, ...placement }).strict(),
+  z.object({ action: z.literal("delete"), branchPath, eventId: identifier }).strict(),
+]);
+
+function sharedFields(resourcePath, resource) {
+  if (!identifier.safeParse(resource.id).success || !Array.isArray(resource.script)) return {};
+  const kind = resource._resourceType;
+  if (
+    (kind === "script" && resourcePath.startsWith("project/scripts/")) ||
+    (kind === "customEvent" && resourcePath.startsWith("project/customEvents/"))
+  )
+    return { description: notes, script: eventEdit };
+  if (kind === "actorPrefab" && /^project\/(?:prefabs\/actors|actorPrefabs)\//.test(resourcePath)) {
+    const fields = { notes, animSpeed, moveSpeed, script: eventEdit };
+    for (const key of ["startScript", "updateScript", "hit1Script", "hit2Script", "hit3Script"]) {
+      if (Array.isArray(resource[key])) fields[key] = eventEdit;
+    }
+    return fields;
+  }
+  if (kind === "triggerPrefab" && /^project\/(?:prefabs\/triggers|triggerPrefabs)\//.test(resourcePath)) {
+    return { notes, script: eventEdit, ...(Array.isArray(resource.leaveScript) && { leaveScript: eventEdit }) };
+  }
+  return {};
+}
+
+// The path and on-disk kind must agree. Scene instances have dedicated script tools.
+function editableFields(resourcePath, resource) {
+  const kind = resource._resourceType;
   if (resourcePath.endsWith(".gbsproj") && kind === "project")
     return { author: utf16Max(z.string(), 200).regex(/^[^\x00-\x1f]*$/), notes };
   if (resourcePath === "project/settings.gbsres" && kind === "settings") return settings;
@@ -55,7 +101,28 @@ function editableFields(resourcePath, kind) {
     if (kind === "trigger" && resourcePath.includes("/triggers/")) return { notes };
   }
   if (resourcePath.startsWith("assets/sprites/") && kind === "sprite") return { animSpeed };
-  return {};
+  return modretro() ? sharedFields(resourcePath, resource) : {};
+}
+
+function applyChanges(resource, fields, changes, access) {
+  let updated = { ...resource };
+  for (const [key, value] of Object.entries(changes)) {
+    if (fields[key] !== eventEdit) {
+      updated[key] = value;
+      continue;
+    }
+    const { branchPath, ...operation } = value;
+    const target = { scriptKey: key, branchPath };
+    updated = applyScriptEdit(
+      updated,
+      { ...operation, target },
+      {
+        projectRoot: access.projectRoot,
+        sceneExists: (id) => access.scene(id) !== undefined,
+      },
+    ).resource;
+  }
+  return updated;
 }
 
 function invalidPath(resourcePath) {
@@ -104,17 +171,20 @@ function stale(resourcePath) {
   );
 }
 
-export async function projectResource(project, access, { resourcePath, changes, expectedRevision }) {
+export async function projectResource(project, access, { resourcePath, changes, expectedRevision, dryRun }) {
   const { projectRoot } = project;
   const target = await nativePath(project, resourcePath);
   async function inspectOrEdit() {
     const snapshot = await readNativeImportSnapshot(projectRoot, resourcePath, MAX_RESOURCE_BYTES);
     const revision = snapshot.identity.sha256;
     const json = parseResource(snapshot.bytes, resourcePath);
-    const fields = editableFields(resourcePath, json._resourceType);
+    const fields = editableFields(resourcePath, json);
     const editable = Object.keys(fields);
     if (expectedRevision !== undefined && revision !== expectedRevision) throw stale(resourcePath);
-    if (changes === undefined) return { resourcePath, revision, resource: json, editable };
+    if (changes === undefined) {
+      if (dryRun) throw new GameStudioProjectError("INVALID_INPUT", "A dry run requires changes.", resourcePath);
+      return { resourcePath, revision, resource: json, editable };
+    }
     if (expectedRevision === undefined || !Object.keys(changes).length)
       throw new GameStudioProjectError(
         "INVALID_INPUT",
@@ -122,15 +192,18 @@ export async function projectResource(project, access, { resourcePath, changes, 
       );
     const parsed = z.object(fields).partial().strict().safeParse(changes);
     if (!parsed.success) throw new GameStudioProjectError("INVALID_INPUT", parsed.error.message, resourcePath);
-    const resource = { ...json, ...parsed.data };
+    const resource = applyChanges(json, fields, parsed.data, access);
     const bytes = Buffer.from(`${JSON.stringify(resource, null, 2)}\n`);
     if (bytes.length > MAX_RESOURCE_BYTES)
       throw new GameStudioProjectError("RESOURCE_TOO_LARGE", "The updated resource would exceed 1 MiB.", resourcePath);
     const current = await readNativeImportSnapshot(projectRoot, resourcePath, MAX_RESOURCE_BYTES);
     if (current.identity.sha256 !== revision) throw stale(resourcePath);
+    if (dryRun) return { resourcePath, revision, resource, editable, dryRun: true };
     await writeProjectBytesAtomic(projectRoot, target, bytes);
     await access.noteCommittedPaths([target]);
     return { resourcePath, revision: sha256Hex(bytes), resource, editable };
   }
-  return changes === undefined ? inspectOrEdit() : withProjectResourceWriteLock(projectRoot, target, inspectOrEdit);
+  return changes === undefined || dryRun
+    ? inspectOrEdit()
+    : withProjectResourceWriteLock(projectRoot, target, inspectOrEdit);
 }

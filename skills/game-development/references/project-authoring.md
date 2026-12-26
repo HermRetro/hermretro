@@ -1,16 +1,5 @@
 # Native game project authoring
 
-## Native resource edits
-
-Prefer the scene, script, settings, collision and asset tools. If they lack an option,
-inspect the actual native file, for example
-`chromatic_project_resource {"resourcePath":"project/settings.gbsres"}`.
-Check the returned `editable` fields and the surrounding resource. Send only the changed
-fields in `changes` with the same `resourcePath` and its exact `expectedRevision`.
-On a stale read, inspect again and reconcile the other edits. Keep identifiers,
-references, and unknown fields intact. Verify the result by reading it back and
-building the selected project. If a field is unsupported, report that limitation.
-
 ## Project and resource layout
 
 Modern native game projects store a small JSON project manifest next to granular resource files. An upstream template has this shape:
@@ -60,13 +49,38 @@ Actor script arrays include `script`, `startScript`, `updateScript`, and hit-scr
 
 ## Semantic tool calls
 
-Use `chromatic_session_status {}` to check the current selection. If needed, select the absolute
-`.gbsproj` in this game's folder, then inspect the selected project.
+Hermes exposes the local tools as `chromatic_<domain>_<operation>`. For an existing
+project, confirm which game this conversation owns and select its absolute
+`.gbsproj` path if needed, then inspect it.
 
 ```text
+chromatic_toolchain_doctor {}
+chromatic_session_status {}
+chromatic_project_select {"projectPath":"/absolute/path/to/games/MyGame/MyGame.gbsproj"}
+chromatic_project_discover {}
 chromatic_project_inspect {}
-chromatic_project_inventory {}
+chromatic_project_inventory {"resourceTypes":["scene","actor","trigger","asset","variable"],"detail":"standard"}
 ```
+
+For a new native project, choose **one** of the following calls. The studio supplies
+the destination under the games folder. Creation never overwrites an existing
+destination, even an empty one.
+
+```text
+chromatic_project_create_blank {"name":"My Game","gameType":"TOPDOWN","colorMode":"color","select":true}
+chromatic_project_create {"name":"My Game","template":"starter","select":true}
+```
+
+The minimal Start scene has a directional player and collision layout, with no quests,
+actors, triggers or scripts. The included `starter` creates an editable sample.
+Work on the created copy. This conversation authorizes only its own project.
+Creation leaves selection unchanged unless `select:true` is explicit. Otherwise
+select the returned project descriptor before authoring or building.
+
+Discovery never authorizes or selects a project. Neither creation nor selection
+expands an existing authorization boundary. For `PROJECT_SELECTION_REQUIRED`,
+check `chromatic_session_status` and select this game's known intended descriptor.
+Do not create a substitute project to recover a failed call.
 
 Use native engine-field tools for reusable project configuration rather than
 rewriting settings-resource JSON by hand:
@@ -79,6 +93,8 @@ chromatic_engine_field_update {"updates":[{"id":"<existing-engine-field-id>","va
 Resolve the actual field identifier from the selected project, retain numeric
 checkbox values, and omit `expectedRevision` only when an optimistic
 precondition is unnecessary.
+
+## Inspect efficiently and manage revisions
 
 `chromatic_project_inspect` is compact and revision-aware. Normalized inventory returns
 separate arrays for scenes, actors, triggers, assets, palettes, and variables;
@@ -104,6 +120,21 @@ verification is required, including globally sensitive destructive checks;
 an ordinary warm read cannot prove that a concurrent external edit has already
 been delivered.
 
+Authoring calls from cooperating plugin processes share locks outside the
+project. If an interrupted write later reports `RESOURCE_WRITE_LOCKED`, do not
+infer whether it completed or repeat it. Reread the exact native resource when
+available. A distributed resource lock applies to that owner. Legacy resources
+share the `.gbsproj`, so its lock can block multiple edits. If it persists after
+the writing sessions are closed, preserve the project and error details for
+operator recovery. An external GB Studio editor does not participate in these locks.
+
+`chromatic_project_inspect` and `chromatic_project_inventory {"includeSettings":true}`
+report the current `compilerPreset`. `chromatic_settings_update` accepts `expectedRevision`
+from `chromatic_project_inspect` and checks it against a fresh project snapshot
+before writing. The editor's compiler search budgets are `1000`, `3000` (default),
+`50000` and `100000`. Larger budgets spend more time compiling. Measure the
+resulting ROM before drawing conclusions about runtime performance.
+
 `chromatic_world_dependencies` separates executable effective gameplay dependencies from
 conservative structural authored references; commented-out events do not become
 active runtime dependencies. Use this genre-neutral relationship graph to
@@ -119,7 +150,16 @@ actual cartridge was built or played. Semantic query cursors
 expire when project revision, selection generation, semantic generation, or the
 query itself changes.
 
-Create an RPG-style scene and then use its returned ID:
+Follow the top-level `nextCursor` with `cursor` to page relationships. Coverage
+diagnostics have a separate `coverage.pagination.nextCursor`, passed as
+`coverageCursor` with the same query. A coverage-cursor request prioritizes
+diagnostics and may return no relationships when both streams cannot fit
+together. Advance each cursor independently. An empty page may still have
+more results in the other stream.
+
+## Author native project resources
+
+Create an RPG-style scene and then use its returned ID in the following calls.
 
 ```text
 chromatic_scene_create {"name":"Moonlit Market","type":"TOPDOWN","width":20,"height":18}
@@ -213,9 +253,11 @@ chromatic_graphics_analyze_scene {"sceneId":"<scene-id>"}
 ```
 
 Imports currently support distributed projects and never read outside the same
-selected project or overwrite existing PNG/sidecar resources. Sprite profiles
+selected project or overwrite existing PNG/sidecar resources. Standard sprite profiles
 must match real 16×16 static, 48×16 directional, 96×16 directional animated, or
-compatible existing-template resources. Background and sprite palette tables
+compatible existing-template resources. For a complete sprite PNG and animation
+metadata pair, use [native sprite import](../../pixel-art/references/native-sprite-import.md)
+with `sprite.profile: "native_metadata"`. Background and sprite palette tables
 are separate; configured scene slots are not necessarily consumed, and the
 UI/font slot is protected by default.
 
@@ -248,6 +290,37 @@ The requested `defaultFontId` must resolve to an actual project font. An invalid
 ID returns `FONT_NOT_FOUND` before writing project settings.
 
 `mono` targets original Game Boy; `mixed` supports original hardware with GBC color enhancements; `color` is GBC-only. Inspect project settings and the compiled cartridge header before asserting compatibility.
+
+## Native resource edits
+
+Prefer the scene, script, settings, collision and asset tools. If they lack an option,
+inspect the actual native file, for example
+`chromatic_project_resource {"resourcePath":"project/settings.gbsres"}`.
+Check the returned `editable` fields and the surrounding resource. Send only the changed
+fields in `changes` with the same `resourcePath` and its exact `expectedRevision`.
+On a stale read, inspect again and reconcile the other edits. Keep identifiers,
+references, and unknown fields intact. Verify the result by reading it back and
+building the selected project. If a field is unsupported, report that limitation.
+
+For an existing reusable custom event under `project/scripts/`, inspect the
+script and confirm its callers before changing behavior shared by several actors.
+For example, if the shop script contains a text event with ID `price`, preview
+just the price change.
+
+```text
+chromatic_project_resource {"resourcePath":"project/scripts/shop.gbsres"}
+chromatic_project_resource {"resourcePath":"project/scripts/shop.gbsres","expectedRevision":"<file revision>","dryRun":true,"changes":{"script":{"action":"update","eventId":"price","patch":{"args":{"text":"Five coins."}}}}}
+```
+
+Inspect the proposed resource. Repeat without `dryRun` using the same file
+revision if it is still current. For actor or trigger prefabs, inspect the
+existing resource under `project/prefabs/actors/` or `project/prefabs/triggers/`.
+Choose an existing array from `editable`, such as `script`, `startScript` or
+`leaveScript`. Use its field name as the `changes` key. Each script accepts one
+`insert`, `update`, `move` or `delete` operation without a separate `target`.
+Use `branchPath` to reach nested branches. Update only the intended arguments
+and preserve event IDs, child branches and unknown properties. On a scene,
+actor or trigger instance, use `chromatic_script_edit` instead.
 
 ## Dialogue representation
 
@@ -287,7 +360,7 @@ static multi-page sheet using available project font/UI resources. Its metadata
 must identify `provenance: "static-dialogue-preview"`,
 `genuineEmulatorFrame: false`, and `runtimeVerified: false`. Validate actual
 runtime text placement by rebuilding the real project and observing genuine
-`chromatic_emulator_step` samples or an `chromatic_emulator_observe` framebuffer.
+`chromatic_emulator_step` samples or a `chromatic_emulator_observe` framebuffer.
 
 ## Scene-mode starting points
 

@@ -12,6 +12,7 @@ from . import (
     bindings,
     observe as library_observe,
     shelf,
+    standalone,
 )
 from .bindings import BindingError as BindingError
 from .bindings import session_aliases as session_aliases
@@ -165,6 +166,9 @@ class Registry:
             data["games"][identifier] = entry
             self.save(data)
             return project.identified_game(identifier, entry)
+
+    def start_standalone(self, profile, conversation, sessions, folder, args) -> None:
+        standalone.claim(self, profile, conversation, sessions, folder, args)
 
     def move(self, old_root: str, new_root: str) -> tuple[str, str] | None:
         old_id, real = project.game_id(old_root), Path(os.path.realpath(new_root))

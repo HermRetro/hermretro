@@ -280,10 +280,13 @@ def project_exists(root: Path) -> bool:
 def canonical_rom(root: Path) -> str:
     """The game's one ROM, relative to its project: every build of the project writes it (the broker sets
     ``chromatic_rom_build``'s ``outputPath``). ``build/game.gb`` for a monochrome project (``colorMode`` ``mono``),
-    else ``build/game.gbc``, always for a C game."""
+    or a standalone DMG source, else ``build/game.gbc``."""
     descriptor = game_project_file(Path(root))
-    c_game = descriptor is not None and descriptor.name.lower() == C_PROJECT_FILE
-    mono = not c_game and project_settings(root).get("colorMode") == "mono"
+    if descriptor is not None and descriptor.name.lower() == C_PROJECT_FILE:
+        settings = _c_project_json(descriptor)
+        mono = isinstance(settings.get("standaloneSource"), str) and settings.get("colorMode", "dmg") == "dmg"
+    else:
+        mono = project_settings(root).get("colorMode") == "mono"
     return ROM_STEM + (".gb" if mono else ".gbc")
 
 

@@ -183,7 +183,8 @@ class Lane:
                 "sha256": structured.get("romSha256") or structured.get("sha256"),
                 "error": entry.get("error"),
             }
-        if tool == "web_preview" and not failed and isinstance(structured.get("url"), str):
+        opened = tool == "web_preview" and (arguments or {}).get("action") in (None, "open", "recover")
+        if opened and not failed and isinstance(structured.get("url"), str):
             from .. import game
 
             self.preview_url = structured["url"]
@@ -192,9 +193,13 @@ class Lane:
                 isinstance(binding, dict)
                 and self.selected_root
                 and binding.get("projectRoot") == self.selected_root
-                and binding.get("outputRoot") == str(game.project.web_dir(Path(self.selected_root)))
+                and isinstance(binding.get("outputRoot"), str)
+                and ".." not in Path(binding["outputRoot"]).parts
+                and Path(self.selected_root) / "build" in Path(binding["outputRoot"]).parents
             ):
-                self.desktop_preview = binding
+                identity = structured.get("exportIdentity")
+                digest = identity.get("inventorySha256") if isinstance(identity, dict) else None
+                self.desktop_preview = {**binding, "openedAt": now, "inventorySha256": digest}
                 result["desktopPreview"] = {"gameId": game.game_id(self.selected_root), "openedAt": now}
         elif tool == "web_preview_close" and not failed and structured.get("closed") is not False:
             self.preview_url = None

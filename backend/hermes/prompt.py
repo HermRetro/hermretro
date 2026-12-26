@@ -16,7 +16,7 @@ SKILL_DESCRIPTIONS = {
     "deployment": "Discover, stream and flash a Chromatic.",
     "game-design": "Design mechanics, controls, levels and progression.",
     "game-delivery": "Present a tested game, update its card and report changes.",
-    "game-development": "Create or edit ModRetro games with GB Studio or GBDK.",
+    "game-development": "Create or edit native Game Boy and Game Boy Color games.",
     "game-planning": "Plan games, review stages and define acceptance tests.",
     "hermretro-game-uploading": "Export locally or publish a game to GitHub.",
     "pixel-art": "Create sprites, backgrounds, animations and covers.",

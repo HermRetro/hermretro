@@ -858,7 +858,7 @@
     {
       "name": "project_resource",
       "title": "Inspect or edit a native GB Studio resource",
-      "description": "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. To update one resource, pass its returned revision as expectedRevision and only fields listed in editable as changes. Paths are relative to the project root.",
+      "description": "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. Paths are project-relative. Pass the returned revision as expectedRevision with changes to editable fields only. For shared scripts and prefabs, each editable script field takes one insert, update, move or delete operation with optional branchPath, e.g. changes: {script: {action:'update', eventId:'price', patch:{args:{text:'Five coins.'}}}}. Update patches args only. Insert takes event. Move and delete take eventId. Place by index, beforeEventId or afterEventId. dryRun returns the proposed resource and unchanged revision.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -878,6 +878,9 @@
               "type": "string"
             },
             "additionalProperties": {}
+          },
+          "dryRun": {
+            "type": "boolean"
           }
         },
         "required": [

@@ -78,7 +78,7 @@ const unchecked = (source, stop) =>
  * compile whose reads could not be checked keeps nothing it printed, only a line saying why. Stops at a cancel, the
  * time limit, the output budget, or a file read from outside the game (`outside`), keeping nothing that compile
  * printed, which may quote that file. */
-export async function compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs }) {
+export async function compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs, standalone }) {
   const environment = compilerEnvironment(path.join(roots.staging, "tmp"));
   const outputBudget = { bytes: C_OUTPUT_BUDGET_BYTES };
   const stopController = new AbortController();
@@ -143,7 +143,7 @@ export async function compileAndLink({ lcc, roots, deadline, signal, sources, ob
     // enforces the shared C_OUTPUT_BUDGET_BYTES across all commands deterministically.
     const cmdBudget = { bytes: Math.max(1, C_OUTPUT_BUDGET_BYTES - committedBytes) };
     try {
-      const outcome = await run(compileArguments(source, object), workerSignal, cmdBudget);
+      const outcome = await run(compileArguments(source, object, standalone), workerSignal, cmdBudget);
       if (outcome.internalAbort && !stopped(outcome)) return;
       if (stopped(outcome)) {
         if (outcome.cancelled || outcome.timedOut) abortAll();
@@ -155,7 +155,7 @@ export async function compileAndLink({ lcc, roots, deadline, signal, sources, ob
       const preprocess = async (dependencies) => {
         if (workerSignal.aborted) return undefined;
         const pass = await run(
-          preprocessArguments(roots.staging, source, object, dependencies),
+          preprocessArguments(roots.staging, source, object, dependencies, standalone),
           workerSignal,
           cmdBudget,
         );
@@ -219,6 +219,9 @@ export async function compileAndLink({ lcc, roots, deadline, signal, sources, ob
     outcomes.push(entry.outcome);
   }
   if (!linkArgs || outcomes.length !== sources.length || !outcomes.every((outcome) => outcome.ok)) return { outcomes };
+  // A retained single-file game still gets the staged dependency checks above. Its real build compiles the
+  // same staged source directly, without linking the preflight object or repeating its warnings.
+  if (standalone) return { outcomes: [await run(linkArgs)] };
   outcomes.push(await run(linkArgs));
   if (!outcomes.at(-1).ok) return { outcomes };
   const { placed, failed } = await measurePlaced(roots.staging, sources, objects, run);

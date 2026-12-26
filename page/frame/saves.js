@@ -98,8 +98,8 @@ export function batterySave({ save, saveRevision }, hold) {
     if (event.persisted) hold(HIDDEN, false)
   })
 
-  // The player's Restart takes the RAM once more and reloads the frame at once: it goes ahead once the RAM is kept, the
-  // game held so that last take is the same. A Restart that did not reload, or a failed save, lets the game run on.
+  // Restart can wait for the attached preview to acknowledge its state. Hold the same RAM until reload
+  // or cancellation. An ignored click or a failed battery save lets the game run on.
   let restarting = false
 
   document.addEventListener('click', event => {
@@ -113,6 +113,10 @@ export function batterySave({ save, saveRevision }, hold) {
           restarting = true
           restart.click()
           restarting = false
+          if (restart.dataset.restarting === 'true') {
+            document.addEventListener('hermretro-restart-complete', resume, { once: true })
+            return
+          }
         }
 
         setTimeout(resume)

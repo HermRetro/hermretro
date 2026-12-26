@@ -10,6 +10,20 @@ export function previewEndpoint(desktop, route) {
     throw new Error("Invalid Desktop preview binding.");
   return `http://127.0.0.1:${port}/${token}/${route}`;
 }
+/** The embedded player uses the private binding only for this selected export. */
+export async function readPreviewHistory(desktop, id) {
+  if (id !== undefined && !/^[a-f0-9]{64}$/.test(id)) throw new Error("Invalid saved moment.");
+  const route = id ? `codex-states/${id}.gbstate.json` : "codex-states";
+  const response = await fetch(previewEndpoint(desktop, route), {
+    ...(desktop
+      ? { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", headers: { "X-Codex-Preview-State": "1" } }
+      : { mode: "same-origin" }),
+    redirect: "error",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(id ? "This saved moment is unavailable." : "Saved moments are unavailable.");
+  return id ? response.text() : (await response.json()).states;
+}
 /** A single local save attempt. An uncertain response never triggers an automatic retry. */
 export async function savePreviewCapture(capture, generation, current, desktop) {
   // Human captures keep using Desktop's own generation and publication checks.

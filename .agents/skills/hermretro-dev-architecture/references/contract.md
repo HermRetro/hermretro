@@ -145,10 +145,13 @@ Every plugin tool's failure is `{ ok: false, error, code, nextStep? }` (`tool_er
 from its own Build conversation. In a game's Build conversation a `project` naming another folder is refused with
 `ONE_GAME_PER_CONVERSATION`; in a New Game conversation, one naming an existing game with `NEW_GAME_ONLY`, and a GB Studio creator in a C-only chat with `MADE_IN_C`.
 ModRetro chooses GB Studio or standalone C at creation. The broker and registry check the descriptor and save
-the matching profile. Existing games keep their recorded workflow. Discovery and standalone `sourcePath`
-builds stay in that game's folder. The broker reserves the two canonical game ROM names.
+the matching profile. A fresh ModRetro Build It chat can also start with a single `sourcePath`
+in its reserved source folder. The broker binds the game and saves its recipe before compiling.
+Existing games keep their recorded workflow. Discovery and standalone `sourcePath` probes stay
+in that game's folder. The broker reserves the two canonical game ROM names.
 For a native field without a dedicated tool, `chromatic_project_resource` accepts a project-relative
-resource path and requires the exact file revision for changes.
+resource path and requires the exact file revision for changes, including shared script and
+prefab events. Use `dryRun` to validate a change without writing it.
 A library game opened through another chat gets `GAME_CHAT_ONLY`. A game
 with a Build conversation keeps it as its `chat` link whatever other chat touches it. An engine tool the broker cannot run answers
 `UNAVAILABLE` with a `nextStep`; when another copy of the plugin's broker still runs games, it says whether one is

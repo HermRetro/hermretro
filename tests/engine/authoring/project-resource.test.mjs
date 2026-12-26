@@ -9,6 +9,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 import { createGbStudioServer } from "../../../engine/src/entry.js";
 import { cStudio } from "../c-game-fixture.mjs";
+import { ACTOR_A, START, actor, event, write } from "../crafted-project.mjs";
 import { copyStarter, projectFiles } from "../support.mjs";
 
 const settings = "project/settings.gbsres";
@@ -16,7 +17,7 @@ const scene = "project/scenes/start/scene.gbsres";
 const sprite = "assets/sprites/workshop_player.png.gbsres";
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-async function resources(t, project) {
+async function resources(t, project, modretro = true) {
   const { server, close } = createGbStudioServer({ projectRoot: project });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -30,7 +31,7 @@ async function resources(t, project) {
     const result = await client.callTool({
       name: "project_resource",
       arguments: { resourcePath, ...input },
-      _meta: { "hermretro/modretro": true },
+      _meta: { "hermretro/modretro": modretro },
     });
     if (error) {
       assert.equal(result.isError, true, resourcePath);
@@ -151,4 +152,150 @@ test("the native resource tool cannot edit C games", async (t) => {
   const { attempt } = await cStudio(t);
   const result = await attempt("project_resource", { resourcePath: "gbdk.json" });
   assert.equal(result.structuredContent.code, "C_GAME");
+});
+
+const shared = "project/scripts/market/shop.gbsres";
+const guard = "project/prefabs/actors/town/guard.gbsres";
+const gate = "project/prefabs/triggers/gate.gbsres";
+const price = event("price", "EVENT_TEXT", { text: "Three coins.", avatarId: "portrait", future: 2 });
+const update = (eventId, args) => ({ action: "update", eventId, patch: { args } });
+
+test("shared script dry runs preserve event identity, parameters, custom branches and the file revision", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  const shop = {
+    _resourceType: "script",
+    id: "shop",
+    name: "Market/Shop",
+    symbol: "script_shop",
+    actors: { 0: { id: "0", name: "Shopkeeper" } },
+    variables: { V0: { id: "V0", name: "Coins", passByReference: true } },
+    description: "Buy items",
+    script: [
+      event("stock", "EVENT_IF", { variable: "V0" }, {
+        true: [price],
+        false: [event("sold", "PLUGIN_SHOW_EQUIPMENT", { custom: [42] })],
+      }),
+    ],
+    unknown: { array: [5, "A"] },
+  };
+  await write(root, shared, shop);
+  const resource = await resources(t, project);
+  const before = await resource(shared);
+  assert.deepEqual(before.editable, ["description", "script"]);
+  const change = {
+    expectedRevision: before.revision,
+    changes: {
+      description: "New prices",
+      script: { ...update("price", { text: "Five coins." }), branchPath: [{ eventId: "stock", branch: "true" }] },
+    },
+  };
+  const expected = structuredClone(shop);
+  expected.description = change.changes.description;
+  expected.script[0].children.true[0].args.text = "Five coins.";
+  const files = await projectFiles(project);
+  const preview = await resource(shared, { ...change, dryRun: true });
+  assert.equal(preview.dryRun, true);
+  assert.equal(preview.revision, before.revision);
+  assert.equal(preview.projectRevision, before.projectRevision);
+  assert.deepEqual(preview.resource, expected);
+  assert.deepEqual(await projectFiles(project), files);
+  const applied = await resource(shared, change);
+  assert.deepEqual(applied.resource, expected);
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, shared))), expected);
+  assert.notEqual(applied.revision, before.revision);
+  assert.notEqual(applied.projectRevision, before.projectRevision);
+  await resource(shared, { ...change, dryRun: true }, "STALE_RESOURCE");
+  await resource(shared, change, "STALE_RESOURCE");
+  assert.deepEqual(await resource(shared), applied);
+});
+
+test("prefab scripts support insert, move, update and delete without changing instance overrides", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  const instance = "project/scenes/start/actors/guard.gbsres";
+  await write(root, instance, actor(ACTOR_A, "Guard", [], {
+    prefabId: "guard",
+    prefabScriptOverrides: { price: { id: "price", args: { text: "Friends enter free." } } },
+  }));
+  await write(root, guard, {
+    _resourceType: "actorPrefab", id: "guard", name: "Town/Guard", script: [price],
+    startScript: [], updateScript: [], hit1Script: [], hit2Script: [], hit3Script: [],
+  });
+  await write(root, gate, {
+    _resourceType: "triggerPrefab", id: "gate", name: "Gate", script: [price], leaveScript: [event("exit", "EVENT_IDLE")],
+  });
+  const before = await readFile(path.join(root, instance));
+  const resource = await resources(t, project);
+  const readGuard = await resource(guard);
+  assert.deepEqual(readGuard.editable, [
+    "notes", "animSpeed", "moveSpeed", "script", "startScript", "updateScript", "hit1Script", "hit2Script", "hit3Script",
+  ]);
+  const changed = await resource(guard, {
+    expectedRevision: readGuard.revision,
+    changes: {
+      animSpeed: 7, moveSpeed: 1.5, notes: "Patrol",
+      script: update("price", { text: "Welcome." }),
+      startScript: { action: "insert", event: { command: "EVENT_IDLE" } },
+    },
+  });
+  assert.equal(changed.resource.script[0].id, "price");
+  assert.equal(changed.resource.script[0].args.text, "Welcome.");
+  assert.ok(changed.resource.startScript[0].id);
+  assert.equal(changed.resource.moveSpeed, 1.5);
+  assert.deepEqual(await readFile(path.join(root, instance)), before);
+  let trigger = await resource(gate);
+  assert.deepEqual(trigger.editable, ["notes", "script", "leaveScript"]);
+  for (const [operation, expected] of [
+    [{ action: "insert", event: event("switch", "EVENT_SWITCH_SCENE", { sceneId: START }), beforeEventId: "exit" }, ["switch", "exit"]],
+    [{ action: "move", eventId: "switch", afterEventId: "exit" }, ["exit", "switch"]],
+    [{ action: "delete", eventId: "exit" }, ["switch"]],
+  ]) {
+    trigger = await resource(gate, { expectedRevision: trigger.revision, changes: { leaveScript: operation } });
+    assert.deepEqual(trigger.resource.leaveScript.map(({ id }) => id), expected);
+    assert.deepEqual(trigger.resource.script, [price]);
+  }
+});
+
+test("shared script changes reject malformed, misplaced and ambiguous edits before committing any field", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  const custom = "project/customEvents/greeting.gbsres";
+  const misplaced = "project/scripts/not-a-prefab.gbsres";
+  await write(root, custom, { _resourceType: "customEvent", id: "hello", script: [price] });
+  await write(root, misplaced, { _resourceType: "actorPrefab", id: "bad", script: [price] });
+  await write(root, guard, { _resourceType: "actorPrefab", id: "guard", script: [price], startScript: [] });
+  const files = await projectFiles(project);
+  const resource = await resources(t, project);
+  const { revision: expectedRevision } = await resource(guard);
+  const changes = { script: update("price", { text: "Proposed" }) };
+  await resource(guard, { dryRun: true }, "INVALID_INPUT");
+  await resource(guard, { changes, dryRun: true }, "INVALID_INPUT");
+  for (const [field, code = "INVALID_INPUT"] of [
+    [{ id: "new" }],
+    [{ name: "Other" }],
+    [{ script: [] }],
+    [{ leaveScript: changes.script }],
+    [{ hit1Script: changes.script }],
+    [{ script: { action: "update", eventId: "price", patch: { id: "new", args: { text: "X" } } } }],
+    [{ script: { action: "update", eventId: "price", patch: { children: {} } } }],
+    [{ script: update("price", {}) }],
+    [{ script: update("missing", { text: "X" }) }, "EVENT_NOT_FOUND"],
+    [{ script: update("price", { extra: { constructor: "unsafe" } }) }, "INVALID_PROPERTY"],
+    [{ script: { action: "delete", eventId: "price", branchPath: [{ eventId: "price", branch: "prototype" }] } }, "INVALID_PROPERTY"],
+    [{ startScript: { action: "insert", event: price } }, "DUPLICATE_EVENT_ID"],
+    [{ startScript: { action: "insert", event: event("empty", "") } }, "INVALID_EVENT"],
+    [{ startScript: { action: "insert", event: event("bad", "EVENT_SWITCH_SCENE", { sceneId: "absent" }) } }, "SCENE_NOT_FOUND"],
+    [{ startScript: { action: "insert", event: event("bad", "EVENT_SWITCH_SCENE", { sceneId: START, x: 1 }) } }, "INVALID_EVENT"],
+  ]) {
+    await resource(guard, { expectedRevision, changes: { ...changes, notes: "changed", ...field } }, code);
+  }
+  assert.deepEqual((await resource(misplaced)).editable, []);
+  const ordinary = await resources(t, project, false);
+  assert.deepEqual((await ordinary(guard)).editable, []);
+  await ordinary(guard, { expectedRevision, changes }, "INVALID_INPUT");
+  assert.deepEqual(await projectFiles(project), files);
+  const current = await resource(custom);
+  const edited = await resource(custom, { expectedRevision: current.revision, changes });
+  assert.equal(edited.resource.script[0].args.text, "Proposed");
 });

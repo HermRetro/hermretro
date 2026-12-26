@@ -11,7 +11,7 @@ from ..game import descriptors, ownership
 from ..system import capture_staging, engines, file_identity, paths
 from . import source_files
 
-__all__ = ["allowed", "project_paths", "read_route"]
+__all__ = ["allowed", "draft_source", "project_paths", "read_route"]
 
 PRIVATE = frozenset({".hermretro", ".git", ".hg", ".svn"})
 MANAGED = frozenset({"build", "license", "game.json"})
@@ -60,6 +60,51 @@ def _candidate(root: Path, engine: str, value: str, *, write=False, entry=False,
     ):
         return ()
     return parts
+
+
+def draft_file(folder: Path, value: str, *, write=False) -> bool:
+    """Before a project exists the only file grant is a .c source in this chat's reserved src/."""
+    if not isinstance(value, str) or any(ord(c) < 32 for c in value) or "\\" in value:
+        return False
+    path = Path(value)
+    if path.parent != folder or path.suffix != ".c" or _private(path.name):
+        return False
+    root = folder.parent
+    try:
+        if folder.resolve() != folder or any(descriptors.project_files(p) for p in root.parents):
+            return False
+        if any(item != folder for item in root.iterdir()) or descriptors.project_entries(folder)[0]:
+            return False
+        return ordinary(path)
+    except FileNotFoundError:
+        return write
+    except (OSError, RuntimeError):
+        return False
+
+
+def draft_source(folder: Path, args: dict) -> Path | None:
+    """Validate the single-file recipe before converting the draft to a library game."""
+    value = args.get("sourcePath")
+    mode = args.get("colorMode", "dmg")
+    timeout = args.get("timeoutMs", 1000)
+    if (
+        not isinstance(value, str)
+        or len(value) > 4096
+        or mode not in ("dmg", "gbc", "gbc-only")
+        or type(timeout) is not int
+        or not 1000 <= timeout <= 600000
+        or "projectPath" in args
+        or args.get("captureDebugArtifacts", False) is not False
+    ):
+        return None
+    source = folder / value.strip()
+    if not draft_file(folder, str(source)):
+        return None
+    rom = folder.parent / ("build/game.gb" if mode == "dmg" else "build/game.gbc")
+    output = args.get("outputPath", str(rom))
+    if not isinstance(output, str) or len(output) > 4096 or folder.parent / output.strip() != rom:
+        return None
+    return source
 
 
 def project_paths(root: Path | None, engine: str, tool: str, args: dict) -> bool:

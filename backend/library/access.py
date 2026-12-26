@@ -22,6 +22,7 @@ class Access:
     stages: dict | None = field(default=None, compare=False)
     child: bool = False
     root_stamp: list[int] | None = field(default=None, compare=False, repr=False)
+    workspace: Path | None = field(default=None, compare=False)
 
     @property
     def native_chat(self):
@@ -71,6 +72,8 @@ class Access:
         return source if source.is_dir() else None
 
     def readable(self, path: str, *, search=False) -> bool:
+        if self.workspace:
+            return not search and workspace.draft_file(self.workspace, path)
         if not self.root:
             return False
         if search:
@@ -81,6 +84,8 @@ class Access:
         return bool(self.studio_engine) and workspace.studio_source(path, search=search)
 
     def writable(self, path: str, *, entry=False) -> bool:
+        if self.workspace:
+            return not self.child and workspace.draft_file(self.workspace, path, write=True)
         if not self.root or not workspace.allowed(self.root, self.engine, path, write=True, entry=entry):
             return False
         return (
@@ -141,7 +146,8 @@ def resolve(registry, profile: str, ids) -> Access:
         stages = plan_stages.own(bound, profile)
         engine = engines.recorded(bound)
         if kind == "pending":
-            return Access(engine, mode=mode, stages=stages)
+            return Access(engine, mode=mode, stages=stages, workspace=bindings.standalone_workspace(bound))
         return _bound(engine, Path(bound["projectRoot"]), mode=mode, stages=stages)
-    engine = bindings.kept_in(data, profile, set(ids))
-    return Access(engine, mode=modes.BUILD if engine else None)
+    record = bindings.kept_record(data, profile, set(ids))
+    engine = engines.recorded(record) if record else None
+    return Access(engine, mode=modes.BUILD if engine else None, workspace=bindings.standalone_workspace(record))

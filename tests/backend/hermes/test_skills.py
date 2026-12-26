@@ -1,6 +1,7 @@
 import json
 import re
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from backend.features import FEATURES
@@ -20,7 +21,7 @@ CODEX_ALLOWED = (
 )
 
 # Entry pages read whole, in one call. The others stay at 300 words.
-WORDS = {"game-development": 700, "hermretro-game-uploading": 480}
+WORDS = {"game-development": 900, "hermretro-game-uploading": 480}
 
 
 def markdown_files():
@@ -173,7 +174,8 @@ class SkillsTest(unittest.TestCase):
         self.assertIn("Recording is opt-in", page)
         self.assertIn("checkpoint", page)
 
-    def test_relative_links_resolve_and_every_page_is_reachable(self):
+    @patch("backend.hermes.guides.recorder.available", return_value=True)
+    def test_relative_links_resolve_and_every_page_is_reachable(self, _available):
         problems = []
         links = {path: set() for path in markdown_files()}
         for path in links:
@@ -279,10 +281,13 @@ class ToolGuideTest(unittest.TestCase):
     GUIDE = SKILLS / "game-development"
 
     def permanent_tools(self):
-        # Optional guidance lives in the conditional tool schema, never in shared skill text.
+        # The optional guide follows the same availability check as its tool.
         conditional = {t.name for t in declare.collect("backend", FEATURES).tools if t.check_fn}
         self.assertEqual(conditional, {"chromatic_device_capture"})
         for page in markdown_files():
+            if page == SKILLS / "deployment/references/chromatic-capture.md":
+                self.assertIn("chromatic_device_capture", page.read_text())
+                continue
             self.assertNotRegex(
                 page.read_text(), r"(?i)chromatic_device_capture|emulation / device|device capture|USB audio", str(page)
             )

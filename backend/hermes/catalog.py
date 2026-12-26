@@ -39,6 +39,15 @@ def _system_text(text, policy):
         return text
     hidden = [f"hermretro:{name}" for name in prompt.SKILL_DESCRIPTIONS if not policy.guide(f"hermretro:{name}")]
     text = "".join(line for line in text.splitlines(keepends=True) if not any(name in line for name in hidden))
+    # The host's skill index is shared. Expand its short registration labels only
+    # on lines for this chat's own skills, leaving every other section untouched.
+    for name, description in guides.descriptions(policy.engine).items():
+        label = prompt.SKILL_DESCRIPTIONS[name]
+        if label in text:
+            text = "".join(
+                line.replace(label, description) if f"hermretro:{name}" in line else line
+                for line in text.splitlines(keepends=True)
+            )
     if policy.mode == modes.GUIDED and authoring.of(policy.engine).batches_steps:
         text = text.replace(workflow.NO_BATCH, workflow.STEP_BATCH)
     return text
@@ -325,10 +334,11 @@ def discovery(
     if guide:
         return _guide(args, next_call, policy)
     if tool_name == "skills_list":
+        descriptions = guides.descriptions(policy.engine)
         return json.dumps(
             {
                 "skills": [
-                    {"name": f"hermretro:{name}", "description": description}
+                    {"name": f"hermretro:{name}", "description": descriptions.get(name, description)}
                     for name, description in prompt.SKILL_DESCRIPTIONS.items()
                     if policy.guide(f"hermretro:{name}")
                 ]

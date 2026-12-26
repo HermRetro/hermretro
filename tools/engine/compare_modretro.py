@@ -11,17 +11,17 @@ cartridges. No installers, hardware calls, browser sessions or model calls.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import shutil
-import struct
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from engine_dev import EngineProcess, paths
+from modretro_authoring import fields, preview, workshop
+from modretro_play import blank_movement, play, recording, web
 from backend.system import modretro
 from tests.support import encode_png
 
@@ -29,8 +29,41 @@ PIN = paths.BACKEND_ROOT / "system/chromatic-1.0.35.json"
 GAME_TYPES = ("TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK")
 
 
-def fields(row, *names):
-    return {name: row[name] for name in names}
+EXCLUSIONS = {
+    "physical hardware": {"device", "device_capture", "setup", "play", "flash"},
+    "can install dependencies": {"toolchain_prepare"},
+    "requires matching Wrecklight sources": {"native_graphics_update"},
+}
+EXCLUDED = set().union(*EXCLUSIONS.values())
+TOOLCHAIN = {
+    "rom_build",
+    "rom_inspect",
+    "web_build",
+    "web_preview",
+    "web_preview_close",
+    "emulator_run",
+    "emulator_step",
+    "emulator_status",
+    "emulator_observe",
+    "emulator_debug",
+    "emulator_close",
+    "emulator_inspect",
+    "emulator_checkpoint",
+    "emulator_recording",
+    "emulator_review",
+    "emulator_clip",
+}
+
+
+def require_coverage(reached, toolchain):
+    available = {row["name"] for row in json.loads(PIN.read_text())}
+    expected = available - EXCLUDED
+    if not toolchain:
+        expected -= TOOLCHAIN
+    if reached != expected:
+        raise ValueError(
+            f"Unexpected tool coverage. Missing {sorted(expected - reached)}, extra {sorted(reached - expected)}"
+        )
 
 
 def check_catalog(tools, local):
@@ -46,14 +79,18 @@ def check_catalog(tools, local):
         raise ValueError(f"Chromatic tool contract differs from {PIN.name}: {changed or 'order changed'}")
 
 
-def call_server(engine, local):
+def call_server(engine, local, reached=None):
     def call(tool, *, expect_error=False, **args):
+        if tool in EXCLUDED:
+            raise ValueError(f"{tool} is excluded from this comparison")
         if local:
             args = modretro.worker_arguments(tool, args)
         result = engine.call_tool(tool, args, meta={"hermretro/modretro": True} if local else None)
         data = result.get("structuredContent")
-        if not isinstance(data, dict) or bool(result.get("isError")) != expect_error or data.get("success") is False:
+        if not isinstance(data, dict) or bool(result.get("isError") or data.get("success") is False) != expect_error:
             raise ValueError(f"{tool}: unexpected result {str(data or result)[:500]}")
+        if reached is not None and not expect_error:
+            reached.add(tool)
         return data
 
     return call
@@ -82,23 +119,16 @@ def create(call, workspace, kind):
     result = {
         **fields(project, "name", "author", "format", "version"),
         "scene": fields(scene, "type", "width", "height"),
+        "collisions": json.loads((root / scene["resourcePath"]).read_text())["collisions"],
+        "animation": fields(player["states"][0], "animationType", "flipLeft"),
         "settings": fields(settings, "startX", "startY", "colorMode", "defaultSceneTypeId"),
-        "player": fields(player, "boundsX", "boundsY", "boundsWidth", "boundsHeight", "animSpeed"),
+        "player": fields(
+            player, "boundsX", "boundsY", "boundsWidth", "boundsHeight", "animSpeed", "width", "height", "numTiles"
+        ),
         "errors": project["health"]["errorCount"],
         "engine": {field["id"]: field["value"] for field in overrides["engineFieldValues"]},
     }
-    if kind == "starter":
-        result["collisions"] = json.loads((root / scene["resourcePath"]).read_text())["collisions"]
-        result["animation"] = player["states"][0]["animationType"]
     return result
-
-
-def preview(path):
-    png = path.read_bytes()
-    if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) < 24:
-        raise ValueError(f"Invalid PNG from {path.name}")
-    width, height = struct.unpack(">II", png[16:24])
-    return {"width": width, "height": height, "sha256": hashlib.sha256(png).hexdigest()}
 
 
 def script_edit(call, scene_id):
@@ -137,6 +167,7 @@ def author(call, game):
     )
     sprite = json.loads((game / "assets/sprites/orb.png.gbsres").read_text())
     trace = {"sprite": fields(sprite, "boundsX", "boundsY", "boundsWidth", "boundsHeight", "numTiles")}
+    trace["grid setting"] = call("engine_field_inspect", fieldIds=["topdown_grid"])["fields"]
     for tool in ("sprite_preview", "sprite_contact_sheet"):
         call(tool, assetId=imported["id"], outputPath=f"{tool}.png")
         trace[tool] = preview(game / f"{tool}.png")
@@ -170,29 +201,42 @@ def author(call, game):
     return trace
 
 
-def play(call, **inputs):
-    build = call("rom_build", **inputs)
-    path = build["outputPath"]
-    rom = call("rom_inspect", romPath=path)
-    if not rom["valid"] or rom["sha256"] != build["rom"]["sha256"]:
-        raise ValueError("The inspected cartridge differs from the successful build")
-    # A build stamp can change bytes. Compare headers and genuine framebuffer
-    # pixels after each hold instead of comparing ROM or encoded PNG bytes.
-    trace = {"header": fields(rom, "colorMode", "sizeBytes", "mapper", "declaredRamSizeBytes")}
-    run = call("emulator_run", romPath=path)
-    if run["romSha256"] != rom["sha256"]:
-        raise ValueError("The emulator started a different cartridge")
-    trace["boot"] = fields(run, "frame", "cgb", "debugMode")
-    for button in ("right", "left", "a", "neutral"):
-        buttons = [] if button == "neutral" else [button]
-        step = call("emulator_step", buttons=buttons, frames=24)
-        if step["romSha256"] != rom["sha256"] or len(step["samples"]) != 4:
-            raise ValueError(f"Missing samples from the intended ROM on {button}")
-        if any(sample["sampledButtons"] != buttons for sample in step["samples"]):
-            raise ValueError(f"Unexpected controller input on {button}")
-        trace[button] = [fields(sample, "frame", "rgbaSha256") for sample in step["samples"]]
-    call("emulator_close")
+def scenarios(call, workspace, toolchain):
+    health = call("toolchain_doctor", tasks=["projectBuild", "play"])
+    trace = {"doctor": fields(health, "mode", "readinessBasis", "requestedTasks", "ready")}
+    if toolchain:
+        # A clean workspace with no selected GB Studio game must support a relative standalone source.
+        shutil.copyfile(paths.ENGINE_ROOT / "examples/hello-color/main.c", workspace / "buttons.c")
+        trace["default monochrome"] = play(call, sourcePath="buttons.c")
+        trace["color only"] = play(call, sourcePath="buttons.c", colorMode="gbc-only")
+    for kind in (*GAME_TYPES, "starter"):
+        trace[kind] = create(call, workspace, kind)
+        if toolchain and kind == "TOPDOWN":
+            trace["blank movement"] = blank_movement(call)
+    trace.update(workshop(call, workspace / "workshop"))
+    game = workspace / "game"
+    trace.update(author(call, game))
+    if toolchain:
+        trace["GB Studio"] = play(call, outputPath="build/game.gbc", captureDebugArtifacts=True)
+        trace.update(recording(call, game))
+        trace.update(web(call))
+        source = game / "buttons.c"
+        shutil.copyfile(paths.ENGINE_ROOT / "examples/hello-color/main.c", source)
+        trace["GBDK"] = play(call, sourcePath=str(source), colorMode="gbc", outputPath=str(game / "build/buttons.gbc"))
     return trace
+
+
+def reopen(call, workspace):
+    """A new server must recover the saved scene edits from disk, without the previous worker's index."""
+    descriptor = workspace / "game/project.gbsproj"
+    call("project_select", projectPath=str(descriptor))
+    summary = call("project_inventory")
+    (actor,) = summary["actors"]
+    return {
+        "scenes": [scene["name"] for scene in summary["scenes"]],
+        "actor": fields(actor, "name", "x", "y"),
+        "counts": summary["counts"],
+    }
 
 
 def exercise(plugin: Path, toolchain: Path | None, *, local: bool):
@@ -211,21 +255,15 @@ def exercise(plugin: Path, toolchain: Path | None, *, local: bool):
             "GB_STUDIO_TOOLCHAIN_ROOT": str(toolchain or home),
             "PYTHONDONTWRITEBYTECODE": "1",
         }
+        reached = set()
         with EngineProcess(plugin, env=env, node=node) as engine:
             tools, _ = engine.list_tools()
             check_catalog(tools, local)
-            call = call_server(engine, local)
-            trace = {kind: create(call, workspace, kind) for kind in (*GAME_TYPES, "starter")}
-            game = workspace / "game"
-            trace.update(author(call, game))
-            if toolchain:
-                trace["GB Studio"] = play(call, outputPath="build/game.gbc")
-                source = game / "buttons.c"
-                shutil.copyfile(paths.ENGINE_ROOT / "examples/hello-color/main.c", source)
-                trace["GBDK"] = play(
-                    call, sourcePath=str(source), colorMode="gbc", outputPath=str(game / "build/buttons.gbc")
-                )
-            return trace
+            trace = scenarios(call_server(engine, local, reached), workspace, toolchain)
+        with EngineProcess(plugin, env=env, node=node) as engine:
+            trace["reopened game"] = reopen(call_server(engine, local, reached), workspace)
+        require_coverage(reached, toolchain)
+        return trace, reached
 
 
 def compare(reference, local):
@@ -255,17 +293,20 @@ def main():
         toolchain = args.toolchain.resolve() if args.toolchain else None
         if toolchain and not (toolchain / ".local").is_dir():
             parser.error("--toolchain must contain .local/")
-        original = exercise(args.plugin, toolchain, local=False)
+        original, published = exercise(args.plugin, toolchain, local=False)
         side = "hermretro"
-        local = exercise(paths.ENGINE_ROOT, toolchain, local=True)
+        local, worker = exercise(paths.ENGINE_ROOT, toolchain, local=True)
     except (OSError, ValueError, RuntimeError, KeyError, IndexError) as error:
         print(f"Comparison stopped on {side}: {error}", file=sys.stderr)
         return 1
     differences = compare(original, local)
     total = len(original.keys() | local.keys())
     print(f"Matched {total - len(differences)} of {total} observations against ModRetro 1.0.35.")
+    print(f"Successful tool calls on both servers covered {len(published & worker)} distinct tools.")
+    for reason, tools in EXCLUSIONS.items():
+        print(f"Excluded ({reason}): {', '.join(sorted(tools))}")
     if not toolchain:
-        print("Builds and emulator skipped. Supply --toolchain to include them.")
+        print(f"Skipped (supply --toolchain): {', '.join(sorted(TOOLCHAIN))}")
     if differences:
         print(json.dumps(differences, indent=2))
         return 1

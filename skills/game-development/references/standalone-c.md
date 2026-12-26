@@ -1,7 +1,24 @@
 # Standalone C with GBDK
 
-Keep an existing game's format. For a new game that needs direct control of
-the hardware, create one editable C project with
+Keep an existing game's format. For a standalone Game Boy C file in a new Build It
+chat, use the private workspace supplied in that chat. Write `main.c` with
+`write_file` at its absolute path inside the workspace. Compile it directly
+with GBDK.
+
+```text
+chromatic_rom_build {"sourcePath":"main.c"}
+chromatic_rom_inspect {"romPath":"<returned absolute outputPath>"}
+```
+
+The default is `dmg` for the original Game Boy. Set `colorMode` to `gbc` for
+enhanced color with a monochrome fallback or `gbc-only` for Game Boy Color
+only. The first build binds this source to the new game. The workspace
+is now the game's `src/` folder. Keep editing the same `src/main.c` and
+rebuild the selected game with `chromatic_rom_build {}`, including after reopening.
+
+## Multi-file project
+
+For a new multi-file game, create one editable C project with
 `chromatic_project_create {"name":"Night Garden","template":"c","select":true}`.
 The studio supplies the folder. Confirm it with `chromatic_session_status {}`
 and inspect the sources with `chromatic_project_inspect {}`.
@@ -18,7 +35,7 @@ Keep the player's progress, recordings and saves intact.
 
 ## Compile one file separately
 
-In either kind of project, use a standalone source file for an independent
+In an existing project, use a separate source file for an independent
 experiment. For example, write `scratch/probe.c` in the current project, then use
 `chromatic_rom_build {"sourcePath":"scratch/probe.c","colorMode":"gbc-only","outputPath":"build/probe.gbc"}`.
 Choose `dmg`, `gbc` or `gbc-only` for the target hardware. Omit `projectPath` and

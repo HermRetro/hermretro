@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
+import re
 import time
+import uuid
 from pathlib import Path
 
-from ..system import engines, flags
+from ..system import engines, flags, paths
 from ..system.errors import CodedError
 from ..game import ownership, project
 from ..build import modes, plan_stages
 
-__all__ = ["creation_kind", "first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
+__all__ = [
+    "creation_kind",
+    "first_build_delivered",
+    "initial_plan",
+    "kind",
+    "new_game_kind",
+    "plan_in",
+    "standalone_workspace",
+]
 
 MAX_FORMER = 32
 CHAT_KINDS = "chatKinds"
@@ -143,6 +153,32 @@ def new_game_kind(pending: dict, *, creating: str | None = None) -> str:
     return chosen
 
 
+def _reserve_source(record: dict) -> None:
+    """Reserve a unique source directory in this chat. Never create it just for a question."""
+    choice = engines.of(engines.recorded(record))
+    if record["mode"] == modes.BUILD and choice.native_chat and choice.format == "gbstudio":
+        # A broker can outlive the gateway and have a different default games directory.
+        root = paths.games_dir().resolve() / f"ModRetro-{uuid.uuid4().hex}"
+        record["sourceWorkspace"] = str(root / "src")
+
+
+def standalone_workspace(record: dict | None) -> Path | None:
+    """The initial, unselected C workspace. It never comes from a tool argument."""
+    if not record or record.get("mode") != modes.BUILD or modes.recorded(record, record.get("profile")) != modes.BUILD:
+        return None
+    choice = engines.of(engines.recorded(record))
+    value = record.get("sourceWorkspace")
+    if not choice.native_chat or choice.format != "gbstudio" or not isinstance(value, str):
+        return None
+    source = Path(value)
+    if source.name != "src" or not re.fullmatch(r"ModRetro-[0-9a-f]{32}", source.parent.name):
+        return None
+    try:
+        return source if source.is_absolute() and source.resolve() == source else None
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
 def build_start(
     registry, stored: str, profile: str | None, name: str | None, plan: bool, kind, *, max_pending: int
 ) -> dict:
@@ -166,6 +202,7 @@ def build_start(
             "plan": plan is True,
             **engines.snapshot(kind()),
         }
+        _reserve_source(record)
         if plan is True:
             plan_stages.begin(record, profile)
         data["pending"][stored] = record
@@ -188,7 +225,7 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
         fast = registry.load()
         if _binding_in(fast, profile, {stored})[0] is not None:
             return None
-        existing = _kept_in(fast, profile, {stored})
+        existing = kept_record(fast, profile, {stored})
         if existing is not None:
             return new_game_kind(existing)
     except OSError:
@@ -197,7 +234,7 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
         data = registry.load()
         if _binding_in(data, profile, {stored})[0] is not None:
             return None
-        record = _kept_in(data, profile, {stored})
+        record = kept_record(data, profile, {stored})
         if record is None:
             record = {
                 "storedId": stored,
@@ -207,6 +244,7 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
                 **engines.snapshot(kind()),
                 "aliases": [],
             }
+            _reserve_source(record)
             kept = data.setdefault(CHAT_KINDS, {})
             kept[stored] = record
             _keep_newest(kept, max_kept)
@@ -216,16 +254,11 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
 
 def kept_kind(registry, profile: str | None, ids, *, creating: str | None = None) -> str | None:
     """The kind ``chat_kind`` kept for a chat, None when it kept none."""
-    record = _kept_in(registry.load(), profile, {value for value in ids if isinstance(value, str) and value})
+    record = kept_record(registry.load(), profile, {value for value in ids if isinstance(value, str) and value})
     return new_game_kind(record, creating=creating) if record else None
 
 
-def kept_in(data: dict, profile: str | None, ids: set) -> str | None:
-    record = _kept_in(data, profile, ids)
-    return engines.recorded(record) if record else None
-
-
-def _kept_in(data: dict, profile: str | None, wanted: set) -> dict | None:
+def kept_record(data: dict, profile: str | None, wanted: set) -> dict | None:
     kept = data.get(CHAT_KINDS)
     records = kept.values() if isinstance(kept, dict) else ()
     return next((record for record in records if _session_matches(record, profile, wanted)), None)
@@ -383,7 +416,7 @@ def claim_in(
         if created:
             _claim_new(data, entry, record, created)
         return bool(created)
-    kept = _kept_in(data, profile, wanted)
+    kept = kept_record(data, profile, wanted)
     if created and kept:
         entry["engine"] = _claim_engine(entry, kept, created)
         entry.setdefault("mode", modes.BUILD)
@@ -438,7 +471,7 @@ def note_alias(registry, profile: str | None, conversation_id: str, session_id: 
         kind, _, found = _binding_in(data, profile, {conversation_id})
         records = [
             found.get("session") if kind == "game" else found,
-            _kept_in(data, profile, {conversation_id, session_id}),
+            kept_record(data, profile, {conversation_id, session_id}),
         ]
         added = [_aliased(record, (conversation_id, session_id)) for record in records if isinstance(record, dict)]
         if any(added):

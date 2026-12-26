@@ -60,13 +60,10 @@ for (const type of ["starter", ...BLANK_PROJECT_GAME_TYPES]) {
   });
 }
 
-test("only ModRetro games use the native movement defaults, and only the sample gets a garden", async (t) => {
+test("ModRetro starter and blank games use Chromatic movement defaults, directional art and solid walls", async (t) => {
   const session = new ProjectSession({ workspaceRoot: await workspace(t) });
   const create = (destinationPath) => session.create({ name: "Test", template: "starter", destinationPath });
   const garden = await native(() => create("sample"));
-  const blank = await native(() =>
-    session.createBlank({ name: "Jump", destinationPath: "jump", gameType: "PLATFORM", colorMode: "mixed" }),
-  );
   const regular = await create("regular");
   const movement = (files) => {
     const { engineFieldValues } = JSON.parse(files.get("project/engine_field_values.gbsres"));
@@ -74,9 +71,7 @@ test("only ModRetro games use the native movement defaults, and only the sample 
     return [fields.FEAT_PLATFORM_COYOTE_TIME, fields.FEAT_PLATFORM_DROP_THROUGH, fields.SHOOTER_MOVEMENT_TYPE];
   };
   const sampleFiles = await projectFiles(garden.projectPath);
-  const blankFiles = await projectFiles(blank.projectPath);
   assert.deepEqual(movement(sampleFiles), [0, 0, "MOVEMENT_TYPE_LOCK_PERPENDICULAR"]);
-  assert.deepEqual(movement(blankFiles), movement(sampleFiles));
   assert.deepEqual(movement(await projectFiles(regular.projectPath)), [1, 1, "MOVEMENT_TYPE_FREE"]);
   const { scenes, settings, diagnostics } = await inventoryProject(garden.projectPath);
   assert.deepEqual(diagnostics, []);
@@ -89,15 +84,25 @@ test("only ModRetro games use the native movement defaults, and only the sample 
   assert.deepEqual([sprite.width, sprite.height, sprite.numTiles], [48, 16, 5]);
   assert.equal(sprite.states[0].animationType, "multi");
   assert.equal(JSON.parse(sampleFiles.get("assets/backgrounds/garden.png.gbsres")).id, scene.backgroundId);
-  const empty = await inventoryProject(blank.projectPath);
-  assert.deepEqual(empty.diagnostics, []);
-  assert.deepEqual([empty.scenes[0].type, empty.settings.colorMode], ["PLATFORM", "mixed"]);
-  assert.deepEqual(decodeResourceBytes(empty.scenes[0].collisions, { maximumValues: 360 }), new Uint8Array(360));
   for (const [file, hash] of sampleFiles) {
     if (file.endsWith(".png")) assert.ok(!artwork.has(hash), file);
     assert.doesNotMatch(file, /blank\.png|marker\.png/);
   }
-  for (const file of blankFiles.keys()) assert.doesNotMatch(file, /garden\.png|sprout\.png/);
+  for (const gameType of BLANK_PROJECT_GAME_TYPES) {
+    const blank = await native(() =>
+      session.createBlank({ name: "Test", destinationPath: gameType, gameType, colorMode: "mixed" }),
+    );
+    const empty = await inventoryProject(blank.projectPath);
+    assert.deepEqual(empty.diagnostics, []);
+    assert.deepEqual(empty.settings, { ...settings, defaultSceneTypeId: gameType, colorMode: "mixed" });
+    assert.deepEqual(empty.scenes, [{ ...scene, type: gameType }]);
+    const files = await projectFiles(blank.projectPath);
+    for (const [file, content] of sampleFiles) {
+      if (file !== "project/settings.gbsres" && file !== scene.resourcePath) {
+        assert.equal(files.get(file), content, `${gameType}: ${file}`);
+      }
+    }
+  }
 });
 
 test("ModRetro refuses a redirected sample before creating the destination", async (t) => {

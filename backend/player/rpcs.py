@@ -12,6 +12,7 @@ from ..hermes.declare import rpc
 from ..system import engines
 from . import captures as player_captures
 from . import clips, frame, server as player_server, skins
+from .preview import PreviewExport
 
 logger = host.logger
 
@@ -28,7 +29,7 @@ def _preview_chat(entry: dict) -> dict | None:
     return chat
 
 
-def _desktop_preview(entry: dict, identifier: str, build: dict) -> dict | None:
+def _binding(entry: dict, identifier: str) -> dict | None:
     """Only this profile's own Build conversation can attach a matching, already-open preview."""
     chat = _preview_chat(entry)
     if not chat:
@@ -48,9 +49,6 @@ def _desktop_preview(entry: dict, identifier: str, build: dict) -> dict | None:
         return None
     if entry.get("projectRoot") != lane.get("project_root") or binding.get("projectRoot") != lane.get("project_root"):
         return None
-    identity = ("romSha256", "runtimeSha256", "sourceRevision")
-    if any(binding.get(key) != build[key] for key in identity):
-        return None
     port = binding.get("port")
     if type(port) is not int or not 1024 <= port <= 65535:
         return None
@@ -58,7 +56,49 @@ def _desktop_preview(entry: dict, identifier: str, build: dict) -> dict | None:
         value = binding.get(key)
         if not isinstance(value, str) or len(value) != size or not re.fullmatch("[a-f0-9]+", value):
             return None
+    return binding
+
+
+def _control(binding: dict | None, build: dict) -> dict | None:
+    identity = ("romSha256", "runtimeSha256", "sourceRevision")
+    if not binding or any(binding.get(key) != build[key] for key in identity):
+        return None
     return {key: binding[key] for key in (*identity, "port", "token", "generation")}
+
+
+def _desktop_preview(entry: dict, identifier: str, build: dict) -> dict | None:
+    return _control(_binding(entry, identifier), build)
+
+
+def _explicit_preview(params, entry, identifier, root, title):
+    stored = (entry.get("session") or {}).get("storedId")
+    binding = _binding(entry, identifier) if stored and stored == params.get("sessionId") else None
+    opened = binding.get("openedAt") if binding else None
+    if "previewSince" in params:
+        # Gateway progress can be disabled. Only a fresh opening in this conversation can surface a player.
+        since = params["previewSince"]
+        notice = None
+        if type(since) in (int, float) and opened and opened > since:
+            notice = {"gameId": identifier, "openedAt": opened, "sessionId": stored}
+        return {"ok": True, "preview": notice}
+    if not binding or not opened or opened != params.get("previewAt"):
+        raise frame.PlayerError(frame.STALE_PLAYER)
+    srv = player_server.get_server(host.game_root)
+    if params.get("desktopPreview") is True:
+        export = srv.previews.lookup(identifier, root, str(params.get("previewPin")))
+        if export.session != stored or export.inventory != binding.get("inventorySha256"):
+            raise frame.PlayerError(frame.STALE_PLAYER)
+        return {"ok": True, "desktopPreview": _control(binding, export.build())}
+    export = PreviewExport(identifier, root, stored, binding)
+    build = export.build()
+    return {
+        "ok": True,
+        "url": srv.base(identifier) + srv.previews.admit(export),
+        "previewPin": export.pin,
+        "romSha256": build["romSha256"],
+        "title": title,
+        **_skins(),
+    }
 
 
 def _skins() -> dict:
@@ -105,6 +145,8 @@ def rpc_player(ctx):
                 return {"ok": False, "error": "Unknown game."}
             title = game.project.project_title(root)
             entry = host.registry().get(identifier) or {}
+            if "previewSince" in params or "previewAt" in params:
+                return _explicit_preview(params, entry, identifier, root, title)
             direct = game.direct_play.playable(root, entry.get("lastBuild"))
             if direct is None and not game.play.plays_in_shell(root) and not game.project.has_web_export(root):
                 return {

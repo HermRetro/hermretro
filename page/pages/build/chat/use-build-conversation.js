@@ -356,7 +356,7 @@ export function useBuildConversation({
     elsewhere,
     entries,
     fresh,
-    game,
+    game: useMemo(() => inlinePlayer.previewAt ? { ...game, previewAt: inlinePlayer.previewAt } : game, [game, inlinePlayer.previewAt]),
     inlinePlayer,
     library,
     opening,

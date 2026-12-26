@@ -50,6 +50,12 @@ class Chromatic(unittest.TestCase):
                 if name == "project_create":
                     self.assertEqual(fields["template"]["enum"], ["starter", "c"])
                     self.assertNotIn("templateSourcePath", fields)
+            elif name == "web_preview":
+                expected = contracts._resolve(schema, schema)
+                self.assertIn("Open or recover", fields["outputPath"]["description"])
+                expected["properties"]["outputPath"]["description"] = fields["outputPath"]["description"]
+                self.assertEqual(item["parameters"], expected)
+                self.assertNotIn("built-in browser", item["description"])
             else:
                 self.assertEqual(item["parameters"], contracts._resolve(schema, schema), name)
         self.assertIn("route", registry["chromatic_emulator_step"]["parameters"]["properties"])
@@ -73,7 +79,12 @@ class Chromatic(unittest.TestCase):
                     values, _ = json.JSONDecoder().raw_decode(text[match.start(2) :])
                 except json.JSONDecodeError:
                     continue  # Some examples use ellipses or a partial object.
-                for field, length in (("expectedRevision", 64), ("expectedSha256", 64), ("sessionId", 32)):
+                for field, length in (
+                    ("expectedRevision", 64),
+                    ("expectedSha256", 64),
+                    ("sessionId", 32),
+                    ("stateId", 64),
+                ):
                     if re.fullmatch(r"<[^>]+>", str(values.get(field))):
                         values[field] = "a" * length
                 with self.subTest(page=page.name, name=name, values=values):

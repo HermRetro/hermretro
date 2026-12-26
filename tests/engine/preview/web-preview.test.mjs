@@ -11,7 +11,10 @@ import * as acorn from "acorn";
 
 import { WebPreviewService } from "../../../engine/src/preview/web-preview.js";
 import { PreviewRecordingBroker } from "../../../engine/src/preview/web-preview-recording.js";
+import { captureSaveState, serializeSaveState } from "../../../engine/src/web-annotations/save-state.js";
 import { copyStarter } from "../support.mjs";
+import { gamePlayer } from "../web-annotations/player-emulator.mjs";
+import { playerWindow } from "../web-annotations/player-browser.mjs";
 
 const REPO = new URL("../../../", import.meta.url);
 const ROM = "rom/hello-color.gbc";
@@ -86,6 +89,65 @@ test("the assembled page's scripts, and every module they import, are served", a
   assert.equal(service.status().listening, true);
 });
 
+test("Desktop saves only verified states and reads the eight latest snapshots of this build", async (t) => {
+  const project = await copyStarter(t);
+  const folder = await webExport(t);
+  const rom = await readFile(path.join(folder, ROM));
+  const options = annotations(rom, project);
+  let selected = true;
+  const service = new WebPreviewService({ assetsRoot: SCRIPTS, isProjectSelected: () => selected });
+  t.after(() => service.stop());
+  const preview = await service.start(folder, options);
+  const binding = service.desktopBinding(preview.url);
+  const base = `http://127.0.0.1:${binding.port}/${binding.token}/`;
+  const headers = { origin: "null", "x-codex-preview-state": "1" };
+  const send = globalThis.fetch;
+  const history = (suffix = "") => send(base + "codex-states" + suffix, { headers });
+  const preflight = await send(base + "codex-states", { method: "OPTIONS", headers: { origin: "null" } });
+  assert.equal(preflight.headers.get("access-control-allow-methods"), "GET");
+  assert.equal((await send(base + "index.html", { headers })).status, 403);
+  assert.equal((await history("/unknown")).status, 404);
+  const { identity } = await service.control({ action: "status", projectRoot: options.projectRoot });
+  const viewId = randomUUID();
+  const poll = async (fields) => {
+    const response = await send(base + "codex-player-control", {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ ...identity, viewId, frame: 120, paused: false, ...fields }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  assert.equal((await poll({ initialize: true })).initialState, null);
+  playerWindow(t);
+  const { player } = gamePlayer(t, { rom });
+  const file = await captureSaveState(player, { ...identity, cartridgeType: rom[0x147] });
+  const foreign = { ...file, identity: { ...file.identity, sourceRevision: "unrelated" } };
+  assert.ok((await poll({ snapshot: serializeSaveState(foreign) })).snapshotError);
+  assert.deepEqual((await (await history()).json()).states, []);
+  let snapshot;
+  for (let count = 1; count <= 9; count++) {
+    snapshot = serializeSaveState({ ...file, frame: count, createdAt: new Date(count * 1000).toISOString() });
+    assert.equal((await poll({ snapshot })).snapshotSaved, true);
+  }
+  const list = await history();
+  assert.equal(list.headers.get("access-control-allow-origin"), "null");
+  const { states } = await list.json();
+  assert.deepEqual(states.map((state) => state.frame), [9, 8, 7, 6, 5, 4, 3, 2]);
+  const savedPath = `/${states[0].id}.gbstate.json`;
+  assert.equal(await (await history(savedPath)).text(), snapshot);
+  assert.equal((await poll({ initialize: true, freshStart: true })).initialState, null);
+  assert.equal((await poll({ initialize: true, freshStart: false })).initialState, snapshot);
+  selected = false;
+  assert.equal((await history(savedPath)).status, 403);
+  selected = true;
+  const next = await service.start(folder, { ...options, sourceRevision: "b".repeat(64) });
+  assert.equal((await history(savedPath)).status, 403);
+  const binding2 = service.desktopBinding(next.url);
+  const fresh = await send(`http://127.0.0.1:${binding2.port}/${binding2.token}/codex-states`, { headers });
+  assert.deepEqual((await fresh.json()).states, []);
+});
+
 test("Desktop can only poll its selected export, interrupt input and report the visible recording owner", async (t) => {
   const project = await copyStarter(t);
   const folder = await webExport(t);
@@ -133,7 +195,7 @@ test("Desktop can only poll its selected export, interrupt input and report the 
   assert.equal((await poll({}, "https://example.invalid")).status, 403);
   assert.equal((await poll({}, "null", new URL("codex-player-control", preview.url))).status, 403);
   assert.equal((await poll({}, "null", new URL("codex-captures", base))).status, 403);
-  assert.equal((await poll({ snapshot: "unwanted" })).status, 400);
+  assert.equal((await poll({ initialize: true, snapshot: "unwanted" })).status, 400);
   selected = false;
   assert.equal((await poll()).status, 403);
   selected = true;

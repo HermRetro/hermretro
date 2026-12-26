@@ -172,6 +172,31 @@ class CallDispatcher:
                 if lane.inflight == 0:
                     lane.current_tool = None
 
+    def _start_standalone(self, lane: Lane, access, arguments: dict, delegated: bool):
+        """The first single-file build uses the normal selection, ownership and build pipeline."""
+        from .. import library
+
+        if delegated or lane.selected_root or not engines.permits(access.engine, "rom_build", arguments):
+            raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
+        broker = self.broker
+        root = access.workspace.parent
+        broker.holds.refuse_held(lane, str(root))
+        broker.selection.guard_selection(
+            lane.owner, lane, "project_create", {"template": "c", "destinationPath": str(root), "select": True}
+        )
+        profile, conversation = lane.owner
+        try:
+            broker.games.start_standalone(profile, conversation, lane.sessions_seen, access.workspace, arguments)
+        except library.BindingError as error:
+            raise Denied(error.code, error.message) from error
+        except OSError as error:
+            raise Denied("PROJECT_PATH", "The standalone C project could not be saved.") from error
+        access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
+        if access.root != root:
+            raise Denied("PROJECT_PATH", "The C project changed before it could be built.")
+        # The descriptor now carries the source and mode. This is the game's own build, never a probe.
+        return access, {"timeoutMs": arguments["timeoutMs"]} if "timeoutMs" in arguments else {}
+
     def call_reserved(
         self,
         lane: Lane,
@@ -214,6 +239,8 @@ class CallDispatcher:
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
             if reason := access.refusal("chromatic_" + tool):
                 raise Denied("REVIEW_REQUIRED", reason)
+            if access.workspace and tool == "rom_build" and "sourcePath" in arguments:
+                access, arguments = self._start_standalone(lane, access, arguments, delegated)
             # Guided check replay is an internal operation, whether or not the agent has the tool.
             replay = (
                 tool in engines.of(access.engine).studio_tools

@@ -80,13 +80,19 @@ def worker_arguments(name, args):
 
 
 def c_lacks(name, options):
-    blocked = {"rom_build": {"captureDebugArtifacts"}, "emulator_run": {"debugMode"}}
+    blocked = {
+        "rom_build": {"captureDebugArtifacts"},
+        "emulator_run": {"debugMode"},
+        "graphics_analyze": {"colorMode"},
+    }
     return lacks(name, options) | (options & blocked.get(name, set()))
 
 
 def c_accepts(name, args):
     if name == "project_create":
         return args.get("template") == "c"
+    if name == "rom_build":
+        return "projectPath" not in args if "sourcePath" in args else "colorMode" not in args
     if name == "playtest":
         groups = [args, *args.get("bindings", [])]
         return all(isinstance(group, dict) and "scene" not in group.get("expect", {}) for group in groups)

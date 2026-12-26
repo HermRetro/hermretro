@@ -98,8 +98,8 @@ function sendDeparture(body, desktop) {
     body: JSON.stringify(body),
   }).catch(() => {});
 }
-// The same Desktop frame may already be in use when web_preview opens. Attach after
-// verifying the running cartridge, without a reload, a second player or any restore.
+// The same Desktop frame may already be in use when web_preview opens. Only the
+// initial attachment of a newly opened, untouched frame may recover a state.
 function listenForDesktop(options) {
   const { context, current, player } = options;
   let pending;
@@ -117,9 +117,10 @@ function listenForDesktop(options) {
       .then(() => {
         if (!current() || pending !== detail) return;
         previewEndpoint(detail, "codex-player-control");
+        const recover = !disconnect && detail.recover === true;
         disconnect?.(true);
         context.desktop = detail;
-        disconnect = pollPlayer(options);
+        disconnect = pollPlayer(options, recover);
       })
       .catch(() => {}); // A build or view that changed stays under local control.
   };
@@ -137,24 +138,29 @@ export function connectPlayerControl(options) {
   return () => {};
 }
 /** Poll the private preview route; the official player owns every state change. */
-function pollPlayer(options) {
+function pollPlayer(options, recover = false) {
   const { context, player, controls, current } = options;
   const { desktop } = context;
   const endpoint = previewEndpoint(desktop, "codex-player-control");
   const viewId = crypto.randomUUID();
   controls.bindRecordingView?.(viewId);
-  let freshStart = false;
-  try {
-    const key = `codex-preview-fresh:${context.romSha256}:${context.sourceRevision}`;
-    freshStart = !!desktop || sessionStorage.getItem(key) === "1";
-    if (freshStart) sessionStorage.removeItem(key);
-  } catch {
-    /* Storage may be unavailable; retain normal progress recovery. */
+  let freshStart;
+  if (desktop) {
+    // Desktop's opaque frame has in-memory storage. Restart reloads just this
+    // document, while closing and reopening it creates a new navigation.
+    freshStart = !recover || performance.getEntriesByType("navigation")[0]?.type === "reload";
+  } else {
+    try {
+      const key = `codex-preview-fresh:${context.romSha256}:${context.sourceRevision}`;
+      freshStart = sessionStorage.getItem(key) === "1";
+      if (freshStart) sessionStorage.removeItem(key);
+    } catch {
+      freshStart = false;
+    }
   }
   let disposed = false;
   let initialized = false;
-  // Desktop loads and persists the user's battery save. Only explicit commands use preview states.
-  let automatic = !desktop;
+  let automatic = true;
   let nextSnapshotAt = 0;
   let acknowledgedTicks;
   let timer;
@@ -241,10 +247,14 @@ function pollPlayer(options) {
     const r = controls.recordingState?.();
     return !!r && (r.owner !== null || !!r.closeEpoch || !!r.retireId);
   };
+  const untouched = () =>
+    !disposed && current() && !recordingActive() && !inputCommand && controls.canRecover?.() === true;
+  const canRecover = () => untouched() && !player.isPaused && controls.inputReadiness?.().ready;
   async function captureBackground() {
     if (
       !initialized ||
       !automatic ||
+      (desktop && controls.canSnapshot?.() === false) ||
       recordingActive() ||
       inputCommand ||
       inputResult ||
@@ -309,7 +319,10 @@ function pollPlayer(options) {
       const status = controls.recordingState?.();
       if (status?.closeEpoch && status.owner === null && !status.pending)
         controls.recordingReply?.({ cancelClose: status.closeEpoch });
-      if (context.desktop === desktop) delete context.desktop;
+      if (context.desktop === desktop) {
+        delete context.desktop;
+        controls.desktopHistory?.(false);
+      }
     }
   }
   async function poll() {
@@ -338,6 +351,7 @@ function pollPlayer(options) {
           cancelCurrentInput("connection_lost");
           controller?.abort();
         }, 300);
+      if (desktop && !initialized && !canRecover()) freshStart = true;
       const response = await fetch(endpoint, {
         method: "POST",
         mode: desktop ? "cors" : "same-origin",
@@ -442,10 +456,10 @@ function pollPlayer(options) {
       pendingResult = undefined;
       if (!initialized) {
         initialized = true;
-        nextSnapshotAt = Date.now() + (freshStart ? 0 : SNAPSHOT_MS);
-        if (!freshStart && reply.initialState !== null) {
+        nextSnapshotAt = Date.now() + (freshStart && !desktop ? 0 : SNAPSHOT_MS);
+        if (!freshStart && reply.initialState !== null && (!desktop || canRecover())) {
           try {
-            await controls.restoreState(stateText(reply.initialState));
+            await controls.restoreState(stateText(reply.initialState), desktop ? untouched : undefined);
             acknowledgedTicks = player.ticks;
           } catch {
             automatic = false;
@@ -456,6 +470,7 @@ function pollPlayer(options) {
             return;
           }
         }
+        if (desktop) controls.desktopHistory?.(true);
       }
       const command = reply.command;
       if (!command) return;

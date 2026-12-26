@@ -332,7 +332,7 @@ export function registerEditingTools(server, context) {
     {
       title: "Inspect or edit a native GB Studio resource",
       description:
-        "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. To update one resource, pass its returned revision as expectedRevision and only fields listed in editable as changes. Paths are relative to the project root.",
+        "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. Paths are project-relative. Pass the returned revision as expectedRevision with changes to editable fields only. For shared scripts and prefabs, each editable script field takes one insert, update, move or delete operation with optional branchPath, e.g. changes: {script: {action:'update', eventId:'price', patch:{args:{text:'Five coins.'}}}}. Update patches args only. Insert takes event. Move and delete take eventId. Place by index, beforeEventId or afterEventId. dryRun returns the proposed resource and unchanged revision.",
       inputSchema: z
         .object({
           resourcePath: boundedPath,
@@ -341,13 +341,14 @@ export function registerEditingTools(server, context) {
             .regex(/^[a-f0-9]{64}$/)
             .optional(),
           changes: customProperties.optional(),
+          dryRun: z.boolean().optional(),
         })
         .strict(),
       annotations: updateExisting,
     },
     async (input) =>
       safely(() => {
-        const run = input.changes === undefined ? context.runRead : runMutation;
+        const run = input.changes === undefined || input.dryRun ? context.runRead : runMutation;
         return run((project, access) => projectResource(project, access, input));
       }),
   );

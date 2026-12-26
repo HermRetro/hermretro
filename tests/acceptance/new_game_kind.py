@@ -1,10 +1,11 @@
 """Exercise the studio's new game choices on the real engine, with no model.
 From Scratch builds a C game. ModRetro builds either a GB Studio game or a standalone C game."""
 
+import json
 import re
 from pathlib import Path
 
-from backend import game
+from backend import game, library
 from backend.hermes import host, workflow
 from backend.game.project import game_kind
 from backend.system import engines, paths
@@ -13,6 +14,7 @@ from tests.support import encode_png
 
 C_CHAT = {"conversation_id": "new-c-game", "session_id": "new-c-game", "task_id": "new-c-task"}
 MODRETRO_C_CHAT = {"conversation_id": "modretro-c", "session_id": "modretro-c", "task_id": "modretro-c-task"}
+SINGLE_CHAT = {"conversation_id": "single-c", "session_id": "single-c", "task_id": "single-c-task"}
 GB_STUDIO_CHAT = {"conversation_id": "new-gbs-game", "session_id": "new-gbs-game", "task_id": "new-gbs-task"}
 IDEA = "A frog who hops between lily pads to catch flies before sunset."
 CREATORS = re.compile(r"Create exactly one new project \(([^)]*)\)", re.I)
@@ -29,6 +31,7 @@ def check(suite):
     in_chat(suite, C_CHAT, lambda studio: build_and_present(suite, studio, make_in_c(suite, studio)))
     in_chat(suite, GB_STUDIO_CHAT, lambda studio: (make_in_gb_studio(suite, studio), correct_an_event(suite, studio)))
     in_chat(suite, MODRETRO_C_CHAT, lambda studio: make_in_modretro_c(suite, studio))
+    in_chat(suite, SINGLE_CHAT, lambda studio: make_single_file(suite, studio))
 
 
 def in_chat(suite, chat: dict, script) -> None:
@@ -145,13 +148,13 @@ def build_and_present(check, studio, root):
 )
 def make_in_gb_studio(check, studio):
     context = first_turn(studio, "Bee Garden", False)
-    named = creators(context)
-    tool = "chromatic_project_create_blank" if "chromatic_project_create_blank" in named else "?"
+    tool = "chromatic_project_create_blank" if "chromatic_project_create_blank" in context else "?"
     made = studio.engine(tool, {"name": "Bee Garden", "select": True})
     root = made.get("projectRoot")
     later = turn(studio, "Approved, build it.")
     check(
-        named == engines.of(engines.MODRETRO).new_project
+        'chromatic_rom_build {"sourcePath":"main.c"}' in context
+        and "chromatic_project_create for a sample" in context
         and "custom C scene" in context
         and 'chromatic_project_create with template "c"' in context
         and not made.get("isError")
@@ -160,7 +163,7 @@ def make_in_gb_studio(check, studio):
         and "chromatic_project_resource" in later
         and ".gbsres" in later
         and "gbdk.json" not in later,
-        named=named,
+        creator=tool,
         made=made.get("error") or root,
     )
 
@@ -233,6 +236,53 @@ def make_in_modretro_c(check, studio):
         engine=entry.get("engine"),
         built=built.get("error") or built.get("outputPath"),
         separate=separate.get("error") or separate.get("outputPath"),
+    )
+
+
+@step("NK6", "A new ModRetro chat builds main.c in DMG mode, keeps the exact recipe and rebuilds its library ROM.")
+def make_single_file(check, studio):
+    context = first_turn(studio, "Moon Hop", False)
+    chat = studio.chat["session_id"]
+    registry, profile = host.registry(), host.profile_identity()
+    _, pending = registry.binding_for(profile, [chat])
+    folder = library.bindings.standalone_workspace(pending)
+    if not folder or folder.exists() or workflow.standalone(folder) not in context:
+        check(False, workspace=str(folder))
+        return
+    source = folder / "main.c"
+    root = folder.parent
+    code = "#include <gb/gb.h>\nvoid main(void) { while (1) wait_vbl_done(); }\n"
+    # This is a Hermes built-in. Exercise both plugin guards before simulating its file write.
+    args, blocked = studio._pre("write_file", {"path": str(source), "content": code}, studio.chat)
+    if blocked:
+        check(False, blocked=blocked)
+        return
+    folder.mkdir(parents=True)
+    source.write_text(args["content"])
+    first = studio.engine("chromatic_rom_build", {"sourcePath": "main.c"})
+    rom = root / "build" / "game.gb"
+    before = rom.read_bytes() if rom.is_file() else None
+    bound, entry = registry.binding_for(profile, [chat])
+    if bound != "game" or not before:
+        check(False, binding=bound, built=first.get("error") or first.get("outputPath"))
+        return
+    later = turn(studio, "Build the same game again.")
+    again = studio.engine("chromatic_rom_build")
+    check(
+        first.get("success") is True
+        and first.get("outputPath") == str(rom)
+        and entry.get("engine") == engines.MODRETRO_C
+        and (entry.get("lastBuild") or {}).get("rom") == str(rom)
+        and entry["lastBuild"].get("sources") == game.freshness.source_digest(root)
+        and json.loads((root / "gbdk.json").read_text())
+        == {"name": "Moon Hop", "standaloneSource": "src/main.c", "colorMode": "dmg"}
+        and workflow.rules(engines.MODRETRO_C) in later
+        and again.get("success") is True
+        and again.get("outputPath") == str(rom)
+        and rom.read_bytes() == before,
+        engine=entry.get("engine"),
+        first=first.get("error") or first.get("outputPath"),
+        again=again.get("error") or again.get("outputPath"),
     )
 
 

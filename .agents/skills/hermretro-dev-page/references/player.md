@@ -43,11 +43,15 @@ when the agent is ready to present the game after making it, never for the whole
   `useOnScreen` in `tab.js`), and the Emulator page's Open beside the chat goes to the chat (`host.navigate('/')`, Hermes's new chat: resuming the
   chat the user left would need its exact owner and tab, which the SDK does not hand a page). `chromatic_rom_build` / `chromatic_web_preview`
   completions bump a counter so open beside-chat tabs check their game at once.
-- **ModRetro Build It.** Opening or recovering the canonical export with `chromatic_web_preview` also emits
+- **ModRetro Build It.** Opening or recovering a verified export with `chromatic_web_preview` also emits
   `desktopPreview: { gameId, openedAt }` in the live tool result. The selected Build conversation opens its
   player if the surface is free. Repeated opens attach to the existing game. The event stays separate from a
   completed presentation, and a replay cannot reopen a dismissed player. Status and input never trigger an open.
-  With tool progress off, manual Play uses the player's `previewEligible` flag to request a matching live binding.
+  The empty `plugin.hermretro.preview` event wakes a player RPC check for a fresh opening in the selected
+  conversation, even with tool progress off. The page repeats that check at turn end if the event was missed.
+  A custom export under `build/` plays through its verified pin without replacing the library build. Only the
+  newly opened player asks to recover a saved moment. Attached players expose **More → Saved states**.
+  Manual Play uses the player's `previewEligible` flag to request a matching live binding.
 - **Fallback.** The gateway sends `tool.complete` only while the chat's tool progress is not `off`, so every
   `message.complete` (600 ms later) calls RPC `presentations` with `since` = the backend's `now` from the
   previous answer minus 1 s and presents the newest one per game. The first answer uses the backend's
@@ -165,9 +169,11 @@ current receipt and ROM; captures also require that frame's own generation and b
 For a live ModRetro preview, `{ id, desktopPreview: true }` asks for a binding to the worker that the Build
 conversation already owns. The gateway verifies the profile, conversation, project, source revision, ROM and
 runtime. Only the current player receives the binding in the `preview` frame command. The frame checks its loaded
-cartridge and runtime again before connecting. The worker accepts this per-export token only on control polls
-and managed recording uploads from the sandbox. Manual captures and battery saves stay on the Desktop server.
-No state loads or saves automatically through the connection.
+cartridge and runtime again before connecting. The worker accepts this per-export token for control polls,
+history reads and managed recording uploads from the sandbox. Manual captures and battery saves stay on the
+Desktop server. A new, untouched preview can recover the latest state paused. A running game keeps its own
+position. About every five seconds the worker saves a changed frame, keeping eight states per exact build.
+Restores that would change cartridge RAM roll back. Restart begins from power-on and keeps the history.
 
 `{ "id": "demo" }` or `{}` opens the demo cartridge (`"demo": true` in the result): GB Studio's default browser player bundled in `player/web/` (MIT notices in `player/web/LICENSES/`) with verified Binjgb and ModRetro's demo built on demand by GBDK from `examples/hello-color/main.c`, served as `rom/hello-color.gbc`. During setup a request with `preparing: true` may receive `pending: true` until the SDK and runtime are ready. No project is involved; its captures go to `<library dir>/captures/demo` (`captures`/`capture_image` accept `demo` too).
 
@@ -184,7 +190,8 @@ The backend runs one loopback HTTP server (stdlib `ThreadingHTTPServer`, `127.0.
   The player indexes fragmented Chromium MP4s before download or upload (`engine/src/web-annotations/mp4.js`). For older players, `backend/player/mp4.py` indexes a fragmented upload before publication. The reply's `bytes` is what the player sent, the sidecar's `bytes` and `sha256` are the saved file's.
   The engine's `metadata` (`engine/src/web-annotations/recording.js`): a screenshot's `{schemaVersion, source, status, mimeType, bytes, width, height, captureRequested, encodedAt}`; a video's `{schemaVersion, source, mimeType, status (complete or partial), error, bytes, width, height}` (four times the game's size, MP4 where the browser records it and WebM elsewhere) plus timing (`startRequested`, `stopEvent`, `elapsedMs`, `chunks`…) and audio fields; both get `game` (the build identity). A recording the agent started also carries `managed: {recordingId, requestedDurationMs, observedDurationMs, stopReason}` (`recording-controller.js` `metadata()`) and `x-codex-recording-*` headers, which this server ignores; the plugin stores `metadata` as sent.
 - `codex-save?revision=<revision>` POST (a library game's cartridge RAM, its bytes as the body, 1 byte to 128 KiB) → `{ "ok": true, "revision" }`, or 409 when the revision is not the save's now (another player of the game saved since, the game's folder changed under its id, it was deleted, or the Games reset ran): kept as the game's battery save, per game whatever build wrote it (a rebuilt game's own check, GB Studio's save signature or the C save piece's version and check sum, decides whether it reads an older one), and the next frame of the game starts from it, as a Chromatic keeps its save through power-off. The demo and a guest keep none. The agent's emulator (PyBoy) still boots every session with no save.
-- `codex-states` GET → `{ "states": [] }` (not wired yet).
+- `codex-states` GET on the Desktop server returns an empty list. A connected ModRetro preview reads history
+  from the worker's private route using its own binding.
 - `codex-device` POST → `{generation, devices: [], rom:{sha256}, available:false, blocked:false, detecting:false}`. Installing from inside the player stays off: the Studio's own Install on Chromatic is a page button with hermretro's own confirm dialog (`device_install`, which only the page reaches). Do not proxy flashing here.
 - Asset caching is private. The versioned modules, content-addressed WASM, and local CSS and scripts with `?hermretro_asset_sha256=<sha256>` in the frame can be cached as immutable. ROMs, configuration, skin art and unversioned runtime assets revalidate with ETags. Large files stream with `no-store`, which also applies to the frame document, APIs, captures and errors.
 - Every response allows the frame's opaque origin (`Access-Control-Allow-Origin: *`), with `X-Content-Type-Options: nosniff` and the correct MIME type. Default device colour: the shim seeds `localStorage['codex-gb-studio:device-color:v1']` with the first skin unless the page passes a valid `?color=`.

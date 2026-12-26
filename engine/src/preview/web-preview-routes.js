@@ -186,13 +186,13 @@ export async function servePlayer(request, response, active, relative, desktop =
     }
     const { initialize, freshStart, snapshot, ...poll } = decoded;
     if (
-      (desktop && snapshot !== undefined) ||
       (initialize !== undefined && typeof initialize !== "boolean") ||
       (freshStart !== undefined && (typeof freshStart !== "boolean" || initialize !== true)) ||
       (snapshot !== undefined &&
         (typeof snapshot !== "string" ||
           Buffer.byteLength(snapshot) > MAX_SAVE_STATE_FILE_BYTES ||
-          poll.result !== undefined))
+          poll.result !== undefined ||
+          initialize === true))
     ) {
       throw new Error("Invalid automatic-save request.");
     }
@@ -217,8 +217,7 @@ export async function servePlayer(request, response, active, relative, desktop =
     }
     const reply = players.poll(poll);
     if (initialize === true) {
-      reply.initialState =
-        desktop || freshStart === true || reply.command ? null : ((await states.latest())?.text ?? null);
+      reply.initialState = freshStart === true || reply.command ? null : ((await states.latest())?.text ?? null);
       if (!current()) {
         reject(response, 409, "The player changed");
         return;
@@ -252,10 +251,14 @@ export async function servePlayer(request, response, active, relative, desktop =
     } else stateResponse(request, response, 400, { error: "Invalid or stale player-control response." });
   }
 }
-export async function serveHistory(request, response, active, relative) {
+export async function serveHistory(request, response, active, relative, desktop = false) {
   const annotations = active.annotations;
   const states = annotations?.states;
-  const current = () => active.annotations === annotations && active.server.listening && active.acceptingStateRequests;
+  const current = () =>
+    active.annotations === annotations &&
+    active.server.listening &&
+    active.acceptingStateRequests &&
+    (!desktop || active.isProjectSelected(annotations.projectRoot));
   if (!states) {
     reject(response, 404, "Not found");
     return;

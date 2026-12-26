@@ -14,6 +14,12 @@ NEEDED = {
 SAMPLES = {"colors": ["#FFFFFF", "#AAAAAA", "#555555", "#000000"], "sprite": {"profile": "static"}}
 
 
+def example(engine, tool, option):
+    if (engine, tool, option) == (engines.MODRETRO_C, "rom_build", "colorMode"):
+        return {"sourcePath": "src/test.c"}  # The selected game already has a target in gbdk.json.
+    return NEEDED.get((engine, tool), {})
+
+
 def values(option, schema):
     """Some values an option could have."""
     if option in SAMPLES:
@@ -40,7 +46,7 @@ class Withheld(unittest.TestCase):
         for engine in engines.PROFILES:
             for tool in CONTRACTS.keys() & engines.of(engine).tools:
                 for option, schema in CONTRACTS[tool]["inputSchema"]["properties"].items():
-                    calls = [{**NEEDED.get((engine, tool), {}), option: value} for value in values(option, schema)]
+                    calls = [{**example(engine, tool, option), option: value} for value in values(option, schema)]
                     with self.subTest(engine=engine, tool=tool, option=option):
                         permitted = any(engines.permits(engine, tool, call) for call in calls)
                         self.assertEqual(permitted, f"{tool}.{option}" not in refused(engine))

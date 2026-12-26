@@ -97,7 +97,7 @@ export class WebPreviewService {
     return { ...copyStatus(this.#active.status), listening: this.#active.server.listening };
   }
   // Only the broker receives this narrower capability. It expires with this exact export, even
-  // when a rebuild reuses the browser URL. No state history, device routes or static assets.
+  // when a rebuild reuses the browser URL. It excludes device routes and static assets.
   desktopBinding(url) {
     const active = this.#active;
     const annotations = active?.annotations;

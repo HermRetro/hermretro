@@ -56,6 +56,7 @@ export class InputOwner {
         if (e)
           this.handles.set(e, {
             human: new Set(),
+            interacted: false,
             unknown: new Set(),
             generation: 0,
             uncertain: false,
@@ -189,6 +190,7 @@ export class InputOwner {
     hold.resolve(receipt);
   }
   invalidate(e, h, reason) {
+    if (reason === "human_input") h.interacted = true;
     h.generation++;
     this.finish(e, h, reason);
   }
@@ -240,6 +242,7 @@ export class InputOwner {
     return {
       readiness: () => (attached() ? this.readiness(h) : { generation: h.generation, ready: false, reason: "closed" }),
       active: () => attached() && !!h.hold,
+      untouched: () => attached() && !h.interacted,
       hold: async (raw) => {
         const command = parseInputCommand(raw);
         const rejected = (reason) => ({

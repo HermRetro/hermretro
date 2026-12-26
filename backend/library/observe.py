@@ -17,6 +17,15 @@ from .shelf import ERROR_CHARS
 SELECTORS = engines.PROJECT_SELECTORS
 
 
+def scaffold(root: Path) -> None:
+    """Every new game gets its card and standard layout before it is presented."""
+    try:
+        game_card.scaffold(root, project.project_title(root), license=licence.DEFAULT)
+        layout.ensure(root)
+    except OSError:
+        pass
+
+
 def observe_call(
     registry,
     tool: str,
@@ -74,12 +83,7 @@ def observe_call(
                 return None
         entry = registry.upsert(root, chat=chat if owns else None, claim=claim, engine=engine)
         if entry is not None and tool != "project_select":
-            # Every game gets its card file when it is made; the agent fills it in before presenting.
-            try:
-                game_card.scaffold(Path(root), project.project_title(Path(root)), license=licence.DEFAULT)
-                layout.ensure(Path(root))  # and the rest of the game layout
-            except OSError:
-                pass
+            scaffold(Path(root))
         return entry
     if tool == "rom_build":
         root = lane_root or structured.get("projectRoot")
