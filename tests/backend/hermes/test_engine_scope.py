@@ -340,6 +340,26 @@ class EngineScope(unittest.TestCase):
         path.write_bytes(b"other")
         self.assertFalse(self.allowed("continued", "chromatic_graphics_reduce", sourcePath=str(path)))
 
+    def test_grid_handoff_allows_only_a_selected_modretro_game_and_its_delivered_image(self):
+        tool = "chromatic_graphics_grid"
+        args = {"action": "template", "outputPath": "art/chart.png"}
+        self.assertTrue(self.allowed("one", tool, **args))
+        for chat in ("two", "three"):
+            self.assertFalse(self.allowed(chat, tool, **args))
+        generated = self.home.base / "cache/generated/images/sprite.png"
+        generated.parent.mkdir(parents=True)
+        generated.write_bytes(b"picture")
+        source = {"sourcePath": str(generated)}
+        self.assertFalse(self.allowed("one", tool, **source))
+        with patch.object(host, "profile_home", return_value=self.home.base):
+            image_access.remember(tool_name="image_generate", session_id="one", result={"image": str(generated)})
+        self.assertTrue(self.allowed("one", tool, **source))
+        self.assertFalse(self.allowed("one", tool, **args, **source))
+        self.assertFalse(self.allowed("one", tool, **args, sourcePng="xxx"))
+        self.assertFalse(self.allowed("one", "read_file", path=str(generated)))
+        self.assertFalse(self.allowed("one", tool, sourcePath=str(self.custom / "src/main.c")))
+        self.assertFalse(self.allowed("one", "tool_call", calls=[{"name": tool, "arguments": {"sourcePng": "xxx"}}]))
+
     def test_creation_schema_offers_only_the_templates_this_engine_accepts(self):
         template = {"type": "string", "enum": ["starter", "c"]}
         parameters = {"properties": {"template": template}}

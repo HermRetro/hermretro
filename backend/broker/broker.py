@@ -20,6 +20,7 @@ from functools import cached_property
 from pathlib import Path
 
 from ..system import engine_check, fingerprint, paths
+from .attachments import RomAttachments
 from .control import PREVIEW_IDLE_SECONDS, PRESSURE_IDLE_SECONDS, BrokerControl
 from .dispatch import (
     HARDWARE,
@@ -118,6 +119,7 @@ class Broker:
         self.installer = ToolchainInstaller(self)
         self.device_flash = PageFlashCoordinator(self, device_dir)
         self.holds = GameHolds(self)
+        self.attachments = RomAttachments(self)
         self.dispatcher = CallDispatcher(self)
 
     # Names and outcomes only; never tool arguments or results.

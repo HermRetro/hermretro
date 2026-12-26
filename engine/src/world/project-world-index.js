@@ -160,6 +160,13 @@ export class ProjectWorldIndex {
     this.#hit();
     return this.#census.files.get(this.#census.canonicalRelativePath(relativePath));
   }
+  // Keep all matches. A graph keyed by ID alone cannot distinguish duplicate resources.
+  *authoredResources() {
+    this.#hit();
+    for (const { relativePath, json } of this.#census.files.values()) {
+      if (json && relativePath.endsWith(".gbsres")) yield { resourcePath: relativePath, resource: json };
+    }
+  }
   scene(sceneId) {
     this.#hit();
     return this.#requiredSnapshot().scenesById.get(sceneId);

@@ -359,7 +359,9 @@ class RpcAndContext(unittest.TestCase):
             self.assertEqual(self.rpc(params), {"ok": True, "waited": False})
             registry.assert_not_called()
             identity.assert_not_called()
-            self.rpc({"action": "cancel", "stored": "st-new"})
+            registry.return_value.store.load_binding.return_value = (None, None, None)
+            registry.return_value.build_cancel.return_value = False
+            self.assertEqual(self.rpc({"action": "cancel", "stored": "st-new"}), {"ok": True, "cancelled": False})
             self.assertEqual(wait.call_count, 3)
 
     def test_start_bind_and_the_games_list(self):

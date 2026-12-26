@@ -216,6 +216,22 @@
       "dryRun": true
     }
   ],
+  "chromatic_graphics_grid": [
+    {
+      "action": "template",
+      "outputPath": "art/blank.png"
+    },
+    {
+      "sourcePath": "art/chart.png",
+      "outputPath": "art/review/sprite.png",
+      "cells": 32,
+      "grid": "32,32,30,30",
+      "guide": "black",
+      "palette": "transparent=#ff00ff,ink=#22303a,green=#86c06c,cream=#e0f8cf",
+      "transparent": "transparent",
+      "spritePalette": ["#071821", "#86c06c", "#e0f8cf"]
+    }
+  ],
   "chromatic_graphics_reduce": [
     {
       "sourcePath": "scratch/title-painting.png",

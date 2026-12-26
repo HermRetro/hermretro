@@ -28,9 +28,13 @@ Save both original outputs and their prompts.
 The tested [blank 32 × 32 chart](../assets/keyed-grid-32x32.png)
 is 1024 × 1024 with origin `(32,32)`, 30-source-pixel pitch, 33 pure-black guides
 per axis, 4-source-pixel guides, white margin, and magenta cell interiors.
-If the image tool requires a project-local target, reproduce the exact
-chart under `art/` with `chromatic_project_script`. Verify the generated edit
-against the actual chart.
+Copy it into the selected project with
+`chromatic_graphics_grid {"action":"template","outputPath":"art/blank.png"}`.
+Use the returned path as the edit target and the coarse design as the second
+image. To preserve a local `image_generate` result, call `chromatic_graphics_grid`
+with `action:"stage"`, its exact `image` path as `sourcePath`, and a new
+`outputPath` such as `art/design.png` or `art/chart.png`. Only this chat's own
+unchanged output can cross into the project. Never guess a cache path.
 
 ### Step 1: Generate a coarse design without a grid
 
@@ -104,20 +108,38 @@ a guide, split a square, add tiny marks, or blend colors.
 
 ### Run the grid diagnostic
 
-For a chart saved under `art/`, run a project-local Python diagnostic with
-`chromatic_project_script`. Use the actual input dimensions and declared colors.
-Scale the origin and pitch with the image if Image Generation changed its
-resolution. For an unscaled edit of the 1024 × 1024 template, check all 1,024
-cells on the grid described above. Compare each usable interior against the
-declared transparent, ink, green and cream swatches. Record the acquired-cell
-count, flagged coordinates, source palette and alpha measurements. Save the
-source-size overlay, native candidate PNG and findings in a new review folder.
+For an unscaled edit of the supplied 1024 × 1024 template, run
+`chromatic_graphics_grid` with a new output name.
 
-Inspect the overlay and native sprite. A completed analysis can still show
-an incomplete grid. Use the measurements and visual review to decide whether
-recovery is usable. Preserve raw flags and separately record any manual adjudication.
-If you cannot measure the actual image, keep it as a design reference and
-author the native cells directly.
+```json
+{
+  "sourcePath": "art/chart.png",
+  "outputPath": "art/review/sprite.png",
+  "cells": 32,
+  "grid": "32,32,30,30",
+  "guide": "black",
+  "palette": "transparent=#ff00ff,ink=#22303a,green=#86c06c,cream=#e0f8cf",
+  "transparent": "transparent",
+  "spritePalette": ["#071821", "#86c06c", "#e0f8cf"]
+}
+```
+
+Use the actual input dimensions and declared colors. Scale the origin and pitch
+with the image if Image Generation changed its resolution. Existing files
+are preserved and cause an error. Optional `phaseSearch` and `pitchSearch`
+bounds must be finite, nonnegative and within the largest source or crop
+dimension. Correct the expected grid or narrow the search if it exceeds
+25,000 candidates per axis.
+
+Inspect `sprite.json`, the source-size `sprite-strict-overlay.png`, the native
+strict-majority candidate `sprite.png` and its zoom. The tool writes candidates
+even for failed or incomplete grids. Check `strict.status`, all 1,024 acquired
+cells, flagged coordinates, palette and alpha measurements. Visually review
+the source and recovery before import. Preserve raw flags and record any
+manual adjudication separately. For fully acquired grids, `spritePalette` maps
+visible entries in order to native shades, skips the transparent entry and
+writes a separate `spritePath` with true alpha. Verify dimensions against the
+intended sprite profile before using it.
 
 Two 32 × 32 fox reconstructions from one design required manual review and
 differed in 11 native cells. That experiment established useful prompts and

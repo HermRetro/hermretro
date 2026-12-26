@@ -1,6 +1,9 @@
 import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
 import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
+import { AttachmentChip } from '#pages/build/composer/attachment-chip.js'
+import { sameStudio } from '#pages/build/chat/rom.js'
 import { newGameDraft } from '#areas/models/index.js'
+import { RomPicker } from './rom-picker.jsx'
 
 // The two ways to start, as the backend tells the agent (backend/library/gateway/hooks.py build context): keep the words in step.
 const NEW_GAME_MODES = [
@@ -10,8 +13,8 @@ const NEW_GAME_MODES = [
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
  *  the idea; only then is the draft cleared. */
-export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, options, picker = null, updating = false }) {
-  const { value, starting, edit, clear } = newGameDraft(ctx)
+export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, options, picker = null, updating = false, canAttachRom = false }) {
+  const { value, attachment, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
   const idea = draft.idea
   const mode = draft.plan ? 'plan' : 'build'
@@ -19,6 +22,14 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const setMode = value => edit({ plan: value === 'plan' })
   const busy = useValue(starting)
   const box = useRef(null)
+  const selected = useValue(attachment)
+  const allowRom = canAttachRom && mode === 'build'
+  const rom = allowRom && selected && sameStudio(selected) ? selected : null
+  const ready = onStart && modelReady && !busy && !updating && Boolean(idea.trim() || rom)
+
+  useLayoutEffect(() => {
+    if (selected && !rom) attachment.set(null)
+  }, [attachment, selected, rom])
 
   useLayoutEffect(() => {
     const element = box.current
@@ -49,15 +60,16 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const start = async () => {
     // The atom, not this screen's state: a second Enter before the re-render, or the screen remounted while the first
     // start runs, sees it at once.
-    if (!onStart || !modelReady || starting.get() || !idea.trim() || updating) {
+    if (!ready || starting.get()) {
       return
     }
 
     starting.set(true)
 
     try {
-      if ((await onStart({ idea, name: '', plan: mode === 'plan' })) === true) {
+      if ((await onStart({ idea, name: '', plan: mode === 'plan', rom })) === true) {
         clear(draft)
+        if (attachment.get() === rom) attachment.set(null)
       }
     } finally {
       starting.set(false)
@@ -80,6 +92,9 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
       jsxs('div', {
         className: 'cs-b-comp',
         children: [
+          rom && jsx('div', { className: 'cs-b-chips', children: jsx(AttachmentChip, {
+            item: { name: rom.file.name, path: rom.file.name }, disabled: busy, onRemove: () => attachment.set(null)
+          }) }),
           jsx('textarea', {
             'aria-label': 'Your game idea',
             disabled: busy,
@@ -100,10 +115,11 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
             children: [
               picker,
               jsx('span', { className: 'cs-grow' }),
+              allowRom && jsx(RomPicker, { disabled: busy || updating, select: file => attachment.set(file) }),
               jsx('button', {
                 'aria-label': mode === 'plan' ? 'Start Guided mode' : 'Start building',
                 className: 'cs-b-send',
-                disabled: !onStart || !modelReady || busy || updating || !idea.trim(),
+                disabled: !ready,
                 onClick: () => void start(),
                 title: !onStart ? 'Installing game tools' : updating ? 'hermretro is updating. You can start in a moment.' : mode === 'plan' ? 'Start Guided mode' : 'Start building',
                 type: 'button',
@@ -126,6 +142,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
               'aria-checked': mode === item.id,
               className: mode === item.id ? 'cs-b-opt on' : 'cs-b-opt',
               'data-mode': item.id,
+              disabled: busy,
               onClick: () => setMode(item.id),
               onKeyDown: onModeKey,
               role: 'radio',

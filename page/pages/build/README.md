@@ -20,6 +20,12 @@ and model against a new studio catalog before creating the session. Opening or r
 conversation also waits before resuming it, keeping its existing model. Attached chats and status checks
 skip the wait. This cannot prevent a manual reload or a new install that starts after the check.
 
+In a fresh ModRetro **Build it** draft, `new-game/rom-picker.jsx` accepts one .gb or .gbc file up to 8 MiB.
+The selection stays in memory until the first message. After the studio reserves the conversation,
+`chat/rom.js` transfers the bytes through `game_inspect` in 192 KiB chunks. The model receives a
+read-only inspection handle for this conversation. Switching to Guided or another engine clears
+the selection. A failed transfer or submission leaves the draft ready to retry in a fresh session.
+
 `player/use-inline-player.js` refreshes the launch card when the selected game has a new presentation and its
 conversation is idle. A New Game conversation can receive its first presentation before the library lists
 its game. The shell keeps pending presentations and the open or closed player choice through a backend
@@ -94,6 +100,7 @@ Messages already held by Hermes stay in its queue.
 **Page state** (`shell.ctx.storage`, [Adding to the page](../../../.agents/skills/hermretro-dev-page/references/adding.md#adding-to-the-page)): `buildSelected`, `buildModel` (the model, effort and Fast new chats start on, shared live with the Settings menu's Build tab through `useDraftPick`), `buildModelStars`, `buildNewGame` (the New Game draft, also editable during first-run setup before a model is selected), `buildStartWith` (`build` or `plan`, how New Game starts, set in the Build tab), `modelCatalogs` (the models each gateway last settled on, the Benchmark page's too), `inlinePlayer` (read and changed live by the Settings menu's Player tab too, through `usePlayerPrefs`) and `playtest`.
 
 **Tests:** `tests/page/pages/build/page-build.test.mjs` (New Game, streamed conversation, selection, redirects and the shelf),
+`tests/page/pages/build/chat/page-build-rom.test.mjs` and `tests/page/pages/build/chat/rom.test.mjs` (ROM selection, transfer, retry, connection changes and history),
 `tests/page/pages/build/transcript/page-build-queue.test.mjs` (Send now, recovery and automatic delivery),
 `tests/page/pages/build/transcript/page-build-transcript.test.mjs` (traces, media, far turns, interrupted conversations, reattach and unfinished turns),
 `tests/page/pages/build/transcript/build-transcript-unit.test.mjs` (call history, traces, turn keys and steps),

@@ -33,6 +33,18 @@ with `chromatic_rom_inspect` and test its actual frames using hermretro:rom-debu
 Show an early playable build with `chromatic_present_game` and an `unfinished` reason.
 Keep the player's progress, recordings and saves intact.
 
+## Recover a keyed sprite for C
+
+In a selected game, copy the exact blank chart with
+`chromatic_graphics_grid {"action":"template","outputPath":"art/blank.png"}`.
+For a generated edit, use `action:"stage"` with this chat's local image result
+as `sourcePath` and a fresh `art/chart.png` as `outputPath`. For an unscaled
+1024 × 1024 chart using the original swatches, run
+`chromatic_graphics_grid {"sourcePath":"art/chart.png","outputPath":"art/sprite.png","cells":32,"grid":"32,32,30,30","guide":"black","palette":"transparent=#ff00ff,ink=#22303a,green=#86c06c,cream=#e0f8cf"}`.
+Check the overlay, all 1,024 acquired cells, `strict.status` and flagged
+coordinates. Review the candidate at native size before mapping each 8 × 8
+tile to two bitplanes for GBDK. Use index zero for transparency.
+
 ## Compile one file separately
 
 In an existing project, use a separate source file for an independent

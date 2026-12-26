@@ -21,6 +21,7 @@ from . import (
     guides,
     host,
     prompt,
+    results,
     scope,
     stage_context,
     workflow,
@@ -329,7 +330,15 @@ def discovery(
         policy = _policy(session_id, conversation_id)
         return deferred.validation(raw, policy, _schema) if _scoped(policy) else raw
     if not guide and tool_name not in ("tool_search", "tool_describe", "skills_list"):
-        return next_call(args)
+        value = next_call(args)
+        if (
+            tool_name.startswith("chromatic_")
+            and isinstance(value, str)
+            and value.startswith('{"_multimodal"')
+            and engines.of(_policy(session_id, conversation_id).engine).native_chat
+        ):
+            return results.restore_images(tool_name, value)
+        return value
     policy = _policy(session_id, conversation_id)
     if guide:
         return _guide(args, next_call, policy)

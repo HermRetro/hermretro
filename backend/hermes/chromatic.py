@@ -1,6 +1,7 @@
 """Adapt the published Chromatic contract to Hermes, without the C engine's extensions."""
 
 import re
+from copy import deepcopy
 from functools import cache
 
 from ..system import modretro
@@ -33,6 +34,13 @@ def schema(name, advertised, policy):
         description += " The studio supplies a destination. Use select:true to continue in it."
     elif name == "chromatic_project_discover":
         description = "Inspect this game's project or its descriptor without changing selection."
+    elif name == "chromatic_rom_inspect" and getattr(policy, "attachment_prefix", None):
+        description = (
+            "Inspect a .gb or .gbc attached to this chat without creating a project. Read its exact size and SHA-256, "
+            "cartridge header, title, color support, mapper, ROM/RAM capacities, Nintendo logo, checksums, and validation "
+            "status. Attachments are for inspection only."
+        )
+        fields["romPath"]["description"] = "The exact attached/ path supplied with this chat's ROM attachment."
     elif name == "chromatic_rom_build":
         if getattr(policy, "workspace", None):
             fields["sourcePath"]["description"] = "One .c file in this chat's workspace. Omit projectPath."
@@ -42,6 +50,10 @@ def schema(name, advertised, policy):
                 "(dmg by default, gbc or gbc-only). Omit outputPath. This selects the game. Rebuild with {}."
             )
         else:
+            fields["outputPath"]["description"] = (
+                "Omit for a project build. The library keeps one ROM in build/game.gb or build/game.gbc. "
+                "Only a separate C sourcePath build may choose another path inside this project."
+            )
             description += " Omit paths to build this game. A sourcePath builds a separate ROM inside this project."
     elif name == "chromatic_emulator_step":
         description += " Hermes drops a call identical to another in the same response, so give a repeated hold a different sampleCount."
@@ -65,6 +77,9 @@ def c_schema(name, advertised, policy):
     if name == "chromatic_playtest":
         return c_tools.schema(name, advertised, policy)
     result = schema(name, advertised, policy)
+    if name == "chromatic_graphics_grid":
+        # Studio helpers use the shared registration directly, unlike the pinned tools above.
+        result = deepcopy(result)
     fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
     if name == "chromatic_project_create":
         fields["template"]["enum"] = ["c"]
@@ -85,6 +100,8 @@ def c_schema(name, advertised, policy):
         )
     elif name == "chromatic_graphics_analyze":
         fields.pop("colorMode")
+    elif name == "chromatic_graphics_grid":
+        fields.pop("spritePalette", None)
     elif name == "chromatic_emulator_run":
         fields.pop("debugMode")
         result["description"] = "Boot the exact ROM for stepped play. Keep the returned sessionId."

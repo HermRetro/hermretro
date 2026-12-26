@@ -10,6 +10,14 @@ import { modretro } from "../shared/offered.js";
 import { isObject } from "../shared/values.js";
 import { utf16Max } from "../zod-validation.js";
 import { applyScriptEdit } from "./game-scripts.js";
+import { applyPreparedProjectTransaction } from "./scene-batch.js";
+import {
+  listSharedResources,
+  newSharedResource,
+  sharedFolder,
+  sharedKind,
+  sharedReferences,
+} from "./shared-resources.js";
 
 const MAX_RESOURCE_BYTES = 1024 * 1024;
 const animSpeed = z.number().int().min(0).max(255);
@@ -64,19 +72,16 @@ const eventEdit = z.discriminatedUnion("action", [
 function sharedFields(resourcePath, resource) {
   if (!identifier.safeParse(resource.id).success || !Array.isArray(resource.script)) return {};
   const kind = resource._resourceType;
-  if (
-    (kind === "script" && resourcePath.startsWith("project/scripts/")) ||
-    (kind === "customEvent" && resourcePath.startsWith("project/customEvents/"))
-  )
-    return { description: notes, script: eventEdit };
-  if (kind === "actorPrefab" && /^project\/(?:prefabs\/actors|actorPrefabs)\//.test(resourcePath)) {
+  if (kind !== sharedKind(resourcePath)) return {};
+  if (kind === "script" || kind === "customEvent") return { description: notes, script: eventEdit };
+  if (kind === "actorPrefab") {
     const fields = { notes, animSpeed, moveSpeed, script: eventEdit };
     for (const key of ["startScript", "updateScript", "hit1Script", "hit2Script", "hit3Script"]) {
       if (Array.isArray(resource[key])) fields[key] = eventEdit;
     }
     return fields;
   }
-  if (kind === "triggerPrefab" && /^project\/(?:prefabs\/triggers|triggerPrefabs)\//.test(resourcePath)) {
+  if (kind === "triggerPrefab") {
     return { notes, script: eventEdit, ...(Array.isArray(resource.leaveScript) && { leaveScript: eventEdit }) };
   }
   return {};
@@ -97,31 +102,39 @@ function editableFields(resourcePath, resource) {
         monoOBP0: monoOBP,
         monoOBP1: monoOBP,
       };
-    if (kind === "actor" && resourcePath.includes("/actors/")) return { notes, animSpeed, moveSpeed };
-    if (kind === "trigger" && resourcePath.includes("/triggers/")) return { notes };
+    const prefab = modretro() ? { prefabId: z.union([identifier, z.literal("")]) } : {};
+    if (kind === "actor" && resourcePath.includes("/actors/")) return { notes, animSpeed, moveSpeed, ...prefab };
+    if (kind === "trigger" && resourcePath.includes("/triggers/")) return { notes, ...prefab };
   }
   if (resourcePath.startsWith("assets/sprites/") && kind === "sprite") return { animSpeed };
   return modretro() ? sharedFields(resourcePath, resource) : {};
 }
 
-function applyChanges(resource, fields, changes, access) {
+async function applyChanges(resourcePath, resource, fields, changes, access) {
+  const parsed = z.object(fields).partial().strict().safeParse(changes);
+  if (!parsed.success) throw new GameStudioProjectError("INVALID_INPUT", parsed.error.message, resourcePath);
+  const references = sharedReferences(access);
   let updated = { ...resource };
-  for (const [key, value] of Object.entries(changes)) {
+  for (const [key, value] of Object.entries(parsed.data)) {
+    if (key === "prefabId") references.prefab(resource, value);
     if (fields[key] !== eventEdit) {
       updated[key] = value;
       continue;
     }
     const { branchPath, ...operation } = value;
     const target = { scriptKey: key, branchPath };
-    updated = applyScriptEdit(
+    const result = applyScriptEdit(
       updated,
       { ...operation, target },
       {
         projectRoot: access.projectRoot,
         sceneExists: (id) => access.scene(id) !== undefined,
       },
-    ).resource;
+    );
+    references.script(operation, resource, result.event);
+    updated = result.resource;
   }
+  for (const target of references.paths) await nativePath(access, target);
   return updated;
 }
 
@@ -133,7 +146,7 @@ function invalidPath(resourcePath) {
   );
 }
 
-async function nativePath({ projectRoot, projectPath }, resourcePath) {
+async function nativePath({ projectRoot, projectPath }, resourcePath, mustExist = true) {
   const parts = resourcePath.split("/");
   const descriptor = resourcePath === path.basename(projectPath);
   if (
@@ -142,7 +155,7 @@ async function nativePath({ projectRoot, projectPath }, resourcePath) {
     (!descriptor && (!["project", "assets"].includes(parts[0]) || !resourcePath.endsWith(".gbsres")))
   )
     throw invalidPath(resourcePath);
-  const target = await nativeImportPath(projectRoot, resourcePath, true);
+  const target = await nativeImportPath(projectRoot, resourcePath, mustExist);
   let directory = projectRoot;
   for (const part of parts.slice(0, -1)) {
     directory = path.join(directory, part);
@@ -171,10 +184,59 @@ function stale(resourcePath) {
   );
 }
 
-export async function projectResource(project, access, { resourcePath, changes, expectedRevision, dryRun }) {
+function resourceBytes(resourcePath, resource) {
+  const bytes = Buffer.from(`${JSON.stringify(resource, null, 2)}\n`);
+  if (bytes.length > MAX_RESOURCE_BYTES)
+    throw new GameStudioProjectError("RESOURCE_TOO_LARGE", "The updated resource would exceed 1 MiB.", resourcePath);
+  return bytes;
+}
+
+async function createResource(project, access, input) {
+  if (!modretro()) throw new GameStudioProjectError("INVALID_INPUT", "Shared resource creation requires ModRetro.");
+  const { resourcePath, create, changes = {} } = input;
+  const { value, dryRun, revision } = await applyPreparedProjectTransaction(
+    project.projectPath,
+    input,
+    async (snapshot) => {
+      await nativePath(project, resourcePath, false);
+      const draft = newSharedResource(access, snapshot.inventory, resourcePath, create);
+      const fields = sharedFields(resourcePath, draft);
+      const resource = await applyChanges(resourcePath, draft, fields, changes, access);
+      const bytes = resourceBytes(resourcePath, resource);
+      return {
+        files: [{ relativePath: resourcePath, before: null, after: bytes, createOnly: true }],
+        value: { resource, editable: Object.keys(fields), digest: sha256Hex(bytes) },
+      };
+    },
+    access,
+  );
+  // A preview has no file revision yet. The same project revision guards the subsequent create.
+  return {
+    resourcePath,
+    resource: value.resource,
+    editable: value.editable,
+    dryRun,
+    revision: dryRun ? revision : value.digest,
+  };
+}
+
+export async function projectResource(project, access, input) {
+  const { resourcePath, changes, expectedRevision, dryRun, cursor } = input;
+  const folder = sharedFolder(resourcePath);
+  if (folder) {
+    if (!modretro() || changes || input.create || expectedRevision || dryRun)
+      throw new GameStudioProjectError(
+        "INVALID_INPUT",
+        "List a shared folder in ModRetro with just resourcePath and optional cursor.",
+      );
+    return listSharedResources(access, folder, cursor, nativePath);
+  }
+  if (cursor !== undefined) throw new GameStudioProjectError("INVALID_INPUT", "A cursor requires a shared folder.");
+  if (input.create) return createResource(project, access, input);
   const { projectRoot } = project;
   const target = await nativePath(project, resourcePath);
   async function inspectOrEdit() {
+    if (changes && (Object.hasOwn(changes, "prefabId") || sharedKind(resourcePath))) await access.strongRefresh();
     const snapshot = await readNativeImportSnapshot(projectRoot, resourcePath, MAX_RESOURCE_BYTES);
     const revision = snapshot.identity.sha256;
     const json = parseResource(snapshot.bytes, resourcePath);
@@ -190,12 +252,8 @@ export async function projectResource(project, access, { resourcePath, changes, 
         "INVALID_INPUT",
         "Provide the resource's expectedRevision and nonempty changes.",
       );
-    const parsed = z.object(fields).partial().strict().safeParse(changes);
-    if (!parsed.success) throw new GameStudioProjectError("INVALID_INPUT", parsed.error.message, resourcePath);
-    const resource = applyChanges(json, fields, parsed.data, access);
-    const bytes = Buffer.from(`${JSON.stringify(resource, null, 2)}\n`);
-    if (bytes.length > MAX_RESOURCE_BYTES)
-      throw new GameStudioProjectError("RESOURCE_TOO_LARGE", "The updated resource would exceed 1 MiB.", resourcePath);
+    const resource = await applyChanges(resourcePath, json, fields, changes, access);
+    const bytes = resourceBytes(resourcePath, resource);
     const current = await readNativeImportSnapshot(projectRoot, resourcePath, MAX_RESOURCE_BYTES);
     if (current.identity.sha256 !== revision) throw stale(resourcePath);
     if (dryRun) return { resourcePath, revision, resource, editable, dryRun: true };

@@ -1,7 +1,15 @@
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { analyzeDialogue } from "../authoring/dialogue.js";
-import { boundedPath, customProperties, direction, identifier, revision, tileCoordinate } from "./schemas.js";
+import {
+  boundedName,
+  boundedPath,
+  customProperties,
+  direction,
+  identifier,
+  revision,
+  tileCoordinate,
+} from "./schemas.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { offered } from "../shared/offered.js";
 import { createOnly, updateExisting } from "./annotations.js";
@@ -330,12 +338,25 @@ export function registerEditingTools(server, context) {
   server.registerTool(
     "project_resource",
     {
-      title: "Inspect or edit a native GB Studio resource",
+      title: "Inspect, create or edit a native GB Studio resource",
       description:
-        "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. Paths are project-relative. Pass the returned revision as expectedRevision with changes to editable fields only. For shared scripts and prefabs, each editable script field takes one insert, update, move or delete operation with optional branchPath, e.g. changes: {script: {action:'update', eventId:'price', patch:{args:{text:'Five coins.'}}}}. Update patches args only. Insert takes event. Move and delete take eventId. Place by index, beforeEventId or afterEventId. dryRun returns the proposed resource and unchanged revision.",
+        "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. Edit with its revision as expectedRevision and changes to editable fields only. In ModRetro, list project/scripts/, project/prefabs/actors/ or project/prefabs/triggers/ by passing the folder as resourcePath. Page with nextCursor as cursor. Create a new .gbsres there with create:{name} and project_inspect's revision as expectedRevision. Actor prefabs need create.spriteSheetId. Assign an instance with changes.prefabId. Each editable script field takes one operation with optional branchPath, e.g. changes:{script:{action:'update',eventId:'price',patch:{args:{text:'Five coins.'}}}}. Update patches args only. Insert takes event. Move and delete take eventId. Place by index, beforeEventId or afterEventId. dryRun previews without writing.",
       inputSchema: z
         .object({
           resourcePath: boundedPath,
+          cursor: utf16Max(z.string().min(1), 2048).optional(),
+          create: z
+            .object({
+              name: boundedName,
+              spriteSheetId: identifier.optional(),
+              actorParameters: z.array(boundedName).max(10).optional(),
+              variableParameters: z
+                .array(z.object({ name: boundedName, passByReference: z.boolean() }).strict())
+                .max(10)
+                .optional(),
+            })
+            .strict()
+            .optional(),
           expectedRevision: z
             .string()
             .regex(/^[a-f0-9]{64}$/)
@@ -348,7 +369,11 @@ export function registerEditingTools(server, context) {
     },
     async (input) =>
       safely(() => {
-        const run = input.changes === undefined || input.dryRun ? context.runRead : runMutation;
+        const run = input.create
+          ? context.runTransaction
+          : input.changes === undefined || input.dryRun
+            ? context.runRead
+            : runMutation;
         return run((project, access) => projectResource(project, access, input));
       }),
   );

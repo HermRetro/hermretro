@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,10 +24,28 @@ class Access:
     child: bool = False
     root_stamp: list[int] | None = field(default=None, compare=False, repr=False)
     workspace: Path | None = field(default=None, compare=False)
+    pending_id: str | None = None
 
     @property
     def native_chat(self):
         return self.mode == modes.BUILD and engines.of(self.engine).native_chat
+
+    @property
+    def attachment_prefix(self) -> str | None:
+        """The reservation survives session rotation and disappears when this chat gets a project."""
+        if not self.pending_id or self.child or not self.workspace or self.root:
+            return None
+        return f"attached/{self.workspace.parent.name.removeprefix('ModRetro-')}-"
+
+    def attached_rom(self, value) -> bool:
+        """Check the chat's part of an opaque handle. Only the broker knows which handles were issued."""
+        prefix = self.attachment_prefix
+        return bool(
+            prefix
+            and isinstance(value, str)
+            and value.startswith(prefix)
+            and re.fullmatch(r"[0-9a-f]{32}\.gbc?", value[len(prefix) :])
+        )
 
     def visible(self, name):
         if not engines.visible(self.engine, name):
@@ -145,7 +164,13 @@ def resolve(registry, profile: str, ids) -> Access:
         stages = plan_stages.own(bound, profile)
         engine = engines.recorded(bound)
         if kind == "pending":
-            return Access(engine, mode=mode, stages=stages, workspace=bindings.standalone_workspace(bound))
+            return Access(
+                engine,
+                mode=mode,
+                stages=stages,
+                workspace=bindings.standalone_workspace(bound),
+                pending_id=bound["storedId"],
+            )
         return _bound(engine, Path(bound["projectRoot"]), mode=mode, stages=stages)
     engine = engines.recorded(record) if record else None
     return Access(engine, mode=modes.BUILD if engine else None, workspace=bindings.standalone_workspace(record))

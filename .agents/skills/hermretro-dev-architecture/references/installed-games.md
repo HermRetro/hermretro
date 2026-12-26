@@ -46,6 +46,14 @@ changed since is `CHANGED`); without one, the same game from another source is `
 has `replaced` (`{ id, deleted }`: the game it replaced and the chats deleted with it) and, when Delete left
 something, `warning`. Each failure is `{ ok: false, code, error }`, and the page shows `error` as it is.
 
+- **ROM inspection in Build** uses the same `game_inspect` transfer format for a single .gb or .gbc up to 8 MiB.
+  A new ModRetro Build It chat sends `romChunk` with `storedId`, `requestId`, a zero-based `sequence` and
+  `chunks: [{ path, offset, data }]`. Each piece carries at most 192 KiB encoded as base64, with a fixed file name.
+  `romAttach` with the next sequence returns `{ ok, romPath, sizeBytes, sha256 }`. If submission fails, send
+  `romDiscard` with the same `storedId`, `requestId` and the returned `romPath` when available. This releases
+  completed attachments as well as unfinished transfers. Cancelling the pending chat releases its remaining handles.
+  The broker keeps up to eight attachments in memory for ten minutes or until restart. The opaque handle works only
+  for `chromatic_rom_inspect` in the owning pending chat. No library entry or device grant is made.
 - **Local import** sends `game_inspect` chunks under one request id and increasing sequence number, then `files` to
   preview or `discard` to abandon. A request with `action: accounts` lists active CLI logins. A GitHub preview uses only the named `account`. Confirmation of
   either requires cached bytes. A storage failure returns `PREVIEW_UNAVAILABLE` before confirmation.

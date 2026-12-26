@@ -84,6 +84,7 @@ def c_lacks(name, options):
         "rom_build": {"captureDebugArtifacts"},
         "emulator_run": {"debugMode"},
         "graphics_analyze": {"colorMode"},
+        "graphics_grid": {"spritePalette"},
     }
     return lacks(name, options) | (options & blocked.get(name, set()))
 

@@ -142,6 +142,32 @@ def unknown_outcome(response: dict, tool: str) -> str:
     )
 
 
+def restore_images(tool: str, value: str):
+    """The SDK serializes tool dictionaries. Give Hermes the image blocks created by encode."""
+    try:
+        envelope = json.loads(value)
+    except (ValueError, RecursionError):
+        return value
+    if not isinstance(envelope, dict) or envelope.get("_multimodal") is not True:
+        return value
+    blocks = envelope.get("content")
+    summary = envelope.get("text_summary")
+    if (
+        not isinstance(blocks, list)
+        or len(blocks) < 2
+        or envelope.get("meta") != {"tool": tool, "images": len(blocks) - 1}
+        or not isinstance(summary, str)
+        or blocks[0] != {"type": "text", "text": summary}
+    ):
+        return value
+    for block in blocks[1:]:
+        image = block.get("image_url") if isinstance(block, dict) else None
+        url = image.get("url") if isinstance(image, dict) else None
+        if not isinstance(url, str) or block.get("type") != "image_url" or not url.startswith("data:image/png;base64,"):
+            return value
+    return envelope
+
+
 def encode(
     response: dict,
     tool: str,

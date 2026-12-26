@@ -252,6 +252,10 @@ class CallDispatcher:
                 raise Denied("PROJECT_PATH", "Use this game's own project, source and ROM paths.")
             if not replay and not engines.permits(access.engine, tool, arguments):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
+            if access.workspace and (tool == "rom_inspect" or "romPath" in arguments):
+                if tool != "rom_inspect" or delegated or lane.selected_root or lane.rom_workspace:
+                    raise Denied("PROJECT_PATH", "A ROM attached to this chat is for inspection only.")
+                return broker.attachments.inspect(lane, access, arguments)
         elif tool == "emulator_trials":
             raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
         broker.installed.guard_installed(lane, tool, kind, arguments)

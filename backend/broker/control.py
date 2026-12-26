@@ -51,6 +51,10 @@ class BrokerControl:
             return broker.holds.game_hold(request)
         if op == "test_build":
             return broker.installed.test_build(request)
+        if op == "attach_rom":
+            return broker.attachments.accept(request)
+        if op == "discard_rom":
+            return broker.attachments.discard(request)
         if op == "install_status":
             return {"ok": True, "install": broker.installer.install_status()}
         if op == "install_cancel":
@@ -252,6 +256,7 @@ class BrokerControl:
                 key=lambda l: l.last_used,
             )
         broker.device_flash.housekeeping()
+        broker.attachments.housekeeping()
         live = len(candidates)
         for lane in candidates:
             if self.close_lane_if_idle(lane, pressure=live > WORKER_SOFT_CAP):

@@ -33,14 +33,17 @@ class Chromatic(unittest.TestCase):
         with patch.object(catalog, "_policy", return_value=self.direct):
             live = catalog.request({"tools": raw})["request"]["tools"]
             self.assertEqual(
-                {s["name"] for s in live}, {contracts.hermes_name(n) for n in (*native, "project_resource")}
+                {s["name"] for s in live},
+                {contracts.hermes_name(n) for n in (*native, "project_resource", "graphics_grid")},
             )
             deferred = catalog.discovery("tool_describe", {}, lambda _: json.dumps({"tools": registry}))
             self.assertEqual(json.loads(deferred)["tools"], {item["name"]: item for item in live})
         for item in live:
             name = item["name"].removeprefix("chromatic_")
-            if name == "project_resource":
+            if name in ("project_resource", "graphics_grid"):
                 self.assertEqual(item, registry[item["name"]])
+                if name == "graphics_grid":
+                    self.assertNotIn("sourcePng", item["parameters"]["properties"])
                 continue
             schema = native[name]["inputSchema"]
             fields = item["parameters"]["properties"]
@@ -50,6 +53,11 @@ class Chromatic(unittest.TestCase):
                 if name == "project_create":
                     self.assertEqual(fields["template"]["enum"], ["starter", "c"])
                     self.assertNotIn("templateSourcePath", fields)
+            elif name == "rom_build":
+                expected = contracts._resolve(schema, schema)
+                self.assertIn("Omit for a project build", fields["outputPath"]["description"])
+                expected["properties"]["outputPath"]["description"] = fields["outputPath"]["description"]
+                self.assertEqual(item["parameters"], expected)
             elif name == "web_preview":
                 expected = contracts._resolve(schema, schema)
                 self.assertIn("Open or recover", fields["outputPath"]["description"])
@@ -93,6 +101,34 @@ class Chromatic(unittest.TestCase):
                     self.assertTrue(engines.permits(engines.MODRETRO, name.removeprefix("chromatic_"), values))
                     seen.add(name)
         self.assertTrue({"chromatic_rom_build", "chromatic_emulator_step", "chromatic_project_create"} <= seen)
+
+    def test_sdk_image_results_reach_modretro_as_pixels_and_text_only_routes_keep_their_files(self):
+        tool = "chromatic_emulator_step"
+        raw = {"content": [{"type": "image", "mimeType": "image/png", "data": "aW1hZ2U="}]}
+        response = {"ok": True, "result": raw, "engine": engines.MODRETRO}
+        frames = self.home.base / "frames"
+        envelope = results.encode(response, tool, frames, True)
+        text = results.encode(response, tool, frames, False)
+
+        def send(value, name=tool):
+            return catalog.discovery(name, {}, lambda _: value)
+
+        encoded = json.dumps(envelope)
+        with patch.object(catalog, "_policy", return_value=self.direct):
+            self.assertEqual(send(encoded), envelope)
+            self.assertIs(send(envelope), envelope)
+            self.assertIs(send(text), text)
+            self.assertIn("MEDIA:", text)
+            self.assertIs(send(encoded, "chromatic_emulator_run"), encoded)
+            self.assertIs(send(encoded, "another_tool"), encoded)
+            for bad in (
+                encoded[:-2],
+                json.dumps({**envelope, "content": []}),
+                encoded.replace("data:image", "https://example.com"),
+            ):
+                self.assertIs(send(bad), bad)
+        with patch.object(catalog, "_policy", return_value=Access(engines.SCRATCH)):
+            self.assertIs(send(encoded), encoded)
 
     def test_modes_do_not_change_the_native_engine(self):
         for policy in (self.direct, self.guided):
@@ -151,6 +187,12 @@ class Chromatic(unittest.TestCase):
 
     def test_standalone_profile_preserves_chromatic_tools_and_defaults(self):
         policy = Access(engines.MODRETRO_C, mode=modes.BUILD)
+        grid = contracts.hermes_schema(next(t for t in contracts.agent_tools() if t["name"] == "graphics_grid"))
+        standalone = catalog._schema(grid["name"], grid, policy)
+        self.assertNotIn("spritePalette", standalone["parameters"]["properties"])
+        self.assertIn("spritePalette", grid["parameters"]["properties"])
+        self.assertTrue(policy.visible(grid["name"]))
+        self.assertFalse(engines.permits(policy.engine, "graphics_grid", {"spritePalette": ["#071821"]}))
         self.assertTrue(scope.permitted(self.direct, "chromatic_project_create", {"template": "c"}))
         self.assertTrue(scope.permitted(self.direct, "chromatic_toolchain_doctor", {"tasks": ["cBuild"]}))
         for name in ("graphics_to_c", "component_add", "scene_apply", "project_resource", "playtest", "c_check"):

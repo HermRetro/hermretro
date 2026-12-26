@@ -302,6 +302,16 @@ On a stale read, inspect again and reconcile the other edits. Keep identifiers,
 references, and unknown fields intact. Verify the result by reading it back and
 building the selected project. If a field is unsupported, report that limitation.
 
+To find shared resources after reopening a project, list the relevant folder.
+The results include unused definitions. Pass `nextCursor` as `cursor` with
+the same folder for another page. Read the chosen file by its returned path.
+
+```text
+chromatic_project_resource {"resourcePath":"project/scripts/"}
+chromatic_project_resource {"resourcePath":"project/prefabs/actors/"}
+chromatic_project_resource {"resourcePath":"project/prefabs/triggers/"}
+```
+
 For an existing reusable custom event under `project/scripts/`, inspect the
 script and confirm its callers before changing behavior shared by several actors.
 For example, if the shop script contains a text event with ID `price`, preview
@@ -321,6 +331,38 @@ Choose an existing array from `editable`, such as `script`, `startScript` or
 Use `branchPath` to reach nested branches. Update only the intended arguments
 and preserve event IDs, child branches and unknown properties. On a scene,
 actor or trigger instance, use `chromatic_script_edit` instead.
+
+For a **new** reusable resource, first get the current **project** revision
+from `chromatic_project_inspect`. Choose an unused path under `project/scripts/`,
+`project/prefabs/actors/` or `project/prefabs/triggers/`. Preview with
+`create` and `dryRun:true`, inspect the result, then repeat without `dryRun`.
+Refresh the project revision before each new resource. Use the committed
+`resource.id` in later calls.
+
+```text
+chromatic_project_resource {"resourcePath":"project/scripts/greeting.gbsres","create":{"name":"Greeting"},"expectedRevision":"<project revision>","dryRun":true,"changes":{"script":{"action":"insert","event":{"command":"EVENT_TEXT","args":{"text":"Welcome!"}}}}}
+chromatic_project_resource {"resourcePath":"project/prefabs/actors/keeper.gbsres","create":{"name":"Keeper","spriteSheetId":"<registered sprite id>"},"expectedRevision":"<fresh project revision>","dryRun":true,"changes":{"script":{"action":"insert","event":{"command":"EVENT_CALL_CUSTOM_EVENT","args":{"customEventId":"<greeting script id>"}}}}}
+```
+
+For a trigger prefab, omit `spriteSheetId`. For a script that needs parameters,
+declare `actorParameters` (names in order) and `variableParameters` (objects
+with `name` and `passByReference`) in `create`. Bind each declared parameter
+on every call, for example `"$actor[0]$":"player"` and `"$variable[V0]$":"0"`.
+
+Create the actors or triggers in their scenes. For each instance, read its
+returned `resourcePath` with `chromatic_project_resource`. Assign the matching
+prefab with the instance's **file** revision and preview before committing.
+
+```text
+chromatic_project_resource {"resourcePath":"project/scenes/start/actors/keeper.gbsres","expectedRevision":"<instance file revision>","dryRun":true,"changes":{"prefabId":"<keeper prefab id>"}}
+chromatic_world_dependencies {"node":{"type":"script","id":"<greeting script id>"},"direction":"incoming"}
+```
+
+The linked instance keeps its position and local data. Its behavior comes
+from the prefab. Edit the shared definition to update all linked instances.
+An empty `prefabId` restores local behavior. An instance with overrides
+keeps its current link. Leave overridden events in place. Check the callers
+again, rebuild and verify each interaction in the emulator.
 
 ## Dialogue representation
 

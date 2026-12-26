@@ -65,6 +65,7 @@ const STEP_WORDS = {
   palette_inspect: ['Looking at the palettes', 'Looked at the palettes'],
   graphics_analyze: ['Checking the graphics limits', 'Checked the graphics limits'],
   graphics_reduce: ['Fitting a picture', 'Fitted a picture'],
+  graphics_grid: ['Preparing a sprite grid', 'Prepared a sprite grid'],
   graphics_to_c: ['Making a picture into C', 'Made a picture into C'],
   graphics_analyze_scene: ['Checking the scene\u2019s graphics', 'Checked the scene\u2019s graphics'],
   graphics_preview_scene: ['Rendering the scene', 'Rendered the scene'],

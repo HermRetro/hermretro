@@ -117,6 +117,21 @@ class CompareModRetro(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "boundary"):
                 movement(bad)
 
+    def test_every_blank_game_has_a_playthrough_when_the_compiler_is_available(self):
+        scenarios = self.driver["scenarios"]
+        games = ("TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK")
+        stubs = {
+            name: mock.Mock(return_value={})
+            for name in ("play", "blank_movement", "create", "gameplay", "workshop", "author", "recording", "web")
+        }
+        call = mock.Mock(return_value=dict(mode="local", readinessBasis="", requestedTasks=[], ready=True))
+        with mock.patch.dict(scenarios.__globals__, stubs), mock.patch("shutil.copyfile"):
+            scenarios(call, self.home.base, None)
+            stubs["gameplay"].assert_not_called()
+            trace = scenarios(call, self.home.base, self.home.base / "toolchain")
+        self.assertEqual(stubs["gameplay"].call_args_list, [mock.call(call, self.home.base / k, k) for k in games])
+        self.assertEqual({key for key in trace if key.endswith(" gameplay")}, {f"{k} gameplay" for k in games})
+
     def test_preview_recovery_checks_build_identity_and_listener_replacement(self):
         rom = self.home.base / "game.gbc"
         rom.write_bytes(b"cartridge")

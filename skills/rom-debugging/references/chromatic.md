@@ -1,6 +1,12 @@
 # ModRetro Chromatic ROM debugging
 
-Work from the user's actual cartridge and project. Select the intended project
+For a standalone `.gb` or `.gbc` attached to a new Build It chat, call
+`chromatic_rom_inspect` with the exact `romPath` supplied in the message.
+This attachment supports read-only inspection. Report what the header and
+checksums establish. Leave the library and project selection unchanged.
+If the attachment has expired, ask for a fresh attachment.
+
+For project work, select the intended project
 explicitly. Check `chromatic_session_status {}` and reselect this game's absolute
 `.gbsproj` path with `chromatic_project_select` if needed. `chromatic_project_create` leaves it
 unselected unless called with `select:true`. Never fall back to the bundled

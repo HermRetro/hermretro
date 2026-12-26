@@ -244,6 +244,10 @@ test("prefab scripts support insert, move, update and delete without changing in
   assert.ok(changed.resource.startScript[0].id);
   assert.equal(changed.resource.moveSpeed, 1.5);
   assert.deepEqual(await readFile(path.join(root, instance)), before);
+  await resource(guard, {
+    expectedRevision: changed.revision, changes: { script: { action: "delete", eventId: "price" } },
+  }, "RESOURCE_IN_USE");
+  assert.equal((await resource(guard)).revision, changed.revision);
   let trigger = await resource(gate);
   assert.deepEqual(trigger.editable, ["notes", "script", "leaveScript"]);
   for (const [operation, expected] of [
@@ -298,4 +302,211 @@ test("shared script changes reject malformed, misplaced and ambiguous edits befo
   const current = await resource(custom);
   const edited = await resource(custom, { expectedRevision: current.revision, changes });
   assert.equal(edited.resource.script[0].args.text, "Proposed");
+});
+
+const insert = (command, args = {}) => ({ script: { action: "insert", event: { command, args } } });
+const callScript = (customEventId, params = {}) => insert("EVENT_CALL_CUSTOM_EVENT", { customEventId, ...params });
+
+test("calls to legacy custom events preserve arguments and still check the original kind and path", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  const custom = {
+    _resourceType: "customEvent", id: "hello", name: "Greeting", script: [price],
+    actors: { clerk: { id: "0", name: "Clerk" } },
+    variables: { coins: { id: "V0", name: "Coins", passByReference: true } },
+  };
+  await write(root, "project/customEvents/greeting.gbsres", custom);
+  await write(root, "project/scripts/misplaced.gbsres", { ...custom, id: "wrong" });
+  const args = { customEventId: "hello", "$actor[0]$": "player", $variable: "0", future: 9 };
+  await write(root, guard, {
+    _resourceType: "actorPrefab", id: "guard", script: [event("call", "EVENT_CALL_CUSTOM_EVENT", args)],
+  });
+  const resource = await resources(t, project);
+  const { revision } = await resource(guard);
+  const edited = await resource(guard, {
+    expectedRevision: revision, changes: { script: update("call", { "$actor[0]$": "$self$" }) },
+  });
+  assert.deepEqual(edited.resource.script[0].args, { ...args, "$actor[0]$": "$self$" });
+  await resource(guard, {
+    expectedRevision: edited.revision, changes: callScript("wrong", { "$actor[0]$": "player" }),
+  }, "INVALID_REFERENCE");
+  assert.equal((await resource(guard)).revision, edited.revision);
+});
+
+test("ModRetro creates shared resources once and binds scene instances without replacing local data", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  const instance = "project/scenes/start/actors/guard.gbsres";
+  const local = actor(ACTOR_A, "Greeter", [price], { future: [1, 2] });
+  await write(root, instance, local);
+  const resource = await resources(t, project);
+  const { resource: { id: spriteSheetId }, projectRevision: expectedRevision } = await resource(sprite);
+  const input = {
+    create: {
+      name: "Market/Shop",
+      actorParameters: ["Clerk"],
+      variableParameters: [{ name: "Coins", passByReference: true }],
+    },
+    expectedRevision,
+    changes: { description: "Pay at the counter", ...insert("EVENT_TEXT", { text: "Thanks." }) },
+  };
+  const before = await projectFiles(project);
+  const preview = await resource(shared, { ...input, dryRun: true });
+  assert.equal(preview.dryRun, true);
+  assert.equal(preview.revision, expectedRevision);
+  assert.equal(preview.projectRevision, expectedRevision);
+  assert.deepEqual(await projectFiles(project), before);
+  const created = await resource(shared, input);
+  const shop = created.resource;
+  assert.deepEqual(shop, preview.resource);
+  assert.deepEqual(shop.actors, { 0: { id: "0", name: "Clerk" } });
+  assert.deepEqual(shop.variables, { V0: { id: "V0", name: "Coins", passByReference: true } });
+  assert.equal(shop.symbol, "script_market_shop");
+  assert.equal(shop.script[0].command, "EVENT_TEXT");
+  assert.ok(shop.script[0].id);
+  assert.notEqual(created.projectRevision, expectedRevision);
+  assert.equal(created.revision, digest(await readFile(path.join(root, shared))));
+  assert.equal((await resource(shared)).revision, created.revision);
+  await resource(shared, input, "STALE_PROJECT_REVISION");
+  await resource(shared, { ...input, expectedRevision: created.projectRevision }, "RESOURCE_EXISTS");
+  const changes = callScript(shop.id, { "$actor[0]$": "player", "$variable[V0]$": "0" });
+  const prefab = await resource(guard, {
+    expectedRevision: created.projectRevision, create: { name: "Town/Guard", spriteSheetId }, changes,
+  });
+  assert.equal(prefab.resource._resourceType, "actorPrefab");
+  assert.equal(prefab.resource.spriteSheetId, spriteSheetId);
+  assert.deepEqual(prefab.resource.startScript, []);
+  assert.equal(prefab.resource.script[0].args.customEventId, shop.id);
+  const trigger = await resource(gate, { expectedRevision: prefab.projectRevision, create: { name: "Gate" }, changes });
+  assert.equal(trigger.resource._resourceType, "triggerPrefab");
+  assert.deepEqual(trigger.resource.leaveScript, []);
+  const reopened = await resources(t, project);
+  for (const [folder, file, data] of [
+    ["project/scripts/", shared, shop],
+    ["project/prefabs/actors/", guard, prefab.resource],
+    ["project/prefabs/triggers/", gate, trigger.resource],
+  ]) {
+    const { resources: entries } = await reopened(folder);
+    assert.deepEqual(entries, [{ id: data.id, name: data.name, type: data._resourceType, resourcePath: file }]);
+    assert.deepEqual((await reopened(entries[0].resourcePath)).resource, data);
+  }
+  const link = { expectedRevision: (await resource(instance)).revision, changes: { prefabId: prefab.resource.id } };
+  const proposed = await resource(instance, { ...link, dryRun: true });
+  assert.deepEqual((await resource(instance)).resource, local);
+  const linked = await resource(instance, link);
+  assert.deepEqual(linked.resource, proposed.resource);
+  assert.deepEqual(linked.resource, { ...local, prefabId: prefab.resource.id });
+  await resource(instance, link, "STALE_RESOURCE");
+  const detached = await resource(instance, { expectedRevision: linked.revision, changes: { prefabId: "" } });
+  assert.deepEqual(detached.resource, local);
+});
+
+test("shared folder reads page without exposing scripts, nested projects, hidden files or aliases", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  const folder = "project/scripts/";
+  const script = { _resourceType: "script", script: [price] };
+  for (let n = 0; n < 51; n++) {
+    await write(root, `${folder}scripts/item_${n}.gbsres`, { ...script, name: `Shop ${n}`, id: String(n) });
+  }
+  await write(root, folder + ".hidden.gbsres", { ...script, id: "hidden" });
+  await write(root, folder + "foreign/foreign.gbsproj", {});
+  await write(root, folder + "foreign/private.gbsres", { ...script, id: "private" });
+  await write(root, folder + "misplaced.gbsres", { ...script, id: "misplaced", _resourceType: "actorPrefab" });
+  await write(root, folder + "linked.gbsres", { ...script, id: "linked" });
+  await link(path.join(root, folder, "linked.gbsres"), path.join(root, "other"));
+  const resource = await resources(t, project);
+  const files = await projectFiles(project);
+  const first = await resource(folder);
+  assert.equal(first.resources.length, 50);
+  const cursor = first.nextCursor;
+  assert.ok(cursor);
+  const second = await resource(folder, { cursor });
+  assert.equal(second.nextCursor, undefined);
+  assert.deepEqual([...first.resources, ...second.resources].map((r) => r.id).sort(),
+    Array.from({ length: 51 }, (_, i) => String(i)).sort());
+  assert.equal(first.resources[0].script, undefined);
+  await resource(folder, { cursor: "nonsense" }, "INVALID_CURSOR");
+  await resource("project/prefabs/actors/", { cursor }, "STALE_CURSOR");
+  await resource(settings, { cursor }, "INVALID_INPUT");
+  await resource(folder, { changes: { name: "Other" } }, "INVALID_INPUT");
+  await (await resources(t, project, false))(folder, {}, "INVALID_INPUT");
+  assert.deepEqual(await projectFiles(project), files);
+  const { revision } = await resource(settings);
+  await resource(settings, { expectedRevision: revision, changes: { startAnimSpeed: 4 } });
+  await resource(folder, { cursor }, "STALE_CURSOR");
+});
+
+test("creation rejects links, nesting, wrong folders, missing references and stale project snapshots", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  await write(root, "project/scripts/nested/other.gbsproj", {});
+  await write(root, "project/scripts/Market/old.gbsres", { _resourceType: "script", id: "old", script: [] });
+  const resource = await resources(t, project);
+  const { projectRevision: expectedRevision } = await resource(settings);
+  const input = { create: { name: "Shop" }, expectedRevision };
+  const files = await projectFiles(project);
+  await resource(gate, { create: input.create }, "INVALID_INPUT");
+  const ordinary = await resources(t, project, false);
+  await ordinary(gate, input, "INVALID_INPUT");
+  for (const file of [
+    "project.gbsproj", scene, sprite, "project/customEvents/hello.gbsres", "project/scripts/.secret.gbsres",
+    "project/scripts/../settings.gbsres", "project/scripts/potions.png", "project/scripts/nested/test.gbsres",
+  ]) {
+    await resource(file, input, "INVALID_RESOURCE_PATH");
+  }
+  await resource(shared, input, "RESOURCE_PATH_ALIAS");
+  await resource(guard, input, "SPRITE_NOT_FOUND");
+  await resource(guard, { ...input, create: { name: "Guard", spriteSheetId: "bad" } }, "SPRITE_NOT_FOUND");
+  await resource(gate, { ...input, create: { name: "Gate", spriteSheetId: "bad" } }, "INVALID_INPUT");
+  await resource(gate, { ...input, create: { name: "Gate", actorParameters: ["Greeter"] } }, "INVALID_INPUT");
+  await resource(gate, { ...input, changes: { id: "mine" } }, "INVALID_INPUT");
+  await resource(gate, { ...input, changes: { script: [] } }, "INVALID_INPUT");
+  await resource(gate, { ...input, changes: callScript("missing") }, "INVALID_REFERENCE");
+  await resource(gate, { ...input, changes: insert("EVENT_SWITCH_SCENE", { sceneId: "missing" }) }, "SCENE_NOT_FOUND");
+  assert.deepEqual(await projectFiles(project), files);
+  await write(root, "project/scripts/another.gbsres", { _resourceType: "script", id: "other", script: [] });
+  await resource(gate, { ...input, dryRun: true }, "STALE_PROJECT_REVISION");
+  await symlink(path.join(root, "project/scripts"), path.join(root, "project/prefabs"));
+  await resource(gate, input, "UNSAFE_SYMLINK");
+});
+
+test("new calls and prefab links must resolve uniquely and preserve instance overrides", async (t) => {
+  const project = await copyStarter(t);
+  const root = path.dirname(project);
+  const instance = "project/scenes/start/actors/greeter.gbsres";
+  const old = "project/scenes/start/actors/old.gbsres";
+  await write(root, instance, actor(ACTOR_A, "Greeter", []));
+  await write(root, old, actor("old", "Old", [], {
+    prefabId: "guard", prefabScriptOverrides: { price: { id: "price", args: { text: "Free." } } },
+  }));
+  await write(root, shared, {
+    _resourceType: "script", id: "shop", script: [], actors: { 0: { id: "0", name: "Clerk" } },
+  });
+  await write(root, guard, { _resourceType: "actorPrefab", id: "guard", script: [price] });
+  await write(root, gate, { _resourceType: "triggerPrefab", id: "gate", script: [] });
+  await write(root, "project/prefabs/actors/misplaced.gbsres", { _resourceType: "script", id: "misplaced", script: [] });
+  await write(root, "project/scripts/nested/other.gbsproj", {});
+  await write(root, "project/scripts/nested/other.gbsres", { _resourceType: "script", id: "nested", script: [] });
+  const resource = await resources(t, project);
+  const edit = async (file, changes, code = "INVALID_REFERENCE") => {
+    const { revision } = await resource(file);
+    await resource(file, { expectedRevision: revision, changes }, code);
+  };
+  const files = await projectFiles(project);
+  await edit(gate, callScript("guard"));
+  await edit(gate, callScript("misplaced"));
+  await edit(gate, callScript("shop"));
+  await edit(gate, callScript("nested"), "INVALID_RESOURCE_PATH");
+  await edit(gate, { script: { action: "insert", event: event("group", "EVENT_GROUP", {}, {
+    true: [event("child", "EVENT_CALL_CUSTOM_EVENT", { customEventId: "missing" })],
+  }) } });
+  await edit(instance, { prefabId: "missing" });
+  await edit(instance, { prefabId: "gate" });
+  await edit(instance, { prefabId: "guard" }, "SPRITE_NOT_FOUND");
+  await edit(old, { prefabId: "" }, "RESOURCE_IN_USE");
+  await edit(instance, { prefabScriptOverrides: {} }, "INVALID_INPUT");
+  assert.deepEqual(await projectFiles(project), files);
+  await write(root, "project/prefabs/actors/double.gbsres", { _resourceType: "actorPrefab", id: "guard", script: [] });
+  await edit(instance, { prefabId: "guard" }, "DUPLICATE_RESOURCE_ID");
 });

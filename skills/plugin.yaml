@@ -96,6 +96,7 @@ provides_tools:
   - chromatic_game_publish
   - chromatic_graphics_analyze
   - chromatic_graphics_analyze_scene
+  - chromatic_graphics_grid
   - chromatic_graphics_preview_scene
   - chromatic_graphics_reduce
   - chromatic_graphics_to_c

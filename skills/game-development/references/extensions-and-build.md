@@ -84,8 +84,10 @@ build. Close only a temporary preview you own when its work is complete.
 Never generate a substitute HTML emulator. Use the [headless gameplay fallback](../../rom-debugging/references/stepped-playtesting.md#when-browser-play-is-unavailable)
 when the player is unavailable. PyBoy frames establish separate gameplay evidence.
 
-Prefer the bundled build tool for the selected `.gbsproj`. Pass the returned
-absolute `outputPath` to cartridge inspection.
+Build the selected `.gbsproj` without a custom `outputPath`. The library keeps
+one ROM at `build/game.gb` or `build/game.gbc`. Before rebuilding, record the
+current hash and retain any frames needed to compare revisions. Pass the
+returned absolute `outputPath` to cartridge inspection.
 
 ```text
 chromatic_rom_build {}

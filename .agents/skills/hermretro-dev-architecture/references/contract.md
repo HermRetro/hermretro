@@ -147,6 +147,8 @@ from its own Build conversation. In a game's Build conversation a `project` nami
 ModRetro chooses GB Studio or standalone C at creation. The broker and registry check the descriptor and save
 the matching profile. A fresh ModRetro Build It chat can also start with a single `sourcePath`
 in its reserved source folder. The broker binds the game and saves its recipe before compiling.
+Before creating a project, the chat can inspect a [user-attached ROM](installed-games.md#downloaded-games)
+by passing its exact `attached/` handle to `chromatic_rom_inspect`. Only the owning chat may inspect those bytes.
 Existing games keep their recorded workflow. Discovery and standalone `sourcePath` probes stay
 in that game's folder. The broker reserves the two canonical game ROM names.
 For a native field without a dedicated tool, `chromatic_project_resource` accepts a project-relative
@@ -197,7 +199,7 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `builds` | `{ game, stored? }` | `{ ok, builds[] }` newest first, or `NO_GAME`: the game's [build history](game-data.md) |
 | `build_restore` | `{ game, id, buildRef?, buildAt? }` | `{ ok: true, restored, backup, changed, removed }`. `PARTIAL` returns `ok: false`, the same IDs and counts, and `problems`. Preflight errors are `NO_GAME`, `NO_SOURCE` (a game without its source), `MISSING`, `INVALID_SNAPSHOT`, `TOO_LARGE` and `BACKUP_FAILED`. |
 
-| `game_inspect` | `{ previewLink, account?: login }`, `accounts`, `chunk` / `files` / `discard` with `requestId`, or `buildPreview` with `id` | A game or build preview, or a transfer acknowledgement, read synchronously (the page waits up to 660 s): `{ ok, source, commit, title, id, version, format, author, licence, mode, modes, containsCode, rom, cover, readme, problems, warnings, needsBuildConsent, plugins, alreadyInstalled, conflict }` ([downloaded games](installed-games.md#downloaded-games)). |
+| `game_inspect` | `{ previewLink, account?: login }`, `accounts`, `chunk` / `files` / `discard` with `requestId`, `romChunk` / `romAttach` / `romDiscard` with `requestId` and `storedId`, or `buildPreview` with `id` | `romAttach` returns `{ ok, romPath, sizeBytes, sha256 }`. Other actions acknowledge a transfer or return a game or build preview synchronously (the page waits up to 660 s) with `{ ok, source, commit, title, id, version, format, author, licence, mode, modes, containsCode, rom, cover, readme, problems, warnings, needsBuildConsent, plugins, alreadyInstalled, conflict }` ([downloaded games](installed-games.md#downloaded-games)). |
 | `game_install` | `{ requestId, reviewedSource, commit, mode, title, identity, holder?, reviewedMode?, choice?, expect?, conflict? }`, or actions `build`, `remix`, `cancel` | `{ ok, job }`: installs exactly `commit` of `reviewedSource` as `mode` (`game` or `game+source`); with `holder` (a library id) a reviewed update of that game; with `conflict` the user's choice about the same game from another source ([downloaded games](installed-games.md#downloaded-games)). |
 | `game_update` | `{ requestId, updateId, choice?, expect?, repair? }` | `{ ok, job }`: the game's update (its branch's tip), or with `repair` its Reinstall. |
 | `game_go_back` | `{ requestId, id, choice?, expect? }` | `{ ok, job }`: the previous version kept for Go back in place of the game. |

@@ -29,11 +29,14 @@ Pass the plugin directory and a prepared toolchain containing `.local/`. Omit th
 authoring checks alone. Each server has a temporary home and workspace. The comparison checks the published
 contract, creates projects, edits resources and compares gameplay settings and generated previews.
 With the toolchain it also compiles and steps GB Studio and single-file C games, checks recordings,
-and reopens previews. This covers 74 of 81 names. The comparison skips the five device actions,
+and reopens previews. In five playable courses it checks tile movement, diagonal steering, jumping and
+landing, automatic scrolling, and pointing and clicking. Each course checks collisions and the destination
+scene on the compiled ROM. This covers 74 of 81 names. The comparison skips the five device actions,
 dependency installation and the Wrecklight-specific renderer.
 
 Run `python tools/engine/compare_chromatic_skills.py PLUGIN` to check the five full skill descriptions,
-all entry and reference pages, and their section order as seen in ModRetro Build It with Recorder.
+all entry and reference pages, their section order, key procedures, examples and linked assets as seen
+in ModRetro Build It with Recorder. The check also flags changes to the original grid diagnostic.
 Use `--diff` to review changes to wording, links and examples. This check reads local guides only.
 Use `python tools/dev studio scenario modretro-preview` to exercise the same starter and open its
 preview through the scripted Hermes sandbox. After playing, close the player and send
@@ -43,6 +46,9 @@ check a custom folder. The ordinary Play button keeps its library target.
 The broker chooses the ModRetro behavior for each request. Ordinary studio calls and the other engines
 keep their own defaults. The [Hermes adapter](../backend/hermes/README.md#modretro-chromatic-compatibility)
 handles the game library, separate C files, tool names and assisted native resource edits.
+The studio exposes two workflows the original performs outside its MCP server. `graphics_grid` runs
+the keyed sprite diagnostic and `project_resource` supports revision-checked creation and assignment
+of reusable scripts and prefabs. The public 1.0.35 contract stays pinned separately.
 
 ## Layout
 

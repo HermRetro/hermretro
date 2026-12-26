@@ -488,7 +488,7 @@
    ]
   },
   "chromatic_project_resource": {
-   "b87757e5b079dc9d": [
+   "7f48806a7cd1a2a6": [
     "build_it",
     "guided",
     "unattended",
@@ -498,6 +498,15 @@
   },
   "chromatic_graphics_analyze": {
    "a40789a7a8a47a07": [
+    "build_it",
+    "guided",
+    "unattended",
+    "first review",
+    "reviews approved"
+   ]
+  },
+  "chromatic_graphics_grid": {
+   "5617e3d85eca4696": [
     "build_it",
     "guided",
     "unattended",
@@ -542,7 +551,7 @@
    ]
   },
   "chromatic_rom_build": {
-   "db42fa09f49d5ba3": [
+   "71b902c864061bd0": [
     "build_it",
     "guided",
     "unattended",

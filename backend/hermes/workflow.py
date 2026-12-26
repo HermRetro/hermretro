@@ -245,8 +245,10 @@ def restored(kind: str, bound: dict, profile: str) -> str:
 
 
 def standalone(workspace: Path) -> str:
-    """The first single-file build claims this chat's private workspace as its game."""
+    """Before creation, this chat accepts a ROM for inspection or a single-file game for compilation."""
     return (
+        "For a ROM attached in New Game, use chromatic_rom_inspect with the supplied attached/ path. "
+        "Inspect it without creating a project or running it. "
         f"For a standalone C request, write {workspace}/main.c in this chat's workspace. "
         'Use chromatic_rom_build {"sourcePath":"main.c"} without creating a project first. '
         "The default is dmg. Use colorMode gbc or gbc-only for color. "

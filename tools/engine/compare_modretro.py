@@ -21,12 +21,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from engine_dev import EngineProcess, paths
 from modretro_authoring import fields, preview, workshop
+from modretro_modes import GAME_TYPES, gameplay
 from modretro_play import blank_movement, play, recording, web
 from backend.system import modretro
 from tests.support import encode_png
 
 PIN = paths.BACKEND_ROOT / "system/chromatic-1.0.35.json"
-GAME_TYPES = ("TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK")
 
 
 EXCLUSIONS = {
@@ -213,6 +213,8 @@ def scenarios(call, workspace, toolchain):
         trace[kind] = create(call, workspace, kind)
         if toolchain and kind == "TOPDOWN":
             trace["blank movement"] = blank_movement(call)
+        if toolchain and kind in GAME_TYPES:
+            trace[f"{kind} gameplay"] = gameplay(call, workspace / kind, kind)
     trace.update(workshop(call, workspace / "workshop"))
     game = workspace / "game"
     trace.update(author(call, game))

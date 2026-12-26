@@ -205,10 +205,12 @@ export async function loadPng(projectRoot, assetPath) {
     if (information.size > MAX_IMAGE_BYTES) {
       throw new RangeError(`Graphics asset exceeds the ${MAX_IMAGE_BYTES}-byte safety limit.`);
     }
-    const image = decodePng(await handle.readFile(), assetPath);
+    const content = await handle.readFile();
+    const image = decodePng(content, assetPath);
     return {
       assetPath: path.relative(root, resolvedPath).split(path.sep).join("/"),
       image,
+      content,
     };
   } finally {
     await handle.close();

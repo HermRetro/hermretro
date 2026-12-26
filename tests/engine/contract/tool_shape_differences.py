@@ -6,6 +6,8 @@ tests/engine/contract/test_tool_shapes.py reads these. A path is the tool, then 
 
 # Path: why the field means something of its own, so it is compared with no other field of its name.
 OWN = {
+    "graphics_grid.action": "the keyed chart workflow's own three operations",
+    "graphics_grid.cells": "the cell count per chart axis, independent of map tile edits",
     "project_resource.changes": "the native fields to update in one file. Emulator conditions use changes to detect a value change",
     "emulator_trials.route": "the name of a stored copy recipe, rather than a live route's steps",
     "web_preview.action": "the browser preview's own verbs",

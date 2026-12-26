@@ -20,6 +20,8 @@ from .lane import Denied, Lane
 WORK_OPS = frozenset(
     {
         "call",
+        "attach_rom",
+        "discard_rom",
         "install_start",
         "first_run_install",
         "first_run_doctor",

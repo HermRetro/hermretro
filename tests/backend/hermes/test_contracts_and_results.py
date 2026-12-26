@@ -49,7 +49,7 @@ class ContractTests(unittest.TestCase):
                 "rom_build": ["replayChecks"],
                 "emulator_step": ["routePath", "routeSteps"],
             }.get(tool["name"], [])
-            filled = {"graphics_reduce": ["sourcePng"]}.get(tool["name"], [])
+            filled = ["sourcePng"] if tool["name"] in {"graphics_reduce", "graphics_grid"} else []
             self.assertEqual(
                 sorted([*schema["parameters"].get("properties", {}), *filled]),
                 sorted([*tool["inputSchema"].get("properties", {}), *extra]),

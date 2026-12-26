@@ -533,6 +533,8 @@ allows and reloads during approval. Only a fresh request can run after a reload.
 increments a counter without contacting hardware. The gateway check with `--sdk` also creates
 the studio on a running gateway and verifies both profiles through its live connections.
 The discovery check covers both turn modes on all three engines, including reload and restart.
+It also reopens bound ModRetro GB Studio and standalone C games and verifies their five skill entries,
+reference pages, available tools and delivery of image blocks through Hermes middleware.
 
 Hermes v1.1.0 is the first stable Python SDK release. When raising the minimum, update
 `requires_hermes` in both manifests and the CI revision together and run these checks on the release tag. The release command checks that both manifest floors match,

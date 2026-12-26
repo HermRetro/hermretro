@@ -76,6 +76,15 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     tool = name.removeprefix("chromatic_")
     if not engines.permits(engine, tool, args):
         return False
+    if tool == "graphics_grid":
+        if not access.root or "sourcePng" in args:
+            return False
+        if args.get("action") == "template":
+            return "sourcePath" not in args
+        if not args.get("sourcePath"):
+            return False
+    if access.workspace and tool == "rom_inspect":
+        return access.attached_rom(args.get("romPath"))
     if access.workspace and tool == "rom_build" and "sourcePath" in args:
         return not access.child and library.workspace.draft_source(access.workspace, args) is not None
     if not library.workspace.project_paths(access.root, engine, tool, args):
@@ -85,7 +94,11 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
             if not isinstance(value, str) or not access.root or value.startswith("~"):
                 return False
             path = access.root / value
-            if tool == "graphics_reduce" and key == "sourcePath" and image_access.generated(session_id, path):
+            if (
+                tool in ("graphics_reduce", "graphics_grid")
+                and key == "sourcePath"
+                and image_access.generated(session_id, path)
+            ):
                 continue
             if not library.workspace.allowed(access.root, engine, str(path), directory=key == "recordingPath"):
                 return False
@@ -129,6 +142,8 @@ def _retry(access, name, args):
             if visible:
                 return "Some tools are unavailable. Retry tool_describe with only " + ", ".join(visible) + "."
         return "Use tool_search first, then pass only available names to tool_describe."
+    if access.workspace and name == "chromatic_rom_inspect":
+        return "Use the exact attached/ ROM path from this conversation. Attach a .gb or .gbc in a new Build It chat."
     if access.workspace and name in ("read_file", "write_file", "search_files", "chromatic_rom_build"):
         return (
             f"For standalone C use write_file at {access.workspace}/main.c, then call "

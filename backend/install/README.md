@@ -10,6 +10,9 @@ version (`install_previous.py`) and the update check (`install_updates.py`). Wha
 
 - RPCs (`gateway/install_rpcs.py`, the studio profile only): `game_inspect`, `game_install`, `game_update`,
   `game_go_back`, `game_check_updates`, `game_updates`, `game_jobs`.
+  For standalone inspection `game_inspect` accepts one browser-selected ROM via `romChunk`,
+  `romAttach` and `romDiscard`. The pending Build chat gets a temporary inspection handle. A failed submission
+  releases its upload. The file stays off the shelf.
 - Tools: none.
 - Hooks: none. On studio start (`gateway/install_rpcs.py`), sweeps the install review cache (`install_stage.start_cleanup`).
 - Events emitted: `library.game_moved` (through `announce.game_moved` of `backend.library.gateway`: Keep both moved an
