@@ -2,14 +2,14 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 811,
+ "file_count": 813,
  "symlink_count": 0,
- "total_bytes": 39425034,
+ "total_bytes": 39429132,
  "suffix_counts": {
   ".js": 449,
-  ".c": 66,
+  ".c": 67,
   ".h": 66,
-  ".json": 49,
+  ".json": 50,
   ".py": 35,
   ".gbsres": 25,
   ".md": 22,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "ffe865c0318198afdc562d4137a17d2abdc9c69cf21604728c0ce666eb1d79ff",
+ "aggregate_sha256": "e15d85ee59161292f8952d95fa4cfd2ff648484be86e1db1c69f202fe88fb4f7",
  "entries": [
   {
    "path": "LICENSE",
@@ -87,9 +87,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1951829,
+   "size": 1952398,
    "mode": "0o644",
-   "sha256": "57e7a8331cc4c45739cf77b7446a41c85a02d4c6429fe24d512f49e45e640d9f"
+   "sha256": "c8242443f3386d179aa77311a80083a5d05992ce26c47a83069c7a934009e874"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -360,9 +360,9 @@
   {
    "path": "examples/v2/assets/art/actions.py",
    "type": "file",
-   "size": 5188,
+   "size": 5190,
    "mode": "0o644",
-   "sha256": "37ca81f178ac279c12ec61738700cb4aaf8120dc037787e4c00b6d9f68dc715e"
+   "sha256": "039733c225b3398f5156622a453aec0823906e2fdfd27144f9a6d818b6cf525e"
   },
   {
    "path": "examples/v2/assets/art/bake.py",
@@ -388,16 +388,16 @@
   {
    "path": "examples/v2/assets/art/emit_game.py",
    "type": "file",
-   "size": 10181,
+   "size": 10854,
    "mode": "0o644",
-   "sha256": "86a136f50202131efadfbe2fd8d4d60127c45716b542fe2f472933e59f8c7eb4"
+   "sha256": "cadf7c97f6c149b3da1c96215dcb808babd0a48efadeaf4027fb549000331363"
   },
   {
    "path": "examples/v2/assets/art/expressions.py",
    "type": "file",
-   "size": 9198,
+   "size": 9628,
    "mode": "0o644",
-   "sha256": "d214c23ac57968ab428183534f6c76b136ee4df2ae632c986f7f2519515e2c7d"
+   "sha256": "3fd3849eb842d6790500a01d7b0b76a375bde3787f12f377d78fc2d67f200b28"
   },
   {
    "path": "examples/v2/assets/art/font.py",
@@ -444,9 +444,9 @@
   {
    "path": "examples/v2/assets/art/preview_rules.py",
    "type": "file",
-   "size": 5946,
+   "size": 6058,
    "mode": "0o644",
-   "sha256": "76ac1465fa5e8dc65f10b01bb115fee9c80cef45322064bec605ff4e5c4be9fc"
+   "sha256": "9af90adb4b6f701ceb956b18020a6a2a6bbc66a0b48f442083a37bfd3db67177"
   },
   {
    "path": "examples/v2/assets/art/score.py",
@@ -479,9 +479,9 @@
   {
    "path": "examples/v2/assets/art/studio.py",
    "type": "file",
-   "size": 14556,
+   "size": 15668,
    "mode": "0o644",
-   "sha256": "3826d952cc59eb82d690068c4cafe2c28f01b442ec1f9f65e0f4bb417483bfa9"
+   "sha256": "aed7f630e9aa0fe82b2fb2a18a4bf1015de956932c9ffe9553fcdfe1981e45af"
   },
   {
    "path": "examples/v2/assets/preview.png",
@@ -530,7 +530,7 @@
    "type": "file",
    "size": 3018,
    "mode": "0o644",
-   "sha256": "cede3e7d52da666f4d9c13b34e8d39128ed3957e089e9e8f898a005a85e138f8"
+   "sha256": "9c025d9bf0b6f04065048e773bf738af5d504cf9a4f547817d9c785368c1f081"
   },
   {
    "path": "examples/v2/src/baked/music.c",
@@ -577,16 +577,16 @@
   {
    "path": "examples/v2/src/core.c",
    "type": "file",
-   "size": 12025,
+   "size": 12069,
    "mode": "0o644",
-   "sha256": "d7908a90f8de2b30e3ce8215c293f1aca1c86a7cae6d28068a971f54f4145411"
+   "sha256": "0cfa0b86be70407397d04299e7dab7470279521fe6358b7205a2f1aef2dd52ff"
   },
   {
    "path": "examples/v2/src/core.h",
    "type": "file",
-   "size": 6212,
+   "size": 6296,
    "mode": "0o644",
-   "sha256": "c51d942ad3560e3aa33f0f1533d2761eb0e7a8a6bc16bc4d2d09a27d2e325075"
+   "sha256": "2f32f2d014bea331d879bb8313b873c7a50a89365aeeb91b7925349f54440620"
   },
   {
    "path": "examples/v2/src/main.c",
@@ -636,6 +636,20 @@
    "size": 9851,
    "mode": "0o644",
    "sha256": "7b9b661d596bf5ec074d7542ced205efc6747912716c8e5460f786bb81dc27db"
+  },
+  {
+   "path": "examples/v2-bare/gbdk.json",
+   "type": "file",
+   "size": 102,
+   "mode": "0o644",
+   "sha256": "71d791c3ef0096b519b450e198eba7594f95f1932935697bd0c6157cc89ad41e"
+  },
+  {
+   "path": "examples/v2-bare/src/main.c",
+   "type": "file",
+   "size": 62,
+   "mode": "0o644",
+   "sha256": "610846c44762ce39a37df874dfd881a85a51a689ce6b5112d39bb63639c14b5f"
   },
   {
    "path": "licenses/GBDK-GPL-2.0-linking-exception.txt",
@@ -2320,9 +2334,9 @@
   {
    "path": "src/project/project-session.js",
    "type": "file",
-   "size": 22143,
+   "size": 22699,
    "mode": "0o644",
-   "sha256": "3ef4199521c2b201c7257e4b6a38be6caf3943eaf9eaa56e798df5ff83448ee6"
+   "sha256": "fbe7ebab0731d0efc2ef967351da963b09341c556e8f8dd5063f175bfd5c7453"
   },
   {
    "path": "src/project/project-snapshot.js",
@@ -2334,9 +2348,9 @@
   {
    "path": "src/project/project-summary.js",
    "type": "file",
-   "size": 6029,
+   "size": 6263,
    "mode": "0o644",
-   "sha256": "6d5e4e5b7d0d3ccca3082d5b46fafdae7dadcff98eca75d21c0d069f4cea6686"
+   "sha256": "f14185a776d6cd8d76a681552ce5cc181e1e6fdcead313ca99fbd2ca5d4f898e"
   },
   {
    "path": "src/project/project-tree-watcher.js",
@@ -2642,9 +2656,9 @@
   {
    "path": "src/tool-domains/session.js",
    "type": "file",
-   "size": 9313,
+   "size": 9431,
    "mode": "0o644",
-   "sha256": "2bfa195209d4214f5b41906fa08e8642b29386687bbc02c4a9ccf57a96e55a4f"
+   "sha256": "f0865246ebcb2af1b30da762dd83dd5774574dbece8ecaacf40665b363c3fb8c"
   },
   {
    "path": "src/tool-domains/tilemap.js",

@@ -6,7 +6,7 @@
 typedef struct { uint8_t bank, blocks; uint16_t from, to; } job_t;
 typedef struct { int16_t x, y; int8_t vx, vy; uint8_t left; const uint8_t *const *look; } bit_t;
 
-uint8_t held, pressed, tick, colors_changed, cells_changed, view_moved;
+uint8_t held, pressed, hr_released, tick, colors_changed, cells_changed, view_moved;
 uint16_t colors[64];
 int16_t cam_x, cam_y;
 uint8_t __at(0xD600) cells[1024];
@@ -228,6 +228,7 @@ void frame(void) {
     tick++;
     held = joypad();
     pressed = held & ~was;
+    hr_released = was & ~held;
     if (pressed) { seed += DIV_REG; if (!seed) seed = 1; }
 }
 

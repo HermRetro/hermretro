@@ -1,15 +1,33 @@
 # From rules to C
 
-Import from `studio` in `assets/art/make.py`. Define pictures, construct `g=Game(x=20,y=60,hp=3,score=0)` and finish with `g.write()`. Use Python loops and helpers to make any number of interactions from data. No genre, win condition or movement is required.
+In a runtime project, import from `studio` in `assets/art/make.py`. Construct `g=Game()` with any named initial fields, declare the pieces you want and finish with `g.write()`. Pictures, rooms, actors, motion, outcomes and input are optional. A bare project uses plain GBDK.
+
+## One example with a controllable wind
+
+```python
+from studio import Game,Paint,scene,motif,sprite_flat
+p=Paint(160,144,"241737 583855 feb669")
+scene("dusk",p.sky([0,1,2]).image)
+sprite_flat("moth",fly=motif("1..1 1221 .11.","fff393 ff7052",scale=2))
+g=Game(x=16,y=72,wind=1)
+g.on("tapA","wind=-wind")
+g.on(1,"x=clamp(x+dx,4,155); y=clamp(y+wind,6,128)")
+g.on("x>142 and y<32","win()")
+g.draw("moth_fly",mirror="wind<0")
+g.hud("SUNRISE",when="won")
+g.check("turn","a:4",wind=-1,screen=True)
+g.write()
+```
 
 ## World and input
 
 * `g.state(combo=0)` adds signed 16-bit globals. `g.keep("score")` carries named fields across room changes and retries. A fresh game resets everything.
-* `g.room("dock",x=12,fish=[(40,70,-1)])` picks a declared scene and overrides starting values or actor rows. Order gives the zero-based `stage`. Reuse a scene for different challenges. One declared scene alone gives one implicit room.
-* The game draws immediately and waits for the first button. Every active tick increments `age` from 0, wrapping after 32767, then runs rules in order. `g.on("tapA and fuel>0","fuel-=1; vy=-4")`. Earlier assignments affect later rules. `g.on(1,...)` always runs. `Right Left Up Down A B Select Start` are held. Prefix `tap` for new presses. `dx dy` give signed pad axes, positive right and down.
+* `g.room("dock",x=12,fish=[(40,70,-1)])` picks a declared scene and overrides starting values or actor rows. Order gives the zero-based `stage`. Reuse a scene for different challenges. One scene gives an implicit room. With no scene the canvas starts clear. Use `g.room(None)` for a blank canvas when mixing with named scenes.
+* By default the generated loop draws immediately and waits for the first button. `g.loop(start="immediate")` begins on its own. Add `restart="manual"` to keep stepping even with `won` or `lost` set and bind reset yourself if desired. The defaults are `start="input"` and `restart="button"`.
+* Every active tick increments `age` from 0, wrapping after 32767, then runs rules in order. `g.on("tapA and fuel>0","fuel-=1; vy=-4")`. Earlier assignments affect later rules. `g.on(1,...)` always runs. `Right Left Up Down A B Select Start` are held. Use `tapA` for a new press and `released(A)` for the frame it lifts. Combine buttons with `and`, count held ticks in a field or implement any other input grammar in C. `dx dy` give signed pad axes, positive right and down.
 * Read globals, `age stage won lost`, `it.field` in groups or `fish[0].x`. Expressions take integer literals, `+ - * & | ^ ~`, `%` and `//` by a positive constant, comparisons, `and or not` (0 or 1), `a if condition else b`, `abs sign min max clamp(v,lo,hi) near(x,y,u,v,r)`. Near means both distances strictly below r. Arithmetic wraps as signed 16-bit. Use a single comparison per term.
 * `g.walk(2,bounds=(8,8,151,124))` moves x,y on both axes. Supply an expression for speed or implement your own physics in rules or C.
-* `go(n)`, `next()`, `retry()`, `restart()`, `win()` and `lose()` stop this tick. Next wins after the final room. A or Start retries after a loss or starts a new game after a win. Handle intermediate states in your own fields. Import `songs` and call `songs("assets/art/music.song")` before writing to use `music(afterglow)` and `sound(blip)` or your own declared sounds.
+* `go(n)`, `next()`, `retry()`, `restart()`, `win()` and `lose()` stop this tick. Next wins after the final room. With automatic restart, A or Start retries after a loss or starts a new game after a win. Handle intermediate states in your own fields. Import `songs` and call `songs("assets/art/music.song")` before writing to use `music(afterglow)` and `sound(blip)` or your own declared sounds.
 
 ## Interactions
 
@@ -36,7 +54,8 @@ Pools have fixed capacity. Each rule scans active rows in order, with `i` the ze
 ## Control over generated code
 
 * `g.native("x = ride(x);",when="B")` inserts C, optionally `each="fish"` (locals `hr_i` and `hr_it`) or `draw=True`. Put prototypes in `g.declarations` and custom functions in `src/`. Include `"baked/art_hr.h"` for the game's structs and globals.
-* To take over the loop, copy `src/baked/art_hr*.c` and `art_hr.h` into `src/` first. Change the script to `g.write(detached=True)` and convert again. This leaves the copies yours, keeps art and checks, and retires only unchanged generated files. Supply your own `game() BANKED` in these copies. Keep the starter guarded in `src/main.c` or replace it.
+* `g.write(own_loop=True)` exports the parts and leaves timing to you. Define `game()` in `src/main.c` outside any `#ifndef HR_STUDIO`. For example, include `"baked/art_hr.h"`, call `hr_enter(0,1)` and `fade(4)` once, then call `hr_paint()`, `frame()` and `hr_step()` in your order. Each step advances age and runs rules. Call paint only when needed. `frame()` samples held, pressed and hr_released. Your loop decides when to start, stop or reset. Verify timing on the ROM.
+* To own all the generated code, copy `src/baked/art_hr*.c` and `art_hr.h` into `src/` first. Change the script to `g.write(detached=True)` and convert again. This leaves the copies yours, keeps art and checks, and retires only unchanged generated files. Supply your own `game() BANKED` in these copies. Keep the starter guarded in `src/main.c` or replace it.
 * Fixed layouts live in `art_hr_map*.c`. Put frequently tuned constants in initial fields or room settings. A position edit can reuse every other compiled unit. `art_hr_rules.c` owns logic, `art_hr_draw.c` owns rendering. Keep each bank below 16 KiB. Split large custom code into ordinary banked C files.
 
 See [play](play.md) for fast previews, searched goals and recorded verification.

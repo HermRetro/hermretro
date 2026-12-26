@@ -1,6 +1,10 @@
 # An editable C game
 
-`src/core.h` is the API. The sample in `src/main.c` is one possible loop. A strategy game could keep a cursor and a board. A shooter could use packed arrays. Use only the pieces that help.
+With `foundation:"bare"`, write `void main(void)` in `src/main.c` and include `<gb/gb.h>`. Use GBDK's input, interrupt, palette, background and sprite APIs directly. Add your own C modules under `src/`. Keep `"hermretro":2` in `gbdk.json` for V2 build and test support. No scene, sprite, asset script, `game()` or shared C state is required.
+
+With `foundation:"runtime"`, `src/core.h` is the optional API. The empty `game()` in `src/main.c` is yours. You can use raw GBDK calls alongside helpers. Coordinate access to the LCD, VRAM and interrupt handlers with `src/core.c`. For full control over those registers use your own frame code. Hold masks are `held`, `pressed` and `hr_released` at the latest `frame()`. Read them with `J_*` bits.
+
+One possible loop using the included example art before you replace it
 
 ```c
 #pragma bank 255

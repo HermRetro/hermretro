@@ -22,6 +22,19 @@ test("the private capability chooses V2 for a new C game without changing public
   }
 });
 
+test("a foundation is private to a V2 C creation and never selects a caller-supplied directory", async (t) => {
+  const { root, attempt } = await cStudio(t, "Initial", {"hermretro/runtime":2});
+  const destinationPath = path.join(root,"other");
+  for (const [version, template, choice] of [[1,"c","bare"], [2,"starter","bare"], [2,"c","../c"], [2,"c",null]]) {
+    const result = await attempt("project_create",{name:"Other",destinationPath,template},{
+      "hermretro/runtime":version,"hermretro/foundation":choice,
+    });
+    assert.equal(result.isError,true);
+    assert.match(result.content[0].text,/bare or runtime/);
+    assert.equal(existsSync(destinationPath),false);
+  }
+});
+
 test("V2 summaries distinguish converted art and route names from tested goals", async (t) => {
   const { call, attempt, write } = await cStudio(t, "Bay", { "hermretro/runtime": 2 });
   await write("play-routes.json", JSON.stringify({ "lost-star": [], "cross": { moves: [] } }));
@@ -38,6 +51,13 @@ test("V2 summaries distinguish converted art and route names from tested goals",
   assert.equal(legacy.lastConversion, undefined);
   assert.equal(legacy.routeNames, undefined);
   assert.ok(legacy.sources.includes("src/baked/art.c"));
+  const game = {rooms:[null,"night",null], loop:"immediate", restart:"manual", fields:[], groups:{},
+    rules:0, checks:[], poses:[], native:false, detached:false};
+  await write("src/baked/index.json", JSON.stringify({game}));
+  const mixed = (await call("project_inspect", {summary:true})).lastConversion;
+  assert.equal(mixed.rooms, 3);
+  assert.deepEqual(mixed.scenes, ["night"]);
+  assert.equal(mixed.loop, "immediate");
   await write("src/baked/index.json", JSON.stringify({ game: { scenes:["../escape"], poses: [] } }));
   await write("play-routes.json", JSON.stringify({ "wrong name": [] }));
   const invalid = await call("project_inspect", { summary: true });

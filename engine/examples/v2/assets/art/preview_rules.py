@@ -37,14 +37,15 @@ def boot(game):
 
 
 def tick(game, state, held):
+    state["hr_released"] = state["held"] & ~held
     state["pressed"] = held & ~state["held"]
     state["held"] = held
     state["dx"] = (held & 1) - ((held >> 1) & 1)
     state["dy"] = ((held >> 3) & 1) - ((held >> 2) & 1)
-    if not state["_started"] and not held:
+    if game.start == "input" and not state["_started"] and not held:
         return
     state["_started"] = True
-    if state["won"] or state["lost"]:
+    if game.restart == "button" and (state["won"] or state["lost"]):
         if state["pressed"] & (BUTTONS["A"] | BUTTONS["Start"]):
             game.enter(state, 0 if state["won"] else state["stage"], state["won"])
             state["_started"] = False
@@ -130,7 +131,7 @@ def suggest(game, goal, moves, setup):
     return None
 
 
-def prepare(game, detached):
+def prepare(game, custom_loop):
     tests = {}
     frames = 0
     for key, check in game.checks.items():
@@ -144,7 +145,7 @@ def prepare(game, detached):
             moves = [sequence(move) for move in spec["moves"]]
             if sum(n for move in moves for _, _, n in move) > 12000:
                 raise ValueError(f"Use up to 12000 frames across {key} moves")
-            if not detached and not game.custom:
+            if not custom_loop and not game.custom:
                 candidate = suggest(game, spec, moves, setup)
                 if candidate:
                     spec["inputs"] = candidate

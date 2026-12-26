@@ -36,7 +36,7 @@ def after_edit(raw, session_id, conversation_id, *, script=False):
         ):
             extra["playtest"] = recovery
         if (
-            engines.of(access.engine).authoring_helpers
+            engines.of(access.engine).suggest_components
             and access.components
             and not access.child
             and not host.is_child(conversation_id)

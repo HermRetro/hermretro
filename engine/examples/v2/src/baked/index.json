@@ -9,24 +9,24 @@
     ]
   },
   "inputs": {
-    "assets/art/actions.py": "37ca81f178ac279c12ec61738700cb4aaf8120dc037787e4c00b6d9f68dc715e",
+    "assets/art/actions.py": "039733c225b3398f5156622a453aec0823906e2fdfd27144f9a6d818b6cf525e",
     "assets/art/bake.py": "b3aeedd4c70299b2d390f7acd7c70739b1d04256ee8faf55561e4237cc8203d0",
     "assets/art/composition.py": "904fef1dcf2fb8361c1adaa6817cd275accdd9d39c23b9bb63060ca1aae0dce8",
     "assets/art/draw.py": "d710a06904dbd180b0f8d8e737d7e2d4a9198e73143c8ae7b99766dff07498ef",
-    "assets/art/emit_game.py": "86a136f50202131efadfbe2fd8d4d60127c45716b542fe2f472933e59f8c7eb4",
-    "assets/art/expressions.py": "d214c23ac57968ab428183534f6c76b136ee4df2ae632c986f7f2519515e2c7d",
+    "assets/art/emit_game.py": "cadf7c97f6c149b3da1c96215dcb808babd0a48efadeaf4027fb549000331363",
+    "assets/art/expressions.py": "3fd3849eb842d6790500a01d7b0b76a375bde3787f12f377d78fc2d67f200b28",
     "assets/art/font.py": "dca7e1f3d80c1fcf83a7f65a6c35f6cc569b36b218a585305cc380eafa8c54ef",
     "assets/art/instruments.py": "d311a64005bf4938c74c5399a62c6c20c03fa594d6c781792be4b2e83c4fe0ce",
     "assets/art/kit.py": "7b761bda27d4816dcc6d9980f924ae58e36472a164a449707dc60f798674735e",
     "assets/art/make.py": "9ebb87b2a0e419b70ed0f689cb1eca0079f3bb56920e45fc87b7724a952e11a5",
     "assets/art/music.song": "f0a5b025da10886e9cad1ab803ab9e8ad1697d936fad00a421b8935675b99447",
     "assets/art/palette.py": "169ce5e07cc8cec1d17b8dd69fce39750f3378025494456aa10aec1478ebc773",
-    "assets/art/preview_rules.py": "76ac1465fa5e8dc65f10b01bb115fee9c80cef45322064bec605ff4e5c4be9fc",
+    "assets/art/preview_rules.py": "9af90adb4b6f701ceb956b18020a6a2a6bbc66a0b48f442083a37bfd3db67177",
     "assets/art/score.py": "ef9f8f656ce20849f9e4a8ea956f18913917b7b89af5b34fcdfa66918e5dc1d0",
     "assets/art/song.py": "9e764df86592d477072fd22485ba01dbe205c27930d50225840aefcb90a62c86",
     "assets/art/sprites.py": "d1ef216145226c4ebed5008d962d4f12bdc90fb328d105f00081af0a07f9be13",
     "assets/art/streams.py": "87b7703fb6296cb018d3c765974a2eeff559088a3133013ee54f2012b9e6ceda",
-    "assets/art/studio.py": "3826d952cc59eb82d690068c4cafe2c28f01b442ec1f9f65e0f4bb417483bfa9"
+    "assets/art/studio.py": "aed7f630e9aa0fe82b2fb2a18a4bf1015de956932c9ffe9553fcdfe1981e45af"
   },
   "outputs": {
     "art.c": "d297110aca3a79a78b5eb15932a1ce8dab64fdc31525b6cefbb657d4949b87d4",

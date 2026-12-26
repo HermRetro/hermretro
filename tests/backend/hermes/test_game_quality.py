@@ -50,6 +50,31 @@ class GameQuality(unittest.TestCase):
                 for tip in ("studio.Game", "g.check", "assets/art/make.py"):
                     self.assertEqual(tip in notice, engine == engines.HERMRETRO_V2, notice)
 
+    def test_v2_idle_play_keeps_the_measurement_without_prescribing_controls(self):
+        def send(tool, data, args=None):
+            return self.call(tool, data, args, engine=engines.HERMRETRO_V2).get("notice", "")
+
+        created = send("project_create", {"format": "c"}, {"template": "c", "select": True, "foundation": "bare"})
+        self.assertNotIn("make.py", created)
+        self.assertIn("src/main.c", created)
+        built = send(
+            "rom_build",
+            {
+                "builder": "gbdk",
+                "success": True,
+                "rom": {"sha256": SHA, "path": "build/game.gbc"},
+                "budget": {"fixedRemaining": 4096},
+            },
+        )
+        self.assertIn("-:60", built)
+        self.assertNotIn("tryInput", built)
+        send("emulator_run", {"romSha256": SHA})
+        gaps = dict(romSha256=SHA, startFrame=120, frames=60, skipped=60, longestGap=60)
+        tip = send("emulator_step", {"frame": 180, "inputGaps": gaps}, {"inputs": "-:60"})
+        self.assertIn("Expected for passive", tip)
+        self.assertEqual(self.summary()["worstInputGaps"]["long"]["skipped"], 60)
+        self.assertNotIn("SCORE", self.summary()["layout"])
+
     def test_v2_route_already_played_the_first_build_and_keeps_space_warnings(self):
         data = {
             "builder": "gbdk",

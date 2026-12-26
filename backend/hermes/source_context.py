@@ -12,6 +12,11 @@ EARLY_BUILD = (
 )
 
 
+OBSERVE = (
+    "Build with chromatic_rom_build {}. Verify the intended behavior on the ROM, including waiting if relevant. "
+    "Optional play-routes.json works with any C."
+)
+
 PROTOTYPE = (
     "For a new game, try one original action in src/main.c with temporary art. "
     "Build with chromatic_rom_build {} before expanding art or levels. "
@@ -60,7 +65,7 @@ class SourceContext:
         if not self.offered and not self.prototype_offered:
             self.prototype_offered = True
             if self.studio:
-                return "Try a rule and check in assets/art/make.py. Run chromatic_project_script on it, then chromatic_rom_build {}."
+                return "If using assets/art/make.py, run chromatic_project_script after edits. " + OBSERVE
             return PROTOTYPE
         return None
 
@@ -70,7 +75,7 @@ class SourceContext:
         if "src/main.c" in files and not self.gap_offered:
             self.gap_offered = True
             self.offered = True
-            return EARLY_BUILD
+            return OBSERVE if self.studio else EARLY_BUILD
         if any(path.startswith(("src/", "assets/", "art/")) for path in files):
             return self.prototype()
         return None
@@ -85,7 +90,7 @@ class SourceContext:
             self.edited += len(text)
             if not self.offered and path.endswith(".c") and _LOOP.search(text):
                 self.offered = True
-                tips.append(EARLY_BUILD)
+                tips.append(OBSERVE if self.studio else EARLY_BUILD)
             if self.edited >= 8192 and not self.gap_offered:
                 self.gap_offered = True
                 if not tips:

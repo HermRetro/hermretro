@@ -10,6 +10,7 @@
 
 /* ---- frame ---- */
 extern uint8_t held, pressed;            /* J_ bits, read by frame() */
+extern uint8_t hr_released;              /* J_ bits released on the latest frame */
 extern uint8_t tick;                     /* counts frames */
 void frame(void);                        /* shows what was drawn and waits for the next frame */
 void wait(uint8_t frames);               /* frames with the same sprites */

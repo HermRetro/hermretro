@@ -523,12 +523,13 @@ def _sheet(value) -> list[dict] | None:
     return rows(value, 30, {"section": 30, "text": 120, "by": WRITERS}, "plan")
 
 
-def brief_card(value) -> dict:
+def brief_card(value, *, allow_passive=False) -> dict:
     value = value if isinstance(value, dict) else {}
     title, summary = text(value.get("title"), 60), text(value.get("summary"), 600)
     plays = _strings(value.get("plays"), 8, 200)
     controls = rows(value.get("controls") or [], 10, {"action": 40, "button": BUTTONS}, "brief.controls")
-    if not title or not summary or not plays or not controls:
+    passive = allow_passive and value.get("controls") == []
+    if not title or not summary or not plays or not (controls or passive):
         raise StageError("INVALID", "brief needs a title, a summary, plays (line by line) and controls.")
     return {
         "title": title,

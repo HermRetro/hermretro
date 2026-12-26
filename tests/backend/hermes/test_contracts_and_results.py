@@ -49,6 +49,7 @@ class ContractTests(unittest.TestCase):
                 "rom_build": ["replayChecks"],
                 "emulator_step": ["routePath", "routeSteps"],
                 "emulator_run": ["verify"],
+                "project_create": ["foundation"],
             }.get(tool["name"], [])
             filled = {"graphics_reduce": ["sourcePng"]}.get(tool["name"], [])
             self.assertEqual(

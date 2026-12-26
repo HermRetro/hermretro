@@ -17,12 +17,12 @@ SCREEN = (160, 144)
 _COUNTS = {"style": (3, 3), "title": (3, 3), "cover": (3, 3), "levels": (0, 12)}
 
 
-def card(stage, args: dict, root: Path | None, frames: Path) -> dict:
+def card(stage, args: dict, root: Path | None, frames: Path, *, allow_passive=False) -> dict:
     if stage == "presentation":
         groups = {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
         return {key: _keep_options(options, root) for key, options in groups.items()}
     if stage == "brief":
-        return plan_stages.brief_card(args.get("brief"))
+        return plan_stages.brief_card(args.get("brief"), allow_passive=allow_passive)
     if stage in _COUNTS:
         return {"options": _keep_options(_options(stage, args.get("options"), root, frames), root)}
     if stage == "level":

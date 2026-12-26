@@ -44,15 +44,17 @@ def module(source, includes=UNIT):
     return includes + "\n".join([*extra, source]) + "\n"
 
 
-def declarations(game):
+def declarations(game, own_loop):
     header = [
         "#ifndef HR_GAME_H",
         "#define HR_GAME_H",
         '#include "core.h"',
-        f"#define HR_ROOMS {len(game.rooms)}",
+        f"#define HR_ROOMS {len(game.layouts)}",
         "void hr_enter(int16_t room_index, uint8_t fresh) BANKED;",
         "void hr_paint(void) BANKED;",
     ]
+    if own_loop:
+        header.append("void hr_step(void) BANKED;")
     globals_ = [f"int16_t {k};" for k in ("stage", "age", "won", "lost", *game.initial)]
     for k, pool in game.pools.items():
         fields = ", ".join(pool.fields)
@@ -78,14 +80,17 @@ def room_data(game):
         shapes.append(f"hr_{k}_t {k}[{pool.size}];")
         load.append(f"memcpy({k}, hr_room->{k}, sizeof({k}));")
         stride += pool.size * (2 * len(pool.fields) + 1)
-    load.append("scene(hr_room->hr_picture);")
+    if any(n is None for n, _ in game.layouts):
+        load.append("if (hr_room->hr_picture) scene(hr_room->hr_picture); else clear();")
+    else:
+        load.append("scene(hr_room->hr_picture);")
     capacity = 12000 // stride
     if not capacity:
         raise ValueError("Room data exceeds 12000 bytes. Use smaller actor groups or custom banked data.")
     rows = []
-    for i in range(len(game.rooms)):
+    for i in range(len(game.layouts)):
         picture, state, groups = game.layout(i)
-        values = ["&" + picture, *map(constant, state.values())]
+        values = ["&" + picture if picture else "0", *map(constant, state.values())]
         for group in groups.values():
             items = ["{" + ", ".join([*map(constant, item), "1"]) + "}" for item in group]
             values.append("{" + (", ".join(items) or "{0}") + "}")
@@ -116,7 +121,7 @@ def room_data(game):
             "}",
             "",
         ]
-        names = sorted({n for n, _ in game.rooms[start : start + capacity]})
+        names = sorted({n for n, _ in game.layouts[start : start + capacity] if n is not None})
         pictures = "".join(f"extern const scene_t {n};\n" for n in names)
         files[f"art_hr_map{start}.c"] = independent(game) + pictures + "\n".join(body)
     if len(files) > 1:
@@ -142,34 +147,42 @@ def lines(game, rules):
         yield indent(body, "    ")
 
 
-def loop(game, globals_):
-    body = "\n".join(
-        [
-            globals_,
-            "static void hr_step(void) {",
-            *lines(game, game.rules),
-            "}",
-            """
-void game(void) BANKED {
-    uint8_t started = 0;
-    hr_enter(0, 1);
+def driver(game):
+    wait = game.start == "input"
+    yield "void game(void) BANKED {"
+    if wait:
+        yield "    uint8_t started = 0;"
+    yield """    hr_enter(0, 1);
     fade(4);
     for (;;) {
         hr_paint();
-        frame();
-        if (!started && !held) continue;
-        started = 1;
-        if (won || lost) {
+        frame();"""
+    if wait:
+        yield """        if (!started && !held) continue;
+        started = 1;"""
+    if game.restart == "button":
+        yield """        if (won || lost) {
             if (pressed & (J_A | J_START)) {
-                hr_enter(won ? 0 : stage, won);
-                started = 0;
-            }
-        } else {
-            age = (age + 1u) & 32767u;
-            hr_step();
-        }
+                hr_enter(won ? 0 : stage, won);"""
+        if wait:
+            yield "                started = 0;"
+        yield """            }
+            continue;
+        }"""
+    yield """        hr_step();
     }
-}""",
+}"""
+
+
+def loop(game, globals_, own_loop):
+    body = "\n".join(
+        [
+            globals_,
+            "void hr_step(void) BANKED {" if own_loop else "static void hr_step(void) {",
+            "    age = (age + 1u) & 32767u;",
+            *lines(game, game.rules),
+            "}",
+            *([] if own_loop else driver(game)),
         ]
     )
     includes = independent(game)
@@ -235,8 +248,8 @@ def hud(game):
     return indent("\n".join(body), "    ")
 
 
-def generate(game):
-    header, state = declarations(game)
+def generate(game, own_loop=False):
+    header, state = declarations(game, own_loop)
     source = room_data(game)
     draw = ["void hr_paint(void) BANKED {"]
     if game.camera:
@@ -259,7 +272,7 @@ def generate(game):
     source.update(
         {
             "art_hr.h": header,
-            "art_hr_rules.c": loop(game, state),
+            "art_hr_rules.c": loop(game, state, own_loop),
             "art_hr_draw.c": module("\n".join(draw)),
         }
     )

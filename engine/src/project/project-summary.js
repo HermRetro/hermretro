@@ -72,7 +72,9 @@ const gameName = z.string().regex(/^[a-zA-Z]\w{0,96}$/);
 const nameList = z.array(gameName).max(2048);
 const artwork = z.object({ scenes: nameList, poses: nameList }).strict();
 const outline = z.object({
-  rooms: z.array(gameName).min(1).max(255),
+  rooms: z.array(gameName.nullable()).max(255),
+  loop: z.enum(["input", "immediate", "custom"]).optional(),
+  restart: z.enum(["button", "manual"]).optional(),
   fields: nameList,
   groups: z.record(gameName, z.number().int().min(1).max(128)),
   rules: z.number().int().min(0).max(65535),
@@ -90,13 +92,15 @@ async function lastConversion(root, sources) {
     const answer = { source: "assets/art/make.py" };
     if (game.rooms) {
       Object.assign(answer, { rules: game.rules, checks: game.checks, rooms: game.rooms.length });
+      if (game.loop) answer.loop = game.loop;
+      if (game.restart) answer.restart = game.restart;
       for (const key of ["native", "detached"]) if (game[key]) answer[key] = true;
     }
     for (const [key, names] of [
       ["fields", game.fields ?? []],
       ["groups", Object.keys(game.groups ?? {})],
       ["poses", game.poses],
-      ["scenes", game.scenes ?? [...new Set(game.rooms)]],
+      ["scenes", game.scenes ?? [...new Set(game.rooms.filter(Boolean))]],
     ]) {
       if (!names.length) continue;
       answer[key] = names.slice(0, 16);

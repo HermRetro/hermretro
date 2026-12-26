@@ -129,8 +129,10 @@ class FileFeedback(unittest.TestCase):
             (engines.SCRATCH, True, False),
             (engines.HERMRETRO, False, False),
             (engines.HERMRETRO, True, True),
+            (engines.HERMRETRO_V2, True, False),
         ]:
             self.assertEqual(outgoing(engine, enabled, child), raw)
+        self.assertTrue(engines.permits(engines.HERMRETRO_V2, "component_search", {"query": "tilemaps"}))
         native = [
             {"role": "user", "content": [{"type": "text", "text": request}]},
             {

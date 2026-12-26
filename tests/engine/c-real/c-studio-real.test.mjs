@@ -234,6 +234,72 @@ void game(void) BANKED {
   },
 );
 
+test("V2 starts without input or artwork and hands off only the loop to C", { skip }, async (t) => {
+  const studio = await cStudio(t, "Cycle", { ...meta, "hermretro/foundation": "runtime" });
+  const { call, root, write } = studio;
+  assert.doesNotMatch(await readFile(path.join(root, "src/main.c"), "utf8"), /ship|stars|collect/);
+  const source = `from studio import Game
+g=Game(daylight=0, chord=0)
+g.loop(start="immediate", restart="manual")
+g.on("age==4", "daylight=1;win()")
+g.on("released(B) and A", "chord+=1")
+g.on("tapStart", "daylight+=1")
+g.route("cycle",("-:40",dict(daylight=1, won=1)),("a+b:6 a:5 start:5 -:3",dict(chord=1,daylight=2)))
+g.write()
+`;
+  await convert(studio, source);
+  const first = (await call("project_inspect", { summary: true })).lastConversion;
+  assert.equal(first.rooms, 0);
+  assert.equal(first.loop, "immediate");
+  assert.equal(first.restart, "manual");
+  const check = async () => {
+    const build = await call("rom_build");
+    assert.equal(build.success, true, JSON.stringify(build.diagnostics));
+    assert.equal(build.routeChecks.results[0].status, "passed", JSON.stringify(build.routeChecks));
+    return build.rom.sha256;
+  };
+  const original = await check();
+  await convert(studio, source.replace("g.write()", "g.write(own_loop=True)"));
+  await write("src/main.c", `#pragma bank 255
+#include "baked/art_hr.h"
+
+void game(void) BANKED {
+    hr_enter(0, 1);
+    fade(4);
+    for (;;) {
+        frame();
+        hr_step();
+        if (tick & 1) hr_paint();
+    }
+}
+`);
+  assert.equal((await call("project_inspect", { summary: true })).lastConversion.loop, "custom");
+  assert.notEqual(await check(), original);
+});
+
+test("bare V2 boots, compiles arbitrary GBDK and records a passive observation", { skip }, async (t) => {
+  const { call, write, root, attempt } = await cStudio(t, "Tide", { ...meta, "hermretro/foundation": "bare" });
+  assert.deepEqual((await readdir(root)).sort(), ["gbdk.json", "src"]);
+  assert.deepEqual(await readdir(path.join(root, "src")), ["main.c"]);
+  assert.deepEqual((await call("project_inspect", {summary:true})).settings.wramBanks, {});
+  await write("src/main.c", `#include <gb/gb.h>
+uint16_t current;
+void main(void) {
+    for (;;) {
+        vsync();
+        if (current < 7) ++current;
+    }
+}
+`);
+  await write("play-routes.json", JSON.stringify({ observe: [{inputs:"-:30",expect:{variables:{ current:7 }}}] }));
+  const build = await call("rom_build");
+  assert.equal(build.success, true, JSON.stringify(build.diagnostics));
+  assert.equal(build.routeChecks.results[0].status, "passed", JSON.stringify(build.routeChecks));
+  const replay = await attempt("emulator_run", {romPath:build.rom.path}, {...meta,"hermretro/verify":"observe"});
+  assert.ok(replay.structuredContent.finishRun, JSON.stringify(replay.content[0]));
+  assert.equal(replay.structuredContent.verification.steps[0].values.current, 7);
+});
+
 test("Python preview is tentative, data banks stay independent, copied C is editable", { skip }, async (t) => {
   const studio = await cStudio(t, "Harbor", meta);
   const { root, write, call } = studio;

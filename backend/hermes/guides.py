@@ -58,6 +58,10 @@ def allowed(engine, args, components=True, mode=None):
         return True
     chosen = authoring.of(engine, components)
     if chosen.whole_guide and skill == engines.of(engine).guide:
+        if page == "references/guided.md":
+            return mode == modes.GUIDED
+        if page in {"references/plan.md", "references/brief.md"}:
+            return mode in (modes.GUIDED, modes.UNATTENDED)
         return True
     if page in _SHARED.get(skill, ()) or page in chosen.pages.get(skill, ()):
         return True
@@ -96,10 +100,16 @@ def filter_view(guide, args, engine, components, mode=None):
         guide["linked_files"] = visible
     if not isinstance(content := guide.get("content"), str):
         return guide
-    if Path(args.get("file_path") or "SKILL.md") == Path("SKILL.md"):
+    chosen = authoring.of(engine, components)
+    page = Path(args.get("file_path") or "SKILL.md").as_posix()
+    local = chosen.local_pages.get((skill, page))
+    if local:
+        source = engines.of(engine).guide
+        if allowed(engine, {"name": f"hermretro:{source}", "file_path": local}, components, mode):
+            content = (paths.PLUGIN_ROOT / "skills" / source / local).read_text(encoding="utf-8")
+    if page == "SKILL.md":
         content = re.sub(r"\A\[Bundle context: [^\]]+\]\s*", "", content)
         content = re.sub(r"\A---\nname: " + re.escape(skill) + r"\n.*?\n---\n+", "", content, flags=re.DOTALL)
-        chosen = authoring.of(engine, components)
         if entry := chosen.entry_pages.get(skill):
             content = (paths.PLUGIN_ROOT / "skills" / skill / entry).read_text(encoding="utf-8")
             # Served as SKILL.md, one directory above the source page.
@@ -124,5 +134,7 @@ def filter_view(guide, args, engine, components, mode=None):
             )
         )
         content = re.sub(r"\[[^\]]*\]\(\.\./templates/[^)]*/([^/)]+)\)", r"\1", content)
-    guide["content"] = guided_finish(content) if mode == modes.GUIDED else content
+    guide["content"] = (
+        guided_finish(content) if mode == modes.GUIDED and not engines.of(engine).open_design else content
+    )
     return guide

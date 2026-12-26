@@ -243,6 +243,12 @@ class Scope:
             return Value(f"({test.c} ? ({yes.c}) : ({no.c}))", lambda s: (yes if test.read(s) else no).read(s))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
             key = node.func.id
+            if key == "released":
+                if len(node.args) != 1 or not isinstance(node.args[0], ast.Name) or node.args[0].id not in BUTTONS:
+                    raise ValueError("Use released(A) or another button name")
+                button = node.args[0].id
+                mask = BUTTONS[button]
+                return Value(f"((hr_released & J_{button.upper()}) != 0)", lambda s: int(bool(s["hr_released"] & mask)))
             if key in BUILTINS:
                 n, fn = BUILTINS[key]
                 if len(node.args) != n:

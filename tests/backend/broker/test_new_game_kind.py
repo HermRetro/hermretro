@@ -183,6 +183,27 @@ class NewGameKind(BrokerCase):
                     self.assertEqual(worker.creation_meta if tool == "project_create" else worker.meta, meta, tool)
                 self.assertEqual(self.binding(chat)[1]["engine"], engine)
 
+    def test_foundation_is_taken_from_the_v2_request_only(self):
+        chat = self.start(False, engine=engines.HERMRETRO_V2)
+        folder = paths.games_dir(create=True) / chat
+        result = self.broker.call(
+            {
+                "conversation": chat,
+                "origin": {"studio": True},
+                "_meta": {"hermretro/foundation": "runtime"},
+                "tool": "project_create",
+                "arguments": {
+                    "name": chat,
+                    "destinationPath": str(folder),
+                    "template": "c",
+                    "select": True,
+                    "foundation": "bare",
+                },
+            }
+        )
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.engines[-1].creation_meta["hermretro/foundation"], "bare")
+
     def test_only_resolved_hermretro_calls_get_playtest_metadata(self):
         for engine in ("gbstudio", "gbdk", "hermretro", "hermretro_v2"):
             chat = self.start(False, engine=engine)

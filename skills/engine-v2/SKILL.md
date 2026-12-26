@@ -11,25 +11,16 @@ metadata:
 
 # HermRetro V2
 
-Start with `chromatic_project_create {"name":"Dusk","template":"c","select":true}` or resume with `chromatic_project_inspect {"summary":true}`. Keep existing formats.
+Start from the brief. Decide what the player should experience, what must stay absent and how you could tell it worked. Invent the mechanics, timing, viewpoint, art and sound before choosing tools. Keep the user's unusual details, even when they cost more code. Include only the structure the design calls for.
 
-Write `assets/art/make.py` to generate editable C. `Game` packs rooms, actors, triggers, controls and tests. Use `g.native` for custom code or write `src/main.c` directly. Both can use `Paint` and goal search.
+Create once with `chromatic_project_create` and `{"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Choose the foundation that fits. On return use `chromatic_project_inspect {"summary":true}` and keep existing work.
 
-```python
-from studio import Game,Paint,scene,motif,sprite_flat
-p=Paint(160,144,"241737 583855 feb669")
-scene("dusk",p.sky([0,1,2]).image)
-sprite_flat("moth",fly=motif("1..1 1221 .11.","fff393 ff7052",scale=2))
-g=Game(x=16,y=72,wind=1)
-g.on("tapA","wind=-wind")
-g.on(1,"x=clamp(x+dx,4,155); y=clamp(y+wind,6,128)")
-g.on("x>142 and y<32","win()")
-g.draw("moth_fly",mirror="wind<0")
-g.hud("SUNRISE",when="won")
-g.check("turn","a:4",wind=-1,screen=True)
-g.write()
-```
+* **bare** gives you GBDK `src/main.c` and `gbdk.json`. Own `main()`, timing, rendering, input and data. No library or conversion required.
+* **runtime** supplies an empty `game() BANKED` in `src/main.c`, editable C helpers and replaceable art. Use any subset. Omit foundation only to start with the example.
+* With the runtime you can write art alone in `assets/art/make.py`, generate C parts with `studio.Game`, inject native code, run your own loop or take over the source. No input required. Use `g.loop(start="immediate", restart="manual")` to let rules run freely. After art script edits run `chromatic_project_script {"script":"assets/art/make.py"}`. Keep hand edits outside `src/baked/`.
 
-After edits in `assets/art/`, run `chromatic_project_script {"script":"assets/art/make.py"}`. Keep hand edits outside `src/baked/`. Read `success` and `routeChecks` from `chromatic_rom_build {}`. Record an ending check with `chromatic_emulator_run {"romPath":"<path>","verify":"finish"}` or play manually per hermretro:game-delivery.
+For a specific reusable piece, `chromatic_component_search` accepts a query. Inspect the source before adopting it. Write your own whenever that fits better.
+
+All paths use `chromatic_rom_build {}`, symbols, debugging, optional `play-routes.json` and live play. Test the defining behavior early, then verify the complete brief on the latest ROM. Check waiting as deliberately as input. Report real compromises and uncovered behavior. A missing helper is a reason to write your own code.
 
 [Rules and C](references/studio.md) · [Art](references/art.md) · [Checks and replay](references/play.md) · [Runtime](references/runtime.md) · [Sound](references/sound.md) · [Design](references/design.md)

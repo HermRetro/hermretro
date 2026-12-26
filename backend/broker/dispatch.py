@@ -260,6 +260,9 @@ class CallDispatcher:
                 "emulator_step",
             ):
                 meta["hermretro/runtime"] = chosen.runtime_version
+            if chosen.open_design and tool == "project_create" and "foundation" in arguments:
+                arguments = dict(arguments)
+                meta["hermretro/foundation"] = arguments.pop("foundation")
             if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
                 arguments = dict(arguments)
                 meta["hermretro/runtime"] = chosen.runtime_version

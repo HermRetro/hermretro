@@ -88,7 +88,7 @@ def effect(scope, node):
     if key == "next" and not args:
 
         def advance(s):
-            if s["stage"] + 1 < len(scope.game.rooms):
+            if s["stage"] + 1 < len(scope.game.layouts):
                 scope.game.enter(s, s["stage"] + 1)
             else:
                 s["won"] = 1

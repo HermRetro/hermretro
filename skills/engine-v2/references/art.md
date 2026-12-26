@@ -1,5 +1,7 @@
 # Paint at native resolution
 
+Choose the look from the brief. Draw individual pixels, masks, maps, bespoke lettering, simulated materials or procedural textures in your own code. Direct GBDK tile and palette data work independently of every art helper. Runtime projects can mix original Pillow images and any drawing helpers. To use just the converter without rules, define the artwork and call `kit.write()` in `assets/art/make.py`. An empty call drops the example artwork and supplies a blank surface. Use your own `game()` for rendering.
+
 The converter runs on demand. Keep the inputs and helper modules in `assets/art/`. Edit `make.py`, then use `chromatic_project_script {"script":"assets/art/make.py"}`. Inspect `assets/preview.png`, `src/baked/art.h` and a real game frame. The preview combines fitted maps and enlarged sprite frames. The ROM adds lighting, scroll, HUD, sprite priority and the ten-object scanline limit.
 
 ## Layers on a pixel grid

@@ -22,6 +22,22 @@ _ADAPTED = frozenset(
 
 
 def runtime_schema(name, advertised, policy):
+    if name == "chromatic_build_report":
+        description = advertised.get("description", "").replace(
+            "Use F1 for a requested finish, even without a plan.",
+            "Use F1 for an agreed continuous run or a planned F1.",
+        )
+        return {**advertised, "description": description}
+    if name == "chromatic_plan_review":
+        return _open_review(advertised)
+    if name == "chromatic_game_info":
+        result = deepcopy(advertised)
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "controls" in fields:
+            fields["controls"]["description"] = (
+                "Replace with verified button actions. Use {} for a passive experience. Describe chords and timing."
+            )
+        return result
     result = assisted_schema(name, advertised, policy)
     fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
     if name == "chromatic_project_inspect":
@@ -60,6 +76,28 @@ def runtime_schema(name, advertised, policy):
             fields["script"]["description"] = (
                 "assets/art/make.py or a project-relative .py file under scratch/ or art/."
             )
+    return result
+
+
+def _open_review(advertised):
+    result = deepcopy(advertised)
+    result["description"] = (
+        "Show the current Guided review and follow nextStep. Pass brief for brief, three options for style, "
+        "title or cover. level reviews a working sample of the experience. Omit silent audio. "
+        "For levels give up to 12 maps or options:[] if none remain. For presentation give three title "
+        "and three cover images. Wait for the user's decision."
+    )
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    brief = fields.get("brief", {}).get("properties", {})
+    if "controls" in brief:
+        brief["controls"].pop("minItems", None)
+        brief["controls"]["description"] = "List actual inputs. Use [] for no player input."
+    if "details" in brief:
+        brief["details"]["description"] = "Preserve the requested behaviors, constraints and exclusions."
+    if "playtest" in fields:
+        fields["playtest"]["description"] = "Short yes/no questions about the observed behavior. Yes means it worked."
+    if "tuning" in fields:
+        fields["tuning"]["description"] = "Any values that shape the experience."
     return result
 
 

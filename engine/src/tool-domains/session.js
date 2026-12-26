@@ -100,7 +100,12 @@ export function registerSessionTools(server, context) {
       safely(() =>
         emulator.perform(() =>
           createProject(
-            () => session.create({ ...input, select: false }, extra._meta?.["hermretro/runtime"]),
+            () =>
+              session.create(
+                { ...input, select: false },
+                extra._meta?.["hermretro/runtime"],
+                extra._meta?.["hermretro/foundation"],
+              ),
             input.select,
           ),
         ),

@@ -19,6 +19,7 @@ from tests.support import encode_png
 C_CHAT = {"conversation_id": "new-c-game", "session_id": "new-c-game", "task_id": "new-c-task"}
 V2_CHAT = {"conversation_id": "new-v2-game", "session_id": "new-v2-game", "task_id": "new-v2-task"}
 GB_STUDIO_CHAT = {"conversation_id": "new-gbs-game", "session_id": "new-gbs-game", "task_id": "new-gbs-task"}
+PASSIVE_CHAT = {"conversation_id": "passive", "session_id": "passive", "task_id": "passive"}
 IDEA = "A frog who hops between lily pads to catch flies before sunset."
 CREATORS = re.compile(r"Create exactly one new project \(([^)]*)\)", re.I)
 SKILL = re.compile(r"hermretro:[\w-]+")
@@ -34,6 +35,7 @@ def check(suite):
     in_chat(suite, C_CHAT, lambda studio: build_and_present(suite, studio, make_in_c(suite, studio)))
     in_chat(suite, GB_STUDIO_CHAT, lambda studio: (make_in_gb_studio(suite, studio), correct_an_event(suite, studio)))
     in_chat(suite, V2_CHAT, lambda studio: make_v2(suite, studio))
+    in_chat(suite, PASSIVE_CHAT, lambda studio: make_passive(suite, studio))
 
 
 def in_chat(suite, chat: dict, script) -> None:
@@ -279,6 +281,69 @@ g.write()
         "steps": steps,
         "problem": error or verified.get("error"),
     }
+
+
+@step("NK6", "Guided V2 accepts a passive brief, builds bare C and delivers an observation without a finish")
+def make_passive(check, studio):
+    stored = PASSIVE_CHAT["session_id"]
+    with studio.selection("hermretro_v2"):
+        started = studio.rpc("build", {"action": "start", "stored": stored, "plan": True})
+    if not started.get("ok"):
+        raise ToolFailure("build", started.get("code"), started.get("error"))
+    brief = {"title": "Dawn", "summary": "No input or ending.", "plays": ["Watch the light change."], "controls": []}
+    turn(studio, brief["summary"], first=True)
+    reviewed = studio.call("chromatic_plan_review", {"stage": "brief", "brief": brief})
+    args = {"template": "c", "name": "Dawn", "select": True, "foundation": "bare"}
+    held = refusal(studio, "chromatic_project_create", args)
+    approved = studio.rpc("build", {"action": "approve", "stored": stored, "stage": "brief", "review": 1, "rest": True})
+    if not reviewed.get("ok") or held != "blocked" or not approved.get("ok"):
+        raise ToolFailure("plan_review", "V2_BRIEF", dict(reviewed=reviewed, held=held, approved=approved))
+    context = turn(studio, "Use the approved brief.")
+    made = studio.engine("chromatic_project_create", args)
+    if not made.get("projectRoot"):
+        raise ToolFailure("project_create", made.get("code"), made.get("error"))
+    root = Path(made["projectRoot"])
+    saved = (root / "docs/game/GAME-BRIEF.md").read_text()
+    (root / "src/main.c").write_text("""#include <gb/gb.h>
+#include <gb/cgb.h>
+
+uint16_t dawn;
+void main(void) {
+    uint8_t light = 0;
+    for (;;) {
+        vsync();
+        if (dawn < 30) ++dawn;
+        set_bkg_palette_entry(0, 0, RGB((light >> 3), 10, 20));
+        ++light;
+    }
+}
+""")
+    route = {"watch": [{"inputs": "-:80", "expect": {"variables": {"dawn": 30}}}]}
+    (root / "play-routes.json").write_text(json.dumps(route))
+    built = studio.engine("chromatic_rom_build")
+    if not built.get("success"):
+        raise ToolFailure("rom_build", "V2_BARE", built.get("diagnostics") or built.get("error"))
+    tests = built.get("routeChecks", {}).get("results") or []
+    card = studio.call("chromatic_game_info", {"title": "Dawn", "controls": {}})
+    shown = studio.call("chromatic_present_game")
+    report = studio.call(
+        "chromatic_build_report", {"title": "Dawn", "summary": brief["summary"], "tested": brief["plays"]}
+    )
+    check(
+        '"controls":[]' in context
+        and brief["summary"] in saved
+        and not (root / "src/core.c").exists()
+        and len(tests) == 1
+        and tests[0]["status"] == "passed"
+        and card.get("ok") is True
+        and shown.get("ok") is True
+        and report.get("ok") is True
+        and not report["report"]["finishRun"],
+        tests=tests,
+        card=card.get("error"),
+        shown=shown.get("error"),
+        report=report.get("error"),
+    )
 
 
 def cover(x, y):

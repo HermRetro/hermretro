@@ -142,7 +142,15 @@ class Game:
         self.camera, self.bands, self.checks = None, [], {}
         self.declarations = ""
         self.custom = False
+        self.start, self.restart = "input", "button"
         self.state(**state)
+
+    def loop(self, *, start="input", restart="button"):
+        """Choose when rules begin and whether the engine handles won/lost."""
+        if start not in ("input", "immediate") or restart not in ("button", "manual"):
+            raise ValueError("Use start='input' or 'immediate' and restart='button' or 'manual'")
+        self.start, self.restart = start, restart
+        return self
 
     def _free(self, key):
         if name(key) in RESERVED or key in self.initial or key in self.pools:
@@ -173,10 +181,19 @@ class Game:
         """Overrides may include actor rows, in pool field order."""
         if len(self.rooms) >= 255:
             raise ValueError("Use at most 255 rooms")
-        self.rooms.append((name(background), values))
+        self.rooms.append((None if background is None else name(background), values))
+
+    @property
+    def layouts(self):
+        """Previewing a still-empty project must not insert a permanent first room."""
+        if self.rooms:
+            return self.rooms
+        if len(kit.scenes) > 1:
+            raise ValueError("Choose a starting scene with room(scene_name) or use room(None) for a blank canvas")
+        return [(kit.scenes[0]["name"] if kit.scenes else None, {})]
 
     def layout(self, index):
-        picture, changes = self.rooms[index]
+        picture, changes = self.layouts[index]
         unknown = changes.keys() - self.initial.keys() - self.pools.keys()
         if unknown or self.kept.intersection(changes):
             raise ValueError(
@@ -191,7 +208,7 @@ class Game:
         return picture, state, groups
 
     def enter(self, s, stage, fresh=False):
-        if not 0 <= stage < len(self.rooms):
+        if not 0 <= stage < len(self.layouts):
             s["lost"] = 1
             return
         _, state, groups = self.layout(stage)
@@ -328,29 +345,27 @@ class Game:
         if setup is not None:
             self.checks[key]["setup"] = setup
 
-    def _rooms(self):
-        if not self.rooms:
-            if len(kit.scenes) != 1:
-                raise ValueError("Add one scene or call room(scene_name) for each room")
-            self.room(kit.scenes[0]["name"])
+    def _validate_rooms(self):
         pictures = {s["name"] for s in kit.scenes}
-        if len(pictures) != len(kit.scenes) or any(k not in pictures for k, _ in self.rooms):
+        if len(pictures) != len(kit.scenes) or any(k is not None and k not in pictures for k, _ in self.layouts):
             raise ValueError("Use a declared scene for every room")
 
     def play(self, inputs):
         """Return a new dictionary. No ROM, emulator or saved data is touched."""
         import preview_rules
 
-        self._rooms()
+        self._validate_rooms()
         return preview_rules.play(self, inputs)
 
-    def write(self, *, detached=False):
-        """Convert only on request. Detached games supply their own game() entry point."""
+    def write(self, *, detached=False, own_loop=False):
+        """Supply game() with own_loop to keep the generated parts, or detach to own all the C."""
         from emit_game import generate
         import preview_rules
 
-        self._rooms()
+        if detached and own_loop:
+            raise ValueError("Choose own_loop to keep generated code or detached to replace it")
         if not detached:
+            self._validate_rooms()
             available = {
                 f"{key}_{pose}": len(frames) for key, table, _ in kit.sprites for pose, frames in table.items()
             }
@@ -364,10 +379,12 @@ class Game:
                     raise ValueError(f"Missing pose {pose}. Choose from {', '.join(available)}")
                 if pose in self.bursts and available[pose] != 4:
                     raise ValueError(f"Give burst pose {pose} exactly four frames")
-        files = {} if detached else generate(self)
-        tests = preview_rules.prepare(self, detached)
+        files = {} if detached else generate(self, own_loop)
+        tests = preview_rules.prepare(self, detached or own_loop)
         summary = {
-            "rooms": [n for n, _ in self.rooms],
+            "rooms": [n for n, _ in self.rooms] if detached or self.rooms else [s["name"] for s in kit.scenes],
+            "loop": "custom" if own_loop or detached else self.start,
+            "restart": "manual" if own_loop or detached else self.restart,
             "fields": list(self.initial),
             "groups": {name: pool.size for name, pool in self.pools.items()},
             "rules": len(self.rules),

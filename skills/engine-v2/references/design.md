@@ -1,22 +1,17 @@
-# From a working action to a game
+# Design from the request
 
-Use these as questions. Keep the player's brief in charge. A test of one action buys time to rethink everything around it, including the viewpoint, pacing and art.
+Imagine a few seconds of the finished experience before choosing an implementation. What changes on the screen or in sound? Why does it change? What matters over a longer stretch? Identify explicit constraints, omissions and the details that would make the user recognize their idea. When the brief leaves something open, bring your own judgment and surprise.
 
-## Find the game
+A character, movement, objectives, opponents, points, rooms, levels, menus, endings and even controls are independent choices. Keep the ones that belong. Preserve unusual combinations. If the user specifies silence, a still viewpoint or a world without victory, test for that too.
 
-After the first input works, name the decision the player keeps making. What do they see beforehand? What makes the answer change? What do they hear or see the instant they act? If the opening is fun for ten seconds, what would still surprise them after ten minutes?
+## Choose the means
 
-Try a constraint that changes familiar play, if it fits. A tide reveals stepping stones and also moves cargo. A courier needs a different way home when a heavy parcel changes their jump. A broken alarm gives one warning to spend across several rooms. A machine starts only while its operator is walking away. Mix, discard or invent your own. Recognizable silhouettes, a recurring shape or an unusual source of light can unify the world without dictating its rules.
+Sketch the smallest experiment that could disprove your design. Compare held and released input, two histories that reach the same place, or just the state at different times. Look at real frames at handheld size. An incrementing variable alone cannot establish what the player perceives. Check that differences are legible, causal and worth exploring.
 
-## Make more of it
+Use any mix of original code, images, procedural data and optional helpers. Change algorithms, camera, controls, representation and rendering as the concept requires. If the constraints of a helper get in the way, replace it. Efficiency is useful only when the intended quality and freedom survive it. Saving tokens, build time or work on art never justifies replacing the central idea.
 
-Build a small table of encounters or rooms. Give each a purpose in a few words. Introduce one rule safely, make the player use it, combine it with something learned earlier, then change the stakes. Include quieter moments and optional routes. If the best solution stays the same, replace the weakest encounter. A longer list of coordinates alone rarely adds another decision.
+## Check the full brief
 
-Store the differences as data the game can read. Keep handmade landmarks, sight lines and difficult choices. Spend the saved effort on bespoke set pieces, consequences, alternative tactics or an ending that reflects what happened. Consider whether the central action should evolve after a milestone. Respect requests for a short experience.
+Follow the consequences of choices, including quiet or unlikely ones. Look for accidental limits and repetitive behavior. For generated worlds, vary history, revisit a place and cross storage boundaries. For a challenge, check the intended solution, exploits and fair recovery. For an open-ended experience, check long runs and the absence of unwanted stops. Listen and watch for changes that should be meaningful. Use the checks that fit this game.
 
-## A player's pass
-
-* Try waiting, button mashing, moving backwards and returning through an exit. Check that the start is readable, exits land safely, and doing nothing cannot win a challenge accidentally.
-* Look at the fastest approach. Can the player see a landing before committing? Is there a tell before a threat, a safe first turn and an escape from every legal position? Try the busy scene with the most effects.
-* Follow a less obvious path. Check a failure near the end, a retry and any persistent consequence. Can the player lose a unique item or skip the condition that opens the ending?
-* Inspect pictures of the opening, middle and finish side by side. Distinguish useful items from scenery at native size. Let the title, dialogue, palette changes and sound each have a job. Test any advertised save after a cold restart. Finish with the player's actual requested outcome.
+When a real hardware or safety limit intervenes, establish which limit and try other representations before reducing scope. Preserve the effect that matters. Surface any unavoidable change, its cause and what remained unverified. Never silently switch games or claim a compromise satisfies the original request.

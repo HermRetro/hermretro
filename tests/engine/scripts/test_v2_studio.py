@@ -75,6 +75,60 @@ class V2Studio(unittest.TestCase):
         self.assertEqual((s["won"], s["score"], s["bonus"]), (1, 3, 3))
         self.assertEqual(g.play(won + " -:2 a:1"), g.play("-:1"))
 
+    def test_autonomous_world_without_art_or_terminal_behavior(self):
+        g = self.studio.Game(start=0, restart=0, loop=0).loop(start="immediate", restart="manual")
+        g.on(1, "start+=1")
+        g.on("age==5", "win()")
+        g.on("won and tapStart", "restart=1")
+        g.on("released(Start) and B", "loop+=1")
+        g.on("released(A)", "restart()")
+        s = g.play("-:9 start+b:3 b:6")
+        self.assertEqual((s["start"], s["restart"], s["loop"], s["won"]), (18, 1, 1, 1))
+        self.assertEqual(g.play("a:6 -:3"), g.play("-:2"))
+        for invalid in ("released(dx)", "released(tapA)", "released(A,B)", "released()"):
+            with self.assertRaisesRegex(ValueError, "button"):
+                g.on(invalid, "loop=1")
+        for kwargs in [dict(start="skip"), dict(restart=True)]:
+            with self.assertRaises(ValueError):
+                g.loop(**kwargs)
+        with self.assertRaises(ValueError):
+            g.write(own_loop=True, detached=True)
+
+    def test_preview_does_not_add_a_room_or_shift_later_layouts(self):
+        code = """from studio import Game, Paint, scene
+g=Game(mark=1).loop(start="immediate")
+g.on("tapA","next()")
+assert g.play("a:1")["won"] == 1
+scene("night", Paint(160, 144, "000000").image)
+assert g.play("-:1")["mark"] == 1
+g.room(None,mark=2)
+g.room("night",mark=3)
+g.room(None,mark=4)
+assert g.play("-:1")["mark"] == 2
+assert g.play("a:1")["mark"] == 3
+assert g.play("a:1 -:2 a:1")["mark"] == 4
+g.write()
+"""
+        index = self.convert(code)
+        self.assertEqual(index["game"]["rooms"], [None, "night", None])
+
+    def test_custom_clock_keeps_generated_parts_without_guessing_rom_timing(self):
+        source = """from studio import Game
+g=Game(pulse=0).loop(start="immediate")
+g.on(1,"pulse+=1")
+g.goal("observe",["-:5"],dict(pulse=3))
+g.write(own_loop=True)
+"""
+        index = self.convert(source)
+        self.assertEqual(index["game"]["rooms"], [])
+        self.assertEqual(index["game"]["loop"], "custom")
+        self.assertNotIn("inputs", index["checks"]["observe"])
+        self.assertIn("hr_step(void) BANKED;", (self.baked / "art_hr.h").read_text())
+        self.assertNotIn("void game(", (self.baked / "art_hr_rules.c").read_text())
+        auto = self.convert(source.replace("own_loop=True", ""))
+        self.assertEqual(auto["game"]["loop"], "immediate")
+        self.assertIn("inputs", auto["checks"]["observe"])
+
     def test_signed_math_boolean_results_and_fixed_actor_slots(self):
         g = self.studio.Game(x=32767, y=-32768, t=0, value=0, side=0, edge=0, r=0, ratio=0)
         g.pool("rain", 1, "v")
@@ -228,7 +282,7 @@ class V2Studio(unittest.TestCase):
         def first(path):
             return re.search(r"[\x60]{3}python\n(.*?)[\x60]{3}", (GUIDE / path).read_text(), re.S)[1]
 
-        source = first("SKILL.md")
+        source = first("references/studio.md")
         original = self.convert(source)
         self.assertEqual(original["game"]["fields"], ["x", "y", "wind"])
         self.assertEqual(original["checks"]["turn"]["steps"][0]["expect"], {"wind": -1})

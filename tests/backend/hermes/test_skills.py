@@ -212,8 +212,13 @@ class SkillsTest(unittest.TestCase):
 
         # Even a pair of pages linking to one another needs a route from an entry page.
         pending = list(SKILLS.glob("*/SKILL.md"))
-        for chosen in authoring.AUTHORING.values():
+        for engine, chosen in authoring.AUTHORING.items():
             pending.extend(SKILLS / skill / page for skill, page in chosen.entry_pages.items())
+            for (skill, entry), page in chosen.local_pages.items():
+                self.assertIn(SKILLS / skill / entry, links)
+                local = SKILLS / engines.of(engine).guide / page
+                self.assertTrue(available(engine, local, "guided"))
+                pending.append(local)
         for page in (
             "game-development/references/tools/handing-over.md",
             "game-planning/references/gb-studio-routes.md",
