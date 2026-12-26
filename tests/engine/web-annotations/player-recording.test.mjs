@@ -340,11 +340,13 @@ test("a pause holds the last recorded picture until the recording stops", (t) =>
   t.mock.timers.enable({ apis: ["setInterval"] });
   const recording = captureVideo(document.querySelector("#mainCanvas"), media.video);
   const repeat = { from: [640, 576], to: [0, 0, 640, 576], smooth: false };
-  t.mock.timers.tick(100);
+  t.mock.timers.tick(17);
   media.video.renderTexture();
-  t.mock.timers.tick(100);
+  t.mock.timers.tick(17);
   assert.equal(media.drawn.length, 3, "no repeats while the game draws");
-  t.mock.timers.tick(200);
+  t.mock.timers.tick(17);
+  assert.deepEqual(media.drawn.slice(3), [repeat], "a quick stop after pausing still has a picture");
+  t.mock.timers.tick(17);
   assert.deepEqual(media.drawn.slice(3), [repeat, repeat]);
   recording.release();
   t.mock.timers.tick(300);

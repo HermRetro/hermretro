@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 const SCALE = 4;
+const FRAME_RATE = 60;
 /** Video keeps colour at half size: each game pixel becomes a block, so its colour is its own. */
 export function captureVideo(canvas, video) {
   const copy = canvas.ownerDocument.createElement("canvas");
@@ -7,7 +8,7 @@ export function captureVideo(canvas, video) {
   copy.height = canvas.height * SCALE;
   const context = copy.getContext("2d", { alpha: false });
   context.imageSmoothingEnabled = false;
-  const stream = copy.captureStream(60);
+  const stream = copy.captureStream(FRAME_RATE);
   const render = video.renderTexture;
   let idle = false;
   const draw = () => context.drawImage(canvas, 0, 0, copy.width, copy.height);
@@ -21,7 +22,7 @@ export function captureVideo(canvas, video) {
   const repeat = setInterval(() => {
     if (idle) context.drawImage(copy, 0, 0, copy.width, copy.height);
     idle = true;
-  }, 100);
+  }, 1000 / FRAME_RATE);
   return {
     stream,
     width: copy.width,

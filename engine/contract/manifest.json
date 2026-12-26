@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 764,
  "symlink_count": 0,
- "total_bytes": 39124486,
+ "total_bytes": 39124531,
  "suffix_counts": {
   ".js": 442,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "ab7b2c534ba60c27c94e283a4f1fce6de21ea58a3309b7d622f09de5afc718c0",
+ "aggregate_sha256": "02812ad54d104811d982797798372afb0d6daf01dd88718cad3afd2e5b4e455e",
  "entries": [
   {
    "path": "LICENSE",
@@ -2585,9 +2585,9 @@
   {
    "path": "src/web-annotations/video-capture.js",
    "type": "file",
-   "size": 1093,
+   "size": 1138,
    "mode": "0o644",
-   "sha256": "74bb2dbfa789ef326357b711f3f875394d1fd012a9cdf06f6afe59114a01e13f"
+   "sha256": "0a37c422e6fc9d4b04a6c39551d97325b3db91a70cbbbc4e9580a6b2a50a4011"
   },
   {
    "path": "src/web-annotations/view-colors.js",
