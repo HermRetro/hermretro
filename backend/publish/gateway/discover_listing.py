@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from ...game import PNG_MAGIC, file_sha256, game_cover, game_id, layout, thumbnails
 from ...install import discover as catalogue
 from ...library.gateway import JobError
-from ...player import list_captures, open_capture
+from ...player import screenshot_bytes
 from .. import github_repository, publish_github
 from . import discover_local, publish_scan
 
@@ -160,19 +160,15 @@ def picker_image(encoded):
 
 def saved_screenshots(root):
     """The newest screenshots of the game that a listing can show, each picture once."""
-    identifier = game_id(root)
     found = {}
-    for capture in list_captures(root, identifier):
+    for data in screenshot_bytes(root, game_id(root), max_bytes=game_cover.MAX_COVER_BYTES):
+        try:
+            image = _normalize(data, "")
+        except JobError:
+            continue
+        found[base64.b64encode(image).decode("ascii")] = None
         if len(found) == SAVED_SHOTS:
             break
-        if capture["kind"] != "screenshot":
-            continue
-        try:
-            with open_capture(root, identifier, capture["id"], metadata=False) as (_, stream, _):
-                image = _normalize(stream.read(game_cover.MAX_COVER_BYTES + 1), "")
-                found[base64.b64encode(image).decode("ascii")] = None
-        except (OSError, JobError):
-            continue
     return list(found)
 
 
