@@ -16,6 +16,7 @@ TESTS = [
     "tests/engine/c-real/c-game-real.test.mjs",
     "tests/engine/c-real/c-art-real.test.mjs",
     "tests/engine/c-real/c-memory-real.test.mjs",
+    "tests/engine/c-real/c-v2-real.test.mjs",
     "tests/engine/c-real/c-picture-real.test.mjs",
     "tests/engine/c-real/c-symbols-real.test.mjs",
     "tests/engine/c-real/c-trials-real.test.mjs",

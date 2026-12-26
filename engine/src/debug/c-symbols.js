@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { resolveProjectPath } from "../project/project-files.js";
+import { variablePath } from "./c-variable.js";
 
 export const C_SYMBOL_MAX_BYTES = 256;
 const DEBUG_FOLDER = "build/game.gbc.debug";
@@ -83,25 +84,27 @@ async function checkedSymbols(project, runningRomSha256) {
   if (runningRomSha256 === undefined) {
     throw refused("EMULATOR_NOT_RUNNING", "No ROM is running: emulator_run the game's build/game.gbc first.");
   }
-  let built;
+  let metadata;
   try {
-    built = JSON.parse(await debugFile(project.projectRoot, "build.json")).romSha256;
+    metadata = JSON.parse(await debugFile(project.projectRoot, "build.json"));
   } catch (error) {
-    if (error instanceof SyntaxError) built = undefined;
+    if (error instanceof SyntaxError) metadata = undefined;
     else throw error;
   }
+  const built = metadata?.romSha256;
   if (built !== runningRomSha256) {
     throw refused(
       "SYMBOLS_DO_NOT_MATCH",
       `The running ROM (${runningRomSha256.slice(0, 12)}) is not the build the selected game's symbols describe (${String(built).slice(0, 12)}): build with rom_build, run build/game.gbc, then read again.`,
     );
   }
-  return noiVariables(await debugFile(project.projectRoot, "game.noi"));
+  const symbols = noiVariables(await debugFile(project.projectRoot, "game.noi"));
+  return { symbols, ...(metadata.runtime === 2 && { types: metadata.types, banks: metadata.wramBanks }) };
 }
 
 // Only known GBDK routines in fixed ROM. Aliases at the same address count once.
 export async function frameHooks(project, digest) {
-  const symbols = await checkedSymbols(project, digest);
+  const { symbols } = await checkedSymbols(project, digest);
   const hooks = {};
   const seen = new Set();
   for (const name of [
@@ -135,8 +138,17 @@ export async function frameHooks(project, digest) {
 }
 
 export async function cSymbolTable(project, runningRomSha256) {
-  const variables = await checkedSymbols(project, runningRomSha256);
-  return (symbol, length) => locate(variables, symbol, length);
+  const { symbols, types, banks } = await checkedSymbols(project, runningRomSha256);
+  const describe = (name) => variablePath(types, name);
+  return Object.assign(
+    (symbol, length) => {
+      if (banks && Object.hasOwn(banks, symbol) && banks[symbol] !== 1) {
+        throw refused("SYMBOL_NOT_READABLE", symbol + " uses a switched WRAM bank. Inspect a copy in fixed WRAM.");
+      }
+      return locate(symbols, symbol, length);
+    },
+    { describe },
+  );
 }
 
 function locate(variables, symbol, length) {

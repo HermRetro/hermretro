@@ -455,7 +455,8 @@ export function registerEmulatorTools(server, context) {
             const result = await trialSteps(options, allowed);
             if (result.miss) return toolResult(result.miss);
             ({ steps, search } = result);
-          } else if (options.savedRoute !== undefined) steps = await savedSteps(options, selectedProject, allowed);
+          } else if (options.savedRoute !== undefined)
+            steps = await savedSteps(options, selectedProject, allowed, extra._meta?.["hermretro/runtime"] === 2);
           const { observation, liveState, watchResult } = await playStep(
             emulator,
             steps,

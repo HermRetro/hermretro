@@ -225,6 +225,8 @@ def observe(state, tool, args, data, *, response=None):
             review.tight = tight
         warning = _space(tight)
         if state.pop("firstPlay", None) and data["rom"].get("path") and "quickCheck" not in args:
+            if data.get("incremental") and data.get("routeChecks"):
+                return warning
             tip = (
                 'Test a mechanic in one call: chromatic_emulator_run with romPath and '
                 'tryInput:{"button":"right","variable":"x:i16"} (use your global). '

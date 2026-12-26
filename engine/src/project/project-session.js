@@ -22,6 +22,7 @@ import {
 export const BLANK_PROJECT_GAME_TYPES = ["TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK"];
 export const BLANK_PROJECT_COLOR_MODES = ["mono", "mixed", "color"];
 export const PROJECT_TEMPLATES = ["starter", "c"];
+const BUNDLED_TEMPLATES = [...PROJECT_TEMPLATES, "v2"];
 export class ProjectSession {
   runtimeRoot;
   selectedProject;
@@ -136,8 +137,8 @@ export class ProjectSession {
       this.#transitioning = false;
     }
   }
-  create(input) {
-    return this.#create(input);
+  create(input, runtimeVersion) {
+    return this.#create(input, undefined, runtimeVersion);
   }
   createBlank(input) {
     return this.#create(
@@ -148,7 +149,7 @@ export class ProjectSession {
       },
     );
   }
-  async #create(input, blank) {
+  async #create(input, blank, runtimeVersion) {
     this.#assertCanTransition();
     this.#transitioning = true;
     const createdEntries = [];
@@ -174,7 +175,8 @@ export class ProjectSession {
           "The project author must be a non-empty string when provided.",
         );
       }
-      const template = path.join(this.runtimeRoot, "examples", input.template);
+      const folder = input.template === "c" && runtimeVersion === 2 ? "v2" : input.template;
+      const template = path.join(this.runtimeRoot, "examples", folder);
       let templateDetails;
       try {
         templateDetails = await lstat(template);
@@ -337,7 +339,7 @@ export class ProjectSession {
   async #assertStarterAllowed(projectRoot, allowed) {
     if (this.#enclosesBundledExamples(projectRoot)) throw this.#bundledExamplesError(projectRoot);
     if (allowed) return;
-    for (const template of PROJECT_TEMPLATES) {
+    for (const template of BUNDLED_TEMPLATES) {
       try {
         if ((await realpath(path.join(this.runtimeRoot, "examples", template))) === projectRoot) {
           throw new GameStudioProjectError(
@@ -451,7 +453,7 @@ export class ProjectSession {
   }
   #assertOutsideTemplates(destination) {
     for (const root of this.#bundleRoots) {
-      if (PROJECT_TEMPLATES.some((template) => isWithin(path.join(root, "examples", template), destination))) {
+      if (BUNDLED_TEMPLATES.some((template) => isWithin(path.join(root, "examples", template), destination))) {
         throw new GameStudioProjectError(
           "INVALID_INPUT",
           "The project destination must not be inside a bundled template.",

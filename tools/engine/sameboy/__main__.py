@@ -1,0 +1,69 @@
+"""Compile and run the V2 hardware tests, or audit a supplied CGB ROM."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import struct
+import tempfile
+from pathlib import Path
+
+from core import MAX_FRAMES, Probe, controller
+from regressions import crowd, display, fixtures, play, require, saves
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True, help="SameBoy 1.0.5 with its boot ROMs built")
+    parser.add_argument("--toolchain", type=Path, default=os.environ.get("GB_STUDIO_TOOLCHAIN_ROOT"))
+    parser.add_argument("--rom", type=Path, help="audit this ROM instead of the regression set")
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument("--frames", type=int, help="neutral frames after boot (default 600)")
+    route.add_argument("--inputs", help="buttons and frame counts, e.g. --inputs='-:120 right+a:60'")
+    parser.add_argument("--all-cuts", action="store_true", help="reboot after every SRAM byte in four saves")
+    args = parser.parse_args()
+    if not args.rom and (args.inputs is not None or args.frames is not None):
+        parser.error("Use --inputs or --frames with --rom")
+    if args.rom and args.all_cuts:
+        parser.error("--all-cuts is only available on the save regression fixture")
+    if args.frames is not None and not 1 <= args.frames <= MAX_FRAMES:
+        parser.error(f"Choose 1–{MAX_FRAMES} frames")
+    try:
+        keys = controller(args.inputs) if args.inputs is not None else bytes(args.frames or 600)
+    except ValueError as error:
+        parser.error(str(error))
+    if not args.rom and not args.toolchain:
+        parser.error("Pass --toolchain or set GB_STUDIO_TOOLCHAIN_ROOT")
+    with tempfile.TemporaryDirectory(prefix="gb-") as folder:
+        work = Path(folder).resolve()
+        probe = Probe(args.source.resolve(), work)
+        if args.rom:
+            run = probe.run(args.rom.resolve(), keys)
+            print(json.dumps(run.stats))
+            run.check()
+            return
+        games = fixtures(
+            work, args.toolchain.resolve(), ["unsafe", "display", "compiler", "save", "world", "starter", "crowd"]
+        )
+        display(probe, games)
+        crowd(probe, games["crowd"])
+        play(probe, games)
+        run = probe.run(games["compiler"], bytes(245))
+        run.check()
+        safe, wider, wrong, trials, shift, copied, lost, chosen, count, done = struct.unpack_from(
+            "<10H", run.ram, 0xC00
+        )
+        require(done == 0x5A and trials == 4480 and count == 256, "Compiler test did not finish")
+        require(not (safe or wrong or copied or chosen), f"Compiler mismatch: {run.ram[0xC00:0xC14]!r}")
+        for name, actual, known in (("widen", wider, 128), ("shift", shift, 255), ("parameter", lost, 128)):
+            require(actual in (known, 0), f"Unexpected change in {name}: {actual} differences")
+        print(
+            f"Safe forms passed {count} byte cases and {trials} velocities. Known failures out of {count}: "
+            f"cast {wider}, shifted field {shift}, overwritten parameter {lost}."
+        )
+        saves(probe, games["save"], args.all_cuts)
+
+
+if __name__ == "__main__":
+    main()

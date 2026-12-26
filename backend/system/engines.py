@@ -5,7 +5,7 @@ A project's format describes its files, never its permissions."""
 from __future__ import annotations
 
 from collections.abc import Callable, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import modretro
 
@@ -14,6 +14,7 @@ PROJECT_SELECTORS = frozenset({"project_select", "project_create", "project_crea
 MODRETRO = "gbstudio"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
+HERMRETRO_V2 = "hermretro_v2"
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class Engine:
     # Build It delivers in ordinary chat, without the playtest and build report tools.
     native_chat: bool = False
     authoring_helpers: bool = False
+    runtime_version: int | None = None
 
 
 def of(engine: str | None) -> Engine:
@@ -284,6 +286,13 @@ ENGINES = {
         hidden=_C_HIDDEN,
     ),
 }
+ENGINES[HERMRETRO_V2] = replace(
+    ENGINES[HERMRETRO],
+    name="HermRetro V2",
+    guide="engine-v2",
+    runtime_version=2,
+    other_format=("MADE_IN_C", 'HermRetro V2 uses C with GBDK. Use chromatic_project_create, template "c".'),
+)
 
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:

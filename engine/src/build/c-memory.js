@@ -1,5 +1,6 @@
 import { readRegularBytes } from "./build-paths.js";
 import { C_OUTPUT_BUDGET_BYTES } from "./c-commands.js";
+import { workRam } from "./c-wram.js";
 
 const BANK_BYTES = 0x4000;
 const STACK = 0xe000;
@@ -69,10 +70,15 @@ function bankBudget(limits) {
   return { bankBytes: BANK_BYTES, banks };
 }
 
-export function compactBudget({ bankBytes, banks }) {
+export function compactBudget({ bankBytes, banks, ram }) {
   const [fixed, ...others] = banks;
   const tightest = others.sort((a, b) => a.remaining - b.remaining)[0];
-  return { bankBytes, fixedRemaining: fixed.remaining, ...(tightest && { tightestSwitchable: tightest }) };
+  return {
+    bankBytes,
+    fixedRemaining: fixed.remaining,
+    ...(tightest && { tightestSwitchable: tightest }),
+    ...(ram && { ram }),
+  };
 }
 
 function overflows(limits) {
@@ -126,11 +132,11 @@ function stackDiagnostic({ name, address, size, resourcePath }) {
 /** A diagnostic for each bank or work RAM a C build's linker map overfills, each variable it places in the stack's
  * room, and each of the `placed` variables (name, address, size) that starts in work RAM below it and reaches into it;
  * a map that lists no area of the fixed bank is not one the check can read. */
-export function memoryDiagnostics(mapText, placed) {
-  return memoryReport(mapText, placed).diagnostics;
+export function memoryDiagnostics(mapText, placed, settings) {
+  return memoryReport(mapText, placed, settings).diagnostics;
 }
 
-function memoryReport(mapText, placed = []) {
+function memoryReport(mapText, placed = [], settings) {
   const areas = mapAreas(mapText);
   if (!areas.some(({ address }) => regionOf(address)?.key === "fixed")) {
     throw new Error("The linker's map lists no area of the fixed bank");
@@ -139,6 +145,18 @@ function memoryReport(mapText, placed = []) {
   const intoStack = ({ address, size }) =>
     address >= WORK_RAM.start && address < WORK_RAM.end && address + size > WORK_RAM.end;
   const limits = regionLimits(areas);
+  if (settings?.v2) {
+    const ram = workRam(areas, placed, placedSymbols(mapText), settings.wramBanks);
+    return {
+      budget: { ...bankBudget(limits), ram: ram.budget },
+      diagnostics: [
+        ...overflows(limits)
+          .filter(({ key }) => key !== "ram")
+          .map(overflowDiagnostic),
+        ...ram.diagnostics,
+      ],
+    };
+  }
   return {
     budget: bankBudget(limits),
     diagnostics: [
@@ -156,11 +174,12 @@ export async function mapDiagnostics(mapPath, placed) {
   return (await mapReport(mapPath, placed)).diagnostics;
 }
 
-export async function mapReport(mapPath, placed) {
+export async function mapReport(mapPath, placed, settings) {
   try {
     return memoryReport(
       (await readRegularBytes(mapPath, C_OUTPUT_BUDGET_BYTES, "The linker's map")).toString("utf8"),
       placed,
+      settings,
     );
   } catch (error) {
     return {

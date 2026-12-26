@@ -21,6 +21,27 @@ _ADAPTED = frozenset(
 )
 
 
+def runtime_schema(name, advertised, policy):
+    result = assisted_schema(name, advertised, policy)
+    if name == "chromatic_rom_build":
+        result["description"] += " V2 routes take steps, inspect and screens. A miss includes the failing frame."
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "detail" in fields:
+            fields["detail"]["description"] = "Full adds toolchain arguments and the cartridge header."
+    elif name == "chromatic_project_script":
+        result = deepcopy(result)
+        result["description"] = (
+            "Convert edited artwork with assets/art/make.py, retiring its obsolete generated files. "
+            "Other offline helpers can write files under the usual rules. " + tool_hints.SCRIPT_LIMITS
+        )
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "script" in fields:
+            fields["script"]["description"] = (
+                "assets/art/make.py or a project-relative .py file under scratch/ or art/."
+            )
+    return result
+
+
 def assisted_schema(name, advertised, policy):
     if name == "chromatic_project_script":
         return {**advertised, "description": advertised.get("description", "") + " " + tool_hints.SCRIPT_LIMITS}
@@ -83,13 +104,17 @@ def schema(name, advertised, policy):
         parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
         result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
     else:
-        _c_checks(name, result, properties)
+        _c_checks(name, result, properties, engines.of(policy.engine).runtime_version)
     return result
 
 
-def _c_checks(name, result, fields):
+def _c_checks(name, result, fields, runtime):
     """Expose only the C selectors on the shared play and replay tools."""
-    types = "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
+    types = (
+        "Use fixed WRAM globals with their compiled type, e.g. hp, hero.x or actors[2].state."
+        if runtime == 2
+        else "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
+    )
 
     def expectation(group):
         if expect := group.get("expect"):

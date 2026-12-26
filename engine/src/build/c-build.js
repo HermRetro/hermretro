@@ -17,6 +17,10 @@ import { cartridgeProblems } from "./c-cartridge.js";
 import { combined, compileAndLink } from "./c-commands.js";
 import { outsideGameDiagnostic } from "./c-dependencies.js";
 import { cOutputDiagnostics } from "./c-diagnostics.js";
+import { compilerAdvice } from "./c-advice.js";
+import { checkArtwork } from "./c-art.js";
+import { compilationCache } from "./c-cache.js";
+import { typeTable } from "./c-types.js";
 import { compactBudget, mapReport } from "./c-memory.js";
 
 const DEFAULT_OUTPUT = path.join("build", "game.gbc");
@@ -61,11 +65,12 @@ async function findLcc(root, configuredRoot) {
   return lcc;
 }
 
-async function commitBuild(staging, output, sha256) {
+async function commitBuild(staging, output, sha256, debugInfo) {
   const debug = path.join(staging, "debug");
   await mkdir(debug);
   for (const file of DEBUG_FILES) await rename(path.join(staging, "build", file), path.join(debug, file));
-  await writeFile(path.join(debug, "build.json"), `${JSON.stringify({ romSha256: sha256 }, null, 2)}\n`);
+  const metadata = { romSha256: sha256, ...debugInfo };
+  await writeFile(path.join(debug, "build.json"), `${JSON.stringify(metadata, null, 2)}\n`);
   const destination = `${output}.debug`;
   const previous = path.join(staging, "previous-debug");
   let kept = true;
@@ -170,7 +175,8 @@ async function runCCompiler(project, options, check) {
         project.projectPath,
       );
     }
-    const settings = readCGameSettings(await readFile(path.join(staging, descriptor)));
+    const settings = readCGameSettings(await readFile(path.join(staging, descriptor)), options.runtimeVersion);
+    if (settings.v2) await checkArtwork(staging, files);
     const available = files.map((file) => file.path).filter((file) => /^src\/.+\.[cs]$/.test(file));
     const sources = check?.files ?? available;
     if (
@@ -189,14 +195,15 @@ async function runCCompiler(project, options, check) {
     const objects = sources.map((source) => `build/obj/${source}.o`);
     const linkArgs = check?.files ? undefined : linkArguments(settings, objects, STAGED_ROM);
     const roots = { staging, gbdk: path.dirname(path.dirname(lcc)) };
-    const compiled = await compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs });
+    const cache = settings.v2 ? await compilationCache(roots, files, settings) : undefined;
+    const compiled = await compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs, cache });
     const { error, stop, exitCode, stdout, stderr } = combined(compiled.outcomes);
     const ok = !error && !stop && !compiled.outside;
     const linked = ok && linkArgs !== undefined;
     const checked = linked
       ? await cartridgeProblems(path.join(staging, STAGED_ROM), expectedCartridge(settings))
       : undefined;
-    const memory = linked ? await mapReport(path.join(staging, STAGED_MAP), compiled.placed) : undefined;
+    const memory = linked ? await mapReport(path.join(staging, STAGED_MAP), compiled.placed, settings) : undefined;
     const cancelled = stop?.cancelled === true || signal?.aborted === true;
     const timedOut = stop?.timedOut === true || (ok && performance.now() > deadline);
     const ended = [
@@ -232,10 +239,26 @@ async function runCCompiler(project, options, check) {
           staged: files.map((file) => file.path),
           onDisk: (name) => exists(path.join(staging, name)),
         })),
+        ...(success && settings.v2 ? await compilerAdvice(staging, sources, objects) : []),
       ],
     });
     if (check) return { success, budget: memory?.budget, ...report };
-    const rom = success ? { ...checked.rom, path: await commitBuild(staging, output, checked.rom.sha256) } : null;
+    const debugInfo =
+      success && settings.v2
+        ? {
+            runtime: 2,
+            types: typeTable(sources, compiled.analysis),
+            wramBanks: Object.fromEntries(
+              compiled.placed
+                .filter(({ name }) => Object.hasOwn(settings.wramBanks, name))
+                .map(({ name }) => [name, settings.wramBanks[name]]),
+            ),
+          }
+        : undefined;
+    const rom = success
+      ? { ...checked.rom, path: await commitBuild(staging, output, checked.rom.sha256, debugInfo) }
+      : null;
+    if (success && cache) await cache.commit(sources, objects, compiled);
     const log = await writeBuildLog(root, output, {
       command: lcc,
       args: linkArgs,
@@ -248,6 +271,7 @@ async function runCCompiler(project, options, check) {
       result: {
         success,
         builder: "gbdk",
+        ...(cache && { incremental: cache.stats }),
         command: lcc,
         args: linkArgs,
         exitCode,
@@ -262,6 +286,7 @@ async function runCCompiler(project, options, check) {
         rom,
       },
       sourcesDigest: sourcesDigest(files),
+      ...(settings.v2 && { runtimeVersion: 2 }),
     };
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => {});

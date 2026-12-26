@@ -249,9 +249,17 @@ class CallDispatcher:
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
         meta = None
         if access:
-            arguments = engines.of(access.engine).worker_arguments(tool, arguments)
+            chosen = engines.of(access.engine)
+            arguments = chosen.worker_arguments(tool, arguments)
             meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
-            if engines.of(access.engine).authoring_helpers and tool in (
+            if chosen.runtime_version is not None and tool in (
+                "project_create",
+                "rom_build",
+                "c_check",
+                "emulator_step",
+            ):
+                meta["hermretro/runtime"] = chosen.runtime_version
+            if chosen.authoring_helpers and tool in (
                 "emulator_step",
                 "emulator_replay",
                 "emulator_trials",

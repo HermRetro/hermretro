@@ -36,6 +36,15 @@ class Flags(unittest.TestCase):
         self.companion.mkdir(parents=True)
         (self.state / "config.json").write_text(json.dumps({"repository": str(paths.PLUGIN_ROOT)}))
 
+    def test_runtime_is_a_development_choice_and_legacy_c_games_do_not_opt_in(self):
+        (self.state / "dev.json").write_text('{"engine":"hermretro_v2","flags":[]}')
+        self.assertEqual(flags.read().engine, engines.MODRETRO)
+        self.link.symlink_to(paths.PLUGIN_ROOT)
+        self.assertEqual(flags.read().engine, engines.HERMRETRO_V2)
+        self.assertEqual(engines.of(flags.read().engine).runtime_version, 2)
+        for choice in (engines.HERMRETRO, engines.MODRETRO, engines.SCRATCH, engines.recorded({"kind": "gbdk"})):
+            self.assertIsNone(engines.of(choice).runtime_version)
+
     def test_only_the_linked_checkout_uses_the_private_selection(self):
         source = self.state / "dev.json"
         source.write_text(json.dumps({"engine": "hermretro", "flags": ["benchmark", "retired", "benchmark"]}))

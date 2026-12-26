@@ -84,7 +84,7 @@ class ModeScope(unittest.TestCase):
     def check_catalog(self, chat, engine, guided):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]
         expected = {SCENE} if engine == engines.MODRETRO else {"chromatic_graphics_to_c"}
-        if engine == engines.HERMRETRO:
+        if engine in (engines.HERMRETRO, engines.HERMRETRO_V2):
             expected.add(COMPONENT)
         if guided:
             expected.update(names[:3])
@@ -118,7 +118,7 @@ class ModeScope(unittest.TestCase):
             result = catalog.discovery("skill_view", args, lambda _: '{"content":"allowed"}', session_id=chat)
             self.assertEqual("allowed" in result, guided)
 
-    def test_all_six_pairs_survive_a_changed_default_claim_rotation_and_reopening(self):
+    def test_all_engine_and_mode_pairs_survive_a_changed_default_claim_rotation_and_reopening(self):
         for engine in engines.ENGINES:
             for guided in (False, True):
                 with self.subTest(engine=engine, guided=guided):
@@ -367,6 +367,18 @@ class ModeScope(unittest.TestCase):
         self.assertIn("sampleCount", fields)
         self.assertNotIn("inputs", fields)
         self.assertIn("inputs", step["parameters"]["properties"])
+
+    def test_only_v2_advertises_the_art_generator_and_structured_build_routes(self):
+        names = {"rom_build", "emulator_step"}
+        tools = [contracts.hermes_schema(item) for item in contracts.pinned_tools() if item["name"] in names]
+        tools.append({"name": "chromatic_project_script", "description": "Run a helper."})
+        original = json.dumps(tools)
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
+            chat = self.start(engine, False)
+            scoped = catalog.request({"tools": tools}, session_id=chat)["request"]["tools"]
+            for hint in ("assets/art/make.py", "actors[2].state", "inspect and screens"):
+                self.assertEqual(hint in json.dumps(scoped), engine == engines.HERMRETRO_V2, (engine, hint))
+            self.assertEqual(json.dumps(tools), original)
 
     def test_a_missing_engine_cannot_convert_a_component_game_to_scratch(self):
         chat = self.start(engines.HERMRETRO, False)

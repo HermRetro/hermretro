@@ -1,0 +1,27 @@
+{
+  "inputs": {
+    "assets/art/bake.py": "c8b15776f8a44de0ef98f6f28def9c8cd9b713330891665c0fefc8ddba006317",
+    "assets/art/draw.py": "d710a06904dbd180b0f8d8e737d7e2d4a9198e73143c8ae7b99766dff07498ef",
+    "assets/art/font.py": "dca7e1f3d80c1fcf83a7f65a6c35f6cc569b36b218a585305cc380eafa8c54ef",
+    "assets/art/instruments.py": "d311a64005bf4938c74c5399a62c6c20c03fa594d6c781792be4b2e83c4fe0ce",
+    "assets/art/kit.py": "52146f242b07f400bda0463a0909950e346f900b2610b14fe9bec885a27ddccb",
+    "assets/art/make.py": "9ebb87b2a0e419b70ed0f689cb1eca0079f3bb56920e45fc87b7724a952e11a5",
+    "assets/art/music.song": "f0a5b025da10886e9cad1ab803ab9e8ad1697d936fad00a421b8935675b99447",
+    "assets/art/palette.py": "4e5b8789dbf566b456e1cdfd03c48ecca469c25a0802adff4ea3e2fffd8020fd",
+    "assets/art/score.py": "ef9f8f656ce20849f9e4a8ea956f18913917b7b89af5b34fcdfa66918e5dc1d0",
+    "assets/art/song.py": "9e764df86592d477072fd22485ba01dbe205c27930d50225840aefcb90a62c86",
+    "assets/art/sprites.py": "1235a2831e5385eccb9ac8a3b3ca793611226f71cb1eb8d3670b01fb06b24bc8",
+    "assets/art/streams.py": "87b7703fb6296cb018d3c765974a2eeff559088a3133013ee54f2012b9e6ceda"
+  },
+  "outputs": {
+    "art.c": "a4d69a7f4750c81afb1c78934f6321b93a3101ef3a7b9fc8a085e5bd0bea48d7",
+    "art.h": "9d4d408fde96d7b574ad0e63fb11bc680999a5c93f34ed9455741129aed11858",
+    "art_coast.c": "fc2c0d0539dcd9a3998bd99dbb0463ad82a466a17ef8ae24070f679728149043",
+    "art_shared.c": "3c7b4f75b14c5033a62df35a6aadcffa1e4476f0a1e1642f0e53e962b745d54d",
+    "music.c": "198bd4acb7d77eea7dce13c37ab254ecfa47ffd53dbd7bab0acd152e0526ca04",
+    "music.h": "4a6a401cf02b729ff9e2c716ffac63f6a923df4a51553aca92428224cafa242a",
+    "music_afterglow.c": "66b3811a7c8cb8b1a214c6ead19070f7bed19524523bb0538083dc9a14c9470c",
+    "music_fx.c": "3f72c96e0a9eeb421003f15c1d05ea1e5814e53ab3a8cd3fb6ee59ded4e18636"
+  },
+  "preview": "4f59d4adb458a2301ffa08dfff770d4df72f8b4b9424d53a0fc22d2a97ba1836"
+}

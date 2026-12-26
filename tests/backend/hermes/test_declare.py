@@ -221,6 +221,7 @@ SECTIONS = ["hermretro.guide"]
 SKILLS = [
     "c-game-development",
     "deployment",
+    "engine-v2",
     "from-scratch",
     "game-delivery",
     "game-design",

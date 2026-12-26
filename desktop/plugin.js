@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 93a462188e6eb819fdb17927ab116434ac2ee85057012066f380d5e7af5c20b6
- * body: sha256 8516d536980228462d013c26ff078d6c397da6d5437edac3fecd9786554ad79f
+ * sources: sha256 20cd1a8ec6dfa4397db9860fa0b75815f957e41b51fd1200faecd570fc2e6c6b
+ * body: sha256 ac8b5aee030fa489e933cb88b1395b101ed67d692695f5ab745871750b5f6b43
  */
 import{atom as Ee,Button as W,Codicon as P,CopyButton as rc,Dialog as kt,DialogContent as xt,DialogFooter as Qt,DialogHeader as yt,DialogTitle as vt,host as F,Input as oc,ListRow as pg,MessageTextContent as ya,
 PALETTE_AREA as mg,randomUuid as Ir,ROUTES_AREA as sf,SandboxedFrame as hg,ScrollArea as YT,SegmentedControl as gg,SIDEBAR_NAV_AREA as bg,Tip as Jt,ToolsetConfigPanel as yg,useQuery as Be,useQueryClient as We,
@@ -410,7 +410,7 @@ ot save update progress."}}if(a&&a!==be())return{kind:"partial",error:"The activ
 offer??c?.offer,R=S.length>0,O=v.external??hp(K,E.sha??c?.sha,c?c.expected:i);return y({result:"updated",restart:R,gateways:S,processes:A,at:Date.now(),...O}),{kind:"updated",restart:R}}async function tl({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:i=()=>{},onWaiting:l,waitMs:a,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Ry({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:a,checkTries:c});
-return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Pe,process:d.process}:{kind:"failed",error:d.error}}var vp="0.28.2:93a462188e6eb819fdb17927ab116434ac2ee85057012066f380d5e7af5c20b6";async function By(e,t,n){let r=be(),o=await Rs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Pe,process:d.process}:{kind:"failed",error:d.error}}var vp="0.28.2:20cd1a8ec6dfa4397db9860fa0b75815f957e41b51fd1200faecd570fc2e6c6b";async function By(e,t,n){let r=be(),o=await Rs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 Pe?await Rs({profile:Pe},r):null;if(n&&e.profile!==Pe&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[a,c,u]=await Promise.all([Hc(o),i&&Hc(i),l&&Xa(o)]);if(r!==be())throw new Error(
 "The Hermes profile changed.");let d=[[a,e.profile]];if(i&&d.push([c,Pe]),l){if(!u)return{restartFor:"manager"};if(gp(t,u)){let h=Ny(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -2701,16 +2701,16 @@ me, hardwareOn }."}};var Qs={waiting:"Waiting",running:"Working",finished:"Finis
 isFinite(e);function Yt(e){if(!ns(e))return"—";let t=Math.round(e/60);return e<60?`${Math.round(e)} s`:t<60?`${t} min`:`${Math.floor(t/60)} h ${String(t%60).padStart(2,"0")} min`}var Js=e=>ns(e)?`$${e.
 toFixed(2)}`:"—",nt=e=>ns(e)?e.toLocaleString("en-US"):"—";function jl(e){return ns(e)?e<1e4?nt(e):e<1e6?`${Math.round(e/1e3)}k`:`${(e/1e6).toFixed(1)}M`:"—"}function sn(e){let t=String(e.prompt?.
 text??"").trim().split(`
-`)[0];return e.prompt?.name||(t.length>48?`${t.slice(0,47).trimEnd()}…`:t)||e.id}var ho={gbdk:"From Scratch",gbstudio:"ModRetro",hermretro:"HermRetro",hermretro_no_components:"HermRetro (no componen\
-ts)"},go=e=>ns(e.started)?new Date(e.started*1e3).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):e.id,Rn=[{key:"time",label:"Time",of:e=>e.result?.seconds,show:Yt},
-{key:"cost",label:"Cost",of:e=>e.result?.cost?.usd,show:Js},{key:"tools",label:"Tool calls",of:e=>e.result?.tool_calls,show:nt},{key:"mistakes",label:"Mistakes",of:e=>e.result?.tool_errors,show:nt},{key:"\
-builds",label:"Builds",of:e=>e.result?.builds,show:nt}],Hl=(e,t)=>ns(e.of(t))?e.of(t):null,Ch=e=>e.state==="finished"&&e.game?.made?0:e.game?.made?1:2,Bd=e=>Ch(e)===0;function Nh(e,t){let n=t.filter(r=>Bd(
-r)&&Hl(e,r)!==null);return n.length?n.reduce((r,o)=>e.of(o)<e.of(r)?o:r):null}function Ux(e,t,n){let r=Math.max(0,...n.map(i=>Hl(e,i)??0)),o=Hl(e,t);return o===null||r===0?0:o/r}function $x(e,t,n){let r=o=>Hl(
-t,o);return[...e].sort((o,i)=>Ch(o)-Ch(i)||(r(o)===null)-(r(i)===null)||(n?r(i)-r(o):r(o)-r(i)))}var Wx=(e,t)=>e.state==="running"?{...e,result:{...e.live,seconds:ns(e.started)?Math.max(0,t/1e3-e.started):
-null}}:e;function Hx(e){let t=e.filter(r=>!["waiting","not_run"].includes(r.state)),n=r=>t.length&&t.every(o=>Hl(r,o)!==null)?t.reduce((o,i)=>o+r.of(i),0):null;return{finished:e.filter(r=>r.state==="f\
-inished").length,seconds:n(Rn[0]),usd:n(Rn[1])}}var oP=[{label:"Fastest",metric:Rn[0]},{label:"Cheapest to finish",metric:Rn[1]},{label:"Fewest mistakes",metric:Rn[3]}],jx=e=>oP.map(({label:t,metric:n})=>({
-label:t,run:Nh(n,e),metric:n})).filter(t=>t.run).map(({label:t,run:n,metric:r})=>({label:t,run:n,value:r.show(r.of(n))}));function zx(e){let t=new Map;for(let n of e)for(let[r,o]of Object.entries(n.result?.
-tools??{}))t.set(r,(t.get(r)??0)+(ns(o)?o:0));return[...t.entries()].sort((n,r)=>r[1]-n[1]||n[0].localeCompare(r[0])).map(([n])=>({name:n,counts:e.map(r=>r.result?.tools?.[n]??0)}))}function Bn({call:e,store:t,reread:n}){let[r,o]=N(!1),[i,l]=N(null);return{busy:r,problem:i,forget:()=>l(null),ask:async(c,u)=>{o(!0),l(null);try{let d=await e(c,{store:t,...u});if(d?.ok)return d;l(d?.
+`)[0];return e.prompt?.name||(t.length>48?`${t.slice(0,47).trimEnd()}…`:t)||e.id}var ho={gbdk:"From Scratch",gbstudio:"ModRetro",hermretro:"HermRetro",hermretro_v2:"HermRetro V2",hermretro_no_components:"\
+HermRetro (no components)"},go=e=>ns(e.started)?new Date(e.started*1e3).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):e.id,Rn=[{key:"time",label:"Time",of:e=>e.
+result?.seconds,show:Yt},{key:"cost",label:"Cost",of:e=>e.result?.cost?.usd,show:Js},{key:"tools",label:"Tool calls",of:e=>e.result?.tool_calls,show:nt},{key:"mistakes",label:"Mistakes",of:e=>e.result?.
+tool_errors,show:nt},{key:"builds",label:"Builds",of:e=>e.result?.builds,show:nt}],Hl=(e,t)=>ns(e.of(t))?e.of(t):null,Ch=e=>e.state==="finished"&&e.game?.made?0:e.game?.made?1:2,Bd=e=>Ch(e)===0;function Nh(e,t){
+let n=t.filter(r=>Bd(r)&&Hl(e,r)!==null);return n.length?n.reduce((r,o)=>e.of(o)<e.of(r)?o:r):null}function Ux(e,t,n){let r=Math.max(0,...n.map(i=>Hl(e,i)??0)),o=Hl(e,t);return o===null||r===0?0:o/r}function $x(e,t,n){
+let r=o=>Hl(t,o);return[...e].sort((o,i)=>Ch(o)-Ch(i)||(r(o)===null)-(r(i)===null)||(n?r(i)-r(o):r(o)-r(i)))}var Wx=(e,t)=>e.state==="running"?{...e,result:{...e.live,seconds:ns(e.started)?Math.max(0,
+t/1e3-e.started):null}}:e;function Hx(e){let t=e.filter(r=>!["waiting","not_run"].includes(r.state)),n=r=>t.length&&t.every(o=>Hl(r,o)!==null)?t.reduce((o,i)=>o+r.of(i),0):null;return{finished:e.filter(
+r=>r.state==="finished").length,seconds:n(Rn[0]),usd:n(Rn[1])}}var oP=[{label:"Fastest",metric:Rn[0]},{label:"Cheapest to finish",metric:Rn[1]},{label:"Fewest mistakes",metric:Rn[3]}],jx=e=>oP.map(({label:t,
+metric:n})=>({label:t,run:Nh(n,e),metric:n})).filter(t=>t.run).map(({label:t,run:n,metric:r})=>({label:t,run:n,value:r.show(r.of(n))}));function zx(e){let t=new Map;for(let n of e)for(let[r,o]of Object.
+entries(n.result?.tools??{}))t.set(r,(t.get(r)??0)+(ns(o)?o:0));return[...t.entries()].sort((n,r)=>r[1]-n[1]||n[0].localeCompare(r[0])).map(([n])=>({name:n,counts:e.map(r=>r.result?.tools?.[n]??0)}))}function Bn({call:e,store:t,reread:n}){let[r,o]=N(!1),[i,l]=N(null);return{busy:r,problem:i,forget:()=>l(null),ask:async(c,u)=>{o(!0),l(null);try{let d=await e(c,{store:t,...u});if(d?.ok)return d;l(d?.
 error||"That did not work."),(d?.code==="STORE_CHANGED"||d?.code==="FLAG_OFF")&&n()}catch(d){l(String(d?.message??d))}finally{o(!1)}return null}}}function Kh({target:e,store:t,batch:n,folder:r,enabled:o}){let i=Be({enabled:o,queryKey:[Y,"benchmarkCover",e.key,t,n,r],queryFn:()=>e.call(Kg,{store:t,batch:n,run:r}),refetchOnWindowFocus:!1,staleTime:1/0,
 retry:1});return i.data?.ok?i.data.cover:null}function _d(e,t){let n=a=>t.providers.find(c=>c.slug===a.provider)?.name??a.provider,r=[a=>St(a.model).name,a=>a.model,a=>`${a.model} · ${n(a)}`,a=>`${a.
 model} · ${a.provider}`,a=>`${a.model} · ${a.provider} · ${a.place}`],o=new Map(e.map(a=>[a.folder,0])),i=a=>{let c=r[o.get(a.folder)](a);return a.condition?`${ho[a.condition]} · ${c}`:c},l=()=>e.

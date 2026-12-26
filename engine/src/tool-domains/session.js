@@ -96,9 +96,14 @@ export function registerSessionTools(server, context) {
         .strict(),
       annotations: createOnly,
     },
-    async (input) =>
+    async (input, extra) =>
       safely(() =>
-        emulator.perform(() => createProject(() => session.create({ ...input, select: false }), input.select)),
+        emulator.perform(() =>
+          createProject(
+            () => session.create({ ...input, select: false }, extra._meta?.["hermretro/runtime"]),
+            input.select,
+          ),
+        ),
       ),
   );
   server.registerTool(

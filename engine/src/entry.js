@@ -24,6 +24,7 @@ import { installedRecorder } from "./device/native-capture-launch.js";
 import { NativeDeviceCaptureService } from "./device/native-device-capture.js";
 import { enginePath } from "./engine-root.js";
 import { EmulatorSession } from "./emulator/emulator-session.js";
+import { RoutePlayer } from "./emulator/route-player.js";
 import { withhold } from "./shared/offered.js";
 import { toolResults } from "./tool-domains/results.js";
 
@@ -69,6 +70,7 @@ function createGbStudioServer(options = {}) {
     selectedProject: () => selectedProject(),
     errorResult,
   });
+  const routePlayer = new RoutePlayer(configuredToolchain);
   let closePromise;
   const chromatic = new ChromaticService({ root: session.runtimeRoot, ...options.chromatic });
   const webPreview = new WebPreviewService({
@@ -200,6 +202,7 @@ function createGbStudioServer(options = {}) {
   const context = {
     session,
     emulator,
+    routePlayer,
     webPreview,
     deviceCapture,
     chromatic,
@@ -239,6 +242,7 @@ function createGbStudioServer(options = {}) {
           webPreview.dispose(),
           deviceCapture.dispose(),
           emulator.close(),
+          routePlayer.close(),
         ]);
         session.close();
         await server.close();

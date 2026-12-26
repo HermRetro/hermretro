@@ -245,8 +245,28 @@ If replay cannot run, the build keeps its original `testPlan` when present and a
 
 ## C compile checks and bank budgets
 
-Both C workflows expose `chromatic_c_check`. With `files` it compiles 1–64 distinct staged source paths.
+The C workflows expose `chromatic_c_check`. With `files` it compiles 1–64 distinct staged source paths.
 Without them it links the staged game, checks the cartridge and reports `budget.banks` in bytes for each mapped
 ROM bank. The result has `success`, `checked` (compile or link) and up to four diagnostics. It creates no build
 receipt, ROM, log or symbol update. Normal C builds include `budget.fixedRemaining` and, if present,
 `budget.tightestSwitchable`. Remaining counts bytes after the highest linked address, negative on overflow.
+
+### Opt-in V2 projects
+
+After creation the game owns the C files, artwork and converter. `chromatic_project_script` accepts
+`assets/art/make.py` for V2 in the same offline staging area and with the same write and review checks
+as other helpers. Only this entry point can retire an obsolete generated source from `src/baked/`.
+The original index, file marker and content hash must agree. Publishing writes the new index last.
+Builds check the staged inputs, outputs and preview against the index and never run a project script.
+
+A V2 chat with `"hermretro": 2` in the descriptor also checks placed WRAM against other placements,
+linker-managed data, shadow OAM and 512 bytes of stack. Intentional overlays use `wramBanks` from
+C names to banks 1–7. The template's scene map is in bank 2. ROM capacities and cartridge checks still apply.
+Warnings for specific compiler instruction patterns include a file and line. Test any change on the actual ROM.
+
+Successful builds can populate a bounded, in-memory worker cache. The key covers the game root,
+toolchain programs and headers, settings, command arguments, input names and each unit's dependencies.
+Linking, checking, source receipts and atomic ROM installation run each time. Assembly files, assembler
+includes and time-dependent macros recompile. Inspect `incremental.compiled` and `incremental.reused`.
+A compact successful build omits the object list. `detail: "full"` returns the command and cartridge header.
+See [playtesting](playtesting.md) for the optional isolated checks and type information.

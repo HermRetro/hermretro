@@ -137,6 +137,21 @@ AUTHORING = {
         "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath.",
     ),
 }
+V2_DEVELOPMENT = "Use hermretro:engine-v2. The C runtime and artwork in the game are yours to edit or replace."
+AUTHORING[engines.HERMRETRO_V2] = replace(
+    AUTHORING[engines.HERMRETRO],
+    development=V2_DEVELOPMENT,
+    rules=f"{V2_DEVELOPMENT} After planning, try the original mechanic in src/main.c within five minutes. "
+    "Build and play with chromatic_rom_build and quickCheck. Then design the full game around what worked. "
+    "After editing assets/art, run chromatic_project_script on assets/art/make.py. Record final play on the delivery ROM.",
+    hints={
+        **C.hints,
+        "pixel-art": "See hermretro:engine-v2 references/art.md for the editable converter and scene preview.",
+        "rom-debugging": "See hermretro:engine-v2 references/play.md for named fields, routes and failure pictures.",
+    },
+    sound="Use hermretro:engine-v2 references/sound.md for tracks and effects. ",
+    schema=c_tools.runtime_schema,
+)
 UNCHOSEN = Authoring(reply=c_tools.reply, quality_tips=True)
 # The benchmark's HermRetro game made without its component library.
 WITHOUT_COMPONENTS = {

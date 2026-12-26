@@ -41,6 +41,22 @@ class GameQuality(unittest.TestCase):
     def step(self, *buttons):
         return self.call("emulator_step", {"frame": 20}, {"buttons": list(buttons), "frames": 3}).get("notice")
 
+    def test_v2_route_already_played_the_first_build_and_keeps_space_warnings(self):
+        data = {
+            "builder": "gbdk",
+            "success": True,
+            "rom": {"sha256": SHA, "path": "build/game.gbc"},
+            "budget": {"fixedRemaining": 72},
+            "incremental": {"reused": 0, "compiled": 3},
+        }
+        for played in (False, True):
+            self.call("project_create", {"format": "c"}, {"template": "c", "select": True})
+            if played:
+                data["routeChecks"] = {"results": [{"name": "go", "status": "played"}]}
+            notice = self.call("rom_build", data)["notice"]
+            self.assertIn("72 B", notice)
+            self.assertEqual("tryInput" in notice, not played)
+
     def test_scanline_hint_requires_measured_overflow(self):
         for peak in (10, 11):
             summary = {"peakObjects": peak, "overLimitScanlines": 4 if peak > 10 else 0}

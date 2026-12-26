@@ -44,6 +44,17 @@ Hermes's sibling and file listings. Keep common pages neutral. Put authoring pro
 the selected engine's guide. `test_guide_access.py` checks all pages against the tool policy.
 Benchmark reminders use the run's saved limit and the model call count when Hermes supplies it.
 
+### HermRetro V2
+
+The private development choice keeps the C format and binds a new game to the V2 guide.
+The broker passes the saved engine's runtime version in worker metadata. The selected C template
+comes from `engine/examples/v2/` only for that version. Compilation checks both the capability and
+`"hermretro": 2` in `gbdk.json`. A file in a game cannot opt an existing chat into the runtime.
+A chat that already owns a V2 game keeps it through default changes and rotation.
+See [playtesting](../../.agents/skills/hermretro-dev-architecture/references/playtesting.md) for isolated
+routes and [build checks](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md#c-compile-checks-and-bank-budgets)
+for conversions, compiler checks and reuse.
+
 ### ModRetro Chromatic compatibility
 
 The native catalog uses the 1.0.35 MCP `tools/list` snapshot in

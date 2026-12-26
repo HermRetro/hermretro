@@ -7,6 +7,7 @@ CONTRACTS = {tool["name"]: tool for tool in json.loads(paths.PINNED_TOOLS.read_t
 NEEDED = {
     (engines.MODRETRO, "project_create"): {"template": "starter"},
     (engines.HERMRETRO, "project_create"): {"template": "c"},
+    (engines.HERMRETRO_V2, "project_create"): {"template": "c"},
     (engines.SCRATCH, "project_create"): {"template": "c"},
     (engines.MODRETRO, "asset_import"): {"kind": "sprite"},
 }

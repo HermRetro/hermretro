@@ -4,6 +4,7 @@ or off), the context its first turn hears, and the calls that context names, mad
 the game is created from the C template, built and presented, and GB Studio's creator is refused; with it off GB
 Studio's creator makes a GB Studio game, exactly as before, and the C template is refused."""
 
+import json
 import re
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from tests.acceptance.studio import Stopped, ToolFailure, step, studio_chat
 from tests.support import encode_png
 
 C_CHAT = {"conversation_id": "new-c-game", "session_id": "new-c-game", "task_id": "new-c-task"}
+V2_CHAT = {"conversation_id": "new-v2-game", "session_id": "new-v2-game", "task_id": "new-v2-task"}
 GB_STUDIO_CHAT = {"conversation_id": "new-gbs-game", "session_id": "new-gbs-game", "task_id": "new-gbs-task"}
 IDEA = "A frog who hops between lily pads to catch flies before sunset."
 CREATORS = re.compile(r"Create exactly one new project \(([^)]*)\)", re.I)
@@ -30,6 +32,7 @@ CARD = {
 def check(suite):
     in_chat(suite, C_CHAT, lambda studio: build_and_present(suite, studio, make_in_c(suite, studio)))
     in_chat(suite, GB_STUDIO_CHAT, lambda studio: (make_in_gb_studio(suite, studio), correct_an_event(suite, studio)))
+    in_chat(suite, V2_CHAT, lambda studio: make_v2(suite, studio))
 
 
 def in_chat(suite, chat: dict, script) -> None:
@@ -187,6 +190,48 @@ def correct_an_event(check, studio):
         and lacked == "blocked",
         advice=advice,
         lacked=lacked,
+    )
+
+
+@step("NK5", "A new V2 game keeps the selected engine, builds and plays a named check, then recompiles one edit")
+def make_v2(check, studio):
+    with studio.selection("hermretro_v2"):
+        started = studio.rpc("build", {"action": "start", "stored": V2_CHAT["session_id"], "name": "Shore"})
+    if not started.get("ok"):
+        raise ToolFailure("build", started.get("code"), started.get("error"))
+    context = turn(studio, IDEA, first=True)
+    made = studio.engine("chromatic_project_create", {"name": "Shore", "template": "c", "select": True})
+    if not made.get("projectRoot"):
+        raise ToolFailure("project_create", made.get("code"), made.get("error"))
+    root = Path(made["projectRoot"])
+    config = json.loads((root / "gbdk.json").read_text())
+    if config.get("hermretro") != 2:
+        raise ToolFailure("project_create", "TEMPLATE", config)
+    first = studio.engine("chromatic_rom_build", {"quickCheck": {"button": "right", "variable": "x"}})
+    main = root / "src/main.c"
+    main.write_text(main.read_text().replace("int16_t x = 24", "int16_t x = 25"))
+    route = {"move": {"steps": [{"inputs": "right:30", "until": {"variable": "x", "above": 32}}], "inspect": ["x"]}}
+    (root / "play-routes.json").write_text(json.dumps(route))
+    payload = studio.call("chromatic_rom_build")
+    built = payload.get("structuredContent") or {}
+    result = (built.get("routeChecks", {}).get("results") or [{}])[0]
+    variables = result.get("variables", [])
+    entry = host.registry().get(game.game_id(str(root))) or {}
+    check(
+        "hermretro:engine-v2" in context
+        and first.get("routeChecks", {}).get("quickCheck", {}).get("status") == "passed"
+        and built.get("success")
+        and built.get("incremental", {}).get("compiled") == 1
+        and result.get("status") == "passed"
+        and len(payload.get("images", [])) == 1
+        and variables
+        and variables[0]["value"] > 32
+        and entry.get("engine") == "hermretro_v2"
+        and entry["lastBuild"]["sha256"] == built["rom"]["sha256"] != first["rom"]["sha256"]
+        and entry["lastBuild"]["sources"] == game.freshness.source_digest(root),
+        first=first.get("error") or first.get("routeChecks") or first.get("diagnostics"),
+        second=payload.get("error") or built.get("routeChecks") or built.get("diagnostics"),
+        cache=built.get("incremental"),
     )
 
 

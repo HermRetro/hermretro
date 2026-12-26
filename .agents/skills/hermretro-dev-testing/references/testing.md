@@ -156,6 +156,68 @@ the acceptance run's stage CG1 (`tests/acceptance/c_games.py`, in its `compiler`
 toolchain and the engine's packages from `tools/npm` (without them its fix line is `python tools/dev setup`).
 These tests are not engine files: adding one changes no manifest.
 
+## HermRetro V2
+
+CG1 includes the V2 compiler and emulator cases. NK5 also starts a new V2 chat and checks that one
+changed source is recompiled, a named route returns state and a picture, and the library remembers
+the choice. For a single C test file set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain
+(the folder containing `.local/gbdk` and `.local/pyboy-venv`).
+
+### Check the hardware model
+
+This optional developer check needs Clang and a separate SameBoy 1.0.5 source tree with its CGB boot
+ROM built at `build/bin/BootROMs/cgb_boot.bin`. Keep that tree outside the plugin. The probe compiles
+locally in a temporary folder. It runs the CGB-E core and the production C builder. No device or
+additional account is involved.
+
+```sh
+python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT"
+python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --all-cuts
+python -B tools/engine/sameboy --source "$SAMEBOY" --rom "$ROM" --inputs='-:120 right+a:24 -:30'
+```
+
+The first command checks display updates, scrolling, a full sprite list, movement, sound, compiler
+regressions and selected interrupted saves. An unsafe ROM must trip every bus counter. The second
+reboots after every byte prefix of each save transaction, including the first commit, overwrites
+and sequence wrap. The third checks one ROM and prints the minimum observed work RAM stack pointer,
+blocked access counts and the first fault location. Use `--frames N` for idle instead of `--inputs`.
+Input counts start after the boot ROM. The timing differs from PyBoy, so verify checkpoints separately.
+The stack check covers the execution path observed. Physical Chromatic checks still require a device
+and approval for the specific action.
+
+### Compare builds and games
+
+Run `node --import ./tests/engine/register.mjs tools/engine/compare_builds.mjs` with
+`GB_STUDIO_TOOLCHAIN_ROOT` set. The defaults measure an unchanged starter and two small edits.
+An optional JSON file argument takes a list of objects with `id`, `before` and `after` project folders
+using V2 descriptors. Add `"ordinary":true` to include the existing C builder for compatible sources.
+The harness stages copies, alternates execution order and asserts identical ROMs. It also compares the
+clean and warm V2 debug data and diagnostic codes. Build durations exclude model time and staging the
+comparison copies.
+
+For independent local blind trials keep all source, keys and reports in ignored notes. Use the same
+unseen request, model, effort and time allowance for each engine within a group. Freeze the versions
+before starting. Record each actual build. Keep the first original build whose visible response you can
+reproduce with buttons against idle. Log wall time from the start of the request, total output tokens
+including reasoning, and the distinct challenges verified in play. Leave unmeasured fields out.
+
+`python -B tools/engine/compare_games.py prepare MANIFEST FOLDER` takes a JSON list of groups.
+Each has `request`, `model`, `effort` and `games`. Use keys `modretro`, `hermretro`, `hermretro_v2` in
+`games`, each with a `rom` path relative to the manifest and a short neutral `controls` string. Inspect
+the controls, titles and games for identifying details. The command creates a new folder with a private
+key and two directories, `one` and `two`, in opposite play order. Give each judge access to just their
+own directory and an identical offline player. The scripts do not launch agents or use a provider.
+
+Each judge plays every ROM from `order.json` and writes `ballot.json`, an object keyed by its local
+code. Each vote has `seen`, `best`, `weakest`, an independent integer `overall` (0–100) and `scores`
+(1–10 integers for `looks`, `motion`, `play`, `content`, `clarity`, `sound`, `solidity`, `originality`).
+Record controller evidence and any defects alongside the vote. After both votes, optionally add
+`measurements.json` beside the private key, keyed by ROM SHA-256 with `outputTokens`, `elapsedSeconds`,
+`firstPlayableSeconds` and `verifiedChallenges`. Run `python -B tools/engine/compare_games.py score FOLDER`.
+The report checks the ROMs and orders again, requires both complete ballots and omits incomplete
+measures from every mean. Compare like requests within a group. Preserve dissent and gaps in coverage
+when reporting a small pilot.
+
 ## Linting and formatting the Python
 
 ruff is pinned to one version with the SHA-256 of every published file (`tools/py/requirements.txt`);
