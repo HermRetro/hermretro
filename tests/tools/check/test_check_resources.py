@@ -23,6 +23,37 @@ class BoundedChecks(unittest.TestCase):
             self.assertEqual(cli.main(["fix", "--bounded", "--strict", "--hermes-source=/tmp/$source dir"]), 7)
         launch.assert_called_once_with(ROOT, ["--strict", "--hermes-source=/tmp/$source dir", "fix"])
 
+    def test_individual_commands_keep_literal_arguments_and_a_shorter_limit(self):
+        from tools.dev import __main__ as dev
+        from tools.check import check_resources
+
+        argv = ["node", "-e", "console.log('$HOME')", "--", "-n", "one two"]
+        with mock.patch.object(check_resources, "_run", return_value=17) as run:
+            self.assertEqual(dev.main(["bounded", "--", *argv]), 17)
+            run.assert_called_once_with(ROOT, argv, 4_000_000 * 1024, "5min")
+            run.reset_mock()
+            self.assertNotEqual(dev.main(["bounded", "--"]), 0)
+            self.assertNotEqual(dev.main(["bounded", "node"]), 0)
+            run.assert_not_called()
+
+    def test_individual_commands_use_path_only_inside_a_verified_scope(self):
+        argv = ["node", "--version"]
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            mock.patch.object(resources, "_control_group", return_value=Path(temp)),
+            mock.patch.object(resources, "_verify_scope", side_effect=[OSError("wrong limit"), None]),
+            mock.patch.object(resources.os, "sched_getaffinity", return_value={1}, create=True),
+            mock.patch.object(resources.os, "sched_setaffinity", create=True),
+            mock.patch.dict(resources.os.environ, INVOCATION_ID="scope"),
+            mock.patch.object(resources.os, "execvp", side_effect=FileNotFoundError("node")) as execute,
+        ):
+            (Path(temp) / "cgroup.procs").write_text(str(resources.os.getpid()))
+            self.assertEqual(resources._inside_scope("ctl", "unit", 4096, argv), 1)
+            execute.assert_not_called()
+            self.assertEqual(resources._inside_scope("ctl", "unit", 4096, argv), 1)
+            execute.assert_called_once_with("node", argv)
+            self.assertNotIn("INVOCATION_ID", resources.os.environ)
+
     def test_kernel_controls_must_match_and_leave_room_in_shared_cgroup(self):
         with tempfile.TemporaryDirectory() as temp, mock.patch.object(resources, "CGROUP_ROOT", Path(temp)):
             parent = Path(temp) / "app.slice"

@@ -56,6 +56,7 @@ bundler also refuses a page JavaScript/JSX source file above 400 (`page/` suppor
 ## Commands
 
 ```sh
+python tools/dev bounded -- node tests/page/app/registry.test.mjs  # one Linux test or build in its own scope
 python tools/dev setup           # once per checkout, again when a tools/ lockfile changes (Node 22 or newer)
 python tools/check.py            # fast checks: unit, bundle, engine, lint, page, credentials, scan
 python tools/check.py plan       # affected tests and CI groups (--json for scripts, --base REF to change origin/dev)

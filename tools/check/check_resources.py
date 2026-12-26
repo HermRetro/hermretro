@@ -51,8 +51,19 @@ def _finish_scope(systemctl: str, unit: str) -> None:
 
 
 def run_bounded(root: Path, check_args: list[str]) -> int:
+    return _run(root, [sys.executable, str(root / "tools" / "check.py"), *check_args], MAX_MEMORY, "45min")
+
+
+def run_command(root: Path, argv: list[str]) -> int:
+    """Bound an individual test or build without limiting the address space Node reserves."""
+    if not argv or not argv[0]:
+        return _problem("a command is required", "run python tools/dev bounded -- COMMAND [ARG ...]")
+    return _run(root, argv, 4_000_000 * 1024, "5min")
+
+
+def _run(root: Path, argv: list[str], max_memory: int, runtime: str) -> int:
     if sys.platform != "linux":
-        return _problem("Linux with a systemd user manager is required", "run python tools/check.py on this system")
+        return _problem("Linux with a systemd user manager is required", "run from a Linux systemd user session")
     runner, systemctl = shutil.which("systemd-run"), shutil.which("systemctl")
     if not runner or not systemctl:
         return _problem("systemd-run and systemctl are required", "run from a Linux systemd user session")
@@ -68,7 +79,7 @@ def run_bounded(root: Path, check_args: list[str]) -> int:
         return _problem("the cgroup v2 hierarchy is unavailable", fix)
 
     total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    memory = min(MAX_MEMORY, total // (4 * MIB) * MIB)
+    memory = min(max_memory, total // (4 * MIB) * MIB)
     unit = f"hermretro-check-{uuid.uuid4().hex}.scope"
     log = shlex.join(["journalctl", "--user", "-u", unit])
     print(
@@ -85,16 +96,14 @@ def run_bounded(root: Path, check_args: list[str]) -> int:
         f"--property=MemoryMax={memory}",
         f"--property=MemorySwapMax={MAX_SWAP}",
         "--property=OOMPolicy=kill",
-        "--property=RuntimeMaxSec=45min",
+        f"--property=RuntimeMaxSec={runtime}",
         "--property=TimeoutStopSec=5s",
         sys.executable,
         str(Path(__file__).resolve()),
         systemctl,
         unit,
         str(memory),
-        sys.executable,
-        str(root / "tools" / "check.py"),
-        *check_args,
+        *argv,
     ]
     try:
         status = subprocess.run(command, cwd=root, check=False).returncode
@@ -131,9 +140,12 @@ def _inside_scope(systemctl: str, unit: str, memory: int, command: list[str]) ->
         os.sched_setaffinity(0, cpus)
         # systemd sets this itself. A test-owned broker must stay under the same budget as the test.
         os.environ.pop("INVOCATION_ID", None)
-        os.execv(command[0], command)
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:
         return _problem(str(error), "check your Linux user systemd and cgroup memory settings")
+    try:
+        os.execvp(command[0], command)
+    except OSError as error:
+        return _problem(str(error), "check the command and its executable path")
 
 
 if __name__ == "__main__":
