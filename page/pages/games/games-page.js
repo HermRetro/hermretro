@@ -33,7 +33,7 @@ function DeviceStrip({ hardwareOn, onSetUpDevice }) {
 
 export function InstallButton({ ctx, game, label = 'Install' }) {
   const setup = useDeviceSetup(ctx)
-  const { ops } = useDeviceOps([game])
+  const { ops } = useDeviceOps(ctx, [game])
   const blocked = installBlocked(game, { busy: running(game.job) || writing(ops[game.id] ?? game.deviceOp) })
 
   return [
@@ -204,7 +204,7 @@ export function Games({ shell }) {
   const unavailable = shell.games.data?.unavailable
   const partialError = Array.isArray(unavailable) && unavailable.length ? 'Some games could not be read.' : null
   const jobs = useJobs(shell.ctx, shell.viaProfile, shell.games.data?.games)
-  const device = useDeviceOps(shell.games.data?.games)
+  const device = useDeviceOps(shell.ctx, shell.games.data?.games)
 
   useUpdateCheck(shell.viaProfile)
 

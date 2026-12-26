@@ -1,4 +1,5 @@
 import { jsx } from '#sdk'
+import { CHROMATIC_CSS, useUnseenRecording, watchChromatic } from '#areas/chromatic/index.js'
 import { SideEmulatorRow } from './beside-chat/row.js'
 import { watchBuilds } from './beside-chat/present.js'
 import { Emulator, EmulatorOverPlayer } from './emulator-page.js'
@@ -9,7 +10,14 @@ function BelowPlayer({ shell, canMovePlayer }) {
 }
 
 function EmulatorBadge({ nav }) {
+  if (useUnseenRecording()) return jsx('i', { 'aria-label': 'recording', className: 'live cs-chroma-dot', role: 'img' })
+
   return nav.playing && nav.page !== 'emulator' ? jsx('i', { 'aria-label': 'a game is loaded', className: 'live', role: 'img' }) : null
+}
+
+function register(ctx) {
+  watchBuilds(ctx)
+  watchChromatic(ctx)
 }
 
 export const EMULATOR_PAGE = {
@@ -20,8 +28,8 @@ export const EMULATOR_PAGE = {
   pad: 'flush',
   BelowPlayer,
   OverPlayer: EmulatorOverPlayer,
-  css: [EMULATOR_CSS],
-  register: watchBuilds,
+  css: [EMULATOR_CSS, CHROMATIC_CSS],
+  register,
   events: {
     'emulator.presented':
       'The agent presented a game (chromatic_present_game): { gameId, seq, note, t, fromHistory, sessionId?, conversationId? }. Build uses the recorded time and the presenting conversation to decide when to play.'

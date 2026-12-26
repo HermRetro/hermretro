@@ -64,8 +64,19 @@ class RegistryStore:
 
     def load(self) -> dict:
         """Read the registry, defaulting only for an absent file and fields older registries omit."""
+        return self._read()
+
+    def load_game(self, identifier: str, default=None):
+        """Copy one raw record. A caller can distinguish a missing key from a stored null."""
+        return self._read(identifier, default)
+
+    def _read(self, identifier: str | None = None, default=None):
         try:
-            return shelf_reads.clone_json(self._cached().data)
+            data = self._cached().data
+            if identifier is None:
+                return shelf_reads.clone_json(data)
+            games = data["games"]
+            return shelf_reads.clone_json(games[identifier]) if identifier in games else default
         except (OSError, ValueError, RecursionError) as error:
             raise RegistryError(f"Could not read the game library at {self.path}: {error}") from error
 
