@@ -29,6 +29,10 @@ async function studio(t, descriptor = "gbdk.json") {
     await close();
   });
   const call = (name, input, metadata) => client.callTool({ name, arguments: input, _meta: metadata });
+  // Connecting the transport can finish while project selection is still reading gbdk.json.
+  // Wait for the selected game before a test can replace that descriptor.
+  const status = await call("session_status", {});
+  assert.equal(status.structuredContent.projectRoot, game.root, status.content[0]?.text);
   const build = (input = {}, metadata) => call("rom_build", input, metadata);
   return { ...game, build, call };
 }
@@ -169,7 +173,7 @@ test("retained ModRetro games refuse outside includes before the one-step build"
   await writeFile(path.join(game.root, "gbdk.json"), JSON.stringify({ standaloneSource: "src/main.c" }));
   await writeFile(path.join(game.root, "src/main.c"), `READ ${await outsideFile(t)}\n`);
   const result = await game.build({}, native);
-  assert.equal(result.structuredContent.success, false);
+  assert.equal(result.structuredContent.success, false, result.content[0]?.text);
   assert.equal(result.structuredContent.diagnostics[0].code, "C_SOURCE_OUTSIDE_GAME");
   assert.equal(compiledAndLinked(await game.calls()).linked, undefined);
 });
