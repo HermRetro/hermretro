@@ -180,6 +180,10 @@ exclude`), so the engine keeps its own layout.
 
 - `python tools/check.py lint` checks; `python tools/check.py fix` applies ruff's safe fixes, `ruff format`, the
   page lint's fixes and the engine's format (`tools/engine/lint.mjs --fix`), lists the files it changed, then lints again. `.dev/py/bin/ruff rule <CODE>` explains a rule.
+- Local checks reuse clean JavaScript results in `.dev/lint-page.json` and `.dev/lint-engine.json` when
+  source files, rules, settings, Node and pinned tools match. Fixes that change files require another pass.
+  CI, external tool locations, warnings, page exceptions and uncertain inputs bypass reuse. To run either
+  linter directly, use `node tools/bundle/lint-page.mjs` or `node tools/engine/lint.mjs`.
 - A deliberate exception is ruff's own `# noqa: <CODE>` on the line, followed by its reason after ` - ` or ` — `:
   `lock = open(path, "a+")  # noqa: SIM115 - a lock held until the process exits`. Prefer changing the code. A
   `noqa` that suppresses nothing, or names a rule not selected, fails the lint (`RUF100`). (The page's escape is
