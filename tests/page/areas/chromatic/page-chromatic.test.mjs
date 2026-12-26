@@ -44,7 +44,34 @@ async function playing(helpers, options) {
     await until('the Chromatic is shown', view)
   }
   const told = () => scenario.notices.map(({ kind, message, action }) => [kind, message, action?.label].filter(Boolean))
-  return { answers, asked, browser, connect, dialog, document, named, press, studio, toFrame, told, view }
+  let installs = 0
+  const installed = async (game, title, surface = studio) => {
+    const requestId = `i${installs += 1}`
+    for (const step of [{ phase: 'admitted', outcome: null }, { phase: 'settled', outcome: 'succeeded' }]) {
+      scenario.deviceInstall = answered({ ok: true, session: null, records: { [game]: { requestId, game, title, ...step } } })
+      await surface.rerender()
+      await settle()
+    }
+  }
+  const record = async () => {
+    await act(async () => scenario.notices.findLast(({ action }) => action).action.onClick())
+    await settle()
+  }
+  return { answers, asked, browser, connect, dialog, document, installed, named, press, record, studio, toFrame, told, view }
+}
+
+/** What Hermes lays out, as wide as a test says: a tab it does not display has no width. Before the tab is there. */
+function layout({ act, dom, settle }) {
+  const watchers = new Set()
+  dom.window.ResizeObserver = globalThis.ResizeObserver = class {
+    constructor(report) { this.report = report }
+    observe() { watchers.add(this) }
+    disconnect() { watchers.delete(this) }
+  }
+  return async width => {
+    await act(async () => watchers.forEach(({ report }) => report([{ contentRect: { width, height: width } }])))
+    await settle()
+  }
 }
 
 /** The page's look at its Chromatic every ten seconds, as often as a test says, on a clock of its own. Before `playing`. */
@@ -570,19 +597,10 @@ await runScenarios([
   {
     name: 'in the tool panel',
     body: async helpers => {
-      const { act, check, click, dom, mount, nav, scenario, settle, tab } = helpers
+      const { check, click, dom, mount, nav, scenario, tab } = helpers
       const { later, stop } = lookingAfter(helpers)
       const { browser, connect, press } = await playing(helpers)
-      const watchers = new Set()
-      dom.window.ResizeObserver = globalThis.ResizeObserver = class {
-        constructor(report) { this.report = report }
-        observe() { watchers.add(this) }
-        disconnect() { watchers.delete(this) }
-      }
-      const measure = async width => {
-        await act(async () => watchers.forEach(({ report }) => report([{ contentRect: { width, height: width } }])))
-        await settle()
-      }
+      const measure = layout(helpers)
       const mark = () => nav().querySelector('[aria-label="recording"]')
       dom.window.document.documentElement.dataset.shell = 'portal'
       await click('Open beside the chat')
@@ -612,23 +630,15 @@ await runScenarios([
   {
     name: 'after Install on Chromatic',
     body: async helpers => {
-      const { act, answered, check, click, currentTab, dom, mount, scenario, settle, tab } = helpers
-      const { dialog, document, press, studio, told } = await playing(helpers)
-      const installed = async (requestId, game, title) => {
-        for (const step of [{ phase: 'admitted', outcome: null }, { phase: 'settled', outcome: 'succeeded' }]) {
-          scenario.deviceInstall = answered({ ok: true, session: null, records: { [game]: { requestId, game, title, ...step } } })
-          await studio.rerender()
-          await settle()
-        }
-        return scenario.notices.at(-1).action
-      }
+      const { check, click, currentTab, dom, mount, scenario, settle, tab } = helpers
+      const { dialog, document, installed, named, press, record, studio, told } = await playing(helpers)
+      const shows = game => document.querySelector('.cs-rp-stage iframe').title.startsWith(game)
       await click('Open beside the chat')
       const side = await mount({ render: scenario.workspaces.at(-1).options.render })
       await tab('Games')
-      const record = await installed('one', 'ccc333ccc333', 'Old Orbit')
+      await installed('ccc333ccc333', 'Old Orbit')
       check('its notice offers to record the game', () => assert.deepEqual(told(), [['success', 'Installed on Chromatic: Old Orbit', 'Record']]))
-      await act(async () => record.onClick())
-      await settle()
+      await record()
       check('which opens its emulator and asks for the Chromatic there, not at another game’s', () => {
         assert.equal(currentTab(), 'Emulator')
         assert.match(studio.node.querySelector('[role="dialog"]').textContent, /Connect Chromatic/)
@@ -636,24 +646,135 @@ await runScenarios([
       })
       await side.close()
       await studio.rerender()
-      check('for that game', () => assert.match(document.querySelector('.cs-rp-stage iframe').title, /^Old Orbit/))
+      check('for that game', () => assert.ok(shows('Old Orbit')))
       await press('Cancel')
       await tab('Games')
       await tab('Emulator')
       check('once', () => assert.equal(dialog(), null))
-      const again = await installed('two', 'ccc333ccc333', 'Old Orbit')
-      await act(async () => again.onClick())
+      await installed('ccc333ccc333', 'Old Orbit')
+      await record()
       check('from the emulator it asks right there', () => assert.match(dialog(), /Connect Chromatic/))
+      await press('Cancel')
+      const { status } = scenario
+      scenario.status = { ...status, isError: true, error: new Error('timed out') }
+      await studio.rerender()
+      await record()
+      assert.ok(named('Chromatic').disabled && !dialog())
+      scenario.status = status
+      await studio.rerender()
+      await settle()
+      check('while the backend is away, once it is back', () => assert.match(dialog(), /Connect Chromatic/))
+      await press('Cancel')
+      const frame = document.querySelector('.cs-rp-stage iframe')
+      assert.ok(frame)
+      await tab('Games')
+      await record()
+      check('which comes back when it was left meanwhile', () => {
+        assert.equal(currentTab(), 'Emulator')
+        assert.match(dialog(), /Connect Chromatic/)
+      })
+      await press('Cancel')
+      for (const page of ['Games', 'Emulator']) {
+        await tab(page)
+        await press('Settings')
+        assert.ok(document.querySelector('.cs-opt-box'))
+        await record()
+        check(`also from the Settings menu over ${page}`, () => {
+          assert.equal(currentTab(), 'Emulator')
+          assert.match(dialog(), /Connect Chromatic/)
+        })
+        await press('Cancel')
+        assert.equal(dialog(), null)
+      }
+      check('and its game runs on', () => assert.ok(document.querySelector('.cs-rp-stage iframe') === frame))
+      await installed('aaa111aaa111', 'Comet Drift')
+      await record()
+      check('another game’s opens the emulator of that one', () => {
+        assert.ok(shows('Comet Drift'))
+        assert.match(dialog(), /Connect Chromatic/)
+      })
       await press('Connect')
-      const last = await installed('three', 'ccc333ccc333', 'Old Orbit')
-      await act(async () => last.onClick())
+      await record()
       check('and with that game’s Chromatic already shown there is nothing to ask', () => assert.equal(dialog(), null))
-      const other = await installed('four', 'aaa111aaa111', 'Comet Drift')
-      check('another game’s, which is not on screen there, offers nothing', () => assert.equal(other, undefined))
       await tab('Games')
       delete dom.window.MediaStreamTrackProcessor
-      const here = await installed('five', 'ccc333ccc333', 'Old Orbit')
-      check('nor does one where it cannot be shown', () => assert.equal(here, undefined))
+      await installed('ccc333ccc333', 'Old Orbit')
+      check('nothing is offered where a Chromatic cannot be shown', () => assert.deepEqual(told().at(-1), ['success', 'Installed on Chromatic: Old Orbit']))
+    }
+  },
+  {
+    name: 'after Install on Chromatic, beside the chat',
+    body: async helpers => {
+      const { check, click, currentTab, mount, page, scenario, settle, tab } = helpers
+      const measure = layout(helpers)
+      const { dialog, installed, press, record, studio } = await playing(helpers)
+      const asks = ({ node }) => /Connect Chromatic/.test(node.querySelector('[role="dialog"]')?.textContent)
+      await click('Open beside the chat')
+      const side = await mount({ render: scenario.workspaces.at(-1).options.render })
+      await measure(500)
+      await tab('Games')
+      await installed('aaa111aaa111', 'Comet Drift')
+      await record()
+      check('a tab of the game asks right there', () => assert.ok(asks(side) && !asks(studio) && currentTab() === 'Games'))
+      await press('Cancel')
+      await measure(0)
+      await record()
+      check('unless Hermes does not display it: then the page does', () => assert.ok(asks(studio) && !asks(side) && currentTab() === 'Emulator'))
+      await press('Cancel')
+      await tab('Games')
+      await studio.close()
+      await measure(500)
+      check('nothing is asked again when it is back', () => assert.equal(dialog(), null))
+      await record()
+      check('the tab needs no page', () => assert.ok(asks(side) && !scenario.navigations.length))
+      await press('Cancel')
+      await installed('ccc333ccc333', 'Old Orbit', side)
+      await record()
+      check('another game’s opens the page on its emulator', () => {
+        assert.deepEqual(scenario.navigations, ['/hermretro/'])
+        assert.deepEqual([scenario.storage.page, scenario.storage.emulatorGame], ['emulator', 'ccc333ccc333'])
+      })
+      await measure(0)
+      await measure(500)
+      assert.equal(dialog(), null)
+      const opened = await mount(page)
+      await settle()
+      check('which asks', () => assert.ok(asks(opened) && !asks(side)))
+      await press('Cancel')
+      await opened.close()
+      await record()
+      const { now } = Date
+      Date.now = () => now() + 30_000
+      const late = await mount(page)
+      await settle()
+      check('but nothing is asked by itself long after', () => assert.ok(late.node.querySelector('.cs-rp-bar') && !dialog()))
+    }
+  },
+  {
+    name: 'a notice from another studio',
+    body: async helpers => {
+      const { act, check, currentTab, mount, page, scenario, settle, tab } = helpers
+      const { asked, dialog, installed, record, studio } = await playing(helpers)
+      await tab('Games')
+      await installed('aaa111aaa111', 'Comet Drift')
+      await studio.close()
+      await record()
+      assert.equal(scenario.storage.page, 'emulator')
+      await act(async () => { scenario.connectionId = 'another' })
+      const opened = await mount(page)
+      await settle()
+      check('the new studio never picks up a pending request to connect', () => {
+        assert.ok(opened.node.querySelector('.cs-rp-bar'))
+        assert.equal(dialog(), null)
+        assert.equal(asked.length, 0)
+      })
+      await tab('Games')
+      await record()
+      check('and pressing the old notice leaves it alone', () => {
+        assert.equal(currentTab(), 'Games')
+        assert.equal(dialog(), null)
+        assert.equal(asked.length, 0)
+      })
     }
   },
   {
