@@ -388,12 +388,9 @@ await runScenarios([
         await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
         await settle()
       }
-      const lit = async () => {
-        browser.cameras.at(-1).send(LIT)
-        await until('it can be recorded', () => !named('Record').disabled)
-      }
+      const ready = () => until('it can be recorded', () => !named('Record').disabled)
       const states = tracks => tracks.map(({ readyState }) => readyState)
-      const clock = holdTimers(5_000)
+      const clock = holdTimers(500)
       await connect()
       browser.cameras[0].send(BLACK)
       await settle()
@@ -406,10 +403,21 @@ await runScenarios([
       browser.cameras[1].send(BLACK)
       await clock.fire()
       check('and again after a while in it', () => assert.deepEqual(states(browser.cameras), ['ended', 'ended', 'live']))
-      await lit()
+      browser.cameras.at(-1).send(LIT)
+      await until('the Mac microphone opens', () => browser.microphones.length)
       check('the sound follows the first picture at once, and the camera stays', () => {
         assert.deepEqual([browser.cameras.length, browser.microphones.length], [3, 1])
         assert.ok(!clock.delays().includes(5_000), 'the retry timer is cancelled')
+      })
+      check('the first replay waits for audio samples, even with the microphone open', () => {
+        assert.equal(browser.recorders.length, 0)
+        assert.ok(named('Record').disabled && named('Last 30 s').disabled)
+      })
+      browser.microphones[0].play(0, 0)
+      await ready()
+      check('a silent sample starts the replay and cancels the wait', () => {
+        assert.equal(browser.recorders.length, 1)
+        assert.ok(!clock.delays().includes(500))
       })
       browser.recorders.at(-1).last = 'last seconds'
       await press('Last 30 s')
@@ -435,6 +443,11 @@ await runScenarios([
       await settle()
       await focus()
       await focus()
+      check('a replacement microphone also gets time to start', () => {
+        assert.ok(named('Record').disabled && clock.delays().includes(500))
+      })
+      await clock.fire()
+      await ready()
       check('one that stayed silent is opened once more after that, for the answer to its own question', () => {
         assert.deepEqual(states(browser.microphones), ['ended', 'live'])
         assert.deepEqual(browser.recorders.at(-1).tracks.slice(1), [browser.microphones[1]])
@@ -442,9 +455,11 @@ await runScenarios([
       await press('Chromatic')
 
       await connect()
-      await lit()
-      const remembering = browser.recorders.at(-1)
+      browser.cameras.at(-1).send(LIT)
+      await until('the next microphone opens', () => browser.microphones.length === 3)
       browser.microphones.at(-1).play(0, 0.25)
+      await ready()
+      const remembering = browser.recorders.at(-1)
       await settle()
       await focus()
       check('one that was heard stays, and with it what is remembered', () => {
@@ -456,7 +471,8 @@ await runScenarios([
       browser.refuse.audio = { name: 'NotAllowedError' }
       const before = told().length
       await connect()
-      await lit()
+      browser.cameras.at(-1).send(LIT)
+      await ready()
       await focus()
       check('a refused one is told once', () => {
         assert.deepEqual(told().slice(before), [['warning', 'Allow the microphone for Hermes in System Settings.']])
@@ -493,6 +509,17 @@ await runScenarios([
       await press('Chromatic')
       await clock.fire()
       check('and none is opened later', () => assert.deepEqual(states(browser.cameras.slice(length)), ['ended', 'ended', 'ended']))
+
+      const count = browser.recorders.length
+      await connect()
+      browser.cameras.at(-1).send(LIT)
+      await until('waiting for the first audio sample', () => clock.delays().includes(500))
+      await press('Chromatic')
+      await clock.fire()
+      check('disconnecting during that wait releases both inputs and starts no replay', () => {
+        assert.deepEqual(states([browser.cameras.at(-1), browser.microphones.at(-1)]), ['ended', 'ended'])
+        assert.equal(browser.recorders.length, count)
+      })
     }
   },
   {

@@ -56,7 +56,8 @@ The page looks for devices only when someone opens the connection dialog.
   of view, marked on the Emulator's tab, and is saved after an hour.
 - `feed.js` keeps the picture and the sound. Until its own questions are answered a Mac sends black pictures and
   silence, so there the camera is opened again until a picture comes, then the sound, and that once more when the
-  window is next in front and it was silent so far.
+  window is next in front and it was silent so far. To start the first replay in sync on a Mac, wait for the
+  first audio packet, even a silent one, or at most half a second.
 - `picture.js` and its worker give back the game's own 160x144 pixels, four times their size as the emulator's
   recordings have them. The worker is `worker.js` and `decoder.js` as text: nothing in them may reach their module.
 - `recordings.js` runs one encoder (`encoder.js`) at a time. It keeps a rolling 30 seconds by the recorder's clock,
