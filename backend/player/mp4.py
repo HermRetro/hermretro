@@ -118,9 +118,9 @@ class _Track:
         self.lengths[-1:] = self.lengths[-2:-1] or self.lengths[-1:]
         self.length = sum(self.lengths)
 
-    def indexed(self, clock: int, picture_at: float, last_seconds: int | None) -> tuple[int, bytes]:
+    def indexed(self, clock: int, start_at: float, last_seconds: int | None) -> tuple[int, bytes]:
         """How long the track lasts by the file's ``clock``, and its header with every sample listed."""
-        wait = self.starts_at - picture_at
+        wait = self.starts_at - start_at
         skipped = max(0, round(-wait * self.timescale))
         delay = max(0, round(wait * clock))
         played = round((self.length - skipped) / self.timescale * clock)
@@ -163,7 +163,7 @@ class _Track:
         return lasting, _changed(b"trak", self.trak, {b"tkhd": header, b"mdia": media})
 
 
-def _index(movie: bytes, tracks: list[_Track], last_seconds: int | None) -> bytes:
+def _index(movie: bytes, tracks: list[_Track], last_seconds: int | None, sound_delay: float) -> bytes:
     clock = struct.unpack_from(">I", movie, 20)[0]
     if not tracks or not clock or not all(track.timescale for track in tracks):
         raise Unsupported("No timed samples.")
@@ -174,7 +174,9 @@ def _index(movie: bytes, tracks: list[_Track], last_seconds: int | None) -> byte
     if last_seconds is not None:
         # Start both tracks at the same instant, keeping the key frame needed to decode the first visible picture.
         picture_at += max(0, picture.length / picture.timescale - last_seconds)
-    indexed = [track.indexed(clock, picture_at, last_seconds) for track in tracks]
+    # A delayed sound starts playback that much earlier in its source, also at a replay cutoff.
+    sound_at = picture_at - sound_delay if picture.video else picture_at
+    indexed = [track.indexed(clock, picture_at if track.video else sound_at, last_seconds) for track in tracks]
     return _box(b"moov", _timed(b"mvhd", movie, 24, max(lasting for lasting, _ in indexed)), *(t for _, t in indexed))
 
 
@@ -208,9 +210,9 @@ def _resume(stream, size: int) -> bool:
     return True
 
 
-def make_ordinary(stream, *, last_seconds: int | None = None) -> bool:
+def make_ordinary(stream, *, last_seconds: int | None = None, sound_delay: float = 0) -> bool:
     """Keep whole fragments and optionally play only the last seconds. Return whether there is anything to play.
-    An ordinary MP4 stays as it is."""
+    ``sound_delay`` shifts playback of the sound by that many seconds. An ordinary MP4 stays as it is."""
     size = stream.seek(0, os.SEEK_END)
     if _resume(stream, size):
         return True
@@ -240,7 +242,7 @@ def make_ordinary(stream, *, last_seconds: int | None = None) -> bool:
         recorded = [track for track in tracks.values() if track.sizes]
         if not recorded:
             return False
-        index = _index(movie, recorded, last_seconds)
+        index = _index(movie, recorded, last_seconds, sound_delay)
     except (KeyError, struct.error) as error:
         raise Unsupported("A part is missing or too large.") from error
     stream.truncate(end)

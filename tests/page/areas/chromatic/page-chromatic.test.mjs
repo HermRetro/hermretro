@@ -188,7 +188,7 @@ await runScenarios([
       await press('Record')
       const recorder = browser.recorders.at(-1)
       check('Record starts a clip of what is shown', () => {
-        assert.deepEqual(asked.at(-1), { action: 'begin', id: 'aaa111aaa111', last30: false })
+        assert.deepEqual(asked.at(-1), { action: 'begin', id: 'aaa111aaa111', last30: false, mac: false })
         assert.deepEqual(recorder.tracks, view().querySelector('video').srcObject.getTracks())
         assert.equal(remembering.state, 'inactive', 'nothing else is recorded meanwhile')
         assert.ok(named('Last 30 s').disabled)
@@ -383,7 +383,7 @@ await runScenarios([
     name: 'on a Mac',
     body: async helpers => {
       const { act, check, dom, holdTimers, settle, until } = helpers
-      const { answers, browser, connect, named, press, told } = await playing(helpers, { mac: true, sounds: ['Chromatic - Player 0'] })
+      const { answers, asked, browser, connect, named, press, told } = await playing(helpers, { mac: true, sounds: ['Chromatic - Player 0'] })
       const focus = async () => {
         await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
         await settle()
@@ -411,6 +411,9 @@ await runScenarios([
         assert.deepEqual([browser.cameras.length, browser.microphones.length], [3, 1])
         assert.ok(!clock.delays().includes(5_000), 'the retry timer is cancelled')
       })
+      browser.recorders.at(-1).last = 'last seconds'
+      await press('Last 30 s')
+      await until('the Mac replay is saved', () => told().length)
       const begun = Promise.withResolvers()
       const { begin } = answers
       answers.begin = () => begun.promise
@@ -421,6 +424,10 @@ await runScenarios([
       check('the sound of a recording is left alone, also while it begins', () => {
         assert.equal(browser.microphones.length, 1)
         assert.equal(browser.recorders.at(-1).state, 'recording')
+      })
+      check('both the replay and the recording identify the Mac that captured them', () => {
+        const clips = asked.filter(({ action }) => action === 'begin')
+        assert.deepEqual(clips.map(({ last30, mac }) => [last30, mac]), [[true, true], [false, true]])
       })
       answers.begin = begin
       await press('Stop')

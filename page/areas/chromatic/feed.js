@@ -1,9 +1,7 @@
-import { openCamera, openSound } from './devices.js'
+import { onMac, openCamera, openSound } from './devices.js'
 import { createPicture } from './picture.js'
 
 const RETRY = 5000
-
-export const onMac = () => navigator.userAgent.includes('Macintosh')
 
 const backOrLater = signal => new Promise(resolve => {
   const timer = setTimeout(done, RETRY)
