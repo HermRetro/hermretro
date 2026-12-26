@@ -345,12 +345,14 @@ at most one more copy of the game per game. `shelf.installed_from` shows it as `
 `<library dir>/updates.json`, by game id: `{attemptAt, seen: {canonical, ref, commit, version, at} | null}`, changed
 under `updates.lock`. Discover observations include `romSha256`. A delisting clears `seen` and retains the
 source and time in `delisted` until a newer observation replaces it. `start(registry)` (the `game_check_updates` RPC, when the Games page opens and hourly) takes
-`updates.batch.lock` without waiting (held: `checking: true`, nothing started) and checks, at most 4 at a time, each
-downloaded game whose `attemptAt` is more than 15 minutes old, writing `attemptAt` as it starts (so a failed check
-counts). Both `game_check_updates` and its older name `game_updates` skip disabled Discover games before
-scheduling. Workers check the installed source again before writing `attemptAt`. Due Discover games share one
-revision across catalogue pages per batch, timestamped when the first request starts so a later delisting wins. A failed read
-keeps each game's last observation. Installs and updates always check approval again independently.
+`updates.batch.lock` without waiting (held: `checking: true`, nothing started) and checks downloaded games whose
+`attemptAt` is more than 15 minutes old. Up to four workers check Git sources and the shared Discover catalogue.
+Both `game_check_updates` and its older name `game_updates` skip disabled Discover games before scheduling.
+Workers check the installed source again before writing `attemptAt`, so even a failed check counts. Due Discover
+games share one write for their attempts and one catalogue revision across pages, timestamped when the first request
+starts so a later delisting wins. A failed read keeps each game's last observation. On success, the worker reopens
+the cache under `updates.lock`, rechecks each identity and source, and saves the results together before notifying
+the page. Installs and updates always check approval again independently.
 A result is kept only while its
 `canonical` and `ref` are the install record's now, replacing a `seen` that is empty, for another branch, or older;
 an update and a Reinstall write what their own fetch saw by the same rule, its `at` when the fetch's remote answered

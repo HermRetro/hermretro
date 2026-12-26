@@ -4,8 +4,8 @@ import threading
 from pathlib import Path
 from unittest import mock
 
-from backend.system import flags
-from backend.game import game_id, play, release, saves
+from backend.system import flags, paths
+from backend.game import game_id, layout, play, release, saves
 from backend.install import discover, install_github, install_source, install_updates
 from backend.install.gateway import install_rpcs, install_steps, install_update
 from backend.library.gateway import jobs, studio_rpcs
@@ -152,7 +152,7 @@ class DiscoverAccess(DiscoverFixture):
         self.open.reset_mock()
         for method in (install_rpcs.rpc_game_check_updates, install_rpcs.rpc_game_updates):
             self.assertFalse(self.scan(False, method))
-            with mock.patch.object(install_updates, "_due", return_value=[root]):
+            with mock.patch.object(install_updates, "_due", return_value=([root], [])):
                 self.assertTrue(self.scan(False, method))
         self.assertEqual(install_updates.read(), {})
         self.open.assert_not_called()
@@ -224,3 +224,109 @@ class DiscoverAccess(DiscoverFixture):
         entry = install_updates.read()[self.card(root)["id"]]
         self.assertIsNone(entry["seen"])
         self.assertIn("delisted", entry)
+
+    def test_one_write_before_the_request_and_one_before_any_notification(self):
+        roots = self.installed(), self.second_game()
+        ids = {self.card(root)["id"] for root in roots}
+        cache = paths.library_dir() / install_updates.CACHE
+        cache.write_text("{not json")
+        self.listed = [self.entry]
+        notices = []
+        writes = []
+        write = paths.write_json_atomic
+
+        def save(path, data, **kwargs):
+            write(path, data, **kwargs)
+            if path == cache:
+                writes.append(install_updates.read())
+
+        def notify(event, payload):
+            notices.append((event, payload["game"], install_updates.read()))
+            if len(notices) == 1:
+                raise OSError("the first notification failed")
+
+        with (
+            mock.patch.object(paths, "write_json_atomic", save),
+            mock.patch.object(install_rpcs, "broadcast", notify),
+            self.assertLogs(install_updates.__name__, level="ERROR"),
+        ):
+            self.assertTrue(self.scan(True))
+        attempts, results = writes
+        self.assertEqual(attempts.keys(), ids)
+        self.assertTrue(all(row["attemptAt"] and row["seen"] is None for row in attempts.values()))
+        self.assertIn("delisted", results[self.card(roots[0])["id"]])
+        self.assertEqual(results[self.card(roots[1])["id"]]["seen"]["commit"], self.entry["commit"])
+        self.assertCountEqual(notices, [("updates", identity, results) for identity in ids])
+
+    def test_a_dropped_catalogue_leaves_the_whole_batch_on_the_floor(self):
+        roots = self.installed(), self.second_game()
+        ids = {self.card(root)["id"] for root in roots}
+        before = []
+
+        def offline():
+            before.append(install_updates.read())
+            raise ConnectionResetError()
+
+        with (
+            mock.patch.object(discover, "catalogue", offline),
+            mock.patch.object(paths, "write_json_atomic", wraps=paths.write_json_atomic) as write,
+            mock.patch.object(install_rpcs, "broadcast") as notify,
+        ):
+            self.assertTrue(self.scan(True))
+            self.assertFalse(self.scan(True))
+        self.assertEqual(write.call_count, 1)
+        self.assertEqual(before, [install_updates.read()])
+        self.assertEqual(before[0].keys(), ids)
+        notify.assert_not_called()
+
+    def test_the_batch_does_not_credit_a_new_identity_at_the_same_path(self):
+        first, second = self.installed(), self.second_game()
+        original = self.card(first)["id"]
+        replacement = "f" * 32
+
+        def replaced():
+            layout.write_state(first, layout.IDENTITY_FILE, {"id": replacement})
+            install_updates.forget(original)
+            return self.listed
+
+        with (
+            mock.patch.object(discover, "catalogue", replaced),
+            mock.patch.object(install_rpcs, "broadcast") as notify,
+        ):
+            self.assertTrue(self.scan(True))
+        other = self.card(second)["id"]
+        self.assertEqual(install_updates.read().keys(), {other})
+        notify.assert_called_once_with("updates", {"game": other})
+
+    def test_a_failed_attempt_write_blocks_the_request_and_a_failed_result_write_blocks_notifications(self):
+        roots = self.installed(), self.second_game()
+        cache = paths.library_dir() / install_updates.CACHE
+        write = paths.write_json_atomic
+        writes = []
+
+        def fail(path, data, **kwargs):
+            if path == cache:
+                writes.append(path)
+                if len(writes) == fail_at:
+                    raise OSError("disk full")
+            write(path, data, **kwargs)
+
+        with (
+            mock.patch.object(paths, "write_json_atomic", fail),
+            mock.patch.object(discover, "catalogue", return_value=self.listed) as fetch,
+            mock.patch.object(install_rpcs, "broadcast") as notify,
+        ):
+            fail_at = 1
+            with self.assertLogs(install_updates.__name__, level="ERROR"):
+                self.assertTrue(self.scan(True))
+            fetch.assert_not_called()
+            self.assertEqual(install_updates.read(), {})
+            writes.clear()
+            fail_at = 2
+            with self.assertLogs(install_updates.__name__, level="ERROR"):
+                self.assertTrue(self.scan(True))
+            fetch.assert_called_once()
+            notify.assert_not_called()
+        saved = install_updates.read()
+        self.assertEqual(saved.keys(), {self.card(root)["id"] for root in roots})
+        self.assertTrue(all(row["attemptAt"] and row["seen"] is None for row in saved.values()))
