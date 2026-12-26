@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 93a462188e6eb819fdb17927ab116434ac2ee85057012066f380d5e7af5c20b6
- * body: sha256 8516d536980228462d013c26ff078d6c397da6d5437edac3fecd9786554ad79f
+ * sources: sha256 a0fc2258605e18d4ce49c4d446cdd55c99124f6c952fc34f29cd6ec489d3cddc
+ * body: sha256 0763be871de6d5c9289b0c5293b1243c2df02cef8b47f4f9ac10e0cb2824ea6d
  */
 import{atom as Ee,Button as W,Codicon as P,CopyButton as rc,Dialog as kt,DialogContent as xt,DialogFooter as Qt,DialogHeader as yt,DialogTitle as vt,host as F,Input as oc,ListRow as pg,MessageTextContent as ya,
 PALETTE_AREA as mg,randomUuid as Ir,ROUTES_AREA as sf,SandboxedFrame as hg,ScrollArea as YT,SegmentedControl as gg,SIDEBAR_NAV_AREA as bg,Tip as Jt,ToolsetConfigPanel as yg,useQuery as Be,useQueryClient as We,
@@ -410,7 +410,7 @@ ot save update progress."}}if(a&&a!==be())return{kind:"partial",error:"The activ
 offer??c?.offer,R=S.length>0,O=v.external??hp(K,E.sha??c?.sha,c?c.expected:i);return y({result:"updated",restart:R,gateways:S,processes:A,at:Date.now(),...O}),{kind:"updated",restart:R}}async function tl({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:i=()=>{},onWaiting:l,waitMs:a,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Ry({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:l,waitMs:a,checkTries:c});
-return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Pe,process:d.process}:{kind:"failed",error:d.error}}var vp="0.28.2:93a462188e6eb819fdb17927ab116434ac2ee85057012066f380d5e7af5c20b6";async function By(e,t,n){let r=be(),o=await Rs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
+return d.ok?d.reloaded?(i(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Pe,process:d.process}:{kind:"failed",error:d.error}}var vp="0.28.2:a0fc2258605e18d4ce49c4d446cdd55c99124f6c952fc34f29cd6ec489d3cddc";async function By(e,t,n){let r=be(),o=await Rs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let i=n&&e.profile!==
 Pe?await Rs({profile:Pe},r):null;if(n&&e.profile!==Pe&&!i)throw new Error("Studio unavailable.");let l=t.source||t.sha||t.expected,[a,c,u]=await Promise.all([Hc(o),i&&Hc(i),l&&Xa(o)]);if(r!==be())throw new Error(
 "The Hermes profile changed.");let d=[[a,e.profile]];if(i&&d.push([c,Pe]),l){if(!u)return{restartFor:"manager"};if(gp(t,u)){let h=Ny(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -1492,17 +1492,17 @@ let t=Iw(),n=!!(t&&t.surface===e);return s(kt,{open:n,onOpenChange:r=>{r||Sl()},
 title})}),TK(t),s(Qt,{children:IK(t)})]}):null})}var DK=64*1024*1024,Pm=192*1024;function zw(e){return[...e].map(t=>({file:t,path:t.webkitRelativePath||t.name}))}function Mm(e){let t=[...e.items??[]].map(r=>r.webkitGetAsEntry?.());if(t.some(r=>r?.isDirectory))
 return()=>OK(t);let n=zw(e.files);return()=>n}async function OK(e){if(e.length!==1)throw new Error("Choose one game folder.");let t=[];async function n(r,o){let i=o+r.name;if(r.isFile){let a=await new Promise(
 (c,u)=>r.file(c,u));if(t.push({file:a,path:i}),t.length>5e3)throw new Error("Choose a smaller game.");return}let l=r.createReader();for(;;){let a=await new Promise((c,u)=>l.readEntries(c,u));if(!a.length)
-return;for(let c of a)await n(c,i+"/")}}return await n(e[0],""),t}async function GK(e){let t=new Uint8Array(await e.arrayBuffer()),n="";for(let r=0;r<t.length;r+=8192)n+=String.fromCharCode(...t.subarray(
-r,r+8192));return btoa(n)}async function qw(e,t,n,r){let o=await e;if(!o.length)throw new Error("The folder is empty.");let i=o[0].path.includes("/");if(!i&&o.length!==1)throw new Error("Choose one ga\
-me at a time.");let l=o.reduce((p,{file:h})=>p+h.size,0);if(l>DK||o.length>5e3)throw new Error("Choose a smaller game.");let a=0,c=[],u=0,d=0;async function m(){if(!n())throw new Error("Cancelled");let p=await xe(
-Or,{action:"chunk",requestId:t,sequence:a++,chunks:c});if(!p?.ok)throw new Error(p?.error||"Choose the game again.");d+=u,n()&&r(Math.round(100*d/(l||1))),c=[],u=0}try{for(let{file:p,path:h}of o)for(let g=0;g<
-p.size||g===0;g+=Pm){if(!n())return null;let y=p.slice(g,g+Pm);(u+y.size>Pm||c.length>=64)&&await m(),c.push({path:h,offset:g,data:await GK(y)}),u+=y.size}return c.length&&await m(),n()?await xe(Or,{action:"\
-files",directory:i,requestId:t,sequence:a},12e4):null}finally{(!n()||c.length)&&xe(Or,{action:"discard",requestId:t}).catch(()=>{})}}function Yw({select:e,compact:t=!1}){let n=D(null),r=D(null),o=i=>{
-i.target.files.length&&e(zw(i.target.files)),i.target.value=""};return f("div",{className:"dl-drop",onDragOver:i=>i.preventDefault(),onDrop:i=>{i.preventDefault(),i.stopPropagation(),e(Mm(i.dataTransfer)())},
-children:[!t&&s(P,{name:"folder-opened",size:38}),s("h3",{children:"Drop a game here"}),s("code",{children:"HermRetro ZIP or folder · .gb · .gbc"}),!t&&f(me,{children:[s("input",{hidden:!0,type:"fil\
-e",ref:n,accept:".zip,.gb,.gbc",onChange:o}),s("input",{hidden:!0,type:"file",ref:r,webkitdirectory:"",multiple:!0,onChange:o}),f("div",{className:"dl-buttons",children:[f("button",{className:"dl-brow\
-se",onClick:()=>n.current.click(),children:[s(P,{name:"file",size:15}),"Choose file"]}),f("button",{className:"dl-browse",onClick:()=>r.current.click(),children:[s(P,{name:"folder",size:15}),"Choose f\
-older"]})]})]})]})}function FK(e){return e.trash?.ok===!1?"No trash for this folder":e.busy?"Busy":e.choices?.find(t=>t.part==="everything")?.ok===!1?"Not now":null}var LK=60,Vw=e=>e.toLowerCase().toUpperCase().toLowerCase();
+return;for(let c of a)await n(c,i+"/")}}return await n(e[0],""),t}async function GK(e){let t=new Uint8Array(await e.arrayBuffer());if(typeof t.toBase64=="function")return t.toBase64();let n="";for(let r=0;r<
+t.length;r+=8192)n+=String.fromCharCode(...t.subarray(r,r+8192));return btoa(n)}async function qw(e,t,n,r){let o=await e;if(!o.length)throw new Error("The folder is empty.");let i=o[0].path.includes("\
+/");if(!i&&o.length!==1)throw new Error("Choose one game at a time.");let l=o.reduce((p,{file:h})=>p+h.size,0);if(l>DK||o.length>5e3)throw new Error("Choose a smaller game.");let a=0,c=[],u=0,d=0;async function m(){
+if(!n())throw new Error("Cancelled");let p=await xe(Or,{action:"chunk",requestId:t,sequence:a++,chunks:c});if(!p?.ok)throw new Error(p?.error||"Choose the game again.");d+=u,n()&&r(Math.round(100*d/(l||
+1))),c=[],u=0}try{for(let{file:p,path:h}of o)for(let g=0;g<p.size||g===0;g+=Pm){if(!n())return null;let y=p.slice(g,g+Pm);(u+y.size>Pm||c.length>=64)&&await m(),c.push({path:h,offset:g,data:await GK(y)}),
+u+=y.size}return c.length&&await m(),n()?await xe(Or,{action:"files",directory:i,requestId:t,sequence:a},12e4):null}finally{(!n()||c.length)&&xe(Or,{action:"discard",requestId:t}).catch(()=>{})}}function Yw({
+select:e,compact:t=!1}){let n=D(null),r=D(null),o=i=>{i.target.files.length&&e(zw(i.target.files)),i.target.value=""};return f("div",{className:"dl-drop",onDragOver:i=>i.preventDefault(),onDrop:i=>{i.
+preventDefault(),i.stopPropagation(),e(Mm(i.dataTransfer)())},children:[!t&&s(P,{name:"folder-opened",size:38}),s("h3",{children:"Drop a game here"}),s("code",{children:"HermRetro ZIP or folder · .gb \
+· .gbc"}),!t&&f(me,{children:[s("input",{hidden:!0,type:"file",ref:n,accept:".zip,.gb,.gbc",onChange:o}),s("input",{hidden:!0,type:"file",ref:r,webkitdirectory:"",multiple:!0,onChange:o}),f("div",{className:"\
+dl-buttons",children:[f("button",{className:"dl-browse",onClick:()=>n.current.click(),children:[s(P,{name:"file",size:15}),"Choose file"]}),f("button",{className:"dl-browse",onClick:()=>r.current.click(),
+children:[s(P,{name:"folder",size:15}),"Choose folder"]})]})]})]})}function FK(e){return e.trash?.ok===!1?"No trash for this folder":e.busy?"Busy":e.choices?.find(t=>t.part==="everything")?.ok===!1?"Not now":null}var LK=60,Vw=e=>e.toLowerCase().toUpperCase().toLowerCase();
 function UK(e,t){return[...e].length>LK?"Too long":t.some(n=>Vw(n)===Vw(e))?"Taken":null}var $K=(e,t)=>`${e} ${t}${e===1?"":"s"}`;function Tm({title:e,items:t}){return t.length?f("section",{children:[
 s("h4",{children:e}),s("ul",{children:t.map(n=>s("li",{children:n},n))})]}):null}function WK({changes:e,plan:t}){let n=t.chats?.length??0;return f("div",{className:"cs-dl-changes",children:[s(Tm,{items:[
 ...e.deleted,...n?[$K(n,"chat")]:[]],title:"Deleted"}),s(Tm,{items:e.replaced,title:"Replaced"}),s(Tm,{items:e.added,title:"Added"})]})}function Qw({conflict:e,mode:t,onChoose:n,onClose:r}){let[o,i]=N(
