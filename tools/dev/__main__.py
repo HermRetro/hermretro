@@ -82,7 +82,7 @@ def desktop_source(given: str | None) -> Path:
 
 
 def cmd_bounded(args) -> int:
-    from tools.check.check_resources import run_command
+    from ..check.check_resources import run_command
 
     if args.argv[:1] != ["--"]:
         print("FIX: python tools/dev bounded -- COMMAND [ARG ...]", file=sys.stderr)
