@@ -40,7 +40,7 @@ export function createRecordings({ ctx, game, binding, stream, changed }) {
     /** Remembers `stream` as it is now: after its tracks changed. */
     remember: () => encodeNext(remember),
     async record() {
-      const created = await createClip(binding, game, () => void stop())
+      const created = await createClip(binding, game, { refused: () => void stop() })
       if (over) return
       void encodeNext(tracks => encode(tracks, created.add, () => void stop('The recording stopped.')))
       clip = created
@@ -48,7 +48,7 @@ export function createRecordings({ ctx, game, binding, stream, changed }) {
     },
     async keepLast() {
       const kept = await encodeNext(remember)
-      const created = await createClip(binding, game)
+      const created = await createClip(binding, game, { last30: true })
       created.add(kept)
       await save(created)
     },

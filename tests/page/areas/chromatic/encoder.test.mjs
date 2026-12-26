@@ -56,3 +56,15 @@ test('it starts at a piece a player can start at', async () => {
   recorder.last = second(31)
   assert.ok((await text(await end())).startsWith(await text(new Blob([HEADER, second(3)]))), 'the first piece kept is no start')
 })
+
+test('the last half minute follows the clock when Chromium groups fragments together', async () => {
+  const { end, recorder } = recording(remember)
+  recorder.give(HEADER)
+  for (let number = 2; number <= 48; number += 2) {
+    recorder.timecode = 1000 * number
+    recorder.give(second(number - 1), second(number))
+  }
+  recorder.last = second(49)
+  const kept = Array.from({ length: 31 }, (_, at) => second(at + 19))
+  assert.equal(await text(await end()), await text(new Blob([HEADER, ...kept])))
+})

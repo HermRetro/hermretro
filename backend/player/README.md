@@ -35,6 +35,8 @@ gives it a full index in place before it is published, without touching a sample
 `clips.py` keeps a recording of the Chromatic while the page sends it (`device_recording`): a hidden folder in the
 game's `captures/`, so it moves and goes with the game. Finishing publishes it like any other capture. What a crash
 left behind is published the next time the captures are listed, once nothing was added to it for a minute.
+For Last 30 s the folder also holds a `last30` marker. The first piece can start before the half-minute mark.
+The MP4 index keeps the key frame for decoding and starts playback of both tracks at the cutoff.
 
 **Guests** (`guests.py`): a ROM that is in no library folder (a benchmark run's game) plays from the server's
 memory. `guest_url(rom, colour, title)` keeps the bytes under a fresh 256-bit token of their own and answers

@@ -163,7 +163,7 @@ await runScenarios([
       await press('Record')
       const recorder = browser.recorders.at(-1)
       check('Record starts a clip of what is shown', () => {
-        assert.deepEqual(asked.at(-1), { action: 'begin', id: 'aaa111aaa111' })
+        assert.deepEqual(asked.at(-1), { action: 'begin', id: 'aaa111aaa111', last30: false })
         assert.deepEqual(recorder.tracks, view().querySelector('video').srcObject.getTracks())
         assert.equal(remembering.state, 'inactive', 'nothing else is recorded meanwhile')
         assert.ok(named('Last 30 s').disabled)
@@ -185,6 +185,7 @@ await runScenarios([
       await press('Last 30 s')
       await until('the last seconds are saved', () => told().length === 2)
       check('what was shown since is kept as a clip of its own, and remembering goes on', () => {
+        assert.equal(asked.findLast(({ action }) => action === 'begin').last30, true)
         assert.deepEqual(pieces(asked).at(-1), ['c2', 'the last seconds'])
         assert.equal(browser.recorders.at(-1).state, 'recording')
       })

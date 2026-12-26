@@ -109,6 +109,7 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
   class Recorder {
     static isTypeSupported = type => type === 'video/mp4;codecs=avc1.42E01F,opus'
     state = 'inactive'
+    timecode = 0
 
     constructor(stream, options) {
       Object.assign(this, { tracks: stream.getTracks(), options })
@@ -120,7 +121,8 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
     }
 
     give(...parts) {
-      this.ondataavailable({ data: new Blob(parts) })
+      this.ondataavailable({ data: new Blob(parts), timecode: this.timecode })
+      this.timecode += this.every
     }
 
     stop() {

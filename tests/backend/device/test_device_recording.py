@@ -37,6 +37,33 @@ class DeviceRecording(unittest.TestCase):
         for action in recording_rpcs.ACTIONS:
             self.assertEqual(self.call(action, other)["code"], "NOT_STUDIO")
 
+    def test_last_30_uses_media_time_and_survives_a_restart(self):
+        # Each test fragment has 50 ms of video. The buffer includes the whole fragment at its start.
+        data = recording(621, start=3600)
+        for recent, duration in ((False, 31.05), (True, 30)):
+            with self.subTest(recent=recent):
+                clip = self.call("begin", last30=recent)["clip"]
+                self.assertTrue(self.send(clip, data)["ok"])
+                with mock.patch.object(clips, "ABANDONED_SECONDS", -1):
+                    clips.recover(self.root, self.game)
+                saved = self.call("finish", clip=clip)
+                picture, sound = read(Path(saved["path"]).read_bytes())
+                self.assertEqual(picture.lasts, duration)
+                if recent:
+                    self.assertEqual(sound.lasts, 30)
+                    self.assertEqual(picture.samples[0][0], -1.05)
+                    self.assertEqual(sound.samples[0][0], -1.05)
+                    self.assertEqual(picture.samples[63][:2], (0, b"picture 21 a"))
+                else:
+                    self.assertEqual(picture.samples[0][0], 0)
+
+    def test_last_30_keeps_a_shorter_clip_from_the_start(self):
+        clip = self.call("begin", last30=True)["clip"]
+        self.assertTrue(self.send(clip, recording(3, start=80, sound_after=0.025))["ok"])
+        picture, sound = read(Path(self.call("finish", clip=clip)["path"]).read_bytes())
+        self.assertEqual((picture.samples[0][0], sound.samples[0][0]), (0, 0.025))
+        self.assertEqual(picture.lasts, 0.15)
+
     def test_turning_the_hardware_tools_off_stops_a_recording_and_keeps_what_it_has(self):
         clip = self.call("begin")["clip"]
         self.send(clip)

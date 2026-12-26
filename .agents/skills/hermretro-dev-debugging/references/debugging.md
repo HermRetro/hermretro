@@ -26,6 +26,7 @@ capped at 104 bytes on macOS).
 `romSha256` and `sourceRevision` (the build it came from; player saves only), `clip` (a recording of the Chromatic only)
 and `metadata` (what the engine or the recording sent, null for an image from the page). A recording of the Chromatic
 that is not saved yet is a hidden folder there, `.clip-<id>`, whose file is `pieces`, or `media` once it is being saved.
+An empty `last30` beside it tells recovery to play only the last half minute, even if a piece began earlier.
 Which RPCs read and write them: [Captures](../../../../backend/library/README.md#captures).
 
 ## Calling a page RPC by hand

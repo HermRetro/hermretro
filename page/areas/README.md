@@ -59,5 +59,6 @@ The page looks for devices only when someone opens the connection dialog.
   window is next in front and it was silent so far.
 - `picture.js` and its worker give back the game's own 160x144 pixels, four times their size as the emulator's
   recordings have them. The worker is `worker.js` and `decoder.js` as text: nothing in them may reach their module.
-- `recordings.js` runs one encoder (`encoder.js`) at a time: it remembers the last 30 seconds, or hands a clip over to
-  the backend a second at a time (`clip.js`), so what was recorded outlives a crash or a changed studio connection.
+- `recordings.js` runs one encoder (`encoder.js`) at a time. It keeps a rolling 30 seconds by the recorder's clock,
+  or sends a clip to the backend piece by piece (`clip.js`). Complete fragments stored there survive a crash or a
+  change of studio connection.

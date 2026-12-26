@@ -190,11 +190,11 @@ class ClipsTest(unittest.TestCase):
         clip, moved = self.record(), self.base / "Comet 2"
         index = clips.mp4.make_ordinary
 
-        def replaced(stream):
+        def replaced(stream, **options):
             if self.root.joinpath("captures").exists():
                 self.root.rename(moved)
                 self.root.mkdir()
-            return index(stream)
+            return index(stream, **options)
 
         with mock.patch.object(clips.mp4, "make_ordinary", replaced), self.assertRaises(PlayerError):
             clips.finish(self.root, GAME, clip)
@@ -206,10 +206,10 @@ class ClipsTest(unittest.TestCase):
         clip = self.record()
         index = clips.mp4.make_ordinary
 
-        def reset(stream):
+        def reset(stream, **options):
             with captures_paused():
                 pass
-            return index(stream)
+            return index(stream, **options)
 
         with mock.patch.object(clips.mp4, "make_ordinary", reset), self.assertRaisesRegex(PlayerError, "reset"):
             clips.finish(self.root, GAME, clip)

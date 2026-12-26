@@ -52,12 +52,14 @@ def _open(folder: int, name: str):
     return os.fdopen(os.open(name, os.O_RDWR | os.O_NOFOLLOW, dir_fd=folder), "r+b")
 
 
-def begin(root: Path, identifier: str) -> str:
+def begin(root: Path, identifier: str, *, last30: bool = False) -> str:
     clip = secrets.token_hex(16)
     place = CaptureRoot.inspect(root, identifier)
     with capture_lock.capture_changes(), capture_directory(place, identifier, create=True) as captures:
         os.mkdir(FOLDER + clip, 0o700, dir_fd=captures)
         with _folder(place, identifier, clip) as (_, folder):
+            if last30:
+                staging.new_file(folder, "last30", "wb").close()
             staging.new_file(folder, "pieces", "wb").close()
     return clip
 
@@ -126,7 +128,7 @@ def _publish(place: CaptureRoot, identifier: str, clip: str, folder: int, asked:
     with media as stream:
         created = datetime.fromtimestamp(os.fstat(stream.fileno()).st_mtime, UTC)
         with suppress(mp4.Unsupported):
-            if not mp4.make_ordinary(stream):
+            if not mp4.make_ordinary(stream, last_seconds=30 if "last30" in os.listdir(folder) else None):
                 return
         media, extra = CaptureMedia(folder, stream), {"clip": clip}
         publish_capture(place, identifier, media, "video", "video/mp4", METADATA, asked, extra=extra, created=created)

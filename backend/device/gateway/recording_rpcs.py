@@ -32,7 +32,7 @@ def rpc_device_recording(params: dict, ctx) -> dict:
         return bad("This game is not in the library any more.", "NO_GAME")
     try:
         if action == "begin":
-            return {"ok": True, "clip": clips.begin(root, game)}
+            return {"ok": True, "clip": clips.begin(root, game, last30=params.get("last30") is True)}
         if action == "finish":
             return {"ok": True, "path": clips.finish(root, game, clip)}
         piece = _piece(params.get("data"))
