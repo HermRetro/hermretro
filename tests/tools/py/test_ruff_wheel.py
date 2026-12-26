@@ -1,3 +1,4 @@
+import errno
 import hashlib
 import io
 import os
@@ -70,17 +71,31 @@ class RuffWheel(unittest.TestCase):
 
     def test_unusable_binary_rebuilds_a_clean_pip_environment(self):
         self.wheel.write_bytes(self.data)
+
+        def failed_probe(cmd, **kwargs):
+            self.assertEqual(self.setup.RUFF.read_bytes(), b"the binary")
+            return subprocess.CompletedProcess(cmd, 1, b"")
+
         with (
-            mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, b"")),
+            mock.patch.object(subprocess, "run", side_effect=failed_probe) as probe,
             mock.patch.object(self.setup, "install", return_value=1) as install,
-            mock.patch.object(self.setup.venv, "EnvBuilder", wraps=self.setup.venv.EnvBuilder) as builder,
+            mock.patch.object(self.setup.venv.EnvBuilder, "_setup_pip") as bootstrap,
         ):
-            # Skip bootstrapping pip in the test itself.
-            with mock.patch("venv.EnvBuilder._setup_pip", return_value=None):
-                self.assertEqual(self.setup.main([]), 1)
-            builder.assert_called_with(with_pip=True, clear=True)
+            self.assertEqual(self.setup.main([]), 1)
+            probe.assert_called_once_with([str(self.setup.RUFF), "--version"], capture_output=True, timeout=30)
+            bootstrap.assert_called_once()
             install.assert_called_once_with(self.wheel, self.pins)
         self.assertFalse(self.setup.RUFF.exists())
+        self.assertFalse(self.setup.STAMP.exists())
+
+    def test_full_disk_while_staging_the_requirements_explains_how_to_recover(self):
+        with (
+            mock.patch.object(self.setup.venv, "EnvBuilder"),
+            mock.patch.object(tempfile, "TemporaryDirectory", side_effect=OSError(errno.ENOSPC, "no space")),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            self.assertEqual(self.setup.main([]), 1)
+        self.assertIn("free space", out.getvalue().split("FIX:", 1)[1])
         self.assertFalse(self.setup.STAMP.exists())
 
     def test_force_and_ci_use_pip_without_cache(self):

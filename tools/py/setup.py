@@ -171,7 +171,12 @@ def main(argv: list[str] | None = None) -> int:
             shown = f"\n{output}" if output else ""
             print(f"could not create the venv: {error}{shown}\nFIX: {venv_fix(error)}")
             return 1
-        if install(wheel, requirements):
+        try:
+            failed = install(wheel, requirements)
+        except OSError as error:
+            print(f"could not install the pinned tools: {error}\nFIX: {venv_fix(error)}")
+            return 1
+        if failed:
             print(
                 "pip could not install the pinned tools\nFIX: read pip's message above (network, or no wheel for "
                 "this system); then run python tools/py/setup.py --force"
