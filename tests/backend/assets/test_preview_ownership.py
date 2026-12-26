@@ -3,6 +3,7 @@ import unittest
 from unittest import mock
 
 from backend.assets import rpcs
+from backend.game import ownership
 from backend.hermes import host
 from tests.support import add_images, isolated_home, make_project
 
@@ -14,8 +15,17 @@ class PreviewOwnership(unittest.TestCase):
         self.game = make_project(self.home.base, "Frog")
         self.inner = make_project(self.game, "Pond")
         self.image = add_images(self.inner, 1, "ui")[0]
-        self.asset = rpcs.rpc_asset(None)
-        self.info = rpcs.rpc_asset_info(None)
+        self.asset = self.checked_read(rpcs.rpc_asset(None))
+        self.info = self.checked_read(rpcs.rpc_asset_info(None))
+
+    def checked_read(self, read):
+        def request(params):
+            with mock.patch.object(ownership, "root_identities", wraps=ownership.root_identities) as lookup:
+                answer = read(params)
+            lookup.assert_called_once()
+            return answer
+
+        return request
 
     def test_preview_and_info_check_each_folder_without_resolving_each_sibling(self):
         roots = [self.game, self.inner]
