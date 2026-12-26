@@ -375,14 +375,11 @@ def list_captures(root: Path, identifier: str) -> list[dict]:
     return found
 
 
-def _find_media(directory: int, identifier: str, cid: str) -> tuple[str, str]:
-    name = capture_hints.lookup(directory, identifier, cid)
-    if name is not None:
-        return name, MEDIA_EXTENSIONS[Path(name).suffix.lower()]
+def _find_media(directory: int, identifier: str, cid: str) -> str:
     with os.scandir(directory) as entries:
-        for name, mime, candidate in _media_entries(entries, identifier):
+        for name, _, candidate in _media_entries(entries, identifier):
             if candidate == cid:
-                return name, mime
+                return name
     raise FileNotFoundError(cid)
 
 
@@ -391,8 +388,12 @@ def open_capture(root: Path, identifier: str, cid: str, *, metadata: bool):
     """A capture with no sidecar (made before sidecars) yields no metadata stream."""
     with ExitStack() as files:
         with _read_directory(root, identifier) as directory:
-            name, mime = _find_media(directory, identifier, cid)
-            stream, _ = files.enter_context(_open_regular(directory, name))
+            hint = capture_hints.lookup(directory, identifier, cid)
+            name = hint or _find_media(directory, identifier, cid)
+            stream, info = files.enter_context(_open_regular(directory, name))
+            if hint:
+                capture_hints.check_spelling(directory, name, info, _open_regular)
+            mime = MEDIA_EXTENSIONS[Path(name).suffix.lower()]
             if metadata:
                 stream, _ = files.enter_context(_open_regular(directory, name + ".json", missing_ok=True))
                 mime = "application/json; charset=utf-8"

@@ -1,11 +1,12 @@
 import json
 import os
+import sys
 import unittest
 from unittest import mock
 
 from backend.player import capture_hints, captures
 from backend.player.server import PlayerServer
-from backend.system import paths
+from backend.system import host_os, paths
 from tests.backend.player.http_client import fetch
 from tests.support import isolated_home
 
@@ -91,6 +92,78 @@ class CaptureReadTest(unittest.TestCase):
             with captures.open_capture(self.root, GAME, newest["id"], metadata=False) as (_, stream, _):
                 self.assertEqual(stream.read(), b"2")
             self.assertEqual(scans.call_count, 1)
+
+    def test_filename_memory_budget_preserves_newest_and_scans_for_overflow(self):
+        names = ["new-🌿.png", "old-🌿.png"]
+        for index, name in enumerate(names):
+            (self.directory / name).write_bytes(name.encode())
+            (self.directory / (name + ".json")).write_text(json.dumps({"createdAt": str(2 - index)}))
+        with mock.patch.object(capture_hints, "MAX_NAME_BYTES", sys.getsizeof(names[0])):
+            newest, oldest = captures.list_captures(self.root, GAME)
+        with mock.patch.object(captures, "capture_id", wraps=captures.capture_id) as ids:
+            for row in (newest, oldest):
+                with captures.open_capture(self.root, GAME, row["id"], metadata=False) as (name, stream, _):
+                    self.assertEqual(stream.read(), row["file"].encode())
+                    self.assertEqual(name, row["file"])
+                    self.assertEqual(ids.called, row is oldest)
+
+    def test_unchanged_stamp_cannot_serve_an_alias_of_a_renamed_file(self):
+        self.enterContext(mock.patch.object(capture_hints, "directory_stamp", return_value=(1, 2, 3, 4)))
+        for old, new in (("clip.png", "CLIP.PNG"), ("café.png", "cafe\u0301.png"), ("blocK.png", "blocK.png")):
+            with self.subTest(old=old):
+                media = self.directory / old
+                media.write_bytes(b"original")
+                cid = captures.list_captures(self.root, GAME)[0]["id"]
+                media.rename(self.directory / "intermediate")
+                (self.directory / "intermediate").rename(self.directory / new)
+                actual = os.listdir(self.directory)[0]
+                self.assertNotEqual(actual, old)
+
+                # Model an aliasing mount even on a case-sensitive disk. Leave enumeration untouched.
+                def alias(call, old=old, new=new):
+                    def wrapped(path, *args, **kwargs):
+                        if kwargs.get("dir_fd") is not None and path in (old, old.swapcase()):
+                            path = new
+                        return call(path, *args, **kwargs)
+
+                    return wrapped
+
+                with mock.patch.object(os, "stat", alias(os.stat)), mock.patch.object(os, "open", alias(os.open)):
+                    for metadata in (False, True):
+                        with (
+                            self.assertRaises(FileNotFoundError),
+                            captures.open_capture(self.root, GAME, cid, metadata=metadata),
+                        ):
+                            self.fail("the previous spelling still resolves")
+                with captures.open_capture(self.root, GAME, captures.capture_id(GAME, actual), metadata=False) as (
+                    name,
+                    stream,
+                    _,
+                ):
+                    self.assertEqual((name, stream.read()), (actual, b"original"))
+                (self.directory / actual).unlink()
+
+    def test_alias_probe_requires_an_exact_entry_when_the_reported_name_is_unreliable(self):
+        name = "clip.png"
+        media = self.directory / name
+        media.write_bytes(b"clip")
+        cid = captures.list_captures(self.root, GAME)[0]["id"]
+        inspect, open_fd = os.stat, os.open
+
+        def alias(path):
+            return name if path == name.swapcase() else path
+
+        with (
+            mock.patch.object(host_os, "MACOS", True),
+            mock.patch.object(os, "stat", lambda path, *a, **kw: inspect(alias(path), *a, **kw)),
+            mock.patch.object(os, "open", lambda path, *a, **kw: open_fd(alias(path), *a, **kw)),
+            mock.patch.object(host_os, "open_file_name", side_effect=[name.swapcase(), OSError("unavailable")]),
+            mock.patch.object(os, "scandir", wraps=os.scandir) as scans,
+        ):
+            for _ in range(2):
+                with captures.open_capture(self.root, GAME, cid, metadata=False) as (_, stream, _):
+                    self.assertEqual(stream.read(), b"clip")
+            self.assertEqual(scans.call_count, 2)
 
     def test_stale_hint_respects_removals_and_replacements(self):
         # Exercise hits even if a coarse filesystem does not report a directory change.

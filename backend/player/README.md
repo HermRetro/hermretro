@@ -29,9 +29,11 @@ folder identifies the private local copy so a game update can cancel it before m
 Stage locks distinguish active uploads from abandoned stages during cleanup. The sidecar is installed before the
 media becomes visible. Older captures without sidecars are still listed and served.
 
-`capture_hints.py` remembers the newest 8,192 UUID-to-filename pairs for each of the last two games listed.
-The player checks the opened directory's identity and timestamps before using a name. A miss scans that
-directory. Either way, the player opens and validates the current media and any requested sidecar on every read.
+`capture_hints.py` remembers up to 8,192 UUID-to-filename pairs for each of the last two games listed,
+newest first, with a 1 MiB budget for each game's filename strings. The player checks the opened directory's
+identity and timestamps. A miss scans that directory. A hit still checks the name's exact spelling, comparing
+directory entries directly when another spelling could resolve to the same file and the filesystem cannot
+confirm the name. Every read opens and validates the current media and any requested sidecar.
 
 **Guests** (`guests.py`): a ROM that is in no library folder (a benchmark run's game) plays from the server's
 memory. `guest_url(rom, colour, title)` keeps the bytes under a fresh 256-bit token of their own and answers

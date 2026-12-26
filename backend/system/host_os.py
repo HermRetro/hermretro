@@ -249,6 +249,18 @@ def boot_id() -> str | None:
         return None
 
 
+def open_file_name(fd: int) -> str | None:
+    """The basename reported for an open file. Linux procfs may keep the lookup spelling."""
+    if not MACOS:
+        return None
+    import fcntl
+
+    if not hasattr(fcntl, "F_GETPATH"):
+        return None
+    path = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024))  # Darwin MAXPATHLEN
+    return os.path.basename(os.fsdecode(path.partition(b"\0")[0]))
+
+
 def peer_credentials(sock: socket.socket) -> tuple[int | None, int | None]:
     """(pid, uid) of the process at the other end of a connected Unix socket, as the kernel reports them.
     Either is None when the system will not say; the broker then relies on its private run folder and token."""
