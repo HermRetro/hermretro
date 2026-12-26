@@ -579,7 +579,8 @@ class _Handler(GuestRoutes):
             with staged_media(asked) as media:
                 with self._post_body(length) as reader:
                     kind, media_type, metadata = read_capture(reader, boundary, media)
-                shrink(media.size)
+                received = media.size
+                shrink(received)
                 receipt = publish_capture(
                     generation.root,
                     identifier,
@@ -592,4 +593,4 @@ class _Handler(GuestRoutes):
                     recheck=lambda: recheck(checked),
                     reserve_bytes=player.uploads.extra,
                 )
-        return self._json(200, receipt)
+        return self._json(200, {**receipt, "bytes": received})

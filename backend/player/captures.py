@@ -18,6 +18,7 @@ from pathlib import Path
 from .. import game
 from ..system import capture_lock, capture_staging as staging, paths
 from ..system.safe_io import rename_unoccupied
+from . import mp4
 from .capture_upload import CHUNK
 from .frame import DEMO_ID, PlayerError, is_demo
 
@@ -124,6 +125,16 @@ class CaptureMedia:
         self.size += len(chunk)
         self.prefix += bytes(chunk[: len(game.PNG_MAGIC) - len(self.prefix)])
 
+    def index(self, reserve_growth) -> None:
+        try:
+            if not mp4.make_ordinary(self.stream, reserve_growth=reserve_growth):
+                raise PlayerError("Capture media is empty.")
+        except mp4.Unsupported:
+            return
+        self.stream.seek(0)
+        self.digest = hashlib.file_digest(self.stream, "sha256")
+        self.size = self.stream.tell()
+
     def extension(self, kind: str, media_type: str) -> str:
         if not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", kind):
             raise PlayerError("Unknown capture kind.")
@@ -215,7 +226,6 @@ def publish_capture(
 ) -> dict:
     """Make the media visible once its matching sidecar is in place. Return the player's existing receipt."""
     extension = media.extension(kind, media_type)
-    media.stream.flush()
     encoded_metadata = json.dumps(metadata, ensure_ascii=False, separators=(",", ":")).encode(
         "utf-8", errors="backslashreplace"
     )
@@ -256,6 +266,9 @@ def publish_capture(
         }
 
     with ExitStack() as copy:
+        if extension == ".mp4":
+            media.index(lambda growth: copy.enter_context(reserve_bytes(growth)))
+        media.stream.flush()
         with capture_lock.capture_changes() as current:
             check(current)
             directory = copy.enter_context(_capture_directory(root, identifier, create=True))
