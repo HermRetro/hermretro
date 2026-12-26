@@ -99,10 +99,12 @@ def rpc_captures(ctx):
             if root is None:
                 return {"ok": False, "error": "Unknown game.", "captures": []}
             srv = player_server.get_server(host.game_root)
+            instance = clips.instance(root, identifier)
             clips.recover(root, identifier)
             found = player_captures.list_captures(root, identifier)
             return {
                 "ok": True,
+                "instance": instance,
                 "captures": [
                     {
                         "path": c["path"],
@@ -139,7 +141,8 @@ def rpc_capture_image(ctx):
             else:
                 kind, mime = "screenshot" if params.get("kind") == "screenshot" else "annotation", "image/png"
                 image = game.thumbnails.decode_png(params.get("png"), MAX_IMAGE)
-            receipt = player_captures.save_capture(root, identifier, kind, image, mime, None)
+            instance = (params.get("instance") or "") if kind != "annotation" or "instance" in params else None
+            receipt = player_captures.save_capture(root, identifier, kind, image, mime, None, instance=instance)
             return {"ok": True, "path": receipt["path"]}
         except (ValueError, frame.PlayerError) as error:
             return {"ok": False, "error": str(error)}

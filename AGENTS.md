@@ -56,6 +56,7 @@ bundler also refuses a page JavaScript/JSX source file above 400 (`page/` suppor
 ## Commands
 
 ```sh
+python tools/dev bounded -- node tests/page/app/registry.test.mjs  # one Linux test or build in its own scope
 python tools/dev setup           # once per checkout, again when a tools/ lockfile changes (Node 22 or newer)
 python tools/check.py            # fast checks: unit, bundle, engine, lint, page, credentials, scan
 python tools/check.py plan       # affected tests and CI groups (--json for scripts, --base REF to change origin/dev)
@@ -117,7 +118,7 @@ Read CI with `gh pr checks <n>` and `gh run view <run> --log-failed`; run a flak
 `gh run rerun <run> --failed`, never the whole run.
 
 On a Linux desktop with a systemd 254+ user manager and cgroup v2, use `--bounded` from a shared agent session.
-It also takes named checks or `full`, and applies the same limits to test-owned Python, Node, broker and compiler processes.
+Bounded runs queue across the user’s worktrees before starting the timer. Named checks and `full` apply the same limits to test-owned Python, Node, broker and compiler processes.
 
 ### Releasing
 

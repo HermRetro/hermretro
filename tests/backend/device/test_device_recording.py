@@ -4,7 +4,8 @@ from pathlib import Path
 from unittest import mock
 
 from backend.device.gateway import recording_rpcs
-from backend.player import clips, rpcs as player_rpcs
+from backend.game import layout
+from backend.player import captures, clips, rpcs as player_rpcs
 from tests.backend.player.mp4_files import read, recording
 from tests.support import isolated_home, make_installed_game
 
@@ -16,12 +17,58 @@ class DeviceRecording(unittest.TestCase):
         self.ctx = mock.Mock(profile_name="hermretro")
         self.ctx.get_config = lambda key, default=None: self.hardware if key == "hardware_enabled" else default
         self.game, self.root = make_installed_game(self.home)
+        self.instance = self.call("prepare").get("instance")
 
     def call(self, action, ctx=None, **params):
+        if action in ("begin", "append"):
+            params.setdefault("instance", self.instance)
         return recording_rpcs.rpc_device_recording(ctx or self.ctx)({"action": action, "id": self.game, **params})
+
+    def test_replacing_the_game_at_the_same_path_invalidates_the_connection(self):
+        self.assertTrue(self.instance)
+        clip = self.call("begin")["clip"]
+        self.assertEqual(self.call("prepare")["instance"], self.instance)
+        old = self.root.with_name("previous")
+        self.root.rename(old)
+        self.root.mkdir()
+        (old / "captures").rename(self.root / "captures")
+        self.assertNotEqual(self.call("prepare")["instance"], self.instance)
+        for recent in (True, False):
+            self.assertEqual(self.call("begin", last30=recent)["code"], "GAME_CHANGED")
+        self.assertEqual(self.send(clip)["code"], "GAME_CHANGED")
+        self.assertEqual(self.call("begin", instance=None)["code"], "GAME_CHANGED")
+        screenshot = {"id": self.game, "kind": "screenshot", "png": base64.b64encode(b"\x89PNG\r\n\x1a\n").decode()}
+        save = player_rpcs.rpc_capture_image(self.ctx)
+        self.assertFalse(save({**screenshot, "instance": self.instance})["ok"])
+        self.assertFalse(save(screenshot)["ok"])
+        annotation = {"id": self.game, "png": screenshot["png"], "kind": "annotation"}
+        self.assertFalse(save({**annotation, "instance": self.instance})["ok"])
+        self.assertFalse(save({**annotation, "instance": None})["ok"])
+        self.assertEqual(len(list((self.root / "captures").iterdir())), 1)
+        fresh = self.call("prepare")["instance"]
+        self.assertTrue(self.call("begin", instance=fresh)["ok"])
+        self.assertTrue(save({**screenshot, "instance": fresh})["ok"])
+        self.assertTrue(save({**annotation, "instance": fresh})["ok"])
+        self.assertTrue(save(annotation)["ok"])
 
     def send(self, clip, data=None, at=0):
         return self.call("append", clip=clip, at=at, data=base64.b64encode(data or recording(3)).decode())
+
+    def test_the_game_can_change_in_place_while_a_screenshot_is_staged(self):
+        clip = self.call("begin")["clip"]
+        write = captures.CaptureMedia.write
+
+        def replace(game_image, chunk):
+            write(game_image, chunk)
+            layout.write_state(self.root, layout.IDENTITY_FILE, {"id": "cd" * 16})
+
+        params = {"id": self.game, "kind": "screenshot", "png": base64.b64encode(b"\x89PNG\r\n\x1a\n").decode()}
+        with mock.patch.object(captures.CaptureMedia, "write", replace):
+            self.assertFalse(player_rpcs.rpc_capture_image(self.ctx)({**params, "instance": self.instance})["ok"])
+        self.assertNotEqual(self.call("prepare")["instance"], self.instance)
+        self.assertEqual(self.send(clip)["code"], "GAME_CHANGED")
+        self.assertEqual(self.call("begin", last30=True)["code"], "GAME_CHANGED")
+        self.assertFalse(list((self.root / "captures").glob("*.png")))
 
     def test_a_recording_becomes_a_capture_of_its_game(self):
         clip = self.call("begin")["clip"]

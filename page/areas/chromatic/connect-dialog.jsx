@@ -1,6 +1,7 @@
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, useEffect, useQueryClient, useRef, useState, useValue } from '#sdk'
 import { STATUS_QUERY, studioError } from '#core/backend.js'
 import { bindingCurrent, requestAt, studioBinding } from '#core/binding.js'
+import { on } from '#core/events.js'
 import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_PLUGIN_SETTING } from '#core/rpc.js'
 import { Working } from '#shared/ui/working.js'
@@ -8,7 +9,11 @@ import { askRecording } from './clip.js'
 import { findChromatics } from './devices.js'
 import { connect } from './session.js'
 
-const nameOf = ({ player }) => `Player ${player}`
+function nameOf({ player, camera }, devices) {
+  const names = devices.filter(device => device.player === player).map(device => device.camera).sort()
+  const suffix = names.length > 1 ? ` (${names.indexOf(camera) + 1})` : ''
+  return `Player ${player}${suffix}`
+}
 
 /** Asked before every connection: nothing looks for a Chromatic, or opens one, without it. */
 export function ConnectDialog({ ctx, game, onClose }) {
@@ -30,11 +35,11 @@ export function ConnectDialog({ ctx, game, onClose }) {
   }
 
   const find = () => attempt('Looking for your Chromatic…', async () => {
-    const { hardware_enabled: enabled } = await askRecording(binding, { action: 'prepare' })
+    const { hardware_enabled: enabled, instance } = await askRecording(binding, { action: 'prepare', id: game.id })
     if (!enabled) return setState({ off: true })
     const devices = await findChromatics()
     if (!devices.length) throw new Error('No Chromatic found')
-    setState({ devices })
+    setState({ devices, instance })
   })
 
   const enable = () => attempt('Enabling…', async () => {
@@ -45,10 +50,11 @@ export function ConnectDialog({ ctx, game, onClose }) {
 
   const connectTo = device => attempt('Connecting…', async () => {
     const wanted = () => open.current && bindingCurrent(binding)
-    const { hardware_enabled: enabled } = await askRecording(binding, { action: 'prepare' })
+    const { hardware_enabled: enabled, instance } = await askRecording(binding, { action: 'prepare', id: game.id })
     if (!wanted()) return
     if (!enabled) return setState({ off: true })
-    await connect({ ctx, game, binding, device }, wanted)
+    if (!instance || instance !== state.instance) return onClose()
+    await connect({ ctx, game: { ...game, instance }, binding, device }, wanted)
     if (open.current) onClose()
   })
 
@@ -58,6 +64,12 @@ export function ConnectDialog({ ctx, game, onClose }) {
     return () => { open.current = false }
   }, [])
   useEffect(() => { if (!current) onClose() }, [current])
+  useEffect(() => on('games.removed', ({ id, part }) => {
+    if (part === 'everything' && id === game.id) {
+      open.current = false
+      onClose()
+    }
+  }), [game.id])
 
   const { devices = [], off, problem, working } = state
   const [only] = devices.length === 1 ? devices : []
@@ -68,9 +80,9 @@ export function ConnectDialog({ ctx, game, onClose }) {
       <DialogHeader><DialogTitle>Connect Chromatic</DialogTitle></DialogHeader>
       {working && <Working>{working}</Working>}
       {problem && <p role="alert">{problem}</p>}
-      {only && <p>{nameOf(only)}</p>}
+      {only && <p>{nameOf(only, devices)}</p>}
       {devices.length > 1 && <div className="cs-chroma-devices">{devices.map(device =>
-        <Button key={device.camera} size="sm" variant="outline" onClick={() => connectTo(device)}>{nameOf(device)}</Button>)}</div>}
+        <Button key={device.camera} size="sm" variant="outline" onClick={() => connectTo(device)}>{nameOf(device, devices)}</Button>)}</div>}
       <DialogFooter>
         <Button size="sm" variant="outline" onClick={onClose}>Cancel</Button>
         {action && <Button size="sm" variant="default" onClick={action[1]}>{action[0]}</Button>}

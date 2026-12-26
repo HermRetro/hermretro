@@ -8,7 +8,7 @@ import { coverGif } from './gif.js'
 import { readPictures } from './pictures.js'
 
 /** Saves the six seconds of the video at `url` that begin where it stands, `from()`, among the captures of `game`. */
-export function GifButton({ ctx, game, url, from }) {
+export function GifButton({ ctx, game, instance, url, from }) {
   const client = useQueryClient()
   const [making, setMaking] = useState(false)
 
@@ -17,7 +17,7 @@ export function GifButton({ ctx, game, url, from }) {
     setMaking(true)
     try {
       const gif = await coverGif(await readPictures(url, from()))
-      const { path } = await requestAt(binding, RPC_CAPTURE_IMAGE, { id: game.id, gif: await base64(gif) })
+      const { path } = await requestAt(binding, RPC_CAPTURE_IMAGE, { id: game.id, instance, gif: await base64(gif) })
       tell(ctx, 'success', 'GIF saved', path)
       void client.invalidateQueries({ queryKey: [ID, 'captures'] })
     } catch (error) {

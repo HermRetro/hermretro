@@ -1,6 +1,7 @@
+import { replayRun } from './replay.js'
+
 const TYPE = 'video/mp4;codecs=avc1.42E01F,opus'
 const SECOND = 1000
-const REMEMBERED = 30 * SECOND
 
 export const canRecord = () => Boolean(navigator.mediaDevices && window.MediaStreamTrackProcessor &&
   window.MediaStreamTrackGenerator && window.MediaRecorder?.isTypeSupported(TYPE))
@@ -20,26 +21,15 @@ export function encode(tracks, take, broke = () => {}) {
   }
 }
 
-const boxSize = async (blob, at) => new DataView(await blob.slice(at, at + 4).arrayBuffer()).getUint32(0)
-const startsFragment = async piece => await piece.slice(4, 8).text() === 'moof'
-
-/** Chromium can put several fragments into one piece. Keep the whole piece crossing the cutoff so the decoder
- *  has its key frame. The saved MP4's index starts playback at the exact cutoff. */
-export function remember(tracks, broke) {
-  const pieces = []
-  let first
-  const end = encode(tracks, (piece, time) => {
-    first ??= piece
-    pieces.push({ piece, time })
-    while (pieces[0].time <= time - REMEMBERED) pieces.shift()
-  }, broke)
+/** Stop to flush even the most recent picture. requestData alone can return an empty piece. */
+export function remember(tracks, broke = () => {}, history = []) {
+  const end = encode(tracks, piece => run.add(piece), broke)
+  const run = replayRun(history, () => {
+    void end()
+    broke()
+  })
   return async (keep = true) => {
     await end()
-    if (!keep) return
-    const kept = pieces.map(({ piece }) => piece)
-    if (!first || kept[0] === first) return new Blob(kept)
-    while (kept.length && !await startsFragment(kept[0])) kept.shift()
-    const names = await boxSize(first, 0)
-    return new Blob([first.slice(0, names + await boxSize(first, names)), ...kept])
+    return run.finish(keep)
   }
 }

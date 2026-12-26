@@ -115,7 +115,7 @@ layers. Each feature's `README.md` lists its RPCs, tools, hooks and events.
 | `backend/history/` | RPCs `builds`, `build_restore`; `post_tool_call` (a snapshot after each build); listens to `library.game_moved`, `library.game_deleted` | `reset_places` |
 | `backend/runs/` | no registrations | `batches`, `deletions`, `kinds`, `sessions`, `store` (each with `__all__`), `EMULATOR_ONLY`, `StoreError` and the chat policy (`session_of`, `in_benchmark`, `registry_dir`, `destination`, `made_in` and the refusals); no events |
 | `backend/benchmark/` | flagged page RPCs, run tracking and startup recovery | `reset_places`, `reset_refusal`, `batches_paused`, `StoreError` |
-| `backend/player/` | RPCs `player`, `skins_folder`, `captures`, `capture_image` (`rpcs.py`) | the loopback player server (`CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `capture_root`, `captures_paused`, `clips` (with `__all__`), `get_server`, `guest_url`) |
+| `backend/player/` | RPCs `player`, `skins_folder`, `captures`, `capture_image` (`rpcs.py`) | the loopback player server (`CAPTURES_DIR`, `DEMO`, `DEMO_ID`, `PlayerError`, `capture_root`, `captures_paused`, `clips` (with `__all__`), `get_server`, `guest_url`, `screenshot_bytes`) |
 | `backend/broker/` | nothing (a separate process) | the client (`LOG_FILES`, `ensure_broker`, `try_connect`, `game_hold`, `test_build`, `page_flash_request`, `BrokerUnavailable`, `BrokerNotRunning`, `BrokerRestarting`, `OtherCopyBusy`) |
 | `backend/system/` | nothing | a shared layer, its `__all__` the modules features may import (all of them): `paths.py`, `node_discovery.py`, `engine_tree.py`, `engine_check.py`, `fingerprint.py`, `host_os.py`, `events.py`, `hermes_home.py`, `trash.py` (the system trash) and the rest |
 

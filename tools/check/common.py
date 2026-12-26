@@ -13,6 +13,16 @@ _SHIPPED_ACTIVE = False
 _SHIPPED_CACHE: list[str] | None = None
 
 
+def available_cpus() -> int:
+    """Size workers to the current allocation, including Linux taskset and cpuset limits."""
+    if hasattr(os, "sched_getaffinity"):
+        try:
+            return len(os.sched_getaffinity(0)) or 1
+        except OSError:
+            pass
+    return os.cpu_count() or 2
+
+
 class Skip(Exception):
     """The check cannot run here (a tool is missing); a failure under --strict."""
 

@@ -93,7 +93,9 @@ export function installBrowser({ players = [1], sounds = players.map(PLAYER), ma
   const devices = () => [
     { kind: 'videoinput', deviceId: 'webcam', groupId: 'laptop', label: 'FaceTime HD Camera' },
     { kind: 'audioinput', deviceId: 'default', groupId: 'laptop', label: `Default - ${PLAYER(1)}` },
-    ...players.map(number => ({ kind: 'videoinput', deviceId: `camera-${number}`, groupId: '', label: PLAYER(number) })),
+    ...players.map((number, at) => ({
+      kind: 'videoinput', deviceId: `camera-${number}${players.indexOf(number) === at ? '' : '-' + at}`, groupId: '', label: PLAYER(number)
+    })),
     ...sounds.map((label, at) => ({ kind: 'audioinput', deviceId: `sound-${at + 1}`, groupId: '', label }))
   ]
 

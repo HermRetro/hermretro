@@ -36,6 +36,31 @@ test('on a Mac, which cuts the end of a microphone’s name, it is the one of th
   assert.deepEqual((await findChromatics()).map(({ sound }) => sound), [undefined, undefined], 'whose it is cannot be told')
 })
 
+test('a different player or an unrelated microphone never supplies the sound', async () => {
+  const camera = ['videoinput', 'video', 'Chromatic - Player 01 (374e:0101)', 'group']
+  for (const label of ['Chromatic - Player 02 (374e:0102)', 'Room Chromatic microphone', 'Chromatic Tuner']) {
+    connected(camera, ['audioinput', 'other', label])
+    assert.equal((await findChromatics())[0].sound, undefined, label)
+  }
+  connected(camera, ['audioinput', 'other', 'Chromatic - Player 02', 'group'])
+  assert.equal((await findChromatics())[0].sound, undefined)
+  connected(camera, ['audioinput', 'own', 'Microphone (Chromatic - Player 01)'])
+  assert.equal((await findChromatics())[0].sound, 'own')
+})
+
+test('a repeated player number needs an unambiguous device group', async () => {
+  const label = 'Chromatic - Player 01'
+  const cameras = [['videoinput', 'c1', label, 'g1'], ['videoinput', 'c2', label, 'g2']]
+  connected(...cameras, ['audioinput', 's', label])
+  assert.deepEqual((await findChromatics()).map(({ sound }) => sound), [undefined, undefined])
+  connected(...cameras, ['audioinput', 's2', label, 'g2'], ['audioinput', 's1', label, 'g1'])
+  assert.deepEqual((await findChromatics()).map(({ sound }) => sound), ['s1', 's2'])
+  connected(cameras[0], ['audioinput', 's2', label], ['audioinput', 's1', label])
+  assert.equal((await findChromatics())[0].sound, undefined)
+  connected(cameras[0], ['videoinput', 'c2', label, 'g1'], ['audioinput', 's1', label, 'g1'])
+  assert.deepEqual((await findChromatics()).map(({ sound }) => sound), [undefined, undefined])
+})
+
 test('a camera that does not open says what to do about it', async () => {
   const said = async (error, open = openCamera) => {
     refusing(error)

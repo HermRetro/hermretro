@@ -93,7 +93,7 @@ def rounds(tests: dict[str, list[str]], run: Callable = run_alone, budget: float
             failed.append(f"{path} failed in round {count}:\n{common.tail(result.stdout, 40)}")
         return True
 
-    with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
+    with ThreadPoolExecutor(max_workers=common.available_cpus()) as pool:
         ran = sum(sum(pool.map(one, tests, repeat(count))) for count in range(1, ROUNDS + 1))
     return ran, "\n".join(failed)
 
@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     if not tests:
         print("no test file changed")
         return 0
-    cpus = os.cpu_count() or 2
+    cpus = common.available_cpus()
     with load(BURNERS_PER_CPU * cpus):
         ran, failure = rounds(tests)
     if failure:

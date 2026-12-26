@@ -1,6 +1,6 @@
 import { atom, useValue } from '#sdk'
 import { bindingCurrent, requestAt } from '#core/binding.js'
-import { createRegistration } from '#core/events.js'
+import { createRegistration, on } from '#core/events.js'
 import { activeVisit, routeRevisions } from '#core/routing.js'
 import { RPC_CAPTURE_IMAGE } from '#core/rpc.js'
 import { tell } from '#shared/ui/notice.js'
@@ -16,6 +16,13 @@ const LONGEST = 3_600_000
 // The Chromatic this window shows in place of its game's emulator, or null.
 const CHROMATIC = atom(null)
 const register = createRegistration()
+const removed = new Map()
+
+/** A Record action left on an install notice belongs to that copy of the game. */
+export function stillInstalled(id) {
+  const before = removed.get(id)
+  return () => before === removed.get(id)
+}
 
 /** Whether a recording runs that no view shows. */
 export function useUnseenRecording() {
@@ -36,6 +43,12 @@ export function watchChromatic(ctx) {
   }
   registration.add(activeVisit.listen(moved))
   registration.add(routeRevisions.listen(moved))
+  registration.add(on('games.removed', ({ id, part }) => {
+    if (part !== 'everything') return
+    removed.set(id, Symbol())
+    const active = CHROMATIC.get()
+    if (active?.game.id === id) active.disconnect()
+  }))
   registration.add(() => CHROMATIC.get()?.disconnect())
 }
 
@@ -93,13 +106,22 @@ export async function connect({ ctx, game, binding, device }, wanted) {
     const { since, views } = CHROMATIC.get()
     if (since && Date.now() - since > LONGEST) void recordings.stop()
     if (!since && !views && Date.now() - seen > UNSEEN_FOR) return disconnect()
-    const { hardware_enabled: enabled } = await askRecording(binding, { action: 'prepare' }).catch(() => ({}))
+    const { hardware_enabled: enabled, instance, code } = await askRecording(binding, { action: 'prepare', id: game.id })
+      .catch(error => ({ code: error.code }))
     if (enabled === false) disconnect('Chromatic hardware tools are off.')
+    if (code === 'NO_GAME' || (enabled && instance !== game.instance)) disconnect()
+  }
+
+  async function saveFrame(kind) {
+    const png = await feed.snap()
+    if (signal.aborted) return
+    const saved = await requestAt(binding, RPC_CAPTURE_IMAGE, { id: game.id, instance: game.instance, png, kind })
+    if (!signal.aborted) return saved
   }
 
   async function screenshot() {
-    const { path } = await requestAt(binding, RPC_CAPTURE_IMAGE, { id: game.id, png: await feed.snap(), kind: 'screenshot' })
-    tell(ctx, 'success', 'Screenshot saved', path)
+    const saved = await saveFrame('screenshot')
+    if (saved) tell(ctx, 'success', 'Screenshot saved', saved.path)
   }
 
   const orTell = work => () => work().catch(error => tell(ctx, 'error', error.message))
@@ -114,7 +136,8 @@ export async function connect({ ctx, game, binding, device }, wanted) {
   if (!wanted()) return feed.stop()
   CHROMATIC.get()?.disconnect()
   CHROMATIC.set({
-    game, binding, stream: feed.stream, since: null, views: 0, ready: false, silent: true, snap: feed.snap, disconnect, watch,
+    game, binding, stream: feed.stream, since: null, views: 0, ready: false, silent: true, disconnect, watch,
+    saveForChat: orTell(() => saveFrame('annotation')),
     record: orTell(record), stop: () => recordings.stop(), keepLast: orTell(recordings.keepLast), screenshot: orTell(screenshot)
   })
   const timer = setInterval(check, CHECK_EVERY)

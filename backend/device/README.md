@@ -36,5 +36,5 @@ flash receipts the dialog's `Last flashed from this computer` reads.
 
 The page opens the Chromatic's camera and microphone itself, after hermretro's own dialog
 ([areas/chromatic](../../page/areas/README.md#chromatic-the-chromatic-in-the-emulators-place)). `device_recording`
-only tells it whether hardware tools are on and stores the pieces it sends as a clip of the game
-(`backend/player/clips.py`).
+reports whether hardware tools are on and which copy of the game owns the connection. It stores pieces only
+while that game and folder still match (`backend/player/clips.py`).

@@ -8,7 +8,8 @@ every 5 s) lists the `captures` RPC (`backend/player/rpcs.py`, which reads `list
 `backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`). Under an MP4 its GIF button
 (`captures/gif-button.jsx`) takes six seconds from where that video stands. `captures/pictures.js` reads them from the
 file. `captures/gif.js` fits the GIF under the 3 MB cover limit by reducing the scale from 3 to 1 and, only if needed,
-showing fewer pictures for the same duration. `capture_image` keeps it with the others.
+showing fewer pictures for the same duration. `capture_image` keeps it with the others, checking that the game
+listed by `captures` still owns this folder at publication.
 The descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
 the agent presents a game: a tab of the tool panel in Hermes's new layout, where it takes the game once it is on screen,
 a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere, a red one while a Chromatic is recorded where nobody sees it (`Badge`).
@@ -28,7 +29,7 @@ player read again), and a game without its source shows no Ask Hermes in either 
 
 **Starts with the plugin** (`register`): `watchBuilds(ctx)`, which opens the tab beside the chat on a
 presentation and refreshes the live beside-chat tab after builds, and `watchChromatic(ctx)`, which lets go of the
-Chromatic with the studio connection it was opened for. Both players check their own game through
+Chromatic when its studio connection ends or its game is removed or replaced. Both players check their own game through
 `game_build_status` and use the shelf for build notifications when an older backend lacks that RPC.
 
 **Uses from other pages:** `#pages/build/index.js` (is a session a Build conversation, which game Build shows,

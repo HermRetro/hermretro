@@ -48,11 +48,14 @@ The page looks for devices only when someone opens the connection dialog.
 
 - `connect-dialog.jsx` asks before every connection. `devices.js` finds the Chromatics by the names they give
   themselves, opens one exactly as it is (320x288, never scaled) and says what to do when it does not open.
+  The microphone must match the device group or a unique player number. A shortened Mac name also works with
+  a single pair. If the sound belongs to another player or the match is ambiguous, the page opens only the camera.
 - `chromatic-button.jsx` gives the install notice its Record action (`recordAction`). It opens the connection dialog
   wherever the game's emulator is visible. Otherwise it brings up the emulator and waits up to 30 seconds for its
-  button. The request expires if the studio connection changes.
+  button. The request expires if the studio connection changes or the game is replaced.
 - `session.js` holds the one Chromatic a window shows, whichever page is open. It lets go of it two minutes after its
-  view was last on screen, when hardware tools are turned off or the studio connection changes. A recording goes on out
+  view was last on screen, when hardware tools are turned off, the game is removed or the studio connection changes.
+  The dialog and saves check the instance that `device_recording` returned for this game. A recording goes on out
   of view, marked on the Emulator's tab, and is saved after an hour.
 - `feed.js` keeps the picture and the sound. Until its own questions are answered a Mac sends black pictures and
   silence, so there the camera is opened again until a picture comes, then the sound, and that once more when the
@@ -60,7 +63,9 @@ The page looks for devices only when someone opens the connection dialog.
   first audio packet, even a silent one, or at most half a second.
 - `picture.js` and its worker give back the game's own 160x144 pixels, four times their size as the emulator's
   recordings have them. The worker is `worker.js` and `decoder.js` as text: nothing in them may reach their module.
-- `recordings.js` runs one encoder (`encoder.js`) at a time. It keeps a rolling 30 seconds by the recorder's clock,
-  or sends a clip to the backend piece by piece (`clip.js`). Complete fragments stored there survive a crash or a
+- `recordings.js` runs one encoder (`encoder.js`) at a time. It keeps a rolling 30 seconds by video time
+  or sends a clip to the backend piece by piece (`clip.js`). `replay.js` reads complete MP4 fragments across
+  deliveries and keeps the key frame before the cutoff. Saves and microphone retries share that history.
+  Complete fragments stored on disk survive a crash or a
   change of studio connection. A failed rolling buffer leaves Record and Screenshot available, and Stop still
   saves the clip. A late failure belongs to the clip that sent the piece.

@@ -54,7 +54,7 @@ async function strip(helpers, list, video) {
     saved.push(params)
     return { ok: true, path: FOLDER + 'new.gif' }
   }
-  scenario.captures = answered({ ok: true, captures: list.map(capture) })
+  scenario.captures = answered({ ok: true, instance: 'current-copy', captures: list.map(capture) })
   scenario.player = answered({ url: 'http://127.0.0.1:4567/tok/aaa111aaa111/index.html', romSha256: 'sha-one', title: 'Comet Drift' })
   await click('Play')
   await click('Captures')
@@ -114,7 +114,7 @@ await runScenarios([
         assert.deepEqual([busy, figure('clip.mp4').querySelector('button').disabled], [[true], false])
       })
       check('it is saved among the captures of the game', () => {
-        assert.deepEqual(saved.map(({ id }) => id), ['aaa111aaa111'])
+        assert.deepEqual(saved.map(({ id, instance }) => [id, instance]), [['aaa111aaa111', 'current-copy']])
         const [{ kind, message, action }] = scenario.notices
         assert.deepEqual([kind, message, action.label], ['success', 'GIF saved', 'Show in folder'])
         assert.ok(scenario.invalidated.some(key => key?.[1] === 'captures'))

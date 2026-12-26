@@ -187,7 +187,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
                 focused: bridge.focused,
                 game,
                 hardwareOn,
-                onAsk: () => askAboutGame(ctx, game, chromatic?.snap ?? bridge.snap),
+                onAsk: () => askAboutGame(ctx, game, chromatic ?? bridge),
                 onFull: () => void stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
                 onToggleCaptures: () => setCapturesOpen(open => !open),
                 player,

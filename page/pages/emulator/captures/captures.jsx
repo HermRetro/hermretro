@@ -5,14 +5,14 @@ import { RPC_CAPTURES } from '#core/rpc.js'
 import { Small } from '#shared/ui/text.jsx'
 import { GifButton } from './gif-button.jsx'
 
-function Capture({ ctx, game, path, url }) {
+function Capture({ ctx, game, instance, path, url }) {
   const video = useRef(null)
 
   return <figure>
     {/\.(png|gif)$/i.test(path) ? <img alt="" src={url} /> : <video controls ref={video} src={url} />}
     <figcaption>
       <span title={path}>{path.split('/').pop()}</span>
-      {/\.mp4$/i.test(path) && <GifButton ctx={ctx} from={() => video.current.currentTime} game={game} url={url} />}
+      {/\.mp4$/i.test(path) && <GifButton ctx={ctx} from={() => video.current.currentTime} game={game} instance={instance} url={url} />}
     </figcaption>
   </figure>
 }
@@ -32,7 +32,9 @@ export function Captures({ ctx, game, open }) {
     {captures.isError
       ? <Small>{studioError(captures.error, 'list captures')}</Small>
       : list.length
-        ? list.map(({ path, url }) => <Capture ctx={ctx} game={game} key={path} path={path} url={url} />)
+        ? list.map(({ path, url }) => (
+          <Capture ctx={ctx} game={game} instance={captures.data.instance} key={path} path={path} url={url} />
+        ))
         : <Small>Screenshots and videos you take with the camera and video buttons beside the device land here and in the game's captures folder.</Small>}
   </div>
 }

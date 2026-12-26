@@ -445,13 +445,29 @@ class PlayerRpcs(unittest.TestCase):
     def test_a_captured_image_is_the_users_screenshot_only_when_it_says_so(self):
         png = "data:image/png;base64," + base64.b64encode(PNG).decode()
         for kind, kept in (("screenshot", "screenshot"), ("video", "annotation"), (None, "annotation")):
-            saved = player_rpcs.rpc_capture_image(self.ctx)({"id": self.gid, "png": png, "kind": kind})
+            instance = captures.CaptureRoot.inspect(self.root, self.gid).instance()
+            saved = player_rpcs.rpc_capture_image(self.ctx)(
+                {"id": self.gid, "png": png, "kind": kind, "instance": instance}
+            )
             sidecar = json.loads(Path(saved["path"] + ".json").read_bytes())
             self.assertEqual(sidecar["kind"], kept)
 
     def test_a_gif_is_kept_among_the_captures(self):
-        gif = b"GIF89a" + bytes(range(256))
-        saved = player_rpcs.rpc_capture_image(self.ctx)({"id": self.gid, "gif": base64.b64encode(gif).decode()})
+        # Two frames from encodeGif: one red pixel, then blue.
+        gif = base64.b64decode(
+            "R0lGODlhAQABAPEAAAAAAP8AAAAA/wAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQF"
+            "CgAAACwAAAAAAQABAAACAkwBACH5BAUKAAAALAAAAAABAAEAAAICVAEAOw=="
+        )
+        request = {"id": self.gid, "gif": base64.b64encode(gif).decode()}
+        save = player_rpcs.rpc_capture_image(self.ctx)
+        instance = player_rpcs.rpc_captures(self.ctx)({"id": self.gid})["instance"]
+        self.assertFalse(save(request)["ok"])
+        self.assertFalse(save({**request, "instance": "previous"})["ok"])
+        with mock.patch.object(player_rpcs, "MAX_IMAGE", len(gif) - 1):
+            too_big = save({**request, "instance": instance})
+            self.assertFalse(too_big["ok"])
+            self.assertIn("larger than", too_big["error"])
+        saved = save({**request, "instance": instance})
         self.assertEqual(Path(saved["path"]).read_bytes(), gif)
         [listed] = player_rpcs.rpc_captures(self.ctx)({"id": self.gid})["captures"]
         self.assertEqual((listed["path"], listed["kind"]), (saved["path"], "animation"))

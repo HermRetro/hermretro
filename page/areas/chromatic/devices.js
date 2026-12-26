@@ -1,25 +1,37 @@
-const CAMERA = /Chromatic - Player (\d+)/
-const SOUND = /Chromatic(?: - Player (\d+))?/
+const CAMERA = /^Chromatic - Player (\d{1,2})\b/
+const SOUND = /^(?:Microphone \()?Chromatic - Player (\d{1,2})\b/
+const UNNUMBERED = /^Chromatic(?: \(374e:[\da-f]{4}\))?$/i
 const REPEATED = ['default', 'communications']
 const NONE = 'No Chromatic found'
 
 export const onMac = () => navigator.userAgent.includes('Macintosh')
-export const playerOf = (label, pattern = CAMERA) => Number(pattern.exec(label)?.[1])
+const playerOf = camera => Number(CAMERA.exec(camera.label)[1])
 
-/** A Mac cuts the last letter off a microphone's name, so its player number only counts where it matches. */
+/** A Mac can cut the last digit off the microphone's name. Only a device group or a single pair can resolve that. */
 function soundOf(camera, cameras, sounds) {
-  const player = playerOf(camera.label)
-  return sounds.find(({ groupId }) => groupId && groupId === camera.groupId)
-    ?? sounds.find(({ label }) => playerOf(label, SOUND) === player)
-    ?? (cameras.length === 1 && sounds.length === 1 ? sounds[0] : null)
+  const player = playerOf(camera)
+  const number = sound => SOUND.exec(sound.label)?.[1]
+  const sameGroup = device => camera.groupId && device.groupId === camera.groupId
+  const grouped = sounds.filter(sameGroup)
+  if (grouped.length > 1 || (grouped.length && cameras.filter(sameGroup).length > 1)) return
+  const paired = grouped[0] ?? (cameras.length === 1 && sounds.length === 1 ? sounds[0] : null)
+  if (paired) {
+    const digits = number(paired)
+    if (!digits || Number(digits) === player || String(player).padStart(2, '0').startsWith(digits)) return paired
+    return
+  }
+  if (cameras.filter(other => playerOf(other) === player).length !== 1) return
+  const matches = sounds.filter(sound => Number(number(sound)) === player &&
+    !cameras.some(other => other.groupId && other.groupId === sound.groupId))
+  if (matches.length === 1) return matches[0]
 }
 
 export async function findChromatics() {
-  const devices = await navigator.mediaDevices.enumerateDevices()
+  const devices = (await navigator.mediaDevices.enumerateDevices()).filter(({ deviceId }) => deviceId && !REPEATED.includes(deviceId))
   const cameras = devices.filter(({ kind, label }) => kind === 'videoinput' && CAMERA.test(label))
-  const sounds = devices.filter(({ kind, label, deviceId }) => kind === 'audioinput' && SOUND.test(label) && !REPEATED.includes(deviceId))
+  const sounds = devices.filter(({ kind, label }) => kind === 'audioinput' && (SOUND.test(label) || UNNUMBERED.test(label)))
   return cameras.map(camera => ({
-    camera: camera.deviceId, player: playerOf(camera.label), sound: soundOf(camera, cameras, sounds)?.deviceId
+    camera: camera.deviceId, player: playerOf(camera), sound: soundOf(camera, cameras, sounds)?.deviceId
   }))
 }
 

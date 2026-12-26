@@ -2,11 +2,11 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 763,
+ "file_count": 764,
  "symlink_count": 0,
- "total_bytes": 39112160,
+ "total_bytes": 39123662,
  "suffix_counts": {
-  ".js": 441,
+  ".js": 442,
   ".h": 60,
   ".c": 53,
   ".json": 47,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "660a959e8749dcc1e9a5e94d83be25fd53a11e7685efe1c5878a663cc9cf598d",
+ "aggregate_sha256": "474469a919f72f860dca2edcd74f0f2b217ffc59f3716266cebc3c8b7b863300",
  "entries": [
   {
    "path": "LICENSE",
@@ -86,9 +86,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1925604,
-   "mode": "0o644",
-   "sha256": "06d865cefa9d8b39cf3b1612184577c28c8a7e762f230ea2cea8c66f65ecf8c6"
+   "size": 1925609,
+   "mode": "0o600",
+   "sha256": "d7deae14c6cca150c8bacb7a4a641a36fe581ee3ea0f933006755e93da25b93c"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1801,9 +1801,9 @@
   {
    "path": "src/preview/web-preview-annotations.js",
    "type": "file",
-   "size": 10349,
+   "size": 10361,
    "mode": "0o644",
-   "sha256": "8cfccd5566067a22332c5034caf00ff8f164b2606d46a5b58d10afc33beac7db"
+   "sha256": "89b7a0c2751a35c611571d6a1a986ddceffa39ec8ee3e30101233ac9c67b00a6"
   },
   {
    "path": "src/preview/web-preview-capture-checks.js",
@@ -2375,9 +2375,9 @@
   {
    "path": "src/web-annotations/canvas-recording.js",
    "type": "file",
-   "size": 10954,
+   "size": 10960,
    "mode": "0o644",
-   "sha256": "1aafa2ecd1225d4fcf1c55c63f3d93048782e595ff3d31b1f9091a1c5826d863"
+   "sha256": "ce6324cbabecbe121daa48afb26284b5e95041fdce9777b7e6f029207b16af70"
   },
   {
    "path": "src/web-annotations/control-tooltips.js",
@@ -2485,6 +2485,13 @@
    "sha256": "39a86a817cd55478e9e07cc73bf5839b2e5910fe5bddfc04115ee07f2afe5441"
   },
   {
+   "path": "src/web-annotations/mp4.js",
+   "type": "file",
+   "size": 10212,
+   "mode": "0o644",
+   "sha256": "b7ecd75e25de276b5727c166dd3504800f338626e8b218d3cb63357fce54c90d"
+  },
+  {
    "path": "src/web-annotations/native.js",
    "type": "file",
    "size": 12871,
@@ -2543,16 +2550,16 @@
   {
    "path": "src/web-annotations/recording-protocol.js",
    "type": "file",
-   "size": 6613,
+   "size": 6782,
    "mode": "0o644",
-   "sha256": "2e7c2bd24acf6e8aa577d0e8e45b258f18f4d5347a0803e973d792b6a1c598b7"
+   "sha256": "9cb88714538a1432d273a6b7dd8bfa51d18410b54aa4e110091af8b02d7217eb"
   },
   {
    "path": "src/web-annotations/recording.js",
    "type": "file",
-   "size": 19291,
+   "size": 20389,
    "mode": "0o644",
-   "sha256": "1e6a79255d6c6962850a1e95880f14e7417365ec824fb232811f4891f81cb622"
+   "sha256": "1ead282cf7f8d794becc690fae4b3792baf5b7d96cc2882f30525228c0c6f28c"
   },
   {
    "path": "src/web-annotations/remote.js",

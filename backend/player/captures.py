@@ -93,6 +93,13 @@ class CaptureRoot:
         except OSError as error:
             raise CaptureChanged("The game is no longer there.") from error
 
+    def instance(self) -> str:
+        """The same library id can name a new folder, or the old folder can hold another game."""
+        if self.identity is None:
+            return DEMO_ID
+        device, inode = self.identity
+        return f"{device}:{inode}:{game.layout.game_identity(self.real_path, bounded=True) or ''}"
+
 
 @contextmanager
 def capture_directory(root: CaptureRoot, identifier: str, *, create: bool):
@@ -125,9 +132,10 @@ class CaptureMedia:
         self.size += len(chunk)
         self.prefix += bytes(chunk[: len(game.PNG_MAGIC) - len(self.prefix)])
 
-    def index(self) -> None:
+    def index(self, reserve_growth) -> None:
         with suppress(mp4.Unsupported):
-            mp4.make_ordinary(self.stream)
+            if not mp4.make_ordinary(self.stream, reserve_growth=reserve_growth):
+                raise PlayerError("Capture media is empty.")
         self.stream.seek(0)
         self.digest = hashlib.file_digest(self.stream, "sha256")
         self.size = self.stream.tell()
@@ -164,13 +172,20 @@ def save_capture(
     media_type: str,
     metadata,
     asked: bytes | None = None,
+    *,
+    instance: str | None = None,
 ) -> dict:
     """Save an in-memory image through the same publication path as a streamed recording."""
     asked = pauses() if asked is None else asked
     destination = CaptureRoot.inspect(root, identifier)
+
+    def recheck():
+        if instance is not None and instance != destination.instance():
+            raise CaptureChanged("The game changed before saving.")
+
     with staged_media(asked) as stage:
         stage.write(media)
-        return publish_capture(destination, identifier, stage, kind, media_type, metadata, asked)
+        return publish_capture(destination, identifier, stage, kind, media_type, metadata, asked, recheck=recheck)
 
 
 def _occupied(directory: int, name: str) -> bool:
@@ -226,9 +241,6 @@ def publish_capture(
 ) -> dict:
     """Make the media visible once its matching sidecar is in place. Return the player's existing receipt."""
     extension = media.extension(kind, media_type)
-    if extension == ".mp4":
-        media.index()
-    media.stream.flush()
     encoded_metadata = json.dumps(metadata, ensure_ascii=False, separators=(",", ":")).encode(
         "utf-8", errors="backslashreplace"
     )
@@ -269,6 +281,9 @@ def publish_capture(
         }
 
     with ExitStack() as copy:
+        if extension == ".mp4":
+            media.index(lambda growth: copy.enter_context(reserve_bytes(growth)))
+        media.stream.flush()
         with capture_lock.capture_changes() as current:
             check(current)
             directory = copy.enter_context(capture_directory(root, identifier, create=True))
@@ -366,37 +381,62 @@ def clear_clip_sidecar(directory: int, identifier: str, clip: str) -> None:
             staging.unlink(directory, name)
 
 
-def list_captures(root: Path, identifier: str) -> list[dict]:
+def _listed_captures(directory: int, root: Path, identifier: str) -> list[dict]:
     folder = captures_dir(root, identifier)
     found = []
-    try:
-        with _read_directory(root, identifier) as directory, os.scandir(directory) as entries:
-            for name, mime, cid in _media_entries(entries, identifier):
-                try:
-                    with _open_regular(directory, name) as (_, info):
-                        sidecar = _sidecar_metadata(directory, name)
-                except OSError:
-                    continue
-                kind = sidecar.get("kind")
-                created = sidecar.get("createdAt")
-                found.append(
-                    {
-                        "id": cid,
-                        "path": str(folder / name),
-                        "kind": kind if isinstance(kind, str) else ("screenshot" if mime == "image/png" else "video"),
-                        "createdAt": created
-                        if isinstance(created, str)
-                        else datetime.fromtimestamp(info.st_mtime, UTC)
-                        .isoformat(timespec="milliseconds")
-                        .replace("+00:00", "Z"),
-                        "file": name,
-                        "clip": sidecar.get("clip"),
-                    }
-                )
-    except OSError:
-        return []
+    with os.scandir(directory) as entries:
+        for name, mime, cid in _media_entries(entries, identifier):
+            try:
+                with _open_regular(directory, name) as (_, info):
+                    sidecar = _sidecar_metadata(directory, name)
+            except OSError:
+                continue
+            kind = sidecar.get("kind")
+            created = sidecar.get("createdAt")
+            found.append(
+                {
+                    "id": cid,
+                    "path": str(folder / name),
+                    "kind": kind if isinstance(kind, str) else ("screenshot" if mime == "image/png" else "video"),
+                    "createdAt": created
+                    if isinstance(created, str)
+                    else datetime.fromtimestamp(info.st_mtime, UTC)
+                    .isoformat(timespec="milliseconds")
+                    .replace("+00:00", "Z"),
+                    "file": name,
+                    "clip": sidecar.get("clip"),
+                }
+            )
     found.sort(key=lambda c: c["createdAt"], reverse=True)
     return found
+
+
+def list_captures(root: Path, identifier: str) -> list[dict]:
+    try:
+        with _read_directory(root, identifier) as directory:
+            return _listed_captures(directory, root, identifier)
+    except OSError:
+        return []
+
+
+def screenshot_bytes(root: Path, identifier: str, *, max_bytes: int):
+    """Read newest first from the directory we listed. Only open images as the caller needs them."""
+    try:
+        with _read_directory(root, identifier) as directory:
+            for item in _listed_captures(directory, root, identifier):
+                if item["kind"] != "screenshot" or not item["file"].lower().endswith(".png"):
+                    continue
+                try:
+                    with _open_regular(directory, item["file"]) as (stream, info):
+                        if info.st_size > max_bytes:
+                            continue
+                        data = stream.read(max_bytes + 1)
+                except OSError:
+                    continue
+                if len(data) <= max_bytes:
+                    yield data
+    except OSError:
+        return
 
 
 @contextmanager
