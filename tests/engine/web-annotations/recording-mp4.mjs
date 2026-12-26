@@ -41,3 +41,14 @@ function fragment(n, { repeat = false, offset = 0 } = {}) {
 }
 
 export const recording = (options) => Buffer.concat([header, fragment(0), fragment(1, options)]);
+
+export function editedRecording() {
+  const raw = recording();
+  const edits = box("edts", box("elst", words(0, 1, 67, 0, 65536)));
+  for (const name of ["moov", "trak"]) {
+    const at = raw.indexOf(name) - 4;
+    raw.writeUInt32BE(raw.readUInt32BE(at) + edits.length, at);
+  }
+  const at = raw.indexOf("mdia") - 4;
+  return Buffer.concat([raw.subarray(0, at), edits, raw.subarray(at)]);
+}

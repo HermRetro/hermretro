@@ -75,8 +75,7 @@ def _fragment(data: bytes):
 class _Track:
     def __init__(self, trak: bytes):
         parts = dict(_boxes(trak))
-        if b"edts" in parts:
-            raise Unsupported("The track already has an edit list.")
+        self.edited = b"edts" in parts
         media = dict(_boxes(parts[b"mdia"]))
         self.trak = trak
         self.number = struct.unpack_from(">I", parts[b"tkhd"], 20)[0]
@@ -208,6 +207,8 @@ def make_ordinary(stream, *, reserve_growth=None) -> bool:
         recorded = [track for track in tracks.values() if track.sizes]
         if not recorded:
             return False
+        if any(track.edited for track in tracks.values()):
+            raise Unsupported("The track already has an edit list.")
         index = _index(movie, recorded)
     except (KeyError, struct.error) as error:
         raise Unsupported("A part is missing or too large.") from error

@@ -88,7 +88,7 @@ class Track {
   constructor(body) {
     const fields = children(body);
     const media = children(field(fields, "mdia"));
-    check(!fields.some(([name]) => name === "edts"));
+    this.edited = fields.some(([name]) => name === "edts");
     this.body = body;
     this.id = view(field(fields, "tkhd")).getUint32(20);
     this.scale = view(field(media, "mdhd")).getUint32(20);
@@ -186,6 +186,7 @@ function makeIndex(movie, bodies, fragments, count) {
   }
   const recorded = [...tracks.values()].filter((track) => track.sizes.length);
   if (!recorded.length) return;
+  check(![...tracks.values()].some((track) => track.edited));
   const clock = view(movie).getUint32(20);
   check(clock);
   const pictureAt = (recorded.find((track) => track.video) ?? recorded[0]).start;
@@ -250,9 +251,11 @@ async function indexed(file, limit) {
     }
     at = part.end;
   }
-  if (!movie && at === typeEnd) {
+  if (!movie && (at === 0 || at === typeEnd)) {
     const prefix = await read(file, at, at + 8);
-    if (prefix.length < 8 || nameAt(prefix, 4) === "moov") throw new Error("Capture media is empty.");
+    const expected = at === 0 ? "ftyp" : "moov";
+    if (file.size < 16 || prefix.length < 8 || nameAt(prefix, 4) === expected)
+      throw new Error("Capture media is empty.");
   }
   check(movie);
   const { end, index, limited } = fit(movie, bodies, fragments, limit);

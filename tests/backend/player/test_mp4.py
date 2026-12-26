@@ -123,6 +123,7 @@ class Mp4Test(unittest.TestCase):
             data[at : at + 4] = numbers(size + len(edits))
         where = data.index(b"mdia") - 4
         data[where:where] = edits
+        self.assertIsNone(made_ordinary(data[: data.index(b"moof") - 4]))
         file = io.BytesIO(data)
         with self.assertRaises(mp4.Unsupported):
             mp4.make_ordinary(file)

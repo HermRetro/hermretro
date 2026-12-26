@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { indexRecording } from "../../../engine/src/web-annotations/mp4.js";
-import { header, recording } from "./recording-mp4.mjs";
+import { editedRecording, header, recording } from "./recording-mp4.mjs";
 
 const mp4 = (bytes) => new Blob([bytes], { type: "video/mp4;codecs=avc1.42E01F,opus" });
 const bytes = async (file) => Buffer.from(await file.arrayBuffer());
@@ -52,16 +52,24 @@ test("other MP4 layouts, repeated runs and out-of-range samples keep the origina
   }
 });
 
+test("a track with existing edits needs samples, then keeps its original timing", async () => {
+  const raw = editedRecording();
+  await assert.rejects(indexRecording(mp4(raw.subarray(0, raw.indexOf("moof") - 4))), /empty/);
+  const file = mp4(raw);
+  assert.equal((await indexRecording(file)).media, file);
+});
+
 test("a recording cut short keeps its complete fragments, or reports an empty capture", async () => {
   const raw = recording();
   const first = raw.subarray(0, raw.lastIndexOf("moof") - 4);
   const kept = await bytes((await indexRecording(mp4(first))).media);
   assert.deepEqual(await bytes((await indexRecording(mp4(raw.subarray(0, -1)))).media), kept);
   await assert.rejects(indexRecording(mp4(first.subarray(0, -1))), /empty/);
-  await assert.rejects(indexRecording(mp4(header)), /empty/);
-  await assert.rejects(indexRecording(mp4(header.subarray(0, 16))), /empty/);
-  await assert.rejects(indexRecording(mp4(header.subarray(0, 19))), /empty/);
-  await assert.rejects(indexRecording(mp4(header.subarray(0, -1))), /empty/);
+  for (let size = 1; size <= header.length; size++)
+    await assert.rejects(indexRecording(mp4(header.subarray(0, size))), /empty/, `cut at byte ${size}`);
+  const larger = Buffer.from(header.subarray(0, 24));
+  larger.writeUInt32BE(32);
+  await assert.rejects(indexRecording(mp4(larger)), /empty/);
 });
 
 test("the upload budget includes the index and keeps the longest complete prefix", async () => {

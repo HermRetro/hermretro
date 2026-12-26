@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 764,
  "symlink_count": 0,
- "total_bytes": 39123505,
+ "total_bytes": 39123662,
  "suffix_counts": {
   ".js": 442,
   ".h": 60,
@@ -32,7 +32,7 @@
   ".gbsproj": 1,
   ".html": 1
  },
- "aggregate_sha256": "d26cb3ff742b1aecb4b1ec3a61f3ee68a212d9a4b8a8f5ad5f152975f0104cbe",
+ "aggregate_sha256": "474469a919f72f860dca2edcd74f0f2b217ffc59f3716266cebc3c8b7b863300",
  "entries": [
   {
    "path": "LICENSE",
@@ -2487,9 +2487,9 @@
   {
    "path": "src/web-annotations/mp4.js",
    "type": "file",
-   "size": 10055,
+   "size": 10212,
    "mode": "0o644",
-   "sha256": "e570ebce4bf27652ecf37ae91b10aa610cd367cb0773aa3c5b654fc45005f5ae"
+   "sha256": "b7ecd75e25de276b5727c166dd3504800f338626e8b218d3cb63357fce54c90d"
   },
   {
    "path": "src/web-annotations/native.js",

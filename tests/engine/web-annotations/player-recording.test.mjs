@@ -261,14 +261,15 @@ test("a managed recording that fails before upload can be discarded and settled"
   control.recordingReply({
     start: { id: RECORDING, generation: 0, durationMs: 5000, startBy: now + 60000, stopBy: now + 60000 },
   });
-  media.recorder().stop(header);
+  const incomplete = header.subarray(0, 15);
+  media.recorder().stop(incomplete);
   await media.settle();
   const failed = control.recordingState();
   assert.equal(failed.phase, "failed");
   assert.equal(failed.released, true);
   assert.equal(failed.stopped, true);
   assert.equal(submitted(), undefined);
-  assert.equal(resolveObjectURL(toastLink("Download").href).size, header.length);
+  assert.equal(resolveObjectURL(toastLink("Download").href).size, incomplete.length);
   const timing = JSON.parse(await resolveObjectURL(toastLink("Timing").href).text());
   assert.equal(timing.status, "partial");
   assert.match(timing.error, /empty/);
