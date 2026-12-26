@@ -22,9 +22,9 @@ Keep `play-routes.json` in the project root. Change this example to fit the game
 }
 ```
 
-Build again. Each named route boots the new ROM on its own copy. Read `routeChecks.results` alongside `success`. A good build can still have a failing route. Only a reached condition or a verified expectation can earn `passed`. A run with input alone says `played`. A miss stops at that step and reports what the game showed. Any source references point to uses of the variable in the compiler listing.
+Build again. Each named route boots the new ROM on its own copy. For a long run, put a checkpoint at each delivery or encounter. Split longer inputs between steps without inserting a release. Keep a short smoke test while editing and replay the full ending before delivery. Read `routeChecks.results` alongside `success`. A good build can still have a failing route. Only a reached condition or a verified expectation can earn `passed`. A run with input alone says `played`. A miss stops at that step and reports what the game showed. Any source references point to uses of the variable in the compiler listing.
 
-* Up to four routes, 32 KiB for the file. Per route, use up to eight steps, 64 inputs and 3,600 frames. `a:2 -:6 right+b:20` taps A, releases everything, then holds Right and B. Include a release before repeating a tap.
+* Up to four routes and 14,400 frames in the 32 KiB file. Each route takes up to eight steps. Each step takes up to 64 inputs and 3,600 frames. `a:2 -:6 right+b:20` taps A, releases everything, then holds Right and B. Include a release before repeating a tap.
 * `until` waits for `equals`, `notEquals`, `below`, `above` or `changes:true`. Use one comparison. `expect.variables` checks up to eight values at the step's end. The final `inspect` reads up to eight more.
 * `screens` gives up to two zero-based step indices. Omit it for the last step. An empty list skips successful pictures. A failure keeps its own picture. Image numbers in the report start at 1. An array of steps alone also works.
 * Give state you need to check a global C name in fixed work RAM. Use `hp`, `hero.x` or `actors[2].state`. V2 reads 8-bit and 16-bit integers with the compiler's signedness. For unsigned comparisons above 32767, include `:u16`. Pointers, statics and banked addresses are unsuitable. Wrong indices, types and stale builds are errors.

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
 import { cChecks } from "../debug/c-checks.js";
 import { RoutePlayer } from "../emulator/route-player.js";
+import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
+import { expandInputs } from "./input-sequence.js";
 import { emulatorSchemas } from "./emulator-schemas.js";
 import { inputProbe } from "./play-feedback.js";
 import { playStep } from "./emulator-route.js";
@@ -11,6 +13,7 @@ import { identifier } from "./schemas.js";
 // Editable project inputs only. Never deserialize an emulator, addresses or a previous verdict.
 const FILE = "play-routes.json";
 const MAX_ROUTES = 4;
+const MAX_FILE_FRAMES = MAX_ROUTES * MAX_EMULATOR_FRAMES;
 const routeRequest = z
   .object({
     steps: emulatorSchemas.emulatorStep.shape.route.unwrap(),
@@ -31,6 +34,7 @@ async function load(project, v2) {
   if (!routes || Array.isArray(routes) || typeof routes !== "object" || Object.keys(routes).length > MAX_ROUTES)
     throw new Error(`Use an object with up to ${MAX_ROUTES} named routes.`);
   const entries = new Map();
+  let frames = 0;
   for (const [name, request] of Object.entries(routes)) {
     if (!emulatorSchemas.emulatorStep.shape.savedRoute.safeParse(name).success)
       throw new Error("Start each route name with a letter. Use 1–32 letters, digits, _ or -.");
@@ -46,6 +50,19 @@ async function load(project, v2) {
     if (screens?.some((i) => i >= steps.length) || new Set(screens).size !== (screens?.length ?? 0))
       throw new Error(`${name}: choose up to two distinct step indices, starting at 0.`);
     if (inspect && new Set(inspect).size !== inspect.length) throw new Error(`${name}: name each variable once.`);
+    if (v2) {
+      // A long ending can use the allowance of several short routes. Bound
+      // the entire file, even when early stops usually skip most frames.
+      for (const [index, step] of steps.entries()) {
+        try {
+          step.inputs = expandInputs(step).inputs;
+        } catch (cause) {
+          throw new Error(`${name} at steps.${index}.inputs: ${cause.message}`, { cause });
+        }
+        for (const input of step.inputs) frames += input.frames;
+      }
+      if (frames > MAX_FILE_FRAMES) throw new Error(`${name}: use up to ${MAX_FILE_FRAMES} frames across ${FILE}.`);
+    }
     entries.set(name, parsed.data);
   }
   return entries;
@@ -113,7 +130,13 @@ async function check(service, project, digest, { steps: route, quick, screens, i
     stepSymbols: () => symbols,
     stepLiveState: ({ variableNames }) => symbols.read(service, variableNames),
   };
-  const { watchResult, observation } = await playStep(copy, { route }, signal, { monitor: {} });
+  const { watchResult, observation } = await playStep(
+    copy,
+    { route },
+    signal,
+    { monitor: {} },
+    { perStep: Boolean(images) },
+  );
   const warning = pressure(observation.monitor?.map((sample) => sample.sprites));
   const last = watchResult.route.steps.at(-1);
   if (images) {

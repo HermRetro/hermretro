@@ -28,6 +28,13 @@ def runtime_schema(name, advertised, policy):
         fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
         if "detail" in fields:
             fields["detail"]["description"] = "Full adds toolchain arguments and the cartridge header."
+    elif name == "chromatic_emulator_step":
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "savedRoute" in fields:
+            fields["savedRoute"]["description"] = (
+                "Play a named play-routes.json route from the live frame. "
+                "8 steps of up to 64 inputs and 3600 frames each. 14400 frames per file."
+            )
     elif name == "chromatic_project_script":
         result = deepcopy(result)
         result["description"] = (

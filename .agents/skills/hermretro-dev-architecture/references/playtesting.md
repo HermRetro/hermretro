@@ -13,7 +13,10 @@ the checks and the server releases the workspace on idle or shutdown.
 never bind or grade the test plan. See the C guide's [saved routes](../../../../skills/c-game-development/references/playing-and-faults.md#saved-routes).
 
 V2 also accepts a [route object](../../../../skills/engine-v2/references/play.md) with `steps`, up to eight
-`inspect` names and up to two zero-based `screens` indices. On a build the worker returns numbered PNG
+`inspect` names and up to two zero-based `screens` indices. V2 pools the four routes' 14,400 frames
+across the file. Each named route has up to eight steps of 64 inputs and 3,600 frames each.
+Ordinary inline routes keep a single 64-input and 3,600-frame limit. Live play checks all step
+budgets and selectors before sending any input. On a build the worker returns numbered PNG
 blocks for the selected endpoints, normally the last one, and for a miss. Each route starts from a fresh
 boot. The live saved route uses its steps from the current frame. Build checks do not replace recorded play.
 Type records beside the ROM identify signed and unsigned bytes, words, array dimensions and struct fields.

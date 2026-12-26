@@ -451,17 +451,21 @@ export function registerEmulatorTools(server, context) {
           const allowed = extra._meta?.["hermretro/playtests"] === true;
           let steps = options;
           let search;
+          let fileRoute = false;
           if (options.trialPath !== undefined || options.find !== undefined) {
             const result = await trialSteps(options, allowed);
             if (result.miss) return toolResult(result.miss);
             ({ steps, search } = result);
-          } else if (options.savedRoute !== undefined)
-            steps = await savedSteps(options, selectedProject, allowed, extra._meta?.["hermretro/runtime"] === 2);
+          } else if (options.savedRoute !== undefined) {
+            fileRoute = extra._meta?.["hermretro/runtime"] === 2;
+            steps = await savedSteps(options, selectedProject, allowed, fileRoute);
+          }
           const { observation, liveState, watchResult } = await playStep(
             emulator,
             steps,
             signal,
             await stepProbes(emulator, selectedProject, allowed),
+            { perStep: fileRoute },
           );
           const session = liveState?.error !== undefined && !emulator.active ? lostSession(observation) : undefined;
           return observationResult(

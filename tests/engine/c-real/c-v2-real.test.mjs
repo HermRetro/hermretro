@@ -167,6 +167,46 @@ test("raw assembly, binary imports and time macros are never reused", {skip}, as
   assert.notEqual(first.result.rom.sha256,result.rom.sha256);
 });
 
+test("long V2 replays preflight every step, capture the ending and keep one recording", {skip}, async (t) => {
+  const meta = {"hermretro/runtime":2, "hermretro/playtests":true};
+  const {write, attempt, call} = await cStudio(t, "Long", meta);
+  const leg = {inputs:"right:1 -:1 ".repeat(32).trim()};
+  const ending = {steps:[leg,leg,{inputs:"-:3500",expect:{variables:{x:88}}}],screens:[0,2]};
+  const save = (route) => write("play-routes.json", JSON.stringify({ending:route}));
+  await save(ending);
+  const built = await call("rom_build");
+  const [result] = built.routeChecks.results;
+  assert.equal(result.status,"passed",JSON.stringify(result));
+  assert.equal(result.frame,3748);
+  assert.deepEqual(result.screens.map(s=>s.frame),[184,3748]);
+  await call("emulator_run",{romPath:built.rom.path,recording:{}});
+  const play = {savedRoute:"ending",includeImages:false,detail:"full"};
+  const before = await call("emulator_status");
+  assert.equal((await attempt("emulator_step",{route:ending.steps})).isError,true);
+  for (const last of [
+    {inputs:"-:3500 a:200"},
+    {inputs:"a:1 ".repeat(65)},
+    {inputs:"bogus:1"},
+    {inputs:"a:2", expect:{variables:{missing:1}}},
+  ]) {
+    await save([leg,leg,last]);
+    assert.equal((await attempt("emulator_step", play)).isError,true);
+    const after = await call("emulator_status");
+    assert.equal(after.frame,before.frame);
+    assert.deepEqual(after.recording,before.recording);
+  }
+  await save(ending);
+  const live = await call("emulator_step",play);
+  assert.equal(live.route.status,"completed");
+  assert.deepEqual(live.route.steps.map(s=>s.frame),[184,248,3748]);
+  assert.equal(live.frame,result.frame);
+  assert.equal(live.advancedFrames,3628);
+  assert.ok(live.recordingSpan);
+  assert.equal(live.recordingSpan.fromFrame,120);
+  assert.equal(live.recordingSpan.toFrame,3748);
+  await call("emulator_close");
+});
+
 test("V2 builds, drives, samples and checks the actual starter in one operation without touching live play", {skip}, async (t) => {
   const meta = {"hermretro/runtime":2,"hermretro/playtests":true};
   const {root,write,attempt,call} = await cStudio(t,"Fly",meta);

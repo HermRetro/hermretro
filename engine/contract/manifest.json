@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 803,
  "symlink_count": 0,
- "total_bytes": 39331487,
+ "total_bytes": 39333370,
  "suffix_counts": {
   ".js": 447,
   ".c": 66,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "227a77d04421b514eb153d3ffa6b3ad6cfae4db997c32152c504a895f3deabc2",
+ "aggregate_sha256": "f6b1a44d40f33de3912a4825e4ee7db907c46662053fe85771c535669e86aa67",
  "entries": [
   {
    "path": "LICENSE",
@@ -87,9 +87,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1941264,
+   "size": 1941746,
    "mode": "0o644",
-   "sha256": "b19197cc44c60c4963c4945e6b2967ea87bb99071d832e0e1062eb81ef8592c5"
+   "sha256": "e9a4c0d8e6d9ec55967173e28618a00bfb4585efa410bf64cfd88d7f11e21f15"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -2460,9 +2460,9 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 8237,
+   "size": 8661,
    "mode": "0o644",
-   "sha256": "30fd7464ed1c380efb576aa4171038180eb234f9ffb124678c52ed3dc6ebb3c4"
+   "sha256": "cc14d5592b48ab041af7f1bdc6c84486ee5c98c6e199fdc1db5c7e356cec1f35"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
@@ -2481,9 +2481,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 26943,
+   "size": 27061,
    "mode": "0o644",
-   "sha256": "1aa1fea2a98971ed6429070f29b380727eb1070ca4fa0ab81eb016f5d496fe35"
+   "sha256": "f6632023c9300147810447fcc50b1cd3c4393b9d3975e45fed09a580f5a3df85"
   },
   {
    "path": "src/tool-domains/graphics-schemas.js",
@@ -2551,9 +2551,9 @@
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 8628,
+   "size": 9487,
    "mode": "0o644",
-   "sha256": "de62f4fcaf932b8dbf2e827b5afea1d0bb4e8e53311340c45e90477a676895a7"
+   "sha256": "21066d865cc7dce6fca6d137cc84683daed3fc44d27c1de2ec7f35a6338c6d0f"
   },
   {
    "path": "src/tool-domains/schemas.js",
