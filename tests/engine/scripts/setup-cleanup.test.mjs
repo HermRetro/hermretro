@@ -95,6 +95,24 @@ test("successful verification reclaims only setup files, reuses play and restore
   assert.equal(existsSync(f.tools), false);
 });
 
+test("a probe that could not launch leaves the working emulator and receipt in place", async (t) => {
+  const f = await fixture(t);
+  assert.equal((await f.run()).status, "complete");
+  const receipt = path.join(f.root, "receipts/emulator.json");
+  const before = await readFile(receipt);
+  const refused = await f.run({
+    probe: async () => ({
+      probesPassed: false,
+      probeResults: [{ name: "emulator-import", status: "fail", executed: false, error: "preflight refused" }],
+    }),
+  });
+  assert.equal(refused.components[0].error.code, "PROBE_NOT_STARTED");
+  assert.deepEqual(await readFile(receipt), before);
+  assert.equal(await readFile(f.python, "utf8"), "interpreter");
+  assert.equal((await f.run()).status, "complete");
+  assert.deepEqual(f.installed, ["uv", "emulator"]);
+});
+
 test("a failed emulator receipt forces a real repair, and a failed run's stage survives later success", async (t) => {
   const f = await fixture(t);
   const first = await f.run({ probe: async () => ({ probesPassed: false }) });

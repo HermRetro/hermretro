@@ -75,7 +75,9 @@ export async function compilationCache(roots, files, settings) {
     // A nonstandard installation must still build normally.
   }
   const keyFor = (source, object) =>
-    sha256Hex(JSON.stringify([identity, compileArguments(source, object, true), debugArguments(source, object, true)]));
+    sha256Hex(
+      JSON.stringify([identity, compileArguments(source, object, false, true), debugArguments(source, object, true)]),
+    );
   const read = (name) => readRegularBytes(path.join(staging, name), ENTRY_LIMIT, name, { singleLink: true });
 
   async function restore(source, object) {

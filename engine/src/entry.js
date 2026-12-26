@@ -25,7 +25,7 @@ import { NativeDeviceCaptureService } from "./device/native-device-capture.js";
 import { enginePath } from "./engine-root.js";
 import { EmulatorSession } from "./emulator/emulator-session.js";
 import { RoutePlayer } from "./emulator/route-player.js";
-import { withhold } from "./shared/offered.js";
+import { withToolProfile } from "./shared/offered.js";
 import { toolResults } from "./tool-domains/results.js";
 
 const SERVER_NAME = "hermretro-engine";
@@ -226,10 +226,7 @@ function createGbStudioServer(options = {}) {
   };
   const tools = {
     registerTool: (name, config, handler) =>
-      server.registerTool(name, config, (...call) => {
-        withhold(call.at(-1)?._meta?.["hermretro/withheld"]);
-        return handler(...call);
-      }),
+      server.registerTool(name, config, (...call) => withToolProfile(call.at(-1)?._meta, () => handler(...call))),
   };
   for (const register of TOOL_DOMAINS) register(tools, context);
   return {

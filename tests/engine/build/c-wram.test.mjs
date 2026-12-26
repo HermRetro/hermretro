@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readCGameSettings } from "../../../engine/src/build/c-game-settings.js";
+import { compileArguments, readCGameSettings } from "../../../engine/src/build/c-game-settings.js";
 import { memoryDiagnostics } from "../../../engine/src/build/c-memory.js";
 import { workRam } from "../../../engine/src/build/c-wram.js";
 
@@ -13,6 +13,18 @@ const map = [
   "_DATA    0000C0A0 00001D61 = 7521. bytes (REL,CON)",
   "_CODE_3  00034000 00004001 = 16385. bytes (REL,CON)",
 ].join("\n");
+
+test("V2 hints leave standalone recipes and their preflight arguments intact", () => {
+  const source = "src/probe.c";
+  const descriptor = Buffer.from(JSON.stringify({ standaloneSource: source, hermretro: 2, wramBanks: { invalid: 8 } }));
+  const settings = readCGameSettings(descriptor, 2);
+  assert.deepEqual(settings, { standaloneSource: source, colorMode: "dmg", saveKiB: 0, title: "" });
+  const flags = ["-Wf-MD", "-c", "-o", "probe.o", source];
+  assert.deepEqual(compileArguments(source, "probe.o", true), flags);
+  assert.deepEqual(compileArguments(source, "probe.o", true, true), flags);
+  assert.deepEqual(compileArguments(source, "probe.o", false), ["-Isrc", ...flags]);
+  assert.ok(compileArguments(source, "probe.o", false, true).includes("-Wf--i-code-in-asm"));
+});
 
 test("only an explicitly opted-in game in a V2 chat gets the larger stack reserve", () => {
   for (const [descriptor, runtimeVersion] of [[{}, 2], [{hermretro: 2}, undefined], [{hermretro: "2"}, 2], [{hermretro: 2}, 1]]) {

@@ -55,6 +55,7 @@ const context = await browser.newContext({
   storageState: existsSync(STATE) ? STATE : undefined
 })
 await context.addInitScript(key => {
+  if (window !== window.top) return // The embedded player has its own isolated storage.
   const decisions = JSON.parse(localStorage.getItem(key) || '{}')
   decisions.hermretro = true
   localStorage.setItem(key, JSON.stringify(decisions))

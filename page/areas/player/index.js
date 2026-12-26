@@ -1,7 +1,7 @@
 export { readGameBuildStatus } from './build-status.js'
 export { annotateGame, askAboutGame, saveCapture } from './capture.js'
 export { usePlayerContinuity } from './continuity.js'
-export { BUILD_PRESENTED, createBuildPlayerVisit, notePresented, playerSelection } from './inline-visit.js'
+export { BUILD_PRESENTED, BUILD_PREVIEW, createBuildPlayerVisit, notePresented, playerSelection } from './inline-visit.js'
 export { openEmulator } from './open-emulator.js'
 export { usePlayerPrefs } from './prefs.js'
 export { PlayerRequestsAllowed, recoverPlayerOpens, StudioPlayerTarget, usePlayerQuery } from './query.js'

@@ -18,13 +18,17 @@ _images_lock = threading.Lock()
 _grants = {}
 
 
+def _stamp(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 def _identity(path: Path):
     if not path.is_absolute() or path.resolve(strict=True) != path:
         return None
     info = path.lstat()
     if not path.is_file() or info.st_nlink != 1:
         return None
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+    return _stamp(info)
 
 
 def remember(tool_name=None, result=None, session_id=None, **_kwargs):
@@ -94,3 +98,29 @@ def generated(session_id: str, path: Path) -> bool:
             return hashlib.file_digest(stream, "sha256").hexdigest() == digest
     except (OSError, RuntimeError):
         return False
+
+
+def read_generated(session_id: str, path: Path, limit: int) -> bytes | None:
+    """Read only the file this chat received, including if it changed after tool authorization."""
+    with _images_lock:
+        grant = _grants.get((session_id, path))
+    if not grant:
+        return None
+    known, digest = grant
+    try:
+        current = _identity(path)
+        if not current or current[2] > limit or current[:3] != known[:3]:
+            return None
+        if digest is None and current != known:
+            return None
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            if _stamp(os.fstat(stream.fileno())) != current:
+                return None
+            data = stream.read(current[2])
+            if len(data) != current[2] or _stamp(os.fstat(stream.fileno())) != current:
+                return None
+            if digest is not None and hashlib.sha256(data).hexdigest() != digest:
+                return None
+            return data
+    except (OSError, RuntimeError):
+        return None

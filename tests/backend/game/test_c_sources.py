@@ -133,6 +133,11 @@ class Links(unittest.TestCase):
         (self.root / "src" / "secret.c").symlink_to(self.outside / "secret.c")
         self.assertRefused()
 
+    def test_a_hard_link_invalidates_a_standalone_recipe(self):
+        write(self.root, "gbdk.json", b'{"standaloneSource":"src/secret.c"}')
+        (self.root / "src" / "secret.c").hardlink_to(self.outside / "secret.c")
+        self.assertRefused()
+
     def test_a_linked_folder_inside_src(self):
         (self.root / "src" / "deep").symlink_to(self.outside / "deep", target_is_directory=True)
         self.assertRefused()

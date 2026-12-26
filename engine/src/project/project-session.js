@@ -1,3 +1,4 @@
+import { offered } from "../shared/offered.js";
 import { lstat, mkdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { discoverProject } from "./project.js";
@@ -17,12 +18,14 @@ import {
   cleanupCreatedEntries,
   assertCompleteCreation,
   copyTrustedTemplate,
-  blankProjectOverrides,
+  starterOverrides,
+  GARDEN_TEMPLATE,
 } from "./project-creation.js";
 export const BLANK_PROJECT_GAME_TYPES = ["TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK"];
 export const BLANK_PROJECT_COLOR_MODES = ["mono", "mixed", "color"];
 export const PROJECT_TEMPLATES = ["starter", "c"];
-const BUNDLED_TEMPLATES = [...PROJECT_TEMPLATES, "v2", "v2-bare"];
+const BUNDLED_PROJECTS = [...PROJECT_TEMPLATES, "v2", "v2-bare"];
+const BUNDLED_TEMPLATES = [...BUNDLED_PROJECTS, GARDEN_TEMPLATE];
 const EMPTY_GAME = `#pragma bank 255
 #include "core.h"
 
@@ -216,8 +219,9 @@ export class ProjectSession {
           template,
         );
       }
-      const overrides = blank ? await blankProjectOverrides(template, blank) : new Map();
-      if (foundation === "runtime") overrides.set(path.join(template, "src", "main.c"), EMPTY_GAME);
+      const overrides = input.template === "starter" ? await starterOverrides(template, blank) : new Map();
+      if (foundation === "runtime")
+        overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(EMPTY_GAME) });
       const destination = await this.#resolveNewDestination(input.destinationPath);
       const templateProject = await this.#discoverBounded(template, template);
       const descriptor = {
@@ -355,7 +359,7 @@ export class ProjectSession {
   async #assertStarterAllowed(projectRoot, allowed) {
     if (this.#enclosesBundledExamples(projectRoot)) throw this.#bundledExamplesError(projectRoot);
     if (allowed) return;
-    for (const template of BUNDLED_TEMPLATES) {
+    for (const template of BUNDLED_PROJECTS) {
       try {
         if ((await realpath(path.join(this.runtimeRoot, "examples", template))) === projectRoot) {
           throw new GameStudioProjectError(
@@ -585,7 +589,9 @@ export class ProjectSession {
 function cGameError(projectPath) {
   return new GameStudioProjectError(
     "C_GAME",
-    "This game is written in C, so it has no GB Studio data for this tool. Write its source under src/, make its pictures into C with graphics_to_c and build it with rom_build.",
+    offered("graphics_to_c")
+      ? "This game is written in C, so it has no GB Studio data for this tool. Write its source under src/, make its pictures into C with graphics_to_c and build it with rom_build."
+      : "This game is written in C. Edit the files under src/ and build the selected game with rom_build.",
     projectPath,
   );
 }

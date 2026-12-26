@@ -1,5 +1,6 @@
 import { assetError } from "./asset-common.js";
 import { PNG_SIGNATURE } from "../shared/bytes.js";
+import { modretro } from "../shared/offered.js";
 import zlib, { inflateSync } from "node:zlib";
 import { PNG } from "pngjs";
 import { resolveProjectPath } from "../project/project-files.js";
@@ -416,7 +417,9 @@ export function validatePixels(image, kind, autoColor) {
         if (!BACKGROUND_RGB.has(rgb)) {
           assetError(
             "INVALID_BACKGROUND_COLOR",
-            `Manual-color backgrounds cannot contain ${colorAt(image, index)}: use only ${[...BACKGROUND_COLORS].join(", ")}.`,
+            modretro()
+              ? `Manual-color backgrounds cannot contain ${colorAt(image, index)}.`
+              : `Manual-color backgrounds cannot contain ${colorAt(image, index)}: use only ${[...BACKGROUND_COLORS].join(", ")}.`,
           );
         }
       }

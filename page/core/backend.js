@@ -355,14 +355,14 @@ export async function callStudio(method, params = {}, timeoutMs) {
 }
 
 /** Host invalidation can invoke the outgoing player query before React applies its new visit. */
-export function studioPlayerRequest(id, canOpenPlayer) {
+export function studioPlayerRequest(id, canOpenPlayer, preview) {
   const owner = routingVisit()
   return query => {
     if (owner !== routingVisit() || !canOpenPlayer()) {
       cancelQuery(query)
       return null
     }
-    return callStudio(RPC_PLAYER, { id }, 30_000)
+    return callStudio(RPC_PLAYER, { id, ...preview }, 30_000)
   }
 }
 

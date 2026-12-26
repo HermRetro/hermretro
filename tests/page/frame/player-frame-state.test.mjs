@@ -114,3 +114,15 @@ test('key highlights report pressed keys and skip empty blur posts', async () =>
     dom.window.close()
   }
 })
+
+test('a worker attachment exposes Saved states only while connected', async () => {
+  const { dom, posted, tick } = frame('<section class="codex-game-view"></section>')
+  const root = dom.window.document.querySelector('section')
+  watchState()
+  await tick()
+  root.dataset.history = 'true'
+  await tick()
+  delete root.dataset.history
+  await tick()
+  assert.deepEqual(posted.map(message => Boolean(message.history)), [false, true, false])
+})

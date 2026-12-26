@@ -32,7 +32,7 @@ export const EMULATOR_PAGE = {
   register,
   events: {
     'emulator.presented':
-      'The agent presented a game (chromatic_present_game): { gameId, seq, note, t, fromHistory, sessionId?, conversationId? }. Build uses the recorded time and the presenting conversation to decide when to play.'
+      'A presentation carries gameId, seq, note, t, fromHistory and the presenting conversation. A live Desktop preview carries gameId, sessionId, desktopPreview and openedAt.'
   },
   slots: {
     'emulator.barActions':

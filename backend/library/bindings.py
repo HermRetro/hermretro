@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+import re
 import time
+import uuid
 from collections.abc import Set
 from pathlib import Path
 
-from ..system import engines, flags
+from ..system import engines, flags, paths
 from ..system.errors import CodedError
 from ..game import ownership, project
 from ..build import modes, plan_stages
 
-__all__ = ["first_build_delivered", "initial_plan", "kind", "new_game_kind", "plan_in"]
+__all__ = [
+    "creation_kind",
+    "first_build_delivered",
+    "initial_plan",
+    "kind",
+    "new_game_kind",
+    "plan_in",
+    "standalone_workspace",
+]
 
 MAX_FORMER = 32
 CHAT_KINDS = "chatKinds"
@@ -137,12 +147,48 @@ def kind() -> str:
     return flags.read().engine
 
 
-def new_game_kind(pending: dict) -> str:
+def creation_kind(tool: str, arguments: dict) -> str | None:
+    """The requested format, independent of what files the worker returns."""
+    if tool == "project_create":
+        return "gbdk" if arguments.get("template") == "c" else "gbstudio"
+    return "gbstudio" if tool == "project_create_blank" else None
+
+
+def new_game_kind(pending: dict, *, creating: str | None = None) -> str:
     """Read the saved workflow independently of today's profile settings."""
     chosen = engines.recorded(pending)
     if chosen is None:
         raise BindingError("ENGINE_UNKNOWN", "The saved engine does not match the project format.")
+    # Only an explicit creation can refine the saved engine. Legacy bindings stay in their original format.
+    if creating and pending.get("mode") in (modes.BUILD, modes.GUIDED) and "kind" in pending:
+        return engines.for_creation(chosen, creating) or chosen
     return chosen
+
+
+def _reserve_source(record: dict) -> None:
+    """Reserve a unique source directory in this chat. Never create it just for a question."""
+    choice = engines.of(engines.recorded(record))
+    if record["mode"] == modes.BUILD and choice.native_chat and choice.format == "gbstudio":
+        # A broker can outlive the gateway and have a different default games directory.
+        root = paths.games_dir().resolve() / f"ModRetro-{uuid.uuid4().hex}"
+        record["sourceWorkspace"] = str(root / "src")
+
+
+def standalone_workspace(record: dict | None) -> Path | None:
+    """The initial, unselected C workspace. It never comes from a tool argument."""
+    if not record or record.get("mode") != modes.BUILD or modes.recorded(record, record.get("profile")) != modes.BUILD:
+        return None
+    choice = engines.of(engines.recorded(record))
+    value = record.get("sourceWorkspace")
+    if not choice.native_chat or choice.format != "gbstudio" or not isinstance(value, str):
+        return None
+    source = Path(value)
+    if source.name != "src" or not re.fullmatch(r"ModRetro-[0-9a-f]{32}", source.parent.name):
+        return None
+    try:
+        return source if source.is_absolute() and source.resolve() == source else None
+    except (OSError, RuntimeError, ValueError):
+        return None
 
 
 def build_start(
@@ -168,6 +214,7 @@ def build_start(
             "plan": plan is True,
             **engines.snapshot(kind()),
         }
+        _reserve_source(record)
         if plan is True:
             plan_stages.begin(record, profile)
         data["pending"][stored] = record
@@ -190,7 +237,7 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
         fast = registry.load()
         if _binding_in(fast, profile, {stored})[0] is not None:
             return None
-        existing = _kept_in(fast, profile, {stored})
+        existing = kept_record(fast, profile, {stored})
         if existing is not None:
             return new_game_kind(existing)
     except OSError:
@@ -199,7 +246,7 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
         data = registry.load()
         if _binding_in(data, profile, {stored})[0] is not None:
             return None
-        record = _kept_in(data, profile, {stored})
+        record = kept_record(data, profile, {stored})
         if record is None:
             record = {
                 "storedId": stored,
@@ -209,6 +256,7 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
                 **engines.snapshot(kind()),
                 "aliases": [],
             }
+            _reserve_source(record)
             kept = data.setdefault(CHAT_KINDS, {})
             kept[stored] = record
             _keep_newest(kept, max_kept)
@@ -216,18 +264,13 @@ def chat_kind(registry, profile: str | None, stored: str, kind, *, max_kept: int
         return new_game_kind(record)
 
 
-def kept_kind(registry, profile: str | None, ids) -> str | None:
+def kept_kind(registry, profile: str | None, ids, *, creating: str | None = None) -> str | None:
     """The kind ``chat_kind`` kept for a chat, None when it kept none."""
-    record = _kept_in(registry.load(), profile, {value for value in ids if isinstance(value, str) and value})
-    return new_game_kind(record) if record else None
+    record = kept_record(registry.load(), profile, {value for value in ids if isinstance(value, str) and value})
+    return new_game_kind(record, creating=creating) if record else None
 
 
-def kept_in(data: dict, profile: str | None, ids: set) -> str | None:
-    record = _kept_in(data, profile, ids)
-    return engines.recorded(record) if record else None
-
-
-def _kept_in(data: dict, profile: str | None, wanted: set) -> dict | None:
+def kept_record(data: dict, profile: str | None, wanted: set) -> dict | None:
     kept = data.get(CHAT_KINDS)
     records = kept.values() if isinstance(kept, dict) else ()
     return next((record for record in records if _session_matches(record, profile, wanted)), None)
@@ -330,23 +373,31 @@ def claim_pending(registry, identifier: str, profile: str | None, ids) -> dict |
         return project.identified_game(identifier, entry)
 
 
-def _adopt(entry: dict, record: dict) -> None:
+def _claim_engine(entry: dict, record: dict, created: str | None) -> str:
+    engine = new_game_kind(record, creating=created)
+    if (
+        (created and created != entry["kind"])
+        or engines.of(engine).format != entry["kind"]
+        or entry.get("engine", engine) != engine
+    ):
+        raise BindingError("ENGINE_MISMATCH", "The project cannot be claimed by this engine.")
+    return engine
+
+
+def _adopt(entry: dict, record: dict, created: str | None = None) -> None:
     """Both the page and broker can finish a claim. Transfer the same pair under the registry lock."""
     mode = modes.recorded(record, record.get("profile"))
     if not mode or entry.get("mode", mode) != mode:
         raise BindingError("INVALID_MODE", modes.INVALID)
-    engine = new_game_kind(record)
-    if engines.of(engine).format != entry["kind"] or entry.get("engine", engine) != engine:
-        raise BindingError("ENGINE_MISMATCH", "The project cannot be claimed by this engine.")
-    entry.update(engine=engine, mode=mode)
+    entry.update(engine=_claim_engine(entry, record, created), mode=mode)
     entry.setdefault("initialPlan", mode == modes.GUIDED)
     plan_stages.carry(entry, record)
     if modes.recorded(entry, record.get("profile")) != mode:
         raise BindingError("INVALID_MODE", modes.INVALID)
 
 
-def _claim_new(data: dict, entry: dict, record: dict) -> None:
-    _adopt(entry, record)
+def _claim_new(data: dict, entry: dict, record: dict, created: str | None = None) -> None:
+    _adopt(entry, record, created)
     entry["session"] = {
         "storedId": record["storedId"],
         "profile": record.get("profile"),
@@ -360,7 +411,7 @@ def _claim_new(data: dict, entry: dict, record: dict) -> None:
 
 
 def claim_in(
-    data: dict, identifier: str, profile: str | None, conversation_id, sessions_seen=(), created=False
+    data: dict, identifier: str, profile: str | None, conversation_id, sessions_seen=(), created: str | None = None
 ) -> bool:
     """Claim a new project in the same locked write that adds the game. A pending chat
     never acquires an existing project merely by selecting it."""
@@ -375,11 +426,11 @@ def claim_in(
         return False
     if kind == "pending":
         if created:
-            _claim_new(data, entry, record)
-        return created
-    kept = _kept_in(data, profile, wanted)
-    if created and kept and engines.of(new_game_kind(kept)).format == entry.get("kind"):
-        entry.setdefault("engine", new_game_kind(kept))
+            _claim_new(data, entry, record, created)
+        return bool(created)
+    kept = kept_record(data, profile, wanted)
+    if created and kept:
+        entry["engine"] = _claim_engine(entry, kept, created)
         entry.setdefault("mode", modes.BUILD)
     aliases = [value for value in sessions_seen if isinstance(value, str) and value and value != conversation_id]
     entry["session"] = {
@@ -432,7 +483,7 @@ def note_alias(registry, profile: str | None, conversation_id: str, session_id: 
         kind, _, found = _binding_in(data, profile, {conversation_id})
         records = [
             found.get("session") if kind == "game" else found,
-            _kept_in(data, profile, {conversation_id, session_id}),
+            kept_record(data, profile, {conversation_id, session_id}),
         ]
         added = [_aliased(record, (conversation_id, session_id)) for record in records if isinstance(record, dict)]
         if any(added):

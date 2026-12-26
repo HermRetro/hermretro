@@ -103,8 +103,14 @@ profile. The established native metadata uses respectively 2, 5, and 10
 `numTiles`; PNG slice counts and `chromatic_graphics_analyze.uniqueTiles` are not
 substitutes. Preserve the generated states, eight animation slots, frame IDs,
 metasprite fields, SHA-1 checksum, and native source-transparency convention.
-`chromatic_sprite_preview` / `chromatic_sprite_contact_sheet` are authored-source composites, not
-running-game frames.
+`chromatic_sprite_preview` / `chromatic_sprite_contact_sheet` are authored-source composites.
+Verify the running game separately.
+
+For a complete PNG and native sprite JSON pair, choose `native_metadata`.
+Follow the [native sprite import](native-sprite-import.md) for source hashes,
+a whole-project revision, previewing the ID mapping and rebinding the actor.
+This profile preserves the authored tile declaration and reports measured
+pattern counts separately.
 
 ### Other imported art
 

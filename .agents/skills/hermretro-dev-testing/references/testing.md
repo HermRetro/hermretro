@@ -166,9 +166,9 @@ These tests are not engine files: adding one changes no manifest.
 ## HermRetro V2
 
 CG1 includes the V2 compiler and emulator cases. In `c-studio-real.test.mjs`, both generated and
-hand-written C games search and replay on fresh ROMs. NK5 starts a V2 chat, recompiles one changed
+hand-written C games search and replay on fresh ROMs. NK10 starts a V2 chat, recompiles one changed
 source, checks a named route and its picture, verifies an ending recording and checks the library's
-saved engine choice. For a single C test file set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain
+saved engine choice. NK11 delivers a passive experience from bare C without a finish. For a single C test file set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain
 (the folder containing `.local/gbdk` and `.local/pyboy-venv`).
 
 ### Check the hardware model
@@ -630,6 +630,8 @@ allows and reloads during approval. Only a fresh request can run after a reload.
 increments a counter without contacting hardware. The gateway check with `--sdk` also creates
 the studio on a running gateway and verifies both profiles through its live connections.
 The discovery check covers both turn modes on all three engines, including reload and restart.
+It also reopens bound ModRetro GB Studio and standalone C games and verifies their five skill entries,
+reference pages, available tools and delivery of image blocks through Hermes middleware.
 
 Hermes v1.1.0 is the first stable Python SDK release. When raising the minimum, update
 `requires_hermes` in both manifests and the CI revision together and run these checks on the release tag. The release command checks that both manifest floors match,

@@ -1,19 +1,16 @@
-"""A benchmark run's chat makes the kind of game its batch recorded, through the broker, as a New Game conversation
-makes its pending record's: a creator of the other kind is refused with the same code and sentence before any worker
-starts, the right one makes the run's game of that kind, which the chat then selects, builds and edits. The switch as
-it stands now never reaches a run."""
+"""A benchmark run keeps its batch or trial engine, including ModRetro's choice of project format."""
 
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from backend import game
+from backend import game, library
 from backend.runs import batches
 from backend.broker.broker import Denied
 from backend.game.project import game_kind
 from backend.system import engines
 from backend.system import flags as experiments
-from tests.backend.broker.test_new_game_kind import CREATORS, EDITS, OTHER, REFUSAL, SWITCH, BrokerCase
+from tests.backend.broker.test_new_game_kind import CREATORS, EDITS, REFUSAL, SWITCH, BrokerCase
 from tests.support import registered_hook
 
 OPUS = {"provider": "claude-sub", "model": "claude-opus-5-5[1m]"}
@@ -56,11 +53,26 @@ class RunKind(BrokerCase):
         self.assertTrue(self.call(chat, "rom_build")["ok"], "and builds it")
         self.assertTrue(self.call(chat, *EDITS[made_in])["ok"], "and edits it")
 
-    def test_a_creator_of_the_other_kind_is_refused_before_any_worker(self):
-        for made_in in CREATORS:
-            for creator in CREATORS[OTHER[made_in]]:
-                with self.subTest(made_in=made_in, creator=creator):
-                    self.refused(self.run_chat(made_in), creator, made_in)
+    def test_from_scratch_refuses_studio_creators_before_any_worker(self):
+        for creator in CREATORS["gbstudio"]:
+            with self.subTest(creator=creator):
+                self.refused(self.run_chat("gbdk"), creator, "gbdk")
+
+    def test_modretro_c_run_keeps_its_profile_and_unattended_mode(self):
+        chat = self.run_chat("gbstudio")
+        self.assertTrue(self.create(chat, CREATORS["gbdk"][0])["ok"])
+        self.assertTrue(self.call(chat, "project_select", {"projectPath": str(self.game / "gbdk.json")})["ok"])
+        registry = self.broker.games
+        self.assertFalse(registry.load()["games"])
+        self.assertEqual(registry.entry_for(str(self.game))["engine"], engines.MODRETRO_C)
+        access = library.engine_access(registry, "profile", [chat])
+        self.assertEqual((access.engine, access.root, access.mode), (engines.MODRETRO_C, self.game, "unattended"))
+        request = {"conversation": chat, "origin": {"studio": True}}
+        self.assertTrue(self.broker.call({**request, "tool": "rom_build"})["ok"])
+        self.assertTrue(self.broker.call({**request, "tool": "emulator_run"})["ok"])
+        self.assertTrue(self.engines[-1].meta["hermretro/audio"])
+        with self.assertRaises(Denied):
+            self.broker.call({**request, "tool": "graphics_to_c"})
 
     def test_a_creator_of_its_kind_makes_the_runs_game_of_that_kind(self):
         for made_in in CREATORS:
@@ -77,7 +89,8 @@ class RunKind(BrokerCase):
                 ),
             ):
                 chat = self.run_chat(made_in)
-                self.refused(chat, CREATORS[OTHER[made_in]][0], made_in)
+                if made_in == "gbdk":
+                    self.refused(chat, CREATORS["gbstudio"][0], made_in)
                 self.made(chat, CREATORS[made_in][0], made_in)
 
     def test_a_runs_turn_with_the_switch_the_other_way_is_told_nothing_and_holds_its_batchs_kind(self):
@@ -86,7 +99,8 @@ class RunKind(BrokerCase):
                 chat = self.run_chat(made_in)
                 self.selection.return_value = experiments.Selection(engine="gbstudio" if on else "gbdk")
                 self.assertIsNone(registered_hook("pre_llm_call", self.ctx)(session_id=chat, is_first_turn=True))
-                self.refused(chat, CREATORS[OTHER[made_in]][0], made_in)
+                if made_in == "gbdk":
+                    self.refused(chat, CREATORS["gbstudio"][0], made_in)
                 self.made(chat, CREATORS[made_in][0], made_in)
 
     def test_a_batch_from_before_kinds_makes_a_gb_studio_game(self):

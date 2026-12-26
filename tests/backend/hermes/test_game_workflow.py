@@ -147,6 +147,7 @@ class OneWorkflow(unittest.TestCase):
             self.assertIn("Act on clear requests directly", context)
             self.assertIn("without editing", context)
             self.assertIn("early playable build", context)
+            self.assertIn("chromatic_web_preview", context)
             for unwanted in ("stop for approval", "FIRST-BUILD", "chromatic_plan_", "game-planning"):
                 self.assertNotIn(unwanted, context)
 
@@ -176,7 +177,7 @@ class OneWorkflow(unittest.TestCase):
 
     def test_a_games_own_chat_hears_the_steps_and_the_rules(self):
         context = self.context("game", {"title": "Robin", "projectRoot": "/g/robin"})
-        self.assertIn(workflow.EDIT_GAME, context)
+        self.assertIn(workflow.preview(workflow.EDIT_GAME, engines.MODRETRO), context)
         self.assertNotIn("create the project", context)
         self.assertIn(workflow.rules("gbstudio"), context)
 

@@ -5,7 +5,9 @@ import {
   assignNativeScriptEventIds,
   explicitlyPatchedNativeScriptValues,
   findInvalidNativeScriptEvent,
+  insertedEventId,
 } from "../events/native-script-events.js";
+import { modretro } from "../shared/offered.js";
 import { isObject } from "../shared/values.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { withProjectResourceWriteLock } from "../project/project-locks.js";
@@ -121,7 +123,7 @@ function selectsBranch(resource, target, branchPath) {
   }
 }
 function eventNotInBranch(resource, target, eventId, segment) {
-  const found = branchPathTo(resource[resolveScriptKey(target)], eventId);
+  const found = modretro() ? undefined : branchPathTo(resource[resolveScriptKey(target)], eventId);
   const candidate = found && segment ? [...found, segment] : found;
   const path =
     candidate && candidate.length <= BRANCH_PATH_DEPTH_LIMIT && selectsBranch(resource, target, candidate)
@@ -160,7 +162,9 @@ function validateEventTree(resource, options) {
       ) {
         throw new GameStudioProjectError(
           "INVALID_EVENT",
-          "Every script event requires a nonempty id and command. Supply a command on each event object. New ids are assigned automatically",
+          modretro()
+            ? "Every script event requires a nonempty id and command"
+            : "Every script event requires a nonempty id and command. Supply a command on each event object. New ids are assigned automatically",
         );
       }
       if (eventIds.has(candidate.id)) {
@@ -253,6 +257,18 @@ export function applyScriptEdit(resource, input, options = {}) {
     index = insertionIndex(events, input);
     event = structuredClone(input.event);
     events.splice(index, 0, event);
+    // Chromatic derives an ID for the inserted event only. A supplied child tree must already
+    // have IDs, and an edit never fills missing IDs in unrelated branches.
+    if (modretro()) {
+      event.id ??= insertedEventId(
+        cloned,
+        String(resource.id ?? "resource"),
+        scriptKey,
+        JSON.stringify(input.target.branchPath ?? []),
+        String(index),
+        String(event.command ?? "event"),
+      );
+    }
   } else {
     if (!input.eventId) throw new GameStudioProjectError("INVALID_INPUT", `${input.action} requires an eventId`);
     index = events.findIndex((candidate) => candidate.id === input.eventId);
@@ -283,7 +299,7 @@ export function applyScriptEdit(resource, input, options = {}) {
   // cannot build), or the moved event.
   const explicitlyPatchedValues = new Map();
   if (input.action === "update") {
-    for (const branch of isObject(input.patch.children) ? Object.values(input.patch.children) : []) {
+    for (const branch of !modretro() && isObject(input.patch.children) ? Object.values(input.patch.children) : []) {
       for (const [eventId, keys] of explicitlyPatchedNativeScriptValues({ script: branch }))
         explicitlyPatchedValues.set(eventId, keys);
     }

@@ -156,6 +156,8 @@ def import_art(check, studio, root):
             "sprite": {"profile": "static"},
         },
     )
+    # Chromatic reports the sprite on import and validates the PNG in a separate call.
+    analysis = studio.engine("chromatic_graphics_analyze", {"assetPath": "assets/sprites/door.png", "kind": "sprite"})
     sidecar_path = root / "assets/sprites/door.png.gbsres"
     sidecar = json.loads(sidecar_path.read_text()) if sidecar_path.is_file() else {}
     slots = {
@@ -166,8 +168,13 @@ def import_art(check, studio, root):
         for tile in frame.get("tiles", [])
     }
     check(
-        imported.get("analysis", {}).get("status") == "valid" and slots == {0},
-        imported=imported.get("error") or imported.get("analysis"),
+        imported.get("id") == sidecar.get("id")
+        and imported.get("profile") == "static"
+        and "analysis" not in imported
+        and analysis.get("validationStatus") == "valid"
+        and slots == {0},
+        imported=imported,
+        analysis=analysis.get("error") or analysis.get("validationStatus"),
         slots=sorted(slots, key=str),
     )
     return imported.get("id")

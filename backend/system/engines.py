@@ -12,6 +12,8 @@ from . import modretro
 PROJECT_SELECTORS = frozenset({"project_select", "project_create", "project_create_blank"})
 
 MODRETRO = "gbstudio"
+# Persisted only when a ModRetro chat creates a C game. Never a fourth settings choice.
+MODRETRO_C = "modretro_c"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
 HERMRETRO_V2 = "hermretro_v2"
@@ -53,7 +55,14 @@ class Engine:
 
 
 def of(engine: str | None) -> Engine:
-    return ENGINES.get(engine, UNCHOSEN)
+    return PROFILES.get(engine, UNCHOSEN)
+
+
+def for_creation(engine: str | None, kind: str) -> str | None:
+    """Resolve the saved profile at creation only. Opening a game never infers permissions from its files."""
+    if engine == MODRETRO and kind == "gbdk":
+        return MODRETRO_C
+    return engine if of(engine).format == kind else None
 
 
 def snapshot(engine: str) -> dict:
@@ -66,7 +75,7 @@ def recorded(record: dict) -> str | None:
         return None
     kind = record.get("kind", "gbstudio")
     engine = record.get("engine", kind)
-    if isinstance(engine, str) and engine in ENGINES and ENGINES[engine].format == kind:
+    if isinstance(engine, str) and engine in PROFILES and PROFILES[engine].format == kind:
         return engine
     return None
 
@@ -118,6 +127,9 @@ COMMON = frozenset(
 STUDIO = frozenset(
     [
         "project_create_blank",
+        "project_discover",
+        "project_resource",
+        "graphics_grid",
         "project_inventory",
         "scene_create",
         "scene_update",
@@ -252,16 +264,11 @@ ENGINES = {
         "gbstudio",
         (COMMON | STUDIO) - modretro.EXTENSIONS,
         guide="game-development",
-        new_project="chromatic_project_create or chromatic_project_create_blank",
-        other_format=(
-            "CUSTOM_GAMES_OFF",
-            "ModRetro uses GB Studio. Create the project with "
-            'chromatic_project_create_blank or chromatic_project_create, template "starter". '
-            "Use a local engine plugin for custom C scenes. Nothing was changed.",
-        ),
+        new_project='chromatic_project_create_blank or chromatic_project_create with template "starter" or "c"',
+        other_format=("ENGINE_MISMATCH", REFUSAL),
         lacks=modretro.lacks,
         accepts=modretro.accepts,
-        hidden=_HIDDEN_PATHS | {"project_create.destinationPath", "project_create_blank.destinationPath"},
+        hidden=frozenset({"graphics_grid.sourcePng"}),
         worker_arguments=modretro.worker_arguments,
         studio_tools=frozenset({"emulator_replay"}),
         native_chat=True,
@@ -305,6 +312,22 @@ ENGINES[HERMRETRO_V2] = replace(
     open_design=True,
     other_format=("MADE_IN_C", 'HermRetro V2 uses C with GBDK. Use chromatic_project_create, template "c".'),
 )
+
+
+# A standalone game keeps Chromatic's tools and defaults. It has no GB Studio resources
+# and never gains the tools, components or other permissions of either C workflow.
+PROFILES = {
+    **ENGINES,
+    MODRETRO_C: replace(
+        ENGINES[MODRETRO],
+        format="gbdk",
+        tools=(COMMON - modretro.EXTENSIONS - {"project_refresh"}) | {"project_discover", "graphics_grid"},
+        new_project='chromatic_project_create with template "c"',
+        lacks=modretro.c_lacks,
+        accepts=modretro.c_accepts,
+        worker_arguments=modretro.c_arguments,
+    ),
+}
 
 
 def permits(engine: str | None, tool: str, args: dict) -> bool:

@@ -3,14 +3,15 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 14b1c080d931ddced091edb06702cce1b7cbc0966e9588805a57f5ca250e2124
- * body: sha256 c207c72912a14ea8cae7b02a861f383c6e2504b7170ba0cea7b02aa6b0721533
+ * sources: sha256 ad1b4f41e00e5d7efc78131cd5785a4e4d905709966fc310261e7d580766b3bd
+ * body: sha256 0dbad0a106140b85c34c9bcd1f2afadc8185761b2b1aca5f8851bb9c5eeab921
  */
 (() => {
   // page/shared/player/protocol.js
   var TO_FRAME = "cmd";
   var CMD = Object.freeze({
     KEY: "key",
+    PREVIEW: "preview",
     SNAP: "snap",
     HOLD: "hold",
     RELEASE: "release",
@@ -222,6 +223,7 @@ html[data-hr-ui=inline] .codex-game-view{position:fixed;inset:0;display:grid;pla
 html[data-hr-ui=inline] .codex-game-view :is(.cgv-header,.cgv-colors,.cgv-recording,.cgv-source-modes,.cgv-hint-area,.cgv-install-slot,.cgv-device-view){display:none!important}
 html[data-hr-ui=inline] .codex-game-view .cgv-mode-views{width:100vw;height:100vh;max-width:none;display:grid;place-items:center}
 html[data-hr-ui=inline] .codex-game-view :is(.cgv-views-stage,.cgv-player,.cgv-device-stage){width:100%;height:100%;display:grid;place-items:center;margin:0}
+html[data-hr-ui=inline] .codex-game-view>.cgv-history{position:fixed;top:12px;z-index:20;max-height:calc(100vh - 24px);overflow:auto}
 html[data-hr-ui=inline] .codex-game-view .cgv-shared-footer{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);width:min(320px,calc(100vw - 16px));margin:0;z-index:5}
 html[data-hr-ui=inline] .codex-game-view .cgv-handheld{width:min(100vw,calc(100vh*850/1440));filter:none;overflow-clip-margin:0}
 html[data-hr-ui=inline][data-hr-view=screen] .codex-game-view .cgv-handheld{width:min(100vw,calc(100vh*10/9));aspect-ratio:10/9;overflow:hidden;border-radius:4px}
@@ -528,6 +530,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     const indicator = root.querySelector(".cgv-record-indicator");
     return {
       ready: true,
+      ...root.dataset.history === "true" ? { history: true } : {},
       paused: root.dataset.paused === "true",
       muted: root.dataset.muted === "true",
       annotating: root.dataset.annotating === "true",
@@ -557,7 +560,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       const custom = controls?.();
       onBindings(bindingsFor(custom));
       const observer = new MutationObserver(() => report(root));
-      observer.observe(root, { subtree: true, attributes: true, attributeFilter: ["data-paused", "data-muted", "data-annotating", "hidden"] });
+      observer.observe(root, { subtree: true, attributes: true, attributeFilter: ["data-paused", "data-muted", "data-annotating", "data-history", "hidden"] });
       report(root);
     };
     const existing = playerRoot();
@@ -597,6 +600,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       [CMD.SNAP]: ({ id }) => post({ cs: FROM_FRAME.SNAP, id, url: frameImage(gameCanvas()) }),
       [CMD.HOLD]: () => hold3(PAGE, true),
       [CMD.RELEASE]: () => hold3(PAGE, false),
+      [CMD.PREVIEW]: ({ binding }) => document.dispatchEvent(new CustomEvent("hermretro-preview", { detail: binding })),
       [CMD.THEME]: ({ css }) => setTheme(css),
       [CMD.VIEW]: ({ view }) => setView(view),
       [CMD.PRESS]: ({ action }) => press(action),
@@ -796,6 +800,10 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
             restarting = true;
             restart.click();
             restarting = false;
+            if (restart.dataset.restarting === "true") {
+              document.addEventListener("hermretro-restart-complete", resume, { once: true });
+              return;
+            }
           }
           setTimeout(resume);
         });

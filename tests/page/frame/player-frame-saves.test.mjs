@@ -210,3 +210,17 @@ test('a flush joins the queued retry and a conflict cancels it', async () => {
     assert.equal(await kept, true)
   }
 })
+
+test('an attached Restart holds the saved RAM until reload or an explicit cancellation', async () => {
+  const { dom, held, answer } = frame({ save: '', saveRevision: 'r0' })
+  runtime(dom, () => [8])
+  const restart = dom.window.document.querySelector('[data-action="restart"]')
+  restart.addEventListener('click', () => { restart.dataset.restarting = 'true' })
+  restart.click()
+  await answer()
+  await settled()
+  assert.equal(held.size, 1, 'the worker has not acknowledged restart yet')
+  delete restart.dataset.restarting
+  dom.window.document.dispatchEvent(new dom.window.Event('hermretro-restart-complete'))
+  assert.equal(held.size, 0, 'the cancelled restart releases the hold')
+})

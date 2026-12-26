@@ -35,6 +35,7 @@ class StateFilesTest(unittest.TestCase):
             set(states),
             {
                 "new-game",
+                "modretro-preview",
                 "first-build",
                 "builds",
                 "working",

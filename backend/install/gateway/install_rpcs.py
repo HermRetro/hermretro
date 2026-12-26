@@ -31,6 +31,8 @@ MAX_LINK_CHARS = 2048
 @answered
 def rpc_game_inspect(params: dict) -> dict:
     action = params.get("action")
+    if action in ("romChunk", "romAttach", "romDiscard"):
+        return import_files.receive_rom(request_id(params), params)
     if action in ("chunk", "files", "discard"):
         files = import_files.receive(request_id(params), params)
         if files is None:

@@ -9,7 +9,9 @@ from .declare import Tool
 
 def _handler(ctx, tool: dict):
     handler = host.make_tool_handler(ctx, tool)
-    return picture_source.bringing_in(handler) if tool["name"] == picture_source.TOOL else handler
+    if tool["name"] in picture_source.TOOLS:
+        return picture_source.bringing_in(handler, tool["name"])
+    return handler
 
 
 def TOOLS() -> list[Tool]:  # the name every feature's tools.py uses

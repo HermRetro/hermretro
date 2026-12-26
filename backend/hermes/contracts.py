@@ -131,6 +131,12 @@ def hermes_schema(tool: dict) -> dict:
                 "build/game.gbc (build/game.gb for a monochrome project), and refuses any other path. Only for "
                 "a single C file (sourcePath)."
             )
+    if tool["name"] == "graphics_grid":
+        fields = parameters["properties"]
+        fields.pop("sourcePng", None)
+        fields["sourcePath"]["description"] = (
+            "Omit for template. For stage or evaluate, give a project PNG or this chat's local image_generate result."
+        )
     if tool["name"] == "graphics_reduce":
         # hermretro's own step: backend/hermes/picture_source.py gives the engine such a picture as sourcePng.
         properties = parameters.get("properties", {})

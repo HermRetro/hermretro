@@ -34,8 +34,8 @@ function playerFailure(game, player) {
       : studioError(player.error, 'run the player')
   }
 
-  // A user's game without a web build keeps its own message (with "Build it in chat") in the stage.
-  return game?.id === DEMO_ID && player?.data?.error ? String(player.data.error) : null
+  // A rejected preview can be retried. Manual Play keeps the missing-build prompt in the stage.
+  return (game?.previewAt || game?.id === DEMO_ID) && player?.data?.error ? String(player.data.error) : null
 }
 
 export function PlayerNotice({ game, gameError, player, onRefresh, refreshing }) {

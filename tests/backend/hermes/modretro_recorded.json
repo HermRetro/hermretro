@@ -1,9 +1,9 @@
 {
- "rules": "ModRetro. Work in the creator's genuine, editable GB Studio project. Use native events where they fit, or a project-local extension such as a custom C scene. Use hermretro:game-development. Read and change the game's .gbsres and .gbsproj files only through the chromatic_* tools. Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. Select the project before editing. Build with chromatic_rom_build. If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own.",
- "newProject": "chromatic_project_create or chromatic_project_create_blank",
+ "rules": "ModRetro. Default to a genuine, editable GB Studio project (.gbsproj and .gbsres). Use existing visual events and scene modes when they express the mechanic. Use a project-local extension such as a custom C scene when necessary. For standalone GBDK requests, keep the game in C. Use hermretro:game-development. Check chromatic_session_status and select the intended project before editing. Start with chromatic_project_inspect and focused reads. Prefer semantic tools. For other supported fields, read chromatic_project_resource before a revision-checked edit. Import art with chromatic_asset_import. Use chromatic_project_create_blank for a blank game or chromatic_project_create for a sample. For a requested multi-file C game use chromatic_project_create with template \"c\" and select:true. Build the selected project with chromatic_rom_build {}. Use chromatic_web_preview for an early playable GB Studio build. Preserve user play, saves and recordings. If the player is unavailable, retain its URL and state. Continue gameplay checks with chromatic_emulator_run on the intended exact ROM, then chromatic_emulator_step and chromatic_emulator_observe. Use chromatic_emulator_review for retained evidence. Close only temporary sessions you own.",
+ "newProject": "chromatic_project_create_blank or chromatic_project_create with template \"starter\" or \"c\"",
  "otherFormat": [
-  "CUSTOM_GAMES_OFF",
-  "ModRetro uses GB Studio. Create the project with chromatic_project_create_blank or chromatic_project_create, template \"starter\". Use a local engine plugin for custom C scenes. Nothing was changed."
+  "ENGINE_MISMATCH",
+  "This operation is unavailable for the selected engine. Use this game's tools and project only."
  ],
  "calls": [
   [
@@ -134,6 +134,11 @@
    "guided",
    "unattended"
   ],
+  "deployment/references/chromatic.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
   "deployment/references/eligibility.md": [
    "build_it",
    "guided",
@@ -164,6 +169,11 @@
    "guided",
    "unattended"
   ],
+  "game-development/references/standalone-c.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
   "game-development/references/tilemaps.md": [
    "build_it",
    "guided",
@@ -185,6 +195,16 @@
    "unattended"
   ],
   "pixel-art/references/authoring-and-interchange.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/chromatic-grid-animation.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "pixel-art/references/chromatic-recoverable-grids.md": [
    "build_it",
    "guided",
    "unattended"
@@ -214,12 +234,7 @@
    "guided",
    "unattended"
   ],
-  "pixel-art/references/prompting-grid-animation.md": [
-   "build_it",
-   "guided",
-   "unattended"
-  ],
-  "pixel-art/references/prompting-recoverable-grids.md": [
+  "pixel-art/references/native-sprite-import.md": [
    "build_it",
    "guided",
    "unattended"
@@ -230,6 +245,11 @@
    "unattended"
   ],
   "rom-debugging/SKILL.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "rom-debugging/references/chromatic-preview.md": [
    "build_it",
    "guided",
    "unattended"
@@ -265,6 +285,11 @@
    "unattended"
   ],
   "setup/SKILL.md": [
+   "build_it",
+   "guided",
+   "unattended"
+  ],
+  "setup/references/chromatic.md": [
    "build_it",
    "guided",
    "unattended"
@@ -354,6 +379,15 @@
     "reviews approved"
    ]
   },
+  "chromatic_project_discover": {
+   "203fc8005b2e3220": [
+    "build_it",
+    "guided",
+    "unattended",
+    "first review",
+    "reviews approved"
+   ]
+  },
   "chromatic_project_select": {
    "c632416b8af82866": [
     "build_it",
@@ -364,7 +398,7 @@
    ]
   },
   "chromatic_project_create": {
-   "178f1f1d53937ef3": [
+   "5af9aaf88554e4d7": [
     "build_it",
     "guided",
     "unattended",
@@ -373,7 +407,7 @@
    ]
   },
   "chromatic_project_create_blank": {
-   "10ac2a90fd814e45": [
+   "ec6195fa4ba457a5": [
     "build_it",
     "guided",
     "unattended",
@@ -453,8 +487,26 @@
     "reviews approved"
    ]
   },
+  "chromatic_project_resource": {
+   "7f48806a7cd1a2a6": [
+    "build_it",
+    "guided",
+    "unattended",
+    "first review",
+    "reviews approved"
+   ]
+  },
   "chromatic_graphics_analyze": {
    "a40789a7a8a47a07": [
+    "build_it",
+    "guided",
+    "unattended",
+    "first review",
+    "reviews approved"
+   ]
+  },
+  "chromatic_graphics_grid": {
+   "5617e3d85eca4696": [
     "build_it",
     "guided",
     "unattended",
@@ -472,7 +524,7 @@
    ]
   },
   "chromatic_web_preview": {
-   "bf8039751a4ddaa4": [
+   "6ef64fe5bc631e2e": [
     "build_it",
     "guided",
     "unattended",
@@ -499,7 +551,7 @@
    ]
   },
   "chromatic_rom_build": {
-   "1f3e7f39a1f530da": [
+   "71b902c864061bd0": [
     "build_it",
     "guided",
     "unattended",
@@ -526,7 +578,7 @@
    ]
   },
   "chromatic_toolchain_doctor": {
-   "4d50e2f56d48fe90": [
+   "e9dfd2ec30661bb4": [
     "build_it",
     "guided",
     "unattended",
@@ -769,7 +821,7 @@
    ]
   },
   "chromatic_asset_import": {
-   "e51a7522d8edbb1f": [
+   "528f35cf05e335f1": [
     "build_it",
     "guided",
     "unattended",

@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest import mock
 
-from backend.hermes import host as hermes_host, picture_source, tools as hermes_tools
+from backend.hermes import host as hermes_host, image_access, picture_source, tools as hermes_tools
 from tests.support import encode_png, isolated_home
 
 PICTURE = encode_png(32, 24, lambda x, y: (200, 40 + x, 40 + y, 255))
@@ -35,6 +35,47 @@ class Game(unittest.TestCase):
 
     def files(self):
         return sorted(path.relative_to(self.base).as_posix() for path in self.base.rglob("*") if path.is_file())
+
+
+class SpriteGrid(Game):
+    def setUp(self):
+        super().setUp()
+        self.grid = picture_source.bringing_in(
+            lambda args, **_kwargs: self.sent.append(args) or "sent", "graphics_grid"
+        )
+        self.source = self.base / "cache/generated/images/received.png"
+        self.source.parent.mkdir(parents=True)
+        self.source.write_bytes(PICTURE)
+        with mock.patch.object(hermes_host, "profile_home", return_value=self.base):
+            image_access.remember(tool_name="image_generate", session_id="owner", result={"image": str(self.source)})
+
+    def test_only_the_supplied_template_or_the_receiving_chats_picture_is_delivered(self):
+        args = {"action": "template", "outputPath": "art/grid.png"}
+        self.assertEqual(self.grid(args), "sent")
+        self.assertEqual(self.sent_png(), (picture_source.GRID.read_bytes(), args))
+        staged = {"action": "stage", "outputPath": "art/source.png"}
+        external = {**staged, "sourcePath": str(self.source)}
+        self.assertEqual(self.grid(external, session_id="owner"), "sent")
+        self.assertEqual(self.sent_png(), (PICTURE, staged))
+        local = {"sourcePath": "art/source.png", "outputPath": "art/sprite.png"}
+        self.assertEqual(self.grid(local), "sent")
+        self.assertEqual(self.sent.pop(), local)
+        for call in (external, {**args, "sourcePath": str(self.source)}, {**args, "sourcePng": "abc"}):
+            self.assertIn("error", json.loads(self.grid(call, session_id="other")))
+        self.assertFalse(self.sent)
+
+    def test_a_changed_or_linked_file_cannot_be_swapped_in_after_authorization(self):
+        args = {"sourcePath": str(self.source), "outputPath": "art/source.png"}
+        self.assertTrue(image_access.generated("owner", self.source))
+        with mock.patch.object(picture_source, "MAX_BYTES", len(PICTURE) - 1):
+            self.assertIn("error", json.loads(self.grid(args, session_id="owner")))
+        self.source.rename(self.source.with_suffix(".old"))
+        self.source.write_bytes(PICTURE)
+        self.assertIn("error", json.loads(self.grid(args, session_id="owner")))
+        self.source.rename(self.source.with_suffix(".new"))
+        self.source.symlink_to(self.source.with_suffix(".old"))
+        self.assertIn("error", json.loads(self.grid(args, session_id="owner")))
+        self.assertFalse(self.sent)
 
 
 class APictureForTheEngine(Game):

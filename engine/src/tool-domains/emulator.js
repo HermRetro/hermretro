@@ -15,6 +15,7 @@ import { changeSession, closeSession, readOnly, replaceSession } from "./annotat
 import { EmulatorError } from "../emulator/emulator-errors.js";
 import { MAX_EMULATOR_BRANCH_ID_LENGTH, MAX_EMULATOR_OUTCOME_REASON_LENGTH } from "../emulator/emulator-limits.js";
 import { utf16Prefix } from "../shared/values.js";
+import { modretro } from "../shared/offered.js";
 import { replayVerdict } from "./replay-verdict.js";
 import { readCSymbol } from "../debug/c-symbols.js";
 
@@ -144,7 +145,10 @@ export function registerEmulatorTools(server, context) {
               );
             }
             if (!input.romPath) throw new Error("Provide the exact romPath returned by the build.");
-            return emulator.perform((signal) => runGame(emulator, selectedProject, input, signal), extra.signal);
+            // A playtest can check audio only if its recording ran with the APU enabled.
+            const audio = input.recording && extra._meta?.["hermretro/audio"] === true;
+            const options = modretro() && !audio ? { ...input, soundEmulated: false } : input;
+            return emulator.perform((signal) => runGame(emulator, selectedProject, options, signal), extra.signal);
           }),
   );
   server.registerTool(
@@ -411,7 +415,10 @@ export function registerEmulatorTools(server, context) {
       ...(detail === "full"
         ? {
             ...observation,
-            samples: observation.samples.map(({ pngBase64: _bytes, ...sample }) => sample),
+            samples: observation.samples.map(({ pngBase64: _bytes, ...sample }) => {
+              if (modretro()) delete sample.inputIndex;
+              return sample;
+            }),
             genuineEmulatorFrames: true,
           }
         : compactObservation(observation)),
@@ -467,7 +474,7 @@ export function registerEmulatorTools(server, context) {
             emulator,
             steps,
             signal,
-            await stepProbes(emulator, selectedProject, allowed),
+            modretro() ? undefined : await stepProbes(emulator, selectedProject, allowed),
             { perStep: fileRoute },
           );
           const session = liveState?.error !== undefined && !emulator.active ? lostSession(observation) : undefined;

@@ -5,25 +5,64 @@ import re
 import unittest
 from unittest.mock import patch
 
+from backend.build import modes
 from backend.library import Access
-from backend.hermes import catalog, guides, prompt
+from backend.hermes import authoring, catalog, guides, prompt
 from backend.system import engines
 from tests.backend.hermes.test_skills import SKILLS
 
 
 class GuideAccess(unittest.TestCase):
+    def test_chromatic_index_and_skill_list_show_the_same_scoped_descriptions(self):
+        labels = prompt.SKILL_DESCRIPTIONS
+        unrelated = f"Other plugin: {labels['game-development']}\n"
+        index = unrelated + "".join(f"- hermretro:{name}: {label}\n" for name, label in labels.items())
+        for engine in engines.PROFILES:
+            policy = Access(engine=engine, mode=modes.BUILD)
+            for installed in (False, True):
+                with (
+                    self.subTest(engine=engine, installed=installed),
+                    patch.object(guides.recorder, "available", return_value=installed),
+                    patch.object(catalog.scope, "current", return_value=policy),
+                ):
+                    text = catalog._system_text(index, policy)
+                    self.assertTrue(text.startswith(unrelated))
+                    shown = json.loads(catalog.discovery("skills_list", {}, self.fail))["skills"]
+                    for row in shown:
+                        name, description = row["name"], row["description"]
+                        self.assertIn(f"- {name}: {description}\n", text)
+                        short = name.partition(":")[2]
+                        if short in authoring.of(engine).descriptions:
+                            page = self.view(
+                                engine,
+                                {"name": name},
+                                {"content": "Skill", "description": labels[short]},
+                                mode=modes.BUILD,
+                            )
+                            self.assertEqual(page["description"], description)
+                        if engine == engines.MODRETRO and installed and short in authoring.CHROMATIC_DESCRIPTIONS:
+                            self.assertEqual(description, authoring.CHROMATIC_DESCRIPTIONS[short])
+                        if not engines.of(engine).native_chat:
+                            self.assertEqual(description, labels[short])
+                        if short == "deployment":
+                            self.assertEqual(
+                                "capture its USB video feed" in description,
+                                installed and engines.of(engine).native_chat,
+                            )
+
     def view(self, engine, request, payload, components=True, mode="guided"):
         access = Access(engine=engine, components=components, mode=mode)
         with patch.object(catalog.scope, "current", return_value=access):
             return json.loads(catalog.discovery("skill_view", request, lambda _: json.dumps(payload)))
 
-    def test_every_page_has_an_audience_and_only_names_available_tools(self):
+    @patch.object(guides.recorder, "available", return_value=True)
+    def test_every_page_has_an_audience_and_only_names_available_tools(self, _available):
         for file in sorted(SKILLS.rglob("*")):
             if not file.is_file() or file.parent == SKILLS or "__pycache__" in file.parts:
                 continue
             skill, *relative = file.relative_to(SKILLS).parts
             args = {"name": f"hermretro:{skill}", "file_path": "/".join(relative)}
-            audience = [e for e in engines.ENGINES if guides.allowed(e, args, mode="guided")]
+            audience = [e for e in engines.PROFILES if guides.allowed(e, args, mode="guided")]
             self.assertTrue(audience, file)
             if file.suffix != ".md":
                 continue
@@ -37,14 +76,36 @@ class GuideAccess(unittest.TestCase):
                         self.assertIn("error", reply)
                         continue
                     direct = reply["content"]
-                    if engine == engines.MODRETRO:
+                    if engines.of(engine).native_chat:
                         self.assertNotRegex(direct, r"chromatic_(playtest|build_report)|finishRun|replayChecks", file)
                     self.assertNotRegex(
                         direct, r"chromatic_plan_|hermretro:game-planning|FIRST-BUILD|Guided review", file
                     )
-                for other, chosen in engines.ENGINES.items():
-                    if engine != other:
+                for chosen in engines.ENGINES.values():
+                    if engines.of(engine).guide != chosen.guide:
                         self.assertNotIn(f"hermretro:{chosen.guide}", page, file)
+
+    def test_capture_guide_follows_recorder_availability_for_all_read_paths(self):
+        capture = "references/chromatic-capture.md"
+        args = {"name": "hermretro:deployment"}
+        index = {"content": "Shared guide", "linked_files": {"references": [capture]}}
+        for engine in engines.PROFILES:
+            for installed in (False, True):
+                with (
+                    self.subTest(engine=engine, installed=installed),
+                    patch.object(guides.recorder, "available", return_value=installed),
+                ):
+                    show = installed and engines.of(engine).native_chat
+                    entry = self.view(engine, args, index)
+                    self.assertEqual(capture in entry["content"], show)
+                    self.assertEqual(capture in entry["linked_files"].get("references", []), show)
+                    page = self.view(engine, {**args, "file_path": capture}, {"content": "Recording"})
+                    self.assertEqual("content" in page, show)
+                    if engines.of(engine).native_chat:
+                        direct = "references/chromatic.md"
+                        raw = (SKILLS / "deployment" / direct).read_text()
+                        reply = self.view(engine, {**args, "file_path": direct}, {"content": raw})
+                        self.assertEqual("chromatic-capture.md" in reply["content"], show)
 
     def test_a_direct_read_cannot_reveal_other_skills_or_sibling_filenames(self):
         for skill, native, c in (

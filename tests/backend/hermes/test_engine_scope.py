@@ -269,7 +269,8 @@ class EngineScope(unittest.TestCase):
                 self.assertEqual(self.allowed(session, "tool_call", calls=[{"name": name, "arguments": {}}]), allowed)
         self.assertFalse(self.allowed("two", "chromatic_project_create_blank"))
         self.assertFalse(self.allowed("two", "chromatic_rom_build", sourcePath="game.c"))
-        self.assertFalse(self.allowed("one", "chromatic_project_create", template="c"))
+        self.assertTrue(self.allowed("one", "chromatic_project_create", template="c"))
+        self.assertFalse(self.allowed("one", "chromatic_project_create", template="custom"))
         self.assertFalse(self.allowed("unknown", "chromatic_scene_apply"))
         self.assertFalse(self.allowed("two", "chromatic_future_tool"))
 
@@ -366,14 +367,34 @@ class EngineScope(unittest.TestCase):
         path.write_bytes(b"other")
         self.assertFalse(self.allowed("continued", "chromatic_graphics_reduce", sourcePath=str(path)))
 
-    def test_creation_schema_only_offers_the_bound_template(self):
+    def test_grid_handoff_allows_only_a_selected_modretro_game_and_its_delivered_image(self):
+        tool = "chromatic_graphics_grid"
+        args = {"action": "template", "outputPath": "art/chart.png"}
+        self.assertTrue(self.allowed("one", tool, **args))
+        for chat in ("two", "three"):
+            self.assertFalse(self.allowed(chat, tool, **args))
+        generated = self.home.base / "cache/generated/images/sprite.png"
+        generated.parent.mkdir(parents=True)
+        generated.write_bytes(b"picture")
+        source = {"sourcePath": str(generated)}
+        self.assertFalse(self.allowed("one", tool, **source))
+        with patch.object(host, "profile_home", return_value=self.home.base):
+            image_access.remember(tool_name="image_generate", session_id="one", result={"image": str(generated)})
+        self.assertTrue(self.allowed("one", tool, **source))
+        self.assertFalse(self.allowed("one", tool, **args, **source))
+        self.assertFalse(self.allowed("one", tool, **args, sourcePng="xxx"))
+        self.assertFalse(self.allowed("one", "read_file", path=str(generated)))
+        self.assertFalse(self.allowed("one", tool, sourcePath=str(self.custom / "src/main.c")))
+        self.assertFalse(self.allowed("one", "tool_call", calls=[{"name": tool, "arguments": {"sourcePng": "xxx"}}]))
+
+    def test_creation_schema_offers_only_the_templates_this_engine_accepts(self):
         template = {"type": "string", "enum": ["starter", "c"]}
         parameters = {"properties": {"template": template}}
         tool = {"name": "chromatic_project_create", "parameters": parameters}
-        for session, expected in (("one", "starter"), ("two", "c"), ("three", "c")):
+        for session, expected in (("one", ["starter", "c"]), ("two", ["c"]), ("three", ["c"])):
             request = catalog.request({"tools": [tool]}, session_id=session)["request"]
             exposed = request["tools"][0]["parameters"]
-            self.assertEqual(exposed["properties"]["template"]["enum"], [expected])
+            self.assertEqual(exposed["properties"]["template"]["enum"], expected)
             self.assertIn("template", exposed["required"])
         self.assertEqual(template["enum"], ["starter", "c"])
 
@@ -679,8 +700,9 @@ class EngineScope(unittest.TestCase):
         self.assertEqual(
             json.loads(discover("tool_describe", sent, locked, session_id="three", original_args=args)), answer
         )
-        for chat in ("one", "two"):
-            self.assertEqual(catalog.describe_request(args, chat, None, schemas), args)
+        studio = scope.current("one")
+        for chat, sent in (("one", {"names": list(filter(studio.visible, args["names"]))}), ("two", args)):
+            self.assertEqual(catalog.describe_request(args, chat, None, schemas), sent)
             upstream = Mock(return_value='{"error":"too many"}')
             discover("tool_describe", args, upstream, session_id=chat)
-            upstream.assert_called_once_with(args)
+            upstream.assert_called_once_with(sent)
