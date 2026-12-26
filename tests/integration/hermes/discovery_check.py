@@ -225,8 +225,6 @@ class Discovery(unittest.TestCase):
 
     def image_delivery(self, session):
         """The SDK turns a dictionary into JSON before the outer tool middleware sees it."""
-        from hermes_cli.middleware import run_checked_tool_execution
-
         name = "chromatic_emulator_step"
         text = '{"images":[{"file":"MEDIA:frame.png"}]}'
         envelope = {
@@ -241,7 +239,7 @@ class Discovery(unittest.TestCase):
         args = {"frames": 1}
 
         def deliver(value):
-            return run_checked_tool_execution(name, args, lambda _: value, original_args=args, session_id=session)
+            return self.execute(name, args, session, lambda _: value)
 
         self.assertEqual(deliver(json.dumps(envelope)), envelope)
         self.assertEqual(deliver(text), text)
@@ -270,17 +268,20 @@ class Discovery(unittest.TestCase):
         )
         self.assertEqual(entry["session"]["storedId"], session)
 
-    def lookup(self, tool, args, session, *, dispatched=None):
+    def execute(self, tool, args, session, dispatch):
         # The raw bridge is below the agent's discovery middleware. Exercise the same outer call as a turn.
         from hermes_cli.middleware import apply_tool_request_middleware, run_checked_tool_execution
 
+        effective = apply_tool_request_middleware(tool, args, session_id=session).payload
+        return run_checked_tool_execution(tool, effective, dispatch, original_args=args, session_id=session)
+
+    def lookup(self, tool, args, session, *, dispatched=None):
         def dispatch(arguments):
             if dispatched is not None:
                 dispatched.append(arguments)
             return json.dumps(bridge(tool, arguments, session))
 
-        effective = apply_tool_request_middleware(tool, args, session_id=session).payload
-        return json.loads(run_checked_tool_execution(tool, effective, dispatch, original_args=args, session_id=session))
+        return json.loads(self.execute(tool, args, session, dispatch))
 
     def exact(self, name, session=CHAT):
         found = self.lookup("tool_search", {"queries": [name]}, session)
