@@ -49,7 +49,7 @@ function installVideos(window, { duration, paint }) {
   return videos
 }
 
-async function strip(helpers, list, video) {
+async function strip(helpers, list, video, binding = { instance: 'current-copy', epoch: 'before-reset' }) {
   const { act, answered, click, dom, scenario, settle, until } = helpers
   const videos = installVideos(dom.window, video)
   const { studio } = await gamesStudio(helpers)
@@ -58,7 +58,7 @@ async function strip(helpers, list, video) {
     saved.push(params)
     return { ok: true, path: FOLDER + 'new.gif' }
   }
-  scenario.captures = answered({ ok: true, instance: 'current-copy', epoch: 'before-reset', captures: list.map(capture) })
+  scenario.captures = answered({ ok: true, ...binding, captures: list.map(capture) })
   scenario.player = answered({ url: 'http://127.0.0.1:4567/tok/aaa111aaa111/index.html', romSha256: 'sha-one', title: 'Comet Drift' })
   await click('Play')
   await click('Captures')
@@ -92,6 +92,19 @@ function painted(second, pixels, width) {
 }
 
 await runScenarios([
+  ...[{}, { instance: 'current-copy' }, { epoch: '' }].map(binding => ({
+    name: `a gateway listing with ${Object.keys(binding)[0] ?? 'no export fields'}`,
+    body: async helpers => {
+      const names = ['clip.mp4', 'old.webm']
+      const { figure } = await strip(helpers, names, { duration: 6, paint: painted }, binding)
+      helpers.check('videos still play without offering a GIF the gateway cannot save', () => {
+        for (const name of names) {
+          assert.ok(figure(name).querySelector('video[controls]'))
+          assert.equal(figure(name).querySelectorAll('button').length, 0)
+        }
+      })
+    }
+  })),
   {
     name: 'the strip and its GIFs',
     body: async helpers => {
@@ -146,11 +159,12 @@ await runScenarios([
   {
     name: 'a WebM recording without a duration in the header',
     body: async helpers => {
-      const { figure, makeGif, videos } = await strip(helpers, ['recording.webm'], { duration: Infinity, paint: painted })
+      const { figure, makeGif, saved, videos } = await strip(helpers, ['recording.webm'], { duration: Infinity, paint: painted }, { instance: 'current-copy', epoch: '' })
       videos.end = 8
       const player = figure('recording.webm').querySelector('video')
       player.currentTime = 7
       const gif = await makeGif('recording.webm')
+      helpers.check('an empty epoch before the first reset is valid', () => assert.equal(saved[0].epoch, ''))
       helpers.check('the decoder finds the end and keeps the last six seconds without moving the player', () => {
         assert.equal(gif.pictures.length, 180)
         assert.equal(gif.pictures[0].pixels[0], tint(2))

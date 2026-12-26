@@ -7,12 +7,14 @@ import { GifButton } from './gif-button.jsx'
 
 function Capture({ ctx, game, listing, path, url }) {
   const video = useRef(null)
+  // An update can leave the previous gateway serving videos until a build finishes.
+  const canMakeGif = Boolean(listing.instance) && typeof listing.epoch === 'string' && /\.(mp4|webm)$/i.test(path)
 
   return <figure>
     {/\.(png|gif)$/i.test(path) ? <img alt="" src={url} /> : <video controls ref={video} src={url} />}
     <figcaption>
       <span title={path}>{path.split('/').pop()}</span>
-      {/\.(mp4|webm)$/i.test(path) && <GifButton ctx={ctx} from={() => video.current.currentTime} game={game} listing={listing} url={url} />}
+      {canMakeGif && <GifButton ctx={ctx} from={() => video.current.currentTime} game={game} listing={listing} url={url} />}
     </figcaption>
   </figure>
 }

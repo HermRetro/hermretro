@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 e7fa6f93609c9706a4e3dd54048dd336f3fc22f979c47298ced4c8c32f38c5fa
- * body: sha256 9f08f3e2d27cb5f9b93e76278045b45ba09ba4b879d373d406f02baf2d585ac2
+ * sources: sha256 1c73fb260a854fbe37ac5e404fafd46d17e11d6d55070ccdb8b9bc5c46262d58
+ * body: sha256 4b8cc27d2f5baba8348d337b44a0d5111df0fd036178559c67c27210b562a19d
  */
 import{atom as Se,Button as H,Codicon as P,CopyButton as gc,Dialog as yt,DialogContent as vt,DialogFooter as Lt,DialogHeader as mt,DialogTitle as ht,host as L,Input as bc,ListRow as Hg,MessageTextContent as Ra,
 PALETTE_AREA as Wg,randomUuid as Hr,ROUTES_AREA as vf,SandboxedFrame as zg,ScrollArea as BD,SegmentedControl as jg,SIDEBAR_NAV_AREA as qg,Tip as Bt,ToolsetConfigPanel as Yg,useQuery as Me,useQueryClient as He,
@@ -494,7 +494,7 @@ ot save update progress."}}if(l&&l!==ye())return{kind:"partial",error:"The activ
 offer??c?.offer,R=S.length>0,O=v.external??$p(K,E.sha??c?.sha,c?c.expected:s);return y({result:"updated",restart:R,gateways:S,processes:A,at:Date.now(),...O}),{kind:"updated",restart:R}}async function ml({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Rv({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Te,process:d.process}:{kind:"failed",error:d.error}}var jp="0.28.2:e7fa6f93609c9706a4e3dd54048dd336f3fc22f979c47298ced4c8c32f38c5fa";async function Bv(e,t,n){let r=ye(),o=await Fs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Te,process:d.process}:{kind:"failed",error:d.error}}var jp="0.28.2:1c73fb260a854fbe37ac5e404fafd46d17e11d6d55070ccdb8b9bc5c46262d58";async function Bv(e,t,n){let r=ye(),o=await Fs(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Te?await Fs({profile:Te},r):null;if(n&&e.profile!==Te&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([nu(o),s&&nu(s),a&&fl(o)]);if(r!==ye())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Te]),a){if(!u)return{restartFor:"manager"};if(Hp(t,u)){let h=Nv(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let y=h?.plugin;if(!h?.
@@ -2751,11 +2751,11 @@ n.width,n.height);let c=IS[a.length%IS.length],u=s-l<c+2?s-l:c;a.push({colours:R
 assign(document.createElement("video"),{crossOrigin:"anonymous",preload:"auto",src:e});try{if(await eg(n,"loadeddata"),Number.isFinite(n.duration)||(n.currentTime=Number.MAX_SAFE_INTEGER,await eg(n,"s\
 eeked")),!Number.isFinite(n.duration)||n.duration<=0)throw DS();return await BM(n,t)}finally{n.src=""}}function GS({ctx:e,game:t,listing:n,url:r,from:o}){let s=He(),[a,l]=N(!1);async function c(){let u=Nr(),{instance:d,epoch:m}=n;l(!0);try{let p=await TS(await OS(r,o())),{path:h}=await qe(u,vi,{id:t.id,
 instance:d,epoch:m,gif:await Kr(p)});fr(e,"success","GIF saved",h),s.invalidateQueries({queryKey:[Y,"captures"]})}catch(p){fr(e,"error",p.message)}finally{l(!1)}}return i(H,{"aria-label":"GIF",disabled:a,
-onClick:c,size:"inline",variant:"link",children:a?i(P,{name:"loading",size:12,spinning:!0}):"GIF"})}function _M({ctx:e,game:t,listing:n,path:r,url:o}){let s=D(null);return f("figure",{children:[/\.(png|gif)$/i.test(r)?i("img",{alt:"",src:o}):i("video",{controls:!0,ref:s,src:o}),f("figcaption",{children:[
-i("span",{title:r,children:r.split("/").pop()}),/\.(mp4|webm)$/i.test(r)&&i(GS,{ctx:e,from:()=>s.current.currentTime,game:t,listing:n,url:o})]})]})}function LS({ctx:e,game:t,open:n}){let r=Me({queryKey:[
-Y,"captures",t?.id??null],queryFn:()=>nn(wb,{id:t.id}),enabled:!!(n&&t),refetchInterval:n?5e3:!1,retry:!1});if(!n)return null;let o=r.data?.captures??[];return i("div",{className:"cs-rp-caps",children:r.
-isError?i(ol,{children:Ve(r.error,"list captures")}):o.length?o.map(({path:s,url:a})=>i(_M,{ctx:e,game:t,listing:r.data,path:s,url:a},s)):i(ol,{children:"Screenshots and videos you take with the camer\
-a and video buttons beside the device land here and in the game's captures folder."})})}function Od({ctx:e,game:t,player:n,focused:r,hardwareOn:o,capturesOpen:s,onAsk:a,onToggleCaptures:l,onFull:c,visible:u,backendReady:d=!0}){let m=t?.id===zt,p=pr(t)??n?.data?.url;return[f("div",{className:"\
+onClick:c,size:"inline",variant:"link",children:a?i(P,{name:"loading",size:12,spinning:!0}):"GIF"})}function _M({ctx:e,game:t,listing:n,path:r,url:o}){let s=D(null),a=!!n.instance&&typeof n.epoch=="string"&&/\.(mp4|webm)$/i.test(r);return f("figure",{children:[/\.(png|gif)$/i.test(r)?i("img",{alt:"",
+src:o}):i("video",{controls:!0,ref:s,src:o}),f("figcaption",{children:[i("span",{title:r,children:r.split("/").pop()}),a&&i(GS,{ctx:e,from:()=>s.current.currentTime,game:t,listing:n,url:o})]})]})}function LS({
+ctx:e,game:t,open:n}){let r=Me({queryKey:[Y,"captures",t?.id??null],queryFn:()=>nn(wb,{id:t.id}),enabled:!!(n&&t),refetchInterval:n?5e3:!1,retry:!1});if(!n)return null;let o=r.data?.captures??[];return i(
+"div",{className:"cs-rp-caps",children:r.isError?i(ol,{children:Ve(r.error,"list captures")}):o.length?o.map(({path:s,url:a})=>i(_M,{ctx:e,game:t,listing:r.data,path:s,url:a},s)):i(ol,{children:"Scree\
+nshots and videos you take with the camera and video buttons beside the device land here and in the game's captures folder."})})}function Od({ctx:e,game:t,player:n,focused:r,hardwareOn:o,capturesOpen:s,onAsk:a,onToggleCaptures:l,onFull:c,visible:u,backendReady:d=!0}){let m=t?.id===zt,p=pr(t)??n?.data?.url;return[f("div",{className:"\
 cs-rp-bar",children:[i("span",{className:"cs-grow"}),i(Bt,{label:"Lit while the player has keyboard focus. Keys typed on this page also reach the game.",children:f("span",{className:r?"cs-rp-focus on":
 "cs-rp-focus",children:[i("i",{}),i("span",{className:"cs-lbl",children:"Keyboard"})]})}),d&&t&&!m?i(mr,{name:"emulator.barActions",props:{ctx:e,game:t,hardwareOn:o}}):null,i(Cp,{ctx:e,disabled:!d||!t,
 game:t,visible:u}),jt(t)?null:i(lr,{disabled:!d||!p,icon:"comment-discussion",run:a,title:"Puts this frame and a note into the game's chat, not sent",variant:"ghost",children:"Ask Hermes"}),i(Bt,{label:"\
