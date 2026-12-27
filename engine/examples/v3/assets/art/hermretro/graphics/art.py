@@ -119,6 +119,8 @@ class Art:
             "void hr_art(void) BANKED;",
             "void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED;",
         ]
+        for key, (tile, color) in self.tile_names.items():
+            header.extend([f"#define TILE_{key} {tile}", f"#define PAL_{key} {color}"])
         loads = []
         for bank, offset in ((self.bg, 0), (self.obj, 8)):
             if bank:

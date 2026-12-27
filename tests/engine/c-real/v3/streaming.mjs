@@ -55,3 +55,22 @@ g.build()`,
       }
   },
 );
+
+test(
+  "a seeded dungeon supplies its own playable route through a key and a locked door",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(seed=9)
+r=g.world.dungeon("workshop",width=20,height=18,rooms=5,extras="k")
+g.player(at="@",controller="grid")
+g.pickup("key",at="k")
+g.door("gate",at="D",requires={"key":1})
+g.world.strict=True
+g.route("finish",(r.inputs("@","k")+" -:4",{"key":1}), (r.inputs("k","D")+" -:12",{"won":1,"overflow":0,"lost":0}))
+g.build()`,
+    );
+  },
+);

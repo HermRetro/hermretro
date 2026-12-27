@@ -1,13 +1,16 @@
 """Scene definitions, marker positions and the shared terrain catalog."""
 
-from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import array
-from .importers import layer
+from .importers import layer, read_world
+from .inspect import Review
+from .layout import Layout, dungeon, symbol
+from .paths import grid_inputs, route
 from .regions import pack, regions
+from .tiles import connected
 
 MATERIALS = (
     "solid",
@@ -62,25 +65,25 @@ class Room:
     def spawn(self, actor, **values):
         return self.world.game.spawn(actor, room=self.name, **values)
 
+    def point(self, value):
+        if not isinstance(value, str):
+            return tuple(value)
+        places = list(self.positions(value))
+        if len(places) != 1:
+            raise ValueError(f"{self.name} needs exactly one {value!r} goal marker")
+        return places[0][0] // 8, places[0][1] // 8
+
+    def path(self, start, goal, *, blocked="#"):
+        return route(self.rows, self.point(start), self.point(goal), blocked)
+
     def reachable(self, start, goal, *, blocked="#"):
-        """Static four-direction connectivity with a caller-specified set of walls."""
-        queue = deque([start])
-        seen = {start}
-        while queue:
-            x, y = queue.popleft()
-            if (x, y) == goal:
-                return True
-            for pos in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-                a, b = pos
-                if (
-                    pos not in seen
-                    and 0 <= b < len(self.rows)
-                    and 0 <= a < len(self.rows[b])
-                    and self.rows[b][a] not in blocked
-                ):
-                    seen.add(pos)
-                    queue.append(pos)
-        return False
+        return self.path(start, goal, blocked=blocked) is not None
+
+    def inputs(self, start, goal, *, blocked="#", speed=2):
+        moves = self.path(start, goal, blocked=blocked)
+        if moves is None:
+            raise ValueError(f"{self.name}: no open path from {start} to {goal}")
+        return grid_inputs(moves, number(speed, 1, 8, "grid speed"))
 
 
 class World:
@@ -91,8 +94,37 @@ class World:
         self.variants = {}
         self.records = [(0, 0, 0)]
         self.indices = {}
+        self.names = {".": "empty"}
+        self.findings = []
+        self.strict = False
         self.markers = set()
         self.size = 0
+
+    def layout(self, width, height, fill=".", *, seed=None):
+        return Layout(width, height, fill, seed=self.game.seed if seed is None else seed)
+
+    def dungeon(self, name, width=40, height=28, *, seed=None, **options):
+        return self.add(
+            name, dungeon(width, height, seed=self.game.seed if seed is None else seed, **options)
+        )
+
+    def connected(self, mark, pattern, material="", colors="default", *, edge=3):
+        connected(self, mark, pattern, material, colors, edge=edge)
+        return self
+
+    def biome(self, definitions):
+        for mark, data in definitions.items():
+            if data.get("connected"):
+                connected(self, mark, **{k: v for k, v in data.items() if k != "connected"})
+            else:
+                self.define(mark, **data)
+        return self
+
+    def reference(self, mark):
+        return "TERRAIN_" + self.names.get(symbol(mark), f"u{ord(mark)}")
+
+    def import_rooms(self, path):
+        return read_world(self, path)
 
     def add(self, name, rows=None, *, controller=None):
         if name in [r.name for r in self.rooms]:
@@ -119,9 +151,12 @@ class World:
     def load(self, name, path, legend, *, layer_name=None, **opts):
         return self.add(name, layer(path, legend, layer_name), **opts)
 
-    def define(self, mark, pixels, material="", colors="default", *, variants=None):
-        if len(mark) != 1:
-            raise ValueError("Use one character per terrain symbol")
+    def define(self, mark, pixels, material="", colors="default", *, variants=None, name=None):
+        symbol(mark)
+        if name is not None:
+            if ident(name) in self.names.values():
+                raise ValueError(f"Duplicate terrain name {name}")
+            self.names[mark] = name
         art = self.game.art
         key = f"terrain{ord(mark)}"
         if isinstance(pixels, str) and pixels in art.tile_names:
@@ -177,9 +212,11 @@ class World:
         tables = []
         unique = {}
         slots = []
+        review = Review(self)
         for i, room in enumerate(self.rooms):
             w, h = len(room.rows[0]), len(room.rows)
-            cells = [[self._cell(room, x, y) for x in range(w)] for y in range(h)]
+            cells = [bytes(self._cell(room, x, y) for x in range(w)) for y in range(h)]
+            review.room(i, room, cells, mask("solid"), mask("hurt"), mask("ledge"))
             if i == 0:
                 for y in range(min(18, h)):
                     for x in range(min(20, w)):
@@ -187,6 +224,7 @@ class World:
             tables.append((w * 8, h * 8, (w + 15) // 16, len(slots)))
             for data in regions(cells):
                 slots.append(unique.setdefault(data, len(unique)))
+        self.findings = review.finish()
         number(len(slots), 1, 6000, "region index size")
         self.size = sum(map(len, unique)) + 2 * len(slots)
         for mark, record in self.terrain.items():
@@ -202,6 +240,7 @@ class World:
                 header.append(f"#define HR_TERRAIN_{material.upper()} 1")
         if any(mask("rise fall") & m for _, _, m in self.records):
             header.append("#define HR_SLOPES 1")
+        header.extend(f"#define {self.reference(m)} {i}" for m, i in self.indices.items())
         header.extend(f"#define ROOM_{r.name} {i}" for i, r in enumerate(self.rooms))
         header.extend(
             [

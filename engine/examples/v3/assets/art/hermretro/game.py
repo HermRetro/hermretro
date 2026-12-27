@@ -86,6 +86,11 @@ class Game(Checks, Gameplay):
     def tile(self, name, pixels, colors="default"):
         return self.art.tile(name, pixels, colors)
 
+    def paint(self, name, x, y, *, phase="render", when="1"):
+        if ident(name) not in self.art.tile_names:
+            raise ValueError(f"Define tile {name} with g.tile before painting")
+        return self.on(when, f"hr_cell({x}, {y}, TILE_{name}, PAL_{name})", phase=phase)
+
     def sprite(self, name, pixels, colors="default"):
         return self.art.sprite(name, pixels, colors)
 
@@ -166,12 +171,14 @@ class Game(Checks, Gameplay):
             estimates=plan.used,
             mapBytes=self.world.size,
             claims=plan.claims,
-            warnings=self.art.warnings,
+            levels=self.world.findings,
+            warnings=self.art.warnings
+            + [f"{item['room']} {item['code']}: {item['message']}" for item in self.world.findings],
         )
         if sys.argv[1:2] == ["accept"]:
             upgrade = sys.argv[2:]
         publish(files, self.art.png(), plan, info, self.checks, profile, upgrade)
         print("Ready:", len(plan.packages), "plugins,", len(self.checks), "ROM checks.", plan.used)
-        for warning in self.art.warnings[:6]:
+        for warning in profile["warnings"][:6]:
             print(warning)
         return profile
