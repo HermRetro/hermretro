@@ -212,7 +212,9 @@ and approval for the specific action.
 ### Compare builds and games
 
 Run `node --import ./tests/engine/register.mjs tools/engine/compare_builds.mjs` with
-`GB_STUDIO_TOOLCHAIN_ROOT` set. The defaults measure an unchanged starter and two small edits.
+`GB_STUDIO_TOOLCHAIN_ROOT` set. The defaults measure an unchanged V2 starter and two small edits.
+Pass `--v3` for an unchanged V3 game and edits to its checks, art, map, rules, settings and plugin.
+CG2 checks the same cases. The V3 examples use the toolchain's Python in a temporary copy.
 An optional JSON file argument takes a list of objects with `id`, `before` and `after` project folders
 using matching V2 or V3 descriptors. Add `"ordinary":true` to include the existing C builder for compatible sources.
 The harness stages copies, alternates execution order and asserts identical ROMs. It also compares the

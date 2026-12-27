@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCGame } from "../../engine/src/build/c-build.js";
 import { stageCSources } from "../../engine/src/build/c-sources.js";
+import { v3Edits, verifyEdit } from "./v3_edits.mjs";
 
 const toolchainRoot = process.env.GB_STUDIO_TOOLCHAIN_ROOT;
 if (!toolchainRoot) throw new Error("Set GB_STUDIO_TOOLCHAIN_ROOT to a prepared toolchain.");
@@ -18,7 +19,11 @@ async function compile(projectRoot, runtimeVersion) {
   const { result, sourcesDigest } = await buildCGame(project, { toolchainRoot, runtimeVersion });
   const ms = Math.round(performance.now() - start);
   if (!result.success) throw new Error(JSON.stringify(result.diagnostics ?? result.stderr));
-  assert.equal(Boolean(result.incremental), Boolean(runtimeVersion), "Use matching runtime descriptors in both snapshots.");
+  assert.equal(
+    Boolean(result.incremental),
+    Boolean(runtimeVersion),
+    "Use matching runtime descriptors in both snapshots.",
+  );
   const rom = await readFile(result.rom.path);
   const debug = await readFile(result.rom.path + ".debug/build.json");
   const codes = (result.diagnostics ?? []).map((item) => item.code);
@@ -55,7 +60,8 @@ async function measure(dir, pair, index) {
   const builds = {};
   const order = index % 2 ? ["clean", "reuse"] : ["reuse", "clean"];
   if (pair.ordinary) order.splice(index % 3, 0, "ordinary");
-  for (const name of order) builds[name] = await compile(name === "reuse" ? active : clean, name === "ordinary" ? undefined : version);
+  for (const name of order)
+    builds[name] = await compile(name === "reuse" ? active : clean, name === "ordinary" ? undefined : version);
   assert.equal(builds.clean.reused, 0);
   for (const item of Object.values(builds)) {
     assert.equal(item.sourcesDigest, builds.clean.sourcesDigest);
@@ -63,24 +69,33 @@ async function measure(dir, pair, index) {
   }
   assert(builds.clean.debug.equals(builds.reuse.debug), "Type information differs for " + pair.id);
   assert.deepEqual(builds.clean.codes, builds.reuse.codes);
-  console.log(JSON.stringify({
-    id: pair.id, order, changed: first.sourcesDigest !== builds.reuse.sourcesDigest,
-    sha256: builds.reuse.sha256, sources: builds.reuse.sourcesDigest, first: timings(first),
-    ...Object.fromEntries(Object.entries(builds).map(([name, build]) => [name, timings(build)])),
-  }));
+  if (file === "--v3") verifyEdit(pair.id, first, builds.reuse);
+  console.log(
+    JSON.stringify({
+      id: pair.id,
+      order,
+      changed: first.sourcesDigest !== builds.reuse.sourcesDigest,
+      sha256: builds.reuse.sha256,
+      sources: builds.reuse.sourcesDigest,
+      first: timings(first),
+      ...Object.fromEntries(Object.entries(builds).map(([name, build]) => [name, timings(build)])),
+    }),
+  );
 }
 
 const file = process.argv[2];
-const pairs = file ? JSON.parse(await readFile(file, "utf8")) : [
-  {id: "unchanged", ordinary: true, before: starter, after: starter},
-  {id: "dash", ordinary: true, before: starter, after: starter, edit: ["boost = 8;", "boost = 10;"]},
-  {id: "turn", ordinary: true, before: starter, after: starter, edit: ["y -= 2;", "y -= 3;"]},
+const samples = [
+  { id: "unchanged", ordinary: true, before: starter, after: starter },
+  { id: "dash", ordinary: true, before: starter, after: starter, edit: ["boost = 8;", "boost = 10;"] },
+  { id: "turn", ordinary: true, before: starter, after: starter, edit: ["y -= 2;", "y -= 3;"] },
 ];
-for (const [index, pair] of pairs.entries()) {
-  const work = await mkdtemp(path.join(os.tmpdir(), "runtime-"));
-  try {
-    await measure(work, pair, index);
-  } finally {
-    await rm(work, { recursive: true, force: true });
+const work = await mkdtemp(path.join(os.tmpdir(), "runtime-"));
+try {
+  const pairs =
+    file === "--v3" ? await v3Edits(work, toolchainRoot) : file ? JSON.parse(await readFile(file, "utf8")) : samples;
+  for (const [index, pair] of pairs.entries()) {
+    await measure(path.join(work, String(index)), pair, index);
   }
+} finally {
+  await rm(work, { recursive: true, force: true });
 }
