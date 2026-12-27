@@ -13,6 +13,9 @@ typedef struct {
     int8_t dir;
     uint8_t persistent, enabled, awake, xs, ys, hits, hurt, timer, state;
     uint8_t clip, frame, clock, flip, cooldown, phase, hidden, max_health, alert;
+#ifdef HR_USE_combat
+    uint8_t condition, duration, windup;
+#endif
 } hr_actor_t;
 
 extern hr_actor_t actors[HR_CAPACITY];

@@ -167,6 +167,13 @@ static void pose(void) {
 void HR(before_movement)(void) BANKED {
     uint8_t mode = hr_mode[stage];
     if (won || lost || !hero.enabled || mode == CONTROL_NONE) return;
+#ifdef HR_USE_combat
+    if (hero.condition == EFFECT_STUN || (hero.condition == EFFECT_SLOW && (ticks & 1))) return;
+#endif
+    if (hero.hurt >= 30) {
+        hr_move(&hero);
+        return;
+    }
     int8_t x = !!(held & J_RIGHT) - !!(held & J_LEFT);
     int8_t y = !!(held & J_DOWN) - !!(held & J_UP);
     if (x) {
@@ -181,13 +188,12 @@ void HR(before_movement)(void) BANKED {
         return;
     }
 #endif
+    uint8_t dash_button = pressed & J_B;
 #ifdef HR_HAS_CRATE
-    uint8_t grabbed = carry();
-#else
-    uint8_t grabbed = 0;
+    if (carry()) dash_button = 0;
 #endif
     if (wait_dash) --wait_dash;
-    if (!grabbed && !wait_dash && !dashing && (abilities & ABILITY_DASH) && (pressed & J_B)) {
+    if (dash_button && !wait_dash && !dashing && (abilities & ABILITY_DASH)) {
         dashing = HR_DASH_TIME;
         wait_dash = HR_DASH_WAIT;
     }

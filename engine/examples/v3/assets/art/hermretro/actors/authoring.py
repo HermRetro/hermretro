@@ -37,7 +37,16 @@ class Gameplay:
         return self.actor(name, controller=controller, **options).movement(**tuning)
 
     def enemy(self, name, *, behavior="patrol", **options):
-        return self.actor(name, role="enemy", behavior=behavior, **options)
+        enemy = self.actor(name, role="enemy", behavior=behavior, **options)
+        if behavior == "turret":
+            enemy.attack("shot")
+        return enemy
+
+    def boss(self, name, *, health=12, **options):
+        return self.enemy(name, behavior="boss", health=health, **options)
+
+    def crate(self, name="crate", **options):
+        return self.actor(name, role="crate", **options)
 
     def pickup(self, name, *, field=None, amount=1, effect="", **options):
         field = ident(field or name)

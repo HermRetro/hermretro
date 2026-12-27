@@ -1,0 +1,86 @@
+import test from "node:test";
+import { compose, skip } from "./fixture.mjs";
+
+test(
+  "the streamed world reloads evicted tiles, remembers changes and restores the parent scene",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g = Game(first=0, far=0, back=0, returned=0)
+g.room("coast", ["#"+ "."*254+"#"]*48)
+g.room("cave", ["="*20]*18)
+g.on("pressed & J_A", "first = hr_at(0,0); hr_put(0,0,0); camera_x = 1888; far = hr_at(2040,0)")
+g.on("pressed & J_B", "camera_x = 0; back = hr_at(0,0) + 5")
+g.on("pressed & J_UP", "hr_push(ROOM_cave,0,0)")
+g.on("pressed & J_DOWN", "hr_pop(); returned = hr_at(0,0)")
+g.route("travel", ("a:30", {"first":1,"far":1}), ("b:30", {"back":5}), ("up:30", {"stage":1}),
+        ("down:30", {"stage":0, "returned":2,"overflow":0}))
+g.build()`,
+    );
+  },
+);
+
+test("a grid of markers builds an observable pickup, locked exit, retry and collision game", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g = Game(px=0)
+g.room("hill", ["#@..D...*.#"])
+g.player(at="@")
+g.pickup("gem", at="*")
+g.door("exit", at="D", requires={"gem":1})
+g.native("px=hero.x;",phase="events")
+g.route("there_and_back", ("right:13", {"won":0,"refused":1,"gem":0}),
+    ("right:40", {"gem":1,"px":72}), ("left:24",{"won":1}), ("start:8",{"gem":0,"won":0,"px":8}))
+g.check("wall","left:40",px=8,overflow=0)
+g.build()`,
+  );
+});
+
+test("a platformer runs, jumps, lands, dashes and replays without manual physics", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g = Game(px=0,py=0,apex=120)
+g.room("roof", ["."*20]*14 + ["..@................."] + ["#"*20])
+p=g.player(at="@", controller="platformer",jump_height=28,time_to_apex=14)
+p.ability("dash", frames=4, distance=24)
+g.native("px=hero.x; py=hero.y; if(py<apex) apex=py;", phase="events")
+g.route("jump", ("-:15",{"grounded":1,"py":112}), ("a:34 -:10", {"grounded":1,"py":112,"apex":84}),
+    ("b:9 -:10",{"px":40,"overflow":0}))
+g.build()`,
+  );
+});
+
+test("prefabs, moving patrols and contact retry run in a real ROM", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g = Game(px=0,saw_motion=0, animation_ticks=0)
+g.room("cliff", ["#@......E.......#"])
+p=g.player(at="@")
+p.animation("idle","default_player default_player",speed=[3,4],events={0:"++animation_ticks"})
+g.enemy("bee", at="E", distance=12)
+g.native("px=hero.x; if(actors[1].x>66 && animation_ticks>1) saw_motion=1;", phase="events")
+g.route("retry", ("-:20", {"saw_motion":1}), ("right:65", {"lost":1}),
+        ("a:20", {"lost":0,"retries":1,"px":8,"overflow":0}))
+g.build()`,
+  );
+});
+
+test("sight and a bounded local search navigate around walls without crossing them", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g = Game(blocked=0,crossed=0,noticed=0)
+g.room("rooms", ["############","#..........#","#..#.......#","#@.#.E.....#","#..#.......#","#..........#","############"])
+g.player(at="@")
+g.enemy("warden",at="E",behavior="seek",distance=96,speed=2)
+g.native("blocked = !hr_sees(&actors[1], hero.x, hero.y); hr_noise(hero.x, hero.y, 50); noticed = actors[1].alert;",phase="enter")
+g.native("if (hr_at(actors[1].x, actors[1].y)&MAT_SOLID) crossed=1;",phase="events")
+g.check("pursuit","-:320",blocked=1,crossed=0,noticed=90,lost=1,overflow=0)
+g.build()`,
+  );
+});

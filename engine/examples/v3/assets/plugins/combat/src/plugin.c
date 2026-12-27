@@ -1,0 +1,94 @@
+#include "combat.h"
+
+uint8_t guarding, parries, combo, charging;
+static uint8_t combo_time;
+
+void HR(enter)(void) BANKED {
+    guarding = charging = combo = combo_time = parries = 0;
+    HR(clear_shots)();
+    for (uint8_t i = 1; i < HR_CAPACITY; ++i) {
+        if (actors[i].role == ROLE_ENEMY) actors[i].cooldown = HR(grace);
+    }
+}
+
+void HR(update)(void) BANKED {
+    if (won || lost) return;
+#if HR_BLOCK
+    if (held & HR_BLOCK) {
+        if (guarding < 255) ++guarding;
+    } else
+        guarding = 0;
+#endif
+    if (combo_time && !--combo_time) combo = 0;
+    hr_actor_t *a = actors;
+    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++a) {
+        if (!a->enabled || !a->awake || !a->duration) continue;
+        if ((a->condition == EFFECT_POISON || a->condition == EFFECT_BURN) && !(a->duration & 31))
+            hr_hit(a, 1);
+        if (!--a->duration) a->condition = EFFECT_NONE;
+    }
+}
+
+static void fire(hr_actor_t *a) {
+    const hr_weapon_t *w = &hr_weapons[a->kind];
+    uint16_t power = w->damage;
+    if (a == &hero) {
+        if (++combo > w->combo) combo = 1;
+        combo_time = 60;
+        power += combo - 1;
+        if (w->charge && charging >= w->charge) power *= 2;
+        charging = 0;
+#ifdef HR_CLIP_ATTACK
+        HR_CLIP(a, HR_CLIP_ATTACK);
+#endif
+    }
+    if (power > 255) power = 255;
+    a->cooldown = w->cooldown;
+    if (a->phase && w->cooldown > 1) a->cooldown >>= 1;
+    if (w->style == 1)
+        HR(melee)(a, power);
+    else
+        HR(shoot)(a, power);
+}
+
+static uint8_t ready(hr_actor_t *a, const hr_weapon_t *w) {
+    if (a == &hero) {
+        if (guarding) return 0;
+        if (w->charge) {
+            if (held & w->button) {
+                if (charging != 255) ++charging;
+                return 0;
+            }
+            return charging && (released & w->button);
+        }
+        return (w->repeat ? held : pressed) & w->button;
+    }
+    if (a->role != ROLE_ENEMY) return 0;
+    uint8_t limit = w->style == 1 ? w->reach + 8 : a->distance;
+    return (uint16_t)(hero.x - a->x + limit) <= 2u * limit && (uint16_t)(hero.y - a->y + limit) <= 2u * limit;
+}
+
+void HR(after_collision)(void) BANKED {
+    if (won || lost) return;
+    HR(fly)();
+    hr_actor_t *a = actors;
+    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++a) {
+        if (!a->enabled || !a->awake || a->kind >= HR_KINDS || a->cooldown || a->condition == EFFECT_STUN ||
+            a->health == 0)
+            continue;
+        const hr_weapon_t *w = &hr_weapons[a->kind];
+        if (!w->style) continue;
+        if (a->windup) {
+            if (!--a->windup) fire(a);
+        } else if (ready(a, w)) {
+            if (w->telegraph)
+                a->windup = w->telegraph;
+            else
+                fire(a);
+        }
+    }
+}
+
+void HR(render)(void) BANKED {
+    HR(draw_shots)();
+}

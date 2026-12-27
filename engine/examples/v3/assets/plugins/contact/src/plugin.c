@@ -23,10 +23,14 @@ void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
         a->vy = -30;
     } else {
         a->health = 0;
-        if (a->role == ROLE_PLAYER)
+        if (a->role == ROLE_PLAYER) {
             lost = 1;
-        else
+        } else {
+#ifdef HR_USE_combat
+            hr_reward(a->kind);
+#endif
             hr_take(a);
+        }
     }
 }
 
@@ -49,7 +53,19 @@ void HR(after_collision)(void) BANKED {
     if (hr_at(hero.x + (hero.w >> 1), hero.y + hero.h - 1) & MAT_HURT) hr_hit(&hero, 1);
     for (i = 1; i < HR_CAPACITY && !lost && !won; ++i, ++a) {
         if (!a->enabled || !a->awake || !HR_OVERLAP(&hero, a)) continue;
-        if (a->role == ROLE_ENEMY) hr_hit(&hero, a->damage);
+        if (a->role == ROLE_ENEMY && !a->hidden) {
+            if ((abilities & ABILITY_STOMP) && hero.vy > 0 &&
+                (hero.y + hero.h - a->y) <= (hero.vy >> 4) + 1) {
+                hr_hit(a, hero.damage);
+                hero.vy = -HR_JUMP / 2;
+            } else {
+#ifdef HR_USE_combat
+                hr_strike(&hero, a->damage, ELEMENT_NORMAL);
+#else
+                hr_hit(&hero, a->damage);
+#endif
+            }
+        }
         if (a->role == ROLE_CHECKPOINT) {
             checkpoint = stage;
             checkpoint_x = a->x;

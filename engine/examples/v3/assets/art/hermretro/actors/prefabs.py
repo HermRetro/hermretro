@@ -62,7 +62,22 @@ class Actor:
         return self
 
     def ability(self, name, **values):
-        self.abilities[name] = values
+        if "." in name:
+            self.game.use(name, **values)
+        else:
+            self.abilities[name] = values
+        return self
+
+    def attack(self, style="melee", **options):
+        self.game.combat.equip(self, style, **options)
+        return self
+
+    def resist(self, **defenses):
+        self.game.combat.resist(self, defenses)
+        return self
+
+    def drop(self, field, amount=1):
+        self.game.combat.reward(self, field, amount)
         return self
 
     def path(self, points):

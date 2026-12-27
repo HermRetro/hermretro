@@ -1,0 +1,154 @@
+"""Opt-in weapons, defenses and encounter rewards. One loadout per prefab."""
+
+from dataclasses import dataclass
+
+from ..compiler.contract import ident, number
+from ..compiler.emit import module
+from .prefabs import defines, index
+
+ELEMENTS = ("normal", "fire", "ice", "electric", "water")
+EFFECTS = ("none", "stun", "poison", "slow", "burn")
+BUTTONS = ("a", "b", "start", "select")
+ORB = "........ ...33... ..3223.. .321123. .321123. ..3223.. ...33... ........"
+
+
+@dataclass(frozen=True)
+class Weapon:
+    style: str = "melee"
+    button: str = "a"
+    damage: int = 1
+    reach: int = 12
+    speed: int = 3
+    lifetime: int = 54
+    cooldown: int = 16
+    telegraph: int = 0
+    charge: int = 0
+    combo: int = 1
+    repeat: bool = False
+    sprite: str | None = None
+    element: str = "normal"
+    status: str = "none"
+    duration: int = 60
+    hitstop: int = 0
+
+    def record(self, art):
+        projectile = index(("melee", "shot"), self.style, "attack")
+        pose = 0
+        if projectile:
+            sprite = self.sprite or "default_orb"
+            if not self.sprite and sprite not in art.poses:
+                art.sprite(sprite, ORB)
+            pose = index(list(art.poses), sprite, "shot sprite")
+        index(BUTTONS, self.button, "attack button")
+        values = [
+            1 + projectile,
+            "J_" + self.button.upper(),
+            pose,
+            number(self.damage, 1, 255, "damage"),
+            number(self.reach, 1, 128, "reach"),
+            number(self.speed, 1, 16, "projectile speed"),
+            number(self.lifetime, 1, 255, "lifetime"),
+            number(self.cooldown, 1, 255, "cooldown"),
+            number(self.telegraph, 0, 254, "telegraph"),
+            number(self.charge, 0, 255, "charge"),
+            number(self.combo, 1, 8, "combo"),
+            int(self.repeat),
+            index(ELEMENTS, self.element, "element"),
+            index(EFFECTS, self.status, "status"),
+            number(self.duration, 1, 255, "duration"),
+            number(self.hitstop, 0, 60, "hitstop"),
+        ]
+        return "{" + ", ".join(map(str, values)) + "}"
+
+
+class Combat:
+    def __init__(self, game):
+        self.game = game
+        self.weapons = {}
+        self.resistances = {}
+        self.rewards = {}
+        self.block_button = "0"
+        self.parry = 0
+
+    def equip(self, actor, style, **options):
+        self.game.use("combat")
+        if actor.values.get("role") == "enemy":
+            options = {"cooldown": 60, "telegraph": 8, **options}
+        self.weapons[actor.name] = Weapon(style, **options)
+
+    def block(self, button="b", *, parry=5):
+        self.game.use("combat")
+        index(BUTTONS, button, "block button")
+        self.block_button = "J_" + button.upper()
+        self.parry = number(parry, 0, 60, "parry window")
+        return self
+
+    def resist(self, actor, defenses):
+        self.game.use("combat")
+        for element, percent in defenses.items():
+            index(ELEMENTS, element, "element")
+            number(percent, 0, 100, "resistance")
+        self.resistances[actor.name] = defenses
+
+    def reward(self, actor, field, amount):
+        self.game.use("combat")
+        if ident(field) not in self.game.fields:
+            self.game.state(**{field: 0})
+        self.rewards.setdefault(actor.name, {})[field] = number(amount, 1, 32767, "loot amount")
+
+    def compile(self, out, plan):
+        if "combat" not in plan.packages:
+            return
+        actors = self.game.actors
+        if not actors.player:
+            raise ValueError("Combat needs a player. Call g.player or use a custom actor rule.")
+        records = []
+        resistance = []
+        rewards = []
+        for name in actors.types:
+            weapon = self.weapons.get(name)
+            records.append(weapon.record(self.game.art) if weapon else "{0}")
+            defenses = self.resistances.get(name, {})
+            resistance.append("{" + ", ".join(str(defenses.get(k, 0)) for k in ELEMENTS) + "}")
+            if name in self.rewards:
+                lines = [
+                    f"if ({k} <= {32767 - v}) {k} += {v}; else {k} = 32767;"
+                    for k, v in self.rewards[name].items()
+                ]
+                rewards.append(f"case KIND_{name}: {' '.join(lines)} break;")
+        slots = plan.packages["combat"].values["slots"]
+        plan.charge("combat", "wram", slots * 14 + actors.capacity * 4 + 16)
+        out.header += f"""
+{defines("ELEMENT", ELEMENTS)}
+{defines("EFFECT", EFFECTS)}
+#define HR_BLOCK {self.block_button}
+#define HR_PARRY {self.parry}
+#define HR_KINDS {len(records)}
+typedef struct {{
+    uint8_t style, button, pose, damage, reach, speed, lifetime, cooldown;
+    uint8_t telegraph, charge, combo, repeat, element, effect, duration, hitstop;
+}} hr_weapon_t;
+extern const hr_weapon_t hr_weapons[];
+extern const uint8_t hr_resist[][{len(ELEMENTS)}];
+extern uint8_t guarding, parries, combo, charging, shots_active;
+void hr_reward(uint8_t kind) BANKED;
+void hr_strike(hr_actor_t *target, uint8_t power, uint8_t element) BANKED;
+"""
+        # Fixed lookup tables can be read from any bank. Keep larger behavior code banked.
+        out.files["game_weapons.c"] = '#include "art.h"\n' + (
+            "const hr_weapon_t hr_weapons[] = {\n    "
+            + ",\n    ".join(records)
+            + "\n};\n"
+            + f"const uint8_t hr_resist[][{len(ELEMENTS)}] = {{\n    "
+            + ",\n    ".join(resistance)
+            + "\n};\n"
+        )
+        cases = "\n        ".join(rewards)
+        out.files["game_rewards.c"] = module(f"""
+void hr_reward(uint8_t kind) BANKED {{
+    switch (kind) {{
+        {cases}
+        default: break;
+    }}
+}}
+""")

@@ -3,6 +3,7 @@
 import sys
 
 from .actors.authoring import Gameplay
+from .actors.combat import Combat
 from .actors.movement import Camera
 from .actors.placements import Actors
 from .compiler.contract import PHASES, ident, number
@@ -26,6 +27,7 @@ class Game(Checks, Gameplay):
         self.art = Art(sprite_height)
         self.world = World(self)
         self.actors = Actors(self)
+        self.combat = Combat(self)
         self.camera = Camera(self)
         self.fields = {}
         self.requested = {}
@@ -92,6 +94,7 @@ class Game(Checks, Gameplay):
         self.actors.prepare()
         self.world.compile(out)
         self.actors.compile(out, plan)
+        self.combat.compile(out, plan)
         return out
 
     def build(self, *, upgrade=()):

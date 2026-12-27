@@ -124,6 +124,9 @@ static void act(hr_actor_t *a) {
     int16_t dx = 0, dy = 0;
     int16_t speed = a->speed;
     if (a->alert) --a->alert;
+#ifdef HR_USE_combat
+    if (a->condition == EFFECT_STUN || (a->condition == EFFECT_SLOW && (ticks & 1))) return;
+#endif
     if (a->hurt >= 30) {
         hr_move(a);
         return;
@@ -183,21 +186,32 @@ static void act(hr_actor_t *a) {
         dy = a->target_y - a->y;
         break;
 #endif
+#ifdef HR_AI_TURRET
     case AI_TURRET:
         a->dir = hero.x < a->x ? -1 : 1;
         a->flip = a->dir < 0 ? S_FLIPX : 0;
         return;
+#endif
+#ifdef HR_AI_BOSS
     case AI_BOSS:
-        a->phase = a->health <= a->max_health / 3 ? 2 : a->health <= a->max_health / 2;
+        a->phase = 0;
+        if (a->health <= a->max_health / 3)
+            a->phase = 2;
+        else if (a->health <= a->max_health / 2)
+            a->phase = 1;
         speed += a->phase;
         dx = hero.x - a->x;
         dy = a->phase ? hero.y - a->y : 0;
         break;
+#endif
+#ifdef HR_AI_FOLLOW
     case AI_FOLLOW:
         dx = hero.x - a->x;
         dy = hero.y - a->y;
         if (distance(dx) + distance(dy) <= a->distance) return;
         break;
+#endif
+#if defined(HR_AI_CHASE) || defined(HR_AI_FLEE)
     case AI_CHASE:
     case AI_FLEE:
         dx = hero.x - a->x;
@@ -208,6 +222,8 @@ static void act(hr_actor_t *a) {
             dy = -dy;
         }
         break;
+#endif
+#if defined(HR_AI_AMBUSH) || defined(HR_AI_GUARD) || defined(HR_AI_INVESTIGATE)
     case AI_AMBUSH:
     case AI_GUARD:
     case AI_INVESTIGATE:
@@ -225,6 +241,7 @@ static void act(hr_actor_t *a) {
         dx = a->target_x - a->x;
         dy = a->target_y - a->y;
         break;
+#endif
 #endif
     default:
         return;

@@ -66,6 +66,9 @@ void HR(render)(void) BANKED {
     hr_actor_t *a = actors;
     for (i = 0; i < HR_CAPACITY; ++i, ++a) {
         if (!a->enabled || a->hidden || (a->hurt & 2)) continue;
+#ifdef HR_USE_combat
+        if (a->windup & 2) continue;
+#endif
         if ((uint16_t)(a->x - camera_x + 64) >= 224u || (uint16_t)(a->y - camera_y + 64) >= 208u) continue;
         hr_draw(a->pose, a->x - camera_x, a->y - camera_y, a->flip);
     }

@@ -1,0 +1,50 @@
+{
+  "id": "combat",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Equip melee and ranged weapons, charged attacks, combos, parries, status effects and loot.",
+  "example": "g.player().attack('shot', damage=2, speed=4); g.combat.block(parry=6)",
+  "keywords": [
+    "melee",
+    "sword",
+    "weapon",
+    "charge",
+    "block",
+    "shield",
+    "shooting",
+    "projectiles",
+    "shoot",
+    "bullets",
+    "combo",
+    "poison",
+    "resistance",
+    "boss",
+    "hit",
+    "telegraph"
+  ],
+  "hooks": [
+    "enter",
+    "update",
+    "after_collision",
+    "render"
+  ],
+  "requires": [
+    "contact"
+  ],
+  "order": 5,
+  "type": "behavior",
+  "settings": {
+    "slots": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 1,
+      "maximum": 32
+    },
+    "grace": {
+      "type": "integer",
+      "default": 60,
+      "minimum": 0,
+      "maximum": 255
+    }
+  }
+}
