@@ -31,6 +31,7 @@ from .timeline.ghost import Ghost
 from .timeline.rewind import History
 from .world.machinery import Machinery
 from .world.maps import World
+from .world.materials import Materials
 
 
 class Game(Checks, Gameplay):
@@ -56,6 +57,7 @@ class Game(Checks, Gameplay):
         self.illustrations = Illustrations(self)
         self.world = World(self)
         self.machinery = Machinery(self)
+        self.materials = Materials(self)
         self.actors = Actors(self)
         self.combat = Combat(self)
         self.ui = Interface(self)
@@ -79,6 +81,9 @@ class Game(Checks, Gameplay):
 
     def room(self, name, rows=None, **options):
         return self.world.add(name, rows, **options)
+
+    def simulate(self, **options):
+        return self.materials.add(**options)
 
     def machine(self, name, body, *, at, room=None):
         return self.machinery.add(name, body, at=at, room=room)
@@ -190,7 +195,9 @@ class Game(Checks, Gameplay):
         return self.native(f"if ({when}) {{ {action.rstrip().rstrip(';')}; }}", phase=phase)
 
     def validate(self):
-        return Plan(self.requested, target=self.target)
+        requested = self.requested.copy()
+        self.materials.reserve(requested)
+        return Plan(requested, target=self.target)
 
     def inspect(self):
         """Check the full composition without writing outputs or changing this game."""

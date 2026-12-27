@@ -16,7 +16,9 @@ def compose(game, plan):
         raise ValueError("Movement needs a player. Call g.player or set controller on a prefab.")
     if "world" in used:
         world = used["world"].values
-        plan.charge("world", "wram", world["changes"] * 4 + world["stack"] * 5)
+        slots = 1 << (2 * world["changes"] - 1).bit_length() if world["changes"] >= 32 else 0
+        out.header += f"\n#define HR_INDEX_SIZE {slots}\n"
+        plan.charge("world", "wram", world["changes"] * 4 + world["stack"] * 5 + slots)
         if not game.world.rooms:
             game.room("start")
     # Inventory and progression can declare fields referenced by contacts.
@@ -29,6 +31,7 @@ def compose(game, plan):
     game.actors.prepare()
     game.world.compile(out)
     game.machinery.compile(out, plan)
+    game.materials.compile(out, plan)
     game.actors.compile(out, plan)
     game.combat.compile(out, plan)
     game.town.compile(out, plan)

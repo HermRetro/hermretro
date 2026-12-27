@@ -120,12 +120,7 @@ class Machinery:
         rooms = self.game.world.rooms
         if not rooms:
             self.game.room("start")
-        room = rooms[0] if room is None else room
-        if isinstance(room, str):
-            room = next((r for r in rooms if r.name == room), None)
-        if not any(room is r for r in rooms):
-            raise ValueError(f"{name} needs a room from this game")
-        machine = Machine(self.game, name, body, at, room)
+        machine = Machine(self.game, name, body, at, self.game.world.resolve(room))
         self.parts[name] = machine
         return machine
 

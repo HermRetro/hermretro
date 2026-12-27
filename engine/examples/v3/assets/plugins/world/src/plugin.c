@@ -5,6 +5,9 @@
 static uint8_t cache[4][256];
 static uint16_t cached[4];
 hr_progress_t hr_progress;
+#ifdef HR_USE_materials
+uint16_t hr_terrain_revision;
+#endif
 static uint8_t next_room = 255;
 static int16_t next_x, next_y;
 static uint16_t row_width, start;
@@ -44,62 +47,7 @@ uint16_t hr_at(int16_t x, int16_t y) BANKED {
     return hr_kinds[tile_at((uint16_t)x >> 3, (uint16_t)y >> 3)];
 }
 
-#if hrp_world_changes
-static uint8_t change_index(uint16_t id, uint8_t at) {
-    for (uint8_t i = 0; i < hr_progress.changed; ++i)
-        if (hr_progress.changes[i].region == id && hr_progress.changes[i].offset == at) return i;
-    return hr_progress.changed;
-}
-#endif
-
-#ifdef HR_USE_machine
-uint8_t hr_written(int16_t x, int16_t y) BANKED {
-#if hrp_world_changes
-    x >>= 3;
-    y >>= 3;
-    uint16_t id = start + (y >> 4) * row_width + (x >> 4);
-    return change_index(id, offset(x, y)) != hr_progress.changed;
-#else
-    (void)x;
-    (void)y;
-    return 0;
-#endif
-}
-#endif
-
-uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
-#if hrp_world_changes
-    uint16_t id;
-    uint8_t i, at;
-    if ((uint16_t)x >= world_width || (uint16_t)y >= world_height || tile >= HR_TERRAIN) return 0;
-    x >>= 3;
-    y >>= 3;
-    id = start + (y >> 4) * row_width + (x >> 4);
-    at = offset(x, y);
-    i = change_index(id, at);
-    if (i == HR(changes)) {
-        overflow |= 4;
-        return 0;
-    }
-#if defined(HR_USE_rewind) && !hrp_rewind_terrain
-    hr_forget();
-#endif
-    if (i == hr_progress.changed) ++hr_progress.changed;
-    hr_progress.changes[i].region = id;
-    hr_progress.changes[i].offset = at;
-    hr_progress.changes[i].tile = tile;
-    region(x, y)[at] = tile;
-    if ((uint16_t)(x - shown_x) < 21 && (uint16_t)(y - shown_y) < 19) {
-        hr_cell(x, y, hr_tiles[tile], hr_colors[tile]);
-    }
-    return 1;
-#else
-    (void)x;
-    (void)y;
-    (void)tile;
-    return 0;
-#endif
-}
+#include "changes.h"
 
 void hr_go(uint8_t room, int16_t x, int16_t y) BANKED {
     if (room >= HR_ROOMS) {
@@ -141,12 +89,16 @@ void hr_reset_world(void) BANKED {
 #if hrp_world_changes
     if (hr_progress.changed) shown_x = shown_y = -32;
     hr_progress.changed = 0;
+    reindex();
 #endif
     hr_progress.depth = 0;
     hr_go(0, -1, -1);
 }
 
 void hr_restore_world(void) BANKED {
+#ifdef HR_USE_materials
+    ++hr_terrain_revision;
+#endif
     memset(cached, 255, sizeof(cached));
     shown_x = shown_y = -32;
     if (hr_progress.depth > HR(stack)) hr_progress.depth = 0;
@@ -155,6 +107,7 @@ void hr_restore_world(void) BANKED {
     for (uint8_t i = 0; i < hr_progress.changed; ++i) {
         if (hr_progress.changes[i].tile >= HR_TERRAIN) hr_progress.changed = 0;
     }
+    reindex();
 #endif
 }
 

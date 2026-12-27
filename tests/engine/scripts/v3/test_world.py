@@ -89,3 +89,15 @@ g.build()""")
         header = (self.index.parent / "game_runtime.h").read_text()
         self.assertIn("#define TERRAIN_fern ", header)
         self.assertIn("#define TILE_terrain102 ", header)
+
+    def test_simulation_bounds_and_material_legend(self):
+        for code, reason in [
+            ('g.simulate(sand="s")', "simulation area"),
+            ('g.simulate(area=(0,0,4,4), wire="w")', "wire, live and source"),
+            ('g.simulate(area=(0,0,4,4), sand="s", water="s")', "different map symbol"),
+            ('g.simulate(area=(0,0,4,4), sand="s"); g.use("world",changes=12)', "Allow 16"),
+            ('g.simulate(area=(0,0,4,4), lava="!")', "Unknown materials"),
+            ('g.simulate(area=(0,0,4,4), fire="f"); g.use("materials",writes=4)', "at least five"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(f'g=Game()\ng.room("tank")\n{code}\ng.build()',fails=reason)

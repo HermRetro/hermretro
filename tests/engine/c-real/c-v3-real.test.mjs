@@ -11,6 +11,7 @@ import "./v3/streaming.mjs";
 import "./v3/graphics.mjs";
 import "./v3/effects.mjs";
 import "./v3/machinery.mjs";
+import "./v3/materials.mjs";
 import "./v3/compatible.mjs";
 import "./v3/combat.mjs";
 import "./v3/interface.mjs";

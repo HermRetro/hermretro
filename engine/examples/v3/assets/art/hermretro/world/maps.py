@@ -132,6 +132,16 @@ class World:
     def import_rooms(self, path):
         return read_world(self, path)
 
+    def resolve(self, room):
+        if not self.rooms:
+            raise ValueError("Define a room first with g.room")
+        if room is None:
+            return self.rooms[0]
+        for candidate in self.rooms:
+            if room is candidate or isinstance(room, str) and candidate.name == room:
+                return candidate
+        raise ValueError(f"Choose a room from this game: {[r.name for r in self.rooms]}")
+
     def add(self, name, rows=None, *, controller=None):
         if name in [r.name for r in self.rooms]:
             raise ValueError(f"Duplicate room {name}")

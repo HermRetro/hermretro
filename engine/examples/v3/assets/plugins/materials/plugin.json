@@ -1,0 +1,46 @@
+{
+  "id": "materials",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Move water and sand, burn fuel and power connected wires on scrolling terrain.",
+  "example": "g.simulate(area=(2,4,8,8), sand=\"s\", water=\"~\")",
+  "keywords": [
+    "simulation",
+    "materials",
+    "falling",
+    "sand",
+    "water",
+    "fire",
+    "fuel",
+    "electricity",
+    "wire",
+    "signal",
+    "spread",
+    "cellular",
+    "automata",
+    "circuit"
+  ],
+  "hooks": [
+    "enter",
+    "update"
+  ],
+  "requires": [
+    "machine"
+  ],
+  "order": -46,
+  "type": "world",
+  "settings": {
+    "work": {
+      "type": "integer",
+      "default": 6,
+      "minimum": 1,
+      "maximum": 32
+    },
+    "writes": {
+      "type": "integer",
+      "default": 6,
+      "minimum": 2,
+      "maximum": 16
+    }
+  }
+}
