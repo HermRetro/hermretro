@@ -187,17 +187,17 @@ def push(
     code, output, error = _run(arguments, cwd=Path(work), account=account, timeout=install_git.CLONE_TIMEOUT)
     if code == 0:
         return
-    said = f"{output}\n{error}"
-    if "stale info" in said:
-        raise PublishGitError("REMOTE_MOVED", "The repository changed since it was read; nothing was pushed.")
-    if any(sign in said.lower() for sign in _NO_ATOMIC):
-        raise PublishGitError("ATOMIC_UNSUPPORTED", "The server cannot take the branch and the tag in one push.")
     if "remove secret" in error and (places := dict.fromkeys(_SECRET.findall(error))):
         problems = [
             layout.finding("SECRET", path, f"GitHub blocked a secret in {path}, line {line}.", line=int(line))
             for path, line in places
         ]
         raise PublishGitError("SECRET", " ".join(item["message"] for item in problems), problems=problems)
+    said = f"{output}\n{error}"
+    if "stale info" in said:
+        raise PublishGitError("REMOTE_MOVED", "The repository changed since it was read; nothing was pushed.")
+    if any(sign in said.lower() for sign in _NO_ATOMIC):
+        raise PublishGitError("ATOMIC_UNSUPPORTED", "The server cannot take the branch and the tag in one push.")
     raise PublishGitError("PUSH_FAILED", publish_github.scrub(error or output) or "git push failed.")
 
 

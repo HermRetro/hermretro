@@ -29,6 +29,7 @@ __all__ = [
 CLONE_TIMEOUT = 300
 QUICK_TIMEOUT = 60
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
+MAX_ERROR_BYTES = 64 * 1024
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_TREE_ENTRIES = 20_000
 RAW = "https://raw.githubusercontent.com/"
@@ -81,7 +82,7 @@ def run_git(args: list[str], *, cwd: Path, timeout: int = QUICK_TIMEOUT, url: st
     code, output, error = run_command([git, *SAFE_CONFIG, *args], cwd, git_environment(), timeout)
     if code == 0:
         return output
-    raise SourceError("GIT", error or "git failed.")
+    raise SourceError("GIT", error[-4000:] or "git failed.")
 
 
 def run_command(
@@ -111,7 +112,7 @@ def run_command(
         data = out.read(MAX_OUTPUT_BYTES + 1)
         if len(data) > MAX_OUTPUT_BYTES:
             raise SourceError("OUTPUT", "The repository is too large to install from.")
-        err.seek(max(0, err.seek(0, os.SEEK_END) - 4000))
+        err.seek(max(0, err.seek(0, os.SEEK_END) - MAX_ERROR_BYTES))
         message = err.read().decode("utf-8", "replace").strip()
     return completed.returncode, data.decode("utf-8", "replace"), message
 

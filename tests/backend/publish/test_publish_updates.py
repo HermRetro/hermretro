@@ -8,8 +8,12 @@ from tests.backend.publish.publish_fakes import REPO, PublishBase
 from tests.backend.publish.test_publish import codes
 from tests.support import git
 
+AGAIN = """\
+         - commit: 8a4de8b10cacf7503ec260b8915f784444cd7cac
+           path: README.md:4
+"""
 # What GitHub says when it blocks a push for secrets, as public issues quote it; git puts "remote: " before each line.
-BLOCKED = """\
+BLOCKED = f"""\
 error: GH013: Repository rule violations found for refs/heads/main.
 
 - GITHUB PUSH PROTECTION
@@ -26,7 +30,7 @@ error: GH013: Repository rule violations found for refs/heads/main.
       —— GitHub Personal Access Token ——————————————————————
        locations:
          - commit: 8a4de8b10cacf7503ec260b8915f784444cd7cac
-           path: project/my notes.txt:12
+           path: project/stale info.txt:12
 
        (?) To push, remove secret from commit(s) or follow this URL to allow the secret.
        https://github.com/pixel-maker/Space-Game/security/secret-scanning/unblock-secret/2example
@@ -34,11 +38,7 @@ error: GH013: Repository rule violations found for refs/heads/main.
 
       —— OpenAI API Key ————————————————————————————————————
        locations:
-         - commit: 8a4de8b10cacf7503ec260b8915f784444cd7cac
-           path: README.md:4
-         - commit: 8a4de8b10cacf7503ec260b8915f784444cd7cac
-           path: README.md:4
-
+{AGAIN * 40}
        (?) To push, remove secret from commit(s) or follow this URL to allow the secret.
        https://github.com/pixel-maker/Space-Game/security/secret-scanning/unblock-secret/3example
 
@@ -101,11 +101,11 @@ class Updates(PublishBase):
         self.assertEqual(refused["code"], "SECRET", refused)
         self.assertEqual(
             [(item["code"], item["path"], item["line"]) for item in refused["problems"]],
-            [("SECRET", "project/my notes.txt", 12), ("SECRET", "README.md", 4)],
+            [("SECRET", "project/stale info.txt", 12), ("SECRET", "README.md", 4)],
         )
         self.assertEqual(
             refused["error"],
-            "GitHub blocked a secret in project/my notes.txt, line 12. GitHub blocked a secret in README.md, line 4.",
+            "GitHub blocked a secret in project/stale info.txt, line 12. GitHub blocked a secret in README.md, line 4.",
         )
         self.assertIn("fix every finding in problems", refused["nextStep"])
         self.assertEqual((self.folder_bytes(), self.refs()), (before, refs))
