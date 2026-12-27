@@ -78,7 +78,7 @@ uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
     hr_progress.changes[i].region = id;
     hr_progress.changes[i].offset = at;
     hr_progress.changes[i].tile = tile;
-    region(x, y)[at] = tile;
+    *hr_tile_ptr(x, y) = tile;
     if ((uint16_t)(x - shown_x) < 21 && (uint16_t)(y - shown_y) < 19) {
         hr_cell(x, y, hr_tiles[tile], hr_colors[tile]);
     }

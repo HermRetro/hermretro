@@ -187,3 +187,48 @@ g.build()
   assert.equal(pixel(collect, 66, 60), pixel(mirror, 30, 60));
   assert.notEqual(pixel(before, 0, 0), pixel(mirror, 0, 0));
 });
+
+test(
+  "multipart sprites retain clipping, mirror order and the last OAM slot",
+  { skip },
+  async (t) => {
+    const { images } = await compose(
+      t,
+      `from hermretro import Game
+g=Game(sprite_height=8,last_piece=0)
+g.sprite("banner",["1.......1......."]*9,colors="000000 ffffff")
+g.native("""
+if(pressed & J_A) {
+    hr_window_top=144;
+    for(uint8_t i=0;i<39;++i) hr_sprite((i%8)*8,(i/8)*8,0,0);
+    hr_draw(POSE_banner,80,64,0);
+    last_piece=shadow_OAM[39].x;
+} else {
+    hr_window_top=56;
+    hr_draw(POSE_banner,16,16,0);
+    hr_draw(POSE_banner,40,16,S_FLIPX);
+    hr_draw(POSE_banner,-8,16,0);
+    hr_draw(POSE_banner,16,48,0);
+}
+""", phase="render")
+g.check("clip","-:12",screen=True,peak=12,dropped=0,overflow=0)
+g.check("full","a:4 -:8",peak=40,dropped=3,overflow=2,last_piece=88)
+g.build()`,
+    );
+    const screen = PNG.sync.read(images[0]);
+    for (let y = 0; y < 144; y++) {
+      const lit = [];
+      for (let x = 0; x < 160; x++)
+        if (screen.data[4 * (y * 160 + x)] > 200) lit.push(x);
+      assert.deepEqual(
+        lit,
+        y >= 16 && y < 25
+          ? [0, 16, 24, 47, 55]
+          : y >= 48 && y < 56
+            ? [16, 24]
+            : [],
+        "row " + y,
+      );
+    }
+  },
+);

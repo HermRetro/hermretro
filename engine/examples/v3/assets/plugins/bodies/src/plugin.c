@@ -47,13 +47,8 @@ static void ramp(hr_actor_t *a, int8_t step) {
 }
 #endif
 
-/* Test the entire proposed footprint, including the interior of large bodies. */
-uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
-    if (x < 0 || y < 0 || x > world_width - a->w || y > world_height - a->h) return 0;
-    for (int16_t row = y; row < y + a->h; row = (row | 7) + 1)
-        for (int16_t col = x; col < x + a->w; col = (col | 7) + 1)
-            if (hr_at(col, row) & MAT_SOLID) return 0;
 #ifdef HR_HAS_CRATE
+static uint8_t crates_clear(hr_actor_t *a, int16_t x, int16_t y) {
     hr_actor_t *other = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++other) {
         if (a == other || !other->enabled || other->role != ROLE_CRATE) continue;
@@ -63,13 +58,44 @@ uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
         if (x < other->x + other->w && x + a->w > other->x && y < other->y + other->h && y + a->h > other->y)
             return 0;
     }
-#endif
     return 1;
 }
+#endif
+
+/* Test the entire proposed footprint, including the interior of large bodies. */
+uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
+    if (!hr_terrain_clear(x, y, a->w, a->h)) return 0;
+#ifdef HR_HAS_CRATE
+    return crates_clear(a, x, y);
+#else
+    return 1;
+#endif
+}
+
+#if defined(HR_HAS_CRATE) && defined(HR_PLAYER)
+/* A push moves one pixel at a time. Only the leading edge can enter a
+   new solid tile. Teleports and drops still need hr_clear's full scan. */
+static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
+    if (!(abilities & ABILITY_PUSH)) return 0;
+    if (dx) {
+        if (wall(box, dx > 0 ? box->x + box->w : box->x - 1)) return 0;
+    } else {
+        if (hr_mode[stage] == CONTROL_PLATFORMER || (dy > 0 && box->y + box->h >= world_height)) return 0;
+        if (floor_at(box, dy > 0 ? box->y + box->h : box->y - 1, dy)) return 0;
+    }
+    int16_t x = box->x + dx, y = box->y + dy;
+    if (!crates_clear(box, x, y)) return 0;
+    box->x = x;
+    box->y = y;
+    return 1;
+}
+#endif
 
 #if defined(HR_HAS_PLATFORM) || defined(HR_HAS_CRATE)
 static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
-#if !defined(HR_HAS_CRATE) || !defined(HR_PLAYER)
+#if defined(HR_HAS_CRATE) && defined(HR_PLAYER)
+    hr_actor_t *box = NULL;
+#else
     (void)dx;
 #endif
     if (a->role != ROLE_PLAYER) return 0;
@@ -85,16 +111,16 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
             if (i == carrying || a->x + dx >= b->x + b->w || a->x + a->w + dx <= b->x ||
                 a->y + dy >= b->y + b->h || a->y + a->h + dy <= b->y)
                 continue;
-            if (!(abilities & ABILITY_PUSH)) return 1;
-            if (!hr_clear(b, b->x + dx, b->y + dy)) return 1;
-            if (dy &&
-                (hr_mode[stage] == CONTROL_PLATFORMER || floor_at(b, dy > 0 ? b->y + b->h : b->y - 1, dy)))
-                return 1;
-            b->x += dx;
-            b->y += dy;
+            /* A straddling player cannot push two boxes. Decide before
+               moving either one, including when a platform also blocks. */
+            if (box) return 1;
+            box = b;
         }
 #endif
     }
+#if defined(HR_HAS_CRATE) && defined(HR_PLAYER)
+    if (box) return !push(box, dx, dy);
+#endif
     return 0;
 }
 #define BLOCKED(x, y) contact(a, x, y)

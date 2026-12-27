@@ -134,3 +134,42 @@ g.build()`,
     );
   },
 );
+
+test(
+  "a 16px grid step checks both halves of the destination before walking or pushing",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game()
+rows=["."*20 for i in range(18)]
+rows[5] = ".#.........#........"
+g.room("mill",rows)
+g.player(at=(64,32),width=16,height=16,controller="grid",grid=16,speed=3).ability("push")
+g.crate("box",at=(48,32),width=16,height=16)
+g.test("left","left:30 -:4").expect(hero={"x":32},actors={"box":{"x":16}},late=0)
+g.test("right","right:30 -:4").expect(hero={"x":64},actors={"box":{"x":48}},overflow=0)
+g.test("corner","up:3 -:10 left:3 -:10 down:4 -:12").expect(hero={"x":48,"y":32},actors={"box":{"x":48,"y":48}})
+g.build()`,
+    );
+  },
+);
+
+test(
+  "a body straddling two crates leaves both in place even if the first can move",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game()
+g.room("packing",["."*20]*5+["......#............."]+["."*20]*12)
+g.player(at=(32,32),height=16).ability("push")
+g.crate("top",at=(40,32))
+g.crate("bottom",at=(40,40))
+g.test("both","right:15").expect(hero={"x":32},actors={"top":{"x":40},"bottom":{"x":40}},overflow=0)
+g.build()`,
+    );
+  },
+);

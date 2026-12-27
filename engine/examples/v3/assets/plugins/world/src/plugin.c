@@ -37,19 +37,19 @@ static uint8_t *region(uint16_t x, uint16_t y) {
 static uint8_t offset(uint16_t x, uint16_t y) {
     return (uint8_t)(y << 4) | (x & 15);
 }
-static uint8_t tile_at(uint16_t x, uint16_t y) {
+static uint8_t *hr_tile_ptr(uint16_t x, uint16_t y) {
 #ifdef HR_RESIDENT_MAPS
     /* A 2x2 region room fits without eviction. Restores and room changes
        invalidate all four slots before the first lookup. */
     uint8_t slot = ((uint8_t)x >> 4) | (((uint8_t)y & 16) >> 3);
-    if (cached[slot] != 0xffffu) return cache[slot][offset(x, y)];
+    if (cached[slot] != 0xffffu) return cache[slot] + offset(x, y);
 #endif
-    return region(x, y)[offset(x, y)];
+    return region(x, y) + offset(x, y);
 }
 
 uint8_t hr_get(int16_t x, int16_t y) BANKED {
     if ((uint16_t)x >= world_width || (uint16_t)y >= world_height) return 0;
-    return tile_at((uint16_t)x >> 3, (uint16_t)y >> 3);
+    return *hr_tile_ptr((uint16_t)x >> 3, (uint16_t)y >> 3);
 }
 uint16_t hr_at(int16_t x, int16_t y) BANKED {
     if ((uint16_t)x >= world_width || y < 0) return MAT_SOLID;
@@ -57,9 +57,28 @@ uint16_t hr_at(int16_t x, int16_t y) BANKED {
     return 0;
 #else
     if (y >= world_height) return 0;
-    return hr_kinds[tile_at((uint16_t)x >> 3, (uint16_t)y >> 3)];
+    return hr_kinds[*hr_tile_ptr((uint16_t)x >> 3, (uint16_t)y >> 3)];
 #endif
 }
+
+#ifdef HR_USE_bodies
+/* Validate a complete placement in one bank call. A tile-aligned 16px
+   grid square starting on an even tile cannot cross a region boundary. */
+uint8_t hr_terrain_clear(int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED {
+    if (x < 0 || y < 0 || x > world_width - w || y > world_height - h) return 0;
+#ifdef HR_TERRAIN_SOLID
+    if (w == 16 && h == 16 && !((x | y) & 15)) {
+        const uint8_t *top = hr_tile_ptr(x >> 3, y >> 3);
+        return !((hr_kinds[top[0]] | hr_kinds[top[1]] | hr_kinds[top[16]] | hr_kinds[top[17]]) & MAT_SOLID);
+    }
+    int16_t last_col = (x + w - 1) >> 3, last_row = (y + h - 1) >> 3;
+    for (int16_t row = y >> 3; row <= last_row; ++row)
+        for (int16_t col = x >> 3; col <= last_col; ++col)
+            if (hr_kinds[*hr_tile_ptr(col, row)] & MAT_SOLID) return 0;
+#endif
+    return 1;
+}
+#endif
 
 #include "changes.h"
 

@@ -21,35 +21,7 @@ void HR(enter)(void) BANKED {
 #endif
 }
 #ifdef HR_MODE_GRID
-static void grid(int8_t x, int8_t y) {
-    if (!hr_controls.grid_left) {
-        if (hr_controls.grid_dir && !hero.hits &&
-            (hr_at(hero.x + (hero.w >> 1), hero.y + (hero.h >> 1)) & MAT_ICE)) {
-            x = (hr_controls.grid_dir == J_RIGHT) - (hr_controls.grid_dir == J_LEFT);
-            y = (hr_controls.grid_dir == J_DOWN) - (hr_controls.grid_dir == J_UP);
-        }
-        if (!x && !y) {
-            hero.vx = hero.vy = 0;
-            return;
-        }
-        hr_controls.grid_dir = x ? (x > 0 ? J_RIGHT : J_LEFT) : (y > 0 ? J_DOWN : J_UP);
-        facing = hr_controls.grid_dir;
-        if ((!x && y > 0 && hero.y + hero.h > world_height - HR_GRID) || (!x && y < 0 && hero.y < HR_GRID)) {
-            hr_controls.grid_dir = 0;
-            return;
-        }
-        hr_controls.grid_left = HR_GRID;
-    }
-    uint8_t step = (HR_SPEED + 15) >> 4;
-    if (step > hr_controls.grid_left) step = hr_controls.grid_left;
-    hr_controls.grid_left -= step;
-    facing = hr_controls.grid_dir;
-    hero.vx =
-        hr_controls.grid_dir == J_LEFT ? -(step << 4) : (hr_controls.grid_dir == J_RIGHT ? step << 4 : 0);
-    hero.vy = hr_controls.grid_dir == J_UP ? -(step << 4) : (hr_controls.grid_dir == J_DOWN ? step << 4 : 0);
-    hr_move(&hero);
-    if (hero.hits) hr_controls.grid_left = 0;
-}
+#include "grid.h"
 #endif
 
 static void pose(void) {
