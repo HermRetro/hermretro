@@ -17,7 +17,8 @@ def _bullets(title, lines):
 
 def _decisions(plan, by):
     return [
-        row["topic"]
+        (f"{row['subject']} · " if row.get("subject") else "")
+        + row["topic"]
         + (" " if row["kind"] == "question" else ", ")
         + row["value"]
         + (" — " + row["effect"] if row.get("effect") else "")
@@ -37,6 +38,8 @@ def _brief(plan):
             _OURS,
             "",
             brief["summary"],
+            *_bullets("Ask before deciding", plan.get("openTopics")),
+            *_bullets("Delegated", plan.get("delegatedTopics")),
             *_bullets("Play", brief["plays"]),
             *_bullets("Controls", [f"{row['button']}: {row['action']}" for row in brief["controls"]]),
             *_bullets("Details", [f"{row['name']}: {row['text']}" for row in brief["details"]]),

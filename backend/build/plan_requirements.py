@@ -1,7 +1,63 @@
 """Track the user's outstanding decisions independently of the agent's build order."""
 
 from ..game import project
-from . import plan_choices
+from . import plan_choices, plan_topics
+
+
+_AUTHORING = (
+    "asset_import",
+    "asset_update",
+    "asset_delete",
+    "sprite_edit",
+    "graphics_grid",
+    "graphics_reduce",
+    "graphics_to_c",
+    "palette_create",
+    "palette_update",
+    "palette_assign",
+    "palette_paint",
+    "music_compose",
+    "scene_create",
+    "scene_update",
+    "scene_delete",
+    "scene_apply",
+    "actor_create",
+    "actor_update",
+    "actor_delete",
+    "trigger_create",
+    "trigger_update",
+    "trigger_delete",
+    "tilemap_atlas_create",
+    "tilemap_create",
+    "tilemap_edit",
+    "tilemap_compile",
+    "script_edit",
+    "script_transition",
+    "dialogue_update",
+    "variable_set",
+    "variable_delete",
+    "settings_update",
+    "project_resource",
+    "engine_field_update",
+    "collision_edit",
+    "game_info",
+    "component_add",
+    "component_remove",
+    "component_save",
+)
+SOURCES = ("write_file", "patch", "chromatic_project_script")
+
+
+def waits_for(stages):
+    """Map controlled tools to the reviews they require in the current session."""
+    return {
+        "chromatic_project_create": ("brief",),
+        "chromatic_project_create_blank": ("brief",),
+        **{f"chromatic_{name}": () for name in _AUTHORING},
+        **dict.fromkeys((*SOURCES, "terminal", "chromatic_rom_build"), ()),
+        "chromatic_build_report": stages,
+        "chromatic_present_game": tuple(stage for stage in stages if stage != "level"),
+    }
 
 
 def required(plan: dict | None) -> set[str]:
@@ -9,6 +65,8 @@ def required(plan: dict | None) -> set[str]:
     if not plan or plan.get("finish") or not plan.get("guided"):
         return set()
     need = set(plan.get("required", []))
+    if plan_topics.pending(plan):
+        need.add("topics")
     if "level" in plan.get("delegated", ()):
         need.discard("playtest")
     return need
@@ -16,6 +74,13 @@ def required(plan: dict | None) -> set[str]:
 
 def delivery_refusal(plan):
     need = required(plan)
+    if "topics" in need:
+        names = ", ".join(plan_topics.pending(plan))
+        extra = " Present unfinished to include the playtest." if "playtest" in need else ""
+        return (
+            f"Use chromatic_plan_ask for 1–3 related topics at a time. Set topics in question order from {names}."
+            + extra
+        )
     if "direction" in need:
         extra = " Present unfinished first to combine it with the playtest." if "playtest" in need else ""
         return "Offer one major creative choice about play or design with chromatic_plan_ask." + extra
@@ -38,12 +103,13 @@ def sample_time(bound):
     return when if when >= latest and not unfinished.get("notCurrent") else None
 
 
-def settle(plan, bound):
+def settle(plan, bound, *, delegate=False):
     """Only a Desktop answer or approval can satisfy a requirement."""
     done = set()
     plan["editing"] = False
+    plan_topics.settle(plan, delegate=delegate)
     if plan["questions"]:
-        # A user who chose the direction up front owes no second round after the brief.
+        # Only sessions saved before topic selection had a single direction requirement.
         done.add("direction")
         if plan["sample"] and sample_time(bound) == plan["sample"]:
             done.add("playtest")

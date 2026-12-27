@@ -28,8 +28,8 @@ in `gateway/`.
   handles PNGs, palettes and pixel rows. `gateway/game_clips.py` uses the same player for gameplay frames
   and the broker's private builds for variations on integer settings in `tuning.py`.
 - `gateway/hooks.py` checks the active decision in `pre_tool_call`. A new Guided game waits for
-  an approved brief before creation. A major decision can come before the brief or share a card
-  with a playtest before delivery. Clear edits proceed directly. Open decisions still wait for the
+  an approved brief before creation. `plan_topics.py` keeps the user's reserved design choices independent
+  of build order. A topic can share a card with a playtest. Clear edits proceed directly. Open decisions wait for the
   user. Delegation is handled by `plan_stages.py`. The `post_tool_call` hook keeps the approved
   brief with the project created for it.
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card

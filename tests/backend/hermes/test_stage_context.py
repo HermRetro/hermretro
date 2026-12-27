@@ -83,6 +83,28 @@ ARCHIVED = [
 
 
 class StageContext(unittest.TestCase):
+    def test_approved_brief_can_retire_the_opening_grids_as_soon_as_the_art_is_saved(self):
+        pixels = "/".join([".012" * 6] * 22)
+        calls = turn(
+            "design",
+            "chromatic_plan_ask",
+            questions=["Rival?"],
+            bases=["colors:123,456,abc"],
+            choices=[["Owl|Turns|" + pixels, "Jay|Sprints|" + pixels[::-1]]],
+        )
+        calls[1]["content"] = '{"ok":true}'
+        brief = turn("brief", "chromatic_plan_review", stage="brief", brief={"topics": ["Track"]})
+        brief[1]["content"] = '{"ok":true}'
+        history = [*calls, {"role": "user", "content": "Owl"}, *brief, {"role": "user", "content": "Approved: brief."}]
+        handoff = {**STAGES, "approved": ["brief"], "decisions": [{"asset": "art/guided/owl.png"}]}
+        self.assertEqual(stage_context.trim(history, STAGES), history)
+        self.assertEqual(stage_context.trim(history, {**handoff, "approved": []}), history)
+        self.assertEqual(stage_context.trim(history[:-1], handoff), history[:-1])
+        short = stage_context.trim(history, handoff)
+        self.assertIn("Owl|Turns|[24×22 pixels archived]", short[0]["tool_calls"][0]["function"]["arguments"])
+        self.assertEqual(short[1:], history[1:])
+        self.assertIn(pixels, history[0]["tool_calls"][0]["function"]["arguments"])
+
     def test_only_an_already_settled_review_can_compact_saved_pixel_grids(self):
         pixels = "/".join([".012" * 32] * 90)
         story = "An island off the coast. " * 5

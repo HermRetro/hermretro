@@ -64,6 +64,7 @@
                 "questions": [
                   "How should deliveries play?"
                 ],
+                "topics": [""],
                 "bases": [
                   "play:44:86 -:44"
                 ],

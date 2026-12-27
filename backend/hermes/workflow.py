@@ -54,11 +54,11 @@ def preview(text, engine):
 
 
 PLAN_START = (
-    "Mode: Guided. Batch major open choices in chromatic_plan_ask with real drafts or game text. Handle details yourself. "
-    "If gameplay is needed, show the brief with chromatic_plan_review first. Otherwise after picks. "
-    "Create no project until they approve the brief. See hermretro:game-design and hermretro:game-planning as needed."
+    "Mode: Guided. Ask core choices via chromatic_plan_ask with tiny original drafts. "
+    "For larger previews show the brief with chromatic_plan_review first. Create no project until they approve the brief. "
+    "See hermretro:game-design and hermretro:game-planning as needed."
 )
-PLAN_BRIEF = "Mode: Guided. Apply the picks. Show the brief with chromatic_plan_review and wait for approval."
+PLAN_BRIEF = "Mode: Guided. Keep picks. Show scope via chromatic_plan_review. Reserve open topics. Wait for approval."
 PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan before authoring. "
 PLAN_BUILD = (
     "Mode: Guided. The user completed the reviews. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
@@ -70,8 +70,8 @@ GUIDED_EDIT = (
     "Only for major open design choices use chromatic_plan_ask or chromatic_plan_review with real examples. Verify ROM."
 )
 _GUIDE = (
-    "Mode: Guided. Work in any order. Batch only major open choices in play, look or feel with real examples "
-    "via chromatic_plan_ask or chromatic_plan_review. Handle details and delegated topics. Only the user approves. Verify ROM."
+    "Mode: Guided. Work in any order. Ask before committing major designs via chromatic_plan_ask or "
+    "chromatic_plan_review with real examples. Only the user approves. Handle details. Verify ROM."
 )
 
 _UNATTENDED = (
@@ -162,15 +162,13 @@ def _stage_or_build(stages, engine):
     if stages["guided"] and not current:
         guidance = guided_build(engine)
         need = plan_stages.required(stages)
-        if {"direction", "playtest"} <= need:
-            guidance += (
-                " Offer one major creative choice and an early playtest. To combine them, present unfinished then "
-                "chromatic_plan_ask. Otherwise review level separately."
-            )
+        if "topics" in need:
+            guidance += " Ask each topic as drafts become available. Group related choices."
         elif "direction" in need:
             guidance += " Offer one major creative choice before delivery."
-        elif "playtest" in need:
-            guidance += " Direction chosen. Present unfinished and review level for an early playtest."
+        if "playtest" in need:
+            follow = "ask to combine" if need & {"topics", "direction"} else "review level"
+            guidance += f" Present unfinished for early play, then {follow}."
         return guidance
     return stage_guidance(current, engine) if current else PLAN_BUILD
 
@@ -179,8 +177,14 @@ def _guided_choices(stages, root, latest_only):
     prefix = []
     if stages.get("finish"):
         prefix.append("Finish this request without further reviews.")
-    elif stages["delegated"]:
-        prefix.append("Decide without reviews for " + ", ".join(stages["delegated"]) + ".")
+    else:
+        if stages.get("openTopics"):
+            prefix.append(
+                "Ask me (topics): " + json.dumps(stages["openTopics"], ensure_ascii=False, separators=(",", ":"))
+            )
+        delegated = [*stages["delegated"], *stages.get("delegatedTopics", [])]
+        if delegated:
+            prefix.append("Decide without reviews for " + ", ".join(delegated) + ".")
     brief = stages["cards"].get("brief")
     on_disk = root and Path(root, "docs", "game", "GAME-BRIEF.md").is_file()
     latest_only = latest_only and on_disk
@@ -189,7 +193,8 @@ def _guided_choices(stages, root, latest_only):
         if on_disk:
             prefix.append("Use art/guided/ per docs/game/GAME-BRIEF.md." if assets else "See docs/game/GAME-BRIEF.md.")
         else:
-            prefix.append("Approved brief " + json.dumps(brief, ensure_ascii=False, separators=(",", ":")))
+            scope = {k: v for k, v in brief.items() if k != "topics"}
+            prefix.append("Approved brief " + json.dumps(scope, ensure_ascii=False, separators=(",", ":")))
             if assets:
                 prefix.append("Use chosen files in art/guided/.")
     # Most turns need only the recent decisions. Keep the first project handoff lossless.

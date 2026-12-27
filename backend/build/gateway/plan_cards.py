@@ -29,14 +29,22 @@ def card(stage, args: dict, root: Path | None, frames: Path, *, allow_passive=Fa
         return {"topic": topic, "summary": summary}
     if stage == "presentation":
         groups = {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
-        return {key: _keep_options(options, root) for key, options in groups.items()}
+        card = {key: _keep_options(options, root) for key, options in groups.items()}
+        if topic:
+            card["topic"] = topic
+        return card
     if stage == "brief":
-        return plan_fields.brief_card(args.get("brief"), allow_passive=allow_passive)
+        brief = plan_fields.brief_card(args.get("brief"), allow_passive=allow_passive)
+        if "topics" in args["brief"]:
+            brief["topics"] = args["brief"]["topics"]
+        return brief
     if stage in _COUNTS:
         options = _keep_options(_options(stage, args.get("options"), root, frames), root)
         return {"options": options, **({"topic": topic} if topic else {})}
     if stage == "level":
         level = {"tuning": plan_fields.rows(args.get("tuning") or [], 8, {"name": 30, "value": 30}, "tuning")}
+        if topic:
+            level["topic"] = topic
         if "levelName" in args:
             level["name"] = plan_fields.text(args["levelName"], 60)
             if not level["name"]:

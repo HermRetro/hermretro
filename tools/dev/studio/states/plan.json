@@ -830,6 +830,7 @@
                 ],
                 "brief": {
                   "title": "Frog Post",
+                  "topics": ["Pond atmosphere"],
                   "summary": "A small frog carries the pond's letters from pad to pad. Each level is one delivery round: reach every mailbox before the heron finds you.",
                   "plays": [
                     "Hop one lily pad at a time across the pond",
@@ -884,7 +885,7 @@
       ]
     },
     {
-      "match": "Approved: brief.",
+      "match": "Approved: brief (ask me about Pond atmosphere",
       "steps": [
         "setup-project",
         {
@@ -894,6 +895,7 @@
               "tool": "chromatic_plan_review",
               "args": {
                 "stage": "style",
+                "topic": "Pond atmosphere",
                 "options": [
                   {
                     "name": "Morning",

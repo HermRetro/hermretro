@@ -219,7 +219,7 @@ export function usePlanSession({
   const onRevisit = (stage, decision) => void mutate('revisit', { stage, decision })
   const onAnswer = plan.continuous ? (answers, message) => void mutate('answer', { answers }, message) : null
   const hasDecisions = plan.approved.length || plan.decisions?.length
-  const showBuild = plan.building && (!plan.continuous || plan.delivered || busy || plan.tasks.length || game?.state === 'failed')
+  const showBuild = plan.building && (!plan.continuous || plan.delivered || busy || plan.openTopics?.length || plan.tasks.length || game?.state === 'failed')
   if (guided && decisions && !reviewing && !busy) {
     tail = jsx(Decisions, { plan, game, change: plan.continuous, back: () => setDecisions(false), onSave, onRevisit, send: requestChanges })
   } else if (guided && failure && checked === failure.end && !shown && !asking) {

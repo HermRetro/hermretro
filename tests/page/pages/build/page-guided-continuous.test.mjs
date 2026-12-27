@@ -78,6 +78,49 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
     assert.deepEqual(log[0].answers, [1, 'River', null])
     assert.equal(log[1].text, 'How?\nHop\n\nWhere?\nRiver\n\nWhen?\nYou decide.')
   })
+  const topics = ['Route design', 'Rivals', 'Jump feel']
+  const draft = { shown: 'brief', cards: { brief: { ...brief, topics } }, delegatedTopics: ['Jump feel'] }
+  await reply(draft)
+  log.length = 0
+  const toggles = () => [...card().querySelectorAll('.cs-gd-topics button[aria-pressed]')]
+  const state = () => toggles().map(button => button.getAttribute('aria-pressed'))
+  check('the brief keeps delegated topics separate from open ones', () => {
+    assert.deepEqual(state(), ['true', 'true', 'false'])
+  })
+  await press('Rivals')
+  await typeInto(find('.cs-gd-add-topic input'), 'Pond   palette')
+  await act(async () => find('.cs-gd-add-topic button').click())
+  await typeInto(find('.cs-gd-add-topic input'), 'pond palette')
+  await act(async () => find('.cs-gd-add-topic button').click())
+  check('toggling, adding and deduplicating choices stay local', () => {
+    assert.deepEqual(state(), ['true', 'false', 'false', 'true'])
+    assert.deepEqual(log, [])
+  })
+  await press('Pond palette')
+  await typeInto(find('.cs-gd-add-topic input'), '  Weather  ')
+  await press('Approve brief')
+  check('one approval keeps a typed topic, leaves unchecked topics out and tells the agent', () => {
+    assert.equal(log.length, 2)
+    assert.equal(log[0].action, 'approve')
+    assert.deepEqual(log[0].topics, ['Route design', 'Weather'])
+    assert.equal(log[1].text, 'Approved: brief (ask me about Route design, Weather).')
+  })
+  await reply({ building: true, openTopics: ['Route design', 'Weather'] })
+  check('open choices remain available when the agent pauses without posting tasks', () => {
+    assert.match(card().textContent, /Ask nowRoute designWeather/)
+  })
+  log.length = 0
+  await press('Weather')
+  check('the player can bring one choice forward without approving or withdrawing anything', () => {
+    assert.deepEqual(log, [{ text: 'Ask me about Weather now with examples from my game.' }])
+  })
+  await reply(draft)
+  await press('Finish for me')
+  await press('Approve and build')
+  check('finish for me does not ask for any of the proposed reviews', () => {
+    assert.equal(log.at(-2).rest, true)
+    assert.equal(log.at(-1).text, 'Approved: brief. Skip the rest of the reviews and build the game.')
+  })
   const proposal = { shown: 'proposal', cards: { brief, proposal: { topic: 'Longer rounds', summary: 'Add ten seconds.' } } }
   await reply(proposal)
   log.length = 0

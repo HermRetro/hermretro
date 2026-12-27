@@ -23,7 +23,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   holdTimers()
   const plan = {
     all: ['brief', 'level', 'sound'], guided: true, continuous: true, ahead: true, delegated: [], approved: [],
-    questions, choices, shown: null, review: 7, cards: {}, sheet: [], tasks: [], decisions: [], history: [], audio: {}, picked: {}
+    questions, choices, subjects: ['Race strategy', 'Atmosphere', ''], shown: null, review: 7, cards: {}, sheet: [], tasks: [], decisions: [], history: [], audio: {}, picked: {}
   }
   const frog = frogPost({ session: { storedId: 'st-frog' }, title: 'Wingtip Cup' })
   buildScenario({ selected: frog.id })
@@ -68,6 +68,9 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   const options = () => [...card().querySelectorAll('.cs-gd-option')]
   const press = async (text) => { await click(text, card()); await settle(20) }
   const pick = async index => { await act(async () => options()[index].click()) }
+  check('the question names the open topic it will resolve', () => {
+    assert.match(find('.cs-gd-position').textContent, /Race strategy/)
+  })
   check('a previous reply stays compact and keeps both choices', () => {
     assert.match(find('.cs-gd-receipt summary').textContent, /Top down · Three rivals/)
   })

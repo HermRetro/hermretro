@@ -1,0 +1,104 @@
+"""The user chooses what stays open. Topics describe this game, never an authoring sequence."""
+
+from __future__ import annotations
+
+from . import plan_choices
+from .plan_fields import StageError, text
+
+LIMIT = 6
+LENGTH = 48
+# A caller that predates topics can still show a useful, editable brief in a new chat.
+DEFAULTS = ("How it plays", "Art direction", "Game feel")
+
+
+def labels(values):
+    if not isinstance(values, list) or len(values) > LIMIT:
+        raise StageError("INVALID", f"Give up to {LIMIT} major design topics.")
+    names = [text(value, LENGTH) for value in values]
+    if not all(names) or len({name.casefold() for name in names}) != len(names):
+        raise StageError("INVALID", f"Use distinct topic names of 1–{LENGTH} characters.")
+    return names
+
+
+def restore(plan, record):
+    # No new obligations for a game whose brief was approved in an older version.
+    for key in ("openTopics", "delegatedTopics", "resolvedTopics"):
+        values = record.get(key)
+        if isinstance(values, list):
+            plan[key] = [name for name in values if text(name, LENGTH)]
+    subjects = record.get("subjects")
+    if isinstance(subjects, list) and len(subjects) == len(plan["questions"]):
+        plan["subjects"] = [text(name, LENGTH) or "" for name in subjects]
+
+
+def pending(plan):
+    return plan.get("openTopics", []) if plan and not plan.get("finish") else []
+
+
+def propose(plan, card):
+    if not plan["guided"]:
+        return
+    if "topics" not in card:
+        if "openTopics" not in plan:
+            return
+        card["topics"] = [] if "brief" in plan["approved"] else list(DEFAULTS)
+    suggested = labels(card["topics"])
+    # A revision cannot silently drop work the user reserved, or ask again about a settled decision.
+    settled = {name.casefold() for name in plan.get("resolvedTopics", [])}
+    previous = [*pending(plan), *plan.get("delegatedTopics", [])]
+    seen = settled | {name.casefold() for name in previous}
+    card["topics"] = (previous + [name for name in suggested if name.casefold() not in seen])[:LIMIT]
+
+
+def choose(plan, card, selection):
+    """Only a Desktop approval can change which proposed topics the user wants to decide."""
+    if selection is None and "topics" not in card:
+        return
+    proposed = card.get("topics", [])
+    skipped = {s.casefold() for s in plan.get("delegatedTopics", [])}
+    if selection is None:
+        selection = [s for s in proposed if s.casefold() not in skipped]
+    selected = labels(selection)
+    active = {s.casefold() for s in selected}
+    known = {s.casefold() for s in proposed}
+    added = [s for s in selected if s.casefold() not in known]
+    card["topics"] = labels([*proposed, *added])
+    plan["openTopics"] = selected
+    plan["delegatedTopics"] = [s for s in proposed if s.casefold() not in active]
+    # An old game can opt in by reviewing a new brief.
+    plan["required"] = [key for key in plan["required"] if key != "direction"]
+
+
+def questions(plan, values, count):
+    """Bind one named topic to each question. Never guess from a label, subject or game genre."""
+    if (values is None or values == []) and not pending(plan):
+        return []
+    if not isinstance(values, list) or len(values) != count:
+        raise StageError("INVALID", "Give one topic per question, or an empty string for another decision.")
+    offered = {s.casefold(): s for s in pending(plan)}
+    result = []
+    for value in values:
+        if value == "":
+            result.append("")
+            continue
+        name = offered.get((text(value, LENGTH) or "").casefold())
+        if not name or name in result:
+            raise StageError("INVALID", "Use each open topic once. Open: " + (", ".join(offered.values()) or "none"))
+        result.append(name)
+    return result
+
+
+def settle(plan, *, delegate=False):
+    if plan["questions"]:
+        subjects = plan.get("subjects", [])
+    else:
+        stage, card = plan["shown"], plan["offer"]
+        if not (delegate or plan_choices.alternatives(stage, card)):
+            return
+        subjects = [card.get("topic", "")]
+    decided = {name.casefold() for name in subjects if name}
+    resolved = [s for s in pending(plan) if s.casefold() in decided]
+    if resolved:
+        plan["openTopics"] = [s for s in pending(plan) if s not in resolved]
+        # Keep this independent of later edits replacing a style, sound or other saved review.
+        plan["resolvedTopics"] = [*plan.get("resolvedTopics", []), *resolved][-24:]

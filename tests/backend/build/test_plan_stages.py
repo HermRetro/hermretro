@@ -23,6 +23,7 @@ CHAT = "st-plan"
 BRIEF = {
     "title": "Night Shift",
     "summary": "A delivery race through a city at night.",
+    "topics": [],
     "plays": ["Steer between lanes.", "Throw packages at lit doorways."],
     "controls": [{"action": "Steer", "button": "D-pad"}, {"action": "Throw", "button": "A"}],
     "details": [{"name": "Downtown", "text": "8 packages in 60 s"}],
@@ -112,20 +113,21 @@ class PlanFixture:
     def sample(self):
         self.registry.present(str(self.root), preview=True, unfinished={"request": "Try the first turn."})
 
-    def to_style(self, *, chose=False):
+    def to_style(self, *, chose=False, topics=()):
         if not chose:
             self.direction()
-        self.review("brief", brief=BRIEF)
+        self.review("brief", brief={**BRIEF, "topics": list(topics)})
         self.approve("brief")
         self.create_project()
 
     def options(self, *names):
         return [{"name": name, "image": self.picture(f"{name}.png", png(shade(name)))} for name in names]
 
-    def direction(self):
+    def direction(self, **more):
         self.assertTrue(
             self.ask(
                 "Boost?",
+                **more,
                 bases=["lines"],
                 choices=[["Near miss|Skim rocks|Thread the gap!", "Feathers|Collect three|Three for a boost!"]],
             )["ok"]
@@ -135,15 +137,15 @@ class PlanFixture:
 
 class PlanSession(PlanFixture, unittest.TestCase):
     def test_guided_requires_choices_and_a_real_sample_without_a_fixed_review_order(self):
-        self.review("brief", brief=BRIEF)
+        self.review("brief", brief={**BRIEF, "topics": ["Race strategy"]})
         self.approve("brief")
         self.assertIsNone(self.blocked("chromatic_project_create"))
         self.assertIn("Create the project", self.turn())
-        self.assertIn("creative choice", self.blocked("chromatic_build_report"))
+        self.assertIn("Race strategy", self.blocked("chromatic_build_report"))
         self.assertTrue(self.review("proposal", topic="Style", summary="Blue")["ok"])
         self.approve("proposal")
-        self.assertIn("creative choice", self.blocked("chromatic_build_report"))
-        self.direction()
+        self.assertIn("Race strategy", self.blocked("chromatic_build_report"))
+        self.direction(topics=["Race strategy"])
         self.assertIsNone(self.blocked("chromatic_project_create"))
         self.create_project()
         self.assertIsNone(self.blocked("write_file"))
@@ -238,27 +240,33 @@ class PlanSession(PlanFixture, unittest.TestCase):
         self.assertIsNone(self.blocked("chromatic_build_report"))
 
     def test_a_brief_first_game_can_save_its_design_choice_until_after_playtesting(self):
-        self.to_style(chose=True)
+        self.to_style(chose=True, topics=["Route"])
         self.sample()
         self.assertTrue(self.review("level", levelName="Last lap")["ok"])
         self.assertTrue(self.approve("level")["ok"])
-        self.assertIn("creative choice", self.blocked("chromatic_build_report"))
+        self.assertIn("Route", self.blocked("chromatic_build_report"))
         self.assertTrue(self.review("proposal", topic="Plan", summary="Use a shortcut")["ok"])
         self.assertTrue(self.approve("proposal")["ok"])
-        self.assertIn("creative choice", self.blocked("chromatic_build_report"))
-        self.assertTrue(self.ask("Risk a shortcut?")["ok"])
+        self.assertIn("Route", self.blocked("chromatic_build_report"))
+        self.assertTrue(self.ask("Risk a shortcut?", topics=["Route"])["ok"])
         self.assertFalse(self.plan()["trySample"])
         self.assertTrue(self.answer(None)["ok"])
         self.assertIsNone(self.blocked("chromatic_build_report"))
 
-    def test_early_direction_and_one_playtest_suffice_without_another_question(self):
-        self.to_style()
-        self.assertIn("Direction chosen", self.turn())
-        self.assertNotIn("Offer one major creative choice", self.turn())
-        self.assertIn("playtest", self.blocked("chromatic_build_report"))
+    def test_an_opening_choice_and_playtest_leave_the_users_remaining_topics_open(self):
+        self.to_style(topics=["City look", "Race pace"])
+        self.assertIn("City look", self.turn())
+        self.assertNotIn("Direction chosen", self.turn())
+        self.assertIn("Race pace", self.blocked("chromatic_build_report"))
         self.sample()
         self.assertTrue(self.review("level", levelName="City circuit")["ok"])
         self.assertTrue(self.approve("level")["ok"])
+        self.assertIn("Race pace", self.blocked("chromatic_build_report"))
+        self.assertTrue(self.ask("How fast?", topics=["Race pace"])["ok"])
+        self.assertTrue(self.answer(0)["ok"])
+        self.assertEqual(self.plan()["openTopics"], ["City look"])
+        self.assertTrue(self.review("style", topic="City look", options=self.options("Dusk", "Dawn"))["ok"])
+        self.assertTrue(self.approve("style", pick=0)["ok"])
         self.assertIsNone(self.blocked("chromatic_build_report"))
         self.registry.present(str(self.root))
         self.assertIn("Mode: Guided", self.turn())
@@ -1175,7 +1183,7 @@ class PlanSession(PlanFixture, unittest.TestCase):
         self.assertGreater(self.plan()["review"], first)
 
     def test_delegation_retains_the_work_and_sound_decisions_for_delivery(self):
-        self.review("brief", brief=BRIEF)
+        self.review("brief", brief={**BRIEF, "topics": ["Presentation"]})
         self.assertEqual(self.approve("brief", delegate=True)["code"], "INVALID")
         self.assertTrue(self.approve("brief", skip=["style", "art", "levels"])["ok"])
         self.create_project()
@@ -1188,9 +1196,14 @@ class PlanSession(PlanFixture, unittest.TestCase):
         self.assertIn("Hop", context)
         self.assertNotIn("peaks", context)
         self.assertNotIn("Stage:", context)
-        self.assertIn("creative choice", self.blocked("chromatic_build_report"))
+        self.assertIn("Presentation", self.blocked("chromatic_build_report"))
         with mock.patch("backend.game.game_cover.check_cover", return_value={"ok": True}):
-            self.review("presentation", title=self.options("A", "B", "C"), cover=self.options("D", "E", "F"))
+            self.review(
+                "presentation",
+                topic="Presentation",
+                title=self.options("A", "B", "C"),
+                cover=self.options("D", "E", "F"),
+            )
         self.assertTrue(self.approve("presentation", delegate=True)["ok"])
         self.assertIn("agent presentation=Decide for me", self.turn())
         self.assertEqual(self.plan()["delegated"], ["style", "art", "levels"])

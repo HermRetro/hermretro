@@ -6,11 +6,13 @@ Use `chromatic_plan_ask` for 1–3 related decisions with 2–3 `Name|effect|can
 Offer actual game art, text or play. Start with the brief if choices need a build.
 See hermretro:game-planning references/review-tools.md. Keep pending cards open during discussion.
 
-Show the brief via `chromatic_plan_review`. Describe what happens in plays, including chords and timing.
+Show the brief via `chromatic_plan_review`. Preserve chords and timing. Name 2–4 major choices still
+open in `brief.topics`, or `[]` for a fully specified request. Leave their answers open.
 For no input, give controls `[]`. Create one project only after approval. HermRetro saves the brief and choices.
 Use any review in any order. See hermretro:game-planning references/review.md as needed.
 
-Offer one major choice and an early working sample unless delegated. Earlier picks count. Present
+Ask each reserved topic as soon as you can show real alternatives. Use the exact label in
+`topics` per question or `topic` on a comparison. Reuse project art and ROM. Offer early play unless delegated. Present
 `unfinished` then `chromatic_plan_ask` to combine them, or review `level` separately.
 An evolving world or a stretch of observation qualifies.
 Keep procedural worlds procedural, preserve immediate starts and honor silence. Only the user approves.

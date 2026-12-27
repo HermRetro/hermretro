@@ -3,12 +3,13 @@ import { Primary } from '#pages/build/plan/review-card.jsx'
 import { Illustration, Playback } from './illustration.jsx'
 
 function Progress({ game, plan, at, folded, toggle }) {
+  const topic = plan.subjects?.[at]
   return (
     <div className="cs-gd-meta cs-gd-position">
       <svg width="19" height="17" viewBox="0 0 19 17" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true">
         <path d="M1 1h2v15H1zM4 1h3v3H4zM10 1h3v3h-3zM16 1h3v3h-3zM7 4h3v3H7zm6 0h3v3h-3zM4 7h3v3H4zM10 7h3v3h-3zM16 7h3v3h-3z" />
       </svg>
-      <span>{game?.title ?? plan.cards?.brief?.title ?? 'Guided'}</span>
+      <span className={topic ? 'cs-gd-subject' : undefined}>{topic || game?.title || plan.cards?.brief?.title || 'Guided'}</span>
       <span className="cs-grow" />
       <span>Question {at + 1} of {plan.questions.length}</span>
       <span className="cs-gd-steps" aria-hidden="true">

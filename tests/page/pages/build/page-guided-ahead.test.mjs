@@ -56,6 +56,13 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   const users = () => [...view.node.querySelectorAll('.cs-b-turn .cs-b-user')].map(row => row.textContent)
 
   await event('message.start', { turn_id: 'T1' })
+  await show({ continuous: true, building: true, openTopics: ['Pond design', 'Jump feel'] })
+  await press('Jump feel')
+  check('a reserved topic can steer the running turn without mutating a decision', () => {
+    assert.deepEqual(log, [['steer', 'Ask me about Jump feel now with examples from my game.']])
+    assert.match(find('.cs-gd-topics').textContent, /Pond designJump feel/)
+  })
+  log.length = 0
   await show({ shown: 'style', cards: { brief, style: { options } } })
   check('a card appears while the agent is still working', () => assert.match(find('.cs-gd-review').textContent, /Art style/))
   await act(async () => find('.cs-b-pm-shot:nth-child(2)').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })))

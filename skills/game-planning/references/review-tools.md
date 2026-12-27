@@ -7,8 +7,9 @@ When a decision is pending, follow `nextStep`. Only the user can approve or repl
 
 Batch 1–3 major open decisions with 2–3 `Name|effect|candidate` choices each. Recommend the first.
 Use actual game content. Never substitute a stand-in. Stop after asking. Reuse what the user picks.
+When the brief has open topics, send one exact label per question in `topics`. Use `""` for an unrelated choice.
 
-- **Example:** `chromatic_plan_ask {"questions":["What tone fits the story?"],"bases":["lines"],"choices":[["Welcoming|A village of allies|Come in, traveler!","Suspicious|Every stranger tests you|Show me the seal."]]}`
+- **Example:** `chromatic_plan_ask {"topics":["Story tone"],"questions":["What tone fits the story?"],"bases":["lines"],"choices":[["Welcoming|A village of allies|Come in, traveler!","Suspicious|Every stranger tests you|Show me the seal."]]}`
 
 Give one `bases` string per question. Prefer existing art or ROM. For original designs share a small
 draft across the options, often 8×8. Omit the list for separate project PNGs.
@@ -34,7 +35,9 @@ Review real sounds with `chromatic_plan_review`.
 
 ## `chromatic_plan_review`
 
-Offer the smallest useful review. Use the same topic for later revisions.
+Offer the smallest useful review. Leave unresolved decisions in the brief, e.g.
+`"topics":["Story tone","Island design"]`. For a reserved topic show two or three alternatives
+with its exact `topic`. A proposal or single draft alone leaves it open.
 
 - **Example:** `chromatic_plan_review {"stage":"proposal","topic":"Night deliveries","summary":"Light only the next doorstep so players can focus on steering."}`
 - **Example:** `chromatic_plan_review {"stage":"level","levelName":"Forest jump","tuning":[{"name":"Grace","value":"4 frames"}],"playtest":["Can you still jump just past the edge?"]}`

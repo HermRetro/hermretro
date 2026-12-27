@@ -19,10 +19,15 @@ delivery, Stop editing and a new conversation. Build It games have no Guided ses
 `backend/build/plan_stages.py` owns the session. A new Guided game requires brief approval before project
 creation. The user can choose original drafts first, or approve a brief and decide on a working sample.
 The agent can build in any order.
-The session's `required` list starts with `direction` and `playtest`. An answered question before or
-after the brief or a comparison of actual alternatives settles direction. A current unfinished presentation
+The session starts with a playtest requirement. The agent proposes game-specific `brief.topics`.
+Desktop approval selects or adds topics and delegates unchecked ones. `plan_topics.py` tracks
+`openTopics` separately from the required playtest and the kinds of review. Each question has a
+matching entry in `topics` when decisions are open, kept in `subjects` while the card is held.
+An empty label leaves the list unchanged. Only an answer, a comparison with the matching `topic`
+or explicit delegation resolves a reservation. Revisions preserve outstanding decisions.
+Old records with a single `direction` keep their original gate. A current unfinished presentation
 must precede a playtest. Asking on that sample offers both in one card. The build
-is checked again when the user answers. If it changed, keep the direction and request a new playtest.
+is checked again when the user answers. If it changed, keep the pick and request a new playtest.
 After delivery, clear instructions and small changes proceed directly. An open major design decision
 uses the same tools. The first card of an edit can revisit an earlier topic and pauses authoring.
 Withdrawing a card never approves it. Finish for me waives remaining reviews for this request.
@@ -33,6 +38,8 @@ Existing sessions get no new requirement during a build already in progress.
 
 - `workflow.PLAN_START` introduces the brief. `workflow.guided_build` guides the initial build.
   After delivery, `workflow.GUIDED_EDIT` focuses each turn on the requested change.
+  `stage_context.decision_cues` adds brief reminders to the first available draft and build in the
+  parent's outgoing request while decisions remain. No model or engine call is added.
   A held card restores the pending question or draft separately from approved decisions. Only the main
   conversation can use planning tools. They use the bound session after compaction through `note_alias`.
 - The tool catalog stays stable while the user considers a card. `backend/hermes/guided_tools.py`

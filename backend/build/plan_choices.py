@@ -70,6 +70,8 @@ def answers(plan, values):
         _save(
             plan, "question", question, answer, by="agent" if value is None else "user", options=options, effect=effect
         )
+        if plan.get("subjects") and plan["subjects"][i]:
+            plan["decisions"][-1]["subject"] = plan["subjects"][i]
 
 
 def _audio(card, selections):

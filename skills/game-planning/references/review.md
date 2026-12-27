@@ -9,13 +9,15 @@ Use `chromatic_plan_ask` for one to three related questions. Offer two or three 
 [`Name|effect|candidate` choices](review-tools.md) per question, best first. Stop. The page returns the picks together.
 Skip the recap. Act on the answers. Decide what the user leaves to you. Keep settled choices.
 
-Start with the biggest open choices in the user's idea. Return only for a new consequential decision
-the brief leaves open, like the game's visual direction or how players win. Skip routine approvals,
-individual asset choices, fixes and fine tuning. Revisit only the affected part on edits.
-Show original work they can actually keep. If the decision needs a working sample, get the brief
-approved first. Reuse a build for routes. Use private settings comparisons when behavior depends on code.
+Start with just enough to agree on the concept. A player who chose a bird and a race format may
+still want to decide the world, how to win and how flying feels. Name the major open decisions in
+`brief.topics`. Leave their answers open in the brief. Skip routine approvals, individual assets,
+fixes and fine tuning. Revisit only the affected part on edits.
 
-An early choice already sets direction. A visual or sound comparison also counts.
+Work in any order. Show the player real alternatives as soon as you have a useful draft for a
+reserved topic. Pass one exact topic per question in `topics`, or `topic` on a visual or sound
+comparison. A pick settles just that decision. Respect delegation. Reuse saved art or a build for
+routes. Use private settings comparisons when behavior depends on code.
 To combine an open decision with the first playtest, present the tested sample with
 `chromatic_present_game` and `unfinished` then call `chromatic_plan_ask`. If the reply says
 “Playtest included”, that choice card opens the game. Skip a separate `level` review.
@@ -24,7 +26,8 @@ To combine an open decision with the first playtest, present the tested sample w
 
 Use `chromatic_plan_review` for a decision the user can judge. Show one strong draft first when it suffices.
 
-- **brief** comes before project creation. Give title, summary, plays, controls and up to 12 brief details.
+- **brief** comes before project creation. Give title, summary, plays, controls and major open topics.
+  Keep scope and exclusions in up to 12 brief details.
   Honor exclusions. Wait for approval. The rest can happen in any order, repeatedly, including after delivery.
 - **proposal** gives a named change in `topic` and `summary`. Reuse the topic to revise it.
 - **compare** shows 1–3 original PNG options for a topic. **style**, **title** and **cover** use

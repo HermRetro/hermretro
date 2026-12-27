@@ -22,11 +22,14 @@ def schema(name, advertised, policy):
                 maxItems=3,
                 items={"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string", "maxLength": 4320}},
             )
+            if not policy.stages.get("openTopics"):
+                fields.pop("topics", None)
+            elif "topics" in fields:
+                params["required"].append("topics")
             if "brief" not in policy.stages.get("approved", ()) and "description" in result:
                 result["description"] = (
-                    "Name|effect|candidate, best first. One base per question. Prefer shared 8×8 drafts. "
-                    "ink:rows → RGBs, colors:123,6ac,ffe → rows (0-f, . clear, / separates), "
-                    "lines → exact game text. Wait for picks."
+                    "Name|effect|candidate, best first. Share 8×8 drafts. Bases: ink:rows → RGBs, "
+                    "colors:123,6ac,ffe → rows (0-f, . clear, / separates), lines → exact game text. Wait."
                 )
         return result
 
@@ -37,12 +40,17 @@ def schema(name, advertised, policy):
         controls["minItems"] = 1
     if active:
         fields.pop("plan", None)
-        # The only legal review before approval is the brief. Keep one stable schema
-        # from approval onward, regardless of build order, held cards or later edits.
+        # Only the brief is legal before approval. All kinds of review stay available after.
         if "brief" not in policy.stages.get("approved", ()) and "stage" in fields:
             fields["stage"]["enum"] = ["brief"]
             params["properties"] = {k: fields[k] for k in ("stage", "brief")}
             params["required"] = ["stage", "brief"]
+            brief = fields["brief"]
+            if "topics" in brief.get("properties", {}) and "topics" not in brief["required"]:
+                brief["required"].append("topics")
             if "description" in result:
-                result["description"] = "Show a short brief. Leave open decisions for the user. Wait for approval."
+                result["description"] = (
+                    "Concept and scope only. Leave 2–4 big game-specific decisions open in topics. "
+                    "[] if fully specified. Wait."
+                )
     return result

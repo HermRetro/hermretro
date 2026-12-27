@@ -7,7 +7,7 @@ from ...hermes import host, workflow
 from ...hermes.declare import Tool
 from ...library import bindings
 from ...system import engines
-from .. import plan_stages, plan_fields
+from .. import plan_stages, plan_fields, plan_topics
 from . import plan_audio, plan_cards, plan_documents, plan_previews
 from ...hermes.tool_args import tool_error
 
@@ -42,11 +42,13 @@ _STRUCTURED_CHOICE = {
     },
 }
 
+_TOPIC = {"type": "string", "maxLength": plan_topics.LENGTH}
+
 PLAN_ASK_TOOL = {
     "name": "chromatic_plan_ask",
     "description": (
-        "Name|effect|candidate, best first. Reuse game PNG paths or ROM. Optional bases per question: "
-        "PNG → RGBs darkest first (= original), strip:frames:fps → PNG, play:start:frames → holds from boot "
+        "Name|effect|candidate, best first. Reuse PNGs or ROM. Bases: "
+        "PNG → RGBs darkest first (= original), strip:frames:fps → PNG, play:start:frames → boot inputs "
         "(-:30 A:5) or @frame, tune:start:frames src/file.h NAME holds → integer #define value, "
         "lines → game text, ink:rows → RGBs, colors:123,6ac,ffe → rows (0-f, . clear, / separates). Wait for picks."
     ),
@@ -69,6 +71,12 @@ PLAN_ASK_TOOL = {
                 },
             },
             "bases": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 4096}},
+            "topics": {
+                "type": "array",
+                "maxItems": 3,
+                "items": _TOPIC,
+                "description": "One open label per question, '' for unrelated.",
+            },
             "plan": _PLAN,
         },
         "required": ["questions"],
@@ -82,11 +90,7 @@ _OPTION = {
         "name": {"type": "string", "maxLength": 40},
         "note": {"type": "string", "maxLength": 120},
         "recommended": {"type": "boolean"},
-        "image": {
-            "type": "string",
-            "maxLength": 4096,
-            "description": "Project or tool-result PNG path.",
-        },
+        "image": {"type": "string", "maxLength": 4096},
     },
     "required": ["name", "image"],
     "additionalProperties": False,
@@ -127,10 +131,9 @@ _PICTURES = {"type": "array", "minItems": 1, "maxItems": 3, "items": _OPTION}
 PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
-        "Review one decision. After brief use any order, repeat as needed. proposal: topic + summary. "
-        "compare: topic + options. style/title/cover: 1–3 PNG options. presentation: title + cover. "
-        "art: project art. levels: maps. level: playable sample with optional tuning and playtest. "
-        "sound or level: ROM music/effects. Capture solo or in play. Start and button holds in frames from boot "
+        "Use exact topic for open comparisons. proposal: topic + summary. compare: topic + options. "
+        "style/title/cover: 1–3 options. presentation: title + cover. Use project or frame PNG paths. "
+        "art: assets. levels: maps. level: playtest. sound or level: ROM cues, frames from boot "
         "(-:90 Start:4 Right+A:8). Follow nextStep."
     ),
     "parameters": {
@@ -146,11 +149,8 @@ PLAN_REVIEW_TOOL = {
                 "type": "object",
                 "properties": {
                     "title": {"type": "string", "maxLength": 60},
-                    "summary": {
-                        "type": "string",
-                        "maxLength": 600,
-                        "description": "2–3 sentences.",
-                    },
+                    "topics": {"type": "array", "maxItems": plan_topics.LIMIT, "items": _TOPIC},
+                    "summary": {"type": "string", "maxLength": 600},
                     "plays": {
                         "type": "array",
                         "maxItems": 8,
@@ -225,7 +225,7 @@ PLAN_REVIEW_TOOL = {
 
 PLAN_PROGRESS_TOOL = {
     "name": "chromatic_plan_progress",
-    "description": "Optional after brief. Replace tasks for substantial work or save changed agent decisions by section. User choices are saved automatically.",
+    "description": "Optional. Replace tasks or record changed agent decisions only.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -306,7 +306,9 @@ def _ask(registry, find, args, root, engine) -> dict:
     def prepare(bound):
         plan_previews.prepare(root, engine, args.get("bases"), options, bound)
 
-    plan = plan_stages.ask(registry, find, args.get("questions"), args.get("plan"), options, prepare)
+    plan = plan_stages.ask(
+        registry, find, args.get("questions"), args.get("plan"), options, prepare, topics=args.get("topics")
+    )
     step = "Playtest included. " if plan["sample"] else ""
     return {"asked": len(plan["questions"]), "nextStep": step + WAIT}
 

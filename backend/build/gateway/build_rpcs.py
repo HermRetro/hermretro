@@ -94,6 +94,7 @@ def rpc_build(ctx):
                         params.get("review"),
                         stored=stored,
                         skip=params.get("skip"),
+                        topics=params.get("topics"),
                         delegate=params.get("delegate") is True,
                         audio=params.get("audio"),
                         rest=params.get("rest") is True,

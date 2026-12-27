@@ -291,6 +291,8 @@ class ModeScope(unittest.TestCase):
                 self.assertEqual(review["parameters"]["properties"]["stage"]["enum"], ["brief"])
                 self.assertLess(len(json.dumps(review)), len(json.dumps(tools[1])) * 0.35)
                 controls = review["parameters"]["properties"]["brief"]["properties"]["controls"]
+                self.assertIn("topics", review["parameters"]["properties"]["brief"]["required"])
+                self.assertEqual(catalog._schema(REVIEW, review, policy=scope.current(chat, None)), review)
                 self.assertEqual(controls.get("minItems", 0), 0 if engine == engines.HERMRETRO_V2 else 1)
                 if engine == engines.HERMRETRO_V2:
                     self.assertIn("[]", controls["description"])
@@ -306,12 +308,20 @@ class ModeScope(unittest.TestCase):
                 self.assertEqual(listed(), [ask, review])
                 plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
                 later, available = listed()
-                self.assertEqual(later["parameters"], ask["parameters"])
+                self.assertEqual(later["parameters"]["required"], ["questions", "choices", "topics"])
+                self.assertEqual(set(later["parameters"]["properties"]), {*fields, "topics"})
                 self.assertIn("tune:", later["description"])
                 self.assertNotIn("tune:", ask["description"])
                 fields = available["parameters"]["properties"]
                 self.assertEqual(set(fields), set(tools[1]["parameters"]["properties"]) - {"plan"})
                 self.assertIn("level", fields["stage"]["enum"])
+                plan_stages.show(self.registry, find, "brief", {"topics": []}, None)
+                revision = plan_stages.public(find(self.registry.load()))["review"]
+                plan_stages.approve(self.registry, find, "brief", revision, stored=chat, topics=[])
+                settled, _ = listed()
+                self.assertEqual(settled["parameters"]["required"], ["questions", "choices"])
+                self.assertNotIn("topics", settled["parameters"]["properties"])
+                self.assertIn("tune:", settled["description"])
         self.assertEqual(json.dumps(tools), original)
 
     def test_a_held_review_blocks_nested_edits_and_early_presentation(self):
@@ -352,6 +362,7 @@ class ModeScope(unittest.TestCase):
         response = stage_tools.plan_ask_handler(
             {
                 "questions": ["How fast?"],
+                "topics": ["Game feel"],
                 "bases": ["lines"],
                 "choices": [["Fast|Quick turns|Speed run", "Slow|Time to steer|Scenic tour"]],
             },

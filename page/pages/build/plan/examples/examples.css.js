@@ -17,6 +17,7 @@ export const EXAMPLE_CSS = `
 .cs-gd-position { letter-spacing: .08em; }
 .cs-gd-position > svg { flex-shrink: 0; }
 .cs-gd-position > span:first-of-type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-gd-position > span.cs-gd-subject:first-of-type { white-space: normal; min-width: 0; }
 .cs-gd-position > span:nth-of-type(3) { color: var(--sub); flex: none; }
 .cs-gd-position .cs-gd-steps { gap: 3px; }
 .cs-gd-steps i { height: 3px; width: 17px; background: var(--line); }
@@ -83,7 +84,7 @@ export const EXAMPLE_CSS = `
   .cs-gd-questions footer { gap: 8px; }
 }
 @container guided (max-width: 350px) {
-  .cs-gd-position > span:first-of-type { max-width: 30%; }
+  .cs-gd-position > span:first-of-type:not(.cs-gd-subject) { max-width: 30%; }
   .cs-gd-copy { padding: 9px; }
   .cs-gd-questions footer button { font-size: 13px; }
   .cs-gd-questions footer .go .codicon, .cs-gd-copy kbd { display: none; }

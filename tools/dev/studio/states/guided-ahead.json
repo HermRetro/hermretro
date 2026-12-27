@@ -8,7 +8,7 @@
   ],
   "scripts": [
     {
-      "match": "Show new style options for this review.",
+      "match": "Show new Pond atmosphere options for this review.",
       "steps": [
         {
           "call": [
@@ -16,6 +16,7 @@
               "tool": "chromatic_plan_review",
               "args": {
                 "stage": "style",
+                "topic": "Pond atmosphere",
                 "options": [
                   {
                     "name": "Morning",

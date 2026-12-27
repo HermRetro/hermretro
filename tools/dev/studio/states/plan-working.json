@@ -28,6 +28,7 @@
               "tool": "chromatic_plan_review",
               "args": {
                 "stage": "style",
+                "topic": "Pond atmosphere",
                 "options": [
                   {
                     "name": "Morning",

@@ -8,6 +8,7 @@ import { Sound } from './sound.jsx'
 import { AssetPopup } from '#pages/build/viewer/asset-popup.js'
 import { OpenAsset } from '#pages/build/viewer/stage.js'
 import { Card, Primary, Tabs } from './review-card.jsx'
+import { useBriefTopics } from './topics.jsx'
 
 const name = (stage) => (stage === 'level' ? 'Playtest' : STAGE_NAMES[stage])
 const soundNames = { music: 'Music', effects: 'Sound effects' }
@@ -57,6 +58,7 @@ export function GuidedReview({
   const [played, setPlayed] = useState(false)
   const [panel, setPanel] = useState('')
   const card = plan.cards[stage]
+  const { topics, editor } = useBriefTopics(plan, card)
   const presentation = stage === 'presentation'
   const choices = presentation ? ['title', 'cover'] : PICKED_STAGES.includes(stage) ? [stage] : []
   const [picks, choose] = useState(() => Object.fromEntries(
@@ -78,7 +80,8 @@ export function GuidedReview({
   const pick = presentation ? picks : (picks[stage] ?? null)
   const ready = choices.every((k) => picks[k] != null) && sounds.every((k) => audio[k] != null)
   const noted = Object.keys(notes).length
-  const approve = (rest = false, delegate = false, selection = audio) => onApprove({ pick, rest, delegate, audio: selection })
+  const approve = (rest = false, delegate = false, selection = audio) =>
+    onApprove({ pick, rest, delegate, audio: selection, ...(topics ? { topics } : {}) })
   const keepSounds = (_rest, _delegate, selection) => {
     selectAudio(selection)
     setTab(stage)
@@ -244,6 +247,7 @@ export function GuidedReview({
       }
     >
       {body}
+      {editor}
     </Card>
   )
   return (

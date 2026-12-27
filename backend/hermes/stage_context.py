@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 
+from . import iteration
+
 _CARD = "chromatic_plan_review"
 _ASK = "chromatic_plan_ask"
 _KEPT = {"skill_view", "tool_describe", "tool_search", _ASK, _CARD}
@@ -58,6 +60,116 @@ def _inner(name, arguments):
 def _said(item):
     parts = _parts(item)
     return item.get("role") == "user" and (not parts or any(part.get("type") != "tool_result" for part in parts))
+
+
+_DRAFTS = {
+    "chromatic_asset_import",
+    "chromatic_asset_update",
+    "chromatic_project_script",
+    "chromatic_graphics_grid",
+    "vision_analyze",
+}
+_BUILDS = {"chromatic_rom_build", "chromatic_web_build"}
+
+
+def _material(call):
+    name = call.get("name")
+    if name == "tool_call":
+        args = _arguments(call)
+        calls = args.get("calls") if isinstance(args, dict) else None
+        if not isinstance(calls, list):
+            return None
+        names = {wrapped.get("name") for wrapped in calls if isinstance(wrapped, dict)}
+        return "build" if _BUILDS & names else "draft" if _DRAFTS & names else None
+    if name in _BUILDS:
+        return "build"
+    if name in _DRAFTS:
+        return "draft"
+    return None
+
+
+def _unusable(item, field, key):
+    value = item.get(field)
+    if item.get("is_error") or not value or value == _CLEARED:
+        return True
+    if isinstance(value, list):
+        value = next((v.get("text") for v in value if isinstance(v, dict) and v.get("type") == "text"), "")
+    if not isinstance(value, str) or not value or value.lstrip()[:6].lower().startswith(("error", "failed")):
+        return True
+    if value.lstrip().startswith("{"):
+        try:
+            result = json.loads(value)
+        except (ValueError, RecursionError):
+            return True
+        if result.get("error") or result.get("isError") or result.get("ok") is False or result.get("success") is False:
+            return True
+        structured = result.get("structuredContent")
+        if isinstance(structured, dict) and structured.get("success") is False:
+            return True
+        # The same project script tool also writes source, reports and build helpers.
+        changed = result.get("changed")
+        if key == "draft" and isinstance(changed, list):
+            return not any(isinstance(path, str) and path.lower().endswith(".png") for path in changed)
+    return False
+
+
+def decision_cues(messages, stages):
+    """Anchor a short cue to the first draft and first build since the last real user reply.
+
+    No timers, extra model calls or changes to the stored conversation. The same result keeps
+    its cue on later iterations, so the provider can reuse the prefix.
+    """
+    if stages.get("held") or stages.get("finish") or stages.get("closed") or "brief" not in stages.get("approved", ()):
+        return messages
+    topics = stages.get("openTopics", [])
+    sample = "playtest" in stages.get("required", ()) and "level" not in stages.get("delegated", ())
+    cues = {}
+    if topics:
+        cues["draft"] = "Use ready drafts to ask an open topic now."
+        cues["build"] = "Show open choices in play before polishing."
+    if sample:
+        cues["build"] = (
+            cues.get("build", "") + " Verify, present unfinished and invite the user to play early."
+        ).strip()
+    if not cues or not all(isinstance(item, dict) for item in messages):
+        return messages
+    start = next((i + 1 for i in reversed(range(len(messages))) if _said(messages[i])), 0)
+    calls = {}
+    sent = messages
+
+    def decorate(item, identifier, field):
+        key = calls.pop(item.get(identifier), None)
+        if key not in cues or _unusable(item, field, key):
+            return item
+        return iteration.annotate(item, field, cues.pop(key), "guided")
+
+    for index in range(start, len(messages)):
+        item = messages[index]
+        for ident, call in _calls(item):
+            if ident and (key := _material(call)) in cues:
+                calls[ident] = key
+        if item.get("role") == "tool":
+            result = decorate(item, "tool_call_id", "content")
+        elif item.get("type") == "function_call_output":
+            result = decorate(item, "call_id", "output")
+        elif item.get("role") == "user" and isinstance(item.get("content"), list):
+            parts = item["content"]
+            updated = [
+                decorate(part, "tool_use_id", "content")
+                if isinstance(part, dict) and part.get("type") == "tool_result"
+                else part
+                for part in parts
+            ]
+            result = {**item, "content": updated} if updated != parts else item
+        else:
+            continue
+        if result is not item:
+            if sent is messages:
+                sent = messages.copy()
+            sent[index] = result
+            if not cues:
+                break
+    return sent
 
 
 def _answered(messages, settled, pending):
@@ -192,7 +304,12 @@ def trim(messages: list, stages: dict, shorten=None) -> list:
 
     sent = messages
     pending = stages.get("shown") if stages.get("held") else None
-    for card, reply in _answered(messages, {*stages["approved"], *stages["delegated"]} - {"brief"}, pending):
+    settled = {*stages["approved"], *stages["delegated"]}
+    # A saved draft already lives in art/guided/. Retire large opening grids at the brief
+    # handoff when the tool catalog changes, even if there will be no later visual review.
+    if not any((row.get("asset") or "").endswith(".png") for row in stages.get("decisions", [])):
+        settled.discard("brief")
+    for card, reply in _answered(messages, settled, pending):
         shorter = _cleared(messages, card)
         resent = read(shorter, reply)
         if (read(sent, reply) - resent) * 2 >= resent:

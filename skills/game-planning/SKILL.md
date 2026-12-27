@@ -22,10 +22,12 @@ Stop without repeating them. Discuss questions without editing or dismissing a c
 
 ## Workflow
 
-Show a short brief with `chromatic_plan_review`. Create one project only after the user approves.
-Build in any order. Use the chosen files in `art/guided/` listed in `docs/game/GAME-BRIEF.md`.
-Offer a major choice and a tested sample unless delegated. Earlier picks count. To combine them,
-use `chromatic_present_game` with `unfinished` then `chromatic_plan_ask`. Otherwise review `level` separately.
+Keep the brief to concept and scope. In `brief.topics` name 2–4 major choices still open for this game.
+Use `[]` if fully specified. Create one project only after the user approves `chromatic_plan_review`.
+Build in any order. Ask each reserved topic as its examples become available, before building it out.
+Pass its exact label in `topics` per question or `topic` on a comparison. Reuse `art/guided/` from `docs/game/GAME-BRIEF.md`.
+Offer an early tested sample unless delegated. Use `chromatic_present_game` with `unfinished` then
+`chromatic_plan_ask` to combine play and a choice, or review `level` separately.
 Only the user approves. Follow `nextStep`. For longer jobs, `chromatic_plan_progress` tracks tasks
 and changed details. See [tool examples](references/review-tools.md) as needed.
 

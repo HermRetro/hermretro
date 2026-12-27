@@ -1,8 +1,9 @@
 import { APPROVED, PICKED_STAGES, STAGE_NAMES } from './plan-view.js'
 
-export function approvalMessage(plan, { pick, rest, audio }, builds) {
+export function approvalMessage(plan, { pick, rest, audio, topics }, builds) {
   const card = plan.cards[plan.shown]
   let choice = PICKED_STAGES.includes(plan.shown) ? card?.options?.[pick]?.name : null
+  if (plan.shown === 'brief' && topics?.length && !rest) choice = 'ask me about ' + topics.join(', ')
   const muted = Object.entries(audio ?? {}).flatMap(([key, kept]) =>
     (card?.sounds?.[key] ?? []).filter((_, index) => kept === 'off' || (Array.isArray(kept) && !kept.includes(index))).map((cue) => cue.name)
   )

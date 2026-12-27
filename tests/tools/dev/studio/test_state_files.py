@@ -275,8 +275,8 @@ class PlanStatesTest(unittest.TestCase):
         turns = [
             "A frog delivers letters across a pond",
             "My picks\n1. Hop between pads\n2. Herons",
-            "Approved: brief.",
-            "Approved: style (Dusk).",
+            "Approved: brief (ask me about Pond atmosphere).",
+            "Approved: style (Pond atmosphere · Dusk).",
             "Approved: art.",
             "Approved: playtest.",
             "Approved: levels.",
@@ -296,6 +296,7 @@ class PlanStatesTest(unittest.TestCase):
             [card["stage"] for card in cards], ["brief", "style", "art", "level", "levels", "presentation"]
         )
         self.assertEqual([item["name"] for item in cards[1]["options"]], ["Morning", "Dusk", "Night"])
+        self.assertEqual(cards[0]["brief"]["topics"], [cards[1]["topic"]])
         self.assertEqual(cards[2], {"stage": "art"})
         self.assertTrue(cards[3]["playtest"] and cards[3]["music"] and cards[3]["effects"])
         previews = [call["args"] for call in calls if call["tool"] == "chromatic_present_game"]
@@ -382,10 +383,22 @@ class PlanStatesTest(unittest.TestCase):
         effect = card["effects"][0]
         self.assertLess(effect["solo"]["start"] + effect["solo"]["frames"], effect["inGame"]["start"])
 
+    def test_bird_race_has_an_in_project_choice_after_the_opening_picks(self):
+        brief = self.calls("My picks\n1. Slipstream\n2. Sunset bay")[0]["args"]["brief"]
+        topics = brief["topics"]
+        create, progress = self.calls("Approved: brief (ask me about " + ", ".join(topics) + ").")
+        self.assertEqual(create["tool"], "chromatic_project_create")
+        self.assertEqual(progress["tool"], "chromatic_plan_progress")
+        [card] = self.calls("Ask me about Course design now with examples from my game.")
+        self.assertEqual(card["tool"], "chromatic_plan_ask")
+        self.assertEqual(card["args"]["topics"], [topics[0]])
+        self.assertTrue(card["args"]["bases"][0].startswith("colors:"))
+        self.assertGreater(len(topics), 1)
+
     def test_the_card_of_the_working_ahead_state_is_shown_before_the_held_step(self):
         state = state_files.read()["guided-ahead"]
         self.assertEqual(state["steps"][0], "click New options")
-        card, held, _end = self.script("Show new style options for this review.")["steps"]
+        card, held, _end = self.script("Show new Pond atmosphere options for this review.")["steps"]
         self.assertEqual([call["tool"] for call in card["call"]], ["chromatic_plan_review"])
         self.assertTrue(held["hold"])
 

@@ -76,7 +76,9 @@ on retry even if the installer has since exited. Resuming keeps the saved model 
 Params name the session `stored`, never `session_id` (the gateway would authorize it as live):
 `{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Guided: the record gets a
 Guided session); `{action: "plan", game | stored}` → `{ok, plan}` (the session with its cards, or null) and
-`{action: "approve" | "revisit", game?, stored, stage, review, decision?, pick?, rest?, skip?, delegate?, audio?}` → `{ok, stages}`.
+`{action: "approve" | "revisit", game?, stored, stage, review, decision?, pick?, rest?, skip?, delegate?, audio?, topics?}` → `{ok, stages}`.
+Brief approval sends the topics the user kept or added in `plan/topics.jsx`. During the build, choosing
+one of the remaining `openTopics` sends a single request to discuss it. It stays open until answered.
 For continuous Guided sessions, `answer` takes the same target and revision plus `answers`, `preferences` takes
 `skip` and `withdraw` takes just the target and revision. See the [Guided session](../../hermretro-dev-architecture/references/build-workflow.md)
 for decision and approval checks. `{action: "bind", game, stored,

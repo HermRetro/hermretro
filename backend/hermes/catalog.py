@@ -199,7 +199,8 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
     chosen = authoring.of(policy.engine)
     reminder = ""
     tip = None
-    if not policy.child and not host.is_child(session_id):
+    parent = not policy.child and not host.is_child(session_id) and not host.is_child(conversation_id)
+    if parent:
         if engines.of(policy.engine).authoring_helpers:
             limit = _kwargs.get("max_iterations", _kwargs.get("max_turns", policy.turn_limit))
             if limit is None and turn_id and policy.root and type(api_call_count) is int and api_call_count > 0:
@@ -230,25 +231,21 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                         msg["content"] = _remind(msg.get("content"), reminder)
                         reminder = ""
                         break
-            shorten = (
-                partial(
+            shorten = None
+            if chosen.shortens_results:
+                shorten = partial(
                     file_feedback.compact,
                     files=chosen.shortens_files,
                     studio=engines.of(policy.engine).game_checks,
-                    components=engines.of(policy.engine).suggest_components
-                    and policy.components
-                    and not policy.child
-                    and not host.is_child(session_id)
-                    and not host.is_child(conversation_id),
+                    components=engines.of(policy.engine).suggest_components and policy.components and parent,
                 )
-                if chosen.shortens_results
-                else None
-            )
             if policy.mode == modes.GUIDED and policy.stages:
                 played = stage_context.shorten_playtests(filtered[key])
                 filtered[key] = stage_context.trim(played, policy.stages, shorten)
             if shorten:
                 filtered[key] = iteration.attach(shorten(filtered[key]), tip)
+            if parent and policy.mode == modes.GUIDED and policy.stages:
+                filtered[key] = stage_context.decision_cues(filtered[key], policy.stages)
     return {"request": filtered}
 
 
