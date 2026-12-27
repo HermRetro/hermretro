@@ -92,7 +92,7 @@ def emit_message(ui, message, out):
         max_rows = max(max_rows, height)
         body = "\n            ".join(draw)
         cases.append(f"""case {i}:
-            hr_rows={height}; hr_options={len(choices) if final else 0};
+            hr_layout_rows={height}; hr_options={len(choices) if final else 0};
             {body}
             break;""")
     switch = "\n        ".join(cases)

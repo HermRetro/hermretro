@@ -1,8 +1,11 @@
 /* Window control. Dialogue owns one pause bit and never overwrites a game's
    own pause, a cutscene lock or the input state used by other modal screens. */
 uint8_t dialogue, dialogue_page, choice, hr_pages, hr_options, hr_speed, hr_columns, hr_cancel;
-uint8_t hr_panel[20 * HR_UI_ROWS], hr_rows;
-static uint8_t visible[20 * HR_UI_ROWS], previous_rows;
+uint8_t hr_panel[20 * HR_UI_ROWS], hr_layout_rows;
+/* Publish the row count after layout. An observer must not see a
+   transient empty window while a panel is being assembled. */
+uint8_t hr_rows;
+static uint8_t visible[20 * HR_UI_ROWS];
 static uint8_t timer, complete;
 static uint16_t shown;
 
@@ -79,7 +82,7 @@ void hr_reveal(void) BANKED {
     complete = 1;
     if (!hr_speed || shown >= 360) return;
     uint16_t left = shown;
-    for (uint16_t i = 0; i < 20u * hr_rows; ++i) {
+    for (uint16_t i = 0; i < 20u * hr_layout_rows; ++i) {
         if (!hr_panel[i]) continue;
         if (left)
             --left;
@@ -92,23 +95,23 @@ void hr_reveal(void) BANKED {
 
 void HR(render)(void) BANKED {
     memset(hr_panel, 0, sizeof(hr_panel));
-    hr_rows = 0;
+    hr_layout_rows = 0;
     hr_layout();
-    if (hr_rows > HR_UI_ROWS) {
+    if (hr_layout_rows > HR_UI_ROWS) {
         overflow |= 64;
-        hr_rows = HR_UI_ROWS;
+        hr_layout_rows = HR_UI_ROWS;
     }
-    for (uint8_t row = 0; row < hr_rows; ++row) {
+    for (uint8_t row = 0; row < hr_layout_rows; ++row) {
         uint16_t start = row * 20u;
         uint8_t *next = &hr_panel[start], *old = &visible[start];
-        if (row < previous_rows && !memcmp(old, next, 20)) continue;
+        if (row < hr_rows && !memcmp(old, next, 20)) continue;
         memcpy(old, next, 20);
         set_win_tiles(0, row, 20, 1, next);
     }
-    hr_window_top = 144 - hr_rows * 8;
-    if (previous_rows == hr_rows) return;
-    previous_rows = hr_rows;
-    if (!hr_rows) {
+    hr_window_top = 144 - hr_layout_rows * 8;
+    if (hr_rows == hr_layout_rows) return;
+    hr_rows = hr_layout_rows;
+    if (!hr_layout_rows) {
         HIDE_WIN;
         return;
     }

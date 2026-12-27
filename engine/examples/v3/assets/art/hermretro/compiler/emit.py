@@ -77,7 +77,7 @@ def generate(game, plan, scene, art):
 {init}
 for (;;) {{
 {indent(phases["input"], "    ")}
-    if (hr_advance()) {{
+    if (hr_step_allowed()) {{
 {indent(logic, "        ")}
         ++updates;
     }}

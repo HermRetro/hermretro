@@ -114,7 +114,7 @@ uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags) {
 
 /* A tap can start and finish between simulation ticks. Carry both edges
    across hit stop or slow motion. Never replay a modal dialog's input. */
-uint8_t hr_advance(void) {
+uint8_t hr_step_allowed(void) {
     uint8_t once = hr_stepping;
     hr_stepping = 0;
     if (hr_locks || (paused && !once)) {

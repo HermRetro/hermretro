@@ -7,7 +7,7 @@ void hr_run(void) BANKED {
     hr_art();
     hrp_drift_init();
     for (;;) {
-        if (hr_advance()) {
+        if (hr_step_allowed()) {
             hrp_drift_before_movement();
             ++updates;
         }

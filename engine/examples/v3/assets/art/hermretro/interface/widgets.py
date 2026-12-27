@@ -41,5 +41,7 @@ def widgets(rows, font):
     for widget in rows:
         count = number(widget.row, 0, 17, "HUD row") + 1
         draw = widget.draw(font)
-        lines.append(f"if ({widget.when}) {{ if (hr_rows < {count}) hr_rows = {count}; {draw} }}")
+        lines.append(
+            f"if ({widget.when}) {{ if (hr_layout_rows < {count}) hr_layout_rows = {count}; {draw} }}"
+        )
     return "\n    ".join(lines)

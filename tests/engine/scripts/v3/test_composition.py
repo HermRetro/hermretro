@@ -93,3 +93,7 @@ assert report["profile"]==g.build()""")
         ]:
             with self.subTest(code=code):
                 self.convert(f'g = Game(score=0)\ng.check("route","-:10",score=0)\n{code}\ng.build()', fails=reason)
+
+    def test_conflicting_core_declarations_stop_at_the_source(self):
+        self.convert('g=Game()\ng.headers.append("void hr_step_allowed(uint8_t hours) BANKED;")\ng.build()',
+                     fails="hr_step_allowed is already defined by the runtime core")

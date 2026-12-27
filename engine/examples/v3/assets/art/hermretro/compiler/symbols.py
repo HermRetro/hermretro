@@ -111,8 +111,11 @@ def public_names(source):
 def check_symbols(header, fields):
     # The native core is shipped in the project. Read it alongside the selected plugin API.
     core = Path("src/core.h").read_text(encoding="utf8")
-    known = {}
-    for name, kind in public_names(core + "\n" + header):
+    runtime = dict(public_names(core))
+    known = runtime.copy()
+    for name, kind in public_names(header):
+        if runtime.get(name) == kind == "function":
+            raise ValueError(f"{name} is already defined by the runtime core. Rename your function.")
         if name in known and known[name] != kind:
             raise ValueError(f"Native symbol {name} is both a {known[name]} and a {kind}. Rename one.")
         known[name] = kind

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1017,
  "symlink_count": 0,
- "total_bytes": 40149313,
+ "total_bytes": 40149766,
  "suffix_counts": {
   ".js": 466,
   ".py": 122,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "4e35471572eb7dff5790c65f8a7d5b945c35b4fac70f7c674a931d0bb9b0bac0",
+ "aggregate_sha256": "c03fa6ec386c4242c4fb9ec3202e25ef35a9fa1fb496fb5abd1affc3bcb9eca4",
  "entries": [
   {
    "path": "LICENSE",
@@ -913,9 +913,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/emit.py",
    "type": "file",
-   "size": 3873,
+   "size": 3878,
    "mode": "0o644",
-   "sha256": "397b31ae9c5246f1e05c1dba9630c24804b549dacf9841e2b35b451880264bd6"
+   "sha256": "0095cf03cf909a1d7aced2e7b7ba14612f4158f10389902262f989b7cd3e2fce"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/flow.py",
@@ -962,9 +962,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/symbols.py",
    "type": "file",
-   "size": 3202,
+   "size": 3393,
    "mode": "0o644",
-   "sha256": "34584b9c858c6b90f780c76a11604e32e9343bd7d553c3f871dd0c7b21e551e5"
+   "sha256": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498"
   },
   {
    "path": "examples/v3/assets/art/hermretro/game.py",
@@ -1067,9 +1067,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/interface/dialogue.py",
    "type": "file",
-   "size": 4252,
+   "size": 4259,
    "mode": "0o644",
-   "sha256": "7122ed9810658502e8a26001fd373f2f6316a44780e2fdaed9edd5c7ed98e94d"
+   "sha256": "9509588e89c90d0baf1abafbb667ac419d84a5a260c5fc35a317d90df6e792bf"
   },
   {
    "path": "examples/v3/assets/art/hermretro/interface/font.py",
@@ -1081,9 +1081,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/interface/layout.py",
    "type": "file",
-   "size": 2578,
+   "size": 2594,
    "mode": "0o644",
-   "sha256": "0af6897b2c1cd48d48d57c9c6195d66984df7283db49c258fc129595fee96a2c"
+   "sha256": "d8eebc6f4755be8053b1d0eeb98433090889ad07e6de3d8b8a0dbd4d0debcde7"
   },
   {
    "path": "examples/v3/assets/art/hermretro/interface/text.py",
@@ -1095,9 +1095,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/interface/widgets.py",
    "type": "file",
-   "size": 1187,
+   "size": 1223,
    "mode": "0o644",
-   "sha256": "742015eac1ec759a7208615e6223c99b6ff1ac452ae2262a35065b3a261b2bc2"
+   "sha256": "44c6027548b45e4878de9394d9f97f4fb66024ef887f8433ac7f9162742bd2ed"
   },
   {
    "path": "examples/v3/assets/art/hermretro/rpg/__init__.py",
@@ -1571,9 +1571,9 @@
   {
    "path": "examples/v3/assets/plugins/interface/src/plugin.c",
    "type": "file",
-   "size": 3154,
+   "size": 3337,
    "mode": "0o644",
-   "sha256": "91623655d16549daee2631b69f181a89688a20a9345a4cbe023893fb8ae9ab02"
+   "sha256": "88763e9ee6935c0cc994692ae53220424718746978ae6885c6b00171252f3c40"
   },
   {
    "path": "examples/v3/assets/plugins/interface/src/widgets.c",
@@ -1872,9 +1872,9 @@
   {
    "path": "examples/v3/src/baked/art.c",
    "type": "file",
-   "size": 370,
+   "size": 375,
    "mode": "0o644",
-   "sha256": "9231d68d3aeea219920f37f6e4e884f9f30d221baf7d77e53cc2c0fdd2bad170"
+   "sha256": "21d6a01cf54db3649578b4437c79a708dae9eabb13c230ad25228cbad80b43bd"
   },
   {
    "path": "examples/v3/src/baked/art.h",
@@ -1916,7 +1916,7 @@
    "type": "file",
    "size": 20386,
    "mode": "0o644",
-   "sha256": "27d20b9e5661c647097059a2710eaada53d8b0c94b1bc6fbcb240fbcbf13bf44"
+   "sha256": "5e95298780498f495ef763831800e16a5203830b62b5e1921daff75968315c05"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -1928,16 +1928,16 @@
   {
    "path": "examples/v3/src/core.c",
    "type": "file",
-   "size": 4921,
+   "size": 4926,
    "mode": "0o644",
-   "sha256": "6324c0db78997e96ff047ed141262b12a1101e5494fbcd08e0a8073381c8c1dd"
+   "sha256": "252683bc3c189f8f435c1f86decd4f5ce3b301773559b18989498d8fee6d8dff"
   },
   {
    "path": "examples/v3/src/core.h",
    "type": "file",
-   "size": 1445,
+   "size": 1450,
    "mode": "0o644",
-   "sha256": "7c7780a36dea65d61914366eda9332ad8a9786c3e9038ab059a5d8ad697dfecb"
+   "sha256": "aa4daa9fc06d58105aabbe04f3c84a4df322b6326b401daddb78bed2485c0712"
   },
   {
    "path": "examples/v3/src/main.c",

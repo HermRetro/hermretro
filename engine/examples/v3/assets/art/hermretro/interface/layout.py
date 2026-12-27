@@ -37,7 +37,7 @@ def emit_interface(ui, out, plan):
 #define HR_UI_ROWS {rows}
 #define HR_UI_PALETTE {palette}
 extern const uint8_t hr_digits[];
-extern uint8_t hr_panel[20 * HR_UI_ROWS], hr_rows;
+extern uint8_t hr_panel[20 * HR_UI_ROWS], hr_rows, hr_layout_rows;
 extern uint8_t dialogue, dialogue_page, choice, hr_pages, hr_options, hr_speed, hr_columns, hr_cancel;
 void hr_number(uint16_t offset, int16_t value, uint8_t width) BANKED;
 void hr_meter(uint16_t offset, int16_t value, int16_t limit, uint8_t width, uint8_t full, uint8_t empty) BANKED;
