@@ -4,6 +4,7 @@ import re
 
 from ..compiler.contract import key as plugin_key
 from .assertions import Scenario
+from .inputs import validate
 from .studies import Studies, plan
 from .views import view
 
@@ -24,12 +25,6 @@ def expected(fields):
         ):
             raise ValueError(f"Expect a compiled field and a 16-bit integer, got {key}={value!r}")
     return fields
-
-
-def recipe(text):
-    if not isinstance(text, str) or not text.strip() or len(text) > 1500:
-        raise ValueError("Use inputs like 'right:20 right+a:6 -:10'.")
-    return text
 
 
 class Checks(Studies):
@@ -60,7 +55,7 @@ class Checks(Studies):
         result = {}
         for name, item in self.checks.items():
             if isinstance(item, Scenario):
-                item = item.compile(self, recipe, expected)
+                item = item.compile(self, expected)
             elif "probe" in item:
                 item = plan(self, item, expected)
             result[name] = item
@@ -80,6 +75,7 @@ class Checks(Studies):
             if name not in result:
                 raise ValueError(f"Unknown check in g.covers: {name}")
             result[name] = dict(result[name], covers=systems)
+        validate(result)
         return result
 
     def _add(self, name, result):
@@ -103,15 +99,13 @@ class Checks(Studies):
             raise ValueError(f"{name}: use 1 to 8 (inputs, expectations) pairs, then optional screen=True")
         return self._add(
             name,
-            dict(steps=[dict(inputs=recipe(i), expect=expected(e)) for i, e in steps], screen=bool(screen)),
+            dict(steps=[dict(inputs=i, expect=expected(e)) for i, e in steps], screen=bool(screen)),
         )
 
     def goal(self, name, moves, expect, *, setup=None, depth=12, screen=False):
         if not 1 <= len(moves) <= 12 or not 1 <= depth <= 32:
             raise ValueError(f"{name}: use 1 to 12 move choices and a depth of 1 to 32")
-        result = dict(
-            moves=[recipe(m) for m in moves], expect=expected(expect), depth=depth, screen=bool(screen)
-        )
+        result = dict(moves=list(moves), expect=expected(expect), depth=depth, screen=bool(screen))
         if setup is not None:
-            result["setup"] = recipe(setup)
+            result["setup"] = setup
         return self._add(name, result)

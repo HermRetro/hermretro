@@ -91,12 +91,10 @@ class Scenario:
         self.pending = inputs
         return self.expect(**values) if values else self
 
-    def compile(self, game, recipe, expected):
+    def compile(self, game, expected):
         if self.pending is not None or not self.steps:
             raise ValueError(f"{self.name}: finish the route with .expect")
         return dict(
-            steps=[
-                dict(inputs=recipe(i), expect=expected(resolve(game, fields))) for i, fields in self.steps
-            ],
+            steps=[dict(inputs=i, expect=expected(resolve(game, fields))) for i, fields in self.steps],
             screen=self.screen,
         )

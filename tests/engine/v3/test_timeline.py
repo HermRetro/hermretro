@@ -48,3 +48,30 @@ g.build()""")
         ]:
             with self.subTest(code=code):
                 self.convert(f"g=Game()\n{code}\ng.build()", fails=reason)
+
+    def test_malformed_input_reports_its_check_step_and_token_before_compiling(self):
+        before = self.index.read_bytes()
+        for code, reason in [
+            ('g.route("slots",("-:20",{"coins":0}),("down:4 -:4a:4",{"coins":0}))', "slots step 2 input 2 ('-:4a:4')"),
+            ('g.test("path","left+right:1").expect(coins=0)', "opposite directions"),
+            ('g.check("move","a+a:8",coins=0)', "distinct buttons"),
+            ('g.goal("door", ["-:5","w:8"],{"coins":3})', "door move 2 input 1"),
+            ('g.reboot("loaded","a:6",after="-:0",expect={"coins":0})', "after reboot input 1"),
+            ('g.measure("timing","-:3601")', "3601 frames"),
+            ('g.route("budget", *[("-:3600",{"coins":0})]*5)', "18000 frames"),
+            ('g.response("key","fire","coins")', "choose one button"),
+            ('g.timing("jump","-:$wait",vary={"wait":[0,1]},expect={"coins":0})', "one frame"),
+            ('g.timing("jump","a:$delay",vary={"wait":[2,3]},expect={"coins":0})', "undeclared timing"),
+            ('g.timing("jump","a:4",vary={"wait":[2,3]},expect={"coins":0})', "use $wait"),
+            ('g.goal("long", ["-:3600"]*4,{"coins":0})', "12000"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(f"g=Game(coins=0); {code}; g.build()", fails=reason)
+                self.assertEqual(self.index.read_bytes(), before)
+
+    def test_timing_allows_zero_waits_and_the_exact_frame_budget(self):
+        self.convert("""g=Game(coins=0)
+g.timing("check","-:$wait a:3",vary={"wait":[0,1,2]},expect={"coins":0})
+g.build()""")
+        info = self.convert('g=Game(coins=0); g.route("long", *[("-:3600",{"coins":0})]*4); g.build()')
+        self.assertIn("long", info["checks"])
