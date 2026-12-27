@@ -56,6 +56,11 @@ class Gameplay:
         self.actors.on_contact[name] = f"{field} += ({amount}); hr_take(other); {effect};"
         return self.actor(name, role="pickup", **options)
 
+    def npc(self, name, text, *, speaker="", choices=None, **options):
+        talk = self.dialogue(name, text, speaker=speaker, choices=choices)
+        self.actors.on_contact[name] = f"if (pressed & J_A) {{ {talk}; }}"
+        return self.actor(name, role="npc", **options)
+
     def trigger(self, name, action, *, once=False, button=None, **options):
         when = "1" if not button else f"pressed & J_{ident(button).upper()}"
         self.actors.on_contact[name] = f"if ({when}) {{ {action}; {'hr_take(other);' if once else ''} }}"

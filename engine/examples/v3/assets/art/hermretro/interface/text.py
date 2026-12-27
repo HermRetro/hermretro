@@ -1,0 +1,114 @@
+"""Lay text out once at conversion. Only inline values change on the cartridge."""
+
+import re
+from string import Formatter
+
+from ..compiler.contract import number
+from ..compiler.emit import array
+from ..graphics.pixels import block, planar
+from .font import HUD
+
+VALUE = re.compile(r"[A-Za-z]\w*(?:\.\w+|\[\d+\])*", re.ASCII)
+EXTRA = {
+    "#": [10, 31, 10, 10, 31, 10, 0],
+    "@": [14, 17, 23, 21, 23, 16, 14],
+    "♥": [0, 10, 31, 31, 31, 14, 4],
+    "|": [4] * 7,
+}
+
+
+class Typesetter:
+    def __init__(self, ui):
+        self.ui = ui
+        self.art = ui.game.art
+        self.glyphs = {**HUD, **EXTRA, **ui.glyphs}
+        self.proportional = ui.proportional
+        self.strings = {}
+        self.digits = None
+
+    def tile(self, pixels):
+        data = planar(pixels)
+        if data not in self.art.tiles:
+            self.art.tiles.append(data)
+        return self.art.tiles.index(data)
+
+    def glyph(self, char):
+        if char not in self.glyphs:
+            raise ValueError(f"Font lacks {char!r}. Register a 5 by 7 or 5 by 8 glyph with g.ui.glyph.")
+        rows = self.glyphs[char]
+        return [[3 if n & (1 << shift) else 0 for shift in reversed(range(5))] for n in rows] + [[0] * 5] * (
+            8 - len(rows)
+        )
+
+    def letter(self, char):
+        return self.tile([[0, *line, 0, 0] for line in self.glyph(char)])
+
+    def width(self, text):
+        size = 0
+        for literal, field, width, _ in Formatter().parse(text):
+            if self.proportional:
+                pixels = 0
+                for char in literal:
+                    cols = [i for i in range(5) if any(row[i] for row in self.glyph(char))]
+                    pixels += max(cols) - min(cols) + 2 if cols else 3
+                size += (pixels + 7) // 8
+            else:
+                size += len(literal)
+            if field is not None:
+                size += int(width or 1)
+        return size
+
+    def render(self, text):
+        if not self.proportional:
+            return [self.letter(c) for c in text]
+        # Pack narrow glyphs against each other. Keep at least a one-pixel gutter.
+        pixels = [[] for _ in range(8)]
+        for char in text:
+            glyph = self.glyph(char)
+            columns = [i for i in range(5) if any(row[i] for row in glyph)]
+            left, right = (min(columns), max(columns) + 1) if columns else (0, 2)
+            for dst, src in zip(pixels, glyph, strict=True):
+                dst.extend([*src[left:right], 0])
+        return [self.tile(block(pixels, x, 0)) for x in range(0, len(pixels[0]), 8)]
+
+    def layout(self, text):
+        tiles = []
+        dynamic = []
+        for literal, field, width, conversion in Formatter().parse(text):
+            tiles.extend(self.render(literal))
+            if field is None:
+                continue
+            if (
+                not VALUE.fullmatch(field)
+                or conversion
+                or (width and width not in ("1", "2", "3", "4", "5", "6"))
+            ):
+                raise ValueError(f"Use a variable with 1–6 columns, e.g. {{score:3}}, got {field!r}.")
+            columns = int(width or 1)
+            dynamic.append((len(tiles), field, columns))
+            tiles.extend([0] * columns)
+            if not self.digits:
+                self.digits = [self.letter(c) for c in "0123456789-#"]
+        return tiles, dynamic
+
+    def line(self, text, row, *, align="left", indent=0, columns=20):
+        if align not in ("left", "center", "right"):
+            raise ValueError("Choose left, center or right alignment")
+        tiles, dynamic = self.layout(text)
+        space = columns - len(tiles)
+        if space < 0:
+            raise ValueError(
+                f"{text!r} needs {len(tiles)} columns. Shorten it to {columns} or use a proportional font."
+            )
+        x = indent + (space if align == "right" else space // 2 if align == "center" else 0)
+        offset = number(row, 0, 17, "line") * 20 + x
+        lines = []
+        if tiles and any(tiles):
+            key = self.strings.setdefault(tuple(tiles), f"line_{len(self.strings)}")
+            lines.append(f"memcpy(&hr_panel[{offset}],{key},{len(tiles)});")
+        for delta, field, width in dynamic:
+            lines.append(f"hr_number({offset + delta},{field},{width});")
+        return " ".join(lines)
+
+    def tables(self):
+        return "\n".join("static " + array(name, tiles) for tiles, name in self.strings.items())

@@ -6,10 +6,14 @@
 
 /* The native interface uses screen pixels and GBDK button bits. */
 extern uint8_t held, pressed, released;
+extern uint8_t hr_locks;
+#define HR_LOCK_UI 1u
+#define HR_LOCK_SCENE 2u
+#define HR_LOCK_GAME 4u
 extern uint16_t ticks, late;
 extern uint8_t stopped, paused, slow, overflow, dropped, peak;
 extern int16_t camera_x, camera_y;
-extern uint8_t sprite_height;
+extern uint8_t sprite_height, hr_window_top;
 
 void hr_begin(uint16_t seed, uint8_t height);
 void hr_frame(void);

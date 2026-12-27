@@ -17,9 +17,12 @@ export async function compose(t, code) {
   const studio = await cStudio(t, "Workshop", meta);
   await studio.write("assets/art/make.py", code);
   await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: studio.root, timeout: 30000 });
-  const build = await studio.call("rom_build");
+  const reply = await studio.attempt("rom_build");
+  assert.notEqual(reply.isError, true, reply.content[0]?.text);
+  const build = reply.structuredContent;
+  const images = reply.content.filter(({ type }) => type === "image").map(({ data }) => Buffer.from(data, "base64"));
   assert.ok(build.rom, JSON.stringify(build.diagnostics));
   assert.ok(build.routeChecks?.results?.length, JSON.stringify(build.routeChecks));
   for (const row of build.routeChecks.results) assert.equal(row.status, "passed", JSON.stringify(row));
-  return { ...studio, build };
+  return { ...studio, build, images };
 }

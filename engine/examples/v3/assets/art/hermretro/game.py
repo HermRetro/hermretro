@@ -12,6 +12,7 @@ from .compiler.plan import Plan
 from .compiler.publish import publish
 from .graphics.art import Art
 from .graphics.pixels import palette
+from .interface.authoring import Interface
 from .testing.checks import Checks
 from .world.maps import World
 
@@ -28,6 +29,7 @@ class Game(Checks, Gameplay):
         self.world = World(self)
         self.actors = Actors(self)
         self.combat = Combat(self)
+        self.ui = Interface(self)
         self.camera = Camera(self)
         self.fields = {}
         self.requested = {}
@@ -67,6 +69,16 @@ class Game(Checks, Gameplay):
     def draw(self, pose, x, y, flip=0, *, when="1"):
         return self.on(when, f"hr_draw(POSE_{ident(pose)}, {x}, {y}, {flip});", phase="render")
 
+    def hud(self, text, **options):
+        self.ui.label(text, **options)
+        return self
+
+    def dialogue(self, name, text, **options):
+        return self.ui.dialogue(name, text, **options)
+
+    def menu(self, name, options, **settings):
+        return self.ui.menu(name, options, **settings)
+
     def native(self, code, *, phase="update"):
         if phase not in self.code:
             raise ValueError(f"Choose a phase from {', '.join(PHASES)}")
@@ -95,6 +107,7 @@ class Game(Checks, Gameplay):
         self.world.compile(out)
         self.actors.compile(out, plan)
         self.combat.compile(out, plan)
+        self.ui.compile(out, plan)
         return out
 
     def build(self, *, upgrade=()):

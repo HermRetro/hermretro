@@ -71,7 +71,7 @@ def generate(game, plan, scene, art):
 for (;;) {{
     {phases["input"]}
     if (stopped) --stopped;
-    else if (!paused && (slow < 2 || ticks % slow == 0)) {{
+    else if (!paused && !hr_locks && (slow < 2 || ticks % slow == 0)) {{
 {indent(logic, "        ")}
     }}
     {phases["camera"]}

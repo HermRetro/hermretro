@@ -8,7 +8,7 @@ void hr_run(void) BANKED {
     hrp_drift_init();
     for (;;) {
         if (stopped) --stopped;
-        else if (!paused && (slow < 2 || ticks % slow == 0)) {
+        else if (!paused && !hr_locks && (slow < 2 || ticks % slow == 0)) {
             hrp_drift_before_movement();
         }
         if (1) { hr_draw(POSE_moth, hrp_drift_x, hrp_drift_y, 0); }

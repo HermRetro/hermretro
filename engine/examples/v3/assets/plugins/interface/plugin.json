@@ -1,0 +1,38 @@
+{
+  "id": "interface",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Display HUD values, meters, portraits, dialogue, inventory grids and branching menus.",
+  "example": "g.hud('SEEDS {seeds}/3'); g.ui.hearts(3, row=1)",
+  "keywords": [
+    "ui",
+    "menu",
+    "dialog",
+    "dialogue",
+    "hud",
+    "text",
+    "messages",
+    "choices",
+    "health",
+    "pause",
+    "score",
+    "counters",
+    "font",
+    "portrait",
+    "hearts",
+    "status",
+    "toolbar"
+  ],
+  "hooks": [
+    "init",
+    "input",
+    "render",
+    "leave"
+  ],
+  "requires": [],
+  "order": -110,
+  "type": "interface",
+  "exclusive": [
+    "window"
+  ]
+}

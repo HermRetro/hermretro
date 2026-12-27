@@ -1,0 +1,60 @@
+import test from "node:test";
+import { compose, skip } from "./fixture.mjs";
+
+test("the HUD changes by game state and the menu consumes its own input", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(seeds=2, sound=1, px=0)
+g.player(at=(12,64),health=3)
+g.hud("SEEDS {seeds}/3")
+g.ui.hearts(3,row=1)
+g.menu("options",{"SOUND ON":"sound=1","SOUND OFF":"sound=0"},title="Settings",button="start")
+g.native("px=hero.x;",phase="events")
+g.route("mute",("-:12",{"hr_rows":2,"overflow":0}),("start:8 -:6",{"dialogue":1,"hr_rows":3}),
+  ("down:4 right:10 -:6",{"px":12,"choice":1}),("a:10",{"sound":0,"dialogue":0,"hr_rows":2,"hr_locks":0}))
+g.check("cancel","start:6 -:8 down:6 b:8",sound=1,dialogue=0,overflow=0)
+g.build()`,
+  );
+});
+
+test("proportional dialogue wraps, reveals and dispatches a branch on the compiled game", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(reward=0)
+g.ui.style(proportional=True,lines=1)
+g.ui.translate({"Yes":"Si"})
+g.sprite("raven","..222... .23332.. 2221222. ..222... ..222...")
+talk=g.dialogue("riddle",["The old mill.","Trade a bell?"], speaker="Ivy",portrait="raven",speed=2,
+    choices={"Yes":"reward=9", "No":"reward=1"})
+g.on("pressed & J_B",talk)
+g.route("offer",("b:2 -:36",{"dialogue":1,"dialogue_page":0}),
+  ("a:5 -:48",{"dialogue_page":1,"hr_options":2}), ("a:8",{"dialogue":0,"reward":9,"hr_rows":0,"overflow":0}))
+g.build()`,
+  );
+});
+
+test("the hardware window covers sprites even in zero-color spaces between letters", { skip }, async (t) => {
+  const { PNG } = await import("pngjs");
+  const { default: assert } = await import("node:assert/strict");
+  const { images } = await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.player(at=(72,136))
+g.hud("HUD")
+g.check("clip","-:20",screen=True,hr_rows=1,overflow=0)
+g.build()`,
+  );
+  const screen = PNG.sync.read(images[0]);
+  const pixel = (x, y) => screen.data.readUInt32BE((screen.width * y + x) * 4);
+  const scale = screen.width / 160;
+  const bg = pixel(150 * scale, 136 * scale);
+  let ink = 0;
+  for (let y = 136; y < 144; ++y) {
+    for (let x = 0; x < 24; ++x) if (pixel(x * scale, y * scale) !== bg) ++ink;
+    for (let x = 72; x < 80; ++x) assert.equal(pixel(x * scale, y * scale), bg);
+  }
+  assert.ok(ink > 10, "HUD letters are visible");
+});
