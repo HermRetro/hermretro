@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1095,
  "symlink_count": 0,
- "total_bytes": 40423507,
+ "total_bytes": 40423896,
  "suffix_counts": {
   ".js": 468,
   ".py": 150,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "f769f80840284f2354e41eb8053e50bfbff40554a35f4fcb1c76f46179079f3c",
+ "aggregate_sha256": "ecfe47716311e0bc9cdbf77af0bb6549c41c2391532967c486993f3fa0ce0a8d",
  "entries": [
   {
    "path": "LICENSE",
@@ -1970,9 +1970,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/grid.h",
    "type": "file",
-   "size": 2775,
+   "size": 3164,
    "mode": "0o644",
-   "sha256": "968d22da0a426caa7f77b0f264e5e3088d926ac4bc5fc0756287341bd80f8fc0"
+   "sha256": "56956c482ec68eee7c7d50632183f0cd9f7a2e754987b68f5cee14e8bc1247df"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/objects.c",
@@ -2441,7 +2441,7 @@
    "type": "file",
    "size": 51957,
    "mode": "0o644",
-   "sha256": "7a9e0e77c90e727b3478daf9d8997d150097267a75d320dc1806cf3e55730b81"
+   "sha256": "e5da3cb5eb18317b9715349f4551e2baa5b72729f1ad39c1c75c2e4ed894ea32"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

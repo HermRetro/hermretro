@@ -173,3 +173,18 @@ g.build()`,
     );
   },
 );
+
+test("negative grid steps cross coordinate 256 and clamp their final pixel on both axes", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.room("dock",["."*44]*42)
+g.player(at=(256,256),controller="grid",speed=3)
+g.test("turn","up:1",sync=True).expect(hero={"x":256,"y":253,"vy":-48}).then(
+    "-:2",hero={"x":256,"y":248,"vy":-32}).then(
+    "left:3",hero={"x":248,"y":248,"vx":-32}).then(
+    "down:3 right:3 -:5",hero={"x":256,"y":256,"vx":0,"vy":0},overflow=0)
+g.build()`,
+  );
+});

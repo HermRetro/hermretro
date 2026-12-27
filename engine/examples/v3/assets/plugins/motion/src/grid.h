@@ -1,15 +1,22 @@
+/* Direction may be -1. Some SM83 compilers widen an int8_t times a
+   uint8_t as an unsigned product, turning an eight-pixel step into 2040. */
+static int8_t grid_delta(int8_t direction, uint8_t distance) {
+    if (!direction) return 0;
+    return direction < 0 ? -distance : distance;
+}
+
 /* A square body sweeps its old cell and exactly one destination. Check
    the whole destination before the first pixel, then again during travel
    in case a mechanism changes it. Irregular bodies, moving platforms and
    one-way terrain use the general pixel solver. */
 #if !defined(HR_HAS_PLATFORM) && !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES)
 #define HR_FLAT_GRID
-static uint8_t grid_step(int8_t dx, int8_t dy, uint8_t step) {
+static uint8_t grid_step(int8_t dx, int8_t dy) {
     if (hero.w != HR_GRID || hero.h != HR_GRID) return 0;
     hr_actor_t *lead = &hero;
 #ifdef HR_HAS_CRATE
     if (abilities & ABILITY_PUSH) {
-        int16_t x = hero.x + dx * HR_GRID, y = hero.y + dy * HR_GRID;
+        int16_t x = hero.x + grid_delta(dx, HR_GRID), y = hero.y + grid_delta(dy, HR_GRID);
         hr_actor_t *box = actors + 1;
         for (uint8_t i = 1; i < actor_count; ++i, ++box) {
             if (!box->enabled || box->role != ROLE_CRATE || box->x != x || box->y != y || i == carrying)
@@ -20,18 +27,20 @@ static uint8_t grid_step(int8_t dx, int8_t dy, uint8_t step) {
         }
     }
 #endif
-    if (!hr_clear(lead, lead->x + dx * hr_controls.grid_left, lead->y + dy * hr_controls.grid_left)) {
+    int16_t end_x = lead->x + grid_delta(dx, hr_controls.grid_left);
+    int16_t end_y = lead->y + grid_delta(dy, hr_controls.grid_left);
+    if (!hr_clear(lead, end_x, end_y)) {
         hero.vx = hero.vy = 0;
         hero.hits = dx < 0 ? HR_LEFT : dx > 0 ? HR_RIGHT : dy < 0 ? HR_CEILING : HR_FLOOR;
         return 1;
     }
     hero.hits = 0;
-    hero.x += dx * step;
-    hero.y += dy * step;
+    hero.x += dx;
+    hero.y += dy;
 #ifdef HR_HAS_CRATE
     if (lead != &hero) {
-        lead->x += dx * step;
-        lead->y += dy * step;
+        lead->x += dx;
+        lead->y += dy;
     }
 #endif
     return 1;
@@ -62,10 +71,11 @@ static void grid(int8_t x, int8_t y) {
     facing = hr_controls.grid_dir;
     x = (facing == J_RIGHT) - (facing == J_LEFT);
     y = (facing == J_DOWN) - (facing == J_UP);
-    hero.vx = x * (step << 4);
-    hero.vy = y * (step << 4);
+    int8_t dx = grid_delta(x, step), dy = grid_delta(y, step);
+    hero.vx = dx * 16;
+    hero.vy = dy * 16;
 #ifdef HR_FLAT_GRID
-    if (!grid_step(x, y, step))
+    if (!grid_step(dx, dy))
 #endif
         hr_move(&hero);
     hr_controls.grid_left = hero.hits ? 0 : hr_controls.grid_left - step;
