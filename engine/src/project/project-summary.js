@@ -1,8 +1,8 @@
 import path from "node:path";
-import { z } from "zod";
+import { lastConversion } from "./c-conversion.js";
 import { cSourcePaths, C_SOURCE_LIMITS } from "../build/c-sources.js";
 import { readRegularBytes } from "../build/build-paths.js";
-import { readCGameSettings } from "../build/c-game-settings.js";
+import { readCGameSettings, settingsForTarget } from "../build/c-game-settings.js";
 import { authoringWarnings, authoringScripts } from "../events/event-catalog.js";
 import { spritePaletteWarnings } from "../graphics/sprite-analysis.js";
 import { playerBoundsWarnings } from "../graphics/player-bounds.js";
@@ -66,52 +66,6 @@ export async function projectSummary(access) {
   };
 }
 
-// Descriptive hints from the last conversion only. No script evaluation and
-// no inferred assertions. The build separately checks hashes and plays goals.
-const gameName = z.string().regex(/^[a-zA-Z]\w{0,96}$/);
-const nameList = z.array(gameName).max(2048);
-const artwork = z.object({ scenes: nameList, poses: nameList }).strict();
-const outline = z.object({
-  rooms: z.array(gameName.nullable()).max(255),
-  loop: z.enum(["input", "immediate", "custom"]).optional(),
-  restart: z.enum(["button", "manual"]).optional(),
-  fields: nameList,
-  groups: z.record(gameName, z.number().int().min(1).max(128)),
-  rules: z.number().int().min(0).max(65535),
-  checks: z.array(gameName).max(4),
-  poses: nameList,
-  native: z.boolean(),
-  detached: z.boolean(),
-});
-async function lastConversion(root, sources) {
-  const index = sources.find(({ name }) => name === "src/baked/index.json");
-  if (!index || index.size > 262144) return;
-  try {
-    const bytes = await readRegularBytes(path.join(root, index.relative), 262144, index.name, { singleLink: true });
-    const game = outline.or(artwork).parse(JSON.parse(bytes.toString("utf8")).game);
-    const answer = { source: "assets/art/make.py" };
-    if (game.rooms) {
-      Object.assign(answer, { rules: game.rules, checks: game.checks, rooms: game.rooms.length });
-      if (game.loop) answer.loop = game.loop;
-      if (game.restart) answer.restart = game.restart;
-      for (const key of ["native", "detached"]) if (game[key]) answer[key] = true;
-    }
-    for (const [key, names] of [
-      ["fields", game.fields ?? []],
-      ["groups", Object.keys(game.groups ?? {})],
-      ["poses", game.poses],
-      ["scenes", game.scenes ?? [...new Set(game.rooms.filter(Boolean))]],
-    ]) {
-      if (!names.length) continue;
-      answer[key] = names.slice(0, 16);
-      if (names.length > 16) answer[key + "Omitted"] = names.length - 16;
-    }
-    return answer;
-  } catch {
-    return;
-  }
-}
-
 // Names help a returning author locate their tests. Only a build can
 // validate the inputs and establish which ones passed.
 async function routeNames(root) {
@@ -135,14 +89,16 @@ export async function cSummary({ projectRoot, projectPath }, runtimeVersion) {
   );
   const files = await cSourcePaths(projectRoot, ["src", "assets"]);
   const sources = files.filter((file) => file.name.startsWith("src/"));
-  const converted = settings.runtimeVersion ? await lastConversion(projectRoot, sources) : undefined;
+  const converted = settings.runtimeVersion
+    ? await lastConversion(projectRoot, sources, settings.runtimeVersion)
+    : undefined;
   const routes = settings.runtimeVersion ? await routeNames(projectRoot) : undefined;
   const shown = converted ? sources.filter((file) => !file.name.startsWith("src/baked/")) : sources;
   return {
     projectRoot,
     projectPath,
     format: "c",
-    settings,
+    settings: settingsForTarget(settings, converted?.target),
     counts: { sources: sources.length, assets: files.length - sources.length },
     ...(converted && { lastConversion: converted, bakedFiles: sources.length - shown.length }),
     ...(routes && { routeNames: routes }),

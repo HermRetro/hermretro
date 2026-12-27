@@ -13,7 +13,9 @@ metadata:
 
 Create once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`.
 For plain GBDK choose `"foundation":"bare"`. Own the loop in C when that fits.
-On return inspect the selected project with `chromatic_project_inspect {"summary":true}`.
+On return use `chromatic_project_inspect {"summary":true}` for the last conversion's plugins, actors, rooms, estimated costs and check names.
+Use `Game(target="compatible")` to support monochrome Game Boy and color. The default is color only.
+The V3 template follows the target automatically. Bare C uses gbdk.json.
 
 Start from the requested experience. Include only what suits the game. A passive world, an endless game or a single gesture needs no menu, scoring or ending.
 After editing assets/art/make.py run `chromatic_project_script {"script":"assets/art/make.py"}`.

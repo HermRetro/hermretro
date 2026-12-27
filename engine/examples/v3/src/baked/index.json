@@ -13,6 +13,7 @@
     }
   },
   "game": {
+    "actors": [],
     "checks": [
       "left_edge"
     ],
@@ -29,7 +30,8 @@
     ],
     "restart": "manual",
     "rooms": [],
-    "rules": 1
+    "rules": 1,
+    "title": "Drift"
   },
   "inputs": {
     "assets/art/hermretro/__init__.py": "1dc97d5604b09a01a88524534255b596856eb7be021ff1125e2f38388403fc4d",
@@ -53,11 +55,11 @@
     "assets/art/hermretro/compiler/package.py": "ecccf1bc750a218f957f3fca666063762b0e700221f9d87ee3af725fe791c57f",
     "assets/art/hermretro/compiler/plan.py": "02b5282cb83be43548f8721070dff4059624b912a55839b8f66df49b14adf6b5",
     "assets/art/hermretro/compiler/plugin_sources.py": "b7bce992c1c364f1ef85408f5acbf105e368f346d8e85a094bde06434dd0c428",
-    "assets/art/hermretro/compiler/publish.py": "a56cd6c30cc8acea6f4ae2f267dd910f777b3c8b6868260e8a57c96523da175f",
+    "assets/art/hermretro/compiler/publish.py": "bcc40503a48c2634b7516e1b642428b8c6d7d41e4ad1274622fd033a6172751e",
     "assets/art/hermretro/compiler/symbols.py": "241bcb34306ceca9571c3f3708f836e4b4bcf4b1505866502e71a8fd9876884f",
-    "assets/art/hermretro/game.py": "79b45808cdf37f87d11729d7524179627f4be14b61975fb7adccafab12bb17ce",
+    "assets/art/hermretro/game.py": "1767c339c5491da39b2b29c57fc095d5f06ae7f764f14dbb5b9b8be665559c9a",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
-    "assets/art/hermretro/graphics/art.py": "8cd13816e52814d848ca14e4937302b92db29867958d3b4e472a87cbd7c88be7",
+    "assets/art/hermretro/graphics/art.py": "4f550852a76fd42e29d73d45ed8606efe5238096df3a728f9844229831ff451c",
     "assets/art/hermretro/graphics/background.py": "9acf21b5beb26a87630fff933af0b5e0882baef491f19d0fcbf8a1d2cf65f5c9",
     "assets/art/hermretro/graphics/illustrations.py": "3370e34fdf743152026f167a6402eb27a2b364c34bee8cd90afca348cdd2e3a0",
     "assets/art/hermretro/graphics/pixels.py": "759db9c5eee01b91ab295f7a7b44b0ac9edf1e93773b7479d8b33b4fa00e8558",
@@ -173,6 +175,9 @@
     "saveBytes": 0,
     "target": "gbc",
     "warnings": []
+  },
+  "spritePoses": {
+    "81005a997edb3cff3c5a3c185a181800": "moth"
   },
   "version": 3
 }

@@ -69,10 +69,12 @@ export async function checkArtwork(staging, files, settings = {}) {
   }
   if (composed) {
     if (index.version !== 3 || !expected.has("assets/plugins.lock.json") || !isObject(index.profile)) stale(INDEX);
-    if (index.profile.target === "gbc" && settings.colorMode !== "gbc-only") {
+    const { target } = index.profile;
+    if (!["gbc", "compatible"].includes(target)) stale(INDEX);
+    if (settings.colorMode !== "auto" && settings.colorMode !== (target === "gbc" ? "gbc-only" : "gbc")) {
       throw new GameStudioProjectError(
         "INVALID_C_SETTINGS",
-        "Use a gbc-only cartridge or convert a compatible game.",
+        "The cartridge colorMode conflicts with the V3 target. Omit colorMode in gbdk.json to follow Game(target=...).",
         "gbdk.json",
       );
     }
@@ -86,5 +88,9 @@ export async function checkArtwork(staging, files, settings = {}) {
     }
   }
   // Optional hints stay local to this build. Earlier games have no pose index.
-  return { spritePoses: isObject(index.spritePoses) ? index.spritePoses : undefined, checks: index.checks };
+  return {
+    ...(composed && { target: index.profile.target }),
+    spritePoses: isObject(index.spritePoses) ? index.spritePoses : undefined,
+    checks: index.checks,
+  };
 }

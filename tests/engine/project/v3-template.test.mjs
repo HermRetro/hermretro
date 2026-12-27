@@ -24,3 +24,29 @@ test("the saved profile and descriptor have to agree to use runtime services", a
     assert.throws(() => readCGameSettings(Buffer.from(JSON.stringify({hermretro: version})), 3), /hermretro/);
   }
 });
+
+test("V3 inspection stays compact and tolerates stale or invalid optional hints", async (t) => {
+  const { root, call, write } = await cStudio(t, "Reed", meta);
+  const summary = () => call("project_inspect", { summary: true });
+  const file = "src/baked/index.json";
+  const data = JSON.parse(await readFile(path.join(root, file)));
+  data.game.plugins = Array.from({ length: 30 }, (_, i) => "local.rain" + i);
+  data.game.actors = ["leaf", "drop"];
+  data.profile.target = "compatible";
+  await write(file, JSON.stringify(data));
+  const first = await summary();
+  assert.equal(first.settings.colorMode, "gbc");
+  assert.equal(first.lastConversion.plugins.length, 16);
+  assert.equal(first.lastConversion.pluginsOmitted, 14);
+  assert.equal(first.lastConversion.estimates.sprite_tiles, 1);
+  assert.ok(!first.sources.some((name) => name.includes("baked")));
+  data.game.plugins[0] = "../file";
+  await write(file, JSON.stringify(data));
+  const malformed = await summary();
+  assert.equal(malformed.lastConversion.plugins, undefined);
+  assert.deepEqual(malformed.lastConversion.checks, ["left_edge"]);
+  await write(file, "{");
+  const broken = await summary();
+  assert.equal(broken.lastConversion, undefined);
+  assert.ok(broken.sources.some((name) => name.includes("baked")));
+});

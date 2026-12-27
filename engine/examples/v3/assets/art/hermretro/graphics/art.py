@@ -116,6 +116,15 @@ class Art:
                 if c and 0 <= x + dx < 160 and 0 <= y + dy < 144:
                     self.preview.putpixel((x + dx, y + dy), self.obj[p][c])
 
+    def labels(self):
+        """Name OAM pieces only when a bitmap identifies one pose unambiguously."""
+        owners = {}
+        for name, parts in self.poses.items():
+            for _, _, tile, _ in parts:
+                data = self.patterns[tile // (self.height // 8)]
+                owners.setdefault(data, set()).add(name)
+        return {data.hex(): next(iter(names)) for data, names in owners.items() if len(names) == 1}
+
     def png(self):
         buf = BytesIO()
         self.preview.save(buf, "PNG")

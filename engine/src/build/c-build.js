@@ -12,7 +12,7 @@ import {
   writeBuildLog,
 } from "./build-diagnostics.js";
 import { sourcesDigest, stageCSources } from "./c-sources.js";
-import { expectedCartridge, linkArguments, standaloneArguments } from "./c-game-settings.js";
+import { settingsForTarget, expectedCartridge, linkArguments, standaloneArguments } from "./c-game-settings.js";
 import { cartridgeProblems } from "./c-cartridge.js";
 import { combined, compileAndLink } from "./c-commands.js";
 import { outsideGameDiagnostic } from "./c-dependencies.js";
@@ -168,7 +168,16 @@ async function runCCompiler(project, options, check) {
   const staging = await realpath(await mkdtemp(path.join(build, ".c-build-")));
   try {
     const descriptor = await onDiskName(project.projectPath);
-    const { files, settings } = await stageCSources(root, staging, descriptor, options.runtimeVersion);
+    const { files, settings: descriptorSettings } = await stageCSources(
+      root,
+      staging,
+      descriptor,
+      options.runtimeVersion,
+    );
+    const artwork = descriptorSettings.runtimeVersion
+      ? await checkArtwork(staging, files, descriptorSettings)
+      : undefined;
+    const settings = settingsForTarget(descriptorSettings, artwork?.target);
     const standalone = Boolean(settings.standaloneSource);
     const extension = settings.colorMode === "dmg" ? ".gb" : ".gbc";
     const output = check ? undefined : await outputWithinGame(root, outputPath, extension);
@@ -180,7 +189,6 @@ async function runCCompiler(project, options, check) {
         settings.standaloneSource,
       );
     }
-    const artwork = settings.runtimeVersion ? await checkArtwork(staging, files, settings) : undefined;
     const sources = check?.files ?? (standalone ? [settings.standaloneSource] : available);
     if (
       check?.files &&

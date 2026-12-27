@@ -1,0 +1,106 @@
+import path from "node:path";
+import { z } from "zod";
+import { readRegularBytes } from "../build/build-paths.js";
+import { utf16Prefix } from "../shared/values.js";
+
+// Descriptive hints from the last conversion only. No script evaluation and
+// no inferred assertions. The build separately checks hashes and plays goals.
+const gameName = z.string().regex(/^[a-zA-Z]\w{0,96}$/);
+const nameList = z.array(gameName).max(2048);
+const artwork = z.object({ scenes: nameList, poses: nameList }).strict();
+const outline = z.object({
+  rooms: z.array(gameName.nullable()).max(255),
+  loop: z.enum(["input", "immediate", "custom"]).optional(),
+  restart: z.enum(["button", "manual"]).optional(),
+  fields: nameList,
+  groups: z.record(gameName, z.number().int().min(1).max(128)),
+  rules: z.number().int().min(0).max(65535),
+  checks: z.array(gameName).max(4),
+  poses: nameList,
+  native: z.boolean(),
+  detached: z.boolean(),
+});
+const resources = [
+  "wram",
+  "sram",
+  "tiles",
+  "sprite_tiles",
+  "palettes",
+  "sprite_palettes",
+  "sprites",
+  "scanline",
+  "transfers",
+  "audio_channels",
+  "rom",
+];
+const usage = z
+  .number()
+  .int()
+  .min(0)
+  .max(1 << 24);
+const composition = z.object({
+  game: z.object({
+    title: z.string().max(256).optional(),
+    plugins: z.array(z.string().regex(/^[a-z][a-z0-9_.]{0,39}$/)).max(128),
+    actors: nameList.optional(),
+  }),
+  profile: z.object({
+    estimates: z.partialRecord(z.enum(resources), usage),
+    target: z.enum(["gbc", "compatible"]),
+    mapBytes: usage,
+    warnings: z.array(z.string()).optional(),
+    levels: z.array(z.object({ room: gameName, code: gameName })).optional(),
+  }),
+});
+
+function addComposition(answer, data) {
+  const parsed = composition.safeParse(data);
+  if (!parsed.success) return;
+  const { game, profile } = parsed.data;
+  if (game.title) answer.title = utf16Prefix(game.title, 80);
+  answer.target = profile.target;
+  if (profile.mapBytes) answer.mapBytes = profile.mapBytes;
+  answer.estimates = profile.estimates;
+  if (profile.warnings?.length) answer.warningCount = profile.warnings.length;
+  if (profile.levels?.length) answer.levels = profile.levels.slice(0, 4);
+  for (const key of ["plugins", "actors"]) {
+    if (!game[key]?.length) continue;
+    answer[key] = game[key].slice(0, 16);
+    if (game[key].length > 16) answer[key + "Omitted"] = game[key].length - 16;
+  }
+}
+
+export async function lastConversion(root, sources, runtimeVersion) {
+  const index = sources.find(({ name }) => name === "src/baked/index.json");
+  if (!index || index.size > 262144) return;
+  try {
+    const bytes = await readRegularBytes(path.join(root, index.relative), 262144, index.name, { singleLink: true });
+    const data = JSON.parse(bytes.toString("utf8"));
+    const game = outline.or(artwork).parse(data.game);
+    const answer = { source: "assets/art/make.py" };
+    if (game.rooms) {
+      Object.assign(answer, {
+        rules: game.rules,
+        checks: game.checks,
+        rooms: game.rooms.length,
+      });
+      if (game.loop) answer.loop = game.loop;
+      if (game.restart) answer.restart = game.restart;
+      for (const key of ["native", "detached"]) if (game[key]) answer[key] = true;
+    }
+    for (const [key, names] of [
+      ["fields", game.fields ?? []],
+      ["groups", Object.keys(game.groups ?? {})],
+      ["poses", game.poses],
+      ["scenes", game.scenes ?? [...new Set(game.rooms.filter(Boolean))]],
+    ]) {
+      if (!names.length) continue;
+      answer[key] = names.slice(0, 16);
+      if (names.length > 16) answer[key + "Omitted"] = names.length - 16;
+    }
+    if (runtimeVersion === 3 && data.version === 3) addComposition(answer, data);
+    return answer;
+  } catch {
+    return;
+  }
+}

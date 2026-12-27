@@ -76,10 +76,22 @@ export function readCGameSettings(bytes, runtimeVersion) {
     throw invalidSettings("wramBanks maps C variable names to work RAM banks 1 through 7.");
   }
   return {
-    colorMode: setting(descriptor, "colorMode", C_COLOR_MODES, "gbc-only"),
+    colorMode:
+      runtimeVersion === 3 && descriptor.colorMode === undefined
+        ? "auto"
+        : setting(descriptor, "colorMode", C_COLOR_MODES, "gbc-only"),
     saveKiB: setting(descriptor, "saveKiB", C_SAVE_KIB, 0),
     title: headerTitle(descriptor.name),
     ...(runtime ? { runtimeVersion, wramBanks: banks } : {}),
+  };
+}
+
+/** A V3 conversion chooses the header by default. Bare C keeps descriptor settings. */
+export function settingsForTarget(settings, target) {
+  if (settings.runtimeVersion !== 3 || settings.colorMode !== "auto") return settings;
+  return {
+    ...settings,
+    colorMode: target === "compatible" ? "gbc" : "gbc-only",
   };
 }
 

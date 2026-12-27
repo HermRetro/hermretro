@@ -30,6 +30,8 @@ class Game(Checks, Gameplay):
     def __init__(self, title="", *, target="gbc", seed=1, sprite_height=8, **state):
         if target not in ("gbc", "compatible") or sprite_height not in (8, 16):
             raise ValueError("Use target='gbc' or 'compatible' and sprite_height=8 or 16")
+        if not isinstance(title, str) or len(title) > 256:
+            raise ValueError("Use a title of at most 256 characters")
         self.title = title
         self.target = target
         self.seed = number(seed, 1, 65535, "seed")
@@ -173,6 +175,8 @@ class Game(Checks, Gameplay):
             restart="manual",
             poses=list(self.art.poses),
             plugins=list(plan.packages),
+            title=self.title,
+            actors=list(self.actors.types),
         )
         profile = dict(
             target=self.target,
@@ -188,7 +192,7 @@ class Game(Checks, Gameplay):
         )
         if sys.argv[1:2] == ["accept"]:
             upgrade = sys.argv[2:]
-        publish(files, self.art.png(), plan, info, self.checks, profile, upgrade)
+        publish(files, self.art, plan, info, self.checks, profile, upgrade)
         print("Ready:", len(plan.packages), "plugins,", len(self.checks), "ROM checks.", plan.used)
         for warning in profile["warnings"][:6]:
             print(warning)
