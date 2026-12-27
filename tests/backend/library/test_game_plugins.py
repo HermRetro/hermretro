@@ -7,9 +7,8 @@ from unittest.mock import patch
 
 from backend.hermes import host
 from backend.library import source_files
-from backend.library.components import game_plugins, packages
 from backend.library.gateway import component_tools, project_script
-from backend.system import engines, paths
+from backend.system import engines, paths, script_runner
 from tests.support import isolated_home, make_c_game
 
 
@@ -123,5 +122,63 @@ class PluginTools(unittest.TestCase):
         self.assertTrue((root / "src/baked/plugin_hrp_local__wind_impl.c").is_file())
         self.assertFalse((root / "src/baked/plugin_hrp_drift_impl.c").exists())
         self.call("remove", ok=False, name="local.wind")
-        self.assertEqual(game_plugins._names(["a", "a"]), ["a"])
-        self.assertEqual(packages.selector("local.a@1.2.3"), ("local.a", "1.2.3"))
+        duplicate = self.call("inspect", names=["local.wind", "local.wind"])
+        self.assertEqual(list(duplicate["plugins"]), ["local.wind"])
+
+    def test_last_write_failure_restores_index_lock_source_and_retired_units(self):
+        root = self.one
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        make = root / "assets/art/make.py"
+        make.write_text("from hermretro import Game\ng=Game(apples=3)\ng.hud('Fresh')\ng.build()\n")
+
+        def snapshot():
+            return {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+        original = snapshot()
+        write = source_files.write
+
+        def fail_index(path, *args):
+            if path == root / "src/baked/index.json":
+                raise OSError("full disk during conversion")
+            write(path, *args)
+
+        args = {"script": "assets/art/make.py"}
+        with patch.object(source_files, "write", fail_index):
+            self.assertIn("full disk", json.loads(project_script.handle(args, session_id="one"))["error"])
+        self.assertEqual(snapshot(), original)
+        self.assertTrue(json.loads(project_script.handle(args, session_id="one"))["ok"])
+
+    def test_game_edit_during_conversion_rejects_all_outputs(self):
+        root = self.one
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        make = root / "assets/art/make.py"
+
+        def edited(work, *_args):
+            (work / "src/baked/game_new.c").write_text("stale")
+            make.write_text("# a newer game")
+            return 0, ""
+
+        with patch.object(script_runner, "run", side_effect=edited):
+            result = json.loads(project_script.handle({"script": "assets/art/make.py"}, session_id="one"))
+        self.assertIn("make.py changed", result["error"])
+        self.assertEqual(make.read_text(), "# a newer game")
+        self.assertFalse((root / "src/baked/game_new.c").exists())
+
+    def test_rollback_preserves_concurrent_edits_and_continues_with_other_files(self):
+        first = self.one / "src/main.c"
+        previous = first.read_bytes()
+        second = self.one / "src/extra.c"
+        third = self.one / "src/final.c"
+        write = source_files.write
+
+        def conflict(path, *args):
+            if path == third:
+                second.write_text("player edit")
+                raise OSError("failed to write")
+            write(path, *args)
+
+        with patch.object(source_files, "write", conflict), self.assertRaisesRegex(ValueError, "restore extra.c"):
+            source_files.apply_changes([(first, previous, b"new"), (second, None, b"added"), (third, None, b"last")])
+        self.assertEqual(first.read_bytes(), previous)
+        self.assertEqual(second.read_text(), "player edit")
+        self.assertFalse(third.exists())

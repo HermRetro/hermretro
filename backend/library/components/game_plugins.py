@@ -1,6 +1,5 @@
 """Explicitly copy game-owned V3 plugins. The ROM build never consults the personal library."""
 
-import hashlib
 import json
 
 from .. import source_files
@@ -22,25 +21,7 @@ def _apply(root, before, after, authorize):
     keys = sorted(set(before) | set(after))
     changed = [key for key in keys if before.get(key) != after.get(key)]
     authorize(changed, removed=before.keys() - after.keys())
-    done = []
-    try:
-        for key in changed:
-            path = root / key
-            initial = before.get(key)
-            if key in after:
-                source_files.write(path, after[key], None if initial is None else hashlib.sha256(initial).digest())
-            else:
-                source_files.remove(path, initial)
-            done.append(key)
-    except Exception:
-        for key in reversed(done):
-            path = root / key
-            if key in before:
-                expected = hashlib.sha256(after[key]).digest() if key in after else None
-                source_files.write(path, before[key], expected)
-            else:
-                source_files.remove(path, after[key])
-        raise
+    source_files.apply_changes((root / key, before.get(key), after.get(key)) for key in changed)
     return changed
 
 

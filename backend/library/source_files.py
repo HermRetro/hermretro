@@ -58,3 +58,35 @@ def remove(path, expected):
         except Exception:
             safe_io.rename_unoccupied(temporary, path.name, source_dir=folder, target_dir=folder)
             raise
+
+
+def _change(path, previous, replacement):
+    if replacement is None:
+        remove(path, previous)
+    else:
+        write(path, replacement, hashlib.sha256(previous).digest() if previous is not None else None)
+
+
+def apply_changes(changes):
+    """Apply ordered (path, previous, replacement) edits, rolling back only our own bytes.
+
+    A missing file is None. Every operation checks its expected contents, including
+    when undoing a write. Concurrent changes survive rollback and are reported.
+    """
+    done = []
+    try:
+        for path, previous, replacement in changes:
+            if previous != replacement:
+                _change(path, previous, replacement)
+                done.append((path, replacement, previous))
+    except Exception as error:
+        failures = []
+        for path, written, original in reversed(done):
+            try:
+                _change(path, written, original)
+            except (OSError, ValueError) as failure:
+                failures.append(f"{path.name} ({failure})")
+        if failures:
+            detail = ", ".join(failures[:5])
+            raise ValueError(f"{error}. Could not restore {detail}. Check these files before retrying.") from error
+        raise

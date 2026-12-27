@@ -112,8 +112,25 @@ def _retired(scope, work, before, changes):
     return retired
 
 
+def _verify_inputs(scope, before):
+    """An unchanged converter input can also have been edited during the run."""
+    current = set()
+    for relative in _files(scope.root):
+        if relative.parts[0] not in ("assets", "src"):
+            continue
+        path = scope.root / relative
+        if workspace.allowed(scope.root, scope.engine, str(path)):
+            current.add(relative)
+            if before.get(relative) != hashlib.sha256(source_files.read(path)).digest():
+                raise ValueError(f"{relative} changed during conversion. Run the converter again.")
+    for relative in before.keys() - current:
+        if relative.parts[0] in ("assets", "src"):
+            raise ValueError(f"{relative} disappeared during conversion. Run the converter again.")
+
+
 def _publish(scope, work, before, registry, profile, ids, *, artwork=False):
     changes = {}
+    originals = {}
     for relative in _files(work):
         data = source_files.read(work / relative)
         if before.get(relative) == hashlib.sha256(data).digest():
@@ -122,7 +139,8 @@ def _publish(scope, work, before, registry, profile, ids, *, artwork=False):
         if not workspace.allowed(scope.root, scope.engine, str(target), write=True):
             raise ValueError("A script output is outside the editable project.")
         if relative in before:
-            if hashlib.sha256(source_files.read(target)).digest() != before[relative]:
+            originals[target] = source_files.read(target)
+            if hashlib.sha256(originals[target]).digest() != before[relative]:
                 raise ValueError("A source changed while the helper was running.")
         elif target.exists():
             raise ValueError("Another writer created a script output.")
@@ -136,14 +154,13 @@ def _publish(scope, work, before, registry, profile, ids, *, artwork=False):
     if message:
         raise ValueError(message)
     index = scope.root / ART_INDEX if artwork else None
-    for path, data in changes.items():
-        if path == index:
-            continue
-        source_files.write(path, data, before.get(path.relative_to(scope.root)))
-    for path, data in retired.items():
-        source_files.remove(path, data)
+    if artwork and engines.of(scope.engine).game_plugins:
+        _verify_inputs(scope, before)
+    batch = [(path, originals.get(path), data) for path, data in changes.items() if path != index]
+    batch.extend((path, data, None) for path, data in retired.items())
     if index in changes:
-        source_files.write(index, changes[index], before.get(ART_INDEX))
+        batch.append((index, originals.get(index), changes[index]))
+    source_files.apply_changes(batch)
     return [str(path.relative_to(scope.root)) for path in targets]
 
 
