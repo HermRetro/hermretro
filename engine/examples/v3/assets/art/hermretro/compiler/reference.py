@@ -34,15 +34,15 @@ GUIDES = {
     ),
 }
 CALLS = {
-    "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.animation actor.layer actor.pose actor.hitboxes",
+    "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.animation actor.layer actor.pose actor.hitboxes actor.fit_hitbox",
     "animation": "g.animated_tile g.terrain actor.animation actor.layer",
     "audio": "g.sfx g.audio.sample g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
     "battle": "g.battle.hero g.battle.ability g.battle.foe",
-    "bodies": "g.player g.crate g.platform actor.hitboxes g.terrain",
+    "bodies": "g.player g.crate g.platform actor.hitboxes actor.fit_hitbox g.terrain",
     "camera": "g.camera.follow",
     "cards": "g.cards.add g.cards.deck",
     "combat": "actor.attack actor.resist actor.drop g.combat.block",
-    "contact": "g.pickup g.door g.checkpoint g.trigger g.npc g.platform g.crate actor.hitboxes",
+    "contact": "g.pickup g.door g.checkpoint g.trigger g.npc g.platform g.crate actor.hitboxes actor.fit_hitbox",
     "drift": "g.use g.sprite g.draw",
     "encounters": "g.enemy g.boss actor.react actor.path actor.attack actor.drop",
     "ghost": "g.ghost",

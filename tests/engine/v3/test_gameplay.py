@@ -134,3 +134,15 @@ g.build()"""
         self.convert(game.replace('requires={"keys":1},', ''), fails="needs requires")
         self.convert(game.replace('edge="rise"', 'edge="maybe"'), fails="edge='rise'")
         self.convert(game.replace('edge="rise"', 'phase="init",edge="rise"'), fails="per-frame")
+
+    def test_fitting_contact_geometry_requires_an_unambiguous_visible_rectangle(self):
+        base = """g=Game()
+g.sprite("blank",["........"]*8)
+g.player(sprite="blank").fit_hitbox()
+g.build()"""
+        self.convert(base, fails="blank is transparent")
+        self.convert(
+            base.replace('sprite="blank"', '').replace('fit_hitbox()', 'fit_hitbox(inset=4)'),
+            fails="no shared contact area",
+        )
+        self.convert(base.replace('fit_hitbox()', 'fit_hitbox().hitboxes((0,0,2,2))'), fails="choose hitboxes")

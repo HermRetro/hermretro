@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1082,
  "symlink_count": 0,
- "total_bytes": 40361834,
+ "total_bytes": 40363817,
  "suffix_counts": {
   ".js": 467,
   ".py": 145,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "df686e6ce9eb6e4fef8e52bb725b4c3115e9873a4b9a8cc6f2f1a0921d7a1f68",
+ "aggregate_sha256": "124fd2e176788f5658551d6db2ea3352e40b3c9636cc5c72abc4a41516c17575",
  "entries": [
   {
    "path": "LICENSE",
@@ -780,9 +780,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/hitboxes.py",
    "type": "file",
-   "size": 2323,
+   "size": 3656,
    "mode": "0o644",
-   "sha256": "ce193acc8b881bb8ec14abbdb1b752567c95ecd4ba80c27797bc5c1e7c8008cf"
+   "sha256": "b532e1993c22b07c67e4f483d2ef553f695d7f9a9b3902c0df51f00a9b2ca8bc"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/layers.py",
@@ -815,9 +815,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/prefabs.py",
    "type": "file",
-   "size": 5590,
+   "size": 6069,
    "mode": "0o644",
-   "sha256": "eef59a6fd85b589c3c7cef8a44c9e5720894704e32afc4460ffdd5105bbd6b66"
+   "sha256": "09c12236b6587b10f95d818d93d85347fe35d1892ea3bb1984ed8834ba39d805"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/reactions.py",
@@ -1011,9 +1011,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 7411,
+   "size": 7462,
    "mode": "0o644",
-   "sha256": "cc6c9af17282719da61d44d5b9c336ae01364f535753a7f59dc7d28440d57202"
+   "sha256": "e7f08ebd1dacbeafb3df0a370211229baed18ee144ba879097b68db78867fce2"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -2362,9 +2362,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 49420,
+   "size": 49540,
    "mode": "0o644",
-   "sha256": "e02a8a168ca7b68aab574b17cb1f6ae49840d5a36334aaf56f44eda6c6089212"
+   "sha256": "9c84e34bb46e29a9791fa57f0f8d13da57eebb1c094d43778a161b3a16fb7adb"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

@@ -37,6 +37,11 @@ Watch `grounded`, `facing`, `hanging`, `carrying` (255 for empty), `dashing`, `i
 `heading` (0 right, 4 down), `throttle`, `lost` and `won`. For a precise hero position put
 `g.native("px=hero.x;",phase="events")` in a game with a px field. Use a route to assert the value.
 
+`p.fit_hitbox(inset=1)` trims transparent margins and one more pixel on all sides. It uses
+one stable rectangle inside the overlapping bounds of all base and clip poses, including flips.
+Animation frame boxes take priority. Terrain still uses the full body. Check the result with g.debug.
+Asymmetric or hollow shapes may need explicit hitboxes.
+
 Use `g.enemy("arch", at=(48,40), width=24, height=24, behavior="still").hitboxes((0,0,24,6),(0,16,24,8))`
 to leave a safe opening. Each tuple is (left, top, width, height) within the actor. Contacts and shots use
 these rectangles. Terrain still uses the outer body. Fast contacts sweep between positions up to 192 pixels apart.

@@ -86,3 +86,20 @@ g.build()`,
     );
   },
 );
+
+test("a fitted contact box matches the debug view and ignores invisible corners", { skip }, async (t) => {
+  const {build} = await compose(t,`from hermretro import Game
+g=Game()
+g.sprite("kite",["........"]+[".333333."]*6+["........"])
+g.sprite("roll",["..33333."]*8)
+p=g.player(at=(24,32),sprite="kite",speed=1)
+p.animation("idle","kite roll",speed=3)
+p.fit_hitbox(inset=1)
+g.enemy("stone",at=(32,32),behavior="still")
+g.check("margin","right:3 -:6",lost=0)
+g.debug("margin",actors=["player"])
+g.check("hit","right:4 -:4",lost=1)
+g.build()`);
+  const {debug} = build.routeChecks.results.find((r)=>r.name==="margin");
+  assert.deepEqual(debug.actors[0].boxes,[[3,2,2,4]]);
+});

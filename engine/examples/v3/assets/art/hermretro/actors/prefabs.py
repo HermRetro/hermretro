@@ -61,6 +61,7 @@ class Actor:
     reactions: list = field(default_factory=list)
 
     boxes: tuple = ()
+    inset: int | None = None
     layers: list = field(default_factory=list)
     appearances: list = field(default_factory=list)
 
@@ -71,7 +72,17 @@ class Actor:
         self.appearances.append((sprite, when))
         return self
 
+    def fit_hitbox(self, *, inset=0):
+        """Fit one stable contact box to the shared ink bounds of this actor's poses."""
+        if self.boxes:
+            raise ValueError(f"{self.name}: choose hitboxes or fit_hitbox")
+        self.inset = number(inset, 0, 31, "contact inset")
+        self.game.use("contact")
+        return self
+
     def hitboxes(self, *boxes):
+        if self.inset is not None:
+            raise ValueError(f"{self.name}: choose hitboxes or fit_hitbox")
         number(len(boxes), 1, 8, "hitboxes per actor")
         self.boxes = boxes
         self.game.use("contact")

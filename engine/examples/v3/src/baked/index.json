@@ -44,12 +44,12 @@
     "assets/art/hermretro/actors/combat.py": "d150d388ebcf440a5f479cea3405d1fc46a8ed7b36870b3baeb3908f2ea4e313",
     "assets/art/hermretro/actors/controls.h": "a19e015fac05c9e7ec591246e4ea09ab91158d240d46f452d101f1e0f8b29eb4",
     "assets/art/hermretro/actors/doors.h": "cbf45b36b9b9a2b6fe2c0d080b8035602aec1bb8abd152a9d5b54871bd8fdfa2",
-    "assets/art/hermretro/actors/hitboxes.py": "ce193acc8b881bb8ec14abbdb1b752567c95ecd4ba80c27797bc5c1e7c8008cf",
+    "assets/art/hermretro/actors/hitboxes.py": "b532e1993c22b07c67e4f483d2ef553f695d7f9a9b3902c0df51f00a9b2ca8bc",
     "assets/art/hermretro/actors/layers.py": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1",
     "assets/art/hermretro/actors/movement.py": "07dc6543e47d82c805cba468012c5b68d8fcacb029c45f69409b540b581ed100",
     "assets/art/hermretro/actors/place.h": "574b7a6027e47a5c321a214d025d9f828e2350b6a9067112934139946bed2e35",
     "assets/art/hermretro/actors/placements.py": "ddad36817a4052851614b2cef66d07ee78d309f8f8a6abf24b238a2e65355d73",
-    "assets/art/hermretro/actors/prefabs.py": "eef59a6fd85b589c3c7cef8a44c9e5720894704e32afc4460ffdd5105bbd6b66",
+    "assets/art/hermretro/actors/prefabs.py": "09c12236b6587b10f95d818d93d85347fe35d1892ea3bb1984ed8834ba39d805",
     "assets/art/hermretro/actors/reactions.py": "5a888aef44e76b500b4f93ed43ac87f8b0f05d6a19b5c365c1b10f970e845284",
     "assets/art/hermretro/actors/records.py": "df085c9754c6491b6ab91a42fcb76246678156014856b127de3580efb43f209e",
     "assets/art/hermretro/actors/spawn.py": "e40416c2e46458f1df5549263af039e0b96b0db623d65c2c787b32d91f49c805",
@@ -77,7 +77,7 @@
     "assets/art/hermretro/compiler/plan.py": "faad246fca9ed1355ddeeefae760a40b7b35ff62a497c2a7f6f68394766052f2",
     "assets/art/hermretro/compiler/plugin_sources.py": "ef5be425322e120be83fec47d02baacee9bcaf8ca6b16c44d45999bd4b6adf7b",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "cc6c9af17282719da61d44d5b9c336ae01364f535753a7f59dc7d28440d57202",
+    "assets/art/hermretro/compiler/reference.py": "e7f08ebd1dacbeafb3df0a370211229baed18ee144ba879097b68db78867fce2",
     "assets/art/hermretro/compiler/report.py": "1456bf9475b3ad2dbd38a0eecbacf3401014841c39dcae3ca44be7e9282a5236",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
     "assets/art/hermretro/game.py": "bc3b6cf529a6ef75be1f54d6d0c8b2cd5b0b30969ab686d15900c0f6322c0683",
@@ -293,7 +293,8 @@
         "actor.animation(name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None)",
         "actor.layer(sprite, *, offset=(0, 0), socket=None, when='1')",
         "actor.pose(sprite, *, when)",
-        "actor.hitboxes(*boxes)"
+        "actor.hitboxes(*boxes)",
+        "actor.fit_hitbox(*, inset=0)"
       ],
       "options": [
         "at",
@@ -472,6 +473,7 @@
         "g.crate(name='crate', **options)",
         "g.platform(name, *, vertical=False, **options)",
         "actor.hitboxes(*boxes)",
+        "actor.fit_hitbox(*, inset=0)",
         "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)"
       ],
       "material": [
@@ -558,7 +560,8 @@
         "g.npc(name, text, *, speaker='', choices=None, schedule=None, reactions=None, **options)",
         "g.platform(name, *, vertical=False, **options)",
         "g.crate(name='crate', **options)",
-        "actor.hitboxes(*boxes)"
+        "actor.hitboxes(*boxes)",
+        "actor.fit_hitbox(*, inset=0)"
       ]
     },
     "drift": {
