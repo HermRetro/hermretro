@@ -18,7 +18,7 @@ class Weapon:
     style: str = "melee"
     button: str = "a"
     damage: int = 1
-    reach: int = 12
+    reach: int | None = None
     speed: int = 3
     lifetime: int = 54
     cooldown: int = 16
@@ -60,13 +60,18 @@ class Weapon:
         index(DIRECTIONS, self.direction, "shot direction")
         if not projectile and self.direction != "auto":
             raise ValueError("Only shots can have a fixed direction")
+        # Zero selects the individual shooter's distance, including per-spawn overrides.
+        if self.reach is None:
+            reach = 0 if projectile else 12
+        else:
+            reach = number(self.reach, 1, 255 if projectile else 128, "reach")
         delay, active, recovery = self.timing(actor)
         values = [
             1 + projectile,
             "J_" + self.button.upper(),
             pose,
             number(self.damage, 1, 255, "damage"),
-            number(self.reach, 1, 128, "reach"),
+            reach,
             number(self.speed, 1, 16, "projectile speed"),
             number(self.lifetime, 1, 255, "lifetime"),
             number(recovery, 1, 255, "cooldown"),

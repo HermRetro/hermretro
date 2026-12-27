@@ -76,6 +76,8 @@ Use `direction="up"` for a fixed upward shot even while strafing. Other fixed di
 and right. With auto, players fire in the facing direction and enemies aim at the player on launch.
 Use `.resist(fire=50)`. Elements include normal, fire, ice, electric, water. Statuses include poison, stun, slow, burn.
 Guard with B to deflect a bolt during the parry window. `g.use("combat",slots=12)` sets the shared shot pool.
+A ranged enemy starts firing within its distance. Override just that range with
+`enemy.attack("shot", reach=144)` to keep a short patrol. Lifetime and speed still limit travel.
 A ranged enemy gets a warning delay. `g.boss("rook",at="R",health=9).attack("shot")` accelerates as health drops.
 
 ```python

@@ -66,7 +66,7 @@ static uint8_t ready(hr_actor_t *a, const hr_weapon_t *w) {
         return (w->repeat ? held : pressed) & w->button;
     }
     if (a->role != ROLE_ENEMY) return 0;
-    uint8_t limit = w->style == 1 ? w->reach + 8 : a->distance;
+    uint8_t limit = w->style == 1 ? w->reach + 8 : (w->reach ? w->reach : a->distance);
     return (uint16_t)(hero.x - a->x + limit) <= 2u * limit && (uint16_t)(hero.y - a->y + limit) <= 2u * limit;
 }
 

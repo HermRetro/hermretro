@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PNG } from "pngjs";
 import { compose, fixture, skip } from "./fixture.mjs";
@@ -44,4 +45,30 @@ test("Pocket Circuit times two scrolling laps, rivals, a missed start and a retr
   const field = (route) => screen(route).subarray(0, 160 * 136 * 4);
   assert.ok(!field("grid").equals(field("bay")));
   assert.ok(!field("bay").equals(field("circuit")));
+});
+
+test("Rustfall demands a double jump, survives retry and extinguishes the furnace vents", { skip }, async (t) => {
+  const { screen } = await play(t, "rustfall");
+  const vent = (route) => screen(route).subarray((72 * 160 + 112) * 4, (72 * 160 + 144) * 4);
+  assert.notDeepEqual(vent("gate"), vent("cool"));
+});
+
+test("Emberwood tracks a dialogue promise, two distant lights and equipment after restart", { skip }, async (t) => {
+  const { runs, screen } = await play(t, "emberwood");
+  assert.equal(runs.restored.boot, "retained");
+  const forest = (route) => screen(route).subarray(0, 4 * 160 * 96);
+  assert.notDeepEqual(forest("home"), forest("north"));
+  assert.notDeepEqual(forest("north"), forest("shrine"));
+});
+
+test("Glasshouse uses a local replay plugin to latch two gates and clears its history on reset", { skip }, async (t) => {
+  const files = {};
+  for (const file of ["plugin.json", "src/plugin.c"]) {
+    const url = new URL(`../../fixtures/v3/showcases/local.echo/${file}`, import.meta.url);
+    files[`assets/plugins/local.echo/${file}`] = await readFile(url, "utf8");
+  }
+  const { screen } = await play(t, "glasshouse", files);
+  const rail = (route) => screen(route).subarray(4 * 160 * 32, 4 * 160 * 40);
+  assert.notDeepEqual(rail("dome"), rail("pair"));
+  assert.notDeepEqual(rail("pair"), rail("open"));
 });
