@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PNG } from "pngjs";
+import { compose, skip } from "./fixture.mjs";
+
+test("a locked door blocks repeat contact, changes its own art and hides on delivery", { skip }, async (t) => {
+  const { images, build } = await compose(t, `from hermretro import Game
+g=Game(px=0, denials=0, exits=0, clear=0)
+g.room("orchard")
+g.sprite("lamp",["33333333"]*8,"000000 481542 FF7800 FFAF11")
+g.player(at=(32,56))
+g.door("garden",at=(56,56),requires={"keys":2},block=True,open_sprite="lamp").pose(None,when="won")
+g.pickup("keys",at=(16,56),amount=2)
+g.on("refused","++denials",edge="rise")
+g.on("refused","++clear",edge="fall")
+g.on("won","++exits",edge="rise")
+g.native("px=hero.x;",phase="events")
+g.check("closed","right:25",screen=True,px=48,denials=1,clear=0,won=0)
+g.check("lit","left:12 -:5",screen=True,keys=2,won=0)
+g.check("open","right:26 left:22 right:35 -:5",screen=True,won=1,denials=1,clear=1,exits=1,late=0)
+g.route("again",("right:22 -:6 right:26",{"denials":2,"clear":1}),
+              ("start:5 -:5 right:22",{"denials":1,"clear":0,"keys":0}))
+g.build()`);
+  assert.ok(!build.diagnostics?.some((d) => d.code === "COMPILER_WARNING"), JSON.stringify(build.diagnostics));
+  const screen = (name) => PNG.sync.read(images[build.routeChecks.results.find((r) => r.name === name).screens[0].image - 1]);
+  const pixel = (img, x, y) => img.data.readUInt32BE((x + 160 * y) * 4);
+  const closed=screen("closed"), lit=screen("lit"), open=screen("open");
+  assert.notEqual(pixel(closed, 63, 63), pixel(lit, 63, 63));
+  assert.notEqual(pixel(lit, 63, 63), pixel(lit, 0, 0));
+  assert.equal(pixel(open, 63, 63), pixel(open, 0, 0));
+});
+
+test("a blocked grid step stops on the correct side and releases immediately", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g=Game(py=0,bumps=0)
+g.player(at=(24,48),controller="grid")
+g.door("hatch",at=(24,64),requires={"key":1},block=True)
+g.pickup("key",at=(24,32))
+g.on("refused","++bumps",edge="rise")
+g.native("py=hero.y;",phase="events")
+g.route("enter",("down:22 -:8",{"bumps":1,"py":56,"won":0}),
+        ("up:9 -:6",{"py":32,"key":1}),("down:36 -:5",{"won":1,"bumps":1,"overflow":0}))
+g.build()`);
+});

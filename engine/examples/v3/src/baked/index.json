@@ -37,21 +37,22 @@
     "assets/art/hermretro/__init__.py": "1dc97d5604b09a01a88524534255b596856eb7be021ff1125e2f38388403fc4d",
     "assets/art/hermretro/actors/__init__.py": "33a2af3ca00b4c4031c96e262905d4e4f20194f404dea536e4a09d7708fd6941",
     "assets/art/hermretro/actors/actors.h": "9c18a9748119f4bb702cf3829ba7025564a0917e36c4d32f7b08b7c86cc6152a",
-    "assets/art/hermretro/actors/animation.py": "ca22a6a9d5f6d7b36f1b0609885bcad5fca89ed7e5c39fc9e2e52c4e6904c714",
-    "assets/art/hermretro/actors/authoring.py": "eaf78735a23fd224404051d9e0cd105f8fab167a774d175ca98f99425e5266f7",
+    "assets/art/hermretro/actors/animation.py": "ed0004ee53d9039838be5ae43c90534d8ae629677d3ac96df62165c0b793e5db",
+    "assets/art/hermretro/actors/authoring.py": "75b888a7b052ed58dbea079ae61fc35352e6135b67f9c221bef723ccd5fc51f7",
     "assets/art/hermretro/actors/behavior.py": "1f2b8d01d411ba5bcbf3addbd263b835693f5ac84631ade93be055a94fa3d368",
     "assets/art/hermretro/actors/clips.py": "7dc88dc35a7f11aff74a3febbcf878e7ee5901e041615ac7de88748e5a48e235",
     "assets/art/hermretro/actors/combat.py": "d150d388ebcf440a5f479cea3405d1fc46a8ed7b36870b3baeb3908f2ea4e313",
     "assets/art/hermretro/actors/controls.h": "a19e015fac05c9e7ec591246e4ea09ab91158d240d46f452d101f1e0f8b29eb4",
+    "assets/art/hermretro/actors/doors.h": "cbf45b36b9b9a2b6fe2c0d080b8035602aec1bb8abd152a9d5b54871bd8fdfa2",
     "assets/art/hermretro/actors/hitboxes.py": "ce193acc8b881bb8ec14abbdb1b752567c95ecd4ba80c27797bc5c1e7c8008cf",
     "assets/art/hermretro/actors/layers.py": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1",
     "assets/art/hermretro/actors/movement.py": "07dc6543e47d82c805cba468012c5b68d8fcacb029c45f69409b540b581ed100",
     "assets/art/hermretro/actors/place.h": "574b7a6027e47a5c321a214d025d9f828e2350b6a9067112934139946bed2e35",
-    "assets/art/hermretro/actors/placements.py": "c02b24029aa6c116d541584d01ad7b1002dcdb25405bd2bc0135ed15650a928a",
-    "assets/art/hermretro/actors/prefabs.py": "9c68a034686c37f4c30d8f57c76066bd574810e43b32deacf8ca459bf2f9450e",
+    "assets/art/hermretro/actors/placements.py": "ddad36817a4052851614b2cef66d07ee78d309f8f8a6abf24b238a2e65355d73",
+    "assets/art/hermretro/actors/prefabs.py": "eef59a6fd85b589c3c7cef8a44c9e5720894704e32afc4460ffdd5105bbd6b66",
     "assets/art/hermretro/actors/reactions.py": "5a888aef44e76b500b4f93ed43ac87f8b0f05d6a19b5c365c1b10f970e845284",
     "assets/art/hermretro/actors/records.py": "df085c9754c6491b6ab91a42fcb76246678156014856b127de3580efb43f209e",
-    "assets/art/hermretro/actors/spawn.py": "2cb5dabac089e1a17dea7ac44c7d71e521cb254198353b8ea149d14d513b2f6b",
+    "assets/art/hermretro/actors/spawn.py": "e40416c2e46458f1df5549263af039e0b96b0db623d65c2c787b32d91f49c805",
     "assets/art/hermretro/actors/waves.py": "0e0aa01694631154f31dee94ad0fbc58f65c1fa9c029f3faa3f0890d315ac042",
     "assets/art/hermretro/audio/__init__.py": "1a8a3f888fe197c78a9cdba423d314b7051ceadab4beb5e71445e47a3ab9cec7",
     "assets/art/hermretro/audio/audio.h": "9961818a53e9448b642a2c15a7cb4b65f34589073e35ba0c03588c3075f4e59b",
@@ -66,20 +67,20 @@
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
     "assets/art/hermretro/compiler/api.json": "ed8d82ba107629c56ac48d482e2259d57bc90743efd13830a9332fd9e9fc80a1",
     "assets/art/hermretro/compiler/budgets.py": "510a01a76cfc9a7f00c2aafa5e02b82a71a381cb07c1836aa35791d373ea7d24",
-    "assets/art/hermretro/compiler/compose.py": "e9b9f69e6ceb271cc0de2df5575f3040284412155972a50332b2660e52628257",
+    "assets/art/hermretro/compiler/compose.py": "79254b7b97b799abbe003ee83a68852159c1899348c39d7406dff2394633d664",
     "assets/art/hermretro/compiler/contract.py": "90463bf5fc9fd448b91166100a3c1f2863d9dd20a5ed0bb242774793826a4bcb",
-    "assets/art/hermretro/compiler/emit.py": "dcae083881fb4412723ba02ab3242865294b86dc6cac99b8d5b017059bfed520",
-    "assets/art/hermretro/compiler/flow.py": "01c8730d751abeb2d6616a983abdbcb9947d7bee57baf30e1a1523e754c8e79d",
+    "assets/art/hermretro/compiler/emit.py": "ec7ce4d9366c94f7a1c3d9273e12c5b3b6d9316ec7aeb20140f549bd2bf55f96",
+    "assets/art/hermretro/compiler/flow.py": "b356abe6dbbc7e9c4ba6d2e46d94c7b77b9a4bb43ff61093f2c0bfac0ad04cb3",
     "assets/art/hermretro/compiler/ownership.py": "e215ed1101d899ea92ef9ce5283c6b5a129d8181bad0491d4f29dd9e2921d24d",
     "assets/art/hermretro/compiler/package.py": "d10fc1819b3f21f5eb16331f68b822ba378f9a5284c1f877d7a5b7590e071958",
     "assets/art/hermretro/compiler/placement_costs.py": "9258f9161ca61cdbdcb35330c00028dc401cc023e00c5710bf296882be4dffc5",
     "assets/art/hermretro/compiler/plan.py": "faad246fca9ed1355ddeeefae760a40b7b35ff62a497c2a7f6f68394766052f2",
     "assets/art/hermretro/compiler/plugin_sources.py": "ef5be425322e120be83fec47d02baacee9bcaf8ca6b16c44d45999bd4b6adf7b",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "40e8d642ccf2d611a01cca5b08ad9381933d3568bb473549cd48c849010ee45d",
+    "assets/art/hermretro/compiler/reference.py": "cc6c9af17282719da61d44d5b9c336ae01364f535753a7f59dc7d28440d57202",
     "assets/art/hermretro/compiler/report.py": "1456bf9475b3ad2dbd38a0eecbacf3401014841c39dcae3ca44be7e9282a5236",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
-    "assets/art/hermretro/game.py": "238b7ec8a78447c47c9b3c6676300f6f7c5da06ff59a0d8e08ebfe5fee152194",
+    "assets/art/hermretro/game.py": "bc3b6cf529a6ef75be1f54d6d0c8b2cd5b0b30969ab686d15900c0f6322c0683",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "54721719f5b40cbeab1b94415ac9f6970f5a3d1b2831bc9e67605c56d775b10b",
     "assets/art/hermretro/graphics/art.py": "81f00249ce6c47339a241a9e0a1c5ae2dd9ffc807ac490d77ab332b6cdceb26b",
@@ -152,7 +153,7 @@
     "assets/art/make.py": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125",
     "assets/plugins.lock.json": "b7bef362c078bc40e07e39b62505ff5ed65e2337e3a4c0476036808ee270d146",
     "assets/plugins/actors/plugin.json": "60a9ad11e66d33447f272706bf12bdadf5c9dd340aa566edf694b2d4db78b041",
-    "assets/plugins/actors/src/plugin.c": "9e9d34308272e31c882b0e2b0acbda4b4af12d74a2da9adb9ab85f469913152b",
+    "assets/plugins/actors/src/plugin.c": "577d9b2bbee050bb4d06ad47564c21d13ffc631d83b1dbe4ea4a0db7017a0c5e",
     "assets/plugins/animation/plugin.json": "4783422b62088ca792f9877f0fe9fd8fcc74bd7a7663e3ad244c3785a6c815ee",
     "assets/plugins/animation/src/plugin.c": "9c4574f435ac2eb168ead329e3f787249a507c82a733e42c4e0755235af86cf5",
     "assets/plugins/audio/plugin.json": "f318fe734778625539e18ff003cf9ad76c796064550196162f15bfe56a7c62bf",
@@ -291,6 +292,7 @@
         "room.spawn(actor, **values)",
         "actor.animation(name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None)",
         "actor.layer(sprite, *, offset=(0, 0), socket=None, when='1')",
+        "actor.pose(sprite, *, when)",
         "actor.hitboxes(*boxes)"
       ],
       "options": [
@@ -372,7 +374,7 @@
         "Game(title='', *, target='gbc', seed=1, sprite_height=8, **state)",
         "g.state(**fields)",
         "g.use(plugin, **settings)",
-        "g.on(when, action, *, phase='events')",
+        "g.on(when, action, *, phase='events', edge=None)",
         "g.native(code, *, phase='update')",
         "g.pause(button='start', *, step='none', music=True)",
         "g.freeze(system, *, when, phases=None)",
@@ -550,7 +552,7 @@
     "contact": {
       "calls": [
         "g.pickup(name, *, field=None, amount=1, effect='', **options)",
-        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, **options)",
+        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)",
         "g.checkpoint(name, **options)",
         "g.trigger(name, action, *, once=False, button=None, **options)",
         "g.npc(name, text, *, speaker='', choices=None, schedule=None, reactions=None, **options)",
@@ -888,7 +890,7 @@
       "calls": [
         "g.sequence(name, *steps, **options)",
         "g.sequences.add(name, steps, *, skip='start', finish='', cancel='')",
-        "g.on(when, action, *, phase='events')"
+        "g.on(when, action, *, phase='events', edge=None)"
       ]
     },
     "tactics": {
@@ -927,7 +929,7 @@
       "calls": [
         "g.transition(*, fade=8, hold=4, reveal=None)",
         "g.room(name, rows=None, *, controller=None)",
-        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, **options)"
+        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
       ]
     },
     "travel": {
@@ -935,7 +937,7 @@
         "g.travel.add(room, *, at=(-1, -1), label=None, known=False)",
         "g.travel.map(name, rows, rooms, *, title='', button=None, here='@', unknown='.')",
         "g.travel.menu(name='atlas', *, button='select', **options)",
-        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, **options)"
+        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
       ]
     },
     "waves": {
@@ -959,7 +961,7 @@
         "room.positions(mark)",
         "room.spawn(actor, **values)",
         "room.point(value)",
-        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, **options)"
+        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
       ],
       "material": [
         "solid",

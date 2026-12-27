@@ -14,6 +14,32 @@ def lookup(tables, values, name):
     return f"{label}[a->frame]"
 
 
+def compile_appearances(actors, out, names):
+    """Generate local display rules only for games with conditional poses."""
+    cases = []
+    for actor in actors.types.values():
+        if not actor.appearances:
+            continue
+        rules = []
+        for sprite, when in reversed(actor.appearances):
+            if sprite is not None and sprite not in actors.game.art.poses:
+                raise ValueError(f"{actor.name}: unknown conditional sprite {sprite}")
+            pose = f"POSE_{sprite}" if sprite is not None else "255"
+            rules.append(f"if ({when}) return {pose};")
+        cases.append(f"case KIND_{actor.name}: {' '.join(rules)} break;")
+    if cases:
+        names.append("#define HR_APPEARANCES 1")
+        out.files["game_appearances.h"] = f"""#include "game_fields.h"
+static uint8_t hr_appearance(const hr_actor_t *a) {{
+    switch (a->kind) {{
+        {chr(10).join(cases)}
+        default: break;
+    }}
+    return a->pose;
+}}
+"""
+
+
 def compile_clips(actors, out):
     tables = {}
     cases = []
@@ -61,5 +87,6 @@ void hr_animate(hr_actor_t *a) BANKED {{
     ]
     if directed:
         names.append(f"#define HR_DIRECTED(a) ({' || '.join(directed)})")
+    compile_appearances(actors, out, names)
     compile_layers(actors, out, names)
     return names

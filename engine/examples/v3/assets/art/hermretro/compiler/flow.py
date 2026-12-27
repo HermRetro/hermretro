@@ -1,6 +1,6 @@
 """Apply per-game clock gates and explicit overrides to the resolved hook order."""
 
-from .contract import PHASES, key
+from .contract import PHASES, key, number
 
 SIMULATION = ("update", "before_movement", "after_collision", "events", "animate")
 PER_FRAME = ("input", *SIMULATION, "camera", "audio", "render")
@@ -10,6 +10,31 @@ class Flow:
     def __init__(self):
         self.gates = []
         self.replacements = {}
+        self.edge_count = 0
+
+    def event(self, when, action, phase, edge):
+        action = action.rstrip().rstrip(";") + ";"
+        if edge is None:
+            return f"if ({when}) {{ {action} }}"
+        if edge not in ("rise", "fall") or phase not in PER_FRAME:
+            raise ValueError("Use edge='rise' or 'fall' in a per-frame phase")
+        # Each handler samples its own condition once in declaration order.
+        slot = number(self.edge_count, 0, 254, "previous edge handlers")
+        self.edge_count += 1
+        wanted = "hr_now" if edge == "rise" else "!hr_now"
+        return f"""{{
+    uint8_t hr_now = !!({when});
+    if (hr_now != hr_edges[{slot}]) {{
+        hr_edges[{slot}] = hr_now;
+        if ({wanted}) {{ {action} }}
+    }}
+}}"""
+
+    def reserve(self, out, plan):
+        if self.edge_count:
+            plan.charge("event edges", "wram", self.edge_count)
+            out.remember(self.edge_count, "hr_edges")
+            out.header += f"\nextern uint8_t hr_edges[{self.edge_count}];"
 
     def freeze(self, system, when, phases):
         if not isinstance(when, str) or not when.strip():
@@ -28,6 +53,8 @@ class Flow:
 
     def compile(self, plan):
         lines = {phase: [] for phase in PHASES}
+        if self.edge_count:
+            lines["restart"].append("memset(hr_edges, 0, sizeof(hr_edges));")
         gates = {}
         for system, when, phases in self.gates:
             if system not in plan.packages:

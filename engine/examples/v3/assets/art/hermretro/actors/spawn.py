@@ -145,8 +145,14 @@ def _contact(actors, out):
         lines.append(f"case KIND_{name}: {{ {action} }} break;")
     for name, action in actors.on_contact.items():
         lines.append(f"case KIND_{name}: {{ {action} }} break;")
+    helpers = ""
+    if actors.blocking_doors:
+        if not actors.player:
+            raise ValueError("A blocking door requires a player")
+        helpers = Path(__file__).with_name("doors.h").read_text()
     out.files["game_contacts.c"] = module(
-        """
+        helpers
+        + """
 void hr_touch(hr_actor_t *other) BANKED {{
     switch (other->kind) {{
         {}

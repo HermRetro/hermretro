@@ -3,3 +3,4 @@ import "./v3/reactions.mjs";
 import "./v3/controllers.mjs";
 import "./v3/combat.mjs";
 import "./v3/waves.mjs";
+import "./v3/doors.mjs";

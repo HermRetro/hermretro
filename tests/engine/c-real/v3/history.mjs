@@ -57,17 +57,18 @@ test("rewind restores a consumed pickup, movement, game state and RNG, then bran
   const { build } = await compose(
     t,
     `from hermretro import Game
-g=Game(px=0,account=0,turns=0,rolled=0,same_roll=0)
+g=Game(px=0,account=0,turns=0,rolled=0,same_roll=0,heard=0)
 g.room("ice",["#@..*...............#"])
 g.player(at="@")
 g.pickup("gem",at="*",effect="inventory")
 g.on("held & J_RIGHT","++turns; rolled=hr_random(200)")
+g.on("gem","++heard",edge="rise")
 g.native("px=hero.x; if(pressed & J_A) account=rolled; same_roll=(account && rolled==account);",phase="events")
 g.rewind(steps=24,every=1,fields=["gem","px","rolled","turns"])
-g.test("reverse","right:14 a:4").expect(gem=1,turns=14,same_roll=1).then("select:38",turns=0,gem=0,px=8,history_count=0,rewinding=1,actors={"gem":{"alive":True}})
+g.test("reverse","right:14 a:4").expect(gem=1,turns=14,same_roll=1,heard=1).then("select:38",turns=0,gem=0,px=8,history_count=0,rewinding=1,actors={"gem":{"alive":True}})
 g.debug("reverse",read=["account","rolled","gem"])
-g.check("replay","right:14 a:4 select:38 right:14 -:5",gem=1,turns=14,px=36,same_roll=1,rewinding=0,late=0,overflow=0)
-g.check("branch","right:14 a:4 select:38 left:5 -:5",gem=0,px=8,turns=0)
+g.check("replay","right:14 a:4 select:38 right:14 -:5",gem=1,turns=14,px=36,same_roll=1,heard=2,rewinding=0,late=0,overflow=0)
+g.check("branch","right:14 a:4 select:38 left:5 -:5",gem=0,px=8,turns=0,heard=1)
 g.build()`,
   );
   const { debug } = build.routeChecks.results.find((r) => r.name === "reverse");

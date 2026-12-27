@@ -37,6 +37,8 @@ def generate(game, plan, scene, art):
     declarations = []
     fields = [f"extern int16_t {name};" for name in game.fields]
     definitions = [f"int16_t {name} = {start};" for name, start in game.fields.items()]
+    if game.flow.edge_count:
+        definitions.append(f"uint8_t hr_edges[{game.flow.edge_count}];")
     files = {}
     exports = []
     for package in plan.packages.values():

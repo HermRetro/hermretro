@@ -118,3 +118,19 @@ assert [(r.speed,r.health,AI[r.ai],r.wave) for r in g.actors.records[0]]==[
         header = (self.index.parent / "game_runtime.h").read_text()
         self.assertIn("#define HR_AI_ORBIT 1", header)
         self.assertNotIn("#define HR_AI_SEEK", header)
+
+    def test_door_feedback_rejects_missing_art_or_lock_and_costs_only_selected_events(self):
+        game = """g=Game(keys=0)
+g.player(at=(16,32))
+g.door("hatch",at=(16,48),requires={"keys":1},block=True)
+g.on("refused","++keys",edge="rise")
+g.on("refused","++keys",edge="fall")
+g.rewind(steps=4)
+g.build()"""
+        profile = self.convert(game)["profile"]
+        self.assertEqual(profile["systems"]["event edges"]["wram"], 2)
+        self.assertEqual(profile["rewind"]["blocks"]["hr_edges"], 2)
+        self.convert(game.replace('block=True', 'open_sprite="lit"'), fails="unknown conditional sprite")
+        self.convert(game.replace('requires={"keys":1},', ''), fails="needs requires")
+        self.convert(game.replace('edge="rise"', 'edge="maybe"'), fails="edge='rise'")
+        self.convert(game.replace('edge="rise"', 'phase="init",edge="rise"'), fails="per-frame")

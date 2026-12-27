@@ -62,6 +62,14 @@ class Actor:
 
     boxes: tuple = ()
     layers: list = field(default_factory=list)
+    appearances: list = field(default_factory=list)
+
+    def pose(self, sprite, *, when):
+        """Override only the visible pose. Keep the clip and contacts running."""
+        if not isinstance(when, str) or not when.strip():
+            raise ValueError(f"{self.name}: give a condition for the pose")
+        self.appearances.append((sprite, when))
+        return self
 
     def hitboxes(self, *boxes):
         number(len(boxes), 1, 8, "hitboxes per actor")

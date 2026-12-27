@@ -61,7 +61,18 @@ class Gameplay:
         self.actors.on_contact[name] = f"if ({when}) {{ {action}; {'hr_take(other);' if once else ''} }}"
         return self.actor(name, role="trigger", persistent=once, **options)
 
-    def door(self, name, *, to=None, requires=None, destination=(-1, -1), push=False, **options):
+    def door(
+        self,
+        name,
+        *,
+        to=None,
+        requires=None,
+        destination=(-1, -1),
+        push=False,
+        open_sprite=None,
+        block=False,
+        **options,
+    ):
         requires = requires or {}
         conditions = [f"{ident(k)} >= {number(v, 0, 32767, k)}" for k, v in requires.items()]
         x, y = destination
@@ -73,11 +84,21 @@ class Gameplay:
             action = "hr_pop();"
         else:
             action = f"{'hr_push' if push else 'hr_go'}(ROOM_{ident(to)}, {x}, {y});"
-        self.actors.on_contact[name] = (
-            f"if ({' && '.join(conditions) or '1'}) {{ {action} }} else refused = 1;"
-        )
+        if (block or open_sprite is not None) and not conditions:
+            raise ValueError(f"Door {name} needs requires to distinguish open from locked")
+        door = self.actor(name, role="door", **options)
+        if conditions:
+            ready = " && ".join(conditions)
+            if open_sprite is not None:
+                door.pose(open_sprite, when=ready)
+            denial = "refused = 1;"
+            if block:
+                self.actors.blocking_doors = True
+                denial += " hr_stop_at_door(other);"
+            action = f"if ({ready}) {{ {action} }} else {{ {denial} }}"
+        self.actors.on_contact[name] = action
         self.actors.doors.append((name, to, destination, requires))
-        return self.actor(name, role="door", **options)
+        return door
 
     def checkpoint(self, name, **options):
         return self.actor(name, role="checkpoint", **options)

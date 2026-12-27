@@ -219,8 +219,8 @@ class Game(Checks, Gameplay):
         self.code[phase].append(code)
         return self
 
-    def on(self, when, action, *, phase="events"):
-        return self.native(f"if ({when}) {{ {action.rstrip().rstrip(';')}; }}", phase=phase)
+    def on(self, when, action, *, phase="events", edge=None):
+        return self.native(self.flow.event(when, action, phase, edge), phase=phase)
 
     def validate(self):
         requested = self.requested.copy()

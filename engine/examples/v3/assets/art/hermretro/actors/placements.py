@@ -45,6 +45,7 @@ class Actors:
         self.on_contact = {}
         self.pickups = {}
         self.doors = []
+        self.blocking_doors = False
 
     def prefab(self, name, **options):
         if ident(name) in self.types:

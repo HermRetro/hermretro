@@ -34,6 +34,24 @@ all match. Each instance returns to its starting behavior when no rule matches. 
 Seek searches nine by nine nearby tiles, sharing work across enemies. Tune the per-update
 limit with `g.use("encounters",expansions=2)` and measure late frames.
 
+## Doors and feedback
+
+```python
+g.pickup("keys", at="*")  # One instance at each * in this room.
+gate = g.door("dock", at="D", requires={"keys": 2}, block=True, open_sprite="lit")
+gate.pose(None, when="won")
+g.on("refused", g.sfx("knock", "6>11 8 v9-1"), edge="rise")
+```
+
+Define the lit sprite first. A locked door sets refused while touched. With block=True it also stops
+the player. Without a destination, an unlocked door sets won. Use to="garden" for a room change.
+Use `actor.pose("glow", when="powered")` to override a pose while a condition holds. The last matching
+rule wins. None hides the actor and its layers. Animation, movement and contacts continue.
+
+By default g.on runs every matching update. Use edge="rise" to run once when the condition becomes
+true, or "fall" when it becomes false. The first previous value is false. Each handler samples once
+at its position in the chosen frame phase. Restart clears the previous value and rewind restores it.
+
 ## Damage and animation
 
 `attack("melee", reach=12)` uses the facing direction. Both styles accept damage, button, cooldown,

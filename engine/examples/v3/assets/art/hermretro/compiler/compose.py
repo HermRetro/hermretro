@@ -67,6 +67,7 @@ def compose(game, plan):
     # Persistence and history need the final field and actor layouts.
     game.save.compile(out, plan)
     plan.charge("game fields", "wram", len(game.fields) * 2)
+    game.flow.reserve(out, plan)
     game.history.compile(out, plan)
     return out
 
