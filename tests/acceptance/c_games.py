@@ -44,6 +44,29 @@ def first_error(output: str) -> list[str]:
 
 
 def check_c_build(suite):
+    _run_compiler_cases(
+        suite,
+        "CG1",
+        "A C game builds with the real GBDK: the starter boots and moves, banks, saves, assembly, INCBIN, errors; a "
+        "bank or work RAM overfilled fails and a link failure names its cause; its pictures made C show as drawn, "
+        "banked or wide; its variables are read by name; the C skill's pieces each do what they say, and its sample "
+        "game plays through a win, a loss and a retry",
+        TESTS,
+    )
+    v3 = sorted(
+        path.relative_to(ROOT).as_posix() for path in ROOT.glob("tests/engine/c-real/c-v3-*.test.mjs")
+    )
+    if not v3:
+        raise AssertionError("Missing V3 compiler and emulator suites")
+    _run_compiler_cases(
+        suite,
+        "CG2",
+        "V3 games, installed plugin recipes and guide examples compile, boot and pass recorded ROM checks",
+        v3,
+    )
+
+
+def _run_compiler_cases(suite, case, description, tests):
     toolchain = paths.setup_root() / "toolchain"
     command = [
         suite.node,
@@ -52,7 +75,7 @@ def check_c_build(suite):
         "--test",
         "--test-reporter=spec",
         "--test-timeout=300000",
-        *TESTS,
+        *tests,
     ]
     done = subprocess.run(
         command,
@@ -65,11 +88,8 @@ def check_c_build(suite):
     output = done.stdout + done.stderr
     counts = {key: int(value) for key, value in re.findall(r"^ℹ (pass|fail|skipped) (\d+)$", output, re.M)}
     suite.check(
-        "CG1",
-        "A C game builds with the real GBDK: the starter boots and moves, banks, saves, assembly, INCBIN, errors; a "
-        "bank or work RAM overfilled fails and a link failure names its cause; its pictures made C show as drawn, "
-        "banked or wide; its variables are read by name; the C skill's pieces each do what they say, and its sample "
-        "game plays through a win, a loss and a retry",
+        case,
+        description,
         done.returncode == 0 and counts.get("pass", 0) > 0 and counts.get("skipped", 0) == 0,
         toolchain=str(toolchain),
         counts=counts,
@@ -78,5 +98,5 @@ def check_c_build(suite):
         skipped=[line.strip() for line in output.splitlines() if "# SKIP" in line or "﹣" in line][:5],
         fix="python tools/dev setup (the packages in tools/npm are not installed)"
         if not ENGINE_PACKAGES.is_dir()
-        else f"GB_STUDIO_TOOLCHAIN_ROOT={toolchain} node --import ./tests/engine/register.mjs --test {' '.join(TESTS)}",
+        else f"GB_STUDIO_TOOLCHAIN_ROOT={toolchain} node --import ./tests/engine/register.mjs --test {' '.join(tests)}",
     )

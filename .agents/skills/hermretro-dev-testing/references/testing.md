@@ -163,6 +163,15 @@ the acceptance run's stage CG1 (`tests/acceptance/c_games.py`, in its `compiler`
 toolchain and the engine's packages from `tools/npm` (without them its fix line is `python tools/dev setup`).
 These tests are not engine files: adding one changes no manifest.
 
+## HermRetro V3
+
+CG2 in the compiler group runs `tests/engine/c-real/c-v3-*.test.mjs` with GBDK and PyBoy.
+Each entry imports related cases in `tests/engine/c-real/v3/`. Put new cases with their feature.
+The examples suite builds the shipped recipes and the complete game examples from the agent guides.
+Use `tests/engine/v3/` for converter validation and `tests/engine/project/` for project creation.
+To isolate one game, set `GB_STUDIO_TOOLCHAIN_ROOT` to the prepared toolchain directory and run
+`node --import ./tests/engine/register.mjs --test --test-name-pattern='pattern' tests/engine/c-real/c-v3-*.test.mjs`.
+
 ## HermRetro V2
 
 CG1 includes the V2 compiler and emulator cases. In `c-studio-real.test.mjs`, both generated and
@@ -385,9 +394,9 @@ authorize a skip. To reproduce on Python 3.14, use a fresh output directory and 
   proof for the maintainer; `dev`'s run after the merge is. The patch is kept 30 days, as long as a failed job can
   be run again.
 - **Integration** (`integration.yml`): toolchain install (cached), the engine's pinned packages (`tools/npm`,
-  for the engine test CG1 runs) and the selected Linux acceptance groups. A version-line-only pull
+  for the engine tests CG1 and CG2 run) and the selected Linux acceptance groups. A version-line-only pull
   request skips acceptance. A sequential comparison always needs all four groups. Each selected group
-  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 install Node test packages.
+  has a job of its own. The night runs the suite whole on each system, as `python tools/check.py acceptance` does (`--part <name>` runs one part). Only groups running CG1 and CG2 install Node test packages.
   The toolchain action keys the installed tree by platform, Python and Node ABI, installer inputs and engine
   contract. Only trusted dev and main runs save it. The digest covers files, links and modes, and detects corruption.
   A bad restore uses a separate clean directory. The installer still checks readiness. Main warms missing Mac
