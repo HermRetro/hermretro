@@ -381,6 +381,26 @@ class PlanSession(unittest.TestCase):
         self.assertTrue(self.approve("art")["ok"])
         self.assertIn("Stage: title", self.turn())
 
+    def test_an_early_session_keeps_its_choices_on_the_first_edit_after_delivery(self):
+        self.to_style()
+        with self.registry.locked():
+            data = self.registry.load()
+            stages = data["games"][self.game]["stages"]
+            for key in ("guided", "decisions", "history"):
+                stages.pop(key, None)
+            self.registry.save(data)
+        self.assertTrue(self.review("style", options=self.options("Day", "Dusk", "Night"))["ok"])
+        self.assertTrue(self.approve("style", pick=1, rest=True)["ok"])
+        self.registry.present(str(self.root))
+        self.assertTrue(self.plan()["delivered"])
+        self.assertIn("style=Dusk (option 2)", self.turn())
+        self.assertFalse(self.plan()["delivered"])
+        self.assertTrue(self.plan()["continuous"])
+        self.assertTrue(self.review("proposal", topic="Lighting", summary="Keep the sunset.")["ok"])
+        self.assertTrue(self.approve("proposal")["ok"])
+        self.assertIn("Dusk", (self.root / "docs/game/GAME-BRIEF.md").read_text())
+        self.assertEqual([d["kind"] for d in self.plan()["decisions"]], ["brief", "style", "proposal"])
+
     def test_saved_note_alternatives_keep_one_choice_across_a_gateway_update(self):
         self.to_style()
         self.review("style", options=self.options("A", "B", "C"))

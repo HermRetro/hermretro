@@ -358,12 +358,14 @@ def answered(registry, find) -> None:
     def change(plan, bound):
         if not plan["guided"]:
             _release(plan)
-            if delivered(bound, plan):
-                plan["closed"] = True
-        else:
-            plan["retryTool"] = None
-            if delivered(bound, plan):
-                plan.update(tasks=[], finish=False, finishedAt=time.time(), review=plan["review"] + 1)
+            if open_stage(plan) or not delivered(bound, plan):
+                return
+            # A pre-grouped game has no decision log until its first edit.
+            plan.update(guided=True, delegated=[])
+            plan_choices.migrate(plan)
+        plan["retryTool"] = None
+        if delivered(bound, plan):
+            plan.update(tasks=[], finish=False, finishedAt=time.time(), review=plan["review"] + 1)
 
     _change(registry, find, change, bound=True)
 
