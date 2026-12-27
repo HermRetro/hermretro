@@ -19,6 +19,7 @@ from .graphics.pixels import palette
 from .graphics.raster import Raster
 from .graphics.weather import Weather
 from .interface.authoring import Interface
+from .racing.race import Race
 from .rpg.battle import Battle
 from .rpg.inventory import Inventory
 from .rpg.progression import Progression
@@ -70,6 +71,7 @@ class Game(Checks, Gameplay):
         self.progress = Progression(self)
         self.town = Town(self)
         self.travel = Travel(self)
+        self.race = Race(self)
         self.camera = Camera(self)
         self.fields = {}
         self.requested = {}

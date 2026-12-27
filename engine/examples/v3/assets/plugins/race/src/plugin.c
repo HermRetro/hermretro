@@ -1,0 +1,129 @@
+/* Ordered checkpoint timing works with any player controller. All race
+   distance and time are measured in game space, independent of scrolling. */
+typedef struct {
+    int16_t x, y;
+} Point;
+
+#if HR_RIVALS
+typedef struct {
+    int16_t dx, dy;
+    uint16_t frames;
+    uint8_t direction;
+} Leg;
+typedef struct {
+    uint8_t index, kind;
+    Leg legs[HR_CHECKPOINTS];
+} Lane;
+hr_rival_t race_rivals[HR_RIVALS];
+#endif
+#include "game_track.h"
+
+uint8_t race_started, race_lap, race_next, race_place, race_done, race_finishers;
+uint16_t race_time, race_split, race_last, race_best;
+
+static void face(hr_actor_t *a, uint8_t id, uint8_t direction) {
+    if (skins[id][0] == 255) return;
+    a->pose = skins[id][direction & 15];
+    a->flip = 0;
+}
+
+void HR(enter)(void) BANKED {
+    if (stage != HR_RACE_ROOM) return;
+    race_next = race_place = 1;
+    race_started = race_done = race_lap = race_finishers = 0;
+    race_time = race_split = race_last = race_best = 0;
+    heading = HR_START_HEADING;
+    face(&hero, 0, heading);
+#if HR_RIVALS
+    memset(race_rivals, 0, sizeof(race_rivals));
+    for (uint8_t i = 0; i < HR_RIVALS; ++i) {
+        race_rivals[i].next = 1;
+        face(&actors[lanes[i].index], i + 1, lanes[i].legs[0].direction);
+    }
+#endif
+}
+
+static void advance(void) {
+    if (race_time != 65535u) ++race_time;
+    if (race_split != 65535u) ++race_split;
+    const Point *gate = &gates[race_next];
+    int16_t x = hero.x + (hero.w >> 1) - gate->x;
+    int16_t y = hero.y + (hero.h >> 1) - gate->y;
+    if (x < -HR_REACH || x > HR_REACH || y < -HR_REACH || y > HR_REACH) return;
+    if (!race_next) {
+        race_last = race_split;
+        if (!race_lap || race_last < race_best) race_best = race_last;
+        race_split = 0;
+        race_done = ++race_lap == HR_LAPS;
+    }
+    if (++race_next == HR_CHECKPOINTS) race_next = 0;
+}
+
+#if HR_RIVALS
+/* Integer DDA. Each lane lands exactly on its next waypoint even at
+   fractional speed. No division or terrain queries in the frame loop. */
+static int8_t step(uint16_t *remainder, int16_t delta, uint16_t frames) {
+    uint16_t total = *remainder + (uint16_t)(delta < 0 ? -delta : delta);
+    int8_t moved = 0;
+    while (total >= frames) {
+        total -= frames;
+        ++moved;
+    }
+    *remainder = total;
+    return delta < 0 ? -moved : moved;
+}
+
+static void drive(hr_actor_t *a, hr_rival_t *r, const Lane *lane) {
+    const Leg *leg = &lane->legs[r->next ? r->next - 1 : HR_CHECKPOINTS - 1];
+    a->state = leg->direction;
+    a->dir = leg->dx < 0 ? -1 : 1;
+    a->flip = leg->dx < 0 ? S_FLIPX : 0;
+    a->x += step(&r->rx, leg->dx, leg->frames);
+    a->y += step(&r->ry, leg->dy, leg->frames);
+    if (++r->elapsed < leg->frames) return;
+    r->elapsed = 0;
+    if (!r->next && ++r->lap == HR_LAPS) ++race_finishers;
+    if (++r->next == HR_CHECKPOINTS) r->next = 0;
+}
+
+static uint16_t remaining(const hr_actor_t *a) {
+    const Point *next = &gates[race_next];
+    int16_t x = a->x + (a->w >> 1) - next->x;
+    int16_t y = a->y + (a->h >> 1) - next->y;
+    return (uint16_t)(x < 0 ? -x : x) + (uint16_t)(y < 0 ? -y : y);
+}
+
+static uint8_t ahead(const hr_rival_t *r, const hr_actor_t *a) {
+    if (r->lap != race_lap) return r->lap > race_lap;
+    if (r->next != race_next) return !r->next || (race_next && r->next > race_next);
+    return remaining(a) < remaining(&hero);
+}
+#endif
+
+void HR(after_collision)(void) BANKED {
+    if (stage != HR_RACE_ROOM || !hero.enabled) return;
+    face(&hero, 0, heading);
+    if (race_done || won || lost) return;
+    if (!race_started) {
+        if (!(held & (J_A | J_B | J_UP | J_DOWN | J_LEFT | J_RIGHT))) return;
+        race_started = 1;
+    }
+    advance();
+#if HR_RIVALS
+    uint8_t place = 1;
+    /* A dead heat favors the player. Count earlier finishes once. */
+    uint8_t finish = race_finishers + 1;
+    for (uint8_t i = 0; i < HR_RIVALS; ++i) {
+        const Lane *lane = lanes + i;
+        hr_actor_t *a = actors + lane->index;
+        hr_rival_t *r = race_rivals + i;
+        if (!a->enabled || a->kind != lane->kind) continue;
+        if (r->lap < HR_LAPS) {
+            drive(a, r, lane);
+            face(a, i + 1, a->state);
+        }
+        if (ahead(r, a)) ++place;
+    }
+    race_place = race_done ? finish : place;
+#endif
+}

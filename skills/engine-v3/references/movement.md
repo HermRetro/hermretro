@@ -68,3 +68,25 @@ Register another fixed native object with `g.history.include("tiles_seen", 12)` 
 building. Its exact byte size is checked at compile time. Screens, audio, ghost paths,
 dialogue, machine time, cartridge saves and unregistered internals stay outside history.
 Reduce steps and increase every for a longer interval within the same memory budget.
+
+## Racing
+
+```python
+g.race.track("quarry",width=38,height=28,laps=2)
+g.race.driver(speed=4,steering=2,grip=18)
+g.race.rival("ace",speed=1.75,lane=1)
+g.race.rival("bolt",speed=2.5,lane=-1)
+g.on("race_done && race_place==1","won=1")
+```
+
+Drive with A or Up, brake with B, reverse with Down and steer with Left/Right.
+The timer and rivals wait for driving input. Customize the road with points in tile
+coordinates, starting at the line. It closes automatically. Use 3–64 points.
+For a hand-built room use `g.race.course(points,room="port",reach=12,laps=3)` and a
+player at the first point. Pass one sprite or 4, 8 or 16 equal-size poses clockwise
+from east. Rivals follow fixed lanes in tile offsets, at fractional pixels per update.
+Check the lane against permanent barriers. Rivals keep moving outside the camera.
+
+Watch race_next (0 means the finish line), race_lap (completed), race_place (1 is first),
+race_finishers (other drivers) and race_done. Display race_time, race_split, race_last
+and race_best in updates. Each saturates at 65535. Top speeds need room to turn.

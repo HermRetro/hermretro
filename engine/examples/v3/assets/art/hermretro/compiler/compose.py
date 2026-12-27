@@ -10,10 +10,12 @@ from .report import outline, resources
 def compose(game, plan):
     out = Output()
     used = plan.packages
+    if "motion" in used and not game.actors.player:
+        if "race" in used:
+            raise ValueError("Add g.race.driver() or your own player")
+        raise ValueError("Movement needs a player. Call g.player or set controller on a prefab.")
     if "actors" in used and not game.actors.spawns:
         raise ValueError("Add an actor with g.actor or g.player before using actor plugins.")
-    if "motion" in used and not game.actors.player:
-        raise ValueError("Movement needs a player. Call g.player or set controller on a prefab.")
     if "world" in used:
         world = used["world"].values
         slots = 1 << (2 * world["changes"] - 1).bit_length() if world["changes"] >= 32 else 0
@@ -37,6 +39,7 @@ def compose(game, plan):
     game.combat.compile(out, plan)
     game.town.compile(out, plan)
     game.travel.compile(out, plan)
+    game.race.compile(out, plan)
 
     # Layout reserves window rows. Lighting uses the final palettes.
     game.audio.compile(out, plan)

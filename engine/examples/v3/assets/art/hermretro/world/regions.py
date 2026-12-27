@@ -11,7 +11,17 @@ def runs(values):
             pairs[-2] += 1
         else:
             pairs.extend((1, item))
-    return bytes([1, *pairs]) if len(pairs) < 256 else bytes([0, *values])
+    # Two regions can enter view on the same frame. Bound decoder calls
+    # even when a longer span list would save a few more ROM bytes.
+    if len(pairs) <= 32:
+        return bytes([1, *pairs])
+    # Rows often repeat along corridors. Store their byte offsets, avoiding
+    # both per-cell decoding and lengthy runs of tiny fills.
+    rows = {}
+    offsets = bytes(rows.setdefault(bytes(values[i : i + 16]), len(rows) * 16) for i in range(0, 256, 16))
+    if len(rows) < 15:
+        return b"\x02" + offsets + b"".join(rows)
+    return bytes([0, *values])
 
 
 def regions(rows):
@@ -51,7 +61,16 @@ def pack(out, regions, slots):
 {fn} {{
     const uint8_t *src = hr_data_{i} + hr_offset_{i}[n];
     uint16_t left = 256;
-    if (!*src++) {{ memcpy(out, src, 256); return; }}
+    uint8_t encoding=*src++;
+    if (!encoding) {{ memcpy(out, src, 256); return; }}
+    if (encoding==2) {{
+        const uint8_t *rows=src+16;
+        for(uint8_t i=0;i<16;++i) {{
+            memcpy(out,rows+*src++,16);
+            out+=16;
+        }}
+        return;
+    }}
     while (left) {{
         uint8_t count = *src++;
         memset(out, *src++, count);

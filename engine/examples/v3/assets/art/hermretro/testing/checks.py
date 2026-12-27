@@ -16,7 +16,8 @@ def expected(fields):
         raise ValueError("Check 1 to 8 globals at each step.")
     for key, value in fields.items():
         if (
-            len(key) > 80
+            not isinstance(key, str)
+            or len(key) > 80
             or not SELECTOR.fullmatch(key)
             or type(value) is not int
             or not -32768 <= value <= 65535
@@ -96,8 +97,10 @@ class Checks(Studies):
         return self.route(name, (inputs, fields), screen=screen)
 
     def route(self, name, *steps, screen=False):
-        if not 1 <= len(steps) <= 8:
-            raise ValueError(f"{name}: use 1 to 8 (inputs, expectations) pairs")
+        if not 1 <= len(steps) <= 8 or any(
+            not isinstance(step, (tuple, list)) or len(step) != 2 for step in steps
+        ):
+            raise ValueError(f"{name}: use 1 to 8 (inputs, expectations) pairs, then optional screen=True")
         return self._add(
             name,
             dict(steps=[dict(inputs=recipe(i), expect=expected(e)) for i, e in steps], screen=bool(screen)),
