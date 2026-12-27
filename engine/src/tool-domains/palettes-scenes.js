@@ -7,6 +7,7 @@ import { utf16Max } from "../zod-validation.js";
 import { createOnly, readOnly, updateExisting } from "./annotations.js";
 import { makeDomainHelpers } from "./domain-helpers.js";
 import { graphicsSchemas } from "./graphics-schemas.js";
+import { modretro } from "../shared/offered.js";
 
 export function registerPaletteSceneTools(server, context) {
   const { inspect, mutate, authoredOutput } = makeDomainHelpers(context);
@@ -127,7 +128,7 @@ export function registerPaletteSceneTools(server, context) {
             if (sceneId !== undefined) throw new Error("Supply sceneId or sceneIds, not both.");
             return previewSceneContactSheet(project.projectPath, { ...options, sceneIds, columns }, access);
           }
-          if (sceneId === undefined || columns !== undefined) {
+          if (sceneId === undefined || columns !== undefined || (modretro() && options.magnification !== undefined)) {
             throw new Error("Supply sceneId for a single preview, or sceneIds for contact-sheet layout options.");
           }
           return previewSceneGraphics(project.projectPath, { ...options, sceneId }, access);

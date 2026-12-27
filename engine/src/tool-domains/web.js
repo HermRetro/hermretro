@@ -190,8 +190,8 @@ export function registerWebTools(server, context) {
       inputSchema: webPreviewInput,
       annotations: updateExisting,
     },
-    async (input, extra) =>
-      safely(() =>
+    async (input, extra) => {
+      const result = await safely(() =>
         runArtifact(async (project, access) => {
           const recordingRead = ["recording_status", "stop_recording", "read_capture"].includes(input.action ?? "");
           if (
@@ -331,7 +331,14 @@ export function registerWebTools(server, context) {
             preview,
           };
         }),
-      ),
+      );
+      const opened = result.structuredContent;
+      if (extra._meta?.["hermretro/modretro"] === true && !result.isError && opened?.success && opened.url) {
+        const binding = webPreview.desktopBinding(opened.url);
+        if (binding) result._meta = { ...result._meta, "hermretro/desktop-preview": binding };
+      }
+      return result;
+    },
   );
   server.registerTool(
     "device_capture",

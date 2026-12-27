@@ -12,8 +12,7 @@ function expectedVariables(expect, symbols) {
   return names;
 }
 
-// Validate the combined budget and resolve every selector before sending the first button.
-async function prepare(emulator, route, monitor) {
+function combinedBudget(route, monitor) {
   const inputs = route.flatMap(({ inputs }) =>
     inputs.map((input, index) => ({ ...input, sample: index === inputs.length - 1 })),
   );
@@ -25,6 +24,9 @@ async function prepare(emulator, route, monitor) {
       );
   }
   stepInputs({ inputs });
+}
+
+async function prepare(emulator, route) {
   const symbols = route.some(({ until, expect }) => until || expect) ? await emulator.stepSymbols() : undefined;
   return route.map(({ until, expect }) => {
     if (expect) symbols.validate?.(expect);
@@ -50,8 +52,19 @@ function mismatch(expect, state, sceneId, names) {
   }
 }
 
-export async function playRoute(emulator, route, signal, probes) {
-  const plans = await prepare(emulator, route, probes?.monitor);
+export async function playRoute(emulator, route, signal, probes, { perStep = false } = {}) {
+  // V2 files share a total frame budget at load time. Preflight every step
+  // and resolve all selectors before committing even the first live input.
+  if (perStep) {
+    for (const [index, { inputs }] of route.entries()) {
+      try {
+        stepInputs({ inputs });
+      } catch (cause) {
+        throw new EmulatorError(`Step ${index}: ${cause.message}. Nothing advanced.`, { cause });
+      }
+    }
+  } else combinedBudget(route, probes?.monitor);
+  const plans = await prepare(emulator, route);
   const steps = [];
   const samples = [];
   let last;
@@ -166,7 +179,7 @@ export function stepReport(result, detail) {
   return { ...result, route: { ...result.route, steps } };
 }
 
-export async function playStep(emulator, { debug, until, watch, route, ...options }, signal, probes) {
+export async function playStep(emulator, { debug, until, watch, route, ...options }, signal, probes, budget) {
   if (route) {
     if (probes?.monitor && (watch || debug))
       throw new EmulatorError(
@@ -174,7 +187,7 @@ export async function playStep(emulator, { debug, until, watch, route, ...option
       );
     if (until || watch || debug || Object.keys(options).length)
       throw new EmulatorError("Use route alone with image options. Put conditions and assertions inside its steps.");
-    return playRoute(emulator, route.map(expandInputs), signal, probes);
+    return playRoute(emulator, route.map(expandInputs), signal, probes, budget);
   }
   const watched = until === undefined && watch === undefined ? undefined : await emulator.stepWatch({ until, watch });
   const { watch: answer, ...observation } = await emulator.service.playStep(

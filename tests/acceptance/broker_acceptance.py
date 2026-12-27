@@ -129,10 +129,14 @@ def check_missing_identity(suite, client_a, control):
     )
 
 
-def start(suite, connections) -> SimpleNamespace:
+def start(suite, connections, parts) -> SimpleNamespace:
     client_a, client_b, control = check_election(suite, connections)
     check_missing_identity(suite, client_a, control)
     first_status, _ = projects.create_and_edit(suite, client_a, client_b)
+    # The compiler shard creates its own games. All other selections exercise the
+    # concurrent two-owner build and use one or both of those ROMs.
+    if tuple(parts) == ("compiler",):
+        return SimpleNamespace(client_b=client_b)
     rom_a, rom_b, hash_a, hash_b, built_a = projects.build_roms(suite, client_a, client_b)
     return SimpleNamespace(
         connections=connections,
@@ -212,7 +216,7 @@ PARTS = {"author": author, "compiler": compiler, "repeat": repeat, "play": play}
 
 def exercise(suite, parts):
     with ExitStack() as connections:
-        started = start(suite, connections)
+        started = start(suite, connections, parts)
         for part in parts:
             suite.progress.part = part
             suite.progress.emit("begin")

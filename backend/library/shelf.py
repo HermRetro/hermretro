@@ -154,6 +154,7 @@ def describe(
     thumb,
     *,
     summary: bool = False,
+    updates: install_updates.ListingUpdates | None = None,
     thumb_path=None,
     defer_direct: bool = False,
 ) -> dict:
@@ -198,7 +199,7 @@ def describe(
         **image,
         "card": card,
         "layout": layout_check.check(root),
-        "install": installed_from(root, summary=summary),
+        "install": installed_from(root, summary=summary, updates=updates),
         "displayTitle": (card or {}).get("title") or game["title"],
         "deviceOp": device_op(root),
         "error": (str(last.get("error") or "The build failed."))[:ERROR_CHARS] if state == "failed" else None,
@@ -239,7 +240,9 @@ def _image_stamp(path: Path, limit: int, *, required: bool) -> tuple | None:
     return shelf_reads.stamp(info) if S_ISREG(info.st_mode) and 0 < info.st_size <= limit else None
 
 
-def installed_from(root: Path, *, summary: bool = False) -> dict | None:
+def installed_from(
+    root: Path, *, summary: bool = False, updates: install_updates.ListingUpdates | None = None
+) -> dict | None:
     """Where a game installed from a link came from (``release.installed``), for the page: ``{source, url, ref,
     commit, mode, rom, romSha256, installedAt, edited, testBuild, buildAllowed, update, previous, repair}``
     (``rom``/``romSha256``: the ROM its install checked, relative, and its SHA-256; ``testBuild``: the build here of
@@ -263,7 +266,7 @@ def installed_from(root: Path, *, summary: bool = False) -> dict | None:
         "kind": record.get("kind"),
         "commit": record.get("commit"),
         "mode": record["mode"],
-        "update": None if local else install_updates.update_info(root),
+        "update": None if local else install_updates.update_info(root, updates=updates),
         "previous": install_previous.shown(root),
         "repair": release.missing_installed_rom(root, record),
     }

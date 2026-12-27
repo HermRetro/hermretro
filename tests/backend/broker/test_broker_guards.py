@@ -48,6 +48,18 @@ def lane(broker, name, root="/games/one"):
 
 
 class WriterLease(unittest.TestCase):
+    def test_selection_without_a_write_yields_even_at_clock_zero(self):
+        broker = guards_broker()
+        a, b = lane(broker, "a"), lane(broker, "b")
+        with mock.patch("backend.broker.lane.time.monotonic", return_value=0.0):
+            broker.lanes.apply_selection(a, {"projectRoot": a.selected_root})
+            self.assertTrue(broker.lanes.holds_writer(a))
+            broker.lanes.acquire_writer(b)
+            self.assertTrue(broker.lanes.holds_writer(b))
+            with self.assertRaises(Denied) as refused:
+                broker.lanes.acquire_writer(a)
+            self.assertEqual(refused.exception.code, "PROJECT_WRITER_BUSY")
+
     def test_a_quiet_holder_that_starts_writing_keeps_the_lease(self):
         broker = guards_broker()
         a, b = lane(broker, "a"), lane(broker, "b")

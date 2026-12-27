@@ -9,6 +9,7 @@ or local code (`tests/repo/test_broker_imports.py`). The broker never emits even
 | --- | --- |
 | `CallDispatcher` in `dispatch.py` | Tool calls through `Broker.call`, including validation and worker dispatch. See also `operations_file.py` and `leases.py`. |
 | `LaneManager` in `lane.py` | The lane table, writer leases and engine workers (`engine.py`). |
+| `RomAttachments` in `attachments.py` | Up to eight ROMs from fresh Build chats in memory for ten minutes. A worker with one temporary file runs only `rom_inspect` and closes without changing the chat's project or worker. |
 | `SelectionGuard` in `selection.py`, `InstalledGameGuard` in `installed.py` | Project ownership, installed game restrictions and test builds. |
 | `BrokerControl` in `control.py` | Control operations through `Broker.control`, idle worker cleanup and recording pruning. |
 | `BrokerLifecycle` in `lifecycle.py` | Connections, admitted work, shutdown, retirement and restart notices. |
@@ -42,7 +43,7 @@ open and schedules no shutdown. An already idle listener may have closed before 
 
 ## Front door
 
-`backend.broker`: `LOG_FILES`, `ensure_broker`, `try_connect`, `request_shutdown`, `game_hold`, `test_build`, `page_flash_request`, `BrokerUnavailable` and its subclasses `BrokerNotRunning`, `BrokerRestarting` and `OtherCopyBusy`. `BrokerNotRunning` means the socket was missing or refused the connection; `BrokerRestarting` that a broker of older code is finishing its work before it makes way for this code, or (`waits` false) is from before retirement and cannot make way (nothing ran). The broker itself imports other features only through their front doors (`backend.build`, `backend.device`, `backend.game`, `backend.install`, `backend.library`, `backend.runs`, `backend.toolchain`), whose root halves therefore stay stdlib-only. Read `tests/backend/broker/test_broker_socket.py` before changing the socket protocol.
+`backend.broker`: `LOG_FILES`, `ensure_broker`, `try_connect`, `request_shutdown`, `game_hold`, `test_build`, `attach_rom`, `discard_rom`, `page_flash_request`, `BrokerUnavailable` and its subclasses `BrokerNotRunning`, `BrokerRestarting` and `OtherCopyBusy`. `BrokerNotRunning` means the socket was missing or refused the connection; `BrokerRestarting` that a broker of older code is finishing its work before it makes way for this code, or (`waits` false) is from before retirement and cannot make way (nothing ran). The broker itself imports other features only through their front doors (`backend.build`, `backend.device`, `backend.game`, `backend.install`, `backend.library`, `backend.runs`, `backend.toolchain`), whose root halves therefore stay stdlib-only. Read `tests/backend/broker/test_broker_socket.py` before changing the socket protocol.
 
 ## Tests
 

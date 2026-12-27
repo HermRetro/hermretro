@@ -383,8 +383,9 @@ def _perform(account, record, params):
 def handle(root, params):
     if params["action"] == "discoverCheck":
         report = discover_local.inspect(root)
-        if report.get("screenshots"):
-            return {**report, "screenshots": [discover_listing.picker_image(shot) for shot in report["screenshots"]]}
+        if report["ok"]:
+            sampled = [discover_listing.picker_image(shot) for shot in report["screenshots"]]
+            return {**report, "screenshots": [*discover_listing.saved_screenshots(root), *sampled]}
         return report
     try:
         if params["action"] == "discoverGallery":

@@ -137,7 +137,9 @@ export function mountHistoryMenu(history, make, available) {
       history.setAttribute("aria-expanded", "true");
       doc.addEventListener("pointerdown", outsideHistory, true);
       doc.addEventListener("focusin", outsideHistory, true);
-      historyWindow?.addEventListener("blur", blurHistory);
+      // Desktop transfers focus between its toolbar and the inline frame while
+      // opening the menu. Only a standalone window can treat blur as dismissal.
+      if (doc.documentElement.dataset.hrUi !== "inline") historyWindow?.addEventListener("blur", blurHistory);
       const previous = historyItems.findIndex((item) => item.dataset.stateId === focusedId);
       focusHistory(previous < 0 ? 0 : previous);
     },

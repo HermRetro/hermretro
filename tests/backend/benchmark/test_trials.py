@@ -7,6 +7,7 @@ from pathlib import Path
 from backend import runs
 from backend.benchmark import driver, hooks, report
 from backend.runs import batches, store
+from backend.system import engines
 
 from .driving import DONE, OPUS, SOL, DriverCase, Gateway
 
@@ -102,6 +103,16 @@ class EngineTrials(DriverCase):
         self.assertEqual(exported["models"], [OPUS])
         self.assertEqual(exported["runs"][3]["condition"], CONTROL)
         self.assertEqual(exported["runs"][0]["metrics"]["first"], metrics["first"])
+
+    def test_only_the_modretro_condition_can_choose_the_modretro_c_profile(self):
+        body = self.start_trial(OPUS)
+        self.addCleanup(os.close, self.lock)
+        for run in body["runs"]:
+            with self.subTest(condition=run["condition"]):
+                batches.set_active(body["id"], "active", run["folder"])
+                expected = engines.MODRETRO_C if run["condition"] == engines.MODRETRO else run["engine"]
+                self.assertEqual(runs.made_in(["active"], creating="gbdk"), expected)
+                self.assertEqual(runs.made_in(["active"]), run["engine"])
 
     def test_corrupt_trial_cannot_release_a_running_chat(self):
         body = self.start_trial(OPUS)

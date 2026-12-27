@@ -7,17 +7,20 @@ import json
 import re
 import struct
 import zlib
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
-from ...game import PNG_MAGIC, file_sha256, game_cover, layout, thumbnails
+from ...game import PNG_MAGIC, file_sha256, game_cover, game_id, layout, thumbnails
 from ...install import discover as catalogue
 from ...library.gateway import JobError
+from ...player import screenshot_bytes
 from .. import github_repository, publish_github
 from . import discover_local, publish_scan
 
 LISTING = "discover/listing.json"
 GENRES = ("Action", "Adventure", "Arcade", "Platformer", "Puzzle", "Racing", "RPG", "Sports", "Strategy", "Other")
 SHOTS = ("discover/01.png", "discover/02.png", "discover/03.png")
+SAVED_SHOTS = 9
 
 
 def require(condition, message="Check the published Discover listing and try again."):
@@ -57,8 +60,6 @@ def _chunk(kind, body):
 
 
 def _rgb(data, compressed, error, keyed):
-    # Probe and published images have unfiltered RGBA and RGB rows respectively.
-    # Validate and strip alpha in bulk instead of constructing a tuple per pixel.
     depth, colour = data[24:26]
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(colour)
     require(channels and (depth == 8 or colour in (0, 3) and depth in (1, 2, 4)), error)
@@ -67,14 +68,24 @@ def _rgb(data, compressed, error, keyed):
     stream = zlib.decompressobj()
     raw = bytearray(stream.decompress(compressed, size + 1))
     require(len(raw) == size and stream.eof and not stream.unused_data, error)
-    if not keyed and colour in (2, 6):
-        alpha = colour == 6
-        if not any(raw[::stride]):
-            del raw[::stride]
-            if alpha:
-                require(raw[3::4] == b"\xff" * (160 * 144), error)
-                del raw[3::4]
-            return raw
+    # Probe and published images are unfiltered. Chrome captures can use Up on every row.
+    filters = raw[::stride]
+    if not keyed and colour in (2, 6) and filters in (bytes(144), b"\x02" * 144):
+        del raw[::stride]
+        if filters[0] == 2:
+            # Up adds each byte to the one above, modulo 256. Sum a row at once.
+            # Each 16-bit slot holds up to 144 * 255 without carrying into its neighbour.
+            row_size = stride - 1
+            padded = bytearray(2 * row_size)
+            total = 0
+            for start in range(0, len(raw), row_size):
+                padded[::2] = raw[start : start + row_size]
+                total += int.from_bytes(padded, "little")
+                raw[start : start + row_size] = total.to_bytes(len(padded), "little")[::2]
+        if colour == 6:
+            require(raw[3::4] == b"\xff" * (160 * 144), error)
+            del raw[3::4]
+        return raw
     width, height, pixels = game_cover.decode_png(data)
     require((width, height) == (160, 144) and all(pixel[3] == 255 for pixel in pixels), error)
     return bytes(channel for pixel in pixels for channel in pixel[:3])
@@ -154,6 +165,27 @@ def stage_cover(copy):
 def picker_image(encoded):
     """Give identical published RGB and local RGBA frames one key in the picker."""
     return base64.b64encode(_screenshot(encoded)).decode("ascii")
+
+
+def saved_screenshots(root):
+    """The newest screenshots of the game that a listing can show, each picture once."""
+    found = {}
+    # Invalid files and alternate encodings don't count toward the picture limit.
+    recent = deque(maxlen=SAVED_SHOTS)
+    for data in screenshot_bytes(root, game_id(root), max_bytes=game_cover.MAX_COVER_BYTES):
+        # Keep room for a 90 KiB RGBA frame plus PNG overhead, without retaining large metadata.
+        if len(data) <= 96 * 1024:
+            if data in recent:
+                continue
+            recent.append(data)
+        try:
+            image = _normalize(data, "")
+        except JobError:
+            continue
+        found[base64.b64encode(image).decode("ascii")] = None
+        if len(found) == SAVED_SHOTS:
+            break
+    return list(found)
 
 
 def check_license(copy):

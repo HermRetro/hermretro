@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import fcntl
 import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 MIB = 1024**2
@@ -17,6 +20,49 @@ MAX_CPUS = 6
 MAX_MEMORY = 6144 * MIB
 MAX_SWAP = 512 * MIB
 MIN_SYSTEMD_VERSION = 254  # systemd-run --expand-environment=no
+
+
+TOPOLOGY = Path("/sys/devices/system/cpu")
+
+
+def _cpu_selection(allowed: set[int]) -> list[int]:
+    """Use one CPU per core before using a second hardware thread on any core."""
+    selected, siblings, cores = [], [], set()
+    for cpu in sorted(allowed):
+        try:
+            core = (TOPOLOGY / f"cpu{cpu}/topology/thread_siblings_list").read_text().strip()
+        except OSError:
+            return sorted(allowed)[:MAX_CPUS]
+        (siblings if core in cores else selected).append(cpu)
+        cores.add(core)
+        if len(selected) == MAX_CPUS:
+            break
+    return (selected + siblings)[:MAX_CPUS]
+
+
+@contextmanager
+def _budget():
+    """Serialize bounded launches across worktrees. Never unlink a lock another caller may hold."""
+    directory = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise OSError("expected a private user runtime directory")
+    path = directory / "hermretro-check.lock"
+    if os.environ.get("HERMRETRO_CHECK_LOCK") == str(path):
+        raise OSError("cannot nest bounded checks within the same budget")
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise OSError("expected a private regular check lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("Waiting for another bounded run to finish", file=sys.stderr, flush=True)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        yield fd, str(path)
+    finally:
+        os.close(fd)
 
 
 def _problem(reason: str, fix: str) -> int:
@@ -51,8 +97,19 @@ def _finish_scope(systemctl: str, unit: str) -> None:
 
 
 def run_bounded(root: Path, check_args: list[str]) -> int:
+    return _run(root, [sys.executable, str(root / "tools" / "check.py"), *check_args], MAX_MEMORY, "45min")
+
+
+def run_command(root: Path, argv: list[str]) -> int:
+    """Bound an individual test or build without limiting the address space Node reserves."""
+    if not argv or not argv[0]:
+        return _problem("a command is required", "run python tools/dev bounded -- COMMAND [ARG ...]")
+    return _run(root, argv, 4_000_000 * 1024, "5min")
+
+
+def _run(root: Path, argv: list[str], max_memory: int, runtime: str) -> int:
     if sys.platform != "linux":
-        return _problem("Linux with a systemd user manager is required", "run python tools/check.py on this system")
+        return _problem("Linux with a systemd user manager is required", "run from a Linux systemd user session")
     runner, systemctl = shutil.which("systemd-run"), shutil.which("systemctl")
     if not runner or not systemctl:
         return _problem("systemd-run and systemctl are required", "run from a Linux systemd user session")
@@ -68,7 +125,7 @@ def run_bounded(root: Path, check_args: list[str]) -> int:
         return _problem("the cgroup v2 hierarchy is unavailable", fix)
 
     total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    memory = min(MAX_MEMORY, total // (4 * MIB) * MIB)
+    memory = min(max_memory, total // (4 * MIB) * MIB)
     unit = f"hermretro-check-{uuid.uuid4().hex}.scope"
     log = shlex.join(["journalctl", "--user", "-u", unit])
     print(
@@ -85,25 +142,33 @@ def run_bounded(root: Path, check_args: list[str]) -> int:
         f"--property=MemoryMax={memory}",
         f"--property=MemorySwapMax={MAX_SWAP}",
         "--property=OOMPolicy=kill",
-        "--property=RuntimeMaxSec=45min",
+        f"--property=RuntimeMaxSec={runtime}",
         "--property=TimeoutStopSec=5s",
         sys.executable,
         str(Path(__file__).resolve()),
         systemctl,
         unit,
         str(memory),
-        sys.executable,
-        str(root / "tools" / "check.py"),
-        *check_args,
+        *argv,
     ]
     try:
-        status = subprocess.run(command, cwd=root, check=False).returncode
+        with _budget() as (fd, path):
+            # Queue outside the runtime limit. The scope process also holds the lock
+            # if the parent exits before it can clean up.
+            try:
+                status = subprocess.run(
+                    command,
+                    cwd=root,
+                    check=False,
+                    pass_fds=(fd,),
+                    env={**os.environ, "HERMRETRO_CHECK_LOCK": path},
+                ).returncode
+            finally:
+                _finish_scope(systemctl, unit)
     except OSError as error:
-        return _problem(str(error), "check that systemd-run can start a user scope")
+        return _problem(str(error), "check the user runtime directory and systemd user session")
     except KeyboardInterrupt:
         status = 130
-    finally:
-        _finish_scope(systemctl, unit)
     if status:
         print(f"FIX: read the check failure above or run {log} for the scope's exit reason", file=sys.stderr)
     return 128 - status if status < 0 else status
@@ -127,13 +192,16 @@ def _inside_scope(systemctl: str, unit: str, memory: int, command: list[str]) ->
         if group is None or str(os.getpid()) not in (group / "cgroup.procs").read_text().split():
             raise OSError("systemd did not put the checker in its own scope")
         _verify_scope(group, memory)
-        cpus = sorted(os.sched_getaffinity(0))[:MAX_CPUS]
+        cpus = _cpu_selection(os.sched_getaffinity(0))
         os.sched_setaffinity(0, cpus)
         # systemd sets this itself. A test-owned broker must stay under the same budget as the test.
         os.environ.pop("INVOCATION_ID", None)
-        os.execv(command[0], command)
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:
         return _problem(str(error), "check your Linux user systemd and cgroup memory settings")
+    try:
+        os.execvp(command[0], command)
+    except OSError as error:
+        return _problem(str(error), "check the command and its executable path")
 
 
 if __name__ == "__main__":

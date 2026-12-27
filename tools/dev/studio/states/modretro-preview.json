@@ -1,0 +1,47 @@
+{
+  "shows": "the ModRetro starter built and opened with web_preview",
+  "from": "new-game",
+  "steps": [
+    "say Build the ModRetro garden sample and preview it. --timeout 900",
+    "wait The garden preview is open."
+  ],
+  "scripts": [
+    {
+      "match": "build the modretro garden sample",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_project_create",
+              "args": {"name": "Garden", "template": "starter", "select": true}
+            }
+          ]
+        },
+        {"call": [{"tool": "chromatic_project_discover", "args": {}}]},
+        {
+          "call": [
+            {"tool": "chromatic_project_resource", "args": {"resourcePath": "project/settings.gbsres"}}
+          ]
+        },
+        {"call": [{"tool": "chromatic_rom_build", "args": {}}]},
+        {"call": [{"tool": "chromatic_web_preview", "args": {}}]},
+        {"call": [{"tool": "chromatic_web_preview", "args": {"action": "status"}}]},
+        {"say": "The garden preview is open."}
+      ]
+    },
+    {
+      "match": "reopen the garden preview",
+      "steps": [
+        {"call": [{"tool": "chromatic_web_preview", "args": {}}]},
+        {"say": "Reopened Garden."}
+      ]
+    },
+    {
+      "match": "open a second garden export",
+      "steps": [
+        {"call": [{"tool": "chromatic_web_preview", "args": {"outputPath": "build/second"}}]},
+        {"say": "Opened the second export."}
+      ]
+    }
+  ]
+}

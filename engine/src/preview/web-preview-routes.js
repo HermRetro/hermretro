@@ -114,7 +114,7 @@ export async function serveDevice(request, response, active, relative) {
 }
 /** Secret bodies never enter the device fingerprint, raw journal or error formatter. */
 /** Polling stays private to this preview; only the plugin can queue commands. */
-export async function servePlayer(request, response, active, relative) {
+export async function servePlayer(request, response, active, relative, desktop = false) {
   const annotations = active.annotations;
   const players = annotations?.players;
   const states = annotations?.states;
@@ -122,7 +122,11 @@ export async function servePlayer(request, response, active, relative) {
     reject(response, 404, "Not found");
     return;
   }
-  const current = () => active.annotations === annotations && active.server.listening && active.acceptingStateRequests;
+  const current = () =>
+    active.annotations === annotations &&
+    active.server.listening &&
+    active.acceptingStateRequests &&
+    (!desktop || active.isProjectSelected(annotations.projectRoot));
   if (!current()) {
     reject(response, 409, "The player is being reopened");
     return;
@@ -133,7 +137,7 @@ export async function servePlayer(request, response, active, relative) {
   }
   const length = request.headers["content-length"];
   if (
-    request.headers.origin !== `http://${LOOPBACK_ADDRESS}:${active.status.port}` ||
+    request.headers.origin !== (desktop ? "null" : `http://${LOOPBACK_ADDRESS}:${active.status.port}`) ||
     !hasSingleHeader(request, "x-codex-preview-state") ||
     request.headers["x-codex-preview-state"] !== "1" ||
     !hasSingleHeader(request, "content-type") ||
@@ -176,7 +180,7 @@ export async function servePlayer(request, response, active, relative) {
     if (!decoded || typeof decoded !== "object" || Array.isArray(decoded))
       throw new Error("Invalid player-control request.");
     // Releasing a document never releases a player's independent input, recording or save guards.
-    if (typeof decoded.departedDocument === "string" && Object.keys(decoded).length === 1) {
+    if (!desktop && typeof decoded.departedDocument === "string" && Object.keys(decoded).length === 1) {
       stateResponse(request, response, 200, { departed: active.documents.delete(decoded.departedDocument) });
       return;
     }
@@ -187,7 +191,8 @@ export async function servePlayer(request, response, active, relative) {
       (snapshot !== undefined &&
         (typeof snapshot !== "string" ||
           Buffer.byteLength(snapshot) > MAX_SAVE_STATE_FILE_BYTES ||
-          poll.result !== undefined))
+          poll.result !== undefined ||
+          initialize === true))
     ) {
       throw new Error("Invalid automatic-save request.");
     }
@@ -246,10 +251,14 @@ export async function servePlayer(request, response, active, relative) {
     } else stateResponse(request, response, 400, { error: "Invalid or stale player-control response." });
   }
 }
-export async function serveHistory(request, response, active, relative) {
+export async function serveHistory(request, response, active, relative, desktop = false) {
   const annotations = active.annotations;
   const states = annotations?.states;
-  const current = () => active.annotations === annotations && active.server.listening && active.acceptingStateRequests;
+  const current = () =>
+    active.annotations === annotations &&
+    active.server.listening &&
+    active.acceptingStateRequests &&
+    (!desktop || active.isProjectSelected(annotations.projectRoot));
   if (!states) {
     reject(response, 404, "Not found");
     return;
@@ -305,7 +314,7 @@ function captureLinks(record) {
   };
 }
 /** Browser media stays in the selected project; neither filenames nor paths come from the request. */
-export async function serveCaptures(request, response, active, relative) {
+export async function serveCaptures(request, response, active, relative, desktop = false) {
   const annotations = active.annotations;
   const captures = annotations?.captures;
   const current = () =>
@@ -330,7 +339,7 @@ export async function serveCaptures(request, response, active, relative) {
     const length = request.headers["content-length"];
     const contentType = request.headers["content-type"];
     if (
-      request.headers.origin !== `http://${LOOPBACK_ADDRESS}:${active.status.port}` ||
+      request.headers.origin !== (desktop ? "null" : `http://${LOOPBACK_ADDRESS}:${active.status.port}`) ||
       !hasSingleHeader(request, "x-codex-preview-capture") ||
       request.headers["x-codex-preview-capture"] !== captures.generation ||
       !hasSingleHeader(request, "content-type") ||

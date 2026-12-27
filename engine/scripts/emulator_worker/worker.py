@@ -241,6 +241,9 @@ class EmulatorWorker:
         cgb = params.get("cgb")
         if cgb is not None and not isinstance(cgb, bool):
             raise ValueError("The cgb option must be a boolean")
+        sound_emulated = params.get("soundEmulated", True)
+        if not isinstance(sound_emulated, bool):
+            raise ValueError("The soundEmulated option must be a boolean")
 
         recording_option = params.get("recording", False)
         limits = recording_limits(recording_option) if recording_option is not False else None
@@ -256,7 +259,7 @@ class EmulatorWorker:
                 raise ValueError("A recording output directory must be new; existing attempts are never overwritten")
             check_recording_quota(recording_path.parent, limits["maxBytes"])
         return {"romPath": rom_path, "rom": rom_path.read_bytes(), "initialFrames": initial_frames, "cgb": cgb,
-                "soundEmulated": True, "limits": limits, "recordingPath": recording_path, "symbols": params.get("symbols")}
+                "soundEmulated": sound_emulated, "limits": limits, "recordingPath": recording_path, "symbols": params.get("symbols")}
 
     def build_symbols(self, receipt: object, rom_sha256: str) -> bytes | None:
         """The linker symbols the official build captured with this exact ROM, or None.
@@ -743,8 +746,9 @@ class EmulatorWorker:
                 "branchId": recording.branch_id, "romSha256": self.rom_sha256,
                 "stateSha256": state_hash, "automaticAdvance": 0}
 
-    def same_build(self, rom_sha256: object, unstamped_sha256: object) -> bool:
-        return rom_sha256 == self.rom_sha256 or (self.rom_unstamped_sha256 is not None and unstamped_sha256 == self.rom_unstamped_sha256)
+    def same_build(self, rom_sha256: object, unstamped_sha256: object, *, exact: bool) -> bool:
+        return rom_sha256 == self.rom_sha256 or (
+            not exact and self.rom_unstamped_sha256 is not None and unstamped_sha256 == self.rom_unstamped_sha256)
 
     def checkpoint_restore(self, params: dict[str, Any]) -> dict[str, Any]:
         self.require_mutable()
@@ -760,8 +764,9 @@ class EmulatorWorker:
         metadata = json.loads(metadata_bytes)
         if metadata.get("kind") != "gb-studio-checkpoint" or metadata.get("schemaVersion") != 1 or metadata.get("checkpointId") != checkpoint_id:
             raise ValueError("Unsupported checkpoint format or identity")
-        if not self.same_build(metadata.get("romSha256"), metadata.get("romUnstampedSha256")) or metadata.get("cgb") != self.cgb:
-            if metadata.get("romUnstampedSha256") and self.rom_unstamped_sha256 is None:
+        exact = params.get("exactRom") is True
+        if not self.same_build(metadata.get("romSha256"), metadata.get("romUnstampedSha256"), exact=exact) or metadata.get("cgb") != self.cgb:
+            if not exact and metadata.get("romUnstampedSha256") and self.rom_unstamped_sha256 is None:
                 raise ValueError("Checkpoint ROM identity is incompatible with the loaded ROM bytes, and the loaded ROM "
                                  "has no symbols its build captured in this session to compare the two builds; run the "
                                  "ROM rom_build returns (debug artifacts on) to restore onto a rebuild")
@@ -780,7 +785,8 @@ class EmulatorWorker:
             raise ValueError("Checkpoint state SHA-256 differs")
         source = self.recording_data({"recordingPath": str(source_root)})
         source_rom = source.get("rom", {})
-        if not self.same_build(source_rom.get("sha256"), source_rom.get("unstampedSha256")) or source_rom.get("cgb") != self.cgb or source.get("runtime") != self.runtime:
+        if (not self.same_build(source_rom.get("sha256"), source_rom.get("unstampedSha256"), exact=exact)
+                or source_rom.get("cgb") != self.cgb or source.get("runtime") != self.runtime):
             raise ValueError("Checkpoint source recording ROM or runtime identity is incompatible")
         if source["sessionId"] != metadata.get("sessionId"):
             raise ValueError("Checkpoint recording identity differs")

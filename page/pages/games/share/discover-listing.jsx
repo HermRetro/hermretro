@@ -1,4 +1,5 @@
 import { Codicon, useEffect, useRef, useState } from '#sdk'
+import { base64 } from '#shared/base64.js'
 import { GENRES } from './discover.js'
 import { Rights } from './discover-status.jsx'
 
@@ -6,13 +7,10 @@ const png = data => 'data:image/png;base64,' + data
 
 async function readScreenshot(file) {
   if (file.size > 512 * 1024) throw new Error('Choose a PNG up to 512 KB.')
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const header = new DataView(bytes.buffer)
-  if (bytes.length < 24 || header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a ||
+  const header = new DataView(await file.arrayBuffer())
+  if (header.byteLength < 24 || header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a ||
       header.getUint32(16) !== 160 || header.getUint32(20) !== 144) throw new Error('Choose a 160×144 PNG.')
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  const encoded = btoa(binary)
+  const encoded = await base64(file)
   const image = document.createElement('img')
   image.src = png(encoded)
   await image.decode().catch(() => { throw new Error('Choose a readable PNG.') })

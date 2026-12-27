@@ -15,6 +15,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { PNG } from "pngjs";
 
+import { buildRom } from "../../../engine/src/build/build.js";
 import { buildCGame } from "../../../engine/src/build/c-build.js";
 import { createGbStudioServer } from "../../../engine/src/entry.js";
 import { runtimeExecutablePaths } from "../../../engine/src/platform.js";
@@ -394,3 +395,23 @@ for (const [name, outside, files, where, named] of [
     assert.deepEqual(await holding(folder, SECRET, secret), []);
   });
 }
+
+test("a retained ModRetro game rebuilds the same bytes as a standalone single-file compile", { skip: NO_GBDK }, async (t) => {
+  const folder = await temporaryFolder(t);
+  await mkdir(path.join(folder, "src", "level"), { recursive: true });
+  const sourcePath = "src/level/buttons.c";
+  await cp(new URL("../../../engine/examples/hello-color/main.c", import.meta.url), path.join(folder, sourcePath));
+  await writeFile(path.join(folder, "src/other.c"), "#error not part of this game's single-source recipe\n");
+  for (const colorMode of [undefined, "gbc", "gbc-only"]) {
+    await writeFile(path.join(folder, "gbdk.json"), settings({ standaloneSource: sourcePath, colorMode }));
+    const direct = await buildRom({ projectRoot: folder, sourcePath, colorMode, toolchainRoot: TOOLCHAIN });
+    assert.equal(direct.success, true, direct.stderr);
+    for (let reopen = 0; reopen < 2; reopen++) {
+      const { result } = await buildCGame(await discoverProject(folder), { toolchainRoot: TOOLCHAIN });
+      assert.equal(result.success, true, result.stderr);
+      assert.equal(result.rom.colorMode, colorMode ?? "dmg");
+      assert.equal(result.rom.sha256, direct.rom.sha256);
+      assert.deepEqual(await readFile(result.outputPath), await readFile(direct.outputPath));
+    }
+  }
+});

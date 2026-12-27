@@ -15,13 +15,13 @@ from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
 
-from ..game import descriptors
+from ..game import descriptors, shelf_reads
 from ..system import file_identity, safe_io
 from ..system.errors import CodedError
 from ..system.locks import file_lock, history_lock
 from ..system.host_os import clone_file, ignores_case, supports_file_clone
 from . import clone_source
-from .build_refs import build_history, public_snapshot, record_build
+from .build_refs import build_history, cached_listing, public_snapshot, record_build
 from .restore_files import (
     Digest,
     DirectoryId,
@@ -159,11 +159,24 @@ def _snapshot_id(value: str) -> bool:
     return value.isascii() and value.isdigit()
 
 
+def _listing_meta(folder: Path) -> dict | None:
+    path = folder / META
+    try:
+        info = path.stat()
+        if stat.S_ISREG(info.st_mode) and info.st_ino and info.st_ctime_ns:
+            return cached_listing(path, shelf_reads.stamp(info))
+    except ValueError:
+        return None
+    except OSError:
+        pass  # A concurrent build may have replaced the file. Read the current version without caching it.
+    return _read_meta(folder)
+
+
 def list_snapshots(base: Path, game: str, *, stored: str | None = None, identity: str | None = None) -> list[dict]:
     folder = game_dir(base, game)
     listed = []
     for identifier in _ids(folder):
-        meta = _read_meta(folder / identifier)
+        meta = _listing_meta(folder / identifier)
         if meta is not None and not other_game(meta, identity):
             listed.append(public_snapshot(meta, identifier, stored))
     return listed

@@ -103,3 +103,10 @@ def answers(findings: list[Finding], text: str) -> list[Answered]:
             raise FindingsError(f'"{finding.heading}" is {word}: say why after it.')
         answered.append(Answered(finding, word, reason))
     return answered
+
+
+def outcomes(parsed: list[Finding], text: str) -> list[dict]:
+    return [
+        {"label": done.finding.label, "what": done.finding.what, "answer": done.answer, "reason": done.reason}
+        for done in answers(parsed, text)
+    ]

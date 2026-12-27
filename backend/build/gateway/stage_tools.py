@@ -166,7 +166,8 @@ PLAN_REVIEW_TOOL = {
                     "controls": {
                         "type": "array",
                         "maxItems": 10,
-                        "minItems": 1,
+                        # The host validates this before routing. The scoped catalog and handler
+                        # enforce a nonempty list unless the selected engine supports passive games.
                         "description": "What each button does. The page adds each button's keyboard key and the mouse.",
                         "items": {
                             "type": "object",
@@ -299,7 +300,7 @@ def _ask(registry, find, args, _root, _engine) -> dict:
 def _review(registry, find, args, root, engine) -> dict:
     stage = args.get("stage")
     snapshot, sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
-    card = plan_cards.card(stage, args, root, host.data_dir() / "frames")
+    card = plan_cards.card(stage, args, root, host.data_dir() / "frames", allow_passive=engines.of(engine).open_design)
     if stage == "level" and snapshot["guided"]:
         card.update(plan_audio.card(args, root, snapshot["cards"].get(stage, {})))
     plan = plan_stages.show(registry, find, stage, card, sheet, revision=snapshot["review"])

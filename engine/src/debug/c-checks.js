@@ -1,22 +1,24 @@
 import { cSymbolTable } from "./c-symbols.js";
 import { fail } from "./source-debug-error.js";
 
-// NOI records addresses only. Never guess a width from the expected value or an adjacent symbol.
+// NOI records addresses only. V2 has separate per-module types. Never infer a width from an expected value.
 export async function cChecks(project, digest) {
   const locate = await cSymbolTable(project, digest);
   function variable(name, expected) {
-    const match = /^([a-zA-Z_]\w*)(?::([ui])(8|16))?$/.exec(name);
-    if (!match) fail("INVALID_INPUT", "Use a global C name like hp (u8), score:u16 or speed:i8.");
-    const [, symbol, kind = "u", bits = "8"] = match;
+    const { type, base, offset: displacement } = locate.describe(name);
+    const symbol = name.split(":")[0];
+    const kind = type[0],
+      bits = type.slice(1);
     const length = Number(bits) / 8;
     const signed = kind === "i";
     const limit = 2 ** (Number(bits) - Number(signed));
     if (expected !== undefined && (expected < (signed ? -limit : 0) || expected >= limit))
       fail("INVALID_INPUT", `${expected} does not fit ${symbol}:${kind}${bits}. Check the C type.`);
-    const { region, offset, address } = locate(symbol, length);
-    if (region !== "wram" || offset + length > 4096)
+    const location = locate(base, displacement + length);
+    const offset = location.offset + displacement;
+    if (location.region !== "wram" || offset + length > 4096)
       fail("SYMBOL_NOT_READABLE", `Use a global in fixed work RAM for checks. Inspect ${symbol} separately by symbol.`);
-    return { name, symbol, address: Number(address), offset, length, signed };
+    return { name, symbol, address: Number(location.address) + displacement, offset, length, signed };
   }
   function validate(expect) {
     if (expect.scene !== undefined) fail("INVALID_INPUT", "C checks use variables, not scenes.");
@@ -36,5 +38,10 @@ export async function cChecks(project, digest) {
     }
     return { variables };
   }
-  return { variable, validate, read };
+  function references(name) {
+    const { source, lines } = locate.describe(name);
+    if (typeof source !== "string" || !source.startsWith("src/") || !Array.isArray(lines) || !lines.length) return;
+    return { resourcePath: source, lines: lines.filter(Number.isSafeInteger).slice(0, 3) };
+  }
+  return { variable, validate, read, references };
 }

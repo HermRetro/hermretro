@@ -7,12 +7,12 @@ from __future__ import annotations
 from ..system import engines
 from . import trials, store
 
-__all__ = ["game_kind", "made_in", "workflow"]
+__all__ = ["game_engine", "game_kind", "made_in", "workflow"]
 
 KINDS = tuple(engines.ENGINES)
 
 
-def workflow(batch: dict, folder: str | None = None) -> tuple[str, bool]:
+def workflow(batch: dict, folder: str | None = None, *, creating: str | None = None) -> tuple[str, bool]:
     record = batch
     if batch.get("trial"):
         record = next((run for run in batch["runs"] if run["folder"] == folder), None)
@@ -21,7 +21,17 @@ def workflow(batch: dict, folder: str | None = None) -> tuple[str, bool]:
     engine = engines.recorded(record)
     if engine is None:
         raise ValueError("Unknown benchmark engine")
+    if creating and "engine" in record and "kind" in record:
+        engine = engines.for_creation(engine, creating) or engine
     return engine, record.get("condition") != trials.CONTROL
+
+
+def game_engine(engine: str | None, entry: dict | None) -> str | None:
+    """Trust a per-run profile only if its batch allowed that choice at creation."""
+    if not entry or "engine" not in entry:
+        return engine
+    saved = engines.recorded(entry)
+    return saved if saved and saved == engines.for_creation(engine, entry.get("kind")) else None
 
 
 def made_in(batch: dict, folder: str | None = None) -> str:

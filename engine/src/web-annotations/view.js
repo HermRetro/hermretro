@@ -82,7 +82,8 @@ export function createPlayerView(canvas, title, deviceAvailable = true) {
   }
   morePanel.append(lastCapture);
   more.append(moreToggle, morePanel);
-  const historyMenu = mountHistoryMenu(history, make, () => root.isConnected && !morePanel.hidden);
+  const inline = () => doc.documentElement.dataset.hrUi === "inline";
+  const historyMenu = mountHistoryMenu(history, make, () => root.isConnected && (inline() || !morePanel.hidden));
   const annotate = iconButton("annotate", "Annotate", "annotate");
   annotate.disabled = true;
   toolbar.append(sound, play, annotate, more, historyMenu.menu);
@@ -348,7 +349,17 @@ export function createPlayerView(canvas, title, deviceAvailable = true) {
         control.dataset.tooltip = available.has(key) ? `${name} (${label})` : name;
       }
     },
+    setDesktopHistory(connected) {
+      if (connected) root.dataset.history = "true";
+      else {
+        delete root.dataset.history;
+        historyMenu.close(false);
+      }
+    },
     beginHistoryRequest() {
+      // Desktop supplies its own toolbar and hides the original header.
+      const parent = inline() ? root : toolbar;
+      if (historyMenu.menu.parentElement !== parent) parent.append(historyMenu.menu);
       return historyMenu.begin();
     },
     showHistory(states, choose) {

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { isMissing } from "../project/project-creation.js";
 import { debugArguments } from "./c-game-settings.js";
+import { definedGlobals, variableTypes } from "./c-types.js";
 
 const EQUATE = /^_\w+\s*=\s*0x[0-9a-f]+\s*$/im;
 const DEBUG_EQUATE = /^(\S+)\s*==\s*0x([0-9a-f]+)\s*$/gim;
@@ -16,11 +17,11 @@ export function placedVariables(assembly, information) {
   );
 }
 
-async function placesByAddress(assembly) {
+async function listing(assembly) {
   try {
-    return EQUATE.test(await readFile(assembly, "utf8"));
+    return await readFile(assembly, "utf8");
   } catch (error) {
-    if (isMissing(error)) return false;
+    if (isMissing(error)) return "";
     throw error;
   }
 }
@@ -29,17 +30,38 @@ async function placesByAddress(assembly) {
 // which would also fill the ROM's symbol files: each source whose assembly places one is compiled again, apart.
 /** What the C sources among `sources` place by address, with the file each is in; `failed`, the outcome of a compile
  * for sizes that did not finish. */
-export async function measurePlaced(staging, sources, objects, run) {
-  const placed = [];
-  for (const [index, source] of sources.entries()) {
+export async function measurePlaced(staging, sources, objects, run, cache) {
+  async function measure(source, index) {
+    const cached = cache?.analysis(source);
+    if (cached) return cached;
+    if (!source.endsWith(".c")) return {};
     const stem = objects[index].replace(/\.o$/, "");
-    if (!source.endsWith(".c") || !(await placesByAddress(path.join(staging, `${stem}.asm`)))) continue;
-    const outcome = await run(debugArguments(source, `${stem}.sizes.asm`));
+    const original = await listing(path.join(staging, `${stem}.asm`));
+    const globals = cache && definedGlobals(original);
+    if (!EQUATE.test(original) && !globals?.size) return {};
+    const output = `${stem}.sizes.asm`;
+    let outcome = await run(debugArguments(source, output, Boolean(cache)));
+    if (cache && !outcome.ok && !outcome.cancelled && !outcome.timedOut && !outcome.outputLimit) {
+      // A compiler may reject the cheaper register allocation for this file.
+      outcome = await run(debugArguments(source, output));
+    }
     if (!outcome.ok) return { failed: outcome };
     const [assembly, information] = await Promise.all(
       ["asm", "adb"].map((extension) => readFile(path.join(staging, `${stem}.sizes.${extension}`), "utf8")),
     );
-    placed.push(...placedVariables(assembly, information).map((variable) => ({ ...variable, resourcePath: source })));
+    const placed = placedVariables(assembly, information).map((variable) => ({ ...variable, resourcePath: source }));
+    if (!globals) return { placed };
+    for (const { name } of placed) globals.add(name);
+    return { placed, types: variableTypes(information, globals, original, source) };
   }
-  return { placed };
+  const analysis = [];
+  const parallel = cache ? 4 : 1;
+  for (let start = 0; start < sources.length; start += parallel) {
+    const batch = sources.slice(start, start + parallel);
+    const measured = await Promise.all(batch.map((source, i) => measure(source, i + start)));
+    const failed = measured.find((item) => item.failed);
+    if (failed) return failed;
+    analysis.push(...measured);
+  }
+  return { placed: analysis.flatMap((item) => item.placed ?? []), analysis };
 }

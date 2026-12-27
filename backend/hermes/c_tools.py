@@ -21,6 +21,86 @@ _ADAPTED = frozenset(
 )
 
 
+def runtime_schema(name, advertised, policy):
+    if name == "chromatic_build_report":
+        description = advertised.get("description", "").replace(
+            "Use F1 for a requested finish, even without a plan.",
+            "Use F1 for an agreed continuous run or a planned F1.",
+        )
+        return {**advertised, "description": description}
+    if name == "chromatic_plan_review":
+        return _open_review(advertised)
+    if name == "chromatic_game_info":
+        result = deepcopy(advertised)
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "controls" in fields:
+            fields["controls"]["description"] = (
+                "Replace with verified button actions. Use {} for a passive experience. Describe chords and timing."
+            )
+        return result
+    result = assisted_schema(name, advertised, policy)
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    if name == "chromatic_project_inspect":
+        result["description"] = "Use summary:true for converted rooms, fields, checks and C sources."
+    elif name == "chromatic_project_create" and "destinationPath" in fields:
+        fields["destinationPath"]["description"] = "Only by request, under the Studio games folder."
+    elif name == "chromatic_emulator_inspect" and "symbol" in fields:
+        fields["symbol"]["description"] = (
+            "Memory on the current build. A fixed C symbol replaces region, offset and bank. "
+            "Read 1–256 bytes. Length 1 or 2 adds unsigned value."
+        )
+    elif name == "chromatic_rom_build":
+        result["description"] = (
+            "Build and test Game checks, play-routes.json (steps, inspect and screens or moves and expect) and optional quickCheck. "
+            "Read routeChecks for the first miss."
+        )
+        if "detail" in fields:
+            fields["detail"]["description"] = "Full adds arguments, header and passing game inputs."
+    elif name == "chromatic_emulator_step":
+        if "sampleCount" in fields:
+            fields["sampleCount"]["description"] = "Even samples with buttons and frames. Default last frame only."
+        if "savedRoute" in fields:
+            fields["savedRoute"]["description"] = "Play a passing game check or play-routes.json route from this frame."
+        if "route" in fields:
+            fields["route"]["description"] = (
+                "Stop on a miss. Use expect.variables. 8 steps, 64 inputs, 3600 frames total. Only image options and detail alongside."
+            )
+    elif name == "chromatic_project_script":
+        result = deepcopy(result)
+        result["description"] = (
+            "Convert game rules and artwork with assets/art/make.py, retiring its obsolete generated files. "
+            "Other offline helpers can write files under the usual rules. " + tool_hints.SCRIPT_LIMITS
+        )
+        fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+        if "script" in fields:
+            fields["script"]["description"] = (
+                "assets/art/make.py or a project-relative .py file under scratch/ or art/."
+            )
+    return result
+
+
+def _open_review(advertised):
+    result = deepcopy(advertised)
+    result["description"] = (
+        "Show the current Guided review and follow nextStep. Pass brief for brief, three options for style, "
+        "title or cover. level reviews a working sample of the experience. Omit silent audio. "
+        "For levels give up to 12 maps or options:[] if none remain. For presentation give three title "
+        "and three cover images. Wait for the user's decision."
+    )
+    fields = result.get("parameters", result.get("input_schema", {})).get("properties", {})
+    brief = fields.get("brief", {}).get("properties", {})
+    if "controls" in brief:
+        brief["controls"].pop("minItems", None)
+        brief["controls"]["description"] = "List actual inputs. Use [] for no player input."
+    if "details" in brief:
+        brief["details"]["description"] = "Preserve the requested behaviors, constraints and exclusions."
+    if "playtest" in fields:
+        fields["playtest"]["description"] = "Short yes/no questions about the observed behavior. Yes means it worked."
+    if "tuning" in fields:
+        fields["tuning"]["description"] = "Any values that shape the experience."
+    return result
+
+
 def assisted_schema(name, advertised, policy):
     if name == "chromatic_project_script":
         return {**advertised, "description": advertised.get("description", "") + " " + tool_hints.SCRIPT_LIMITS}
@@ -83,13 +163,17 @@ def schema(name, advertised, policy):
         parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
         result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
     else:
-        _c_checks(name, result, properties)
+        _c_checks(name, result, properties, engines.of(policy.engine).runtime_version)
     return result
 
 
-def _c_checks(name, result, fields):
+def _c_checks(name, result, fields, runtime):
     """Expose only the C selectors on the shared play and replay tools."""
-    types = "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
+    types = (
+        "Use fixed WRAM globals with their compiled type, e.g. hp, hero.x or actors[2].state."
+        if runtime == 2
+        else "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
+    )
 
     def expectation(group):
         if expect := group.get("expect"):

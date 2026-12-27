@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.hermes import chat_state, playtesting, results
+from backend.system import engines
 from tests.support import isolated_home
 
 SHA = "a" * 64
@@ -40,6 +41,55 @@ class GameQuality(unittest.TestCase):
 
     def step(self, *buttons):
         return self.call("emulator_step", {"frame": 20}, {"buttons": list(buttons), "frames": 3}).get("notice")
+
+    def test_only_v2_opens_with_game_rules_and_checks(self):
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
+            with self.subTest(engine=engine):
+                created = self.call("project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engine)
+                notice = created.get("notice", "")
+                for tip in ("studio.Game", "g.check", "assets/art/make.py"):
+                    self.assertEqual(tip in notice, engine == engines.HERMRETRO_V2, notice)
+
+    def test_v2_idle_play_keeps_the_measurement_without_prescribing_controls(self):
+        def send(tool, data, args=None):
+            return self.call(tool, data, args, engine=engines.HERMRETRO_V2).get("notice", "")
+
+        created = send("project_create", {"format": "c"}, {"template": "c", "select": True, "foundation": "bare"})
+        self.assertNotIn("make.py", created)
+        self.assertIn("src/main.c", created)
+        built = send(
+            "rom_build",
+            {
+                "builder": "gbdk",
+                "success": True,
+                "rom": {"sha256": SHA, "path": "build/game.gbc"},
+                "budget": {"fixedRemaining": 4096},
+            },
+        )
+        self.assertIn("-:60", built)
+        self.assertNotIn("tryInput", built)
+        send("emulator_run", {"romSha256": SHA})
+        gaps = dict(romSha256=SHA, startFrame=120, frames=60, skipped=60, longestGap=60)
+        tip = send("emulator_step", {"frame": 180, "inputGaps": gaps}, {"inputs": "-:60"})
+        self.assertIn("Expected for passive", tip)
+        self.assertEqual(self.summary()["worstInputGaps"]["long"]["skipped"], 60)
+        self.assertNotIn("SCORE", self.summary()["layout"])
+
+    def test_v2_route_already_played_the_first_build_and_keeps_space_warnings(self):
+        data = {
+            "builder": "gbdk",
+            "success": True,
+            "rom": {"sha256": SHA, "path": "build/game.gbc"},
+            "budget": {"fixedRemaining": 72},
+            "incremental": {"reused": 0, "compiled": 3},
+        }
+        for played in (False, True):
+            self.call("project_create", {"format": "c"}, {"template": "c", "select": True})
+            if played:
+                data["routeChecks"] = {"results": [{"name": "go", "status": "played"}]}
+            notice = self.call("rom_build", data)["notice"]
+            self.assertIn("72 B", notice)
+            self.assertEqual("tryInput" in notice, not played)
 
     def test_scanline_hint_requires_measured_overflow(self):
         for peak in (10, 11):

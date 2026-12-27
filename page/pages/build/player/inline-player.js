@@ -1,7 +1,8 @@
 import { jsx, jsxs, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useValue } from '#sdk'
-import { PlayerRouteConfirmed, studioPlayerRequest } from '#core/backend.js'
+import { callStudioOnly, PlayerRouteConfirmed, studioPlayerRequest } from '#core/backend.js'
+import { RPC_PLAYER } from '#core/rpc.js'
 import { useGameImage } from '#areas/games/index.js'
-import { BUILD_PRESENTED, playableIdentity, PlayerAway, PlayerNotice, PlayerRequestsAllowed, PlayerStage, StudioPlayerTarget, usePlayerPrefs, usePlayerQuery, useTitleScreen } from '#areas/player/index.js'
+import { BUILD_PRESENTED, BUILD_PREVIEW, playableIdentity, PlayerAway, PlayerNotice, PlayerRequestsAllowed, PlayerStage, StudioPlayerTarget, usePlayerPrefs, usePlayerQuery, useTitleScreen } from '#areas/player/index.js'
 import { usePlayerBridge } from '#shared/player/bridge.js'
 import { claimLive, LIVE_PLAYER, releaseLive } from '#shared/player/live.js'
 import { CMD, SCREEN_H } from '#shared/player/protocol.js'
@@ -69,20 +70,24 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
 
   useEffect(() => () => releaseLive(surface), [surface])
 
-  const [reload, setReload] = useState(0)
+  // Pin each attempt to its opening. New notices can update the next retry without replacing a live frame.
+  const [{ reload, previewAt }, setAttempt] = useState(() => ({ reload: 0, previewAt: game.previewAt }))
+  const refresh = () => setAttempt({ reload: reload + 1, previewAt: game.previewAt })
   const [prefs, setPrefs] = usePlayerPrefs(ctx)
   const routeConfirmed = canOpenPlayer()
   const requestsAllowed = useContext(PlayerRequestsAllowed) && routeConfirmed
   const { key: target, actionsReady, canUseBackend } = useContext(StudioPlayerTarget)
+  const explicit = useMemo(() => previewAt ? { previewAt, sessionId: stored } : null, [previewAt, stored])
   const { player, opened } = usePlayerQuery({
     scope: 'build',
     id: game.id,
     reload,
     game,
-    queryFn: studioPlayerRequest(game.id, canOpenPlayer),
+    queryFn: studioPlayerRequest(game.id, canOpenPlayer, explicit),
+    preview: explicit,
     enabled: live,
     canRequest: routeConfirmed,
-    followBuild: true,
+    followBuild: !explicit,
     target
   })
 
@@ -167,12 +172,32 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
   const query = useMemo(() => `view=${prefs.view}&color=${finish}`, [frameId])
   const ready = Boolean(player.data?.url) && bridge.frame.ready
   // Only an explicitly empty shelf slot needs a frame. A retained player may still be saving the previous build.
-  const current = game.state === 'ready' && game.rom?.sha256 && game.rom.sha256 === player.data?.romSha256
+  const current = !explicit && game.state === 'ready' && game.rom?.sha256 && game.rom.sha256 === player.data?.romSha256
     && playableIdentity(game) === (player.data.buildId ?? player.data.romSha256)
   const playing = live && ready && actionsReady && requestsAllowed && !bridge.frame.paused && !pin && !annotate.active
   // A status read can move the player to another turn. With progress off a newer presentation
   // can arrive from history before the shelf refreshes, without any corresponding tool step.
   const latest = useValue(BUILD_PRESENTED)[game.id]
+  const preview = useValue(BUILD_PREVIEW)[game.id]
+  // A new preview can attach to a matching running game. Only the frame it opened may recover a saved moment.
+  const attached = useRef(null)
+  const previewPin = player.data?.previewPin
+  const eligible = player.data?.previewEligible
+  useEffect(() => {
+    if ((!preview && (!eligible || explicit)) || !ready || !live || !requestsAllowed || !canUseBackend()) return
+    const frame = frameRef.current
+    let active = true
+    const params = { id: game.id, desktopPreview: true }
+    if (explicit) Object.assign(params, { ...explicit, previewAt: preview.openedAt, previewPin })
+    void callStudioOnly(RPC_PLAYER, params, 5000).then(answer => {
+      if (active && frame === frameRef.current && answer?.ok && answer.desktopPreview && canUseBackend()) {
+        const recover = explicit && explicit.previewAt === preview.openedAt && attached.current !== frame
+        attached.current = frame
+        bridge.send(CMD.PREVIEW, { binding: recover ? { ...answer.desktopPreview, recover: true } : answer.desktopPreview })
+      }
+    }).catch(() => {}) // The preview may have closed. Keep the live game and its save intact.
+    return () => { active = false }
+  }, [game.id, frameId, preview, explicit, previewPin, eligible, ready, live, requestsAllowed, canUseBackend, bridge.send])
   const delivered = delivery?.gameId === game.id && delivery.at === game.presentedAt && (!latest || latest.t === delivery.at)
   const candidate = delivered && current && game.imageVersion !== undefined ? game : null
   const image = useGameImage(game, playing)
@@ -254,7 +279,7 @@ export function InlinePlayer({ ctx, game, stored, note, report, build, delivery,
     ? jsxs('div', {
         className: pin ? 'cs-ip-stage marking' : 'cs-ip-stage',
         children: [
-          jsx(PlayerNotice, { game, onRefresh: () => setReload(value => value + 1), player, refreshing: player.isFetching }),
+          jsx(PlayerNotice, { game, onRefresh: refresh, player, refreshing: player.isFetching }),
           // The screen element goes full screen; the game inside it keeps a whole-number size.
           jsx('div', {
             className: 'cs-ip-screen',

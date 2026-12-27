@@ -1,8 +1,12 @@
 // It takes no room in the page, so a game being played never moves or changes size when it comes or goes, and the
 // player's own header stays in reach.
 import { Button, Codicon, jsx, jsxs } from '#sdk'
+import { ChromaticView, useChromatic } from '#areas/chromatic/index.js'
 
 export function OverPlayer({ game, rebuilt, onReload, onLater }) {
+  const chromatic = useChromatic(game)
+  if (chromatic) return jsx(ChromaticView, { chromatic })
+
   return jsx('div', {
     className: 'cs-rp-over',
     children: rebuilt

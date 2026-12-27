@@ -35,7 +35,10 @@ Supported standard profiles match 16 × 16 static, 48 × 16 directional, or
 96 × 16 directional-animated artwork; a template profile must match an
 existing registered compatible sprite. Preserve actual states, animation slots,
 metasprite IDs, checksum, and native `numTiles`. Source and destination paths
-must both remain within the same selected distributed project.
+must both remain within the same selected distributed project. A complete
+[native metadata pair](native-sprite-import.md) can supply a custom frame
+layout. Aseprite's exported frames JSON needs conversion to the native
+sprite schema first.
 
 When converting RGB work to indexed colors, use an explicit palette and inspect
 the result; generic quantization may add invalid anti-aliased colors or destroy
@@ -108,10 +111,10 @@ and [Tiled JSON map format](https://doc.mapeditor.org/en/stable/reference/json-m
 
 ## Generated images to native assets
 
-For a new static sprite, start with the [two-step Image Generation workflow](prompting-recoverable-grids.md):
+For a new static sprite, start with the [two-step Image Generation workflow](chromatic-recoverable-grids.md):
 generate a deliberately coarse design, then reconstruct it as whole grid cells.
 For exact edits or authored animation frames, use [native pixel tools](native-pixel-tools.md)
-or the [animation guide](prompting-grid-animation.md). These routes share the
+or the [animation guide](chromatic-grid-animation.md). These routes share the
 existing palette, tile, and import constraints below.
 
 Generated images are useful for composition, character direction, scenery motifs,
@@ -123,8 +126,8 @@ Rebuild rather than merely shrink:
 1. Decide the exact target asset and final dimensions before generating or editing.
 2. Extract a clean silhouette, terrain motifs, landmarks, and intentional values.
 3. Reconstruct on the real 8 × 8 tile grid or the requested native sprite frame
-   grid. A 32 × 32 design requires a compatible existing import template; the
-   simple static profile is 16 × 16. Preserve the requested design size and
+   grid. A 32 × 32 design requires a compatible existing import template or
+   complete native metadata. The simple static profile is 16 × 16. Preserve the requested design size and
    report an unsupported import layout rather than silently shrinking it.
 4. Redraw clean pixel clusters, repeat reusable tiles, align seams, and stabilize
    every animation frame's anchor and silhouette.

@@ -9,16 +9,28 @@ AUDIO_CHANNELS = ("pulse1", "pulse2", "wave", "noise")
 MAX_AUDIO_FRAMES = 120
 C_EXPECT = 'C games have no scenes. Use expect {"variables":{"hp":3}} or expect {"frames":"match"}.'
 C_TYPES = {"u8": (0, 255), "i8": (-128, 127), "u16": (0, 65535), "i16": (-32768, 32767)}
+C_NAME = r"[a-zA-Z_]\w*"
+C_TYPE = r"(?::([ui](?:8|16)))?"
+C_GLOBAL = re.compile(rf"({C_NAME}){C_TYPE}", re.ASCII)
+C_SELECTOR = re.compile(rf"({C_NAME}(?:\.{C_NAME}|\[\d{{1,5}}\])*){C_TYPE}", re.ASCII)
 
 
-def _c_variables(variables, problems):
+def _c_variables(variables, problems, compiled_types):
     seen = set()
+    pattern = C_SELECTOR if compiled_types else C_GLOBAL
     for name, value in variables.items():
-        match = re.fullmatch(r"([a-zA-Z_][a-zA-Z0-9_]*)(?::([ui](?:8|16)))?", name.strip())
+        match = pattern.fullmatch(name.strip())
         if not match or match[1] in seen:
-            problems.append("Name each C global once, e.g. hp (u8), speed:i8, score:u16 or x:i16.")
+            problems.append(
+                "Name each C variable once, e.g. hp, hero.x or actors[2].state."
+                if compiled_types
+                else "Name each C global once, e.g. hp (u8), speed:i8, score:u16 or x:i16."
+            )
             return
         seen.add(match[1])
+        if compiled_types and not match[2]:
+            # Replay checks the range against the compiled symbol in the ROM being tested.
+            continue
         low, high = C_TYPES[match[2] or "u8"]
         if not low <= value <= high:
             problems.append(f"{name} expects {low} to {high}. Specify the C type, e.g. score:u16.")
@@ -35,7 +47,7 @@ def _audio(value, problems):
         problems.append(f"expect.audio.channel must be one of {', '.join(AUDIO_CHANNELS)}.")
 
 
-def checked(expect, problems: list[str], in_c: bool) -> dict:
+def checked(expect, problems: list[str], in_c: bool, compiled_types: bool = False) -> dict:
     """``expect`` checked, with ``frames`` filled in: ``match`` unless a state or audio check decides instead."""
     if expect is None:
         expect = {}
@@ -70,7 +82,7 @@ def checked(expect, problems: list[str], in_c: bool) -> dict:
             and all(type(value) is int and -32768 <= value <= 65535 for value in variables.values())
         ):
             if in_c:
-                _c_variables(variables, problems)
+                _c_variables(variables, problems, compiled_types)
             result["variables"] = {name.strip(): value for name, value in variables.items()}
         else:
             problems.append(

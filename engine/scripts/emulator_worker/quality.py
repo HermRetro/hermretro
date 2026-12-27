@@ -24,10 +24,57 @@ def _row(oam, height, frame, line):
     return row
 
 
+class SpriteRows:
+    """Check the nontransparent part of a piece against the selected rows at frame end."""
+
+    def __init__(self):
+        self.lost = 0
+        self.examples = {}
+        self.partial = False
+
+    def inspect(self, memory, oam, offset, height, frame, blocked):
+        if self.partial:
+            return
+        y, x, tile, flags = oam[offset:offset + 4]
+        x -= 8
+        y -= 16
+        if height == 16:
+            tile &= 0xfe
+        bank = (flags >> 3) & 1
+        start = 0x8000 + tile * 16
+        try:
+            data = bytes(memory[bank, start:start + 2 * height])
+            if len(data) != 2 * height:
+                self.partial = True
+                return
+        except Exception:
+            # A missing VRAM view must not discard the OAM observations.
+            self.partial = True
+            return
+        mask = (255 >> max(0, -x)) & (255 << max(0, x + 8 - 160))
+        if flags & 32:
+            mask = int(f"{mask:08b}"[::-1], 2)
+        visible = 0
+        for row in range(max(0, -y), min(height, 144 - y)):
+            index = 2 * (height - 1 - row if flags & 64 else row)
+            if (data[index] | data[index + 1]) & mask:
+                visible |= 1 << row
+        if not visible or visible & ~blocked:
+            return
+        self.lost += 1
+        # The bytes identify the art even when two sprite sets reuse the same tile number.
+        image = data.hex()
+        if image in self.examples:
+            self.examples[image]["count"] += 1
+        elif len(self.examples) < 32:
+            self.examples[image] = dict(frame=frame, slot=offset // 4, x=x, y=y, tile=tile, bank=bank, count=1)
+
+
 class Sprites:
     """End-of-frame OAM estimates selection pressure, not which pixels the LCD actually drew."""
 
-    def __init__(self):
+    def __init__(self, *, sprite_rows=False):
+        self.rows = SpriteRows() if sprite_rows else None
         self.peak = self.full = self.over = self.excluded = 0
         self.frames = self.run = self.longest = 0
         self.examples = []
@@ -69,14 +116,20 @@ class Sprites:
                 continue
             active += 1
             selected = False
+            blocked = 0
             # Even objects hidden horizontally consume the first ten slots in OAM order.
             for line in range(max(0, y), min(144, y + height)):
                 lines[line] += 1
                 selected |= lines[line] <= 10
+                if self.rows and lines[line] > 10:
+                    blocked |= 1 << (line - y)
                 if lines[line] > 10 and line < first_line and not self.first_risk and 0 < oam[offset + 1] < 168:
                     first_line = line
-            if not selected and 0 < oam[offset + 1] < 168:
-                lost.append(offset // 4)
+            if 0 < oam[offset + 1] < 168:
+                if not selected:
+                    lost.append(offset // 4)
+                if blocked:
+                    self.rows.inspect(memory, oam, offset, height, frame, blocked)
         if first_line < 144:
             self.first_risk = _row(oam, height, frame, first_line)
         if active == 40:
@@ -110,6 +163,9 @@ class Sprites:
         if self.over:
             result.update(over=self.over, excludedObjects=self.excluded, examples=self.examples,
                           longestOver=self.longest, overStart=self.run_start)
+        if self.rows and self.over:
+            result["spriteRows"] = {"lost": self.rows.lost, "byImage": self.rows.examples,
+                                     "partial": self.rows.partial}
         if self.full:
             result.update(full=self.full, firstFull=self.first_full)
         if self.unavailable:
@@ -119,7 +175,10 @@ class Sprites:
 
 class Monitor(Sprites):
     def __init__(self, hooks, start):
-        super().__init__()
+        sprite_rows = hooks == "spriteRows"
+        super().__init__(sprite_rows=sprite_rows)
+        if sprite_rows:
+            hooks = {}
         frame_profile.validate(1, hooks)
         if hooks.keys() - {"joypad", "vsync"}:
             raise RequestValidationError("Expected joypad and vsync probes only")

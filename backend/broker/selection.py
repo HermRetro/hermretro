@@ -13,10 +13,6 @@ from .engine import EngineError, EngineProcess
 from .lane import WRITE_PATH_KEYS, Denied, Lane, canonical_descriptor, confirmed_selection
 
 
-def _created_kind(tool: str, arguments: dict) -> str:
-    return "gbdk" if tool == "project_create" and arguments.get("template") == "c" else "gbstudio"
-
-
 class SelectionGuard:
     """Enforces one-game-per-conversation project selection and write-path ownership."""
 
@@ -109,8 +105,9 @@ class SelectionGuard:
                 "open that game on the Build page. Nothing was changed.",
             )
         if tool != "project_select":
-            made_in = self._made_in(profile, ids, kind, bound)
-            if made_in and engines.of(made_in).format != _created_kind(tool, arguments):
+            creating = library.bindings.creation_kind(tool, arguments)
+            made_in = self._made_in(profile, ids, kind, bound, creating=creating)
+            if made_in and engines.of(made_in).format != creating:
                 raise Denied(*engines.of(made_in).other_format)
             holder = self._project_holding(target) if target else None
             if holder is not None:
@@ -147,18 +144,22 @@ class SelectionGuard:
                 f'user to open "{title}" on the hermretro Build page and continue there. Nothing was changed.',
             )
 
-    def _made_in(self, profile: str, ids: list, kind: str | None, bound) -> str | None:
+    def _made_in(self, profile: str, ids: list, kind: str | None, bound, *, creating: str | None = None) -> str | None:
         """The kind of game a chat with no game of its own makes: a New Game conversation the one its pending record
         names, a benchmark run's chat its batch's, any other chat the one the studio kept for it
         (``Registry.chat_kind``); None when none is named."""
         if runs.session_of(ids):
-            engine = runs.made_in(ids)
+            engine = (
+                runs.made_in(ids, creating=creating)
+                if creating
+                else library.engine_access(self.broker.games, profile, ids).engine
+            )
             if not engine:
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
             return engine
         if kind == "pending":
-            return library.bindings.new_game_kind(bound)
-        return self.broker.games.kept_kind(profile, ids)
+            return library.bindings.new_game_kind(bound, creating=creating)
+        return self.broker.games.kept_kind(profile, ids, creating=creating)
 
     def ownership_refusal(self, lane: Lane, snapshot: dict | None = None) -> Denied | None:
         """The library game holding the open project is not this chat's own (another conversation's, or none since

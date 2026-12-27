@@ -270,12 +270,13 @@ def frame_document(
     then browser downloads) and its shim offers nothing that asks Hermes (``data-guest``). ``save``, for a library
     game, is its battery save (empty without one) and its revision: the shim starts the player on it and keeps what
     the player writes (``data-save``, ``data-save-revision``)."""
-    html = (build["web"] / "index.html").read_text(encoding="utf-8")
+    html = build["html"] if "html" in build else (build["web"] / "index.html").read_text(encoding="utf-8")
     if build.get("direct") is not None:
         html = _direct_document(html, build["direct"])
     elif build.get("title") is not None:
         html = _titled_document(html, build["title"])
-    html = version_web_assets(html, build["web"])
+    if "html" not in build:  # A verified preview already pins every asset under its own URL.
+        html = version_web_assets(html, build["web"])
     player = re.search(
         r"<script\b[^>]*\bsrc\s*=\s*([\"'])(?:\./)?js/script\.js(?:\?[^\"'<>]*)?\1[^>]*>\s*</script>",
         html,

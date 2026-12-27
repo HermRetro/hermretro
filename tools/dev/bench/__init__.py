@@ -8,11 +8,9 @@ import fcntl
 import json
 import os
 import re
-import signal
 import sqlite3
 import subprocess
 import sys
-import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -26,7 +24,7 @@ sys.path.append(str(Path(__file__).resolve().parents[3]))
 import local_hermes as hermes
 from backend.system import engines
 from backend.system import paths
-from bench import activity
+from bench import activity, clients
 from bench.activity import Drops, duplicate_drops
 from bench import chat as bench_chat
 from bench import evidence as bench_evidence
@@ -182,6 +180,7 @@ def run(
     kind: str,
     *,
     plugin_home: Path | None = None,
+    jobs: int | None = None,
 ) -> Path:
     cwd, why = bench_chat.workspace(profile, home, checkout)
     if why:
@@ -203,59 +202,25 @@ def run(
         "games": {},
     }
     cwd.mkdir(parents=True, exist_ok=True)
-    children: dict[str, subprocess.Popen] = {}
-    # Stopped with SIGTERM too (a background job's stop), the chats go with it.
-    stopped = signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
-    try:
-        # Prepare all chats before launching clients, so the timed runs still start together.
-        sessions = [
-            bench_chat.prepare_session(profile, home, cwd, kind, folder if repairing else None, plugin_home=plugin_home)
-            for _ in prompts
-        ]
-        for prompt, session in zip(prompts, sessions, strict=True):
-            log = folder / f"{prompt.stem}.log"
-            with log.open("wb") as out:
-                child = subprocess.Popen(
-                    bench_chat.command(prompt, profile, session),
-                    cwd=cwd,
-                    stdin=subprocess.DEVNULL,
-                    stdout=out,
-                    stderr=subprocess.STDOUT,
-                )
-            children[prompt.stem] = child
-            record["games"][prompt.stem] = {
-                "prompt": prompt.read_text(encoding="utf-8"),
-                "log": log.name,
-                "pid": child.pid,
-                "started": time.time(),
-                "exit": None,
-                "ended": None,
-                "session": session,
-            }
-            write_record(folder, record)
-        print(f"running {len(children)} games on {checkout or 'an installed copy'}: {folder}", flush=True)
-        lock = threading.Lock()
-
-        def finish(name: str, child: subprocess.Popen) -> None:
-            child.wait()
-            with lock:
-                game = record["games"][name]
-                game.update(exit=child.returncode, ended=time.time())
-                write_record(folder, record)
-                print(f"{name}: exited {child.returncode}, session {game['session'] or 'not printed'}", flush=True)
-
-        waiters = [threading.Thread(target=finish, args=item, daemon=True) for item in children.items()]
-        for waiter in waiters:
-            waiter.start()
-        for waiter in waiters:
-            waiter.join()
-    finally:
-        for child in children.values():
-            if child.poll() is None:
-                child.terminate()
-        for child in children.values():
-            child.wait(30)
-        signal.signal(signal.SIGTERM, stopped)
+    if jobs is not None and jobs < 1:
+        raise BenchError("--jobs must be positive")
+    record["jobs"] = min(jobs or len(prompts), len(prompts))
+    # Keep preparation outside the timed work, including when every chat starts at once.
+    for prompt in prompts:
+        session = bench_chat.prepare_session(
+            profile, home, cwd, kind, folder if repairing else None, plugin_home=plugin_home
+        )
+        record["games"][prompt.stem] = {
+            "prompt": prompt.read_text(encoding="utf-8"),
+            "log": f"{prompt.stem}.log",
+            "pid": None,
+            "started": None,
+            "exit": None,
+            "ended": None,
+            "session": session,
+        }
+    write_record(folder, record)
+    clients.launch(prompts, profile, folder, record, write_record)
     return folder
 
 
@@ -279,6 +244,7 @@ class Game(NamedTuple):
     session: str | None
     exited: float | None = None
     code: int | None = None
+    launched: float | None = None
 
 
 def run_record(folder: Path) -> dict:
@@ -293,12 +259,16 @@ def run_sessions(folder: Path, db: sqlite3.Connection) -> dict[str, Game]:
     record = run_record(folder)
     found = {}
     for name, game in record["games"].items():
+        if "started" in game and game["started"] is None:
+            found[name] = Game(None)
+            continue
         session = game.get("session") or logged_session(folder / game["log"])
         if not session:
             started = game.get("started") or record["started"]
             taken = {other.session for other in found.values()}
             session = prompt_session(db, game["prompt"], started, game.get("ended"), taken)
-        found[name] = Game(session, game.get("ended"), game.get("exit"))
+        launched = game.get("started") if "jobs" in record else None
+        found[name] = Game(session, game.get("ended"), game.get("exit"), launched)
     return found
 
 
@@ -374,6 +344,7 @@ def report(
     durations=None,
     *,
     hermretro=False,
+    launched=None,
 ) -> Report:
     found = Report(session=session)
     if db.execute("SELECT 1 FROM sessions WHERE id = ?", (session,)).fetchone() is None:
@@ -384,10 +355,12 @@ def report(
     first, row = (db.execute("SELECT * FROM sessions WHERE id = ?", (end,)).fetchone() for end in (own[0], own[-1]))
     started = first["started_at"]
     drops_known = drops.of(own[0], started) is not None
+    if launched is not None:
+        started = max(started, launched)
     found.duplicate_drops = sum(drops.counts[part] for part in own) if drops_known else None
     last = db.execute("SELECT MAX(timestamp) FROM messages WHERE session_id = ?", (own[-1],)).fetchone()[0]
     found.running = row["ended_at"] is None and exited is None
-    found.wall = (row["ended_at"] or exited or last or started) - started
+    found.wall = max(0.0, (row["ended_at"] or exited or last or started) - started)
     # The session's own columns leave out the auxiliary calls (compaction summaries).
     found.model_calls, found.auxiliary_calls, found.cost = spent(db, own)
     found.model_calls, found.cost = (
@@ -586,6 +559,7 @@ def reports(profile_home: Path, folder: Path | None = None, ids: list[str] | Non
                 else None,
                 durations,
                 hermretro=hermretro,
+                launched=game.launched,
             )
             if game.session
             else Report(session="none found", ended="no session")

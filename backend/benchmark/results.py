@@ -220,6 +220,9 @@ def _keep(batch: str, folder: str) -> dict:
     where = str(batches.game_path(batch, folder))
     try:
         record = registry.entry_for(where) or {}
+        engine = kinds.game_engine(kinds.made_in(batches.record(batch), folder), record)
+        if not engine:
+            raise store.StoreError("ENGINE_MISMATCH", "The game does not match the engine of this run.")
         title = result["game"].get("title")
         title = title if isinstance(title, str) else None
         # Named by its run, so a keep whose note was not written finds its own copy again, and no other game.
@@ -229,7 +232,7 @@ def _keep(batch: str, folder: str) -> dict:
             title,
             record.get("lastBuild"),
             _origin(batch, folder),
-            engine=kinds.made_in(batches.record(batch), folder),
+            engine=engine,
         )["id"]
     except (KeepError, install.SwapError) as error:
         raise store.StoreError(error.code, str(error)) from error

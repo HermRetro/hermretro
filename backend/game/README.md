@@ -6,7 +6,7 @@ Install on Chromatic keep their records in their own features' root halves. The
 [game data reference](../../.agents/skills/hermretro-dev-architecture/references/game-data.md)
 describes the game card, the object the page receives and the publishing contract.
 
-- `thumbnails.py` reads title-screen thumbnails and decodes PNG uploads.
+- `thumbnails.py` reads title-screen thumbnails and decodes PNG and GIF uploads.
 - `project.py` handles game IDs, reads project titles and settings and names the game's ROM; `build_output.py` reads
   what a build leaves in `build/` (the game's ROM, older ROMs, the web export's ROM). `descriptors.py` is
   the one rule that names a game's project file. `freshness.py` says whether the playable copy is the current game
@@ -24,8 +24,8 @@ describes the game card, the object the page receives and the publishing contrac
 ## Front door
 
 `backend.game` exports the modules other features use, each with its own `__all__` (the names other features use),
-and `BUILD_SOURCES`, `DIRECT_PLAYER_RECEIPT`, `PNG_MAGIC`, `file_sha256`, `game_id`, `game_project_file` and `valid_id`.
-The broker and player load it without Hermes.
+and `BUILD_SOURCES`, `DIRECT_PLAYER_RECEIPT`, `GIF_MAGIC`, `PNG_MAGIC`, `file_sha256`, `game_id`, `game_project_file`
+and `valid_id`. The broker and player load it without Hermes.
 
 - `game_id` and `valid_id` identify games; `file_sha256` hashes a file.
 - `game_project_file` and `descriptors` follow the engine's project rule. A `.gbsproj` in any letter case
@@ -60,10 +60,12 @@ Which title the user sees: the card's `title` (the project's `game.json`, set by
 
 ## The game's ROM
 
-Every build of a project writes one ROM, `project.canonical_rom(root)`: `build/game.gbc`,
-or for a GB Studio project `build/game.gb` when `project/settings.gbsres` says `colorMode: "mono"`. The broker sets `chromatic_rom_build`'s
-`outputPath` to it and refuses any other (`game_rom_arguments` in `backend/broker/dispatch.py`, code `ROM_PATH`); a
-standalone C build (`sourcePath`) is not a project build. The engine writes that ROM's bytes into the web export of the
+Every project build writes one ROM chosen by `project.canonical_rom(root)`. A monochrome GB Studio project
+or a standalone C game targeting `dmg` writes `build/game.gb`. Other games write `build/game.gbc`.
+The broker sets `chromatic_rom_build`'s `outputPath` to it and refuses any other (`game_rom_arguments` in
+`backend/broker/dispatch.py`, code `ROM_PATH`). In a new ModRetro Build It chat the first `sourcePath` build
+stores its recipe in `gbdk.json`. Once a game is selected, `sourcePath` builds a separate test ROM.
+For GB Studio the engine writes the game's ROM bytes into the web export of the
 same sources, so `export_freshness` counts a copy that plays other bytes as stale, except in a
 project with batteryless saves on, whose web copy GB Studio compiles without them. The shelf's
 `rom` is that file; a game last built before it existed falls back to `lastBuild.rom`, then to the newest ROM in `build/`,

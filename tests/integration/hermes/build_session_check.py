@@ -37,6 +37,7 @@ PICKS = (
 PAGE_EXTRA = {"reasoning_effort": "high", "fast": True}
 CONFIG = "model:\n  default: openai/gpt-oss-120b\n  provider: openrouter\n"
 PREFIX = "hermretro-build-session-"
+LOG_CHARS = 20_000
 # Every process this run starts inherits it, so cleanup finds what Hermes detached, during shutdown too.
 MARK = f"HERMRETRO_BUILD_SESSION_RUN={uuid.uuid4().hex}"
 FIX = (
@@ -379,6 +380,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             shown.append(evidence("canonical gateway", answers))
             found += problems("canonical gateway", answers)
+        if found:
+            logged = "none"
+            with suppress(OSError):
+                logged = (home / "logs/agent.log").read_text(errors="replace")[-LOG_CHARS:]
+            found.append(f"agent.log:\n{logged}")
     finally:
         left = "\n".join(filter(None, (sweep(base), remove(base))))
     print("\n".join(shown))

@@ -1,11 +1,45 @@
 // The tool is registered on a stand-in server, its emulator a stand-in whose step returns two genuine-looking samples.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
 import { PNG } from "pngjs";
+import { withToolProfile } from "../../../engine/src/shared/offered.js";
+import { emulatorWithStandIn } from "../emulator/emulator-fixture.mjs";
 
 const { registerEmulatorTools } = await import("../../../engine/src/tool-domains/emulator.js");
 const { toolResults } = await import("../../../engine/src/tool-domains/results.js");
+const modretro = { "hermretro/modretro": true };
+
+test("ModRetro boots without sound except for playtest recordings and requires the exact checkpoint ROM", async (t) => {
+  const { emulator: service, root } = await emulatorWithStandIn(t);
+  const romPath = path.join(root, "game.gb");
+  await writeFile(romPath, "game");
+  const handlers = new Map();
+  const emulator = { service, perform: (action) => action(), run: (rom, options) => service.run(rom, options) };
+  registerEmulatorTools(
+    { registerTool: (name, _config, handler) => handlers.set(name, handler) },
+    { emulator, ...toolResults },
+  );
+  async function boot(meta, recording) {
+    const result = await withToolProfile(meta, () =>
+      handlers.get("emulator_run")({ romPath, restart: true, recording }, { _meta: meta }),
+    );
+    assert.notEqual(result.isError, true, JSON.stringify(result.structuredContent));
+    return result.structuredContent.params;
+  }
+  const playtest = { ...modretro, "hermretro/audio": true };
+  assert.equal((await boot(modretro)).soundEmulated, false);
+  assert.equal((await boot(modretro, {})).soundEmulated, false);
+  assert.equal((await boot(playtest)).soundEmulated, false);
+  assert.equal((await boot(playtest, {})).soundEmulated, undefined);
+  assert.equal((await boot({})).soundEmulated, undefined);
+
+  const restore = () => service.checkpointRestore({ checkpointId: "checkpoint-" + "1".repeat(32) });
+  assert.equal((await withToolProfile(modretro, restore)).params.exactRom, true);
+  assert.equal((await restore()).params.exactRom, undefined);
+});
 
 const SPAN = {
   recordingPath: "/game/artifacts/playtests/session-1",
@@ -75,6 +109,17 @@ test("a compact step names each sample's frame and the recorded actions by sessi
     fromActionIndex: 4,
     toActionIndex: 8,
   });
+});
+
+test("ModRetro returns the full sample evidence without the studio's input batch indices", async () => {
+  const step = stepTool();
+  const options = { detail: "full", includeImages: false };
+  const result = await withToolProfile(modretro, () => step(options));
+  assert.deepEqual(
+    result.structuredContent.samples,
+    [115, 130].map((frame) => ({ frame, sha256: sample(frame).sha256, sampledButtons: [] })),
+  );
+  assert.equal((await step(options)).structuredContent.samples[1].inputIndex, 1);
 });
 
 test("a compact step keeps a span's emptyInterval and drops its path, frames and pins", async () => {

@@ -298,7 +298,7 @@ export async function captureSaveState(player, expectedIdentity, title = "Game s
   };
 }
 /** Invalid files never reach native state I/O. Failed native loads restore and verify the original state. */
-export async function restoreSaveState(player, text, expectedIdentity, canRestore) {
+export async function restoreSaveState(player, text, expectedIdentity, canRestore, preserveBattery = false) {
   const verifiedBuild = identity(expectedIdentity);
   const { file: saved, bytes, framebuffer, sgbFramebuffer } = await parseSaveState(text, verifiedBuild);
   if (canRestore && !canRestore())
@@ -308,8 +308,13 @@ export async function restoreSaveState(player, text, expectedIdentity, canRestor
       throw new SaveStateError("NATIVE_STATE", "The native state size differs from this save file.");
     const original = readState(player, file);
     const originalMedia = readMedia(player);
+    // Desktop owns the cartridge battery independently of preview snapshots.
+    // Compare synchronously under the same rollback guard as the native load.
+    const battery = preserveBattery ? player.getExtRam().slice() : undefined;
     try {
       loadExactState(player, file, bytes, verifiedBuild);
+      if (battery && !equal(battery, player.getExtRam()))
+        throw new SaveStateError("NATIVE_STATE", "The saved state has different cartridge RAM.");
       writeMedia(player, [framebuffer, sgbFramebuffer]);
       return { status: "restored", file: saved };
     } catch (error) {

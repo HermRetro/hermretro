@@ -101,7 +101,8 @@ class ModRetroRecorded(unittest.TestCase):
             "tools": tools,
         }
 
-    def test_a_modretro_chat_is_as_recorded(self):
+    @patch.object(guides.recorder, "available", return_value=False)
+    def test_a_modretro_chat_is_as_recorded(self, _available):
         now = self.now()
         if os.environ.get("HERMRETRO_WRITE_EXPECTED") == "1":
             RECORDED.write_text(json.dumps(now, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

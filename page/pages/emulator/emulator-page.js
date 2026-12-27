@@ -21,7 +21,8 @@ export function Emulator({ shell }) {
         onAsk: player.ask,
         onFull: player.fullScreen,
         onToggleCaptures: player.toggleCaptures,
-        player: player.query
+        player: player.query,
+        visible: !shell.optionsOpen
       },
       'bar'
     ),

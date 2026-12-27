@@ -38,6 +38,20 @@ export function nativeSpriteAnimationIndices(type, flipLeft) {
 function wrapOamScanline(value) {
   return ((value % OAM_COORDINATE_RANGE) + OAM_COORDINATE_RANGE) % OAM_COORDINATE_RANGE;
 }
+// Chromatic also recognizes sprite fields in plugin events. Scan the effective arguments after
+// resolving prefab overrides so unused local sprites don't enter the budget.
+function collectAuthoredSprites(args, eventSprites) {
+  const pending = [{ resource: args, depth: 0 }];
+  for (let visited = 0; pending.length && visited < 20_000; visited++) {
+    const { resource, depth } = pending.pop();
+    if (depth >= 32 || resource === null || typeof resource !== "object") continue;
+    for (const [key, value] of Object.entries(resource)) {
+      if ((key === "spriteSheetId" || key === "spriteId") && typeof value === "string" && value)
+        eventSprites.add(value);
+      pending.push({ resource: value, depth: depth + 1 });
+    }
+  }
+}
 // GB Studio follows custom script calls this deep (MAX_NESTED_SCRIPT_DEPTH, then one more).
 const SPRITE_SCRIPT_CALL_DEPTH = 6;
 // The actors GB Studio builds a scene with (an actor made from a prefab takes the prefab's sprite and scripts, its
@@ -45,7 +59,7 @@ const SPRITE_SCRIPT_CALL_DEPTH = 6;
 // its scripts and the custom scripts they call run, commented-out events skipped. `certain` is false when a sprite may
 // be missing: a prefab or custom script that is not in `shared`, a call deeper than GB Studio follows, or an event the
 // catalog does not describe (a plugin's).
-function sceneSpriteReferences(scene, shared) {
+function sceneSpriteReferences(scene, shared, authoredReferences) {
   const { events: catalog } = eventCatalog();
   const eventSprites = new Set();
   let certain = true;
@@ -58,6 +72,7 @@ function sceneSpriteReferences(scene, shared) {
       if (args.__comment) continue;
       const entry = catalog[event.command];
       if (!entry && !COMPILER_EVENT_COMMANDS.has(event.command)) certain = false;
+      if (authoredReferences && !entry) collectAuthoredSprites(args, eventSprites);
       for (const field of entry?.fields ?? []) {
         if (field.type === "sprite" && typeof args[field.key] === "string" && args[field.key].length > 0)
           eventSprites.add(args[field.key]);
@@ -144,7 +159,7 @@ export async function analyzeSprites(context) {
       : firstPlayerCandidate === null && context.scene.type === "LOGO"
         ? "not-configured"
         : "unresolved";
-  const references = sceneSpriteReferences(context.scene, context.shared);
+  const references = sceneSpriteReferences(context.scene, context.shared, context.authoredReferences);
   const scriptReferences = references.eventSprites;
   const actorSpriteIds = references.actors
     .map((actor) => (typeof actor.spriteSheetId === "string" ? actor.spriteSheetId : ""))
@@ -259,7 +274,7 @@ export async function analyzeSprites(context) {
           tileCount:
             typeof metadata.numTiles === "number" && Number.isSafeInteger(metadata.numTiles) ? metadata.numTiles : null,
           maximumFrameObjects,
-          ...(emptySlots.size ? { emptyAnimationSlots: [...emptySlots] } : {}),
+          ...(!context.authoredReferences && emptySlots.size ? { emptyAnimationSlots: [...emptySlots] } : {}),
           referencedPaletteSlots: Array.from(slots).sort((left, right) => left - right),
           scriptReferenced: scriptReferences.has(id) && !actorSpriteIds.includes(id) && id !== playerSpriteId,
         },
@@ -311,6 +326,10 @@ export async function analyzeSprites(context) {
       geometryComplete = false;
     }
     if (!geometryComplete) actorInstancesWithIncompleteScanlineGeometry += 1;
+    if (context.authoredReferences && typeof actor.paletteId === "string" && actor.paletteId) {
+      const slot = context.objectPalettes.findIndex((palette) => palette?.id === actor.paletteId);
+      if (slot >= 0) referencedSlots.add(slot);
+    }
   }
   return {
     sprites,

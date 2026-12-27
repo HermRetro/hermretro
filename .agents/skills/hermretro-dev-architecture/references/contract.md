@@ -88,8 +88,9 @@ on Chromatic own their records in their features' root halves. `backend/runs/` o
   over a change made meanwhile (read again just before the write; a changed or linked config keeps what it has).
   Checked by `tests/backend/setup/test_studio_profile.py`, `test_studio_soul.py`, `test_turn_limit.py`, `test_disabled_toolsets.py` and
   `tests/backend/hermes/test_registration.py`.
-- After a context compaction (any kind but `prune_tool_results`), the chat's next engine tool result that reached the
-  engine leads with `hermretroContext`, images or not: the project, the last build and its SHA-256, the live
+- After a context compaction (any kind but `prune_tool_results`), the chat's next tool result from the engine
+  starts with `hermretroContext` unless a successful ROM build puts `buildRef` first for history matching.
+  The context includes the project, the last build and its SHA-256, the live
   emulator session's ROM and frame, its recording (path, session id, branch, status). A bound main chat also gets
   its engine, mode, current stage and approved choices from the library. This read does not answer a review.
   The note asks for only the needed skills and schemas. It reflects the result that carries it
@@ -137,16 +138,24 @@ event, so a renamed event goes unheard there. Another feature that announces one
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` ([planning](build-workflow.md)) and
   `chromatic_game_publish` and `chromatic_game_contribute` ([publishing and contributions](game-data.md)).
 - Skills are loaded as `skill_view("hermretro:<skill>")`:
-  `setup`, `game-planning`, `game-design`, `game-development`, `c-game-development`, `game-delivery`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
+  `setup`, `game-planning`, `game-design`, `game-development`, `c-game-development`, `engine-v2`, `from-scratch`, `game-delivery`, `pixel-art`, `rom-debugging`, `deployment`, `hermretro-game-uploading`.
 
 Every plugin tool's failure is `{ ok: false, error, code, nextStep? }` (`tool_error(message, code, next_step)`):
 `nextStep` says what the agent does about it, and `ADAPTER_ERROR` always has one. `chromatic_game_info`,
 `chromatic_present_game` and `chromatic_build_report` act on the chat's own game: a library game is acted on only
 from its own Build conversation. In a game's Build conversation a `project` naming another folder is refused with
-`ONE_GAME_PER_CONVERSATION`; in a New Game conversation, one naming an existing game with `NEW_GAME_ONLY`, and a creator
-of the other kind than its pending record's with `CUSTOM_GAMES_OFF` (a C project for a `gbstudio` record) or
-`MADE_IN_C` (a GB Studio project for a `gbdk` one), and a benchmark run's chat the same by its batch's `kind`; from any
-other chat, a creator of the other kind than the one kept for it, with the same codes, and a library game (named, or found through a chat link left after Stop editing) with `GAME_CHAT_ONLY`. A game
+`ONE_GAME_PER_CONVERSATION`; in a New Game conversation, one naming an existing game with `NEW_GAME_ONLY`, and a GB Studio creator in a C-only chat with `MADE_IN_C`.
+ModRetro chooses GB Studio or standalone C at creation. The broker and registry check the descriptor and save
+the matching profile. A fresh ModRetro Build It chat can also start with a single `sourcePath`
+in its reserved source folder. The broker binds the game and saves its recipe before compiling.
+Before creating a project, the chat can inspect a [user-attached ROM](installed-games.md#downloaded-games)
+by passing its exact `attached/` handle to `chromatic_rom_inspect`. Only the owning chat may inspect those bytes.
+Existing games keep their recorded workflow. Discovery and standalone `sourcePath` probes stay
+in that game's folder. The broker reserves the two canonical game ROM names.
+For a native field without a dedicated tool, `chromatic_project_resource` accepts a project-relative
+resource path and requires the exact file revision for changes, including shared script and
+prefab events. Use `dryRun` to validate a change without writing it.
+A library game opened through another chat gets `GAME_CHAT_ONLY`. A game
 with a Build conversation keeps it as its `chat` link whatever other chat touches it. An engine tool the broker cannot run answers
 `UNAVAILABLE` with a `nextStep`; when another copy of the plugin's broker still runs games, it says whether one is
 this chat's own (the plugin folder changed under it) or other chats'.
@@ -182,15 +191,16 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `game_build_status` | `{ id, summary?: true }` | `{ ok, game: { id, title, projectRoot, rom, webExport, web, state, section, source, imported, published, version, flash, chat, session, install }, device: { hardwareEnabled } }`: one game's artifacts and chat routing, with the same field shapes as `games` (chat title is null; `state` skips the source-age check, so it never says `changed`). `INVALID` for an invalid id, `NO_GAME` for an absent entry or project folder, `UNAVAILABLE` for a read failure. |
 | `game_thumb` | `{ id, png }` | `{ ok }`: stores the first title screen for the shelf and preserves any existing thumbnail |
 | `game_image` | `{ id, version }` | `{ ok, thumb, cover }`: the requested `imageVersion` of a registered game's artwork. `thumb` is a PNG data URL or null, and `cover` identifies validated cover art. `CHANGED` asks the caller to resolve the latest image version from its game. `INVALID`, `NO_GAME` and `UNAVAILABLE` describe invalid input, removal and a read failure. |
-| `player` | `{ id? }` (none or `demo`: the demo cartridge) | `{ ok, url, romSha256, title, demo?, buildId?, builtAt?, skins, skin }` on the loopback player server (`skins`: `{ id, name, swatch }` of each device skin; `skin`: the default). A direct frame adds `buildId` and `builtAt`. |
+| `player` | `{ id? }` (none or `demo`: the demo cartridge) | `{ ok, url, romSha256, title, demo?, buildId?, builtAt?, skins, skin, previewEligible? }` on the loopback player server (`skins`: `{ id, name, swatch }` of each device skin; `skin`: the default). A direct frame adds `buildId` and `builtAt`. An eligible Build frame can request a live preview binding. |
+| `player` | `{ id, desktopPreview: true }` | `{ ok, desktopPreview }` for an existing player. Only the owning ModRetro Build It conversation with a live matching export gets a private control binding. A missing match returns null. Keep it out of tool results and storage. |
 | `skins_folder` | none | `{ ok, path }`: the user's skins folder (`<hermretro home>/skins`, made when missing) for the page to show in the file manager; `UNAVAILABLE` when it cannot be made. |
 | `presentations` | `{ since?, cursorOnly? }` | `{ ok, now, presentations[] }`. Each record has `{ gameId, title, t, note, sessionId, conversationId, profile, thisProfile, buildConversation }` (for a game without its source, no `sessionId`, `conversationId` or `buildConversation`: it has no chat). With `cursorOnly: true`, returns the backend time and an empty list without reading the library. |
-| `captures` | `{ id }` | `{ ok, captures[] }`: screenshots and videos saved from the player |
-| `capture_image` | `{ id, png }` | `{ ok, path }`: saves a frame for Ask Hermes / annotate |
+| `captures` | `{ id }` | `{ ok, instance, epoch, captures[] }` lists the game’s screenshots, videos and GIFs. The epoch changes when captures are reset. |
+| `capture_image` | `{ id, png, kind?, instance? }` or `{ id, gif, instance, epoch }` | `{ ok, path }` saves a frame for Ask Hermes / annotate. Chromatic frames carry the instance from `device_recording`, including Ask Hermes. A screenshot also sets `kind: "screenshot"`. A GIF carries the instance and epoch from the listing that supplied the recording. |
 | `builds` | `{ game, stored? }` | `{ ok, builds[] }` newest first, or `NO_GAME`: the game's [build history](game-data.md) |
 | `build_restore` | `{ game, id, buildRef?, buildAt? }` | `{ ok: true, restored, backup, changed, removed }`. `PARTIAL` returns `ok: false`, the same IDs and counts, and `problems`. Preflight errors are `NO_GAME`, `NO_SOURCE` (a game without its source), `MISSING`, `INVALID_SNAPSHOT`, `TOO_LARGE` and `BACKUP_FAILED`. |
 
-| `game_inspect` | `{ previewLink, account?: login }`, `accounts`, `chunk` / `files` / `discard` with `requestId`, or `buildPreview` with `id` | A game or build preview, or a transfer acknowledgement, read synchronously (the page waits up to 660 s): `{ ok, source, commit, title, id, version, format, author, licence, mode, modes, containsCode, rom, cover, readme, problems, warnings, needsBuildConsent, plugins, alreadyInstalled, conflict }` ([downloaded games](installed-games.md#downloaded-games)). |
+| `game_inspect` | `{ previewLink, account?: login }`, `accounts`, `chunk` / `files` / `discard` with `requestId`, `romChunk` / `romAttach` / `romDiscard` with `requestId` and `storedId`, or `buildPreview` with `id` | `romAttach` returns `{ ok, romPath, sizeBytes, sha256 }`. Other actions acknowledge a transfer or return a game or build preview synchronously (the page waits up to 660 s) with `{ ok, source, commit, title, id, version, format, author, licence, mode, modes, containsCode, rom, cover, readme, problems, warnings, needsBuildConsent, plugins, alreadyInstalled, conflict }` ([downloaded games](installed-games.md#downloaded-games)). |
 | `game_install` | `{ requestId, reviewedSource, commit, mode, title, identity, holder?, reviewedMode?, choice?, expect?, conflict? }`, or actions `build`, `remix`, `cancel` | `{ ok, job }`: installs exactly `commit` of `reviewedSource` as `mode` (`game` or `game+source`); with `holder` (a library id) a reviewed update of that game; with `conflict` the user's choice about the same game from another source ([downloaded games](installed-games.md#downloaded-games)). |
 | `game_update` | `{ requestId, updateId, choice?, expect?, repair? }` | `{ ok, job }`: the game's update (its branch's tip), or with `repair` its Reinstall. |
 | `game_go_back` | `{ requestId, id, choice?, expect? }` | `{ ok, job }`: the previous version kept for Go back in place of the game. |
@@ -203,6 +213,7 @@ On failure handlers return `{ ok: false, error }`, often with a machine-readable
 | `game_jobs` | `{ ids? }` | `{ ok, jobs: [JOB] }`: the jobs this gateway knows (those named in `ids`), newest first. |
 | `game_delete` | `{ action: "plan", id }` or `{ action: "delete", requestId, id, part, revision }` | The plan, or `{ ok, job }` (kind `delete`), see [Delete](installed-games.md#delete). |
 | `device_install` | `{ action, ... }` | [Install on Chromatic](installed-games.md#install-on-chromatic). |
+| `device_recording` | `{ action, ... }` | [Recording the Chromatic](installed-games.md#recording-the-chromatic). |
 
 `games` can include an empty `games` array in an error reply. Only `ok: true` supplies shelf and ownership data.
 `unavailable` lists the registered game IDs the shelf could not read, and a registered game whose folder is away while
@@ -212,13 +223,15 @@ Each public pending record has `storedId`, `name` (up to 120 characters or null)
 The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating or resuming a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
 The pending record captures the default engine for new games as `engine` and the project format as `kind`.
-ModRetro uses GB Studio with optional local extensions. HermRetro and From Scratch both use GBDK C.
-Only HermRetro exposes editable C pieces. A record without an engine uses its format, defaulting to GB Studio.
+ModRetro uses GB Studio with optional local extensions. HermRetro, the private HermRetro V2 choice and From Scratch use GBDK C.
+Both HermRetro choices can add editable C pieces. Only V2 starts with its own editable runtime and art.
+The broker reads the saved choice and supplies `hermretro/runtime` for creation, build, compile checks and steps.
+The development default applies to new chats. A record without an engine uses its format, defaulting to GB Studio.
 Every later turn and the broker read the record. While the
 record is pending, a second start of the same conversation returns it unchanged, without reading the switch.
 A studio chat with no game and no pending record (Hermes's own chat window, a messaging gateway) reads the switch the
 same way on its first turn and keeps the kind for that chat (`chatKinds`); a benchmark run's chat and a subagent's keep
-none. All three engines get their own project creation and authoring rules on every turn. The system guidance is shared.
+none. Each engine gets its own project creation and authoring rules on every turn. The system guidance is shared.
 `game_build_status` also returns `UNAVAILABLE` if an existing web export's ROM cannot be read.
 
 Desktop calls both readers with `summary: true`. The shelf summary supplies `imageVersion` (a version string or null) in

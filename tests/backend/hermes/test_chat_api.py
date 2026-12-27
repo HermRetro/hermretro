@@ -67,18 +67,61 @@ class ChatFootprints(unittest.TestCase):
         with mock.patch.object(api_chats, "_history_reader", return_value=store):
             return api.chat_footprints(self.profile, ids)
 
+    def history(self):
+        db = self.enterContext(closing(sqlite3.connect(self.profile / "state.db")))
+        db.executescript("""
+            CREATE TABLE sessions(id TEXT PRIMARY KEY, parent_session_id TEXT, end_reason TEXT,
+              source TEXT, user_id TEXT, session_key TEXT, chat_id TEXT, model_config TEXT);
+            CREATE TABLE state_meta(key TEXT, value TEXT);
+            CREATE TABLE session_admissions(target_session_id TEXT, status TEXT);
+            CREATE TABLE worker_executions(session_id TEXT, status TEXT);
+        """)
+        return db
+
+    def test_pending_reads_are_shared_only_within_one_snapshot(self):
+        db = self.history()
+        db.executescript("""
+            PRAGMA journal_mode=WAL;
+            INSERT INTO sessions(id,parent_session_id,end_reason) VALUES
+                ('first',NULL,'compression'), ('second','first',NULL), ('other',NULL,NULL);
+            INSERT INTO session_admissions VALUES ('first','terminal');
+            INSERT INTO worker_executions VALUES ('second','terminal');
+        """)
+        connect = sqlite3.connect
+        statements = []
+
+        def traced(*args, **kwargs):
+            reader = connect(*args, **kwargs)
+            reader.set_trace_callback(statements.append)
+            return reader
+
+        def ids_during(update):
+            yield "first"
+            with db:
+                db.execute(update)
+            yield "second"
+            yield "other"
+
+        for update, busy in [
+            ("UPDATE session_admissions SET status='queued'", False),
+            ("UPDATE session_admissions SET status='terminal'", True),
+            ("UPDATE worker_executions SET status='running'", False),
+            ("UPDATE worker_executions SET status='terminal'", True),
+        ]:
+            with self.subTest(update=update), mock.patch.object(sqlite3, "connect", traced):
+                statements.clear()
+                found = api.chat_footprints(self.profile, ids_during(update))
+                self.assertEqual(found["first"], {"targets": ["first", "second"], "busy": busy})
+                self.assertEqual(found["second"], {"targets": ["second", "first"], "busy": busy})
+                self.assertEqual(found["other"], {"targets": ["other"], "busy": False})
+                self.assertEqual(sum("FROM session_admissions" in sql for sql in statements), 3)
+                self.assertEqual(api.chat_footprints(self.profile, ["first"])["first"]["busy"], not busy)
+
     def test_real_lineage_links_resets_and_delegates_but_never_forks_or_other_owners(
         self,
     ):
-        with closing(sqlite3.connect(self.profile / "state.db")) as db, db:
-            db.executescript("""
-                CREATE TABLE sessions(id TEXT PRIMARY KEY, parent_session_id TEXT, end_reason TEXT,
-                  source TEXT, user_id TEXT, session_key TEXT, chat_id TEXT, model_config TEXT);
-                CREATE TABLE state_meta(key TEXT, value TEXT);
-                CREATE TABLE session_admissions(target_session_id TEXT, status TEXT);
-                CREATE TABLE worker_executions(session_id TEXT, status TEXT);
-                INSERT INTO worker_executions VALUES ('delegate', 'started');
-            """)
+        with self.history() as db:
+            db.execute("INSERT INTO worker_executions VALUES ('delegate', 'started')")
             for sid, parent, reason, marker in [
                 ("first", None, "compression", {}),
                 ("second", "first", "session_reset", {}),

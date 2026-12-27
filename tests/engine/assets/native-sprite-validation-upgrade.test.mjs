@@ -65,6 +65,12 @@ test("project-indexed 2.0.58 native sprite names remain reusable without widenin
 
   const client = await connected(t, project);
   let revision = (await successful(client, "project_refresh", { mode: "strong" })).revision;
+  const native = await client.callTool({
+    name: "asset_import",
+    arguments: nativeImport("assets/sprites/reused.png", SOURCE, METADATA, sourceBytes, metadataBytes, revision),
+    _meta: { "hermretro/modretro": true },
+  });
+  assert.equal(native.structuredContent?.code, "INVALID_NATIVE_SPRITE_METADATA", "ModRetro enforces the UTF-16 limit even on indexed sources");
   const imported = await successful(
     client,
     "asset_import",

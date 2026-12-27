@@ -16,7 +16,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from check import unit_home
+from check import common, unit_home
 
 TIMES = ".dev/unit-times.json"
 MAX_SHARDS = 4
@@ -157,7 +157,7 @@ def run_suite(root: Path, run: Callable, temp_base: str, *, selected: list[str] 
         modules = selected
     if not modules:
         return "", "no unit modules\nFIX: check discovery and shard counts"
-    shards = groups(root, modules, times=load(times), cpus=os.cpu_count())
+    shards = groups(root, modules, times=load(times), cpus=common.available_cpus())
     durations = ["--durations", "0"] if sys.version_info >= (3, 12) else []
     started = time.monotonic()
     with contextlib.ExitStack() as stack:

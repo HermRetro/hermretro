@@ -1,39 +1,16 @@
 import { host } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
+import { bindingCurrent, readAt, requestAt } from '#core/binding.js'
 import { STUDIO_PROFILE } from '#core/ids.js'
 import { verifiedStudio } from '#core/returning.js'
-import { currentRouting, requestRoute, routeProfile, routeStillPresent, routingVisit, routeRevisions } from '#core/routing.js'
+import { currentRouting, routeProfile, routeRevisions } from '#core/routing.js'
 import { RPC_FIRST_RUN, RPC_STATUS } from '#core/rpc.js'
 
 export const RESTART_TO_LOAD = 'Restart Hermes to load the updated plugin.'
 
-function requireAnswer(data) {
-  if (data?.ok === true) return data
-  throw Object.assign(new Error(data?.error || 'HermRetro could not confirm setup.'), {
-    answered: data?.ok === false, code: data?.code, browser: data?.browser, source: data?.source
-  })
-}
-
-export function bindingCurrent({ owner, route, revision }) {
-  return owner === routingVisit() && routeStillPresent(owner, route, revision)
-}
-
 export function repairable(data) {
   return data?.state === 'repair_profile' || (data?.profile_state === 'owned' && !data.studio_route &&
     ['installing', 'verify', 'connect', 'repair'].includes(data.state))
-}
-
-async function readAt(binding, method, params = {}, timeout = 60_000) {
-  const { route } = binding
-  const current = () => bindingCurrent(binding)
-  if (!current()) throw new Error('The studio connection changed.')
-  const data = await requestRoute(route, method, params, timeout)
-  if (!current()) throw new Error('The studio connection changed.')
-  return data
-}
-
-export async function requestAt(binding, method, params, timeout) {
-  return requireAnswer(await readAt(binding, method, params, timeout))
 }
 
 export async function restartNeeded(binding) {

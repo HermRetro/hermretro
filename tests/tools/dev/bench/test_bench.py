@@ -163,6 +163,23 @@ class ReportTest(Fixture):
         ):
             self.assertFalse(bench.reads_source(arguments), arguments)
 
+    def test_a_queued_session_counts_time_from_launch_only(self):
+        folder = self.home / "run"
+        folder.mkdir()
+        bench.write_record(
+            folder,
+            {
+                "jobs": 1,
+                "games": {
+                    "playing": {"session": SESSION, "started": 1010.0},
+                    "pending": {"session": "unused", "started": None},
+                },
+            },
+        )
+        reports = bench.reports(self.home, folder)
+        self.assertEqual(reports["playing"].wall, 115.0)
+        self.assertEqual(reports["pending"].ended, "no session")
+
     def test_counts_what_the_session_did(self):
         found = bench.reports(self.home, ids=[SESSION])[SESSION[:14]]
         self.assertEqual(found.wall, 125.0)

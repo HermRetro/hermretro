@@ -131,10 +131,18 @@ class PreviousRunTest(unittest.TestCase):
         self.run_folder("20261126-000000", ["2-bolt", "3-starling"], started=1000)  # later
         self.assertEqual(bench_compare.previous_run(run), wanted)
 
+    def test_automatic_comparisons_match_the_effective_concurrency(self):
+        earlier, serial, now = [self.run_folder(str(t), ["a", "b"], t) for t in (1, 2, 3)]
+        for folder, limit in ((serial, 1), (now, 2)):
+            bench.write_record(folder, {**bench.run_record(folder), "jobs": limit})
+        self.assertEqual(bench_compare.previous_run(now), earlier)
+        bench.write_record(now, {**bench.run_record(now), "jobs": 1})
+        self.assertEqual(bench_compare.previous_run(now), serial)
+
     def test_no_earlier_run_with_exactly_the_games(self):
         self.run_folder("20261125-040000", ["1-lantern", "2-bolt", "3-starling"], started=400)
         run = self.run_folder("20261125-094708", ["2-bolt", "3-starling"], started=900)
-        message = "no finished run before 20261125-094708 .* made exactly 2-bolt, 3-starling: name one with --against"
+        message = "no finished run before 20261125-094708 .* made exactly 2-bolt, 3-starling with a concurrency limit of 2. Name one with --against"
         with self.assertRaisesRegex(bench.BenchError, message):
             bench_compare.previous_run(run)
 

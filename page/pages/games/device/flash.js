@@ -1,8 +1,8 @@
 // hermretro's own confirm dialog, asked every time, with no chat and no agent turn. The ROM is never sent from here:
 // the backend reads it from the game's own records.
 import { atom, host, useEffect, useValue } from '#sdk'
+import { bindingCurrent } from '#core/binding.js'
 import { activeVisit, routeRevisions } from '#core/routing.js'
-import { bindingCurrent } from '#areas/setup/index.js'
 import { askDevice } from './ask.js'
 import { followFlash } from './use-device-ops.js'
 

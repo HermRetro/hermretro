@@ -2,11 +2,12 @@ import { z } from "zod";
 import { analyzeGraphics } from "../graphics/graphics.js";
 import { C_ANALYSIS } from "../graphics/c-limits.js";
 import { pictureToC } from "../graphics/c-picture.js";
+import { gridFile } from "../assets/picture-grid.js";
 import { reduceCPictureFile, reducePictureFile } from "../assets/picture-reduce.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { graphicsSchemas } from "./graphics-schemas.js";
 import { boundedPath, dimension } from "./schemas.js";
-import { readOnly, updateExisting } from "./annotations.js";
+import { createOnly, readOnly, updateExisting } from "./annotations.js";
 
 function cGame(action) {
   return (project) => {
@@ -75,6 +76,17 @@ export function registerGraphicsTools(server, context) {
           ? runProjectMutation(cGame((project) => reduceCPictureFile(project.projectRoot, input)))
           : runMutation((project, access) => reducePictureFile(project.projectRoot, input, access)),
       ),
+  );
+  server.registerTool(
+    "graphics_grid",
+    {
+      title: "Recover a sprite from a keyed grid",
+      description:
+        "Stage art or recover a sprite from a keyed grid. Measure every cell and save native candidates, zooms, an overlay and a JSON report. Check strict.status, flagged cells and the artwork before import. Never overwrites files.",
+      inputSchema: graphicsSchemas.graphicsGrid,
+      annotations: createOnly,
+    },
+    async (input) => safely(() => runProjectMutation((project) => gridFile(project.projectRoot, input))),
   );
   server.registerTool(
     "graphics_to_c",

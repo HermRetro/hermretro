@@ -52,15 +52,20 @@ export async function annotateGame(ctx, game, data, canUseBackend = () => true) 
   }
 }
 
-export async function askAboutGame(ctx, game, snap, canUseBackend = () => true) {
+export async function askAboutGame(ctx, game, { snap, saveForChat }, canUseBackend = () => true) {
   if (!game || chatless(game) || !canUseBackend()) {
     return
   }
 
-  const image = await snap()
-  if (!canUseBackend()) return
-  const { path, failure } = await saveCapture(game, image)
-  if (!canUseBackend()) return
+  async function fromPlayer() {
+    const image = await snap()
+    if (canUseBackend()) return saveCapture(game, image)
+  }
+
+  // The Chromatic owns its connection. A closed connection or a replaced game cancels the prompt too.
+  const saved = await (saveForChat ?? fromPlayer)()
+  if (!saved || !canUseBackend()) return
+  const { path, failure } = saved
   const prompt = [`Here is what ${game.title} shows right now.`, path ? `Screenshot: ${path}` : null].filter(Boolean).join('\n') + '\n'
   await openGameChat(ctx, game, prompt, canUseBackend)
 

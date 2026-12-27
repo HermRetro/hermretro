@@ -5,6 +5,7 @@ import { playerSelection } from '#areas/player/index.js'
 import { isUpdating, UPDATING_MESSAGE } from '#areas/update/index.js'
 import { bindDraft } from '#pages/build/composer/draft.js'
 import { buildRpc } from './binding.js'
+import { attachRom, sameStudio } from './rom.js'
 import { createBuildChat, openBuildChat, sendBuildChat } from './actions.js'
 import { useReplyQueue } from './send-queued.js'
 import { settleThoughts } from './history-answers.js'
@@ -161,24 +162,29 @@ export function useBuildConversation({
   }
 
   // True once the conversation holds the idea (New Game then clears its kept draft); false leaves the draft as it is.
-  const startGame = async ({ idea, name, plan }) => {
+  const startGame = async ({ idea, name, plan, rom }) => {
     if (refuseWhileUpdating()) {
       return false
     }
 
     let id = null
+    let upload = null
+    let submitted = false
+    const current = () => !rom || sameStudio(rom)
 
     try {
       id = await createBuildChat(name.trim() || 'New game', draftPick, draftOptions.data)
+      if (!current()) throw new Error('The studio connection changed.')
       // The backend tells the agent each turn that this is a New Game conversation (and how to start), so
       // the idea is sent as the user wrote it.
       const recorded = await buildRpc({ action: 'start', stored: id, name: name.trim() || null, plan })
       const firstTurn = await playerSelection(id, recorded?.pending?.createdAt)
+      if (rom) upload = await attachRom(id, rom)
+      if (!current()) throw new Error('The studio connection changed.')
 
       // Only a first message Hermes accepted starts the game: otherwise New Game keeps the idea to send again.
-      if (!(await sendBuildChat(id, idea.trim(), idea.trim(), [], { mustLand: true }))) {
-        void buildRpc({ action: 'cancel', stored: id }).catch(() => {})
-
+      submitted = await sendBuildChat(id, idea.trim(), idea.trim(), upload ? [upload.item] : [], { mustLand: true })
+      if (!submitted) {
         if (!isUpdating()) {
           host.notify({ kind: 'error', message: 'Could not start the conversation: Hermes did not take the first message.' })
         }
@@ -195,12 +201,13 @@ export function useBuildConversation({
       return true
     } catch (error) {
       host.notify({ kind: 'error', message: `Could not start the conversation: ${describeRequestError(error).message}` })
-
-      if (id) {
-        void buildRpc({ action: 'cancel', stored: id }).catch(() => {})
-      }
-
       return false
+    } finally {
+      if (id && !submitted) {
+        // Discard needs the active reservation to release this chat's bytes.
+        if (upload) await upload.discard()
+        if (current()) void buildRpc({ action: 'cancel', stored: id }).catch(() => {})
+      }
     }
   }
 
@@ -356,7 +363,7 @@ export function useBuildConversation({
     elsewhere,
     entries,
     fresh,
-    game,
+    game: useMemo(() => inlinePlayer.previewAt ? { ...game, previewAt: inlinePlayer.previewAt } : game, [game, inlinePlayer.previewAt]),
     inlinePlayer,
     library,
     opening,

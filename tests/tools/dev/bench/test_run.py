@@ -345,6 +345,28 @@ class RunTest(unittest.TestCase):
             prompt.write_text(f"Make {name}.\n", encoding="utf-8")
             self.prompts.append(prompt)
 
+    def test_one_slot_waits_for_exit_before_launching_the_next_chat(self):
+        with (
+            mock.patch("sys.stdout"),
+            mock.patch.object(bench_chat, "command", return_value=[sys.executable, "-c", "raise SystemExit(3)"]),
+        ):
+            folder = bench.run(
+                self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "gbstudio", jobs=1
+            )
+        record = bench.run_record(folder)
+        self.assertEqual(record["jobs"], 1)
+        first, second = record["games"].values()
+        self.assertEqual((first["exit"], second["exit"]), (3, 3))
+        self.assertLessEqual(first["ended"], second["started"])
+
+    def test_invalid_limit_starts_nothing(self):
+        with mock.patch.object(bench_chat, "prepare_session") as create, self.assertRaises(bench.BenchError):
+            bench.run(self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "gbstudio", jobs=0)
+        create.assert_not_called()
+        for verb in ("run", "genres"):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                cli.main(["bench", verb, "--jobs", "0"])
+
     def test_runs_every_game_at_once_and_records_each_session(self):
         with mock.patch("sys.stdout"):
             folder = bench.run(self.prompts, "hermretro", self.folder / "home", self.folder / "runs", None, "gbstudio")

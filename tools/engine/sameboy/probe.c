@@ -1,0 +1,124 @@
+/* Development only. Compile against SameBoy's core in a temporary directory.
+   Sample the bus at the time of the access, not once per rendered frame. */
+#include <Core/gb.h>
+#include <Core/random.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { VRAM, OAM, PALETTE, DMA, LCD_OFF, SRAM_OFF, COUNT };
+static unsigned faults[COUNT], frames, writes, transfers, first_pc, pc, first_frame;
+static unsigned min_sp = 0xE000;
+static uint8_t *keys;
+static unsigned length;
+static bool latched;
+static uint32_t pixels[160 * 144];
+static uint8_t journal[4096][3];
+
+static void fault(unsigned kind) {
+    if (!first_pc) {
+        first_pc = pc;
+        first_frame = frames;
+    }
+    faults[kind]++;
+}
+
+static void instruction(GB_gameboy_t *gb, uint16_t address, uint8_t op) {
+    if (!gb->boot_rom_finished) return;
+    pc = address;
+    uint16_t sp = gb->registers[GB_REGISTER_SP];
+    if (sp >= 0xC000 && sp < min_sp) min_sp = sp;
+}
+
+static bool writing(GB_gameboy_t *gb, uint16_t a, uint8_t value) {
+    if (!gb->boot_rom_finished) return true;
+    if (a >= 0x8000 && a < 0xA000) {
+        GB_display_sync(gb);
+        if (gb->vram_write_blocked) fault(VRAM);
+    } else if (a >= 0xFE00 && a < 0xFEA0) {
+        GB_display_sync(gb);
+        if (gb->oam_write_blocked) fault(OAM);
+    } else if (a == 0xFF69 || a == 0xFF6B) {
+        GB_display_sync(gb);
+        if (gb->cgb_palettes_blocked) fault(PALETTE);
+    } else if (a == 0xFF40 && !(value & 0x80) && (gb->io_registers[GB_IO_LCDC] & 0x80)) {
+        GB_display_sync(gb);
+        if (gb->current_line < 144) fault(LCD_OFF);
+    } else if (a == 0xFF55 || a == 0xFF46) {
+        transfers++;
+    } else if (a >= 0xA000 && a < 0xC000) {
+        if (!gb->mbc_ram_enable) fault(SRAM_OFF);
+        if (writes < sizeof journal / sizeof *journal) {
+            journal[writes][0] = a & 255;
+            journal[writes][1] = (a >> 8) - 0xA0;
+            journal[writes][2] = value;
+        }
+        writes++;
+    }
+    return true;
+}
+
+static uint8_t reading(GB_gameboy_t *gb, uint16_t address, uint8_t value) {
+    /* GDMA reads its source via the bus but writes VRAM directly. */
+    if (gb->boot_rom_finished && gb->hdma_in_progress && !gb->in_dma_read) {
+        GB_display_sync(gb);
+        if (gb->vram_write_blocked) fault(DMA);
+    }
+    return value;
+}
+
+static void vblank(GB_gameboy_t *gb, GB_vblank_type_t type) {
+    if (!gb->boot_rom_finished || frames == length) return;
+    /* A mask takes effect over the interval after the VBlank that latched it. */
+    if (latched) ++frames;
+    if (frames < length) GB_set_key_mask(gb, keys[frames]);
+    latched = true;
+}
+
+static void quiet(GB_gameboy_t *gb, const char *message, GB_log_attributes_t attr) {}
+
+int main(int argc, char **argv) {
+    if (argc != 5) return 2;
+    length = strtoul(argv[3], NULL, 10);
+    if (!length || length > 36000) return 2;
+    int fill = atoi(argv[4]);
+    GB_random_seed(1);
+    GB_gameboy_t *gb = GB_init(GB_alloc(), GB_MODEL_CGB_E);
+    GB_set_log_callback(gb, quiet);
+    if (GB_load_boot_rom(gb, argv[1]) || GB_load_rom(gb, argv[2])) return 3;
+    keys = malloc(length);
+    if (!keys || fread(keys, 1, length, stdin) != length) return 4;
+    if (fill >= 0) memset(gb->ram, fill, gb->ram_size);
+    if (gb->mbc_ram_size) {
+        memset(gb->mbc_ram, 0xFF, gb->mbc_ram_size);
+        size_t count = fread(gb->mbc_ram, 1, gb->mbc_ram_size, stdin);
+        if (count && count != gb->mbc_ram_size) return 5;
+    }
+    GB_set_pixels_output(gb, pixels);
+    GB_set_rendering_disabled(gb, true);
+    GB_set_turbo_mode(gb, true, true);
+    GB_set_vblank_callback(gb, vblank);
+    GB_set_execution_callback(gb, instruction);
+    GB_set_write_memory_callback(gb, writing);
+    GB_set_read_memory_callback(gb, reading);
+    uint64_t remaining = 8388608ull * 15 + 160000ull * length;
+    while (frames < length) {
+        unsigned cycles = GB_run(gb);
+        if (cycles > remaining) return 6;
+        remaining -= cycles;
+    }
+    printf("{\"frames\":%u,\"minSP\":%u,\"transfers\":%u,\"sramWrites\":%u,\"sramBytes\":%u,"
+           "\"pc\":%u,\"firstFrame\":%u,\"vram\":%u,\"oam\":%u,\"palette\":%u,"
+           "\"dma\":%u,\"lcdOff\":%u,\"sramOff\":%u}\n",
+           frames, min_sp, transfers, writes, gb->mbc_ram_size, first_pc, first_frame,
+           faults[VRAM], faults[OAM], faults[PALETTE], faults[DMA], faults[LCD_OFF], faults[SRAM_OFF]);
+    fwrite(gb->ram, 1, 0x8000, stdout);
+    fwrite(gb->vram, 1, 0x4000, stdout);
+    fwrite(gb->oam, 1, 160, stdout);
+    if (gb->mbc_ram_size) fwrite(gb->mbc_ram, 1, gb->mbc_ram_size, stdout);
+    fwrite(journal, 1, writes < 4096 ? writes * 3 : sizeof journal, stdout);
+    free(keys);
+    GB_free(gb);
+    GB_dealloc(gb);
+    return ferror(stdout) ? 7 : 0;
+}

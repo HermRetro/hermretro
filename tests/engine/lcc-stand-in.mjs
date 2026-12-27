@@ -105,7 +105,7 @@ function rom(markers) {
   if (has("BAD_LOGO")) bytes[0x104] ^= 0xff;
   const title = args.find((arg) => arg.startsWith("-Wm-yn"))?.slice(6) ?? "";
   bytes.write(title, 0x134, "ascii");
-  bytes[0x143] = has("BAD_COLOR") ? 0x00 : args.includes("-Wm-yc") ? 0x80 : 0xc0;
+  bytes[0x143] = has("BAD_COLOR") ? 0x00 : args.includes("-Wm-yc") ? 0x80 : args.includes("-Wm-yC") ? 0xc0 : 0x00;
   const type = Number.parseInt(args.find((arg) => arg.startsWith("-Wm-yt"))?.slice(6) ?? "0", 16);
   bytes[0x147] = has("BAD_TYPE") ? 0x01 : type;
   bytes[0x148] = 0x00;

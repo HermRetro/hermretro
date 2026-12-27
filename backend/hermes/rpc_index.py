@@ -31,6 +31,7 @@ RPC_FACTORIES = {
     "game_share_setup": ("publish.gateway.share_rpcs", "rpc_game_share_setup"),
     "game_contributions": ("contributions.contribution_rpcs", "rpc_game_contributions"),
     "device_install": ("device.gateway.device_rpcs", "rpc_device_install"),
+    "device_recording": ("device.gateway.recording_rpcs", "rpc_device_recording"),
     "asset": ("assets.rpcs", "rpc_asset"),
     "asset_info": ("assets.rpcs", "rpc_asset_info"),
     "asset_restore": ("assets.rpcs", "rpc_asset_restore"),

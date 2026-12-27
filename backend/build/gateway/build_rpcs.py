@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from ...hermes import api as hermes_api, host
 from ...hermes.declare import rpc
+from ...broker import discard_rom
 from ... import library
 from ...library import bindings
 from .. import plan_stages
@@ -50,7 +51,11 @@ def rpc_build(ctx):
                 entry = registry.bind(str(params.get("game") or ""), stored, here, replace=params.get("replace"))
                 return {"ok": True, "game": entry["id"], "session": library.public_session(entry.get("session"))}
             if action == "cancel":
-                return {"ok": True, "cancelled": registry.build_cancel(stored, here)}
+                prefix = library.engine_access(registry, here, [stored]).attachment_prefix
+                cancelled = registry.build_cancel(stored, here)
+                if cancelled and prefix:
+                    discard_rom(here, stored, prefix)
+                return {"ok": True, "cancelled": cancelled}
             if action == "unbind":
                 return {"ok": True, "unbound": registry.unbind(str(params.get("game") or ""), stored, here)}
             if action in ("plan", "sound", "approve", "revisit", "preferences", "withdraw"):

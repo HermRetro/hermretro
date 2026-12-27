@@ -51,6 +51,10 @@ class BrokerControl:
             return broker.holds.game_hold(request)
         if op == "test_build":
             return broker.installed.test_build(request)
+        if op == "attach_rom":
+            return broker.attachments.accept(request)
+        if op == "discard_rom":
+            return broker.attachments.discard(request)
         if op == "install_status":
             return {"ok": True, "install": broker.installer.install_status()}
         if op == "install_cancel":
@@ -116,6 +120,11 @@ class BrokerControl:
                     "busy": lane.inflight > 0,
                     "current_tool": lane.current_tool,
                     "preview_url": lane.preview_url,
+                    **(
+                        {"desktop_preview": lane.desktop_preview}
+                        if request.get("desktop") is True and lane.preview_url
+                        else {}
+                    ),
                 },
                 "events": list(lane.activity)[-int(request.get("limit") or 40) :],
                 "frame": lane.last_frame if request.get("include_frame", True) else None,
@@ -247,6 +256,7 @@ class BrokerControl:
                 key=lambda l: l.last_used,
             )
         broker.device_flash.housekeeping()
+        broker.attachments.housekeeping()
         live = len(candidates)
         for lane in candidates:
             if self.close_lane_if_idle(lane, pressure=live > WORKER_SOFT_CAP):

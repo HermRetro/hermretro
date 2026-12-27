@@ -61,11 +61,18 @@ export function watchJobs(ctx) {
   }))
 }
 
+// Running records have only scalar fields. A poll can repeat the last event or start reply.
+function sameJob(before, job) {
+  if (before === job) return true
+  const keys = Object.keys(before)
+  return keys.length === Object.keys(job).length && keys.every(key => before[key] === job[key])
+}
+
 function record(ctx, job) {
   const before = JOBS.get()[job.id]
 
   // A start response or poll can arrive after the terminal event.
-  if (before && !running(before)) return
+  if (before && (!running(before) || sameJob(before, job))) return
   JOBS.set({ ...JOBS.get(), [job.id]: job })
 
   if (!running(job) && before?.state !== job.state) {

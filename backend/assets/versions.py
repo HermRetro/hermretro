@@ -101,6 +101,19 @@ def _is_frames(root: Path) -> bool:
     return _same_folder(root, _frames_dir())
 
 
+def _holders(real: Path, folders: set[tuple[int, int]]):
+    # Walk real.parents to preserve the candidate's spelling on case-insensitive filesystems.
+    for folder in real.parents:
+        if _folder_id(folder) in folders:
+            yield folder
+
+
+def _preview_root(real: Path) -> Path | None:
+    folders = host.registry().root_identities()
+    folders.update(ownership.identities([_frames_dir()]))
+    return next(_holders(real, folders), None)
+
+
 class AssetOwners:
     def __init__(self):
         raw_index = ownership.root_index(host.registry().load()["games"])
@@ -112,15 +125,12 @@ class AssetOwners:
         self._dir_cache: dict[Path, Path | None] = {}
 
     def holders(self, real: Path):
-        for folder in real.parents:
-            if _folder_id(folder) in self.root_folders:
-                yield folder
+        return _holders(real, self.root_folders)
 
     def image_root(self, real: Path) -> Path | None:
         parent = real.parent
         if parent in self._dir_cache:
             return self._dir_cache[parent]
-        # Walk real.parents so the returned root keeps the caller's path spelling on case-insensitive filesystems.
         owner = next(self.holders(real), None)
         self._dir_cache[parent] = owner
         return owner
@@ -153,7 +163,7 @@ def _shown_in(root: Path, game_root) -> bool:
     return wanted.is_absolute() and _same_folder(wanted, root)
 
 
-def _asset_file(raw, game_root=None, *, any_game=False, owners: AssetOwners | None = None) -> tuple[Path, Path] | None:
+def _asset_file(raw, game_root=None, *, any_game=False, find_root=_image_root) -> tuple[Path, Path] | None:
     raw = str(raw or "")
     if raw.startswith("file://"):
         raw = raw[len("file://") :]
@@ -167,7 +177,7 @@ def _asset_file(raw, game_root=None, *, any_game=False, owners: AssetOwners | No
         return None
     if real.suffix.lower() not in ASSET_SUFFIXES or not real.is_file():
         return None
-    root = owners.image_root(real) if owners is not None else _image_root(real)
+    root = find_root(real)
     if root is None or not (any_game or _shown_in(root, game_root)):
         return None
     return real, root
@@ -468,7 +478,7 @@ def _keep_paths(values) -> None:
                 continue
             if owners is None:
                 owners = AssetOwners()
-            found = _asset_file(value, any_game=True, owners=owners)
+            found = _asset_file(value, any_game=True, find_root=owners.image_root)
             if found:
                 _keep_version(*found)
 

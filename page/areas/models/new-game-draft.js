@@ -32,7 +32,8 @@ export function newGameDraft(ctx) {
     const clear = sent => {
       if (value.get() === sent) edit({ idea: '', plan: START_PLAN.get() })
     }
-    drafts.set(key, { value, starting: atom(false), edit, clear })
+    // The browser file handle belongs to this workspace only and never goes to storage.
+    drafts.set(key, { value, attachment: atom(null), starting: atom(false), edit, clear })
   }
   return drafts.get(key)
 }

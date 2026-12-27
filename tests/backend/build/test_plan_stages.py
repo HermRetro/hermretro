@@ -326,7 +326,14 @@ class PlanSession(unittest.TestCase):
             self.assertIn("has not answered", self.blocked(tool), tool)
 
     def test_a_waiting_brief_or_question_holds_every_way_of_changing_the_game(self):
-        tools = "chromatic_settings_update", "chromatic_game_info", "chromatic_rom_build", "write_file", "terminal"
+        tools = (
+            "chromatic_settings_update",
+            "chromatic_project_resource",
+            "chromatic_game_info",
+            "chromatic_rom_build",
+            "write_file",
+            "terminal",
+        )
         self.review("brief", brief=BRIEF)
         self.waits(*tools)
         self.approve("brief")

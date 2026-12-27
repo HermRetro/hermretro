@@ -4,6 +4,7 @@ import threading
 import unittest
 from unittest import mock
 
+from backend import library
 from backend.hermes import host as hermes_host
 from backend.hermes import workflow
 from backend.game import project
@@ -12,7 +13,8 @@ from backend.build import plan_stages
 from backend.contributions import hooks as contributions_hooks
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import build_rpcs
-from tests.support import isolated_home, make_project
+from backend.system import engines
+from tests.support import isolated_home, make_c_game, make_project
 
 PROFILE = "/profiles/studio"
 
@@ -69,14 +71,37 @@ class Binding(unittest.TestCase):
         self.assertEqual(self.registry.pending(PROFILE), [])
         self.assertEqual(self.registry.library()[0]["session"]["storedId"], "st-new")
 
+    def test_modretro_c_creation_preserves_guided_reviews_and_session_aliases(self):
+        pending = self.registry.build_start("st-plan", PROFILE, plan=True)
+        self.registry.note_alias(PROFILE, "st-plan", "st-live")
+        root = make_c_game(self.base, "Lamplight")
+        entry = self.registry.observe(
+            "project_create",
+            {"template": "c", "select": False, "destinationPath": str(root)},
+            {"projectRoot": str(root)},
+            False,
+            lane_root=None,
+            conversation_id="st-live",
+            profile=PROFILE,
+        )
+        self.assertEqual(entry["session"]["storedId"], "st-plan")
+        self.assertEqual(entry["stages"], pending["stages"])
+        for chat in ("st-plan", "st-live"):
+            access = library.engine_access(self.registry, PROFILE, [chat])
+            self.assertEqual((access.engine, access.mode, access.native_chat), (engines.MODRETRO_C, "guided", False))
+            self.assertEqual(plan_stages.open_stage(access.stages), "brief")
+            self.assertTrue(access.visible("chromatic_plan_review"))
+
     def test_build_it_without_a_delivery_flag_uses_the_last_presentation(self):
+        edit = workflow.preview(workflow.EDIT_GAME, "gbstudio")
+        build = workflow.preview(workflow.BUILD_BOUND, "gbstudio")
         for mode in ({"initialPlan": False}, {"session": {"plan": False}}):
             game = {"projectRoot": "/g/robin", **mode, "presented": {"t": 2}}
-            self.assertIn(workflow.EDIT_GAME, workflow.context("game", game, PROFILE))
+            self.assertIn(edit, workflow.context("game", game, PROFILE))
             game["presented"]["unfinished"] = {"request": "Show me now"}
-            self.assertIn(workflow.BUILD_BOUND, workflow.context("game", game, PROFILE, resuming=True))
+            self.assertIn(build, workflow.context("game", game, PROFILE, resuming=True))
             game["presented"] = {"t": 3, "preview": True}
-            self.assertIn(workflow.BUILD_BOUND, workflow.context("game", game, PROFILE, resuming=True))
+            self.assertIn(build, workflow.context("game", game, PROFILE, resuming=True))
 
     def test_reopening_a_legacy_chat_shows_the_preview_only_for_build_it(self):
         for guided in (False, True):
@@ -334,7 +359,9 @@ class RpcAndContext(unittest.TestCase):
             self.assertEqual(self.rpc(params), {"ok": True, "waited": False})
             registry.assert_not_called()
             identity.assert_not_called()
-            self.rpc({"action": "cancel", "stored": "st-new"})
+            registry.return_value.store.load_binding.return_value = (None, None, None)
+            registry.return_value.build_cancel.return_value = False
+            self.assertEqual(self.rpc({"action": "cancel", "stored": "st-new"}), {"ok": True, "cancelled": False})
             self.assertEqual(wait.call_count, 3)
 
     def test_start_bind_and_the_games_list(self):

@@ -2,13 +2,18 @@
 
 **Shows:** ModRetro's real player. The player itself is the shell's (it stays loaded while other pages are
 shown); this page's `Page` (`emulator-page.js`) adds the bar above it (`emulator-bar.js`) and the notice, and its `OverPlayer` what lies over the foot of the player's stage without moving it
-(`over-player.js`: the rebuilt banner);
-the captures strip (`Captures` in `emulator-bar.js`, shown while the bar's captures toggle is open, refetched
-every 5 s) lists the `captures` RPC (`backend/library/gateway/rpcs.py`, which reads `list_captures` in
-`backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`);
-the descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
+(`over-player.js`: the rebuilt banner, or the user's Chromatic over all of it, `#areas/chromatic`);
+the captures strip (`captures/captures.jsx`, shown while the bar's captures toggle is open, refetched
+every 5 s) lists the `captures` RPC (`backend/player/rpcs.py`, which reads `list_captures` in
+`backend/player/captures.py`: the game's `captures/` folder, newest first by `createdAt`). Under an MP4 or WebM the GIF
+button (`captures/gif-button.jsx`) takes up to six seconds from where that video stands. `captures/pictures.js` uses
+a separate player to read the frames and find the end of a WebM with no duration in its header.
+`captures/gif.js` fits the GIF under the 3 MB cover limit by reducing the scale from 3 to 1 and, only if needed,
+showing fewer pictures for the same duration. `capture_image` checks that the game still owns this folder
+and that no reset has cleared the captures since the page listed the video.
+The descriptor adds the row under it (`beside-chat/row.js`). `beside-chat/` is the emulator tab beside the chat that opens when
 the agent presents a game: a tab of the tool panel in Hermes's new layout, where it takes the game once it is on screen,
-a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere (`Badge`).
+a column of its own in the classic one. The nav segment carries a live dot while a game is loaded elsewhere, a red one while a Chromatic is recorded where nobody sees it (`Badge`).
 Padding `flush`, no footer.
 
 **Tabs:** none.
@@ -24,7 +29,8 @@ player read again), and a game without its source shows no Ask Hermes in either 
 (`beside-chat/tab.js`). Props `{ ctx, game, hardwareOn }`. Games fills it with Install.
 
 **Starts with the plugin** (`register`): `watchBuilds(ctx)`, which opens the tab beside the chat on a
-presentation and refreshes the live beside-chat tab after builds. Both players check their own game through
+presentation and refreshes the live beside-chat tab after builds, and `watchChromatic(ctx)`, which lets go of the
+Chromatic when its studio connection ends or its game is removed or replaced. Both players check their own game through
 `game_build_status` and use the shelf for build notifications when an older backend lacks that RPC.
 
 **Uses from other pages:** `#pages/build/index.js` (is a session a Build conversation, which game Build shows,
@@ -32,7 +38,8 @@ tool results).
 
 **Tests:** `tests/page/pages/emulator/page-emulator.test.mjs` (the Emulator page, game picking and chatless players), `tests/page/pages/emulator/page-emulator-panels.test.mjs` (the tab beside the chat, tool panel and Chromatic setup),
 `tests/page/core/slots.test.mjs` (the slot's props, the same on the Emulator page and beside the chat, and a host recipe
-for each place it is drawn); the first two also show Games' Install in each bar.
+for each place it is drawn); the first two also show Games' Install in each bar. The captures strip's and its GIFs' are in
+`tests/page/pages/emulator/captures/`, the Chromatic's in `tests/page/areas/chromatic/`.
 
 ## When the player stays black
 

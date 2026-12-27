@@ -16,9 +16,11 @@ make the hashes differ, check both versions. A web recording verifies only the w
     install checked (its `build/game.gbc` or `build/game.gb`); the emulator refuses another path for it.
   - An authored GB Studio game when the build's result says `player.mode: "direct"`: the `outputPath` returned by that
     build. Desktop plays this exact cartridge with GB Studio's stock browser runtime.
-  - An authored GB Studio game using the web export: once the export is ready, use `build/web/<rom>`, where `rom` comes
-    from `build/web/gbstudio.json`. The export plays the current cartridge unless the project uses batteryless
-    saves, in which case GB Studio compiles the web cartridge without them.
+  - For a verified [web preview](chromatic-preview.md), use the absolute `romPath` returned by
+    `chromatic_web_preview` and match `exportIdentity.rom.sha256` to the connected player's
+    `identity.romSha256`. The default export is `build/web`. A custom `outputPath` can put that
+    cartridge elsewhere under `build/` without changing the Games page's Play target.
+    GB Studio compiles a web cartridge without batteryless saves when the project uses them.
 - The player saves the user's screenshots and recordings under `<project>/captures/`. **Ask Hermes** and
   marked annotations put a message with `Screenshot: <path>` into this game's chat: open that file.
 - Each chat has its own engine worker for one project. After a long idle period it is shut down; the next

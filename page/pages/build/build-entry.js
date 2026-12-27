@@ -50,6 +50,7 @@ function ConnectedBuild({ shell }) {
   const build = jsx(BuildPage, {
     ctx: shell.ctx,
     draftFocus: shell.draftFocus,
+    canAttachRom: shell.status.data?.default_engine === 'gbstudio' && !shell.retainingBuild,
     hardwareOn: shell.hardwareOn,
     games,
     // A cached Build list may predate a download. Only a settled read can say the selected game is gone.

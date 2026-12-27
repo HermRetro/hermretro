@@ -32,6 +32,13 @@ class Engine:
             self.notices.append(response["notice"])
         return response
 
+    def compiled_types(self, root: Path) -> bool:
+        """Match the engine's two opt-ins for checking compiled C fields."""
+        if game.project.c_runtime_version(root) != 2:
+            return False
+        access = scope.current(self.kwargs.get("session_id"), self.kwargs.get("conversation_id"))
+        return engines.of(access.engine).runtime_version == 2
+
     def recovery(self, root: str, action: str, payload: dict) -> dict:
         """Only the selected HermRetro parent may capture or inspect local safety copies."""
         if not payload.get("ok"):

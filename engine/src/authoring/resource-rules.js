@@ -1,6 +1,7 @@
 import { findInvalidNativeScriptEvent } from "../events/native-script-events.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { resourceSlug } from "../project/project-files.js";
+import { modretro } from "../shared/offered.js";
 import { isObject } from "../shared/values.js";
 
 export function resolveNativeAssetIdentity(source, id) {
@@ -55,10 +56,12 @@ export function uniqueResourceSymbol(kind, name, taken) {
 }
 export function renamedResourceSymbol(kind, previous, next, taken) {
   const current = typeof next.symbol === "string" ? next.symbol : "";
-  const sameSlug =
+  // Chromatic treats the name as a display label. Keep a working symbol even if the name changes.
+  const keepSymbol =
+    modretro() ||
     resourceSlug(String(next.name), kind) ===
-    resourceSlug(typeof previous.name === "string" ? previous.name : "", kind);
-  return current && sameSlug && symbolAvailable(kind, current, taken)
+      resourceSlug(typeof previous.name === "string" ? previous.name : "", kind);
+  return current && keepSymbol && symbolAvailable(kind, current, taken)
     ? current
     : uniqueResourceSymbol(kind, next.name, taken);
 }
@@ -131,7 +134,7 @@ export function assertSafeResourceProperties(value, label, root = true) {
   }
 }
 export function reservedPropertyMessage(label, key) {
-  return key === "symbol"
+  return key === "symbol" && !modretro()
     ? `${label} cannot set symbol: a symbol follows the name, so rename the resource to change it`
     : `${label} cannot modify reserved property ${key}`;
 }
