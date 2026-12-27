@@ -19,6 +19,7 @@ hr_rival_t race_rivals[HR_RIVALS];
 #include "game_track.h"
 
 uint8_t race_started, race_lap, race_next, race_place, race_done, race_finishers;
+uint8_t race_current, race_best_lap;
 uint16_t race_time, race_split, race_last, race_best;
 
 static void face(hr_actor_t *a, uint8_t id, uint8_t direction) {
@@ -29,7 +30,8 @@ static void face(hr_actor_t *a, uint8_t id, uint8_t direction) {
 
 void HR(enter)(void) BANKED {
     if (stage != HR_RACE_ROOM) return;
-    race_next = race_place = 1;
+    race_next = race_place = race_current = 1;
+    race_best_lap = 0;
     race_started = race_done = race_lap = race_finishers = 0;
     race_time = race_split = race_last = race_best = 0;
     heading = HR_START_HEADING;
@@ -61,9 +63,24 @@ static uint8_t crossing(const Point *gate) {
 }
 #endif
 
+#if HR_RACE_FRAMES
+static uint16_t add_frames(uint16_t value, uint8_t delta) {
+    uint16_t next = value + delta;
+    return next < value ? 65535u : next;
+}
+#endif
+
 static void advance(void) {
+#if HR_RACE_FRAMES
+    /* Start on the first driving tick. A stall on the grid before the
+       first input does not count against the driver's time. */
+    uint8_t delta = race_time ? hr_vblanks : 1;
+    race_time = add_frames(race_time, delta);
+    race_split = add_frames(race_split, delta);
+#else
     if (race_time != 65535u) ++race_time;
     if (race_split != 65535u) ++race_split;
+#endif
     const Point *gate = &gates[race_next];
     int16_t x = hero.x + (hero.w >> 1) - gate->x;
     int16_t y = hero.y + (hero.h >> 1) - gate->y;
@@ -73,9 +90,13 @@ static void advance(void) {
         if (!crossing(gate)) return;
 #endif
         race_last = race_split;
-        if (!race_lap || race_last < race_best) race_best = race_last;
+        if (!race_lap || race_last < race_best) {
+            race_best = race_last;
+            race_best_lap = race_current;
+        }
         race_split = 0;
         race_done = ++race_lap == HR_LAPS;
+        if (!race_done) ++race_current;
     }
     if (++race_next == HR_CHECKPOINTS) race_next = 0;
 }

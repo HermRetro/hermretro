@@ -30,9 +30,9 @@ g.player(controller="grid",at=(24,24),speed=2)
 g.race.rival("pacer",lane=1,speed=1)
 lap="right:48 down:48 left:48 up:48"
 g.route("visit",
-    (lap,{"race_lap":1,"race_done":0,"race_best":189}),
+    (lap,{"race_lap":1,"race_done":0,"race_current":2,"race_best_lap":1,"race_best":189}),
     ("-:620",{"race_place":2,"race_finishers":1,"race_lap":1}),
-    (lap,{"race_lap":2,"race_place":2,"race_last":812,"race_best":189,"race_done":1}),
+    (lap,{"race_lap":2,"race_place":2,"race_last":812,"race_best":189,"race_best_lap":1,"race_current":2,"race_done":1}),
     ("start:20 -:10",{"race_lap":0,"race_place":1,"race_time":0,"race_finishers":0,"race_best":0}))
 g.build()`,
   );
@@ -96,6 +96,25 @@ g.route("reverse",
         ("select:3 down:70", {"race_lap":0, "race_next":0}),
         ("a:45", {"race_lap":0, "race_next":0}),
         ("b:20 right:44 -:8 a:45", {"race_lap":1, "race_done":1, "overflow":0}))
+g.build()`,
+  );
+});
+
+test("the frame timer counts missed VBlanks, ignores pause, and saturates at the limit", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.pause("select")
+g.race.track("base",clock="frames")
+g.race.driver()
+g.native("if(ticks==3) { vsync(); vsync(); }",phase="events")
+g.native("if(pressed & J_B) { race_time=race_split=65534u; vsync(); vsync(); }",phase="events")
+g.test("slow","a:6",sync=True).expect(late=2,race_time=8,race_split=8).then(
+  "select:1 -:8",paused=1,race_time=8).then(
+  "select:1 -:2",paused=0,race_time=11).then(
+  "b:1 -:1",race_time=65535,race_split=65535,hr_vblanks=3).then(
+  "-:8",race_time=65535,race_split=65535,hr_vblanks=1,overflow=0)
 g.build()`,
   );
 });

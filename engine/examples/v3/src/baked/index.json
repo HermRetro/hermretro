@@ -108,7 +108,7 @@
     "assets/art/hermretro/interface/widgets.py": "44c6027548b45e4878de9394d9f97f4fb66024ef887f8433ac7f9162742bd2ed",
     "assets/art/hermretro/racing/__init__.py": "0bf2dcfd8aa7a59e578948d85d224731152ee3ea4caca0bb51ab269e72a7a005",
     "assets/art/hermretro/racing/cars.py": "d9c82a9484087716e6cf91bb2e9e8340f6429801c50ec0df9fbe361b5f96965c",
-    "assets/art/hermretro/racing/race.py": "43b49def3d356f8044ae87422d88599a0600cf3fd17a32044602db11b640efb2",
+    "assets/art/hermretro/racing/race.py": "db543d1658c5a252025bf17e3306777de50bc6a4783ee341a2568f5ad5e73584",
     "assets/art/hermretro/racing/track.py": "0759560472300e7ca795717e4e983975751121fbaadffc02aa7a9240ff044aca",
     "assets/art/hermretro/rpg/__init__.py": "f7612c9d2b462e1f54de19ec83473441a4ff6fb01b8e3f61f4c7b2c8d14ef754",
     "assets/art/hermretro/rpg/battle.py": "b1488c1ed550fd12ba5a4634630d82e1633b2e03ea545110e55bda8b8e4bfb0b",
@@ -237,7 +237,7 @@
     "assets/plugins/puzzle/plugin.json": "f3a25d646a6bdc1201ada9421f959df113a57c07bdb2fc12f132d11761bf7f05",
     "assets/plugins/puzzle/src/plugin.c": "d78cce13e0081c53112b7cd5fa4bd8e93cb5e108b0f9492a131c478d43b270a6",
     "assets/plugins/race/plugin.json": "a2c47c8468279199aec5be0e29f7346f65108f828e29a25f912a0f2722041944",
-    "assets/plugins/race/src/plugin.c": "2e018225c9fa1eb9381acf54b3b525a88a9ab050f76c47939abaa2accf4eeb28",
+    "assets/plugins/race/src/plugin.c": "df1655f05965e077be4b0626bf92808f7e540bf6728a9faf6c07e9390dc7ae54",
     "assets/plugins/raster/plugin.json": "7703ee4248ebad52bee8b09184177d562c9c626919228823ef80d1808faa3dcb",
     "assets/plugins/raster/src/plugin.c": "e699a273a8726ce56c1e1950357090e6835b3b2e9905d61f70ca4e5eee85bdb6",
     "assets/plugins/rewind/plugin.json": "59650467aca2efe38b254ac9c0551d981974af0e7081748f0ef3e212c93913af",
@@ -896,8 +896,8 @@
     },
     "race": {
       "calls": [
-        "g.race.track(name, width=38, height=28, *, points=None, radius=2, laps=3, road=':', edge='#', finish='|', finish_direction='forward')",
-        "g.race.course(points, *, room=None, laps=3, reach=14, finish_direction='forward')",
+        "g.race.track(name, width=38, height=28, *, points=None, radius=2, laps=3, road=':', edge='#', finish='|', finish_direction='forward', clock='updates')",
+        "g.race.course(points, *, room=None, laps=3, reach=14, finish_direction='forward', clock='updates')",
         "g.race.driver(name='driver', *, sprite=None, **options)",
         "g.race.rival(name, *, sprite=None, speed=1.5, lane=1)"
       ]

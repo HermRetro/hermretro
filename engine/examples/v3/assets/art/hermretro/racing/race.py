@@ -56,18 +56,24 @@ class Race:
         edge="#",
         finish="|",
         finish_direction="forward",
+        clock="updates",
     ):
         rows, points = draw(width, height, points, radius, road, edge, finish)
         for mark, (image, material) in zip((road, edge, finish), DEFAULTS, strict=True):
             if mark not in self.game.world.terrain:
                 self.game.terrain(mark, image, material, SURFACE)
         room = self.game.room(name, rows)
-        self.course(points, room=room, laps=laps, reach=radius * 8 + 3, finish_direction=finish_direction)
+        self.course(
+            points, room=room, laps=laps, reach=radius * 8 + 3, finish_direction=finish_direction, clock=clock
+        )
         return room
 
-    def course(self, points, *, room=None, laps=3, reach=14, finish_direction="forward"):
+    def course(self, points, *, room=None, laps=3, reach=14, finish_direction="forward", clock="updates"):
         if self.room:
             raise ValueError("Use one race course per game")
+        if clock not in ("updates", "frames"):
+            raise ValueError("Choose clock='updates' or clock='frames' for the race timer")
+        self.clock = clock
         self.room = self.game.world.resolve(room)
         self.points = checkpoints(points, len(self.room.rows[0]), len(self.room.rows))
         self.finish = finish_gate(self.points, finish_direction)
@@ -123,10 +129,12 @@ class Race:
 #define HR_RACE_ROOM ROOM_{self.room.name}
 #define HR_CHECKPOINTS {len(self.points)}
 #define HR_LAPS {self.laps}
+#define HR_RACE_FRAMES {int(self.clock == "frames")}
 #define HR_REACH {self.reach}
 #define HR_START_HEADING {angle(*self.points[:2])}
 #define HR_RIVALS {n}
 extern uint8_t race_started, race_lap, race_next, race_place, race_done, race_finishers;
+extern uint8_t race_current, race_best_lap;
 extern uint16_t race_time, race_split, race_last, race_best;
 #if HR_RIVALS
 typedef struct {{ uint16_t elapsed, rx, ry; uint8_t lap, next; }} hr_rival_t;
@@ -140,6 +148,7 @@ extern hr_rival_t race_rivals[HR_RIVALS];
         data += self.cars.table([actors.player.name, *[rival.name for rival in self.rivals]])
         out.files["game_track.h"] = data
         out.remember(1, "race_started", "race_lap", "race_next", "race_place", "race_done", "race_finishers")
+        out.remember(1, "race_current", "race_best_lap")
         out.remember(2, "race_time", "race_split", "race_last", "race_best")
         plan.charge("race", "rom", (4 + 7 * n) * len(self.points) + 2 * n + 16 * (n + 1))
-        plan.charge("race", "wram", 14 + 8 * n)
+        plan.charge("race", "wram", 16 + 8 * n)

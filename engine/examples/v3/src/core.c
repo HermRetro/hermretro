@@ -6,7 +6,7 @@
 uint8_t held, pressed, released, hr_locks;
 uint8_t (*hr_palette_commit)(void);
 uint16_t ticks, updates, late;
-uint8_t hr_stepping;
+uint8_t hr_stepping, hr_vblanks = 1;
 static uint8_t queued_down, queued_up;
 uint8_t stopped, paused, slow, overflow, dropped, peak;
 int16_t camera_x, camera_y;
@@ -185,7 +185,8 @@ void hr_frame(void) {
         held = buttons;
         pressed = down;
         released = up;
-        if (elapsed > 1) late += elapsed - 1;
+        hr_vblanks = elapsed;
+        if (hr_vblanks > 1) late += hr_vblanks - 1;
         elapsed = down = up = 0;
     }
     ++ticks;

@@ -15,6 +15,8 @@ extern uint8_t hr_locks;
 extern uint16_t hr_random_state;
 extern uint16_t ticks, updates, late;
 extern uint8_t hr_stepping;
+/* Elapsed display intervals at the last presentation, capped at 255. */
+extern uint8_t hr_vblanks;
 extern uint8_t stopped, paused, slow, overflow, dropped, peak;
 extern int16_t camera_x, camera_y;
 extern volatile int16_t hr_display_x, hr_display_y;

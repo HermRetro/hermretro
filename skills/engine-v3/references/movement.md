@@ -84,6 +84,7 @@ g.race.driver(speed=4,steering=2,grip=18,fast_grip=4)
 g.race.rival("ace",speed=1.75,lane=1)
 g.race.rival("bolt",speed=2.5,lane=-1)
 g.on("race_done && race_place==1","won=1")
+g.hud("P{race_place} L{race_current} {race_time:clock}")
 ```
 
 Drive with A or Up, brake with B, reverse with Down and steer with Left/Right.
@@ -102,5 +103,9 @@ set `finish_direction="up"` (or down, left, right) to specify travel at the line
 Use `"any"` for an undirected finish.
 
 Watch race_next (0 means the finish line), race_lap (completed), race_place (1 is first),
-race_finishers (other drivers) and race_done. Display race_time, race_split, race_last
-and race_best in updates. Each saturates at 65535. Top speeds need room to turn.
+race_finishers (other drivers) and race_done. race_current is the one-based lap shown
+to the player. race_best_lap starts at zero and keeps the first winning split on a tie.
+race_time, race_split, race_last and race_best count updates and saturate at 65535.
+Set `clock="frames"` on course or track to include extra VBlanks between active ticks.
+Use `g.hud("L{race_best_lap} {race_best:clock}",when="race_done")` for the fastest lap.
+Top speeds need room to turn.

@@ -25,7 +25,7 @@ g.terrain(">", "00100000 00220000 00022000 00002200 00002200 00022000 00220000 0
 
 # The same eight gates drive the start grid, the rival lanes and lap timing.
 points = [(10, 6), (36, 6), (42, 12), (42, 22), (36, 28), (10, 28), (4, 22), (4, 12)]
-course = g.race.track("isles", width=48, height=34, points=points, laps=2)
+course = g.race.track("isles", width=48, height=34, points=points, laps=2, clock="frames")
 
 
 def scenery(x, y):
@@ -56,8 +56,8 @@ g.on("race_done && race_place==1", "won=1")
 g.on("race_done && race_place>1", "lost=1")
 g.on("race_lap", g.sfx("lap", "A5>C6 6 v9-1"), edge="rise")
 g.hud("A RACE    B BRAKE", when="!race_started", align="center")
-g.hud("P{race_place} LAP {race_lap}/2 T{race_time:4}", when="race_started && !race_done", align="center")
-g.hud("GOLD! BEST {race_best:3}", when="won", align="center")
+g.hud("P{race_place} LAP {race_current}/2 {race_time:clock}", when="race_started && !race_done", align="center")
+g.hud("GOLD L{race_best_lap} {race_best:clock}", when="won", align="center")
 g.hud("PLACE {race_place}   A RETRY", when="lost", align="center")
 
 turn = "a+right:6"
@@ -68,9 +68,30 @@ g.check("bay", "a:80", screen=True, race_started=1)
 g.check("circuit", lap, screen=True, race_lap=1, race_best=286, overflow=0)
 race = f"{lap} {lap} -:40"
 g.measure("pace", race, observe={"event": "race_lap"}, max_late=0, expect={"race_place": 1, "overflow": 0})
-g.check("podium", race, screen=True, race_done=1, won=1, race_time=580, race_last=294, race_best=286, dropped=0)
+g.check(
+    "podium",
+    race,
+    screen=True,
+    race_done=1,
+    won=1,
+    race_time=580,
+    race_last=294,
+    race_best=286,
+    race_best_lap=1,
+    dropped=0,
+)
 g.check("reverse", "down:75 -:30", race_lap=0, race_next=1, race_started=1)
 g.test("delayed", f"a:2 -:150 {race}").expect(
-    lost=1, race_place=3, race_finishers=2, race_lap=2, race_time=726, race_best=292
-).then("a:6 -:30", race_started=0, race_done=0, race_time=0, race_best=0, race_place=1, lost=0)
+    lost=1, race_place=3, race_finishers=2, race_lap=2, race_time=726, race_best=292, race_best_lap=2
+).then(
+    "a:6 -:30",
+    race_started=0,
+    race_done=0,
+    race_time=0,
+    race_best=0,
+    race_place=1,
+    race_current=1,
+    race_best_lap=0,
+    lost=0,
+)
 g.build()

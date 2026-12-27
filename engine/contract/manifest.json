@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1095,
  "symlink_count": 0,
- "total_bytes": 40425942,
+ "total_bytes": 40427512,
  "suffix_counts": {
   ".js": 468,
   ".py": 150,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "e58871ff6fbee6584d43fb90c2cd15de2205ace40be2032089dca284791a64fc",
+ "aggregate_sha256": "8c24e93751697c411b61bd3330367cac82445045a22f354ed9191ec5ab823caa",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 21051,
+   "size": 21383,
    "mode": "0o644",
-   "sha256": "eb94f86ee870a915c57ed7580b89f1e20d416af7f8b90600e591391a792144a7"
+   "sha256": "d9a8835e56e8359a3e20e24750ae639b040b43a3645e4c331678c01e93d7eaa9"
   },
   {
    "path": "assets/music/README.md",
@@ -1228,9 +1228,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/racing/race.py",
    "type": "file",
-   "size": 6279,
+   "size": 6676,
    "mode": "0o644",
-   "sha256": "43b49def3d356f8044ae87422d88599a0600cf3fd17a32044602db11b640efb2"
+   "sha256": "db543d1658c5a252025bf17e3306777de50bc6a4783ee341a2568f5ad5e73584"
   },
   {
    "path": "examples/v3/assets/art/hermretro/racing/track.py",
@@ -2124,9 +2124,9 @@
   {
    "path": "examples/v3/assets/plugins/race/src/plugin.c",
    "type": "file",
-   "size": 5048,
+   "size": 5703,
    "mode": "0o644",
-   "sha256": "2e018225c9fa1eb9381acf54b3b525a88a9ab050f76c47939abaa2accf4eeb28"
+   "sha256": "df1655f05965e077be4b0626bf92808f7e540bf6728a9faf6c07e9390dc7ae54"
   },
   {
    "path": "examples/v3/assets/plugins/raster/plugin.json",
@@ -2439,9 +2439,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 51957,
+   "size": 51991,
    "mode": "0o644",
-   "sha256": "1c1c96a6e35dd6ea01495fe50c636cab0c3dd376808b709481f5c3b0eb510872"
+   "sha256": "9cb8e00072da36dad7bb5bbadb143bedc36096f69b763281aaab9cfe64dadd91"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -2453,16 +2453,16 @@
   {
    "path": "examples/v3/src/core.c",
    "type": "file",
-   "size": 5724,
+   "size": 5776,
    "mode": "0o644",
-   "sha256": "f33397815c3c5962bc543268ef76862099889e35915e114e14f3359e84e2afbe"
+   "sha256": "759867fe31d97d4794250b485eb87b7ee2abe1e55670ef77f0774354c917adc4"
   },
   {
    "path": "examples/v3/src/core.h",
    "type": "file",
-   "size": 1831,
+   "size": 1931,
    "mode": "0o644",
-   "sha256": "dd49c63f9b03847562e791689563f0ee53fc55a45033d1df08f7880c66e0e0d0"
+   "sha256": "3859911cdcb6ad17c2e82f8925c2905152fe090bb43df91e2a08dde7906c121e"
   },
   {
    "path": "examples/v3/src/main.c",
