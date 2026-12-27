@@ -95,3 +95,4 @@ def publish(files, art, plan, game, checks, profile, upgrade, manual, own):
         game["native"] = True
         game["detached"] = len(units.baselines) == len(files)
     write(INDEX, encoded(index))
+    art.cache.publish()

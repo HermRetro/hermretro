@@ -20,7 +20,9 @@ class Illustrations:
             )
         number(duration, 0, 65535, "illustration duration")
         self.game.use("illustration")
-        self.frames[name] = convert(image, slots=4, bands=True, protect=protect, dither=dither, proof=proof)
+        self.frames[name] = convert(
+            image, cache=self.game.art.cache, slots=4, bands=True, protect=protect, dither=dither, proof=proof
+        )
         self.game.art.reports[name] = self.frames[name].report()
         return f"hr_picture(PICTURE_{name}, {duration}u)"
 

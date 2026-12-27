@@ -30,17 +30,33 @@ def choose(histogram, protected, count=4):
         result.append(max(pool, key=pool.get))
     for color in result:
         pool.pop(color, None)
-    while len(result) < count and pool:
-        best = max(pool, key=lambda c: pool[c] * min(distance(c, other) for other in result))
-        result.append(best)
-        del pool[best]
+    if pool and len(result) < count:
+        errors = {c: min(distance(c, other) for other in result) for c in pool}
+        while errors:
+            best = max(errors, key=lambda c: pool[c] * errors[c])
+            result.append(best)
+            if len(result) == count:
+                break
+            del errors[best]
+            for color, value in errors.items():
+                errors[color] = min(value, distance(color, best))
     if not result:
         result = [(0, 0, 0)]
     return tuple(result + [result[-1]] * (count - len(result)))
 
 
-def cost(histogram, colors):
-    return sum(n * min(distance(c, p) for p in colors) for c, n in histogram.items())
+def costs(histograms, colors):
+    """A pixel color has the same error against this palette on every tile."""
+    cache = {}
+    result = []
+    for histogram in histograms:
+        error = 0
+        for c, n in histogram.items():
+            if c not in cache:
+                cache[c] = min(distance(c, p) for p in colors)
+            error += n * cache[c]
+        result.append(error)
+    return result
 
 
 def group(tiles, slots, protected):
@@ -55,22 +71,30 @@ def group(tiles, slots, protected):
     for hist in histograms:
         all_colors.update(hist)
     palettes = [choose(all_colors, protected)]
-    errors = [cost(hist, palettes[0]) for hist in histograms]
+    totals = [costs(histograms, palettes[0])]
+    errors = totals[0]
     while len(palettes) < slots and max(errors) > 0:
         worst = errors.index(max(errors))
         new = choose(histograms[worst], protected)
         if new in palettes:
             break
         palettes.append(new)
-        errors = [min(e, cost(h, new)) for h, e in zip(histograms, errors, strict=True)]
-    for _ in range(2):
-        assignment = [min(range(len(palettes)), key=lambda i, h=h: cost(h, palettes[i])) for h in histograms]
+        totals.append(costs(histograms, new))
+        errors = list(map(min, errors, totals[-1]))
+    for iteration in range(3):
+        assignment = [row.index(min(row)) for row in zip(*totals, strict=True)]
+        if iteration == 2:
+            break
         merged = [Counter() for _ in palettes]
         for i, h in zip(assignment, histograms, strict=True):
             merged[i].update(h)
         improved = [choose(h, protected) if h else p for h, p in zip(merged, palettes, strict=True)]
         if improved == palettes:
             break
+        totals = [
+            old if p == q else costs(histograms, q)
+            for old, p, q in zip(totals, palettes, improved, strict=True)
+        ]
         palettes = improved
     return palettes, assignment
 
@@ -89,12 +113,23 @@ def pick(color, colors, x, y, dither):
 @dataclass
 class Conversion:
     image: object
-    preview: object
     patterns: list
     palettes: list
     indices: list
     lost: int
     error: int
+
+    @property
+    def preview(self):
+        result = Image.new("RGB", self.image.size)
+        columns = self.image.width // 8
+        for i, (tile, group) in enumerate(zip(self.patterns, self.indices, strict=True)):
+            ink = self.palettes[group]
+            x, y = i % columns * 8, i // columns * 8
+            piece = Image.new("RGB", (8, 8))
+            piece.putdata([ink[value] for row in tile for value in row])
+            result.paste(piece, (x, y))
+        return result
 
     def proof(self, path):
         sheet = Image.new("RGB", (self.image.width * 2, self.image.height))
@@ -112,7 +147,7 @@ class Conversion:
         )
 
 
-def convert(source, *, slots=7, protect=(), dither=False, bands=False, proof=None):
+def convert(source, *, slots=7, protect=(), dither=False, bands=False, proof=None, cache=None):
     number(slots, 1, 8, "palette slots")
     required = tuple(dict.fromkeys(map(rgb, palette(protect)))) if protect else ()
     image = source if isinstance(source, Image.Image) else Image.open(source)
@@ -122,6 +157,16 @@ def convert(source, *, slots=7, protect=(), dither=False, bands=False, proof=Non
     if not w or not h or w % 8 or h % 8 or w * h > 512 * 512:
         raise ValueError("Use 8-pixel multiples up to 262144 pixels per imported map")
     image = image.convert("RGB")
+    args = (image, slots, required, bool(dither), bool(bands))
+    fit = cache.fit(solve, *args) if cache is not None else solve(*args)
+    result = Conversion(image, *fit)
+    if proof:
+        result.proof(proof)
+    return result
+
+
+def solve(image, slots, required, dither, bands):
+    w, h = image.size
     raw = list(image.get_flattened_data() if hasattr(image, "get_flattened_data") else image.getdata())
     colors = [rgb(c) for c in raw]
     tiles = [
@@ -148,8 +193,6 @@ def convert(source, *, slots=7, protect=(), dither=False, bands=False, proof=Non
                     line.append(index)
                 pixels.append(line)
             patterns.append(pixels)
-    preview = Image.new("RGB", image.size)
-    preview.putdata(painted)
     lost = 0
     error = 0
     for i, (before, after) in enumerate(zip(raw, painted, strict=True)):
@@ -157,7 +200,4 @@ def convert(source, *, slots=7, protect=(), dither=False, bands=False, proof=Non
         for previous in (i - 1 if i % w else -1, i - w):
             if previous >= 0 and after == painted[previous] and distance(before, raw[previous]) > 4096:
                 lost += 1
-    result = Conversion(image, preview, patterns, bank, indices, lost, isqrt(error))
-    if proof:
-        result.proof(proof)
-    return result
+    return patterns, bank, indices, lost, isqrt(error)

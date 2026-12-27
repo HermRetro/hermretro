@@ -33,7 +33,7 @@ def background(
     if slots is None:
         slots = max(1, available)
     number(slots, 1, 8 if game.target == "gbc" else 1, "background palette groups")
-    result = convert(image, slots=slots, protect=protect, dither=dither, proof=proof)
+    result = convert(image, cache=art.cache, slots=slots, protect=protect, dither=dither, proof=proof)
     width, height = result.image.width // 8, result.image.height // 8
     if markers is not None:
         markers = list(markers)

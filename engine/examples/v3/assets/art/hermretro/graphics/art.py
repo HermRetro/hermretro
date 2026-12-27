@@ -6,6 +6,7 @@ from PIL import Image
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import Output, array, module
+from .cache import FitCache
 from .pixels import COLORS, block, palette, pixels, planar, word
 
 
@@ -25,6 +26,7 @@ class Art:
         self.preview = Image.new("RGB", (160, 144), self.palettes["default"][0])
         self.warnings = []
         self.reports = {}
+        self.cache = FitCache()
 
     def color(self, values, sprite=False):
         bank = self.obj if sprite else self.bg
