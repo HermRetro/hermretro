@@ -4,6 +4,7 @@ from .actors.authoring import Gameplay
 from .actors.combat import Combat
 from .actors.movement import Camera
 from .actors.placements import Actors
+from .audio.authoring import Audio
 from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number
 from .compiler.plan import Plan
@@ -40,6 +41,7 @@ class Game(Checks, Gameplay):
         self.seed = number(seed, 1, 65535, "seed")
         self.sprite_height = sprite_height
         self.art = Art(sprite_height)
+        self.audio = Audio(self)
         self.cycles = Cycles(self)
         self.sky = Weather(self)
         self.raster = Raster(self)
@@ -108,6 +110,9 @@ class Game(Checks, Gameplay):
 
     def tile(self, name, pixels, colors="default"):
         return self.art.tile(name, pixels, colors)
+
+    def sfx(self, name, pattern=None, **options):
+        return self.audio.effect(name, pattern, **options)
 
     def burst(self, kind, x, y, **options):
         return self.effects.burst(kind, x, y, **options)

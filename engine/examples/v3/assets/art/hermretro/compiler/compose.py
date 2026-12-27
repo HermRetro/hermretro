@@ -35,6 +35,7 @@ def compose(game, plan):
     game.travel.compile(out, plan)
 
     # Layout reserves window rows. Lighting uses the final palettes.
+    game.audio.compile(out, plan)
     game.ui.compile(out, plan)
     game.illustrations.compile(out, plan)
     game.cycles.compile(out, plan)

@@ -78,7 +78,9 @@ def resources(game, plan):
         claims=plan.claims,
         levels=game.world.findings,
         artwork=game.art.reports,
+        audio=game.audio.report,
         warnings=game.art.warnings
+        + game.audio.warn
         + warnings
         + [f"{item['room']} {item['code']}: {item['message']}" for item in game.world.findings],
     )

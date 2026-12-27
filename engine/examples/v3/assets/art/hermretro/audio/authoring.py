@@ -1,0 +1,172 @@
+"""Compose hardware effects and adaptive scores. All game actions run in the ordinary events phase."""
+
+from pathlib import Path
+
+from ..compiler.contract import ident, number
+from ..compiler.emit import function, module
+from ..world.maps import mask
+from .banks import Banks
+from .instruments import PARTS, SongError
+from .samples import read_samples
+from .score import Book
+
+
+def channels(parts):
+    if unknown := set(parts) - PARTS.keys():
+        raise SongError(f"Unknown channels {sorted(unknown)}. Choose p1, p2, w or n")
+    return sum(1 << PARTS[part] for part in set(parts))
+
+
+class Audio:
+    def __init__(self, game):
+        self.game = game
+        self.source = []
+        self.clips = {}
+        self.reserved = 0
+        self.tracks = set()
+        self.cues = set()
+        self.effects = set()
+        self.markers = []
+        self.regions = set()
+        self.warn = []
+        self.report = {}
+        self.steps = False
+
+    def score(self, text):
+        self.game.use("audio")
+        self.source.append(text)
+        return self
+
+    def load(self, path):
+        return self.score(Path(path).read_text(encoding="utf8"))
+
+    def reserve(self, *parts):
+        self.game.use("audio")
+        self.reserved |= channels(parts)
+        return self
+
+    def effect(self, name, pattern=None, *, channel=None, priority=1):
+        self.game.use("audio")
+        self.effects.add(ident(name))
+        if pattern is not None:
+            if channel is not None:
+                channels([channel])
+            number(priority, 0, 255, "priority")
+            self.score(f"sfx {name} {channel or ''} !{priority} = {pattern}")
+        return f"sfx_play(&sfx_{name})"
+
+    def vary(self, base, name, *, pitch=0, length=1.0, volume=0):
+        number(pitch, -48, 48, "pitch")
+        number(volume, -15, 15, "volume")
+        if not 0 < length <= 16:
+            raise SongError("Vary duration by a factor between 0 and 16")
+        self.score(f"sfx {ident(name)} = {ident(base)} {pitch:+d} *{length} v{volume:+d}")
+        return self.effect(name)
+
+    def sample(self, name, source, *, priority=1):
+        if ident(name) in self.clips:
+            raise SongError(f"Sample {name} already defined")
+        self.clips[name] = read_samples(source), number(priority, 0, 255, "priority")
+        return self.effect(name)
+
+    def ambience(self, name, *, when="1"):
+        self.effect(name)
+        self.game.on(when, f"hr_ambient(&sfx_{name})", phase="audio")
+        return self
+
+    def footsteps(self, sounds, *, interval=12, when="hero.vx || hero.vy"):
+        """Choose an effect by surface, with an optional 'default' fallback."""
+        if not sounds or self.steps:
+            raise SongError("Supply one nonempty mapping of surface to effect")
+        self.steps = True
+        number(interval, 1, 255, "step interval")
+        code = []
+        for surface, sound in sounds.items():
+            if surface != "default":
+                code.append(f"if (floor_type & {mask(surface)}u) {{ {self.effect(sound)}; }} else ")
+        code.append(f"{{ {self.effect(sounds['default'])}; }}" if "default" in sounds else "{}")
+        self.game.native(
+            f"""
+        if (({when}) && !(ticks % {interval})) {{
+            int16_t foot = grounded ? (inverted ? hero.y-1 : hero.y+hero.h) : hero.y+(hero.h>>1);
+            uint16_t floor_type = hr_at(hero.x+(hero.w>>1), foot);
+            {"".join(code)}
+        }}
+        """,
+            phase="events",
+        )
+        return self
+
+    def play(self, name, *, sync="now"):
+        if sync not in ("now", "beat", "bar"):
+            raise SongError("Use sync='now', 'beat' or 'bar'")
+        self.game.use("audio")
+        self.tracks.add(ident(name))
+        return f"hr_theme(&song_{name}, SYNC_{sync.upper()})"
+
+    def region(self, room, name, *, sync="now"):
+        room = ident(getattr(room, "name", room))
+        self.regions.add(room)
+        self.game.on("stage == ROOM_" + room, self.play(name, sync=sync), phase="enter")
+        return self
+
+    def cue(self, name):
+        self.game.use("audio")
+        self.cues.add(ident(name))
+        return f"hr_cue(&song_{name})"
+
+    def intensity(self, *parts):
+        self.game.use("audio")
+        return f"music_layers({channels(parts)})"
+
+    def on_beat(self, action, *, track=None, bar=None, beat=None, every=1, offset=0, when="1"):
+        self.game.use("audio")
+        number(every, 1, 65535, "every")
+        number(offset, 0, every - 1, "offset")
+        conditions = []
+        if track is not None:
+            self.tracks.add(ident(track))
+            conditions.append(f"beat_track == SONG_{track}")
+        if bar is not None:
+            conditions.append(f"music_bar == {number(bar, 0, 65535, 'bar')}")
+        if beat is not None:
+            conditions.append(f"music_beat == {number(beat, 0, 254, 'beat')}")
+        if every > 1:
+            conditions.append(f"(beats - 1u) % {every}u == {offset}u")
+        conditions.append(f"({when})")
+        self.markers.append(f"if ({' && '.join(conditions)}) {{ {action.rstrip().rstrip(';')}; }}")
+        return self
+
+    def compile(self, out, plan):
+        if "audio" not in plan.packages:
+            return
+        if self.steps and not self.game.actors.player:
+            raise SongError("Footsteps need a player")
+        if missing := self.regions - {room.name for room in self.game.world.rooms}:
+            raise SongError(f"Unknown rooms for audio {sorted(missing)}")
+        book = Book("\n".join(self.source))
+        if missing := (self.tracks | self.cues) - book.songs.keys():
+            raise SongError(f"Define tracks {sorted(missing)} using audio.score or audio.load")
+        if missing := self.effects - book.fx.keys() - self.clips.keys():
+            raise SongError(f"Define effects {sorted(missing)} using g.sfx")
+        for name in self.cues:
+            if not book.songs[name].once:
+                raise SongError(f"{name}: use once: for a temporary cue")
+        out.header += f"\n#define HR_MUSIC_CHANNELS {15 ^ self.reserved}\n"
+        if book.songs:
+            plan.charge("audio", "wram", 64)
+            out.header += "#define HR_SCORE 1\n"
+        elif self.markers:
+            raise SongError("Beat actions need a score")
+        out.header += "\n" + Path(__file__).with_name("audio.h").read_text()
+        if self.cues:
+            out.header += "#define HR_CUES 1\nvoid hr_cue(const sound_t *song) NONBANKED;\n"
+            plan.charge("audio", "wram", 43)
+        if self.markers:
+            out.header += "#define HR_BEAT_ACTIONS 1\n"
+            out.files["music_actions.c"] = module(function("hr_dispatch", "\n".join(self.markers)))
+        self.report = Banks(out).finish(book, self.clips, plan)
+        self.warn = book.warn
+        for key, info in self.report.items():
+            if key.startswith("song_") and self.reserved & channels(info["channels"]):
+                self.warn.append(f"{key}: reserved channels stay silent during music")

@@ -1,0 +1,38 @@
+{
+  "id": "audio",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Banked hardware sound, priority effects and samples, adaptive layers and frame-synchronous beat actions.",
+  "example": "g.on(\"pressed & J_A\",g.sfx(\"click\",\"12>4 5 v8-1\"))",
+  "keywords": [
+    "sound",
+    "music",
+    "beat",
+    "track",
+    "layer",
+    "footsteps",
+    "ambience",
+    "sfx",
+    "sample",
+    "noise",
+    "pulse",
+    "wave",
+    "score",
+    "rhythm",
+    "channel",
+    "cue"
+  ],
+  "hooks": [
+    "init",
+    "events"
+  ],
+  "requires": [],
+  "type": "audio",
+  "order": 121,
+  "exclusive": [
+    "apu"
+  ],
+  "cost": {
+    "wram": 80
+  }
+}
