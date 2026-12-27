@@ -40,6 +40,8 @@ def compose(game, plan):
     # before emitting code that references terrain and actor IDs.
     game.actors.prepare()
     game.world.compile(out)
+    if game.world.rooms:
+        plan.charge("world", "rom", game.world.size + 8 * len(game.world.rooms) + 4 * len(game.world.records))
     game.machinery.compile(out, plan)
     game.materials.compile(out, plan)
     game.actors.compile(out, plan)

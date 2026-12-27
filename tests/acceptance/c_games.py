@@ -53,9 +53,7 @@ def check_c_build(suite):
         "game plays through a win, a loss and a retry",
         TESTS,
     )
-    v3 = sorted(
-        path.relative_to(ROOT).as_posix() for path in ROOT.glob("tests/engine/c-real/c-v3-*.test.mjs")
-    )
+    v3 = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob("tests/engine/c-real/c-v3-*.test.mjs"))
     if not v3:
         raise AssertionError("Missing V3 compiler and emulator suites")
     _run_compiler_cases(

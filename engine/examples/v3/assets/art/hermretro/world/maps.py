@@ -267,11 +267,20 @@ class World:
                     for x in range(min(20, w)):
                         self._preview(x, y, cells[y][x])
             tables.append((w * 8, h * 8, (w + 15) // 16, len(slots)))
+            # Charge each shared region to the first room that needs it. All
+            # rooms pay for their index, including repeats of earlier rooms.
+            sizes = self.costs[room.name]
+            sizes["mapBytes"] = sizes["sharedRegions"] = 0
             for data in regions(cells):
+                sizes["mapBytes"] += 2
+                if data in unique:
+                    sizes["sharedRegions"] += 1
+                else:
+                    sizes["mapBytes"] += 2 + len(data)
                 slots.append(unique.setdefault(data, len(unique)))
         self.findings = review.finish()
         number(len(slots), 1, 6000, "region index size")
-        self.size = sum(map(len, unique)) + 2 * len(slots)
+        self.size = sum(row["mapBytes"] for row in self.costs.values())
         for mark, record in self.terrain.items():
             if record not in self.records:
                 self.records.append(record)

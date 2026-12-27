@@ -14,6 +14,9 @@ peak is the high water mark of submitted hardware sprites. dropped counts reject
 
 Call `g.inspect()` to check a composition in memory before writing. The result lists the game, generated
 filenames and a profile. The profile from `g.build()` also includes estimates per system and room.
+Check `pressure` for near-limit costs, their largest contributor and a suggested fix.
+For sprite loss, look at `rooms[name]` for `linePeak` (10), `spritePeak` (40) and `actorsOnLine`.
+These describe initial placements. Check live effects, layers and shots on a ROM route.
 `linePeak` estimates the most sprite pieces on a single world line in a 160-pixel view at the initial
 placements. Later movement, attachment layers, custom drawing and weather need a live check.
 

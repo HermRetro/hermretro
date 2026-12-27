@@ -34,6 +34,21 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   data.game.plugins = Array.from({ length: 30 }, (_, i) => "local.rain" + i);
   data.game.actors = ["leaf", "drop"];
   data.profile.target = "compatible";
+  data.profile.pressure = ["world", "actors", "art"].map((owner) => ({
+    used: 6000,
+    limit: 7168,
+    resource: "wram",
+    cost: 1400,
+    owner,
+    hint: "private notes",
+  }));
+  data.profile.rooms = {
+    yard: { linePeak: 9, spritePeak: 9, line: 20 },
+    vault: { linePeak: 12, spritePeak: 16, line: 80 },
+    gate: { linePeak: 4, spritePeak: 45, line: 22 },
+    calm: { linePeak: 2, spritePeak: 8, line: 4 },
+  };
+  data.large = "x".repeat(300000);
   await write(file, JSON.stringify(data));
   const first = await summary();
   assert.equal(first.settings.colorMode, "gbc");
@@ -41,6 +56,19 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   assert.equal(first.lastConversion.pluginsOmitted, 14);
   assert.equal(first.lastConversion.estimates.sprite_tiles, 1);
   assert.ok(!first.sources.some((name) => name.includes("baked")));
+  assert.deepEqual(
+    first.lastConversion.pressure.map((p) => p.owner),
+    ["world", "actors"],
+  );
+  assert.equal(first.lastConversion.pressure[0].hint, undefined);
+  assert.deepEqual(Object.keys(first.lastConversion.busyRooms), ["vault", "gate"]);
+  data.profile.pressure[0].owner = "../private";
+  data.profile.rooms = { "../other": { linePeak: 30, spritePeak: 12 } };
+  await write(file, JSON.stringify(data));
+  const untrusted = await summary();
+  assert.equal(untrusted.lastConversion.pressure, undefined);
+  assert.equal(untrusted.lastConversion.busyRooms, undefined);
+  assert.equal(untrusted.lastConversion.estimates.sprite_tiles, 1);
   data.game.plugins[0] = "../file";
   await write(file, JSON.stringify(data));
   const malformed = await summary();

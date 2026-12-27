@@ -21,6 +21,7 @@ const outline = z.object({
   native: z.boolean(),
   detached: z.boolean(),
 });
+const maxIndexBytes = 2 * 1024 * 1024;
 const resources = [
   "wram",
   "sram",
@@ -39,6 +40,29 @@ const usage = z
   .int()
   .min(0)
   .max(1 << 24);
+// Optional estimates can be absent on older conversions. Keep the summary
+// structural, even if the local index contains untrusted notes or examples.
+const budget = z.object({
+  resource: z.enum(resources),
+  used: usage,
+  limit: usage,
+  owner: z.union([z.literal("game fields"), z.string().regex(/^[a-z][a-z0-9_.]{0,39}$/)]),
+  cost: usage,
+});
+const roomCost = z.object({ linePeak: usage, spritePeak: usage, line: usage.optional() });
+
+function addCosts(answer, profile) {
+  const pressure = z.array(budget).max(resources.length).safeParse(profile.pressure);
+  if (pressure.success && pressure.data.length) answer.pressure = pressure.data.slice(0, 2);
+  const scenes = z.record(gameName, roomCost).safeParse(profile.rooms);
+  if (!scenes.success) return;
+  const risk = (r) => Math.max(4 * r.linePeak, r.spritePeak);
+  const busy = Object.entries(scenes.data)
+    .filter(([, cost]) => risk(cost) >= 32)
+    .sort(([, a], [, b]) => risk(b) - risk(a));
+  if (busy.length) answer.busyRooms = Object.fromEntries(busy.slice(0, 2));
+}
+
 const composition = z.object({
   game: z.object({
     title: z.string().max(256).optional(),
@@ -67,6 +91,7 @@ function addComposition(answer, data) {
   answer.target = profile.target;
   if (profile.mapBytes) answer.mapBytes = profile.mapBytes;
   answer.estimates = profile.estimates;
+  addCosts(answer, data.profile);
   if (profile.warnings?.length) answer.warningCount = profile.warnings.length;
   if (profile.levels?.length) answer.levels = profile.levels.slice(0, 4);
   for (const key of ["plugins", "actors"]) {
@@ -78,9 +103,11 @@ function addComposition(answer, data) {
 
 export async function lastConversion(root, sources, runtimeVersion) {
   const index = sources.find(({ name }) => name === "src/baked/index.json");
-  if (!index || index.size > 262144) return;
+  if (!index || index.size > maxIndexBytes) return;
   try {
-    const bytes = await readRegularBytes(path.join(root, index.relative), 262144, index.name, { singleLink: true });
+    const bytes = await readRegularBytes(path.join(root, index.relative), maxIndexBytes, index.name, {
+      singleLink: true,
+    });
     const data = JSON.parse(bytes.toString("utf8"));
     const game = outline.or(artwork).parse(data.game);
     const answer = { source: "assets/art/make.py" };

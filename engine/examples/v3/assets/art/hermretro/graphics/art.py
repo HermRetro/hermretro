@@ -170,6 +170,8 @@ class Art:
         plan.charge("art", "sprite_tiles", len(self.patterns) * self.height // 8)
         plan.charge("art", "palettes", len(self.bg))
         plan.charge("art", "sprite_palettes", len(self.obj))
+        patterns = len(self.tiles) * 16 + sum(map(len, self.patterns))
+        plan.charge("art", "rom", patterns + (len(self.bg) + len(self.obj)) * 8)
         # With signed tile indices 128..255 share memory with sprite tiles 128..255.
         definitions = []
         header = [

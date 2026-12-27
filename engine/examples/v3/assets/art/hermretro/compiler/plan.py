@@ -1,5 +1,6 @@
 """Resolve just the requested features, dependencies and hardware claims."""
 
+from .budgets import excess
 from .contract import API, LIMITS, PHASES, WIDTH, dependency, number, satisfies
 from .package import load
 
@@ -76,11 +77,9 @@ class Plan:
             raise ValueError(f"{name}: unknown resource {resource}")
         limit = self.limit[resource]
         used = self.used.get(resource, 0)
-        number(value, 0, limit, name + "." + resource)
+        number(value, 0, 1 << 30, name + "." + resource)
         if used + value > limit:
-            raise ValueError(
-                f"{name} adds {value} {resource} to {used}, above {limit}. Disable or reduce it."
-            )
+            raise ValueError(excess(name, resource, value, used, limit, self.costs))
         self.used[resource] = used + value
         costs = self.costs.setdefault(name, {})
         costs[resource] = costs.get(resource, 0) + value

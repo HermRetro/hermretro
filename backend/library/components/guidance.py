@@ -13,7 +13,7 @@ DECLARATION = re.compile(r"\s*(\w+\s+\w+\s*\([^(){};]{0,240}\))\s*(?:BANKED|NONB
 
 def _read(root):
     try:
-        data = json.loads(source_files.read(root / INDEX, 256 << 10))
+        data = json.loads(source_files.read(root / INDEX, 2 << 20))
         if isinstance(data, dict) and data.get("version") == 3:
             return data
     except (OSError, ValueError, RecursionError):
