@@ -1,30 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PNG } from "pngjs";
-import { compose, skip } from "./fixture.mjs";
+import { compose, fixture, skip } from "./fixture.mjs";
 
 test(
   "a CGB illustration displays 288 distinct colors, then restores the map, sprites and input",
   { skip },
   async (t) => {
-    const { images, build } = await compose(
-      t,
-      `from hermretro import Game
-from PIL import Image
-g=Game(back=0)
-pic=Image.new("RGB",(160,144))
-for y in range(144):
-    for x in range(160):
-        c=(x//40)*4+(x%4)
-        pic.putpixel((x,y),(c*16,y//8*12,248-(c*16)))
-g.background("base",Image.new("RGB",(160,144),"#912414"))
-g.player(at=(36,48))
-show=g.illustration("bands",pic)
-g.on("pressed & J_SELECT",show+"; back=1")
-g.check("detail","select:10 -:72",screen=True,picture=1)
-g.check("return","select:12 -:25 a:8 -:32",screen=True,picture=0,back=1,overflow=0)
-g.build()`,
-    );
+    const { images, build } = await compose(t, await fixture("illustration"));
     assert.ok(!build.diagnostics?.some((d) => d.code === "COMPILER_WARNING"), JSON.stringify(build.diagnostics));
     const [sheet, room] = images.map((data) => PNG.sync.read(data));
     const palette = new Set();
@@ -118,3 +101,33 @@ g.build()
 `,
   );
 });
+
+test(
+  "scanline changes keep the main map, parallax, waves, reflections and HUD on their own rows",
+  { skip },
+  async (t) => {
+    const { images } = await compose(t, await fixture("raster"));
+    const screens = images.map((image) => PNG.sync.read(image).data);
+    const color = (data, x, y) => {
+      const i = 4 * (x + y * 160);
+      const c = [...data.subarray(i, i + 3)].map((x) => x > 200);
+      return c.every(Boolean) ? "W" : "RGB"[c.indexOf(true)];
+    };
+    for (const [id, data] of screens.entries()) {
+      const waves = new Set();
+      for (let y = 0; y < 136; y++) {
+        const stripe = Array.from({ length: 160 }, (_, x) => color(data, x, y)).join("");
+        if (y < 24 && id !== 2) {
+          assert.equal(stripe, (id === 0 ? "RRRRRRRRBBBBBBBB" : "BBBBBBBBRRRRRRRR").repeat(10));
+        } else if (y >= 64 && y < 88) {
+          assert.equal(stripe, "RBW"[(y - 64) >> 3].repeat(160));
+        } else if (y >= 96 && y < 120) {
+          assert.match(stripe, /^[RB]{160}$/);
+          waves.add(stripe);
+        } else assert.equal(stripe, "G".repeat(160));
+      }
+      assert.ok(waves.size >= 3);
+      assert.deepEqual(data.subarray(4 * 160 * 136), screens[0].subarray(4 * 160 * 136));
+    }
+  },
+);

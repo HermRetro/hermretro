@@ -68,14 +68,15 @@ void hr_begin(uint16_t seed, uint8_t height) {
 /* This routine, like GBDK's tile writes, waits for accessible video RAM.
    Use it for occasional cells, set_bkg_tiles for whole rows or columns. */
 void hr_cell(uint8_t x, uint8_t y, uint8_t tile, uint8_t palette) {
-    x &= 31;
-    y &= 31;
+    /* The LCD interrupt can select the second map at any time. The world
+       always lives in the first, regardless of what the screen shows. */
+    uint8_t *address = (uint8_t *)0x9800 + ((uint16_t)(y & 31) << 5) + (x & 31);
     if (_cpu == CGB_TYPE) {
         VBK_REG = VBK_ATTRIBUTES;
-        set_bkg_tile_xy(x, y, palette);
+        set_vram_byte(address, palette);
         VBK_REG = VBK_TILES;
     }
-    set_bkg_tile_xy(x, y, tile);
+    set_vram_byte(address, tile);
 }
 
 void hr_palette(uint8_t first, uint8_t count, const uint16_t *values) {

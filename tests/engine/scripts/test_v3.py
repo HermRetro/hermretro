@@ -311,3 +311,14 @@ g.build()""")
         ]:
             with self.subTest(code=code):
                 self.convert("g=Game();"+code+";g.build()", fails=error)
+
+    def test_raster_preflights_display_memory_and_interrupt_owners(self):
+        for setup, error in [
+            ("g.band(0,['...'])", "repeats across"),
+            ("g.band(16,['.']*2);g.band(8,['.']*2)", "overlaps another"),
+            ("g.band(8,['c'])", "backdrop symbol"),
+            ("g.band(8,['.']);g.use('illustration')", "both own lcd.stat"),
+            ("g.band(0,['.']*18);g.hud('SCORE', row=15)", "of 32 rows"),
+        ]:
+            with self.subTest(setup=setup):
+                self.convert(f"g=Game();{setup};g.build()", fails=error)

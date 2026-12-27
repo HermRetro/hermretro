@@ -77,8 +77,13 @@ static void vblank(GB_gameboy_t *gb, GB_vblank_type_t type) {
 
 static void quiet(GB_gameboy_t *gb, const char *message, GB_log_attributes_t attr) {}
 
+static uint32_t rgb(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b) {
+    return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
+}
+
 int main(int argc, char **argv) {
-    if (argc != 5) return 2;
+    if (argc != 6) return 2;
+    bool render = atoi(argv[5]) != 0;
     length = strtoul(argv[3], NULL, 10);
     if (!length || length > 36000) return 2;
     int fill = atoi(argv[4]);
@@ -95,7 +100,9 @@ int main(int argc, char **argv) {
         if (count && count != gb->mbc_ram_size) return 5;
     }
     GB_set_pixels_output(gb, pixels);
-    GB_set_rendering_disabled(gb, true);
+    GB_set_rgb_encode_callback(gb, rgb);
+    GB_set_color_correction_mode(gb, GB_COLOR_CORRECTION_DISABLED);
+    GB_set_rendering_disabled(gb, !render);
     GB_set_turbo_mode(gb, true, true);
     GB_set_vblank_callback(gb, vblank);
     GB_set_execution_callback(gb, instruction);
@@ -117,6 +124,7 @@ int main(int argc, char **argv) {
     fwrite(gb->oam, 1, 160, stdout);
     if (gb->mbc_ram_size) fwrite(gb->mbc_ram, 1, gb->mbc_ram_size, stdout);
     fwrite(journal, 1, writes < 4096 ? writes * 3 : sizeof journal, stdout);
+    if (render) fwrite(pixels, 1, sizeof pixels, stdout);
     free(keys);
     GB_free(gb);
     GB_dealloc(gb);

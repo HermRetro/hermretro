@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { runtimeExecutablePaths } from "../../../../engine/src/platform.js";
 import { cStudio } from "../../c-game-fixture.mjs";
 
@@ -10,6 +11,10 @@ export const skip =
     ? "Set GB_STUDIO_TOOLCHAIN_ROOT to test V3 with GBDK and PyBoy"
     : false;
 export const meta = { "hermretro/runtime": 3, "hermretro/playtests": true };
+
+export function fixture(name) {
+  return readFile(new URL(`../../fixtures/v3/${name}.py`, import.meta.url), "utf8");
+}
 
 export async function compose(t, code) {
   const { execFile } = await import("node:child_process");

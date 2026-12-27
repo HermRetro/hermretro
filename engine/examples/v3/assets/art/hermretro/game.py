@@ -17,6 +17,7 @@ from .graphics.illustrations import Illustrations
 from .graphics.lighting import Lighting
 from .graphics.particles import Particles
 from .graphics.pixels import palette
+from .graphics.raster import Raster
 from .graphics.weather import Weather
 from .interface.authoring import Interface
 from .rpg.battle import Battle
@@ -43,6 +44,7 @@ class Game(Checks, Gameplay):
         self.art = Art(sprite_height)
         self.cycles = Cycles(self)
         self.sky = Weather(self)
+        self.raster = Raster(self)
         self.effects = Particles(self)
         self.lighting = Lighting(self)
         self.illustrations = Illustrations(self)
@@ -114,6 +116,9 @@ class Game(Checks, Gameplay):
     def flash(self, color="ffffff", **options):
         return self.lighting.flash(color, **options)
 
+    def band(self, y, rows, **options):
+        return self.raster.add(y, rows, **options)
+
     def weather(self, kind, **options):
         return self.sky.add(kind, **options)
 
@@ -178,6 +183,7 @@ class Game(Checks, Gameplay):
         self.illustrations.compile(out, plan)
         self.cycles.compile(out, plan)
         self.sky.compile(out, plan)
+        self.raster.compile(out, plan)
         self.effects.compile(out, plan)
         self.lighting.compile(out, plan)
         self.sequences.compile(out, plan)

@@ -13,13 +13,13 @@ from core import Probe
 from regressions import ROOT, require
 
 
-def fixtures(work: Path, toolchain: Path) -> tuple[list[Path], dict]:
+def cartridges(work: Path, toolchain: Path, recipes: list[tuple[str, str]]) -> list[Path]:
     roots = []
-    for version in (1, 2, 3):
-        folder = work / f"journal{version}"
+    for game, version in recipes:
+        folder = work / f"{game}{version}"
         roots.append(folder)
         shutil.copytree(ROOT / "engine/examples/v3", folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        shutil.copyfile(ROOT / "tests/engine/fixtures/v3/journal.py", folder / "assets/art/make.py")
+        shutil.copyfile(ROOT / f"tests/engine/fixtures/v3/{game}.py", folder / "assets/art/make.py")
         subprocess.run(
             [toolchain / ".local/pyboy-venv/bin/python", "-B", "assets/art/make.py", str(version)],
             cwd=folder,
@@ -40,8 +40,7 @@ def fixtures(work: Path, toolchain: Path) -> tuple[list[Path], dict]:
         timeout=180,
         check=True,
     )
-    index = json.loads((roots[0] / "src/baked/index.json").read_text())
-    return [p / "build/game.gbc" for p in roots], index["profile"]["save"]
+    return [p / "build/game.gbc" for p in roots]
 
 
 def end_of_sequence(battery: bytes, capacity: int) -> bytes:
@@ -56,7 +55,9 @@ def end_of_sequence(battery: bytes, capacity: int) -> bytes:
 
 
 def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None:
-    (rom, upgrade, unsupported), layout = fixtures(work, toolchain)
+    rom, upgrade, unsupported = cartridges(work, toolchain, [("journal", str(i)) for i in (1, 2, 3)])
+    index = json.loads((rom.parents[1] / "src/baked/index.json").read_text())
+    layout = index["profile"]["save"]
     size, capacity = layout["recordBytes"], layout["capacity"]
 
     def verify(item: tuple[int, bytes, int]) -> int:

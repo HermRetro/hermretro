@@ -40,11 +40,11 @@ static void strip(uint16_t x, uint16_t y, uint8_t column) {
 #ifdef HR_MAP_COLORS
     if (_cpu == CGB_TYPE) {
         VBK_REG = VBK_ATTRIBUTES;
-        set_bkg_tiles(left, top, w, h, colors);
+        set_tiles(left, top, w, h, (uint8_t *)0x9800, colors);
         VBK_REG = VBK_TILES;
     }
 #endif
-    set_bkg_tiles(left, top, w, h, tiles);
+    set_tiles(left, top, w, h, (uint8_t *)0x9800, tiles);
 }
 
 static void scroll_view(void) {

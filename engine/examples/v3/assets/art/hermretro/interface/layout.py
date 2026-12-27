@@ -26,6 +26,7 @@ def emit_interface(ui, out, plan):
         choose.append(f"case MSG_{name}: hr_choose_{name}(selection); break;")
     for button, name in ui.shortcuts.items():
         shortcuts.append(f"if(pressed & J_{button}) {{ hr_show(MSG_{name}); return; }}")
+    ui.rows = rows
     plan.charge("interface", "wram", 40 * rows + 20)
     palette = ui.game.art.color(ui.colors)
     out.header += (

@@ -43,6 +43,7 @@ class Run:
     sprites: bytes
     battery: bytes
     writes: bytes
+    pixels: tuple[int, ...] = ()
 
     def check(self, stack: int = 0xDE00) -> None:
         if any(self.stats[key] for key in FAULTS) or self.stats["minSP"] < stack:
@@ -94,9 +95,9 @@ class Probe:
             timeout=120,
         )
 
-    def run(self, rom: Path, keys: bytes, battery: bytes = b"", fill: int = -1) -> Run:
+    def run(self, rom: Path, keys: bytes, battery: bytes = b"", fill: int = -1, *, render: bool = False) -> Run:
         done = subprocess.run(
-            [self.command, self.boot, rom, str(len(keys)), str(fill)],
+            [self.command, self.boot, rom, str(len(keys)), str(fill), str(int(render))],
             input=keys + battery,
             capture_output=True,
             timeout=90,
@@ -106,6 +107,10 @@ class Probe:
         header, data = done.stdout.split(b"\n", 1)
         stats = json.loads(header)
         end = 0xC0A0 + stats["sramBytes"]
-        if len(data) != end + min(stats["sramWrites"], 4096) * 3:
+        screen = end + min(stats["sramWrites"], 4096) * 3
+        if len(data) != screen + (160 * 144 * 4 if render else 0):
             raise ValueError("Incomplete SameBoy result")
-        return Run(stats, data[:0x8000], data[0x8000:0xC000], data[0xC000:0xC0A0], data[0xC0A0:end], data[end:])
+        pixels = struct.unpack_from("=23040I", data, screen) if render else ()
+        return Run(
+            stats, data[:0x8000], data[0x8000:0xC000], data[0xC000:0xC0A0], data[0xC0A0:end], data[end:screen], pixels
+        )

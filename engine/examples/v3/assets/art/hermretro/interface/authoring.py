@@ -15,6 +15,7 @@ class Interface:
         self.glyphs = {}
         self.translations = {}
         self.cursor = ">"
+        self.rows = 0
         self.lines = 3
         self.proportional = False
         self.colors = "default"

@@ -185,7 +185,8 @@ python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLC
 python -B tools/engine/sameboy --source "$SAMEBOY" --rom "$ROM" --inputs='-:120 right+a:24 -:30'
 ```
 
-The V3 command builds three versions of a game with a saved buffer, a game variable and plugin state.
+The V3 command checks rendered pixels for illustration palettes, parallax, reflection and water effects.
+It also builds three versions of a game with a saved buffer, a game variable and plugin state.
 It checks interrupted transactions, sequence wrap, rollback after corruption of each byte in the newest
 record, a renamed field and refusal of an unsupported schema.
 

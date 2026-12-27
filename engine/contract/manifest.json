@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 972,
+ "file_count": 975,
  "symlink_count": 0,
- "total_bytes": 39968681,
+ "total_bytes": 39977363,
  "suffix_counts": {
   ".js": 460,
-  ".c": 105,
-  ".py": 101,
+  ".c": 106,
+  ".py": 102,
   ".h": 76,
-  ".json": 75,
+  ".json": 76,
   ".gbsres": 29,
   ".md": 24,
   ".png": 22,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "2500007f2fbda74f7936b1f88130cba1b4ce89ca2f0c8bb890d78b901cf058d2",
+ "aggregate_sha256": "3ba1c912b6ee53d71616af511a93f6a3cbb56cb7bdb12abd595cc0d0c133df06",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 5837,
+   "size": 5958,
    "mode": "0o644",
-   "sha256": "f9b0be995a56d650fb5de3bcd5296702a398ae56a0966b3db1efd1cf5dd1b7c4"
+   "sha256": "7a71368348c09d7dfc3d3d999aa1316f6af772055fc36fc075fde2a90dff4442"
   },
   {
    "path": "assets/music/README.md",
@@ -871,9 +871,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/game.py",
    "type": "file",
-   "size": 8699,
+   "size": 8901,
    "mode": "0o644",
-   "sha256": "5c4850762ca633156633075a9a9383c600670fe70daa7b2e40e9629b63be47f0"
+   "sha256": "20bc1d64ae6ccf133ebec46ef324103dd1b55e79dfc99481f7ee032ece3165ad"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/__init__.py",
@@ -939,6 +939,13 @@
    "sha256": "2de0dec145ecf4090eeac1e73bd68064cf50678f825e400200d84436cf100b95"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/graphics/raster.py",
+   "type": "file",
+   "size": 4722,
+   "mode": "0o644",
+   "sha256": "4bb1935d62e95986b62d9b48ad96d0e9054f2ae3a13b626d8e7ed08cffdf6b0e"
+  },
+  {
    "path": "examples/v3/assets/art/hermretro/graphics/weather.py",
    "type": "file",
    "size": 2937,
@@ -955,9 +962,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/interface/authoring.py",
    "type": "file",
-   "size": 3339,
+   "size": 3361,
    "mode": "0o644",
-   "sha256": "ad07b19eb612a5379c1a585ec63a7905aeee974a3f561534ef0ec78f41d532a6"
+   "sha256": "791ee51496c2c242c80c7ac4ae742dcd46185f6231ae3a4bda7bf2ff6041d8c6"
   },
   {
    "path": "examples/v3/assets/art/hermretro/interface/dialogue.py",
@@ -976,9 +983,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/interface/layout.py",
    "type": "file",
-   "size": 2559,
+   "size": 2578,
    "mode": "0o644",
-   "sha256": "7c8203b3639b24d856f242ed780142391f3a05ca5a0243af58d23eeb8a4a0ae8"
+   "sha256": "0af6897b2c1cd48d48d57c9c6195d66984df7283db49c258fc129595fee96a2c"
   },
   {
    "path": "examples/v3/assets/art/hermretro/interface/text.py",
@@ -1471,6 +1478,20 @@
    "sha256": "79601798fa6a50a6c6e90a4b25edfd5b7eabd6648dd6d448a317916eae7fe902"
   },
   {
+   "path": "examples/v3/assets/plugins/raster/plugin.json",
+   "type": "file",
+   "size": 604,
+   "mode": "0o644",
+   "sha256": "d27b93118210c2a7a897915ce06414dbee363bb049dc5812e00d1a4011af56d0"
+  },
+  {
+   "path": "examples/v3/assets/plugins/raster/src/plugin.c",
+   "type": "file",
+   "size": 2423,
+   "mode": "0o644",
+   "sha256": "e699a273a8726ce56c1e1950357090e6835b3b2e9905d61f70ca4e5eee85bdb6"
+  },
+  {
    "path": "examples/v3/assets/plugins/save/plugin.json",
    "type": "file",
    "size": 828,
@@ -1578,9 +1599,9 @@
   {
    "path": "examples/v3/assets/plugins/world/src/stream.h",
    "type": "file",
-   "size": 2592,
+   "size": 2622,
    "mode": "0o644",
-   "sha256": "00fe097e1482c5affb48f453e7466044a1b69cad058dc0c4b56b1550f767b577"
+   "sha256": "9a42f418db4821b1782ebdd6003ba3470c45e9474919db2d3071ae8fceced26b"
   },
   {
    "path": "examples/v3/assets/plugins.lock.json",
@@ -1648,9 +1669,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 15838,
+   "size": 16172,
    "mode": "0o644",
-   "sha256": "c454eb4b0b6770798460c45a3fa6288056df133bf70b3a653257002b6fea3909"
+   "sha256": "4e09a0df4101f8f5c7631dff0024a8979a2dabd51b171f99b050026005ee15e7"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -1662,9 +1683,9 @@
   {
    "path": "examples/v3/src/core.c",
    "type": "file",
-   "size": 3784,
+   "size": 3989,
    "mode": "0o644",
-   "sha256": "7164ff37aab3a184be93df11be9186137c323c8da83874b9f4f786489d68fa38"
+   "sha256": "f63e6e045b169c56efab3503cd8f192d05c92bfeba9113af14a928e5ced14a4f"
   },
   {
    "path": "examples/v3/src/core.h",
