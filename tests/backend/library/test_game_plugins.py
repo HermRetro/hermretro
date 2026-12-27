@@ -1,8 +1,11 @@
 """Exercise the V3 catalog through the same game and profile guards as the studio."""
 
+import importlib.util
 import json
 import shutil
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from backend.hermes import host
@@ -29,6 +32,17 @@ class PluginTools(unittest.TestCase):
     def call(self, action, chat="one", ok=True, **args):
         result = json.loads(component_tools.handle(action, args, session_id=chat))
         self.assertEqual(result.get("ok"), ok, result)
+        return result
+
+    def convert(self):
+        if not importlib.util.find_spec("PIL"):
+            self.skipTest("Pillow unavailable")
+        if sys.platform.startswith("linux") and not Path("/usr/bin/bwrap").is_file():
+            self.skipTest("bubblewrap unavailable")
+        result = json.loads(project_script.handle({"script": "assets/art/make.py"}, session_id="one"))
+        error = result.get("error", "")
+        if "bwrap:" in error and "permitted" in error:
+            self.skipTest("host disabled user namespaces")
         return result
 
     def new(self, name="local.wind", **attributes):
@@ -133,7 +147,7 @@ class PluginTools(unittest.TestCase):
         self.new()
         make = root / "assets/art/make.py"
         make.write_text("from hermretro import Game\ng=Game()\ng.use('local.wind')\ng.build()\n")
-        result = json.loads(project_script.handle({"script": "assets/art/make.py"}, session_id="one"))
+        result = self.convert()
         self.assertTrue(result["ok"], result)
         self.assertEqual(self.call("list")["active"], ["local.wind"])
         self.assertTrue((root / "src/baked/plugin_hrp_local__wind_impl.c").is_file())
@@ -170,11 +184,10 @@ class PluginTools(unittest.TestCase):
                 raise OSError("full disk during conversion")
             write(path, *args)
 
-        args = {"script": "assets/art/make.py"}
         with patch.object(source_files, "write", fail_index):
-            self.assertIn("full disk", json.loads(project_script.handle(args, session_id="one"))["error"])
+            self.assertIn("full disk", self.convert()["error"])
         self.assertEqual(snapshot(), original)
-        self.assertTrue(json.loads(project_script.handle(args, session_id="one"))["ok"])
+        self.assertTrue(self.convert()["ok"])
 
     def test_game_edit_during_conversion_rejects_all_outputs(self):
         root = self.one
@@ -261,7 +274,7 @@ class PluginTools(unittest.TestCase):
         make.write_text(
             "from hermretro import Game\ng=Game()\n" + "".join(f"g.use('{name}')\n" for name in names) + "g.build()\n"
         )
-        result = json.loads(project_script.handle({"script": "assets/art/make.py"}, session_id="one"))
+        result = self.convert()
         self.assertTrue(result["ok"], result)
         verified = self.call("validate")
         self.assertSetEqual(set(verified["plugins"]), set(names))
