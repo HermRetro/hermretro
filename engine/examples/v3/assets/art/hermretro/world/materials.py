@@ -124,7 +124,6 @@ class Materials:
 #define MATERIAL_PUBLISH 4
 extern uint16_t material_steps;
 extern uint8_t material_changes, material_blocked, material_busy;
-extern uint16_t hr_terrain_revision;
 """
         out.files["game_materials.h"] = f"""{chr(10).join(defines)}
 #define FIELD_CELLS {cells}

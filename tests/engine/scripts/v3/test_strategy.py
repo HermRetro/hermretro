@@ -29,3 +29,17 @@ g.market.stall("dock","salt",stock=2,capacity=3)
         ]:
             with self.subTest(code=code):
                 self.convert(start + code + "\ng.build()", fails=reason)
+
+    def test_tactical_area_roles_and_cost_rules(self):
+        for code, message in [
+            ("area=(0,0,30,20)", "board cells"),
+            ("area=(25,0,6,2)", "board width"),
+            ('area=(0,0,5,5),obstacles="wall"', "obstacle roles"),
+            ('area=(0,0,5,5),costs={"*":1}', "Define tactical terrain"),
+            ('area=(0,0,5,5),costs={".":16}', "movement cost"),
+            ('area=(0,0,5,5),costs={".":6," ":3}', "distinct terrain"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(
+                    'g=Game()\ng.room("moors",["."*30]*20)\ng.tactics.board(' + code + ')\ng.build()', fails=message
+                )

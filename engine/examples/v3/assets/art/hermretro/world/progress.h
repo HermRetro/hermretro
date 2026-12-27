@@ -16,4 +16,7 @@ typedef struct {
 } hr_progress_t;
 
 extern hr_progress_t hr_progress;
+#if defined(HR_USE_materials) || defined(HR_USE_tactics)
+extern uint16_t hr_terrain_revision;
+#endif
 void hr_restore_world(void) BANKED;

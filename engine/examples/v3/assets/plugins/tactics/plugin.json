@@ -1,0 +1,38 @@
+{
+  "id": "tactics",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Plan weighted paths and movement ranges around actors and mutable terrain over multiple updates.",
+  "example": "g.tactics.board(costs={\"~\":4}); g.on(\"pressed & J_A\",g.tactics.path((1,1),(9,6)))",
+  "keywords": [
+    "turns",
+    "tactical",
+    "tactics",
+    "strategy",
+    "pathfinding",
+    "distance",
+    "range",
+    "path",
+    "grid",
+    "movement",
+    "dijkstra"
+  ],
+  "hooks": [
+    "enter",
+    "update",
+    "input"
+  ],
+  "requires": [
+    "world"
+  ],
+  "order": -45,
+  "type": "world",
+  "settings": {
+    "work": {
+      "type": "integer",
+      "default": 4,
+      "minimum": 1,
+      "maximum": 16
+    }
+  }
+}

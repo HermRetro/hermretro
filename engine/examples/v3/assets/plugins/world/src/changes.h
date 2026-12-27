@@ -71,7 +71,7 @@ uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
 #if defined(HR_USE_rewind) && !hrp_rewind_terrain
     hr_forget();
 #endif
-#ifdef HR_USE_materials
+#if defined(HR_USE_materials) || defined(HR_USE_tactics)
     ++hr_terrain_revision;
 #endif
     if (i == hr_progress.changed) ++hr_progress.changed;

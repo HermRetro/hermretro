@@ -29,6 +29,7 @@ from .rpg.travel import Travel
 from .saves.schema import Saves
 from .sequence.authoring import Sequences
 from .strategy.cards import Cards
+from .strategy.tactics import Tactics
 from .testing.checks import Checks
 from .timeline.ghost import Ghost
 from .timeline.rewind import History
@@ -76,6 +77,7 @@ class Game(Checks, Gameplay):
         self.travel = Travel(self)
         self.race = Race(self)
         self.cards = Cards(self)
+        self.tactics = Tactics(self)
         self.camera = Camera(self)
         self.fields = {}
         self.requested = {}

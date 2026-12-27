@@ -5,7 +5,7 @@
 static uint8_t cache[4][256];
 static uint16_t cached[4];
 hr_progress_t hr_progress;
-#ifdef HR_USE_materials
+#if defined(HR_USE_materials) || defined(HR_USE_tactics)
 uint16_t hr_terrain_revision;
 #endif
 static uint8_t next_room = 255;
@@ -96,7 +96,7 @@ void hr_reset_world(void) BANKED {
 }
 
 void hr_restore_world(void) BANKED {
-#ifdef HR_USE_materials
+#if defined(HR_USE_materials) || defined(HR_USE_tactics)
     ++hr_terrain_revision;
 #endif
     memset(cached, 255, sizeof(cached));
