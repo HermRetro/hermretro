@@ -36,12 +36,23 @@ def write(path, data):
         path.write_bytes(data)
 
 
-def validate_lock(plan, upgrade):
+def validate_lock(plan, upgrade, expected):
     current = plan.lock()
+    if expected and (not LOCK.is_file() or digest(LOCK) != expected):
+        raise ValueError("Restore the plugin lock from the last conversion. It is missing or edited.")
     if not LOCK.exists():
         return current
     old = json.loads(LOCK.read_text())
-    if old.get("api") != current["api"] or not isinstance(old.get("plugins"), dict):
+    if (
+        not isinstance(old, dict)
+        or type(old.get("api")) is not int
+        or old.get("api") != current["api"]
+        or not isinstance(old.get("plugins"), dict)
+        or not all(
+            isinstance(row, dict) and re.fullmatch("[a-f0-9]{64}", str(row.get("sha256", "")))
+            for row in old["plugins"].values()
+        )
+    ):
         raise ValueError("Unsupported plugin lock format. Restore the previous project copy.")
     for name, info in current["plugins"].items():
         prior = old["plugins"].get(name)
@@ -54,10 +65,13 @@ def validate_lock(plan, upgrade):
 
 
 def publish(files, art, plan, game, checks, profile, upgrade, manual):
-    lock = validate_lock(plan, upgrade)
     if BAKED.is_symlink() or INDEX.is_symlink() or LOCK.is_symlink():
         raise ValueError("Keep the conversion index and plugin lock in ordinary files")
-    previous = json.loads(INDEX.read_text())["outputs"] if INDEX.is_file() else {}
+    index = json.loads(INDEX.read_text()) if INDEX.is_file() else {"outputs": {}, "inputs": {}}
+    if not isinstance(index, dict) or not all(isinstance(index.get(k), dict) for k in ("inputs", "outputs")):
+        raise ValueError("Restore the previous conversion index before converting")
+    lock = validate_lock(plan, upgrade, index["inputs"].get(str(LOCK)))
+    previous = index["outputs"]
     stale = []
     for name in sorted(previous.keys() | files.keys()):
         if not re.fullmatch(r"(?:art|music|game|plugin)(?:_\w+)?\.[ch]", name, re.ASCII):

@@ -1,70 +1,22 @@
 """Validate data and emit direct, banked calls. No game plugin executes on the host."""
 
+import json
 import re
 from pathlib import Path
 
-API = 1
+SPEC = json.loads(Path(__file__).with_name("api.json").read_text(encoding="utf-8"))
+API = SPEC["api"]
 PACKAGES = Path("assets/plugins")
 LOCK = Path("assets/plugins.lock.json")
-PHASES = (
-    "init",
-    "enter",
-    "input",
-    "update",
-    "before_movement",
-    "after_collision",
-    "events",
-    "animate",
-    "camera",
-    "audio",
-    "render",
-    "leave",
-    "restart",
-    "save",
-    "load",
-)
-LIMITS = dict(
-    sprites=40,
-    scanline=10,
-    palettes=8,
-    sprite_palettes=8,
-    tiles=256,
-    sprite_tiles=128,
-    transfers=4,
-    audio_channels=4,
-    wram=7168,
-    sram=8192,
-    rom=8 << 20,
-)
-TYPES = {"bool": "uint8_t", "u8": "uint8_t", "i8": "int8_t", "u16": "uint16_t", "i16": "int16_t"}
-WIDTH = {"bool": 1, "u8": 1, "i8": 1, "u16": 2, "i16": 2}
+PHASES = tuple(SPEC["phases"])
+LIMITS = SPEC["limits"]
+TYPES = SPEC["types"]
+WIDTH = SPEC["width"]
+FIELDS = frozenset(SPEC["fields"])
+HOOK = re.compile(SPEC["hook"])
 KEY = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*")
 VERSION = re.compile(r"(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}", re.ASCII)
 C_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,38}")
-FIELDS = {
-    "id",
-    "version",
-    "api",
-    "description",
-    "type",
-    "requires",
-    "hooks",
-    "settings",
-    "state",
-    "exclusive",
-    "cost",
-    "order",
-    "keywords",
-    "example",
-    "save_version",
-    "checks",
-    "targets",
-    "license",
-    "provides",
-    "exports",
-    "conflicts",
-    "defaults",
-}
 
 
 def key(value):
@@ -131,7 +83,11 @@ def setting(label, spec, value):
 
 def string_list(manifest, field):
     value = manifest.get(field, [])
-    if not isinstance(value, list) or not all(isinstance(s, str) and 1 <= len(s) <= 64 for s in value):
+    if (
+        not isinstance(value, list)
+        or len(value) > 64
+        or not all(isinstance(s, str) and 1 <= len(s) <= 64 for s in value)
+    ):
         raise ValueError(f"{manifest['id']}.{field} needs a list of names")
     if len(set(value)) != len(value):
         raise ValueError(f"{manifest['id']}.{field} has duplicates")

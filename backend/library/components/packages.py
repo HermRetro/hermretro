@@ -10,16 +10,14 @@ from pathlib import Path
 from ...system import capture_staging, paths
 from .. import source_files
 from .guidance import Guidance, declarations
+from .plugin_contract import check_metadata, check_native, contract
 from .shipped import Component
 
 ROOT = Path("assets/plugins")
 STOCK = paths.PLUGIN_ROOT / "engine/examples/v3" / ROOT
-LIMIT = 2 << 20
 MAX_PACKAGES = 128
 ID = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*")
 VERSION = re.compile(r"(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}", re.ASCII)
-PART = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}")
-SUFFIXES = {".c", ".h", ".json", ".txt", ".md", ".png", ".bin", ".csv", ".song", ".s", ".asm"}
 
 
 def plugin_id(value):
@@ -66,23 +64,25 @@ def metadata(name, data):
         not isinstance(meta, dict)
         or meta.get("id") != plugin_id(name)
         or type(meta.get("api")) is not int
-        or meta["api"] != 1
+        or meta["api"] != contract()["api"]
     ):
         raise ValueError(f"{name}: check the plugin id and API version.")
     if not VERSION.fullmatch(str(meta.get("version", ""))):
         raise ValueError(f"{name}: use a version like 1.0.0.")
-    for field in ("requires", "keywords", "hooks", "exclusive", "conflicts"):
+    for field in contract()["lists"]:
         entries = meta.get(field, [])
         if (
             not isinstance(entries, list)
             or len(entries) > 64
             or not all(isinstance(s, str) and 1 <= len(s) <= 64 for s in entries)
+            or len(entries) != len(set(entries))
         ):
             raise ValueError(f"{name}.{field} must be a short list of names.")
     for spec in meta.get("requires", []):
         selector(spec, dependency=True)
-    if meta.keys() & {"source", "files", "versions", "ok", "guide", "lastEstimate", "native", "error"}:
-        raise ValueError(f"{name} contains reserved fields.")
+    for other in meta.get("conflicts", []):
+        plugin_id(other)
+    check_metadata(meta)
     checks = meta.get("checks", [])
     if (
         not isinstance(checks, list)
@@ -90,25 +90,31 @@ def metadata(name, data):
         or not all(isinstance(s, str) and len(s) <= 512 for s in checks)
     ):
         raise ValueError(f"Use short example checks in {name}.")
-    for field in ("description", "example"):
-        if not isinstance(meta.get(field, ""), str) or len(meta.get(field, "")) > 512:
+    for field, limit in contract()["text"].items():
+        if not isinstance(meta.get(field, ""), str) or len(meta.get(field, "")) > limit:
             raise ValueError(f"Use a short {field} in {name}.")
     return meta
 
 
 def relative(file):
+    rules = contract()["files"]
     parts = file.split("/")
-    if len(parts) > 5 or not all(PART.fullmatch(part) for part in parts):
+    if len(parts) > rules["depth"] or not all(re.fullmatch(rules["name"], part) for part in parts):
         raise ValueError("Use short relative paths inside the package.")
-    if file != "LICENSE" and Path(file).suffix.lower() not in SUFFIXES:
+    if file != "LICENSE" and Path(file).suffix.lower() not in rules["suffixes"]:
         raise ValueError(f"Unsupported game plugin file {file}.")
     return file
 
 
 def validate(name, files):
-    if not 1 <= len(files) <= 64 or "plugin.json" not in files or len(files["plugin.json"]) > 32768:
+    rules = contract()["files"]
+    if (
+        not 1 <= len(files) <= rules["count"]
+        or "plugin.json" not in files
+        or len(files["plugin.json"]) > rules["manifest"]
+    ):
         raise ValueError(f"{name}: include plugin.json and up to 63 supporting files.")
-    if len({relative(f).lower() for f in files}) != len(files) or sum(map(len, files.values())) > LIMIT:
+    if len({relative(f).lower() for f in files}) != len(files) or sum(map(len, files.values())) > rules["bytes"]:
         raise ValueError("Use distinct package paths and at most 2 MiB.")
     meta = metadata(name, files["plugin.json"])
     if "exports" in meta:
@@ -119,15 +125,15 @@ def validate(name, files):
             or f"src/{api}" not in files
         ):
             raise ValueError(f"{name}: exports must name a header in src, for example api.h")
-    if meta.get("hooks") and "src/plugin.c" not in files:
-        raise ValueError(f"{name} needs src/plugin.c for its hooks.")
+    check_native(meta, files)
     return meta
 
 
 def contents(folder):
     """Walk pinned directories. Opening a file again still checks the whole path."""
     result = {}
-    remaining = LIMIT
+    rules = contract()["files"]
+    remaining = rules["bytes"]
     pending = [()]
     visited = 0
     while pending:
@@ -135,7 +141,7 @@ def contents(folder):
         directory = folder.joinpath(*prefix)
         for part in children(directory):
             visited += 1
-            if visited > 128 or len(prefix) >= 5 or not PART.fullmatch(part):
+            if visited > 128 or len(prefix) >= rules["depth"] or not re.fullmatch(rules["name"], part):
                 raise ValueError("Use at most 128 entries in a shallow plugin folder.")
             file = directory / part
             try:
@@ -170,7 +176,7 @@ def unpack(folder, name, version):
 def starter(name):
     meta = dict(
         id=plugin_id(name),
-        api=1,
+        api=contract()["api"],
         version="1.0.0",
         type="behavior",
         description="Custom game behavior",
@@ -246,12 +252,16 @@ class Packages:
             return self.guidance.inspect(spec, short=short)
         return self.guidance.detail(self.inspect(spec), short=short)
 
+    def installed_metadata(self, name):
+        return metadata(name, source_files.read(self.root / ROOT / plugin_id(name) / "plugin.json", 32768))
+
     def _summary(self, name, installed):
         # Search may touch every package. Only an explicit inspect, validation
         # or installation needs to read each source and embedded asset.
-        if name in installed or name in self.stock:
-            folder = self.root / ROOT if name in installed else STOCK
-            return metadata(name, source_files.read(folder / name / "plugin.json", 32768))
+        if name in installed:
+            return self.installed_metadata(name)
+        if name in self.stock:
+            return metadata(name, source_files.read(STOCK / name / "plugin.json", 32768))
         return self.inspect(name)
 
     def summaries(self):

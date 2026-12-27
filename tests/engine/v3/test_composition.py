@@ -33,6 +33,33 @@ class Composition(PortableGame):
         self.convert("Game().use('../../other').build()", fails="lowercase plugin id")
         self.assertEqual(self.index.read_bytes(), original)
 
+    def test_metadata_and_paths_are_portable_between_the_studio_and_a_standalone_game(self):
+        for fields, reason in [
+            ({"example": ["wrong"]}, "short example"),
+            ({"checks": [123]}, "example checks"),
+            ({"type": "x" * 65}, "short type"),
+            ({"conflicts": ["bad@1.2.3"]}, "lowercase plugin id"),
+            ({"requires": ["bad@*"]}, "use name"),
+        ]:
+            with self.subTest(fields=fields):
+                self.plugin("mist", **fields)
+                self.convert('Game().use("mist").build()', fails=reason)
+        self.plugin("mist")
+        (self.game / "assets/plugins/mist/example.py").write_text("metadata only")
+        self.convert('Game().use("mist").build()', fails="Unsupported game plugin file")
+
+    def test_lock_damage_does_not_deactivate_an_installed_package(self):
+        lock = self.game / "assets/plugins.lock.json"
+        original = self.index.read_bytes()
+        lock.write_text('{"api":1,"plugins":{}}')
+        self.convert("Game().build()", fails="Restore the plugin lock")
+        lock.rename(self.game / "missing.json")
+        self.convert(fails="Restore the plugin lock")
+        self.assertEqual(self.index.read_bytes(), original)
+        self.index.rename(self.game / "old.json")
+        lock.write_text('{"api":1,"plugins":{"drift":{}}}')
+        self.convert(fails="Unsupported plugin lock")
+
     def test_refuse_hand_edited_generated_c_and_keep_stable_source_hashes(self):
         source = self.index.parent / "art.c"
         edited = source.read_bytes() + b"// user edit"

@@ -215,7 +215,10 @@ names them in `DELETE_UNFINISHED` and the cache retries their removal after the 
 
 ### V3 plugins
 
-The component tools use `components/packages.py` for project, built-in and local V3 game packages and
-`components/game_plugins.py` for validated copies, dependency previews and rollback. Discovery reads
-data only. The explicit project script generates C and the lock in a staging area. The game includes
+`components/packages.py` reads project, built-in and local game packages. Discovery uses
+`components/guidance.py` and reads metadata only. The studio's `components/plugin_contract.py` and
+the portable converter both read the rules in `engine/examples/v3/assets/art/hermretro/compiler/api.json`.
+The studio always uses its installed copy. `components/plugin_plan.py` resolves dependencies and
+checks conflicts without writing. `components/game_plugins.py` checks the project's lock against
+the last conversion and applies authorized changes with rollback. The explicit project script generates C and the lock in a staging area. The game includes
 the source of every installed package. A build needs no personal catalog.

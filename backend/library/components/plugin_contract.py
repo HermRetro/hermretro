@@ -1,0 +1,124 @@
+"""Validate game package data against the shipped API before installing a byte."""
+
+import json
+import re
+from functools import cache
+from hashlib import sha256
+from pathlib import Path
+
+from ...system import paths
+from .. import source_files
+
+API = "engine/examples/v3/assets/art/hermretro/compiler/api.json"
+C_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,38}")
+
+
+@cache
+def contract():
+    """Only the installed contract defines what the studio may accept."""
+    return json.loads(source_files.read(paths.PLUGIN_ROOT / API, 8192))
+
+
+def tree_hash(files):
+    """Same path order and byte framing as the portable compiler's lock."""
+    digest = sha256()
+    for name in sorted(files, key=Path):
+        digest.update(name.encode() + b"\0" + sha256(files[name]).digest())
+    return digest.hexdigest()
+
+
+def _number(value, low, high, label):
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError(f"{label} must be an integer from {low} to {high}.")
+    return value
+
+
+def _setting(label, spec, compiled=None):
+    if not isinstance(spec, dict) or "default" not in spec:
+        raise ValueError(f"{label} needs a typed default.")
+    value = spec["default"]
+    kind = spec.get("type", "integer")
+    if kind == "boolean" and type(value) is bool:
+        low, high = 0, 1
+    elif kind == "enum":
+        items = spec.get("values")
+        if (
+            not isinstance(items, list)
+            or not 1 <= len(items) <= 256
+            or not all(isinstance(v, str) and v for v in items)
+            or len(set(items)) != len(items)
+            or value not in items
+        ):
+            raise ValueError(f"{label} needs distinct enum names including its default.")
+        low, high = 0, len(items) - 1
+    elif kind == "integer":
+        low = _number(spec.get("minimum", -32768), -32768, 65535, label)
+        high = _number(spec.get("maximum", 32767), low, 65535, label)
+        _number(value, low, high, label)
+    else:
+        raise ValueError(f"{label} needs a boolean, integer or enum default.")
+    if compiled is not None:
+        _number(compiled, low, high, label)
+
+
+def check_metadata(meta):
+    rules = contract()
+    name = meta["id"]
+    if unknown := meta.keys() - set(rules["fields"]):
+        raise ValueError(f"{name} has unknown fields {sorted(unknown)}.")
+    for field, choices in (("hooks", "phases"), ("targets", "targets")):
+        if unknown := set(meta.get(field, [])) - set(rules[choices]):
+            raise ValueError(f"{name} has unknown {field} {sorted(unknown)}.")
+    _number(meta.get("order", 0), -128, 127, name + ".order")
+    _number(meta.get("save_version", 1), 1, 255, name + ".save_version")
+    for field in ("cost", "state", "settings"):
+        if not isinstance(meta.get(field, {}), dict):
+            raise ValueError(f"{name}.{field} must be an object.")
+    if not isinstance(meta.get("defaults", {}), dict):
+        raise ValueError(f"{name}.defaults must be an object.")
+    symbols = set(meta.get("hooks", []))
+    for field in ("state", "settings"):
+        for label, value in meta.get(field, {}).items():
+            if not C_NAME.fullmatch(label) or label in symbols:
+                raise ValueError(f"Choose a distinct short C name for {name}.{label}.")
+            symbols.add(label)
+            if field == "settings":
+                _setting(name + "." + label, value)
+            elif not isinstance(value, str) or value not in rules["types"]:
+                raise ValueError(f"{name}.{label} must be one of {list(rules['types'])}.")
+    for resource, value in meta.get("cost", {}).items():
+        if resource not in rules["limits"]:
+            raise ValueError(f"{name} has unknown resource {resource}.")
+        _number(value, 0, rules["limits"][resource], name + "." + resource)
+
+
+def check_native(meta, files):
+    for path in files:
+        if path.startswith("src/") and not re.fullmatch(r"src/[A-Za-z][A-Za-z0-9_]{0,38}\.[ch]", path):
+            raise ValueError(f"{path} needs a flat C or header file name.")
+    hooks = meta.get("hooks", [])
+    if hooks:
+        code = files.get("src/plugin.c", b"").decode()
+        implemented = set(re.findall(contract()["hook"], code))
+        if missing := set(hooks) - implemented:
+            raise ValueError(f"{meta['id']}/src/plugin.c needs void HR({min(missing)})(void) BANKED.")
+
+
+def check_locked(meta, files, record):
+    name = meta["id"]
+    if (
+        not isinstance(record, dict)
+        or record.get("version") != meta["version"]
+        or record.get("sha256") != tree_hash(files)
+        or record.get("requires") != meta.get("requires", [])
+        or record.get("saveVersion") != meta.get("save_version", 1)
+    ):
+        raise ValueError(f"{name} differs from its lock. Review the package and convert again.")
+    settings = meta.get("settings", {})
+    compiled = record.get("settings")
+    if not isinstance(compiled, dict) or compiled.keys() != settings.keys():
+        raise ValueError(f"{name} needs its settings converted again.")
+    for label, spec in settings.items():
+        if type(compiled[label]) is not int:
+            raise ValueError(f"Invalid locked value for {name}.{label}.")
+        _setting(name + "." + label, spec, compiled[label])

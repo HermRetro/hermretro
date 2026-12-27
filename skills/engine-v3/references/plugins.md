@@ -56,6 +56,10 @@ Read `src/core.h` for hardware helpers. Use held, pressed, released with J_A, J_
 
 `chromatic_component_save {"name":"local.pulse"}` saves this version locally. Save custom dependencies too. In another game preview with `chromatic_component_validate {"names":["local.pulse@1.0.0"]}`, then install with `chromatic_component_add` and the same names. Use another explicit version to upgrade or roll back. Edits must be saved under a new version before replacement. Remove the use from make.py and convert before `chromatic_component_remove {"name":"local.pulse"}`. Existing builds stay available until a replacement succeeds.
 
+Use `chromatic_component_validate {}` to check every active package and setting against the last
+conversion. A preview with names checks the proposed packages and their dependencies. Keep
+`assets/plugins.lock.json` with the game. Restore an edited lock from history before converting.
+
 ## Change the frame loop
 
 `ticks` counts presented frames. `updates` counts completed gameplay updates. Set `slow=3` for one

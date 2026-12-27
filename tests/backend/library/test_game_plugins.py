@@ -131,6 +131,17 @@ class PluginTools(unittest.TestCase):
         self.assertTrue((root / "src/baked/plugin_hrp_local__wind_impl.c").is_file())
         self.assertFalse((root / "src/baked/plugin_hrp_drift_impl.c").exists())
         self.call("remove", ok=False, name="local.wind")
+        lock = root / "assets/plugins.lock.json"
+        original = lock.read_bytes()
+        lock.write_text('{"api":1,"plugins":{}}')
+        self.assertIn("changed outside", self.call("validate", ok=False)["error"])
+        self.call("remove", name="local.wind", ok=False)
+        self.assertTrue((root / "assets/plugins/local.wind/plugin.json").is_file())
+        lock.rename(root / "missing.json")
+        self.assertIn("missing", self.call("validate", ok=False)["error"])
+        self.call("remove", name="local.wind", ok=False)
+        lock.write_bytes(original)
+        self.call("validate")
         duplicate = self.call("inspect", names=["local.wind", "local.wind"])
         self.assertEqual(list(duplicate["plugins"]), ["local.wind"])
 
@@ -231,3 +242,70 @@ class PluginTools(unittest.TestCase):
         self.assertEqual(api["native"], ["void hrp_local__wind_gust(uint8_t force)"])
         path.write_text(json.dumps({**json.loads(path.read_text()), "source": "built-in", "ok": True}))
         self.call("inspect", ok=False, name="local.wind")
+
+    def test_validate_active_checks_the_actual_lock_without_the_install_batch_limit(self):
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        names = [f"local.leaf{n}" for n in range(17)]
+        self.call("add", names=["new:" + name for name in names[:16]])
+        self.call("add", names=["new:" + names[16]])
+        self.call("validate", ok=False, names=names)
+        make = self.one / "assets/art/make.py"
+        make.write_text(
+            "from hermretro import Game\ng=Game()\n" + "".join(f"g.use('{name}')\n" for name in names) + "g.build()\n"
+        )
+        result = json.loads(project_script.handle({"script": "assets/art/make.py"}, session_id="one"))
+        self.assertTrue(result["ok"], result)
+        verified = self.call("validate")
+        self.assertSetEqual(set(verified["plugins"]), set(names))
+        self.assertEqual(verified["declared"], {"wram": 17})
+        package = self.one / "assets/plugins" / names[0]
+        self.call("save", name=names[0])
+        source = package / "src/plugin.c"
+        original = source.read_bytes()
+        source.write_bytes(original + b"\n")
+        self.assertIn("differs from its lock", self.call("validate", ok=False)["error"])
+        source.write_bytes(original)
+        package.rename(self.one / "scratch-leaf")
+        self.assertIn("missing", self.call("validate", ok=False)["error"])
+        self.assertFalse(package.exists())
+
+    def test_preview_catches_unsupported_hooks_typed_defaults_and_resource_conflicts(self):
+        path = self.new()
+        valid = json.loads(path.read_text())
+        for change in [
+            {"hooks": ["unsupported"]},
+            {"hooks": ["update", "update"]},
+            {"hooks": ["enter"]},
+            {"settings": {"step": {"minimum": 3, "default": 2}}},
+            {"settings": {"step": {"type": "boolean", "default": 1}}},
+            {"settings": {"step": {"type": "enum", "values": ["a", "a"], "default": "a"}}},
+            {"state": {"update": "u8"}},
+            {"state": {"foo": "i64"}},
+            {"cost": {"sprites": 41}},
+            {"some_mistake": 1},
+            {"targets": ["future"]},
+            {"type": []},
+            {"license": "a" * 129},
+            {"checks": [12]},
+            {"conflicts": ["foo@1.0.0"]},
+        ]:
+            with self.subTest(change=change):
+                path.write_text(json.dumps({**valid, **change}))
+                self.call("validate", names=["local.wind"], ok=False)
+                self.call("save", name="local.wind", ok=False)
+        path.write_text(json.dumps({**valid, "cost": {"sprites": 30}, "targets": ["compatible"]}))
+        self.new("local.rain", cost={"sprites": 11})
+        self.call("validate", names=["local.wind", "local.rain"], ok=False)
+        self.call("validate", names=["local.wind", "infrared"], ok=False)
+        self.call("validate", names=["local.wind", "new:local__wind"], ok=False)
+        self.assertFalse((self.one / "assets/plugins/local__wind").exists())
+        self.assertFalse((self.one / "assets/plugins/infrared").exists())
+
+    def test_every_shipped_package_passes_the_same_preview_as_an_authored_one(self):
+        root = paths.PLUGIN_ROOT / "engine/examples/v3/assets/plugins"
+        for path in sorted(root.glob("*/plugin.json")):
+            name = path.parent.name
+            with self.subTest(package=name):
+                result = self.call("validate", names=[name])
+                self.assertIn(name, result["plugins"])
+        self.assertFalse((self.one / "assets/plugins").exists())

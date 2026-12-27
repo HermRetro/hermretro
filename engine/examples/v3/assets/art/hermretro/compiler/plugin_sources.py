@@ -2,7 +2,7 @@
 
 import re
 
-from .contract import TYPES, ident
+from .contract import HOOK, TYPES, ident
 from .symbols import public_names
 
 INCLUDE = re.compile(r'^(\s*#\s*include\s+)"([A-Za-z0-9_]+\.h)"', re.MULTILINE)
@@ -21,9 +21,9 @@ def compile_sources(package):
     if package.state and "plugin.c" not in sources:
         sources["plugin.c"] = ""
         paths["plugin.c"] = f"plugin_{package.prefix}impl.c"
+    implemented = set(HOOK.findall(sources.get("plugin.c", "")))
     for hook in package.hooks:
-        pattern = r"\bHR\(\s*" + hook + r"\s*\)\s*\(\s*void\s*\)\s*BANKED"
-        if not re.search(pattern, sources.get("plugin.c", "")):
+        if hook not in implemented:
             raise ValueError(f"{folder}/plugin.c: implement void HR({hook})(void) BANKED")
 
     def local_header(match):
