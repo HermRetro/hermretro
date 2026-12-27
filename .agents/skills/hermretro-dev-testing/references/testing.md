@@ -221,6 +221,10 @@ The harness stages copies, alternates execution order and asserts identical ROMs
 clean and warm runtime debug data and diagnostic codes. Build durations exclude model time and staging the
 comparison copies.
 
+For a fixed prompt use `python -B tools/engine/compare_games.py brief yard`. Choose a case in
+`tools/engine/authoring_briefs.json`. Freeze each maker’s work before passing them the output
+of the same command with `--change`. Keep the V2 creative requests below for open-ended trials.
+
 For independent local blind trials keep all source, keys and reports in ignored notes. Use the same
 unseen request, model, effort and time allowance for each engine within a group. Freeze the versions
 before starting. Record each actual build. Keep the first original build whose visible response you can
@@ -239,7 +243,12 @@ code. Each vote has `seen`, `best`, `weakest`, an independent integer `overall` 
 (1–10 integers for `looks`, `motion`, `play`, `content`, `clarity`, `sound`, `solidity`, `originality`).
 Record controller evidence and any defects alongside the vote. After both votes, optionally add
 `measurements.json` beside the private key, keyed by ROM SHA-256 with `outputTokens`, `elapsedSeconds`,
-`firstPlayableSeconds` and `verifiedChallenges`. Run `python -B tools/engine/compare_games.py score FOLDER`.
+`firstPlayableSeconds` and `verifiedChallenges`. Optional fields are `inputTokens`, `editSeconds`,
+`buildAttempts`, `buildFailures`, `checkFailures`, `sourceTokens` and `nativeFileBytes`.
+Count failed compilations separately from builds with failing checks. Measure each build at most once.
+Record the tokenizer and exclusions for file measurements. Filter template files and generated output,
+include hand-authored checks and generators, and state how you counted inline C. Leave actual model
+token usage absent when the harness cannot supply it. Run `python -B tools/engine/compare_games.py score FOLDER`.
 The report checks the ROMs and orders again, requires both complete ballots and omits incomplete
 measures from every mean. Compare like requests within a group. Preserve dissent and gaps in coverage
 when reporting a small pilot.

@@ -15,6 +15,19 @@ ENGINES = ("modretro", "hermretro", "hermretro_v2")
 RUNTIME_PAIR = ("hermretro_v2", "hermretro_v3")
 CATEGORIES = ("looks", "motion", "play", "content", "clarity", "sound", "solidity", "originality")
 MEASURES = ("outputTokens", "elapsedSeconds", "firstPlayableSeconds", "verifiedChallenges")
+# Supplementary measurements appear only when supplied. Source tokens are
+# counts from files, separate from the model's actual input and output.
+EXTRA = (
+    "inputTokens",
+    "sourceTokens",
+    "nativeFileBytes",
+    "buildAttempts",
+    "buildFailures",
+    "checkFailures",
+    "editSeconds",
+)
+SECONDS = {"elapsedSeconds", "firstPlayableSeconds", "editSeconds"}
+ALLOW_ZERO = {"verifiedChallenges", "nativeFileBytes", "buildFailures", "checkFailures"}
 JUDGES = ("one", "two")
 IDENTITY = re.compile(r"hermretro|modretro|\bgpt[- ]?[0-9]|\bcodex\b", re.I)
 
@@ -54,6 +67,13 @@ def cartridge(path: Path) -> bytes:
     if IDENTITY.search(data[0x134:0x143].decode("ascii", "replace")):
         raise ValueError(f"Identifying cartridge title in {path}")
     return data
+
+
+def brief(name: str, *, change: bool = False) -> str:
+    library = read(Path(__file__).with_name("authoring_briefs.json"))
+    if name not in library:
+        raise ValueError(f"Choose a brief from {', '.join(library)}")
+    return text(library[name], "change" if change else "request")
 
 
 def prepare(manifest: Path, folder: Path) -> None:
@@ -144,17 +164,20 @@ def metrics(path: Path, games: list[dict]) -> dict:
     if not isinstance(observed, dict) or not set(observed).issubset({game["sha256"] for game in games}):
         raise ValueError("Unmatched measurements")
     for sha, row in observed.items():
-        if not isinstance(row, dict) or not set(row).issubset(MEASURES):
+        if not isinstance(row, dict) or not set(row).issubset(MEASURES + EXTRA):
             raise ValueError(f"Unknown measurement for {sha}")
         for name, value in row.items():
             if (
                 type(value) not in (int, float)
                 or not math.isfinite(value)
                 or value < 0
-                or (name in ("outputTokens", "verifiedChallenges") and type(value) is not int)
-                or (name != "verifiedChallenges" and value == 0)
+                or (name not in SECONDS and type(value) is not int)
+                or (name not in ALLOW_ZERO and value == 0)
             ):
                 raise ValueError(f"Invalid {name} for {sha}")
+        failures = row.get("buildFailures", 0) + row.get("checkFailures", 0)
+        if failures > row.get("buildAttempts", math.inf):
+            raise ValueError(f"More failed builds than attempts for {sha}")
         if row.get("firstPlayableSeconds", 0) > row.get("elapsedSeconds", math.inf):
             raise ValueError(f"First play after completion for {sha}")
     return observed
@@ -180,23 +203,29 @@ def score(folder: Path) -> dict:
         )
     summary = {}
     # Keep the denominator identical for all arms, even if one metric is missing on a single game.
-    complete = [k for k in MEASURES if all(k in g for g in games)]
+    fields = [*MEASURES, *(k for k in EXTRA if any(k in g for g in games))]
+    complete = [k for k in fields if all(k in g for g in games)]
     for engine in dict.fromkeys(g["engine"] for g in games):
         entries = [g for g in games if g["engine"] == engine]
         summary[engine] = {k: statistics.mean(g[k] for g in entries) for k in ("overall", *complete)}
-    return dict(games=games, means=summary, incomplete=[k for k in MEASURES if k not in complete])
+    return dict(games=games, means=summary, incomplete=[k for k in fields if k not in complete])
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    request = commands.add_parser("brief", help="Print the initial request or its withheld edit")
+    request.add_argument("name")
+    request.add_argument("--change", action="store_true")
     pack = commands.add_parser("prepare")
     pack.add_argument("manifest", type=Path)
     pack.add_argument("folder", type=Path)
     commands.add_parser("score").add_argument("folder", type=Path)
     args = parser.parse_args()
     try:
-        if args.command == "prepare":
+        if args.command == "brief":
+            print(brief(args.name, change=args.change))
+        elif args.command == "prepare":
             prepare(args.manifest, args.folder)
         else:
             print(json.dumps(score(args.folder), indent=2, ensure_ascii=False))

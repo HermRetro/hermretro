@@ -80,6 +80,7 @@ python tools/engine/manifest.py write   # record the engine's files after any ch
 python -B tools/engine/sameboy --source SAMEBOY --toolchain TOOLCHAIN --all-cuts  # optional V2 emulator checks
 python -B tools/engine/sameboy --source SAMEBOY --toolchain TOOLCHAIN --v3 --all-cuts  # V3 save recovery
 node --import ./tests/engine/register.mjs tools/engine/compare_builds.mjs  # V2 edit timings, add --v3 for V3, GB_STUDIO_TOOLCHAIN_ROOT
+python -B tools/engine/compare_games.py brief yard  # matched request, add --change for the follow-up
 python -B tools/engine/compare_games.py prepare MANIFEST FOLDER  # matched, offline blind play orders
 python -B tools/engine/compare_games.py score FOLDER  # validate both ballots and summarize the pilot
 "$HERMES_RUNTIME_PY" -I tools/ci/desktop_install_check.py  # Desktop Git install of HEAD (--github for the public URL)
