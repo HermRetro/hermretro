@@ -204,6 +204,53 @@ class ModeScope(unittest.TestCase):
                 self.assertIn("Tide=Slow down", restored)
                 self.assertNotIn("Build It", restored)
 
+    def test_guided_edits_keep_the_engine_and_restore_more_choices_only_when_needed(self):
+        for engine, chosen in engines.PROFILES.items():
+            with self.subTest(engine=engine):
+                _, root = make_library_game(self.home, engine, c=chosen.format == "gbdk")
+                brief = root / "docs/game/GAME-BRIEF.md"
+                brief.parent.mkdir(parents=True, exist_ok=True)
+                brief.write_text("Relaxed tide. Hop between pads.")
+                bound = {"engine": engine, "kind": chosen.format, "projectRoot": str(root), "lastDeliveredAt": 3}
+                plan_stages.begin(bound, "studio")
+                bound["stages"].update(
+                    approved=["brief", "proposal"],
+                    cards={"brief": {"summary": "Race the tide"}},
+                    decisions=[
+                        {"kind": "proposal", "topic": "Tide", "value": "Relaxed", "by": "user"},
+                        {"kind": "question", "topic": "Move?", "value": "Hop between pads", "by": "user"},
+                        {"kind": "note", "topic": "Map", "value": "One pond", "by": "agent"},
+                    ],
+                )
+                edit = workflow.context("game", bound, "studio")
+                for text in (
+                    f"Engine: {chosen.name}",
+                    f"hermretro:{chosen.guide}",
+                    "chromatic_rom_build",
+                    "Mode: Guided",
+                    "chromatic_plan_ask",
+                    "chromatic_plan_review",
+                    "docs/game/GAME-BRIEF.md",
+                    "Move?=Hop",
+                ):
+                    self.assertIn(text, edit)
+                for text in (
+                    "chromatic_project_create",
+                    "For a new game",
+                    "on creation",
+                    "Tide=Relaxed",
+                    "Map=One pond",
+                ):
+                    self.assertNotIn(text, edit)
+                restored = workflow.context("game", bound, "studio", resuming=True)
+                self.assertIn("Tide=Relaxed", restored)
+                self.assertIn("Map=One pond", restored)
+                bound["stages"].update(held=True, questions=["Why hop?"])
+                waiting = workflow.context("game", bound, "studio")
+                self.assertIn("Why hop?", waiting)
+                self.assertNotIn("chromatic_rom_build", waiting)
+                self.assertNotIn(workflow.GUIDED_EDIT, waiting)
+
     def test_only_complete_closed_games_reopen_and_keep_their_engine(self):
         stages = {"guided": True, "closed": True, "approved": ["brief", "level"], "finishedAt": 2}
         bound = {"mode": modes.GUIDED, "stages": stages, "lastDeliveredAt": 3, **engines.snapshot(engines.SCRATCH)}

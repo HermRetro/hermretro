@@ -64,7 +64,11 @@ PLAN_BUILD = (
     "finish the whole brief, bind observed checks as you play and replay on the final ROM before delivery."
 )
 GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
-GUIDED_EDIT = "Change only what was requested. Preserve unrelated choices and check the revision."
+GUIDED_EDIT = (
+    "Mode: Guided. Change only what was requested. Batch open choices via chromatic_plan_ask. "
+    "Recommend one and explain its effect. Use chromatic_plan_review as needed. "
+    "Respect settled choices. Verify the revision on ROM."
+)
 _GUIDE = (
     "Mode: Guided. Work in any order. For open decisions, even on edits, offer distinct effects on play. "
     "Batch them in chromatic_plan_ask. Recommend one and say why. Apply answers and precise requests directly. "
@@ -162,7 +166,7 @@ def _stage_or_build(stages, engine):
     return stage_guidance(current, engine) if current else PLAN_BUILD
 
 
-def _guided_choices(stages, root):
+def _guided_choices(stages, root, latest_only):
     prefix = []
     if stages.get("finish"):
         prefix.append("Finish this request without further reviews.")
@@ -170,9 +174,14 @@ def _guided_choices(stages, root):
         prefix.append("Decide without reviews for " + ", ".join(stages["delegated"]) + ".")
     brief = stages["cards"].get("brief")
     on_disk = root and Path(root, "docs", "game", "GAME-BRIEF.md").is_file()
+    latest_only = latest_only and on_disk
     if brief and "brief" in stages["approved"]:
         if on_disk:
-            prefix.append("Full brief and decisions in docs/game/GAME-BRIEF.md.")
+            prefix.append(
+                "See docs/game/GAME-BRIEF.md."
+                if latest_only
+                else "Full brief and decisions in docs/game/GAME-BRIEF.md."
+            )
         else:
             prefix.append("Approved brief " + json.dumps(brief, ensure_ascii=False, separators=(",", ":")))
     # Most turns need only the recent decisions. Keep the first project handoff lossless.
@@ -190,9 +199,12 @@ def _guided_choices(stages, root):
                 recent.append(line[:left] + "…")
             break
         recent.append(line)
+        if latest_only:
+            break
         left -= len(line) + 2
     if recent:
-        prefix.append("Decisions " + " | ".join(reversed(recent)))
+        label = "Latest choice " if latest_only else "Decisions "
+        prefix.append(label + " | ".join(reversed(recent)))
     return " " + " ".join(prefix) if prefix else ""
 
 
@@ -218,12 +230,12 @@ def _selection(groups, picks, keys, *, sound=False):
     return result
 
 
-def choices(stages: dict | None, root: str | None = None) -> str:
+def choices(stages: dict | None, root: str | None = None, *, latest_only=False) -> str:
     """Restore approved decisions, including revisions newer than the project documents."""
     if not stages or stages["closed"]:
         return ""
     if stages["guided"]:
-        return _guided_choices(stages, root)
+        return _guided_choices(stages, root, latest_only)
     approved = []
     delegated = stages.get("delegated", [])
     prefix = (
@@ -299,6 +311,15 @@ def standalone(workspace: Path) -> str:
     )
 
 
+def _project_instructions(engine, stages, held):
+    if not stages or not stages["guided"]:
+        return _after_engine_label(engine, rules(engine))
+    guide = f"Use hermretro:{engines.of(engine).guide}."
+    if held:
+        return guide
+    return f"{guide} {authoring.of(engine).guided_project} Build with chromatic_rom_build {{}}."
+
+
 def context(
     kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False, workspace: Path | None = None
 ) -> str:
@@ -345,10 +366,14 @@ def context(
     if engine is None:
         return "[hermretro] Engine and project disagree. Stop authoring and check the project."
     if stages:
-        guidance = (_waiting if held else _stage_or_build)(stages, engine)
-        if not held and project.last_delivery(bound) is not None:
-            guidance += " " + GUIDED_EDIT
-        guidance += choices(stages, root)
+        editing = stages["guided"] and project.last_delivery(bound) is not None
+        if held:
+            guidance = _waiting(stages, engine)
+        elif editing:
+            guidance = GUIDED_EDIT
+        else:
+            guidance = _stage_or_build(stages, engine)
+        guidance += choices(stages, root, latest_only=editing and not resuming)
     else:
         pending = bindings.initial_plan(bound) is False and not bindings.first_build_delivered(bound)
         guidance = preview(BUILD_BOUND if pending else EDIT_GAME, engine)
@@ -358,7 +383,5 @@ def context(
         guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engines.of(engine).name}. Do not create or open another project. '
-        + _after_engine_label(engine, rules(engine))
-        + " "
-        + guidance
+        f"{_project_instructions(engine, stages, held)} {guidance}"
     )

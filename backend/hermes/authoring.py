@@ -18,6 +18,8 @@ def _references(*names):
 class Authoring:
     development: str = ""
     rules: str = ""
+    # Once Guided has its project, creation instructions no longer apply.
+    guided_project: str = ""
     # Pages of the skills this engine reads besides the shared ones, and those only a planned game needs.
     pages: Mapping[str, frozenset[str]] = field(default_factory=dict)
     planned_pages: Mapping[str, frozenset[str]] = field(default_factory=dict)
@@ -107,6 +109,10 @@ V2_DEVELOPMENT = (
 AUTHORING = {
     engines.MODRETRO: Authoring(
         development=MODRETRO_DEVELOPMENT,
+        guided_project=(
+            "Use native GB Studio tools and local extensions. Inspect resources before revision-checked edits. "
+            "Preserve play, saves and recordings."
+        ),
         rules=f"{MODRETRO_DEVELOPMENT} Use hermretro:game-development. "
         "Check chromatic_session_status and select the intended project before editing. Start with chromatic_project_inspect and focused reads. "
         "Prefer semantic tools. For other supported fields, read chromatic_project_resource before a revision-checked edit. "
@@ -164,6 +170,7 @@ AUTHORING = {
     engines.HERMRETRO: replace(
         C,
         development=HERMRETRO_DEVELOPMENT,
+        guided_project="Patch C modules. Reuse components and play-routes.json as needed. Omit sourcePath.",
         rules=f"{HERMRETRO_DEVELOPMENT} {C_BUILD}",
         shortens_files=True,
         schema=c_tools.assisted_schema,
@@ -171,6 +178,7 @@ AUTHORING = {
     engines.SCRATCH: replace(
         C,
         development=SCRATCH_DEVELOPMENT,
+        guided_project="Edit GBDK C directly. Omit sourcePath.",
         rules=f"{SCRATCH_DEVELOPMENT} Use hermretro:from-scratch. "
         "Write src/ and gbdk.json directly. Build only with chromatic_rom_build {} and playtest only with hermretro. Omit sourcePath.",
     ),
@@ -178,6 +186,10 @@ AUTHORING = {
         C,
         shortens_files=True,
         development=V2_DEVELOPMENT,
+        guided_project=(
+            "Preserve scope and exclusions. Convert assets/art/make.py via chromatic_project_script. "
+            "Test outcomes with idle or input."
+        ),
         local_pages={
             ("game-design", "SKILL.md"): "references/design.md",
             ("game-delivery", "SKILL.md"): "references/delivery.md",
@@ -210,6 +222,7 @@ PROFILES = {
     **AUTHORING,
     engines.MODRETRO_C: Authoring(
         development=MODRETRO_C_DEVELOPMENT,
+        guided_project="Edit this standalone GBDK game in C. Omit sourcePath. Preserve play, saves and recordings.",
         rules=f"{MODRETRO_C_DEVELOPMENT} Use hermretro:game-development. Edit src/ and gbdk.json. "
         "Build the game with chromatic_rom_build {}. A sourcePath compiles a separate ROM. "
         "Check the exact game ROM with chromatic_emulator_run, chromatic_emulator_step and chromatic_emulator_observe. "

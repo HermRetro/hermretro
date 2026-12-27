@@ -77,6 +77,8 @@ the `build` RPC with `game?`, `stored` and `review`.
   separate. `plan_documents.py` writes the approved brief and decisions on project creation and updates
   `docs/game/GAME-BRIEF.md` only while the marker and directory are intact. Once that file exists,
   `workflow.choices` restores about 1,200 characters of recent decisions, prioritizing user choices over notes.
+  Routine edits after delivery include just the latest choice and the path to the brief. Compaction restores
+  the longer summary. Bound Guided games keep the selected engine's guide and omit project creation instructions.
 - `backend/hermes/stage_context.py` shortens earlier work in the outgoing request only when a settled review
   saves at least half the cost of reading the changed context. It keeps open reviews, guides, tool descriptions
   and the stored transcript intact. Archived ModRetro playtests keep frames, buttons and recording positions.
