@@ -95,5 +95,21 @@ assert report["profile"]==g.build()""")
                 self.convert(f'g = Game(score=0)\ng.check("route","-:10",score=0)\n{code}\ng.build()', fails=reason)
 
     def test_conflicting_core_declarations_stop_at_the_source(self):
-        self.convert('g=Game()\ng.headers.append("void hr_step_allowed(uint8_t hours) BANKED;")\ng.build()',
-                     fails="hr_step_allowed is already defined by the runtime core")
+        self.convert(
+            'g=Game()\ng.headers.append("void hr_step_allowed(uint8_t hours) BANKED;")\ng.build()',
+            fails="hr_step_allowed is already defined by the runtime core",
+        )
+
+    def test_public_header_namespaces_and_missing_exports(self):
+        for key in ("one", "two"):
+            self.plugin(key, exports="api.h")
+            folder = self.game / "assets/plugins" / key / "src"
+            folder.mkdir()
+            (folder / "api.h").write_text("void HR(spark)(void) BANKED;\n")
+        script = 'g=Game().use("one").use("two")\ng.build()'
+        self.convert(script)
+        for key in ("one", "two"):
+            (self.game / "assets/plugins" / key / "src/api.h").write_text("void spark(void) BANKED;\n")
+        self.convert(script, fails="both export spark")
+        self.plugin("three", exports="../api.h")
+        self.convert('Game().use("three").build()', fails="exports must name")

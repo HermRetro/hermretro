@@ -3,6 +3,7 @@
 import re
 
 from .contract import TYPES, ident
+from .symbols import public_names
 
 INCLUDE = re.compile(r'^(\s*#\s*include\s+)"([A-Za-z0-9_]+\.h)"', re.MULTILINE)
 
@@ -44,4 +45,26 @@ def compile_sources(package):
         lines.append(f'#line 1 "{folder.as_posix()}/{name}"')
         lines.append(INCLUDE.sub(local_header, code.rstrip()))
         outputs[paths[name]] = "\n".join(lines) + "\n"
-    return outputs
+    api = package.meta.get("exports")
+    if "exports" not in package.meta:
+        return outputs, None
+    if not isinstance(api, str) or api not in paths or not api.endswith(".h"):
+        raise ValueError(f"{package.name}: exports must name a header in src, for example api.h")
+    return outputs, paths[api]
+
+
+def public_api(exports, files, declarations):
+    """Expose opted-in header declarations to games and dependent packages."""
+    owners = {}
+    sources = []
+    for package, api in exports:
+        # Match the HR macro when checking the names of public functions.
+        header = re.sub(r"\bHR\(\s*(\w+)\s*\)", package.prefix + r"\1", files[api])
+        for name, _ in public_names(header):
+            if owners.setdefault(name, package.name) != package.name:
+                raise ValueError(
+                    f"{owners[name]} and {package.name} both export {name}. Use HR(name) for package names."
+                )
+        sources.append(header)
+        declarations.append(f'#define HR(name) {package.prefix}##name\n#include "{api}"\n#undef HR')
+    return sources

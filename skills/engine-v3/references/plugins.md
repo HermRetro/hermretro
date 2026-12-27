@@ -42,6 +42,12 @@ Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_r
 
 The compiler includes game_runtime.h and generates declarations and banked calls. Add private headers and banked C units next to src/plugin.c. Include a sibling header by its short filename. Keep hook definitions in plugin.c. Game rules in the converter see all game fields. A project-specific plugin can explicitly include "game_fields.h" if it needs those names. HR(field) expands to the global hrp_ID_field. Each dot becomes two underscores. Use `static` for internal helpers. State starts at zero. Types are bool, u8, i8, u16 and i16. Settings support integer, boolean and enum with a values array. Enum values compile to zero-based indices.
 
+To make a native function available to game rules and other plugins, add
+`"exports":"api.h"` to the manifest. Declare `uint8_t HR(power)(void) BANKED;`
+in src/api.h and implement it in a C file. A package called local.pulse exposes
+`hrp_local__pulse_power()` automatically. Call HR(power) inside that package.
+Keep the header to declarations. List the provider in a consuming plugin's requires.
+
 Hooks in execution order are init, enter, input, update, before_movement, after_collision, events, animate, camera, audio and render. Scene changes also call leave, and persistence uses save and load. The restart hook runs after game fields reset and before entering the first room. Call hr_restart_fields() to reset fields and run these hooks without a player. Every hook has the signature above. Dependencies run first. Use `requires` with IDs like `drift@^1.0.0` or exact versions. Order peers with integer `order` from -128 to 127. Ties use the ID. List incompatible IDs in `conflicts` and exclusive resource names in `exclusive`. Use `cost` for additional wram, sram, rom, sprites, scanline, palettes, sprite_palettes, tiles, sprite_tiles, transfers and audio_channels. The linker and emulator check actual placement and play separately.
 
 Read `src/core.h` for hardware helpers. Use held, pressed, released with J_A, J_B, J_LEFT and other GBDK bits. ticks counts displayed frames. Give plugin assets, example data, licenses and tests paths within the package. Host scripts belong to the explicit game converter only.

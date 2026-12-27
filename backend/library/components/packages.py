@@ -100,6 +100,14 @@ def validate(name, files):
     if len({relative(f).lower() for f in files}) != len(files) or sum(map(len, files.values())) > LIMIT:
         raise ValueError("Use distinct package paths and at most 2 MiB.")
     meta = metadata(name, files["plugin.json"])
+    if "exports" in meta:
+        api = meta["exports"]
+        if (
+            not isinstance(api, str)
+            or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,38}\.h", api)
+            or f"src/{api}" not in files
+        ):
+            raise ValueError(f"{name}: exports must name a header in src, for example api.h")
     if meta.get("hooks") and "src/plugin.c" not in files:
         raise ValueError(f"{name} needs src/plugin.c for its hooks.")
     return meta

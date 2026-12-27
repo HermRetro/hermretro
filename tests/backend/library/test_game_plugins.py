@@ -55,6 +55,15 @@ class PluginTools(unittest.TestCase):
         self.call("remove", "two", name="local.wind")
         self.assertEqual(self.call("list", "two")["available"], [])
 
+    def test_public_header_must_travel_with_the_plugin(self):
+        path = self.new(exports="api.h")
+        self.call("save", name="local.wind", ok=False)
+        header = path.parent / "src/api.h"
+        header.write_text("void HR(gust)(void) BANKED;")
+        self.call("save", name="local.wind")
+        self.call("add", "two", names=["local.wind"])
+        self.assertEqual((self.two / header.relative_to(self.one)).read_bytes(), header.read_bytes())
+
     def test_dependency_upgrade_local_edits_and_rollback(self):
         path = self.new()
         self.call("save", name="local.wind")

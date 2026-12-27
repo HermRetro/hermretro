@@ -4,7 +4,7 @@ from textwrap import indent
 
 from .contract import PHASES
 from .flow import SIMULATION
-from .plugin_sources import compile_sources
+from .plugin_sources import compile_sources, public_api
 from .symbols import check_symbols
 
 
@@ -38,8 +38,12 @@ def generate(game, plan, scene, art):
     fields = [f"extern int16_t {name};" for name in game.fields]
     definitions = [f"int16_t {name} = {start};" for name, start in game.fields.items()]
     files = {}
+    exports = []
     for package in plan.packages.values():
-        files.update(compile_sources(package))
+        sources, api = compile_sources(package)
+        files.update(sources)
+        if api is not None:
+            exports.append((package, api))
         declarations.append(package.declaration())
     for part in (scene, art):
         declarations.append(part.header)
@@ -47,9 +51,10 @@ def generate(game, plan, scene, art):
     restart = "contact" in plan.packages or plan.hooks["restart"] or game.code["restart"]
     if restart:
         declarations.append("void hr_restart_fields(void) BANKED;")
+    exposed = public_api(exports, files, declarations)
     declarations.extend(game.headers)
     files["game_runtime.h"] = header("\n".join(declarations))
-    check_symbols("\n".join([files["game_runtime.h"], *scene.public_headers]), game.fields)
+    check_symbols("\n".join([files["game_runtime.h"], *scene.public_headers, *exposed]), game.fields)
     files["game_fields.h"] = "#ifndef HR_FIELDS_H\n#define HR_FIELDS_H\n" + "\n".join(fields) + "\n#endif\n"
     files["art.h"] = '#include "game_runtime.h"\n#include "game_fields.h"\n'
 

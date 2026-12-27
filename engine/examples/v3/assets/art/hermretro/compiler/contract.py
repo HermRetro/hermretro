@@ -61,6 +61,7 @@ FIELDS = {
     "targets",
     "license",
     "provides",
+    "exports",
     "conflicts",
     "defaults",
 }
