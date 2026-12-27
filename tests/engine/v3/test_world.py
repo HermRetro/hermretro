@@ -202,3 +202,24 @@ for seed in range(100):
     assert narrow==wide, (seed,w,h)
 g=Game()
 g.build()""")
+
+    def test_push_undo_checks_gameplay_bindings_and_capacity_before_build(self):
+        start = '''g=Game(bags=0)
+g.room("yard",[".@C...."])
+p=g.player(at="@",controller="grid")
+g.crate(at="C")
+'''
+        self.convert(start + 'g.puzzle.undo();g.build()', fails="ability")
+        start += 'p.ability("push")\n'
+        for code, reason in [
+            ('g.puzzle.undo(fields="bags")', "list of game field"),
+            ('g.puzzle.undo(fields=["bags", "bags"])', "once"),
+            ('g.puzzle.undo(fields=["sacks"])', "missing game field"),
+            ('g.puzzle.undo(steps=0)', "steps"),
+            ('g.puzzle.undo();g.pause(button="b")', "separate"),
+            ('g.puzzle.undo();g.rewind(button="b")', "separate"),
+            ('g.puzzle.undo();p.ability("carry")', "rewind"),
+            ('g.puzzle.undo();p.movement(grid=16)', "16x16"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(start + code + '\ng.build()', fails=reason)

@@ -36,3 +36,57 @@ g.route("safe",("right+b:12 -:6",{"px":32,"shutter":1,"blocked":0,"puzzle_waitin
 g.build()`,
   );
 });
+
+test("grid undo remembers pushes across walking, idle, a full buffer and interrupted motion", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g=Game(moves=0,taken=0,undos=0)
+g.room("mill",["."*20]*18)
+g.player(at=(16,32),width=16,height=16,controller="grid",grid=16).ability("push")
+g.crate("bin",at=(32,32),width=16,height=16)
+g.puzzle.plate("pad",at=(11,5),roles="crate")
+g.puzzle.gate("shutter","pad",at=(14,4),size=(2,2))
+g.puzzle.undo(steps=2,fields=["taken","moves"])
+g.on("push_started","++moves")
+g.on("push_undone","++undos")
+g.on("pressed & J_A","taken=1")
+g.test("moving","right:4 b:8 -:8").expect(hero={"x":16},actors={"bin":{"x":32}},push_depth=0,moves=0,undos=1)
+g.test("walk","right:20 -:12").expect(shutter=1,push_depth=2,moves=3).then(
+    "down:4 -:12 left:4 -:160 a:6 -:4",taken=1,hero={"x":48,"y":48},shutter=1).then(
+    "b+right:12 -:6",hero={"x":48,"y":32},actors={"bin":{"x":64}},shutter=0,push_depth=1,moves=2,undos=1,taken=0).then(
+    "b:5 -:8 b:5 -:8",hero={"x":32},actors={"bin":{"x":48}},push_depth=0,moves=1,undos=2).then(
+    "right:4 -:8",moves=2,push_depth=1).then("start:6 -:8",push_depth=0,moves=0,undos=0,overflow=0)
+g.build()`);
+});
+
+test("blocked attempts and room changes never invent a push", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g=Game()
+g.room("shed",[".@C.#..."])
+g.room("store",[".@C....."])
+g.player(at="@",controller="grid").ability("push")
+g.crate(at="C")
+g.puzzle.undo(button="select")
+g.on("pressed & J_B", "hr_go(ROOM_store,-1,-1)")
+g.test("stall","right:30 -:5").expect(hero={"x":16},push_depth=1).then(
+    "b:5 -:8 select:5 -:8",room="store",hero={"x":8},push_depth=0,overflow=0)
+g.build()`);
+});
+
+test("rewinding a push discards its future and loading a game resets push history", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g=Game(moves=0)
+g.room("boxroom",[".@C........"])
+g.player(at="@",controller="grid",restart=False).ability("push")
+g.crate(at="C")
+g.puzzle.undo(steps=2,fields=["moves"])
+g.on("push_started","++moves")
+g.rewind(steps=8,every=2,button="select")
+g.save.enable(slots=1)
+g.on("pressed & J_START","hr_store(0)")
+g.on("pressed & J_A","hr_restore(0)")
+g.test("future","-:14 right:3 -:4").expect(moves=1,push_depth=1).then(
+    "select:10 -:4 b:4 -:6",hero={"x":8},push_depth=0,moves=0,overflow=0)
+g.test("storage","start:8 -:90 right:3 -:12").expect(push_depth=1,moves=1).then(
+    "a:8 -:90",push_depth=0,overflow=0)
+g.build()`);
+});

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from ..actors.prefabs import ROLES
 from ..compiler.contract import ident, number
 from ..compiler.emit import module
+from .push_history import PushHistory
 from .signals import Signal, combine, ordered
 
 PLATE = "........ ........ ........ .333333. .222222. 11111111 ........ ........"
@@ -44,10 +45,16 @@ class Gate:
 class Puzzle:
     def __init__(self, game):
         self.game = game
+        self.history = PushHistory(game)
         self.signals = {}
         self.gates = []
         self.plates = False
         self.toggles = False
+
+    def undo(self, *, steps=16, button="b", fields=()):
+        """Return the player and the last pushed crate to their pre-push cells."""
+        self.history.enable(steps, button, fields)
+        return self
 
     def _field(self, name):
         number(len(self.signals) + len(self.gates), 0, 63, "puzzle components before adding")
@@ -132,6 +139,7 @@ class Puzzle:
         return name
 
     def compile(self, out, plan):
+        self.history.compile(out, plan)
         if "puzzle" not in plan.packages:
             return
         if self.plates and not self.game.actors.spawns:

@@ -79,7 +79,7 @@
     "assets/art/hermretro/compiler/plan.py": "faad246fca9ed1355ddeeefae760a40b7b35ff62a497c2a7f6f68394766052f2",
     "assets/art/hermretro/compiler/plugin_sources.py": "ef5be425322e120be83fec47d02baacee9bcaf8ca6b16c44d45999bd4b6adf7b",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "bb3c45e8b653b3ffe711d99c26df77a446c82cc2d828fcda567fa63c126f29bb",
+    "assets/art/hermretro/compiler/reference.py": "f090d51c0a1d9fdb1838d2d1da1a614c9ad9fd06d331830837d678381918cbe3",
     "assets/art/hermretro/compiler/report.py": "1456bf9475b3ad2dbd38a0eecbacf3401014841c39dcae3ca44be7e9282a5236",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
     "assets/art/hermretro/game.py": "bc3b6cf529a6ef75be1f54d6d0c8b2cd5b0b30969ab686d15900c0f6322c0683",
@@ -148,7 +148,8 @@
     "assets/art/hermretro/world/paths.py": "0a17fa5c2bdc220415f169821bdf5cc7e3cea28a5083a2470e1ef54214754ed7",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
     "assets/art/hermretro/world/progress.h": "68148c50dc41a24d3583310b5df68a4c6514361a7ed8453d3cbb63a85dc35e96",
-    "assets/art/hermretro/world/puzzle.py": "1052c3e2b55b34e022ebeef29fea8434006ad7d36883c1b2cf5d2d176db6aed0",
+    "assets/art/hermretro/world/push_history.py": "881a6927ab322a6ae5c7996f9af48e4c469db5e7d7288d0323edacdd2bd2502f",
+    "assets/art/hermretro/world/puzzle.py": "f3a409718489a3d032bb2634ebc7803e09080ce2884cf1ae05420b20557cac9f",
     "assets/art/hermretro/world/regions.py": "901fe953fc8e7f383424408951135a43b950d87aff0cc741659b224f8b9c7f71",
     "assets/art/hermretro/world/signals.py": "eac98acbe0e9348ed05b16b631e209de8f8af2b10d1ac463db376f97193be1a7",
     "assets/art/hermretro/world/tiles.py": "6b40c3c5c8d3b5420245717c20c3ba5bfc8bdc983590d1115a0166d2bb4438c3",
@@ -229,6 +230,8 @@
     "assets/plugins/printer/src/plugin.c": "38cd06bd632f49a07cf67d54b873290d2d8c3d7bb3f733b50460f90c63d30784",
     "assets/plugins/progression/plugin.json": "7110c6eaad5ff43e27b0f82ce8ee0ed1df1293817cc165adf4fba69555fd24b2",
     "assets/plugins/progression/src/plugin.c": "fd2c3b7f06d552d6f7d211dcefe7e2caf8a0ccbc634c827e3afe99c74c735361",
+    "assets/plugins/push_history/plugin.json": "be8e7a738df743105b14c9143e1a38a9a2bb18ff3ccffd15a93945aaaf96ca1e",
+    "assets/plugins/push_history/src/plugin.c": "b57e862a1310347d75826b46d281b29867b607eef3450f149f54d4c6ddea83bc",
     "assets/plugins/puzzle/plugin.json": "f3a25d646a6bdc1201ada9421f959df113a57c07bdb2fc12f132d11761bf7f05",
     "assets/plugins/puzzle/src/plugin.c": "d78cce13e0081c53112b7cd5fa4bd8e93cb5e108b0f9492a131c478d43b270a6",
     "assets/plugins/race/plugin.json": "a2c47c8468279199aec5be0e29f7346f65108f828e29a25f912a0f2722041944",
@@ -861,8 +864,17 @@
         "g.achievement(name, when, **options)"
       ]
     },
+    "push_history": {
+      "calls": [
+        "g.puzzle.undo(*, steps=16, button='b', fields=())",
+        "g.player(name='player', *, controller='topdown', **options)",
+        "actor.ability(name, **values)",
+        "g.crate(name='crate', **options)"
+      ]
+    },
     "puzzle": {
       "calls": [
+        "g.puzzle.undo(*, steps=16, button='b', fields=())",
         "g.puzzle.plate(name, *, at, room=None, roles='player crate', minimum=1, **timing)",
         "g.puzzle.switch(name, *, at, room=None, button='a', reach=8)",
         "g.puzzle.connect(name, *signals, how='all', **timing)",

@@ -1,0 +1,55 @@
+{
+  "id": "push_history",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Undo grid pushes without spending history on walking or idle frames. Restore selected game fields too.",
+  "example": "g.room(\"mill\",[\".@C....\"]); g.player(at=\"@\",controller=\"grid\").ability(\"push\"); g.crate(at=\"C\"); g.puzzle.undo()",
+  "keywords": [
+    "undo",
+    "history",
+    "reverse",
+    "box",
+    "crate",
+    "pressure",
+    "puzzle",
+    "warehouse",
+    "grid",
+    "push",
+    "rewind"
+  ],
+  "hooks": [
+    "enter",
+    "load",
+    "update",
+    "before_movement"
+  ],
+  "requires": [
+    "motion",
+    "contact"
+  ],
+  "order": -40,
+  "type": "world",
+  "cost": {
+    "wram": 5
+  },
+  "checks": [
+    "g.test(\"push\",\"right:2 -:10\").expect(push_depth=1).then(\"b:3 -:4\",hero={\"x\":8},push_depth=0)"
+  ],
+  "settings": {
+    "steps": {
+      "type": "integer",
+      "default": 16,
+      "minimum": 1,
+      "maximum": 255
+    },
+    "button": {
+      "type": "enum",
+      "values": [
+        "a",
+        "b",
+        "select"
+      ],
+      "default": "b"
+    }
+  }
+}

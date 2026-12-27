@@ -21,7 +21,7 @@ checkpoint and keeps earned progress. Both inputs are consumed until release. Ca
 | Controller | Inputs and tuning |
 |---|---|
 | topdown | D-pad, `directions=4` or 8, `speed=2`, `acceleration_frames=1` |
-| grid | Tap to move one cell, `grid=8`. Ice continues the last direction |
+| grid | Tap to move one cell, `grid=8`. Ice continues the last direction. Use `g.puzzle.undo()` for grid pushes |
 | platformer | A jumps. Down drops through ledges. Tune jump_height, time_to_apex, jump_distance, jump_buffer and coyote_frames |
 | climb | Platform movement plus Up or Down on ladders and ropes |
 | swim | Steer against buoyancy. Hold A with the dive ability |
