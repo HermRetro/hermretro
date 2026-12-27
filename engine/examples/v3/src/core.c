@@ -143,6 +143,13 @@ uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags) {
     return 1;
 }
 
+void hr_flush_input(void) {
+    CRITICAL {
+        held = buttons;
+        pressed = released = down = up = elapsed = 0;
+    }
+}
+
 void hr_frame(void) {
     uint8_t i;
     if (queued) upload();

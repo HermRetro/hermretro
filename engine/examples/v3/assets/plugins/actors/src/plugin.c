@@ -1,10 +1,12 @@
 hr_actor_t actors[HR_CAPACITY];
+uint8_t actor_count;
 uint8_t collected[(HR_PLACEMENTS + 7) / 8];
 uint8_t won, lost, retries, checkpoint = 255, refused;
 int16_t checkpoint_x, checkpoint_y;
 
 void HR(enter)(void) BANKED {
     memset(actors, 0, sizeof(actors));
+    actor_count = 0;
     hr_place();
 #ifdef HR_PLAYER
     if (spawn_x >= 0) hero.x = spawn_x;
@@ -18,10 +20,15 @@ void hr_take(hr_actor_t *a) BANKED {
 }
 
 uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
-    uint8_t i;
-    for (i = 0; i < HR_CAPACITY; ++i) {
-        hr_actor_t *a = &actors[i];
-        if (a->enabled) continue;
+    uint8_t i = 0;
+#ifdef HR_PLAYER
+    i = 1;
+#endif
+    while (i < actor_count && actors[i].enabled)
+        ++i;
+    if (i < HR_CAPACITY) {
+        if (i == actor_count) ++actor_count;
+        hr_actor_t *a = actors + i;
         memset(a, 0, sizeof(*a));
         a->kind = kind;
         a->pose = pose;
@@ -44,7 +51,7 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
 void HR(update)(void) BANKED {
     uint8_t i;
     hr_actor_t *a = actors;
-    for (i = 0; i < HR_CAPACITY; ++i, ++a) {
+    for (i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled) continue;
         a->awake = a->role == ROLE_PLAYER ||
                    ((uint16_t)(a->x - camera_x + 64) < 288u && (uint16_t)(a->y - camera_y + 64) < 272u);
@@ -63,7 +70,7 @@ void HR(animate)(void) BANKED {
 #ifdef HR_CLIPS
     uint8_t i;
     hr_actor_t *a = actors;
-    for (i = 0; i < HR_CAPACITY; ++i, ++a) {
+    for (i = 0; i < actor_count; ++i, ++a) {
         if (a->enabled && a->awake && a->clip) {
             hr_animate(a);
 #ifdef HR_DIRECTED
@@ -77,7 +84,7 @@ void HR(animate)(void) BANKED {
 void HR(render)(void) BANKED {
     uint8_t i;
     hr_actor_t *a = actors;
-    for (i = 0; i < HR_CAPACITY; ++i, ++a) {
+    for (i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || a->hidden || (a->hurt & 2)) continue;
 #ifdef HR_USE_combat
         if ((a->windup & 2) && !a->clip) continue;

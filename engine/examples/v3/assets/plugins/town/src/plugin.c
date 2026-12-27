@@ -2,7 +2,7 @@
 
 static void activity(void) {
 #if HR_ROUTINES
-    for (uint8_t i = 0; i < HR_CAPACITY; ++i)
+    for (uint8_t i = 0; i < actor_count; ++i)
         if (actors[i].enabled) reposition(&actors[i]);
 #endif
 }

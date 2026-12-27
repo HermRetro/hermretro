@@ -79,6 +79,7 @@ static const hr_spawn_t spawns[] = {{
         {" ".join(cases)}
         default: return;
     }}
+    actor_count=count;
     for (i = 0; i < count; ++i) {{
         hr_actor_t *a = &actors[i];
         const hr_spawn_t *s = &spawns[start + i];

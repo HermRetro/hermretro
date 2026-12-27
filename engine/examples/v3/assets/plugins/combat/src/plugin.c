@@ -6,7 +6,7 @@ static uint8_t combo_time;
 void HR(enter)(void) BANKED {
     guarding = charging = combo = combo_time = parries = 0;
     HR(clear_shots)();
-    for (uint8_t i = 1; i < HR_CAPACITY; ++i) {
+    for (uint8_t i = 1; i < actor_count; ++i) {
         if (actors[i].role == ROLE_ENEMY) actors[i].cooldown = HR(grace);
     }
 }
@@ -21,7 +21,7 @@ void HR(update)(void) BANKED {
 #endif
     if (combo_time && !--combo_time) combo = 0;
     hr_actor_t *a = actors;
-    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++a) {
+    for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || !a->awake || !a->duration) continue;
         if ((a->condition == EFFECT_POISON || a->condition == EFFECT_BURN) && !(a->duration & 31))
             hr_hit(a, 1);
@@ -74,7 +74,7 @@ void HR(after_collision)(void) BANKED {
     if (won || lost) return;
     HR(fly)();
     hr_actor_t *a = actors;
-    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++a) {
+    for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || !a->awake || a->kind >= HR_KINDS || a->condition == EFFECT_STUN || a->health == 0)
             continue;
         const hr_weapon_t *w = &hr_weapons[a->kind];

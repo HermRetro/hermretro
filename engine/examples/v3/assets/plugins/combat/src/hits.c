@@ -44,7 +44,7 @@ void HR(melee)(hr_actor_t *a, uint8_t power) BANKED {
     else
         bottom += w->reach;
     hr_actor_t *b = actors;
-    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++b) {
+    for (uint8_t i = 0; i < actor_count; ++i, ++b) {
         if (!b->enabled || !b->awake || b->role != (a == &hero ? ROLE_ENEMY : ROLE_PLAYER)) continue;
         if (left >= b->x + b->w || right <= b->x || top >= b->y + b->h || bottom <= b->y) continue;
 #ifdef HR_CUSTOM_HITS

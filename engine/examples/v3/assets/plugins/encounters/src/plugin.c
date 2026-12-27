@@ -31,7 +31,7 @@ uint8_t hr_sees(hr_actor_t *a, int16_t x, int16_t y) BANKED {
 
 void hr_noise(int16_t x, int16_t y, uint8_t radius) BANKED {
     hr_actor_t *a = actors;
-    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++a) {
+    for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || a->role != ROLE_ENEMY) continue;
         if (distance(a->x - x) <= radius && distance(a->y - y) <= radius) {
             a->target_x = x;
@@ -53,15 +53,15 @@ static void navigate(void) {
     hr_actor_t *a;
     uint8_t i;
     if (!tail) {
-        for (i = 0; i < HR_CAPACITY; ++i) {
-            if (++turn >= HR_CAPACITY) turn = 0;
+        for (i = 0; i < actor_count; ++i) {
+            if (++turn >= actor_count) turn = 0;
             a = &actors[turn];
             if (a->enabled && a->awake && a->ai == AI_SEEK && distance(hero.x - a->x) <= a->distance &&
                 distance(hero.y - a->y) <= a->distance &&
                 (!a->state || (a->x == a->target_x && a->y == a->target_y) || a->hits))
                 break;
         }
-        if (i == HR_CAPACITY) return;
+        if (i == actor_count) return;
         owner = turn;
         memset(first, 0, 81);
         origin_x = a->x;
@@ -270,7 +270,7 @@ void HR(update)(void) BANKED {
     navigate();
 #endif
     hr_actor_t *a = actors;
-    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++a) {
+    for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         if (a->enabled && a->awake && a->ai != AI_STILL) act(a);
     }
 }

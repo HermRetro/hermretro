@@ -36,8 +36,6 @@ void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
 
 void HR(after_collision)(void) BANKED {
 #ifdef HR_PLAYER
-    uint8_t i;
-    hr_actor_t *a = &actors[1];
     refused = 0;
 #if HR_RESTART
     if (pressed & J_START) {
@@ -53,11 +51,14 @@ void HR(after_collision)(void) BANKED {
 #ifdef HR_TERRAIN_HURT
     if (hr_at(hero.x + (hero.w >> 1), hero.y + hero.h - 1) & MAT_HURT) hr_hit(&hero, 1);
 #endif
+#if HR_CAPACITY > 1
+    uint8_t i;
+    hr_actor_t *a = &actors[1];
     int16_t top = hero.y < hero.old_y ? hero.y : hero.old_y;
     int16_t bottom = (hero.y > hero.old_y ? hero.y : hero.old_y) + hero.h;
     int16_t left = hero.x < hero.old_x ? hero.x : hero.old_x;
     int16_t right = (hero.x > hero.old_x ? hero.x : hero.old_x) + hero.w;
-    for (i = 1; i < HR_CAPACITY && !lost && !won; ++i, ++a) {
+    for (i = 1; i < actor_count && !lost && !won; ++i, ++a) {
         if (!a->enabled || a->hidden || !a->awake) continue;
         /* Avoid a bank switch for every distant object. Consider both ends of its sweep. */
         if ((a->y >= bottom && a->old_y >= bottom) || (a->y + a->h <= top && a->old_y + a->h <= top))
@@ -85,6 +86,7 @@ void HR(after_collision)(void) BANKED {
         }
         hr_touch(a);
     }
+#endif
 #if HR_AUTO_RETRY
     if (lost) hr_retry();
 #endif

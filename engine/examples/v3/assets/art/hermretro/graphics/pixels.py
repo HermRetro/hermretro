@@ -18,8 +18,12 @@ def palette(value):
             if len(color) != 6:
                 raise ValueError("Use six hex digits per color")
             color = bytes.fromhex(color)
-        if len(color) != 3:
-            raise ValueError("Use RGB triples")
+        if (
+            not isinstance(color, (tuple, list, bytes))
+            or len(color) != 3
+            or any(type(c) is not int or not 0 <= c <= 255 for c in color)
+        ):
+            raise ValueError("Use RGB triples with values from 0 to 255")
         result.append(tuple(color))
     return tuple(result + [result[-1]] * (4 - len(result)))
 

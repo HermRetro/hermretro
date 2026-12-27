@@ -16,9 +16,9 @@ void hr_walk(uint8_t lane, uint8_t kind, int16_t x, int16_t y, uint16_t duration
     Start *start = origin + lane;
     if (scene_frame == 1) {
         uint8_t i = 0;
-        while (i < HR_CAPACITY && (!actors[i].enabled || actors[i].kind != kind))
+        while (i < actor_count && (!actors[i].enabled || actors[i].kind != kind))
             ++i;
-        if (i == HR_CAPACITY || x > world_width - actors[i].w || y > world_height - actors[i].h) {
+        if (i == actor_count || x > world_width - actors[i].w || y > world_height - actors[i].h) {
             hr_cancel_scene();
             return;
         }

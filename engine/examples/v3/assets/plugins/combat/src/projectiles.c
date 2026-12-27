@@ -52,7 +52,7 @@ void HR(shoot)(hr_actor_t *a, uint8_t power) BANKED {
 
 static uint8_t hit(Shot *s) {
     hr_actor_t *a = actors;
-    uint8_t count = s->target == ROLE_PLAYER ? 1 : HR_CAPACITY;
+    uint8_t count = s->target == ROLE_PLAYER ? 1 : actor_count;
     for (uint8_t i = 0; i < count; ++i, ++a) {
         if (a->role != s->target || !a->enabled || !a->awake) continue;
         if ((uint16_t)(s->x - a->x) >= a->w || (uint16_t)(s->y - a->y) >= a->h) continue;

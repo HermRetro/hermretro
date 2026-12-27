@@ -255,3 +255,43 @@ g.build()""")
         header = (self.index.parent / "game_runtime.h").read_text()
         self.assertIn("#define TERRAIN_fern ", header)
         self.assertIn("#define TILE_terrain102 ", header)
+
+    def test_picture_fit_keeps_protected_colors_and_reports_lost_detail(self):
+        info = self.convert("""from PIL import Image
+from hermretro.graphics.quantize import convert
+im=Image.new("RGB",(16,8))
+for y in range(8):
+    for x in range(16):
+        im.putpixel((x,y),((x%2)*120,(x%3)*56,y*32))
+im.putpixel((5,0),(255,0,0))
+protected="ff0000 00ff00 0000ff ffffff"
+g=Game()
+result=convert(im,slots=1,protect=protected,dither=True)
+assert result.preview.getpixel((5,0))==(255,0,0)
+assert len(set(result.palettes[0]))==4
+assert result.preview.tobytes()==convert(im,slots=1,protect=protected,dither=True).preview.tobytes()
+room=g.background("roof",im,markers=["@#"],materials={"#":"solid"},slots=1,protect=protected,proof="compare.png")
+assert not room.reachable("@","#")
+with Image.open("compare.png") as proof:
+    assert proof.size==(32,8) and proof.crop((0,0,16,8)).tobytes()==im.tobytes()
+poses=g.art.sheet("tiles",im)
+assert poses==["tiles_0","tiles_1"]
+g.build()""")
+        report = info["profile"]["artwork"]["roof"]
+        self.assertGreater(report["lostEdges"], 0)
+        self.assertIn("edges collapsed", info["profile"]["warnings"][0])
+        self.assertEqual(info, self.convert())
+
+    def test_picture_constraints_fail_during_conversion(self):
+        image = "from PIL import Image\nim=Image.new('RGB',(16,8))\n"
+        for code, error in [
+            ("Game().background('room',im,markers=['@'])", "one marker"),
+            ("Game().background('room',im.resize((15,8)))", "8-pixel multiples"),
+            ("Game().background('room',im,slots=0)", "palette groups"),
+            ("Game().background('room',im,protect=[(300,0,1)])", "RGB triples"),
+            ("Game().art.sheet('jog',im,width=5)", "does not divide"),
+            ("Game().illustration('face',im)", "160 by 144"),
+            ("Game(target='compatible').illustration('face',im)", "need target='gbc'"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(image + code, fails=error)

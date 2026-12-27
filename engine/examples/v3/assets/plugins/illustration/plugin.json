@@ -1,0 +1,32 @@
+{
+  "id": "illustration",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Dedicated color stills with four fresh palettes for each 8-pixel row. A, B or Start returns to play.",
+  "example": "cover=g.illustration(\"cover\",\"assets/cover.png\"); g.on(\"pressed & J_SELECT\",cover)",
+  "keywords": [
+    "picture",
+    "high",
+    "color",
+    "portrait",
+    "still",
+    "artwork",
+    "title",
+    "illustration",
+    "scanline",
+    "gallery"
+  ],
+  "hooks": [],
+  "requires": [],
+  "type": "graphics",
+  "exclusive": [
+    "lcd.stat",
+    "picture"
+  ],
+  "targets": [
+    "gbc"
+  ],
+  "cost": {
+    "wram": 1304
+  }
+}

@@ -23,6 +23,7 @@ class Art:
         self.clips = {}
         self.preview = Image.new("RGB", (160, 144), self.palettes["default"][0])
         self.warnings = []
+        self.reports = {}
 
     def color(self, values, sprite=False):
         bank = self.obj if sprite else self.bg
@@ -81,6 +82,20 @@ class Art:
         self.poses[name] = parts
         self.pose_info[name] = (w, h, image, p)
         return name
+
+    def sheet(self, name, source, *, width=8, height=None, colors="default"):
+        number(width, 1, 64, "frame width")
+        height = number(height if height is not None else self.height, 1, 64, "frame height")
+        image = source if isinstance(source, Image.Image) else Image.open(source)
+        if image.width % width or image.height % height:
+            raise ValueError(f"{name}: frame size {width}x{height} does not divide the sheet")
+        number((image.width // width) * (image.height // height), 1, 255, "sheet frames")
+        poses = []
+        for y in range(0, image.height, height):
+            for x in range(0, image.width, width):
+                piece = image.crop((x, y, x + width, y + height))
+                poses.append(self.sprite(f"{name}_{len(poses)}", piece, colors))
+        return poses
 
     def swap(self, name, pose, colors):
         """Reuse sprite tiles with another object palette."""

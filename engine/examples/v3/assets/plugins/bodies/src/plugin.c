@@ -49,7 +49,7 @@ uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
             if (hr_at(col, row) & MAT_SOLID) return 0;
 #ifdef HR_HAS_CRATE
     hr_actor_t *other = actors;
-    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++other) {
+    for (uint8_t i = 0; i < actor_count; ++i, ++other) {
         if (a == other || !other->enabled || other->role != ROLE_CRATE) continue;
 #ifdef HR_PLAYER
         if (i == carrying) continue;
@@ -65,7 +65,7 @@ uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
 static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
     if (a->role != ROLE_PLAYER) return 0;
     hr_actor_t *b = actors + 1;
-    for (uint8_t i = 1; i < HR_CAPACITY; ++i, ++b) {
+    for (uint8_t i = 1; i < actor_count; ++i, ++b) {
         if (!b->enabled || !b->awake) continue;
         if (b->role == ROLE_PLATFORM) {
             if (dy <= 0 || a->y + a->h != b->y || (held & J_DOWN)) continue;

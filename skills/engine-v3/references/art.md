@@ -7,3 +7,34 @@
 Call `g.paint("stone",3,4)` to display a previously defined tile at map cell (3,4).
 It uses `hr_cell(3,4,TILE_stone,PAL_stone)`. Prefer terrain for whole rooms or collision changes.
 `g.art.swap("blue","moth","091427 4967b1 83b3e8 dbffff")` shares sprite patterns across colors.
+
+## Import a picture
+
+```python
+r = g.background("yard", "assets/yard.png", markers=rows, materials={"#":"solid", "~":"water"},
+                 protect="101820 ffff88", slots=4, proof="assets/yard-fit.png")
+g.player(at="@")
+```
+
+Use a PNG or Pillow image with dimensions divisible by 8. The optional marker rows give one character per
+tile. A 160×144 scene uses 20 columns and 18 rows. Markers can place actors independently of the art.
+Name obstacles in `blocked` when calling `r.path`. Conversion tries to reuse tile patterns and
+mirrors. The default palette count uses remaining slots. A compatible game uses one palette per picture.
+Protect important ink across all palettes, up to four colors total. Try `dither=True` for gradients.
+Compare the original on the left of the proof with the fitted image on the right. Check
+`g.build()["artwork"]["yard"]` for tile cost, lost edges and maximum color error. Fine outlines and
+hazard colors need a visual check too.
+
+Use `poses=g.art.sheet("run","assets/run.png",width=16,height=16,colors="coat")` to slice a
+uniform sprite sheet in reading order. Use the returned names in a clip.
+
+## Full-screen color stills
+
+```python
+show = g.illustration("harbor", "assets/harbor.png", duration=180)
+g.on("pressed & J_SELECT", show)
+```
+
+Use a 160×144 image and a GBC target. Each 8-pixel band gets four palettes. A, B or Start resumes sooner.
+Omit duration to wait for input. The still takes over the LCD interrupt and pauses game updates.
+For moving scenes, collisions or a compatible cartridge, use a background.

@@ -104,7 +104,8 @@ class Output:
         self.manages_entry = False
 
 
-def array(name, values, kind="uint8_t"):
+def array(name, values, kind="uint8_t", *, private=False):
     data = list(values) or [0]
     lines = [", ".join(map(str, data[i : i + 24])) for i in range(0, len(data), 24)]
-    return f"const {kind} {name}[] = {{\n    " + ",\n    ".join(lines) + "\n};\n"
+    storage = "static " if private else ""
+    return f"{storage}const {kind} {name}[] = {{\n    " + ",\n    ".join(lines) + "\n};\n"

@@ -53,10 +53,11 @@ class Room:
     name: str
     rows: list
     controller: str | None
+    overlay: list | None = None
 
     def positions(self, mark):
         """Resolve only requested actor markers, without storing every empty or terrain tile."""
-        for y, row in enumerate(self.rows):
+        for y, row in enumerate(self.overlay or self.rows):
             at = row.find(mark)
             while at != -1:
                 yield at * 8, y * 8
@@ -74,7 +75,7 @@ class Room:
         return places[0][0] // 8, places[0][1] // 8
 
     def path(self, start, goal, *, blocked="#"):
-        return route(self.rows, self.point(start), self.point(goal), blocked)
+        return route(self.overlay or self.rows, self.point(start), self.point(goal), blocked)
 
     def reachable(self, start, goal, *, blocked="#"):
         return self.path(start, goal, blocked=blocked) is not None
@@ -199,11 +200,12 @@ class World:
         tile, pal, _ = self.records[cell]
         art = self.game.art
         data = art.tiles[tile]
-        colors = art.bg[pal]
+        colors = art.bg[pal & 7]
         for dy in range(8):
             for dx in range(8):
-                bit = 7 - dx
-                color = (data[dy * 2] >> bit & 1) | ((data[dy * 2 + 1] >> bit & 1) << 1)
+                bit = dx if pal & 32 else 7 - dx
+                row = 7 - dy if pal & 64 else dy
+                color = (data[row * 2] >> bit & 1) | ((data[row * 2 + 1] >> bit & 1) << 1)
                 art.preview.putpixel((x * 8 + dx, y * 8 + dy), colors[color])
 
     def compile(self, out):

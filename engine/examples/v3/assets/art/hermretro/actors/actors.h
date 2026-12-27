@@ -22,6 +22,7 @@ typedef struct {
 } hr_actor_t;
 
 extern hr_actor_t actors[HR_CAPACITY];
+extern uint8_t actor_count;
 extern uint8_t collected[(HR_PLACEMENTS + 7) / 8];
 extern uint8_t won, lost, retries, checkpoint, refused;
 extern int16_t checkpoint_x, checkpoint_y;

@@ -11,6 +11,8 @@ from .compiler.emit import Output, generate
 from .compiler.plan import Plan
 from .compiler.publish import publish
 from .graphics.art import Art
+from .graphics.background import background
+from .graphics.illustrations import Illustrations
 from .graphics.pixels import palette
 from .interface.authoring import Interface
 from .rpg.battle import Battle
@@ -33,6 +35,7 @@ class Game(Checks, Gameplay):
         self.seed = number(seed, 1, 65535, "seed")
         self.sprite_height = sprite_height
         self.art = Art(sprite_height)
+        self.illustrations = Illustrations(self)
         self.world = World(self)
         self.actors = Actors(self)
         self.combat = Combat(self)
@@ -82,6 +85,12 @@ class Game(Checks, Gameplay):
     def palette(self, name, colors):
         self.art.palettes[ident(name)] = palette(colors)
         return name
+
+    def background(self, name, image, **options):
+        return background(self, name, image, **options)
+
+    def illustration(self, name, image, **options):
+        return self.illustrations.add(name, image, **options)
 
     def tile(self, name, pixels, colors="default"):
         return self.art.tile(name, pixels, colors)
@@ -141,6 +150,7 @@ class Game(Checks, Gameplay):
         self.town.compile(out, plan)
         self.travel.compile(out, plan)
         self.ui.compile(out, plan)
+        self.illustrations.compile(out, plan)
         self.sequences.compile(out, plan)
         self.save.compile(out, plan)
         plan.charge("game fields", "wram", len(self.fields) * 2)
@@ -172,6 +182,7 @@ class Game(Checks, Gameplay):
             mapBytes=self.world.size,
             claims=plan.claims,
             levels=self.world.findings,
+            artwork=self.art.reports,
             warnings=self.art.warnings
             + [f"{item['room']} {item['code']}: {item['message']}" for item in self.world.findings],
         )
