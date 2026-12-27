@@ -25,3 +25,16 @@ Parallel steps accept up to eight walks, pans or waits with distinct targets. Du
 The skip button runs `finish` immediately. Put required changes there, including any final actor positions.
 Use `skip=None` to disable it. `hr_cancel_scene()` runs `cancel` instead. A scene owning a dialogue
 releases both locks on cancellation. Inspect `scene`, `scene_frame` and `scene_result` (1 done, 2 skipped, 3 cancelled).
+
+## Independent clocks and scoring
+
+* `g.timer("bell",60,"++rings",repeat=True)` triggers every 60 gameplay updates. Declare rings first.
+  Omit repeat to run once. The return value restarts the countdown, so
+  `g.on("pressed & J_B",g.timer("fuse",12,"++hits",start=False))` arms it on B.
+  Use `when="live"` to gate counting and `ready="free_slot"` to hold at one until the action can run.
+* `g.tween("lift",108,20,48,curve="smooth",repeat="yoyo")` creates the field lift and a clock time_lift.
+  Use linear, in, out or smooth. Omit repeat to stop at the destination or use True to loop.
+  Both helpers pause with gameplay. Set room=True to restart on entry.
+* `g.scoring(window=30,maximum=5,limit=32767)` adds score, combo and combo_left.
+  Call `hr_award(10)` for a hit. Consecutive hits within the window raise the multiplier to
+  maximum. Call `hr_break_combo()` for a miss. Include score in a HUD or save as any other field.

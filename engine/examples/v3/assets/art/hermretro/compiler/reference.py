@@ -65,6 +65,8 @@ CALLS = {
     "raster": "g.band",
     "rewind": "g.rewind g.history.include",
     "save": "g.save.enable g.save.migrate g.save.blob g.reboot",
+    "scoring": "g.scoring",
+    "timers": "g.timer g.tween",
     "sequence": "g.sequence g.sequences.add g.on",
     "tactics": "g.tactics.board g.tactics.path g.tactics.reach",
     "town": "g.town.clock g.town.relationship g.town.schedule g.npc",
@@ -92,6 +94,8 @@ FORWARD = {
     "g.illustration": "g.illustrations.add",
     "g.rewind": "g.history.enable",
     "g.ghost": "g.replay.enable",
+    "g.timer": "g.timers.add",
+    "g.tween": "g.timers.tween",
     "g.spawn": "g.actors.spawn",
 }
 
@@ -134,6 +138,10 @@ def options(name):
         return dict(options=sorted(OPTIONS | {"room"}), role=ROLES, behavior=AI)
     if name == "encounters":
         return dict(behavior=AI, options=sorted(OPTIONS | {"room"}))
+    if name == "timers":
+        from ..timeline.timers import CURVES
+
+        return dict(curve=CURVES, repeat=[False, True, "yoyo"])
     if name == "combat":
         return dict(weapon=asdict(Weapon()), style=["melee", "shot"], element=ELEMENTS, status=EFFECTS)
     if name in ("world", "bodies"):

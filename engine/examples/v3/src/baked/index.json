@@ -63,7 +63,7 @@
     "assets/art/hermretro/audio/streams.py": "7e6524c32bdba5ce983a3ae4d8602d7dd0115ecb8882bb4c21b58245bc911dd6",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
     "assets/art/hermretro/compiler/api.json": "ed8d82ba107629c56ac48d482e2259d57bc90743efd13830a9332fd9e9fc80a1",
-    "assets/art/hermretro/compiler/compose.py": "4baa6dff670307127a99fe5543a733a269c980799b048690d32a2726b012b1f6",
+    "assets/art/hermretro/compiler/compose.py": "fd7d94c3aee90e4cbc68a9ba38abdc91db735ab6a383abdd9b69efa34799c39e",
     "assets/art/hermretro/compiler/contract.py": "90463bf5fc9fd448b91166100a3c1f2863d9dd20a5ed0bb242774793826a4bcb",
     "assets/art/hermretro/compiler/emit.py": "dcae083881fb4412723ba02ab3242865294b86dc6cac99b8d5b017059bfed520",
     "assets/art/hermretro/compiler/flow.py": "01c8730d751abeb2d6616a983abdbcb9947d7bee57baf30e1a1523e754c8e79d",
@@ -71,10 +71,10 @@
     "assets/art/hermretro/compiler/plan.py": "2af2c40e711eebb70936db442c4f8ed6b374d62bd984a0800ac96aa1229cc24e",
     "assets/art/hermretro/compiler/plugin_sources.py": "ef5be425322e120be83fec47d02baacee9bcaf8ca6b16c44d45999bd4b6adf7b",
     "assets/art/hermretro/compiler/publish.py": "2928872bd630492143edd635f46541a7e98d13b2b7f8228b82fa8ddc3ddf74b2",
-    "assets/art/hermretro/compiler/reference.py": "751b12568328f0bb3c093f237cab606124ccabe3ce9d0ac58645c8d1184f998e",
+    "assets/art/hermretro/compiler/reference.py": "01c5d6bf07abc989c23c5f76af1cb4c55648030abd2a20fe369b9498cd2f49fe",
     "assets/art/hermretro/compiler/report.py": "b73ea7670c2d6fd131bb7e68c08143c6adadb94e10b08516dfe78438491b598b",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
-    "assets/art/hermretro/game.py": "e5f8092f08afcda274a55d399332f4aeec845e605d83f0147157a3a09dec36c2",
+    "assets/art/hermretro/game.py": "841579dbde06cb2bf185a1a61b761fc0ef2fc9a8cb74ad734239301b73a82dfb",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "890f036fa7bd84d9725b4036508d36512acfccd4798b07e7de7c3ce94f4eb0b2",
     "assets/art/hermretro/graphics/art.py": "dca35120379f86fceba971cdea226ac8feb49615afde8d685a4d5880c80476c0",
@@ -125,6 +125,7 @@
     "assets/art/hermretro/timeline/__init__.py": "2bb42313593b1317cbc2019c385091c8342c71005a9ad0fa0cc40f8e214f0307",
     "assets/art/hermretro/timeline/ghost.py": "1b91c70204b09f8f9e4adb2b6002a28c5636ce1bf60ea56c35149567ec480a75",
     "assets/art/hermretro/timeline/rewind.py": "aaae6e9ddee7b47842df6a7c7ab4bf237f86d5694db6e84884c3cd3a367d53ec",
+    "assets/art/hermretro/timeline/timers.py": "efb91458b05347911a7aec3e6d582d397c16e2cfe44e1c4c673f30bcb1b834eb",
     "assets/art/hermretro/world/__init__.py": "8064dc744c1b051f17544d68adb522d5ed10facf02456539dc052646dfaa5243",
     "assets/art/hermretro/world/importers.py": "b2c0486d1c29496a4f63f706fde4712ebf4f80e6d0d8b033d87ff5a367bc34c5",
     "assets/art/hermretro/world/inspect.py": "427ea558bc089e8fe4f5c9bc7e6ac20aebbcff9d2ee530abb8f915f263122ad0",
@@ -223,11 +224,16 @@
     "assets/plugins/save/src/journal.c": "a29cd8702477f75d362844a5a204eda98bb26ed243f62f6ce4a0284459759357",
     "assets/plugins/save/src/journal.h": "4cc6375240703fa2a1f954018a313c57ba0317693c2fe698835476e3c0d7f97a",
     "assets/plugins/save/src/plugin.c": "dddc05ca51d36651afdb70d8ee11d8767b5f0069bdc707cf13f84075b3d7b01f",
+    "assets/plugins/scoring/plugin.json": "fa13b93ecaab41f4ec0d560a39dc1ad2a501258c0b23fd348f07fe4204a166d7",
+    "assets/plugins/scoring/src/api.h": "f8ecaf1feeee4e72fce897356356959107656a5d5c2c1df670295a2e5334b973",
+    "assets/plugins/scoring/src/plugin.c": "3df21966658639e2883d45840a71e1ea9840224daf7d1d70c6beb0d4d88ea893",
     "assets/plugins/sequence/plugin.json": "b9c78fac84641eed4d97371111195e9e14cde80abcc51771aea433bfd11acc9f",
     "assets/plugins/sequence/src/motion.c": "caa1f12603fe6563aad5b76fe30914532d489e8be9dc7443d4d9f8bad878677d",
     "assets/plugins/sequence/src/plugin.c": "efc707d43385d608b4404e154d29b5421b848a07206f087aa857dcf4b9667251",
     "assets/plugins/tactics/plugin.json": "01c081920bf690a6832cb40181a8728c6001423eb5f784857fd1429a0e13f288",
     "assets/plugins/tactics/src/plugin.c": "46b97214c1831ec9f4320a6ae8d8e51088badeeba88eb01a84def946ea717a7c",
+    "assets/plugins/timers/plugin.json": "4643c6292c2f9b8562048b2c0eace0a8b3b916c864e0b8570039431cb06aa5d6",
+    "assets/plugins/timers/src/plugin.c": "1a61fb8c01fece6075eaedcadc3ecadd1fa1cdbd1a0d054534795871f7353d51",
     "assets/plugins/town/plugin.json": "0692d32eebb6548c00a298e49614327e57749ed0f761dbc136cb15e90414f79e",
     "assets/plugins/town/src/plugin.c": "f0fe2f60b440ba9b6fe2b9e847f1ec10cf141a5ee53e74cfc48203b5684ef0eb",
     "assets/plugins/travel/plugin.json": "48e861c4fc10ac4f69b9f783752c5ae696849e71641c1cdaaa08db1f7b96a3c2",
@@ -845,6 +851,11 @@
         "g.reboot(name, inputs, *, expect, after='-:12', corrupt=None, boot=120)"
       ]
     },
+    "scoring": {
+      "calls": [
+        "g.scoring(*, window=30, maximum=5, limit=32767)"
+      ]
+    },
     "sequence": {
       "calls": [
         "g.sequence(name, *steps, **options)",
@@ -857,6 +868,23 @@
         "g.tactics.board(*, room=None, area=None, costs=None, obstacles='actor enemy npc crate player')",
         "g.tactics.path(start, goal, *, budget=65535)",
         "g.tactics.reach(start, budget)"
+      ]
+    },
+    "timers": {
+      "calls": [
+        "g.timer(name, frames, then, *, repeat=False, start=True, when='1', ready='1', room=False)",
+        "g.tween(name, start, end, frames, *, curve='linear', repeat=False, when='1', room=False)"
+      ],
+      "curve": [
+        "linear",
+        "in",
+        "out",
+        "smooth"
+      ],
+      "repeat": [
+        false,
+        true,
+        "yoyo"
       ]
     },
     "town": {

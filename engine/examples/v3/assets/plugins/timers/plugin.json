@@ -1,0 +1,33 @@
+{
+  "id": "timers",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Delay or repeat actions, retry a full pool and animate values with easing. Pause and rewind follow gameplay.",
+  "example": "g.state(rings=0)\ng.timer(\"bell\",20,\"++rings\")\ng.tween(\"height\",0,48,24,curve=\"smooth\")",
+  "keywords": [
+    "timer",
+    "countdown",
+    "spawner",
+    "delay",
+    "every",
+    "wait",
+    "retry",
+    "schedule",
+    "action",
+    "repeat",
+    "tween",
+    "ease",
+    "yoyo",
+    "motion",
+    "interpolation"
+  ],
+  "hooks": [
+    "update"
+  ],
+  "requires": [],
+  "order": -80,
+  "type": "time",
+  "checks": [
+    "g.check(\"demo\",\"-:80\",rings=1,height=48,bell=0)"
+  ]
+}

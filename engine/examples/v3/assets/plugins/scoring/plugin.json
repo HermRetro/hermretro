@@ -1,0 +1,52 @@
+{
+  "id": "scoring",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Cap the score, build a combo multiplier and let missed beats break a streak.",
+  "example": "g.scoring(window=40,maximum=4)\ng.on(\"pressed & J_A\",\"hr_award(10)\")\ng.hud(\"PTS {score} X{combo}\")",
+  "keywords": [
+    "score",
+    "points",
+    "award",
+    "chain",
+    "combo",
+    "multiplier",
+    "streak",
+    "high",
+    "arcade",
+    "limit",
+    "hit",
+    "clock",
+    "window"
+  ],
+  "hooks": [
+    "update"
+  ],
+  "requires": [],
+  "type": "rules",
+  "exports": "api.h",
+  "order": -90,
+  "checks": [
+    "g.check(\"demo\",\"a:4 -:5 a:4 -:60\",score=30,combo=0)"
+  ],
+  "settings": {
+    "window": {
+      "type": "integer",
+      "default": 30,
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "maximum": {
+      "type": "integer",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 255
+    },
+    "limit": {
+      "type": "integer",
+      "default": 32767,
+      "minimum": 1,
+      "maximum": 32767
+    }
+  }
+}

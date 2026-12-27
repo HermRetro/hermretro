@@ -22,6 +22,7 @@ import "./v3/sequences.mjs";
 import "./v3/audio.mjs";
 import "./v3/studies.mjs";
 import "./v3/clock.mjs";
+import "./v3/timers.mjs";
 import "./v3/views.mjs";
 import "./v3/history.mjs";
 import "./v3/projects.mjs";

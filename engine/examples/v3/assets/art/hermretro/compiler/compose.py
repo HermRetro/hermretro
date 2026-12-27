@@ -25,6 +25,11 @@ def compose(game, plan):
         if not game.world.rooms:
             game.room("start")
     # Inventory and progression can declare fields referenced by contacts.
+    if "scoring" in used:
+        for key in ("score", "combo", "combo_left"):
+            if key not in game.fields:
+                game.state(**{key: 0})
+    game.timers.compile(out, plan)
     game.inventory.compile(out, plan)
     game.market.compile(out, plan)
     game.cards.compile(out, plan)

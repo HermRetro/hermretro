@@ -34,6 +34,7 @@ from .strategy.tactics import Tactics
 from .testing.checks import Checks
 from .timeline.ghost import Ghost
 from .timeline.rewind import History
+from .timeline.timers import Timers
 from .world.machinery import Machinery
 from .world.maps import World
 from .world.materials import Materials
@@ -51,6 +52,7 @@ class Game(Checks, Gameplay):
         self.seed = number(seed, 1, 65535, "seed")
         self.sprite_height = sprite_height
         self.flow = Flow()
+        self.timers = Timers(self)
         self.history = History(self)
         self.replay = Ghost(self)
         self.art = Art(sprite_height)
@@ -177,6 +179,15 @@ class Game(Checks, Gameplay):
 
     def menu(self, name, options, **settings):
         return self.ui.menu(name, options, **settings)
+
+    def timer(self, name, frames, then, **options):
+        return self.timers.add(name, frames, then, **options)
+
+    def tween(self, name, start, end, frames, **options):
+        return self.timers.tween(name, start, end, frames, **options)
+
+    def scoring(self, *, window=30, maximum=5, limit=32767):
+        return self.use("scoring", window=window, maximum=maximum, limit=limit)
 
     def ghost(self, sprite=None, **options):
         return self.replay.enable(sprite, **options)
