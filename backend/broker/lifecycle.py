@@ -229,8 +229,8 @@ class BrokerLifecycle:
         with broker.lanes.lock:
             if time.monotonic() - self.retire_started >= RETIRE_PATIENCE:
                 return False
-            engines = [lane.engine for lane in self._live_lanes()]
-        return any(broker.controller.uses_device(engine) for engine in engines)
+            live = self._live_lanes()
+        return any(broker.controller.may_use_device(lane) for lane in live)
 
     def _stop_settled(self) -> bool:
         with self.broker.lanes.lock:

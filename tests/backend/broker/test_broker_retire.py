@@ -38,7 +38,7 @@ class Worker:
     def __init__(self, hold: threading.Event | None = None, previews=()):
         self.hold, self.entered, self.closed, self.waiting = hold, threading.Event(), False, False
         self.previews, self.asked = list(previews), []
-        self.writing, self.recording = False, None
+        self.writing, self.recording, self.late = False, None, set()
 
     def alive(self):
         return not self.closed
@@ -52,6 +52,9 @@ class Worker:
 
     def call_tool(self, tool, arguments, timeout=None, meta=None):
         self.asked.append(tool)
+        if tool in self.late:  # the answer comes after the wait for it, and nobody reads it
+            self.late.remove(tool)
+            raise EngineError(f"Timed out waiting for {tool}")
         if tool == "web_preview_close":
             return self.previews.pop(0) if self.previews else CLOSED
         if tool == "device_capture":
@@ -332,7 +335,7 @@ class Retirement(unittest.TestCase):
         with self.assertRaises(Denied):
             broker.lifecycle.retire()
         self.assertTrue(stopped(broker))
-        self.assertEqual(worker.asked.count("web_preview_close"), 3)
+        self.assertEqual([tool for tool in worker.asked if tool != "session_status"], ["web_preview_close"] * 3)
         self.assertIsNone(lane.preview_url)
         self.assertEqual([e["event"] for e in broker.events].count("preview_in_use"), 1)
 
@@ -379,6 +382,45 @@ class Retirement(unittest.TestCase):
             broker.lifecycle.retire()
         self.assertFalse(stopped(broker, 0.2))
         worker.recording = "complete"
+        self.assertTrue(stopped(broker))
+
+    def test_an_answer_that_comes_too_late_is_asked_for_again(self):
+        for tool in ("session_status", "device_capture"):
+            with self.subTest(tool):
+                broker = self.broker()
+                worker = Worker()
+                worker.recording, worker.late = "recording", {tool}
+                with_worker(broker, CHAT, worker)
+                with_worker(broker, OTHER_CHAT, Worker())
+                with self.assertRaises(Denied):
+                    broker.lifecycle.retire()
+                self.assertFalse(stopped(broker, 0.3), "it took no answer for an idle worker")
+                worker.recording = None
+                self.assertTrue(stopped(broker))
+
+    def test_a_worker_being_closed_is_not_asked_and_the_broker_still_stops(self):
+        broker = self.broker()
+        worker = Worker()
+        lane = with_worker(broker, CHAT, worker)
+        with_worker(broker, OTHER_CHAT, Worker())
+        closing, close = threading.Event(), threading.Event()
+
+        def clean_up():
+            with lane.start_lock:
+                closing.set()
+                close.wait(10)
+                worker.closed = True
+
+        cleaner = threading.Thread(target=clean_up)
+        cleaner.start()
+        self.addCleanup(cleaner.join)
+        self.addCleanup(close.set)
+        self.assertTrue(closing.wait(5))
+        with self.assertRaises(Denied):
+            broker.lifecycle.retire()
+        self.assertFalse(stopped(broker, 0.3))
+        self.assertEqual(worker.asked, [])
+        close.set()
         self.assertTrue(stopped(broker))
 
     def test_a_device_that_never_finishes_does_not_hold_it_for_ever(self):

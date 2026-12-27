@@ -169,17 +169,27 @@ class BrokerControl:
         status = result.get("structuredContent") if isinstance(result, dict) and not result.get("isError") else None
         return status if isinstance(status, dict) and status.get("success") is not False else {}
 
-    def uses_device(self, engine: EngineProcess) -> bool:
-        """Whether this worker writes to or records a Chromatic: both go on after the call that started them."""
-        status = self.worker_status(engine, timeout=IDLE_PROBE_SECONDS)
-        if status.get("deviceOperationActive") is True:
+    def may_use_device(self, lane: Lane) -> bool:
+        """Whether this worker writes to or records a Chromatic (both go on after the call that started them), or
+        cannot say so now: it did not answer, or it is being started or closed."""
+        if not lane.start_lock.acquire(blocking=False):
             return True
-        if status.get("deviceCaptureActive") is not True:
-            return False
-        capture = self.worker_status(
-            engine, timeout=IDLE_PROBE_SECONDS, tool="device_capture", arguments={"action": "status"}
-        )
-        return (capture.get("recording") or {}).get("state") in ("starting", "recording", "finishing")
+        try:
+            engine = lane.engine
+            if engine is None or not engine.alive():
+                return False
+            status = self.worker_status(engine, timeout=IDLE_PROBE_SECONDS)
+            if status.get("deviceOperationActive") is not False:
+                return True
+            if status.get("deviceCaptureActive") is False:
+                return False
+            capture = self.worker_status(
+                engine, timeout=IDLE_PROBE_SECONDS, tool="device_capture", arguments={"action": "status"}
+            )
+            recording = (capture.get("recording") or {}).get("state")
+            return not capture or recording in ("starting", "recording", "finishing")
+        finally:
+            lane.start_lock.release()
 
     def _worker_can_be_probed(self, lane: Lane, engine: EngineProcess | None, now: float) -> bool:
         """Decide under broker.lanes.lock, with start_lock keeping the worker in place."""
