@@ -10,6 +10,7 @@ from .inspect import Review
 from .layout import Layout, dungeon, symbol
 from .paths import grid_inputs, route
 from .regions import direct, pack, regions
+from .screens import ScreenCache
 from .tiles import connected
 
 MATERIALS = (
@@ -103,6 +104,7 @@ class World:
         self.names = {".": "empty"}
         self.findings = []
         self.strict = False
+        self.screen_cache = 4096
         self.markers = set()
         self.size = 0
         self.costs = {}
@@ -257,6 +259,7 @@ class World:
     def compile(self, out, plan):
         if not self.rooms:
             return
+        screens = ScreenCache(len(self.rooms), number(self.screen_cache, 0, 12000, "screen_cache bytes"))
         tables = []
         unique = {}
         slots = []
@@ -291,6 +294,10 @@ class World:
                 slots.append(unique.setdefault(data, len(unique)))
             if len(self.rooms) == 1:
                 in_place = direct(out, cells, sizes)
+            if cost := screens.add(i, cells, self.records):
+                sizes["screenBytes"] = cost
+                sizes["mapBytes"] += cost
+        screens.emit(out)
         self.findings = review.finish()
         number(len(slots), 1, 6000, "region index size")
         if not in_place:

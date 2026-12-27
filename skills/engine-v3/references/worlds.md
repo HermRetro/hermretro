@@ -16,6 +16,8 @@ For a handmade level use `r=g.room("workshop", ["##########","#@.k...D.#","#####
 Rooms use rectangular strings. Built-ins include dot for empty, # solid, = one-way ledge, ^ harm and ~ water.
 Spawning at a symbol replaces every occurrence with empty terrain. Specify room= to limit a spawn.
 Set `ending=True` on a room with a scripted finale to tell level review it needs no exit.
+Multi-room games can spend up to 4096 ROM bytes on faster entry to 20×18 rooms.
+Set `g.world.screen_cache=0` to save space or choose a byte budget up to 12000.
 A door wins by default. Use `to="hall",destination=(24,40)` for other rooms, in pixels.
 Use `requires={"keys":1}` for placed items. For a scripted lock add `when="hr_equipped(ITEM_ring)"`.
 Both conditions must hold if supplied together. Level review checks placed items. Test both states of scripted locks on the ROM.

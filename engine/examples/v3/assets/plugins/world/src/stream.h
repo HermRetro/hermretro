@@ -61,6 +61,20 @@ static int16_t column_origin(int16_t view, uint8_t busy) {
     return view > 0 ? view - 1 : 0;
 }
 
+#ifdef HR_SCREEN_CACHE
+/* A cached 20 x 18 room has exactly four regions. An edit in another
+   room must not disqualify this one. The mutable path restores its
+   collision cache and display from the same change log. */
+static uint8_t unmodified_screen(void) {
+    if (world_width != 160 || world_height != 144) return 0;
+#if hrp_world_changes
+    for (uint8_t i = 0; i < hr_progress.changed; ++i)
+        if ((uint16_t)(hr_progress.changes[i].region - start) < 4) return 0;
+#endif
+    return hr_copy_screen();
+}
+#endif
+
 static void scroll_view(void) {
     if (camera_x > world_width - 160) camera_x = world_width - 160;
     if (camera_y > world_height - 144) camera_y = world_height - 144;
@@ -77,6 +91,12 @@ static void scroll_view(void) {
     if (shown_x == left && shown_y == top) return;
     int16_t dx = left - shown_x, dy = top - shown_y;
     if (dx >= HR_VIEW_COLUMNS || dx <= -HR_VIEW_COLUMNS || dy >= HR_VIEW_ROWS || dy <= -HR_VIEW_ROWS) {
+#ifdef HR_SCREEN_CACHE
+        if (unmodified_screen()) {
+            shown_x = shown_y = 0;
+            return;
+        }
+#endif
         for (uint8_t i = 0; i < HR_VIEW_ROWS; ++i)
             strip(left, top + i, 0);
     } else {

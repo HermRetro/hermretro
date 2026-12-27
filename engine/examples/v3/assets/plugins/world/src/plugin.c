@@ -5,9 +5,6 @@ uint16_t hr_terrain_revision;
 static uint8_t next_room = 255;
 static int16_t next_x, next_y;
 static uint16_t row_width, start;
-/* Cover all 21 visible columns plus one spare on each side. */
-#define HR_VIEW_COLUMNS 23
-#define HR_VIEW_ROWS 19
 static int16_t shown_x, shown_y;
 uint8_t stage, previous_stage, room_changed;
 int16_t world_width, world_height, spawn_x = -1, spawn_y = -1;

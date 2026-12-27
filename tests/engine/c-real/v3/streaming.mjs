@@ -54,6 +54,32 @@ g.build()`,
   },
 );
 
+test("fast room copies restore attributes and respect edits after a doorway or battery reload", { skip }, async (t) => {
+  const { images, build } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(wall=0,lines=0,pages=0,stages=0)
+for mark,ink in zip("RGB",["ff0000","00ff00","0000ff"]):
+    g.terrain(mark,["11111111"]*8,material="solid" if mark=="R" else "",colors=f"000000 {ink} 777777 ffffff")
+g.room("old",["R"*20]*18)
+g.room("new",["BG"*10,"GB"*10]*9)
+g.save.enable(slots=1,autoload=True)
+g.on("pressed & J_A","hr_put(152,136,TERRAIN_u66); hr_store(0)")
+g.on("pressed & J_RIGHT","hr_go(ROOM_new,-1,-1)")
+g.on("pressed & J_LEFT","hr_go(ROOM_old,-1,-1)")
+g.native("wall=hr_at(152,136)&MAT_SOLID;",phase="events")
+g.check("base","-:16",stage=0,wall=1,screen=True)
+g.check("other","a:10 -:30 right:6 -:30",stage=1,wall=0,screen=True)
+g.check("back","a:10 -:30 right:6 -:30 left:6 -:30",stage=0,wall=0,screen=True,overflow=0)
+g.reboot("keep","a:10 -:30",after="-:60",expect={"wall":0,"stage":0,"overflow":0})
+g.build()`,
+  );
+  const screen = (name) => images[build.routeChecks.results.find((row) => row.name === name).screens[0].image - 1];
+  assertMap(screen("base"), "base", () => 0);
+  assertMap(screen("back"), "return", (x, y) => (x >= 152 && y >= 136 ? 2 : 0));
+  assertMap(screen("other"), "new room", (x, y) => ((x >> 3) % 2 === (y >> 3) % 2 ? 2 : 1));
+});
+
 test("a seeded dungeon supplies its own playable route through a key and a locked door", { skip }, async (t) => {
   await compose(
     t,

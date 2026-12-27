@@ -29,6 +29,29 @@ g.build()
         self.assertGreater(profile["systems"]["world"]["rom"], profile["mapBytes"])
         self.assertGreaterEqual(profile["systems"]["art"]["rom"], 16)
 
+    def test_screen_rows_share_one_budget_and_skip_rooms_that_do_not_fit(self):
+        recipe = """g=Game()
+g.room("floor")
+g.room("costly", ["#"*20, "="*20]*9)
+g.room("echo")
+g.room("last", ["."*20, "#"*20]*9)
+"""
+        # Four lookup bytes and a single blank tile row plus 38 row ids.
+        full = self.convert(recipe + "g.world.screen_cache=65; g.build()")
+        rooms = full["profile"]["rooms"]
+        self.assertEqual(rooms["floor"]["screenBytes"], 65)
+        self.assertNotIn("screenBytes", rooms["costly"])
+        self.assertNotIn("screenBytes", rooms["echo"])
+        self.assertIn("game_screens.c", full["outputs"])
+        packed = self.convert(recipe + "g.world.screen_cache=0; g.build()")
+        self.assertNotIn("game_screens.c", packed["outputs"])
+        self.assertEqual(full["profile"]["mapBytes"] - packed["profile"]["mapBytes"], 65)
+        # Trying the expensive room first must leave the next two free to share.
+        limited = self.convert(recipe + "g.world.screen_cache=126; g.build()")
+        self.assertEqual(limited["profile"]["rooms"]["last"]["screenBytes"], 61)
+        self.assertNotIn("screenBytes", limited["profile"]["rooms"]["costly"])
+        self.convert(recipe + "g.world.screen_cache=-1; g.build()", fails="screen_cache bytes")
+
     def test_screen_peak_includes_partial_sprites_and_excludes_other_screens(self):
         info = self.convert("""g=Game(sprite_height=16)
 g.room("bridge", ["."*60]*42)
