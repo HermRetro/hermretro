@@ -1,5 +1,6 @@
 """Updating an existing release through GitHub CLI and local bare repositories."""
 
+import os
 import socket
 from unittest import mock
 
@@ -136,6 +137,7 @@ class Updates(PublishBase):
             socket.create_server(("127.0.0.1", 0)) as silent,
             mock.patch.object(publish_git, "STALL_LIMIT", stall),
             mock.patch.object(publish_git, "UPLOAD_TIMEOUT", 60),
+            mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1"}),
             self.assertRaises(publish_git.PublishGitError) as caught,
         ):
             url = f"http://127.0.0.1:{silent.getsockname()[1]}/game.git"
