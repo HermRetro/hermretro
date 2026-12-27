@@ -15,11 +15,11 @@ const PLAN_STEPS = [
   ['levels', 'Levels'],
   ['build', 'Build']
 ]
-export const STAGE_NAMES = { ...Object.fromEntries(PLAN_STEPS), presentation: 'Presentation' }
-export const PICKED_STAGES = ['style', 'title', 'cover']
+export const STAGE_NAMES = { ...Object.fromEntries(PLAN_STEPS), presentation: 'Presentation', proposal: 'Proposal', compare: 'Comparison', sound: 'Sound' }
+export const PICKED_STAGES = ['style', 'title', 'cover', 'compare']
 export const APPROVED = 'Approved: '
 const APPROVAL = new RegExp(
-  `^${APPROVED}(presentation|${PLAN_STEPS.slice(1, -1)
+  `^${APPROVED}(presentation|playtest|proposal|comparison|sound|${PLAN_STEPS.slice(1, -1)
     .map(([, name]) => name.toLowerCase())
     .join('|')})( \\(.*\\))?\\.( Skip the rest of the reviews and build the game\\.)?$`
 )
@@ -36,15 +36,40 @@ function planStep(plan) {
   return open === 'brief' && plan.shown !== 'brief' ? 'questions' : open
 }
 
+export const savedCard = (plan, stage) => (plan.shown === stage && plan.committed) || plan.cards[stage]
+
 export const selectedOption = (plan, stage) =>
   plan.picked?.presentation?.[stage] != null
-    ? plan.cards.presentation?.[stage]?.[plan.picked.presentation[stage]]
-    : (plan.cards[stage]?.options?.[plan.picked?.[stage]] ?? null)
+    ? savedCard(plan, 'presentation')?.[stage]?.[plan.picked.presentation[stage]]
+    : (savedCard(plan, stage)?.options?.[plan.picked?.[stage]] ?? null)
 
 export const soundStage = plan =>
-  ['level', 'art'].find(stage => plan.approved.includes(stage) && Object.keys(plan.cards[stage]?.sounds ?? {}).length)
+  ['sound', 'level', 'art'].find(stage => plan.approved.includes(stage) && Object.keys(plan.cards[stage]?.sounds ?? {}).length)
 
 export function PlanTrack({ plan, work, onWork, decisions, onDecisions, onSheet, sheet }) {
+  if (plan.continuous) {
+    const action = (label, icon, pressed, onClick) => jsxs('button', {
+      type: 'button',
+      className: 'cs-b-pm-quiet',
+      title: label,
+      'aria-label': label,
+      'aria-pressed': pressed,
+      onClick,
+      children: [jsx(Codicon, { name: icon, size: 16 }), jsx('span', { children: label })]
+    })
+    return jsx('div', {
+      className: 'cs-b-pm-head',
+      children: jsxs('div', {
+        className: 'cs-gd-nav',
+        children: [
+          jsx('span', { className: 'cs-b-pm-tag', children: 'Guided' }),
+          onDecisions && action('Decisions', 'checklist', decisions, onDecisions),
+          action('Game design', 'book', sheet, onSheet),
+          action(work ? 'Hide work' : 'Show work', 'terminal', work, onWork)
+        ]
+      })
+    })
+  }
   const steps = plan.guided
     ? ['questions', ...plan.all, 'build']
         .filter(k => !plan.delegated.includes(k) && !(k === 'levels' && plan.approved.includes(k) && !plan.cards.levels?.options.length))

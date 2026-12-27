@@ -25,6 +25,10 @@ export const GUIDED_CSS = `
 .cs-gd-review button.go:hover { filter: brightness(1.12); color: var(--bg); }
 .cs-gd-review button:disabled:not(.cs-cart) { cursor: default; opacity: .42; }
 .cs-gd-review textarea { resize: vertical; min-height: 88px; width: 100%; padding: 12px; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); }
+.cs-gd-answer { min-width:0; text-align:left; overflow-wrap:anywhere; }
+.cs-gd-answer small { display:block; margin-top:4px; color:var(--sub); font-size:13px; line-height:1.4; }
+.cs-gd-answer b,.cs-gd-review .cs-b-pm-shot .cs-gd-recommend { display:inline-block; color:var(--p); font:600 11px/1.4 var(--mono); letter-spacing:.03em; text-transform:uppercase; }
+.cs-gd-answer b { margin-left:10px; }
 .cs-gd-answers button i { width: 18px; height: 18px; }
 .cs-gd-answers i:first-of-type { margin-left: auto; }
 .cs-gd-answers i + i { margin-left: -14px; }
@@ -61,6 +65,21 @@ export const GUIDED_CSS = `
 .cs-gd-meter i.done { background: var(--p); }
 .cs-gd-meter i.now { background: color-mix(in srgb,var(--p) 55%,transparent); }
 .cs-gd-meter img, .cs-gd-meter canvas { max-height: 38px; max-width: 50px; image-rendering: pixelated; }
+.cs-gd-nav { display:flex; flex:1; min-width:0; align-items:center; gap:12px; }
+.cs-gd-nav .cs-b-pm-tag { margin-right:auto; }
+.cs-gd-nav button { white-space:nowrap; }
+.cs-gd-nav button[aria-pressed=true] { color:var(--ui-accent); }
+.cs-gd-nav button .codicon { display:none; }
+@container (max-width: 350px) {
+  .cs-gd-nav { gap:4px; }
+  .cs-gd-nav button { padding:6px; }
+  .cs-gd-nav button .codicon { display:block; }
+  .cs-gd-nav button span:not(.codicon) { display:none; }
+}
+@container (max-width: 155px) {
+  .cs-gd-nav { justify-content:flex-end; gap:1px; }
+  .cs-gd-nav .cs-b-pm-tag { display:none; }
+}
 .cs-b-pm-head .cs-gd-sheet-toggle:not(.guided) { display: none; }
 .cs-b-pm-head .cs-b-pm-track li { padding-inline: 3px; gap: 3px; letter-spacing: .055em; }
 @container (min-width: 810px) {
@@ -74,6 +93,7 @@ export const GUIDED_CSS = `
 }
 @container guided (max-width: 540px) {
   .cs-gd-review footer { gap: 12px; }
+  .cs-gd-review footer .go { margin-left:auto; }
   .cs-gd-review footer button { font-size: 15px; }
   .cs-gd-review .cs-b-pm-shots { grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); }
   .cs-gd-review .cs-b-pm-rows { grid-template-columns: minmax(0,1fr) minmax(0,2fr); }

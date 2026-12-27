@@ -133,7 +133,7 @@ function Recordings({ plan, game, sounds, kind, audio, selectAudio, changes, rev
       actions={
         <>
           {!requests.length && <button onClick={() => accept('auto')}>Decide for me</button>}
-          <button onClick={() => onTab(plan.shown)}>{labels[plan.shown]}</button>
+          {plan.shown !== 'sound' && <button onClick={() => onTab(plan.shown)}>{labels[plan.shown]}</button>}
           <span className="cs-grow" />
           {finish && !next && !requests.length && audio[kind] != null && <button onClick={finish}>Finish for me</button>}
           <button

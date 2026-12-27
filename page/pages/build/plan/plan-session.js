@@ -4,44 +4,16 @@ import { GameDesign } from './game-design.jsx'
 import { injectBuildDraft } from '#pages/build/chat/store.js'
 import { shortTool } from '#pages/build/transcript/step-words.js'
 import { GuidedBuild } from './guided-build.jsx'
-import { Decisions, GuidedReview } from './guided-review.jsx'
+import { GuidedReview } from './guided-review.jsx'
+import { Decisions } from './decisions.jsx'
 import { GuidedRecovery, recoveryFor } from './guided-recovery.jsx'
 import { GuidedQuestions } from './guided-questions.jsx'
 import { lastSaid, notesMessage } from './art-card.js'
 import { BuildProgress } from './build-progress.js'
 import { LevelCard, PlanTail, ReviewBar, StageCard } from './plan-cards.js'
-import { APPROVED, PICKED_STAGES, PlanSheet, PlanTrack, STAGE_NAMES } from './plan-view.js'
+import { approvalMessage } from './approval.js'
+import { PICKED_STAGES, PlanSheet, PlanTrack, STAGE_NAMES } from './plan-view.js'
 import { QuestionForm } from './question-form.js'
-
-function approvalMessage(plan, { pick, rest, audio }, builds) {
-  const card = plan.cards[plan.shown]
-  let choice = PICKED_STAGES.includes(plan.shown) ? card?.options?.[pick]?.name : null
-  if (plan.guided && plan.shown === 'art' && audio) {
-    choice = Object.entries(audio)
-      .map(([key, indices]) => {
-        if (indices === 'auto') return key === 'music' ? 'Music delegated' : 'Effects delegated'
-        const count = indices === 'off' ? 0 : Array.isArray(indices) ? indices.length : 1
-        return count + ' ' + (key === 'music' ? 'track' : 'effect') + (count === 1 ? '' : 's')
-      })
-      .join(' · ')
-  }
-  if (plan.guided && plan.shown === 'level') {
-    const build = builds.findLast((entry) => entry.state === 'built')
-    const muted = Object.entries(audio ?? {}).flatMap(([key, kept]) =>
-      card.sounds[key].filter((_, index) => kept === 'off' || (Array.isArray(kept) && !kept.includes(index))).map((cue) => cue.name)
-    )
-    choice = [card.name, build && 'Build ' + String(build.n).padStart(2, '0'), muted.length && 'Muted: ' + muted.join(', ')]
-      .filter(Boolean)
-      .join(' · ')
-  }
-  if (plan.shown === 'presentation') {
-    const { title, cover } = pick
-    choice = `title #${title + 1} ${card.title[title].name}, cover #${cover + 1} ${card.cover[cover].name}`
-  }
-  const what = `${STAGE_NAMES[plan.shown].toLowerCase()}${choice ? ` (${choice})` : ''}`
-
-  return rest ? `${APPROVED}${what}. Skip the rest of the reviews and build the game.` : `${APPROVED}${what}.`
-}
 
 const BUSY_PLAN_DEBOUNCE_MS = 150
 const PLAN_TOOLS = new Set(['plan_ask', 'plan_review', 'plan_progress', 'present_game', 'rom_build', 'web_build'])
@@ -55,7 +27,7 @@ function planStepsCount(items) {
       turnStarted = false
       continue
     }
-    // Count the first item after each user turn so pre_llm_call closing a delivered plan is picked up promptly.
+    // Count the first item after each user turn so we pick up a new edit after delivery.
     if (!turnStarted) {
       turnStarted = true
       count += 1
@@ -186,21 +158,28 @@ export function usePlanSession({
   if (!plan) return null
   const guided = Boolean(plan.guided)
   const open = !busy || (Boolean(plan.ahead) && revision !== replied)
-  const reviewing = Boolean(shown) && open && (shown === 'brief' || Boolean(game))
+  const reviewing = Boolean(shown) && open && (shown === 'brief' || shown === 'proposal' || Boolean(game))
   const builds = busy && reviewing ? liveBuilds : settled
   const stored = game?.session?.storedId ?? pending?.storedId
   const asking = open && plan.questions.length > 0
   const withdraw = async () => {
-    await buildRpc({ action: 'withdraw', ...target, stored, review: plan.review })
+    const reply = await buildRpc({ action: 'withdraw', ...target, stored, review: plan.review })
+    if (!reply?.ok) throw new Error('Review unavailable.')
     setReplied(revision)
   }
-  const answer = async (text, attachments, shownText, options) => {
+  const answer = (text, attachments, shownText, options) => {
+    if (plan.continuous && !options?.retryInPlayer) {
+      return send(text, attachments, shownText, reviewing || asking ? { ...options, now: true } : options)
+    }
+    return requestChanges(text, attachments, shownText, options)
+  }
+  const requestChanges = async (text, attachments, shownText, options) => {
     if (!reviewing && !asking) return send(text, attachments, shownText, options)
     if (sending.current.has(revision)) return false
     sending.current.add(revision)
-    if (!busy) setReplied(revision)
+    if (!busy && !plan.continuous) setReplied(revision)
     try {
-      const sent = await send(text, attachments, shownText, { ...options, now: true, first: withdraw })
+      const sent = await send(text, attachments, shownText, { ...options, now: true, first: busy || plan.continuous ? withdraw : undefined })
       if (sent === false) setReplied(null)
       return sent
     } finally {
@@ -208,16 +187,17 @@ export function usePlanSession({
       void load()
     }
   }
-  const mutate = async (action, values) => {
+  const mutate = async (action, values, message) => {
     if (sending.current.has(revision)) return
     sending.current.add(revision)
     try {
       const reply = await buildRpc({ action, ...target, ...(guided ? { stored } : {}), stage: shown, review: plan.review, ...values })
       if (!reply?.ok) throw new Error(reply?.error ?? 'Review unavailable.')
-      if (action === 'approve') {
-        const text = values.delegate
-          ? 'Decide the ' + STAGE_NAMES[shown].toLowerCase() + ' for me and continue.'
-          : approvalMessage(plan, values, builds)
+      if (action === 'approve' || action === 'answer') {
+        setReplied(revision)
+        const text = message ?? (values.delegate
+          ? 'Decide the ' + (plan.continuous && shown === 'level' ? 'playtest' : STAGE_NAMES[shown].toLowerCase()) + ' for me and continue.'
+          : approvalMessage(plan, values, builds))
         if ((await send(text, [], text, { now: true })) === false) host.notify({ kind: 'error', message: 'Decision saved. Send a message to continue.' })
       }
     } catch (error) {
@@ -232,9 +212,16 @@ export function usePlanSession({
   const aside = tuning?.length ? jsx(LevelCard, { tuning, onEdit: null }) : null
   const since = reviewing ? lastSaid(chat?.items) : null
   let tail = null
+  const onSave = (skip) => void mutate('preferences', { skip })
+  const onRevisit = (stage, decision) => void mutate('revisit', { stage, decision })
+  const onAnswer = plan.continuous ? (answers, message) => void mutate('answer', { answers }, message) : null
+  const hasDecisions = plan.approved.length || plan.decisions?.length
+  const showBuild = plan.building && (!plan.continuous || plan.delivered || busy || plan.tasks.length || game?.state === 'failed')
   if (guided && decisions && !reviewing && !busy) {
-    tail = jsx(Decisions, { plan, game, change: false, back: () => setDecisions(false) })
-  } else if (plan.building) {
+    tail = jsx(Decisions, { plan, game, change: plan.continuous, back: () => setDecisions(false), onSave, onRevisit, send: requestChanges })
+  } else if (guided && failure && checked === failure.end && !shown && !asking) {
+    tail = jsx(GuidedRecovery, { stored, plan, failure })
+  } else if (showBuild) {
     tail = jsx(guided ? GuidedBuild : BuildProgress, {
       builds,
       stop,
@@ -252,7 +239,7 @@ export function usePlanSession({
       onWork: () => setWork(!work)
     })
   } else if (plan && guided && asking) {
-    tail = jsx(GuidedQuestions, { plan, send: answer })
+    tail = jsx(GuidedQuestions, { plan, send: answer, onAnswer })
   } else if (plan && guided && reviewing) {
     tail = jsx(GuidedReview, {
       plan,
@@ -264,16 +251,14 @@ export function usePlanSession({
       builds,
       onPlay,
       since,
-      send: answer,
+      send: requestChanges,
       decisions,
       closeDecisions: () => setDecisions(false),
       onStale: load,
-      onSave: (skip) => void mutate('preferences', { skip }),
+      onSave,
       onApprove: (values) => void mutate('approve', values),
-      onRevisit: (stage) => void mutate('revisit', { stage })
+      onRevisit
     })
-  } else if (guided && failure && checked === failure.end && !shown) {
-    tail = jsx(GuidedRecovery, { stored, plan, failure })
   } else if (reviewing && !(playing && aside)) {
     tail = jsx(StageCard, { game, notes, onPick: setPick, pick, plan, since })
   }
@@ -306,7 +291,7 @@ export function usePlanSession({
             injectBuildDraft(stored, 'Change the game design: ')
           },
           decisions:
-            reviewing && plan.approved.length
+            !asking && (reviewing || (plan.continuous && !busy)) && hasDecisions
               ? () => {
                   setDecisions(true)
                   setSheet(false)
@@ -321,12 +306,13 @@ export function usePlanSession({
       decisions,
       onSheet: () => setSheet(!sheet),
       sheet,
-      onDecisions: guided && !busy && (reviewing || plan.delivered) && plan.approved.length ? () => setDecisions(!decisions) : null
+      onDecisions: guided && !busy && !asking && (reviewing || plan.delivered || plan.continuous) && hasDecisions ? () => setDecisions(!decisions) : null
     }),
     quiet: !work,
     view: {
       aside,
       session: guided ? plan : null,
+      allowPlay: plan.continuous && !tail,
       guided: guided && reviewing && shown === 'level',
       tail: tail ? jsx(PlanTail, { children: tail, follow: guided }, plan.delivered ? revision + ':ready' : revision) : null
     }

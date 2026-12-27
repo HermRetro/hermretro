@@ -271,7 +271,7 @@ await runScenarios([
       await reply({shown:'level',approved:['brief','art'],cards:{brief,art:{sounds:cues},level:{name:'Home Pond',playtest:['More warning now?']}}})
       await view.rerender()
       check('a follow-up test is available before approving the next build',()=>{
-        assert.match(find('.cs-gd-invite').textContent,/1 follow-up.*Approve level.*Play Test/)
+        assert.match(find('.cs-gd-invite').textContent,/1 follow-up.*Play Test.*Approve level/)
         assert.ok(!player())
       })
       await click('Approve level',view.node)

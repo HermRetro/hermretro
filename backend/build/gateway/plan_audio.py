@@ -15,7 +15,7 @@ from ...game import build_output, cartridge, freshness, game_card
 from ...system import node_discovery, paths
 from ...system.safe_io import atomic_write_bytes, read_nofollow
 from ...toolchain import player_runtime
-from .. import plan_stages
+from .. import plan_stages, plan_fields
 
 RATE = 48000
 CHUNK = 384 * 1024
@@ -184,7 +184,7 @@ def card(args, root, previous):
     requests = []
     for key in ("music", "effects"):
         raw = args.get(key, [])
-        rows = plan_stages.rows(raw, 32, {"name": 40, "scene": 40}, key)
+        rows = plan_fields.rows(raw, 32, {"name": 40, "scene": 40}, key)
         for source, row in zip(raw, rows, strict=True):
             for mode in _modes(key, source):
                 take = _take(source.get(mode), f"{row['name']} ({mode})")

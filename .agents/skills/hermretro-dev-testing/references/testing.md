@@ -779,12 +779,14 @@ after `python tools/dev setup`. This uses no account.
 ### Guided
 
 `python tools/dev bench guided [GAME]` makes **one real Guided game** with a scripted user and says how long each card
-took. `tools/dev/bench/guided.mjs` answers over the gateway as the Build page does: it takes the first option of every
-card after `--think` seconds (60), during the turn when the agent is still working, and asks the agent to continue when
+took. Add `--edit "Make jumping easier"` to request a change in the same Guided chat after delivery.
+`tools/dev/bench/guided.mjs` chooses the recommendation or first option and sends one reply for a batch of
+questions after `--think` seconds (60), even when the agent is still working. It asks the agent to continue when
 a turn ends with no card (three times at most). The chat uses the profile's own model and effort. `--prompt FILE` makes
 another game than a benchmark one. The run keeps `run.json` and `events.jsonl` in `notes/bench-guided/<time>/`, and
-`--run FOLDER` reports it again from the same studio home. Each row runs from an answer to the next card; its model
-calls and tokens include the work done while that card was open. Compare runs with the same prompt, model, effort and
+`--run FOLDER` reports it again from the same studio home. The report times the first decision and first playable
+presentation. Each row runs from an answer to the next card or delivery. Its model calls, input, output and cache
+counts include work while that card was open. Compare runs with the same prompt, model, engine, effort and
 `--think`, and only in a separate Hermes home when another chat could be using the studio. One run is one sample.
 `tests/tools/dev/bench/test_guided.py` covers the report without a gateway.
 

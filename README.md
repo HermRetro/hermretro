@@ -182,7 +182,7 @@ Open **Build** and describe what the player does and how they win.
 ![Starting a game in HermRetro](.github/readme/build.png)
 
 - Choose **Build it** to build and refine your game directly in chat.
-- Choose **Guided** to answer a few questions and approve each part as Hermes makes it.
+- Choose **Guided** to shape the game with recommendations, try a playable build and revisit choices on later edits.
 
 Send your idea. When the game is ready, select **Play** to try it beside the chat. Tell Hermes what
 happened and what you want to change.

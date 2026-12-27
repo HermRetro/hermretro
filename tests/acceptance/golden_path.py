@@ -6,7 +6,7 @@ from backend.hermes import host
 from backend.system import paths
 from backend.history import snapshots
 from backend.game import layout_check
-from backend.build import plan_checks, plan_stages
+from backend.build import plan_checks
 from tests.acceptance.fixture import BrokerClient, structured
 from tests.acceptance.art import coin
 from tests.acceptance.audio import wav
@@ -131,7 +131,8 @@ def create(check, studio, root):
         and layout_check.check(root)["ok"]
         and entry.get("mode") == "guided"
         and stages.get("approved") == ["brief"]
-        and stages.get("delegated") == list(plan_stages.GUIDED[1:])
+        and stages.get("finish") is True
+        and not stages.get("delegated")
         and stages.get("cards", {}).get("brief", {}).get("title") == brief["title"]
         and (entry.get("chat") or {}).get("conversationId") == CHAT["conversation_id"]
         and plan is not None

@@ -83,6 +83,17 @@ ARCHIVED = [
 
 
 class StageContext(unittest.TestCase):
+    def test_requesting_advice_on_a_second_style_keeps_its_work_and_the_previous_cache(self):
+        settled = [*HISTORY, APPROVED]
+        work = [
+            *turn("revision", "write_file", content=LONG),
+            *turn("another", "chromatic_plan_review", stage="style"),
+            {"role": "user", "content": "Which one do you recommend?"},
+        ]
+        stages = {**STAGES, "shown": "style", "held": True}
+        self.assertEqual(stage_context.trim(settled + work, stages), stage_context.trim(settled, STAGES) + work)
+        self.assertEqual(stage_context.trim(work, stages), work)
+
     def test_an_approval_clears_the_work_before_its_card_and_keeps_everything_since(self):
         history = [*HISTORY, APPROVED, *turn("next", "read_file", path="/game/src/main.c")]
         before = json.dumps(history)

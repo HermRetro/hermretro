@@ -68,7 +68,7 @@ await runScenarios([
         assert.deepEqual(opts.map(o => o.querySelector('b').textContent), ['Build it', 'Guided'])
         assert.deepEqual(opts.map(o => o.getAttribute('aria-checked')), ['true', 'false'], 'Build it is the default')
         assert.match(opts[0].textContent, /Build and refine your game directly in chat/)
-        assert.match(opts[1].textContent, /Answer a few questions, then approve each part as it is made/)
+        assert.match(opts[1].textContent, /Shape your game with choices and playtests/)
         assert.ok(!/Game Boy\b(?! Color)/.test(page.textContent.replace('Game Boy Color', '')), 'no hardware choice')
         assert.equal(build14.node.querySelector('.cs-b-sw h2').textContent, 'New game')
       })

@@ -16,24 +16,12 @@ def _bullets(title, lines):
     return ["", f"## {title}", "", *(f"- {line}" for line in lines)] if lines else []
 
 
-def _sounds(plan, card):
-    for kind, cues in card.get("sounds", {}).items():
-        kept = plan["audio"].get(kind)
-        if kept in ("off", "auto"):
-            yield f"{kind} {'off' if kept == 'off' else 'decided by HermRetro'}"
-        elif kept is not None:
-            yield from (cues[index]["name"] for index in (kept if isinstance(kept, list) else [kept]))
-
-
-def _choice(plan, stage):
-    card = plan["cards"].get(stage, {})
-    pick = plan["picked"].get(stage)
-    picks = pick if isinstance(pick, dict) else {"options": pick}
-    chosen = [card[key][index]["name"] for key, index in picks.items() if index is not None]
-    chosen += [f"{row['name']} {row['value']}" for row in card.get("tuning", [])]
-    if stage == plan_stages.sound_stage(plan):
-        chosen += _sounds(plan, card)
-    return ", ".join([stage, *chosen])
+def _decisions(plan, by):
+    return [
+        row["topic"] + (" " if row["kind"] == "question" else ", ") + row["value"]
+        for row in plan_stages.memory(plan)
+        if row["by"] == by and row["kind"] != "brief"
+    ]
 
 
 def _brief(plan):
@@ -48,8 +36,8 @@ def _brief(plan):
             *_bullets("Controls", [f"{row['button']}: {row['action']}" for row in brief["controls"]]),
             *_bullets("Details", [f"{row['name']}: {row['text']}" for row in brief["details"]]),
             *_bullets("Design", [f"{row['section']}: {row['text']}" for row in plan["sheet"]]),
-            *_bullets("Approved", [_choice(plan, stage) for stage in plan["approved"]]),
-            *_bullets("Decided by HermRetro", plan["delegated"]),
+            *_bullets("Approved", _decisions(plan, "user")),
+            *_bullets("Decided by HermRetro", _decisions(plan, "agent")),
             "",
         ]
     )

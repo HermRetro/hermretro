@@ -51,6 +51,7 @@ class StateFilesTest(unittest.TestCase):
                 "plan-working",
                 "guided-ahead",
                 "guided-complete",
+                "guided-edit",
             },
         )
         for name, state in states.items():
@@ -254,11 +255,11 @@ class PlanStatesTest(unittest.TestCase):
     def test_guided_demo_stages_its_art_then_reaches_the_finished_game(self):
         turns = [
             "A frog delivers letters across a pond",
-            "What gets in the frog's way?",
+            "What gets in the frog's way?\nHerons",
             "Approved: brief.",
             "Approved: style (Dusk).",
             "Approved: art.",
-            "Approved: first level.",
+            "Approved: playtest.",
             "Approved: levels.",
             "Approved: presentation (title #2 Ripples, cover #3 The letter).",
         ]
@@ -300,10 +301,30 @@ class PlanStatesTest(unittest.TestCase):
 
     def test_the_held_planning_turn_waits_for_what_its_script_says_while_held(self):
         state = state_files.read()["plan-working"]
-        held = self.script(state["steps"][0])["steps"][0]
+        self.assertEqual(state["steps"][0], "click Request changes")
+        held = self.script(state["steps"][1])["steps"][0]
         self.assertEqual(state["from"], "plan")
         self.assertTrue(held.get("hold"))
-        self.assertIn(held["say"], state["steps"][1])
+        self.assertIn(held["say"], state["steps"][-1])
+
+    def test_post_delivery_edits_use_the_same_project_and_change_only_the_cover(self):
+        edit = state_files.read()["guided-edit"]
+        calls = [call for script in edit["scripts"] for step in script["steps"] for call in step.get("call", [])]
+        self.assertEqual(
+            [call["tool"] for call in calls],
+            [
+                "chromatic_plan_review",
+                "chromatic_game_info",
+                "chromatic_present_game",
+                "chromatic_plan_ask",
+                "chromatic_plan_review",
+            ],
+        )
+        cover = calls[0]["args"]
+        self.assertEqual(cover["stage"], "cover")
+        (pick,) = [o for o in cover["options"] if o.get("recommended")]
+        self.assertEqual(calls[1]["args"], {"cover": pick["image"]})
+        self.assertEqual(calls[-1]["args"]["stage"], "proposal")
 
     def test_skipping_the_rest_makes_the_project_only_from_the_brief(self):
         tools = [call["tool"] for call in self.calls(f"Approved: style (Dusk). {self.SKIP}")]
@@ -320,7 +341,7 @@ class PlanStatesTest(unittest.TestCase):
                     self.assertTrue(engines.permits(engines.MODRETRO, call["tool"][10:], call["args"]))
 
     def test_saved_brief_in_context_does_not_repeat_project_creation(self):
-        calls = self.calls('Approved: brief={"summary":"The pond"}. Approved: style (Dusk).')
+        calls = self.calls("Decisions What gets in the frog's way?=Herons. Approved: style (Dusk).")
         self.assertEqual([call["tool"] for call in calls], ["chromatic_rom_build", "chromatic_plan_review"])
 
     def test_the_first_level_presents_the_sounds_it_was_built_with(self):
@@ -342,7 +363,8 @@ class PlanStatesTest(unittest.TestCase):
 
     def test_the_card_of_the_working_ahead_state_is_shown_before_the_held_step(self):
         state = state_files.read()["guided-ahead"]
-        card, held, _end = self.script(state["steps"][0])["steps"]
+        self.assertEqual(state["steps"][0], "click New options")
+        card, held, _end = self.script("Show new style options for this review.")["steps"]
         self.assertEqual([call["tool"] for call in card["call"]], ["chromatic_plan_review"])
         self.assertTrue(held["hold"])
 
@@ -357,6 +379,6 @@ class PlanStatesTest(unittest.TestCase):
         self.assertEqual(self.covers("Approved: presentation (Ripples, The leap)."), ["plan-cover-leap.png"])
         self.assertEqual(self.covers("Approved: presentation (Ripples, The round)."), ["plan-cover-round.png"])
         self.assertEqual(self.covers("Decide the presentation for me"), ["plan-cover-leap.png"])
-        for later in ("Approved: first level.", "Approved: levels."):
+        for later in ("Approved: playtest.", "Approved: levels."):
             self.assertEqual(self.covers(later), [], later)
             self.assertEqual(self.covers(f"{later} {self.SKIP}"), ["plan-cover-leap.png"], later)

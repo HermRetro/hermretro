@@ -56,16 +56,18 @@ def _said(item):
     return item.get("role") == "user" and (not parts or any(part.get("type") != "tool_result" for part in parts))
 
 
-def _answered(messages, settled):
-    """The last card of each settled stage and the reply it got, as positions in order."""
+def _answered(messages, settled, pending):
+    """The last settled card of each kind. Advice on a repeat review is not an answer."""
     cards = {}
     for index, item in enumerate(messages):
         for _, call in _calls(item):
             name, arguments = _target(call)
             if name == _CARD and isinstance(arguments, dict) and arguments.get("stage") in settled:
-                cards[arguments["stage"]] = index
+                cards.setdefault(arguments["stage"], []).append(index)
+    if pending in cards:
+        cards[pending].pop()
     replies = [index for index, item in enumerate(messages) if _said(item)]
-    for card in sorted(cards.values()):
+    for card in sorted(indices[-1] for indices in cards.values() if indices):
         reply = next((index for index in replies if index > card), None)
         if reply is not None:
             yield card, reply
@@ -148,7 +150,8 @@ def trim(messages: list, stages: dict, shorten=None) -> list:
         return _size((shorten(candidate[:reply]) if shorten else candidate[:reply])[start:])
 
     sent = messages
-    for card, reply in _answered(messages, {*stages["approved"], *stages["delegated"]} - {"brief"}):
+    pending = stages.get("shown") if stages.get("held") else None
+    for card, reply in _answered(messages, {*stages["approved"], *stages["delegated"]} - {"brief"}, pending):
         shorter = _cleared(messages, card)
         resent = read(shorter, reply)
         if (read(sent, reply) - resent) * 2 >= resent:

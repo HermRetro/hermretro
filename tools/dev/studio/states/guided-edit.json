@@ -1,0 +1,104 @@
+{
+  "shows": "a finished Guided game, a new cover and a second edit",
+  "from": "plan",
+  "steps": [
+    "click Dusk",
+    "click Finish for me",
+    "click Approve and build",
+    "wait Ready to play --timeout 300",
+    "say Give the cover a calmer mood. --no-wait",
+    "wait The letter --timeout 120",
+    "click A quiet moment before delivery",
+    "click Use The letter",
+    "wait The cover now shows a sealed letter. --timeout 120",
+    "wait Ready to play --timeout 120",
+    "say Make the deliveries easier. --no-wait",
+    "wait Extra time --timeout 120",
+    "click Extra time",
+    "click Send",
+    "wait Longer rounds --timeout 120"
+  ],
+  "scripts": [
+    {
+      "match": "Give the cover a calmer mood.",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "cover",
+                "options": [
+                  {
+                    "name": "The pond",
+                    "note": "See the whole route from above.",
+                    "image": "art/plan-cover-round.png"
+                  },
+                  {
+                    "name": "The letter",
+                    "note": "A quiet moment before delivery.",
+                    "recommended": true,
+                    "image": "art/plan-cover-letter.png"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {"say": "Which cover feels right?"}
+      ]
+    },
+    {
+      "match": "Approved: cover (The letter).",
+      "steps": [
+        {
+          "call": [
+            {"tool": "chromatic_game_info", "args": {"cover": "art/plan-cover-letter.png"}}
+          ]
+        },
+        {
+          "call": [
+            {"tool": "chromatic_present_game", "args": {"note": "New cover."}}
+          ]
+        },
+        {"say": "The cover now shows a sealed letter."}
+      ]
+    },
+    {
+      "match": "Make the deliveries easier.",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "questions": ["What would help your frog most?"],
+                "choices": [
+                  [
+                    {"name":"Extra time", "recommended":true, "note":"Keep the same jumps and allow a slower route."},
+                    {"name":"Wider pads", "note":"Make tricky landings easier."}
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {"say":"Your call."}
+      ]
+    },
+    {
+      "match": "What would help your frog most?\n",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {"stage":"proposal", "topic":"Longer rounds", "summary":"Give the frog ten more seconds per delivery and keep the pond layout."}
+            }
+          ]
+        },
+        {"say":"Keep the jumps as they are?"}
+      ]
+    }
+  ]
+}

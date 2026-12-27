@@ -1,8 +1,9 @@
 # backend/build
 
 The Build page's work on a game: its Guided session, its playtests and its build reports. Its root half, which the
-broker loads, keeps a Guided session (`plan_stages.py`: the questions asked, the review sequence,
-approvals, delegated stages, sound and presentation choices, the plan panel's lines, the build's tasks, and which tools wait for the user), the test
+broker loads, keeps a Guided session across builds and edits. `plan_stages.py` handles the active decision,
+preferences, tasks and tool restrictions. `plan_fields.py` validates the inputs and `plan_choices.py` keeps
+approved choices, prior decisions and agent notes. The same feature owns the test
 plan's checks (`plan_checks.py`), their bindings to recorded attempts and the last run's results (`playtest.py`,
 `.hermretro/playtest.json`, each result tied to its ROM, binding and check words), the finishable run's recording
 (`finish_run.py`), the gate `chromatic_present_game` and `chromatic_build_report` hold a game to and what a build left
@@ -19,8 +20,8 @@ in `gateway/`.
   held to the game's test plan and the last playtest run by `gateway/report_plan.py` and
   `backend/build/plan_checks.py`, its finishable run's recording read by `backend/build/finish_run.py`),
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` (`gateway/stage_tools.py`: a Guided
-  game's Guided session, its questions, its current review stage and the build's tasks; `gateway/plan_cards.py`
-  checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures the first level's sounds through the pinned Desktop player in
+  game's questions, current review and tasks. `gateway/plan_cards.py`
+  checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures ROM excerpts for sound and playtest reviews through the pinned Desktop player in
   `gateway/sound_capture.cjs` and serves its stereo samples through the `build` RPC's `sound` action).
 - Hooks (`gateway/hooks.py`): `pre_tool_call` — holds the tools a Guided session's open card does not leave available,
   project creation until the brief is approved and the build report until every stage is

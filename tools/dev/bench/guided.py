@@ -29,7 +29,7 @@ class Wait:
     calls: list[bench_usage.ApiCall] = field(default_factory=list)
 
 
-def run(prompt: Path, profile: str, home: Path, checkout: Path, think: int) -> Path:
+def run(prompt: Path, profile: str, home: Path, checkout: Path, think: int, *, edit: str | None = None) -> Path:
     cwd, why = bench_chat.workspace(profile, home, checkout)
     if why:
         print(why, flush=True)
@@ -37,9 +37,13 @@ def run(prompt: Path, profile: str, home: Path, checkout: Path, think: int) -> P
     folder = RUNS / time.strftime("%Y%m%d-%H%M%S")
     folder.mkdir(parents=True)
     record = {"prompt": prompt.read_text(encoding="utf-8"), "commit": bench.commit_of(checkout), "think": think}
+    if edit:
+        record["edit"] = edit
     bench.write_record(folder, record)
     print(f"making one Guided game on {checkout}: {folder}", flush=True)
     command = ["node", str(DRIVER), profile, str(prompt), str(folder / "events.jsonl"), str(think), str(cwd)]
+    if edit:
+        command.append(edit)
     if subprocess.run(command, check=False).returncode:
         raise BenchError(f"the game did not finish; the run is kept in {folder}")
     return folder
@@ -59,7 +63,10 @@ def waits(found: list[dict]) -> list[Wait]:
             if rows:
                 rows[-1].ended = event["at"]
             rows.append(Wait("", event["at"], end, end))
-        elif event["type"] == "card":
+        elif event["type"] == "delivery" and rows:
+            rows[-1].card = "finished edit" if event["editing"] else FINISHED
+            rows[-1].shown = event["at"]
+        elif event["type"] == "card" and rows:
             rows[-1].card, rows[-1].shown = event["name"], event["at"]
     if rows and not rows[-1].card:
         rows[-1].card = FINISHED
@@ -92,7 +99,9 @@ def report(home: Path, folder: Path) -> str:
     everything = Wait(
         "total", rows[0].began, rows[-1].shown, rows[-1].ended, [call for row in rows for call in row.calls]
     )
-    cells = [["waiting for", "wait", "model calls", "output", "context per call", "cache writes"]]
+    cells = [
+        ["waiting for", "wait", "model calls", "output", "context per call", "cache writes", "input", "cached reads"]
+    ]
     cells += [line(row, row.shown - row.began) for row in rows]
     cells.append(line(everything, sum(row.shown - row.began for row in rows)))
     widths = [max(map(len, column)) for column in zip(*cells, strict=True)]
@@ -100,7 +109,13 @@ def report(home: Path, folder: Path) -> str:
     model = f"{session.get('model')}, {session.get('reasoning')} reasoning"
     outcome = "delivered" if found[-1].get("delivered") else "not delivered"
     took = bench.minutes(rows[-1].ended - rows[0].began)
-    return "\n".join([f"{session['stored']}: {model}, {outcome}, {took} in all", *text, *gaps])
+    milestones = []
+    for name, event_type in (("first decision", "card"), ("first playable", "playable")):
+        event = next((e for e in found if e["type"] == event_type), None)
+        if event:
+            milestones.append(f"{name} {bench.minutes(event['at'] - rows[0].began)}")
+    heading = f"{session['stored']}: {model}, {outcome}, {took} in all"
+    return "\n".join([heading, *([", ".join(milestones)] if milestones else []), *text, *gaps])
 
 
 def line(row: Wait, wait: float) -> list[str]:
@@ -113,4 +128,6 @@ def line(row: Wait, wait: float) -> list[str]:
         f"{sum(call.output for call in calls) / 1000:.0f}k",
         f"{context / 1000:.0f}k",
         f"{sum(call.write for call in calls) / 1000:.0f}k",
+        f"{sum(call.input for call in calls):,}",
+        f"{sum(call.read for call in calls):,}",
     ]

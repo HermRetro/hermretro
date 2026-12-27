@@ -1,55 +1,24 @@
 # Guided review tools
 
-Only the main conversation runs these tools.
+Only the main Guided conversation can call these tools. See [reviews](review.md) for the available cards.
+When a decision is pending, follow `nextStep`. Only the user can approve or replace it.
 
 ## `chromatic_plan_ask`
 
-Asks the user the questions their idea leaves open, in a Guided session: the Build page shows
-them one at a time, each with a box to type into, and sends every answer back in one message.
+Ask one to five related questions. Match choices to questions in order. End the turn.
 
-- **Use it:** from the main conversation, while a stage is still to approve, as the last call of the turn. One to
-  five questions (up to 300 characters each), with optional `choices` arrays in order (up to five objects with `name` and optional `palette` per question). `plan` is the whole plan so far for the
-  page's plan panel, replacing the last one sent: up to 30 lines `{section, text, by}`, `by` one of `user`, `agent`,
-  `open`. The tools that change the game refuse until the user answers.
-- **Refusals:** `NO_PLAN`: this conversation has no Guided session; carry on without it. `NO_STAGE`: every stage
-  is approved, so nothing is left to ask about. `INVALID`: send the call again as its schema describes.
-  `PARENT_ONLY`: only the main conversation plans with the user.
-- **Example:** `chromatic_plan_ask {"questions": ["What does the player do most of the time?", "How does a run end?"], "plan": [{"section": "Concept", "text": "A fox delivers mail across a snowy town", "by": "user"}, {"section": "Play", "text": "How a run ends", "by": "open"}]}`
-- **More:** [Guided session](../SKILL.md#guided-session).
+- **Example:** `chromatic_plan_ask {"questions":["How should a missed jump feel?"],"choices":[[{"name":"Quick retry","note":"Restart at this ledge to keep the pace up.","recommended":true},{"name":"Lose a heart","note":"Keep moving, but make each miss count."}]]}`
 
 ## `chromatic_plan_review`
 
-Hands the current stage of a Guided session to the user: the Build page draws it as a card from
-this call's arguments and asks them to approve it.
+Offer the smallest useful review. Use the same topic for later revisions.
 
-- **Use it:** from the main conversation, as soon as the current stage's work is done. Then follow `nextStep`.
-  `stage` is the one your context names. `brief` takes `brief` (`title`, `summary`, `plays`, `controls`, and optionally
-  `details`); `style`, `title` and `cover` take `options` (exactly three for the user to pick from); `levels`
-  takes `options` (up to 12 images covering all other levels, grouping maps on labelled sheets as needed, empty for one level); `level` takes `levelName`, a `playtest` array of up to five yes/no questions and
-  up to 32 cues each in `music` and `effects`. Present the ROM first. Include `name`, `scene` and a `solo` take
-  for music or an `inGame` take for an effect. Each take requires `frames` and may include `start` and
-  `buttons` measured from power-on. See [sound capture](review.md).
-  Omit sound previews in older sessions with separate title and cover reviews.
-  `presentation` takes `title` and `cover` arrays of three options each. Older sessions review them separately.
-  Follow `nextStep` when a single level skips the layouts card. An option is
-  `{name, note?, image}`, the image a PNG of up to 512 KB in the project or the frame file a tool result's `images`
-  listed. `plan` as for `chromatic_plan_ask`.
-- **Refusals:** `WRONG_STAGE`: the error names the stage to show now. `NO_STAGE`: all reviews are complete; carry
-  on. `NO_PLAN`: this conversation has no Guided session; carry on without it. `INVALID`: the message says which
-  argument (a missing brief field, the wrong number of options, an image that is not a PNG in the project or one a
-  tool saved, or too large, or a cover that is not a 160x144 opaque PNG of 3 to 32 colours).
-  `WAITING`: the user is still reviewing the open card. `PARENT_ONLY`.
-- **Example:** `chromatic_plan_review {"stage": "style", "options": [{"name": "Dusk", "note": "Purple sky, flat tiles", "image": "docs/game/style/dusk.png"}, {"name": "Noon", "note": "Bright, dithered ground", "image": "docs/game/style/noon.png"}, {"name": "Night", "note": "Deep blues, lit windows", "image": "docs/game/style/night.png"}]}`
-- **More:** [Guided session](../SKILL.md#guided-session).
+- **Example:** `chromatic_plan_review {"stage":"proposal","topic":"Night deliveries","summary":"Light only the next doorstep so players can focus on steering."}`
+- **Example:** `chromatic_plan_review {"stage":"level","levelName":"Forest jump","tuning":[{"name":"Grace","value":"4 frames"}],"playtest":["Can you still jump just past the edge?"]}`
 
 ## `chromatic_plan_progress`
 
-Lists what is left to build in a Guided game after all reviews are complete or delegated; the Build page shows the list while
-you work.
+After brief approval, replace tasks as needed or update only the sections that changed.
+Decisions from the page are saved automatically.
 
-- **Use it:** when the build starts, and again as each task is done, with the whole list each time: up to 12 tasks
-  `{name, state}`, `state` one of `done`, `now`, `next`, `failed`.
-- **Refusals:** `NOT_BUILDING`: a stage is still to approve; show it with `chromatic_plan_review` first. `NO_PLAN`,
-  `INVALID`, `PARENT_ONLY`: as for `chromatic_plan_ask`.
-- **Example:** `chromatic_plan_progress {"tasks": [{"name": "Level 2", "state": "done"}, {"name": "Level 3", "state": "now"}, {"name": "Ending", "state": "next"}]}`
-- **More:** [Guided session](../SKILL.md#guided-session).
+- **Example:** `chromatic_plan_progress {"changes":[{"section":"Recovery","text":"Restart at the last safe ledge."}]}`

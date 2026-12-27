@@ -87,9 +87,9 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   - `mode` (`build_it` or `guided`) follows the game across chat changes. Older records keep the
     `initialPlan` flag or the session's `plan`. A review ending never changes the mode. Only the run
     store can identify an unattended benchmark. Game files cannot select a mode.
-  - `stages`: a Guided session, `{profile, guided, delegated, audio, choices, approved, shown, review, held, closed, finishedAt,
-    questions, sheet, cards, picked, tasks}` (`backend/build/plan_stages.py`; the contract's "Guided session"), carried over from
-    the pending record. Absent for a game started without one.
+  - `stages` holds the [Guided session](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md).
+    It moves from the pending record to the game and keeps the current review, decisions, history and preferences
+    across delivery and changes of conversation. Absent for a game started without one.
   - `session`: the game's Build conversation, `{storedId, profile, createdAt, aliases, plan?, edit?}` (`aliases`:
     up to 16 later session ids of it, since compression rotates them (noted on each compaction and engine tool
     call), `plan`: true when it began with Guided,

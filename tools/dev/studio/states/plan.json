@@ -7,8 +7,10 @@
     "type A frog delivers letters across a pond --into '[aria-label=\"Your game idea\"]'",
     "click Start Guided mode",
     "wait Question 1 of 2 --timeout 120",
-    "click Decide for me",
-    "click Decide for me",
+    "click Hop between pads",
+    "click Next",
+    "click Herons",
+    "click Send",
     "wait Here is the brief. --timeout 120",
     "wait Finish for me --timeout 30",
     "click Approve brief",
@@ -778,15 +780,20 @@
                 "choices": [
                   [
                     {
-                      "name": "Hop between pads"
+                      "name": "Hop between pads",
+                      "recommended": true,
+                      "note": "Each landing gives you time to line up the next jump."
                     },
                     {
-                      "name": "Swim freely"
+                      "name": "Swim freely",
+                      "note": "Dodge danger without stopping between pads."
                     }
                   ],
                   [
                     {
-                      "name": "Herons"
+                      "name": "Herons",
+                      "recommended": true,
+                      "note": "Watch for a shadow before a heron dives."
                     },
                     {
                       "name": "A ticking clock"
@@ -806,7 +813,7 @@
       ]
     },
     {
-      "match": "What gets in the frog's way?",
+      "match": "What gets in the frog's way?\n",
       "steps": [
         {
           "think": "Enough to write the brief.",
@@ -950,7 +957,7 @@
       ]
     },
     {
-      "match": "Approved: first level",
+      "match": "Approved: playtest",
       "steps": [
         {
           "call": [
@@ -1094,7 +1101,7 @@
       ]
     },
     {
-      "match": "Decide the first level for me",
+      "match": "Decide the playtest for me",
       "steps": [
         {
           "call": [

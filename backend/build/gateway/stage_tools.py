@@ -7,7 +7,7 @@ from ...hermes import host, workflow
 from ...hermes.declare import Tool
 from ...library import bindings
 from ...system import engines
-from .. import plan_stages
+from .. import plan_stages, plan_fields
 from . import plan_audio, plan_cards, plan_documents
 from ...hermes.tool_args import tool_error
 
@@ -16,17 +16,13 @@ logger = host.logger
 _PLAN = {
     "type": "array",
     "maxItems": 30,
-    "description": (
-        "The whole plan so far, as the page's plan panel lists it, replacing the last one you sent: each line "
-        "under its section (Concept, Play, World, Art and sound, Left out), marked user when the user said it, "
-        "agent when you decided it, open while it is still undecided."
-    ),
+    "description": "Optional replacement sheet. Omit for ordinary decisions.",
     "items": {
         "type": "object",
         "properties": {
             "section": {"type": "string", "maxLength": 30},
             "text": {"type": "string", "maxLength": 120},
-            "by": {"type": "string", "enum": list(plan_stages.WRITERS)},
+            "by": {"type": "string", "enum": list(plan_fields.WRITERS)},
         },
         "required": ["section", "text", "by"],
         "additionalProperties": False,
@@ -36,8 +32,7 @@ _PLAN = {
 PLAN_ASK_TOOL = {
     "name": "chromatic_plan_ask",
     "description": (
-        "Ask unresolved Guided questions, optionally with choices in matching order. Skip settled details. End "
-        "your turn after this call. The Build page returns all answers together before editing resumes."
+        "Batch related open decisions. Match choices to questions. Recommend one per group and explain the effect in note. Stop for one combined reply."
     ),
     "parameters": {
         "type": "object",
@@ -61,6 +56,8 @@ PLAN_ASK_TOOL = {
                         "additionalProperties": False,
                         "properties": {
                             "name": {"type": "string", "maxLength": 100},
+                            "note": {"type": "string", "maxLength": 120},
+                            "recommended": {"type": "boolean"},
                             "palette": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
                         },
                     },
@@ -77,7 +74,8 @@ _OPTION = {
     "type": "object",
     "properties": {
         "name": {"type": "string", "maxLength": 40},
-        "note": {"type": "string", "maxLength": 120, "description": "One line on what sets it apart."},
+        "note": {"type": "string", "maxLength": 120},
+        "recommended": {"type": "boolean"},
         "image": {
             "type": "string",
             "maxLength": 4096,
@@ -130,24 +128,25 @@ def _sounds(effect=False):
     }
 
 
-_PICTURES = {"type": "array", "minItems": 3, "maxItems": 3, "items": _OPTION}
+_PICTURES = {"type": "array", "minItems": 1, "maxItems": 3, "items": _OPTION}
 
 PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
-        "Show the current Guided review and follow nextStep. Use brief "
-        "for brief, three options for style, title or cover, and levelName, playtest questions, music and effects for level. "
-        "For levels, pass up to 12 labelled maps in options (group levels as needed). For a single level, pass options: []. "
-        "For presentation, pass three title and three cover images. Wait for the user's decision on the Build page."
+        "Review one decision. After brief use any order, repeat as needed. proposal: topic + summary. "
+        "compare: topic + options. style/title/cover: 1–3 PNG options. presentation: title + cover. "
+        "art: project art. levels: maps. level: playable sample with optional tuning and playtest. "
+        "sound or level: ROM music/effects. Follow nextStep."
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "stage": {
                 "type": "string",
-                "enum": [*plan_stages.STAGES, "presentation"],
-                "description": "The stage you are showing: the one your context names as current.",
+                "enum": list(plan_stages.GUIDED),
             },
+            "topic": {"type": "string", "maxLength": 60},
+            "summary": {"type": "string", "maxLength": 400},
             "brief": {
                 "type": "object",
                 "properties": {
@@ -173,7 +172,7 @@ PLAN_REVIEW_TOOL = {
                             "type": "object",
                             "properties": {
                                 "action": {"type": "string", "maxLength": 40},
-                                "button": {"type": "string", "enum": list(plan_stages.BUTTONS)},
+                                "button": {"type": "string", "enum": list(plan_fields.BUTTONS)},
                             },
                             "required": ["action", "button"],
                             "additionalProperties": False,
@@ -182,7 +181,7 @@ PLAN_REVIEW_TOOL = {
                     "details": {
                         "type": "array",
                         "maxItems": 12,
-                        "description": "Cover all levels, win conditions and exclusions in up to 12 lines. Group related levels.",
+                        "description": "Only important scope and exclusions.",
                         "items": {
                             "type": "object",
                             "properties": {
@@ -204,7 +203,7 @@ PLAN_REVIEW_TOOL = {
                 "type": "array",
                 "items": {"type": "string", "maxLength": 160},
                 "maxItems": 5,
-                "description": "Short yes/no questions about the playable level, yes means it worked.",
+                "description": "Short yes/no checks. Yes means it worked.",
             },
             "music": _sounds(),
             "effects": _sounds(True),
@@ -212,7 +211,7 @@ PLAN_REVIEW_TOOL = {
             "tuning": {
                 "type": "array",
                 "maxItems": 8,
-                "description": "The numbers that set the level's feel (speed, clock, counts).",
+                "description": "Values shaping play.",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -232,10 +231,23 @@ PLAN_REVIEW_TOOL = {
 
 PLAN_PROGRESS_TOOL = {
     "name": "chromatic_plan_progress",
-    "description": "Track tasks after Guided reviews are complete. Group work into up to 12 tasks. Update at build start and as tasks finish.",
+    "description": "Optional after brief. Replace tasks for substantial work or save changed agent decisions by section. User choices are saved automatically.",
     "parameters": {
         "type": "object",
         "properties": {
+            "changes": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "section": {"type": "string", "maxLength": 60},
+                        "text": {"type": "string", "maxLength": 240},
+                    },
+                    "required": ["section", "text"],
+                    "additionalProperties": False,
+                },
+            },
             "tasks": {
                 "type": "array",
                 "minItems": 1,
@@ -244,14 +256,13 @@ PLAN_PROGRESS_TOOL = {
                     "type": "object",
                     "properties": {
                         "name": {"type": "string", "maxLength": 60},
-                        "state": {"type": "string", "enum": list(plan_stages.TASK_STATES)},
+                        "state": {"type": "string", "enum": list(plan_fields.TASK_STATES)},
                     },
                     "required": ["name", "state"],
                     "additionalProperties": False,
                 },
             },
         },
-        "required": ["tasks"],
         "additionalProperties": False,
     },
 }
@@ -259,6 +270,7 @@ PLAN_PROGRESS_TOOL = {
 NEXT_STEPS = {
     "NO_PLAN": "Carry on without it: this conversation is not a Guided game.",
     "NO_STAGE": "Carry on: all reviews are complete.",
+    "DELEGATED": "Choose for the user and continue without this review.",
     "WRONG_STAGE": "Show the stage the error names, once its work is done.",
     "WAITING": "Leave that card open and keep the finished work for later. End your turn.",
     "NOT_BUILDING": "Show the current stage with chromatic_plan_review first.",
@@ -300,22 +312,26 @@ def _ask(registry, find, args, _root, _engine) -> dict:
 def _review(registry, find, args, root, engine) -> dict:
     stage = args.get("stage")
     snapshot, sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
+    if root is None and stage in ("art", "level", "sound"):
+        raise plan_stages.StageError("INVALID", "Create the approved game before reviewing its assets or build.")
     card = plan_cards.card(stage, args, root, host.data_dir() / "frames", allow_passive=engines.of(engine).open_design)
-    if stage == "level" and snapshot["guided"]:
-        card.update(plan_audio.card(args, root, snapshot["cards"].get(stage, {})))
+    if stage in ("level", "sound") and snapshot["guided"]:
+        card.update(plan_audio.card(args, root, snapshot["capture"] or snapshot["cards"].get(stage, {})))
+        if stage == "sound" and not card["sounds"]:
+            raise plan_stages.StageError("INVALID", "Give a music or effects excerpt for a sound review.")
     plan = plan_stages.show(registry, find, stage, card, sheet, revision=snapshot["review"])
-    plan_documents.write(root, plan)
+    if sheet is not None:
+        plan_documents.write(root, plan)
     if plan["shown"] is None:
-        stage = plan_stages.open_stage(plan)
-        return {
-            "stage": stage,
-            "nextStep": "Continue now with " + (stage or "the final build") + ". No other layouts to review.",
-        }
+        return {"stage": None, "nextStep": "No maps to review. Continue."}
     return {"stage": stage, "nextStep": workflow.meanwhile(plan, engine) or WAIT}
 
 
-def _progress(registry, find, args, _root, _engine) -> dict:
-    return {"tasks": len(plan_stages.progress(registry, find, args.get("tasks"))["tasks"])}
+def _progress(registry, find, args, root, _engine) -> dict:
+    plan = plan_stages.progress(registry, find, args.get("tasks"), args.get("changes"))
+    if args.get("changes"):
+        plan_documents.write(root, plan)
+    return {"tasks": len(plan["tasks"])}
 
 
 plan_ask_handler = _handler("chromatic_plan_ask", _ask)

@@ -18,6 +18,20 @@ export function toolResultObject(value) {
   return null
 }
 
+export function toolFailed(payload) {
+  const result = toolResultObject(payload?.result)
+
+  // An engine operation that ran but did not succeed (a build that stopped) says so in its structured content only.
+  return Boolean(
+    payload?.error ||
+      payload?.is_error === true ||
+      result?.ok === false ||
+      result?.isError === true ||
+      result?.structuredContent?.success === false ||
+      (result && typeof result.error === 'string' && result.error)
+  )
+}
+
 function resultPreview(value, parsed) {
   const output = parsed?.truncated === true ? parsed.output : value
   return typeof output === 'string' && output.startsWith('<persisted-output>\n')

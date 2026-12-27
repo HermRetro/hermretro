@@ -1,5 +1,5 @@
 {
-  "shows": "Frog Post ready to play after every Guided review",
+  "shows": "Frog Post ready to play after a series of Guided reviews",
   "from": "plan",
   "steps": [
     "wait Dusk",
@@ -32,8 +32,8 @@
     "click Stop preview",
     "wait Play preview",
     "click Keep all sounds",
-    "wait Approve level",
-    "click Approve level",
+    "wait Approve build",
+    "click Approve build",
     "wait Approve layouts",
     "click Approve layouts",
     "wait Ripples",

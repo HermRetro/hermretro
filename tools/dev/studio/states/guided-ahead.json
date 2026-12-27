@@ -2,13 +2,13 @@
   "shows": "a Guided card open while the agent works ahead (ends with `studio release`)",
   "from": "plan",
   "steps": [
-    "say Show me those again and carry on meanwhile. --no-wait",
+    "click New options",
     "wait Working… --timeout 120",
     "wait Night --timeout 120"
   ],
   "scripts": [
     {
-      "match": "carry on meanwhile",
+      "match": "Show new style options for this review.",
       "steps": [
         {
           "call": [

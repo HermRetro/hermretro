@@ -36,8 +36,7 @@ class Authoring:
     inspect: str = "Use chromatic_project_inspect with summary:true for current IDs, diagnostics or C sources."
     # How a Guided game plays a level without starting it over.
     playing: str = (
-        "Boot the ROM with recording:{} and save chromatic_emulator_checkpoint at each safe spot. A press you missed is not a defect: "
-        "go on from where you are or restore the last spot, and never start again from power-on for it."
+        "Boot with recording:{} and checkpoint progress. Restore missed inputs instead of replaying from power-on."
     )
     # Where a Guided game reads how to write its music and effects.
     sound: str = ""
@@ -156,15 +155,11 @@ AUTHORING = {
         schema=chromatic.schema,
         reply=chromatic.reply,
         inspect="Use chromatic_project_inspect for current project information.",
-        playing="Where jumps need timing, find the holds with the script in hermretro:game-planning references/gb-studio-routes.md before you build. "
-        "Boot the ROM without recording, which keeps replies short. Send the holds for a whole stretch in one response, "
-        "up to ten chromatic_emulator_step entries in the calls of each tool_call. "
-        "A press you missed is not a defect: go on from where you are or where the game puts you back, "
-        "and never start again from power-on for it. Check a fix in a temporary build that starts just before it, "
-        "with startSceneId, startX and startY in chromatic_settings_update, not by playing up to it again. "
-        "Putting the real start back takes a build and no second run.",
         batches_steps=True,
-        sound="Write any music and effects the approved choices still need as hermretro:game-planning references/gb-studio-sound.md shows. ",
+        playing="See hermretro:game-planning references/gb-studio-routes.md for timed jumps. "
+        "Play without recording, up to ten chromatic_emulator_step entries per tool_call. "
+        "For fixes use a temporary startSceneId, startX and startY. Restore the start before delivery.",
+        sound="See references/gb-studio-sound.md for audio. ",
     ),
     engines.HERMRETRO: replace(
         C,
@@ -190,8 +185,6 @@ AUTHORING = {
             ("rom-debugging", "references/finish.md"): "references/verification.md",
             ("rom-debugging", "references/quality.md"): "references/quality.md",
             ("game-planning", "SKILL.md"): "references/guided.md",
-            ("game-planning", "references/review.md"): "references/guided.md",
-            ("game-planning", "references/review-tools.md"): "references/guided.md",
             ("game-planning", "references/documents.md"): "references/plan.md",
             ("game-planning", "templates/GAME-BRIEF.md"): "references/brief.md",
             ("game-planning", "templates/TEST-PLAN.md"): "references/plan.md",

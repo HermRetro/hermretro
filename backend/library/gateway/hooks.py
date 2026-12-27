@@ -62,7 +62,12 @@ def game_context(source_guidance):
                 if mode != modes.GUIDED:
                     return unavailable
                 return {"context": plan_stages.recover(registry, find, retry)}
-            if kind and plan_stages.owned(bound, profile) and plan_stages.public(bound):
+            plan = plan_stages.own(bound, profile) if kind else None
+            if (
+                plan
+                and not plan["closed"]
+                and (not plan["guided"] or plan["retryTool"] or plan_stages.delivered(bound, plan))
+            ):
                 plan_stages.answered(registry, find)
                 kind, bound = registry.binding_for(profile, [session_id])
         except Exception:

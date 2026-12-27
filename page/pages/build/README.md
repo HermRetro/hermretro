@@ -163,13 +163,16 @@ It focuses the dialog on open and returns focus to the opening button on close w
 A Guided game (a game or a pending conversation whose row has `stages`) is drawn as a Guided session by
 `plan/plan-session.js` `usePlanSession`, which `build-page.js` calls once; every other game gets `null` from it and
 the usual chat. It reads the session with the `build` RPC's `plan` action (again whenever the turn starts, ends or
-gains a step) and approves with its `approve` action, then sends `Approved: <stage> (<pick>).` as the user's message.
+gains a step). With `continuous`, the agent can offer any relevant review after the initial brief, including
+on finished games. The page saves one batch of answers with `answer` or settles a review with `approve`,
+then sends one chat reply. Asking for advice leaves the card open. Request changes calls `withdraw` before sending.
 
 | Part | File | Where it goes |
 |---|---|---|
-| The step track, Show work and Game design | `plan/plan-view.js`, `plan/game-design.jsx` | header and beside the chat (`.cs-b-plan`) |
+| Guided controls, Show work and Game design | `plan/plan-view.js`, `plan/game-design.jsx` | header and beside the chat (`.cs-b-plan`) |
 | Questions with choices, custom answers and delegation | `plan/guided-questions.jsx` | end of transcript, above the composer |
-| Inline cards, review preferences, decisions and Finish for me | `plan/guided-review.jsx`, `plan/plan-cards.js` and `plan/sound.jsx` | end of transcript (`PlanView.tail`) |
+| Inline cards, sound and Finish for me | `plan/guided-review.jsx`, `plan/plan-cards.js` and `plan/sound.jsx` | end of transcript (`PlanView.tail`) |
+| Current decisions, history, revisit and preferences | `plan/decisions.jsx` | Decisions in the header and design sheet |
 | The Art card: its rail, a sprite's row of animations, a tile | `plan/art-card.js` | inside the stage's card |
 | Progress, recovery and delivery | `plan/guided-build.jsx` | the end of the transcript |
 
@@ -177,7 +180,7 @@ gains a step) and approves with its `approve` action, then sends `Approved: <sta
 Worked section until Show work and starts the running turn's folded, `tail` is drawn after the last turn, and only older sessions use `aside` for tuning.
 A Guided test build has a compact invitation in the chat. Its player opens in a dialog and uses the level's
 yes/no questions before a report exists. Feedback, including captured pins, returns to the same conversation.
-Only a delivered game gets the cartridge and game actions. The sound studio keeps a selection per cue in the art review.
+Only a delivered game gets the cartridge and game actions. Sound studio keeps a selection per cue in a standalone review or a playtest.
 `plan/sound-preview.js` plays the captured stereo samples, with Solo and In game takes for effects.
 Changing the mix restarts a playing cue. Switching tabs or leaving the review closes its audio context.
 The chat summaries, visual design sheet and player invitation use `plan/studio.css.js`. Styles: `plan/plan.css.js` (`.cs-b-pm-*` and Art card).
@@ -187,7 +190,7 @@ For a missing Guided question or review, `plan/guided-recovery.jsx` waits for an
 session lookup before requesting the card once. Restored failures and failed retries offer Try again.
 The original conversation stays in Hermes.
 
-Sessions predating grouped presentation keep their original review sequence and composer controls.
+Sessions predating grouped presentation keep their original review sequence and composer controls until delivery.
 New Guided reviews use `plan/guided.css.js` and keep the chat composer available. The Art card opens
 the viewer inline, with `viewer/compare-versions.jsx` when a previous image is available.
 

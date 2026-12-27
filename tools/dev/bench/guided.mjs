@@ -1,13 +1,14 @@
-//   node tools/dev/bench/guided.mjs <profile> <prompt file> <events file> <seconds per card> <working folder>
-// Plays the user of one Guided game as the Build page does: takes the first option of every card after the given time,
+//   node tools/dev/bench/guided.mjs <profile> <prompt file> <events file> <seconds per card> <working folder> [edit]
+// Plays the user of one Guided game as the Build page does: takes the recommended or first option after the given time,
 // during the turn when the agent is still working. Needs Node 22 or newer and a running gateway.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { toolFailed, unwrapCalls } from '../../../page/core/tool-results.js'
 
-const [profile, prompt, log, seconds, cwd] = process.argv.slice(2)
+const [profile, prompt, log, seconds, cwd, edit] = process.argv.slice(2)
 const CARD_TOOLS = new Set(['chromatic_plan_ask', 'chromatic_plan_review'])
 const UNDELIVERED = new Set(['session_idle', 'stale_generation', 'execution_not_ready', 'unsupported_control'])
 const SETTLE = 5000
@@ -15,6 +16,8 @@ const attach = JSON.parse(execFileSync('hermes', ['-p', profile, 'gateway', 'att
 const socket = new WebSocket(attach.url, attach.protocols)
 const calls = new Map()
 const cards = new Set()
+const previews = new Set()
+let editing = false
 let runtime, stored, answered, generation
 let busy = false
 let nudges = 3
@@ -27,8 +30,6 @@ function rpc(method, params) {
   socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
   return new Promise((resolve, reject) => calls.set(id, { resolve, reject }))
 }
-
-const inner = ({ name, args }) => (name === 'tool_call' ? args?.calls?.[0]?.name : name)
 
 async function build(action, params) {
   const reply = await rpc('plugin.hermretro.build', { action, stored, ...params })
@@ -53,12 +54,21 @@ async function send(name, text) {
   await rpc('prompt.submit', { session_id: runtime, input_id: randomUUID(), text })
 }
 
+function recommended(options) {
+  return options?.length ? Math.max(0, options.findIndex(o => o.recommended)) : null
+}
+
 function choice({ shown, cards }) {
   const card = cards[shown]
-  if (shown === 'style') return [{ pick: 0 }, `style (${card.options[0].name})`]
-  if (shown === 'level') return [{}, `first level (${card.name})`]
-  if (shown !== 'presentation') return [{}, shown]
-  return [{ pick: { title: 0, cover: 0 } }, `presentation (title #1 ${card.title[0].name}, cover #1 ${card.cover[0].name})`]
+  if (['style', 'title', 'cover', 'compare'].includes(shown)) {
+    const pick = recommended(card.options)
+    return [{ pick }, `${card.topic || shown} (${card.options[pick].name})`]
+  }
+  if (shown === 'level') return [{}, `playtest (${card.name || 'sample'})`]
+  if (shown !== 'presentation') return [{}, card.topic || shown]
+  const title = recommended(card.title)
+  const cover = recommended(card.cover)
+  return [{ pick: { title, cover } }, `presentation (title #${title+1} ${card.title[title].name}, cover #${cover+1} ${card.cover[cover].name})`]
 }
 
 async function look(ended) {
@@ -66,20 +76,32 @@ async function look(ended) {
   const name = plan?.questions.length ? 'questions' : plan?.shown
   if (name && plan.review !== answered) {
     answered = plan.review
-    record('card', { name, during: busy })
+    record('card', { name, during: busy, questions: plan.questions.length })
     await sleep(seconds * 1000)
     if (name === 'questions') {
-      if (busy) await build('withdraw', { review: plan.review })
-      return send(name, plan.questions.map((question) => `${question}\nYou decide.`).join('\n\n'))
+      const answers = plan.questions.map((_, i) => recommended(plan.choices?.[i]))
+      if (plan.continuous) await build('answer', { review: plan.review, answers })
+      else if (busy) await build('withdraw', { review: plan.review })
+      return send(name, plan.questions.map((q, i) => `${q}\n${plan.choices?.[i]?.[answers[i]]?.name || 'You decide.'}`).join('\n\n'))
     }
     const [values, label] = choice(plan)
     await build('approve', { stage: name, review: plan.review, ...values })
     return send(name, `Approved: ${label}.`)
   }
   if (!ended || busy) return
+  const at = Date.now() / 1000
   await sleep(SETTLE)
   if (busy) return
-  if (!plan || plan.building || !nudges--) return finish({ delivered: !plan || plan.delivered })
+  if (plan?.delivered) {
+    record('delivery', { at, editing })
+    if (!editing && edit) {
+      editing = true
+      nudges = 3
+      return send('edit', edit)
+    }
+    return finish({ delivered: true, at })
+  }
+  if (!plan || !nudges--) return finish({ delivered: false, at })
   await send('continue', 'Continue.')
 }
 
@@ -101,8 +123,13 @@ socket.onmessage = ({ data }) => {
   if (!runtime || ![runtime, stored].includes(session)) return
   generation = turn ?? payload?.execution_generation ?? generation
   if (type === 'message.start') busy = true
-  if (type === 'tool.start' && CARD_TOOLS.has(inner(payload))) cards.add(payload.tool_id)
-  if (type === 'tool.complete' && cards.delete(payload.tool_id) && !payload.is_error) void next(false)
+  if (type === 'tool.start') {
+    const [{ name }] = unwrapCalls(payload.tool_id, payload.name, payload.args)
+    if (CARD_TOOLS.has(name)) cards.add(payload.tool_id)
+    if (name === 'chromatic_present_game' || name === 'chromatic_web_preview') previews.add(payload.tool_id)
+  }
+  if (type === 'tool.complete' && previews.delete(payload.tool_id) && !toolFailed(payload)) record('playable', { editing })
+  if (type === 'tool.complete' && cards.delete(payload.tool_id) && !toolFailed(payload)) void next(false)
   if (type === 'message.complete') {
     busy = false
     record('turn', { status: payload.status })

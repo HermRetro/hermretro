@@ -31,12 +31,20 @@ STYLE = [
 ]
 
 GATEWAY = """
+import { appendFileSync } from 'node:fs'
 const events = [
   ['message.start', {}],
+  ['tool.start', { tool_id: 'first', name: 'chromatic_present_game' }],
+  ['tool.complete', { tool_id: 'first', result: '{"ok":false}' }],
+  ['tool.start', { tool_id: 'next', name: 'chromatic_web_preview' }],
+  ['tool.complete', { tool_id: 'next', result: { ok: true } }],
   ['tool.start', { tool_id: 'a', name: 'tool_call', args: { calls: [{ name: 'chromatic_plan_ask' }] } }],
   ['tool.complete', { tool_id: 'a', name: 'tool_call' }],
 ]
-const plan = { questions: ['Which hill?'], review: 1 }
+const plan = {
+  continuous: true, questions: ['Which hill?', 'Which season?'], review: 1,
+  choices: [[{ name: 'Long' }, { name: 'Steep', recommended: true }], [{ name: 'Summer' }]]
+}
 globalThis.WebSocket = class extends EventTarget {
   constructor() {
     super()
@@ -44,6 +52,7 @@ globalThis.WebSocket = class extends EventTarget {
   }
   send(text) {
     const { id, method, params } = JSON.parse(text)
+    if (params.action === 'answer') appendFileSync(process.argv[4], JSON.stringify({ type: 'saved', ...params }) + '\\n')
     const answer = { ok: true, plan, session_id: 'runtime', stored_session_id: 'stored', status: 'queued' }
     const say = message => setTimeout(() => this.onmessage({ data: JSON.stringify(message) }))
     say({ id, result: answer })
@@ -89,17 +98,42 @@ class GuidedTest(Fixture):
         calls.append((1400, 4, 70_000, 8000, 5000))
         lines = [line(at, SESSION, number, size, out, read=0, write=write) for at, number, size, out, write in calls]
         (self.home / "logs" / "agent.log").write_text("\n".join(lines), encoding="utf-8")
-        heading, _titles, *rows = guided.report(self.home, self.folder).splitlines()
+        heading, milestones, _titles, *rows = guided.report(self.home, self.folder).splitlines()
+        self.assertEqual(milestones, "first decision 0m40s")
         self.assertEqual(heading, f"{SESSION}: opus, medium reasoning, delivered, 8m20s in all")
         self.assertEqual(
             [row.split() for row in rows],
             [
-                ["brief", "0m40s", "1", "1k", "10k", "9k"],
-                ["style", "3m20s", "2", "6k", "40k", "40k"],
-                ["finished", "game", "2m20s", "1", "8k", "70k", "5k"],
-                ["total", "6m20s", "4", "15k", "40k", "54k"],
+                ["brief", "0m40s", "1", "1k", "10k", "9k", "10,000", "0"],
+                ["style", "3m20s", "2", "6k", "40k", "40k", "80,000", "0"],
+                ["finished", "game", "2m20s", "1", "8k", "70k", "5k", "70,000", "0"],
+                ["total", "6m20s", "4", "15k", "40k", "54k", "160,000", "0"],
             ],
         )
+
+    def test_the_post_delivery_edit_has_its_own_wait_and_tokens(self):
+        self.session()
+        self.record(
+            *IDEA,
+            STYLE[0],
+            {"at": 1190, "type": "playable"},
+            {"at": 1230, "type": "delivery", "editing": False},
+            {"at": 1235, "type": "sent", "name": "edit"},
+            {"at": 1240, "type": "card", "name": "proposal"},
+            {"at": 1250, "type": "sent", "name": "proposal"},
+            {"at": 1260, "type": "delivery", "editing": True},
+            {"at": 1260, "type": "done", "delivered": True},
+        )
+        (self.home / "logs" / "agent.log").write_text(
+            line(1253, SESSION, 1, 13000, 500, read=7000, write=0), encoding="utf-8"
+        )
+        report = guided.report(self.home, self.folder)
+        self.assertIn("first playable 3m10s", report)
+        rows = [line.split() for line in report.splitlines() if line.startswith(("finished", "proposal"))]
+        self.assertEqual(rows[0][:3], ["finished", "game", "2m10s"])
+        self.assertEqual(rows[1][:2], ["proposal", "0m05s"])
+        self.assertEqual(rows[2][:3], ["finished", "edit", "0m10s"])
+        self.assertEqual(rows[2][-2:], ["13,000", "7,000"])
 
     def test_a_saved_run_keeps_its_numbers_and_names_what_the_log_lacks(self):
         self.session()
@@ -136,8 +170,13 @@ class GuidedTest(Fixture):
             check=False,
             timeout=30,
         )
-        card = next(event for event in guided.events(self.folder) if event["type"] == "card")
+        events = guided.events(self.folder)
+        card = next(event for event in events if event["type"] == "card")
         self.assertEqual((card["name"], card["during"]), ("questions", True))
+        self.assertEqual([e["type"] for e in events].count("playable"), 1)
+        saved, reply = events[-3:-1]
+        self.assertEqual((saved["type"], saved["review"], saved["answers"]), ("saved", 1, [1, 0]))
+        self.assertEqual(reply["text"], "Which hill?\nSteep\n\nWhich season?\nSummer")
 
     def test_a_run_cut_off_before_its_prompt_says_so(self):
         self.session()
@@ -165,10 +204,13 @@ class GuidedTest(Fixture):
                 mock.patch.object(guided, "report", return_value="the report"),
                 redirect_stdout(io.StringIO()) as output,
             ):
-                self.assertEqual(cli.main(["bench", "guided", *arguments, "--think", "5"]), 0)
+                self.assertEqual(
+                    cli.main(["bench", "guided", *arguments, "--think", "5", "--edit", "Change the goal."]), 0
+                )
             self.assertEqual([entry[0] for entry in order.mock_calls[:2]], ["ready", "run"])
             self.assertEqual(order.run.call_args.args[0].name, expected)
             self.assertEqual(order.run.call_args.args[-1], 5)
+            self.assertEqual(order.run.call_args.kwargs["edit"], "Change the goal.")
             self.assertEqual(output.getvalue(), "the report\n")
 
 

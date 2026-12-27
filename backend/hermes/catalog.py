@@ -76,8 +76,7 @@ def _present_game(schema, policy):
     elif "unfinished" in fields:
         description = "Short reason for a playable work-in-progress preview. Continue working after preview."
         if policy.mode == modes.GUIDED:
-            subject = "working sample" if engines.of(policy.engine).open_design else "first playable level"
-            description = f"Reason for the {subject} review."
+            description = "Reason for a working sample or playable review."
         fields["unfinished"]["description"] = description
     return result
 
