@@ -66,11 +66,15 @@ class StateFilesTest(unittest.TestCase):
         states = state_files.read()
         for name in ("first-build", "builds"):
             for script in states[name]["scripts"]:
-                tools = [call["tool"] for step in script["steps"] for call in step.get("call", [])]
+                calls = [call for step in script["steps"] for call in step.get("call", [])]
                 with self.subTest(state=name, prompt=script["match"]):
-                    self.assertEqual([tool for tool in tools if not access.visible(tool)], [])
+                    for call in calls:
+                        tool = call["tool"]
+                        self.assertTrue(access.visible(tool), tool)
+                        if tool.startswith("chromatic_"):
+                            self.assertTrue(engines.permits(engines.MODRETRO, tool[10:], call["args"]), tool)
                     if not any(step.get("expectBuildFailure") for step in script["steps"]):
-                        self.assertEqual(tools[-1], "chromatic_present_game")
+                        self.assertEqual(calls[-1]["tool"], "chromatic_present_game")
 
     def test_failed_build_removes_only_the_event_it_added_to_the_start_scene(self):
         state = state_files.read()["builds"]
