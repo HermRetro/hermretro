@@ -22,7 +22,8 @@ creation or authoring. After that the agent can ask, review or build in any orde
 `questions` and `choices` instead. Only one decision can be open. Earlier approvals remain in `cards` and
 `picked` until the user approves a replacement. An empty map list opens no card.
 
-- `workflow.PLAN_START` introduces the brief. `workflow.guided_build` covers creation and edits.
+- `workflow.PLAN_START` introduces the brief. `workflow.guided_build` guides the initial build.
+  After delivery, `workflow.GUIDED_EDIT` focuses each turn on the requested change.
   A held card restores the pending question or draft separately from approved decisions. Only the main
   conversation can use planning tools. They use the bound session after compaction through `note_alias`.
 - The tool catalog stays stable while the user considers a card. During questions and the brief all
