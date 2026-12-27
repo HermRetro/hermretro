@@ -9,7 +9,9 @@ from ...hermes import host
 from ...hermes.declare import Tool
 from ...hermes.tool_args import tool_error
 from ...system import engines
-from .. import access, workspace
+from .. import access, source_files, workspace
+from ..components.game_plugins import inspect_plugins, project_action
+from ..components.packages import Packages
 from ..components.catalog import Catalog, key, names
 from ..components.inventory import FOLDERS, inventory
 from ..components.discovery import from_plan, search
@@ -72,29 +74,36 @@ def dispatch(action, args, session_id, conversation_id):
     if "component_search" not in engines.of(scope.engine).tools or not scope.components:
         raise ValueError(engines.REFUSAL)
     local = None if runs.destination(ids) else host.data_dir() / "components"
-    catalog = Catalog(local)
+    plugins = engines.of(scope.engine).game_plugins and "inventory" not in args
+    if plugins and scope.root:
+        descriptor = json.loads(source_files.read(scope.root / "gbdk.json", 65536))
+        if not isinstance(descriptor, dict) or descriptor.get("hermretro") != engines.of(scope.engine).runtime_version:
+            raise ValueError("Select a matching V3 project first.")
+    catalog = Packages(scope.root, local) if plugins else Catalog(local)
     if action == "search" and "plan" not in args:
         return search(catalog, **args)
     if action == "inspect":
-        return inspect_many(catalog, args)
+        return inspect_plugins(catalog, args) if plugins else inspect_many(catalog, args)
     if not scope.root:
         raise ValueError("Select or create a game first.")
     if action == "save" and local is None:
         raise ValueError("Personal components are unavailable in benchmarks.")
 
-    def authorize(files):
+    def authorize(files, *, removed=()):
         if access.resolve(registry, profile, ids) != scope:
             raise ValueError("Game selection changed.")
         _, bound = registry.binding_for(profile, ids)
         if reason := plan_stages.refusal(plan_stages.own(bound, profile), PREFIX + action):
             raise ValueError(reason)
-        targets = [(str(scope.root / p), action == "remove") for p in files]
+        targets = [(str(scope.root / p), action == "remove" or p in removed) for p in files]
         if not all(workspace.allowed(scope.root, scope.engine, p, write=True) for p, _ in targets):
             raise ValueError("Use editable source files in this game.")
         if reason := file_guard.refusal(targets, registry, profile, ids):
             raise ValueError(reason)
 
     with locked(scope.root):
+        if plugins and action != "search":
+            return project_action(catalog, action, args, authorize)
         game = Project(scope.root, catalog, authorize)
         if action == "search":
             return from_plan(game, **args)

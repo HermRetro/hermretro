@@ -180,7 +180,7 @@ async function runCCompiler(project, options, check) {
         settings.standaloneSource,
       );
     }
-    const artwork = settings.runtimeVersion ? await checkArtwork(staging, files) : undefined;
+    const artwork = settings.runtimeVersion ? await checkArtwork(staging, files, settings) : undefined;
     const sources = check?.files ?? (standalone ? [settings.standaloneSource] : available);
     if (
       check?.files &&

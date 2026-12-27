@@ -18,3 +18,20 @@ On return inspect the selected project with `chromatic_project_inspect {"summary
 Start from the requested experience. Include only what suits the game. A passive world, an endless game or a single gesture needs no menu, scoring or ending.
 After editing assets/art/make.py run `chromatic_project_script {"script":"assets/art/make.py"}`.
 Build with `chromatic_rom_build {}`. Verify the defining behavior early and retest the finished ROM.
+
+The runtime starts with an editable example. Replace assets/art/make.py with your game. Native rules use C expressions and GBDK button masks.
+
+```python
+from hermretro import Game
+g = Game(seed=7, taps=0)
+g.use("drift", speed=2)
+g.sprite("bug", "..1..1.. ...11... .233332. 23333332 .233332. ..1..1..")
+g.draw("bug", "hrp_drift_x", "hrp_drift_y")
+g.on("pressed & J_A", "++taps")
+g.check("tap", "a:4 -:6", taps=1)
+g.build()
+```
+
+Use `chromatic_component_search` by mechanic, then inspect by name. For an original mechanic write g.native(code, phase="update") or create a reusable plugin. In C, held, pressed and released are button masks. Keep hand edits outside src/baked.
+
+[Plugins](references/plugins.md) · [Graphics](references/art.md) · [Checks](references/play.md) · [Sound](references/sound.md)

@@ -241,3 +241,12 @@ provisional until `game_image` validates the image. Both summary readers include
 repair` under `install`. The selected game summary also supplies `imageVersion, displayTitle, job, deviceOp` and confirms registration with the
 broker when needed. It returns `UNAVAILABLE` while a job has the folder away or artwork metadata cannot be read.
 It marks confirmed `NO_GAME` with `summary: true`. The full shapes above remain available by omitting the option.
+
+### V3 game plugins
+
+For a V3 game the component tools handle packages in `assets/plugins/`. Search and inspect return
+summaries and settings. Add accepts ids, explicit versions or `new:local.name` for a scaffold.
+Validate previews dependencies, save takes a name and writes an immutable personal version, and
+remove requires an inactive unchanged copy. Inventory keeps its file search. The project script
+converts selected packages to native code. A normal build checks the lock and generated inputs
+without running any project scripts. Bare C remains available.

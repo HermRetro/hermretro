@@ -1,0 +1,51 @@
+# Native game plugins
+
+Prefer an existing system when it fits. `chromatic_component_search {"query":"cursor"}` finds matching V3 packages. Use `chromatic_component_inspect {"name":"drift"}` for settings and examples. Built-ins already travel with the game. Only active packages enter the ROM.
+
+## Add a capability
+
+`chromatic_component_add {"names":["new:local.pulse"]}` scaffolds two editable files. You can also create both files directly. No host callbacks run. Put game-independent behavior in the plugin and keep game-specific rules in make.py.
+
+In `assets/plugins/local.pulse/plugin.json`
+
+```json
+{
+  "id": "local.pulse", "version": "1.0.0", "api": 1,
+  "description": "Count button presses",
+  "hooks": ["update"],
+  "settings": {"step": {"type": "integer", "default": 1, "minimum": 1, "maximum": 10}},
+  "state": {"count": "u8"}
+}
+```
+
+In `assets/plugins/local.pulse/src/plugin.c`
+
+```c
+void HR(update)(void) BANKED {
+    if (pressed & J_A) HR(count) += HR(step);
+}
+```
+
+In `assets/art/make.py`
+
+```python
+from hermretro import Game
+g = Game()
+g.use("local.pulse", step=3)
+g.check("tap", "a:4 -:4", hrp_local__pulse_count=3)
+g.build()
+```
+
+Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_rom_build {}`. A change to a locked package needs review. To accept the reviewed source once, pass `"args":["accept","local.pulse"]` on that conversion. To change settings just edit the call. The lock keeps exact versions, configuration, dependencies and hashes.
+
+## Runtime
+
+The compiler includes art.h and generates declarations and banked calls. HR(field) expands to the global hrp_ID_field. Each dot becomes two underscores. Use `static` for internal helpers. State starts at zero. Types are bool, u8, i8, u16 and i16. Settings support integer, boolean and enum with a values array. Enum values compile to zero-based indices.
+
+Hooks in execution order are init, enter, input, update, before_movement, after_collision, events, animate, camera, audio and render. Scene changes also call leave, and persistence uses save and load. Every hook has the signature above. Dependencies run first. Use `requires` with IDs like `drift@^1.0.0` or exact versions. Order peers with integer `order` from -128 to 127. Ties use the ID. List incompatible IDs in `conflicts` and exclusive resource names in `exclusive`. Use `cost` for additional wram, sram, rom, sprites, scanline, palettes, sprite_palettes, tiles, sprite_tiles, transfers and audio_channels. The linker and emulator check actual placement and play separately.
+
+Read `src/core.h` for hardware helpers. Use held, pressed, released with J_A, J_B, J_LEFT and other GBDK bits. ticks counts displayed frames. Give plugin assets, example data, licenses and tests paths within the package. Host scripts belong to the explicit game converter only.
+
+## Reuse
+
+`chromatic_component_save {"name":"local.pulse"}` saves this version locally. Save custom dependencies too. In another game preview with `chromatic_component_validate {"names":["local.pulse@1.0.0"]}`, then install with `chromatic_component_add` and the same names. Use another explicit version to upgrade or roll back. Edits must be saved under a new version before replacement. Remove the use from make.py and convert before `chromatic_component_remove {"name":"local.pulse"}`. Existing builds stay available until a replacement succeeds.

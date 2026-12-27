@@ -2,18 +2,18 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 834,
+ "file_count": 850,
  "symlink_count": 0,
- "total_bytes": 39618801,
+ "total_bytes": 39659087,
  "suffix_counts": {
   ".js": 459,
-  ".c": 69,
-  ".h": 67,
-  ".json": 51,
-  ".py": 35,
+  ".c": 73,
+  ".h": 68,
+  ".json": 54,
+  ".py": 42,
   ".gbsres": 29,
   ".md": 23,
-  ".png": 21,
+  ".png": 22,
   ".mjs": 17,
   "(none)": 15,
   ".s": 11,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "4f6983826f33d47f036490b5b16757c98df6042ec8f8400c133f6ab4a4b2f7a4",
+ "aggregate_sha256": "4d97a521f701c3acedadf76ee78296a03d150e9562b368830e09f072dbb06a88",
  "entries": [
   {
    "path": "LICENSE",
@@ -87,9 +87,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1999711,
+   "size": 2000430,
    "mode": "0o644",
-   "sha256": "bde176f65797750719931e5f991c96d8002b7dfab0ed733ea7a0fb0b10fcd317"
+   "sha256": "db2553e02b197f1aded39fb4f6dc75f0b94cfa8643ed169d3e042867238b54d2"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -701,11 +701,123 @@
    "sha256": "610846c44762ce39a37df874dfd881a85a51a689ce6b5112d39bb63639c14b5f"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/__init__.py",
+   "type": "file",
+   "size": 3354,
+   "mode": "0o644",
+   "sha256": "76b027c437b9f51cf62b828f518567a50851ae984c355d44a811f3fa4ed478dd"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/art.py",
+   "type": "file",
+   "size": 8617,
+   "mode": "0o644",
+   "sha256": "0201c6175e6f5f7402483b64ba28a458b48fb4bea748a4d0e02a802d9806c8eb"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/bake.py",
+   "type": "file",
+   "size": 3150,
+   "mode": "0o644",
+   "sha256": "41990d7c31830e6376ba7e1d2827db6041fc00925c54b42d8130bb29a22cc175"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/checks.py",
+   "type": "file",
+   "size": 2031,
+   "mode": "0o644",
+   "sha256": "c6cbb8480c5d3ec39faadc8ed88ddcdf4d664a8b2dc7d4daaf529839bd7e5ea3"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/code.py",
+   "type": "file",
+   "size": 2534,
+   "mode": "0o644",
+   "sha256": "97486097a82a3a5feaa2e341d157ec7afb46103a4b103bb047a87eff3d12a813"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/plugins.py",
+   "type": "file",
+   "size": 11812,
+   "mode": "0o644",
+   "sha256": "987ef973d9e98f13e39813989541d21548971faf0b694759f2f1ffeae41bd9e1"
+  },
+  {
+   "path": "examples/v3/assets/art/make.py",
+   "type": "file",
+   "size": 264,
+   "mode": "0o644",
+   "sha256": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125"
+  },
+  {
+   "path": "examples/v3/assets/plugins/drift/plugin.json",
+   "type": "file",
+   "size": 522,
+   "mode": "0o644",
+   "sha256": "a44f455f66561b38d44f5bf19c1ea8ed6d14171a77dfa73de100dca82b1eae8a"
+  },
+  {
+   "path": "examples/v3/assets/plugins/drift/src/plugin.c",
+   "type": "file",
+   "size": 453,
+   "mode": "0o644",
+   "sha256": "572c35aaa08a2d3f7946850c385a9b9f83e1f202c224b782b3a2e9df220f7d08"
+  },
+  {
+   "path": "examples/v3/assets/plugins.lock.json",
+   "type": "file",
+   "size": 280,
+   "mode": "0o644",
+   "sha256": "e0238e9c7b055765df158aeed85b77f7bea9808c469988e3721841909783103e"
+  },
+  {
+   "path": "examples/v3/assets/preview.png",
+   "type": "file",
+   "size": 416,
+   "mode": "0o644",
+   "sha256": "0afdc9e38d76618d0a0955fe4b02e6b8539052327653283b31247ca24016c3a1"
+  },
+  {
    "path": "examples/v3/gbdk.json",
    "type": "file",
    "size": 102,
    "mode": "0o644",
    "sha256": "779f25a8e0a77174df352d193561e0d2aa079cf11b29773072447f605cadddbd"
+  },
+  {
+   "path": "examples/v3/src/baked/art.c",
+   "type": "file",
+   "size": 414,
+   "mode": "0o644",
+   "sha256": "e15bfd9c96ad8efe9bba4820534a225407b39747bfe692472d4641f291c38d12"
+  },
+  {
+   "path": "examples/v3/src/baked/art.h",
+   "type": "file",
+   "size": 465,
+   "mode": "0o644",
+   "sha256": "6d6c39c399434552674dbf3129525d622575d4aa85560b221ee4d7e60a100cbe"
+  },
+  {
+   "path": "examples/v3/src/baked/art_tiles.c",
+   "type": "file",
+   "size": 1111,
+   "mode": "0o644",
+   "sha256": "8e50b68c2bee1a18790403d583c77e72d92e8d11a207549db4c786abeca4e316"
+  },
+  {
+   "path": "examples/v3/src/baked/index.json",
+   "type": "file",
+   "size": 2258,
+   "mode": "0o644",
+   "sha256": "c4280e709b8fcf06cc20698e48eea98feb9363b0c46443c11f0840b8d543f686"
+  },
+  {
+   "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
+   "type": "file",
+   "size": 601,
+   "mode": "0o644",
+   "sha256": "8220c5b50aff85a3d09dde8df6c227469cd28a4cee91b54a9561005645e6e1b1"
   },
   {
    "path": "examples/v3/src/core.c",
@@ -724,9 +836,9 @@
   {
    "path": "examples/v3/src/main.c",
    "type": "file",
-   "size": 84,
+   "size": 58,
    "mode": "0o644",
-   "sha256": "72762144a1efd6fe1994c27d461cd17e11defd45e1f6c2317eda542440722cd6"
+   "sha256": "24e59cc2c103d39b2b62c9bb6069fda2d1d2ac4e70f2521f4b90c505394aafd4"
   },
   {
    "path": "licenses/GBDK-GPL-2.0-linking-exception.txt",
@@ -1368,16 +1480,16 @@
   {
    "path": "src/build/c-art.js",
    "type": "file",
-   "size": 2767,
+   "size": 3690,
    "mode": "0o644",
-   "sha256": "d3cfbfe7ef29946da975a5a9064da4dae03d85b3e95cdc693571d4a7d79fbcd4"
+   "sha256": "19b491a90b445bec7ff096334fcbbf044da7cb6f50fa0142d199da368a907324"
   },
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 13159,
+   "size": 13169,
    "mode": "0o644",
-   "sha256": "488fd1997503652d8f1dca1feb7d62c00c2e72e57fc40642df0987860b66df2a"
+   "sha256": "0a6ba4fa9419cdcd601589adf87d987a09ade3a0da32d733024fbaeb58fff020"
   },
   {
    "path": "src/build/c-cache.js",
@@ -2621,9 +2733,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 14825,
+   "size": 14869,
    "mode": "0o644",
-   "sha256": "1a53b63d75c67cde23650339322c12462c80efe0ac291160b12093f2bf08063f"
+   "sha256": "181f8d773c4e376de9031fd7a6e7230c87d755c581846193f917542e1200b6b6"
   },
   {
    "path": "src/tool-domains/chromatic.js",
@@ -2677,9 +2789,9 @@
   {
    "path": "src/tool-domains/game-goals.js",
    "type": "file",
-   "size": 7534,
+   "size": 7849,
    "mode": "0o644",
-   "sha256": "47af9cf15173ba18c914d1345cd5026cbbe07da71bb6a010c61bf0277c938d07"
+   "sha256": "64ddc9e4c837d2c68dff81cb31b78420363cf73618eb1acb3c4ba4b1fa0ce4e0"
   },
   {
    "path": "src/tool-domains/game-verification.js",
@@ -2754,9 +2866,9 @@
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 14553,
+   "size": 14572,
    "mode": "0o644",
-   "sha256": "0bb75732dc16550dd12f8ac0117aa466462ba998eadf3fc85d58c9dc179155de"
+   "sha256": "5b7400f89544c08e189e17658c72c73e3ac6ef5819790f2df81faad444417f22"
   },
   {
    "path": "src/tool-domains/schemas.js",

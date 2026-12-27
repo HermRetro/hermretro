@@ -76,7 +76,9 @@ export function registerBuildTools(server, context) {
             configuredToolchain,
             input.signal,
             quickCheck,
-            editableRuntime(runtimeVersion) ? { images, routePlayer, spritePoses, checks, detail } : undefined,
+            editableRuntime(runtimeVersion)
+              ? { images, routePlayer, spritePoses, checks, detail, runtimeVersion }
+              : undefined,
           );
           if (routeChecks) return { ...result, routeChecks };
         }

@@ -1,0 +1,127 @@
+"""Exercise the V3 catalog through the same game and profile guards as the studio."""
+
+import json
+import shutil
+import unittest
+from unittest.mock import patch
+
+from backend.hermes import host
+from backend.library import source_files
+from backend.library.components import game_plugins, packages
+from backend.library.gateway import component_tools, project_script
+from backend.system import engines, paths
+from tests.support import isolated_home, make_c_game
+
+
+class PluginTools(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+        self.games = host.registry()
+        self.one = self.create("one")
+        self.two = self.create("two")
+
+    def create(self, chat):
+        root = make_c_game(self.home.base, chat)
+        (root / "gbdk.json").write_text('{"hermretro":3,"saveKiB":8}')
+        record = self.games.upsert(str(root), engine=engines.HERMRETRO_V3)
+        self.games.bind(record["id"], chat, host.profile_identity())
+        return root
+
+    def call(self, action, chat="one", ok=True, **args):
+        result = json.loads(component_tools.handle(action, args, session_id=chat))
+        self.assertEqual(result.get("ok"), ok, result)
+        return result
+
+    def new(self, name="local.wind", **attributes):
+        self.call("add", names=["new:" + name])
+        path = self.one / "assets/plugins" / name / "plugin.json"
+        data = json.loads(path.read_text())
+        path.write_text(json.dumps({**data, **attributes}))
+        return path
+
+    def test_search_and_save_reuse_an_immutable_version_under_a_new_binding(self):
+        self.assertIn("drift", self.call("search", query="cursor")["matches"])
+        self.assertEqual(self.call("inspect", name="drift")["source"], "built-in")
+        path = self.new(description="Gentle breeze")
+        self.assertEqual(self.call("inspect", name="local.wind")["source"], "project")
+        self.call("save", name="local.wind")
+        self.call("save", ok=False, name="local.wind")
+        self.assertIn("local.wind", self.call("search", "two", query="breeze")["matches"])
+        preview = self.call("validate", "two", names=["local.wind"])
+        self.assertEqual(preview["plugins"], {"local.wind": "1.0.0"})
+        self.assertFalse((self.two / "assets/plugins/local.wind").exists())
+        self.call("add", "two", names=["local.wind@1.0.0"])
+        self.assertEqual((self.two / path.relative_to(self.one)).read_bytes(), path.read_bytes())
+        self.call("add", "two", ok=False, names=["local.wind@2.0.0"])
+        self.call("remove", "two", name="local.wind")
+        self.assertEqual(self.call("list", "two")["available"], [])
+
+    def test_dependency_upgrade_local_edits_and_rollback(self):
+        path = self.new()
+        self.call("save", name="local.wind")
+        self.new("local.cloud", requires=["local.wind@^1.0.0"])
+        self.call("save", name="local.cloud")
+        self.call("add", "two", names=["local.cloud"])
+        self.call("remove", "two", ok=False, name="local.wind")
+        other = self.two / path.relative_to(self.one)
+        original = other.read_bytes()
+        for version in ("1.1.0", "2.0.0"):
+            path.write_text(json.dumps({**json.loads(path.read_text()), "version": version}))
+            self.call("save", name="local.wind")
+        self.call("add", "two", ok=False, names=["local.wind@2.0.0"])
+        self.assertEqual(other.read_bytes(), original)
+        self.call("add", "two", names=["local.wind@1.1.0"])
+        self.assertEqual(json.loads(other.read_text())["version"], "1.1.0")
+        self.call("add", "two", names=["local.wind@1.0.0"])
+        self.assertEqual(other.read_bytes(), original)
+        other.write_bytes(original + b"\n")
+        self.call("add", "two", ok=False, names=["local.wind@1.1.0"])
+        self.assertEqual(other.read_bytes(), original + b"\n")
+
+    def test_broken_installs_cannot_change_a_project(self):
+        self.new(requires=["local.rain"])
+        self.new("local.rain", requires=["local.wind"])
+        for name in ("local.wind", "local.rain"):
+            self.call("save", name=name)
+        self.call("add", "two", ok=False, names=["local.wind"])
+        self.assertFalse((self.two / "assets/plugins").exists())
+        real = source_files.write
+
+        def fail(path, *args):
+            if path.suffix == ".c":
+                raise OSError("disk full")
+            real(path, *args)
+
+        with patch.object(source_files, "write", fail):
+            self.call("add", "two", ok=False, names=["new:local.pond"])
+        self.assertEqual(self.call("list", "two")["available"], [])
+
+    def test_malformed_packages_links_and_benchmark_isolation(self):
+        path = self.new()
+        for invalid in ("../escape", "/outside", "a@1.0/1", "x.y@", "local.wild@2.0.1@x"):
+            self.call("add", ok=False, names=[invalid])
+        with patch.object(component_tools.runs, "destination", return_value="test"):
+            self.call("save", ok=False, name="local.wind")
+        self.call("save", name="local.wind")
+        with patch.object(component_tools.runs, "destination", return_value="test"):
+            self.call("inspect", "two", ok=False, name="local.wind")
+        (path.parent / "src/linked.c").symlink_to(self.one / "src/main.c")
+        self.call("inspect", ok=False, name="local.wind")
+        (self.two / "gbdk.json").write_text('{"hermretro":2}')
+        self.call("add", "two", ok=False, names=["new:local.tree"])
+        self.assertFalse((self.two / "assets/plugins").exists())
+
+    def test_independent_builtin_and_custom_packages_converted_in_a_sandbox(self):
+        root = self.one
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        self.new()
+        make = root / "assets/art/make.py"
+        make.write_text("from hermretro import Game\ng=Game()\ng.use('local.wind')\ng.build()\n")
+        result = json.loads(project_script.handle({"script": "assets/art/make.py"}, session_id="one"))
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.call("list")["active"], ["local.wind"])
+        self.assertTrue((root / "src/baked/plugin_hrp_local__wind_impl.c").is_file())
+        self.assertFalse((root / "src/baked/plugin_hrp_drift_impl.c").exists())
+        self.call("remove", ok=False, name="local.wind")
+        self.assertEqual(game_plugins._names(["a", "a"]), ["a"])
+        self.assertEqual(packages.selector("local.a@1.2.3"), ("local.a", "1.2.3"))

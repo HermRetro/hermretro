@@ -34,7 +34,9 @@ function stale(file) {
 
 // Compare the exact staged bytes. No project script runs implicitly at build time.
 // Removing the generator and its outputs together leaves an ordinary hand-written game.
-export async function checkArtwork(staging, files) {
+export async function checkArtwork(staging, files, settings = {}) {
+  const composed = settings.runtimeVersion === 3;
+  const input = (name) => name.startsWith(ART) || (composed && name.startsWith("assets/") && name !== PREVIEW);
   const hashes = new Map(files.map((file) => [file.path, file.sha256]));
   if (!hashes.has(INDEX)) {
     if (hashes.has(ART + "make.py") || files.some((file) => file.path.startsWith(BAKED))) stale(INDEX);
@@ -49,11 +51,12 @@ export async function checkArtwork(staging, files) {
   if (!isObject(index) || !isObject(index.inputs) || !isObject(index.outputs)) stale(INDEX);
   const expected = new Map();
   for (const [name, hash] of Object.entries(index.inputs)) {
-    if (!name.startsWith(ART)) stale(INDEX);
+    if (!input(name)) stale(INDEX);
     expected.set(name, hash);
   }
   for (const [name, hash] of Object.entries(index.outputs)) {
-    if (!/^(?:art|music)(?:_\w+)?\.[ch]$/.test(name)) stale(INDEX);
+    const output = composed ? /^(?:art|music|game|plugin)(?:_\w+)?\.[ch]$/ : /^(?:art|music)(?:_\w+)?\.[ch]$/;
+    if (!output.test(name)) stale(INDEX);
     expected.set(BAKED + name, hash);
   }
   if (typeof index.preview !== "string") stale(INDEX);
@@ -62,7 +65,25 @@ export async function checkArtwork(staging, files) {
     if (typeof hash !== "string" || hashes.get(name) !== hash) stale(name);
   }
   for (const name of hashes.keys()) {
-    if (name !== INDEX && (name.startsWith(ART) || name.startsWith(BAKED)) && !expected.has(name)) stale(name);
+    if (name !== INDEX && (input(name) || name.startsWith(BAKED)) && !expected.has(name)) stale(name);
+  }
+  if (composed) {
+    if (index.version !== 3 || !expected.has("assets/plugins.lock.json") || !isObject(index.profile)) stale(INDEX);
+    if (index.profile.target === "gbc" && settings.colorMode !== "gbc-only") {
+      throw new GameStudioProjectError(
+        "INVALID_C_SETTINGS",
+        "Use a gbc-only cartridge or convert a compatible game.",
+        "gbdk.json",
+      );
+    }
+    const sram = index.profile.saveBytes;
+    if (!Number.isSafeInteger(sram) || sram < 0 || sram > settings.saveKiB * 1024) {
+      throw new GameStudioProjectError(
+        "INVALID_C_SETTINGS",
+        "Save allocation exceeds saveKiB in gbdk.json.",
+        "gbdk.json",
+      );
+    }
   }
   // Optional hints stay local to this build. Earlier games have no pose index.
   return { spritePoses: isObject(index.spritePoses) ? index.spritePoses : undefined, checks: index.checks };

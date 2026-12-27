@@ -1,0 +1,67 @@
+{
+  "checks": {
+    "left_edge": {
+      "screen": false,
+      "steps": [
+        {
+          "expect": {
+            "hrp_drift_x": 0
+          },
+          "inputs": "left:54"
+        }
+      ]
+    }
+  },
+  "game": {
+    "checks": [
+      "left_edge"
+    ],
+    "detached": false,
+    "fields": [],
+    "groups": {},
+    "loop": "immediate",
+    "native": true,
+    "plugins": [
+      "drift"
+    ],
+    "poses": [
+      "moth"
+    ],
+    "restart": "manual",
+    "rooms": [],
+    "rules": 1
+  },
+  "inputs": {
+    "assets/art/hermretro/__init__.py": "76b027c437b9f51cf62b828f518567a50851ae984c355d44a811f3fa4ed478dd",
+    "assets/art/hermretro/art.py": "0201c6175e6f5f7402483b64ba28a458b48fb4bea748a4d0e02a802d9806c8eb",
+    "assets/art/hermretro/bake.py": "41990d7c31830e6376ba7e1d2827db6041fc00925c54b42d8130bb29a22cc175",
+    "assets/art/hermretro/checks.py": "c6cbb8480c5d3ec39faadc8ed88ddcdf4d664a8b2dc7d4daaf529839bd7e5ea3",
+    "assets/art/hermretro/code.py": "97486097a82a3a5feaa2e341d157ec7afb46103a4b103bb047a87eff3d12a813",
+    "assets/art/hermretro/plugins.py": "987ef973d9e98f13e39813989541d21548971faf0b694759f2f1ffeae41bd9e1",
+    "assets/art/make.py": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125",
+    "assets/plugins.lock.json": "e0238e9c7b055765df158aeed85b77f7bea9808c469988e3721841909783103e",
+    "assets/plugins/drift/plugin.json": "a44f455f66561b38d44f5bf19c1ea8ed6d14171a77dfa73de100dca82b1eae8a",
+    "assets/plugins/drift/src/plugin.c": "572c35aaa08a2d3f7946850c385a9b9f83e1f202c224b782b3a2e9df220f7d08"
+  },
+  "outputs": {
+    "art.c": "e15bfd9c96ad8efe9bba4820534a225407b39747bfe692472d4641f291c38d12",
+    "art.h": "6d6c39c399434552674dbf3129525d622575d4aa85560b221ee4d7e60a100cbe",
+    "art_tiles.c": "8e50b68c2bee1a18790403d583c77e72d92e8d11a207549db4c786abeca4e316",
+    "plugin_hrp_drift_impl.c": "8220c5b50aff85a3d09dde8df6c227469cd28a4cee91b54a9561005645e6e1b1"
+  },
+  "preview": "0afdc9e38d76618d0a0955fe4b02e6b8539052327653283b31247ca24016c3a1",
+  "profile": {
+    "claims": {},
+    "estimates": {
+      "palettes": 1,
+      "sprite_palettes": 1,
+      "sprite_tiles": 1,
+      "tiles": 1,
+      "wram": 4
+    },
+    "saveBytes": 0,
+    "target": "gbc",
+    "warnings": []
+  },
+  "version": 3
+}

@@ -1,0 +1,15 @@
+{
+  "api": 1,
+  "plugins": {
+    "drift": {
+      "requires": [],
+      "saveVersion": 1,
+      "settings": {
+        "margin": 8,
+        "speed": 2
+      },
+      "sha256": "2525ae42578badc3420a640afe3b1c6a48258cd622d986ee2fb3556368003e91",
+      "version": "1.0.0"
+    }
+  }
+}

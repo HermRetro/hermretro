@@ -92,7 +92,8 @@ def _retired(scope, work, before, changes):
         raise ValueError("Invalid artwork index.")
     retired = {}
     for name in old["outputs"].keys() - new["outputs"].keys():
-        if not re.fullmatch(r"(art|music)(_\w+)?\.[ch]", name, re.ASCII):
+        prefix = "(art|music|game|plugin)" if engines.of(scope.engine).game_plugins else "(art|music)"
+        if not re.fullmatch(prefix + r"(_\w+)?\.[ch]", name, re.ASCII):
             raise ValueError("Invalid generated source name.")
         relative = ART_INDEX.parent / name
         if relative not in before or (work / relative).exists():

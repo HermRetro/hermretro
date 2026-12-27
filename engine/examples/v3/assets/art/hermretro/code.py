@@ -1,0 +1,85 @@
+"""Direct C dispatch and independent translation units for optional systems."""
+
+from textwrap import indent
+from .plugins import PHASES
+
+
+def module(code):
+    return '#pragma bank 255\n#include "art.h"\n\n' + code.strip() + '\n'
+
+
+def body(code):
+    return indent("\n".join(line.rstrip() for line in code.strip().splitlines() if line.strip()), "    ")
+
+
+def function(name, lines):
+    return f"void {name}(void) BANKED {{\n{body(lines)}\n}}\n"
+
+
+def header(declarations):
+    return f"""#ifndef HR_COMPOSED_H
+#define HR_COMPOSED_H
+#include "core.h"
+#include <string.h>
+
+{declarations}
+
+void hr_run(void) BANKED;
+#endif
+"""
+
+
+def generate(game, plan, scene, art):
+    declarations = [f"extern int16_t {name};" for name in game.fields]
+    definitions = [f"int16_t {name} = {start};" for name, start in game.fields.items()]
+    files = {}
+    for package in plan.packages.values():
+        files.update(package.compile())
+        declarations.append(package.declaration())
+    for part in (scene, art):
+        declarations.append(part.header)
+        files.update(part.files)
+    declarations.extend(game.headers)
+    files["art.h"] = header("\n".join(declarations))
+
+    def run(phase):
+        return "\n".join(filter(None, [
+            scene.before.get(phase, ""), art.before.get(phase, ""), plan.emit(phase),
+            *game.code[phase], scene.after.get(phase, ""), art.after.get(phase, "")
+        ]))
+
+    phases = {phase: run(phase) for phase in PHASES}
+    init = f"hr_begin({game.seed}u, {game.sprite_height});\n" + phases["init"]
+    if not scene.manages_entry:
+        init += "\n" + phases["enter"]
+    logic = "\n".join(phases[phase] for phase in ("update", "before_movement", "after_collision", "events", "animate"))
+    loop = f"""
+{init}
+for (;;) {{
+    {phases['input']}
+    if (stopped) --stopped;
+    else if (!paused && (slow < 2 || ticks % slow == 0)) {{
+{indent(logic, '        ')}
+    }}
+    {phases['camera']}
+    {phases['audio']}
+    {phases['render']}
+    hr_frame();
+}}
+"""
+    events = ""
+    for phase in ("enter", "leave", "save", "load"):
+        if scene.manages_entry or phases[phase]:
+            events += function("hr_" + phase, phases[phase])
+    files["art.c"] = module("\n".join(definitions) + "\n" + "\n".join(game.functions)
+                            + "\n" + events + function("hr_run", loop))
+    return files
+
+
+class Output:
+    def __init__(self):
+        self.before = {}
+        self.after = {}
+        self.files = {}
+        self.header = ""
+        self.manages_entry = False

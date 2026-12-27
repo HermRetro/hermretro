@@ -67,7 +67,20 @@ export function goalFrames(goal) {
   return MAX_EMULATOR_FRAMES + (goal.setup ? frames(goal.setup) : 0);
 }
 
-export function gameGoals(checks, routes, limit, maxFrames) {
+const composedCheck = z.union([
+  z
+    .object({
+      steps: z
+        .array(step.extend({ expect: expected(selector, 65535) }))
+        .min(1)
+        .max(8),
+      screen,
+    })
+    .strict(),
+  fileSearch.extend({ inputs: inputs.optional() }),
+]);
+
+export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
   const goals = new Map();
   if (checks === undefined) return goals;
   if (
@@ -85,7 +98,7 @@ export function gameGoals(checks, routes, limit, maxFrames) {
   for (const [name, entry] of Object.entries(checks)) {
     if (!/^[A-Za-z]\w{0,31}$/.test(name) || routes.has(name))
       throw new Error("Give each game check a distinct name, up to 32 letters, digits or underscores.");
-    const result = check.safeParse(entry);
+    const result = (runtimeVersion === 3 ? composedCheck : check).safeParse(entry);
     if (!result.success) throw new Error(name + ": use check, route or goal with 1–8 expected globals.");
     const spec = result.data;
     if (spec.steps) {

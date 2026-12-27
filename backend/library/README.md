@@ -211,3 +211,10 @@ place: the game's folder moves last, so its card stays and Delete runs again. If
 marked, Delete returns `IO_ERROR` before moving the game. If the reviews cannot be removed after the moves, Delete
 names them in `DELETE_UNFINISHED` and the cache retries their removal after the game's folder is gone.
 
+
+### V3 plugins
+
+The component tools use `components/packages.py` for project, built-in and local V3 game packages and
+`components/game_plugins.py` for validated copies, dependency previews and rollback. Discovery reads
+data only. The explicit project script generates C and the lock in a staging area. The game includes
+the source of every installed package. A build needs no personal catalog.

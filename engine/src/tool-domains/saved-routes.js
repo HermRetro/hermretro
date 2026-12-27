@@ -287,7 +287,7 @@ export async function checkRoutes(project, build, toolchainRoot, signal, quick, 
   const history = v2 && startGoals(v2.routePlayer, project, build.rom?.sha256, routes, v2.checks);
   if (!report.file && v2) {
     try {
-      goals = gameGoals(v2.checks, routes ?? new Map(), MAX_ROUTES, MAX_FILE_FRAMES);
+      goals = gameGoals(v2.checks, routes ?? new Map(), MAX_ROUTES, MAX_FILE_FRAMES, v2.runtimeVersion);
     } catch (error) {
       Object.assign(report, { file: "src/baked/index.json", ...problem(error) });
     }

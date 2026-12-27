@@ -151,10 +151,16 @@ def check(game: Path, mode: str | None = None, *, local: bool = False) -> dict:
             file.suffix.lower() in (".c", ".s") for file in (game / "src").rglob("*") if file.is_file()
         ):
             problems.append(_finding("NO_SOURCE", "src", "The project has no C or assembly source files."))
-    plugins = game / "plugins"
+    roots = (game / "plugins", game / "assets/plugins")
     listed = (
-        sorted(path.relative_to(game).as_posix() for path in plugins.rglob("*") if path.is_file())[:MAX_LISTED]
-        if mode == "game+source" and plugins.is_dir()
+        sorted(
+            path.relative_to(game).as_posix()
+            for root in roots
+            if root.is_dir() and not root.is_symlink()
+            for path in root.rglob("*")
+            if path.is_file()
+        )[:MAX_LISTED]
+        if mode == "game+source"
         else []
     )
     return {

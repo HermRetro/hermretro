@@ -1,0 +1,15 @@
+{
+  "id": "drift",
+  "api": 1,
+  "version": "1.0.0",
+  "type": "controller",
+  "description": "Move a point freely with the D-pad, clamped to the visible screen.",
+  "keywords": ["cursor", "fly", "top down", "movement", "input"],
+  "example": "g.use('drift', speed=2)",
+  "state": {"x": "i16", "y": "i16"},
+  "hooks": ["init", "before_movement"],
+  "settings": {
+    "speed": {"type": "integer", "default": 1, "minimum": 1, "maximum": 8},
+    "margin": {"type": "integer", "default": 8, "minimum": 0, "maximum": 64}
+  }
+}

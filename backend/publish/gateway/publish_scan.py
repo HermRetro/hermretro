@@ -68,7 +68,7 @@ def scan(root: Path, files: list[str]) -> dict:
     own_home = os.path.expanduser("~").rstrip("/\\")
     for relative in files:
         suffix = Path(relative).suffix.lower()
-        if relative.startswith("plugins/") and suffix in CODE_SUFFIXES:
+        if relative.startswith(("plugins/", "assets/plugins/")) and suffix in CODE_SUFFIXES:
             code.append(relative)
         try:
             data, size = read(root, relative)
@@ -104,7 +104,7 @@ def scan(root: Path, files: list[str]) -> dict:
     if len(files) > install_check.MAX_FILES:
         blocking.append(_finding("TOO_MANY", "", f"The publish holds more than {install_check.MAX_FILES} files."))
     if code:
-        found = _finding("PLUGIN_CODE", "plugins", "The game's plugins hold code that runs when someone builds it.")
+        found = _finding("PLUGIN_CODE", "plugins", "The game includes plugin source code.")
         warnings.append({**found, "files": sorted(code)})
     return {"blocking": blocking, "warnings": warnings}
 
