@@ -8,6 +8,14 @@ from .widgets import widgets
 
 
 def emit_interface(ui, out, plan):
+    pause = plan.packages.get("pause")
+    if pause:
+        buttons = ("A", "B", "SELECT", "START")
+        keys = {buttons[pause.values["button"]]}
+        if pause.values["step"]:
+            keys.add(buttons[pause.values["step"] - 1])
+        if shared := keys & ui.shortcuts.keys():
+            raise ValueError(f"Pause and menu both use {min(shared)}. Menus already suspend gameplay.")
     font = Typesetter(ui)
     hud = widgets(ui.labels, font)
     rows = max([item.row + 1 for item in ui.labels] or [1])

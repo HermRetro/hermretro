@@ -30,3 +30,26 @@ Pass `portrait="ivy"` for a defined sprite. Use `g.ui.translate({"Yes":"Si"})` f
 build-time replacements and `g.ui.glyph(char, rows)` for seven or eight five-bit rows.
 While a menu owns input, A confirms, B cancels if enabled, and the D-pad changes selection.
 Inspect dialogue, dialogue_page, choice, hr_options and hr_rows in ROM checks.
+
+## Reusable screens
+
+```python
+g.inventory.add("vest",initial=1,slot="coat",defense=1)
+g.save.enable(slots=2)
+gear = g.inventory.menu("gear",action="equip",button=None,stay=True)
+toggles = g.ui.settings("setup",{"Hints":"hints","Sound":"sound"})
+write = g.save.menu("write",action="store")
+read = g.save.menu("read")
+g.ui.pause({"Gear":gear,"Setup":toggles,"Save":write,"Load":read})
+```
+
+Start opens the pause menu. Use a different button for `g.pause()` if also needed.
+Settings toggle zero or one in ordinary game fields. Act on those values in your rules or
+supply `on_change`. Equip menus show only gear and mark worn items. Use `stay=True` on any
+menu to retain the selection until B. Use `marks={"Vest":"worn"}` to mark a row.
+
+For two rooms named port and cape use
+`g.travel.map("chart",["P---C"],{"P":"port","C":"cape"},button="select")`.
+The current room shows @. Unknown rooms show a dot. Configure here, unknown, title and
+the individual glyphs as needed. Pass the same room names to `g.travel.menu` through
+`g.travel.add` before making the map for custom arrival positions.

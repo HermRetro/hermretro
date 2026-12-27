@@ -19,7 +19,8 @@
     "consumable",
     "money",
     "gold",
-    "sort"
+    "sort",
+    "equipped"
   ],
   "hooks": [
     "init",

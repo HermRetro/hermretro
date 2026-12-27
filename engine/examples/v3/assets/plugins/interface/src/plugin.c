@@ -25,6 +25,7 @@ static void rewind_text(void) {
 
 void hr_show(uint8_t message) BANKED {
     if (!message || message > HR_MESSAGES) return;
+    hr_consume(0xff);
     hr_locks |= HR_LOCK_UI;
     dialogue = message;
     dialogue_page = 0;
@@ -49,7 +50,7 @@ void HR(input)(void) BANKED {
         return;
     }
     uint8_t buttons = pressed;
-    pressed = 0;
+    hr_consume(0xff);
     if ((buttons & J_B) && hr_cancel) {
         close_page(255);
         return;

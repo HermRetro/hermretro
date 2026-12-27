@@ -84,10 +84,24 @@ class Inventory:
         self.game.use("inventory")
         return self
 
-    def menu(self, name="bag", *, action="use", items=None, button="select", columns=1, title=""):
+    def menu(
+        self,
+        name="bag",
+        *,
+        action="use",
+        items=None,
+        button="select",
+        columns=1,
+        title="",
+        stay=False,
+        marker="*",
+    ):
         if action not in ("buy", "sell", "use", "craft", "equip"):
             raise ValueError("Choose buy, sell, use, craft or equip")
         labels = {}
+        marks = {}
+        if action == "equip" and items is None:
+            items = [key for key, item in self.items.items() if item.slot]
         for key in list(self.items if items is None else items):
             if key not in self.items:
                 raise ValueError(f"Define item {key} before adding it to {name}")
@@ -99,10 +113,16 @@ class Inventory:
                 text += f" {{{key}:{len(str(item.maximum))}}}"
             if text in labels:
                 raise ValueError(f"Use distinct item labels in {name}")
+            if action == "equip":
+                if not item.slot:
+                    raise ValueError(f"{key} needs an equipment slot")
+                marks[text] = f"hr_equipped(ITEM_{key})"
             labels[text] = f"hr_{action}(ITEM_{key})"
         if not labels:
             raise ValueError(f"Add at least one item to {name}")
-        return self.game.menu(name, labels, title=title, button=button, columns=columns)
+        return self.game.menu(
+            name, labels, title=title, button=button, columns=columns, marks=marks, marker=marker, stay=stay
+        )
 
     def compile(self, out, plan):
         if "inventory" not in plan.packages:

@@ -80,3 +80,6 @@ Use a `checks` list of short Python calls such as `g.check("tap","a:5",hrp_local
 for the matching default settings. These are examples for the author. Include the desired checks
 in make.py before building. Inspecting a plugin reads data and the public function declarations.
 It never executes an example.
+
+Use `hr_consume(J_A)` from an input hook to claim A through release, including held and
+buffered edges. Menus do this automatically for their buttons.

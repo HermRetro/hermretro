@@ -23,6 +23,7 @@ void hr_begin(uint16_t seed, uint8_t height);
 void hr_frame(void);
 uint8_t hr_step_allowed(void);
 void hr_flush_input(void);
+void hr_consume(uint8_t mask);
 uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags);
 uint8_t hr_random(uint8_t limit);
 void hr_seed(uint16_t seed);

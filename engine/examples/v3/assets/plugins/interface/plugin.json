@@ -21,7 +21,9 @@
     "portrait",
     "hearts",
     "status",
-    "toolbar"
+    "toolbar",
+    "switches",
+    "settings"
   ],
   "hooks": [
     "init",

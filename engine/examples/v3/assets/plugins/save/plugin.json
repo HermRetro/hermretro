@@ -15,7 +15,9 @@
     "recovery",
     "sram",
     "battery",
-    "highscore"
+    "highscore",
+    "selection",
+    "confirmation"
   ],
   "hooks": [
     "events"

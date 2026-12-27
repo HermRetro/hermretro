@@ -23,3 +23,11 @@ g.save.migrate(1, rename={"coins":"gold"}, after="if (gold < 0) gold = 0")
 ```
 
 Each migration goes directly to the current version. Old fields with no match are ignored. Added fields take their initial value. A plugin state field matches by ID, save_version, name and type. Changing save_version starts fresh state for that plugin. Changing placements or terrain layout can invalidate their positional data. Preserve a backup before changing a shipped game.
+
+## Slot selection
+
+After enable, `g.save.menu("write",action="store",button="start")` asks before writing.
+Use `g.save.menu("read",button="select")` to load. Both return calls usable inside a pause
+menu. Pass distinct labels for all slots, and change the confirmation labels with
+`confirm=("Store","Return")`. The display counts from one. Native save_slot counts from zero
+and changes only on success. Check save_ok and save_error before awarding progress.

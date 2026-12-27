@@ -12,11 +12,13 @@ int16_t camera_x, camera_y;
 /* Stable origin of the last submitted sprite list, even during the next update. */
 volatile int16_t hr_display_x, hr_display_y;
 uint8_t sprite_height, hr_window_top = 144;
-static volatile uint8_t buttons, down, up, pending, elapsed;
+static volatile uint8_t buttons, down, up, consumed, pending, elapsed;
 static uint8_t used, last;
 uint16_t hr_random_state;
 static void present(void) {
     uint8_t next = joypad();
+    consumed &= next;
+    next &= ~consumed;
     down |= next & ~buttons;
     up |= buttons & ~next;
     buttons = next;
@@ -131,6 +133,23 @@ uint8_t hr_step_allowed(void) {
     released |= queued_up;
     queued_down = queued_up = 0;
     return 1;
+}
+
+/* A modal button belongs to its handler until the physical release.
+   Keep a fresh tap if the original button went up during this frame. */
+void hr_consume(uint8_t mask) {
+    uint8_t taken = held & mask;
+    CRITICAL {
+        uint8_t still_down = taken & ~up;
+        consumed |= still_down;
+        buttons &= ~still_down;
+        up &= ~taken;
+    }
+    held &= ~mask;
+    pressed &= ~mask;
+    released &= ~mask;
+    queued_down &= ~mask;
+    queued_up &= ~mask;
 }
 
 void hr_flush_input(void) {

@@ -22,7 +22,7 @@ g.build()"""
         self.convert(game.replace("dash", "daash"), fails="Unknown abilities")
 
     def test_reusable_placements_inherit_later_prefab_changes_except_overrides(self):
-        info=self.convert("""g=Game()
+        info = self.convert("""g=Game()
 bird=g.prefab("bird",speed=2,health=1)
 g.spawn(bird,at=(24,40))
 g.spawn(bird,at=(72,40),speed=1,health=3,behavior="still")
@@ -33,21 +33,21 @@ from hermretro.actors.prefabs import AI
 assert [(r.speed,r.health,AI[r.ai],r.wave) for r in g.actors.records[0]]==[
  (3,4,"path",0),(1,3,"still",0),(3,4,"path",1),(3,4,"path",1)]
 """)
-        self.assertEqual(info["profile"]["rooms"]["start"]["reserved"],2)
-        self.assertEqual(info["profile"]["rooms"]["start"]["pieces"],2)
-        self.assertEqual(info["profile"]["systems"]["waves"]["wram"],4)
-        self.assertIn("game_paths.c",info["outputs"])
+        self.assertEqual(info["profile"]["rooms"]["start"]["reserved"], 2)
+        self.assertEqual(info["profile"]["rooms"]["start"]["pieces"], 2)
+        self.assertEqual(info["profile"]["systems"]["waves"]["wram"], 4)
+        self.assertIn("game_paths.c", info["outputs"])
 
     def test_bad_wave_settings_abort_before_replacing_outputs(self):
         for body, reason in [
-            ('g.wave("pack","gone")',"Define a prefab"),
-            ('g.wave("pack",bird,count=2,live=3)',"no more live"),
-            ('g.wave("pack",bird,persistent=True)',"nonpersistent"),
-            ('g.wave("pack",bird,when="")',"nonempty wave"),
-            ('bird.configure(role="player")',"Cannot retune"),
+            ('g.wave("pack","gone")', "Define a prefab"),
+            ('g.wave("pack",bird,count=2,live=3)', "no more live"),
+            ('g.wave("pack",bird,persistent=True)', "nonpersistent"),
+            ('g.wave("pack",bird,when="")', "nonempty wave"),
+            ('bird.configure(role="player")', "Cannot retune"),
         ]:
             with self.subTest(body=body):
-                self.convert(f'g=Game();bird=g.prefab("bird");{body};g.build()',fails=reason)
+                self.convert(f'g=Game();bird=g.prefab("bird");{body};g.build()', fails=reason)
 
     def test_save_layout_and_field_selection_fail_before_replacing_generated_code(self):
         data = self.convert("g=Game(bells=3); g.save.enable(slots=2).blob('flags',768); g.build()")

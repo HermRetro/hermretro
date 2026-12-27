@@ -36,7 +36,7 @@ uint8_t hr_equip(uint8_t id) BANKED {
     const hr_item_t *item = &hr_items[id];
     if (item->slot >= HR_EQUIP) return reject(ITEM_UNAVAILABLE);
     if (*item->quantity < 1) return reject(ITEM_MISSING);
-    *hr_gear[item->slot] = worn(item) ? -1 : item->code;
+    *hr_gear[item->slot] = worn(item) ? -1 : (int16_t)item->code;
     item_error = 0;
     return 1;
 #else

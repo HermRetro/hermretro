@@ -1,6 +1,7 @@
 """Stable per-destination fields for map discovery, menus, fast travel and saves."""
 
 from ..compiler.contract import ident, number
+from ..interface.atlas import Atlas
 
 
 class Travel:
@@ -22,6 +23,18 @@ class Travel:
         if not choices or len(choices) != len(self.destinations):
             raise ValueError("Add destinations with unique labels before making a travel menu")
         return self.game.menu(name, choices, button=button, **options)
+
+    def map(self, name, rows, rooms, *, title="", button=None, here="@", unknown="."):
+        if isinstance(rows, str) or not isinstance(rooms, dict) or not rooms:
+            raise ValueError("Use map rows and a mapping of characters to room names")
+        labels = {char: ident(getattr(room, "name", room)) for char, room in rooms.items()}
+        diagram = Atlas(tuple(rows), labels, here, unknown)
+        for room in labels.values():
+            if room not in self.destinations:
+                self.add(room)
+        show = self.game.dialogue(name, title, button=button, speed=0, cancel=True)
+        self.game.ui.diagrams[name] = diagram
+        return show
 
     def compile(self, out, plan):
         if "travel" not in plan.packages:

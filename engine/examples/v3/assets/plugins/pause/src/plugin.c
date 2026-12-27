@@ -8,7 +8,7 @@
 void HR(input)(void) BANKED {
     if (hr_locks) return;
     if (pressed & TOGGLE_BUTTON) {
-        pressed &= ~TOGGLE_BUTTON;
+        hr_consume(TOGGLE_BUTTON);
         paused = !paused;
 #if HR(music) && defined(HR_USE_audio)
         music_pause(paused);
@@ -16,7 +16,7 @@ void HR(input)(void) BANKED {
     }
 #if HR(step)
     else if (paused && (pressed & ADVANCE_BUTTON)) {
-        pressed &= ~ADVANCE_BUTTON;
+        hr_consume(ADVANCE_BUTTON);
         hr_stepping = 1;
     }
 #endif

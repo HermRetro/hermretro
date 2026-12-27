@@ -14,6 +14,7 @@ import "./v3/tactics.mjs";
 import "./v3/compatible.mjs";
 import "./v3/combat.mjs";
 import "./v3/interface.mjs";
+import "./v3/screens.mjs";
 import "./v3/saves.mjs";
 import "./v3/rpg.mjs";
 import "./v3/market.mjs";

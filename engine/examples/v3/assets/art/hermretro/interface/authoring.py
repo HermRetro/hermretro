@@ -12,6 +12,7 @@ class Interface:
         self.labels = []
         self.messages = {}
         self.shortcuts = {}
+        self.diagrams = {}
         self.glyphs = {}
         self.translations = {}
         self.cursor = ">"
@@ -67,14 +68,39 @@ class Interface:
         cancel=False,
         on_close="",
         button=None,
+        marks=None,
+        marker="*",
+        stay=False,
     ):
         self.game.use("interface")
         if ident(name) in self.messages:
             raise ValueError(f"Duplicate message {name}")
         if choices is not None and not isinstance(choices, dict):
             raise ValueError("Use a mapping of choice labels to actions, e.g. {'Yes':'ok=1','No':'ok=0'}")
+        choices = choices or {}
+        if not all(isinstance(label, str) and isinstance(code, str) for label, code in choices.items()):
+            raise ValueError("Use strings for menu labels and actions")
+        if marks is not None and (
+            not isinstance(marks, dict)
+            or marks.keys() - choices.keys()
+            or not all(isinstance(v, str) and v.strip() for v in marks.values())
+        ):
+            raise ValueError("Menu marks need a condition for an existing option")
+        if not isinstance(marker, str) or len(marker) != 1:
+            raise ValueError("Use one character for the option marker")
         self.messages[name] = Message(
-            name, text, speaker, portrait, choices or {}, speed, columns, cancel, on_close
+            name,
+            text,
+            speaker,
+            portrait,
+            choices,
+            speed,
+            columns,
+            cancel,
+            on_close,
+            marks or {},
+            marker,
+            stay,
         )
         if button:
             button = button.upper()
@@ -83,7 +109,20 @@ class Interface:
             self.shortcuts[button] = name
         return f"hr_show(MSG_{name})"
 
-    def menu(self, name, options, *, title="", button=None, columns=1, cancel=True, on_close=""):
+    def menu(
+        self,
+        name,
+        options,
+        *,
+        title="",
+        button=None,
+        columns=1,
+        cancel=True,
+        on_close="",
+        marks=None,
+        marker="*",
+        stay=False,
+    ):
         return self.dialogue(
             name,
             title,
@@ -93,7 +132,25 @@ class Interface:
             cancel=cancel,
             speed=0,
             on_close=on_close,
+            marks=marks,
+            marker=marker,
+            stay=stay,
         )
+
+    def pause(self, options, *, name="pause_menu", button="start", title="", columns=1):
+        """A menu owns the gameplay lock until the selected action finishes or closes it."""
+        return self.menu(name, options, title=title, button=button, columns=columns)
+
+    def settings(self, name, switches, *, button=None, title="", marker="*", on_change=""):
+        if not isinstance(switches, dict) or not switches:
+            raise ValueError("Map each settings label to its own toggle field")
+        actions = {}
+        for label, key in switches.items():
+            if ident(key) not in self.game.fields:
+                self.game.state(**{key: 0})
+            number(self.game.fields[key], 0, 1, key)
+            actions[label] = f"{key} = !{key}; {on_change}"
+        return self.menu(name, actions, button=button, title=title, marks=switches, marker=marker, stay=True)
 
     def compile(self, out, plan):
         if "interface" in plan.packages:

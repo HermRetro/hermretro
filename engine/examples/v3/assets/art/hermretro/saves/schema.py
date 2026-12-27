@@ -12,6 +12,9 @@ class Saves:
     def __init__(self, game):
         self.game = game
         self.names = None
+        self.slots = None
+        self.menu_slots = None
+        self.confirmation = False
         self.namespace = "main"
         self.blobs = {}
         self.migrations = {}
@@ -20,6 +23,7 @@ class Saves:
         self.layout = {}
 
     def enable(self, *, slots=3, version=1, fields=None, namespace="main", autosave=None, autoload=False):
+        self.slots = number(slots, 1, 8, "save slots")
         self.game.use("save", slots=slots, version=version)
         if fields is not None and not isinstance(fields, (tuple, list)):
             raise ValueError("Pass save fields as a list of game variable names")
@@ -28,6 +32,44 @@ class Saves:
         self.autosave = autosave
         self.autoload = autoload
         return self
+
+    def menu(
+        self, name="files", *, action="restore", button=None, title="", labels=None, confirm=("Save", "Back")
+    ):
+        if not self.slots:
+            raise ValueError("Call g.save.enable before creating a slot menu")
+        if action not in ("store", "restore"):
+            raise ValueError("Choose store or restore for the slot menu")
+        if labels is None:
+            labels = [str(i + 1) for i in range(self.slots)]
+        if (
+            not isinstance(labels, (tuple, list))
+            or not all(isinstance(s, str) and s for s in labels)
+            or len(labels) != self.slots
+            or len(set(labels)) != self.slots
+        ):
+            raise ValueError("Give each save slot a distinct label")
+        self.menu_slots = self.slots
+        names = {label: f"hr_{action}({i})" for i, label in enumerate(labels)}
+        if action == "store" and confirm is not None:
+            if (
+                not isinstance(confirm, (list, tuple))
+                or len(confirm) != 2
+                or confirm[0] == confirm[1]
+                or not all(isinstance(s, str) and s for s in confirm)
+            ):
+                raise ValueError("Use two distinct confirmation and return labels, or pass confirm=None")
+            self.confirmation = True
+            ask = self.game.menu(
+                "confirm_" + ident(name),
+                {
+                    confirm[0]: "hr_store(requested_slot - 1)",
+                    confirm[1]: f"hr_show(MSG_{name}); choice=requested_slot - 1",
+                },
+                title="{requested_slot}",
+            )
+            names = {label: f"requested_slot={i + 1}; {ask}" for i, label in enumerate(labels)}
+        return self.game.menu(name, names, button=button, title=title)
 
     def blob(self, name, size):
         self.game.use("save")
@@ -73,6 +115,12 @@ static void migrated(uint8_t version) {{
             return
         settings = plan.packages["save"].values
         slots, version = settings["slots"], settings["version"]
+        if self.menu_slots and self.menu_slots != slots:
+            raise ValueError("Set the final slot count before creating a save menu")
+        if self.confirmation:
+            plan.charge("save", "wram", 1)
+            out.header += "\nextern uint8_t requested_slot;\n"
+            out.files["game_slot.c"] = '#include "art.h"\nuint8_t requested_slot;\n'
         data = records(self, plan)
         capacity = (8192 - DIRECTORY) // (2 * slots)
         required = HEADER + sum(FIELD_HEADER + f.size for f in data)

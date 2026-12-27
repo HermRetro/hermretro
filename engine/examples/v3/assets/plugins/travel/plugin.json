@@ -13,7 +13,10 @@
     "exploration",
     "destination",
     "fast",
-    "teleport"
+    "teleport",
+    "atlas",
+    "discovery",
+    "locations"
   ],
   "hooks": [
     "enter"

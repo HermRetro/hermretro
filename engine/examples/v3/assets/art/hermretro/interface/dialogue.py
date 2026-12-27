@@ -19,6 +19,9 @@ class Message:
     columns: int
     cancel: bool
     on_close: str
+    marks: dict
+    marker: str
+    stay: bool
 
 
 def wrap(text, limit, font):
@@ -82,10 +85,20 @@ def emit_message(ui, message, out):
             draw.append(font.line(line, row, indent=margin, columns=width))
             row += 1
         row = max(row, face_rows)
+        if final and message.name in ui.diagrams:
+            diagram = ui.diagrams[message.name]
+            draw.append(diagram.draw(font, row))
+            row += len(diagram.rows)
         if final and choices:
             for n, option in enumerate(choices):
                 x, y = (n % columns) * size, row + n // columns
-                draw.append(font.line(ui.localize(option), y, indent=x + 1, columns=size - 1))
+                draw.append(
+                    font.line(ui.localize(option), y, indent=x + 1, columns=size - 1 - bool(message.marks))
+                )
+                if option in message.marks:
+                    draw.append(
+                        f"if ({message.marks[option]}) hr_panel[{y * 20 + x + size - 1}]={font.letter(message.marker)};"
+                    )
                 draw.append(f"if (choice == {n}) hr_panel[{y * 20 + x}] = {font.letter(ui.cursor)};")
             row += (len(choices) + columns - 1) // columns
         height = number(max(1, row), 1, 18, "dialogue height")
@@ -101,6 +114,14 @@ def emit_message(ui, message, out):
         f"if (selection == {i}) {{ {action}; }}" for i, action in enumerate(choices.values()) if action
     )
     name = message.name
+    if message.stay:
+        actions += f"""
+    if (selection < {len(choices)} && !dialogue) {{
+        hr_show(MSG_{name});
+        dialogue_page = {len(pages) - 1};
+        choice = selection;
+        return;
+    }}"""
     render = f"void hr_page_{name}(void) BANKED"
     response = f"void hr_choose_{name}(uint8_t selection) BANKED"
     out.header += f"\n{render};\n{response};"

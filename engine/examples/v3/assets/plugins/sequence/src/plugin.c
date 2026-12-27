@@ -43,7 +43,7 @@ void HR(load)(void) BANKED {
 void HR(input)(void) BANKED {
     if (!scene || paused) return;
     if (pressed & skip_mask) {
-        pressed = 0;
+        hr_consume(0xff);
         end_scene(SCENE_SKIP);
         return;
     }
