@@ -2,7 +2,9 @@
 
 import json
 import os
+import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from backend import runs
@@ -11,6 +13,21 @@ from backend.library import source_files
 from backend.library.components.shipped import SHIPPED
 from backend.library.gateway import component_tools
 from tests.support import isolated_home, make_c_game, make_library_game
+
+
+class CatalogCoverage(unittest.TestCase):
+    def test_every_previous_helper_has_one_v3_porting_decision(self):
+        doc = Path(__file__).resolve().parents[3] / "engine/V3.md"
+        table = doc.read_text().split("## Earlier helper catalog", 1)[1].split("\n## ", 1)[0]
+        helpers = []
+        for row in table.splitlines():
+            if not row.startswith("| ") or row.startswith("| Treatment"):
+                continue
+            _, decision, names, location, _ = row.split("|")
+            self.assertIn(decision.strip(), ("Ready", "Adapt", "Consolidate", "Rewrite", "Legacy"))
+            self.assertTrue(location.strip())
+            helpers.extend(re.findall(r"`([^`]+)`", names))
+        self.assertCountEqual(helpers, list(SHIPPED))
 
 
 class Components(unittest.TestCase):
