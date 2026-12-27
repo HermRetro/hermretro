@@ -26,6 +26,14 @@ The skip button runs `finish` immediately. Put required changes there, including
 Use `skip=None` to disable it. `hr_cancel_scene()` runs `cancel` instead. A scene owning a dialogue
 releases both locks on cancellation. Inspect `scene`, `scene_frame` and `scene_result` (1 done, 2 skipped, 3 cancelled).
 
+## Room transitions
+
+`g.transition(fade=8,hold=4,reveal=8)` fades doors, `hr_go`, `hr_push` and `hr_pop` through black.
+Set fade and reveal to 1–255 frames and hold to 0–255. Omit reveal to match fade.
+Game updates stop and held buttons must be released. A large map can add frames under black.
+Restoring a save and restarting the same room stay immediate.
+Inspect `transition_phase` (0 idle, 1 darken, 2 hold, 3 reveal) and `transition_light` (0–8).
+
 ## Independent clocks and scoring
 
 * `g.timer("bell",60,"++rings",repeat=True)` triggers every 60 gameplay updates. Declare rings first.

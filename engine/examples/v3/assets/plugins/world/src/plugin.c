@@ -123,6 +123,19 @@ void hr_transition(void) BANKED {
     hr_enter();
 }
 
+#ifdef HR_USE_transition
+/* Save recovery and same-room restarts commit immediately. Defer only a
+   normal room change, so its spawn coordinates and stack entry stay paired. */
+void hr_change_room(void) BANKED {
+    if (next_room == 255 || stage == next_room || hr_locks) {
+        hr_transition();
+        return;
+    }
+    room_changed = 0;
+    hrp_transition_begin();
+}
+#endif
+
 void HR(enter)(void) BANKED {
     const hr_area_t *r = &hr_rooms[stage];
     if (!world_width || stage != previous_stage) shown_x = shown_y = -32;

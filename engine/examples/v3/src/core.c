@@ -4,6 +4,7 @@
 /* Keep the shadow list private until a whole frame is ready. Capture edges
    even when decompression or a tile upload spans more than one VBlank. */
 uint8_t held, pressed, released, hr_locks;
+uint8_t (*hr_palette_commit)(void);
 uint16_t ticks, updates, late;
 uint8_t hr_stepping;
 static uint8_t queued_down, queued_up;
@@ -24,6 +25,7 @@ static void present(void) {
     buttons = next;
     if (elapsed != 255) ++elapsed;
     if (pending) {
+        if (hr_palette_commit && !hr_palette_commit()) return;
         refresh_OAM();
         SCX_REG = (uint8_t)camera_x;
         SCY_REG = (uint8_t)camera_y;

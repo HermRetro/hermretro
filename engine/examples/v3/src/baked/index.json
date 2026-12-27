@@ -66,7 +66,7 @@
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
     "assets/art/hermretro/compiler/api.json": "ed8d82ba107629c56ac48d482e2259d57bc90743efd13830a9332fd9e9fc80a1",
     "assets/art/hermretro/compiler/budgets.py": "510a01a76cfc9a7f00c2aafa5e02b82a71a381cb07c1836aa35791d373ea7d24",
-    "assets/art/hermretro/compiler/compose.py": "405d5f7b95ab43fdbd2b9034eca77739778a90f5f368d77f86bc3fa52164e4b5",
+    "assets/art/hermretro/compiler/compose.py": "e9b9f69e6ceb271cc0de2df5575f3040284412155972a50332b2660e52628257",
     "assets/art/hermretro/compiler/contract.py": "90463bf5fc9fd448b91166100a3c1f2863d9dd20a5ed0bb242774793826a4bcb",
     "assets/art/hermretro/compiler/emit.py": "dcae083881fb4412723ba02ab3242865294b86dc6cac99b8d5b017059bfed520",
     "assets/art/hermretro/compiler/flow.py": "01c8730d751abeb2d6616a983abdbcb9947d7bee57baf30e1a1523e754c8e79d",
@@ -76,17 +76,17 @@
     "assets/art/hermretro/compiler/plan.py": "faad246fca9ed1355ddeeefae760a40b7b35ff62a497c2a7f6f68394766052f2",
     "assets/art/hermretro/compiler/plugin_sources.py": "ef5be425322e120be83fec47d02baacee9bcaf8ca6b16c44d45999bd4b6adf7b",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "1cc718368367a90b7f749fad08598a1b4bb38b3fe10d7a0f2fb9bed8d3f610a9",
+    "assets/art/hermretro/compiler/reference.py": "40e8d642ccf2d611a01cca5b08ad9381933d3568bb473549cd48c849010ee45d",
     "assets/art/hermretro/compiler/report.py": "1456bf9475b3ad2dbd38a0eecbacf3401014841c39dcae3ca44be7e9282a5236",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
-    "assets/art/hermretro/game.py": "d50fba0e26c4fbcd0a8fcc8b05427ec2e5bd552e48d86f58e764977bb4b55056",
+    "assets/art/hermretro/game.py": "238b7ec8a78447c47c9b3c6676300f6f7c5da06ff59a0d8e08ebfe5fee152194",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "890f036fa7bd84d9725b4036508d36512acfccd4798b07e7de7c3ce94f4eb0b2",
-    "assets/art/hermretro/graphics/art.py": "41c09861ca934e2ee717946c6eebbf699a7db6e581b78ab55031c4a8374f68a6",
+    "assets/art/hermretro/graphics/art.py": "81f00249ce6c47339a241a9e0a1c5ae2dd9ffc807ac490d77ab332b6cdceb26b",
     "assets/art/hermretro/graphics/background.py": "f5baebb5a30cc126ba0e36b34e86ab76a2c6dd3fdd16fb7df4dc6534dbcfed58",
     "assets/art/hermretro/graphics/cache.py": "32129a5d47939325850e6852ff164832053bff04a37c00f5884a448ae651f37f",
     "assets/art/hermretro/graphics/illustrations.py": "56efdb1259fe86a7c142e772450de4102c483a9564ab0937907c06777d7da3dd",
-    "assets/art/hermretro/graphics/lighting.py": "fef1f7ec7f92e173582d83dfea94c78d980f4da935ccdefb025e2e5beddb1904",
+    "assets/art/hermretro/graphics/lighting.py": "c529e03974df900e4dcbbf5e95ef05ebef72f38709a380d76228a69de1b7c610",
     "assets/art/hermretro/graphics/particles.py": "c1a0cb6caa886b378d0e1230991cc7a7a0f548246c82988e802e655f5e7300cf",
     "assets/art/hermretro/graphics/pixels.py": "759db9c5eee01b91ab295f7a7b44b0ac9edf1e93773b7479d8b33b4fa00e8558",
     "assets/art/hermretro/graphics/poses.py": "4d29fd954c9e5a50e78470f009e360adf33b256b2eddc59b6e86165ca7d3b669",
@@ -140,7 +140,7 @@
     "assets/art/hermretro/world/inspect.py": "427ea558bc089e8fe4f5c9bc7e6ac20aebbcff9d2ee530abb8f915f263122ad0",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "b6181928d0cd2627e93bcb3ab74fb45c37b8730eaf623035014bfd388253c282",
-    "assets/art/hermretro/world/maps.py": "a229d4611acbf0641ec0658a206cabfebef655531a80552047f195c768fcd959",
+    "assets/art/hermretro/world/maps.py": "3297dfdb3c968c23a0ec3d690e14a2fbd2ad0150d027b218815eedadc45b1f1f",
     "assets/art/hermretro/world/materials.py": "bc806739a8b1394b482677d6db932a1c21e2b28ff9d23ad26c4eac3e714d3b02",
     "assets/art/hermretro/world/paths.py": "dca762d4934dfe721d7c64fae4d9b1ee1be8e63e2c7492782fa21a3d1f4f3113",
     "assets/art/hermretro/world/platforms.py": "0efdbdf2dc8daeed0d3438f1c22021375d8e8a905050e67d815d9942ec64b9f4",
@@ -194,7 +194,7 @@
     "assets/plugins/interface/src/widgets.c": "e6140a979c2bc8718f17ee555f701389f48ff22f8ad22523990fb72dc722029e",
     "assets/plugins/inventory/plugin.json": "d802ecc3eaf57e7b59788bc83bf0abbfd24487234306a7db483ffc99516b15cc",
     "assets/plugins/inventory/src/plugin.c": "b5bd1d9c64fb3aebee1a83539013c222327e45d387feac994fd47b90d02ff46b",
-    "assets/plugins/lighting/plugin.json": "614af1669250651441044f4819ca6d1c890ecd7a1e38aab1902aeddc7442b2aa",
+    "assets/plugins/lighting/plugin.json": "b93c8a1bc9fd636157c5309f4311d035aa0a27f0d966845f2527962e8072054a",
     "assets/plugins/lighting/src/plugin.c": "4ff03f31e7502961bde219f3af724baea6ffc7a7bb6f3774ff25f2f4c9653879",
     "assets/plugins/link/plugin.json": "5bef4d0c7c6331447d27d449eefd3cbece4656c1905a3b3696181b909c92218b",
     "assets/plugins/link/src/api.h": "d14e5e6b5646ddf8d7500e66fde981f37a23770c0468f0aed8baa2dc71385e5e",
@@ -212,6 +212,9 @@
     "assets/plugins/motion/src/platform.c": "597f428d5bfa79e5f40af36e4feb12f5589bd567356d1aa404be16e1b3bfca99",
     "assets/plugins/motion/src/plugin.c": "4945756672df5f67058758d07b04f218d87384d7541c1f5716abf578d2f07881",
     "assets/plugins/motion/src/steering.c": "b72687b468ce6a65e85ff73ebc80688b9537240500034a194bca374dba25ee70",
+    "assets/plugins/palettes/plugin.json": "1465c3c858cbbecb7e142dcd4d108587b1c1612fa0e077c454aaccdce60cbf72",
+    "assets/plugins/palettes/src/api.h": "44288130cfe611d939dbb15d18363745aec855a35fd1cf4de4f267195a395375",
+    "assets/plugins/palettes/src/plugin.c": "c3233d8098a0af02184782e28927c4bbf1122476f24f48c93c9de933de703b46",
     "assets/plugins/particles/plugin.json": "c7fc11f37a1cf4eabc238c86eecd121e9719ccd54c4bff823ea35f14a3d198dd",
     "assets/plugins/particles/src/plugin.c": "a941a0a7ff38a40faa24f69f4ec9f17f03768a70a8389791893d35832ee22b84",
     "assets/plugins/pause/plugin.json": "a70578bf6f138aff63668867e4190ca2d9a55bfce73fbd60271a53e66e5da1c7",
@@ -245,6 +248,9 @@
     "assets/plugins/timers/src/plugin.c": "1a61fb8c01fece6075eaedcadc3ecadd1fa1cdbd1a0d054534795871f7353d51",
     "assets/plugins/town/plugin.json": "0692d32eebb6548c00a298e49614327e57749ed0f761dbc136cb15e90414f79e",
     "assets/plugins/town/src/plugin.c": "f0fe2f60b440ba9b6fe2b9e847f1ec10cf141a5ee53e74cfc48203b5684ef0eb",
+    "assets/plugins/transition/plugin.json": "baaae4f8eddb3b0a7492c92d43468263595091ef9c242aa7d38aef28b1b74154",
+    "assets/plugins/transition/src/api.h": "80340fb8b15060f6e987af1cd4e20cbe669e6bdbe0de5ac1e10217bb268647cb",
+    "assets/plugins/transition/src/plugin.c": "8d0c8c95df37d8ef0eb1507bfedb53d93fb54b7d013f5c6e4bae8e8b49fb1b09",
     "assets/plugins/travel/plugin.json": "38a5108da94ea52e5e6c7c13b0e4afd0b7759eb1c460cb99d18de45e1e569d39",
     "assets/plugins/travel/src/plugin.c": "8bc8860a9568287b15112e3a56d9da07a615b54f2eb65f02f355d5b424e51653",
     "assets/plugins/waves/plugin.json": "ea7b44e788ed8ea82e5b00933a03f5e115a51e3f782608c3d8018d1f0fc52a15",
@@ -253,7 +259,7 @@
     "assets/plugins/weather/src/plugin.c": "d5d2754100e5885c65cbd6c6b6112bc8f8152a48a3fbe1c32f46d11412644496",
     "assets/plugins/world/plugin.json": "d059d76c758e12d98632e4cbbf6ae41b389d822d49e2ee7e6556b7703c69c4a5",
     "assets/plugins/world/src/changes.h": "a2c14aa305d0fcb76eea8d922d47bc4ea23adf0ec640f7d42a64807ebb294dd6",
-    "assets/plugins/world/src/plugin.c": "088546889406a9ce46bb81a20a7eb70e1218c536d34b30c2881907137c9fbc9b",
+    "assets/plugins/world/src/plugin.c": "232cdea4e18ade014a1d013dcbfce0a2d5bb1a830e8ba8ed019afed3728b14b2",
     "assets/plugins/world/src/stream.h": "9a42f418db4821b1782ebdd6003ba3470c45e9474919db2d3071ae8fceced26b"
   },
   "manual": {
@@ -804,6 +810,13 @@
         ]
       }
     },
+    "palettes": {
+      "calls": [
+        "g.palette(name, colors)",
+        "g.lighting.tint(name, color, *, strength=8, scope='both')",
+        "g.transition(*, fade=8, hold=4, reveal=None)"
+      ]
+    },
     "particles": {
       "calls": [
         "g.burst(kind, x, y, *, count=5, duration=14, sprite=None, colors='default')",
@@ -910,6 +923,13 @@
         "g.npc(name, text, *, speaker='', choices=None, schedule=None, reactions=None, **options)"
       ]
     },
+    "transition": {
+      "calls": [
+        "g.transition(*, fade=8, hold=4, reveal=None)",
+        "g.room(name, rows=None, *, controller=None)",
+        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, **options)"
+      ]
+    },
     "travel": {
       "calls": [
         "g.travel.add(room, *, at=(-1, -1), label=None, known=False)",
@@ -965,9 +985,9 @@
     "art.c": "21d6a01cf54db3649578b4437c79a708dae9eabb13c230ad25228cbad80b43bd",
     "art.h": "a2cc2041d04de5bac34ab56dafe78eda4fa6eebc8a3c1ee3e8e0cf2a5eb961d4",
     "art_single.c": "fe0ae5166b9f956682348edc05e8559c3e044885079c4b75446d063a585852ba",
-    "art_tiles.c": "cf98fba67d9bec110b37c2baba2b557f1f2c0de185907993e9ad828e9cba102f",
+    "art_tiles.c": "7c09ec2f87331221f43911aafbcc0be5ce1275c3fa6660093e53f2c57167f3ea",
     "game_fields.h": "7254b45f44c4b161a2fc831ecbd96b4cfbc10dd5561f5336c347e79b9ebaeebc",
-    "game_runtime.h": "bb70584b03e0fc9dbd7f459fba58b40f5ad213849cf7819b7bbbb067285a79d6",
+    "game_runtime.h": "4c37e4015e2951432dde229c5879c2f259a45284f3709074673a3c1785e8354b",
     "plugin_hrp_drift_impl.c": "0e3405b87ce3bae65a04f13e4f131aba182882ba8b4e4881ea88d16567b36138"
   },
   "preview": "0afdc9e38d76618d0a0955fe4b02e6b8539052327653283b31247ca24016c3a1",

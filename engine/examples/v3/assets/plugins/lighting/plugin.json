@@ -23,7 +23,9 @@
     "update",
     "render"
   ],
-  "requires": [],
+  "requires": [
+    "palettes"
+  ],
   "targets": [
     "gbc"
   ],

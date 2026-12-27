@@ -1,0 +1,55 @@
+{
+  "id": "transition",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Fade to black, change rooms under cover, then restore the active palettes. Holds gameplay through the reveal.",
+  "example": "g.room(\"town\"); g.room(\"pier\"); g.transition(fade=8, hold=3); g.on(\"pressed & J_A\", \"hr_go(ROOM_pier,-1,-1)\")",
+  "keywords": [
+    "scene",
+    "travel",
+    "room",
+    "fade",
+    "black",
+    "door",
+    "change",
+    "reveal"
+  ],
+  "hooks": [
+    "input",
+    "render",
+    "load"
+  ],
+  "requires": [
+    "world",
+    "palettes"
+  ],
+  "order": -126,
+  "type": "scene",
+  "exports": "api.h",
+  "cost": {
+    "wram": 134
+  },
+  "checks": [
+    "g.check(\"demo\",\"a:4 -:72\", stage=1, transition_phase=0)"
+  ],
+  "settings": {
+    "fade": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 1,
+      "maximum": 255
+    },
+    "hold": {
+      "type": "integer",
+      "default": 4,
+      "minimum": 0,
+      "maximum": 255
+    },
+    "reveal": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 1,
+      "maximum": 255
+    }
+  }
+}

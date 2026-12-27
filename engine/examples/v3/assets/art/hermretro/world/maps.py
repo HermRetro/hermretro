@@ -244,7 +244,7 @@ class World:
                 color = (data[row * 2] >> bit & 1) | ((data[row * 2 + 1] >> bit & 1) << 1)
                 art.preview.putpixel((x * 8 + dx, y * 8 + dy), colors[color])
 
-    def compile(self, out):
+    def compile(self, out, plan):
         if not self.rooms:
             return
         tables = []
@@ -323,7 +323,7 @@ class World:
         out.header += "\n" + "\n".join(header)
         out.manages_entry = True
         out.after["init"] = "hr_enter();"
-        out.after["events"] = "hr_transition();"
+        out.after["events"] = "hr_change_room();" if "transition" in plan.packages else "hr_transition();"
         out.files["game_terrain.c"] = '#include "art.h"\n' + (
             "const hr_area_t hr_rooms[] = {\n"
             + ",\n".join("    {" + ", ".join(map(str, row)) + "}" for row in tables)

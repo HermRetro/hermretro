@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1075,
+ "file_count": 1081,
  "symlink_count": 0,
- "total_bytes": 40340892,
+ "total_bytes": 40351614,
  "suffix_counts": {
   ".js": 467,
   ".py": 145,
-  ".c": 126,
-  ".json": 94,
-  ".h": 88,
+  ".c": 128,
+  ".json": 96,
+  ".h": 90,
   ".gbsres": 29,
   ".md": 24,
   ".png": 22,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "714e03b095acdc0ce08b0f5a056f42855f0e8a9fa4ebd68f01054f11982ca7de",
+ "aggregate_sha256": "be4070fcf8955a496a675b659689566ee4ccf2ebc5abecee0f866b0618e0092b",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 15766,
+   "size": 16636,
    "mode": "0o644",
-   "sha256": "a381601a6c290b79e3b62c1c743e5895c46e05851f32858e1043e51b6a22ebe6"
+   "sha256": "94657b0e5d1948e828a923b2443d4a6a2d9393fbdad1626059ca1c2cb109bb00"
   },
   {
    "path": "assets/music/README.md",
@@ -934,9 +934,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/compose.py",
    "type": "file",
-   "size": 3553,
+   "size": 3559,
    "mode": "0o644",
-   "sha256": "405d5f7b95ab43fdbd2b9034eca77739778a90f5f368d77f86bc3fa52164e4b5"
+   "sha256": "e9b9f69e6ceb271cc0de2df5575f3040284412155972a50332b2660e52628257"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/contract.py",
@@ -1004,9 +1004,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 7294,
+   "size": 7400,
    "mode": "0o644",
-   "sha256": "1cc718368367a90b7f749fad08598a1b4bb38b3fe10d7a0f2fb9bed8d3f610a9"
+   "sha256": "40e8d642ccf2d611a01cca5b08ad9381933d3568bb473549cd48c849010ee45d"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -1025,9 +1025,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/game.py",
    "type": "file",
-   "size": 8819,
+   "size": 9051,
    "mode": "0o644",
-   "sha256": "d50fba0e26c4fbcd0a8fcc8b05427ec2e5bd552e48d86f58e764977bb4b55056"
+   "sha256": "238b7ec8a78447c47c9b3c6676300f6f7c5da06ff59a0d8e08ebfe5fee152194"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/__init__.py",
@@ -1046,9 +1046,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/art.py",
    "type": "file",
-   "size": 9146,
+   "size": 9397,
    "mode": "0o644",
-   "sha256": "41c09861ca934e2ee717946c6eebbf699a7db6e581b78ab55031c4a8374f68a6"
+   "sha256": "81f00249ce6c47339a241a9e0a1c5ae2dd9ffc807ac490d77ab332b6cdceb26b"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/background.py",
@@ -1074,9 +1074,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/lighting.py",
    "type": "file",
-   "size": 4370,
+   "size": 4382,
    "mode": "0o644",
-   "sha256": "fef1f7ec7f92e173582d83dfea94c78d980f4da935ccdefb025e2e5beddb1904"
+   "sha256": "c529e03974df900e4dcbbf5e95ef05ebef72f38709a380d76228a69de1b7c610"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/particles.py",
@@ -1452,9 +1452,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/world/maps.py",
    "type": "file",
-   "size": 13782,
+   "size": 13846,
    "mode": "0o644",
-   "sha256": "a229d4611acbf0641ec0658a206cabfebef655531a80552047f195c768fcd959"
+   "sha256": "3297dfdb3c968c23a0ec3d690e14a2fbd2ad0150d027b218815eedadc45b1f1f"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/materials.py",
@@ -1823,9 +1823,9 @@
   {
    "path": "examples/v3/assets/plugins/lighting/plugin.json",
    "type": "file",
-   "size": 782,
+   "size": 800,
    "mode": "0o644",
-   "sha256": "614af1669250651441044f4819ca6d1c890ecd7a1e38aab1902aeddc7442b2aa"
+   "sha256": "b93c8a1bc9fd636157c5309f4311d035aa0a27f0d966845f2527962e8072054a"
   },
   {
    "path": "examples/v3/assets/plugins/lighting/src/plugin.c",
@@ -1945,6 +1945,27 @@
    "size": 2387,
    "mode": "0o644",
    "sha256": "b72687b468ce6a65e85ff73ebc80688b9537240500034a194bca374dba25ee70"
+  },
+  {
+   "path": "examples/v3/assets/plugins/palettes/plugin.json",
+   "type": "file",
+   "size": 617,
+   "mode": "0o644",
+   "sha256": "1465c3c858cbbecb7e142dcd4d108587b1c1612fa0e077c454aaccdce60cbf72"
+  },
+  {
+   "path": "examples/v3/assets/plugins/palettes/src/api.h",
+   "type": "file",
+   "size": 120,
+   "mode": "0o644",
+   "sha256": "44288130cfe611d939dbb15d18363745aec855a35fd1cf4de4f267195a395375"
+  },
+  {
+   "path": "examples/v3/assets/plugins/palettes/src/plugin.c",
+   "type": "file",
+   "size": 2275,
+   "mode": "0o644",
+   "sha256": "c3233d8098a0af02184782e28927c4bbf1122476f24f48c93c9de933de703b46"
   },
   {
    "path": "examples/v3/assets/plugins/particles/plugin.json",
@@ -2178,6 +2199,27 @@
    "sha256": "f0fe2f60b440ba9b6fe2b9e847f1ec10cf141a5ee53e74cfc48203b5684ef0eb"
   },
   {
+   "path": "examples/v3/assets/plugins/transition/plugin.json",
+   "type": "file",
+   "size": 1071,
+   "mode": "0o644",
+   "sha256": "baaae4f8eddb3b0a7492c92d43468263595091ef9c242aa7d38aef28b1b74154"
+  },
+  {
+   "path": "examples/v3/assets/plugins/transition/src/api.h",
+   "type": "file",
+   "size": 196,
+   "mode": "0o644",
+   "sha256": "80340fb8b15060f6e987af1cd4e20cbe669e6bdbe0de5ac1e10217bb268647cb"
+  },
+  {
+   "path": "examples/v3/assets/plugins/transition/src/plugin.c",
+   "type": "file",
+   "size": 3064,
+   "mode": "0o644",
+   "sha256": "8d0c8c95df37d8ef0eb1507bfedb53d93fb54b7d013f5c6e4bae8e8b49fb1b09"
+  },
+  {
    "path": "examples/v3/assets/plugins/travel/plugin.json",
    "type": "file",
    "size": 578,
@@ -2236,9 +2278,9 @@
   {
    "path": "examples/v3/assets/plugins/world/src/plugin.c",
    "type": "file",
-   "size": 4153,
+   "size": 4535,
    "mode": "0o644",
-   "sha256": "088546889406a9ce46bb81a20a7eb70e1218c536d34b30c2881907137c9fbc9b"
+   "sha256": "232cdea4e18ade014a1d013dcbfce0a2d5bb1a830e8ba8ed019afed3728b14b2"
   },
   {
    "path": "examples/v3/assets/plugins/world/src/stream.h",
@@ -2292,9 +2334,9 @@
   {
    "path": "examples/v3/src/baked/art_tiles.c",
    "type": "file",
-   "size": 769,
+   "size": 781,
    "mode": "0o644",
-   "sha256": "cf98fba67d9bec110b37c2baba2b557f1f2c0de185907993e9ad828e9cba102f"
+   "sha256": "7c09ec2f87331221f43911aafbcc0be5ce1275c3fa6660093e53f2c57167f3ea"
   },
   {
    "path": "examples/v3/src/baked/game_fields.h",
@@ -2306,16 +2348,16 @@
   {
    "path": "examples/v3/src/baked/game_runtime.h",
    "type": "file",
-   "size": 575,
+   "size": 611,
    "mode": "0o644",
-   "sha256": "bb70584b03e0fc9dbd7f459fba58b40f5ad213849cf7819b7bbbb067285a79d6"
+   "sha256": "4c37e4015e2951432dde229c5879c2f259a45284f3709074673a3c1785e8354b"
   },
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 47948,
+   "size": 49085,
    "mode": "0o644",
-   "sha256": "6b6788a1848e6fd72505644d0fdca4683f94794bb5bbe4525cae4618da62aba2"
+   "sha256": "6c9d4d050a8a739a50c167e500fa18bc2f9b6222c81858f76bd42669d3968b07"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -2327,16 +2369,16 @@
   {
    "path": "examples/v3/src/core.c",
    "type": "file",
-   "size": 5454,
+   "size": 5553,
    "mode": "0o644",
-   "sha256": "4d013a775438fbeaaa1a2dd5b89495cde574f977d9233ce5b358219aff7511f5"
+   "sha256": "21e92e8b1a09e464a7460cc86d1ea34199f5a591bdf89af7d5b5831c692f9ffc"
   },
   {
    "path": "examples/v3/src/core.h",
    "type": "file",
-   "size": 1481,
+   "size": 1635,
    "mode": "0o644",
-   "sha256": "c425507fb2b90bbe6a83e5984b70bcb85d8a178ffa874f23d1bdd7f1aafa91bf"
+   "sha256": "56e86beefb6fa40a1e118bb791e3091ed5da1d3d68624ca4ba4f48168c6b3cc8"
   },
   {
    "path": "examples/v3/src/main.c",

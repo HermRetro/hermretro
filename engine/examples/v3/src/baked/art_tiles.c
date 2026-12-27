@@ -26,8 +26,8 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
 }
 
 void hr_art(void) BANKED {
-    hr_palette(0, 1, pal_0);
-    hr_palette(8, 1, pal_8);
+    hr_apply_palette(0, 1, pal_0);
+    hr_apply_palette(8, 1, pal_8);
     set_bkg_data(0, 1, hr_bkg_tiles);
     set_sprite_data(0, 1, hr_sprite_tiles);
 }

@@ -178,6 +178,10 @@ class Art:
             "void hr_art(void) BANKED;",
             "void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED;",
         ]
+        palette_fn = "hrp_palettes_set" if "palettes" in plan.packages else "hr_palette"
+        if "transition" in plan.packages:
+            palette_fn = "hrp_transition_palette"
+        header.append(f"#define hr_apply_palette {palette_fn}")
         for key, (tile, color) in self.tile_names.items():
             header.extend([f"#define TILE_{key} {tile}", f"#define PAL_{key} {color}"])
         loads = []
@@ -185,7 +189,7 @@ class Art:
             if bank:
                 name = f"pal_{offset}"
                 definitions.append(array(name, [word(c) for p in bank for c in p], "uint16_t"))
-                loads.append(f"hr_palette({offset}, {len(bank)}, {name});")
+                loads.append(f"hr_apply_palette({offset}, {len(bank)}, {name});")
         for tiles, routine in ((self.tiles, "bkg"), (self.patterns, "sprite")):
             if tiles:
                 data = b"".join(tiles)

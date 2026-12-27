@@ -69,13 +69,13 @@ class Lighting:
                     values.extend(_blend(c, color, power) for row in bank for c in row)
             stride = 4 * (len(art.bg) + len(art.obj))
             plan.charge("lighting", "rom", 2 * len(values))
-            sprites = f"hr_palette(8,{len(art.obj)},row+{len(art.bg) * 4});" if art.obj else ""
+            sprites = f"hr_apply_palette(8,{len(art.obj)},row+{len(art.bg) * 4});" if art.obj else ""
             out.files[f"game_ramp_{name}.c"] = module(
                 array("colors", values, "uint16_t", private=True)
                 + f"""
 {fn} {{
     const uint16_t *row=colors+(uint16_t)step*{stride};
-    hr_palette(0,{len(art.bg)},row);
+    hr_apply_palette(0,{len(art.bg)},row);
     {sprites}
 }}
 """

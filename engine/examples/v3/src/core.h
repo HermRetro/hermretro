@@ -11,6 +11,7 @@ extern uint8_t hr_locks;
 #define HR_LOCK_SCENE 2u
 #define HR_LOCK_GAME 4u
 #define HR_LOCK_REWIND 8u
+#define HR_LOCK_TRANSITION 16u
 extern uint16_t hr_random_state;
 extern uint16_t ticks, updates, late;
 extern uint8_t hr_stepping;
@@ -28,6 +29,8 @@ uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags);
 uint8_t hr_random(uint8_t limit);
 void hr_seed(uint16_t seed);
 void hr_cell(uint8_t x, uint8_t y, uint8_t tile, uint8_t palette);
+/* Optional VBlank writer, in fixed ROM. Return 0 to retry the entire frame. */
+extern uint8_t (*hr_palette_commit)(void);
 void hr_palette(uint8_t first, uint8_t count, const uint16_t *values);
 /* A job references stable data in the caller's bank until uploads returns to zero.
    Check space first if you can defer work. hr_frame processes at most four tiles. */
