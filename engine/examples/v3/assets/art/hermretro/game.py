@@ -28,6 +28,7 @@ from .rpg.travel import Travel
 from .saves.schema import Saves
 from .sequence.authoring import Sequences
 from .testing.checks import Checks
+from .world.machinery import Machinery
 from .world.maps import World
 
 
@@ -49,6 +50,7 @@ class Game(Checks, Gameplay):
         self.lighting = Lighting(self)
         self.illustrations = Illustrations(self)
         self.world = World(self)
+        self.machinery = Machinery(self)
         self.actors = Actors(self)
         self.combat = Combat(self)
         self.ui = Interface(self)
@@ -70,6 +72,9 @@ class Game(Checks, Gameplay):
 
     def room(self, name, rows=None, **options):
         return self.world.add(name, rows, **options)
+
+    def machine(self, name, body, *, at, room=None):
+        return self.machinery.add(name, body, at=at, room=room)
 
     def terrain(self, mark, pixels, material="", colors="default", **options):
         return self.world.define(mark, pixels, material, colors, **options)
@@ -175,6 +180,7 @@ class Game(Checks, Gameplay):
         self.progress.compile(out, plan)
         self.actors.prepare()
         self.world.compile(out)
+        self.machinery.compile(out, plan)
         self.actors.compile(out, plan)
         self.combat.compile(out, plan)
         self.town.compile(out, plan)

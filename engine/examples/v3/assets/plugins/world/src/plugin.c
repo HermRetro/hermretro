@@ -44,6 +44,29 @@ uint16_t hr_at(int16_t x, int16_t y) BANKED {
     return hr_kinds[tile_at((uint16_t)x >> 3, (uint16_t)y >> 3)];
 }
 
+#if hrp_world_changes
+static uint8_t change_index(uint16_t id, uint8_t at) {
+    for (uint8_t i = 0; i < hr_progress.changed; ++i)
+        if (hr_progress.changes[i].region == id && hr_progress.changes[i].offset == at) return i;
+    return hr_progress.changed;
+}
+#endif
+
+#ifdef HR_USE_machine
+uint8_t hr_written(int16_t x, int16_t y) BANKED {
+#if hrp_world_changes
+    x >>= 3;
+    y >>= 3;
+    uint16_t id = start + (y >> 4) * row_width + (x >> 4);
+    return change_index(id, offset(x, y)) != hr_progress.changed;
+#else
+    (void)x;
+    (void)y;
+    return 0;
+#endif
+}
+#endif
+
 uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
 #if hrp_world_changes
     uint16_t id;
@@ -53,8 +76,7 @@ uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
     y >>= 3;
     id = start + (y >> 4) * row_width + (x >> 4);
     at = offset(x, y);
-    for (i = 0; i < hr_progress.changed; ++i)
-        if (hr_progress.changes[i].region == id && hr_progress.changes[i].offset == at) break;
+    i = change_index(id, at);
     if (i == HR(changes)) {
         overflow |= 4;
         return 0;
