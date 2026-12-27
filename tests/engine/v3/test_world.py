@@ -72,6 +72,27 @@ g.build()""",
             fails="jump_gap",
         )
 
+    def test_scripted_lock_and_finale_keep_the_placed_key_and_path_checks(self):
+        game = """g=Game(key=0,ready=0)
+g.room("start",["@kD"])
+g.room("arena",[".@."],ending=True)
+g.player(at="@")
+g.pickup("key",at="k")
+g.door("gate",to="arena",destination=(0,0),at="D",requires={"key":1},when="ready || won",block=True)
+g.world.strict=True
+g.build()"""
+        self.assertEqual(self.convert(game)["profile"]["levels"], [])
+        for before, after, problem in [
+            ("ending=True", "ending=False", "no_exit"),
+            ("ending=True", "ending=1", "ending must be"),
+            ('"key":1', '"key":2', "missing_key"),
+            ('"ready || won"', '" "', "needs a C condition"),
+            ('{"key":1}', '"key"', "mapping of fields"),
+            ('".@."', '"#@."', "solid_door"),
+        ]:
+            with self.subTest(after=after):
+                self.convert(game.replace(before, after), fails=problem)
+
     def test_composed_layout_and_imported_prefabs_resolve_named_terrain(self):
         doc = {"rooms": [{"name": "inn", "rows": ["@G."], "actors": [{"type": "guest", "at": "G"}]}]}
         (self.game / "lodging.json").write_text(json.dumps(doc))

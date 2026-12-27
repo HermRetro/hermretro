@@ -54,6 +54,7 @@ class Room:
     rows: list
     controller: str | None
     overlay: list | None = None
+    ending: bool = False
 
     def positions(self, mark):
         """Resolve only requested actor markers, without storing every empty or terrain tile."""
@@ -163,7 +164,9 @@ class World:
                 return candidate
         raise ValueError(f"Choose a room from this game: {[r.name for r in self.rooms]}")
 
-    def add(self, name, rows=None, *, controller=None):
+    def add(self, name, rows=None, *, controller=None, ending=False):
+        if type(ending) is not bool:
+            raise ValueError(f"{name}: ending must be True or False")
         if name in [r.name for r in self.rooms]:
             raise ValueError(f"Duplicate room {name}")
         if rows is None:
@@ -180,7 +183,7 @@ class World:
             raise ValueError(f"{name}: use one string of tile symbols per row")
         regions_needed = ((len(rows[0]) + 15) // 16) * ((len(rows) + 15) // 16)
         number(regions_needed, 1, 6000, f"{name} region count")
-        room = Room(self, ident(name), rows, controller)
+        room = Room(self, ident(name), rows, controller, ending=ending)
         self.rooms.append(room)
         self.game.use("world")
         return room

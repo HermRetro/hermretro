@@ -67,14 +67,22 @@ class Gameplay:
         *,
         to=None,
         requires=None,
+        when=None,
         destination=(-1, -1),
         push=False,
         open_sprite=None,
         block=False,
         **options,
     ):
-        requires = requires or {}
+        if requires is None:
+            requires = {}
+        if not isinstance(requires, dict):
+            raise ValueError(f"Door {name} requires a mapping of fields to minimum values")
         conditions = [f"{ident(k)} >= {number(v, 0, 32767, k)}" for k, v in requires.items()]
+        if when is not None:
+            if not isinstance(when, str) or not when.strip():
+                raise ValueError(f"Door {name} needs a C condition for when")
+            conditions.append(f"({when})")
         x, y = destination
         number(x, -1, 32767, "destination x")
         number(y, -1, 32767, "destination y")
@@ -85,7 +93,7 @@ class Gameplay:
         else:
             action = f"{'hr_push' if push else 'hr_go'}(ROOM_{ident(to)}, {x}, {y});"
         if (block or open_sprite is not None) and not conditions:
-            raise ValueError(f"Door {name} needs requires to distinguish open from locked")
+            raise ValueError(f"Door {name} needs requires or when to distinguish open from locked")
         door = self.actor(name, role="door", **options)
         if conditions:
             ready = " && ".join(conditions)

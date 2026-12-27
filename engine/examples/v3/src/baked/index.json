@@ -38,7 +38,7 @@
     "assets/art/hermretro/actors/__init__.py": "33a2af3ca00b4c4031c96e262905d4e4f20194f404dea536e4a09d7708fd6941",
     "assets/art/hermretro/actors/actors.h": "d9603417cccb2d3380a5ad32769d959d6109d09663b1e0520add67d5dab6b31a",
     "assets/art/hermretro/actors/animation.py": "ed0004ee53d9039838be5ae43c90534d8ae629677d3ac96df62165c0b793e5db",
-    "assets/art/hermretro/actors/authoring.py": "75b888a7b052ed58dbea079ae61fc35352e6135b67f9c221bef723ccd5fc51f7",
+    "assets/art/hermretro/actors/authoring.py": "5ab65f5fca9601258858735d7b63915588a45c1e9b9a4008e5a34c4d7722cb3d",
     "assets/art/hermretro/actors/behavior.py": "1f2b8d01d411ba5bcbf3addbd263b835693f5ac84631ade93be055a94fa3d368",
     "assets/art/hermretro/actors/clips.py": "7dc88dc35a7f11aff74a3febbcf878e7ee5901e041615ac7de88748e5a48e235",
     "assets/art/hermretro/actors/combat.py": "1f94be4c51921af13ffdef07d2dc423b10041a5dc0556deaa709946614a6dbe9",
@@ -138,10 +138,10 @@
     "assets/art/hermretro/timeline/timers.py": "efb91458b05347911a7aec3e6d582d397c16e2cfe44e1c4c673f30bcb1b834eb",
     "assets/art/hermretro/world/__init__.py": "8064dc744c1b051f17544d68adb522d5ed10facf02456539dc052646dfaa5243",
     "assets/art/hermretro/world/importers.py": "b2c0486d1c29496a4f63f706fde4712ebf4f80e6d0d8b033d87ff5a367bc34c5",
-    "assets/art/hermretro/world/inspect.py": "0f8b8b0225cc0ed85cfe80314d32dad8fe103f5adcdc869760c47eede39790ba",
+    "assets/art/hermretro/world/inspect.py": "d8557789ddba8258ab1317bc290456d84f4fdc99cf834f4795487bb797ebfebb",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "b6181928d0cd2627e93bcb3ab74fb45c37b8730eaf623035014bfd388253c282",
-    "assets/art/hermretro/world/maps.py": "074b254d1982f146d9346fa1a7aaf5c2a870b9734ea69bd29331b34250ff481f",
+    "assets/art/hermretro/world/maps.py": "34735fcf8ed6d9a66179ad5166e90b7e00aacc07ee155b12711f33c43ec595c7",
     "assets/art/hermretro/world/materials.py": "bc806739a8b1394b482677d6db932a1c21e2b28ff9d23ad26c4eac3e714d3b02",
     "assets/art/hermretro/world/paths.py": "0a17fa5c2bdc220415f169821bdf5cc7e3cea28a5083a2470e1ef54214754ed7",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
@@ -564,7 +564,7 @@
     "contact": {
       "calls": [
         "g.pickup(name, *, field=None, amount=1, effect='', **options)",
-        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)",
+        "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)",
         "g.checkpoint(name, **options)",
         "g.trigger(name, action, *, once=False, button=None, **options)",
         "g.npc(name, text, *, speaker='', choices=None, schedule=None, reactions=None, **options)",
@@ -941,8 +941,8 @@
     "transition": {
       "calls": [
         "g.transition(*, fade=8, hold=4, reveal=None)",
-        "g.room(name, rows=None, *, controller=None)",
-        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
+        "g.room(name, rows=None, *, controller=None, ending=False)",
+        "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
       ]
     },
     "travel": {
@@ -950,7 +950,7 @@
         "g.travel.add(room, *, at=(-1, -1), label=None, known=False)",
         "g.travel.map(name, rows, rooms, *, title='', button=None, here='@', unknown='.')",
         "g.travel.menu(name='atlas', *, button='select', **options)",
-        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
+        "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
       ]
     },
     "waves": {
@@ -968,13 +968,13 @@
     },
     "world": {
       "calls": [
-        "g.room(name, rows=None, *, controller=None)",
+        "g.room(name, rows=None, *, controller=None, ending=False)",
         "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)",
         "g.world.reference(mark)",
         "room.positions(mark)",
         "room.spawn(actor, **values)",
         "room.point(value)",
-        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
+        "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
       ],
       "material": [
         "solid",

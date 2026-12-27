@@ -15,7 +15,10 @@ g.build()
 For a handmade level use `r=g.room("workshop", ["##########","#@.k...D.#","##########"])`.
 Rooms use rectangular strings. Built-ins include dot for empty, # solid, = one-way ledge, ^ harm and ~ water.
 Spawning at a symbol replaces every occurrence with empty terrain. Specify room= to limit a spawn.
+Set `ending=True` on a room with a scripted finale to tell level review it needs no exit.
 A door wins by default. Use `to="hall",destination=(24,40)` for other rooms, in pixels.
+Use `requires={"keys":1}` for placed items. For a scripted lock add `when="hr_equipped(ITEM_ring)"`.
+Both conditions must hold if supplied together. Level review checks placed items. Test both states of scripted locks on the ROM.
 Add `push=True` and a door with `to="return"` for a temporary visit. A player needs a start in each room.
 
 `r.path("@","D",blocked="#^")` finds a tile path. `r.inputs` maps it to D-pad input for an 8-pixel grid.

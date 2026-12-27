@@ -135,7 +135,11 @@ class Review:
                     for i in range(x // 8, (x + player.width - 1) // 8 + 1)
                 ):
                     self.report(other, "solid_door", f"Door {name} lands inside a wall at {(x, y)} pixels.")
-                if room.name != target and not any(gate[0] == other for gate in self.gates):
+                if (
+                    room.name != target
+                    and not other.ending
+                    and not any(gate[0] == other for gate in self.gates)
+                ):
                     self.report(
                         other,
                         "no_exit",
