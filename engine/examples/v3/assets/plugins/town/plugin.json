@@ -1,0 +1,29 @@
+{
+  "id": "town",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Run a day clock, place NPCs by hour and vary relationships and dialogue.",
+  "example": "g.town.clock(hour=8); g.town.relationship('trust', maximum=5)",
+  "keywords": [
+    "town",
+    "shop",
+    "schedule",
+    "npc",
+    "friendship",
+    "clock",
+    "time",
+    "day",
+    "night",
+    "reaction",
+    "dialogue",
+    "relationship"
+  ],
+  "hooks": [
+    "enter",
+    "update",
+    "load"
+  ],
+  "requires": [],
+  "order": -55,
+  "type": "system"
+}

@@ -36,6 +36,9 @@ static void fire(hr_actor_t *a) {
         if (++combo > w->combo) combo = 1;
         combo_time = 60;
         power += combo - 1;
+#if HR_EQUIP
+        power += hr_bonus(0);
+#endif
         if (w->charge && charging >= w->charge) power *= 2;
         charging = 0;
 #ifdef HR_CLIP_ATTACK

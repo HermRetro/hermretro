@@ -158,3 +158,20 @@ g.build()""")
             game.replace("g.hud", "g.ui.translate({'Ready':'too long to fit in a row'}); g.hud"), fails="columns"
         )
         self.convert("g=Game();g.hud('more {points:7}');g.build()", fails="1–6 columns")
+
+    def test_bad_rpg_data_fails_during_conversion(self):
+        for code, message in [
+            ("g.inventory.add('leaf').recipe('tea',{'leaf':2})", "Unknown recipe items"),
+            ("g.inventory.add('stone',initial=2,maximum=1)", "initial quantity"),
+            ("g.inventory.add('leaf',attack=2)", "needs a slot"),
+            ("g.inventory.add('tea',heal=5)", "Healing items"),
+            ("g.inventory.add('coin').wallet('coin')", "wallet field distinct"),
+            ("g.inventory.menu()", "at least one item"),
+            ("g.progress.levels([10,10])", "strictly increasing"),
+            ("g.achievement('rich',{'money':2})", "Unknown field money"),
+            ("g.travel.add('mill')", "Missing travel destination mill"),
+            ("g.town.clock(); g.npc('ivy','Tea?',schedule={1:(199,4)})", "would leave"),
+            ("g.battle.foe('moth',health=3,pattern=[])", "foe turns"),
+        ]:
+            with self.subTest(code=code):
+                self.convert("g=Game(); " + code + "; g.build()", fails=message)

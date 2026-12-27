@@ -53,13 +53,23 @@ class Gameplay:
         if field not in self.fields:
             self.state(**{field: 0})
         number(amount, -32768, 32767, "pickup value")
-        self.actors.on_contact[name] = f"{field} += ({amount}); hr_take(other); {effect};"
+        if effect == "inventory":
+            if field not in self.inventory.items:
+                self.inventory.add(field)
+            effect = ""
+        self.actors.pickups[name] = (field, amount, effect)
         return self.actor(name, role="pickup", **options)
 
-    def npc(self, name, text, *, speaker="", choices=None, **options):
+    def npc(self, name, text, *, speaker="", choices=None, schedule=None, reactions=None, **options):
         talk = self.dialogue(name, text, speaker=speaker, choices=choices)
+        for i, (when, line) in enumerate(reversed(list((reactions or {}).items()))):
+            reply = self.dialogue(f"{name}_alt{i}", line, speaker=speaker)
+            talk = f"if ({when}) {{ {reply}; }} else {{ {talk}; }}"
         self.actors.on_contact[name] = f"if (pressed & J_A) {{ {talk}; }}"
-        return self.actor(name, role="npc", **options)
+        actor = self.actor(name, role="npc", **options)
+        if schedule:
+            self.town.schedule(name, schedule)
+        return actor
 
     def trigger(self, name, action, *, once=False, button=None, **options):
         when = "1" if not button else f"pressed & J_{ident(button).upper()}"

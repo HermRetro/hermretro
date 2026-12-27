@@ -13,6 +13,11 @@ from .compiler.publish import publish
 from .graphics.art import Art
 from .graphics.pixels import palette
 from .interface.authoring import Interface
+from .rpg.battle import Battle
+from .rpg.inventory import Inventory
+from .rpg.progression import Progression
+from .rpg.town import Town
+from .rpg.travel import Travel
 from .saves.schema import Saves
 from .testing.checks import Checks
 from .world.maps import World
@@ -32,6 +37,11 @@ class Game(Checks, Gameplay):
         self.combat = Combat(self)
         self.ui = Interface(self)
         self.save = Saves(self)
+        self.inventory = Inventory(self)
+        self.battle = Battle(self)
+        self.progress = Progression(self)
+        self.town = Town(self)
+        self.travel = Travel(self)
         self.camera = Camera(self)
         self.fields = {}
         self.requested = {}
@@ -46,6 +56,12 @@ class Game(Checks, Gameplay):
 
     def terrain(self, mark, pixels, material="", colors="default", **options):
         return self.world.define(mark, pixels, material, colors, **options)
+
+    def quest(self, name, objectives, **options):
+        return self.progress.quest(name, objectives, **options)
+
+    def achievement(self, name, when, **options):
+        return self.quest(name, [when], **options)
 
     def state(self, **fields):
         for key, value in fields.items():
@@ -105,10 +121,15 @@ class Game(Checks, Gameplay):
             plan.charge("world", "wram", world["changes"] * 4 + world["stack"] * 5)
             if not self.world.rooms:
                 self.room("start")
+        self.inventory.compile(out, plan)
+        self.battle.compile(out, plan)
+        self.progress.compile(out, plan)
         self.actors.prepare()
         self.world.compile(out)
         self.actors.compile(out, plan)
         self.combat.compile(out, plan)
+        self.town.compile(out, plan)
+        self.travel.compile(out, plan)
         self.ui.compile(out, plan)
         self.save.compile(out, plan)
         return out

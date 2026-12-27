@@ -52,8 +52,8 @@ void HR(after_collision)(void) BANKED {
     if (hero.y >= world_height) lost = 1;
     if (hr_at(hero.x + (hero.w >> 1), hero.y + hero.h - 1) & MAT_HURT) hr_hit(&hero, 1);
     for (i = 1; i < HR_CAPACITY && !lost && !won; ++i, ++a) {
-        if (!a->enabled || !a->awake || !HR_OVERLAP(&hero, a)) continue;
-        if (a->role == ROLE_ENEMY && !a->hidden) {
+        if (!a->enabled || a->hidden || !a->awake || !HR_OVERLAP(&hero, a)) continue;
+        if (a->role == ROLE_ENEMY) {
             if ((abilities & ABILITY_STOMP) && hero.vy > 0 &&
                 (hero.y + hero.h - a->y) <= (hero.vy >> 4) + 1) {
                 hr_hit(a, hero.damage);

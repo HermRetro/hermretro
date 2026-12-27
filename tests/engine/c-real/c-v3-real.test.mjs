@@ -9,6 +9,7 @@ import "./v3/movement.mjs";
 import "./v3/combat.mjs";
 import "./v3/interface.mjs";
 import "./v3/saves.mjs";
+import "./v3/rpg.mjs";
 
 test("V3 bare C keeps typed checks, incremental builds and a recorded route", { skip }, async (t) => {
   const { call, write, attempt } = await cStudio(t, "Tides", { ...meta, "hermretro/foundation": "bare" });

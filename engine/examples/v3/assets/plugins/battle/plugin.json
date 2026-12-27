@@ -1,0 +1,35 @@
+{
+  "id": "battle",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Resolve turn order, abilities, guards, conditions and rewards in menu-driven encounters.",
+  "example": "g.battle.ability(\"Slash\", damage=3); g.battle.foe(\"moth\", health=5); g.on(\"pressed & J_B\", \"hr_battle(FOE_moth)\")",
+  "keywords": [
+    "battle",
+    "rpg",
+    "turn",
+    "based",
+    "enemy",
+    "action",
+    "ability",
+    "mana",
+    "flee",
+    "damage",
+    "status",
+    "poison",
+    "guard",
+    "stun",
+    "encounter"
+  ],
+  "hooks": [
+    "leave",
+    "load"
+  ],
+  "requires": [
+    "interface"
+  ],
+  "type": "system",
+  "cost": {
+    "wram": 16
+  }
+}

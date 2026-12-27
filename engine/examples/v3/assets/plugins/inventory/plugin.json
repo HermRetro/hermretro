@@ -1,0 +1,30 @@
+{
+  "id": "inventory",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Stack, equip, use, buy, sell and craft items with atomic transactions and sorting.",
+  "example": "g.inventory.add(\"herb\", price=6, heal=2); g.inventory.menu()",
+  "keywords": [
+    "shop",
+    "trade",
+    "craft",
+    "recipe",
+    "armor",
+    "sword",
+    "item",
+    "bag",
+    "inventory",
+    "equipment",
+    "stack",
+    "consumable",
+    "money",
+    "gold",
+    "sort"
+  ],
+  "hooks": [
+    "init",
+    "load"
+  ],
+  "requires": [],
+  "type": "system"
+}

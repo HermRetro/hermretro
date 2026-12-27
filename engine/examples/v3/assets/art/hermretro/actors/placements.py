@@ -17,6 +17,7 @@ class Actors:
         self.capacity = 0
         self.records = []
         self.on_contact = {}
+        self.pickups = {}
         self.doors = []
 
     def prefab(self, name, **options):

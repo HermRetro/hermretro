@@ -112,7 +112,11 @@ class Combat:
             resistance.append("{" + ", ".join(str(defenses.get(k, 0)) for k in ELEMENTS) + "}")
             if name in self.rewards:
                 lines = [
-                    f"if ({k} <= {32767 - v}) {k} += {v}; else {k} = 32767;"
+                    (
+                        f"hr_give(ITEM_{k}, {v});"
+                        if k in self.game.inventory.items
+                        else f"if ({k} <= {32767 - v}) {k} += {v}; else {k} = 32767;"
+                    )
                     for k, v in self.rewards[name].items()
                 ]
                 rewards.append(f"case KIND_{name}: {' '.join(lines)} break;")

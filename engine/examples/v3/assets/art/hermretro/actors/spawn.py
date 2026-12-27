@@ -104,6 +104,13 @@ def _contact(actors, out):
     if actors.player:
         reset += " abilities = HR_ABILITIES;"
     lines = []
+    for name, (field, amount, effect) in actors.pickups.items():
+        if field in actors.game.inventory.items:
+            action = f"if (hr_give(ITEM_{field}, {amount})) {{ hr_take(other); {effect}; }}"
+        else:
+            check = f"{field} <= {32767 - amount}" if amount > 0 else f"{field} >= {-32768 - amount}"
+            action = f"if ({check}) {{ {field} += ({amount}); hr_take(other); {effect}; }}"
+        lines.append(f"case KIND_{name}: {{ {action} }} break;")
     for name, action in actors.on_contact.items():
         lines.append(f"case KIND_{name}: {{ {action} }} break;")
     out.files["game_contacts.c"] = module(
