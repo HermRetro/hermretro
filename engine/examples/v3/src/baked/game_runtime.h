@@ -14,10 +14,10 @@ void hrp_drift_before_movement(void) BANKED;
 
 void hr_art(void) BANKED;
 void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED;
+#define POSE_moth 0
 #define HR_SINGLE_POSES 1
 #define HR_POSE_COUNT 1
 extern const uint8_t hr_single[][2];
-#define POSE_moth 0
 
 void hr_run(void) BANKED;
 #endif

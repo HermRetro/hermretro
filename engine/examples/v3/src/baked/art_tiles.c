@@ -18,23 +18,11 @@ const uint8_t hr_sprite_tiles[] = {
     129, 0, 90, 153, 126, 219, 60, 255, 60, 90, 60, 24, 90, 24, 24, 0
 };
 
-const uint8_t parts_moth[] = {
-    1, 8, 8, 0, 0, 0, 0
-};
-
-static const uint8_t *const hr_poses[] = { parts_moth };
 
 void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
-    const uint8_t *p;
-    uint8_t n, w, h;
-    if (pose >= 1) return;
-    p = hr_poses[pose];
-    n = *p++; w = *p++; h = *p++;
-    for (; n; --n, p += 4) {
-        int16_t dx = (flip & S_FLIPX) ? (int16_t)w - 8 - p[0] : p[0];
-        int16_t dy = (flip & S_FLIPY) ? (int16_t)h - 8 - p[1] : p[1];
-        hr_sprite(x + dx, y + dy, p[2], p[3] ^ flip);
-    }
+    if (pose >= HR_POSE_COUNT) return;
+    const uint8_t *piece = hr_single[pose];
+    hr_sprite(x, y, piece[0], piece[1] ^ flip);
 }
 
 void hr_art(void) BANKED {

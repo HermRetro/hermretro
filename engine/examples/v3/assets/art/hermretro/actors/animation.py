@@ -6,8 +6,16 @@ from .layers import compile_layers
 from .prefabs import index
 
 
+def lookup(tables, values, name):
+    """Use immediates for constant clips and one table for each distinct sequence."""
+    if len(set(values)) == 1:
+        return str(values[0])
+    label = tables.setdefault(tuple(values), name)
+    return f"{label}[a->frame]"
+
+
 def compile_clips(actors, out):
-    definitions = []
+    tables = {}
     cases = []
     names = []
     for actor in actors.types.values():
@@ -18,7 +26,8 @@ def compile_clips(actors, out):
             names.append(f"#define {label} {len(names) + 1}")
             ids = [index(list(actors.game.art.poses), p, "sprite") for p in poses]
             event = " ".join(f"if (a->frame == {i + 1}) {{ {v}; }}" for i, v in events.items())
-            definitions.extend((array(label + "_frames", ids), array(label + "_delays", delays)))
+            pose = lookup(tables, ids, label + "_frames")
+            delay = lookup(tables, delays, label + "_delays")
             end = "a->frame = 0;" if loop else "a->clip = 0; return;"
             if clip.then:
                 if clip.then not in actor.clips:
@@ -26,15 +35,15 @@ def compile_clips(actors, out):
                 end = f"HR_CLIP(a,CLIP_{actor.name}_{clip.then}); return;"
             cases.append(f"""case {label}:
         if (a->frame >= {len(poses)}) {{ {end} }}
-        a->pose = {label}_frames[a->frame];
-        a->clock = {label}_delays[a->frame];
+        a->pose = {pose};
+        a->clock = {delay};
         ++a->frame;
         {event}
         break;""")
     if cases:
         names += ["#define HR_CLIPS 1", "void hr_animate(hr_actor_t *a) BANKED;"]
         out.files["game_clips.c"] = module(
-            "\n".join(definitions)
+            "\n".join(array(label, data, private=True) for data, label in tables.items())
             + """
 void hr_animate(hr_actor_t *a) BANKED {{
     if (a->clock && --a->clock) return;

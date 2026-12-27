@@ -8,6 +8,7 @@ from ..compiler.contract import ident, number
 from ..compiler.emit import Output, array, module
 from .cache import FitCache
 from .pixels import COLORS, block, palette, pixels, planar, word
+from .poses import emit_poses
 
 
 class Art:
@@ -21,6 +22,7 @@ class Art:
         self.patterns = []
         self.poses = {}
         self.pose_info = {}
+        self.draws = set()
         self.tile_names = {}
         self.clips = {}
         self.preview = Image.new("RGB", (160, 144), self.palettes["default"][0])
@@ -64,7 +66,8 @@ class Art:
         return name
 
     def sprite(self, name, rows, colors="default"):
-        ident(name)
+        if ident(name) in self.poses:
+            raise ValueError(f"Sprite {name} already exists. Choose another pose name.")
         p = self.color(colors, True)
         image = pixels(rows, self.obj[p], True)
         w, h = len(image[0]), len(image)
@@ -96,18 +99,33 @@ class Art:
         self.pose_info[name] = (w, h, image, p)
         return name
 
-    def sheet(self, name, source, *, width=8, height=None, colors="default"):
+    def sheet(self, name, source, *, width=8, height=None, colors="default", frames=None):
+        """Select zero-based frames in reading order. Pose names keep the original frame number."""
         number(width, 1, 64, "frame width")
         height = number(height if height is not None else self.height, 1, 64, "frame height")
         image = source if isinstance(source, Image.Image) else Image.open(source)
+        if image.width > 4096 or image.height > 4096:
+            raise ValueError(f"{name}: use a sprite sheet up to 4096 pixels per side")
         if image.width % width or image.height % height:
             raise ValueError(f"{name}: frame size {width}x{height} does not divide the sheet")
-        number((image.width // width) * (image.height // height), 1, 255, "sheet frames")
+        columns = image.width // width
+        total = columns * (image.height // height)
+        if frames is None:
+            if total > 255:
+                raise ValueError(f"{name} has {total} sheet frames. Pick up to 255 with frames=[0,2,...]")
+            frames = range(total)
+        if not isinstance(frames, (list, tuple, range)):
+            raise ValueError("Choose sheet frames with a list of zero-based frame numbers")
+        number(len(frames), 1, 255, "selected sheet frames")
+        for frame in frames:
+            number(frame, 0, total - 1, f"{name} sheet frame")
+        if len(set(frames)) < len(frames):
+            raise ValueError("Select each frame once and repeat the pose in your animation")
         poses = []
-        for y in range(0, image.height, height):
-            for x in range(0, image.width, width):
-                piece = image.crop((x, y, x + width, y + height))
-                poses.append(self.sprite(f"{name}_{len(poses)}", piece, colors))
+        for frame in frames:
+            x, y = frame % columns * width, frame // columns * height
+            piece = image.crop((x, y, x + width, y + height))
+            poses.append(self.sprite(f"{name}_{frame}", piece, colors))
         return poses
 
     def swap(self, name, pose, colors):
@@ -145,6 +163,8 @@ class Art:
 
     def compile(self, plan):
         out = Output()
+        if missing := self.draws - self.poses.keys():
+            raise ValueError(f"Define {sorted(missing)} with g.sprite before drawing")
         number(len(self.poses), 0, 255, "pose count")
         plan.charge("art", "tiles", len(self.tiles))
         plan.charge("art", "sprite_tiles", len(self.patterns) * self.height // 8)
@@ -169,43 +189,7 @@ class Art:
                 data = b"".join(tiles)
                 definitions.append(array(f"hr_{routine}_tiles", data))
                 loads.append(f"set_{routine}_data(0, {len(data) // 16 % 256}, hr_{routine}_tiles);")
-        if self.poses and all(
-            len(parts) == 1 and parts[0][:2] == (0, 0) and self.pose_info[name][:2] == (8, self.height)
-            for name, parts in self.poses.items()
-        ):
-            # A one-piece sprite needs no call or switched bank to look up a pose.
-            header += [
-                "#define HR_SINGLE_POSES 1",
-                f"#define HR_POSE_COUNT {len(self.poses)}",
-                "extern const uint8_t hr_single[][2];",
-            ]
-            entries = ", ".join(f"{{{parts[0][2]}, {parts[0][3]}}}" for parts in self.poses.values())
-            out.files["art_single.c"] = (
-                '#include "art.h"\nconst uint8_t hr_single[][2] = {' + entries + "};\n"
-            )
-        if self.poses:
-            for i, (name, parts) in enumerate(self.poses.items()):
-                header.append(f"#define POSE_{name} {i}")
-                w, h = self.pose_info[name][:2]
-                definitions.append(
-                    array(f"parts_{name}", [len(parts), w, h, *(n for part in parts for n in part)])
-                )
-            refs = ", ".join("parts_" + name for name in self.poses)
-            definitions.append(f"static const uint8_t *const hr_poses[] = {{ {refs} }};")
-            definitions.append(f"""
-void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {{
-    const uint8_t *p;
-    uint8_t n, w, h;
-    if (pose >= {len(self.poses)}) return;
-    p = hr_poses[pose];
-    n = *p++; w = *p++; h = *p++;
-    for (; n; --n, p += 4) {{
-        int16_t dx = (flip & S_FLIPX) ? (int16_t)w - 8 - p[0] : p[0];
-        int16_t dy = (flip & S_FLIPY) ? (int16_t)h - {self.height} - p[1] : p[1];
-        hr_sprite(x + dx, y + dy, p[2], p[3] ^ flip);
-    }}
-}}
-""")
+        emit_poses(self, out, header, definitions)
         if "lighting" in plan.packages:
             loads.append("light_dirty = 1;")
         out.header = "\n".join(header)

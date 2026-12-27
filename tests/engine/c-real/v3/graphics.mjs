@@ -131,3 +131,35 @@ test(
     }
   },
 );
+
+for (const height of [8, 16]) {
+  test(`selected 8x${height} sheet frames share one pattern and draw all four flips`, { skip }, async (t) => {
+    const { images } = await compose(
+      t,
+      `from hermretro import Game
+from PIL import Image
+g=Game(sprite_height=${height})
+sheet=Image.new("RGBA",(256,${height}*16))
+sheet.putpixel((0,0),(255,255,255,255))
+sheet.putpixel((255,16*${height}-1),(255,255,255,255))
+a,b=g.art.sheet("fly",sheet,frames=[0,511],colors="000000 ffffff")
+assert (a,b)==("fly_0","fly_511")
+g.draw(a,16,24)
+g.draw(b,32,24)
+g.draw(a,48,24,"S_FLIPY")
+g.draw(b,64,24,"S_FLIPY")
+g.check("flips","-:30",screen=True,overflow=0)
+assert g.build()["estimates"]["sprite_tiles"]==${height / 8}`,
+    );
+    const screen = PNG.sync.read(images[0]);
+    const lit = [];
+    for (let y = 0; y < 144; y++)
+      for (let x = 0; x < 160; x++) if (screen.data[4 * (y * 160 + x)] > 200) lit.push([x, y]);
+    assert.deepEqual(lit, [
+      [16, 24],
+      [71, 24],
+      [39, 23 + height],
+      [48, 23 + height],
+    ]);
+  });
+}

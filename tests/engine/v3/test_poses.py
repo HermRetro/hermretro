@@ -1,0 +1,54 @@
+from .fixture import PortableGame
+
+
+class SpriteData(PortableGame):
+    def test_reference_errors_are_tied_to_source_names(self):
+        for code, expected in (
+            ('g.draw("ghost",0,0)', "ghost"),
+            ('g.sprite("fly","1");g.sprite("fly","2")', "Sprite fly already exists"),
+            ('g.art.sheet("a",im,frames=[2])', "sheet frame needs an integer from 0 to 1"),
+            ('g.art.sheet("a",im,frames=[0,False])', "sheet frame needs an integer"),
+            ('g.art.sheet("a",im,frames=[0,0])', "repeat the pose"),
+            ('g.art.sheet("a",im,frames=[])', "selected sheet frames"),
+            ('g.art.sheet("a",im,frames="0")', "zero-based"),
+            ('g.art.sheet("a",im.resize((160,160)))', "400 sheet frames"),
+        ):
+            with self.subTest(code=code):
+                self.convert(
+                    f'from PIL import Image\nim=Image.new("RGB",(16,8))\ng=Game()\n{code}\ng.build()',
+                    fails=expected,
+                )
+
+    def test_choose_only_needed_poses_while_retaining_source_indices(self):
+        info = self.convert("""from PIL import Image
+g=Game()
+im=Image.new("RGB",(160,160),"#ffffff")
+g.draw("m_399",0,0)
+names=g.art.sheet("m",im,frames=[399,27])
+assert names==["m_399","m_27"]
+g.build()
+""")
+        self.assertEqual(info["game"]["poses"], ["m_399", "m_27"])
+        self.assertEqual(info["profile"]["estimates"]["sprite_tiles"], 1)
+        data = (self.index.parent / "art_tiles.c").read_text()
+        self.assertNotIn("parts_", data)
+        self.assertIn("hr_single[pose]", data)
+
+    def test_repeated_multipart_records_and_sequences_share_data(self):
+        self.convert("""g=Game()
+for name in ("jump", "fly"):
+    g.sprite(name, ["1"*16]*8)
+hero=g.player(sprite="jump",at=(24,24))
+hero.animation("idle","jump fly jump",speed=4)
+hero.animation("attack","jump fly jump",speed=[2,3,4])
+hero.animation("down","jump jump jump",speed=[2,3,4])
+g.build()
+""")
+        directory = self.index.parent
+        tables = (directory / "art_tiles.c").read_text()
+        self.assertIn("parts_jump, parts_jump", tables)
+        self.assertNotIn("parts_fly", tables)
+        clips = (directory / "game_clips.c").read_text()
+        self.assertEqual(clips.count("static const uint8_t"), 2)
+        self.assertIn("a->clock = 4;", clips)
+        self.assertIn("a->pose = 0;", clips)

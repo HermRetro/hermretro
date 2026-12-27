@@ -168,7 +168,8 @@ class Game(Checks, Gameplay):
         return self.art.sprite(name, pixels, colors)
 
     def draw(self, pose, x, y, flip=0, *, when="1"):
-        return self.on(when, f"hr_draw(POSE_{ident(pose)}, {x}, {y}, {flip});", phase="render")
+        self.art.draws.add(ident(pose))
+        return self.on(when, f"hr_draw(POSE_{pose}, {x}, {y}, {flip});", phase="render")
 
     def hud(self, text, **options):
         self.ui.label(text, **options)
