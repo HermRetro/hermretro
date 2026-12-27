@@ -38,13 +38,17 @@ def compile_layers(actors, out, names):
             if sprite not in actors.game.art.pose_info:
                 raise ValueError(f"Unknown layer sprite {sprite}")
             w, h = actors.game.art.pose_info[sprite][:2]
-            layers.append(f"""if ({when}) {{
+            # Only socket positions can be hidden for individual animation frames.
+            gate = "" if when == "1" else f"if ({when}) "
+            flag = "uint8_t visible=1;" if socket else ""
+            draw = "if (visible) " if socket else ""
+            layers.append(f"""{gate}{{
                 int16_t dx=0,dy=0;
-                uint8_t visible=1;
+                {flag}
                 {placement(actor, socket, offset)}
                 if (a->flip & S_FLIPX) dx=(int16_t)a->w-{w}-dx;
                 if (a->flip & S_FLIPY) dy=(int16_t)a->h-{h}-dy;
-                if (visible) hr_draw(POSE_{sprite},x+dx,y+dy,a->flip);
+                {draw}hr_draw(POSE_{sprite},x+dx,y+dy,a->flip);
             }}""")
         cases.append(f"case KIND_{actor.name}: {' '.join(layers)} break;")
     if not cases:

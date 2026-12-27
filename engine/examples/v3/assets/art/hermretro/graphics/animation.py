@@ -19,12 +19,13 @@ class Cycle:
         name = self.name
         fn = f"void hr_cycle_{name}(void) BANKED"
         out.header += f"\n{fn};"
+        gate = "" if self.when == "1" else f"if (!({self.when})) return;"
         out.files[f"game_cycle_{name}.c"] = module(
             array("frames", b"".join(self.frames), private=True)
             + f"""
 {fn} {{
     static uint8_t frame, wait = {self.speed};
-    if (!({self.when})) return;
+    {gate}
     if (wait && --wait) return;
     if (uploads == HR_UPLOAD_JOBS) return;
     if (++frame == {len(self.frames)}) frame=0;

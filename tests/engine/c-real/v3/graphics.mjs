@@ -163,3 +163,27 @@ assert g.build()["estimates"]["sprite_tiles"]==${height / 8}`,
     ]);
   });
 }
+
+test("fixed attachments mirror around the actor while unconditional tile animation runs", { skip }, async (t) => {
+  const { images, build } = await compose(t, `from hermretro import Game
+g=Game(badge=0)
+g.sprite("light", "3333 3333 3333 3333", "000000 110099 5511EE FFAA33")
+g.animated_tile("bubble", [["1"*8]*8,["2"*8]*8],speed=15)
+g.terrain("~","bubble")
+g.room("pool",["~"*20]*18)
+p=g.player(at=(56,64))
+p.layer("light",offset=(10,-4),when="badge")
+g.on("pressed & J_A","badge=1")
+g.check("before","-:6",screen=True,badge=0)
+g.check("collect","a:5 -:1",screen=True,badge=1)
+g.check("mirror","a:5 left:10 -:4",screen=True,badge=1,late=0)
+g.build()
+`);
+  assert.ok(!build.diagnostics?.some((d) => d.code === "COMPILER_WARNING"), JSON.stringify(build.diagnostics));
+  const [before, collect, mirror] = images.map((image) => PNG.sync.read(image));
+  const pixel = (img, x, y) => img.data.readUInt32BE((x + 160 * y) * 4);
+  assert.equal(pixel(before, 66, 60), pixel(before, 0, 0));
+  assert.notEqual(pixel(collect, 66, 60), pixel(collect, 0, 0));
+  assert.equal(pixel(collect, 66, 60), pixel(mirror, 30, 60));
+  assert.notEqual(pixel(before, 0, 0), pixel(mirror, 0, 0));
+});

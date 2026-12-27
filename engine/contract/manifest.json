@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1081,
  "symlink_count": 0,
- "total_bytes": 40353945,
+ "total_bytes": 40354225,
  "suffix_counts": {
   ".js": 467,
   ".py": 145,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "67f1c4876e6768cc2e188cbda6fb7878c11cb5a582dac143b4cec4f25364232b",
+ "aggregate_sha256": "cbe7ba17250c1536bd82e094a9b0103ec9437e6e4949918230ae53ab97b4ca38",
  "entries": [
   {
    "path": "LICENSE",
@@ -780,9 +780,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/layers.py",
    "type": "file",
-   "size": 2147,
+   "size": 2374,
    "mode": "0o644",
-   "sha256": "52237d960e827dd81f4ec7e24c69608655504baf6d73afb975ed3cce7120e881"
+   "sha256": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/movement.py",
@@ -1039,9 +1039,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/animation.py",
    "type": "file",
-   "size": 2543,
+   "size": 2596,
    "mode": "0o644",
-   "sha256": "890f036fa7bd84d9725b4036508d36512acfccd4798b07e7de7c3ce94f4eb0b2"
+   "sha256": "54721719f5b40cbeab1b94415ac9f6970f5a3d1b2831bc9e67605c56d775b10b"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/art.py",
@@ -2357,7 +2357,7 @@
    "type": "file",
    "size": 49085,
    "mode": "0o644",
-   "sha256": "6c9d4d050a8a739a50c167e500fa18bc2f9b6222c81858f76bd42669d3968b07"
+   "sha256": "10e2acdfea41b65b1638855d105b5fa7145d56901f9d771699b15fbeb1ec4aed"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
