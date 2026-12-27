@@ -71,7 +71,7 @@ test(
       `from hermretro import Game
 g=Game(bad=0, anchor=0, pick=0)
 g.room("pan",["."*45])
-g.player(at=(8,0))
+g.player(at=(8,0),restart=False)
 g.camera.follow(smooth=4,dead_x=4)
 g.native("hr_seed(17); pick=hr_random(255); hr_seed(17);",phase="enter")
 g.on("pressed & J_A","hr_follow(180, 50)")
@@ -81,7 +81,7 @@ g.on("pressed & J_START","hr_track()")
 g.on("camera_x < 0 || camera_x > 200 || camera_y != 0", "bad=1",phase="camera")
 g.route("pan",("-:12",{"camera_x":0}),("a:4 -:40",{"camera_locked":1,"hr_display_x":96}),
  ("b:4 -:24",{"hr_display_x":96,"bad":0}),("select:6 -:12",{"hr_display_x":200,"anchor":1}),
- ("start:4 -:44",{"camera_locked":0,"hr_display_x":0,"hr_display_y":0,"bad":0}))
+ ("start:4 -:44",{"camera_locked":0,"hr_display_x":0,"hr_display_y":0,"bad":0,"anchor":1}))
 g.build()`,
     );
   },

@@ -39,7 +39,7 @@ test("a flash temporarily replaces lighting and restores the exact sprite and te
     `from hermretro import Game
 g=Game()
 g.room("bay")
-g.player(at=(54,56))
+g.player(at=(54,56),restart=False)
 g.lighting.tint("dusk","bb3000",strength=8,scope="background")
 g.on("pressed & J_A",g.lighting.fade("dusk",every=2))
 g.on("pressed & J_B",g.flash("ffffff",strength=8,duration=16))

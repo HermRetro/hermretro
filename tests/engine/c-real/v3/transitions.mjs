@@ -45,7 +45,7 @@ test("loading a saved room restores its actor state without a pending fade", { s
 g=Game(hp=0,px=0)
 g.room("inn")
 g.room("pass")
-hero=g.player(at=(28,32),health=4)
+hero=g.player(at=(28,32),health=4,restart=False)
 g.spawn(hero,room="pass",at=(64,40))
 g.transition()
 g.save.enable(slots=1)
