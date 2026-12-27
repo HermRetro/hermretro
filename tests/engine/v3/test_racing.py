@@ -6,6 +6,8 @@ class Racing(PortableGame):
         begin = 'g=Game()\ng.race.track("track")\n'
         for script, message in [
             (begin, "Add g.race.driver"),
+            (begin + "g.race.driver(fast_grip=129)", "fast_grip"),
+            ('g=Game();g.race.track("bay",finish_direction="east")', "finish_direction"),
             (begin + "g.race.driver(sprite=['a','b'])", "clockwise poses"),
             (begin + 'g.race.driver();g.race.rival("ace",lane=-3)', "crosses a barrier"),
             (begin + 'g.race.driver();g.race.rival("ace");g.race.rival("nova")', "free starting lane"),

@@ -46,7 +46,7 @@
     "assets/art/hermretro/actors/doors.h": "cbf45b36b9b9a2b6fe2c0d080b8035602aec1bb8abd152a9d5b54871bd8fdfa2",
     "assets/art/hermretro/actors/hitboxes.py": "b532e1993c22b07c67e4f483d2ef553f695d7f9a9b3902c0df51f00a9b2ca8bc",
     "assets/art/hermretro/actors/layers.py": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1",
-    "assets/art/hermretro/actors/movement.py": "07dc6543e47d82c805cba468012c5b68d8fcacb029c45f69409b540b581ed100",
+    "assets/art/hermretro/actors/movement.py": "5c75cf42bd839a66d2c8785c68f220423f77c473aaeeac8acdb8a892f472bb4b",
     "assets/art/hermretro/actors/pickups.h": "d6ed853ea3c264a0e9cc666eaa313938de8055b56e8b931657bbe06a0db7b47d",
     "assets/art/hermretro/actors/place.h": "574b7a6027e47a5c321a214d025d9f828e2350b6a9067112934139946bed2e35",
     "assets/art/hermretro/actors/placements.py": "ddad36817a4052851614b2cef66d07ee78d309f8f8a6abf24b238a2e65355d73",
@@ -108,8 +108,8 @@
     "assets/art/hermretro/interface/widgets.py": "44c6027548b45e4878de9394d9f97f4fb66024ef887f8433ac7f9162742bd2ed",
     "assets/art/hermretro/racing/__init__.py": "0bf2dcfd8aa7a59e578948d85d224731152ee3ea4caca0bb51ab269e72a7a005",
     "assets/art/hermretro/racing/cars.py": "d9c82a9484087716e6cf91bb2e9e8340f6429801c50ec0df9fbe361b5f96965c",
-    "assets/art/hermretro/racing/race.py": "48391e9911a8588165231cb4d12cb41273404dfe9ae5d2c8724302b4371e123b",
-    "assets/art/hermretro/racing/track.py": "9a9e4c0bed6e2743e348f54dd242ba9955c5b5f79713fefcc5b35cbfa0bb8240",
+    "assets/art/hermretro/racing/race.py": "43b49def3d356f8044ae87422d88599a0600cf3fd17a32044602db11b640efb2",
+    "assets/art/hermretro/racing/track.py": "0759560472300e7ca795717e4e983975751121fbaadffc02aa7a9240ff044aca",
     "assets/art/hermretro/rpg/__init__.py": "f7612c9d2b462e1f54de19ec83473441a4ff6fb01b8e3f61f4c7b2c8d14ef754",
     "assets/art/hermretro/rpg/battle.py": "b1488c1ed550fd12ba5a4634630d82e1633b2e03ea545110e55bda8b8e4bfb0b",
     "assets/art/hermretro/rpg/inventory.py": "eee3969fa9c30e7df003ea6df6601b7b7ff6594eecbc37136692abef88f23cd7",
@@ -218,7 +218,7 @@
     "assets/plugins/motion/src/objects.c": "42aa09c91cd7e1121cc585d31867293b930087f9deac1c956c43c7e3abe52871",
     "assets/plugins/motion/src/platform.c": "597f428d5bfa79e5f40af36e4feb12f5589bd567356d1aa404be16e1b3bfca99",
     "assets/plugins/motion/src/plugin.c": "1fec4bc140fbabf508ce224f2d2bace622c739cf977c843b4b980be776d0fd98",
-    "assets/plugins/motion/src/steering.c": "b72687b468ce6a65e85ff73ebc80688b9537240500034a194bca374dba25ee70",
+    "assets/plugins/motion/src/steering.c": "b1213a9d801b91b2cd2ed4a6e8f1cb5de8c6984b70c388b55f4539efa8823caa",
     "assets/plugins/palettes/plugin.json": "1465c3c858cbbecb7e142dcd4d108587b1c1612fa0e077c454aaccdce60cbf72",
     "assets/plugins/palettes/src/api.h": "44288130cfe611d939dbb15d18363745aec855a35fd1cf4de4f267195a395375",
     "assets/plugins/palettes/src/plugin.c": "c3233d8098a0af02184782e28927c4bbf1122476f24f48c93c9de933de703b46",
@@ -236,7 +236,7 @@
     "assets/plugins/puzzle/plugin.json": "f3a25d646a6bdc1201ada9421f959df113a57c07bdb2fc12f132d11761bf7f05",
     "assets/plugins/puzzle/src/plugin.c": "d78cce13e0081c53112b7cd5fa4bd8e93cb5e108b0f9492a131c478d43b270a6",
     "assets/plugins/race/plugin.json": "a2c47c8468279199aec5be0e29f7346f65108f828e29a25f912a0f2722041944",
-    "assets/plugins/race/src/plugin.c": "44346cd95b001fa3d1405f13e90f70b61c7c6f10a162afbe02b35d642df62798",
+    "assets/plugins/race/src/plugin.c": "2e018225c9fa1eb9381acf54b3b525a88a9ab050f76c47939abaa2accf4eeb28",
     "assets/plugins/raster/plugin.json": "7703ee4248ebad52bee8b09184177d562c9c626919228823ef80d1808faa3dcb",
     "assets/plugins/raster/src/plugin.c": "e699a273a8726ce56c1e1950357090e6835b3b2e9905d61f70ca4e5eee85bdb6",
     "assets/plugins/rewind/plugin.json": "59650467aca2efe38b254ac9c0551d981974af0e7081748f0ef3e212c93913af",
@@ -761,6 +761,7 @@
         "auto_retry": false,
         "coyote_frames": 5,
         "directions": 8,
+        "fast_grip": 0,
         "friction": 4,
         "gravity": 0,
         "gravity_direction": "down",
@@ -788,6 +789,10 @@
         "coyote_frames": [
           0,
           60
+        ],
+        "fast_grip": [
+          0,
+          128
         ],
         "friction": [
           1,
@@ -887,8 +892,8 @@
     },
     "race": {
       "calls": [
-        "g.race.track(name, width=38, height=28, *, points=None, radius=2, laps=3, road=':', edge='#', finish='|')",
-        "g.race.course(points, *, room=None, laps=3, reach=14)",
+        "g.race.track(name, width=38, height=28, *, points=None, radius=2, laps=3, road=':', edge='#', finish='|', finish_direction='forward')",
+        "g.race.course(points, *, room=None, laps=3, reach=14, finish_direction='forward')",
         "g.race.driver(name='driver', *, sprite=None, **options)",
         "g.race.rival(name, *, sprite=None, speed=1.5, lane=1)"
       ]

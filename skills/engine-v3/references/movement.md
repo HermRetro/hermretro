@@ -80,19 +80,26 @@ Reduce steps and increase every for a longer interval within the same memory bud
 
 ```python
 g.race.track("quarry",width=38,height=28,laps=2)
-g.race.driver(speed=4,steering=2,grip=18)
+g.race.driver(speed=4,steering=2,grip=18,fast_grip=4)
 g.race.rival("ace",speed=1.75,lane=1)
 g.race.rival("bolt",speed=2.5,lane=-1)
 g.on("race_done && race_place==1","won=1")
 ```
 
 Drive with A or Up, brake with B, reverse with Down and steer with Left/Right.
+Lower grip for a longer slide. Set fast_grip to cap grip above 75% forward
+throttle, except while braking. Zero leaves the normal grip unchanged.
 The timer and rivals wait for driving input. Customize the road with points in tile
 coordinates, starting at the line. It closes automatically. Use 3–64 points.
 For a hand-built room use `g.race.course(points,room="port",reach=12,laps=3)` and a
 player at the first point. Pass one sprite or 4, 8 or 16 equal-size poses clockwise
 from east. Rivals follow fixed lanes in tile offsets, at fractional pixels per update.
 Check the lane against permanent barriers. Rivals keep moving outside the camera.
+
+The last checkpoint sets the approach to the finish. Enter from that side.
+Vehicles must point forward and stay out of reverse. On either course or track,
+set `finish_direction="up"` (or down, left, right) to specify travel at the line.
+Use `"any"` for an undirected finish.
 
 Watch race_next (0 means the finish line), race_lap (completed), race_place (1 is first),
 race_finishers (other drivers) and race_done. Display race_time, race_split, race_last

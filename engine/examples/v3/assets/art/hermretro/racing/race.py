@@ -5,7 +5,7 @@ from math import hypot
 
 from ..compiler.contract import number
 from .cars import Cars
-from .track import angle, checkpoints, draw, lane_path, segments, validate_line
+from .track import angle, checkpoints, draw, finish_gate, lane_path, segments, validate_line
 
 SURFACE = "132637 39515f a6b482 f8ebbb"
 DEFAULTS = (
@@ -44,21 +44,33 @@ class Race:
         self.cars = Cars(game)
 
     def track(
-        self, name, width=38, height=28, *, points=None, radius=2, laps=3, road=":", edge="#", finish="|"
+        self,
+        name,
+        width=38,
+        height=28,
+        *,
+        points=None,
+        radius=2,
+        laps=3,
+        road=":",
+        edge="#",
+        finish="|",
+        finish_direction="forward",
     ):
         rows, points = draw(width, height, points, radius, road, edge, finish)
         for mark, (image, material) in zip((road, edge, finish), DEFAULTS, strict=True):
             if mark not in self.game.world.terrain:
                 self.game.terrain(mark, image, material, SURFACE)
         room = self.game.room(name, rows)
-        self.course(points, room=room, laps=laps, reach=radius * 8 + 3)
+        self.course(points, room=room, laps=laps, reach=radius * 8 + 3, finish_direction=finish_direction)
         return room
 
-    def course(self, points, *, room=None, laps=3, reach=14):
+    def course(self, points, *, room=None, laps=3, reach=14, finish_direction="forward"):
         if self.room:
             raise ValueError("Use one race course per game")
         self.room = self.game.world.resolve(room)
         self.points = checkpoints(points, len(self.room.rows[0]), len(self.room.rows))
+        self.finish = finish_gate(self.points, finish_direction)
         self.laps = number(laps, 1, 99, "laps")
         self.reach = number(reach, 6, 64, "checkpoint reach in pixels")
         for a, b in segments(self.points):
@@ -106,6 +118,7 @@ class Race:
             mark = self.room.rows[y][x]
             if mark not in self.game.world.markers and self.game.world.terrain[mark][2] & 1:
                 raise ValueError(f"Checkpoint ({x},{y}) is inside a wall")
+        out.header += "\n" + self.finish
         out.header += f"""
 #define HR_RACE_ROOM ROOM_{self.room.name}
 #define HR_CHECKPOINTS {len(self.points)}

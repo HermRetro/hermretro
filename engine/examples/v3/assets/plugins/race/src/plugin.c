@@ -43,6 +43,24 @@ void HR(enter)(void) BANKED {
 #endif
 }
 
+#ifdef HR_FINISH_HEADING
+/* Check the previous center so turning around inside the gate cannot
+   convert a wrong-way arrival into a lap. Heading 0 points east. */
+static uint8_t crossing(const Point *gate) {
+#ifdef HR_MODE_VEHICLE
+    if (hr_mode[stage] == CONTROL_VEHICLE && (throttle < 0 || ((heading + 3 - HR_FINISH_HEADING) & 15) > 6))
+        return 0;
+#endif
+#if HR_FINISH_X
+    if ((hero.old_x + (hero.w >> 1) - gate->x) * HR_FINISH_X < -HR_REACH) return 1;
+#endif
+#if HR_FINISH_Y
+    if ((hero.old_y + (hero.h >> 1) - gate->y) * HR_FINISH_Y < -HR_REACH) return 1;
+#endif
+    return 0;
+}
+#endif
+
 static void advance(void) {
     if (race_time != 65535u) ++race_time;
     if (race_split != 65535u) ++race_split;
@@ -51,6 +69,9 @@ static void advance(void) {
     int16_t y = hero.y + (hero.h >> 1) - gate->y;
     if (x < -HR_REACH || x > HR_REACH || y < -HR_REACH || y > HR_REACH) return;
     if (!race_next) {
+#ifdef HR_FINISH_HEADING
+        if (!crossing(gate)) return;
+#endif
         race_last = race_split;
         if (!race_lap || race_last < race_best) race_best = race_last;
         race_split = 0;

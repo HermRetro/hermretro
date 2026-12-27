@@ -26,6 +26,9 @@ void HR(steer)(int8_t x, uint16_t terrain) BANKED {
     if (braking) target = 0;
     throttle = approach(throttle, target, braking ? HR_FRICTION * 3 : target ? HR_ACCEL : HR_FRICTION);
     int16_t grip = terrain & MAT_ICE ? 2 : (braking && x ? 3 : HR_GRIP);
+#if HR_FAST_GRIP
+    if (!braking && throttle > HR_SPEED * 3 / 4 && grip > HR_FAST_GRIP) grip = HR_FAST_GRIP;
+#endif
     hero.vx = approach(hero.vx, (throttle * wheel[heading]) >> 4, grip);
     hero.vy = approach(hero.vy, (throttle * wheel[(heading - 4) & 15]) >> 4, grip);
     if (hero.vx) hero.dir = hero.vx < 0 ? -1 : 1;

@@ -63,3 +63,40 @@ assert g.build()["mapBytes"] == 81*61`,
   );
   assert.deepEqual(build.diagnostics ?? [], []);
 });
+
+test("a wrong-way finish needs a fresh crossing from the last checkpoint side", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.room("yard", ["."*20]*18)
+g.race.course([(10,7),(16,7),(16,14),(4,14),(4,7)],reach=7,laps=1)
+g.player(controller="grid",at=(80,56),speed=2)
+g.route("direction",
+        ("right:24 down:28 left:48 up:28",{"race_next":0,"race_lap":0}),
+        ("up:8 right:48 down:8 left:24 -:14",{"race_next":0,"race_lap":0}),
+        ("left:12 right:12",{"race_next":1,"race_lap":1,"race_done":1}))
+g.build()`,
+  );
+});
+
+test("fast grip affects only high forward throttle and reverse cannot score", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(first_turn=0)
+g.room("yard",["."*40]*24)
+g.race.course([(20,10),(32,10),(32,19),(4,19),(4,10)],reach=8,laps=1)
+g.race.driver(dx=-96,speed=3,steering=6,grip=6,fast_grip=3,acceleration_frames=16,friction=2)
+g.on("pressed & J_RIGHT","first_turn=hero.vy")
+g.check("slow","a:10 a+right:1 -:8",heading=1,first_turn=6)
+g.check("fast","a:30 a+right:1 -:8",heading=1,first_turn=3)
+# Start this test just after the last checkpoint, with the car facing west.
+g.on("pressed & J_SELECT", "race_next=0; heading=8")
+g.route("reverse",
+        ("select:3 down:70", {"race_lap":0, "race_next":0}),
+        ("a:45", {"race_lap":0, "race_next":0}),
+        ("b:20 right:44 -:8 a:45", {"race_lap":1, "race_done":1, "overflow":0}))
+g.build()`,
+  );
+});

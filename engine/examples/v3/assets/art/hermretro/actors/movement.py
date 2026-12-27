@@ -43,6 +43,7 @@ MOVEMENT = dict(
     directions=8,
     steering=4,
     grip=10,
+    fast_grip=0,
     gravity_direction="down",
 )
 
@@ -61,6 +62,7 @@ RANGES = (
     ("grid", 1, 32),
     ("steering", 1, 32),
     ("grip", 1, 128),
+    ("fast_grip", 0, 128),
 )
 
 
@@ -129,6 +131,7 @@ def tuning(actors, out, plan):
         DIRECTIONS=options["directions"],
         STEERING=options["steering"],
         GRIP=options["grip"],
+        FAST_GRIP=options["fast_grip"],
         FALL_DIRECTION="J_" + options["gravity_direction"].upper(),
         SPEED=number(speed, 1, 256, "speed in sixteenths"),
         JUMP=number(jump, 1, 384, "jump impulse"),

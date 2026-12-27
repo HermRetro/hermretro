@@ -64,6 +64,21 @@ def angle(a, b):
     return round(atan2(b[1] - a[1], b[0] - a[0]) * 8 / pi) % 16
 
 
+FINISHES = ("forward", "any", "right", "down", "left", "up")
+
+
+def finish_gate(points, direction):
+    """Accept the incoming edge of the checkpoint, or either edge on a diagonal."""
+    if direction not in FINISHES:
+        raise ValueError(f"Choose finish_direction from {', '.join(FINISHES)}")
+    if direction == "any":
+        return ""
+    heading = angle(points[-1], points[0]) if direction == "forward" else (FINISHES.index(direction) - 2) * 4
+    x = 0 if heading in (4, 12) else -1 if 4 < heading < 12 else 1
+    y = 0 if heading in (0, 8) else -1 if heading > 8 else 1
+    return f"#define HR_FINISH_HEADING {heading}\n#define HR_FINISH_X {x}\n#define HR_FINISH_Y {y}\n"
+
+
 def lane_path(points, lane):
     """Offset each straight and intersect adjacent lines at their corner."""
     normals = []
