@@ -36,10 +36,9 @@ extern hr_search_t hr_seek;
         return header
     tables = []
     cases = []
-    for actor in actors.types.values():
-        if actor.values.get("behavior") != "path" and not any(
-            rule.behavior == "path" for rule in actor.reactions
-        ):
+    following = {row.kind for scene in actors.records for row in scene if AI[row.ai] == "path"}
+    for kind, actor in enumerate(actors.types.values()):
+        if kind not in following and not any(rule.behavior == "path" for rule in actor.reactions):
             continue
         points = actor.values.get("path", [])
         if not 1 <= len(points) <= 128:

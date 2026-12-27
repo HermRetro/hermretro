@@ -24,8 +24,14 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
 #ifdef HR_PLAYER
     i = 1;
 #endif
-    while (i < actor_count && actors[i].enabled)
+    while (i < actor_count) {
+#ifdef HR_USE_waves
+        if (!actors[i].enabled && !actors[i].wave) break;
+#else
+        if (!actors[i].enabled) break;
+#endif
         ++i;
+    }
     if (i < HR_CAPACITY) {
         if (i == actor_count) ++actor_count;
         hr_actor_t *a = actors + i;
@@ -40,7 +46,7 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
         a->y = a->start_y = y;
         a->w = 8;
         a->h = sprite_height;
-        a->health = a->speed = a->delay = a->dir = 1;
+        a->max_health = a->health = a->speed = a->delay = a->dir = 1;
         a->enabled = a->awake = 1;
         return i;
     }

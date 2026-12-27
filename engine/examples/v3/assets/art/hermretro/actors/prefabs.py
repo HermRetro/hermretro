@@ -99,14 +99,33 @@ class Actor:
         self.game.use("encounters")
         return self
 
+    def configure(self, **defaults):
+        """Retune all current and future placements except their explicit overrides."""
+        if unknown := defaults.keys() - {
+            "sprite",
+            "behavior",
+            "width",
+            "height",
+            "health",
+            "damage",
+            "speed",
+            "distance",
+            "delay",
+            "direction",
+        }:
+            raise ValueError(
+                f"Choose placement, controller and role when spawning. Cannot retune {sorted(unknown)}"
+            )
+        if "behavior" in defaults:
+            index(AI, defaults["behavior"], "behavior")
+            if defaults["behavior"] != "still":
+                self.game.use("encounters")
+        self.values.update(defaults)
+        return self
+
     def path(self, points):
         self.values["path"] = list(points)
-        self.values["behavior"] = "path"
-        for actor, _, options in self.game.actors.spawns:
-            if actor is self:
-                options["behavior"] = "path"
-        self.game.use("encounters")
-        return self
+        return self.configure(behavior="path")
 
     def layer(self, sprite, *, offset=(0, 0), socket=None, when="1"):
         self.layers.append((ident(sprite), offset, socket, when))

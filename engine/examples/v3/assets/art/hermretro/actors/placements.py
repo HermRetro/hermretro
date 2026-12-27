@@ -1,9 +1,12 @@
 """Resolve prefab instances and validate placements before producing C."""
 
+from collections import ChainMap
+
 from ..compiler.contract import ident, number
 from .prefabs import SHAPES, Actor
 from .records import record
 from .spawn import compile_actors
+from .waves import Waves
 
 OPTIONS = {
     "role",
@@ -33,6 +36,7 @@ class Actors:
         self.game = game
         self.types = {}
         self.spawns = []
+        self.waves = Waves(self)
         self.player = None
         self.initial_abilities = 0
         self.extra = 0
@@ -53,8 +57,10 @@ class Actors:
 
     def spawn(self, actor, *, room=None, **values):
         if isinstance(actor, str):
+            if actor not in self.types:
+                raise ValueError(f"Define a prefab named {actor} before spawning it")
             actor = self.types[actor]
-        if actor.game is not self.game or actor.name not in self.types:
+        if not isinstance(actor, Actor) or self.types.get(actor.name) is not actor:
             raise ValueError("Use a prefab from this game")
         options = {**actor.values, **values}
         default_room = options.pop("room", None)
@@ -84,7 +90,9 @@ class Actors:
             raise ValueError(
                 f"{actor.name}: unknown options {sorted(unknown)}. Choose from {sorted(OPTIONS)}"
             )
-        self.spawns.append((actor, room, options))
+        # Keep only explicit overrides above the shared prefab. Later tuning
+        # remains visible to every placement that inherits that setting.
+        self.spawns.append((actor, room, ChainMap(values, actor.values)))
         return actor
 
     def _pose(self, data, role):
@@ -135,7 +143,8 @@ class Actors:
                     role = data.get("role", "actor")
                     if role == "player" and any(spawn.player for spawn in instances):
                         raise ValueError(f"{room.name}: choose one player start")
-                    instances.append(record(actor, room, data, point, self._pose(data, role)))
+                    entry = record(actor, room, data, point, self._pose(data, role))
+                    instances.append(entry._replace(wave=self.waves.slots.get(item, 0)))
             instances.sort(key=lambda spawn: not spawn.player)
             if self.player and (not instances or not instances[0].player):
                 raise ValueError(

@@ -14,12 +14,14 @@ from .prefabs import AI, CONTROLS, ROLES, defines
 def compile_actors(actors, out, plan):
     if not actors.spawns:
         return
-    game = actors.game
     count = sum(map(len, actors.records))
     number(count, 1, 4096, "placed actors")
     flags = (count + 7) // 8
     plan.charge("actors", "wram", actors.capacity * 48 + flags)
     stride = 48 + (4 if "contact" in plan.packages else 0) + (5 if "combat" in plan.packages else 0)
+    if "waves" in plan.packages:
+        actors.waves.compile(out, plan, actors.capacity)
+        stride += 1
     modes = modes_for(actors)
     reactive = any(actor.reactions for actor in actors.types.values())
     if reactive:
@@ -50,6 +52,20 @@ def compile_actors(actors, out, plan):
     ]
     if actors.player:
         header += ["#define HR_PLAYER 1", "#define hero actors[0]"]
+    _placements(actors, out, header, "waves" in plan.packages)
+    if "encounters" in plan.packages:
+        header += behavior(actors, out, plan, modes)
+    header += compile_clips(actors, out)
+    out.header += "\n" + "\n".join(header)
+    if actors.player:
+        tuning(actors, out, plan)
+    if "contact" in plan.packages:
+        hitboxes(actors, out, plan)
+        _contact(actors, out)
+
+
+def _placements(actors, out, header, waves):
+    game = actors.game
     banks = []
     for r, records in enumerate(actors.records):
         if not banks or sum(len(e[1]) for e in banks[-1]) + len(records) > 480:
@@ -60,11 +76,19 @@ def compile_actors(actors, out, plan):
         for a in actors.types.values()
         if "idle" in a.clips
     )
-    start_clip = f"switch (a->kind) {{ {initial} default: break; }}" if initial else ""
+    start_clip = ""
+    if initial:
+        start_clip = f"""
+#define HR_HAS_IDLE 1
+static void hr_start_clip(hr_actor_t *a) {{
+    switch (a->kind) {{ {initial} default: break; }}
+}}
+"""
+    out.files["game_place.h"] = start_clip + Path(__file__).with_name("place.h").read_text()
     calls = []
     serial = 0
     for i, rooms in enumerate(banks):
-        fn = f"void hr_place_{i}(void) BANKED"
+        fn = f"uint8_t hr_place_{i}(uint8_t group) BANKED"
         header.append(fn + ";")
         cases = []
         values = []
@@ -73,55 +97,39 @@ def compile_actors(actors, out, plan):
                 continue
             cases.append(f"case {r}: start = {len(values)}; count = {len(records)}; base = {serial}; break;")
             for record in records:
-                values.append("    {" + ", ".join(map(str, record)) + "}")
-                if r == 0:
+                values.append("    {" + ", ".join(map(str, record if waves else record[:-1])) + "}")
+                if r == 0 and not record.wave:
                     game.art.stamp(list(game.art.poses)[record.pose], record.x, record.y)
             serial += len(records)
         if not values:
             continue
-        calls.append(f"if (stage <= {rooms[-1][0]}) {{ hr_place_{i}(); return; }}")
+        calls.append(f"if (stage <= {rooms[-1][0]}) {{ return hr_place_{i}(group); }}")
         table = ",\n".join(values)
         out.files[f"game_spawns_{i}.c"] = module(f"""
+#include "game_place.h"
+
 static const hr_spawn_t spawns[] = {{
 {table}
 }};
 {fn} {{
     uint16_t start, base;
-    uint8_t count, i;
+    uint8_t count;
     switch (stage) {{
         {" ".join(cases)}
-        default: return;
+        default: return 0;
     }}
-    actor_count=count;
-    for (i = 0; i < count; ++i) {{
-        hr_actor_t *a = &actors[i];
-        const hr_spawn_t *s = &spawns[start + i];
-        a->id = base + i;
-        if (s->persistent && (collected[a->id >> 3] & (1 << (a->id & 7)))) continue;
-        a->enabled = 1; a->x = s->x; a->y = s->y;
-        a->start_x = s->x; a->start_y = s->y;
-        a->kind = s->kind; a->role = s->role; a->ai = s->ai;
-#ifdef HR_REACTIONS
-        a->base_ai = s->ai;
-#endif
-        a->pose = s->pose; a->w = s->w; a->h = s->h;
-        a->health = a->max_health = s->health; a->damage = s->damage; a->speed = s->speed;
-        a->distance = s->distance; a->delay = s->delay; a->dir = s->dir;
-        a->persistent = s->persistent;
-        {start_clip}
-    }}
+    return hr_place_rows(spawns + start, base, count, group);
 }}
 """)
-    out.files["game_spawn.c"] = module("void hr_place(void) BANKED {\n    " + "\n    ".join(calls) + "\n}")
-    if "encounters" in plan.packages:
-        header += behavior(actors, out, plan, modes)
-    header += compile_clips(actors, out)
-    out.header += "\n" + "\n".join(header)
-    if actors.player:
-        tuning(actors, out, plan)
-    if "contact" in plan.packages:
-        hitboxes(actors, out, plan)
-        _contact(actors, out)
+    launch = "uint8_t hr_launch(uint8_t group) BANKED { return group && place(group); }" if waves else ""
+    out.files["game_spawn.c"] = module(f"""
+static uint8_t place(uint8_t group) {{
+    {" ".join(calls)}
+    return 0;
+}}
+void hr_place(void) BANKED {{ place(0); }}
+{launch}
+""")
 
 
 def _contact(actors, out):

@@ -34,7 +34,7 @@ GUIDES = {
     ),
 }
 CALLS = {
-    "actors": "g.actor g.prefab g.spawn g.pool room.spawn actor.animation actor.layer actor.hitboxes",
+    "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.animation actor.layer actor.hitboxes",
     "animation": "g.animated_tile g.terrain actor.animation actor.layer",
     "audio": "g.sfx g.audio.sample g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
     "battle": "g.battle.hero g.battle.ability g.battle.foe",
@@ -71,6 +71,7 @@ CALLS = {
     "tactics": "g.tactics.board g.tactics.path g.tactics.reach",
     "town": "g.town.clock g.town.relationship g.town.schedule g.npc",
     "travel": "g.travel.add g.travel.menu g.door",
+    "waves": "g.prefab actor.configure g.wave g.pool",
     "weather": "g.weather",
     "world": "g.room g.terrain g.world.reference room.positions room.spawn room.point g.door",
 }

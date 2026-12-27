@@ -22,6 +22,7 @@ class Spawn(NamedTuple):
     delay: int
     direction: int
     persistent: int
+    wave: int = 0
 
     @property
     def player(self):

@@ -31,13 +31,19 @@ def placement_costs(game):
         rows = {}
         count = 0
         for actor in actors:
+            if actor.wave:
+                continue
             for left, top, _, _ in poses[actor.pose]:
                 count += 1
                 for y in range(actor.y + top, actor.y + top + game.sprite_height):
                     rows.setdefault(y, []).append((actor.x + left, names[actor.kind]))
         peak, y, causes = _crowding(rows)
         rooms[room.name] = dict(
-            **game.world.costs[room.name], actors=len(actors), pieces=count, linePeak=peak
+            **game.world.costs[room.name],
+            actors=len(actors),
+            pieces=count,
+            linePeak=peak,
+            **({"reserved": sum(bool(a.wave) for a in actors)} if any(a.wave for a in actors) else {}),
         )
         if peak > 10:
             main = ", ".join(f"{n} {name}" for name, n in causes.most_common(3))

@@ -4,6 +4,9 @@ typedef struct {
     uint8_t kind, role, ai, pose, w, h, health, damage, speed, distance, delay;
     int8_t dir;
     uint8_t persistent;
+#ifdef HR_USE_waves
+    uint8_t wave;
+#endif
 } hr_spawn_t;
 
 typedef struct {
@@ -18,6 +21,9 @@ typedef struct {
     uint8_t clip, frame, clock, flip, cooldown, phase, hidden, max_health, alert;
 #ifdef HR_REACTIONS
     uint8_t base_ai;
+#endif
+#ifdef HR_USE_waves
+    uint8_t wave;
 #endif
 #ifdef HR_USE_combat
     uint8_t condition, duration, windup, active, power;

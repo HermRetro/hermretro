@@ -76,3 +76,12 @@ take pixel offsets and normal actor options. Give weak points their own health, 
 A space in a variant restores the original body cell, a dot clears it. Use `m.show()` to reset the body.
 The call returns zero if the room differs or the full change will not fit. Size the persistent tile log
 with `g.use("world", changes=32)`. Inspect `machine_writes` and `machine_refused`.
+
+## Waves
+
+`bird=g.prefab("bird",role="enemy",behavior="patrol",health=2)` defines a reusable actor.
+Use `g.wave("flock",bird,at=(120,28),live=3,every=45,count=8)` to release up to eight birds.
+Each placement reserves three slots, starts empty, and retries when full. Omit count for an
+endless wave. Gate it with `when="alarm"`. Field flock counts launches since entering the room.
+Use `g.spawn(bird,at=(48,20),health=5)` for an immediate instance. A later
+`bird.configure(health=3,speed=2)` updates inherited settings and keeps the explicit five health.

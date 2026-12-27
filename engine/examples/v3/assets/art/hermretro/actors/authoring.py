@@ -11,6 +11,9 @@ class Gameplay:
     def spawn(self, actor, **values):
         return self.actors.spawn(actor, **values)
 
+    def wave(self, name, actor, *, every=60, live=1, count=0, when="1", **placement):
+        return self.actors.waves.add(name, actor, every, live, count, when, placement)
+
     def actor(self, name, **options):
         return self.spawn(self.prefab(name, **options))
 
