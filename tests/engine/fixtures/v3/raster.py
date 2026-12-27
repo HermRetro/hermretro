@@ -1,7 +1,7 @@
 from hermretro import Game
 
 g = Game(sky=1)
-for mark, ink in zip("RGBW", ["ff0000", "00ff00", "0000ff", "ffffff"]):
+for mark, ink in zip("RGBW", ["ff0000", "00ff00", "0000ff", "ffffff"], strict=True):
     g.terrain(mark, ["11111111"] * 8, colors=f"000000 {ink} 777777 ffffff")
 g.room("bay", ["G" * 80] * 18)
 g.hud("PIER")
