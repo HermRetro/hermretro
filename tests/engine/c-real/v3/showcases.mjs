@@ -61,14 +61,47 @@ test("Emberwood tracks a dialogue promise, two distant lights and equipment afte
   assert.notDeepEqual(forest("north"), forest("shrine"));
 });
 
-test("Glasshouse uses a local replay plugin to latch two gates and clears its history on reset", { skip }, async (t) => {
-  const files = {};
-  for (const file of ["plugin.json", "src/plugin.c"]) {
-    const url = new URL(`../../fixtures/v3/showcases/local.echo/${file}`, import.meta.url);
-    files[`assets/plugins/local.echo/${file}`] = await readFile(url, "utf8");
-  }
-  const { screen } = await play(t, "glasshouse", files);
-  const rail = (route) => screen(route).subarray(4 * 160 * 32, 4 * 160 * 40);
-  assert.notDeepEqual(rail("dome"), rail("pair"));
-  assert.notDeepEqual(rail("pair"), rail("open"));
-});
+test(
+  "Glasshouse uses a local replay plugin to latch two gates and clears its history on reset",
+  { skip },
+  async (t) => {
+    const files = {};
+    for (const file of ["plugin.json", "src/plugin.c"]) {
+      const url = new URL(`../../fixtures/v3/showcases/local.echo/${file}`, import.meta.url);
+      files[`assets/plugins/local.echo/${file}`] = await readFile(url, "utf8");
+    }
+    const { screen } = await play(t, "glasshouse", files);
+    const rail = (route) => screen(route).subarray(4 * 160 * 32, 4 * 160 * 40);
+    assert.notDeepEqual(rail("dome"), rail("pair"));
+    assert.notDeepEqual(rail("pair"), rail("open"));
+  },
+);
+
+test(
+  "After the Rain conserves water as the sky clears, the spring feeds and the outlet drains",
+  { skip },
+  async (t) => {
+    const { screen } = await play(t, "after_the_rain");
+    function water(route) {
+      const data = screen(route);
+      let cells = 0;
+      for (let y = 12; y < 17; ++y) {
+        for (let x = 5; x < 15; ++x) {
+          // Exclude the four solid corners. Both water palettes have a green
+          // channel above 64. A raindrop alone cannot fill most of the tile.
+          if ((x === 5 || x === 14) && (y === 12 || y === 16)) continue;
+          let wet = 0;
+          for (let j = 0; j < 8; ++j)
+            for (let i = 0; i < 8; ++i) if (data[((y * 8 + j) * 160 + x * 8 + i) * 4 + 1] > 64) ++wet;
+          if (wet >= 40) ++cells;
+        }
+      }
+      return cells;
+    }
+    // Count the rendered cells independently of the cartridge's level field.
+    assert.deepEqual(["storm", "clearing", "returning", "outlet", "spring"].map(water), [31, 36, 40, 12, 42]);
+    const sunlight = (name) => screen(name)[(28 * 160 + 96) * 4];
+    assert.ok(sunlight("clearing") > sunlight("storm"));
+    assert.equal(sunlight("storm"), sunlight("returning"));
+  },
+);
