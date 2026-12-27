@@ -1,5 +1,5 @@
 {
-  "shows": "two puzzle board designs rendered from a single original set of tiles",
+  "shows": "two puzzle boards from one tile sheet while the agent draws a lantern (ends with `studio release`)",
   "from": "new-game",
   "steps": [
     "click '[data-mode=\"plan\"]'",
@@ -112,7 +112,23 @@
                 ]
               }
             }
+          ],
+          "expectGuidance": "independent"
+        },
+        {
+          "call": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "{GAMES}/Beacon Burrow/art/glow.py",
+                "content": "from PIL import Image\nlantern = Image.open('art/board_tiles.png').crop((16,0,24,8))\nlantern.putpixel((3,2), (198,236,223))\nlantern.save('art/glow.png')\n"
+              }
+            }
           ]
+        },
+        {
+          "hold": true,
+          "call": [{"tool": "chromatic_project_script", "args": {"script": "art/glow.py"}}]
         },
         {
           "say": "I’d start with the court to give the player more routes."

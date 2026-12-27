@@ -405,6 +405,27 @@ class PlanStatesTest(unittest.TestCase):
         self.assertEqual([call["tool"] for call in card["call"]], ["chromatic_plan_review"])
         self.assertTrue(held["hold"])
 
+    def test_the_puzzle_reuses_its_tiles_and_the_first_pick_leads_to_a_different_decision(self):
+        start = self.script("Approved: brief (ask me about Board layout, Challenge progression).")["steps"]
+        first = next(step for step in start if step.get("expectGuidance") == "independent")
+        ask = first["call"][0]["args"]
+        self.assertIn("Board layout", [step.get("expectGuidance") for step in start])
+        self.assertEqual(ask["topics"], ["Board layout"])
+        self.assertEqual(ask["bases"], ["tiles:8 art/board_tiles.png"])
+        self.assertTrue(any(step.get("hold") for step in start[start.index(first) + 1 :]))
+        work, follow = self.calls("My picks\n1. Lantern court")
+        self.assertEqual(work["tool"], "chromatic_plan_progress")
+        self.assertEqual(follow["args"]["topics"], ["Challenge progression"])
+        self.assertEqual(follow["args"]["bases"], ask["bases"])
+
+    def test_a_story_can_discover_a_new_decision_after_the_last_planned_choice(self):
+        opening = self.calls("Make a branching radio mystery called North Relay")[0]
+        self.assertEqual(opening["args"]["brief"]["topics"], ["Story tone"])
+        work, ending = self.calls("My picks\n1. Old friend")
+        self.assertEqual(work["args"]["tasks"][-1], {"name": "Final transmission", "state": "choose"})
+        self.assertEqual(ending["args"]["topics"], ["Final transmission"])
+        self.assertEqual(ending["args"]["bases"], ["lines"])
+
     def test_the_scripted_game_keeps_the_cover_the_user_approved(self):
         self.assertEqual(
             self.covers("Approved: presentation (title #2 Ripples, cover #3 The letter)."), ["plan-cover-letter.png"]

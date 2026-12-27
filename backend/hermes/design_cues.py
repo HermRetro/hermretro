@@ -99,9 +99,10 @@ def _signal(name, args, result, reserved):
         tasks = args.get("tasks")
         if isinstance(tasks, list):
             for task in tasks:
-                if isinstance(task, dict) and task.get("state") in ("now", "choose"):
-                    if area := _area(task.get("name")):
-                        return area
+                if not isinstance(task, dict) or task.get("state") not in ("now", "choose"):
+                    continue
+                if area := _area(task.get("name")):
+                    return area
         return None
     area = _TOOLS.get(name)
     if area == "draft" or name == "chromatic_scene_create":

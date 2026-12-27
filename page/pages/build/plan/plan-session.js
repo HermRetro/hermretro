@@ -45,6 +45,9 @@ function usePlan(target, busy, steps, failedEnd) {
   const [checked, setChecked] = useState(null)
   const [plan, setPlan] = useState(null)
   const key = target ? JSON.stringify(target) : null
+  // A new project replaces its pending entry mid-turn. Reload from the new target,
+  // but keep the same conversation's card mounted until its review changes.
+  const owner = target?.stored ? 'stored:' + target.stored : key
   const selection = useMemo(() => ({ key, seq: 0 }), [key])
   const active = useRef(null)
   useLayoutEffect(() => {
@@ -70,7 +73,7 @@ function usePlan(target, busy, steps, failedEnd) {
         if (active.current !== selection || id !== selection.seq) {
           return
         }
-        const next = answer?.ok ? { key, ...answer.plan } : null
+        const next = answer?.ok ? { key: owner, ...answer.plan } : null
         setChecked(failedEnd)
         const sig = next ? JSON.stringify(next) : ''
         if (sig !== lastSig.current) {
@@ -95,7 +98,7 @@ function usePlan(target, busy, steps, failedEnd) {
     return () => clearTimeout(timer)
   }, [key, busy, steps, failedEnd])
 
-  return [plan?.key === key && plan.all ? plan : null, load, checked]
+  return [plan?.key === owner && plan.all ? plan : null, load, checked]
 }
 
 export function usePlanSession({
@@ -147,7 +150,8 @@ export function usePlanSession({
 
   // A card shown mid-turn needs the project, art and build made since the turn began.
   useEffect(() => {
-    if ((shown || found?.trySample) && busy) onLibraryChanged()
+    const firstQuestion = !game && found?.approved?.includes('brief') && found.questions.length
+    if (busy && (shown || found?.trySample || firstQuestion)) onLibraryChanged()
   }, [revision])
 
   const wasBusy = useRef(busy)

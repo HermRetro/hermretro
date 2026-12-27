@@ -110,9 +110,9 @@ def after_tools(script: dict, count: int, results: list[dict], step: dict) -> di
     for result in results:
         if problem := tool_problem(result, expected):
             return {"say": f"Sandbox tool failure in {where}: {problem}"}
-    if phrase := previous.get("expectGuidance"):
-        if not any(phrase in str(result.get(key, "")) for result in results for key in ("guided", "nextStep")):
-            return {"say": f"Sandbox tool failure in {where}: missing Guided advice about {phrase}"}
+    phrase = previous.get("expectGuidance")
+    if phrase and not any(phrase in str(result.get(key, "")) for result in results for key in ("guided", "nextStep")):
+        return {"say": f"Sandbox tool failure in {where}: missing Guided advice about {phrase}"}
     if names == ["chromatic_project_create"]:
         details = results[0].get("structuredContent")
         root = details.get("projectRoot") if isinstance(details, dict) else None

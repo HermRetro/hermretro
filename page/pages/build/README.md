@@ -169,6 +169,8 @@ then sends one chat reply. Asking for advice leaves the card open. Request chang
 `plan/topics.jsx` keeps topic selection local through brief approval. The build card shows the remaining
 choices in `openTopics`. Ask now uses the chat's existing steering queue. The choice deck identifies the
 current question with `subjects`, and sends one reply for the batch.
+When a pending conversation acquires its project, the plan reloads from the new target.
+The same conversation and review keep the choice card mounted, including any unsent picks.
 
 In an active game the shell fills the available panel. The two headers and the composer sit outside
 the scrolling transcript. `plan/examples/choice-deck.jsx` shows only the current decision's game images,

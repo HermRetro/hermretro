@@ -107,7 +107,7 @@ def meanwhile(stages: dict, engine: str | None) -> str | None:
     if not plan_stages.can_work_ahead(stages):
         return None
     work = (
-        "Keep this ROM and sources unchanged. Prepare independent work only in art/, docs/ or scratch/."
+        "Only independent drafts in art/, docs/ or scratch/."
         if plan_stages.draft_only(stages)
         else "Work only on independent pieces that any answer keeps."
     )
