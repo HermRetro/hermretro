@@ -1,4 +1,5 @@
 import { Codicon, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
+import { useDevTab } from '#app/options/dev.js'
 import { OPTION_TABS } from '#app/options/tabs.js'
 import { containTab } from '#shared/ui/options-dialog.js'
 import { footHints, OptionRows } from './option-rows.js'
@@ -65,7 +66,9 @@ function OptionsBody({ view, ctx, studio, bar, at, setAt, lit, setLit, keys, onT
   ]
 }
 
-export function OptionsMenu({ ctx, studio, onClose, tabs = OPTION_TABS }) {
+export function OptionsMenu({ ctx, studio, onClose, tabs: base = OPTION_TABS }) {
+  const dev = useDevTab(onClose)
+  const tabs = dev ? [...base, dev] : base
   const [tab, setTab] = useState(tabs[0].id)
   const [at, setAt] = useState(null)
   const [{ screens, lit }, setStack] = useState({ screens: [], lit: false })
