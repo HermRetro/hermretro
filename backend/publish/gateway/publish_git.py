@@ -15,11 +15,14 @@ from __future__ import annotations
 import contextvars
 import hashlib
 import os
+import re
 import shlex
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from ...game import layout
 from ...install import install_git, install_source
 from .. import github_repository, github_setup, publish_github
 from .publish_scan import read
@@ -37,24 +40,45 @@ CONFIG = (
     "-c", "gc.auto=0",
     "-c", "init.defaultBranch=main",
 )  # fmt: skip
+# Seconds an upload may take while its bytes keep moving. One that stops moving ends after STALL_LIMIT.
+UPLOAD_TIMEOUT = 1800
+STALL_LIMIT = ("-c", "http.lowSpeedLimit=1", "-c", f"http.lowSpeedTime={install_git.CLONE_TIMEOUT}")
 FILE_MODE = "100644"
+# Seconds between tries while GitHub's git servers do not know a repository it just made.
+NEW_REPOSITORY_WAITS = (1, 2, 4, 8, 15)
 # What git says when the server cannot take branch and tag in one push.
 _NO_ATOMIC = ("does not support --atomic", "atomic push is not supported", "the receiving end does not support")
+# Where GitHub's push protection found a secret ("remote:            path: README.md:4").
+_SECRET = re.compile(r"^remote: +path: (.+):(\d+) *$", re.M)
 
 
 class PublishGitError(Exception):
     """A git step of a publish that failed: ``code`` (``NO_GIT``, ``TIMEOUT``, ``GIT``, ``NOT_PARENT``, ``TREE``,
-    ``REMOTE_MOVED``, ``ATOMIC_UNSUPPORTED``, ``PUSH_FAILED``) and a sentence without private details."""
+    ``REMOTE_MOVED``, ``ATOMIC_UNSUPPORTED``, ``SECRET``, ``PUSH_FAILED``), a sentence without private details, and
+    ``details`` (``problems``)."""
 
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, **details):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.details = details
 
 
 def remote_url(repo: str) -> str:
     """The HTTPS address git pushes ``owner/name`` to."""
     return f"{install_source.GITHUB}{repo}.git"
+
+
+def once_known(step, *, new: bool):
+    """``step()``, tried again on a repository GitHub just made (``new``) while git is told there is none."""
+    for wait in NEW_REPOSITORY_WAITS if new else ():
+        try:
+            return step()
+        except PublishGitError as error:
+            if "remote: Repository not found" not in error.message:
+                raise
+        time.sleep(wait)
+    return step()
 
 
 def remote_refs(url: str, account: publish_github.Identity) -> dict[str, str]:
@@ -145,8 +169,8 @@ def commit(
     run_git(["init", "-q", "--", str(repository)], cwd=Path(work))
     where = ["--git-dir", str(repository / ".git"), "--work-tree", str(snapshot)]
     if parent:
-        run_git([*where, "fetch", "-q", "--depth=1", "--no-tags", "--", url, parent], cwd=snapshot, account=account,
-             timeout=install_git.CLONE_TIMEOUT)  # fmt: skip
+        run_git([*STALL_LIMIT, *where, "fetch", "-q", "--depth=1", "--no-tags", "--", url, parent], cwd=snapshot,
+             account=account, timeout=UPLOAD_TIMEOUT)  # fmt: skip
         if run_git([*where, "cat-file", "-t", parent], cwd=snapshot).strip() != "commit":
             raise PublishGitError("NOT_PARENT", "The last publish's commit could not be fetched.")
     paths = "".join(_quoted(name) + "\n" for name in names).encode()
@@ -172,14 +196,22 @@ def push(
 ) -> None:
     """One atomic push of ``commit`` as ``refs/heads/<branch>`` and ``refs/tags/<tag>``: the branch only while it is
     at ``old`` (absent when None), the tag only while it does not exist. Nothing is forced; nothing falls back to
-    separate pushes. Raises ``PublishGitError`` (``REMOTE_MOVED``: an expectation failed)."""
+    separate pushes. Raises ``PublishGitError`` (``REMOTE_MOVED``: an expectation failed; ``SECRET``: GitHub found
+    secrets, one of ``problems`` for each place)."""
     repository = Path(work) / "repo"
     leases = [f"--force-with-lease=refs/heads/{branch}:{old or ''}", f"--force-with-lease=refs/tags/{tag}:"]
-    arguments = ["--git-dir", str(repository / ".git"), "push", "--porcelain", "--atomic", "--no-verify", *leases]
+    arguments = [*STALL_LIMIT, "--git-dir", str(repository / ".git")]
+    arguments += ["push", "--porcelain", "--atomic", "--no-verify", *leases]
     arguments += ["--", url, f"{commit}:refs/heads/{branch}", f"{commit}:refs/tags/{tag}"]
-    code, output, error = _run(arguments, cwd=Path(work), account=account, timeout=install_git.CLONE_TIMEOUT)
+    code, output, error = _run(arguments, cwd=Path(work), account=account, timeout=UPLOAD_TIMEOUT)
     if code == 0:
         return
+    if "remove secret" in error and (places := dict.fromkeys(_SECRET.findall(error))):
+        problems = [
+            layout.finding("SECRET", path, f"GitHub blocked a secret in {path}, line {line}.", line=int(line))
+            for path, line in places
+        ]
+        raise PublishGitError("SECRET", " ".join(item["message"] for item in problems), problems=problems)
     said = f"{output}\n{error}"
     if "stale info" in said:
         raise PublishGitError("REMOTE_MOVED", "The repository changed since it was read; nothing was pushed.")
@@ -265,4 +297,6 @@ def _run(
         )
     except install_source.SourceError as failure:
         raise PublishGitError(failure.code, publish_github.scrub(failure.message)) from failure
+    if code and "Operation too slow" in error:
+        raise PublishGitError("TIMEOUT", "The connection to GitHub stalled; check it and retry.")
     return code, output, error

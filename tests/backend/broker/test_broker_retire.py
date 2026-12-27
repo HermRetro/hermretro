@@ -38,6 +38,7 @@ class Worker:
     def __init__(self, hold: threading.Event | None = None, previews=()):
         self.hold, self.entered, self.closed, self.waiting = hold, threading.Event(), False, False
         self.previews, self.asked = list(previews), []
+        self.writing, self.recording, self.late = False, None, set()
 
     def alive(self):
         return not self.closed
@@ -51,12 +52,18 @@ class Worker:
 
     def call_tool(self, tool, arguments, timeout=None, meta=None):
         self.asked.append(tool)
+        if tool in self.late:  # the answer comes after the wait for it, and nobody reads it
+            self.late.remove(tool)
+            raise EngineError(f"Timed out waiting for {tool}")
         if tool == "web_preview_close":
             return self.previews.pop(0) if self.previews else CLOSED
+        if tool == "device_capture":
+            return {"structuredContent": {"active": True, "recording": {"state": self.recording}}}
         self.entered.set()
         if self.hold is not None:
             self.hold.wait(10)
-        return {"content": [], "structuredContent": {"selected": False, "emulatorActive": True}}
+        device = {"deviceOperationActive": self.writing, "deviceCaptureActive": self.recording is not None}
+        return {"content": [], "structuredContent": {"selected": False, "emulatorActive": True, **device}}
 
 
 def with_worker(broker, owner: dict, worker: Worker) -> Lane:
@@ -328,9 +335,103 @@ class Retirement(unittest.TestCase):
         with self.assertRaises(Denied):
             broker.lifecycle.retire()
         self.assertTrue(stopped(broker))
-        self.assertEqual(worker.asked, ["web_preview_close"] * 3)
+        self.assertEqual([tool for tool in worker.asked if tool != "session_status"], ["web_preview_close"] * 3)
         self.assertIsNone(lane.preview_url)
         self.assertEqual([e["event"] for e in broker.events].count("preview_in_use"), 1)
+
+    def test_a_chromatic_being_written_is_waited_for_before_anything_closes(self):
+        broker = self.broker()
+        worker = Worker()
+        worker.writing = True  # the call that started it was answered long ago
+        lane = with_worker(broker, CHAT, worker)
+        lane.preview_url = "http://127.0.0.1:1/"
+        with self.assertRaises(Denied):
+            broker.lifecycle.retire()
+        self.assertFalse(stopped(broker, 0.2), "it stopped under a cartridge being written")
+        self.assertNotIn("web_preview_close", worker.asked)
+        worker.writing = False
+        self.assertTrue(stopped(broker))
+
+    def test_a_write_confirmed_in_a_preview_as_it_closes_is_waited_for(self):
+        broker = self.broker()
+        worker = Worker()
+        lane = with_worker(broker, CHAT, worker)
+        lane.preview_url = "http://127.0.0.1:1/"
+        ask = worker.call_tool
+
+        def confirm(tool, *args, **kwargs):
+            worker.writing = worker.writing or tool == "web_preview_close"
+            return ask(tool, *args, **kwargs)
+
+        worker.call_tool = confirm
+        with self.assertRaises(Denied):
+            broker.lifecycle.retire()
+        self.assertFalse(stopped(broker, 0.3))
+        self.assertIsNone(lane.preview_url)
+        worker.writing = False
+        self.assertTrue(stopped(broker))
+
+    def test_a_chromatic_recording_is_waited_for_and_a_picture_only_shown_is_not(self):
+        broker = self.broker()
+        worker = Worker()
+        worker.recording = "recording"
+        lane = with_worker(broker, CHAT, worker)
+        lane.note_surface("device_capture", {"action": "start_recording", "durationMs": 60_000})
+        lane.note_surface("web_preview_close", {})  # another surface of the same chat
+        with self.assertRaises(Denied):
+            broker.lifecycle.retire()
+        self.assertFalse(stopped(broker, 0.2))
+        worker.recording = "complete"
+        self.assertTrue(stopped(broker))
+
+    def test_an_answer_that_comes_too_late_is_asked_for_again(self):
+        for tool in ("session_status", "device_capture"):
+            with self.subTest(tool):
+                broker = self.broker()
+                worker = Worker()
+                worker.recording, worker.late = "recording", {tool}
+                with_worker(broker, CHAT, worker)
+                with_worker(broker, OTHER_CHAT, Worker())
+                with self.assertRaises(Denied):
+                    broker.lifecycle.retire()
+                self.assertFalse(stopped(broker, 0.3), "it took no answer for an idle worker")
+                worker.recording = None
+                self.assertTrue(stopped(broker))
+
+    def test_a_worker_being_closed_is_not_asked_and_the_broker_still_stops(self):
+        broker = self.broker()
+        worker = Worker()
+        lane = with_worker(broker, CHAT, worker)
+        with_worker(broker, OTHER_CHAT, Worker())
+        closing, close = threading.Event(), threading.Event()
+
+        def clean_up():
+            with lane.start_lock:
+                closing.set()
+                close.wait(10)
+                worker.closed = True
+
+        cleaner = threading.Thread(target=clean_up)
+        cleaner.start()
+        self.addCleanup(cleaner.join)
+        self.addCleanup(close.set)
+        self.assertTrue(closing.wait(5))
+        with self.assertRaises(Denied):
+            broker.lifecycle.retire()
+        self.assertFalse(stopped(broker, 0.3))
+        self.assertEqual(worker.asked, [])
+        close.set()
+        self.assertTrue(stopped(broker))
+
+    def test_a_device_that_never_finishes_does_not_hold_it_for_ever(self):
+        broker = self.broker()
+        worker = Worker()
+        worker.writing = True
+        with_worker(broker, CHAT, worker)
+        with mock.patch.object(lifecycle, "RETIRE_PATIENCE", 0.3):
+            with self.assertRaises(Denied):
+                broker.lifecycle.retire()
+            self.assertTrue(stopped(broker))
 
     def test_a_hung_worker_does_not_hold_it_for_ever(self):
         broker = self.broker()

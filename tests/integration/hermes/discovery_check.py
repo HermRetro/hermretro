@@ -104,13 +104,12 @@ class Discovery(unittest.TestCase):
                 self.assertIn("has not answered", refused["error"], refused)
             self.assertEqual("chromatic_component_add" in offered, guide == "c-game-development")
             self.assertEqual("chromatic_project_discover" in offered, guide == "game-development")
-            if guide == "c-game-development":
-                many = [REVIEW] * guided + sorted(name for name in offered if name.startswith("chromatic_e"))
-                self.assertGreater(len(many), 10)
-                dispatched = []
-                long = self.lookup("tool_describe", {"names": many}, session, dispatched=dispatched)
-                self.assertEqual([len(call["names"]) for call in dispatched], [10])
-                self.assertEqual(set(long["tools"]), set(many))
+            many = [REVIEW] * guided + sorted(name for name in offered if name.startswith("chromatic_e"))
+            self.assertGreater(len(many), 10)
+            dispatched = []
+            long = self.lookup("tool_describe", {"names": many}, session, dispatched=dispatched)
+            self.assertEqual([len(call["names"]) for call in dispatched], [10])
+            self.assertEqual(set(long["tools"]), set(many))
             if guide == "game-development":
                 self.assertNotIn("chromatic_emulator_replay", offered)
                 self.assertEqual("chromatic_playtest" in offered, guided)

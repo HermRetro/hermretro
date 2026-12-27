@@ -237,12 +237,13 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
         if blocking:
             raise _refusal(blocking, "NOT_READY")
         review.verify(value)
+        new = destination["state"] == "missing"
         if job:
-            job.commit("creating" if destination["state"] == "missing" else "publishing")
-        if destination["state"] == "missing":
+            job.commit("creating" if new else "publishing")
+        if new:
             create = {"private": options.visibility == "private", "description": destination["description"]}
             number = _github(lambda: publish_github.create(account, plan.repo, **create))
-            remote = _destination(account, plan, None, options.visibility, work)
+            remote = _destination(account, plan, None, options.visibility, work, new=True)
             if remote.problems:
                 raise _refusal(remote.problems)
             destination = remote.info
@@ -250,7 +251,7 @@ def check(root: Path, read_entry, options: Options, scope=(), *, review=None, jo
                 raise PublishError("REPO_UNKNOWN", "Check the new repository before trying again.")
         if job:
             job.step("publishing")
-        pending, count = _upload(root, work, copy, account, destination, plan, ready, files)
+        pending, count = _upload(root, work, copy, account, destination, plan, ready, files, new=new)
         result = {
             "ok": True,
             "repo": pending["repo"],
@@ -300,17 +301,18 @@ def _plan(root: Path, record: dict | None, account, options: Options) -> Plan:
     return Plan(repo, version, chosen, holder, options.changes, options.date or time.strftime("%Y-%m-%d"))
 
 
-def _destination(account, plan: Plan, record: dict | None, visibility: str, work: Path):
-    return _github(
-        lambda: _git(lambda: publish_destination.read(account, plan.repo, plan.tag, record, visibility, work))
-    )
+def _destination(account, plan: Plan, record: dict | None, visibility: str, work: Path, *, new=False):
+    def read():
+        return publish_destination.read(account, plan.repo, plan.tag, record, visibility, work)
+
+    return _github(lambda: _git(lambda: publish_git.once_known(read, new=new)))
 
 
 def _upload(
-    root: Path, work: Path, copy: Path, account, destination: dict, plan: Plan, ready: dict, files: dict
+    root: Path, work: Path, copy: Path, account, destination: dict, plan: Plan, ready: dict, files: dict, *, new: bool
 ) -> tuple[dict, int]:
-    """Commit the copy, record the push about to be made, push, and record it once GitHub has it. Returns the
-    pending record that went out and the number of files."""
+    """Commit the copy, record the push about to be made, push (to a repository just made when ``new``), and record it
+    once GitHub has it. Returns the pending record that went out and the number of files."""
     names = list(files)
     url = publish_git.remote_url(destination["fullName"])
     made = _git(
@@ -335,10 +337,13 @@ def _upload(
         "original": ready["original"],
         "baseline": ready["baseline"],
     }
+
+    def push():
+        publish_git.push(work, url, account, commit=made, branch=pending["branch"], tag=plan.tag, old=pending["old"])
+
     release.record_pending(root, pending)
     try:
-        publish_git.push(work, url, account, commit=made, branch=pending["branch"], tag=plan.tag,
-                         old=pending["old"])  # fmt: skip
+        publish_git.once_known(push, new=new)
     except publish_git.PublishGitError as error:
         _settle(root, account, failed=error)  # finished, or raises what is known of the push
     else:

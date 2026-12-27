@@ -185,13 +185,15 @@ class BrokerLifecycle:
         with broker.lanes.lock:
             if self.stopping.is_set():
                 return {"ok": True}
-            if not self.retiring:
+            first = not self.retiring
+            if first:
                 self.retiring, self.retire_started = True, time.monotonic()
-                if self.retirement_waits() == (None, []):
-                    self.stop_retired()
-                    return {"ok": True}
-                broker.trace(event="broker_retiring", running=self.running)
-                threading.Thread(target=self._retire, name="hermretro-retire", daemon=True).start()
+            settled = first and self.retirement_waits() == (None, [])
+        if settled and not self._device_in_use() and self._stop_settled():
+            return {"ok": True}
+        if first:
+            broker.trace(event="broker_retiring", running=self.running)
+            threading.Thread(target=self._retire, name="hermretro-retire", daemon=True).start()
         raise Denied("RETIRING", self.restart_message())
 
     def retirement_waits(self) -> tuple[str | None, list[Lane]]:
@@ -211,12 +213,32 @@ class BrokerLifecycle:
         now = time.monotonic()
         if now - self.retire_started >= RETIRE_PATIENCE:
             return None, []
-        live = [lane for lane in broker.lanes.by_owner.values() if lane.engine is not None and lane.engine.alive()]
+        live = self._live_lanes()
         if any(lane.engine.unconfirmed() for lane in live):
             return "unconfirmed", []
         if any(lane.recording_until > now for lane in live):
             return "recording", []
         return None, [lane for lane in live if lane.preview_url]
+
+    def _live_lanes(self) -> list[Lane]:
+        lanes = self.broker.lanes.by_owner.values()
+        return [lane for lane in lanes if lane.engine is not None and lane.engine.alive()]
+
+    def _device_in_use(self) -> bool:
+        """Asked outside broker.lanes.lock: only a worker knows that it writes to or records a Chromatic."""
+        broker = self.broker
+        with broker.lanes.lock:
+            if time.monotonic() - self.retire_started >= RETIRE_PATIENCE:
+                return False
+            live = self._live_lanes()
+        return any(broker.controller.may_use_device(lane) for lane in live)
+
+    def _stop_settled(self) -> bool:
+        with self.broker.lanes.lock:
+            if self.retirement_waits() != (None, []):
+                return False
+            self.stop_retired()
+            return True
 
     def _retire(self) -> None:
         broker = self.broker
@@ -227,9 +249,11 @@ class BrokerLifecycle:
                 if waiting is not None:
                     self.settled.wait(RETIRE_RECHECK)
                     continue
-                if not previews:
-                    self.stop_retired()
-                    return
+            if self._device_in_use():
+                self.stopping.wait(RETIRE_RECHECK)
+                continue
+            if not previews and self._stop_settled():
+                return
             # Outside the lock: nothing is admitted while retiring, so no call uses these workers meanwhile.
             for lane in previews:
                 error = self._close_preview(lane)

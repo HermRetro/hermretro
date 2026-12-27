@@ -163,13 +163,37 @@ class BrokerControl:
         return {"ok": True, "writer": broker.lanes.holds_writer(lane)}
 
     @staticmethod
-    def worker_status(engine: EngineProcess, *, timeout: float) -> dict:
+    def worker_status(
+        engine: EngineProcess, *, timeout: float, tool: str = "session_status", arguments: dict | None = None
+    ) -> dict:
         try:
-            result = engine.call_tool("session_status", {}, timeout=timeout)
+            result = engine.call_tool(tool, arguments or {}, timeout=timeout)
         except (EngineError, OSError):
             return {}
         status = result.get("structuredContent") if isinstance(result, dict) and not result.get("isError") else None
         return status if isinstance(status, dict) and status.get("success") is not False else {}
+
+    def may_use_device(self, lane: Lane) -> bool:
+        """Whether this worker writes to or records a Chromatic (both go on after the call that started them), or
+        cannot say so now: it did not answer, or it is being started or closed."""
+        if not lane.start_lock.acquire(blocking=False):
+            return True
+        try:
+            engine = lane.engine
+            if engine is None or not engine.alive():
+                return False
+            status = self.worker_status(engine, timeout=IDLE_PROBE_SECONDS)
+            if status.get("deviceOperationActive") is not False:
+                return True
+            if status.get("deviceCaptureActive") is False:
+                return False
+            capture = self.worker_status(
+                engine, timeout=IDLE_PROBE_SECONDS, tool="device_capture", arguments={"action": "status"}
+            )
+            recording = (capture.get("recording") or {}).get("state")
+            return not capture or recording in ("starting", "recording", "finishing")
+        finally:
+            lane.start_lock.release()
 
     def _worker_can_be_probed(self, lane: Lane, engine: EngineProcess | None, now: float) -> bool:
         """Decide under broker.lanes.lock, with start_lock keeping the worker in place."""
