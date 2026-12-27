@@ -34,3 +34,14 @@ test("Starwake clears a formation under fire without losing a frame", { skip }, 
   assert.notEqual(pixel(opening, 80, 26), pixel(clear, 80, 26));
   assert.notDeepEqual(opening.subarray(-1280), clear.subarray(-1280));
 });
+
+test("Pocket Circuit times two scrolling laps, rivals, a missed start and a retry", { skip }, async (t) => {
+  const { runs, screen } = await play(t, "pocket_circuit");
+  const { late, event } = runs.pace.metrics;
+  assert.equal(event.count, 2);
+  assert.equal(late, 0);
+  // Compare the playfield independently of the ticking lap counter.
+  const field = (route) => screen(route).subarray(0, 160 * 136 * 4);
+  assert.ok(!field("grid").equals(field("bay")));
+  assert.ok(!field("bay").equals(field("circuit")));
+});

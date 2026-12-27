@@ -40,9 +40,7 @@ g.sprite("dart", "...33... ...33... ..2332.. 1.2112.1 12233221 22211222 31.22.13
 g.sprite("plasma", "...33... ...33... ...22... ...22... ...11... ...11... ........ ........", blue)
 g.sprite("wing", "2......2 22....22 12222221 .113311. .112211. ..1221.. ..3..3.. .1....1.", gold)
 g.sprite("fold", "........ ........ 22222222 .113311. .212212. 21.11.12 .3....3. ........", gold)
-g.sprite(
-    "gun", "..222222.. .23311332. 2332222332 2113333112 2211111122 .12222221. ..223322.. ....33....", gold
-)
+g.sprite("gun", "..222222.. .23311332. 2332222332 2113333112 2211111122 .12222221. ..223322.. ....33....", gold)
 g.sprite("orb", "........ ...22... ..2332.. .233332. .233332. ..2332.. ...22... ........", gold)
 g.use("combat", slots=6, grace=36)
 player = g.player(at=(76, 112), sprite="dart", health=2)
@@ -66,9 +64,7 @@ g.check("opening", "-:30", screen=True, downed=0, lost=0)
 g.check("cannon", "a:52", screen=True, downed=1)
 g.test("retry", "-:280").expect(lost=1).then("a:4 -:10", lost=0, hero={"health": 2}, downed=0)
 salvo = "a:75 a+left:32 a:80 a+right:61 a:115"
-g.measure(
-    "strafe", salvo, observe={"event": "downed"}, max_late=0, expect={"won": 1, "downed": 5, "overflow": 0}
-)
+g.measure("strafe", salvo, observe={"event": "downed"}, max_late=0, expect={"won": 1, "downed": 5, "overflow": 0})
 g.check("clear", salvo, screen=True, won=1, late=0)
 g.test("rescue", salvo, screen=True).expect(won=1, downed=5, dropped=0, particle_drops=0, late=0).then(
     "start:5 -:10", downed=0, won=0, lost=0, hero={"health": 2}
