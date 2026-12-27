@@ -1,6 +1,7 @@
 """Conveniences over the same public plugins an author can replace."""
 
 from ..compiler.contract import ident, number
+from .movement import MOVEMENT
 
 
 class Gameplay:
@@ -14,26 +15,7 @@ class Gameplay:
         return self.spawn(self.prefab(name, **options))
 
     def player(self, name="player", *, controller="topdown", **options):
-        tuning = {
-            key: options.pop(key)
-            for key in list(options)
-            if key
-            in (
-                "jump_height",
-                "jump_distance",
-                "time_to_apex",
-                "acceleration_frames",
-                "jump_buffer",
-                "coyote_frames",
-                "terminal",
-                "gravity",
-                "friction",
-                "grid",
-                "auto_retry",
-                "restart",
-                "reverse",
-            )
-        }
+        tuning = {key: options.pop(key) for key in list(options) if key in MOVEMENT and key != "speed"}
         return self.actor(name, controller=controller, **options).movement(**tuning)
 
     def enemy(self, name, *, behavior="patrol", **options):

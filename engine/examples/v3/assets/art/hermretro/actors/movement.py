@@ -23,24 +23,31 @@ def arc(height, apex):
     return speed, gravity
 
 
+MOVEMENT = dict(
+    speed=2,
+    jump_height=28,
+    time_to_apex=14,
+    acceleration_frames=1,
+    coyote_frames=5,
+    jump_buffer=5,
+    jump_distance=0,
+    gravity=0,
+    terminal=6,
+    friction=4,
+    grid=8,
+    reverse=False,
+    auto_retry=False,
+    restart=True,
+    directions=8,
+    steering=4,
+    grip=10,
+    gravity_direction="down",
+)
+
+
 def tuning(actors, out, plan):
     actor = actors.player
-    options = dict(
-        speed=actor.values.get("speed", 2),
-        jump_height=28,
-        time_to_apex=14,
-        acceleration_frames=1,
-        coyote_frames=5,
-        jump_buffer=5,
-        jump_distance=0,
-        gravity=0,
-        terminal=6,
-        friction=4,
-        grid=8,
-        reverse=False,
-        auto_retry=False,
-        restart=True,
-    )
+    options = {**MOVEMENT, "speed": actor.values.get("speed", 2)}
     if extra := actor.tuning.keys() - options.keys():
         raise ValueError(f"Unknown movement settings {sorted(extra)}. Choose from {sorted(options)}")
     options.update(actor.tuning)
@@ -56,8 +63,13 @@ def tuning(actors, out, plan):
         ("friction", 1, 128),
         ("gravity", 0, 64),
         ("grid", 1, 32),
+        ("steering", 1, 32),
+        ("grip", 1, 128),
     ):
         number(options[name], minimum, maximum, name)
+    if options["directions"] not in (4, 8):
+        raise ValueError("Choose directions=4 or 8 for topdown movement")
+    index(("up", "down", "left", "right"), options["gravity_direction"], "gravity direction")
     modes = []
     for room in actors.game.world.rooms:
         mode = room.controller or actor.values.get("controller", "topdown")
@@ -77,6 +89,11 @@ def tuning(actors, out, plan):
         stomp={},
         invert={},
         run={},
+        ledge_grab={},
+        slide={},
+        pull={},
+        throw={"speed": 4, "distance": 32},
+        dive={},
     )
     if unknown := actor.abilities.keys() - abilities.keys():
         raise ValueError(f"Unknown abilities {sorted(unknown)}. Use g.use for custom plugins.")
@@ -95,7 +112,16 @@ def tuning(actors, out, plan):
     actors.initial_abilities = defaults
     dash = abilities["dash"]
     frames = number(dash["frames"], 1, 60, "dash frames")
+    if "throw" in actor.abilities and "carry" not in actor.abilities:
+        raise ValueError("Add ability('carry') before throwing an object")
+    plan.charge("motion", "wram", 48)
     values = dict(
+        THROW_SPEED=number(abilities["throw"]["speed"], 1, 12, "throw speed"),
+        THROW_DISTANCE=number(abilities["throw"]["distance"], 1, 192, "throw distance"),
+        DIRECTIONS=options["directions"],
+        STEERING=options["steering"],
+        GRIP=options["grip"],
+        FALL_DIRECTION="J_" + options["gravity_direction"].upper(),
         SPEED=number(speed, 1, 256, "speed in sixteenths"),
         JUMP=number(jump, 1, 384, "jump impulse"),
         GRAVITY=options["gravity"] or gravity,
@@ -119,8 +145,11 @@ def tuning(actors, out, plan):
         "extern uint16_t abilities;",
         "extern uint8_t grounded, facing, jumps, inverted;",
         "extern uint8_t carrying, dashing, on_ladder, in_water;",
+        "extern uint8_t hanging, sliding, diving, gravity_dir, heading;",
+        "extern int16_t throttle;",
+        "extern uint8_t thrown;",
     ]
-    for name in ("idle", "run", "jump", "hurt", "fall", "dash", "attack"):
+    for name in ("idle", "run", "jump", "hurt", "fall", "dash", "attack", "hang", "slide", "swim", "climb"):
         if name in actor.clips:
             constants.append(f"#define HR_CLIP_{name.upper()} CLIP_{actor.name}_{name}")
     if not options["gravity"] and any(CONTROLS[i] in ("platformer", "climb") for i in modes):

@@ -41,6 +41,26 @@ static void ramp(hr_actor_t *a, int8_t step) {
 }
 #endif
 
+/* Test the entire proposed footprint, including the interior of large bodies. */
+uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
+    if (x < 0 || y < 0 || x > world_width - a->w || y > world_height - a->h) return 0;
+    for (int16_t row = y; row < y + a->h; row = (row | 7) + 1)
+        for (int16_t col = x; col < x + a->w; col = (col | 7) + 1)
+            if (hr_at(col, row) & MAT_SOLID) return 0;
+#ifdef HR_HAS_CRATE
+    hr_actor_t *other = actors;
+    for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++other) {
+        if (a == other || !other->enabled || other->role != ROLE_CRATE) continue;
+#ifdef HR_PLAYER
+        if (i == carrying) continue;
+#endif
+        if (x < other->x + other->w && x + a->w > other->x && y < other->y + other->h && y + a->h > other->y)
+            return 0;
+    }
+#endif
+    return 1;
+}
+
 #if defined(HR_HAS_PLATFORM) || defined(HR_HAS_CRATE)
 static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
     if (a->role != ROLE_PLAYER) return 0;
@@ -57,17 +77,10 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
                 a->y + dy >= b->y + b->h || a->y + a->h + dy <= b->y)
                 continue;
             if (!(abilities & ABILITY_PUSH)) return 1;
-            if (dx && wall(b, dx > 0 ? b->x + b->w : b->x - 1)) return 1;
+            if (!hr_clear(b, b->x + dx, b->y + dy)) return 1;
             if (dy &&
                 (hr_mode[stage] == CONTROL_PLATFORMER || floor_at(b, dy > 0 ? b->y + b->h : b->y - 1, dy)))
                 return 1;
-            hr_actor_t *n = actors + 1;
-            for (uint8_t j = 1; j < HR_CAPACITY; ++j, ++n) {
-                if (!n->enabled || n->role != ROLE_CRATE || n == b) continue;
-                if (b->x + dx < n->x + n->w && b->x + b->w + dx > n->x && b->y + dy < n->y + n->h &&
-                    b->y + b->h + dy > n->y)
-                    return 1;
-            }
             b->x += dx;
             b->y += dy;
         }

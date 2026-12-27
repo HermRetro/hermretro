@@ -1,0 +1,117 @@
+import test from "node:test";
+import { compose, skip } from "./fixture.mjs";
+
+test(
+  "carry, throw and pull keep a box outside solid tiles",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(bx=0,by=0)
+g.room("store",["..............","..@C.....#....",".............."])
+g.player(at="@").ability("carry").ability("throw",speed=6,distance=72).ability("pull")
+g.crate(at="C")
+g.native("bx=actors[1].x; by=actors[1].y;",phase="events")
+g.route("throwBox",("b:4 -:4",{"carrying":1,"bx":16,"by":0}),("right+b:3 -:28",{"bx":64,"by":8,"thrown":255,"carrying":255,"overflow":0}))
+g.check("pull","left+b:24 -:6",bx=8,by=8,carrying=255)
+g.build()`,
+    );
+  },
+);
+
+test(
+  "grid momentum crosses ice and stops on the first dry tile",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(px=0)
+g.terrain("i",("11111111 22222222 ")*4,"ice")
+g.room("rink",["#@ii..#"])
+g.player(at="@",controller="grid",speed=2)
+g.native("px=hero.x;",phase="events")
+g.check("slip","right:2 -:32",px=32,overflow=0)
+g.build()`,
+    );
+  },
+);
+
+test(
+  "a ledge catch, climb and landing are stable without repeated jumps",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(px=0,py=0)
+g.room("jetty",["."*20]*4 + ["....####............"]*5 + ["#"*20])
+g.player(at=(8,64),controller="platformer").ability("ledge_grab")
+g.on("pressed & J_SELECT","hero.x=24; hero.y=29; hero.vx=hero.vy=hero.xs=hero.ys=0; grounded=0")
+g.native("px=hero.x; py=hero.y;",phase="events")
+g.route("mantle",("select+right:9 -:8",{"hanging":1,"px":24,"py":32}),
+ ("up:5 -:20",{"hanging":0,"grounded":1,"px":32,"py":24,"lost":0}))
+g.build()`,
+    );
+  },
+);
+
+test(
+  "directional gravity walks on walls and turns onto a ceiling",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(px=0,py=0)
+g.player(at=(40,40),controller="gravity",gravity_direction="left").ability("invert")
+g.native("px=hero.x; py=hero.y;",phase="events")
+g.route("shift",("-:24",{"px":0,"py":40,"grounded":1}), ("select:5 -:45",{"px":0,"py":0,"grounded":1,"lost":0}))
+g.build()`,
+    );
+  },
+);
+
+test(
+  "vehicle coasts into a bend and brakes, while swimming has buoyancy and diving",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(turned=0,coast=0,braked=0,rose=0,sank=0)
+g.room("street",["@"+"."*39]+["."*40]*20)
+g.room("bay",["~"*20]*10+["....@"+"~"*15]+["~"*20]*7,controller="swim")
+g.player(at="@",controller="vehicle",speed=3,acceleration_frames=8,steering=4).ability("dive")
+g.on("heading>0 && hero.vx>0 && hero.vy>0","turned=1")
+g.on("!held && throttle>0","coast=1")
+g.on("held & J_B && !throttle && !hero.vx && !hero.vy","braked=1")
+g.on("pressed & J_SELECT","hr_go(ROOM_bay,-1,-1)")
+g.on("stage==1 && hero.y < 78","rose=1")
+g.on("stage==1 && diving && hero.y > 88","sank=1")
+g.route("drive",("a:15 -:5",{"coast":1}), ("right+a:14 b:24",{"turned":1,"braked":1,"overflow":0}),
+ ("select:4 -:42",{"stage":1,"rose":1,"in_water":1}), ("a:20",{"sank":1,"diving":1}))
+g.build()`,
+    );
+  },
+);
+
+test(
+  "a wide actor cannot be set down over an interior solid tile or a second crate",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(open=0,blocked=0)
+g.room("dock",["."*20,"....#...............","."*20,"."*20])
+g.player(at=(16,8)).ability("carry")
+g.crate(at=(16,16),width=24)
+g.crate("case2",at=(40,24))
+g.native("blocked=hr_clear(&actors[1],24,8)+hr_clear(&actors[1],24,24); open=hr_clear(&actors[1],64,8);",phase="events")
+g.check("inspect","b:4 -:8 b:6",carrying=1,open=1,blocked=0)
+g.build()`,
+    );
+  },
+);

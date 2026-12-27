@@ -6,6 +6,7 @@ import { meta, paths, skip } from "./v3/fixture.mjs";
 // Keep expensive compile-and-play cases in one worker. Per-feature files
 // register independent tests, filterable with --test-name-pattern.
 import "./v3/movement.mjs";
+import "./v3/controllers.mjs";
 import "./v3/combat.mjs";
 import "./v3/interface.mjs";
 import "./v3/saves.mjs";

@@ -1,0 +1,80 @@
+#include "controls.h"
+
+#ifdef HR_HAS_CRATE
+static int16_t old_x, old_y;
+static uint8_t pulling, distance_left;
+static int8_t flight_x, flight_y;
+
+static void flight(void) {
+    hr_actor_t *a = &actors[thrown];
+    for (uint8_t step = 0; step < HR_THROW_SPEED; ++step) {
+        int16_t x = a->x + flight_x, y = a->y + flight_y;
+        if (!a->enabled || !hr_clear(a, x, y)) break;
+        a->x = x;
+        a->y = y;
+        if (!--distance_left) break;
+        if (step + 1 == HR_THROW_SPEED) return;
+    }
+    thrown = 255;
+}
+
+static void release(void) {
+    hr_actor_t *a = &actors[carrying];
+    int8_t dx = (facing == J_RIGHT) - (facing == J_LEFT), dy = (facing == J_DOWN) - (facing == J_UP);
+    int16_t x = hero.x + (dx < 0 ? -a->w : dx * hero.w), y = hero.y + (dy < 0 ? -a->h : dy * hero.h);
+    if (!hr_clear(a, x, y)) return;
+    a->x = x;
+    a->y = y;
+    if ((abilities & ABILITY_THROW) && thrown == 255 && (held & (J_UP | J_DOWN | J_LEFT | J_RIGHT))) {
+        flight_x = dx;
+        flight_y = dy;
+        thrown = carrying;
+        distance_left = HR_THROW_DISTANCE;
+    }
+    carrying = 255;
+}
+
+uint8_t HR(interact)(int8_t x, int8_t y) BANKED {
+    pulling = 255;
+    if (thrown != 255) flight();
+    if (!(held & J_B)) return 0;
+    if (carrying != 255) {
+        if (pressed & J_B) release();
+        return 1;
+    }
+    for (uint8_t i = 1; i < HR_CAPACITY; ++i) {
+        hr_actor_t *a = &actors[i];
+        if (i == thrown || !a->enabled || a->role != ROLE_CRATE) continue;
+        if (a->x + a->w + 2 < hero.x || hero.x + hero.w + 2 < a->x || a->y + a->h + 2 < hero.y ||
+            hero.y + hero.h + 2 < a->y)
+            continue;
+        if ((abilities & ABILITY_PULL) &&
+            ((x > 0 && a->x + a->w <= hero.x) || (x < 0 && hero.x + hero.w <= a->x) ||
+             (y > 0 && a->y + a->h <= hero.y) || (y < 0 && hero.y + hero.h <= a->y))) {
+            pulling = i;
+            old_x = hero.x;
+            old_y = hero.y;
+            return 1;
+        }
+        if ((abilities & ABILITY_CARRY) && (pressed & J_B)) {
+            carrying = i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void HR(objects)(void) BANKED {
+    if (carrying != 255) {
+        actors[carrying].x = hero.x;
+        actors[carrying].y = hero.y - actors[carrying].h;
+    } else if (pulling != 255) {
+        hr_actor_t *a = &actors[pulling];
+        int16_t x = a->x + (hero.x - old_x), y = a->y + (hero.y - old_y);
+        if (hr_clear(a, x, y)) {
+            a->x = x;
+            a->y = y;
+        }
+    }
+}
+#endif
