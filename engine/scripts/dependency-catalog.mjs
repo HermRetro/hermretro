@@ -229,6 +229,14 @@ export function downloadSource({ archive, url }) {
   return source;
 }
 
+// GitHub's file host can refuse a file for minutes while its API still serves the same commit.
+export function downloadMirror(source) {
+  const file =
+    source.hostname === "raw.githubusercontent.com" &&
+    /^\/([^/]+\/[^/]+)\/([a-f0-9]{40})\/(.+)$/u.exec(source.pathname);
+  return file ? new URL(`https://api.github.com/repos/${file[1]}/contents/${file[3]}?ref=${file[2]}`) : source;
+}
+
 // Check every hop against the original source. Only GitHub releases need a separate asset host.
 export function downloadRedirect(source, current, location) {
   const next = requireHttps(URL.parse(location, current));

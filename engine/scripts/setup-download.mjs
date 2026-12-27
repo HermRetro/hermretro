@@ -6,7 +6,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { downloadRedirect, downloadSource } from "./dependency-catalog.mjs";
+import { downloadMirror, downloadRedirect, downloadSource } from "./dependency-catalog.mjs";
 import {
   assertOwnedPath,
   checkSetupAbort,
@@ -50,6 +50,7 @@ export async function downloadArchive(
   )
     throw new SetupIoError("INVALID_RELEASE", "Setup download requires a pinned SHA-256 and safe archive basename.");
   const source = downloadSource(release);
+  const mirror = downloadMirror(source);
   // uv needs the original wheel basename to identify its package and platform tags.
   const wheel = release.archive.endsWith(".whl");
   const cache = await ensureOwnedDirectory(
@@ -110,10 +111,11 @@ export async function downloadArchive(
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
     timer.unref?.();
     const signal = context.signal ? AbortSignal.any([context.signal, timeout.signal]) : timeout.signal;
+    const from = attempt % 2 ? source : mirror;
     let resumed = false;
     try {
       if (prefix?.sha256 !== release.sha256) {
-        resumed = await transfer({ context, source, partial, prefix, fetchImpl, signal, maximumBytes, attempt });
+        resumed = await transfer({ context, source: from, partial, prefix, fetchImpl, signal, maximumBytes, attempt });
       }
       checkSetupAbort(context.signal);
       context.onProgress?.({ phase: "verifying" });
@@ -156,7 +158,11 @@ export async function downloadArchive(
           );
         }
       }
-      const retry = code === "DOWNLOAD_TIMEOUT" || transient(error) || (resumed && code === "CHECKSUM_MISMATCH");
+      const retry =
+        code === "DOWNLOAD_TIMEOUT" ||
+        transient(error) ||
+        (from !== source && error instanceof SetupIoError) ||
+        (resumed && code === "CHECKSUM_MISMATCH");
       if (!retry || attempt >= limit) {
         details.transient = retry && code !== "CHECKSUM_MISMATCH";
         throw new SetupIoError(
@@ -201,6 +207,7 @@ function transient(error) {
 async function request(source, offset, signal, fetchImpl) {
   let url = source;
   const headers = { "Accept-Encoding": "identity" };
+  if (source.hostname === "api.github.com") headers.Accept = "application/vnd.github.raw+json";
   if (offset) headers.Range = "bytes=" + offset + "-";
   for (let redirects = 0; redirects < 8; redirects++) {
     checkSetupAbort(signal);
