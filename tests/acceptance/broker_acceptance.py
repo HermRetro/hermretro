@@ -49,6 +49,7 @@ from tests.acceptance import (
     replay,
     tool_friction,
     update,
+    v3_studio,
     watches,
 )
 from tests.acceptance.fixture import HANDOFF, RUN_SECONDS, BrokerRun
@@ -168,6 +169,7 @@ def compiler(suite, run):
     c_game_playtest.check(suite)
     c_game_publish.check(suite, run.client_b)
     new_game_kind.check(suite)
+    v3_studio.check(suite, run.client_b)
     benchmark_run.check(suite)
 
 
