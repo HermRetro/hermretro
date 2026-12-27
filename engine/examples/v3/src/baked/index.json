@@ -141,7 +141,7 @@
     "assets/art/hermretro/world/inspect.py": "427ea558bc089e8fe4f5c9bc7e6ac20aebbcff9d2ee530abb8f915f263122ad0",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "b6181928d0cd2627e93bcb3ab74fb45c37b8730eaf623035014bfd388253c282",
-    "assets/art/hermretro/world/maps.py": "3297dfdb3c968c23a0ec3d690e14a2fbd2ad0150d027b218815eedadc45b1f1f",
+    "assets/art/hermretro/world/maps.py": "3cde49b14f95cca6416e07f965cf4c55c839244b236e35da0751ef39e02b3748",
     "assets/art/hermretro/world/materials.py": "bc806739a8b1394b482677d6db932a1c21e2b28ff9d23ad26c4eac3e714d3b02",
     "assets/art/hermretro/world/paths.py": "dca762d4934dfe721d7c64fae4d9b1ee1be8e63e2c7492782fa21a3d1f4f3113",
     "assets/art/hermretro/world/platforms.py": "0efdbdf2dc8daeed0d3438f1c22021375d8e8a905050e67d815d9942ec64b9f4",
@@ -167,7 +167,7 @@
     "assets/plugins/bodies/plugin.json": "0ab10dd94d920b898455120341b623f30893cd9bae3aac30ea77af6428631216",
     "assets/plugins/bodies/src/plugin.c": "2f81ca318a1cdd6187fe446eac1ce1e1747bf8161aafdc718283a2d96c112a89",
     "assets/plugins/camera/plugin.json": "1e088470076aa798d9cef8c8c07bd2c1914dd00f38c5e5ef730783e1c9c3d20e",
-    "assets/plugins/camera/src/plugin.c": "1a11c67959c87671aa191e11c312f9e135247fb60a14108b81fdd545e3605a40",
+    "assets/plugins/camera/src/plugin.c": "c03a9508ee5ff0250735a341eafb1ec97d87a0237f2545e5b2be7f293ba1f4ff",
     "assets/plugins/cards/plugin.json": "8809533e781445b12f6135d9e1c45cead360be8b0a6df9d45686d47f37cefd17",
     "assets/plugins/cards/src/plugin.c": "53e947ac20fdc1a6035f7ac52d0a95580c6efa4f6caba2594439e15668024b2e",
     "assets/plugins/combat/plugin.json": "885d8f0b66fed4f6f940e263e5b4f65ef2ecbe6988aca71a4b75b29d2602f797",
@@ -260,7 +260,7 @@
     "assets/plugins/weather/src/plugin.c": "d5d2754100e5885c65cbd6c6b6112bc8f8152a48a3fbe1c32f46d11412644496",
     "assets/plugins/world/plugin.json": "d059d76c758e12d98632e4cbbf6ae41b389d822d49e2ee7e6556b7703c69c4a5",
     "assets/plugins/world/src/changes.h": "a2c14aa305d0fcb76eea8d922d47bc4ea23adf0ec640f7d42a64807ebb294dd6",
-    "assets/plugins/world/src/plugin.c": "232cdea4e18ade014a1d013dcbfce0a2d5bb1a830e8ba8ed019afed3728b14b2",
+    "assets/plugins/world/src/plugin.c": "1714c93477f5af282426b9075dfec56a5b485e7477f38d8b5920412fc275925a",
     "assets/plugins/world/src/stream.h": "9a42f418db4821b1782ebdd6003ba3470c45e9474919db2d3071ae8fceced26b"
   },
   "manual": {

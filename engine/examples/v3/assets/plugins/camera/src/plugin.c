@@ -67,6 +67,10 @@ void HR(camera)(void) BANKED {
     if (rewinding) return;
 #endif
     aim();
+    if (world_width <= 160 && world_height <= 144 && !hr_lens.shake_time) {
+        hr_lens.base_x = hr_lens.base_y = camera_x = camera_y = 0;
+        return;
+    }
     center_on(approach(hr_lens.base_x, focus_x - 80, HR(dead_x)),
               approach(hr_lens.base_y, focus_y - 72, HR(dead_y)));
     if (hr_lens.shake_time) {

@@ -34,6 +34,12 @@ static uint8_t offset(uint16_t x, uint16_t y) {
     return (uint8_t)(y << 4) | (x & 15);
 }
 static uint8_t tile_at(uint16_t x, uint16_t y) {
+#ifdef HR_RESIDENT_MAPS
+    /* A 2x2 region room fits without eviction. Restores and room changes
+       invalidate all four slots before the first lookup. */
+    uint8_t slot = ((uint8_t)x >> 4) | (((uint8_t)y & 16) >> 3);
+    if (cached[slot] != 0xffffu) return cache[slot][offset(x, y)];
+#endif
     return region(x, y)[offset(x, y)];
 }
 

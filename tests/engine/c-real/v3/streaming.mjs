@@ -74,3 +74,23 @@ g.build()`,
     );
   },
 );
+
+test("a full four-region room keeps its own changes after visiting a second resident map", { skip }, async (t) => {
+  await compose(t,`from hermretro import Game
+g=Game(probes=0, dirty=0)
+g.room("north", ["."*16+"#"*16]*16+["~"*16+"^"*16]*16)
+g.room("south", ["#"*16+"."*16]*16+["^"*16+"~"*16]*16)
+g.on("pressed & J_A","dirty=hr_put(255,255,TERRAIN_u35)")
+g.on("pressed & J_DOWN","hr_go(ROOM_south,0,0)")
+g.on("pressed & J_UP","hr_go(ROOM_north,0,0)")
+g.native("""
+    probes = !!(hr_at(120,127) & MAT_SOLID)
+           + 2 * !!(hr_at(128,127) & MAT_SOLID)
+           + 4 * !!(hr_at(127,128) & MAT_WATER)
+           + 8 * !!(hr_at(255,255) & MAT_HURT)
+           + 16 * !!(hr_at(255,255) & MAT_SOLID);
+""",phase="events")
+g.route("probe",("-:20",{"probes":14}),("a:6 -:12",{"dirty":1,"probes":22}),
+        ("down:4 -:40",{"stage":1,"probes":1}),("up:4 -:40",{"stage":0,"probes":22,"overflow":0}))
+g.build()`);
+});
