@@ -25,11 +25,12 @@ in `gateway/`.
   checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures ROM excerpts for sound and playtest reviews through the pinned Desktop player in
   `gateway/sound_capture.cjs` and serves its stereo samples through the `build` RPC's `sound` action).
 - `gateway/plan_previews.py` prepares original game materials and saves approved files. `gateway/draft_art.py`
-  handles PNGs, palettes and pixel rows. `gateway/game_clips.py` uses the same player for gameplay frames
+  handles PNGs, palettes, pixel rows and layouts from a project tile sheet. `gateway/game_clips.py` uses the same player for gameplay frames
   and the broker's private builds for variations on integer settings in `tuning.py`.
 - `gateway/hooks.py` checks the active decision in `pre_tool_call`. A new Guided game waits for
   an approved brief before creation. `plan_topics.py` keeps the user's reserved design choices independent
-  of build order. A topic can share a card with a playtest. Clear edits proceed directly. Open decisions wait for the
+  of build order. Tasks can reserve a new decision as work starts. A topic can share a card with a playtest.
+  Clear edits proceed directly. Open decisions wait for the
   user. Delegation is handled by `plan_stages.py`. The `post_tool_call` hook keeps the approved
   brief with the project created for it.
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card

@@ -105,6 +105,12 @@ def prepare(root, engine, bases, groups, bound):
             )
         if base == "lines":
             previews = [_line(value, item) for value, item in zip(values, group, strict=True)]
+        elif base.startswith("tiles:"):
+            pictures = draft_art.layouts(root, engine, base, values)
+            previews = [
+                {**_keep(root, picture, snapshots), "tiles": f"{base} | {value}"}
+                for picture, value in zip(pictures, values, strict=True)
+            ]
         elif base.startswith(("play:", "tune:")):
             pictures, proof = game_clips.render(root, engine, base, values, bound)
             if "settings" in proof[0]:
@@ -215,7 +221,9 @@ def select(bound, plan, answers):
             continue
         assets.append(preview)
         record["asset"] = _asset(preview)
-        if "frames" in preview:
+        if "tiles" in preview:
+            record["layout"] = preview["tiles"]
+        elif "frames" in preview:
             record["layout"] = (
                 f"{preview['frames']} vertical frames, {preview['width']}×{preview['height']} at {preview['fps']} fps"
             )

@@ -6,7 +6,7 @@ from ..system.errors import CodedError
 
 BUTTONS = ("D-pad", "Up", "Down", "Left", "Right", "A", "B", "Start", "Select")
 WRITERS = ("user", "agent", "open")
-TASK_STATES = ("done", "now", "next", "failed")
+TASK_STATES = ("done", "now", "next", "failed", "choose")
 
 
 class StageError(CodedError):

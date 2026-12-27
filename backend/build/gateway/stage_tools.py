@@ -47,10 +47,10 @@ _TOPIC = {"type": "string", "maxLength": plan_topics.LENGTH}
 PLAN_ASK_TOOL = {
     "name": "chromatic_plan_ask",
     "description": (
-        "Name|effect|candidate, best first. Reuse PNGs or ROM. Bases: "
-        "PNG → RGBs darkest first (= original), strip:frames:fps → PNG, play:start:frames → boot inputs "
-        "(-:30 A:5) or @frame, tune:start:frames src/file.h NAME holds → integer #define value, "
-        "lines → game text, ink:rows → RGBs, colors:123,6ac,ffe → rows (0-f, . clear, / separates). Wait for picks."
+        "Name|effect|candidate, best first. Bases: tiles:8 sheet.png → rows, PNG → dark-first RGBs or =, "
+        "strip:frames:fps → PNG, play:start:frames → boot inputs (-:30 A:5) or @frame, "
+        "tune:start:frames src/file.h NAME holds → integer #define, lines → game text, "
+        "ink:rows → RGBs, colors:123,6ac,ffe → rows (0-f, . clear, / separates)."
     ),
     "parameters": {
         "type": "object",
@@ -131,10 +131,9 @@ _PICTURES = {"type": "array", "minItems": 1, "maxItems": 3, "items": _OPTION}
 PLAN_REVIEW_TOOL = {
     "name": "chromatic_plan_review",
     "description": (
-        "Use exact topic for open comparisons. proposal: topic + summary. compare: topic + options. "
-        "style/title/cover: 1–3 options. presentation: title + cover. Use project or frame PNG paths. "
-        "art: assets. levels: maps. level: playtest. sound or level: ROM cues, frames from boot "
-        "(-:90 Start:4 Right+A:8). Follow nextStep."
+        "Exact topic. proposal: summary. compare: options. style/title/cover: 1–3 PNGs. "
+        "presentation: title + cover. art: assets. levels: maps (topic + 2–3 picks one). "
+        "level: playtest. sound/level: ROM cues from boot (-:90 Start:4 Right+A:8). Follow nextStep."
     ),
     "parameters": {
         "type": "object",
@@ -225,7 +224,7 @@ PLAN_REVIEW_TOOL = {
 
 PLAN_PROGRESS_TOOL = {
     "name": "chromatic_plan_progress",
-    "description": "Optional. Replace tasks or record changed agent decisions only.",
+    "description": "Optional tasks. choose = ask about a new major topic named here. Changed details only.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -267,6 +266,7 @@ NEXT_STEPS = {
     "DELEGATED": "Choose for the user and continue without this review.",
     "WRONG_STAGE": "Show the stage the error names, once its work is done.",
     "WAITING": "Leave that card open and keep the finished work for later. End your turn.",
+    "DECISION_REQUIRED": "Use chromatic_plan_ask or chromatic_plan_review with the topic and two alternatives now.",
     "SETTLED": "Use the saved choice or invite the user to revisit it in Decisions.",
     "STALE": "Offer current examples for the changed game.",
     "NOT_BUILDING": "Show the current stage with chromatic_plan_review first.",
@@ -310,12 +310,22 @@ def _ask(registry, find, args, root, engine) -> dict:
         registry, find, args.get("questions"), args.get("plan"), options, prepare, topics=args.get("topics")
     )
     step = "Playtest included. " if plan["sample"] else ""
-    return {"asked": len(plan["questions"]), "nextStep": step + WAIT}
+    return {"asked": len(plan["questions"]), "nextStep": step + (workflow.meanwhile(plan, engine) or WAIT)}
 
 
 def _review(registry, find, args, root, engine) -> dict:
     stage = args.get("stage")
     snapshot, sheet = plan_stages.expect(registry, find, stage, args.get("plan"))
+    # A named pair or trio are competing designs. An unnamed gallery remains a set of levels.
+    options = args.get("options")
+    if (
+        snapshot["guided"]
+        and stage == "levels"
+        and args.get("topic")
+        and isinstance(options, list)
+        and 2 <= len(options) <= 3
+    ):
+        stage = "compare"
     if root is None and stage in ("art", "level", "sound"):
         raise plan_stages.StageError("INVALID", "Create the approved game before reviewing its assets or build.")
     card = plan_cards.card(stage, args, root, host.data_dir() / "frames", allow_passive=engines.of(engine).open_design)
@@ -332,10 +342,16 @@ def _review(registry, find, args, root, engine) -> dict:
 
 
 def _progress(registry, find, args, root, _engine) -> dict:
-    plan = plan_stages.progress(registry, find, args.get("tasks"), args.get("changes"))
-    if args.get("changes"):
+    plan, topic, changed = plan_stages.progress(registry, find, args.get("tasks"), args.get("changes"))
+    if changed:
         plan_documents.write(root, plan)
-    return {"tasks": len(plan["tasks"])}
+    result = {"tasks": len(plan["tasks"])}
+    if topic:
+        labels = json.dumps([topic], ensure_ascii=False)
+        result["nextStep"] = (
+            f"Compare real alternatives now via chromatic_plan_ask topics={labels} or chromatic_plan_review."
+        )
+    return result
 
 
 plan_ask_handler = _handler("chromatic_plan_ask", _ask)

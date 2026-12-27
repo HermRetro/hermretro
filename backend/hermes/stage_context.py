@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from . import iteration
+from . import design_cues, iteration
 
 _CARD = "chromatic_plan_review"
 _ASK = "chromatic_plan_ask"
@@ -40,12 +40,14 @@ def _arguments(call):
     raw = call.get("arguments", call.get("input"))
     try:
         return json.loads(raw) if isinstance(raw, str) else raw
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
 def _target(call):
-    return _inner(call.get("name"), _arguments(call))
+    name = call.get("name")
+    # Only reviews and wrapped calls need parsing to identify settled cards.
+    return _inner(name, _arguments(call)) if name in (_CARD, "tool_call") else (name, None)
 
 
 def _inner(name, arguments):
@@ -62,92 +64,73 @@ def _said(item):
     return item.get("role") == "user" and (not parts or any(part.get("type") != "tool_result" for part in parts))
 
 
-_DRAFTS = {
-    "chromatic_asset_import",
-    "chromatic_asset_update",
-    "chromatic_project_script",
-    "chromatic_graphics_grid",
-    "vision_analyze",
-}
-_BUILDS = {"chromatic_rom_build", "chromatic_web_build"}
-
-
-def _material(call):
+def _work(call):
     name = call.get("name")
     if name == "tool_call":
         args = _arguments(call)
         calls = args.get("calls") if isinstance(args, dict) else None
-        if not isinstance(calls, list):
-            return None
-        names = {wrapped.get("name") for wrapped in calls if isinstance(wrapped, dict)}
-        return "build" if _BUILDS & names else "draft" if _DRAFTS & names else None
-    if name in _BUILDS:
-        return "build"
-    if name in _DRAFTS:
-        return "draft"
-    return None
+        if isinstance(calls, list):
+            for wrapped in calls:
+                if isinstance(wrapped, dict) and design_cues.relevant(wrapped.get("name")):
+                    return wrapped
+        return None
+    return call if design_cues.relevant(name) else None
 
 
-def _unusable(item, field, key):
+def _failed(result):
+    return result.get("error") or result.get("isError") or result.get("ok") is False or result.get("success") is False
+
+
+def _success(item, field):
     value = item.get(field)
     if item.get("is_error") or not value or value == _CLEARED:
-        return True
+        return None
     if isinstance(value, list):
         value = next((v.get("text") for v in value if isinstance(v, dict) and v.get("type") == "text"), "")
     if not isinstance(value, str) or not value or value.lstrip()[:6].lower().startswith(("error", "failed")):
-        return True
-    if value.lstrip().startswith("{"):
-        try:
-            result = json.loads(value)
-        except (ValueError, RecursionError):
-            return True
-        if result.get("error") or result.get("isError") or result.get("ok") is False or result.get("success") is False:
-            return True
-        structured = result.get("structuredContent")
-        if isinstance(structured, dict) and structured.get("success") is False:
-            return True
-        # The same project script tool also writes source, reports and build helpers.
-        changed = result.get("changed")
-        if key == "draft" and isinstance(changed, list):
-            return not any(isinstance(path, str) and path.lower().endswith(".png") for path in changed)
-    return False
+        return None
+    if not value.lstrip().startswith("{"):
+        return {}
+    try:
+        result = json.loads(value)
+    except (ValueError, RecursionError):
+        return None
+    if _failed(result):
+        return None
+    structured = result.get("structuredContent")
+    if isinstance(structured, dict):
+        return None if _failed(structured) else structured
+    return result
 
 
 def decision_cues(messages, stages):
-    """Anchor a short cue to the first draft and first build since the last real user reply.
+    """Anchor short advice to the work that inspired it. No timers or model calls.
 
-    No timers, extra model calls or changes to the stored conversation. The same result keeps
-    its cue on later iterations, so the provider can reuse the prefix.
+    Replaying the same results keeps the prefix stable within a turn. Only the outgoing
+    copy changes, and no game data or generated pictures are added to the request.
     """
     if stages.get("held") or stages.get("finish") or stages.get("closed") or "brief" not in stages.get("approved", ()):
         return messages
-    topics = stages.get("openTopics", [])
-    sample = "playtest" in stages.get("required", ()) and "level" not in stages.get("delegated", ())
-    cues = {}
-    if topics:
-        cues["draft"] = "Use ready drafts to ask an open topic now."
-        cues["build"] = "Show open choices in play before polishing."
-    if sample:
-        cues["build"] = (
-            cues.get("build", "") + " Verify, present unfinished and invite the user to play early."
-        ).strip()
-    if not cues or not all(isinstance(item, dict) for item in messages):
+    if not all(isinstance(item, dict) for item in messages):
         return messages
+    cues = design_cues.DesignCues(stages)
     start = next((i + 1 for i in reversed(range(len(messages))) if _said(messages[i])), 0)
     calls = {}
     sent = messages
 
     def decorate(item, identifier, field):
-        key = calls.pop(item.get(identifier), None)
-        if key not in cues or _unusable(item, field, key):
+        call = calls.pop(item.get(identifier), None)
+        if not call or (result := _success(item, field)) is None:
             return item
-        return iteration.annotate(item, field, cues.pop(key), "guided")
+        args = _arguments(call) if design_cues.needs_arguments(call["name"], result) else None
+        hint = cues.notice(call["name"], args if isinstance(args, dict) else {}, result)
+        return iteration.annotate(item, field, hint, "guided") if hint else item
 
     for index in range(start, len(messages)):
         item = messages[index]
         for ident, call in _calls(item):
-            if ident and (key := _material(call)) in cues:
-                calls[ident] = key
+            if ident and (work := _work(call)):
+                calls[ident] = work
         if item.get("role") == "tool":
             result = decorate(item, "tool_call_id", "content")
         elif item.get("type") == "function_call_output":
@@ -167,8 +150,6 @@ def decision_cues(messages, stages):
             if sent is messages:
                 sent = messages.copy()
             sent[index] = result
-            if not cues:
-                break
     return sent
 
 
@@ -219,20 +200,21 @@ def _past_drawings(arguments):
     if not isinstance(bases, list) or not isinstance(choices, list) or len(bases) != len(choices):
         return arguments
 
-    def compact(text, marker):
+    def compact(text, marker, unit="pixels"):
         if not isinstance(text, str):
             return text
         label, sep, pixels = text.rpartition(marker)
         if not sep or len(pixels) < 64 or "/" not in pixels:
             return text
-        return f"{label}{sep}[{pixels.index('/')}×{pixels.count('/') + 1} pixels archived]"
+        return f"{label}{sep}[{pixels.index('/')}×{pixels.count('/') + 1} {unit} archived]"
 
     specs, groups = bases.copy(), choices.copy()
     for i, base in enumerate(bases):
         if isinstance(base, str) and base.startswith("ink:"):
             specs[i] = compact(base, ":")
-        if isinstance(base, str) and base.startswith("colors:") and isinstance(choices[i], list):
-            groups[i] = [compact(value, "|") for value in choices[i]]
+        if isinstance(base, str) and base.startswith(("colors:", "tiles:")) and isinstance(choices[i], list):
+            unit = "tiles" if base.startswith("tiles:") else "pixels"
+            groups[i] = [compact(value, "|", unit) for value in choices[i]]
     if specs == bases and groups == choices:
         return arguments
     return {**arguments, "bases": specs, "choices": groups}

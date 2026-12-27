@@ -123,6 +123,46 @@ def _strip(picture, spec):
     return Picture(picture.width // count, picture.height, pixels, count, fps)
 
 
+def layouts(root, engine, base, values):
+    """One real project sheet, shared by all candidates. Keep the exact recipe for the selected map."""
+    spec, _, path = base.partition(" ")
+    match = re.fullmatch(r"tiles:(\d{1,2})(?::(\d{1,5}(?:,\d{1,5}){0,15}))?", spec)
+    if not match or not path or len(path) > 512 or any(ord(c) < 32 for c in path):
+        raise invalid("Use tiles:size path.png or tiles:size:0,2,7 path.png with row-major tile IDs.")
+    side = int(match[1])
+    sheet = project_picture(root, engine, path)
+    if not side or sheet.width % side or sheet.height % side:
+        raise invalid("Use a tile size that divides both dimensions of the sheet.")
+    across = sheet.width // side
+    count = across * (sheet.height // side)
+    ids = [int(x) for x in match[2].split(",")] if match[2] else range(min(count, 16))
+    if max(ids) >= count:
+        raise invalid("Use tile IDs present in the project sheet, starting at 0.")
+
+    def tile(index):
+        row, column = divmod(index, across)
+        start = (row * sheet.width + column) * side * 4
+        stride = sheet.width * 4
+        return [sheet.pixels[pos : pos + side * 4] for pos in range(start, start + side * stride, stride)]
+
+    tiles = {f"{i:x}": tile(index) for i, index in enumerate(ids)}
+    for value in values:
+        rows = value.lower().split("/")
+        width, height = len(rows[0]) * side, len(rows) * side
+        if (
+            not width
+            or width * height > _MAX_PIXELS
+            or max(width, height) > 4096
+            or any(len(row) * side != width for row in rows)
+        ):
+            raise invalid("Use equal-width tile rows separated by /, up to 262144 pixels.")
+        try:
+            pixels = b"".join(tiles[key][y] for row in rows for y in range(side) for key in row)
+        except KeyError as error:
+            raise invalid("Use 0–f to index the selected tiles.") from error
+        yield Picture(width, height, pixels)
+
+
 def pictures(root, engine, base, values):
     if base.startswith("ink:"):
         return [_indexed(base[4:], value) for value in values]
@@ -135,4 +175,4 @@ def pictures(root, engine, base, values):
         return [_strip(project_picture(root, engine, name), base) for name in values]
     if not base:
         return [project_picture(root, engine, name) for name in values]
-    raise invalid("Use a project PNG, ink:rows, colors:palette, lines, strip:frames:fps or play:start:frames.")
+    raise invalid("Use a project PNG, tiles:8 sheet.png, ink:rows, colors:palette, lines, strip, play or tune.")

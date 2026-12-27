@@ -37,7 +37,7 @@ def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None
         named = file_guard.targets(args)
         if named and all(scope.writable(path, entry=entry) for path, entry in named):
             return None
-        if plan_stages.playing(scope.stages):
+        if plan_stages.draft_only(scope.stages):
             message = plan_stages.KEPT
     except Exception:
         host.logger.warning("Could not establish patch ownership", exc_info=True)

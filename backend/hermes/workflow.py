@@ -67,11 +67,12 @@ PLAN_BUILD = (
 GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
 GUIDED_EDIT = (
     "Mode: Guided. Change only what was requested. Apply clear requests, fixes and picks without reconfirming. "
-    "Only for major open design choices use chromatic_plan_ask or chromatic_plan_review with real examples. Verify ROM."
+    "As major open design choices arise use chromatic_plan_ask or chromatic_plan_review with real examples. Verify ROM."
 )
 _GUIDE = (
-    "Mode: Guided. Work in any order. Ask before committing major designs via chromatic_plan_ask or "
-    "chromatic_plan_review with real examples. Only the user approves. Handle details. Verify ROM."
+    "Mode: Guided. Work in any order. As major choices arise beyond the brief, ask first via "
+    "chromatic_plan_ask or chromatic_plan_review with real alternatives. "
+    "Only the user approves. Handle details. Verify ROM."
 )
 
 _UNATTENDED = (
@@ -107,7 +108,7 @@ def meanwhile(stages: dict, engine: str | None) -> str | None:
         return None
     work = (
         "Keep this ROM and sources unchanged. Prepare independent work only in art/, docs/ or scratch/."
-        if plan_stages.playing(stages)
+        if plan_stages.draft_only(stages)
         else "Work only on independent pieces that any answer keeps."
     )
     return f"{work} Wait for the user before another card or delivery."
@@ -163,7 +164,7 @@ def _stage_or_build(stages, engine):
         guidance = guided_build(engine)
         need = plan_stages.required(stages)
         if "topics" in need:
-            guidance += " Ask each topic as drafts become available. Group related choices."
+            guidance += " Ask at each topic. Group related choices."
         elif "direction" in need:
             guidance += " Offer one major creative choice before delivery."
         if "playtest" in need:

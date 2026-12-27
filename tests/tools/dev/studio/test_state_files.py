@@ -52,8 +52,10 @@ class StateFilesTest(unittest.TestCase):
                 "plan",
                 "plan-working",
                 "guided-ahead",
+                "guided-board",
                 "guided-choices",
                 "guided-complete",
+                "guided-dialogue",
                 "guided-edit",
                 "guided-sample",
             },
@@ -386,10 +388,11 @@ class PlanStatesTest(unittest.TestCase):
     def test_bird_race_has_an_in_project_choice_after_the_opening_picks(self):
         brief = self.calls("My picks\n1. Slipstream\n2. Sunset bay")[0]["args"]["brief"]
         topics = brief["topics"]
-        create, progress = self.calls("Approved: brief (ask me about " + ", ".join(topics) + ").")
+        approved = "Approved: brief (ask me about " + ", ".join(topics) + ")."
+        create, progress, card = self.calls(approved)
         self.assertEqual(create["tool"], "chromatic_project_create")
         self.assertEqual(progress["tool"], "chromatic_plan_progress")
-        [card] = self.calls("Ask me about Course design now with examples from my game.")
+        self.assertEqual(self.script(approved)["steps"][1]["expectGuidance"], topics[0])
         self.assertEqual(card["tool"], "chromatic_plan_ask")
         self.assertEqual(card["args"]["topics"], [topics[0]])
         self.assertTrue(card["args"]["bases"][0].startswith("colors:"))

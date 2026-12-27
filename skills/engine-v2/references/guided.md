@@ -11,7 +11,8 @@ open in `brief.topics`, or `[]` for a fully specified request. Leave their answe
 For no input, give controls `[]`. Create one project only after approval. HermRetro saves the brief and choices.
 Use any review in any order. See hermretro:game-planning references/review.md as needed.
 
-Ask each reserved topic as soon as you can show real alternatives. Use the exact label in
+Ask each reserved topic and new major choices as you start that work. Show real alternatives
+before expanding, such as layouts from one tile sheet or moments in a running world. Use the exact label in
 `topics` per question or `topic` on a comparison. Reuse project art and ROM. Offer early play unless delegated. Present
 `unfinished` then `chromatic_plan_ask` to combine them, or review `level` separately.
 An evolving world or a stretch of observation qualifies.

@@ -415,6 +415,55 @@ class Discovery(unittest.TestCase):
         self.exact(PROGRESS, session)
         described = self.lookup("tool_describe", {"names": [ASK]}, session)
         self.assertIn("topics", described["tools"][ASK]["parameters"]["required"])
+        self.mid_build_decisions(session)
+
+    def mid_build_decisions(self, session):
+        # Go through Hermes's own deferred tools, request middleware and Desktop response.
+        def send(name, **arguments):
+            args = {"calls": [{"name": name, "arguments": arguments}]}
+            reply = bridge("tool_call", args, session)
+            self.assertTrue(reply.get("ok"), reply)
+            messages = [
+                {"role": "user", "content": "Continue."},
+                {
+                    "role": "assistant",
+                    "tool_calls": [
+                        {
+                            "id": "1",
+                            "type": "function",
+                            "function": {"name": "tool_call", "arguments": json.dumps(args)},
+                        }
+                    ],
+                },
+                {"role": "tool", "tool_call_id": "1", "content": json.dumps(reply)},
+            ]
+            sent = self.request(session, {"messages": messages})["messages"]
+            self.assertNotIn("guided", reply)
+            return json.loads(sent[-1]["content"])
+
+        first = send(PROGRESS, tasks=[{"name": "Design the board", "state": "now"}])
+        self.assertIn("layouts", first["guided"])
+        next_step = send(PROGRESS, tasks=[{"name": "Beacon signal", "state": "choose"}])
+        self.assertIn("Beacon signal", next_step["nextStep"])
+        self.assertNotIn("guided", next_step)
+        offered = send(
+            ASK,
+            topics=["Beacon signal"],
+            questions=["What does the last light say?"],
+            bases=["lines"],
+            choices=[
+                [
+                    "Rescue|Bring the ship back|We see you, Firefly.",
+                    "Search|Keep exploring|One more light beyond the ridge.",
+                ]
+            ],
+        )
+        self.assertEqual(offered["asked"], 1)
+        plan = build("plan", stored=session)["plan"]
+        self.assertEqual(plan["subjects"], ["Beacon signal"])
+        answer = build("answer", stored=session, review=plan["review"], answers=[1])
+        self.assertTrue(answer["ok"], answer)
+        self.assertEqual(build("plan", stored=session)["plan"]["openTopics"], ["Star trails"])
 
     def delivery_budget(self, review):
         def prompt(session, count):

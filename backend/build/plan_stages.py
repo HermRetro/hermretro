@@ -19,7 +19,7 @@ __all__ = [
     "delivered",
     "open_stage",
     "own",
-    "playing",
+    "draft_only",
     "public",
     "refusal",
     "required",
@@ -155,14 +155,29 @@ def public(bound) -> dict | None:
     }
 
 
-def playing(plan: dict | None) -> bool:
-    return bool(plan and plan["guided"] and plan["held"] and plan["shown"] in ("level", "sound"))
+def draft_only(plan: dict | None) -> bool:
+    """Preserve the build and source while comparing real drafts or playing a sample."""
+    return bool(
+        plan
+        and plan["guided"]
+        and plan["held"]
+        and (plan.get("questions") or plan["shown"] in ("compare", "level", "sound"))
+    )
+
+
+def _design_question(plan):
+    if not plan["questions"] or not plan["choices"] or "brief" not in plan["approved"] or plan["sample"]:
+        return False
+    previews = [option.get("preview") for group in plan["choices"] for option in group]
+    return bool(previews) and all(
+        preview and not {"play", "line", "draft"}.intersection(preview) for preview in previews
+    )
 
 
 def can_work_ahead(plan: dict) -> bool:
     return bool(
         plan["guided"]
-        and plan["shown"] not in (None, "brief")
+        and (plan["shown"] not in (None, "brief") or _design_question(plan))
         and not plan.get("retryTool")
         and not plan.get("editing")
     )
@@ -172,7 +187,7 @@ def _ahead(plan: dict, tool: str) -> bool:
     """Work a waiting card's decision cannot undo. A reviewed build stays as the user plays it."""
     if not can_work_ahead(plan) or WAITS_FOR[tool]:
         return False
-    return not playing(plan) or tool in SOURCES
+    return not draft_only(plan) or tool in SOURCES
 
 
 def refusal(plan: dict | None, tool: str, args=None) -> str | None:
@@ -532,22 +547,28 @@ def approve(
     return _change(registry, find, change, bound=True)
 
 
-def progress(registry, find, tasks, changes=None) -> dict:
+def progress(registry, find, tasks, changes=None) -> tuple[dict, str | None, bool]:
     listed = rows(tasks, 12, {"name": 60, "state": TASK_STATES}, "tasks") if tasks is not None else None
     notes = rows(changes, 8, {"section": 60, "text": 240}, "changes") if changes is not None else []
     if not listed and not notes:
         raise StageError("INVALID", "Supply a task list or changed design details.")
 
+    topic, added = None, False
+
     def change(plan):
+        nonlocal topic, added
         if open_stage(plan) is not None or plan["retryTool"]:
             raise StageError("NOT_BUILDING", "Resolve the waiting decision first.")
         if listed is not None:
+            topic, added = plan_topics.focus(plan, listed)
             plan["tasks"] = listed
         if notes:
             plan_choices.changes(plan, notes)
+        if notes or added:
             plan["review"] += 1
 
-    return _change(registry, find, change)
+    plan = _change(registry, find, change)
+    return plan, topic, bool(notes or added)
 
 
 def _note(plan: dict, noted) -> None:

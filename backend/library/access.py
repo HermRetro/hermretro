@@ -113,7 +113,8 @@ class Access:
         if not self.root or not workspace.allowed(self.root, self.engine, path, write=True, entry=entry):
             return False
         return (
-            not plan_stages.playing(self.stages) or Path(path).relative_to(self.root).parts[0] in plan_stages.DRAWINGS
+            not plan_stages.draft_only(self.stages)
+            or Path(path).relative_to(self.root).parts[0] in plan_stages.DRAWINGS
         )
 
 

@@ -6,7 +6,7 @@ When a decision is pending, follow `nextStep`. Only the user can approve or repl
 ## `chromatic_plan_ask`
 
 Batch 1–3 major open decisions with 2–3 `Name|effect|candidate` choices each. Recommend the first.
-Use actual game content. Never substitute a stand-in. Stop after asking. Reuse what the user picks.
+Use actual game content. Never substitute a stand-in. Follow `nextStep`. Reuse what the user picks.
 When the brief has open topics, send one exact label per question in `topics`. Use `""` for an unrelated choice.
 
 - **Example:** `chromatic_plan_ask {"topics":["Story tone"],"questions":["What tone fits the story?"],"bases":["lines"],"choices":[["Welcoming|A village of allies|Come in, traveler!","Suspicious|Every stranger tests you|Show me the seal."]]}`
@@ -19,12 +19,15 @@ draft across the options, often 8×8. Omit the list for separate project PNGs.
 | `lines` | Exact in-game words, up to 180 characters. Reserve for actual writing. |
 | `colors:123,6ac,ffe` | Original pixel rows, indices 0–f, dot transparent, slash between rows. |
 | `ink:rows` | Comma-separated RGBs for those pixels, e.g. `143,389,fff`. |
+| `tiles:8 art/land.png` | Tile rows like `000/010/020`. Each digit 0–f places an 8×8 tile from the sheet in row order. |
 | Empty | Game-relative PNG path. |
 | Game PNG path | Replacement RGBs from darkest to lightest, or `=` to keep it. |
 | `strip:4:8` | Game PNG with four horizontal frames, played at eight fps. |
 | `play:60:90` | Buttons from boot, e.g. `-:50 Start:3 Right+A:100`. Start at frame 60, show 90 frames. |
 | `tune:60:90 src/ship.h SPEED,DRAG Right:160` | Values like `3,1` for existing decimal integer defines, same input across private builds. |
 
+Compare layouts from one real sheet. Change 8 to the tile size or use `tiles:16:3,9,22 art/land.png`
+to map digits 0, 1, 2 to tiles 3, 9, 22. The brief keeps the chosen rows and PNG.
 Prefer a current ROM, shared inputs after `play:start:frames`, and only the differing holds per option.
 Use 1 frame for a still or 10–150 for motion. To compare moments in a simulation use `@90` and
 `@300` as candidates to start at those frames with no controls. Avoid blank or identical windows. Never present an input
@@ -45,6 +48,8 @@ with its exact `topic`. A proposal or single draft alone leaves it open.
 ## `chromatic_plan_progress`
 
 After brief approval, replace tasks as needed or update only the sections that changed.
-Decisions from the page are saved automatically.
+Mark a task `now` with a reserved topic's name when you reach it. To reserve a newly discovered
+major decision, use `{"name":"World layout","state":"choose"}`. Follow `nextStep`.
+Ask directly if ready. Progress is optional. Decisions from the page are saved automatically.
 
 - **Example:** `chromatic_plan_progress {"changes":[{"section":"Recovery","text":"Restart at the last safe ledge."}]}`

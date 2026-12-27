@@ -1,5 +1,5 @@
 {
-  "shows": "a bird race with original boost pickups and plumage choices before a project exists",
+  "shows": "a bird race with boost and plumage drafts, then a choice of circuits as work starts",
   "from": "new-game",
   "steps": [
     "click '[data-mode=\"plan\"]'",
@@ -115,16 +115,9 @@
                 ]
               }
             }
-          ]
+          ],
+          "expectGuidance": "Course design"
         },
-        {
-          "say": "Your swift and slipstream markers are in the project."
-        }
-      ]
-    },
-    {
-      "match": "Ask me about Course design now",
-      "steps": [
         {
           "call": [
             {

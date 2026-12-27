@@ -38,16 +38,18 @@ Existing sessions get no new requirement during a build already in progress.
 
 - `workflow.PLAN_START` introduces the brief. `workflow.guided_build` guides the initial build.
   After delivery, `workflow.GUIDED_EDIT` focuses each turn on the requested change.
-  `stage_context.decision_cues` adds brief reminders to the first available draft and build in the
-  parent's outgoing request while decisions remain. No model or engine call is added.
+  `stage_context.decision_cues` attaches reminders to successful results in the parent's outgoing request.
+  `design_cues` checks active tasks, authoring tools and filenames. It hints once per area per turn,
+  with up to two suggestions outside reserved topics. No extra model or engine call is made.
+  Only an explicit choice can reserve or settle a topic. Inferred areas never block work.
   A held card restores the pending question or draft separately from approved decisions. Only the main
   conversation can use planning tools. They use the bound session after compaction through `note_alias`.
 - The tool catalog stays stable while the user considers a card. `backend/hermes/guided_tools.py`
   advertises just the brief fields until approval, then the complete review set in any order.
   `Access.visible` exposes the progress tool only after the brief is approved in a continuous session.
-  During questions, the brief and an outstanding edit decision all authoring waits.
+  During opening, text and gameplay questions, the brief and an outstanding edit decision all authoring waits.
   Other reviews allow independent work through `workflow.meanwhile` and
-  `plan_stages.refusal`. A playtest or sound review freezes the ROM and sources. File tools and project
+  `plan_stages.refusal`. Illustrated questions, comparisons, playtests and sound reviews freeze the ROM and sources. File tools and project
   scripts may write only in `art/`, `docs/` and `scratch/` via `Access.writable`. No other review,
   report or presentation can replace an open decision. Only Desktop approves.
 - `plan_stages.recover` accepts the fixed retry for the current stage or `decision` and revision only
@@ -72,6 +74,7 @@ Tools return `PARENT_ONLY` in a helper session, `NO_PLAN` without a session, `IN
   lock. Recheck the review and game before display. The agent receives only a count and next action.
   On creation, original drafts move from the pending record to `.hermretro/plan`. Decisions retain
   snapshot references for revisits. Accepted materials go to `art/guided/` and the approved brief.
+  `tiles:` choices reuse one game sheet. Only the winning layout recipe goes into the brief.
   `game_clips` replays real input on a verified build. `guided_variants` uses a separate worker for
   numeric settings. Only an explicit pick writes the selected values after a source and ROM check.
   Repeating a settled question returns `SETTLED`.
@@ -79,10 +82,13 @@ Tools return `PARENT_ONLY` in a helper session, `NO_PLAN` without a session, `IN
   Empty controls are valid for engines with open design. A `proposal` takes a topic and summary. `compare`
   takes a topic and one to three options. `style`, `title` and `cover` take one to three options each.
   `presentation` pairs title and cover. `art` shows project artwork. `levels` takes up to twelve maps.
+  A named pair or trio of maps in Guided opens a `compare` card for a single pick.
   `level` takes an optional sample name, up to eight tuning values and up to five playtest questions.
   Both `level` and `sound` accept music and effects. A standalone sound review needs at least one excerpt.
 - `chromatic_plan_progress` can replace one to twelve tasks or update up to eight changed agent notes by
-  section. It returns the current task count. Before brief approval or during a decision it returns `NOT_BUILDING`.
+  section. The current task count can include a `nextStep` for a task marked `now` matching an open topic.
+  A task marked `choose` explicitly reserves that decision and displays as `now`. Marking an exact open
+  topic done returns `DECISION_REQUIRED`. Before brief approval or during a decision it returns `NOT_BUILDING`.
 
 ### Desktop and persistence
 

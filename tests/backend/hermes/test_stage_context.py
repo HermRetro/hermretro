@@ -137,6 +137,27 @@ class StageContext(unittest.TestCase):
                 self.assertEqual(fields["choices"][2], args["choices"][2])
                 self.assertEqual(shorter[1:], history[1:])
 
+    def test_a_settled_map_keeps_its_sheet_and_option_labels_without_resending_large_tile_rows(self):
+        rows = "/".join(["0123" * 10] * 24)
+        query = turn(
+            "maps",
+            "chromatic_plan_ask",
+            questions=["First map?"],
+            bases=["tiles:8 art/marsh.png"],
+            choices=[["Banks|Follow the shore|" + rows, "Isles|More jumps|" + rows[::-1]]],
+        )
+        query[1]["content"] = '{"ok":true,"asked":1}'
+        history = [*query, {"role": "user", "content": "My picks"}, *HISTORY[6:8], APPROVED]
+        # A large, still cached review costs more to resend than the rows save.
+        self.assertEqual(stage_context.trim(history, STAGES), history)
+        history[-2] = {**history[-2], "content": '{"ok":true,"stage":"style"}'}
+        self.assertEqual(stage_context.trim(history[:-1], STAGES), history[:-1])
+        shorter = stage_context.trim(history, STAGES)
+        fields = json.loads(shorter[0]["tool_calls"][0]["function"]["arguments"])
+        self.assertEqual(fields["bases"], ["tiles:8 art/marsh.png"])
+        self.assertEqual(fields["choices"][0][1], "Isles|More jumps|[40×24 tiles archived]")
+        self.assertIn(rows, history[0]["tool_calls"][0]["function"]["arguments"])
+
     def test_requesting_advice_on_a_second_style_keeps_its_work_and_the_previous_cache(self):
         settled = [*HISTORY, APPROVED]
         work = [

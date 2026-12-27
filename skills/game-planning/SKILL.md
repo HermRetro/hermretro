@@ -18,13 +18,14 @@ or feel. Handle details, implementation and routine fixes yourself. Batch 1–3 
 `chromatic_plan_ask` with 2–3 real
 [`Name|effect|candidate` choices](references/review-tools.md) each, best first.
 Start with reusable art or exact game text. If the choice needs gameplay, offer the brief first.
-Stop without repeating them. Discuss questions without editing or dismissing a card.
+Follow `nextStep`. Discuss questions without editing or dismissing a card.
 
 ## Workflow
 
 Keep the brief to concept and scope. In `brief.topics` name 2–4 major choices still open for this game.
 Use `[]` if fully specified. Create one project only after the user approves `chromatic_plan_review`.
-Build in any order. Ask each reserved topic as its examples become available, before building it out.
+Build in any order. As you start a major open design, show alternatives before building it out.
+Ask each reserved topic and any new major choices as they arise. For levels, compare layouts before expanding.
 Pass its exact label in `topics` per question or `topic` on a comparison. Reuse `art/guided/` from `docs/game/GAME-BRIEF.md`.
 Offer an early tested sample unless delegated. Use `chromatic_present_game` with `unfinished` then
 `chromatic_plan_ask` to combine play and a choice, or review `level` separately.

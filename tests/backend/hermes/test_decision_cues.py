@@ -20,6 +20,112 @@ def tool(identifier, name, content='{"ok":true}', **args):
 
 
 class DecisionCues(unittest.TestCase):
+    def test_work_drives_the_next_choice_in_different_games_and_orders(self):
+        # The same request middleware sees engine tools, native edits and helper output.
+        cases = (
+            ("racing", "Course design", "chromatic_tilemap_create", {}, {}, "layouts"),
+            ("visual novel", "Story tone", "chromatic_dialogue_preview", {}, {}, "lines"),
+            ("puzzle", "Board", "write_file", {"path": "art/makeBoard.py"}, {"modified": True}, "layouts"),
+            ("platformer", "Movement", "patch", {}, {"files_modified": ["src/movement.c"]}, "inputs"),
+            ("rhythm", "Soundtrack", "chromatic_music_compose", {}, {}, "excerpts"),
+            (
+                "strategy",
+                "Upgrades",
+                "chromatic_project_script",
+                {},
+                {"changed": ["art/sprites.png", "src/upgrades.c"]},
+                "rewards",
+            ),
+            ("adventure", "Cast", "chromatic_actor_create", {}, {}, "character"),
+            ("passive", "Palette", "chromatic_palette_create", {}, {}, "palettes"),
+            (
+                "pinball",
+                "Title screen",
+                "tool_call",
+                {"calls": [{"name": "chromatic_asset_import", "arguments": {"sourcePath": "art/title.png"}}]},
+                {},
+                "title",
+            ),
+        )
+        for genre, topic, tool_name, args, result, content in cases:
+            for engine in engines.ENGINES:
+                with self.subTest(game=genre, engine=engine):
+                    messages = tool("first", tool_name, json.dumps({"ok": True, **result}), **args)
+                    access = Access(engine, mode=modes.GUIDED, stages={**PLAN, "openTopics": [topic]})
+                    with patch.object(catalog, "_policy", return_value=access):
+                        sent = catalog.request({"messages": messages}, session_id="s")["request"]["messages"]
+                    hint = json.loads(sent[-1]["content"])["guided"]
+                    self.assertIn(topic, hint)
+                    self.assertIn(content, hint)
+                    self.assertIn("chromatic_plan_review" if genre == "rhythm" else "chromatic_plan_ask", hint)
+                    self.assertLess(len(hint), 150)
+                    self.assertNotIn("guided", messages[-1]["content"])
+        sequence = (cases[0], cases[1], cases[3])
+        for order in (sequence, reversed(sequence)):
+            history = []
+            topics = []
+            for genre, topic, name, args, result, _ in order:
+                topics.append(topic)
+                history += tool(genre, name, json.dumps(result), **args)
+            sent = stage_context.decision_cues(history, {**PLAN, "openTopics": topics})
+            for item, expected in zip(sent[1::2], topics, strict=True):
+                self.assertIn(expected, json.loads(item["content"])["guided"])
+
+    def test_unrelated_or_failed_operations_never_create_decisions_and_one_cue_per_area(self):
+        history = [
+            *tool("project", "write_file", path="/game/levels/hero/asset_cache.c", text="story map"),
+            *tool("read", "read_file", path="art/levels.png"),
+            *tool("failed", "chromatic_tilemap_edit", '{"structuredContent":{"ok":false}}'),
+            *tool("draft", "chromatic_project_script", '{"structuredContent":{"changed":["src/levels.c"]}}'),
+            *tool("more", "chromatic_scene_create"),
+            *tool("same", "chromatic_tilemap_edit"),
+            *tool("title", "write_file", path="art/title.png"),
+            *tool("new", "chromatic_dialogue_preview"),
+            *tool("later", "chromatic_music_compose"),
+            *tool("planned", "chromatic_plan_progress", tasks=[{"name": "Flight feel", "state": "now"}]),
+        ]
+        sent = stage_context.decision_cues(history, PLAN)
+        cues = {r["tool_call_id"]: v for r in sent[1::2] if (v := json.loads(r["content"]).get("guided"))}
+        self.assertEqual(list(cues), ["draft", "title", "new", "planned"])
+        self.assertIn("Course design", cues["draft"])
+        self.assertIn("Flight feel", cues["planned"])
+        self.assertIn("major", cues["title"].lower())
+        self.assertEqual(stage_context.decision_cues(history, PLAN), sent)
+        self.assertEqual(PLAN["openTopics"], ["Flight feel", "Course design"])
+
+    def test_tasks_can_suggest_early_or_explicitly_ask_but_never_double_prompt(self):
+        tasks = [{"name": "Course design", "state": "next"}, {"name": "Draw new rivals", "state": "now"}]
+        history = tool("active", "chromatic_plan_progress", tasks=tasks)
+        sent = stage_context.decision_cues(history, PLAN)
+        self.assertIn("character", json.loads(sent[-1]["content"])["guided"])
+        history = tool("deferred", "chromatic_plan_progress", '{"nextStep":"Ask Rivals"}', tasks=tasks)
+        history += tool("rival", "chromatic_actor_create")
+        self.assertIs(stage_context.decision_cues(history, PLAN), history)
+        history = tool("queued", "chromatic_plan_progress", tasks=tasks[:1])
+        self.assertIs(stage_context.decision_cues(history, PLAN), history)
+
+    def test_delegated_and_settled_topics_stay_quiet_but_a_new_area_in_a_later_edit_can_prompt(self):
+        plan = {
+            **PLAN,
+            "openTopics": [],
+            "delegated": ["sound"],
+            "delegatedTopics": ["Cast"],
+            "resolvedTopics": ["Room layouts"],
+            "decisions": [{"kind": "question", "subject": "Dialogue"}],
+        }
+        history = [
+            *tool("sound", "chromatic_music_compose"),
+            *tool("cast", "chromatic_actor_create"),
+            *tool("room", "chromatic_scene_create"),
+            *tool("talk", "chromatic_dialogue_update"),
+            *tool("minor", "patch", path="src/physics.c"),
+        ]
+        quiet = history[:-2]
+        self.assertIs(stage_context.decision_cues(quiet, plan), quiet)
+        sent = stage_context.decision_cues(history, {**plan, "editing": True})
+        self.assertEqual([x["tool_call_id"] for x in sent[1::2] if "guided" in x["content"]], ["room"])
+        self.assertIn("layouts", json.loads(sent[5]["content"])["guided"])
+
     def test_first_success_per_turn_only_keeps_the_prefix_and_original_data(self):
         history = [
             *tool("prior", "chromatic_rom_build"),

@@ -35,6 +35,52 @@ def pending(plan):
     return plan.get("openTopics", []) if plan and not plan.get("finish") else []
 
 
+def _reserve(plan, opened, value):
+    name = text(value, LENGTH)
+    if not name:
+        raise StageError("INVALID", f"Keep the decision name within {LENGTH} characters.")
+    key = name.casefold()
+    if key in opened:
+        return False
+    delegated = plan.get("delegatedTopics", [])
+    if any(key == item.casefold() for item in delegated):
+        raise StageError("DELEGATED", "The user delegated this decision.")
+    if not plan.get("editing"):
+        settled = [*plan.get("resolvedTopics", [])]
+        settled.extend(
+            row.get("subject") or row["topic"] for row in plan["decisions"] if row["kind"] in ("compare", "question")
+        )
+        if any(key == item.casefold() for item in settled):
+            raise StageError("SETTLED", "The user already decided this.")
+    # A revision of the brief must still fit every open and delegated topic.
+    if len(opened) + len(delegated) >= LIMIT:
+        raise StageError("INVALID", "Ask an existing topic first or ask the new question directly.")
+    opened[key] = name
+    plan["openTopics"] = list(opened.values())
+    return True
+
+
+def focus(plan, tasks):
+    """Return the active choice and whether the agent discovered a new one while working."""
+    choosing = [task for task in tasks if task["state"] == "choose"]
+    for task in choosing:
+        task["state"] = "now"
+    if not plan["guided"] or plan.get("finish"):
+        return None, False
+    if len(choosing) > 1:
+        raise StageError("INVALID", "Mark just the current decision choose.")
+    opened = {name.casefold(): name for name in pending(plan)}
+    added = bool(choosing) and _reserve(plan, opened, choosing[0]["name"])
+    active = None
+    for task in tasks:
+        name = opened.get(task["name"].casefold())
+        if name and task["state"] == "done":
+            raise StageError("DECISION_REQUIRED", f"Ask {name} before marking it done.")
+        if name and task["state"] == "now" and (not active or task in choosing):
+            active = name
+    return active, added
+
+
 def propose(plan, card):
     if not plan["guided"]:
         return
