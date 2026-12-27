@@ -20,6 +20,9 @@ Use a PNG or Pillow image with dimensions divisible by 8. The optional marker ro
 tile. A 160×144 scene uses 20 columns and 18 rows. Markers can place actors independently of the art.
 Name obstacles in `blocked` when calling `r.path`. Conversion tries to reuse tile patterns and
 mirrors. The default palette count uses remaining slots. A compatible game uses one palette per picture.
+To replace picture cells with named tiles, include `terrain="~e"` with `markers=rows`.
+Only ~ and e then use their own `g.terrain` graphics, animation and material. Covered
+picture cells consume no tile slots. Other markers still use the image and materials.
 Protect important ink across all palettes, up to four colors total. Try `dither=True` for gradients.
 Compare the original on the left of the proof with the fitted image on the right. Check
 `g.build()["artwork"]["yard"]` for tile cost, lost edges and maximum color error. Fine outlines and

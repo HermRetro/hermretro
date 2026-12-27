@@ -63,10 +63,29 @@ for size, n in [(8,24), (256,15)]:
     assert quantize.convert(art,slots=2).image.size==(size,size)
 Game().build()""")
 
+    def test_picture_overlay_spends_no_tile_slots_on_covered_cells(self):
+        info = self.convert("""from PIL import Image
+g=Game()
+image=Image.new("RGB",(24,8),"#555555")
+image.putpixel((9,0),(255,255,255))
+image.putpixel((18,1),(255,255,255))
+room=g.background("garden",image,markers=["@~e"],terrain="~e",slots=1)
+g.terrain("~",["11111111"]*8,"water")
+g.terrain("e",["00000000"]*8)
+assert room.rows[0][1:]=="~e"
+g.player(at="@")
+g.build()""")
+        report = info["profile"]["artwork"]["garden"]
+        self.assertEqual(report["terrainCells"], 2)
+        self.assertLessEqual(report["newTiles"], 1)
+
     def test_picture_constraints_fail_during_conversion(self):
         image = "from PIL import Image\nim=Image.new('RGB',(16,8))\n"
         for code, error in [
             ("Game().background('room',im,markers=['@'])", "one marker"),
+            ("Game().background('yard', im, terrain='~')", "supply markers"),
+            ("Game().background('yard', im, markers=['@.'], terrain='~')", "missing from the overlay"),
+            ("Game().background('a', im, markers=['@~'], terrain='~',materials={'~':'water'})", "on g.terrain"),
             ("Game().background('room',im.resize((15,8)))", "8-pixel multiples"),
             ("Game().background('room',im,slots=0)", "palette groups"),
             ("Game().background('room',im,protect=[(300,0,1)])", "RGB triples"),

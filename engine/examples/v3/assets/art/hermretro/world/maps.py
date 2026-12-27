@@ -210,10 +210,21 @@ class World:
                 tile = art.tile(f"{key}_{index}", pattern, colors)
                 self.variants[mark, index] = (*art.tile_names[tile], mask(material))
 
+    def _index(self, record):
+        if record not in self.records:
+            if len(self.records) >= 255:
+                raise ValueError(
+                    "More than 255 terrain definitions. Each pattern, palette, flip and material "
+                    "combination counts. Reuse tiles or replace covered picture cells with "
+                    "g.background(markers=..., terrain=...)."
+                )
+            self.records.append(record)
+        return self.records.index(record)
+
     def _cell(self, room, x, y):
         rows = room.rows
         c = rows[y][x]
-        if c in self.markers:
+        if c in self.markers and room.overlay is None:
             c = "."
         if c not in self.terrain:
             if c not in DEFAULTS:
@@ -229,11 +240,7 @@ class World:
                 if 0 <= b < len(rows) and 0 <= a < len(rows[0]) and rows[b][a] == c
             )
             record = self.variants.get((c, edges), record)
-        if record not in self.records:
-            self.records.append(record)
-        index = self.records.index(record)
-        number(index, 0, 254, "terrain id")
-        return index
+        return self._index(record)
 
     def _preview(self, x, y, cell):
         tile, pal, _ = self.records[cell]
@@ -290,10 +297,7 @@ class World:
             pack(out, unique, slots)
         self.size = sum(row["mapBytes"] for row in self.costs.values())
         for mark, record in self.terrain.items():
-            if record not in self.records:
-                self.records.append(record)
-            self.indices[mark] = self.records.index(record)
-        number(len(self.records), 1, 255, "terrain definitions")
+            self.indices[mark] = self._index(record)
         header = [f"#define MAT_{name.upper()} {1 << i}u" for i, name in enumerate(MATERIALS)]
         if all(len(room.rows) <= 32 and len(room.rows[0]) <= 32 for room in self.rooms):
             header.append("#define HR_RESIDENT_MAPS 1")

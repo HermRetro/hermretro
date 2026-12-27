@@ -1,6 +1,7 @@
 """Import a tiled picture as a regular room with a separate symbol layer for gameplay."""
 
 from ..compiler.contract import number
+from ..world.layout import symbol
 from ..world.maps import mask
 from .pixels import planar
 from .quantize import convert
@@ -15,6 +16,22 @@ def pattern(art, pixels, mirror):
     return art.allocate(planar(pixels)), 0
 
 
+def replacements(name, markers, terrain, rules):
+    """Only explicit symbols replace the artwork. Other markers describe it."""
+    if not isinstance(terrain, (str, list, tuple, set, frozenset)):
+        raise ValueError(f"{name}: give terrain as a string of marker symbols")
+    selected = {symbol(mark) for mark in terrain}
+    if not selected:
+        return set()
+    if not markers:
+        raise ValueError(f"{name}: supply markers for the terrain layer")
+    if conflict := selected & rules.keys():
+        raise ValueError(f"{name}: put materials for {min(conflict)!r} on g.terrain instead")
+    if missing := selected - set("".join(markers)):
+        raise ValueError(f"{name}: terrain marker {min(missing)!r} is missing from the overlay")
+    return selected
+
+
 def background(
     game,
     name,
@@ -22,6 +39,7 @@ def background(
     *,
     markers=None,
     materials=None,
+    terrain="",
     slots=None,
     protect=(),
     dither=False,
@@ -40,27 +58,38 @@ def background(
         if len(markers) != height or any(not isinstance(row, str) or len(row) != width for row in markers):
             raise ValueError(f"{name} needs one marker per tile, {width} columns and {height} rows")
     rules = {mark: mask(flags) for mark, flags in (materials or {}).items()}
+    replace = replacements(name, markers, terrain, rules)
     base = len(art.tiles)
-    palettes = [art.color(value) for value in result.palettes]
-    if len(art.bg) > 8:
-        raise ValueError(f"{name}: choose fewer palettes or reuse existing ones. {available} still free.")
+    used = {
+        group
+        for i, group in enumerate(result.indices)
+        if not replace or markers[i // width][i % width] not in replace
+    }
+    palettes = {i: art.color(result.palettes[i]) for i in sorted(used)}
     forms = {record: mark for mark, record in game.world.terrain.items() if ord(mark) >= 0xE000}
     symbols = []
     for i, pixels in enumerate(result.patterns):
-        tile, flip = pattern(art, pixels, game.target == "gbc")
         mark = markers[i // width][i % width] if markers else "."
-        terrain = (tile, palettes[result.indices[i]] | flip, rules.get(mark, 0))
-        if terrain not in forms:
+        if mark in replace:
+            symbols.append(mark)
+            continue
+        tile, flip = pattern(art, pixels, game.target == "gbc")
+        record = (tile, palettes[result.indices[i]] | flip, rules.get(mark, 0))
+        if record not in forms:
             key = chr(0xE000 + len(forms))
             if key in game.world.terrain:
                 raise ValueError("Private-use map symbols are reserved for picture tiles")
-            forms[terrain] = key
-            game.world.terrain[key] = terrain
-        symbols.append(forms[terrain])
+            forms[record] = key
+            game.world.terrain[key] = record
+        symbols.append(forms[record])
     rows = ["".join(symbols[i : i + width]) for i in range(0, len(symbols), width)]
     room = game.room(name, rows, controller=controller)
     room.overlay = markers
     art.reports[name] = {**result.report(), "newTiles": len(art.tiles) - base, "cells": len(symbols)}
+    if replace:
+        art.reports[name].update(
+            terrainCells=sum(c in replace for c in symbols), palettes=len(set(palettes.values()))
+        )
     if result.lost:
         art.warnings.append(
             f"{name}: {result.lost} high-contrast edges collapsed. Protect outline colors or increase palette slots."
