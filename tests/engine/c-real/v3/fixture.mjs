@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { runtimeExecutablePaths } from "../../../../engine/src/platform.js";
-import { cStudio } from "../../c-game-fixture.mjs";
+import { cStudio, engineServer } from "../../c-game-fixture.mjs";
 
 const toolchain = process.env.GB_STUDIO_TOOLCHAIN_ROOT;
 export const paths = toolchain && runtimeExecutablePaths(toolchain);
@@ -31,4 +31,14 @@ export async function compose(t, code, files = {}) {
   assert.ok(build.routeChecks?.results?.length, JSON.stringify(build.routeChecks));
   for (const row of build.routeChecks.results) assert.equal(row.status, "passed", JSON.stringify(row));
   return { ...studio, build, images };
+}
+
+/** Open an existing game in an independent engine session, scoped to that copy. */
+export async function reopen(t, root) {
+  const request = await engineServer(t, root, toolchain, meta);
+  return async (name, args) => {
+    const response = await request(name, args);
+    assert.notEqual(response.isError, true, response.content[0]?.text);
+    return response.structuredContent;
+  };
 }

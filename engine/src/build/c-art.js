@@ -36,11 +36,12 @@ function stale(file) {
 // Compare the exact staged bytes. No project script runs implicitly at build time.
 // Removing the generator and its outputs together leaves an ordinary hand-written game.
 export async function checkArtwork(staging, files, settings = {}) {
-  const composed = settings.runtimeVersion === 3;
+  const legacy = settings.runtimeVersion === 3 && settings.converterVersion === 2;
+  const composed = settings.runtimeVersion === 3 && !legacy;
   const input = (name) => name.startsWith(ART) || (composed && name.startsWith("assets/") && name !== PREVIEW);
   const hashes = new Map(files.map((file) => [file.path, file.sha256]));
   if (!hashes.has(INDEX)) {
-    if (hashes.has(ART + "make.py") || files.some((file) => file.path.startsWith(BAKED))) stale(INDEX);
+    if (legacy || hashes.has(ART + "make.py") || files.some((file) => file.path.startsWith(BAKED))) stale(INDEX);
     return;
   }
   let index;
@@ -50,6 +51,16 @@ export async function checkArtwork(staging, files, settings = {}) {
     stale(INDEX);
   }
   if (!isObject(index) || !isObject(index.inputs) || !isObject(index.outputs)) stale(INDEX);
+  if (
+    legacy &&
+    (index.version !== undefined || index.nativeUnits !== undefined || hashes.has("assets/plugins.lock.json"))
+  ) {
+    throw new GameStudioProjectError(
+      "INVALID_C_SETTINGS",
+      "converterVersion 2 is only for a copy using its original V2 artwork converter.",
+      "gbdk.json",
+    );
+  }
   const names = composed ? nativeUnits(index) : [];
   if (!names) stale(INDEX);
   const editable = new Set(names);

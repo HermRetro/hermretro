@@ -74,11 +74,19 @@ def dispatch(action, args, session_id, conversation_id):
     if "component_search" not in engines.of(scope.engine).tools or not scope.components:
         raise ValueError(engines.REFUSAL)
     local = None if runs.destination(ids) else host.data_dir() / "components"
-    plugins = engines.of(scope.engine).game_plugins and "inventory" not in args
+    plugins = engines.of(scope.engine).game_plugins and not (action == "list" and "inventory" in args)
     if plugins and scope.root:
         descriptor = json.loads(source_files.read(scope.root / "gbdk.json", 65536))
         if not isinstance(descriptor, dict) or descriptor.get("hermretro") != engines.of(scope.engine).runtime_version:
             raise ValueError("Select a matching V3 project first.")
+        if descriptor.get("converterVersion") == 2:
+            # A migrated copy still owns its V2 C API. Offer helpers it can
+            # actually compile instead of installing inactive V3 packages.
+            if action == "save":
+                raise ValueError(
+                    "This copy uses the V2 converter. Keep custom C in src/ or save a V3 plugin from a composed game."
+                )
+            plugins = False
     catalog = Packages(scope.root, local) if plugins else Catalog(local)
     if action == "search" and "plan" not in args:
         return search(catalog, **args)

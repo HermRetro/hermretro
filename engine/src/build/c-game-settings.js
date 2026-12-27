@@ -65,6 +65,9 @@ export function readCGameSettings(bytes, runtimeVersion) {
   if (runtimeVersion === 3 && !runtime) {
     throw invalidSettings("The selected V3 game needs hermretro set to 3 in gbdk.json.");
   }
+  // A migrated V2 project can retain its original, project-local artwork
+  // compiler. This changes validation of its conversion index only.
+  const converter = runtimeVersion === 3 ? setting(descriptor, "converterVersion", [2, 3], 3) : undefined;
   const banks = descriptor.wramBanks ?? {};
   if (
     runtime &&
@@ -83,6 +86,7 @@ export function readCGameSettings(bytes, runtimeVersion) {
     saveKiB: setting(descriptor, "saveKiB", C_SAVE_KIB, 0),
     title: headerTitle(descriptor.name),
     ...(runtime ? { runtimeVersion, wramBanks: banks } : {}),
+    ...(converter === 2 ? { converterVersion: 2 } : {}),
   };
 }
 

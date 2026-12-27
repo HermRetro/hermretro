@@ -136,7 +136,7 @@ export async function assertNoStaging(root) {
 
 /** An engine server with `projectPath` selected and `toolchainRoot` as its toolchain; `call(name, input)` calls a tool
  * and gives its result. */
-export async function engineServer(t, projectPath, toolchainRoot) {
+export async function engineServer(t, projectPath, toolchainRoot, meta) {
   const previous = process.env.GB_STUDIO_TOOLCHAIN_ROOT;
   process.env.GB_STUDIO_TOOLCHAIN_ROOT = toolchainRoot;
   t.after(() => {
@@ -152,7 +152,7 @@ export async function engineServer(t, projectPath, toolchainRoot) {
     await client.close();
     await close();
   });
-  return (name, input = {}) => client.callTool({ name, arguments: input });
+  return (name, input = {}) => client.callTool({ name, arguments: input, _meta: meta });
 }
 
 /** A new C game made with project_create and selected: its folder, `call` (which fails the test on an error),

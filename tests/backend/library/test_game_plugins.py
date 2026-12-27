@@ -38,6 +38,14 @@ class PluginTools(unittest.TestCase):
         path.write_text(json.dumps({**data, **attributes}))
         return path
 
+    def test_migrated_converter_gets_compatible_helpers_not_unusable_plugin_packages(self):
+        (self.one / "gbdk.json").write_text('{"hermretro":3,"converterVersion":2}')
+        self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])
+        self.call("add", names=["input"])
+        self.call("add", ok=False, names=["new:local.fall"])
+        self.assertIn("V2 converter", self.call("save", ok=False, name="local.fall")["error"])
+        self.assertFalse((self.one / "assets/plugins").exists())
+
     def test_search_and_save_reuse_an_immutable_version_under_a_new_binding(self):
         self.assertIn("drift", self.call("search", query="cursor")["matches"])
         self.assertEqual(self.call("inspect", name="drift")["source"], "built-in")

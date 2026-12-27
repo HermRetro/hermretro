@@ -92,3 +92,9 @@ Use `own=True` for all generated units. Project inspection lists editableUnits. 
 when changing artwork or checks. Native edits build and replay directly. The converter preserves them
 while its generated version agrees with the last baseline. A conflict blocks conversion. Reconcile
 the changes first. Remove own to return untouched units to the generator.
+
+## Returning to a converted V2 game
+
+When project inspection reports converterVersion 2, keep its original assets/art/make.py
+and C API. Component search and installation use the older helper catalog. Use native C
+for custom behavior and play-routes.json for extra checks. V3 plugins need a V3 composition.
