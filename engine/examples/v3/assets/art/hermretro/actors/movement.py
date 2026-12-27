@@ -1,8 +1,8 @@
 """Translate desired game feel to bounded fixed-point constants."""
 
-from .actors import ALIASES, CONTROLS, index
-from .art import array
-from .plugins import number
+from ..compiler.contract import number
+from ..compiler.emit import array
+from .prefabs import ALIASES, CONTROLS, index
 
 
 class Camera:
@@ -25,16 +25,38 @@ def arc(height, apex):
 
 def tuning(actors, out, plan):
     actor = actors.player
-    options = dict(speed=actor.values.get("speed", 2), jump_height=28, time_to_apex=14,
-                   acceleration_frames=1, coyote_frames=5, jump_buffer=5, jump_distance=0,
-                   gravity=0, terminal=6, friction=4, grid=8, reverse=False, auto_retry=False, restart=True)
+    options = dict(
+        speed=actor.values.get("speed", 2),
+        jump_height=28,
+        time_to_apex=14,
+        acceleration_frames=1,
+        coyote_frames=5,
+        jump_buffer=5,
+        jump_distance=0,
+        gravity=0,
+        terminal=6,
+        friction=4,
+        grid=8,
+        reverse=False,
+        auto_retry=False,
+        restart=True,
+    )
     if extra := actor.tuning.keys() - options.keys():
         raise ValueError(f"Unknown movement settings {sorted(extra)}. Choose from {sorted(options)}")
     options.update(actor.tuning)
-    for name, minimum, maximum in (("speed", 1, 12), ("jump_height", 1, 96), ("time_to_apex", 4, 48),
-                                   ("acceleration_frames", 1, 60), ("coyote_frames", 0, 60), ("jump_buffer", 0, 60),
-                                   ("jump_distance", 0, 240), ("terminal", 1, 16), ("friction", 1, 128),
-                                   ("gravity", 0, 64), ("grid", 1, 32)):
+    for name, minimum, maximum in (
+        ("speed", 1, 12),
+        ("jump_height", 1, 96),
+        ("time_to_apex", 4, 48),
+        ("acceleration_frames", 1, 60),
+        ("coyote_frames", 0, 60),
+        ("jump_buffer", 0, 60),
+        ("jump_distance", 0, 240),
+        ("terminal", 1, 16),
+        ("friction", 1, 128),
+        ("gravity", 0, 64),
+        ("grid", 1, 32),
+    ):
         number(options[name], minimum, maximum, name)
     modes = []
     for room in actors.game.world.rooms:
@@ -44,8 +66,18 @@ def tuning(actors, out, plan):
     speed = round(8 * options["jump_distance"] / apex) if options["jump_distance"] else 16 * options["speed"]
     jump, gravity = arc(options["jump_height"], apex)
     acceleration = max(1, round(speed / options["acceleration_frames"]))
-    abilities = dict(dash={"distance": 24, "frames": 6, "cooldown": 24}, double_jump={}, wall_jump={},
-                     push={}, carry={}, float={}, climb={}, stomp={}, invert={}, run={})
+    abilities = dict(
+        dash={"distance": 24, "frames": 6, "cooldown": 24},
+        double_jump={},
+        wall_jump={},
+        push={},
+        carry={},
+        float={},
+        climb={},
+        stomp={},
+        invert={},
+        run={},
+    )
     if unknown := actor.abilities.keys() - abilities.keys():
         raise ValueError(f"Unknown abilities {sorted(unknown)}. Use g.use for custom plugins.")
     defaults = 0
@@ -62,17 +94,31 @@ def tuning(actors, out, plan):
             args.update(given)
     dash = abilities["dash"]
     frames = number(dash["frames"], 1, 60, "dash frames")
-    values = dict(SPEED=number(speed, 1, 256, "speed in sixteenths"), JUMP=number(jump, 1, 384, "jump impulse"),
-                  GRAVITY=options["gravity"] or gravity, TERMINAL=options["terminal"] * 16,
-                  ACCEL=acceleration, COYOTE=options["coyote_frames"], BUFFER=options["jump_buffer"],
-                  RESTART=int(bool(options["restart"])), AUTO_RETRY=int(bool(options["auto_retry"])),
-                  FRICTION=options["friction"], GRID=options["grid"], INVERTED=int(bool(options["reverse"])),
-                  ABILITIES=defaults, DASH=round(number(dash["distance"],1,128,"dash distance")*16/frames),
-                  DASH_TIME=frames, DASH_WAIT=number(dash["cooldown"],0,255,"dash cooldown"))
+    values = dict(
+        SPEED=number(speed, 1, 256, "speed in sixteenths"),
+        JUMP=number(jump, 1, 384, "jump impulse"),
+        GRAVITY=options["gravity"] or gravity,
+        TERMINAL=options["terminal"] * 16,
+        ACCEL=acceleration,
+        COYOTE=options["coyote_frames"],
+        BUFFER=options["jump_buffer"],
+        RESTART=int(bool(options["restart"])),
+        AUTO_RETRY=int(bool(options["auto_retry"])),
+        FRICTION=options["friction"],
+        GRID=options["grid"],
+        INVERTED=int(bool(options["reverse"])),
+        ABILITIES=defaults,
+        DASH=round(number(dash["distance"], 1, 128, "dash distance") * 16 / frames),
+        DASH_TIME=frames,
+        DASH_WAIT=number(dash["cooldown"], 0, 255, "dash cooldown"),
+    )
     constants.extend(f"#define HR_{key} {value}" for key, value in values.items())
-    constants += ["extern const uint8_t hr_mode[];", "extern uint16_t abilities;",
-                  "extern uint8_t grounded, facing, jumps, inverted;",
-                  "extern uint8_t carrying, dashing, on_ladder, in_water;"]
+    constants += [
+        "extern const uint8_t hr_mode[];",
+        "extern uint16_t abilities;",
+        "extern uint8_t grounded, facing, jumps, inverted;",
+        "extern uint8_t carrying, dashing, on_ladder, in_water;",
+    ]
     for name in ("idle", "run", "jump", "hurt", "fall", "dash", "attack"):
         if name in actor.clips:
             constants.append(f"#define HR_CLIP_{name.upper()} CLIP_{actor.name}_{name}")
@@ -80,8 +126,8 @@ def tuning(actors, out, plan):
         # Round cumulative height, then difference. This preserves the requested
         # apex even for a long, shallow jump below one gravity unit per tick.
         height = options["jump_height"] * 16
-        heights = [round(height*i*(2*apex+1-i)/(apex*(apex+1))) for i in range(apex+1)]
-        ascent = [b-a for a,b in zip(heights,heights[1:])]
+        heights = [round(height * i * (2 * apex + 1 - i) / (apex * (apex + 1))) for i in range(apex + 1)]
+        ascent = [b - a for a, b in zip(heights[:-1], heights[1:], strict=True)]
         constants += [f"#define HR_APEX {apex}", "extern const int16_t hr_ascent[];"]
         out.files["game_terrain.c"] += array("hr_ascent", ascent, "int16_t")
     out.header += "\n" + "\n".join(constants)

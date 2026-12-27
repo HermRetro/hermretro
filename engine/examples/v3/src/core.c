@@ -48,7 +48,11 @@ void hr_begin(uint16_t seed, uint8_t height) {
     if (_cpu == CGB_TYPE) cpu_fast();
     DISABLE_OAM_DMA;
     sprite_height = height == 16 ? 16 : 8;
-    if (sprite_height == 16) { SPRITES_8x16; } else { SPRITES_8x8; }
+    if (sprite_height == 16) {
+        SPRITES_8x16;
+    } else {
+        SPRITES_8x8;
+    }
     /* Signed background tiles 0..127 leave sprite tiles 0..127 independent. */
     LCDC_REG &= ~0x10;
     BGP_REG = OBP0_REG = OBP1_REG = 0xe4;
@@ -63,13 +67,16 @@ void hr_begin(uint16_t seed, uint8_t height) {
     SHOW_BKG;
     SHOW_SPRITES;
     HIDE_WIN;
-    CRITICAL { add_VBL(present); }
+    CRITICAL {
+        add_VBL(present);
+    }
 }
 
 /* This routine, like GBDK's tile writes, waits for accessible video RAM.
    Use it for occasional cells, set_bkg_tiles for whole rows or columns. */
 void hr_cell(uint8_t x, uint8_t y, uint8_t tile, uint8_t palette) {
-    x &= 31; y &= 31;
+    x &= 31;
+    y &= 31;
     if (_cpu == CGB_TYPE) {
         VBK_REG = VBK_ATTRIBUTES;
         set_bkg_tile_xy(x, y, palette);
@@ -80,8 +87,10 @@ void hr_cell(uint8_t x, uint8_t y, uint8_t tile, uint8_t palette) {
 
 void hr_palette(uint8_t first, uint8_t count, const uint16_t *values) {
     if (_cpu != CGB_TYPE || !count || first >= 16 || count > 8 - (first & 7)) return;
-    if (first < 8) set_bkg_palette(first, count, values);
-    else set_sprite_palette(first - 8, count, values);
+    if (first < 8)
+        set_bkg_palette(first, count, values);
+    else
+        set_sprite_palette(first - 8, count, values);
 }
 
 /* Keep tile data alive until hr_frame(). Upload small batches and restore
@@ -93,8 +102,11 @@ uint8_t hr_transfer(uint8_t first, uint8_t count, const uint8_t *tiles, uint8_t 
         return 0;
     }
     job = &queue[queued++];
-    job->first = first; job->count = count; job->data = tiles;
-    job->bank = CURRENT_BANK; job->sprites = sprites;
+    job->first = first;
+    job->count = count;
+    job->data = tiles;
+    job->bank = CURRENT_BANK;
+    job->sprites = sprites;
     return 1;
 }
 
@@ -103,8 +115,10 @@ static void upload(void) {
     for (i = 0; i < queued; ++i) {
         transfer_t *job = &queue[i];
         SWITCH_ROM(job->bank);
-        if (job->sprites) set_sprite_data(job->first, job->count, job->data);
-        else set_bkg_data(job->first, job->count, job->data);
+        if (job->sprites)
+            set_sprite_data(job->first, job->count, job->data);
+        else
+            set_bkg_data(job->first, job->count, job->data);
         SWITCH_ROM(bank);
     }
     queued = 0;
@@ -119,8 +133,10 @@ uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags) {
         return 0;
     }
     piece = &shadow_OAM[used++];
-    piece->x = x + 8; piece->y = y + 16;
-    piece->tile = tile; piece->prop = flags;
+    piece->x = x + 8;
+    piece->y = y + 16;
+    piece->tile = tile;
+    piece->prop = flags;
     return 1;
 }
 
@@ -128,13 +144,18 @@ void hr_frame(void) {
     uint8_t i;
     if (queued) upload();
     if (used > peak) peak = used;
-    for (i = used; i < last; i++) shadow_OAM[i].y = 0;
-    last = used; used = 0;
+    for (i = used; i < last; i++)
+        shadow_OAM[i].y = 0;
+    last = used;
+    used = 0;
     pending = 1;
     DISPLAY_ON;
-    while (pending) vsync();
+    while (pending)
+        vsync();
     CRITICAL {
-        held = buttons; pressed = down; released = up;
+        held = buttons;
+        pressed = down;
+        released = up;
         if (elapsed > 1) late += elapsed - 1;
         elapsed = down = up = 0;
     }

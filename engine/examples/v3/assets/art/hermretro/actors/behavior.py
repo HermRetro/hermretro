@@ -1,18 +1,19 @@
 """Compile movement paths and the optional incremental path search."""
 
-from .art import array
-from .code import module
-from .plugins import number
-from .actors import AI
+from ..compiler.contract import number
+from ..compiler.emit import array, module
+from .prefabs import AI
 
 
 def behavior(actors, out, plan):
-    modes = {AI[row[4]] for rows in actors.records for row in rows}
+    modes = {AI[row.ai] for rows in actors.records for row in rows}
     needs_player = modes - {"still", "orbit", "wander", "formation", "patrol", "vertical", "path"}
     if needs_player and not actors.player:
         raise ValueError(f"{sorted(needs_player)} need a player target. Try patrol, orbit, path or wander.")
-    header = ["void hr_noise(int16_t x, int16_t y, uint8_t radius) BANKED;",
-              "uint8_t hr_sees(hr_actor_t *a, int16_t x, int16_t y) BANKED;"]
+    header = [
+        "void hr_noise(int16_t x, int16_t y, uint8_t radius) BANKED;",
+        "uint8_t hr_sees(hr_actor_t *a, int16_t x, int16_t y) BANKED;",
+    ]
     if "seek" in modes:
         plan.charge("seek", "wram", 184)
     if "path" not in modes:
@@ -30,18 +31,21 @@ def behavior(actors, out, plan):
         tables.append(array(table, entries, "int16_t"))
         cases.append(f"case KIND_{actor.name}: path = {table}; count = {len(points)}; break;")
     header += ["void hr_path(hr_actor_t *a) BANKED;"]
-    out.files["game_paths.c"] = module("\n".join(tables) + """
-void hr_path(hr_actor_t *a) BANKED {
+    out.files["game_paths.c"] = module(
+        "\n".join(tables)
+        + """
+void hr_path(hr_actor_t *a) BANKED {{
     const int16_t *path;
     uint8_t count;
-    switch (a->kind) {
-        %s
+    switch (a->kind) {{
+        {}
         default: return;
-    }
+    }}
     if (a->state >= count) a->state = 0;
     a->target_x = path[2 * a->state];
     a->target_y = path[2 * a->state + 1];
     if (a->x == a->target_x && a->y == a->target_y) ++a->state;
-}
-""" % "\n        ".join(cases))
+}}
+""".format("\n        ".join(cases))
+    )
     return header

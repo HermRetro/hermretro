@@ -1,0 +1,119 @@
+"""Emit compact room spawns, contact handlers and the actor interface."""
+
+from pathlib import Path
+
+from ..compiler.contract import number
+from ..compiler.emit import module
+from .animation import compile_clips
+from .behavior import behavior
+from .movement import tuning
+from .prefabs import AI, CONTROLS, ROLES, defines
+
+
+def compile_actors(actors, out, plan):
+    if not actors.spawns:
+        return
+    game = actors.game
+    count = sum(map(len, actors.records))
+    number(count, 1, 4096, "placed actors")
+    plan.charge("actors", "wram", actors.capacity * 48 + (count + 7) // 8)
+    header = [
+        defines("ROLE", ROLES),
+        defines("AI", AI),
+        defines("CONTROL", CONTROLS),
+        f"#define HR_CAPACITY {actors.capacity}",
+        f"#define HR_PLACEMENTS {count}",
+        *(
+            f"#define HR_HAS_{ROLES[i].upper()} 1"
+            for i in sorted({e.role for scene in actors.records for e in scene})
+        ),
+        *(
+            f"#define HR_AI_{AI[i].upper()} 1"
+            for i in sorted({e.ai for scene in actors.records for e in scene})
+        ),
+        *(f"#define KIND_{name} {i}" for i, name in enumerate(actors.types)),
+        (Path(__file__).with_name("actors.h")).read_text(),
+    ]
+    if actors.player:
+        header += ["#define HR_PLAYER 1", "#define hero actors[0]"]
+    banks = []
+    for r, records in enumerate(actors.records):
+        if not banks or sum(len(e[1]) for e in banks[-1]) + len(records) > 480:
+            banks.append([])
+        banks[-1].append((r, records))
+    calls = []
+    serial = 0
+    for i, rooms in enumerate(banks):
+        fn = f"void hr_place_{i}(void) BANKED"
+        header.append(fn + ";")
+        cases = []
+        values = []
+        for r, records in rooms:
+            if not records:
+                continue
+            cases.append(f"case {r}: start = {len(values)}; count = {len(records)}; base = {serial}; break;")
+            for record in records:
+                values.append("    {" + ", ".join(map(str, record)) + "}")
+                if r == 0:
+                    game.art.stamp(list(game.art.poses)[record.pose], record.x, record.y)
+            serial += len(records)
+        if not values:
+            continue
+        calls.append(f"if (stage <= {rooms[-1][0]}) {{ hr_place_{i}(); return; }}")
+        table = ",\n".join(values)
+        out.files[f"game_spawns_{i}.c"] = module(f"""
+static const hr_spawn_t spawns[] = {{
+{table}
+}};
+{fn} {{
+    uint16_t start, base;
+    uint8_t count, i;
+    switch (stage) {{
+        {" ".join(cases)}
+        default: return;
+    }}
+    for (i = 0; i < count; ++i) {{
+        hr_actor_t *a = &actors[i];
+        const hr_spawn_t *s = &spawns[start + i];
+        a->id = base + i;
+        if (s->persistent && (collected[a->id >> 3] & (1 << (a->id & 7)))) continue;
+        a->enabled = 1; a->x = s->x; a->y = s->y;
+        a->start_x = s->x; a->start_y = s->y;
+        a->kind = s->kind; a->role = s->role; a->ai = s->ai;
+        a->pose = s->pose; a->w = s->w; a->h = s->h;
+        a->health = a->max_health = s->health; a->damage = s->damage; a->speed = s->speed;
+        a->distance = s->distance; a->delay = s->delay; a->dir = s->dir;
+        a->persistent = s->persistent;
+    }}
+}}
+""")
+    out.files["game_spawn.c"] = module("void hr_place(void) BANKED {\n    " + "\n    ".join(calls) + "\n}")
+    if "encounters" in plan.packages:
+        header += behavior(actors, out, plan)
+    header += compile_clips(actors, out)
+    out.header += "\n" + "\n".join(header)
+    if actors.player:
+        tuning(actors, out, plan)
+    if "contact" in plan.packages:
+        _contact(actors, out)
+
+
+def _contact(actors, out):
+    out.header += "\nvoid hr_restart_fields(void) BANKED;"
+    reset = " ".join(f"{k} = {v};" for k, v in actors.game.fields.items())
+    if actors.player:
+        reset += " abilities = HR_ABILITIES;"
+    lines = []
+    for name, action in actors.on_contact.items():
+        lines.append(f"case KIND_{name}: {{ {action} }} break;")
+    out.files["game_contacts.c"] = module(
+        """
+void hr_restart_fields(void) BANKED {{ {} }}
+void hr_touch(hr_actor_t *other) BANKED {{
+    switch (other->kind) {{
+        {}
+        default: break;
+    }}
+}}
+""".format(reset, "\n        ".join(lines))
+    )

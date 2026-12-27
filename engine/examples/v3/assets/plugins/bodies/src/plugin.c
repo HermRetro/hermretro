@@ -54,25 +54,30 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
 #if defined(HR_HAS_CRATE) && defined(HR_PLAYER)
         else if (b->role == ROLE_CRATE) {
             if (i == carrying || a->x + dx >= b->x + b->w || a->x + a->w + dx <= b->x ||
-                a->y + dy >= b->y + b->h || a->y + a->h + dy <= b->y) continue;
+                a->y + dy >= b->y + b->h || a->y + a->h + dy <= b->y)
+                continue;
             if (!(abilities & ABILITY_PUSH)) return 1;
             if (dx && wall(b, dx > 0 ? b->x + b->w : b->x - 1)) return 1;
-            if (dy && (hr_mode[stage] == CONTROL_PLATFORMER || floor_at(b, dy > 0 ? b->y + b->h : b->y - 1, dy))) return 1;
+            if (dy &&
+                (hr_mode[stage] == CONTROL_PLATFORMER || floor_at(b, dy > 0 ? b->y + b->h : b->y - 1, dy)))
+                return 1;
             hr_actor_t *n = actors + 1;
             for (uint8_t j = 1; j < HR_CAPACITY; ++j, ++n) {
                 if (!n->enabled || n->role != ROLE_CRATE || n == b) continue;
-                if (b->x + dx < n->x + n->w && b->x + b->w + dx > n->x &&
-                    b->y + dy < n->y + n->h && b->y + b->h + dy > n->y) return 1;
+                if (b->x + dx < n->x + n->w && b->x + b->w + dx > n->x && b->y + dy < n->y + n->h &&
+                    b->y + b->h + dy > n->y)
+                    return 1;
             }
-            b->x += dx; b->y += dy;
+            b->x += dx;
+            b->y += dy;
         }
 #endif
     }
     return 0;
 }
-#define BLOCKED(x,y) contact(a,x,y)
+#define BLOCKED(x, y) contact(a, x, y)
 #else
-#define BLOCKED(x,y) 0
+#define BLOCKED(x, y) 0
 #endif
 
 uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED {
@@ -106,7 +111,10 @@ uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED {
         if (dir > 0) {
             int16_t before = a->y;
             ramp(a, 0);
-            if (a->y < before) { hits |= HR_FLOOR; break; }
+            if (a->y < before) {
+                hits |= HR_FLOOR;
+                break;
+            }
         }
 #endif
     }
@@ -115,7 +123,8 @@ uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED {
 
 void hr_move(hr_actor_t *a) BANKED {
     int16_t vx = a->vx + a->xs, vy = a->vy + a->ys;
-    a->xs = vx & 15; a->ys = vy & 15;
+    a->xs = vx & 15;
+    a->ys = vy & 15;
     a->hits = hr_slide(a, vx >> 4, vy >> 4);
     if (a->hits & (HR_LEFT | HR_RIGHT)) a->vx = a->xs = 0;
     if (a->hits & (HR_CEILING | HR_FLOOR)) a->vy = a->ys = 0;

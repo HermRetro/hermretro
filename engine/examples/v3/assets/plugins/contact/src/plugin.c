@@ -1,8 +1,10 @@
 void hr_retry(void) BANKED {
     if (retries < 255) ++retries;
     lost = 0;
-    if (checkpoint != 255) hr_go(checkpoint, checkpoint_x, checkpoint_y);
-    else hr_go(stage, -1, -1);
+    if (checkpoint != 255)
+        hr_go(checkpoint, checkpoint_x, checkpoint_y);
+    else
+        hr_go(stage, -1, -1);
 }
 void hr_restart(void) BANKED {
     memset(collected, 0, sizeof(collected));
@@ -17,11 +19,14 @@ void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
     a->hurt = 36;
     if (a->health > damage) {
         a->health -= damage;
-        a->vx = a->dir < 0 ? 28 : -28; a->vy = -30;
+        a->vx = a->dir < 0 ? 28 : -28;
+        a->vy = -30;
     } else {
         a->health = 0;
-        if (a->role == ROLE_PLAYER) lost = 1;
-        else hr_take(a);
+        if (a->role == ROLE_PLAYER)
+            lost = 1;
+        else
+            hr_take(a);
     }
 }
 
@@ -31,7 +36,10 @@ void HR(after_collision)(void) BANKED {
     hr_actor_t *a = &actors[1];
     refused = 0;
 #if HR_RESTART
-    if (pressed & J_START) { hr_restart(); return; }
+    if (pressed & J_START) {
+        hr_restart();
+        return;
+    }
 #endif
     if (lost || won) {
         if (lost && (pressed & J_A)) hr_retry();
@@ -44,7 +52,8 @@ void HR(after_collision)(void) BANKED {
         if (a->role == ROLE_ENEMY) hr_hit(&hero, a->damage);
         if (a->role == ROLE_CHECKPOINT) {
             checkpoint = stage;
-            checkpoint_x = a->x; checkpoint_y = a->y;
+            checkpoint_x = a->x;
+            checkpoint_y = a->y;
         }
         hr_touch(a);
     }

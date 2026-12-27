@@ -4,8 +4,10 @@
 #define HR(name) hrp_drift_##name
 int16_t hrp_drift_x;
 int16_t hrp_drift_y;
+#line 1 "assets/plugins/drift/src/plugin.c"
 void HR(init)(void) BANKED {
-    HR(x) = 76; HR(y) = 68;
+    HR(x) = 76;
+    HR(y) = 68;
 }
 
 void HR(before_movement)(void) BANKED {

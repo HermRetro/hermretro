@@ -1,11 +1,11 @@
 """Publish a reproducible native game in the explicit conversion workspace."""
 
-from hashlib import sha256
-from pathlib import Path
 import json
 import re
+from hashlib import sha256
+from pathlib import Path
 
-from .plugins import LOCK
+from .contract import LOCK
 
 BAKED = Path("src/baked")
 INDEX = BAKED / "index.json"
@@ -46,8 +46,10 @@ def validate_lock(plan, upgrade):
     for name, info in current["plugins"].items():
         prior = old["plugins"].get(name)
         if prior and prior["sha256"] != info["sha256"] and name not in upgrade:
-            raise ValueError(f"{name} changed since the last conversion. Review the source, then "
-                             f"accept it once with project_script args ['accept', '{name}'].")
+            raise ValueError(
+                f"{name} changed since the last conversion. Review the source, then "
+                f"accept it once with project_script args ['accept', '{name}']."
+            )
     return current
 
 
@@ -61,9 +63,9 @@ def publish(files, preview, plan, game, checks, profile, upgrade):
         if not re.fullmatch(r"(?:art|music|game|plugin)(?:_\w+)?\.[ch]", name, re.ASCII):
             raise ValueError(f"Invalid generated file {name}")
         path = BAKED / name
-        if path.is_symlink() or (path.exists() and (
-            previous.get(name) != digest(path) or not path.read_bytes().startswith(MARK)
-        )):
+        if path.is_symlink() or (
+            path.exists() and (previous.get(name) != digest(path) or not path.read_bytes().startswith(MARK))
+        ):
             raise ValueError(f"Preserve edits in {path} outside src/baked before converting.")
         if name not in files and path.exists():
             stale.append(path)
@@ -77,6 +79,13 @@ def publish(files, preview, plan, game, checks, profile, upgrade):
         path.unlink()
     write(LOCK, encoded(lock))
     write(PREVIEW, preview)
-    index = dict(inputs={str(p): digest(p) for p in sources()}, outputs=outputs,
-                 preview=digest(PREVIEW), game=game, checks=checks, profile=profile, version=3)
+    index = dict(
+        inputs={str(p): digest(p) for p in sources()},
+        outputs=outputs,
+        preview=digest(PREVIEW),
+        game=game,
+        checks=checks,
+        profile=profile,
+        version=3,
+    )
     write(INDEX, encoded(index))

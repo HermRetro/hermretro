@@ -1,19 +1,31 @@
-"""Shared terrain, point markers and independent 16 by 16 tile regions."""
+"""Scene definitions, marker positions and the shared terrain catalog."""
 
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from pathlib import Path
-import csv
-import json
 
-from PIL import Image
+from ..compiler.contract import ident, number
+from ..compiler.emit import array
+from .importers import layer
+from .regions import pack, regions
 
-from .art import array
-from .code import module
-from .plugins import ident, number
-
-MATERIALS = ("solid", "ledge", "hurt", "water", "ice", "ladder", "breakable", "left", "right",
-             "rise", "fall", "bounce", "mud", "metal", "rope", "trigger")
+MATERIALS = (
+    "solid",
+    "ledge",
+    "hurt",
+    "water",
+    "ice",
+    "ladder",
+    "breakable",
+    "left",
+    "right",
+    "rise",
+    "fall",
+    "bounce",
+    "mud",
+    "metal",
+    "rope",
+    "trigger",
+)
 DEFAULTS = {
     "#": ("solid", "33333333 32222221 22212222 11111111 12111121 11121111 11111111 11111111"),
     "=": ("ledge", "33333333 22222222 11111111 ........ ........ ........ ........ ........"),
@@ -29,56 +41,6 @@ def mask(kinds):
             raise ValueError(f"Unknown material {kind}. Choose from {', '.join(MATERIALS)}.")
         value |= 1 << MATERIALS.index(kind)
     return value
-
-
-def runs(values):
-    """Byte pairs, count then tile. Raw storage bounds worst-case size."""
-    pairs = []
-    for item in values:
-        if pairs and pairs[-1] == item and pairs[-2] < 255:
-            pairs[-2] += 1
-        else:
-            pairs.extend((1, item))
-    return bytes([1, *pairs]) if len(pairs) < 256 else bytes([0, *values])
-
-
-def regions(rows):
-    width, height = len(rows[0]), len(rows)
-    for y in range(0, height, 16):
-        for x in range(0, width, 16):
-            yield runs([rows[j][i] if j < height and i < width else 0
-                        for j in range(y, y + 16) for i in range(x, x + 16)])
-
-
-def layer(path, legend, layer_name=None):
-    """Read finite orthogonal tile, integer grid, CSV or exact RGB marker layers."""
-    path = Path(path)
-    if path.suffix.lower() == ".png":
-        with Image.open(path) as im:
-            im = im.convert("RGB")
-            rows = [[im.getpixel((x, y)) for x in range(im.width)] for y in range(im.height)]
-    elif path.suffix.lower() == ".csv":
-        rows = [[int(cell) for cell in row] for row in csv.reader(path.read_text().splitlines())]
-    else:
-        data = json.loads(path.read_text())
-        if "levels" in data:
-            layers = data["levels"][0]["layerInstances"]
-            item = next((v for v in layers if v.get("intGridCsv") and
-                         (not layer_name or v["__identifier"] == layer_name)), None)
-            if not item:
-                raise ValueError("Select an embedded LDtk IntGrid layer in the first level.")
-            width, values = item["__cWid"], item["intGridCsv"]
-        else:
-            item = next((v for v in data["layers"] if v.get("type") == "tilelayer" and
-                         (not layer_name or v["name"] == layer_name)), None)
-            if not item or not isinstance(item.get("data"), list):
-                raise ValueError("Select a finite unencoded Tiled JSON tile layer.")
-            width, values = item["width"], [v & 0x0fffffff for v in item["data"]]
-        rows = [values[i:i + width] for i in range(0, len(values), width)]
-    try:
-        return ["".join(legend[v] for v in row) for row in rows]
-    except KeyError as exc:
-        raise ValueError(f"{path}: add a legend entry for {exc.args[0]}") from None
 
 
 @dataclass
@@ -102,8 +64,12 @@ class Room:
                 return True
             for pos in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
                 a, b = pos
-                if (pos not in seen and 0 <= b < len(self.rows) and 0 <= a < len(self.rows[b])
-                        and self.rows[b][a] not in blocked):
+                if (
+                    pos not in seen
+                    and 0 <= b < len(self.rows)
+                    and 0 <= a < len(self.rows[b])
+                    and self.rows[b][a] not in blocked
+                ):
                     seen.add(pos)
                     queue.append(pos)
         return False
@@ -174,8 +140,11 @@ class World:
         record = self.terrain[c]
         if self.variants:
             neighbors = [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)]
-            edges = sum(1 << i for i, (a, b) in enumerate(neighbors)
-                        if 0 <= b < len(rows) and 0 <= a < len(rows[0]) and rows[b][a] == c)
+            edges = sum(
+                1 << i
+                for i, (a, b) in enumerate(neighbors)
+                if 0 <= b < len(rows) and 0 <= a < len(rows[0]) and rows[b][a] == c
+            )
             record = self.variants.get((c, edges), record)
         if record not in self.records:
             self.records.append(record)
@@ -221,65 +190,39 @@ class World:
         if any(mask("rise fall") & m for _, _, m in self.records):
             header.append("#define HR_SLOPES 1")
         header.extend(f"#define ROOM_{r.name} {i}" for i, r in enumerate(self.rooms))
-        header.extend([
-            f"#define HR_ROOMS {len(self.rooms)}", f"#define HR_TERRAIN {len(self.records)}",
-            "typedef struct { uint16_t width, height, columns, start; } hr_area_t;",
-            "extern const hr_area_t hr_rooms[];", "extern const uint8_t hr_tiles[], hr_colors[];",
-            "extern const uint16_t hr_kinds[];", "extern uint8_t stage, previous_stage, room_changed;",
-            "extern int16_t world_width, world_height, spawn_x, spawn_y;",
-            "void hr_region(uint16_t id, uint8_t *out) BANKED;",
-            "void hr_go(uint8_t room, int16_t x, int16_t y) BANKED;",
-            "void hr_push(uint8_t room, int16_t x, int16_t y) BANKED;",
-            "void hr_pop(void) BANKED;", "void hr_transition(void) BANKED;",
-            "void hr_reset_world(void) BANKED;", "uint16_t hr_at(int16_t x, int16_t y) BANKED;",
-            "uint8_t hr_get(int16_t x, int16_t y) BANKED;",
-            "uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED;",
-            "void hr_enter(void) BANKED;", "void hr_leave(void) BANKED;",
-        ])
+        header.extend(
+            [
+                f"#define HR_ROOMS {len(self.rooms)}",
+                f"#define HR_TERRAIN {len(self.records)}",
+                "typedef struct { uint16_t width, height, columns, start; } hr_area_t;",
+                "extern const hr_area_t hr_rooms[];",
+                "extern const uint8_t hr_tiles[], hr_colors[];",
+                "extern const uint16_t hr_kinds[];",
+                "extern uint8_t stage, previous_stage, room_changed;",
+                "extern int16_t world_width, world_height, spawn_x, spawn_y;",
+                "void hr_region(uint16_t id, uint8_t *out) BANKED;",
+                "void hr_go(uint8_t room, int16_t x, int16_t y) BANKED;",
+                "void hr_push(uint8_t room, int16_t x, int16_t y) BANKED;",
+                "void hr_pop(void) BANKED;",
+                "void hr_transition(void) BANKED;",
+                "void hr_reset_world(void) BANKED;",
+                "uint16_t hr_at(int16_t x, int16_t y) BANKED;",
+                "uint8_t hr_get(int16_t x, int16_t y) BANKED;",
+                "uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED;",
+                "void hr_enter(void) BANKED;",
+                "void hr_leave(void) BANKED;",
+            ]
+        )
         out.header += "\n" + "\n".join(header)
         out.manages_entry = True
         out.after["init"] = "hr_enter();"
         out.after["events"] = "hr_transition();"
         out.files["game_terrain.c"] = '#include "art.h"\n' + (
-            "const hr_area_t hr_rooms[] = {\n" + ",\n".join("    {%d, %d, %d, %d}" % row for row in tables) + "\n};\n"
-            + array("hr_tiles", [t[0] for t in self.records]) + array("hr_colors", [t[1] for t in self.records])
+            "const hr_area_t hr_rooms[] = {\n"
+            + ",\n".join("    {" + ", ".join(map(str, row)) + "}" for row in tables)
+            + "\n};\n"
+            + array("hr_tiles", [t[0] for t in self.records])
+            + array("hr_colors", [t[1] for t in self.records])
             + array("hr_kinds", [t[2] for t in self.records], "uint16_t")
         )
-        self._pack(out, unique, slots)
-
-    def _pack(self, out, regions, slots):
-        # The tiny lookup lives beside the index. The decoder runs in the data's own bank.
-        pieces = []
-        data, offsets = bytearray(), []
-        for region in regions:
-            if len(data) + len(region) + 2 * len(offsets) > 13000:
-                pieces.append((data, offsets))
-                data, offsets = bytearray(), []
-            offsets.append(len(data))
-            data.extend(region)
-        pieces.append((data, offsets))
-        calls, declarations = [], []
-        base = 0
-        for i, (data, offsets) in enumerate(pieces):
-            fn = f"void hr_region_{i}(uint16_t n, uint8_t *out) BANKED"
-            declarations.append(fn + ";")
-            calls.append(f"    if (k < {base + len(offsets)}) {{ hr_region_{i}(k - {base}, out); return; }}")
-            out.files[f"game_region_{i}.c"] = module(
-                array(f"hr_offset_{i}", offsets, "uint16_t") + array(f"hr_data_{i}", data) + f"""
-{fn} {{
-    const uint8_t *src = hr_data_{i} + hr_offset_{i}[n];
-    uint16_t left = 256;
-    if (!*src++) {{ memcpy(out, src, 256); return; }}
-    while (left) {{
-        uint8_t count = *src++;
-        memset(out, *src++, count);
-        left -= count;
-        out += count;
-    }}
-}}
-""")
-            base += len(offsets)
-        out.files["game_regions.c"] = module(
-            "\n".join(declarations) + "\n" + array("hr_index", slots, "uint16_t")
-            + "void hr_region(uint16_t id, uint8_t *out) BANKED {\n    uint16_t k = hr_index[id];\n"
-            + "\n".join(calls) + "\n}")
+        pack(out, unique, slots)

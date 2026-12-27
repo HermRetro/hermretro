@@ -1,0 +1,90 @@
+"""Expand prefabs and point markers to per-room spawn lists and animation clips."""
+
+from dataclasses import dataclass, field
+
+from ..compiler.contract import ident, number
+
+ROLES = ("actor", "player", "enemy", "pickup", "door", "checkpoint", "platform", "crate", "trigger", "npc")
+AI = (
+    "still",
+    "patrol",
+    "vertical",
+    "chase",
+    "flee",
+    "follow",
+    "orbit",
+    "wander",
+    "guard",
+    "ambush",
+    "turret",
+    "path",
+    "formation",
+    "investigate",
+    "boss",
+    "seek",
+)
+CONTROLS = ("none", "topdown", "platformer", "grid", "swim", "fly", "vehicle", "climb")
+ALIASES = {"adventure": "topdown", "racing": "vehicle", "flying": "fly", "swimming": "swim"}
+# Characters are palette indices. Zero is transparent.
+SHAPES = {
+    "actor": "..333... .32223.. 3222223. 3222223. 3222223. .32223.. ..333... ........",
+    "player": "..3333.. .322223. .323113. .322223. ..1111.. .122221. ..2112.. .33..33.",
+    "enemy": ".2....2. ..2112.. .211112. 11311311 11211211 .211112. ..2112.. .2....2.",
+    "pickup": "...3.... ..333... .33223.. 3322223. .32223.. ..323... ...3.... ........",
+    "door": "..3333.. .322223. 32111123 32111123 32111323 32111123 32111123 32111123",
+    "checkpoint": "3333333. 322222.. 3222222. 3....... 3....... 3....... 3....... 333.....",
+    "crate": "33333333 32222223 32122123 32211223 32211223 32122123 32222223 33333333",
+    "platform": "33333333 22222222 11111111 ........ ........ ........ ........ ........",
+}
+
+
+def index(options, value, label):
+    if value not in options:
+        raise ValueError(f"Unknown {label} {value}. Choose from {', '.join(options)}")
+    return options.index(value)
+
+
+def defines(prefix, values):
+    return "\n".join(f"#define {prefix}_{name.upper()} {i}" for i, name in enumerate(values))
+
+
+@dataclass
+class Actor:
+    game: object
+    name: str
+    values: dict
+    tuning: dict = field(default_factory=dict)
+    abilities: dict = field(default_factory=dict)
+    clips: dict = field(default_factory=dict)
+
+    def movement(self, **values):
+        self.tuning.update(values)
+        return self
+
+    def ability(self, name, **values):
+        self.abilities[name] = values
+        return self
+
+    def path(self, points):
+        self.values["path"] = list(points)
+        self.values["behavior"] = "path"
+        for actor, _, options in self.game.actors.spawns:
+            if actor is self:
+                options["behavior"] = "path"
+        self.game.use("encounters")
+        return self
+
+    def animation(self, name, frames, *, speed=6, loop=True, events=None):
+        if isinstance(frames, str):
+            frames = frames.split()
+        if not 1 <= len(frames) <= 64:
+            raise ValueError("Choose 1 to 64 sprite names for a clip")
+        delays = [speed] * len(frames) if isinstance(speed, int) else list(speed)
+        if len(delays) != len(frames):
+            raise ValueError("Supply one delay per frame or one common delay")
+        for delay in delays:
+            number(delay, 1, 255, "animation delay")
+        for frame in events or {}:
+            number(frame, 0, len(frames) - 1, "animation event frame")
+        self.clips[ident(name)] = (frames, delays, bool(loop), events or {})
+        return self

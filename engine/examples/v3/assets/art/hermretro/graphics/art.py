@@ -1,75 +1,12 @@
-"""Indexed pixel art, PNGs, palette assignment and clipped multi-piece poses."""
+"""Allocate shared graphic patterns, emit the VRAM loader and draw sprite poses."""
 
 from io import BytesIO
-from pathlib import Path
+
 from PIL import Image
 
-from .code import Output, module
-from .plugins import ident, number
-
-COLORS = "10182e 346483 79ccad ffe7aa"
-
-
-def palette(value):
-    colors = value.split() if isinstance(value, str) else value
-    if not 1 <= len(colors) <= 4:
-        raise ValueError("A palette holds 1 to 4 RRGGBB colors")
-    result = []
-    for color in colors:
-        if isinstance(color, str):
-            color = color.lstrip("#")
-            if len(color) != 6:
-                raise ValueError("Use six hex digits per color")
-            color = bytes.fromhex(color)
-        if len(color) != 3:
-            raise ValueError("Use RGB triples")
-        result.append(tuple(color))
-    return tuple(result + [result[-1]] * (4 - len(result)))
-
-
-def word(rgb):
-    return sum((v >> 3) << (i * 5) for i, v in enumerate(rgb))
-
-
-def pixels(value, colors, sprite=False):
-    if isinstance(value, Path | Image.Image) or (isinstance(value, str) and value.lower().endswith(".png")):
-        im = value if isinstance(value, Image.Image) else Image.open(value)
-        if im.width > 4096 or im.height > 4096:
-            raise ValueError("Use PNGs up to 4096 pixels on each side")
-        im = im.convert("RGBA")
-        table = {}
-        for pixel in im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata():
-            if pixel not in table:
-                distance = lambda i: sum((pixel[j] - colors[i][j]) ** 2 for j in range(3))
-                table[pixel] = 0 if sprite and pixel[3] < 128 else min(range(int(sprite), 4), key=distance)
-        return [[table[im.getpixel((x, y))] for x in range(im.width)] for y in range(im.height)]
-    rows = value.split() if isinstance(value, str) else value
-    if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
-        raise ValueError("Use equal-length pixel rows")
-    try:
-        result = [[0 if c == "." else int(c) for c in row] for row in rows]
-    except ValueError as exc:
-        raise ValueError("Use . or 0 through 3 for pixels") from exc
-    if any(not 0 <= c <= 3 for row in result for c in row):
-        raise ValueError("Pixel index outside 0..3")
-    return result
-
-
-def planar(rows):
-    return bytes(sum(((pixel >> plane) & 1) << (7 - x) for x, pixel in enumerate(row))
-                 for row in rows for plane in (0, 1))
-
-
-def array(name, values, kind="uint8_t"):
-    data = list(values) or [0]
-    lines = [", ".join(map(str, data[i:i + 24])) for i in range(0, len(data), 24)]
-    return f"const {kind} {name}[] = {{\n    " + ",\n    ".join(lines) + "\n};\n"
-
-
-def block(rows, x, y, height=8):
-    return [list(row[x:x + 8]) + [0] * (8 - len(row[x:x + 8])) for row in rows[y:y + height]] + [
-        [0] * 8 for _ in range(height - len(rows[y:y + height]))
-    ]
+from ..compiler.contract import ident, number
+from ..compiler.emit import Output, array, module
+from .pixels import COLORS, block, palette, pixels, planar, word
 
 
 class Art:
@@ -89,10 +26,14 @@ class Art:
 
     def color(self, values, sprite=False):
         bank = self.obj if sprite else self.bg
-        colors = self.palettes[values] if isinstance(values, str) and values in self.palettes else palette(values)
+        colors = (
+            self.palettes[values] if isinstance(values, str) and values in self.palettes else palette(values)
+        )
         if colors not in bank:
             if len(bank) == 8:
-                raise ValueError(f"More than eight {'sprite' if sprite else 'background'} palettes. Share colors.")
+                raise ValueError(
+                    f"More than eight {'sprite' if sprite else 'background'} palettes. Share colors."
+                )
             bank.append(colors)
         return bank.index(colors)
 
@@ -123,7 +64,9 @@ class Art:
                 if not any(original):
                     continue
                 for flags in (0, 32, 64, 96):
-                    flipped = [row[::-1] if flags & 32 else row for row in piece[::(-1 if flags & 64 else 1)]]
+                    flipped = [
+                        row[::-1] if flags & 32 else row for row in piece[:: (-1 if flags & 64 else 1)]
+                    ]
                     pattern = planar(flipped)
                     if pattern in self.patterns:
                         break
@@ -162,7 +105,10 @@ class Art:
         plan.charge("art", "sprite_palettes", len(self.obj))
         # With signed tile indices 128..255 share memory with sprite tiles 128..255.
         definitions = []
-        header = ["void hr_art(void) BANKED;", "void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED;"]
+        header = [
+            "void hr_art(void) BANKED;",
+            "void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED;",
+        ]
         loads = []
         for bank, offset in ((self.bg, 0), (self.obj, 8)):
             if bank:
@@ -173,12 +119,14 @@ class Art:
             if tiles:
                 data = b"".join(tiles)
                 definitions.append(array(f"hr_{routine}_tiles", data))
-                loads.append(f"set_{routine}_data(0, {len(data)//16 % 256}, hr_{routine}_tiles);")
+                loads.append(f"set_{routine}_data(0, {len(data) // 16 % 256}, hr_{routine}_tiles);")
         if self.poses:
             for i, (name, parts) in enumerate(self.poses.items()):
                 header.append(f"#define POSE_{name} {i}")
                 w, h = self.pose_info[name][:2]
-                definitions.append(array(f"parts_{name}", [len(parts), w, h, *(n for part in parts for n in part)]))
+                definitions.append(
+                    array(f"parts_{name}", [len(parts), w, h, *(n for part in parts for n in part)])
+                )
             refs = ", ".join("parts_" + name for name in self.poses)
             definitions.append(f"static const uint8_t *const hr_poses[] = {{ {refs} }};")
             definitions.append(f"""

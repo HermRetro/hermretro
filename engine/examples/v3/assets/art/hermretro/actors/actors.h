@@ -38,5 +38,13 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED;
 #define HR_RIGHT 2
 #define HR_CEILING 4
 #define HR_FLOOR 8
-#define HR_CLIP(a, label) do { if ((a)->clip != (label)) { (a)->clip = (label); (a)->clock = (a)->frame = 0; } } while (0)
-#define HR_OVERLAP(a,b) ((a)->x < (b)->x + (b)->w && (a)->x + (a)->w > (b)->x && (a)->y < (b)->y + (b)->h && (a)->y + (a)->h > (b)->y)
+#define HR_CLIP(a, label)                                                                                    \
+    do {                                                                                                     \
+        if ((a)->clip != (label)) {                                                                          \
+            (a)->clip = (label);                                                                             \
+            (a)->clock = (a)->frame = 0;                                                                     \
+        }                                                                                                    \
+    } while (0)
+#define HR_OVERLAP(a, b)                                                                                     \
+    ((a)->x < (b)->x + (b)->w && (a)->x + (a)->w > (b)->x && (a)->y < (b)->y + (b)->h &&                     \
+     (a)->y + (a)->h > (b)->y)

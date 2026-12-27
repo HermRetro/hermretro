@@ -1,6 +1,6 @@
 """Conveniences over the same public plugins an author can replace."""
 
-from .plugins import ident, number
+from ..compiler.contract import ident, number
 
 
 class Gameplay:
@@ -14,9 +14,26 @@ class Gameplay:
         return self.spawn(self.prefab(name, **options))
 
     def player(self, name="player", *, controller="topdown", **options):
-        tuning = {key: options.pop(key) for key in list(options)
-                  if key in ("jump_height","jump_distance","time_to_apex","acceleration_frames","jump_buffer",
-                             "coyote_frames","terminal","gravity","friction","grid","auto_retry","restart","reverse")}
+        tuning = {
+            key: options.pop(key)
+            for key in list(options)
+            if key
+            in (
+                "jump_height",
+                "jump_distance",
+                "time_to_apex",
+                "acceleration_frames",
+                "jump_buffer",
+                "coyote_frames",
+                "terminal",
+                "gravity",
+                "friction",
+                "grid",
+                "auto_retry",
+                "restart",
+                "reverse",
+            )
+        }
         return self.actor(name, controller=controller, **options).movement(**tuning)
 
     def enemy(self, name, *, behavior="patrol", **options):
@@ -35,20 +52,22 @@ class Gameplay:
         self.actors.on_contact[name] = f"if ({when}) {{ {action}; {'hr_take(other);' if once else ''} }}"
         return self.actor(name, role="trigger", persistent=once, **options)
 
-    def door(self, name, *, to=None, requires=None, destination=(-1,-1), push=False, **options):
+    def door(self, name, *, to=None, requires=None, destination=(-1, -1), push=False, **options):
         requires = requires or {}
-        conditions = [f"{ident(k)} >= {number(v,0,32767,k)}" for k,v in requires.items()]
+        conditions = [f"{ident(k)} >= {number(v, 0, 32767, k)}" for k, v in requires.items()]
         x, y = destination
-        number(x,-1,32767,"destination x")
-        number(y,-1,32767,"destination y")
+        number(x, -1, 32767, "destination x")
+        number(y, -1, 32767, "destination y")
         if to is None:
             action = "won = 1;"
         elif to == "return":
             action = "hr_pop();"
         else:
             action = f"{'hr_push' if push else 'hr_go'}(ROOM_{ident(to)}, {x}, {y});"
-        self.actors.on_contact[name] = f"if ({' && '.join(conditions) or '1'}) {{ {action} }} else refused = 1;"
-        self.actors.doors.append((name,to,destination,requires))
+        self.actors.on_contact[name] = (
+            f"if ({' && '.join(conditions) or '1'}) {{ {action} }} else refused = 1;"
+        )
+        self.actors.doors.append((name, to, destination, requires))
         return self.actor(name, role="door", **options)
 
     def checkpoint(self, name, **options):

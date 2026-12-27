@@ -1,0 +1,146 @@
+"""Resolve prefab instances and validate placements before producing C."""
+
+from ..compiler.contract import ident, number
+from .prefabs import SHAPES, Actor
+from .records import record
+from .spawn import compile_actors
+
+
+class Actors:
+    def __init__(self, game):
+        self.game = game
+        self.types = {}
+        self.spawns = []
+        self.player = None
+        self.extra = 0
+        self.capacity = 0
+        self.records = []
+        self.on_contact = {}
+        self.doors = []
+
+    def prefab(self, name, **options):
+        if ident(name) in self.types:
+            raise ValueError(f"{name} already exists. Use spawn for more instances.")
+        if "controller" in options:
+            options.setdefault("role", "player")
+        actor = Actor(self.game, name, options)
+        self.types[name] = actor
+        return actor
+
+    def spawn(self, actor, *, room=None, **values):
+        if isinstance(actor, str):
+            actor = self.types[actor]
+        if actor.game is not self.game or actor.name not in self.types:
+            raise ValueError("Use a prefab from this game")
+        options = {**actor.values, **values}
+        default_room = options.pop("room", None)
+        if room is None:
+            room = default_room
+        if hasattr(room, "name"):
+            room = room.name
+        at = options.get("at")
+        if isinstance(at, str):
+            if len(at) != 1:
+                raise ValueError(f"{actor.name}: use a single marker or a pair of pixel coordinates")
+            self.game.world.markers.add(at)
+        elif "at" in options and (not isinstance(at, (list, tuple)) or len(at) != 2):
+            raise ValueError(f"{actor.name}: use at=(x,y) in pixels, or a marker like at='P'")
+        self.game.use("actors")
+        role = options.get("role", "actor")
+        if role == "player":
+            if self.player and self.player is not actor:
+                raise ValueError("Use one player prefab with different spawns or room controllers")
+            self.player = actor
+            self.game.use("motion").use("contact").use("camera")
+        if options.get("behavior", "still") != "still":
+            self.game.use("encounters")
+        if role not in ("actor", "player"):
+            self.game.use("contact")
+        allowed = {
+            "role",
+            "at",
+            "x",
+            "y",
+            "dx",
+            "dy",
+            "sprite",
+            "width",
+            "height",
+            "controller",
+            "behavior",
+            "health",
+            "damage",
+            "speed",
+            "distance",
+            "delay",
+            "direction",
+            "persistent",
+            "path",
+        }
+        if unknown := options.keys() - allowed:
+            raise ValueError(
+                f"{actor.name}: unknown options {sorted(unknown)}. Choose from {sorted(allowed)}"
+            )
+        self.spawns.append((actor, room, options))
+        return actor
+
+    def _pose(self, data, role):
+        art = self.game.art
+        sprite = data.get("sprite")
+        if not sprite:
+            sprite = "default_" + role
+            if sprite not in art.poses:
+                colors = "161636 3f2156 e55257 ffce6b" if role == "enemy" else "141934 425284 60d6bc fff8bc"
+                if role == "pickup":
+                    colors = "0c122c e57b4b ffa22c fff09c"
+                art.sprite(sprite, SHAPES.get(role, SHAPES["actor"]), colors)
+        if sprite not in art.poses:
+            raise ValueError(f"Define sprite {sprite!r} before building")
+        return sprite
+
+    def prepare(self):
+        game = self.game
+        if self.spawns and not game.world.rooms:
+            game.room("start")
+        seen = set()
+        self.records = []
+        for name, target, dest, required in self.doors:
+            if unknown := required.keys() - game.fields.keys():
+                raise ValueError(f"Door {name} requires unknown fields {sorted(unknown)}")
+            if target not in (None, "return"):
+                other = next((r for r in game.world.rooms if r.name == target), None)
+                if not other:
+                    raise ValueError(f"Door {name} leads to missing room {target}")
+                x, y = dest
+                if x >= 8 * len(other.rows[0]) or y >= 8 * len(other.rows):
+                    raise ValueError(f"Door {name} destination outside {target}")
+        for r, room in enumerate(game.world.rooms):
+            instances = []
+            for item, (actor, target, data) in enumerate(self.spawns):
+                if target is not None and target != room.name:
+                    continue
+                if target is None and r and not isinstance(data.get("at"), str):
+                    continue
+                at = data.get("at", (data.get("x", 0), data.get("y", 0)))
+                positions = room.markers.get(at, []) if isinstance(at, str) else [at]
+                for point in positions:
+                    seen.add(item)
+                    role = data.get("role", "actor")
+                    if role == "player" and any(spawn.player for spawn in instances):
+                        raise ValueError(f"{room.name}: choose one player start")
+                    instances.append(record(actor, room, data, point, self._pose(data, role)))
+            instances.sort(key=lambda spawn: not spawn.player)
+            if self.player and (not instances or not instances[0].player):
+                raise ValueError(
+                    f"{room.name} needs a player start. Use controller='none' for scripted scenes."
+                )
+            self.records.append(instances)
+        for i, (actor, target, data) in enumerate(self.spawns):
+            if i not in seen:
+                raise ValueError(f"{actor.name}: no spawn for {data.get('at')} in {target or 'the map'}")
+        self.capacity = max(1, max(map(len, self.records), default=0) + self.extra)
+        number(self.capacity, 1, 96, "active actor capacity")
+        number(len(self.types), 0, 255, "prefabs")
+
+    def compile(self, out, plan):
+        compile_actors(self, out, plan)

@@ -1,5 +1,6 @@
 void HR(init)(void) BANKED {
-    HR(x) = 76; HR(y) = 68;
+    HR(x) = 76;
+    HR(y) = 68;
 }
 
 void HR(before_movement)(void) BANKED {

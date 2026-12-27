@@ -35,7 +35,7 @@ def composed_schema(name, advertised, policy):
     if name == "chromatic_rom_build":
         result = runtime_schema(name, advertised, policy)
         result["description"] = (
-            "Compile and run Game checks, play-routes.json and optional quickCheck. "
+            "Compile and run Game checks, play-routes.json (steps, inspect and screens or moves and expect) and optional quickCheck. "
             "Read verification for the test verdict and routeChecks for the first miss. success covers compilation."
         )
         return result

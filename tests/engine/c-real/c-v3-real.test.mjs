@@ -158,3 +158,30 @@ g.native("if (hr_at(actors[1].x, actors[1].y)&MAT_SOLID) crossed=1;",phase="even
 g.check("pursuit","-:320",blocked=1,crossed=0,noticed=90,lost=1,overflow=0)
 g.build()`);
 });
+
+test("a packaged controller can split logic into private headers and separately banked sources", {skip}, async (t) => {
+  const { promisify } = await import("node:util");
+  const { execFile } = await import("node:child_process");
+  const { root, write, call } = await cStudio(t, "Fog", meta);
+  const convert = (...args) => promisify(execFile)(paths.emulatorPython, ["-B","assets/art/make.py",...args],{cwd:root});
+  const folder = "assets/plugins/local.fog";
+  await write(folder + "/plugin.json",JSON.stringify({id:"local.fog", api:1, version:"1.0.0",
+    hooks:["update"], state:{amount:"u8"}}));
+  await write(folder+"/src/step.h","void HR(change)(void) BANKED;");
+  const helper = '#include "step.h"\nvoid HR(change)(void) BANKED { HR(amount) += 7; }';
+  await write(folder+"/src/changes.c",helper);
+  await write(folder+"/src/plugin.c",'#include "step.h"\nvoid HR(update)(void) BANKED { if (pressed & J_A) HR(change)(); }');
+  await write("assets/art/make.py",`from hermretro import Game
+g = Game().use("local.fog")
+g.check("thick", "a:4 -:4", hrp_local__fog_amount=7)
+g.build()
+`);
+  await convert();
+  const first = await call("rom_build");
+  assert.equal(first.verification,"passed",JSON.stringify(first.diagnostics ?? first.routeChecks));
+  await write(folder+"/src/changes.c",helper.replace("+= 7", "+= 8"));
+  await convert("accept", "local.fog");
+  const changed = await call("rom_build");
+  assert.equal(changed.incremental.compiled,1);
+  assert.equal(changed.verification,"failed");
+});

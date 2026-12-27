@@ -5,18 +5,25 @@ static uint8_t shake_time, shake_range;
 
 void hr_follow(int16_t x, int16_t y) BANKED {
     camera_locked = 1;
-    focus_x = x; focus_y = y;
+    focus_x = x;
+    focus_y = y;
 }
-void hr_track(void) BANKED { camera_locked = 0; }
+void hr_track(void) BANKED {
+    camera_locked = 0;
+}
 void hr_shake(uint8_t frames, uint8_t amount) BANKED {
-    shake_time = frames; shake_range = amount > 24 ? 24 : amount;
+    shake_time = frames;
+    shake_range = amount > 24 ? 24 : amount;
 }
 
 static int16_t approach(int16_t current, int16_t target, uint8_t dead) {
     int16_t d = target - current;
-    if (d > dead) d -= dead;
-    else if (d < -(int16_t)dead) d += dead;
-    else return current;
+    if (d > dead)
+        d -= dead;
+    else if (d < -(int16_t)dead)
+        d += dead;
+    else
+        return current;
     if (d > 0) return current + 1 + (d - 1) / HR(smooth);
     return current - 1 + (d + 1) / HR(smooth);
 }
@@ -31,8 +38,10 @@ static void aim(void) {
 void HR(enter)(void) BANKED {
     camera_locked = shake_time = 0;
     aim();
-    base_x = focus_x - 80; base_y = focus_y - 72;
-    camera_x = base_x; camera_y = base_y;
+    base_x = focus_x - 80;
+    base_y = focus_y - 72;
+    camera_x = base_x;
+    camera_y = base_y;
 }
 void HR(camera)(void) BANKED {
     aim();

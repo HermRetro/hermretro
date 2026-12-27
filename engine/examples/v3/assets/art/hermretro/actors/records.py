@@ -1,0 +1,56 @@
+"""The converter's counterpart of hr_spawn_t. Records are immutable after validation."""
+
+from typing import NamedTuple
+
+from ..compiler.contract import number
+from .prefabs import AI, ROLES, index
+
+
+class Spawn(NamedTuple):
+    x: int
+    y: int
+    kind: int
+    role: int
+    ai: int
+    pose: int
+    width: int
+    height: int
+    health: int
+    damage: int
+    speed: int
+    distance: int
+    delay: int
+    direction: int
+    persistent: int
+
+    @property
+    def player(self):
+        return ROLES[self.role] == "player"
+
+
+def record(actor, room, data, position, pose):
+    game = actor.game
+    role = data.get("role", "actor")
+    width, height = game.art.pose_info[pose][:2]
+    width = number(data.get("width", width), 1, 128, "collision width")
+    height = number(data.get("height", height), 1, 128, "collision height")
+    x, y = position
+    x = number(x, -32768, 32767, actor.name + ".x") + number(data.get("dx", 0), -32768, 32767, "dx")
+    y = number(y, -32768, 32767, actor.name + ".y") + number(data.get("dy", 0), -32768, 32767, "dy")
+    return Spawn(
+        number(x, 0, len(room.rows[0]) * 8 - width, actor.name + ".x"),
+        number(y, 0, len(room.rows) * 8 - height, actor.name + ".y"),
+        index(list(game.actors.types), actor.name, "prefab"),
+        index(ROLES, role, "role"),
+        index(AI, data.get("behavior", "still"), "behavior"),
+        index(list(game.art.poses), pose, "pose"),
+        width,
+        height,
+        number(data.get("health", 1), 1, 255, "health"),
+        number(data.get("damage", 1), 0, 255, "damage"),
+        number(data.get("speed", 1), 0, 12, "speed"),
+        number(data.get("distance", 32), 1, 255, "distance"),
+        number(data.get("delay", 1), 1, 255, "delay"),
+        number(data.get("direction", 1), -1, 1, "direction"),
+        int(bool(data.get("persistent", role == "pickup"))),
+    )

@@ -23,9 +23,12 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
         hr_actor_t *a = &actors[i];
         if (a->enabled) continue;
         memset(a, 0, sizeof(*a));
-        a->kind = kind; a->pose = pose;
-        a->x = a->start_x = x; a->y = a->start_y = y;
-        a->w = 8; a->h = sprite_height;
+        a->kind = kind;
+        a->pose = pose;
+        a->x = a->start_x = x;
+        a->y = a->start_y = y;
+        a->w = 8;
+        a->h = sprite_height;
         a->health = a->speed = a->delay = a->dir = 1;
         a->enabled = a->awake = 1;
         return i;
@@ -39,8 +42,8 @@ void HR(update)(void) BANKED {
     hr_actor_t *a = actors;
     for (i = 0; i < HR_CAPACITY; ++i, ++a) {
         if (!a->enabled) continue;
-        a->awake = a->role == ROLE_PLAYER || ((uint16_t)(a->x - camera_x + 64) < 288u &&
-                                              (uint16_t)(a->y - camera_y + 64) < 272u);
+        a->awake = a->role == ROLE_PLAYER ||
+                   ((uint16_t)(a->x - camera_x + 64) < 288u && (uint16_t)(a->y - camera_y + 64) < 272u);
         if (a->awake) {
             if (a->hurt) --a->hurt;
             if (a->cooldown) --a->cooldown;
