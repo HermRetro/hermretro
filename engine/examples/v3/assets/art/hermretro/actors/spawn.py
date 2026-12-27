@@ -142,20 +142,22 @@ void hr_place(void) BANKED {{ hr_place_group(0); }}
 
 def _contact(actors, out):
     lines = []
+    counters = False
     for name, (field, amount, effect) in actors.pickups.items():
         if field in actors.game.inventory.items:
-            action = f"if (hr_give(ITEM_{field}, {amount})) {{ hr_take(other); {effect}; }}"
+            apply = f"hr_give(ITEM_{field}, {amount})"
         else:
-            check = f"{field} <= {32767 - amount}" if amount > 0 else f"{field} >= {-32768 - amount}"
-            action = f"if ({check}) {{ {field} += ({amount}); hr_take(other); {effect}; }}"
+            counters = True
+            apply = f"hr_change_counter(&{field}, {amount})"
+        action = f"if ({apply}) {{ hr_take(other); {effect}; }}"
         lines.append(f"case KIND_{name}: {{ {action} }} break;")
     for name, action in actors.on_contact.items():
         lines.append(f"case KIND_{name}: {{ {action} }} break;")
-    helpers = ""
+    helpers = Path(__file__).with_name("pickups.h").read_text() if counters else ""
     if actors.blocking_doors:
         if not actors.player:
             raise ValueError("A blocking door requires a player")
-        helpers = Path(__file__).with_name("doors.h").read_text()
+        helpers += Path(__file__).with_name("doors.h").read_text()
     out.files["game_contacts.c"] = module(
         helpers
         + """

@@ -42,3 +42,22 @@ g.route("enter",("down:22 -:8",{"bumps":1,"py":56,"won":0}),
         ("up:9 -:6",{"py":32,"key":1}),("down:36 -:5",{"won":1,"bumps":1,"overflow":0}))
 g.build()`);
 });
+
+test("distinct pickups share a signed counter and refuse overflow without consuming the item", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(fruit=0, took=0, maximum=32767, minimum=-32768)
+g.room("garden",["@.A.B.C.D.E.F.G."])
+g.player(at="@",controller="grid")
+for mark in "ABC":
+    g.pickup("berry"+mark,at=mark,field="fruit",effect="++took")
+g.pickup("tip",at="D",field="fruit",amount=-4,effect="++took")
+g.pickup("too_many",at="E",field="maximum",amount=1,effect="++took")
+g.pickup("too_few",at="F",field="minimum",amount=-1,effect="++took")
+g.door("exit",at="G",requires={"took":4})
+g.route("limit",("right:8",{"fruit":1,"took":1}),("right:16",{"fruit":3,"took":3}),
+    ("right:38 -:4",{"fruit":-1,"took":4,"maximum":32767,"minimum":-32768,"won":1,"overflow":0}))
+g.build()`,
+  );
+});
