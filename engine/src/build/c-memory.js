@@ -147,7 +147,7 @@ function memoryReport(mapText, placed = [], settings) {
   const intoStack = ({ address, size }) =>
     address >= WORK_RAM.start && address < WORK_RAM.end && address + size > WORK_RAM.end;
   const limits = regionLimits(areas);
-  if (settings?.v2) {
+  if (settings?.runtimeVersion) {
     const ram = workRam(areas, placed, placedSymbols(mapText), settings.wramBanks);
     return {
       budget: { ...bankBudget(limits), ram: ram.budget },

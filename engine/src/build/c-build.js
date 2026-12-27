@@ -180,7 +180,7 @@ async function runCCompiler(project, options, check) {
         settings.standaloneSource,
       );
     }
-    const artwork = settings.v2 ? await checkArtwork(staging, files) : undefined;
+    const artwork = settings.runtimeVersion ? await checkArtwork(staging, files) : undefined;
     const sources = check?.files ?? (standalone ? [settings.standaloneSource] : available);
     if (
       check?.files &&
@@ -203,7 +203,7 @@ async function runCCompiler(project, options, check) {
         ? standaloneArguments(path.join(staging, settings.standaloneSource), stagedRom, settings.colorMode)
         : linkArguments(settings, objects, stagedRom);
     const roots = { staging, gbdk: path.dirname(path.dirname(lcc)) };
-    const cache = settings.v2 ? await compilationCache(roots, files, settings) : undefined;
+    const cache = settings.runtimeVersion ? await compilationCache(roots, files, settings) : undefined;
     const compiled = await compileAndLink({
       lcc,
       roots,
@@ -258,14 +258,14 @@ async function runCCompiler(project, options, check) {
           staged: files.map((file) => file.path),
           onDisk: (name) => exists(path.join(staging, name)),
         })),
-        ...(success && settings.v2 ? await compilerAdvice(staging, sources, objects) : []),
+        ...(success && settings.runtimeVersion ? await compilerAdvice(staging, sources, objects) : []),
       ],
     });
     if (check) return { success, budget: memory?.budget, ...report };
     const debugInfo =
-      success && settings.v2
+      success && settings.runtimeVersion
         ? {
-            runtime: 2,
+            runtime: settings.runtimeVersion,
             types: typeTable(sources, compiled.analysis),
             wramBanks: Object.fromEntries(
               compiled.placed
@@ -308,7 +308,7 @@ async function runCCompiler(project, options, check) {
         rom,
       },
       sourcesDigest: sourcesDigest(files),
-      ...(settings.v2 && { runtimeVersion: 2, ...artwork }),
+      ...(settings.runtimeVersion && { runtimeVersion: settings.runtimeVersion, ...artwork }),
     };
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => {});

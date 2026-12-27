@@ -163,15 +163,15 @@ def schema(name, advertised, policy):
         parameters["required"] = list(dict.fromkeys([*parameters.get("required", []), "romPath"]))
         result["description"] = "Boot or reuse a ROM. Optional tryInput checks a global against neutral on a copy."
     else:
-        _c_checks(name, result, properties, engines.of(policy.engine).runtime_version)
+        _c_checks(name, result, properties, engines.of(policy.engine).game_checks)
     return result
 
 
-def _c_checks(name, result, fields, runtime):
+def _c_checks(name, result, fields, compiled_types):
     """Expose only the C selectors on the shared play and replay tools."""
     types = (
         "Use fixed WRAM globals with their compiled type, e.g. hp, hero.x or actors[2].state."
-        if runtime == 2
+        if compiled_types
         else "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
     )
 

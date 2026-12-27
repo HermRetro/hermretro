@@ -223,8 +223,9 @@ Each public pending record has `storedId`, `name` (up to 120 characters or null)
 The `build` [prepare action](build-workflow.md#before-a-build-conversation) waits for an active default plugin install before creating or resuming a session.
 The `build` start reply includes `pending.storedId`, `pending.name`, and the registry's `pending.createdAt` before Desktop sends the first message.
 The pending record captures the default engine for new games as `engine` and the project format as `kind`.
-ModRetro uses GB Studio with optional local extensions. HermRetro, the private HermRetro V2 choice and From Scratch use GBDK C.
-Both HermRetro choices can add editable C pieces. Only V2 starts with its own editable runtime and art.
+ModRetro uses GB Studio with optional local extensions. HermRetro, the private V2 and V3 choices and From Scratch use GBDK C.
+The HermRetro choices support editable components. V2 and V3 each have a runtime and bare C foundation.
+V3 supports native game plugins. A project file alone cannot enable runtime tools.
 The broker reads the saved choice and supplies `hermretro/runtime` for creation, build, compile checks and steps.
 The development default applies to new chats. A record without an engine uses its format, defaulting to GB Studio.
 Every later turn and the broker read the record. While the

@@ -219,13 +219,13 @@ class NewGameKind(BrokerCase):
             expected = {"hermretro/withheld": engines.withheld(engine, self.broker.tools)}
             if engine == engines.MODRETRO:
                 expected["hermretro/modretro"] = True
-            if engine in ("hermretro", "hermretro_v2"):
+            if engine in ("hermretro", "hermretro_v2", "hermretro_v3"):
                 expected["hermretro/playtests"] = True
             for tool in ("emulator_step", "rom_build"):
                 self.broker.call({**request, "tool": tool})
                 runtime = {"hermretro/runtime": 2} if engine == "hermretro_v2" else {}
                 self.assertEqual(self.engines[-1].meta, {**expected, **runtime})
-            if engine in ("hermretro", "hermretro_v2"):
+            if engine in ("hermretro", "hermretro_v2", "hermretro_v3"):
                 self.broker.call({**request, "tool": "emulator_trials"})
                 self.assertEqual(self.engines[-1].meta, expected)
             else:

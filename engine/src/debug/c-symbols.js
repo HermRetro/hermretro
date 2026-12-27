@@ -1,3 +1,4 @@
+import { editableRuntime } from "../shared/runtime.js";
 import { readFile } from "node:fs/promises";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { resolveProjectPath } from "../project/project-files.js";
@@ -99,7 +100,7 @@ async function checkedSymbols(project, runningRomSha256) {
     );
   }
   const symbols = noiVariables(await debugFile(project.projectRoot, "game.noi"));
-  return { symbols, ...(metadata.runtime === 2 && { types: metadata.types, banks: metadata.wramBanks }) };
+  return { symbols, ...(editableRuntime(metadata.runtime) && { types: metadata.types, banks: metadata.wramBanks }) };
 }
 
 // Only known GBDK routines in fixed ROM. Aliases at the same address count once.

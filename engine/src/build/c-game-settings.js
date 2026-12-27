@@ -1,3 +1,4 @@
+import { editableRuntime } from "../shared/runtime.js";
 import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { isObject } from "../shared/values.js";
@@ -60,10 +61,13 @@ export function readCGameSettings(bytes, runtimeVersion) {
       title: "",
     };
   }
-  const v2 = runtimeVersion === 2 && descriptor.hermretro === 2;
+  const runtime = editableRuntime(runtimeVersion) && descriptor.hermretro === runtimeVersion;
+  if (runtimeVersion === 3 && !runtime) {
+    throw invalidSettings("The selected V3 game needs hermretro set to 3 in gbdk.json.");
+  }
   const banks = descriptor.wramBanks ?? {};
   if (
-    v2 &&
+    runtime &&
     (!isObject(banks) ||
       Object.entries(banks).some(
         ([name, bank]) => !/^[a-zA-Z_]\w*$/.test(name) || !Number.isInteger(bank) || bank < 1 || bank > 7,
@@ -75,7 +79,7 @@ export function readCGameSettings(bytes, runtimeVersion) {
     colorMode: setting(descriptor, "colorMode", C_COLOR_MODES, "gbc-only"),
     saveKiB: setting(descriptor, "saveKiB", C_SAVE_KIB, 0),
     title: headerTitle(descriptor.name),
-    ...(v2 ? { v2: true, wramBanks: banks } : {}),
+    ...(runtime ? { runtimeVersion, wramBanks: banks } : {}),
   };
 }
 

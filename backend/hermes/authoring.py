@@ -212,6 +212,23 @@ AUTHORING = {
         schema=c_tools.runtime_schema,
     ),
 }
+V3_DEVELOPMENT = (
+    "HermRetro V3. Start with the requested experience and exclusions. Use hermretro:engine-v3. "
+    "Compose built-ins, add project plugins for novel mechanics, or own the C loop."
+)
+AUTHORING[engines.HERMRETRO_V3] = replace(
+    AUTHORING[engines.HERMRETRO_V2],
+    development=V3_DEVELOPMENT,
+    rules=f"{V3_DEVELOPMENT} Create with foundation runtime or bare. "
+    "Edit assets/art/make.py then run chromatic_project_script on it. Build with chromatic_rom_build {}. "
+    "Verify the defining behavior early and check the final ROM. Preserve passive and open-ended designs.",
+    hints={
+        **C.hints,
+        "pixel-art": "See hermretro:engine-v3 references/art.md for tiles, palettes and animation.",
+        "rom-debugging": "See hermretro:engine-v3 references/play.md for named checks and evidence.",
+    },
+    sound="If sound fits, use hermretro:engine-v3 references/sound.md. ",
+)
 MODRETRO_C_DEVELOPMENT = "ModRetro. Continue this standalone GBDK game in C."
 PROFILES = {
     **AUTHORING,

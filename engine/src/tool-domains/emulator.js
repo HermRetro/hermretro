@@ -1,3 +1,4 @@
+import { editableRuntime } from "../shared/runtime.js";
 import { spriteFrame, stepProbes, runGame, tryInput } from "./play-feedback.js";
 import { checkLayout } from "./screen-layout.js";
 import { verifyGame } from "./game-verification.js";
@@ -135,7 +136,7 @@ export function registerEmulatorTools(server, context) {
       annotations: replaceSession,
     },
     async (input, extra) =>
-      extra._meta?.["hermretro/verify"] !== undefined && extra._meta?.["hermretro/runtime"] === 2
+      extra._meta?.["hermretro/verify"] !== undefined && editableRuntime(extra._meta?.["hermretro/runtime"])
         ? verifyGame(context, input, extra)
         : safely(() => {
             if (input.testStart) {
@@ -467,7 +468,7 @@ export function registerEmulatorTools(server, context) {
             if (result.miss) return toolResult(result.miss);
             ({ steps, search } = result);
           } else if (options.savedRoute !== undefined) {
-            fileRoute = extra._meta?.["hermretro/runtime"] === 2;
+            fileRoute = editableRuntime(extra._meta?.["hermretro/runtime"]);
             steps = await savedSteps(options, selectedProject, allowed, fileRoute, context);
           }
           const { observation, liveState, watchResult } = await playStep(

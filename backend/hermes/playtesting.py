@@ -34,10 +34,12 @@ class Engine:
 
     def compiled_types(self, root: Path) -> bool:
         """Match the engine's two opt-ins for checking compiled C fields."""
-        if game.project.c_runtime_version(root) != 2:
+        version = game.project.c_runtime_version(root)
+        if version is None:
             return False
         access = scope.current(self.kwargs.get("session_id"), self.kwargs.get("conversation_id"))
-        return engines.of(access.engine).runtime_version == 2
+        chosen = engines.of(access.engine)
+        return chosen.game_checks and chosen.runtime_version == version
 
     def recovery(self, root: str, action: str, payload: dict) -> dict:
         """Only the selected HermRetro parent may capture or inspect local safety copies."""

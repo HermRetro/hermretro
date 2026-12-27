@@ -1,0 +1,20 @@
+---
+name: engine-v3
+description: "Create editable games and reusable native game plugins."
+version: 1.0.0
+license: MIT
+metadata:
+  hermes:
+    tags: [chromatic, game-boy, gbdk, c, authoring]
+    related_skills: [hermretro:game-design, hermretro:game-delivery, hermretro:pixel-art, hermretro:rom-debugging, hermretro:deployment]
+---
+
+# HermRetro V3
+
+Create once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`.
+For plain GBDK choose `"foundation":"bare"`. Own the loop in C when that fits.
+On return inspect the selected project with `chromatic_project_inspect {"summary":true}`.
+
+Start from the requested experience. Include only what suits the game. A passive world, an endless game or a single gesture needs no menu, scoring or ending.
+After editing assets/art/make.py run `chromatic_project_script {"script":"assets/art/make.py"}`.
+Build with `chromatic_rom_build {}`. Verify the defining behavior early and retest the finished ROM.

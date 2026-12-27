@@ -1,3 +1,4 @@
+import { editableRuntime } from "../shared/runtime.js";
 import { offered } from "../shared/offered.js";
 import { lstat, mkdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
@@ -24,7 +25,7 @@ import {
 export const BLANK_PROJECT_GAME_TYPES = ["TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK"];
 export const BLANK_PROJECT_COLOR_MODES = ["mono", "mixed", "color"];
 export const PROJECT_TEMPLATES = ["starter", "c"];
-const BUNDLED_PROJECTS = [...PROJECT_TEMPLATES, "v2", "v2-bare"];
+const BUNDLED_PROJECTS = [...PROJECT_TEMPLATES, "v2", "v2-bare", "v3"];
 const BUNDLED_TEMPLATES = [...BUNDLED_PROJECTS, GARDEN_TEMPLATE];
 const EMPTY_GAME = `#pragma bank 255
 #include "core.h"
@@ -189,11 +190,12 @@ export class ProjectSession {
           "The project author must be a non-empty string when provided.",
         );
       }
-      const v2 = input.template === "c" && runtimeVersion === 2;
-      if (foundation !== undefined && (!v2 || !["bare", "runtime"].includes(foundation))) {
-        throw new GameStudioProjectError("INVALID_INPUT", "Use bare or runtime for a V2 C project.");
+      const runtime = input.template === "c" && editableRuntime(runtimeVersion);
+      if (foundation !== undefined && (!runtime || !["bare", "runtime"].includes(foundation))) {
+        throw new GameStudioProjectError("INVALID_INPUT", "Use bare or runtime for an editable C project.");
       }
-      const folder = v2 ? (foundation === "bare" ? "v2-bare" : "v2") : input.template;
+      // Bare projects share the same minimal GBDK loop. Only their descriptor differs.
+      const folder = runtime ? (foundation === "bare" ? "v2-bare" : `v${runtimeVersion}`) : input.template;
       const template = path.join(this.runtimeRoot, "examples", folder);
       let templateDetails;
       try {
@@ -220,12 +222,13 @@ export class ProjectSession {
         );
       }
       const overrides = input.template === "starter" ? await starterOverrides(template, blank) : new Map();
-      if (foundation === "runtime")
+      if (foundation === "runtime" && runtimeVersion === 2)
         overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(EMPTY_GAME) });
       const destination = await this.#resolveNewDestination(input.destinationPath);
       const templateProject = await this.#discoverBounded(template, template);
       const descriptor = {
         ...templateProject.descriptor,
+        ...(runtime && { hermretro: runtimeVersion }),
         name: input.name.trim(),
         author: input.author !== undefined ? input.author.trim() : "",
       };

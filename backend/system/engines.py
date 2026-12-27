@@ -17,6 +17,7 @@ MODRETRO_C = "modretro_c"
 SCRATCH = "gbdk"
 HERMRETRO = "hermretro"
 HERMRETRO_V2 = "hermretro_v2"
+HERMRETRO_V3 = "hermretro_v3"
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,12 @@ class Engine:
     @property
     def game_checks(self) -> bool:
         """The runtime can convert game rules and record checked controller routes."""
-        return self.runtime_version == 2
+        return self.runtime_version in (2, 3)
+
+    @property
+    def game_plugins(self) -> bool:
+        """Supports portable game packages and the project-local generator."""
+        return self.runtime_version == 3
 
 
 def of(engine: str | None) -> Engine:
@@ -311,6 +317,15 @@ ENGINES[HERMRETRO_V2] = replace(
     runtime_version=2,
     open_design=True,
     other_format=("MADE_IN_C", 'HermRetro V2 uses C with GBDK. Use chromatic_project_create, template "c".'),
+)
+
+
+ENGINES[HERMRETRO_V3] = replace(
+    ENGINES[HERMRETRO_V2],
+    name="HermRetro V3",
+    guide="engine-v3",
+    runtime_version=3,
+    other_format=("MADE_IN_C", 'HermRetro V3 uses C with GBDK. Use chromatic_project_create, template "c".'),
 )
 
 

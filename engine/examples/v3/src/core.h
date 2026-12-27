@@ -1,0 +1,22 @@
+#ifndef HR_CORE_H
+#define HR_CORE_H
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include <stdint.h>
+
+/* The native interface uses screen pixels and GBDK button bits. */
+extern uint8_t held, pressed, released;
+extern uint16_t ticks, late;
+extern uint8_t stopped, paused, slow, overflow, dropped, peak;
+extern int16_t camera_x, camera_y;
+extern uint8_t sprite_height;
+
+void hr_begin(uint16_t seed, uint8_t height);
+void hr_frame(void);
+uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags);
+uint8_t hr_random(uint8_t limit);
+void hr_seed(uint16_t seed);
+void hr_cell(uint8_t x, uint8_t y, uint8_t tile, uint8_t palette);
+void hr_palette(uint8_t first, uint8_t count, const uint16_t *values);
+uint8_t hr_transfer(uint8_t first, uint8_t count, const uint8_t *tiles, uint8_t sprites);
+#endif

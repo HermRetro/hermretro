@@ -2,14 +2,14 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 829,
+ "file_count": 834,
  "symlink_count": 0,
- "total_bytes": 39612132,
+ "total_bytes": 39618801,
  "suffix_counts": {
-  ".js": 458,
-  ".c": 67,
-  ".h": 66,
-  ".json": 50,
+  ".js": 459,
+  ".c": 69,
+  ".h": 67,
+  ".json": 51,
   ".py": 35,
   ".gbsres": 29,
   ".md": 23,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "41509361508bbe2367a933bafa1a16fe92302128bd93e394ab179cfe24874f81",
+ "aggregate_sha256": "4f6983826f33d47f036490b5b16757c98df6042ec8f8400c133f6ab4a4b2f7a4",
  "entries": [
   {
    "path": "LICENSE",
@@ -87,9 +87,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1999418,
+   "size": 1999711,
    "mode": "0o644",
-   "sha256": "6d15f6724bcf193f56da83e4016b226515549bdb48d23df2a2f9cb86cefa837d"
+   "sha256": "bde176f65797750719931e5f991c96d8002b7dfab0ed733ea7a0fb0b10fcd317"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -699,6 +699,34 @@
    "size": 62,
    "mode": "0o644",
    "sha256": "610846c44762ce39a37df874dfd881a85a51a689ce6b5112d39bb63639c14b5f"
+  },
+  {
+   "path": "examples/v3/gbdk.json",
+   "type": "file",
+   "size": 102,
+   "mode": "0o644",
+   "sha256": "779f25a8e0a77174df352d193561e0d2aa079cf11b29773072447f605cadddbd"
+  },
+  {
+   "path": "examples/v3/src/core.c",
+   "type": "file",
+   "size": 4348,
+   "mode": "0o644",
+   "sha256": "31700a761aa25bede0605bfb468a36aad756017515472dac054ea1eff693a953"
+  },
+  {
+   "path": "examples/v3/src/core.h",
+   "type": "file",
+   "size": 797,
+   "mode": "0o644",
+   "sha256": "758371ccd129c0ae35b0d0b05323bbbab6ceed459df50e0995fbe57cbd876357"
+  },
+  {
+   "path": "examples/v3/src/main.c",
+   "type": "file",
+   "size": 84,
+   "mode": "0o644",
+   "sha256": "72762144a1efd6fe1994c27d461cd17e11defd45e1f6c2317eda542440722cd6"
   },
   {
    "path": "licenses/GBDK-GPL-2.0-linking-exception.txt",
@@ -1347,9 +1375,9 @@
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 13055,
+   "size": 13159,
    "mode": "0o644",
-   "sha256": "5518fc3dcc0c877f9cbd491df3f1898215773c7ecc1404dbed5b080347dd8ac6"
+   "sha256": "488fd1997503652d8f1dca1feb7d62c00c2e72e57fc40642df0987860b66df2a"
   },
   {
    "path": "src/build/c-cache.js",
@@ -1389,16 +1417,16 @@
   {
    "path": "src/build/c-game-settings.js",
    "type": "file",
-   "size": 5881,
+   "size": 6118,
    "mode": "0o644",
-   "sha256": "1214ecc32a70453c2198a2a8f2c6d0d607c6915e0cc606074bc97f5712d37d67"
+   "sha256": "ec0c7c98ef954902daaa674bfc0a1066072d4c4e48b3732cc495cca3a4b81bc9"
   },
   {
    "path": "src/build/c-memory.js",
    "type": "file",
-   "size": 9051,
+   "size": 9063,
    "mode": "0o644",
-   "sha256": "b92b39a4b0f7b3d8665b823328fe55265302fe5bb6d4d5148b399e5800bf7a93"
+   "sha256": "1fe965d87ea81bd7f9a99b760630513c76c0ca865d4378ef30824d48b3490482"
   },
   {
    "path": "src/build/c-placed.js",
@@ -1522,9 +1550,9 @@
   {
    "path": "src/debug/c-symbols.js",
    "type": "file",
-   "size": 9701,
+   "size": 9768,
    "mode": "0o644",
-   "sha256": "b6258c548f5e00751dcbbf40bd495876d58ddc14e9e0e2ef1b75c44566ab28ab"
+   "sha256": "90fa2b32bff12b55d84f031651ce75c920c4262de5ab4dcb8552d1186984e47e"
   },
   {
    "path": "src/debug/c-variable.js",
@@ -2432,9 +2460,9 @@
   {
    "path": "src/project/project-session.js",
    "type": "file",
-   "size": 23015,
+   "size": 23293,
    "mode": "0o644",
-   "sha256": "8db6f409610fedb62bec675dd87ffd9c63d71d5e13d1e20b79579f9a7f0e3925"
+   "sha256": "c772fc5bd72e1e53b2773d50085598f5b8d84ee0e135c9bd21a5d1f12be4a500"
   },
   {
    "path": "src/project/project-snapshot.js",
@@ -2446,9 +2474,9 @@
   {
    "path": "src/project/project-summary.js",
    "type": "file",
-   "size": 6263,
+   "size": 6287,
    "mode": "0o644",
-   "sha256": "f14185a776d6cd8d76a681552ce5cc181e1e6fdcead313ca99fbd2ca5d4f898e"
+   "sha256": "76575ee0296abf4c43a0952ff40aa582009e1f0c80c189a0bde363ef8b0ea13a"
   },
   {
    "path": "src/project/project-tree-watcher.js",
@@ -2521,6 +2549,13 @@
    "sha256": "ac074307f1c68a2abdc0aa6b6353e9430c3c5ba6bfa01994a87da259fa1ecc79"
   },
   {
+   "path": "src/shared/runtime.js",
+   "type": "file",
+   "size": 156,
+   "mode": "0o644",
+   "sha256": "db136a19c594b58e1edb4dd5ae85b38c16c3315309911a73a0e84422e101e0cb"
+  },
+  {
    "path": "src/shared/values.js",
    "type": "file",
    "size": 1549,
@@ -2586,9 +2621,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 14736,
+   "size": 14825,
    "mode": "0o644",
-   "sha256": "8ccaa6a146a9f14cd3fb6c2902002db08e1f1ec4efe1aeadef20df4480ba87a9"
+   "sha256": "1a53b63d75c67cde23650339322c12462c80efe0ac291160b12093f2bf08063f"
   },
   {
    "path": "src/tool-domains/chromatic.js",
@@ -2635,9 +2670,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27748,
+   "size": 27826,
    "mode": "0o644",
-   "sha256": "7f3c60ebc7f5bff42cbe24d8995cbe0cb559d45970a68d689a75ca2275e81fe7"
+   "sha256": "fe76fb809231abe67897035b728d35e13e3da3f8926092f5d271fe9515d1bace"
   },
   {
    "path": "src/tool-domains/game-goals.js",

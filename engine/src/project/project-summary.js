@@ -135,8 +135,8 @@ export async function cSummary({ projectRoot, projectPath }, runtimeVersion) {
   );
   const files = await cSourcePaths(projectRoot, ["src", "assets"]);
   const sources = files.filter((file) => file.name.startsWith("src/"));
-  const converted = settings.v2 ? await lastConversion(projectRoot, sources) : undefined;
-  const routes = settings.v2 ? await routeNames(projectRoot) : undefined;
+  const converted = settings.runtimeVersion ? await lastConversion(projectRoot, sources) : undefined;
+  const routes = settings.runtimeVersion ? await routeNames(projectRoot) : undefined;
   const shown = converted ? sources.filter((file) => !file.name.startsWith("src/baked/")) : sources;
   return {
     projectRoot,

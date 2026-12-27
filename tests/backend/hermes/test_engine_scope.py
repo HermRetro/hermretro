@@ -130,12 +130,12 @@ class EngineScope(unittest.TestCase):
             self.assertEqual(engines.permits(engine, "emulator_trials", {}), expected)
             self.assertEqual(bool(list(catalog._tools([{"name": name}], scope.current(session)))), expected)
 
-    def test_only_v2_can_choose_a_foundation(self):
+    def test_only_editable_runtimes_can_choose_a_foundation(self):
         tool = next(contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] == "project_create")
         for engine in (*engines.ENGINES, None):
             with self.subTest(engine=engine):
                 schema = catalog._schema(tool["name"], tool, catalog.Access(engine))
-                expected = engine == engines.HERMRETRO_V2
+                expected = engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3)
                 self.assertEqual("foundation" in schema["parameters"]["properties"], expected)
                 for choice in ("bare", "runtime", "other", None, {}, "../v2"):
                     args = {"template": "c", "foundation": choice}
@@ -145,13 +145,13 @@ class EngineScope(unittest.TestCase):
                     self.assertFalse(engines.permits(engine, "project_create", dict(args, template="starter")))
         self.assertIn("foundation", tool["parameters"]["properties"])
 
-    def test_automated_final_recording_is_available_only_in_v2(self):
+    def test_automated_final_recording_is_available_only_in_editable_runtimes(self):
         tool = next(contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] == "emulator_run")
         args = {"romPath": "build/game.gbc", "verify": "finish"}
         for engine in (*engines.ENGINES, None):
             with self.subTest(engine=engine):
                 schema = catalog._schema(tool["name"], tool, catalog.Access(engine))
-                expected = engine == engines.HERMRETRO_V2
+                expected = engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3)
                 self.assertEqual("verify" in schema["parameters"]["properties"], expected)
                 self.assertEqual(engines.permits(engine, "emulator_run", args), expected)
                 self.assertFalse(engines.permits(engine, "emulator_run", {**args, "initialFrames": 15}))

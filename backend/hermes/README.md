@@ -44,6 +44,12 @@ Hermes's sibling and file listings. Keep common pages neutral. Put authoring pro
 the selected engine's guide. `test_guide_access.py` checks all pages against the tool policy.
 Benchmark reminders use the run's saved limit and the model call count when Hermes supplies it.
 
+### HermRetro V3
+
+An opt-in C runtime with its own authoring guide and portable game plugins. New games capture the
+selected profile. The engine enables conversions and compiled game checks only for a matching
+descriptor version and broker capability. Existing games retain their original profile.
+
 ### HermRetro V2
 
 The private development choice keeps the C format and binds a new game to the V2 guide.

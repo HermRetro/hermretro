@@ -122,9 +122,9 @@ class GuideAccess(unittest.TestCase):
                 shown = self.view(engine, args, payload)
                 self.assertEqual(shown["linked_files"], {"references": [links[0 if studio else 1]]})
                 self.assertNotIn("Sibling skills", shown["content"])
-                if engine == engines.HERMRETRO_V2:
+                if engines.of(engine).game_checks:
                     page_name = "art" if skill == "pixel-art" else "play"
-                    self.assertIn(f"hermretro:engine-v2 references/{page_name}.md", shown["content"])
+                    self.assertIn(f"hermretro:{engines.of(engine).guide} references/{page_name}.md", shown["content"])
                 else:
                     self.assertIn(native if studio else c, shown["content"])
                 if studio:
