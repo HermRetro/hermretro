@@ -41,16 +41,15 @@ static void fire(hr_actor_t *a) {
 #endif
         if (w->charge && charging >= w->charge) power *= 2;
         charging = 0;
-#ifdef HR_CLIP_ATTACK
-        HR_CLIP(a, HR_CLIP_ATTACK);
-#endif
     }
     if (power > 255) power = 255;
     a->cooldown = w->cooldown;
     if (a->phase && w->cooldown > 1) a->cooldown >>= 1;
-    if (w->style == 1)
+    if (w->style == 1) {
+        a->active = w->active - 1;
+        a->power = power;
         HR(melee)(a, power);
-    else
+    } else
         HR(shoot)(a, power);
 }
 
@@ -76,14 +75,23 @@ void HR(after_collision)(void) BANKED {
     HR(fly)();
     hr_actor_t *a = actors;
     for (uint8_t i = 0; i < HR_CAPACITY; ++i, ++a) {
-        if (!a->enabled || !a->awake || a->kind >= HR_KINDS || a->cooldown || a->condition == EFFECT_STUN ||
-            a->health == 0)
+        if (!a->enabled || !a->awake || a->kind >= HR_KINDS || a->condition == EFFECT_STUN || a->health == 0)
             continue;
         const hr_weapon_t *w = &hr_weapons[a->kind];
         if (!w->style) continue;
+        if (a->active) {
+            --a->active;
+            HR(melee)(a, a->power);
+            continue;
+        }
+        if (a->cooldown) continue;
         if (a->windup) {
             if (!--a->windup) fire(a);
         } else if (ready(a, w)) {
+            if (w->clip) {
+                a->clip = w->clip;
+                a->clock = a->frame = 0;
+            }
             if (w->telegraph)
                 a->windup = w->telegraph;
             else

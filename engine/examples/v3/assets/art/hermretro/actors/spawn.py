@@ -42,6 +42,12 @@ def compile_actors(actors, out, plan):
         if not banks or sum(len(e[1]) for e in banks[-1]) + len(records) > 480:
             banks.append([])
         banks[-1].append((r, records))
+    initial = " ".join(
+        f"case KIND_{a.name}: a->clip=CLIP_{a.name}_idle; break;"
+        for a in actors.types.values()
+        if "idle" in a.clips
+    )
+    start_clip = f"switch (a->kind) {{ {initial} default: break; }}" if initial else ""
     calls = []
     serial = 0
     for i, rooms in enumerate(banks):
@@ -85,6 +91,7 @@ static const hr_spawn_t spawns[] = {{
         a->health = a->max_health = s->health; a->damage = s->damage; a->speed = s->speed;
         a->distance = s->distance; a->delay = s->delay; a->dir = s->dir;
         a->persistent = s->persistent;
+        {start_clip}
     }}
 }}
 """)

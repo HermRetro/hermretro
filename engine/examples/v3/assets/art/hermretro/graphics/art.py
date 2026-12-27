@@ -82,6 +82,16 @@ class Art:
         self.pose_info[name] = (w, h, image, p)
         return name
 
+    def swap(self, name, pose, colors):
+        """Reuse sprite tiles with another object palette."""
+        if ident(name) in self.poses or pose not in self.poses:
+            raise ValueError(f"Use a new name and an existing source pose for {name}")
+        palette = self.color(colors, True)
+        self.poses[name] = [(x, y, t, (flags & ~7) | palette) for x, y, t, flags in self.poses[pose]]
+        w, h, pixels, _ = self.pose_info[pose]
+        self.pose_info[name] = (w, h, pixels, palette)
+        return name
+
     def stamp(self, name, x, y):
         if name not in self.pose_info:
             return

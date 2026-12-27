@@ -10,7 +10,7 @@ uint8_t hr_intersects(hr_actor_t *a, int16_t x, int16_t y, uint16_t w, uint16_t 
     const Box *shape = &body;
     uint8_t count = 1;
 #ifdef HR_CUSTOM_HITS
-    count = shapes(a->kind, &shape);
+    count = shapes(a, &shape);
 #endif
     x -= a->x;
     y -= a->y;
@@ -60,7 +60,7 @@ uint8_t hr_contact(hr_actor_t *a, hr_actor_t *b) BANKED {
     Box body_a = {0, 0, a->w, a->h}, body_b = {0, 0, b->w, b->h};
 #ifdef HR_CUSTOM_HITS
     const Box *first = &body_a, *second = &body_b;
-    uint8_t na = shapes(a->kind, &first), nb = shapes(b->kind, &second);
+    uint8_t na = shapes(a, &first), nb = shapes(b, &second);
     for (uint8_t i = 0; i < na; ++i)
         for (uint8_t j = 0; j < nb; ++j)
             if (crossing(old_x, old_y, x, y, first + i, second + j)) return 1;

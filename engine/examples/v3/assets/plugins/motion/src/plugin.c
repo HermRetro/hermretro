@@ -58,6 +58,9 @@ static void pose(void) {
         return;
     }
 #endif
+#if defined(HR_USE_combat) && defined(HR_CLIP_ATTACK)
+    if ((hero.windup || hero.cooldown || hero.active) && hero.clip == HR_CLIP_ATTACK) return;
+#endif
 #ifdef HR_CLIP_DASH
     if (dashing) {
         HR_CLIP(&hero, HR_CLIP_DASH);

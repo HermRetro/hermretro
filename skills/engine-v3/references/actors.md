@@ -1,0 +1,44 @@
+# Actors, attacks and clips
+
+```python
+from hermretro import Game
+g = Game(score=0)
+g.room("store", ["."*20]*18)
+p = g.player(at=(16,56), health=4)
+p.attack("shot", speed=6, damage=2, button="a", cooldown=10)
+g.combat.block(button="b", parry=5)
+g.enemy("sentry", at=(88,56), behavior="still", health=2).drop("score",5)
+g.check("fire","a:4 -:26",score=5,lost=0,overflow=0)
+g.build()
+```
+
+`g.prefab("beetle",role="enemy",behavior="patrol",health=2)` creates a reusable type.
+Use `room.spawn("beetle",at="E",health=4)` or `g.spawn("beetle",at=(32,40))`. Each instance gets its own timers.
+Actors sleep beyond the view margin. `g.pool(4)` reserves four extra slots for native `hr_spawn`.
+Choose patrol, vertical, chase, flee, follow, orbit, wander, guard, ambush, turret, formation, investigate,
+boss or seek. For a route use `g.enemy("bat",at="F").path([(48,32),(88,32)])`.
+`hr_noise(x,y,radius)` alerts listeners. `hr_sees(a,x,y)` tests sight.
+
+`attack("melee", reach=12)` uses the facing direction. Both styles accept damage, button, cooldown,
+telegraph, charge, combo, repeat, hitstop, element, status and duration. For shots set sprite, speed and lifetime.
+Use `.resist(fire=50)`. Elements include normal, fire, ice, electric, water. Statuses include poison, stun, slow, burn.
+Guard with B to deflect a bolt during the parry window. `g.use("combat",slots=12)` sets the shared shot pool.
+A ranged enemy gets a warning delay. `g.boss("rook",at="R",health=9).attack("shot")` accelerates as health drops.
+
+```python
+g.sprite("raise", "...1.... ..111...")
+g.art.swap("swing","raise","141934 99d4e1 5af5dd ffffff")
+p.animation("idle","raise")
+p.animation("attack","raise swing raise",speed=[6,8,4],loop=False,then="idle",
+            sockets={"tip":[None,(8,0),None]},boxes={1:[]})
+p.layer("swing",socket="tip")
+p.attack("melee",window=1,damage=2)
+```
+
+Clip frame numbers start at 0. `window=1` or `window=(1,2)` uses actual frame delays for windup and hits.
+Pass `events={1:"++score"}` to run C once while entering that frame. The live frame field is one-based after display.
+Use `boxes={1:[(0,0,4,4)]}` for a small contact area and an empty list to disable contact.
+A socket contains one offset per frame or None to hide the layer. `p.layer("hat",offset=(0,-6))` works on every clip.
+Use `p.animation("run",{"up":"back1 back2","down":"front1 front2"})` for directions. The default sprite names
+are available at build time. Built-in player clips include idle, run, jump, fall, climb, slide, hang, dash, hurt,
+swim and attack. Use `HR_CLIP(&actors[1],CLIP_beetle_idle)` for manual transitions.

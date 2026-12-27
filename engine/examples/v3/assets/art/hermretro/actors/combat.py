@@ -31,7 +31,22 @@ class Weapon:
     duration: int = 60
     hitstop: int = 0
 
-    def record(self, art):
+    window: int | tuple | None = None
+
+    def timing(self, actor):
+        attack = actor.clips.get("attack")
+        if self.window is None:
+            return self.telegraph, 1, self.cooldown
+        if not attack:
+            raise ValueError(f"{actor.name} needs an attack animation for a frame window")
+        first, last = (self.window, self.window) if isinstance(self.window, int) else self.window
+        number(first, 0, len(attack.frames) - 1, "first attack frame")
+        number(last, first, len(attack.frames) - 1, "final attack frame")
+        delay = sum(attack.delays[:first])
+        active = sum(attack.delays[first : last + 1]) if self.style == "melee" else 1
+        return delay, active, max(self.cooldown, sum(attack.delays[first:]))
+
+    def record(self, art, actor):
         projectile = index(("melee", "shot"), self.style, "attack")
         pose = 0
         if projectile:
@@ -40,6 +55,7 @@ class Weapon:
                 art.sprite(sprite, ORB)
             pose = index(list(art.poses), sprite, "shot sprite")
         index(BUTTONS, self.button, "attack button")
+        delay, active, recovery = self.timing(actor)
         values = [
             1 + projectile,
             "J_" + self.button.upper(),
@@ -48,8 +64,8 @@ class Weapon:
             number(self.reach, 1, 128, "reach"),
             number(self.speed, 1, 16, "projectile speed"),
             number(self.lifetime, 1, 255, "lifetime"),
-            number(self.cooldown, 1, 255, "cooldown"),
-            number(self.telegraph, 0, 254, "telegraph"),
+            number(recovery, 1, 255, "cooldown"),
+            number(delay, 0, 254, "telegraph"),
             number(self.charge, 0, 255, "charge"),
             number(self.combo, 1, 8, "combo"),
             int(self.repeat),
@@ -57,6 +73,8 @@ class Weapon:
             index(EFFECTS, self.status, "status"),
             number(self.duration, 1, 255, "duration"),
             number(self.hitstop, 0, 60, "hitstop"),
+            number(active, 1, 255, "active ticks"),
+            f"CLIP_{actor.name}_attack" if "attack" in actor.clips else 0,
         ]
         return "{" + ", ".join(map(str, values)) + "}"
 
@@ -107,7 +125,7 @@ class Combat:
         rewards = []
         for name in actors.types:
             weapon = self.weapons.get(name)
-            records.append(weapon.record(self.game.art) if weapon else "{0}")
+            records.append(weapon.record(self.game.art, actors.types[name]) if weapon else "{0}")
             defenses = self.resistances.get(name, {})
             resistance.append("{" + ", ".join(str(defenses.get(k, 0)) for k in ELEMENTS) + "}")
             if name in self.rewards:
@@ -121,7 +139,7 @@ class Combat:
                 ]
                 rewards.append(f"case KIND_{name}: {' '.join(lines)} break;")
         slots = plan.packages["combat"].values["slots"]
-        plan.charge("combat", "wram", slots * 14 + actors.capacity * 4 + 16)
+        plan.charge("combat", "wram", slots * 14 + actors.capacity * 5 + 16)
         out.header += f"""
 {defines("ELEMENT", ELEMENTS)}
 {defines("EFFECT", EFFECTS)}
@@ -130,7 +148,7 @@ class Combat:
 #define HR_KINDS {len(records)}
 typedef struct {{
     uint8_t style, button, pose, damage, reach, speed, lifetime, cooldown;
-    uint8_t telegraph, charge, combo, repeat, element, effect, duration, hitstop;
+    uint8_t telegraph, charge, combo, repeat, element, effect, duration, hitstop, active, clip;
 }} hr_weapon_t;
 extern const hr_weapon_t hr_weapons[];
 extern const uint8_t hr_resist[][{len(ELEMENTS)}];

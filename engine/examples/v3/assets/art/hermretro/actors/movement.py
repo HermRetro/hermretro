@@ -150,8 +150,15 @@ def tuning(actors, out, plan):
         "extern uint8_t thrown;",
     ]
     for name in ("idle", "run", "jump", "hurt", "fall", "dash", "attack", "hang", "slide", "swim", "climb"):
-        if name in actor.clips:
-            constants.append(f"#define HR_CLIP_{name.upper()} CLIP_{actor.name}_{name}")
+        variants = [d for d in ("left", "right", "up", "down") if f"{name}_{d}" in actor.clips]
+        if name in actor.clips or variants:
+            default = name if name in actor.clips else f"{name}_{variants[0]}"
+            selected = f"CLIP_{actor.name}_{default}"
+            for direction in variants:
+                selected = (
+                    f"(facing==J_{direction.upper()} ? CLIP_{actor.name}_{name}_{direction} : {selected})"
+                )
+            constants.append(f"#define HR_CLIP_{name.upper()} {selected}")
     if not options["gravity"] and any(CONTROLS[i] in ("platformer", "climb") for i in modes):
         # Round cumulative height, then difference. This preserves the requested
         # apex even for a long, shallow jump below one gravity unit per tick.

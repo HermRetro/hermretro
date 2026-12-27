@@ -77,3 +77,48 @@ g.build()`,
     );
   },
 );
+
+test(
+  "an attack uses the selected animation window and can hit a target entering late",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(opened=0,at_open=0,damage_done=0,at_end=0,first_frame=0)
+g.sprite("raise","...1.... ..111...")
+g.art.swap("swing","raise","141934 99d4e1 5af5dd ffffff")
+p=g.player(at=(20,64))
+p.animation("idle","raise")
+p.animation("attack","raise swing raise",speed=[6,8,4],loop=False,then="idle",
+ events={0:"first_frame=actors[1].health",1:"opened=1; at_open=actors[1].health",2:"at_end=actors[1].health"})
+p.attack("melee",window=1,cooldown=2,damage=1)
+g.enemy("target",at=(96,64),health=2,behavior="still",speed=0)
+g.on("opened && actors[1].x>48","actors[1].x=34")
+g.native("damage_done=2-actors[1].health;",phase="events")
+g.check("timed","a:4 -:42",opened=1,first_frame=2,at_open=2,at_end=1,damage_done=1,overflow=0)
+g.build()`,
+    );
+  },
+);
+
+test(
+  "directional frames change contact shapes and draw socket layers with shared patterns",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(face=0,protected_now=0,touch=0)
+g.sprite("eye",["12222221"]*8)
+g.art.swap("alt","eye","123456 afe6ee a43762 444422")
+p=g.player(at=(32,32),sprite="eye")
+p.animation("run",{"left":"eye","right":"alt"},speed=4,boxes={0:[]},sockets={"tip":[(8,0)]})
+p.animation("idle","eye")
+p.layer("eye",socket="tip")
+g.native("face=hero.pose; protected_now=!hr_intersects(&hero,hero.x,hero.y,8,8);",phase="render")
+g.route("turn",("right:10",{"face":1,"peak":2,"protected_now":1}),("left:8",{"face":0,"protected_now":1}),("-:8",{"protected_now":0,"overflow":0}))
+g.build()`,
+    );
+  },
+);

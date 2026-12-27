@@ -64,7 +64,12 @@ void HR(animate)(void) BANKED {
     uint8_t i;
     hr_actor_t *a = actors;
     for (i = 0; i < HR_CAPACITY; ++i, ++a) {
-        if (a->enabled && a->awake && a->clip) hr_animate(a);
+        if (a->enabled && a->awake && a->clip) {
+            hr_animate(a);
+#ifdef HR_DIRECTED
+            if (HR_DIRECTED(a)) a->flip &= ~S_FLIPX;
+#endif
+        }
     }
 #endif
 }
@@ -75,7 +80,7 @@ void HR(render)(void) BANKED {
     for (i = 0; i < HR_CAPACITY; ++i, ++a) {
         if (!a->enabled || a->hidden || (a->hurt & 2)) continue;
 #ifdef HR_USE_combat
-        if (a->windup & 2) continue;
+        if ((a->windup & 2) && !a->clip) continue;
 #endif
         int16_t x = a->x - camera_x, y = a->y - camera_y;
 #ifdef HR_SINGLE_POSES
@@ -85,6 +90,9 @@ void HR(render)(void) BANKED {
 #else
         if ((uint16_t)(x + 128) >= 288u || (uint16_t)(y + 128) >= 272u) continue;
         hr_draw(a->pose, x, y, a->flip);
+#endif
+#ifdef HR_LAYERS
+        hr_layers(a, x, y);
 #endif
     }
 }

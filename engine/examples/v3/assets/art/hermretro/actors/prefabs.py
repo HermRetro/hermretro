@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from ..compiler.contract import ident, number
+from .clips import clip
 
 ROLES = ("actor", "player", "enemy", "pickup", "door", "checkpoint", "platform", "crate", "trigger", "npc")
 AI = (
@@ -58,6 +59,7 @@ class Actor:
     clips: dict = field(default_factory=dict)
 
     boxes: tuple = ()
+    layers: list = field(default_factory=list)
 
     def hitboxes(self, *boxes):
         number(len(boxes), 1, 8, "hitboxes per actor")
@@ -97,17 +99,23 @@ class Actor:
         self.game.use("encounters")
         return self
 
-    def animation(self, name, frames, *, speed=6, loop=True, events=None):
-        if isinstance(frames, str):
-            frames = frames.split()
-        if not 1 <= len(frames) <= 64:
-            raise ValueError("Choose 1 to 64 sprite names for a clip")
-        delays = [speed] * len(frames) if isinstance(speed, int) else list(speed)
-        if len(delays) != len(frames):
-            raise ValueError("Supply one delay per frame or one common delay")
-        for delay in delays:
-            number(delay, 1, 255, "animation delay")
-        for frame in events or {}:
-            number(frame, 0, len(frames) - 1, "animation event frame")
-        self.clips[ident(name)] = (frames, delays, bool(loop), events or {})
+    def layer(self, sprite, *, offset=(0, 0), socket=None, when="1"):
+        self.layers.append((ident(sprite), offset, socket, when))
+        return self
+
+    def animation(
+        self, name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None
+    ):
+        variants = frames if isinstance(frames, dict) else {None: frames}
+        if not variants:
+            raise ValueError(f"{name} needs at least one direction")
+        for direction, poses in variants.items():
+            if direction is not None:
+                index(("up", "down", "left", "right"), direction, "direction")
+            label = ident(name if not direction else name + "_" + direction)
+            if label in self.clips:
+                raise ValueError(f"{self.name} already defines {label}")
+            self.clips[label] = clip(poses, speed, loop, events, then, boxes, sockets)
+        if boxes:
+            self.game.use("contact")
         return self

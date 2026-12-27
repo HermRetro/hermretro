@@ -23,7 +23,7 @@ void HR(connect)(hr_actor_t *target, uint8_t weapon, uint8_t power) BANKED {
     uint8_t health = target->health;
     hr_strike(target, power, w->element);
     if (health == target->health) return;
-    target->windup = 0;
+    target->windup = target->active = 0;
     if (w->effect) {
         target->condition = w->effect;
         target->duration = w->duration;
