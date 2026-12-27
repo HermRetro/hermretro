@@ -64,6 +64,8 @@ def compile_actors(actors, out, plan):
     if "contact" in plan.packages:
         hitboxes(actors, out, plan)
         _contact(actors, out)
+        plan.charge("contact", "wram", 1)
+        out.after["events"] = "hr_commit_reset();\n" + out.after["events"]
 
 
 def _placements(actors, out, header, waves):

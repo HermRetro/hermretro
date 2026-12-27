@@ -14,7 +14,9 @@ g.build()
 
 Positions and distances are pixels. Speed is pixels per update. A marker places an actor at the tile's top left.
 Set `controller` on a room to override a shared player. Place one start per playable room.
-Use `restart=False` to free Start. Start resets the whole run by default. A after defeat retries at the checkpoint.
+Use `restart=False` to free Start. Start resets the whole run by default. A after defeat retries at the
+checkpoint and keeps earned progress. Both inputs are consumed until release. Calls to `hr_retry()` and
+`hr_restart()` take effect after events and before the next room enters. A full restart takes priority.
 
 | Controller | Inputs and tuning |
 |---|---|

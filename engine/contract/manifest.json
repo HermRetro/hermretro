@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1083,
  "symlink_count": 0,
- "total_bytes": 40371400,
+ "total_bytes": 40372179,
  "suffix_counts": {
   ".js": 467,
   ".py": 145,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "cc695a7a8afd1d7de30076669fae967ab6be8d99b60a12545758c48a96be81d7",
+ "aggregate_sha256": "cd893ed2405a9ae48904921578da22b126f59b3ebf7f21ba53a61d1d26381e18",
  "entries": [
   {
    "path": "LICENSE",
@@ -724,9 +724,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/actors.h",
    "type": "file",
-   "size": 2939,
+   "size": 2974,
    "mode": "0o644",
-   "sha256": "9c18a9748119f4bb702cf3829ba7025564a0917e36c4d32f7b08b7c86cc6152a"
+   "sha256": "d9603417cccb2d3380a5ad32769d959d6109d09663b1e0520add67d5dab6b31a"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/animation.py",
@@ -836,9 +836,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/spawn.py",
    "type": "file",
-   "size": 5992,
+   "size": 6109,
    "mode": "0o644",
-   "sha256": "e40416c2e46458f1df5549263af039e0b96b0db623d65c2c787b32d91f49c805"
+   "sha256": "4b9ad757a7be680dffb027204e3747bd56969a60a00175a355ae2a7570fdeeb1"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/waves.py",
@@ -1711,9 +1711,9 @@
   {
    "path": "examples/v3/assets/plugins/contact/src/plugin.c",
    "type": "file",
-   "size": 2771,
+   "size": 3398,
    "mode": "0o644",
-   "sha256": "6db39801b338fae116060dbd6eba7c30dcac37fdd4ec801b71bc4ea509a5b08a"
+   "sha256": "0f783f1514e0dda6d399044e2a848be7672f6282de7206aaf31b67a94a2c3545"
   },
   {
    "path": "examples/v3/assets/plugins/drift/plugin.json",
@@ -2371,7 +2371,7 @@
    "type": "file",
    "size": 49826,
    "mode": "0o644",
-   "sha256": "d286ee1d43a1a77f74a08a2db720ddff19f8319a5cf41b8d8945e0f616cb2b14"
+   "sha256": "339c7658d0ffbabc1168403730565b2fbd9748b7f2cc1d784d6e6ae0f9ae8402"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

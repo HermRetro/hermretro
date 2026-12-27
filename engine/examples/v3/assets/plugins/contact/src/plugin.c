@@ -1,17 +1,35 @@
+/* Apply the reset after all gameplay events, just before changing rooms.
+   Otherwise a rule still observing the old race/boss can reassert the loss
+   or award points to a player who has already started over. */
+enum { PLAYING, RETRY, RESTART };
+static uint8_t requested;
+
 void hr_retry(void) BANKED {
+    if (requested == PLAYING) requested = RETRY;
+}
+
+void hr_restart(void) BANKED {
+    requested = RESTART;
+}
+
+void hr_commit_reset(void) BANKED {
+    uint8_t action = requested;
+    if (action == PLAYING) return;
+    requested = PLAYING;
+    won = lost = 0;
+    if (action == RESTART) {
+        memset(collected, 0, sizeof(collected));
+        retries = 0;
+        checkpoint = 255;
+        hr_restart_fields();
+        hr_reset_world();
+        return;
+    }
     if (retries < 255) ++retries;
-    lost = 0;
     if (checkpoint != 255)
         hr_go(checkpoint, checkpoint_x, checkpoint_y);
     else
         hr_go(stage, -1, -1);
-}
-void hr_restart(void) BANKED {
-    memset(collected, 0, sizeof(collected));
-    won = lost = retries = 0;
-    checkpoint = 255;
-    hr_restart_fields();
-    hr_reset_world();
 }
 
 void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
@@ -39,12 +57,16 @@ void HR(after_collision)(void) BANKED {
     refused = 0;
 #if HR_RESTART
     if (pressed & J_START) {
+        hr_consume(J_START);
         hr_restart();
         return;
     }
 #endif
     if (lost || won) {
-        if (lost && (pressed & J_A)) hr_retry();
+        if (lost && (pressed & J_A)) {
+            hr_consume(J_A);
+            hr_retry();
+        }
         return;
     }
     if (hero.y >= world_height) lost = 1;

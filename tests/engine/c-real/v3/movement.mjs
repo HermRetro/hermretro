@@ -119,3 +119,18 @@ g.test("wet","b:6").expect(room="pier",in_water=0).then("a:6",in_water=1).then(
     "select:6",room="dry",in_water=0).then("b:6",room="pier",in_water=1,overflow=0)
 g.build()`);
 });
+
+test("retry and restart commit after the old room's last event, consuming the reset button", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g=Game(ended=0,awards=0,shots=0)
+g.player(at=(40,40))
+g.native("ended=0;",phase="enter")
+g.on("pressed & J_B","ended=1")
+g.on("ended","lost=1; awards=9")
+g.on("held & J_A","++shots")
+g.test("reset","b:3 -:3").expect(lost=1,awards=9).then(
+    "a:8 -:8",lost=0,retries=1,shots=0,awards=9).then(
+    "a:3 -:4 b:4 -:4",lost=1,awards=9).then(
+    "start:4 -:4",lost=0,awards=0,shots=0,retries=0,overflow=0)
+g.build()`);
+});
