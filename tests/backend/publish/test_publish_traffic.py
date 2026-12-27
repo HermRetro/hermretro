@@ -104,6 +104,13 @@ class Traffic(PublishBase):
             refused = self.call(action="push", review=checked["review"])
         self.assertEqual((refused["code"], waited), ("PUSH_FAILED", []))
 
+    def test_a_refusal_that_names_a_file_like_the_missing_repository_is_not_tried_again(self):
+        said = "GitHub blocked a secret in project/Repository not found.txt, line 3."
+        push = mock.Mock(side_effect=publish_git.PublishGitError("SECRET", said))
+        with mock.patch.object(publish_git, "time"), self.assertRaisesRegex(publish_git.PublishGitError, "secret"):
+            publish_git.once_known(push, new=True)
+        push.assert_called_once_with()
+
     def test_a_ready_game_goes_out_after_one_check(self):
         self.github_repo()
 

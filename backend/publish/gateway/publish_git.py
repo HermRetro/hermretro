@@ -75,7 +75,7 @@ def once_known(step, *, new: bool):
         try:
             return step()
         except PublishGitError as error:
-            if "Repository not found" not in error.message:
+            if "remote: Repository not found" not in error.message:
                 raise
         time.sleep(wait)
     return step()
