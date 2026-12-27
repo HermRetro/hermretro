@@ -1,8 +1,6 @@
-import { Codicon, useEffect, useRef, useState } from '#sdk'
+import { Codicon, useCallback, useEffect, useRef, useState } from '#sdk'
 import { Primary } from '#pages/build/plan/review-card.jsx'
-import { illustrations } from './options.js'
-import { Illustration } from './illustration.jsx'
-import { playSound } from './signals.js'
+import { Illustration, Playback } from './illustration.jsx'
 
 function Progress({ game, plan, at, folded, toggle }) {
   return (
@@ -23,10 +21,10 @@ function Progress({ game, plan, at, folded, toggle }) {
   )
 }
 
-function Option({ option, index, example, play, chosen, select }) {
+function Option({ option, index, failed, chosen, select }) {
   return (
     <button type="button" aria-pressed={chosen} className="cs-gd-option" onClick={() => select(index)}>
-      {example && <Illustration example={example} play={play} />}
+      <Illustration option={option} index={index} failed={failed} />
       <span className="cs-gd-copy">
         <span>
           <kbd>{index + 1}</kbd>
@@ -40,22 +38,18 @@ function Option({ option, index, example, play, chosen, select }) {
   )
 }
 
-export function ChoiceDeck({ plan, game, idea, tryGame, at, back, selected, choose, answer, next, last }) {
+export function ChoiceDeck({ plan, game, refresh, stale, tryGame, at, back, selected, choose, answer, next, last }) {
   const [folded, fold] = useState(false)
-  const [replay, setReplay] = useState(null)
+  const [broken, setBroken] = useState([])
+  const failed = useCallback(() => setBroken(items => [...items, at]), [at])
   const deck = useRef(null)
-  const stop = useRef(null)
   const drafts = useRef([])
   const options = plan.choices[at]
-  const examples = illustrations(plan, at, selected, game?.title, idea)
+  const missing = stale || broken.includes(at) || options.some(option => option.unavailable)
+  const animated = !missing && options.some(option => option.frames > 1)
+  const illustrated = options.every(option => option.image)
   const pick = selected[at]
   const custom = pick === options.length
-  function reset() {
-    stop.current?.()
-    stop.current = null
-    setReplay(null)
-  }
-  useEffect(() => () => stop.current?.(), [])
   useEffect(() => {
     const focus = document.activeElement
     if (!folded && !focus?.matches?.('textarea, input, [contenteditable=true]')) {
@@ -65,17 +59,8 @@ export function ChoiceDeck({ plan, game, idea, tryGame, at, back, selected, choo
   }, [at, folded])
 
   function select(index) {
-    reset()
+    if (missing && index < options.length) return
     choose(index, options[index]?.name ?? drafts.current[at] ?? '')
-    const example = examples?.[index]
-    if (example?.kind) {
-      setReplay({ index })
-      stop.current = playSound(example.kind)
-    }
-  }
-  function advance(value) {
-    reset()
-    next(value)
   }
   function handleKey(e) {
     if (folded || e.target.tagName === 'TEXTAREA' || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
@@ -89,22 +74,26 @@ export function ChoiceDeck({ plan, game, idea, tryGame, at, back, selected, choo
   return (
     <section className="cs-gd-review cs-gd-questions" ref={deck} onKeyDown={handleKey} aria-label="Guided choices">
       <header>
-        <Progress game={game} plan={plan} at={at} folded={folded} toggle={() => { reset(); fold(!folded) }} />
+        <Progress game={game} plan={plan} at={at} folded={folded} toggle={() => fold(!folded)} />
         {!folded && (
           <div className="cs-gd-prompt">
             <h2 aria-live="polite">{plan.questions[at]}</h2>
+            {animated && <Playback key={at} deck={deck} options={options} failed={failed} />}
             {tryGame && <button type="button" onClick={tryGame}><Codicon name="play" size={15} />Play Test</button>}
           </div>
         )}
       </header>
       {!folded && (
         <>
-          <div className={'cs-gd-options' + (examples ? ' illustrated' : '')} role="group" aria-label={plan.questions[at]}>
-            {options.map((option, i) => (
-              <Option key={i} option={option} index={i} example={examples?.[i]}
-                play={replay?.index === i ? replay : null} chosen={pick === i} select={select} />
-            ))}
-          </div>
+          {missing ? (
+            <button type="button" className="cs-gd-refresh" onClick={refresh}><Codicon name="refresh" />Refresh choices</button>
+          ) : (
+            <div key={at} className={'cs-gd-options' + (illustrated ? ' illustrated' : '')} role="group" aria-label={plan.questions[at]}>
+              {options.map((option, i) => (
+                <Option key={i} option={option} index={i} failed={failed} chosen={pick === i} select={select} />
+              ))}
+            </div>
+          )}
           {custom && (
             <textarea
               autoFocus
@@ -119,17 +108,17 @@ export function ChoiceDeck({ plan, game, idea, tryGame, at, back, selected, choo
               onKeyDown={e => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault()
-                  if (answer.trim()) advance(answer)
+                  if (answer.trim()) next(answer)
                 }
               }}
             />
           )}
           <footer className="cs-b-pm-review">
-            {at > 0 && <button aria-label="Back" onClick={() => { reset(); back() }}><Codicon name="arrow-left" /><span>Back</span></button>}
+            {at > 0 && <button aria-label="Back" onClick={back}><Codicon name="arrow-left" /><span>Back</span></button>}
             <button aria-pressed={custom} onClick={() => select(options.length)}><Codicon name="edit" />Something else</button>
-            <button onClick={() => { choose(null, ''); advance('') }}>Decide for me</button>
+            <button onClick={() => { choose(null, ''); next('') }}>Decide for me</button>
             <span className="cs-grow" />
-            <Primary disabled={!answer.trim()} onClick={() => advance(answer)}>{last ? 'Send' : 'Next'}</Primary>
+            <Primary disabled={!answer.trim() || (missing && !custom)} onClick={() => next(answer)}>{last ? 'Send' : 'Next'}</Primary>
           </footer>
         </>
       )}

@@ -83,6 +83,40 @@ def _same_path(root: Path, asked, wanted: Path) -> bool:
     return first == second or (sys.platform == "darwin" and first.lower() == second.lower())
 
 
+def worker_options(access, contracts, tool, arguments):
+    """Keep ordinary calls and private Guided builds on the same authoring profile."""
+    chosen = engines.of(access.engine)
+    arguments = chosen.worker_arguments(tool, arguments)
+    meta = {"hermretro/withheld": engines.withheld(access.engine, contracts)}
+    if chosen.native_chat:
+        meta["hermretro/modretro"] = True
+        if tool == "emulator_run" and access.visible("chromatic_playtest"):
+            meta["hermretro/audio"] = True
+    if chosen.runtime_version is not None and tool in (
+        "project_create",
+        "project_inspect",
+        "rom_build",
+        "c_check",
+        "emulator_step",
+    ):
+        meta["hermretro/runtime"] = chosen.runtime_version
+    if chosen.open_design and tool == "project_create" and "foundation" in arguments:
+        arguments = dict(arguments)
+        meta["hermretro/foundation"] = arguments.pop("foundation")
+    if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
+        arguments = dict(arguments)
+        meta["hermretro/runtime"] = chosen.runtime_version
+        meta["hermretro/verify"] = arguments.pop("verify")
+    if chosen.authoring_helpers and tool in (
+        "emulator_step",
+        "emulator_replay",
+        "emulator_trials",
+        "rom_build",
+    ):
+        meta["hermretro/playtests"] = True
+    return arguments, meta
+
+
 class CallDispatcher:
     """Admits and executes one tool call through the Broker's lane, selection, hold, and device guards."""
 
@@ -288,35 +322,7 @@ class CallDispatcher:
                 if not lane.selected_root or access.root != Path(lane.selected_root):
                     raise Denied("PROJECT_PATH", "Select this game before inspecting its project.")
                 arguments = {}
-            chosen = engines.of(access.engine)
-            arguments = chosen.worker_arguments(tool, arguments)
-            meta = {"hermretro/withheld": engines.withheld(access.engine, broker.tools)}
-            if chosen.native_chat:
-                meta["hermretro/modretro"] = True
-                if tool == "emulator_run" and access.visible("chromatic_playtest"):
-                    meta["hermretro/audio"] = True
-            if chosen.runtime_version is not None and tool in (
-                "project_create",
-                "project_inspect",
-                "rom_build",
-                "c_check",
-                "emulator_step",
-            ):
-                meta["hermretro/runtime"] = chosen.runtime_version
-            if chosen.open_design and tool == "project_create" and "foundation" in arguments:
-                arguments = dict(arguments)
-                meta["hermretro/foundation"] = arguments.pop("foundation")
-            if chosen.game_checks and tool == "emulator_run" and "verify" in arguments:
-                arguments = dict(arguments)
-                meta["hermretro/runtime"] = chosen.runtime_version
-                meta["hermretro/verify"] = arguments.pop("verify")
-            if chosen.authoring_helpers and tool in (
-                "emulator_step",
-                "emulator_replay",
-                "emulator_trials",
-                "rom_build",
-            ):
-                meta["hermretro/playtests"] = True
+            arguments, meta = worker_options(access, broker.tools, tool, arguments)
         if tool == "emulator_step":
             from .route_file import step_arguments
 

@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.build import modes, plan_stages
-from backend.build.gateway import build_rpcs, stage_tools
+from backend.build.gateway import build_rpcs, stage_tools, plan_previews
 from backend.build.gateway.report_tools import BUILD_REPORT_TOOL
 from backend.hermes import catalog, contracts, guides, host, scope, workflow
 from backend.library import Access, bindings
@@ -84,10 +84,14 @@ class ModeScope(unittest.TestCase):
     def check_catalog(self, chat, engine, guided):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]
         expected = {SCENE} if engine == engines.MODRETRO else {"chromatic_graphics_to_c"}
+        current = scope.current(chat).stages
+        needs_brief = guided and "brief" not in current["approved"]
         if engine in (engines.HERMRETRO, engines.HERMRETRO_V2):
             expected.add(COMPONENT)
         if guided:
             expected.update(names[:3])
+            if needs_brief:
+                expected.remove("chromatic_plan_progress")
         system = "\n".join([PLAN, *(f"hermretro:{e.guide}" for e in engines.ENGINES.values())])
         raw = {"system": system, "tools": [{"name": name} for name in names]}
         filtered = catalog.request(raw, session_id=chat)["request"]
@@ -105,8 +109,6 @@ class ModeScope(unittest.TestCase):
                 self.assertEqual(set(reply["results"][0]["loaded"]), expected)
         listed = json.loads(catalog.discovery("skills_list", {}, None, session_id=chat))
         self.assertEqual(PLAN in {s["name"] for s in listed["skills"]}, guided)
-        current = scope.current(chat).stages
-        needs_brief = guided and "brief" not in current["approved"]
         for name in names:
             for tool, args in [
                 (name, {}),
@@ -229,6 +231,8 @@ class ModeScope(unittest.TestCase):
                     f"hermretro:{chosen.guide}",
                     "chromatic_rom_build",
                     "Mode: Guided",
+                    "Apply clear requests",
+                    "major open design choices",
                     "chromatic_plan_ask",
                     "chromatic_plan_review",
                     "docs/game/GAME-BRIEF.md",
@@ -278,7 +282,7 @@ class ModeScope(unittest.TestCase):
                 ask, review = listed()
                 self.assertEqual(ask["parameters"]["required"], ["questions", "choices"])
                 fields = ask["parameters"]["properties"]
-                self.assertEqual(set(fields), {"questions", "choices"})
+                self.assertEqual(set(fields), {"questions", "choices", "bases"})
                 self.assertEqual(fields["questions"]["maxItems"], 3)
                 self.assertEqual(fields["choices"]["items"]["items"]["type"], "string")
                 self.assertIn("Name|", ask["description"])
@@ -302,7 +306,9 @@ class ModeScope(unittest.TestCase):
                 self.assertEqual(listed(), [ask, review])
                 plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
                 later, available = listed()
-                self.assertEqual(later, ask)
+                self.assertEqual(later["parameters"], ask["parameters"])
+                self.assertIn("tune:", later["description"])
+                self.assertNotIn("tune:", ask["description"])
                 fields = available["parameters"]["properties"]
                 self.assertEqual(set(fields), set(tools[1]["parameters"]["properties"]) - {"plan"})
                 self.assertIn("level", fields["stage"]["enum"])
@@ -311,7 +317,11 @@ class ModeScope(unittest.TestCase):
     def test_a_held_review_blocks_nested_edits_and_early_presentation(self):
         chat = self.start(engines.HERMRETRO, True)
         asked = stage_tools.plan_ask_handler(
-            {"questions": ["What is the objective?"], "choices": [["Race|Beat a rival", "Deliver|Find a home"]]},
+            {
+                "questions": ["What is the objective?"],
+                "bases": ["lines"],
+                "choices": [["Race|Beat a rival|Win the cup!", "Deliver|Find a home|Find a nest!"]],
+            },
             session_id=chat,
         )
         self.assertTrue(json.loads(asked)["ok"])
@@ -340,10 +350,22 @@ class ModeScope(unittest.TestCase):
 
     def choose_pace(self, chat, find):
         response = stage_tools.plan_ask_handler(
-            {"questions": ["How fast?"], "choices": [["Fast|Quick turns", "Slow|Time to steer"]]}, session_id=chat
+            {
+                "questions": ["How fast?"],
+                "bases": ["lines"],
+                "choices": [["Fast|Quick turns|Speed run", "Slow|Time to steer|Scenic tour"]],
+            },
+            session_id=chat,
         )
         self.assertTrue(json.loads(response)["ok"])
-        plan_stages.answer(self.registry, find, plan_stages.public(find(self.registry.load()))["review"], chat, [0])
+        plan_stages.answer(
+            self.registry,
+            find,
+            plan_stages.public(find(self.registry.load()))["review"],
+            chat,
+            [0],
+            plan_previews.select,
+        )
 
     def test_a_level_being_played_leaves_only_drawings_to_write(self):
         chat = self.start(engines.HERMRETRO, True)

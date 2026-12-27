@@ -5,20 +5,32 @@ When a decision is pending, follow `nextStep`. Only the user can approve or repl
 
 ## `chromatic_plan_ask`
 
-Ask one to three related questions. Match each with two or three choices. Put your recommendation first.
-Use short labels and a concrete effect in a few words. End the turn.
+Batch 1–3 major open decisions with 2–3 `Name|effect|candidate` choices each. Recommend the first.
+Use actual game content. Never substitute a stand-in. Stop after asking. Reuse what the user picks.
 
-- **Example:** `chromatic_plan_ask {"questions":["How should a missed jump feel?"],"choices":[["Quick retry|Restart at this ledge.","Lose a heart|Keep moving with one less hit."]]}`
+- **Example:** `chromatic_plan_ask {"questions":["What tone fits the story?"],"bases":["lines"],"choices":[["Welcoming|A village of allies|Come in, traveler!","Suspicious|Every stranger tests you|Show me the seal."]]}`
 
-Desktop illustrates recognizable labels. For less obvious wording, append one local key, as in
-`Early evening|Warm light along the track|sunset`. Omit it when the label works. The effect itself
-is the example for other decisions. Send no images, code or drawing instructions.
+Give one `bases` string per question. Prefer existing art or ROM. For original designs share a small
+draft across the options, often 8×8. Omit the list for separate project PNGs.
 
-- Motion and races use `jump`, `double`, `glide`, `dash`, `swim`, `dodge`, `collect` or `follow`.
-- Views use `side` or `top`. Routes use `line`, `fork`, `loop` or `maze`. Controls use `tap` or `hold`.
-- Recovery options include `retry`, `heart` and `shield`.
-- Looks use `lagoon`, `sunset`, `night`, `ice`, `forest` or `mono`. Characters use `knight`, `mage` or `ranger`.
-- Short sound examples use `ping`, `pop`, `thud` or `zap`. Review the real game audio separately.
+| Base | Candidate |
+|---|---|
+| `lines` | Exact in-game words, up to 180 characters. Reserve for actual writing. |
+| `colors:123,6ac,ffe` | Original pixel rows, indices 0–f, dot transparent, slash between rows. |
+| `ink:rows` | Comma-separated RGBs for those pixels, e.g. `143,389,fff`. |
+| Empty | Game-relative PNG path. |
+| Game PNG path | Replacement RGBs from darkest to lightest, or `=` to keep it. |
+| `strip:4:8` | Game PNG with four horizontal frames, played at eight fps. |
+| `play:60:90` | Buttons from boot, e.g. `-:50 Start:3 Right+A:100`. Start at frame 60, show 90 frames. |
+| `tune:60:90 src/ship.h SPEED,DRAG Right:160` | Values like `3,1` for existing decimal integer defines, same input across private builds. |
+
+Prefer a current ROM, shared inputs after `play:start:frames`, and only the differing holds per option.
+Use 1 frame for a still or 10–150 for motion. To compare moments in a simulation use `@90` and
+`@300` as candidates to start at those frames with no controls. Avoid blank or identical windows. Never present an input
+change as different physics. For tuning, vary 1–6 simple defines in one editable C source or header in
+`src/` or `plugins/`. A pick applies its values. Rebuild to verify. Use the approved PNG or text
+in `art/guided/` as listed in the brief. Saved animation frames stack vertically.
+Review real sounds with `chromatic_plan_review`.
 
 ## `chromatic_plan_review`
 

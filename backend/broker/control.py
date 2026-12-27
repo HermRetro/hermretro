@@ -51,6 +51,10 @@ class BrokerControl:
             return broker.holds.game_hold(request)
         if op == "test_build":
             return broker.installed.test_build(request)
+        if op == "guided_variants":
+            from . import draft_build
+
+            return draft_build.variants(broker, request)
         if op == "attach_rom":
             return broker.attachments.accept(request)
         if op == "discard_rom":

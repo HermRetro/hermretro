@@ -1,44 +1,93 @@
 {
-  "shows": "a creative choice and playable sample on a single Guided card",
+  "shows": "two routes captured from the current Frog Post ROM and its inline playtest",
   "from": "plan",
   "steps": [
     "click Request changes",
-    "type Let me try the starting room before choosing the landings. --into '[aria-label=\"Requested changes\"]'",
+    "type Let me try the pond and choose the route style. --into '[aria-label=\"Requested changes\"]'",
     "click Send",
-    "wait Which landings fit the pond? --timeout 300",
+    "wait How should deliveries play? --timeout 300",
     "wait Play Test --timeout 30",
-    "click Wider pads",
+    "click Pond crossings",
     "click Play Test",
     "wait Close the game --timeout 30",
     "click Close the game",
-    "wait Which landings fit the pond? --timeout 30"
+    "wait How should deliveries play? --timeout 30"
   ],
   "scripts": [
     {
-      "match": "Let me try the starting room before choosing the landings.",
+      "match": "Let me try the pond and choose the route style.",
       "steps": [
-        {"call": [{"tool": "chromatic_rom_build", "args": {}}]},
-        {"call": [{"tool": "chromatic_present_game", "args": {"unfinished": "Try the starting room."}}]},
+        {
+          "call": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "{GAMES}/Frog Post/art/pond.py",
+                "content": "from PIL import Image\npond = Image.open('art/plan-level-bank.png').convert('RGB')\ngreens = [(224,248,207), (134,192,108), (48,104,80), (7,24,33)]\npond.putdata([greens[{16:1,28:2,31:2,7:3,232:0,63:0}[red]] for red,_,_ in pond.getdata()])\npond.paste(pond.crop((128,32,152,84)),(8,32))\npond.save('assets/backgrounds/garden.png')\nfrog = Image.new('RGB',(16,16),'#65ff00')\nfor y,row in enumerate(('...333....333...', '..30003..30003..', '.30030333303003.', '.30030000003003.', '.31000000000013.', '..311311113113..', '..311133331113..', '.33111000011133.', '3113133333313113','3331310000131333','..331103301133..','..310033330013..','.33333....33333.')):\n    for x,dot in enumerate(row):\n        if dot!='.': frog.putpixel((x,y+2), greens[int(dot)])\nposes = Image.new('RGB',(48,16),'#65ff00')\nfor x in (0,16,32):\n    poses.paste(frog,(x,0))\nposes.save('assets/sprites/sprout.png')\n"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_project_script",
+              "args": {
+                "script": "art/pond.py"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_rom_build",
+              "args": {}
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_present_game",
+              "args": {
+                "unfinished": "Try the starting room."
+              }
+            }
+          ]
+        },
         {
           "call": [
             {
               "tool": "chromatic_plan_ask",
               "args": {
-                "questions": ["Which landings fit the pond?"],
+                "questions": [
+                  "How should deliveries play?"
+                ],
+                "bases": [
+                  "play:44:86 -:44"
+                ],
                 "choices": [
-                  ["Wider pads|Land safely even near the edges.", "Precise jumps|Aim for the center of each lily pad."]
+                  [
+                    "Pond crossings|Cross open water on long delivery runs.|Right:64 Up:24",
+                    "Bank runs|Follow the shore between nearby stops.|Up:24 Left:56"
+                  ]
                 ]
               }
             }
           ]
         },
-        {"say": "Try the starting room."}
+        {
+          "say": "Try the starting room."
+        }
       ]
     },
     {
-      "match": "My picks\n1. Wider pads",
+      "match": "My picks\n1. Pond crossings",
       "steps": [
-        {"say": "I'll keep the landings forgiving."}
+        {
+          "say": "I’ll lay out longer routes across the pond."
+        }
       ]
     }
   ]

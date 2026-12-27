@@ -1,4 +1,4 @@
-"""Capture real Guided cues from the project's ROM before offering the first level review."""
+"""Capture audio cues and run the isolated ROM player shared with Guided gameplay previews."""
 
 from __future__ import annotations
 
@@ -46,11 +46,11 @@ def _take(value, label):
     return {"start": start, "samples": round(frames * 70224 * RATE / 4194304), "input": steps}
 
 
-def _render(rom, takes):
+def capture(rom, takes, size):
     wasm = player_runtime.runtime()
     node = node_discovery.find_node()
     if not wasm or not node["ok"]:
-        raise _invalid("The desktop emulator is unavailable. Check HermRetro setup before reviewing sounds.")
+        raise _invalid("The desktop emulator is unavailable. Check HermRetro setup before capturing.")
     version = tuple(int(number) for number in node["version"].split("."))
     permission = "--permission" if version >= (22, 13) else "--experimental-permission"
     instructions = json.dumps(takes).encode()
@@ -72,9 +72,17 @@ def _render(rom, takes):
             cwd=paths.PLUGIN_ROOT,
             env={},
         )
-    if result.returncode or len(result.stdout) != 2 * sum(t["samples"] for t in takes):
-        raise _invalid("The emulator could not play these cues. Check the ROM and capture windows.")
+    if result.returncode or len(result.stdout) != size:
+        raise _invalid("The emulator could not capture these examples. Check the ROM and input windows.")
     return result.stdout
+
+
+def _render(rom, takes):
+    return capture(rom, takes, 2 * sum(t["samples"] for t in takes))
+
+
+def controls(buttons):
+    return _take({"frames": 1, "buttons": buttons}, "A clip")["input"]
 
 
 def _folder(root):

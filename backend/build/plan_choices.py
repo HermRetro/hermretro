@@ -10,14 +10,14 @@ _HISTORY = 24
 
 
 def validate(plan, questions, groups):
-    """A new decision has alternatives with distinct consequences, even without a drawing."""
+    """Validate labels and consequences before preparing any game content."""
     if len(questions) > 3:
         raise StageError("INVALID", "Keep Guided batches to one to three questions.")
     if len(questions) != len(groups) or any(not 2 <= len(group) <= 3 for group in groups):
-        raise StageError("INVALID", "Give each question two or three choices, e.g. Fast|Short rounds.")
+        raise StageError("INVALID", "Give each question two or three Name|effect|candidate choices.")
     settled = {r["topic"].casefold() for r in plan["decisions"] if r["kind"] == "question"}
     for question, group in zip(questions, groups, strict=True):
-        if question.casefold() in settled and "edit" not in plan["required"]:
+        if question.casefold() in settled and not plan["editing"]:
             raise StageError("SETTLED", "This question was already answered. Use its saved answer.")
         for field in ("name", "note"):
             values = {item.get(field, "").casefold() for item in group}

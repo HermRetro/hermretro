@@ -6,7 +6,7 @@ from ...broker import discard_rom
 from ... import library
 from ...library import bindings
 from .. import plan_stages
-from . import plan_audio, plan_cards, plan_documents
+from . import plan_audio, plan_cards, plan_documents, plan_previews
 
 logger = host.logger
 
@@ -83,7 +83,9 @@ def rpc_build(ctx):
                     )
                     return {"ok": True, "stages": plan_stages.public({"stages": stages})}
                 if action == "answer":
-                    stages = plan_stages.answer(registry, find, params.get("review"), stored, params.get("answers"))
+                    stages = plan_stages.answer(
+                        registry, find, params.get("review"), stored, params.get("answers"), plan_previews.select
+                    )
                 else:
                     stages = plan_stages.approve(
                         registry,

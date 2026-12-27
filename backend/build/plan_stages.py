@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import time
+from contextlib import nullcontext
 
 from ..game import project
 from . import pipeline, plan_choices
@@ -92,7 +93,7 @@ def begin(record: dict, profile: str | None) -> None:
         "approved": [],
         "profile": profile,
         "guided": True,
-        "required": ["choices", "direction", "playtest"],
+        "required": ["direction", "playtest"],
     }
 
 
@@ -124,10 +125,12 @@ def state(bound) -> dict | None:
     ):
         closed, guided = False, True
     sequence = GUIDED if guided else STAGES
+    need = record["required"] if guided and isinstance(record.get("required"), list) else []
     plan = {
         "guided": guided,
-        # Never insert a new-game requirement into an existing saved conversation.
-        "required": record["required"] if guided and isinstance(record.get("required"), list) else [],
+        # Older sessions held all edits and asked for another choice after brief approval.
+        "required": [key for key in ("direction", "playtest") if key in need],
+        "editing": record.get("editing") is True or "edit" in need,
         "delegated": [s for s in sequence[1:] if s in delegated],
         "finish": record.get("finish") is True,
         "profile": record.get("profile") if isinstance(record.get("profile"), str) else None,
@@ -145,6 +148,8 @@ def state(bound) -> dict | None:
         plan[key] = record[key] if isinstance(record.get(key), list) else []
     for key in ("cards", "picked", "audio", "offer", "capture"):
         plan[key] = record[key] if isinstance(record.get(key), dict) else {}
+    if "direction" in need and any(row.get("kind") == "question" for row in plan["decisions"]):
+        plan["required"].remove("direction")
     if plan["held"] and plan["shown"] and "offer" not in record:
         plan["offer"] = plan["cards"].get(plan["shown"], {})
     if guided and "decisions" not in record:
@@ -203,7 +208,7 @@ def can_work_ahead(plan: dict) -> bool:
         plan["guided"]
         and plan["shown"] not in (None, "brief")
         and not plan.get("retryTool")
-        and not required(plan).intersection(("choices", "edit"))
+        and not plan.get("editing")
     )
 
 
@@ -219,11 +224,6 @@ def refusal(plan: dict | None, tool: str, args=None) -> str | None:
         return None
     current = open_stage(plan)
     if current is None:
-        need = required(plan)
-        if "choices" in need:
-            return "Before building, use chromatic_plan_ask with choices from the brief. Wait for the user's picks."
-        if "edit" in need:
-            return "Before editing, use chromatic_plan_ask or chromatic_plan_review for just the requested change."
         if tool == "chromatic_build_report":
             if isinstance(args, dict) and pipeline.override(args.get(pipeline.OVERRIDE))[0]:
                 return None
@@ -255,13 +255,14 @@ def _change(registry, find, change, *, bound: bool = False) -> dict:
         plan = state(found)
         if plan is None or plan["closed"]:
             raise StageError("NO_PLAN", "This game has no Guided session.")
-        change(plan, found) if bound else change(plan)
+        commit = change(plan, found) if bound else change(plan)
         found["stages"] = plan
-        registry.save(data)
+        with commit or nullcontext():
+            registry.save(data)
         return plan
 
 
-def ask(registry, find, questions, sheet, choices=None) -> dict:
+def ask(registry, find, questions, sheet, choices, prepare) -> dict:
     asked = strings(questions, 5, 300)
     if not asked or len(asked) != len(questions):
         raise StageError("INVALID", "questions is one to five questions, each up to 300 characters.")
@@ -269,15 +270,32 @@ def ask(registry, find, questions, sheet, choices=None) -> dict:
         raise StageError("INVALID", "Ask each question once.")
     noted = sheet_rows(sheet)
 
-    def change(plan, bound):
+    def check(plan):
+        if not plan or plan["closed"]:
+            raise StageError("NO_PLAN", "This game has no Guided session.")
         if not plan["guided"] and open_stage(plan) is None:
             raise StageError("NO_STAGE", "All reviews are complete: there is nothing left to ask about.")
         if plan.get("retryTool") and (plan["held"] or plan["retryTool"] != "chromatic_plan_ask"):
             raise StageError("WRONG_STAGE", "That Guided question is no longer missing.")
         _available(plan)
-        if plan["guided"]:
-            plan_choices.validate(plan, asked, choices or [])
-        sample = sample_time(bound) if {"direction", "playtest"} <= required(plan) else None
+
+    # The emulator can take time. Never hold the library lock while drawing or replaying.
+    initial = find(registry.load())
+    snapshot = state(initial)
+    check(snapshot)
+    if snapshot["guided"]:
+        plan_choices.validate(snapshot, asked, choices)
+        prepare(initial)
+
+    def change(plan, bound):
+        check(plan)
+        if (
+            plan["review"] != snapshot["review"]
+            or (bound.get("session") or bound).get("storedId") != (initial.get("session") or initial).get("storedId")
+            or any(bound.get(key) != initial.get(key) for key in ("projectRoot", "engine", "kind", "lastBuild"))
+        ):
+            raise StageError("WRONG_STAGE", "The decision changed while preparing the previews.")
+        sample = sample_time(bound) if "playtest" in required(plan) else None
         plan.update(
             questions=asked, choices=choices or [], held=True, shown=None, sample=sample, review=plan["review"] + 1
         )
@@ -384,15 +402,17 @@ def withdraw(registry, find, review, stored):
     return _change(registry, find, change, bound=True)
 
 
-def answer(registry, find, review, stored, values):
+def answer(registry, find, review, stored, values, select):
     def change(plan, bound):
         _guard(plan, review, stored, bound)
         if not plan["guided"] or not plan["held"] or not plan["questions"]:
             raise StageError("STALE", "These questions are no longer open.")
         plan_choices.answers(plan, values)
+        commit = select(bound, plan, values)
         settle(plan, bound)
         _release(plan)
         _finish(plan)
+        return commit
 
     return _change(registry, find, change, bound=True)
 
@@ -410,7 +430,9 @@ def answered(registry, find) -> None:
             plan_choices.migrate(plan)
         plan["retryTool"] = None
         if delivered(bound, plan):
-            plan.update(tasks=[], finish=False, required=["edit"], finishedAt=time.time(), review=plan["review"] + 1)
+            plan.update(
+                tasks=[], finish=False, required=[], editing=True, finishedAt=time.time(), review=plan["review"] + 1
+            )
 
     _change(registry, find, change, bound=True)
 
@@ -432,7 +454,7 @@ def recover(registry, find, retry) -> str:
 
     changed = _change(registry, find, change)
     task = (
-        "Ask just one unresolved question with two or three Name|effect choices."
+        "Ask one unresolved question with two or three Name|effect|candidate choices from this game."
         if kind == "questions"
         else "Show only the missing review. Reuse the existing work. Keep labels short."
     )
@@ -495,7 +517,7 @@ def revisit(registry, find, stage, review, stored, *, decision=None):
         else:
             raise StageError("STALE", "Ask for a fresh review of that work.")
         if delivered(bound, plan):
-            plan.update(tasks=[], required=["edit"])
+            plan.update(tasks=[], required=[], editing=True)
         plan.update(review=review + 1, held=True, finish=False, finishedAt=None, retryTool=None, sample=None)
 
     return _change(registry, find, change, bound=True)
@@ -532,7 +554,7 @@ def progress(registry, find, tasks, changes=None) -> dict:
         raise StageError("INVALID", "Supply a task list or changed design details.")
 
     def change(plan):
-        if open_stage(plan) is not None or plan["retryTool"] or required(plan).intersection(("choices", "edit")):
+        if open_stage(plan) is not None or plan["retryTool"]:
             raise StageError("NOT_BUILDING", "Resolve the waiting decision first.")
         if listed is not None:
             plan["tasks"] = listed

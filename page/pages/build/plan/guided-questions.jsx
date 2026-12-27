@@ -4,7 +4,7 @@ import { answersMessage } from './question-form.js'
 import { illustratedQuestions, picksReply } from './choice-reply.js'
 import { ChoiceDeck } from './examples/choice-deck.jsx'
 
-export function GuidedQuestions({ plan, game, idea, tryGame, send, onAnswer }) {
+export function GuidedQuestions({ plan, game, refresh, stale, tryGame, send, onAnswer }) {
   const examples = illustratedQuestions(plan)
   const [at, set] = useState(0)
   const [answers, save] = useState([])
@@ -41,7 +41,7 @@ export function GuidedQuestions({ plan, game, idea, tryGame, send, onAnswer }) {
     form.current?.querySelector('textarea, button')?.focus({ preventScroll: true })
   }, [at])
   if (examples) {
-    return <ChoiceDeck plan={plan} game={game} idea={idea} tryGame={tryGame} at={at} selected={selected} choose={choose}
+    return <ChoiceDeck plan={plan} game={game} refresh={refresh} stale={stale} tryGame={tryGame} at={at} selected={selected} choose={choose}
       answer={answer} next={next} last={last} back={() => set(at - 1)} />
   }
   return (

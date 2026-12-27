@@ -1,20 +1,22 @@
 # Guided reviews
 
-A good choice changes how the game plays or feels. Ask before expensive work that depends on the answer.
-For “make jumping easier”, offer longer airtime or a grace period after leaving a ledge. Explain which
-preserves the existing jump arc. For “add four frames of grace”, show that single proposal before editing.
+Would different answers lead to noticeably different games? Ask about that fork before committing to it.
+For “make the race more exciting”, compare rewarding close passes with chasing rivals for a boost.
+Decide pickup spacing, frame counts and implementation yourself. Apply “add four frames of grace”
+directly. Discuss details when the user brings them up.
 
 Use `chromatic_plan_ask` for one to three related questions. Offer two or three distinct
-`Name|short effect` examples per question, best first. Stop. The page returns the picks together.
+[`Name|effect|candidate` choices](review-tools.md) per question, best first. Stop. The page returns the picks together.
 Skip the recap. Act on the answers. Decide what the user leaves to you. Keep settled choices.
 
-Start with the biggest open choices in the user's idea. While building, consult them on decisions the
-brief leaves open, such as steering, look, map routes, sound or difficulty. Ask before doing work that
-depends on the answer. Keep technical decisions with the agent. Revisit only the affected part on edits.
-Use [local examples](review-tools.md) before making assets. Spend a build only on the direction they choose.
+Start with the biggest open choices in the user's idea. Return only for a new consequential decision
+the brief leaves open, like the game's visual direction or how players win. Skip routine approvals,
+individual asset choices, fixes and fine tuning. Revisit only the affected part on edits.
+Show original work they can actually keep. If the decision needs a working sample, get the brief
+approved first. Reuse a build for routes. Use private settings comparisons when behavior depends on code.
 
-After the brief give them at least one choice with real alternatives. A visual or sound comparison
-also counts. To combine a decision with the first playtest, present the tested sample with
+An early choice already sets direction. A visual or sound comparison also counts.
+To combine an open decision with the first playtest, present the tested sample with
 `chromatic_present_game` and `unfinished` then call `chromatic_plan_ask`. If the reply says
 “Playtest included”, that choice card opens the game. Skip a separate `level` review.
 

@@ -130,6 +130,7 @@ export function usePlanSession({
   const [decisions, setDecisions] = useState(false)
   const [sheet, setSheet] = useState(false)
   const [replied, setReplied] = useState(null)
+  const [stale, setStale] = useState(null)
   const sending = useRef(new Set())
   const shown = found?.shown ?? null
   const revision = JSON.stringify([found?.key, found?.review, shown])
@@ -202,6 +203,7 @@ export function usePlanSession({
         if ((await send(text, [], text, { now: true })) === false) host.notify({ kind: 'error', message: 'Decision saved. Send a message to continue.' })
       }
     } catch (error) {
+      if (action === 'answer' && error.code === 'STALE') setStale(revision)
       host.notify({ kind: 'error', message: error.message })
     } finally {
       await load()
@@ -240,9 +242,9 @@ export function usePlanSession({
       onWork: () => setWork(!work)
     })
   } else if (plan && guided && asking) {
-    const idea = chat?.items?.find(item => item.kind === 'user' && !item.notice)?.text?.slice(0, 600)
+    const refresh = () => requestChanges('Refresh these choices with current examples from my game.')
     const tryGame = plan.trySample && canPlayInBuild(game) ? onPlay : null
-    tail = jsx(GuidedQuestions, { plan, game, idea, tryGame, send: answer, onAnswer }, revision)
+    tail = jsx(GuidedQuestions, { plan, game, refresh, stale: stale === revision, tryGame, send: answer, onAnswer }, revision)
   } else if (plan && guided && reviewing) {
     tail = jsx(GuidedReview, {
       plan,

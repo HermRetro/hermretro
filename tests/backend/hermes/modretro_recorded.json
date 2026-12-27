@@ -1185,22 +1185,23 @@
    ]
   },
   "chromatic_plan_ask": {
-   "5142db41fe142e59": [
-    "first review",
+   "433f3a541a773c35": [
+    "first review"
+   ],
+   "94b57d91bf7fcff0": [
     "reviews approved"
    ]
   },
   "chromatic_plan_review": {
-   "a60b5905a86db815": [
+   "c8cc5c48438135b5": [
     "first review"
    ],
-   "f2fa2a62e3ee5fa9": [
+   "1b9bbca50322489a": [
     "reviews approved"
    ]
   },
   "chromatic_plan_progress": {
    "208aedcccc80d601": [
-    "first review",
     "reviews approved"
    ]
   }

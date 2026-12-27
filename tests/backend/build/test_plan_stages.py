@@ -41,7 +41,7 @@ def shade(name):
     return SHADES.setdefault(name, len(SHADES) + 1)
 
 
-class PlanSession(unittest.TestCase):
+class PlanFixture:
     def setUp(self):
         self.home = isolated_home(self)
         patch = mock.patch.object(hermes_host, "profile_identity", lambda: PROFILE)
@@ -57,7 +57,12 @@ class PlanSession(unittest.TestCase):
         return json.loads(handler(args, conversation_id=CHAT, session_id=CHAT))
 
     def ask(self, *questions, **more):
-        more.setdefault("choices", [["Sprint|Beat the clock", "Tour|Explore at your pace"] for _ in questions])
+        if "choices" not in more:
+            more["bases"] = ["lines"] * len(questions)
+            more["choices"] = [
+                ["Sprint|Beat the clock|Hurry! Last call!", "Tour|Explore at your pace|Take your time."]
+                for _ in questions
+            ]
         return self.call(stage_tools.plan_ask_handler, {"questions": list(questions), **more})
 
     def review(self, stage, **more):
@@ -118,18 +123,26 @@ class PlanSession(unittest.TestCase):
         return [{"name": name, "image": self.picture(f"{name}.png", png(shade(name)))} for name in names]
 
     def direction(self):
-        self.assertTrue(self.ask("Boost?", choices=[["Near miss|Skim rocks|dodge", "Feathers|Collect three"]])["ok"])
+        self.assertTrue(
+            self.ask(
+                "Boost?",
+                bases=["lines"],
+                choices=[["Near miss|Skim rocks|Thread the gap!", "Feathers|Collect three|Three for a boost!"]],
+            )["ok"]
+        )
         self.assertTrue(self.answer(0)["ok"])
 
+
+class PlanSession(PlanFixture, unittest.TestCase):
     def test_guided_requires_choices_and_a_real_sample_without_a_fixed_review_order(self):
         self.review("brief", brief=BRIEF)
         self.approve("brief")
-        self.assertIn("chromatic_plan_ask", self.blocked("chromatic_project_create"))
-        self.assertIn("chromatic_plan_ask", self.turn())
-        self.assertNotIn("Create the project", self.turn())
+        self.assertIsNone(self.blocked("chromatic_project_create"))
+        self.assertIn("Create the project", self.turn())
+        self.assertIn("creative choice", self.blocked("chromatic_build_report"))
         self.assertTrue(self.review("proposal", topic="Style", summary="Blue")["ok"])
         self.approve("proposal")
-        self.assertIsNotNone(self.blocked("chromatic_project_create_blank"))
+        self.assertIn("creative choice", self.blocked("chromatic_build_report"))
         self.direction()
         self.assertIsNone(self.blocked("chromatic_project_create"))
         self.create_project()
@@ -161,16 +174,24 @@ class PlanSession(unittest.TestCase):
         self.assertIsNone(self.blocked("chromatic_build_report"))
         self.assertTrue(self.call(library_tools.present_game_handler, {})["ok"])
         self.assertIn("Mode: Guided", self.turn())
-        self.assertIn("Before editing", self.turn())
-        self.assertIn("chromatic_plan_ask", self.blocked("patch"))
-        premature = self.call(stage_tools.plan_progress_handler, {"changes": [{"section": "Pace", "text": "Faster"}]})
-        self.assertEqual(premature["code"], "NOT_BUILDING")
+        self.assertIn("Apply clear requests", self.turn())
+        self.assertIn("major open design choices", self.turn())
+        self.assertIsNone(self.blocked("patch"))
+        progress = self.call(stage_tools.plan_progress_handler, {"changes": [{"section": "Pace", "text": "Faster"}]})
+        self.assertTrue(progress["ok"])
         proposal = self.review("proposal", topic="Pace", summary="Longer rounds.")
         self.assertIn("End your turn", proposal["nextStep"])
         self.assertIsNotNone(self.blocked("patch"))
         self.withdraw()
+        self.assertIsNone(self.blocked("patch"))
+        self.assertTrue(
+            self.ask(
+                "Timing?",
+                bases=["lines"],
+                choices=[["Longer|More time|Ten seconds added!", "Larger|Easier targets|Doors widened!"]],
+            )["ok"]
+        )
         self.assertIsNotNone(self.blocked("patch"))
-        self.assertTrue(self.ask("Timing?", choices=[["Longer|More time", "Larger|Easier targets"]])["ok"])
         self.assertTrue(self.answer(1)["ok"])
         self.assertIn("without reconfirming", self.turn())
         self.assertNotIn("Before editing", self.turn())
@@ -180,7 +201,13 @@ class PlanSession(unittest.TestCase):
     def test_one_choice_can_include_the_current_playtest_without_an_extra_turn(self):
         self.to_style()
         self.sample()
-        offer = self.ask("Where next?", choices=[["Fork|Risk a shortcut", "Loop|Master every turn"]])
+        offer = self.ask(
+            "Where next?",
+            bases=["colors:146,fea"],
+            choices=[
+                ["Fork|Risk a shortcut|10001/01010/00100/00100", "Loop|Master every turn|01110/10001/10001/01110"]
+            ],
+        )
         self.assertIn("Playtest included", offer["nextStep"])
         self.assertTrue(self.plan()["trySample"])
         self.assertIsNotNone(self.blocked("chromatic_rom_build"))
@@ -210,8 +237,8 @@ class PlanSession(unittest.TestCase):
         self.assertTrue(self.approve("level")["ok"])
         self.assertIsNone(self.blocked("chromatic_build_report"))
 
-    def test_a_playtest_alone_leaves_room_for_a_design_choice_after_the_brief(self):
-        self.to_style()
+    def test_a_brief_first_game_can_save_its_design_choice_until_after_playtesting(self):
+        self.to_style(chose=True)
         self.sample()
         self.assertTrue(self.review("level", levelName="Last lap")["ok"])
         self.assertTrue(self.approve("level")["ok"])
@@ -223,6 +250,35 @@ class PlanSession(unittest.TestCase):
         self.assertFalse(self.plan()["trySample"])
         self.assertTrue(self.answer(None)["ok"])
         self.assertIsNone(self.blocked("chromatic_build_report"))
+
+    def test_early_direction_and_one_playtest_suffice_without_another_question(self):
+        self.to_style()
+        self.assertIn("Direction chosen", self.turn())
+        self.assertNotIn("Offer one major creative choice", self.turn())
+        self.assertIn("playtest", self.blocked("chromatic_build_report"))
+        self.sample()
+        self.assertTrue(self.review("level", levelName="City circuit")["ok"])
+        self.assertTrue(self.approve("level")["ok"])
+        self.assertIsNone(self.blocked("chromatic_build_report"))
+        self.registry.present(str(self.root))
+        self.assertIn("Mode: Guided", self.turn())
+        for tool in ("patch", "write_file", "chromatic_rom_build", "chromatic_game_info", "chromatic_build_report"):
+            self.assertIsNone(self.blocked(tool))
+        self.assertTrue(self.ask("Boost?")["ok"])
+        self.assertIsNotNone(self.blocked("patch"))
+        self.assertTrue(self.answer(0)["ok"])
+        self.assertEqual(self.ask("Boost?")["code"], "SETTLED")
+        self.assertIsNone(self.blocked("patch"))
+
+    def test_saved_requests_do_not_inherit_an_extra_edit_or_direction_gate(self):
+        self.to_style()
+        bound = self.registry.get(self.game)
+        bound["stages"]["required"] = ["choices", "direction", "playtest"]
+        self.assertEqual(plan_stages.required(plan_stages.state(bound)), {"playtest"})
+        bound["stages"]["required"] = ["edit"]
+        editing = plan_stages.state(bound)
+        self.assertIsNone(plan_stages.refusal(editing, "write_file"))
+        self.assertFalse(plan_stages.required(editing))
 
     def test_existing_sessions_finish_in_place_and_revisiting_after_delivery_starts_an_edit(self):
         self.to_style()
@@ -245,24 +301,26 @@ class PlanSession(unittest.TestCase):
             )["ok"]
         )
         self.withdraw()
-        self.assertIsNotNone(self.blocked("write_file"))
+        self.assertIsNone(self.blocked("write_file"))
         self.assertTrue(self.review("proposal", topic="Weather", summary="Clear skies.")["ok"])
+        self.assertIsNotNone(self.blocked("write_file"))
         self.assertTrue(self.approve("proposal")["ok"])
         self.assertIsNone(self.blocked("write_file"))
 
     def test_compact_examples_are_local_and_the_approved_effect_stays_with_the_game(self):
         choices = [
-            ["Near misses|Skim two rocks|dodge", "Feathers|Collect three"],
-            ["Bay|Warm|sunset", "Ice|Cool|night"],
+            ["Near misses|Skim two rocks|..0./.10./0110/.00.", "Feathers|Collect three|..11/.101/010./1..."],
+            ["Bay|Warm|814,ffd", "Ice|Cool|247,9ef"],
         ]
-        self.assertTrue(self.ask("Boost?", "Colors?", choices=choices)["ok"])
+        self.assertTrue(
+            self.ask("Boost?", "Colors?", choices=choices, bases=["colors:225,ffe", "ink:0001/0011/0111"])["ok"]
+        )
         plan = self.plan()
         option = plan["choices"][0][0]
-        self.assertEqual(
-            (option["name"], option["note"], option["example"]), ("Near misses", "Skim two rocks", "dodge")
-        )
+        self.assertEqual((option["name"], option["note"]), ("Near misses", "Skim two rocks"))
+        self.assertTrue(option["image"].startswith("data:image/png;base64,"))
         self.assertTrue(option["recommended"])
-        self.assertNotIn("dodge", self.turn())
+        self.assertNotIn("..0./.10.", self.turn())
         self.assertEqual(self.answer(0, 4)["code"], "NO_PICK")
         self.assertEqual(self.plan(), plan)
         self.assertTrue(self.answer(0, None)["ok"])
@@ -270,7 +328,7 @@ class PlanSession(unittest.TestCase):
         self.approve("brief", skip=["level"])
         self.assertIsNone(self.blocked("chromatic_project_create"))
         self.create_project()
-        self.assertIn("creative choice", self.blocked("chromatic_build_report"))
+        self.assertIsNone(self.blocked("chromatic_build_report"))
         self.assertTrue(self.ask("How fast?")["ok"])
         self.assertFalse(self.plan()["trySample"])
         self.assertTrue(self.answer(1)["ok"])
@@ -279,7 +337,8 @@ class PlanSession(unittest.TestCase):
         document = (self.root / "docs/game/GAME-BRIEF.md").read_text()
         self.assertIn("Skim two rocks", document)
         self.assertNotIn("Collect three", document)
-        self.assertNotIn("dodge", document)
+        self.assertNotIn("..0./.10.", document)
+        self.assertIn("art/guided/", document)
         self.assertNotIn("Skim two rocks", self.turn())
         self.assertTrue(
             self.build(
@@ -359,15 +418,17 @@ class PlanSession(unittest.TestCase):
             self.assertEqual(self.call(stage_tools.plan_ask_handler, {"questions": bad})["code"], "INVALID", bad)
 
     def test_answers_are_atomic_and_revisiting_one_keeps_the_rest(self):
-        choice = {"name": "Quick retry", "recommended": True, "note": "Keep the pace up."}
+        choice = {"name": "Quick retry", "recommended": True, "note": "Keep the pace up.", "example": "Once more!"}
         for invalid in ([choice, choice], [{**choice, "recommended": 1}], [{**choice, "note": "x" * 121}]):
             self.assertEqual(self.ask("Retry?", choices=[invalid])["code"], "INVALID")
         choices = [
-            [choice, {"name": "Lose a life", "note": "Start back at the dock."}],
-            ["Bay|Race along the beach", "Park|Weave through trees"],
-            ["Day|Clear skies", "Night|Follow lanterns"],
+            [choice, {"name": "Lose a life", "note": "Start back at the dock.", "example": "Back to base!"}],
+            ["Bay|Race along the beach|The Seaside", "Park|Weave through trees|Old Woods"],
+            ["Day|Clear skies|139,ffe", "Night|Follow lanterns|113,569"],
         ]
-        self.assertTrue(self.ask("Retry?", "Where?", "When?", choices=choices)["ok"])
+        self.assertTrue(
+            self.ask("Retry?", "Where?", "When?", bases=["lines", "lines", "ink:001/011/111"], choices=choices)["ok"]
+        )
         waiting = self.plan()
         self.assertTrue(waiting["choices"][0][0]["recommended"])
         advice = self.turn(first=True)
@@ -1078,8 +1139,10 @@ class PlanSession(unittest.TestCase):
         self.assertEqual(self.plan()["audio"], {"music": "off", "effects": [0]})
 
     def test_guided_decisions(self):
-        ice = {"name": "Ice", "palette": ["#abcdef"], "note": "Pale blue"}
-        self.assertTrue(self.ask("Palette?", choices=[[ice, "Flame|Warm red"]])["ok"])
+        ice = {"name": "Ice", "palette": ["#abcdef"], "note": "Pale blue", "example": "147,abcdef"}
+        self.assertTrue(
+            self.ask("Palette?", bases=["ink:.0./010/000"], choices=[[ice, "Flame|Warm red|920,fb3"]])["ok"]
+        )
         self.assertEqual(self.plan()["choices"][0][0]["name"], "Ice")
         self.assertTrue(self.answer(0)["ok"])
         self.turn()
@@ -1112,7 +1175,6 @@ class PlanSession(unittest.TestCase):
         self.assertGreater(self.plan()["review"], first)
 
     def test_delegation_retains_the_work_and_sound_decisions_for_delivery(self):
-        self.direction()
         self.review("brief", brief=BRIEF)
         self.assertEqual(self.approve("brief", delegate=True)["code"], "INVALID")
         self.assertTrue(self.approve("brief", skip=["style", "art", "levels"])["ok"])

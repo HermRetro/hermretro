@@ -16,14 +16,16 @@ delivery, Stop editing and a new conversation. Build It games have no Guided ses
 
 ### One open decision
 
-`backend/build/plan_stages.py` owns the session. A new Guided game requires an answered batch of choices
-and brief approval before project creation or authoring. The agent can build in any order.
-The session's `required` list starts with `choices`, `direction` and `playtest`. After brief approval, a
-question or a comparison of actual alternatives settles direction. A current unfinished presentation
-must precede a playtest. While both are due, asking on that sample offers both in one card. The build
+`backend/build/plan_stages.py` owns the session. A new Guided game requires brief approval before project
+creation. The user can choose original drafts first, or approve a brief and decide on a working sample.
+The agent can build in any order.
+The session's `required` list starts with `direction` and `playtest`. An answered question before or
+after the brief or a comparison of actual alternatives settles direction. A current unfinished presentation
+must precede a playtest. Asking on that sample offers both in one card. The build
 is checked again when the user answers. If it changed, keep the direction and request a new playtest.
-The first request after delivery requires an answer or review (`edit`) before authoring.
-Withdrawing a card leaves the requirement in place. Finish for me waives it for this request.
+After delivery, clear instructions and small changes proceed directly. An open major design decision
+uses the same tools. The first card of an edit can revisit an earlier topic and pauses authoring.
+Withdrawing a card never approves it. Finish for me waives remaining reviews for this request.
 Existing sessions get no new requirement during a build already in progress.
 `all` lists available kinds. An active review has `held`, `shown` and an `offer`. Questions use `held` with
 `questions` and `choices` instead. Only one decision can be open. Earlier approvals remain in `cards` and
@@ -35,6 +37,7 @@ Existing sessions get no new requirement during a build already in progress.
   conversation can use planning tools. They use the bound session after compaction through `note_alias`.
 - The tool catalog stays stable while the user considers a card. `backend/hermes/guided_tools.py`
   advertises just the brief fields until approval, then the complete review set in any order.
+  `Access.visible` exposes the progress tool only after the brief is approved in a continuous session.
   During questions, the brief and an outstanding edit decision all authoring waits.
   Other reviews allow independent work through `workflow.meanwhile` and
   `plan_stages.refusal`. A playtest or sound review freezes the ROM and sources. File tools and project
@@ -56,10 +59,15 @@ Tools return `PARENT_ONLY` in a helper session, `NO_PLAN` without a session, `IN
 `nextStep` and increment `review`. The optional `plan` replaces the displayed sheet of up to 30 lines.
 
 - `chromatic_plan_ask` advertises one to three questions, each with two or three distinct
-  `Name|effect` strings. An optional third field selects a local illustration. The first option is
-  recommended by default. The handler also reads structured choices and old plan sheets.
-  Only Desktop answers a batch. The approved effect goes into the brief, and the saved options
-  let the user reopen a question. Repeating a settled question returns `SETTLED`.
+  `Name|effect|candidate` strings. `bases` shares the image, palette or capture plan for each group.
+  Only Desktop answers a batch. The first choice is recommended by default. The handler also reads
+  structured choices and old sheets. `plan_previews.prepare` validates actual media outside the registry
+  lock. Recheck the review and game before display. The agent receives only a count and next action.
+  On creation, original drafts move from the pending record to `.hermretro/plan`. Decisions retain
+  snapshot references for revisits. Accepted materials go to `art/guided/` and the approved brief.
+  `game_clips` replays real input on a verified build. `guided_variants` uses a separate worker for
+  numeric settings. Only an explicit pick writes the selected values after a source and ROM check.
+  Repeating a settled question returns `SETTLED`.
 - `chromatic_plan_review` takes a `stage`. The `brief` has title, summary, plays, controls and optional details.
   Empty controls are valid for engines with open design. A `proposal` takes a topic and summary. `compare`
   takes a topic and one to three options. `style`, `title` and `cover` take one to three options each.
@@ -92,8 +100,9 @@ the `build` RPC with `game?`, `stored` and `review`.
   Routine edits after delivery include just the latest choice and the path to the brief. Compaction restores
   the longer summary. Bound Guided games keep the selected engine's guide and omit project creation instructions.
 - `backend/hermes/stage_context.py` shortens earlier work in the outgoing request only when a settled review
-  saves at least half the cost of reading the changed context. It keeps open reviews, guides, tool descriptions
-  and the stored transcript intact. Archived ModRetro playtests keep frames, buttons and recording positions.
+  saves at least half the cost of reading the changed context. Older pixel grids can then become dimensions,
+  keeping the questions, effects and palettes. It keeps open reviews, guides, tool descriptions and the
+  stored transcript intact. Archived ModRetro playtests keep frames, buttons and recording positions.
 
 ### Media and engine rules
 

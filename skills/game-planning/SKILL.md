@@ -13,18 +13,21 @@ metadata:
 
 ## Guided session
 
-Keep the selected engine. Before making a game, use `chromatic_plan_ask` for 1–3 open design choices.
-Offer 2–3 `Name|short concrete effect` examples each, best first. Desktop draws previews locally.
+Keep the selected engine. Ask only about major open decisions that change the core play, overall look
+or feel. Handle details, implementation and routine fixes yourself. Batch 1–3 related choices in
+`chromatic_plan_ask` with 2–3 real
+[`Name|effect|candidate` choices](references/review-tools.md) each, best first.
+Start with reusable art or exact game text. If the choice needs gameplay, offer the brief first.
 Stop without repeating them. Discuss questions without editing or dismissing a card.
 
 ## Workflow
 
 Show a short brief with `chromatic_plan_review`. Create one project only after the user approves.
-HermRetro saves the brief and choices in `docs/game/GAME-BRIEF.md`. Build in any order.
-Offer a creative choice from the approved brief and a tested sample unless delegated. To combine them,
+Build in any order. Use the chosen files in `art/guided/` listed in `docs/game/GAME-BRIEF.md`.
+Offer a major choice and a tested sample unless delegated. Earlier picks count. To combine them,
 use `chromatic_present_game` with `unfinished` then `chromatic_plan_ask`. Otherwise review `level` separately.
 Only the user approves. Follow `nextStep`. For longer jobs, `chromatic_plan_progress` tracks tasks
 and changed details. See [tool examples](references/review-tools.md) as needed.
 
-Before later edits offer [choices](references/review.md) or a single proposal for a precise request.
-Keep prior picks. Verify the requested behavior and follow hermretro:game-delivery.
+On edits, keep prior picks. Apply precise requests directly. Offer [choices](references/review.md)
+only when the change leaves a major decision open. Verify the result and follow hermretro:game-delivery.

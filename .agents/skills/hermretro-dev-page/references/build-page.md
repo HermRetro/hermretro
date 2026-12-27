@@ -364,8 +364,10 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   "Reconnecting…" after three failed polls. The game switcher shows a spinner, "Needs
   your answer" or a new-reply dot per game.
 - **Guided choices** appear in the transcript in `plan/examples/choice-deck.jsx`. Number keys, custom
-  answers and delegation update one batch. The page saves it before sending one short reply. Local
-  examples use no asset RPC or model call. Check palettes and Back in `studio scenario guided-choices`.
+  answers and delegation update one batch. The page saves it before sending one short reply. The plan
+  RPC supplies the current options' exact lines and PNGs. Decode each strip once and play the frames
+  on one clock. Reduced motion starts paused. Never infer media from a name or request it from the
+  model on selection or replay. Check palettes and Back in `studio scenario guided-choices`.
   Check the inline player on a choice card in `studio scenario guided-sample` and later decisions
   in `studio scenario guided-edit`. The active game uses the host panel height.
   Scroll the transcript on a short panel and verify that both headers and the composer stay visible.

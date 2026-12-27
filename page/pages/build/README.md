@@ -168,11 +168,10 @@ on finished games. The page saves one batch of answers with `answer` or settles 
 then sends one chat reply. Asking for advice leaves the card open. Request changes calls `withdraw` before sending.
 
 In an active game the shell fills the available panel. The two headers and the composer sit outside
-the scrolling transcript. `plan/examples/choice-deck.jsx` shows illustrated or written examples in that
-transcript. `plan/examples/options.js` maps labels or an explicit hint to local presets. Color choices can reuse the
-previous mechanic. Unknown or identical examples use the supplied descriptions. The canvas is static
-until selection, then plays once unless motion is reduced. A sound example plays only on selection.
-Custom answers, navigation, folding and replay stay local. `plan/choice-reply.js` sends only the picks in order.
+the scrolling transcript. `plan/examples/choice-deck.jsx` shows only the current decision's game images,
+captured frames or exact text. `plan/examples/playback.js` decodes each sheet once. A single local clock
+advances every clip. Reduced motion starts paused. Folding stops playback. A damaged snapshot offers
+Refresh choices. Custom answers, navigation and replay stay local. `plan/choice-reply.js` sends the picks in order.
 The original form remains available for questions saved without choices.
 When `trySample` is set, the same card opens the inline player. The user's picks stay with the card.
 

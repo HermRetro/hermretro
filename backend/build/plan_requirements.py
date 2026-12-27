@@ -18,7 +18,7 @@ def delivery_refusal(plan):
     need = required(plan)
     if "direction" in need:
         extra = " Present unfinished first to combine it with the playtest." if "playtest" in need else ""
-        return "Offer a creative choice from the approved brief with chromatic_plan_ask." + extra
+        return "Offer one major creative choice about play or design with chromatic_plan_ask." + extra
     if "playtest" in need:
         return (
             "Offer a playtest first. Present the tested build with unfinished, then use "
@@ -40,13 +40,13 @@ def sample_time(bound):
 
 def settle(plan, bound):
     """Only a Desktop answer or approval can satisfy a requirement."""
-    done = {"edit"}
+    done = set()
+    plan["editing"] = False
     if plan["questions"]:
-        done.add("choices")
-        if "brief" in plan["approved"]:
-            done.add("direction")
-            if plan["sample"] and sample_time(bound) == plan["sample"]:
-                done.add("playtest")
+        # A user who chose the direction up front owes no second round after the brief.
+        done.add("direction")
+        if plan["sample"] and sample_time(bound) == plan["sample"]:
+            done.add("playtest")
     else:
         if plan["shown"] == "level":
             done.add("playtest")

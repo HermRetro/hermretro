@@ -1,5 +1,5 @@
 {
-  "shows": "a finished Guided game, a new cover and a second edit",
+  "shows": "a finished Guided game, a cover choice, a direct edit and a gameplay decision",
   "from": "plan",
   "steps": [
     "click Dusk",
@@ -17,13 +17,13 @@
     "click Use The letter",
     "wait The cover now shows a sealed letter. --timeout 120",
     "wait Ready to play --timeout 120",
+    "say Set the tagline to Hop across the pond with the evening mail. --no-wait",
+    "wait Tagline updated. --timeout 120",
     "say Make the deliveries easier. --no-wait",
     "wait Extra time --timeout 120",
     "click Extra time",
     "click Send",
-    "wait keep the same jumps --timeout 120",
-    "say Flash the timer for the last five seconds. --no-wait",
-    "wait Timer warning --timeout 120"
+    "wait keep the same jumps --timeout 120"
   ],
   "scripts": [
     {
@@ -72,6 +72,13 @@
       ]
     },
     {
+      "match": "Set the tagline to Hop across the pond with the evening mail.",
+      "steps": [
+        {"call": [{"tool": "chromatic_game_info", "args": {"tagline": "Hop across the pond with the evening mail."}}]},
+        {"say": "Tagline updated."}
+      ]
+    },
+    {
       "match": "Make the deliveries easier.",
       "steps": [
         {
@@ -80,8 +87,9 @@
               "tool": "chromatic_plan_ask",
               "args": {
                 "questions": ["What would help your frog most?"],
+                "bases": ["colors:0a3137,187c67,69d669,ebffb3"],
                 "choices": [
-                  ["Extra time|Keep the same jumps and allow ten more seconds.", "Wider pads|Make tricky landings easier."]
+                  ["Extra time|Keep the same jumps and allow ten more seconds.|......0000....../......0330....../...0000110000.../..022223332220../.02322232222210./.03222303222210./.02222303222210./.02222303332210./.03222200022210./.02222222222210./..012223222210../...0011111100.../.....000000...../................/................/................", "Wider pads|Make tricky landings easier.|................/...000000000..../..023333333200../.02332222222210./0233222222111100/02222222110000../022222211000000./0122222111111110/.01122222111110./..001111111100../....00000000..../................"]
                 ]
               }
             }
@@ -94,20 +102,6 @@
       "match": "My picks\n1. Extra time",
       "steps": [
         {"say": "I'll add ten seconds per delivery and keep the same jumps."}
-      ]
-    },
-    {
-      "match": "Flash the timer for the last five seconds.",
-      "steps": [
-        {
-          "call": [
-            {
-              "tool": "chromatic_plan_review",
-              "args": {"stage":"proposal", "topic":"Timer warning", "summary":"Blink the timer once a second for the final five seconds."}
-            }
-          ]
-        },
-        {"say":"Does that timing work?"}
       ]
     }
   ]

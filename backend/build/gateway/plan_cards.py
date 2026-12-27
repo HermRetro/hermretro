@@ -11,6 +11,7 @@ from pathlib import Path
 from ... import game
 from .. import plan_choices, plan_stages, plan_fields
 from ...system.safe_io import atomic_write_bytes, read_nofollow
+from . import plan_previews
 
 MAX_IMAGE_BYTES = 512 * 1024
 SCREEN = (160, 144)
@@ -68,9 +69,9 @@ def _choice(item):
     """The compact wire format and the original structured form share all validation."""
     if not isinstance(item, str):
         return item
-    fields = item.split("|")
+    fields = item.split("|", 2)
     if len(fields) not in (2, 3):
-        raise plan_stages.StageError("INVALID", "Use Name|effect or Name|effect|example.")
+        raise plan_stages.StageError("INVALID", "Use Name|effect|candidate.")
     return {"name": fields[0], "note": fields[1], **({"example": fields[2].strip()} if len(fields) == 3 else {})}
 
 
@@ -89,9 +90,9 @@ def choices(args):
         for item, option in zip(items, options, strict=True):
             if "example" in item:
                 key = item["example"]
-                if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,23}", key):
-                    raise plan_stages.StageError("INVALID", "Use a short local example name, or omit it.")
-                option["example"] = key.lower()
+                if not isinstance(key, str) or not 0 < len(key.strip()) <= 4096:
+                    raise plan_stages.StageError("INVALID", "Supply a game candidate of up to 4096 characters.")
+                option["example"] = key.strip()
             palette = item.get("palette", [])
             if (
                 not isinstance(palette, list)
@@ -118,7 +119,8 @@ def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:
         raise plan_stages.StageError("INVALID", "Pictures are reviewed once the project exists.")
     found = [_option(stage, item, root, frames) for item in value]
     _recommendations(value, found)
-    if stage in plan_choices.PICKED and len({_look(option["data"]) for option in found}) < len(found):
+    looks = {_look(option["data"]) for option in found}
+    if stage in plan_choices.PICKED and len(looks) < len(found):
         raise plan_stages.StageError(
             "INVALID", f"Each {stage} option needs its own picture: two of these look the same."
         )
@@ -145,11 +147,14 @@ def _option(stage: str, item, root: Path, frames: Path) -> dict:
     return {"name": name, "note": plan_fields.text(item.get("note"), 120) or "", "data": data}
 
 
-def _look(data: bytes) -> tuple[int | None, bytes]:
+def _look(data: bytes) -> tuple[int, bytes]:
     try:
-        return game.game_cover.sample_png(data, SCREEN)
-    except game.game_cover.PngError:
-        return None, data
+        width, pixels = game.game_cover.sample_png(data, SCREEN)
+    except game.game_cover.PngError as error:
+        raise plan_stages.StageError("INVALID", "Use a readable, non-interlaced game PNG.") from error
+    if not any(pixels[3::4]) or pixels == pixels[:4] * (len(pixels) // 4):
+        raise plan_stages.StageError("INVALID", "Show visible game artwork in each option.")
+    return width, hashlib.sha256(pixels).digest()
 
 
 def _cover(root: Path, source: Path) -> None:
@@ -223,7 +228,7 @@ def detail(bound) -> dict | None:
         "audio": plan["audio"],
         "soundCapture": plan["guided"],
         "ahead": plan["guided"],
-        "choices": plan["choices"],
+        "choices": plan_previews.public(bound, plan["choices"]) if plan["guided"] else plan["choices"],
         "delivered": plan_stages.delivered(bound, plan),
         "cards": cards,
         **({"committed": saved} if plan["guided"] and saved else {}),

@@ -20,8 +20,14 @@ def schema(name, advertised, policy):
             fields["choices"].update(
                 minItems=1,
                 maxItems=3,
-                items={"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string", "maxLength": 246}},
+                items={"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string", "maxLength": 4320}},
             )
+            if "brief" not in policy.stages.get("approved", ()) and "description" in result:
+                result["description"] = (
+                    "Name|effect|candidate, best first. One base per question. Prefer shared 8×8 drafts. "
+                    "ink:rows → RGBs, colors:123,6ac,ffe → rows (0-f, . clear, / separates), "
+                    "lines → exact game text. Wait for picks."
+                )
         return result
 
     if "brief" not in fields:
@@ -38,5 +44,5 @@ def schema(name, advertised, policy):
             params["properties"] = {k: fields[k] for k in ("stage", "brief")}
             params["required"] = ["stage", "brief"]
             if "description" in result:
-                result["description"] = "Show a short brief based on the user's picks. Wait for approval."
+                result["description"] = "Show a short brief. Leave open decisions for the user. Wait for approval."
     return result

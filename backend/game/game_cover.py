@@ -22,6 +22,7 @@ __all__ = [
     "cover_image",
     "cover_path",
     "decode_png",
+    "png_size",
     "sample_png",
 ]
 

@@ -54,26 +54,24 @@ def preview(text, engine):
 
 
 PLAN_START = (
-    "Mode: Guided. First chromatic_plan_ask: 1–3 creative decisions from this idea. "
-    "Give distinct examples, best fit first. Then show the brief with chromatic_plan_review. "
-    "Use hermretro:game-design and hermretro:game-planning as needed. Create no project until they approve the brief."
+    "Mode: Guided. Batch major open choices in chromatic_plan_ask with real drafts or game text. Handle details yourself. "
+    "If gameplay is needed, show the brief with chromatic_plan_review first. Otherwise after picks. "
+    "Create no project until they approve the brief. See hermretro:game-design and hermretro:game-planning as needed."
 )
 PLAN_BRIEF = "Mode: Guided. Apply the picks. Show the brief with chromatic_plan_review and wait for approval."
-PLAN_CHOOSE = "Mode: Guided. Brief approved. Offer open choices via chromatic_plan_ask before creation."
 PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan before authoring. "
 PLAN_BUILD = (
     "Mode: Guided. The user completed the reviews. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
     "finish the whole brief, bind observed checks as you play and replay on the final ROM before delivery."
 )
 GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
-GUIDED_EDIT = "Mode: Guided. Change only what was requested. Respect saved picks. Verify on ROM."
-EDIT_CHOICE = (
-    " Before editing, use chromatic_plan_ask for open choices or chromatic_plan_review for a specific proposal."
+GUIDED_EDIT = (
+    "Mode: Guided. Change only what was requested. Apply clear requests, fixes and picks without reconfirming. "
+    "Only for major open design choices use chromatic_plan_ask or chromatic_plan_review with real examples. Verify ROM."
 )
 _GUIDE = (
-    "Mode: Guided. Work in any order. Before settling open choices from the brief (feel, look, routes, sound), "
-    "batch examples in chromatic_plan_ask. "
-    "Use chromatic_plan_review for existing visuals or sound. Only the user approves. Skip delegated topics. Verify the ROM."
+    "Mode: Guided. Work in any order. Batch only major open choices in play, look or feel with real examples "
+    "via chromatic_plan_ask or chromatic_plan_review. Handle details and delegated topics. Only the user approves. Verify ROM."
 )
 
 _UNATTENDED = (
@@ -166,13 +164,13 @@ def _stage_or_build(stages, engine):
         need = plan_stages.required(stages)
         if {"direction", "playtest"} <= need:
             guidance += (
-                " Offer a creative choice and an early playtest. To combine them, present unfinished then "
+                " Offer one major creative choice and an early playtest. To combine them, present unfinished then "
                 "chromatic_plan_ask. Otherwise review level separately."
             )
         elif "direction" in need:
-            guidance += " Offer a creative choice before delivery."
+            guidance += " Offer one major creative choice before delivery."
         elif "playtest" in need:
-            guidance += " Offer an early playtest. Present unfinished, then review stage level before delivery."
+            guidance += " Direction chosen. Present unfinished and review level for an early playtest."
         return guidance
     return stage_guidance(current, engine) if current else PLAN_BUILD
 
@@ -186,15 +184,14 @@ def _guided_choices(stages, root, latest_only):
     brief = stages["cards"].get("brief")
     on_disk = root and Path(root, "docs", "game", "GAME-BRIEF.md").is_file()
     latest_only = latest_only and on_disk
+    assets = any(row.get("asset") for row in stages["decisions"])
     if brief and "brief" in stages["approved"]:
         if on_disk:
-            prefix.append(
-                "See docs/game/GAME-BRIEF.md."
-                if latest_only
-                else "Full brief and decisions in docs/game/GAME-BRIEF.md."
-            )
+            prefix.append("Use art/guided/ per docs/game/GAME-BRIEF.md." if assets else "See docs/game/GAME-BRIEF.md.")
         else:
             prefix.append("Approved brief " + json.dumps(brief, ensure_ascii=False, separators=(",", ":")))
+            if assets:
+                prefix.append("Use chosen files in art/guided/.")
     # Most turns need only the recent decisions. Keep the first project handoff lossless.
     recent = []
     left = 1200
@@ -216,6 +213,8 @@ def _guided_choices(stages, root, latest_only):
     if recent:
         label = "Latest choice " if latest_only else "Decisions "
         prefix.append(label + " | ".join(reversed(recent)))
+    if stages["decisions"] and stages["decisions"][-1].get("tuned"):
+        prefix.append("Settings applied. Rebuild to verify.")
     return " " + " ".join(prefix) if prefix else ""
 
 
@@ -356,8 +355,6 @@ def context(
                 guidance = PLAN_BRIEF if picked else PLAN_START
                 development = _after_engine_label(engine, authoring.of(engine).development)
                 return f"{intro}{development} {guidance}" + choices(stages)
-            if "choices" in plan_stages.required(stages):
-                return intro + PLAN_CHOOSE + choices(stages)
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
         else:
             start = preview(BUILD_START, engine)
@@ -380,9 +377,7 @@ def context(
         if held:
             guidance = _waiting(stages, engine)
         elif editing:
-            guidance = GUIDED_EDIT + (
-                EDIT_CHOICE if "edit" in plan_stages.required(stages) else " Apply picks without reconfirming."
-            )
+            guidance = GUIDED_EDIT
         else:
             guidance = _stage_or_build(stages, engine)
         guidance += choices(stages, root, latest_only=editing and not resuming)

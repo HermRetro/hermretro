@@ -1,11 +1,11 @@
 {
-  "shows": "a Guided race with local mechanics and palette previews before creating a project",
+  "shows": "a bird race with original boost pickups and plumage choices before a project exists",
   "from": "new-game",
   "steps": [
     "click '[data-mode=\"plan\"]'",
     "type Make a top-down bird race called Wingtip Cup --into '[aria-label=\"Your game idea\"]'",
     "click Start Guided mode",
-    "wait How should you earn a boost? --timeout 120",
+    "wait How should racers earn a boost? --timeout 120",
     "click Slipstream",
     "click Next",
     "wait Moonlit reef --timeout 30",
@@ -22,24 +22,33 @@
             {
               "tool": "chromatic_plan_ask",
               "args": {
-                "questions": ["How should you earn a boost?", "Which look fits the race?"],
+                "questions": [
+                  "How should racers earn a boost?",
+                  "Which palette fits the race?"
+                ],
                 "choices": [
                   [
-                    "Near misses|Skim two rocks to fill the meter. That rewards careful dodging.",
-                    "Feather trails|Collect three feathers. A detour can earn you a burst of speed.",
-                    "Slipstream|Follow a rival to charge up, then boost past them."
+                    "Storm bolt|Get a full boost from a single rare bolt.|....000./...0320./..0320../.0320000/0233320./000320../..020.../.010....",
+                    "Feather trails|Collect three feathers along a racing line.|....0000/...03320/..033220/.033210./.032100./.0210.../010...../0.......",
+                    "Slipstream|Fly through two chevrons left by a rival.|...00.../..0330../.032230./02100120/..0330../.032230./02100120/00....00"
                   ],
                   [
-                    "Clear lagoon|Pale sand and turquoise water make hazards easy to spot.",
-                    "Sunset bay|Peach light and plum shadows give the race a warmer feel.",
-                    "Moonlit reef|Bright markers stand out against the dark water."
+                    "Clear lagoon|A turquoise swift with bright wingtips.|152439,12688e,36d9dc,fff8c9",
+                    "Sunset bay|Coral plumage with a warm cream chest.|361d43,af345b,ff7b41,ffe2a5",
+                    "Moonlit reef|Violet wings with an icy blue edge.|211c46,5a49b3,b598ff,befbff"
                   ]
+                ],
+                "bases": [
+                  "colors:172035,a04929,ffae3b,fff7ba",
+                  "ink:.000............/.03200........../..03220..0000.../..032120022230../...03211230330../....012223333200/00..011122333200/03001222233300../.01222333330..../..011112220...../.000000100....../.......00......."
                 ]
               }
             }
           ]
         },
-        {"say": "I’d start with near misses on a clear lagoon."}
+        {
+          "say": "I’d start with storm bolts and a turquoise swift."
+        }
       ]
     },
     {
@@ -54,14 +63,28 @@
                 "brief": {
                   "title": "Wingtip Cup",
                   "summary": "Race three birds around a bay at sunset.",
-                  "plays": ["Steer through the gates.", "Follow a rival to charge a boost, then surge ahead."],
-                  "controls": [{"button": "D-pad", "action": "Steer"}, {"button": "A", "action": "Boost"}]
+                  "plays": [
+                    "Steer through the gates.",
+                    "Fly through pairs of chevrons in a rival’s slipstream to charge a boost."
+                  ],
+                  "controls": [
+                    {
+                      "button": "D-pad",
+                      "action": "Steer"
+                    },
+                    {
+                      "button": "A",
+                      "action": "Boost"
+                    }
+                  ]
                 }
               }
             }
           ]
         },
-        {"say": "I’ve kept the slipstream and the sunset."}
+        {
+          "say": "I’ve kept the slipstream and the sunset."
+        }
       ]
     }
   ]

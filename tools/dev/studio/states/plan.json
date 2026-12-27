@@ -770,15 +770,16 @@
                   "How does the frog get around?",
                   "What gets in the frog's way?"
                 ],
+                "bases": ["lines", "lines"],
                 "choices": [
                   [
-                    "Hop between pads|Each landing gives you time to line up the next jump.",
-                    "Swim freely|Dodge danger without stopping between pads."
+                    "Hop between pads|Each landing gives you time to line up the next jump.|Press A to hop. Aim from a pad!",
+                    "Swim freely|Dodge danger without stopping between pads.|Swim with the D-pad. Keep moving!"
                   ],
                   [
-                    "Herons|Watch for a shadow before a heron dives.",
-                    "A ticking clock|Reach every mailbox before the bell.",
-                    "Fast currents|Swim upstream to avoid drifting off course."
+                    "Herons|Watch for a shadow before a heron dives.|Dark shadow? Duck under a leaf!",
+                    "A ticking clock|Reach every mailbox before the bell.|Beat the bell! 60 seconds left.",
+                    "Fast currents|Swim upstream to avoid drifting off course.|Strong current! Swim against it."
                   ]
                 ]
               }
@@ -1198,8 +1199,9 @@
                 "questions": [
                   "What powers the lantern?"
                 ],
+                "bases": ["lines"],
                 "choices": [
-                  ["Fireflies|Catch sparks before they fade.", "Moonlight|Recharge in pools of light."]
+                  ["Fireflies|Catch sparks before they fade.|A firefly! Light +1", "Moonlight|Recharge in pools of light.|Moonlight! Lantern full."]
                 ]
               }
             }

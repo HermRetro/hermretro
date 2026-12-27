@@ -9,6 +9,7 @@ or local code (`tests/repo/test_broker_imports.py`). The broker never emits even
 | --- | --- |
 | `CallDispatcher` in `dispatch.py` | Tool calls through `Broker.call`, including validation and worker dispatch. See also `operations_file.py` and `leases.py`. |
 | `LaneManager` in `lane.py` | The lane table, writer leases and engine workers (`engine.py`). |
+| `draft_build.py` | Guided settings comparisons in a temporary copy and a separate pinned worker. The game lane and current build stay intact. |
 | `RomAttachments` in `attachments.py` | Up to eight ROMs from fresh Build chats in memory for ten minutes. A worker with one temporary file runs only `rom_inspect` and closes without changing the chat's project or worker. |
 | `SelectionGuard` in `selection.py`, `InstalledGameGuard` in `installed.py` | Project ownership, installed game restrictions and test builds. |
 | `BrokerControl` in `control.py` | Control operations through `Broker.control`, idle worker cleanup and recording pruning. |

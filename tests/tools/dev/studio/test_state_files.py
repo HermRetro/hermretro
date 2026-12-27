@@ -326,7 +326,7 @@ class PlanStatesTest(unittest.TestCase):
         self.assertTrue(held.get("hold"))
         self.assertIn(held["say"], state["steps"][-1])
 
-    def test_post_delivery_edits_use_the_same_project_and_change_only_the_cover(self):
+    def test_post_delivery_edits_ask_only_about_open_design_choices(self):
         edit = state_files.read()["guided-edit"]
         calls = [call for script in edit["scripts"] for step in script["steps"] for call in step.get("call", [])]
         self.assertEqual(
@@ -335,17 +335,17 @@ class PlanStatesTest(unittest.TestCase):
                 "chromatic_plan_review",
                 "chromatic_game_info",
                 "chromatic_present_game",
+                "chromatic_game_info",
                 "chromatic_plan_ask",
-                "chromatic_plan_review",
             ],
         )
         cover = calls[0]["args"]
         self.assertEqual(cover["stage"], "cover")
         (pick,) = [o for o in cover["options"] if o.get("recommended")]
         self.assertEqual(calls[1]["args"], {"cover": pick["image"]})
-        self.assertEqual(calls[-1]["args"]["stage"], "proposal")
+        self.assertEqual(calls[3]["args"], {"tagline": "Hop across the pond with the evening mail."})
+        self.assertEqual(self.calls("Set the tagline to Hop across the pond with the evening mail."), [calls[3]])
         self.assertEqual(self.calls("My picks\n1. Extra time"), [])
-        self.assertEqual(self.calls("Flash the timer for the last five seconds."), [calls[-1]])
 
     def test_skipping_the_rest_makes_the_project_only_from_the_brief(self):
         tools = [call["tool"] for call in self.calls(f"Approved: style (Dusk). {self.SKIP}")]

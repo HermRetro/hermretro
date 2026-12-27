@@ -8,7 +8,7 @@ from ...hermes.declare import Tool
 from ...library import bindings
 from ...system import engines
 from .. import plan_stages, plan_fields
-from . import plan_audio, plan_cards, plan_documents
+from . import plan_audio, plan_cards, plan_documents, plan_previews
 from ...hermes.tool_args import tool_error
 
 logger = host.logger
@@ -37,7 +37,7 @@ _STRUCTURED_CHOICE = {
         "name": {"type": "string", "maxLength": 100},
         "note": {"type": "string", "maxLength": 120},
         "recommended": {"type": "boolean"},
-        "example": {"type": "string", "maxLength": 24},
+        "example": {"type": "string", "maxLength": 4096},
         "palette": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
     },
 }
@@ -45,8 +45,10 @@ _STRUCTURED_CHOICE = {
 PLAN_ASK_TOOL = {
     "name": "chromatic_plan_ask",
     "description": (
-        'One group per question. Best first. Use "Name|short concrete effect", e.g. '
-        '"Near misses|Skim rocks to earn boosts". Desktop illustrates locally. Stop without repeating options.'
+        "Name|effect|candidate, best first. Reuse game PNG paths or ROM. Optional bases per question: "
+        "PNG → RGBs darkest first (= original), strip:frames:fps → PNG, play:start:frames → holds from boot "
+        "(-:30 A:5) or @frame, tune:start:frames src/file.h NAME holds → integer #define value, "
+        "lines → game text, ink:rows → RGBs, colors:123,6ac,ffe → rows (0-f, . clear, / separates). Wait for picks."
     ),
     "parameters": {
         "type": "object",
@@ -63,9 +65,10 @@ PLAN_ASK_TOOL = {
                 "items": {
                     "type": "array",
                     "maxItems": 5,
-                    "items": {"anyOf": [{"type": "string", "maxLength": 246}, _STRUCTURED_CHOICE]},
+                    "items": {"anyOf": [{"type": "string", "maxLength": 4320}, _STRUCTURED_CHOICE]},
                 },
             },
+            "bases": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 4096}},
             "plan": _PLAN,
         },
         "required": ["questions"],
@@ -82,7 +85,7 @@ _OPTION = {
         "image": {
             "type": "string",
             "maxLength": 4096,
-            "description": "A PNG: a path in the project, or the file a tool result's images listed.",
+            "description": "Project or tool-result PNG path.",
         },
     },
     "required": ["name", "image"],
@@ -94,13 +97,9 @@ _TAKE = {
     "required": ["frames"],
     "additionalProperties": False,
     "properties": {
-        "start": {"type": "integer", "minimum": 0, "maximum": 1800, "description": "Frames to skip from power-on."},
-        "frames": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "Frames to record."},
-        "buttons": {
-            "type": "string",
-            "maxLength": 512,
-            "description": "Button holds in frames from power-on, including during skip. Example: -:90 Start:4 -:20 Right+A:8. Release after last hold.",
-        },
+        "start": {"type": "integer", "minimum": 0, "maximum": 1800},
+        "frames": {"type": "integer", "minimum": 1, "maximum": 3600},
+        "buttons": {"type": "string", "maxLength": 512},
     },
 }
 
@@ -115,17 +114,9 @@ def _sounds(effect=False):
             "additionalProperties": False,
             "properties": {
                 "name": {"type": "string", "maxLength": 40},
-                "scene": {
-                    "type": "string",
-                    "maxLength": 40,
-                    "description": "Level, character or event using this cue.",
-                },
-                "solo": {**_TAKE, "description": "Capture this cue by itself from the presented ROM."},
-                **(
-                    {"inGame": {**_TAKE, "description": "Capture the effect as heard in play from the same ROM."}}
-                    if effect
-                    else {}
-                ),
+                "scene": {"type": "string", "maxLength": 40},
+                "solo": _TAKE,
+                **({"inGame": _TAKE} if effect else {}),
             },
         },
     }
@@ -139,7 +130,8 @@ PLAN_REVIEW_TOOL = {
         "Review one decision. After brief use any order, repeat as needed. proposal: topic + summary. "
         "compare: topic + options. style/title/cover: 1–3 PNG options. presentation: title + cover. "
         "art: project art. levels: maps. level: playable sample with optional tuning and playtest. "
-        "sound or level: ROM music/effects. Follow nextStep."
+        "sound or level: ROM music/effects. Capture solo or in play. Start and button holds in frames from boot "
+        "(-:90 Start:4 Right+A:8). Follow nextStep."
     ),
     "parameters": {
         "type": "object",
@@ -157,20 +149,19 @@ PLAN_REVIEW_TOOL = {
                     "summary": {
                         "type": "string",
                         "maxLength": 600,
-                        "description": "What will be built, in 2-3 sentences.",
+                        "description": "2–3 sentences.",
                     },
                     "plays": {
                         "type": "array",
                         "maxItems": 8,
                         "items": {"type": "string", "maxLength": 200},
-                        "description": "How the game plays, one line each.",
                     },
                     "controls": {
                         "type": "array",
                         "maxItems": 10,
                         # The host validates this before routing. The scoped catalog and handler
                         # enforce a nonempty list unless the selected engine supports passive games.
-                        "description": "What each button does. The page adds each button's keyboard key and the mouse.",
+                        "description": "In-game actions only.",
                         "items": {
                             "type": "object",
                             "properties": {
@@ -184,7 +175,7 @@ PLAN_REVIEW_TOOL = {
                     "details": {
                         "type": "array",
                         "maxItems": 12,
-                        "description": "Only important scope and exclusions.",
+                        "description": "Scope and exclusions.",
                         "items": {
                             "type": "object",
                             "properties": {
@@ -277,6 +268,7 @@ NEXT_STEPS = {
     "WRONG_STAGE": "Show the stage the error names, once its work is done.",
     "WAITING": "Leave that card open and keep the finished work for later. End your turn.",
     "SETTLED": "Use the saved choice or invite the user to revisit it in Decisions.",
+    "STALE": "Offer current examples for the changed game.",
     "NOT_BUILDING": "Show the current stage with chromatic_plan_review first.",
     "INVALID": "Send the call again with the arguments its schema describes.",
 }
@@ -308,8 +300,13 @@ def _handler(name: str, act):
     return handle
 
 
-def _ask(registry, find, args, _root, _engine) -> dict:
-    plan = plan_stages.ask(registry, find, args.get("questions"), args.get("plan"), plan_cards.choices(args))
+def _ask(registry, find, args, root, engine) -> dict:
+    options = plan_cards.choices(args)
+
+    def prepare(bound):
+        plan_previews.prepare(root, engine, args.get("bases"), options, bound)
+
+    plan = plan_stages.ask(registry, find, args.get("questions"), args.get("plan"), options, prepare)
     step = "Playtest included. " if plan["sample"] else ""
     return {"asked": len(plan["questions"]), "nextStep": step + WAIT}
 

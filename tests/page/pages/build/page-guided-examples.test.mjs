@@ -2,20 +2,20 @@ import assert from 'node:assert/strict'
 
 import { frogPost } from '../../frog-post-fixture.mjs'
 import { runScenario } from '../../harness.mjs'
-import { illustrations } from '../../../../page/pages/build/plan/examples/options.js'
+
 
 const choices = [
   [
     { name: 'Near misses', note: 'Skim rocks to build a boost.', recommended: true },
     { name: 'Feather trails', note: 'Collect three feathers.' },
     { name: 'Slipstream', note: 'Follow another bird.' }
-  ],
+  ].map((item, i) => ({ ...item, width: 160, height: 144, frames: 12, fps: 12, image: 'clip-' + i })),
   [
     { name: 'Clear lagoon', note: 'Bright turquoise water.', recommended: true },
     { name: 'Sunset bay', note: 'Warm peach trails.' },
     { name: 'Moonlit reef', note: 'Glowing markers.' }
-  ],
-  [{ name: 'Race day', note: 'Festival crowds.' }, { name: 'Last post', note: 'One last race home.' }]
+  ].map((item, i) => ({ ...item, width: 16, height: 16, image: 'bird-' + i })),
+  [{ name: 'Race day', note: 'Festival crowds.', line: 'Win the carnival cup!' }, { name: 'Last post', note: 'One last race home.', line: 'Meet me at the lighthouse.' }]
 ]
 const questions = ['How do you boost?', 'Which palette?', 'What is at stake?']
 
@@ -46,9 +46,20 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
   const frames = new Map(), painted = new WeakSet()
   let frameId = 0
   const win = dom.window
-  const old = [win.requestAnimationFrame, win.cancelAnimationFrame]
+  const old = [win.requestAnimationFrame, win.cancelAnimationFrame, win.Image, win.matchMedia]
+  const decoded = []
+  win.Image = class {
+    async decode() {
+      decoded.push(this.src)
+      this.naturalWidth = 160
+      this.naturalHeight = 144 * 12
+    }
+  }
+  win.matchMedia = () => ({ matches: false })
+  win.requestAnimationFrame = fn => { frames.set(++frameId, fn); return frameId }
+  win.cancelAnimationFrame = id => frames.delete(id)
   win.HTMLCanvasElement.prototype.getContext = function () {
-    return { fillRect: () => painted.add(this), drawImage() {} }
+    return { clearRect() {}, drawImage: () => painted.add(this) }
   }
   const view = await mount(page)
   await settle(50)
@@ -66,18 +77,23 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     assert.ok(!card().querySelector('img,video,iframe'))
     assert.ok(card().querySelector('.go').disabled)
     assert.equal(options()[0].querySelector('b').textContent, 'Recommended')
-    assert.deepEqual(illustrations(plan, 0, []).map(o => o.kind), ['dodge', 'collect', 'follow'])
+    assert.deepEqual(decoded, ['clip-0', 'clip-1', 'clip-2'])
   })
-  win.requestAnimationFrame = fn => { frames.set(++frameId, fn); return frameId }
-  win.cancelAnimationFrame = id => frames.delete(id)
   try {
     await pick(1)
-    const first = frameId
     await pick(2)
-    check('switching options cancels a replay', () => {
-      assert.ok(!frames.has(first))
+    check('choosing keeps the comparison in sync and costs no additional decodes', () => {
       assert.equal(frames.size, 1)
+      assert.equal(decoded.length, 3)
       assert.equal(options()[2].getAttribute('aria-pressed'), 'true')
+    })
+    await press('Pause')
+    check('pause cancels playback locally', () => assert.equal(frames.size, 0))
+    await press('Replay')
+    check('replay uses the saved frames', () => {
+      assert.equal(frames.size, 1)
+      assert.equal(decoded.length, 3)
+      assert.deepEqual(log, [])
     })
     await act(async () => card().querySelector('[aria-label="Collapse choices"]').click())
     check('folding keeps choices without running a preview', () => {
@@ -86,11 +102,9 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     })
     await act(async () => card().querySelector('[aria-label="Expand choices"]').click())
     await press('Next')
-    check('palette options keep the first mechanic and use different palettes', () => {
-      const examples = illustrations(plan, 1, [2])
-      assert.deepEqual(examples.map(o => o.kind), ['follow', 'follow', 'follow'])
-      assert.deepEqual(examples.map(o => o.theme), ['lagoon', 'sunset', 'night'])
-      assert.ok(options().every(o => o.querySelectorAll('.cs-gd-colors i').length === 8))
+    check('the next choice uses only the actual sprite files', () => {
+      assert.deepEqual(options().map(option => option.querySelector('img').getAttribute('src')), ['bird-0', 'bird-1', 'bird-2'])
+      assert.equal(frames.size, 0)
     })
     win.matchMedia = () => ({ matches: true })
     await act(async () => options()[0].dispatchEvent(new win.KeyboardEvent('keydown', { key: '2', bubbles: true })))
@@ -99,7 +113,11 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
       assert.equal(frames.size, 0)
     })
     await press('Back')
-    check('back restores the selection', () => assert.equal(options()[2].getAttribute('aria-pressed'), 'true'))
+    check('back restores the selection without autoplay for reduced motion', () => {
+      assert.equal(options()[2].getAttribute('aria-pressed'), 'true')
+      assert.equal(frames.size, 0)
+      assert.ok(card().textContent.includes('Replay'))
+    })
     await press('Next')
     await press('Something else')
     await typeInto(find('.cs-gd-questions textarea'), 'Sepia')
@@ -112,7 +130,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     check('story choices use concrete written examples and no unrelated art', () => {
       assert.doesNotMatch(card().textContent, /Moonlit reef/)
       assert.match(card().textContent, /One last race home/)
-      assert.ok(!card().querySelector('canvas'))
+      assert.ok(!card().querySelector('canvas,img'))
+      assert.equal(options()[1].querySelector('.cs-gd-quote').textContent, 'Meet me at the lighthouse.')
       assert.deepEqual(log, [])
     })
     await press('Back')
@@ -126,6 +145,6 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
       assert.equal(log[1].text, 'My picks\n1. Slipstream\n2. Sepia\n3. You decide.')
     })
   } finally {
-    ;[win.requestAnimationFrame, win.cancelAnimationFrame] = old
+    ;[win.requestAnimationFrame, win.cancelAnimationFrame, win.Image, win.matchMedia] = old
   }
 })

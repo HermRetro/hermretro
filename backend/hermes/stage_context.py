@@ -6,7 +6,8 @@ from __future__ import annotations
 import json
 
 _CARD = "chromatic_plan_review"
-_KEPT = {"skill_view", "tool_describe", "tool_search", "chromatic_plan_ask", _CARD}
+_ASK = "chromatic_plan_ask"
+_KEPT = {"skill_view", "tool_describe", "tool_search", _ASK, _CARD}
 _CLEARED = "[Cleared: this stage is settled. Run it again if needed, or read the file with another limit.]"
 _LONG = 160
 _IMAGE = 9000
@@ -42,8 +43,11 @@ def _arguments(call):
 
 
 def _target(call):
+    return _inner(call.get("name"), _arguments(call))
+
+
+def _inner(name, arguments):
     """A deferred tool arrives wrapped in tool_call."""
-    name, arguments = call.get("name"), _arguments(call)
     if name == "tool_call" and isinstance(arguments, dict):
         calls = arguments.get("calls")
         if isinstance(calls, list) and calls and isinstance(calls[0], dict):
@@ -97,13 +101,50 @@ def _short(value):
     return value
 
 
+def _past_drawings(arguments):
+    """During a settled review's existing cache check, omit only the pixel grids kept by Guided."""
+    bases, choices = arguments.get("bases"), arguments.get("choices")
+    if not isinstance(bases, list) or not isinstance(choices, list) or len(bases) != len(choices):
+        return arguments
+
+    def compact(text, marker):
+        if not isinstance(text, str):
+            return text
+        label, sep, pixels = text.rpartition(marker)
+        if not sep or len(pixels) < 64 or "/" not in pixels:
+            return text
+        return f"{label}{sep}[{pixels.index('/')}×{pixels.count('/') + 1} pixels archived]"
+
+    specs, groups = bases.copy(), choices.copy()
+    for i, base in enumerate(bases):
+        if isinstance(base, str) and base.startswith("ink:"):
+            specs[i] = compact(base, ":")
+        if isinstance(base, str) and base.startswith("colors:") and isinstance(choices[i], list):
+            groups[i] = [compact(value, "|") for value in choices[i]]
+    if specs == bases and groups == choices:
+        return arguments
+    return {**arguments, "bases": specs, "choices": groups}
+
+
 def _short_call(call):
     arguments = _arguments(call)
-    if _target(call)[0] in _KEPT or not isinstance(arguments, dict):
+    if not isinstance(arguments, dict):
         return call
+    name, fields = _inner(call.get("name"), arguments)
+    if name == _ASK and isinstance(fields, dict):
+        shorter = _past_drawings(fields)
+        if shorter is fields:
+            return call
+        if fields is not arguments:
+            first, *rest = arguments["calls"]
+            shorter = {**arguments, "calls": [{**first, "arguments": shorter}, *rest]}
+    elif name in _KEPT:
+        return call
+    else:
+        shorter = _short(arguments)
     if "input" in call:
-        return {**call, "input": _short(arguments)}
-    return {**call, "arguments": json.dumps(_short(arguments), ensure_ascii=False)}
+        return {**call, "input": shorter}
+    return {**call, "arguments": json.dumps(shorter, ensure_ascii=False)}
 
 
 def _shorten(item, kept):

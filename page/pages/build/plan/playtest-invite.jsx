@@ -3,12 +3,11 @@ import { useGameImage } from '#areas/games/index.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { canPlayInBuild } from '#pages/build/player/play-card.js'
 import { levelReport, playtestChecks } from '#pages/build/player/use-playtest.js'
-import { selectedOption } from './plan-view.js'
 
 export function PlaytestInvite({ ctx, game, builds, plan, played, onPlay, onSounds, approve, send, chat, change }) {
   const build = builds.findLast((b) => b.state === 'built')
   const image = useGameImage(game, !build?.thumb)
-  const preview = (!image?.cover && image?.thumb) || selectedOption(plan, 'style')?.image
+  const preview = !image?.cover && image?.thumb
   const level = plan.cards.level
   const { pending } = playtestChecks(ctx, game.id, build?.n, levelReport(level))
   const feedback = chat?.items?.some((item) => item.kind === 'user' && item.text?.startsWith('Playtest feedback · '))
@@ -17,7 +16,7 @@ export function PlaytestInvite({ ctx, game, builds, plan, played, onPlay, onSoun
   const tried = played || feedback
   return (
     <div className="cs-gd-invite">
-      {build?.thumb ? <AssetImage asset={build.thumb} /> : preview ? <img src={preview} alt="" /> : <Codicon name="game" size={32} />}
+      {build?.thumb ? <AssetImage asset={build.thumb} /> : preview ? <img src={preview} alt="" /> : null}
       <div className="cs-grow">
         <b>Playtest{build && '  /  Build ' + String(build.n).padStart(2, '0')}</b>
         <strong>{level.name || (plan.continuous ? 'Playable build' : 'First level')}</strong>

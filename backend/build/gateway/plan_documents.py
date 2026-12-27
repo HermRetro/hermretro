@@ -21,6 +21,9 @@ def _decisions(plan, by):
         + (" " if row["kind"] == "question" else ", ")
         + row["value"]
         + (" — " + row["effect"] if row.get("effect") else "")
+        + (" (" + row["asset"] + ")" if row.get("asset") else "")
+        + (" — " + row["layout"] if row.get("layout") else "")
+        + (" (" + row["tuned"] + ")" if row.get("tuned") else "")
         for row in plan["decisions"]
         if row["by"] == by and row["kind"] != "brief"
     ]

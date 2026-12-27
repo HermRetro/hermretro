@@ -83,6 +83,38 @@ ARCHIVED = [
 
 
 class StageContext(unittest.TestCase):
+    def test_only_an_already_settled_review_can_compact_saved_pixel_grids(self):
+        pixels = "/".join([".012" * 32] * 90)
+        story = "An island off the coast. " * 5
+        args = {
+            "questions": ["Look?", "Flight?", "Tone?"],
+            "bases": ["ink:" + pixels, "colors:123,456,abc", "lines"],
+            "choices": [
+                ["Sun|Bright|123,456,def", "Moon|Muted|012,345,abc"],
+                ["Glide|Stay low|" + pixels, "Dive|Win speed|" + pixels[::-1]],
+                ["Calm|Slow start|" + story, "Adventure|Danger|Keep running!"],
+            ],
+        }
+        ask = {"name": "chromatic_plan_ask", "arguments": args}
+        for wrapped in (False, True):
+            with self.subTest(wrapped=wrapped):
+                query = turn("design", "tool_call", calls=[ask]) if wrapped else turn("design", ask["name"], **args)
+                query[1]["content"] = '{"ok":true,"asked":3}'
+                history = [*query, {"role": "user", "content": "My picks"}, *HISTORY[6:8], APPROVED]
+                original = json.dumps(history)
+                self.assertEqual(stage_context.trim(history[:-1], STAGES), history[:-1])
+                shorter = stage_context.trim(history, STAGES)
+                self.assertEqual(json.dumps(history), original)
+                fields = json.loads(shorter[0]["tool_calls"][0]["function"]["arguments"])
+                if wrapped:
+                    fields = fields["calls"][0]["arguments"]
+                self.assertEqual(fields["questions"], args["questions"])
+                self.assertEqual(fields["bases"], ["ink:[128×90 pixels archived]", *args["bases"][1:]])
+                self.assertEqual(fields["choices"][0], args["choices"][0])
+                self.assertEqual(fields["choices"][1][1], "Dive|Win speed|[128×90 pixels archived]")
+                self.assertEqual(fields["choices"][2], args["choices"][2])
+                self.assertEqual(shorter[1:], history[1:])
+
     def test_requesting_advice_on_a_second_style_keeps_its_work_and_the_previous_cache(self):
         settled = [*HISTORY, APPROVED]
         work = [

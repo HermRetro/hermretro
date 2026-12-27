@@ -12,7 +12,7 @@ export const EXAMPLE_CSS = `
   font: 400 17px/1 var(--px); text-transform: uppercase; letter-spacing: .02em;
 }
 .cs-gd-questions .cs-gd-prompt button:hover { background: var(--tint); }
-.cs-gd-questions h2 { text-wrap: balance; margin-top: 5px; font-size: clamp(21px, 4cqi, 28px); }
+.cs-gd-questions h2 { text-wrap: balance; flex: 1 1 230px; margin-top: 5px; font-size: clamp(21px, 4cqi, 28px); }
 .cs-gd-position, .cs-gd-steps { display: flex; align-items: center; gap: 9px; }
 .cs-gd-position { letter-spacing: .08em; }
 .cs-gd-position > svg { flex-shrink: 0; }
@@ -32,15 +32,20 @@ export const EXAMPLE_CSS = `
 .cs-gd-questions button.cs-gd-option:hover { border-color: color-mix(in srgb,var(--p) 70%,var(--line)); }
 .cs-gd-questions button.cs-gd-option[aria-pressed=true] { border-color: var(--p); box-shadow: 0 0 0 1px var(--p); background: var(--tint); }
 .cs-gd-questions button:focus-visible { outline: 2px solid var(--p); outline-offset: 3px; }
-.cs-gd-art {
-  position: relative; display: block; overflow: hidden;
-  background: repeating-linear-gradient(0deg, var(--ui-bg-secondary) 0 1px, transparent 1px 4px), var(--bg);
+.cs-gd-art { display: grid; place-items: center; overflow: hidden; background: var(--bg); }
+.cs-gd-art.sprite {
+  padding: 15px;
+  background: radial-gradient(circle at center, var(--tint), transparent 85%), var(--bg);
 }
-.cs-gd-art canvas { display: block; width: 100%; height: auto; max-height: 224px; object-fit: contain; image-rendering: pixelated; }
-.cs-gd-colors { display: flex; height: 7px; }
-.cs-gd-colors:only-child { height: 80px; }
-.cs-gd-colors i { flex: 1; }
-.cs-gd-speaker { position: absolute; right: 8px; top: 8px; background: var(--bg); color: var(--fg); padding: 3px; display: flex; }
+.cs-gd-art :is(canvas,img) { display: block; width: 100%; height: auto; max-height: 224px; object-fit: contain; image-rendering: pixelated; }
+.cs-gd-art.sprite :is(canvas,img) { max-height: 144px; }
+.cs-gd-quote {
+  display: block; margin: 12px 12px 0; padding: 13px 14px;
+  color: var(--fg); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line);
+  font: 400 21px/1.13 var(--px); white-space: pre-wrap; overflow-wrap: anywhere;
+  text-transform: none; letter-spacing: .01em; text-wrap: pretty;
+}
+.cs-gd-questions button.cs-gd-refresh { align-self: start; color: var(--p); padding: 8px 0; }
 .cs-gd-copy { padding: 14px; display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; }
 .cs-gd-copy > span:first-child { display: flex; align-items: center; gap: 8px; color: var(--fg); }
 .cs-gd-copy kbd { flex-shrink: 0; }
@@ -61,8 +66,8 @@ export const EXAMPLE_CSS = `
   .cs-gd-steps i { width: 11px; }
   .cs-gd-options { grid-auto-flow: row; gap: 8px; }
   .cs-gd-options.illustrated button.cs-gd-option { display: grid; grid-template-columns: min(34%,142px) 1fr; }
-  .cs-gd-questions .cs-gd-options .cs-gd-art { display: flex; flex-direction: column; justify-content: center; }
-  .cs-gd-art canvas { width: 100%; object-fit: contain; }
+  .cs-gd-art.sprite { padding: 10px; }
+  .cs-gd-quote { font-size: 18px; margin: 10px 10px 0; padding: 9px 11px; }
   .cs-gd-copy { padding: 10px 12px; gap: 5px; justify-content: center; }
   .cs-gd-copy strong { font-size: 14px; }
   .cs-gd-copy > span:nth-child(2) { font-size: 12px; line-height: 1.35; }
@@ -90,7 +95,8 @@ export const EXAMPLE_CSS = `
   .cs-gd-questions header { padding-top: 9px; }
   .cs-gd-questions h2 { font-size: 23px; margin-top: 2px; }
   .cs-gd-questions .cs-gd-copy { padding: 10px 12px; gap: 5px; }
-  .cs-gd-questions .cs-gd-art canvas { max-height: clamp(84px, calc(100cqh - 485px), 170px); }
+  .cs-gd-questions .cs-gd-options .cs-gd-art :is(canvas,img) { max-height: clamp(84px, calc(100cqh - 485px), 170px); }
+  .cs-gd-art.sprite { padding: 9px; }
   .cs-gd-questions footer { padding-block: 9px; }
 }
 @container (max-height: 620px) {

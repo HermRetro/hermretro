@@ -53,7 +53,12 @@ class Access:
         if self.native_chat and name in ("chromatic_playtest", "chromatic_build_report"):
             return False
         if name.startswith("chromatic_plan_"):
-            return self.mode == modes.GUIDED and not self.child and bool(self.stages and not self.stages["closed"])
+            if self.mode != modes.GUIDED or self.child or not self.stages or self.stages["closed"]:
+                return False
+            # Progress cannot be saved before the brief. Keep the catalog stable across later reviews.
+            if name == "chromatic_plan_progress" and self.stages.get("guided"):
+                return "brief" in self.stages["approved"]
+            return True
         if name.startswith("chromatic_component_"):
             return (
                 self.components

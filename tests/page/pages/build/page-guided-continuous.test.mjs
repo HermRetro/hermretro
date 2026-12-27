@@ -110,6 +110,28 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
     assert.equal(log.at(-2).pick, 0)
     assert.match(log.at(-1).text, /Jump targets · Big pads/)
   })
+  await reply({
+    questions: ['How should the frog travel?'],
+    choices: [[
+      { name: 'By water', note: 'Swim freely.', line: 'Swim between the banks.' },
+      { name: 'By land', note: 'Run along the banks.', line: 'Dash through the reeds.' }
+    ]]
+  })
+  await act(async () => find('.cs-gd-option').click())
+  stale = true
+  await press('Send', find('.cs-gd-questions'))
+  check('a stale choice never sends a pick or substitutes a generic example', () => {
+    assert.equal(log.at(-1).action, 'answer')
+    assert.ok(!find('.cs-gd-option'))
+    assert.ok(find('.cs-gd-questions .go').disabled)
+    assert.ok(!find('.cs-gd-questions img, .cs-gd-questions canvas'))
+  })
+  stale = false
+  await press('Refresh choices', find('.cs-gd-questions'))
+  check('only an explicit refresh withdraws a stale question and requests fresh examples', () => {
+    assert.equal(log.at(-2).action, 'withdraw')
+    assert.equal(log.at(-1).text, 'Refresh these choices with current examples from my game.')
+  })
   await reply({ shown: 'level', cards: { brief, level: { name: 'Night route', tuning: [{ name: 'Clock', value: '65 s' }] } } })
   check('a playable sample exposes tuning', () => assert.match(find('.cs-gd-invite').textContent, /Clock · 65 s/))
   await press('Decide for me', find('.cs-gd-invite'))

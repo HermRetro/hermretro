@@ -24,10 +24,13 @@ in `gateway/`.
   game's questions, current review and tasks. `gateway/plan_cards.py`
   checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures ROM excerpts for sound and playtest reviews through the pinned Desktop player in
   `gateway/sound_capture.cjs` and serves its stereo samples through the `build` RPC's `sound` action).
-- `gateway/hooks.py` checks the active decision in `pre_tool_call`. A new Guided game waits for a batch
-  of choices and an approved brief before creation. A creative decision from the brief and an offered playtest
-  can share one card before delivery. Later edits wait for
-  the user's direction. Delegation is handled by `plan_stages.py`. The `post_tool_call` hook keeps the approved
+- `gateway/plan_previews.py` prepares original game materials and saves approved files. `gateway/draft_art.py`
+  handles PNGs, palettes and pixel rows. `gateway/game_clips.py` uses the same player for gameplay frames
+  and the broker's private builds for variations on integer settings in `tuning.py`.
+- `gateway/hooks.py` checks the active decision in `pre_tool_call`. A new Guided game waits for
+  an approved brief before creation. A major decision can come before the brief or share a card
+  with a playtest before delivery. Clear edits proceed directly. Open decisions still wait for the
+  user. Delegation is handled by `plan_stages.py`. The `post_tool_call` hook keeps the approved
   brief with the project created for it.
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card
   was accepted). Listens to: none.
@@ -36,7 +39,7 @@ in `gateway/`.
 
 `backend.build` exports `pipeline` (`state` and `after_build` give presentation, Build and Benchmark the same verdict
 and outstanding checks), `authoring` (HermRetro parent only, optional iteration advice, safety copies and replay repair),
-`plan_stages` and `recordings`, each with its own `__all__`, and `replay_build` for optional replay after a successful build. `backend.build.gateway` exports nothing.
+`plan_stages`, `tuning` and `recordings`, each with its own `__all__`, and `replay_build` for optional replay after a successful build. `backend.build.gateway` exports nothing.
 
 ## Tests
 
