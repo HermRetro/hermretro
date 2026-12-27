@@ -1,15 +1,12 @@
 """HermRetro V3. Compose ordinary Python data and compile only the selected game."""
 
-import sys
-
 from .actors.authoring import Gameplay
 from .actors.combat import Combat
 from .actors.movement import Camera
 from .actors.placements import Actors
+from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number
-from .compiler.emit import Output, generate
 from .compiler.plan import Plan
-from .compiler.publish import publish
 from .graphics.animation import Cycles
 from .graphics.art import Art
 from .graphics.background import background
@@ -163,76 +160,11 @@ class Game(Checks, Gameplay):
     def validate(self):
         return Plan(self.requested, target=self.target)
 
-    def _compose(self, plan):
-        out = Output()
-        used = plan.packages
-        if "actors" in used and not self.actors.spawns:
-            raise ValueError("Add an actor with g.actor or g.player before using actor plugins.")
-        if "motion" in used and not self.actors.player:
-            raise ValueError("Movement needs a player. Call g.player or set controller on a prefab.")
-        if "world" in used:
-            world = used["world"].values
-            plan.charge("world", "wram", world["changes"] * 4 + world["stack"] * 5)
-            if not self.world.rooms:
-                self.room("start")
-        self.inventory.compile(out, plan)
-        self.battle.compile(out, plan)
-        self.progress.compile(out, plan)
-        self.actors.prepare()
-        self.world.compile(out)
-        self.machinery.compile(out, plan)
-        self.actors.compile(out, plan)
-        self.combat.compile(out, plan)
-        self.town.compile(out, plan)
-        self.travel.compile(out, plan)
-        self.ui.compile(out, plan)
-        self.illustrations.compile(out, plan)
-        self.cycles.compile(out, plan)
-        self.sky.compile(out, plan)
-        self.raster.compile(out, plan)
-        self.effects.compile(out, plan)
-        self.lighting.compile(out, plan)
-        self.sequences.compile(out, plan)
-        self.save.compile(out, plan)
-        plan.charge("game fields", "wram", len(self.fields) * 2)
-        return out
+    def inspect(self):
+        """Check the full composition without writing outputs or changing this game."""
+        from copy import deepcopy
+
+        return convert(deepcopy(self), dry=True)
 
     def build(self, *, upgrade=()):
-        plan = self.validate()
-        scene = self._compose(plan)
-        art = self.art.compile(plan)
-        files = generate(self, plan, scene, art)
-        info = dict(
-            rooms=[r.name for r in self.world.rooms],
-            fields=list(self.fields),
-            groups={"actors": self.actors.capacity} if self.actors.spawns else {},
-            checks=list(self.checks),
-            rules=sum(map(len, self.code.values())),
-            native=any(self.code.values()),
-            detached=False,
-            loop="immediate",
-            restart="manual",
-            poses=list(self.art.poses),
-            plugins=list(plan.packages),
-            title=self.title,
-            actors=list(self.actors.types),
-        )
-        profile = dict(
-            target=self.target,
-            saveBytes=plan.used.get("sram", 0),
-            save=self.save.layout,
-            estimates=plan.used,
-            mapBytes=self.world.size,
-            claims=plan.claims,
-            levels=self.world.findings,
-            artwork=self.art.reports,
-            warnings=self.art.warnings
-            + [f"{item['room']} {item['code']}: {item['message']}" for item in self.world.findings],
-        )
-        if sys.argv[1:2] == ["accept"]:
-            upgrade = sys.argv[2:]
-        publish(files, self.art, plan, info, self.checks, profile, upgrade)
-        print("Ready:", len(plan.packages), "plugins,", len(self.checks), "ROM checks.", plan.used)
-        for warning in profile["warnings"][:6]:
-            print(warning)
-        return profile
+        return convert(self, upgrade)

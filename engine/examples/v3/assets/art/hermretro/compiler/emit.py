@@ -71,17 +71,16 @@ def generate(game, plan, scene, art):
     logic = "\n".join(
         phases[phase] for phase in ("update", "before_movement", "after_collision", "events", "animate")
     )
+    display = "\n".join(phases[phase] for phase in ("camera", "audio", "render"))
     loop = f"""
 {init}
 for (;;) {{
-    {phases["input"]}
+{indent(phases["input"], "    ")}
     if (stopped) --stopped;
     else if (!paused && !hr_locks && (slow < 2 || ticks % slow == 0)) {{
 {indent(logic, "        ")}
     }}
-    {phases["camera"]}
-    {phases["audio"]}
-    {phases["render"]}
+{indent(display, "    ")}
     hr_frame();
 }}
 """

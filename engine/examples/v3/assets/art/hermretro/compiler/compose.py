@@ -1,0 +1,67 @@
+"""Build order for the portable authoring API. Runtime order is the plugin plan."""
+
+import sys
+
+from .emit import Output, generate
+from .publish import publish
+from .report import outline, resources
+
+
+def compose(game, plan):
+    out = Output()
+    used = plan.packages
+    if "actors" in used and not game.actors.spawns:
+        raise ValueError("Add an actor with g.actor or g.player before using actor plugins.")
+    if "motion" in used and not game.actors.player:
+        raise ValueError("Movement needs a player. Call g.player or set controller on a prefab.")
+    if "world" in used:
+        world = used["world"].values
+        plan.charge("world", "wram", world["changes"] * 4 + world["stack"] * 5)
+        if not game.world.rooms:
+            game.room("start")
+    # Inventory and progression can declare fields referenced by contacts.
+    game.inventory.compile(out, plan)
+    game.battle.compile(out, plan)
+    game.progress.compile(out, plan)
+
+    # Resolve markers before compiling map symbols, and pack the world
+    # before emitting code that references terrain and actor IDs.
+    game.actors.prepare()
+    game.world.compile(out)
+    game.machinery.compile(out, plan)
+    game.actors.compile(out, plan)
+    game.combat.compile(out, plan)
+    game.town.compile(out, plan)
+    game.travel.compile(out, plan)
+
+    # Layout reserves window rows. Lighting uses the final palettes.
+    game.ui.compile(out, plan)
+    game.illustrations.compile(out, plan)
+    game.cycles.compile(out, plan)
+    game.sky.compile(out, plan)
+    game.raster.compile(out, plan)
+    game.effects.compile(out, plan)
+    game.lighting.compile(out, plan)
+    game.sequences.compile(out, plan)
+    # Save layout is last so it can see every field and state contribution.
+    game.save.compile(out, plan)
+    plan.charge("game fields", "wram", len(game.fields) * 2)
+    return out
+
+
+def convert(game, upgrade=(), *, dry=False):
+    plan = game.validate()
+    scene = compose(game, plan)
+    art = game.art.compile(plan)
+    files = generate(game, plan, scene, art)
+    info = outline(game, plan)
+    profile = resources(game, plan)
+    if dry:
+        return {"game": info, "profile": profile, "outputs": sorted(files)}
+    if sys.argv[1:2] == ["accept"]:
+        upgrade = sys.argv[2:]
+    publish(files, game.art, plan, info, game.checks, profile, upgrade)
+    print("Ready:", len(plan.packages), "plugins,", len(game.checks), "ROM checks.", plan.used)
+    for warning in profile["warnings"][:6]:
+        print(warning)
+    return profile

@@ -50,14 +50,16 @@
     "assets/art/hermretro/actors/records.py": "7a0059d109f2bb65b43aaa31346821ce8704d698000ecb0070e14778ed67e818",
     "assets/art/hermretro/actors/spawn.py": "82cfa8c27f17a639bb53079124ed1f903e4b416b1fd36d3e2ec00fc88d2c27c1",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
+    "assets/art/hermretro/compiler/compose.py": "15a8f3dcd037991c7fed5b0c2d083a968e63338b68cbb25657457dceac0c4836",
     "assets/art/hermretro/compiler/contract.py": "b201c02222f014fd5c6219cb8e32f03f700072a807d5a14559461c2f2da99309",
-    "assets/art/hermretro/compiler/emit.py": "a8422f405d09691c93fb4c9663e301cfbd7e47d18e4f6dded2df667b2e3b806d",
+    "assets/art/hermretro/compiler/emit.py": "f20a5a3a7b76e9faf0b08f6d1198de7eb9a803e6a26304fabd43441cef526f83",
     "assets/art/hermretro/compiler/package.py": "ecccf1bc750a218f957f3fca666063762b0e700221f9d87ee3af725fe791c57f",
-    "assets/art/hermretro/compiler/plan.py": "02b5282cb83be43548f8721070dff4059624b912a55839b8f66df49b14adf6b5",
+    "assets/art/hermretro/compiler/plan.py": "001e692ffa2b0e13bb3a9e817277d1cade4c719d65d467b7da9b45b278e0e400",
     "assets/art/hermretro/compiler/plugin_sources.py": "b7bce992c1c364f1ef85408f5acbf105e368f346d8e85a094bde06434dd0c428",
     "assets/art/hermretro/compiler/publish.py": "bcc40503a48c2634b7516e1b642428b8c6d7d41e4ad1274622fd033a6172751e",
+    "assets/art/hermretro/compiler/report.py": "3a9720eacd7bef0d1faa30c764e318b5bc124da08fd0923f3a7080be85130423",
     "assets/art/hermretro/compiler/symbols.py": "34584b9c858c6b90f780c76a11604e32e9343bd7d553c3f871dd0c7b21e551e5",
-    "assets/art/hermretro/game.py": "fd228c39090c748c013892f5f78c35d4e80fd22f1552418361d96da13bc90fdd",
+    "assets/art/hermretro/game.py": "2f95f037a3ac8fc39057150868b665f767a4a9fc2863c5c76fe98bc7253b97ef",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "890f036fa7bd84d9725b4036508d36512acfccd4798b07e7de7c3ce94f4eb0b2",
     "assets/art/hermretro/graphics/art.py": "dca35120379f86fceba971cdea226ac8feb49615afde8d685a4d5880c80476c0",
@@ -97,7 +99,7 @@
     "assets/art/hermretro/world/inspect.py": "427ea558bc089e8fe4f5c9bc7e6ac20aebbcff9d2ee530abb8f915f263122ad0",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "75a9f9a9c07c2fa45c7573490562707cae10bea0c15f8c1aaa6d324d31ea4c1c",
-    "assets/art/hermretro/world/maps.py": "ec71ce8a94373b8799b9a4168a5ff352d7b55d2a697e5973cf635dba2ffaa008",
+    "assets/art/hermretro/world/maps.py": "4437e4dbe8ec6cfe9b4210c499b367062330ae83424571e86c435a1b5848255a",
     "assets/art/hermretro/world/paths.py": "dca762d4934dfe721d7c64fae4d9b1ee1be8e63e2c7492782fa21a3d1f4f3113",
     "assets/art/hermretro/world/platforms.py": "0efdbdf2dc8daeed0d3438f1c22021375d8e8a905050e67d815d9942ec64b9f4",
     "assets/art/hermretro/world/progress.h": "b260c8989dde658843f82a3e6b413e4475a418eb0e8c42c886a567b68dc4977b",
@@ -189,8 +191,23 @@
     },
     "levels": [],
     "mapBytes": 0,
+    "rooms": {},
     "save": {},
     "saveBytes": 0,
+    "systems": {
+      "art": {
+        "palettes": 1,
+        "sprite_palettes": 1,
+        "sprite_tiles": 1,
+        "tiles": 1
+      },
+      "drift": {
+        "wram": 4
+      },
+      "game fields": {
+        "wram": 0
+      }
+    },
     "target": "gbc",
     "warnings": []
   },

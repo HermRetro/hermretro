@@ -100,6 +100,7 @@ class World:
         self.strict = False
         self.markers = set()
         self.size = 0
+        self.costs = {}
 
     def layout(self, width, height, fill=".", *, seed=None):
         return Layout(width, height, fill, seed=self.game.seed if seed is None else seed)
@@ -218,6 +219,13 @@ class World:
         for i, room in enumerate(self.rooms):
             w, h = len(room.rows[0]), len(room.rows)
             cells = [bytes(self._cell(room, x, y) for x in range(w)) for y in range(h)]
+            ids = set().union(*(set(row) for row in cells))
+            self.costs[room.name] = dict(
+                width=w,
+                height=h,
+                patterns=len({self.records[i][0] for i in ids}),
+                palettes=len({self.records[i][1] & 7 for i in ids}),
+            )
             review.room(i, room, cells, mask("solid"), mask("hurt"), mask("ledge"))
             if i == 0:
                 for y in range(min(18, h)):

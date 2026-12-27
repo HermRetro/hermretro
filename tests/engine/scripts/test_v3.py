@@ -322,3 +322,20 @@ g.build()""")
         ]:
             with self.subTest(setup=setup):
                 self.convert(f"g=Game();{setup};g.build()", fails=error)
+
+    def test_dry_conversion_breaks_down_costs_without_publishing_or_mutating_the_game(self):
+        info=self.convert("""from pathlib import Path
+g=Game()
+g.room("city",["E"*11 + "."*39 + "E"*7])
+g.actor("bat",at="E")
+before=Path("src/baked/index.json").read_bytes()
+report=g.inspect()
+assert g.actors.records==[] and not g.art.poses
+assert report==g.inspect()
+assert Path("src/baked/index.json").read_bytes()==before
+assert report["profile"]==g.build()""")
+        profile=info["profile"]
+        self.assertEqual(profile["rooms"]["city"]["linePeak"], 11)
+        self.assertEqual(profile["rooms"]["city"]["pieces"], 18)
+        self.assertIn("11 bat",profile["warnings"][0])
+        self.assertEqual(sum(cost.get("wram",0) for cost in profile["systems"].values()),profile["estimates"]["wram"])

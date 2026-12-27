@@ -9,6 +9,7 @@ class Plan:
         self.packages = {}
         self.claims = {}
         self.used = {}
+        self.costs = {}
         self.limit = {**LIMITS, **(limits or {})}
         self.hooks = {phase: [] for phase in PHASES}
         self.requested = {}
@@ -81,6 +82,8 @@ class Plan:
                 f"{name} adds {value} {resource} to {used}, above {limit}. Disable or reduce it."
             )
         self.used[resource] = used + value
+        costs = self.costs.setdefault(name, {})
+        costs[resource] = costs.get(resource, 0) + value
 
     def emit(self, phase):
         return "\n".join(self.hooks[phase])
