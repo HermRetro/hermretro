@@ -45,7 +45,7 @@ def generate(game, plan, scene, art):
         files.update(part.files)
     declarations.extend(game.headers)
     files["game_runtime.h"] = header("\n".join(declarations))
-    check_symbols(files["game_runtime.h"], game.fields)
+    check_symbols("\n".join([files["game_runtime.h"], *scene.public_headers]), game.fields)
     files["game_fields.h"] = "#ifndef HR_FIELDS_H\n#define HR_FIELDS_H\n" + "\n".join(fields) + "\n#endif\n"
     files["art.h"] = '#include "game_runtime.h"\n#include "game_fields.h"\n'
 
@@ -101,6 +101,12 @@ class Output:
         self.files = {}
         self.header = ""
         self.manages_entry = False
+        self.public_headers = []
+
+    def public(self, name, code):
+        self.header += f'\n#include "{name}"\n'
+        self.files[name] = code + "\n"
+        self.public_headers.append(code)
 
 
 def array(name, values, kind="uint8_t", *, private=False):

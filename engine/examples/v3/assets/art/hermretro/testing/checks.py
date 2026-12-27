@@ -2,6 +2,7 @@
 
 import re
 
+from ..compiler.contract import key as plugin_key
 from .assertions import Scenario
 from .studies import Studies, plan
 
@@ -35,6 +36,13 @@ class Checks(Studies):
         self._add(name, scenario)
         return scenario
 
+    def covers(self, name, *systems):
+        """Focus a regression report on named systems. All checks are still played."""
+        if not 1 <= len(systems) <= 16:
+            raise ValueError("Name up to sixteen systems")
+        self.coverage[name] = sorted(set(plugin_key(item) for item in systems))
+        return self
+
     def compile_checks(self):
         result = {}
         for name, item in self.checks.items():
@@ -51,6 +59,10 @@ class Checks(Studies):
             result[key] = dict(probe="idle", variable="won", value=1, frames=300, policy="forbid", setup=None)
         if len(result) > 12:
             raise ValueError("Use up to twelve checks including the exit's idle test")
+        for name, systems in self.coverage.items():
+            if name not in result:
+                raise ValueError(f"Unknown check in g.covers: {name}")
+            result[name] = dict(result[name], covers=systems)
         return result
 
     def _add(self, name, result):

@@ -159,6 +159,7 @@ def tuning(actors, out, plan):
                     f"(facing==J_{direction.upper()} ? CLIP_{actor.name}_{name}_{direction} : {selected})"
                 )
             constants.append(f"#define HR_CLIP_{name.upper()} {selected}")
+    out.files["game_motion.c"] = '#include "art.h"\n'
     if not options["gravity"] and any(CONTROLS[i] in ("platformer", "climb") for i in modes):
         # Round cumulative height, then difference. This preserves the requested
         # apex even for a long, shallow jump below one gravity unit per tick.
@@ -166,6 +167,6 @@ def tuning(actors, out, plan):
         heights = [round(height * i * (2 * apex + 1 - i) / (apex * (apex + 1))) for i in range(apex + 1)]
         ascent = [b - a for a, b in zip(heights[:-1], heights[1:], strict=True)]
         constants += [f"#define HR_APEX {apex}", "extern const int16_t hr_ascent[];"]
-        out.files["game_terrain.c"] += array("hr_ascent", ascent, "int16_t")
-    out.header += "\n" + "\n".join(constants)
-    out.files["game_terrain.c"] += array("hr_mode", modes)
+        out.files["game_motion.c"] += array("hr_ascent", ascent, "int16_t")
+    out.public("game_motion.h", "\n".join(constants))
+    out.files["game_motion.c"] += array("hr_mode", modes)

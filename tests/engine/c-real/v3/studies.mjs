@@ -110,3 +110,34 @@ g.build()`,
   assert.equal(tightestLanding.margin, Math.min(tightestLanding.x - 20, 120 - tightestLanding.x));
   assert.ok(tightestLanding.margin > 0);
 });
+
+test("regression hints isolate movement changes but replay every check on the new ROM", { skip }, async (t) => {
+  const code = (jump, end = "g.build()") => `
+from hermretro import Game
+g=Game(pressed_b=0)
+g.room("roof", ["."*20]*14 + ["..@................."] + ["#"*20])
+g.player(at="@", controller="platformer",jump_height=${jump},time_to_apex=14)
+g.on("pressed & J_B","pressed_b=1")
+g.check("leap","a:6 -:3",grounded=0).covers("leap","motion")
+g.check("read","b:6",pressed_b=1).covers("read","interface")
+${end}
+`;
+  const { root, write, call, build } = await compose(t, code(22));
+  assert.equal(build.routeChecks.romSha256, build.rom.sha256);
+  assert.equal(build.routeChecks.regression, undefined);
+  const change = async (source) => {
+    await write("assets/art/make.py", source);
+    await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: root, timeout: 30000 });
+    return call("rom_build");
+  };
+  const next = await change(code(28));
+  assert.notEqual(build.rom.sha256, next.rom.sha256);
+  assert.equal(next.routeChecks.romSha256, next.rom.sha256);
+  assert.deepEqual(next.routeChecks.regression, { systems: ["motion"], focus: ["leap"] });
+  assert.equal(next.verification, "passed");
+  assert.deepEqual(next.routeChecks.results.map((row) => row.name).sort(), ["leap", "read"]);
+  const repeat = await change(code(28).replace("pressed_b=1).covers", "pressed_b=0).covers"));
+  assert.equal(next.rom.sha256, repeat.rom.sha256);
+  assert.deepEqual(repeat.routeChecks.regression, { systems: [], focus: ["read"] });
+  assert.equal(repeat.verification, "failed");
+});

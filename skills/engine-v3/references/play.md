@@ -48,3 +48,11 @@ g.reboot("remember","a:30 -:40",expect={"score":99})
 * Reboot plays the save path, copies cartridge RAM and powers on from scratch. Set `after="start:10 -:40"` for manual load or `corrupt=0` to invert one byte on the copy.
 
 Use a fixed route or a solved goal for delivery recordings. Experiments run on separate copies.
+
+## Return to a game
+
+In Hermes, a project summary can show `lastVerification` for the same ROM, source tree and
+play-routes.json. An outdated result identifies what changed. Only a new build establishes
+new evidence. During editing, `routeChecks.regression` reports changed native systems and a
+shortlist of checks to examine first. Add `g.covers("edge","motion","world")` after a test
+to name the systems it exercises. Every build with checks still replays them all.

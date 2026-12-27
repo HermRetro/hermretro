@@ -64,6 +64,7 @@ class Game(Checks, Gameplay):
         self.fields = {}
         self.requested = {}
         self.checks = {}
+        self.coverage = {}
         self.code = {phase: [] for phase in PHASES}
         self.headers = []
         self.functions = []

@@ -64,6 +64,15 @@ export function goalFrames(goal) {
   return MAX_EMULATOR_FRAMES + (goal.setup ? frames(goal.setup) : 0);
 }
 
+const coverage = z
+  .array(
+    z
+      .string()
+      .max(40)
+      .regex(/^[a-z][a-z0-9_.]*$/),
+  )
+  .min(1)
+  .max(16);
 const composedCheck = z.union([
   studySchema,
   z
@@ -96,16 +105,23 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
   for (const [name, entry] of Object.entries(checks)) {
     if (!/^[A-Za-z]\w{0,31}$/.test(name) || routes.has(name))
       throw new Error("Give each game check a distinct name, up to 32 letters, digits or underscores.");
-    const result = (runtimeVersion === 3 ? composedCheck : check).safeParse(entry);
+    let covers;
+    let input = entry;
+    if (runtimeVersion === 3 && entry && Object.hasOwn(entry, "covers")) {
+      ({ covers, ...input } = entry);
+      if (!coverage.safeParse(covers).success) throw new Error(name + ": invalid systems for coverage.");
+    }
+    const result = (runtimeVersion === 3 ? composedCheck : check).safeParse(input);
     if (!result.success) {
       if (runtimeVersion === 3 && entry?.probe) {
-        const study = studySchema.safeParse(entry);
+        const study = studySchema.safeParse(input);
         const issue = study.error?.issues[0];
         if (issue) throw new Error(name + " at " + (issue.path.join(".") || "probe") + ": " + issue.message);
       }
       throw new Error(name + ": use check, route or goal with 1–8 expected globals.");
     }
     const spec = result.data;
+    if (covers) spec.covers = covers;
     if (spec.probe) total += studyFrames(spec, frames, checkController);
     else if (spec.steps) {
       for (const step of spec.steps) total += frames(step.inputs);

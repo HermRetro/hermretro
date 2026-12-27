@@ -18,6 +18,7 @@ import { combined, compileAndLink } from "./c-commands.js";
 import { outsideGameDiagnostic } from "./c-dependencies.js";
 import { cOutputDiagnostics } from "./c-diagnostics.js";
 import { compilerAdvice } from "./c-advice.js";
+import { stagedSystems } from "./c-impact.js";
 import { checkArtwork } from "./c-art.js";
 import { compilationCache } from "./c-cache.js";
 import { typeTable } from "./c-types.js";
@@ -316,6 +317,7 @@ async function runCCompiler(project, options, check) {
         rom,
       },
       sourcesDigest: sourcesDigest(files),
+      ...(settings.runtimeVersion === 3 && { systems: stagedSystems(files) }),
       ...(settings.runtimeVersion && { runtimeVersion: settings.runtimeVersion, ...artwork }),
     };
   } finally {

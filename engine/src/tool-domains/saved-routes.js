@@ -1,4 +1,6 @@
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { compareChecks } from "./regression.js";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
 import { cChecks } from "../debug/c-checks.js";
@@ -23,7 +25,7 @@ const routeRequest = z
   })
   .strict();
 
-async function load(project, v2) {
+async function load(project, v2, evidence) {
   let bytes;
   try {
     bytes = await readRegularBytes(path.join(project.projectRoot, FILE), 32768, FILE, { singleLink: true });
@@ -31,6 +33,7 @@ async function load(project, v2) {
     if (error.code === "ENOENT") return;
     throw error;
   }
+  if (evidence) evidence.routesSha256 = createHash("sha256").update(bytes).digest("hex");
   const routes = JSON.parse(bytes.toString("utf8"));
   if (!routes || Array.isArray(routes) || typeof routes !== "object" || Object.keys(routes).length > MAX_ROUTES)
     throw new Error(`Use an object with up to ${MAX_ROUTES} named routes.`);
@@ -277,10 +280,11 @@ function problem(error) {
 
 // Each route starts on clean RAM. The live service, recording and delivery checks stay untouched.
 export async function checkRoutes(project, build, toolchainRoot, signal, quick, v2) {
-  const report = {};
+  const composed = v2?.runtimeVersion === 3;
+  const report = composed ? { romSha256: build.rom?.sha256 } : {};
   let routes, goals;
   try {
-    routes = await load(project, Boolean(v2));
+    routes = await load(project, Boolean(v2), composed ? report : undefined);
   } catch (error) {
     Object.assign(report, { file: FILE, ...problem(error) });
   }
@@ -298,7 +302,11 @@ export async function checkRoutes(project, build, toolchainRoot, signal, quick, 
       Object.assign(report, { file: "src/baked/index.json", ...problem(error) });
     }
   }
-  if (!quick && !routes?.size && !goals?.size) return report.file ? report : undefined;
+  if (composed && !report.file) {
+    const regression = compareChecks(v2.routePlayer, project.projectRoot, v2.systems, routes, goals);
+    if (regression) report.regression = regression;
+  }
+  if (!quick && !routes?.size && !goals?.size) return report.file || report.regression ? report : undefined;
   try {
     // A worker takes an exclusive recording lease on its workspace, even with recording off.
     const bytes = await readRegularBytes(build.outputPath, 8 * 1024 * 1024, "ROM", { singleLink: true });

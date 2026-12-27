@@ -57,7 +57,7 @@ def built(options, data, source):
 
 
 def studio_project(data, seen):
-    """Refer back to unchanged parts of a V2 inspection in this request, never to a stored summary."""
+    """Refer back to unchanged parts of a C game inspection in this request, never to a stored summary."""
     result = data.get("structuredContent")
     if not isinstance(result, dict) or result.get("format") != "c" or not result.get("projectRoot"):
         return None
@@ -68,6 +68,7 @@ def studio_project(data, seen):
         "settings",
         "counts",
         "lastConversion",
+        "lastVerification",
         "routeNames",
         "bakedFiles",
         "sources",
