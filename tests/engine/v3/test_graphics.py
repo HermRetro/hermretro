@@ -28,6 +28,41 @@ g.build()""")
         self.assertIn("edges collapsed", info["profile"]["warnings"][0])
         self.assertEqual(info, self.convert())
 
+    def test_indexed_art_reassigns_palette_slots_to_protect_thin_edges(self):
+        info = self.convert("""from PIL import Image
+from hermretro.graphics.quantize import convert, rgb
+colors = ("111b37", "816a94", "d67e87", "f5af74", "ffe8aa", "3e7876")
+art = Image.new("RGB", (32, 8))
+for tile, stripe in enumerate(((5,4,1), (3,5), (2,4), (3,0))):
+    for x in range(8):
+        pos=8*tile+x
+        art.paste("#"+colors[stripe[x % len(stripe)]], (pos,0,pos+1,8))
+converted=convert(art,slots=2)
+assert converted.lost == 0
+preview=converted.preview
+for x in range(32):
+    assert preview.getpixel((x,0)) == rgb(art.getpixel((x,0)))
+pinned=convert(art,slots=2,protect="111b37")
+assert all(rgb((17,27,55)) in bank for bank in pinned.palettes)
+g=Game()
+g.background("stripes",art,slots=2)
+g.build()""")
+        self.assertEqual(info["profile"]["artwork"]["stripes"]["lostEdges"], 0)
+        self.assertEqual(info, self.convert())
+
+    def test_large_or_high_color_images_keep_the_bounded_clustering_path(self):
+        self.convert("""from PIL import Image
+from hermretro.graphics import indexed, quantize
+def expensive(tile):
+    raise AssertionError("palette search should not run for this input")
+indexed.contours=expensive
+colors=[(i*8, i*8, 0) for i in range(24)]
+for size, n in [(8,24), (256,15)]:
+    art=Image.new("RGB",(size,size))
+    art.putdata([colors[i%n] for i in range(size*size)])
+    assert quantize.convert(art,slots=2).image.size==(size,size)
+Game().build()""")
+
     def test_picture_constraints_fail_during_conversion(self):
         image = "from PIL import Image\nim=Image.new('RGB',(16,8))\n"
         for code, error in [

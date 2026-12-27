@@ -7,6 +7,7 @@ from math import isqrt
 from PIL import Image
 
 from ..compiler.contract import number
+from .indexed import EDGE_THRESHOLD, distance, refine
 from .pixels import palette
 
 BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
@@ -14,10 +15,6 @@ BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
 def rgb(color):
     return tuple((v & 248) | (v >> 5) for v in color[:3])
-
-
-def distance(a, b):
-    return (a[0] - b[0]) ** 2 + 2 * (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
 
 
 def choose(histogram, protected, count=4):
@@ -96,6 +93,8 @@ def group(tiles, slots, protected):
             for old, p, q in zip(totals, palettes, improved, strict=True)
         ]
         palettes = improved
+    if max(errors):
+        return refine(tiles, histograms, protected, palettes) or (palettes, assignment)
     return palettes, assignment
 
 
@@ -198,6 +197,10 @@ def solve(image, slots, required, dither, bands):
     for i, (before, after) in enumerate(zip(raw, painted, strict=True)):
         error = max(error, distance(before, after))
         for previous in (i - 1 if i % w else -1, i - w):
-            if previous >= 0 and after == painted[previous] and distance(before, raw[previous]) > 4096:
+            if (
+                previous >= 0
+                and after == painted[previous]
+                and distance(before, raw[previous]) > EDGE_THRESHOLD
+            ):
                 lost += 1
     return patterns, bank, indices, lost, isqrt(error)

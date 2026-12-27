@@ -56,10 +56,12 @@ class FitCache(PortableGame):
         ):
             self.convert(change)
             self.assertNotEqual(before, self.fit.read_bytes())
-        code = self.make.parent / "hermretro/graphics/quantize.py"
-        code.write_text(code.read_text() + "\n# New converter\n")
-        self.convert(RECIPE)
-        self.assertNotEqual(before, self.fit.read_bytes())
+        for module in ("quantize.py", "indexed.py"):
+            code = self.make.parent / "hermretro/graphics" / module
+            code.write_text(code.read_text() + "\n# New converter\n")
+            self.convert(RECIPE)
+            self.assertNotEqual(before, self.fit.read_bytes())
+            before = self.fit.read_bytes()
 
     def test_inspect_and_failed_builds_leave_scratch_alone(self):
         body = PICTURE + 'g.background("city", im)\n'

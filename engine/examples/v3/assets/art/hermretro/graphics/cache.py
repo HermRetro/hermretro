@@ -14,7 +14,7 @@ HEADER = DIGEST + REPORT.size
 
 def fingerprint(image, options):
     digest = sha256(repr((image.size, options)).encode("ascii"))
-    for filename in ("cache.py", "quantize.py", "pixels.py"):
+    for filename in ("cache.py", "quantize.py", "indexed.py", "pixels.py"):
         digest.update(Path(__file__).with_name(filename).read_bytes())
     digest.update(image.tobytes())
     return digest.digest()
