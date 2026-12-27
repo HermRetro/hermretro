@@ -105,6 +105,27 @@ class StageContext(unittest.TestCase):
         self.assertEqual(short[1:], history[1:])
         self.assertIn(pixels, history[0]["tool_calls"][0]["function"]["arguments"])
 
+    def test_settled_scenes_drop_shared_and_changed_pixels_but_keep_distinct_designs(self):
+        commands = "b 16 4 8 8 1;" * 20
+        calls = turn(
+            "screen",
+            "chromatic_plan_ask",
+            questions=["Cover?"],
+            topics=["cover"],
+            bases=["scene:113,ffe\n" + commands],
+            choices=[["Star|Alone|" + commands, "Suns|Together|" + commands + "o 25 50 10 1"]],
+        )
+        calls[1]["content"] = '{"ok":true}'
+        brief = turn("brief", "chromatic_plan_review", stage="brief", brief={"topics": []})
+        brief[1]["content"] = '{"ok":true}'
+        history = [*calls, {"role": "user", "content": "Star"}, *brief, {"role": "user", "content": "Approved: brief."}]
+        handoff = {**STAGES, "approved": ["brief"], "decisions": [{"asset": "art/guided/star.png"}]}
+        short = stage_context.trim(history, handoff)
+        fields = json.loads(short[0]["tool_calls"][0]["function"]["arguments"])
+        self.assertEqual(fields["bases"], ["scene:113,ffe"])
+        self.assertEqual(fields["choices"], [["Star|Alone", "Suns|Together"]])
+        self.assertIn(commands, history[0]["tool_calls"][0]["function"]["arguments"])
+
     def test_only_an_already_settled_review_can_compact_saved_pixel_grids(self):
         pixels = "/".join([".012" * 32] * 90)
         story = "An island off the coast. " * 5

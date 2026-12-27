@@ -220,7 +220,7 @@ export function usePlanSession({
   const since = reviewing ? lastSaid(chat?.items) : null
   let tail = null
   const onSave = (skip) => void mutate('preferences', { skip })
-  const onRevisit = (stage, decision) => void mutate('revisit', { stage, decision })
+  const onRevisit = (stage, decision, topics) => void mutate('revisit', { stage, decision, ...(topics ? { topics } : {}) })
   const onAnswer = plan.continuous ? (answers, message) => void mutate('answer', { answers }, message) : null
   const hasDecisions = plan.approved.length || plan.decisions?.length
   const showBuild = plan.building && (!plan.continuous || plan.delivered || busy || plan.openTopics?.length || plan.tasks.length || game?.state === 'failed')
@@ -248,7 +248,8 @@ export function usePlanSession({
   } else if (plan && guided && asking) {
     const refresh = () => requestChanges('Refresh these choices with current examples from my game.')
     const tryGame = plan.trySample && canPlayInBuild(game) ? onPlay : null
-    tail = jsx(GuidedQuestions, { plan, game, refresh, stale: stale === revision, tryGame, send: answer, onAnswer }, revision)
+    const back = plan.backToBrief ? () => onRevisit('brief') : null
+    tail = jsx(GuidedQuestions, { plan, game, refresh, stale: stale === revision, tryGame, send: answer, onAnswer, back }, revision)
   } else if (plan && guided && reviewing) {
     tail = jsx(GuidedReview, {
       plan,

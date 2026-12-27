@@ -5,6 +5,23 @@
     "click '[data-mode=\"plan\"]'",
     "type Make a branching radio mystery called North Relay --into '[aria-label=\"Your game idea\"]'",
     "click Start Guided mode",
+    "wait Distress call --timeout 120",
+    "click Round",
+    "click Distress call",
+    "click Cold steel",
+    "click Send",
+    "wait Frozen coordinates --timeout 120",
+    "click Round",
+    "click Frozen coordinates",
+    "click Last battery",
+    "click Two frequencies",
+    "click Send",
+    "wait Keep the title? --timeout 120",
+    "click Round",
+    "click North Relay",
+    "click Dead air",
+    "click Tune in",
+    "click Send",
     "wait Here is the brief. --timeout 120",
     "wait Approve brief --timeout 30",
     "click Approve brief",
@@ -21,18 +38,115 @@
         {
           "call": [
             {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": ["play", "look"],
+                "questions": [
+                  "What draws you to the abandoned tower?",
+                  "How should the receiver look?"
+                ],
+                "bases": [
+                  "lines",
+                  "ink:.1....../..1...../..1...../01111110/01222210/01000130/01000130/01111110"
+                ],
+                "choices": [
+                  ["Distress call|Follow a voice in trouble.|Mayday. Does anyone copy?", "Time loop|Follow your own voice.|This is you, tomorrow."],
+                  ["Cold steel|Silver with an amber dial.|112,568,bbc,fa3", "Night watch|A violet field radio.|111,548,95b,cff"]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Over to you."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. Distress call",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": ["First clue", "Pressure", "Investigation"],
+                "questions": [
+                  "What makes the distress call impossible?",
+                  "What could cut the rescue short?",
+                  "How should the investigation branch?"
+                ],
+                "depends": [["play"], ["play"], []],
+                "bases": [
+                  "lines",
+                  "lines",
+                  "scene:112,568,bbc,fa3 p 56 10 6 @look;b 24 71 112 2 1"
+                ],
+                "choices": [
+                  ["Frozen coordinates|A call from a lost station.|Relay 6? That station sank last winter.", "Future date|A transmission from tomorrow.|Timestamp: 06:40 tomorrow."],
+                  ["Last battery|Spend power on each reply.|Battery low. Three replies left.", "Incoming storm|Finish the rescue by nightfall.|Storm line closing. We lose the signal at dusk."],
+                  ["Two frequencies|Switch between conflicting witnesses.|t 43 96 15 3 90.9;t 115 96 15 3 91.7;b 24 110 38 2 3", "Tape archive|Replay evidence to expose contradictions.|t 80 94 14 3 TAPE 01;b 36 108 88 6 1;b 36 108 24 6 3"]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Over to you."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. Frozen coordinates",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": ["name", "cover", "start"],
+                "questions": [
+                  "Keep the title?",
+                  "Which cover?",
+                  "How should it open?"
+                ],
+                "bases": [
+                  "given",
+                  "scene:132338,264063,dc9664,ffe68c t 80 22 15 3 @name",
+                  "scene:132338,264063,dc9664,ffe68c p 56 45 6 @look;t 80 22 15 3 @name"
+                ],
+                "choices": [
+                  ["North Relay"],
+                  ["Dead air|Put the receiver front and center.|p 44 36 9 @look", "The signal|Follow the radio waves.|o 80 85 48 2;o 80 85 46 0;o 80 85 36 1;p 56 56 6 @look"],
+                  ["Tune in|Start from the radio dial.|t 80 116 12 3 TUNE IN", "Call log|Read the last transmission.|t 80 116 12 3 LAST CALL"]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Over to you."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. North Relay",
+      "steps": [
+        {
+          "call": [
+            {
               "tool": "chromatic_plan_review",
               "args": {
                 "stage": "brief",
                 "brief": {
                   "title": "North Relay",
-                  "summary": "Answer a distress call from a station that went dark a year ago.",
+                  "summary": "Rescue a caller broadcasting from a sunken station before your battery dies.",
                   "topics": [
                     "Story tone"
                   ],
                   "plays": [
-                    "Tune the receiver.",
-                    "Choose a response to direct the investigation."
+                    "Tune between two frequencies to compare witness accounts.",
+                    "Spend your three replies to direct the rescue."
                   ],
                   "controls": [
                     {

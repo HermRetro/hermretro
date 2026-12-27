@@ -26,7 +26,7 @@ def rpc_build(ctx):
       {action: "answer", game?, stored, review, answers}    save a batch of Guided answers
       {action: "preferences", game?, stored, review, skip}   set review preferences for the game
       {action: "withdraw", game?, stored, review}   take back a card before answering it with a message
-      {action: "revisit", game?, stored, stage, review}   reopen an earlier Guided decision"""
+      {action: "revisit", game?, stored, stage, review, decision?, topics?}   reopen a decision or return to the draft brief"""
 
     def build(params, **_kwargs):
         params = params if isinstance(params, dict) else {}
@@ -80,6 +80,7 @@ def rpc_build(ctx):
                         params.get("review"),
                         stored,
                         decision=params.get("decision"),
+                        topics=params.get("topics"),
                     )
                     return {"ok": True, "stages": plan_stages.public({"stages": stages})}
                 if action == "answer":

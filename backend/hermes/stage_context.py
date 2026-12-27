@@ -195,7 +195,7 @@ def _short(value):
 
 
 def _past_drawings(arguments):
-    """During a settled review's existing cache check, omit only the pixel grids kept by Guided."""
+    """At a settled review's cache check, omit drawings already kept by Guided."""
     bases, choices = arguments.get("bases"), arguments.get("choices")
     if not isinstance(bases, list) or not isinstance(choices, list) or len(bases) != len(choices):
         return arguments
@@ -215,6 +215,12 @@ def _past_drawings(arguments):
         if isinstance(base, str) and base.startswith(("colors:", "tiles:")) and isinstance(choices[i], list):
             unit = "tiles" if base.startswith("tiles:") else "pixels"
             groups[i] = [compact(value, "|", unit) for value in choices[i]]
+        if isinstance(base, str) and base.startswith("scene:") and isinstance(choices[i], list):
+            specs[i] = base.split(maxsplit=1)[0]
+            groups[i] = [
+                "|".join(value.split("|", 2)[:2]) if isinstance(value, str) and value.count("|") >= 2 else value
+                for value in choices[i]
+            ]
     if specs == bases and groups == choices:
         return arguments
     return {**arguments, "bases": specs, "choices": groups}

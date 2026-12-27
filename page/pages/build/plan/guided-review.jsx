@@ -8,6 +8,7 @@ import { Sound } from './sound.jsx'
 import { AssetPopup } from '#pages/build/viewer/asset-popup.js'
 import { OpenAsset } from '#pages/build/viewer/stage.js'
 import { Card, Primary, Tabs } from './review-card.jsx'
+import { BriefChoices, BriefTitle } from './examples/brief-choices.jsx'
 import { useBriefTopics } from './topics.jsx'
 
 const name = (stage) => (stage === 'level' ? 'Playtest' : STAGE_NAMES[stage])
@@ -75,6 +76,8 @@ export function GuidedReview({
   const later = plan.all.slice(plan.continuous ? 1 : plan.all.indexOf(stage) + 1)
   const remaining = later.filter((k) => !skip.includes(k))
   const brief = stage === 'brief'
+  const opening = brief && Array.isArray(plan.interview) && !plan.approved.includes('brief')
+  const revisit = opening ? (kind, i) => onRevisit(kind, i, topics) : onRevisit
   const art = stage === 'art'
   const level = stage === 'level'
   const pick = presentation ? picks : (picks[stage] ?? null)
@@ -86,7 +89,7 @@ export function GuidedReview({
     selectAudio(selection)
     setTab(stage)
   }
-  if (decisions) return <Decisions {...{game, plan, onSave, onRevisit, send}} change={!noted} back={closeDecisions} />
+  if (decisions) return <Decisions {...{game, plan, onSave, send}} onRevisit={revisit} change={!noted} back={closeDecisions} />
   if (panel === 'preferences') return <Preferences {...{ later, skip, back }} save={onSave} />
   if (panel === 'finish')
     return (
@@ -204,7 +207,7 @@ export function GuidedReview({
     <Card
       hidden={Boolean(asset)}
       label={label}
-      title={title}
+      title={opening ? <BriefTitle cover={plan.briefCover} title={title} /> : title}
       actions={
         noted ? (
           <>
@@ -247,6 +250,7 @@ export function GuidedReview({
       }
     >
       {body}
+      {opening && <BriefChoices plan={plan} onRevisit={revisit} />}
       {editor}
     </Card>
   )

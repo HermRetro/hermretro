@@ -1,8 +1,77 @@
-"""Small, per-request Guided descriptions. The registered handlers keep reading older calls."""
+"""Guided instructions and tool descriptions for the current decision. The registered handlers keep reading older calls."""
 
 from copy import deepcopy
 
+from ..build import plan_stages
 from ..system import engines
+
+
+def opening(stages):
+    topics = plan_stages.interview_pending(stages)
+    if not topics:
+        return (
+            "Mode: Guided. Keep picks. Ask any remaining major design forks now, else show the brief "
+            "via chromatic_plan_review. Reserve only decisions needing the build. Wait."
+        )
+    return (
+        "Mode: Guided. Before the brief use chromatic_plan_ask. Still open: "
+        + ", ".join(topics)
+        + ". For open ideas aim for 4–6 design choices total including play/look (rules, world, stakes as relevant), "
+        "plus name/cover/start. Fewer if specific. Batch up to 3 independent questions. Adapt to picks. "
+        "Original examples, no recap. Create no project until they approve the brief. Drawing help: "
+        "hermretro:game-planning references/review-tools.md."
+    )
+
+
+def _open_decision(stages):
+    """Restore only the live decision. Never copy image paths, sample data or archived choices."""
+
+    def options(group):
+        return " / ".join(
+            ("* " if o.get("recommended") else "") + o["name"] + (" — " + o["note"] if o.get("note") else "")
+            for o in group
+        )
+
+    if stages["questions"]:
+        choices = stages["choices"]
+        return " | ".join(
+            q + (" " + options(choices[i]) if i < len(choices) else "") for i, q in enumerate(stages["questions"])
+        )
+    card = stages["offer"]
+    parts = [card.get(k) for k in ("title", "topic", "name", "summary") if isinstance(card.get(k), str)]
+    parts.extend(options(card[k]) for k in ("options", "title", "cover") if isinstance(card.get(k), list))
+    parts.extend(", ".join(cue["name"] for cue in group) for group in card.get("sounds", {}).values())
+    return " | ".join(parts)
+
+
+def waiting(stages):
+    if not stages["guided"]:
+        return f"Mode: Guided. Stage: {plan_stages.open_stage(stages)}. End your turn and wait for the user to respond."
+    pending = stages["shown"] or "questions"
+    details = _open_decision(stages)
+    return (
+        f"Mode: Guided. Open {pending}. Discuss and recommend if asked. "
+        "Leave it open for the user on the Build page. No new card, edits or delivery."
+        + (" Pending only " + details[:1200] if details else "")
+    )
+
+
+def _interview(result, fields, params):
+    params["required"].append("topics")
+    if "topics" in fields:
+        fields["topics"]["description"] = (
+            "One per question: play (core experience), look, name, cover, start (incl. direct play) or your own topic."
+        )
+    fields["choices"]["items"]["minItems"] = 1
+    if "description" in result:
+        result["description"] = (
+            "2–3 Name|effect|candidate, best first. One base per question: '' for name (omit |candidate), "
+            "given → one exact player-specified answer only, lines → game text, ink:rows → RGBs, "
+            "colors:123,6ac,ffe → rows (0-f, . clear, / separates). Art for look/cover. "
+            "scene:123,6ac,ffe [shared commands] → 160×144. Separate commands with ; and frames with ~. "
+            "b x y w h i, l x y X Y i, o x y radius i, t x y size i text (@name for title), i=color index. "
+            "p x y scale rows (or @topic for a prior still). Wait."
+        )
 
 
 def schema(name, advertised, policy):
@@ -22,6 +91,10 @@ def schema(name, advertised, policy):
                 maxItems=3,
                 items={"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string", "maxLength": 4320}},
             )
+            if "interview" in policy.stages and "brief" not in policy.stages.get("approved", ()):
+                _interview(result, fields, params)
+                return result
+            fields.pop("depends", None)
             if not policy.stages.get("openTopics"):
                 fields.pop("topics", None)
             elif "topics" in fields:
@@ -50,7 +123,7 @@ def schema(name, advertised, policy):
                 brief["required"].append("topics")
             if "description" in result:
                 result["description"] = (
-                    "Concept and scope only. Leave 2–4 big game-specific decisions open in topics. "
-                    "[] if fully specified. Wait."
+                    "Reflect the player’s choices. Topics: only major decisions best made during play or building. "
+                    "Use [] if settled. Wait."
                 )
     return result

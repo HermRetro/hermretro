@@ -53,19 +53,19 @@ class Picture:
         return self
 
 
-def _colors(value: str) -> list[bytes]:
+def colors(value: str) -> list[bytes]:
     fields = [field.removeprefix("#") for field in re.split(r"[,\s]+", value.strip())]
     if not 2 <= len(fields) <= 16 or any(not re.fullmatch(r"[a-fA-F0-9]{3}(?:[a-fA-F0-9]{3})?", c) for c in fields):
         raise invalid("Give 2–16 RGB colours, e.g. 124,38b,ffc.")
     return [bytes.fromhex("".join(c * 2 for c in field) if len(field) == 3 else field) + b"\xff" for field in fields]
 
 
-def _indexed(rows: str, palette: str) -> Picture:
+def indexed(rows: str, palette: list[bytes]) -> Picture:
     lines = rows.lower().split("/")
     width, height = len(lines[0]), len(lines)
     if not 1 <= width <= 160 or height > 144 or any(len(row) != width for row in lines):
         raise invalid("Give equal-width pixel rows separated by /, up to 160×144.")
-    table = {f"{i:x}": value for i, value in enumerate(_colors(palette))}
+    table = {f"{i:x}": value for i, value in enumerate(palette)}
     table["."] = _CLEAR
     try:
         return Picture(width, height, b"".join(table[c] for line in lines for c in line))
@@ -75,7 +75,7 @@ def _indexed(rows: str, palette: str) -> Picture:
 
 def project_picture(root: Path | None, engine: str, name: str) -> Picture:
     if root is None:
-        raise invalid("Before creation use original pixels or lines, or offer the brief and show the built game next.")
+        raise invalid("Before creation use original pixels, scenes or lines.")
     path = root / name
     try:
         if path.suffix.lower() != ".png" or not library.workspace.allowed(root, engine, str(path)):
@@ -99,11 +99,11 @@ def _recolor(picture: Picture, palette: str) -> Picture:
     source = picture.pixels
     pixels = [source[i : i + 4] for i in range(0, len(source), 4)]
     shades = {pixel[:3] for pixel in pixels if pixel[3]}
-    colors = _colors(palette)
-    if len(colors) != len(shades):
+    replacements = colors(palette)
+    if len(replacements) != len(shades):
         raise invalid(f"Supply one replacement per opaque colour, darkest first ({len(shades)} in this picture).")
     order = sorted(shades, key=lambda rgb: (299 * rgb[0] + 587 * rgb[1] + 114 * rgb[2], rgb))
-    table = dict(zip(order, colors, strict=True))
+    table = dict(zip(order, replacements, strict=True))
     remapped = b"".join(table[p[:3]][:3] + p[3:] if p[3] else p for p in pixels)
     return Picture(picture.width, picture.height, remapped)
 
@@ -165,9 +165,10 @@ def layouts(root, engine, base, values):
 
 def pictures(root, engine, base, values):
     if base.startswith("ink:"):
-        return [_indexed(base[4:], value) for value in values]
+        return [indexed(base[4:], colors(value)) for value in values]
     if base.startswith("colors:"):
-        return [_indexed(value, base[7:]) for value in values]
+        palette = colors(base[7:])
+        return [indexed(value, palette) for value in values]
     if base.lower().endswith(".png"):
         original = project_picture(root, engine, base)
         return [original if value == "=" else _recolor(original, value) for value in values]
@@ -175,4 +176,6 @@ def pictures(root, engine, base, values):
         return [_strip(project_picture(root, engine, name), base) for name in values]
     if not base:
         return [project_picture(root, engine, name) for name in values]
-    raise invalid("Use a project PNG, tiles:8 sheet.png, ink:rows, colors:palette, lines, strip, play or tune.")
+    raise invalid(
+        "Use a project PNG, tiles:8 sheet.png, ink:rows, colors:palette, scene:palette, lines, strip, play or tune."
+    )

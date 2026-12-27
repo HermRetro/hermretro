@@ -6,10 +6,17 @@
     "click '[data-mode=\"plan\"]'",
     "type A frog delivers letters across a pond --into '[aria-label=\"Your game idea\"]'",
     "click Start Guided mode",
-    "wait Question 1 of 2 --timeout 120",
+    "wait Hop between pads --timeout 120",
+    "click Round",
     "click Hop between pads",
-    "click Next",
     "click Herons",
+    "click Tree frog",
+    "click Send",
+    "wait What do we call it? --timeout 120",
+    "click Round",
+    "click Frog Post",
+    "click The leap",
+    "click Postmark",
     "click Send",
     "wait Here is the brief. --timeout 120",
     "wait Finish for me --timeout 30",
@@ -766,11 +773,13 @@
             {
               "tool": "chromatic_plan_ask",
               "args": {
+                "topics": ["play", "Hazards", "look"],
                 "questions": [
                   "How does the frog get around?",
-                  "What gets in the frog's way?"
+                  "What gets in the frog's way?",
+                  "Which frog should carry the letters?"
                 ],
-                "bases": ["lines", "lines"],
+                "bases": ["lines", "lines", "ink:.00..00./0200020./01011010/01111110/.022220./01.00.10"],
                 "choices": [
                   [
                     "Hop between pads|Each landing gives you time to line up the next jump.|Press A to hop. Aim from a pad!",
@@ -780,7 +789,8 @@
                     "Herons|Watch for a shadow before a heron dives.|Dark shadow? Duck under a leaf!",
                     "A ticking clock|Reach every mailbox before the bell.|Beat the bell! 60 seconds left.",
                     "Fast currents|Swim upstream to avoid drifting off course.|Strong current! Swim against it."
-                  ]
+                  ],
+                  ["Tree frog|Lime with a yellow belly.|123,5b7,fea", "Rain frog|Blue with a pearl belly.|224,59c,def"]
                 ]
               }
             }
@@ -793,6 +803,39 @@
     },
     {
       "match": "My picks\n1. Hop between pads",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": ["name", "cover", "start"],
+                "questions": [
+                  "What do we call it?",
+                  "What goes on the cartridge?",
+                  "How do we start?"
+                ],
+                "bases": [
+                  "",
+                  "scene:183349,287c83,7dd7ab,ffea9f b 0 94 160 50 1;t 80 25 17 3 @name",
+                  "scene:183349,287c83,7dd7ab,ffea9f b 0 85 160 59 1;p 56 50 6 @look;t 80 26 17 3 @name"
+                ],
+                "choices": [
+                  ["Frog Post|Name the courier.", "Pond Express|Lead with speed."],
+                  ["The leap|Frog above the water.|o 47 116 21 2;o 133 97 18 2;p 42 40 9 @look", "The letter|A giant envelope.|b 38 64 84 49 3;l 38 64 80 96 0;l 80 96 121 64 0;p 64 44 4 @look"],
+                  ["Postmark|Press Start for the first route.|t 80 116 13 3 PRESS START", "Route map|Select a route.|t 80 105 12 3 THE BANK;t 80 122 12 3 THE REEDS"]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Over to you."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. Frog Post",
       "steps": [
         {
           "think": "Enough to write the brief.",
@@ -1198,6 +1241,7 @@
             {
               "tool": "chromatic_plan_ask",
               "args": {
+                "topics": ["play"],
                 "questions": [
                   "What powers the lantern?"
                 ],

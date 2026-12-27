@@ -55,6 +55,8 @@ class Access:
         if name.startswith("chromatic_plan_"):
             if self.mode != modes.GUIDED or self.child or not self.stages or self.stages["closed"]:
                 return False
+            if name == "chromatic_plan_review" and plan_stages.interview_pending(self.stages):
+                return False
             # Progress cannot be saved before the brief. Keep the catalog stable across later reviews.
             if name == "chromatic_plan_progress" and self.stages.get("guided"):
                 return "brief" in self.stages["approved"]

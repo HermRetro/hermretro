@@ -9,6 +9,8 @@ from pathlib import Path
 TOP = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(TOP / "tools" / "dev"))
 from backend.build import modes
+from backend.build.gateway import stage_tools
+from tests.backend.build.test_plan_stages import PlanFixture
 from backend.library import Access
 from backend.system import engines
 from studio import state_files
@@ -260,6 +262,49 @@ class StateFilesTest(unittest.TestCase):
         self.assertIsNot(loaded["scripts"][0]["steps"][1], loaded["scripts"][1]["steps"][0])
 
 
+class GuidedOpening(PlanFixture, unittest.TestCase):
+    legacy = False
+
+    def play(self, name, title, picks):
+        state = state_files.read()[name]
+        reply = next(step for step in state["steps"] if step.startswith("type "))
+        cards = []
+        for answers in picks:
+            script = next(s for s in state["scripts"] if s["match"].lower() in reply.lower())
+            call = next(c for step in script["steps"] for c in step.get("call", []))
+            self.assertEqual(call["tool"], "chromatic_plan_ask")
+            result = self.call(stage_tools.plan_ask_handler, call["args"])
+            self.assertTrue(result.get("ok"), result)
+            card = self.plan()
+            cards.append(card)
+            labels = [group[i]["name"] for group, i in zip(card["choices"], answers, strict=True)]
+            reply = "My picks" + "".join(f"\n{i}. {value}" for i, value in enumerate(labels, 1))
+            self.assertTrue(self.answer(*answers)["ok"])
+        script = next(s for s in state["scripts"] if s["match"].lower() in reply.lower())
+        review = next(c for step in script["steps"] for c in step.get("call", []))
+        self.assertEqual(review["tool"], "chromatic_plan_review")
+        self.assertTrue(self.call(stage_tools.plan_review_handler, review["args"])["ok"])
+        self.assertEqual(self.plan()["cards"]["brief"]["title"], title)
+        self.assertTrue(self.approve("brief")["ok"])
+        self.assertIsNone(self.blocked("chromatic_project_create"))
+        return cards
+
+    def test_racing_opening(self):
+        self.play("guided-choices", "Wingtip Cup", [(2, 1), (0, 1, 0)])
+
+    def test_puzzle_opening(self):
+        self.play("guided-board", "Beacon Burrow", [(0, 0), (0, 0, 0)])
+
+    def test_dialogue_opening(self):
+        cards = self.play("guided-dialogue", "North Relay", [(0, 0), (0, 0, 0), (0, 0, 0)])
+        self.assertEqual(cards[1]["subjects"], ["First clue", "Pressure", "Investigation"])
+        self.assertIn("image", cards[1]["choices"][2][0])
+        self.assertIn("three replies", self.plan()["cards"]["brief"]["plays"][1])
+
+    def test_delivery_opening(self):
+        self.play("plan", "Frog Post", [(0, 0, 0), (0, 0, 0)])
+
+
 class PlanStatesTest(unittest.TestCase):
     SKIP = "Skip the rest of the reviews and build the game."
 
@@ -276,7 +321,8 @@ class PlanStatesTest(unittest.TestCase):
     def test_guided_demo_stages_its_art_then_reaches_the_finished_game(self):
         turns = [
             "A frog delivers letters across a pond",
-            "My picks\n1. Hop between pads\n2. Herons",
+            "My picks\n1. Hop between pads\n2. Herons\n3. Tree frog",
+            "My picks\n1. Frog Post\n2. The leap\n3. Postmark",
             "Approved: brief (ask me about Pond atmosphere).",
             "Approved: style (Pond atmosphere · Dusk).",
             "Approved: art.",
@@ -289,9 +335,9 @@ class PlanStatesTest(unittest.TestCase):
         calls = [call for step in steps for call in step.get("call", [])]
         tools = [call["tool"] for call in calls]
         self.assertNotIn("terminal", tools)
-        self.assertEqual(tools[0], "chromatic_plan_ask")
+        self.assertEqual(tools[:2], ["chromatic_plan_ask", "chromatic_plan_ask"])
         self.assertEqual(
-            tools[2:6], ["chromatic_project_create", "write_file", "chromatic_project_script", "chromatic_plan_review"]
+            tools[3:7], ["chromatic_project_create", "write_file", "chromatic_project_script", "chromatic_plan_review"]
         )
         cards = [call["args"] for call in calls if call["tool"] == "chromatic_plan_review"]
         self.assertEqual(
@@ -306,7 +352,7 @@ class PlanStatesTest(unittest.TestCase):
         self.assertNotIn("unfinished", previews[1])
         self.assertEqual(tools[-3:], ["chromatic_plan_progress", "chromatic_build_report", "chromatic_present_game"])
 
-        write, run = calls[3]["args"], calls[4]["args"]
+        write, run = calls[4]["args"], calls[5]["args"]
         self.assertEqual(write["path"], "{PROJECT}/" + run["script"])
         with tempfile.TemporaryDirectory() as directory:
             art = Path(directory, "art")
@@ -386,7 +432,9 @@ class PlanStatesTest(unittest.TestCase):
         self.assertLess(effect["solo"]["start"] + effect["solo"]["frames"], effect["inGame"]["start"])
 
     def test_bird_race_has_an_in_project_choice_after_the_opening_picks(self):
-        brief = self.calls("My picks\n1. Slipstream\n2. Sunset bay")[0]["args"]["brief"]
+        identity = self.calls("My picks\n1. Slipstream\n2. Sunset bay")[0]["args"]
+        self.assertEqual(identity["topics"], ["name", "cover", "start"])
+        brief = self.calls("My picks\n1. Wingtip Cup")[0]["args"]["brief"]
         topics = brief["topics"]
         approved = "Approved: brief (ask me about " + ", ".join(topics) + ")."
         create, progress, card = self.calls(approved)
@@ -419,7 +467,7 @@ class PlanStatesTest(unittest.TestCase):
         self.assertEqual(follow["args"]["bases"], ask["bases"])
 
     def test_a_story_can_discover_a_new_decision_after_the_last_planned_choice(self):
-        opening = self.calls("Make a branching radio mystery called North Relay")[0]
+        opening = self.calls("My picks\n1. North Relay")[0]
         self.assertEqual(opening["args"]["brief"]["topics"], ["Story tone"])
         work, ending = self.calls("My picks\n1. Old friend")
         self.assertEqual(work["args"]["tasks"][-1], {"name": "Final transmission", "state": "choose"})

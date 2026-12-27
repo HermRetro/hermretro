@@ -9,10 +9,11 @@ Use `chromatic_plan_ask` for one to three related questions. Offer two or three 
 [`Name|effect|candidate` choices](review-tools.md) per question, best first. The page returns the picks together.
 Skip the recap. Act on the answers. Decide what the user leaves to you. Keep settled choices.
 
-Start with just enough to agree on the concept. A player who chose a bird and a race format may
-still want to decide the world, how to win and how flying feels. Name the major open decisions in
-`brief.topics`. Leave their answers open in the brief. Skip routine approvals, individual assets,
-fixes and fine tuning. Revisit only the affected part on edits.
+Before the brief, cover the whole idea. In addition to the open topics, ask about the choices that
+make this game distinct. A racer might need rivals and course design, a mystery its central clue
+and how the truth unfolds. Use the player's last answer to shape the next questions. Ask only
+relevant ones in any order. Keep the brief faithful to their picks. In `brief.topics` reserve major
+decisions best tried in the build. Use `[]` when settled. Revisit only the affected part on edits.
 
 Work in any order. At each major open decision, show the player alternatives as soon as you have
 real examples. For level design, compare two routes from the game's tiles before expanding the world.

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from . import plan_choices
-from .plan_fields import StageError, text
+from . import plan_choices, plan_interview
+from .plan_fields import TOPIC_LENGTH, StageError, text
 
 LIMIT = 6
-LENGTH = 48
 # A caller that predates topics can still show a useful, editable brief in a new chat.
 DEFAULTS = ("How it plays", "Art direction", "Game feel")
 
@@ -14,9 +13,9 @@ DEFAULTS = ("How it plays", "Art direction", "Game feel")
 def labels(values):
     if not isinstance(values, list) or len(values) > LIMIT:
         raise StageError("INVALID", f"Give up to {LIMIT} major design topics.")
-    names = [text(value, LENGTH) for value in values]
+    names = [text(value, TOPIC_LENGTH) for value in values]
     if not all(names) or len({name.casefold() for name in names}) != len(names):
-        raise StageError("INVALID", f"Use distinct topic names of 1–{LENGTH} characters.")
+        raise StageError("INVALID", f"Use distinct topic names of 1–{TOPIC_LENGTH} characters.")
     return names
 
 
@@ -25,10 +24,10 @@ def restore(plan, record):
     for key in ("openTopics", "delegatedTopics", "resolvedTopics"):
         values = record.get(key)
         if isinstance(values, list):
-            plan[key] = [name for name in values if text(name, LENGTH)]
+            plan[key] = [name for name in values if text(name, TOPIC_LENGTH)]
     subjects = record.get("subjects")
     if isinstance(subjects, list) and len(subjects) == len(plan["questions"]):
-        plan["subjects"] = [text(name, LENGTH) or "" for name in subjects]
+        plan["subjects"] = [text(name, TOPIC_LENGTH) or "" for name in subjects]
 
 
 def pending(plan):
@@ -36,9 +35,9 @@ def pending(plan):
 
 
 def _reserve(plan, opened, value):
-    name = text(value, LENGTH)
+    name = text(value, TOPIC_LENGTH)
     if not name:
-        raise StageError("INVALID", f"Keep the decision name within {LENGTH} characters.")
+        raise StageError("INVALID", f"Keep the decision name within {TOPIC_LENGTH} characters.")
     key = name.casefold()
     if key in opened:
         return False
@@ -87,10 +86,12 @@ def propose(plan, card):
     if "topics" not in card:
         if "openTopics" not in plan:
             return
-        card["topics"] = [] if "brief" in plan["approved"] else list(DEFAULTS)
+        card["topics"] = [] if "brief" in plan["approved"] or plan_interview.active(plan) else list(DEFAULTS)
     suggested = labels(card["topics"])
     # A revision cannot silently drop work the user reserved, or ask again about a settled decision.
     settled = {name.casefold() for name in plan.get("resolvedTopics", [])}
+    if "interview" in plan:
+        settled.update(plan_interview.decisions(plan))
     previous = [*pending(plan), *plan.get("delegatedTopics", [])]
     seen = settled | {name.casefold() for name in previous}
     card["topics"] = (previous + [name for name in suggested if name.casefold() not in seen])[:LIMIT]
@@ -100,6 +101,9 @@ def choose(plan, card, selection):
     """Only a Desktop approval can change which proposed topics the user wants to decide."""
     if selection is None and "topics" not in card:
         return
+    draft = card.pop("draftTopics", None)
+    if selection is None and draft is not None:
+        selection = draft
     proposed = card.get("topics", [])
     skipped = {s.casefold() for s in plan.get("delegatedTopics", [])}
     if selection is None:
@@ -117,6 +121,8 @@ def choose(plan, card, selection):
 
 def questions(plan, values, count):
     """Bind one named topic to each question. Never guess from a label, subject or game genre."""
+    if plan_interview.active(plan):
+        return plan_interview.subjects(plan, values, count)
     if (values is None or values == []) and not pending(plan):
         return []
     if not isinstance(values, list) or len(values) != count:
@@ -127,7 +133,7 @@ def questions(plan, values, count):
         if value == "":
             result.append("")
             continue
-        name = offered.get((text(value, LENGTH) or "").casefold())
+        name = offered.get((text(value, TOPIC_LENGTH) or "").casefold())
         if not name or name in result:
             raise StageError("INVALID", "Use each open topic once. Open: " + (", ".join(offered.values()) or "none"))
         result.append(name)

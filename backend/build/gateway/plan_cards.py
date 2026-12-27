@@ -89,9 +89,16 @@ def choices(args):
     if not isinstance(raw, list) or not isinstance(questions, list) or len(raw) > len(questions):
         raise plan_stages.StageError("INVALID", "Supply choices in question order.")
     result = []
-    for group in raw:
+    bases = args.get("bases")
+    for i, group in enumerate(raw):
         if not isinstance(group, list) or len(group) > 5:
             raise plan_stages.StageError("INVALID", "Give up to five choices per question.")
+        if isinstance(bases, list) and i < len(bases) and bases[i] == "given":
+            value = plan_fields.text(group[0], 300) if len(group) == 1 else None
+            if not value:
+                raise plan_stages.StageError("INVALID", "For given, quote just the player's direction as one string.")
+            result.append([{"name": value, "given": True}])
+            continue
         items = [_choice(item) for item in group]
         options = plan_fields.rows(items, 5, {"name": 100}, "choices")
         _recommendations(items, options)
@@ -231,7 +238,11 @@ def detail(bound) -> dict | None:
     return {
         **shown,
         "sheet": plan["sheet"],
-        "decisions": plan_stages.memory(plan),
+        "decisions": [
+            {key: row[key] for key in ("kind", "topic", "value", "by", "subject") if key in row}
+            for row in plan["decisions"]
+        ],
+        **plan_previews.brief_cover(bound, plan),
         "history": plan["history"],
         "audio": plan["audio"],
         "soundCapture": plan["guided"],

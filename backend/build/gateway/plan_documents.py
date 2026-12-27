@@ -15,6 +15,14 @@ def _bullets(title, lines):
     return ["", f"## {title}", "", *(f"- {line}" for line in lines)] if lines else []
 
 
+def _labels(plan, row):
+    parts = []
+    for label in row.get("labels", []):
+        text = plan["cards"]["brief"]["title"] if label["text"] == "@name" else label["text"]
+        parts.append(f"“{text}” centered {label['x']},{label['y']} {label['size']}px {label['color']}")
+    return " + " + ", ".join(parts) if parts else ""
+
+
 def _decisions(plan, by):
     return [
         (f"{row['subject']} · " if row.get("subject") else "")
@@ -24,6 +32,7 @@ def _decisions(plan, by):
         + (" — " + row["effect"] if row.get("effect") else "")
         + (" (" + row["asset"] + ")" if row.get("asset") else "")
         + (" — " + row["layout"] if row.get("layout") else "")
+        + _labels(plan, row)
         + (" (" + row["tuned"] + ")" if row.get("tuned") else "")
         for row in plan["decisions"]
         if row["by"] == by and row["kind"] != "brief"

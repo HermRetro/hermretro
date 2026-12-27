@@ -6,6 +6,7 @@
     "type Make a top-down bird race called Wingtip Cup --into '[aria-label=\"Your game idea\"]'",
     "click Start Guided mode",
     "wait How should racers earn a boost? --timeout 120",
+    "click Compare",
     "click Slipstream",
     "click Next",
     "wait Moonlit reef --timeout 30",
@@ -22,6 +23,7 @@
             {
               "tool": "chromatic_plan_ask",
               "args": {
+                "topics": ["play", "look"],
                 "questions": [
                   "How should racers earn a boost?",
                   "Which palette fits the race?"
@@ -53,6 +55,39 @@
     },
     {
       "match": "My picks\n1. Slipstream\n2. Sunset bay",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": ["name", "cover", "start"],
+                "questions": [
+                  "Keep this title?",
+                  "Which cover would you pick up?",
+                  "How should the cup open?"
+                ],
+                "bases": [
+                  "given",
+                  "scene:242044,523c75,f58260,ffebbb b 0 102 160 42 1;t 80 24 18 3 @name",
+                  "scene:242044,523c75,f58260,ffebbb o 80 74 42 2;b 0 92 160 52 1;p 56 52 3 @look;t 80 26 17 3 @name"
+                ],
+                "choices": [
+                  ["Wingtip Cup"],
+                  ["Hero close-up|Lead with your swift.|o 80 80 47 2;p 24 37 7 @look", "Race poster|Chase two rivals over the bay.|o 121 62 24 2;p 98 44 2 @look;p 111 75 2 @look;p 6 52 5 @look;l 0 126 123 126 2", "Scenic flight|Cross the water at sunset.|o 81 99 46 2;b 0 103 160 41 1;l 34 108 112 108 3;l 50 114 100 114 2;p 53 45 3 @look"],
+                  ["Take off|Fly straight into practice.|t 80 115 10 3 FLY", "Cup menu|Choose practice or the cup.|t 80 109 10 3 CUP;t 80 125 10 3 PRACTICE"]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Over to you."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. Wingtip Cup",
       "steps": [
         {
           "call": [

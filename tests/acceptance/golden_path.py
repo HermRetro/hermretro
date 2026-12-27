@@ -11,6 +11,7 @@ from tests.acceptance.fixture import BrokerClient, structured
 from tests.acceptance.art import coin
 from tests.acceptance.audio import wav
 from tests.acceptance.studio import Stopped, ToolFailure, step, studio_chat
+from tests.backend.build.interview import interview
 from tests.support import encode_png
 
 CHAT = {"conversation_id": "golden-chat", "session_id": "golden-session", "task_id": "golden-task"}
@@ -104,6 +105,13 @@ def create(check, studio, root):
         "plays": ["Walk through the door to reach the goal."],
         "controls": [{"action": "Move", "button": "D-pad"}],
     }
+    interview(
+        studio.call,
+        lambda args: studio.rpc("build", args),
+        CHAT["session_id"],
+        title=brief["title"],
+        play=brief["plays"][0],
+    )
     shown = studio.call("chromatic_plan_review", {"stage": "brief", "brief": brief})
     plan = build("plan").get("plan") or {}
     if shown.get("stage") != "brief" or plan.get("shown") != "brief" or not plan.get("review"):
@@ -131,6 +139,7 @@ def create(check, studio, root):
         and layout_check.check(root)["ok"]
         and entry.get("mode") == "guided"
         and stages.get("approved") == ["brief"]
+        and len(list((root / "art/guided").glob("*.png"))) == 3
         and stages.get("finish") is True
         and not stages.get("delegated")
         and stages.get("cards", {}).get("brief", {}).get("title") == brief["title"]
@@ -146,7 +155,6 @@ def create(check, studio, root):
 
 @step("GP2", "Golden path, art: a drawn sprite imports with its default palette slot")
 def import_art(check, studio, root):
-    (root / "art").mkdir()
     (root / "art" / "door.png").write_bytes(encode_png(16, 16, coin))
     imported = studio.engine(
         "chromatic_asset_import",

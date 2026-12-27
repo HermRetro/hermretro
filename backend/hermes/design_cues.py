@@ -72,6 +72,13 @@ def _area(text):
     return None
 
 
+def _decided_area(subject):
+    # A course theme does not settle routes. A broad word anywhere in a label is
+    # useful for a hint, but only a specific subject should silence later hints.
+    words = _WORD.findall(subject or "")
+    return _AREAS.get(words[-1].lower()) if words else None
+
+
 def _files(args, result, name, reserved):
     changed = result.get("changed", result.get("files_modified"))
     paths = changed if isinstance(changed, list) else [args.get("path")]
@@ -136,12 +143,12 @@ class DesignCues:
                 self.reserved.setdefault(area, name)
         self.skip = {_REVIEWS.get(stage) for stage in plan.get("delegated", ())}
         self.edit = plan.get("editing")
-        self.skip.update(_area(name) for name in plan.get("delegatedTopics", []))
+        self.skip.update(_decided_area(name) for name in plan.get("delegatedTopics", []))
         if not self.edit:
-            self.skip.update(_area(name) for name in plan.get("resolvedTopics", []))
+            self.skip.update(_decided_area(name) for name in plan.get("resolvedTopics", []))
             for row in plan.get("decisions", []):
                 if row.get("kind") in ("question", "compare"):
-                    self.skip.add(_area(row.get("subject") or row.get("topic")))
+                    self.skip.add(_decided_area(row.get("subject") or row.get("topic")))
                 else:
                     self.skip.add(_REVIEWS.get(row.get("kind")))
         self.seen = set()

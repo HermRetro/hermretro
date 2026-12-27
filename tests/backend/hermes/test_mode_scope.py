@@ -11,6 +11,7 @@ from backend.hermes import catalog, contracts, guides, host, scope, workflow
 from backend.library import Access, bindings
 from backend.library.gateway import hooks
 from backend.system import engines, flags, paths
+from tests.backend.build.interview import complete_interview
 from tests.support import isolated_home, make_library_game, throwaway_deps
 
 PLAN = "hermretro:game-planning"
@@ -92,6 +93,8 @@ class ModeScope(unittest.TestCase):
             expected.update(names[:3])
             if needs_brief:
                 expected.remove("chromatic_plan_progress")
+                if plan_stages.interview_pending(current):
+                    expected.remove(REVIEW)
         system = "\n".join([PLAN, *(f"hermretro:{e.guide}" for e in engines.ENGINES.values())])
         raw = {"system": system, "tools": [{"name": name} for name in names]}
         filtered = catalog.request(raw, session_id=chat)["request"]
@@ -175,6 +178,7 @@ class ModeScope(unittest.TestCase):
             with self.subTest(engine=engine):
                 chat = self.start(engine, True)
                 find = bindings.plan_in("studio", ids=[chat])
+                complete_interview(chat, chat, "Race the tide")
                 plan_stages.show(
                     self.registry,
                     find,
@@ -182,7 +186,15 @@ class ModeScope(unittest.TestCase):
                     {"title": chat, "summary": "Race the tide", "plays": ["Run"], "controls": [], "details": []},
                     None,
                 )
-                plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["art"], rest=True)
+                plan_stages.approve(
+                    self.registry,
+                    find,
+                    "brief",
+                    plan_stages.public(find(self.registry.load()))["review"],
+                    stored=chat,
+                    skip=["art"],
+                    rest=True,
+                )
                 game, root = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
                 self.registry.claim_pending(game, "studio", [chat])
                 self.registry.present(str(root))
@@ -279,14 +291,19 @@ class ModeScope(unittest.TestCase):
                 def listed(chat=chat):
                     return catalog.request({"tools": tools}, session_id=chat)["request"]["tools"]
 
-                ask, review = listed()
-                self.assertEqual(ask["parameters"]["required"], ["questions", "choices"])
+                (ask,) = listed()
+                self.assertEqual(ask["parameters"]["required"], ["questions", "choices", "topics"])
+                self.assertEqual(ask, catalog._schema(ask["name"], ask, scope.current(chat)))
+                self.assertIn("scene:", ask["description"])
+                self.assertEqual(complete_interview(chat)["interview"], [])
+                ready, review = listed()
+                self.assertEqual(ready, ask)
                 fields = ask["parameters"]["properties"]
-                self.assertEqual(set(fields), {"questions", "choices", "bases"})
+                self.assertEqual(set(fields), {"questions", "choices", "bases", "topics", "depends"})
                 self.assertEqual(fields["questions"]["maxItems"], 3)
                 self.assertEqual(fields["choices"]["items"]["items"]["type"], "string")
                 self.assertIn("Name|", ask["description"])
-                self.assertLess(len(json.dumps(ask)), len(json.dumps(tools[0])) * 0.65)
+                self.assertLess(len(json.dumps(ask)), len(json.dumps(tools[0])))
                 self.assertEqual(set(review["parameters"]["properties"]), {"stage", "brief"})
                 self.assertEqual(review["parameters"]["properties"]["stage"]["enum"], ["brief"])
                 self.assertLess(len(json.dumps(review)), len(json.dumps(tools[1])) * 0.35)
@@ -304,12 +321,14 @@ class ModeScope(unittest.TestCase):
                     )
                     self.assertEqual(json.loads(details)["tools"][name]["parameters"], tool["parameters"])
                 find = bindings.plan_in("studio", ids=[chat])
-                plan_stages.show(self.registry, find, "brief", {}, None)
+                plan_stages.show(self.registry, find, "brief", {"topics": ["Game feel"]}, None)
                 self.assertEqual(listed(), [ask, review])
-                plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
+                plan_stages.approve(
+                    self.registry, find, "brief", plan_stages.public(find(self.registry.load()))["review"], stored=chat
+                )
                 later, available = listed()
                 self.assertEqual(later["parameters"]["required"], ["questions", "choices", "topics"])
-                self.assertEqual(set(later["parameters"]["properties"]), {*fields, "topics"})
+                self.assertEqual(set(later["parameters"]["properties"]), set(fields) - {"depends"})
                 self.assertIn("tune:", later["description"])
                 self.assertNotIn("tune:", ask["description"])
                 fields = available["parameters"]["properties"]
@@ -329,6 +348,7 @@ class ModeScope(unittest.TestCase):
         asked = stage_tools.plan_ask_handler(
             {
                 "questions": ["What is the objective?"],
+                "topics": ["play"],
                 "bases": ["lines"],
                 "choices": [["Race|Beat a rival|Win the cup!", "Deliver|Find a home|Find a nest!"]],
             },
@@ -347,15 +367,19 @@ class ModeScope(unittest.TestCase):
         def listed():
             return catalog.request(raw, session_id=chat)["request"]["tools"]
 
+        self.assertNotIn(REVIEW, [tool["name"] for tool in listed()])
+        complete_interview(chat)
         before = listed()
         self.assertEqual([tool["name"] for tool in before], names)
         find = bindings.plan_in("studio", ids=[chat])
-        plan_stages.show(self.registry, find, "brief", {}, None)
+        plan_stages.show(self.registry, find, "brief", {"topics": ["Game feel"]}, None)
         self.assertEqual(listed(), before)
         for tool, args in ((SCENE, {}), ("tool_call", {"calls": [{"name": SCENE, "arguments": {}}]})):
             self.assertIn("has not answered", scope.authorize(tool, args, chat, None)["message"])
         self.assertIsNone(scope.authorize("tool_describe", {"names": [SCENE]}, chat, None))
-        plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
+        plan_stages.approve(
+            self.registry, find, "brief", plan_stages.public(find(self.registry.load()))["review"], stored=chat
+        )
         self.assertEqual(listed(), before)
 
     def choose_pace(self, chat, find):
@@ -380,9 +404,17 @@ class ModeScope(unittest.TestCase):
 
     def test_a_level_being_played_leaves_only_drawings_to_write(self):
         chat = self.start(engines.HERMRETRO, True)
+        complete_interview(chat)
         find = bindings.plan_in("studio", ids=[chat])
-        plan_stages.show(self.registry, find, "brief", {}, None)
-        plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["style", "art"])
+        plan_stages.show(self.registry, find, "brief", {"topics": ["Game feel"]}, None)
+        plan_stages.approve(
+            self.registry,
+            find,
+            "brief",
+            plan_stages.public(find(self.registry.load()))["review"],
+            stored=chat,
+            skip=["style", "art"],
+        )
         self.choose_pace(chat, find)
         game, root = make_library_game(self.home, chat, c=True)
         self.registry.claim_pending(game, "studio", [chat])
@@ -466,6 +498,7 @@ class ModeScope(unittest.TestCase):
         original = json.dumps(tool)
         for engine in engines.ENGINES:
             chat = self.start(engine, True)
+            complete_interview(chat)
             policy = Access(engine, mode=modes.GUIDED)
             schema = catalog._schema(REVIEW, tool, policy)
             brief = schema["parameters"]["properties"]["brief"]
@@ -480,7 +513,9 @@ class ModeScope(unittest.TestCase):
                     self.assertEqual(answer.get("ok", False), allowed and extra == {"controls": []}, answer)
             if allowed:
                 find = bindings.plan_in("studio", ids=[chat])
-                plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
+                plan_stages.approve(
+                    self.registry, find, "brief", plan_stages.public(find(self.registry.load()))["review"], stored=chat
+                )
                 bound = self.registry.binding_for("studio", [chat])[1]
                 for resuming in (False, True):
                     note = workflow.context("pending", bound, "studio", resuming=resuming)
@@ -502,9 +537,17 @@ class ModeScope(unittest.TestCase):
     def test_a_guided_level_is_played_the_way_its_engine_answers_best(self):
         for engine in engines.ENGINES:
             chat = self.start(engine, True)
+            complete_interview(chat)
             find = bindings.plan_in("studio", ids=[chat])
-            plan_stages.show(self.registry, find, "brief", {}, None)
-            plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["style"])
+            plan_stages.show(self.registry, find, "brief", {"topics": ["Game feel"]}, None)
+            plan_stages.approve(
+                self.registry,
+                find,
+                "brief",
+                plan_stages.public(find(self.registry.load()))["review"],
+                stored=chat,
+                skip=["style"],
+            )
             self.choose_pace(chat, find)
             game, _ = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
             self.registry.claim_pending(game, "studio", [chat])

@@ -3,7 +3,7 @@ import { Codicon, useState } from '#sdk'
 // The brief is still a draft until its own approval. No request per toggle or keystroke.
 export function useBriefTopics(plan, card) {
   const proposed = card.topics ?? []
-  const [selected, select] = useState(() => proposed.filter(topic => !plan.delegatedTopics?.includes(topic)))
+  const [selected, select] = useState(() => card.draftTopics ?? proposed.filter(topic => !plan.delegatedTopics?.includes(topic)))
   const [draft, edit] = useState('')
   if (!plan.continuous || plan.shown !== 'brief' || !card.topics) return {}
   const added = selected.filter(topic => !proposed.includes(topic))

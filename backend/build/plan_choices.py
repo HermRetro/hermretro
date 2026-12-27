@@ -9,16 +9,25 @@ _REUSABLE = ("proposal", "compare", "level", "levels", "sound")
 _HISTORY = 24
 
 
-def validate(plan, questions, groups):
+def validate(plan, questions, groups, subjects, *, opening):
     """Validate labels and consequences before preparing any game content."""
     if len(questions) > 3:
         raise StageError("INVALID", "Keep Guided batches to one to three questions.")
-    if len(questions) != len(groups) or any(not 2 <= len(group) <= 3 for group in groups):
+    if len(questions) != len(groups):
         raise StageError("INVALID", "Give each question two or three Name|effect|candidate choices.")
     settled = {r["topic"].casefold() for r in plan["decisions"] if r["kind"] == "question"}
-    for question, group in zip(questions, groups, strict=True):
+    for i, (question, group) in enumerate(zip(questions, groups, strict=True)):
         if question.casefold() in settled and not plan["editing"]:
             raise StageError("SETTLED", "This question was already answered. Use its saved answer.")
+        if opening and subjects[i] == "name" and any(not text(item["name"], 60) for item in group):
+            raise StageError("INVALID", "A game name needs 1–60 characters.")
+        if opening and len(group) == 1 and group[0].get("given"):
+            continue
+        if not 2 <= len(group) <= 3:
+            raise StageError("INVALID", "Give each question two or three Name|effect|candidate choices.")
+        if opening and subjects[i] == "name" and all("example" not in item for item in group):
+            for item in group:
+                item["wordmark"] = True
         for field in ("name", "note"):
             values = {item.get(field, "").casefold() for item in group}
             if "" in values or len(values) != len(group):
@@ -40,13 +49,18 @@ def alternatives(stage, card):
     return any(len(group) > 1 for group in card.get("sounds", {}).values())
 
 
+def archive(plan, row):
+    previous = {k: row[k] for k in ("kind", "topic", "value", "by")}
+    plan["history"] = [*plan["history"], previous][-_HISTORY:]
+
+
 def _save(plan, kind, topic, value, *, by="user", **extra):
     records = plan["decisions"]
     record = {"kind": kind, "topic": topic, "value": value, "by": by}
     old = next((r for r in records if r["kind"] == kind and r["topic"].casefold() == topic.casefold()), None)
     if old:
-        if any(old[k] != record[k] for k in ("value", "by")):
-            plan["history"] = [*plan["history"], {k: old[k] for k in record}][-_HISTORY:]
+        if old["value"] != value or old["by"] != by or old.get("effect") != extra.get("effect"):
+            archive(plan, old)
         records.remove(old)
     records.append({**record, **extra})
 
@@ -57,11 +71,12 @@ def answers(plan, values):
         raise StageError("INVALID", "Answer each question once.")
     for i, (question, value) in enumerate(zip(questions, values, strict=True)):
         options = choices[i] if i < len(choices) else []
+        subject = plan["subjects"][i] if plan.get("subjects") else ""
         effect = None
         if value is None:
             answer = "Decide for me"
         elif isinstance(value, str):
-            answer = text(value, 600)
+            answer = text(value, 60 if subject == "name" and "interview" in plan else 600)
             if not answer:
                 raise StageError("INVALID", "Give a short answer or choose Decide for me.")
         else:
@@ -70,8 +85,10 @@ def answers(plan, values):
         _save(
             plan, "question", question, answer, by="agent" if value is None else "user", options=options, effect=effect
         )
-        if plan.get("subjects") and plan["subjects"][i]:
-            plan["decisions"][-1]["subject"] = plan["subjects"][i]
+        if subject:
+            plan["decisions"][-1]["subject"] = subject
+        if plan.get("depends") and plan["depends"][i]:
+            plan["decisions"][-1]["depends"] = plan["depends"][i]
 
 
 def _audio(card, selections):

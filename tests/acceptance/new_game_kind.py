@@ -14,6 +14,7 @@ from backend.game.project import game_kind
 from backend.system import engines, paths
 from tests.acceptance.sprite_grid import recover_sprite
 from tests.acceptance.studio import Stopped, ToolFailure, step, studio_chat
+from tests.backend.build.interview import interview
 from tests.support import encode_png, make_rom
 
 C_CHAT = {"conversation_id": "new-c-game", "session_id": "new-c-game", "task_id": "new-c-task"}
@@ -498,10 +499,14 @@ def make_passive(check, studio):
         raise ToolFailure("build", started.get("code"), started.get("error"))
     brief = {"title": "Dawn", "summary": "No input or ending.", "plays": ["Watch the light change."], "controls": []}
     turn(studio, brief["summary"], first=True)
+    interview(studio.call, lambda args: studio.rpc("build", args), stored, title=brief["title"], play=brief["plays"][0])
     reviewed = studio.call("chromatic_plan_review", {"stage": "brief", "brief": brief})
     args = {"template": "c", "name": "Dawn", "select": True, "foundation": "bare"}
     held = refusal(studio, "chromatic_project_create", args)
-    approved = studio.rpc("build", {"action": "approve", "stored": stored, "stage": "brief", "review": 1, "rest": True})
+    review = studio.rpc("build", {"action": "plan", "stored": stored})["plan"]["review"]
+    approved = studio.rpc(
+        "build", {"action": "approve", "stored": stored, "stage": "brief", "review": review, "rest": True}
+    )
     if not reviewed.get("ok") or held != "blocked" or not approved.get("ok"):
         raise ToolFailure("plan_review", "V2_BRIEF", dict(reviewed=reviewed, held=held, approved=approved))
     context = turn(studio, "Use the approved brief.")

@@ -13,16 +13,18 @@ metadata:
 
 ## Guided session
 
-Keep the selected engine. Ask only about major open decisions that change the core play, overall look
-or feel. Handle details, implementation and routine fixes yourself. Batch 1–3 related choices in
-`chromatic_plan_ask` with 2–3 real
+Keep the selected engine. Before a new brief, let the player design this particular game.
+Use `chromatic_plan_ask` with 1–3 independent questions per round. Adapt to each reply.
+Cover the open topics and the game's own big decisions. For open ideas aim for 4–6 design
+choices including play and look, plus name, cover and start. Use fewer for a specific request.
+Offer 2–3 real
 [`Name|effect|candidate` choices](references/review-tools.md) each, best first.
-Start with reusable art or exact game text. If the choice needs gameplay, offer the brief first.
+Use original art, screens or exact game text. Handle details and routine fixes yourself.
 Follow `nextStep`. Discuss questions without editing or dismissing a card.
 
 ## Workflow
 
-Keep the brief to concept and scope. In `brief.topics` name 2–4 major choices still open for this game.
+Keep the brief to concept and scope. Reserve only major decisions needing a build in `brief.topics`.
 Use `[]` if fully specified. Create one project only after the user approves `chromatic_plan_review`.
 Build in any order. As you start a major open design, show alternatives before building it out.
 Ask each reserved topic and any new major choices as they arise. For levels, compare layouts before expanding.

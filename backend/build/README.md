@@ -2,7 +2,8 @@
 
 The Build page's work on a game: its Guided session, its playtests and its build reports. Its root half, which the
 broker loads, keeps a Guided session across builds and edits. `plan_stages.py` handles the active decision,
-preferences, tasks and tool restrictions. `plan_requirements.py` checks outstanding decisions and sample
+preferences, tasks and tool restrictions. `plan_interview.py` checks the opening choices before a brief
+and reopens dependent questions when an answer changes. `plan_requirements.py` checks outstanding decisions and sample
 freshness. `plan_fields.py` validates the inputs and `plan_choices.py` keeps
 approved choices, prior decisions and agent notes. The same feature owns the test
 plan's checks (`plan_checks.py`), their bindings to recorded attempts and the last run's results (`playtest.py`,
@@ -25,7 +26,8 @@ in `gateway/`.
   checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures ROM excerpts for sound and playtest reviews through the pinned Desktop player in
   `gateway/sound_capture.cjs` and serves its stereo samples through the `build` RPC's `sound` action).
 - `gateway/plan_previews.py` prepares original game materials and saves approved files. `gateway/draft_art.py`
-  handles PNGs, palettes, pixel rows and layouts from a project tile sheet. `gateway/game_clips.py` uses the same player for gameplay frames
+  handles PNGs, palettes, pixel rows and layouts from a project tile sheet. `gateway/draft_scene.py`
+  draws screens and short animations from shared layers and chosen art. `gateway/game_clips.py` uses the same player for gameplay frames
   and the broker's private builds for variations on integer settings in `tuning.py`.
 - `gateway/hooks.py` checks the active decision in `pre_tool_call`. A new Guided game waits for
   an approved brief before creation. `plan_topics.py` keeps the user's reserved design choices independent

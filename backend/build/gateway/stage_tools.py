@@ -42,7 +42,7 @@ _STRUCTURED_CHOICE = {
     },
 }
 
-_TOPIC = {"type": "string", "maxLength": plan_topics.LENGTH}
+_TOPIC = {"type": "string", "maxLength": plan_fields.TOPIC_LENGTH}
 
 PLAN_ASK_TOOL = {
     "name": "chromatic_plan_ask",
@@ -50,7 +50,7 @@ PLAN_ASK_TOOL = {
         "Name|effect|candidate, best first. Bases: tiles:8 sheet.png → rows, PNG → dark-first RGBs or =, "
         "strip:frames:fps → PNG, play:start:frames → boot inputs (-:30 A:5) or @frame, "
         "tune:start:frames src/file.h NAME holds → integer #define, lines → game text, "
-        "ink:rows → RGBs, colors:123,6ac,ffe → rows (0-f, . clear, / separates)."
+        "ink:rows → RGBs, colors:123,6ac,ffe → rows (0-f, . clear, / separates), scene:palette → drawing."
     ),
     "parameters": {
         "type": "object",
@@ -76,6 +76,12 @@ PLAN_ASK_TOOL = {
                 "maxItems": 3,
                 "items": _TOPIC,
                 "description": "One open label per question, '' for unrelated.",
+            },
+            "depends": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {"type": "array", "maxItems": 8, "items": _TOPIC},
+                "description": "Per question: earlier topics whose changes require new options. [] if independent.",
             },
             "plan": _PLAN,
         },
@@ -266,6 +272,7 @@ NEXT_STEPS = {
     "DELEGATED": "Choose for the user and continue without this review.",
     "WRONG_STAGE": "Show the stage the error names, once its work is done.",
     "WAITING": "Leave that card open and keep the finished work for later. End your turn.",
+    "INTERVIEW": "Use chromatic_plan_ask with those topics before offering the brief.",
     "DECISION_REQUIRED": "Use chromatic_plan_ask or chromatic_plan_review with the topic and two alternatives now.",
     "SETTLED": "Use the saved choice or invite the user to revisit it in Decisions.",
     "STALE": "Offer current examples for the changed game.",
@@ -304,10 +311,17 @@ def _ask(registry, find, args, root, engine) -> dict:
     options = plan_cards.choices(args)
 
     def prepare(bound):
-        plan_previews.prepare(root, engine, args.get("bases"), options, bound)
+        plan_previews.prepare(root, engine, args.get("bases"), options, bound, args.get("topics"))
 
     plan = plan_stages.ask(
-        registry, find, args.get("questions"), args.get("plan"), options, prepare, topics=args.get("topics")
+        registry,
+        find,
+        args.get("questions"),
+        args.get("plan"),
+        options,
+        prepare,
+        topics=args.get("topics"),
+        depends=args.get("depends"),
     )
     step = "Playtest included. " if plan["sample"] else ""
     return {"asked": len(plan["questions"]), "nextStep": step + (workflow.meanwhile(plan, engine) or WAIT)}

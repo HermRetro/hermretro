@@ -10,6 +10,7 @@ from backend.build import plan_stages
 from backend.build.gateway import stage_tools
 from backend.build.gateway import build_rpcs
 from backend.system import flags as experiments
+from tests.backend.build.interview import complete_interview
 from tests.support import isolated_home
 
 PROFILE = "/profiles/studio"
@@ -38,6 +39,7 @@ class PlanKind(unittest.TestCase):
         return answer["message"] if answer else None
 
     def test_a_waiting_review_holds_a_c_games_writing_tools_as_it_holds_gb_studios(self):
+        complete_interview(CHAT, BRIEF["title"], BRIEF["plays"][0])
         stage_tools.plan_review_handler({"stage": "brief", "brief": BRIEF}, conversation_id=CHAT, session_id=CHAT)
         for tool in (*C_WRITING, *GB_STUDIO_WRITING):
             with self.subTest(tool):

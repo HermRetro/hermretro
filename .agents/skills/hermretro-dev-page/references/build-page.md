@@ -367,7 +367,10 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   your answer" or a new-reply dot per game.
 - **Guided choices** appear in the transcript in `plan/examples/choice-deck.jsx`. Number keys, custom
   answers and delegation update one batch. The page saves it before sending one short reply. The plan
-  RPC supplies the current options' exact lines and PNGs. Decode each strip once and play the frames
+  RPC supplies the current options' exact lines, PNGs and positioned labels. Keep unsent answers when
+  switching Compare, Focus and Round. Verify that typing a name updates the cover, and that Back from
+  a brief pick restores the draft with its chosen topics. Check a third round with `studio scenario guided-dialogue`.
+  Decode each strip once and play the frames
   on one clock. Reduced motion starts paused. Never infer media from a name or request it from the
   model on selection or replay. Check palettes and Back in `studio scenario guided-choices`.
   Check the inline player on a choice card in `studio scenario guided-sample` and later decisions

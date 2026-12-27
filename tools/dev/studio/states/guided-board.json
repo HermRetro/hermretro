@@ -5,6 +5,17 @@
     "click '[data-mode=\"plan\"]'",
     "type Make a lantern puzzle called Beacon Burrow --into '[aria-label=\"Your game idea\"]'",
     "click Start Guided mode",
+    "wait Light the way --timeout 120",
+    "click Round",
+    "click Light the way",
+    "click Embers",
+    "click Send",
+    "wait Keep the title? --timeout 120",
+    "click Round",
+    "click Beacon Burrow",
+    "click Lone lantern",
+    "click Light up",
+    "click Send",
     "wait Here is the brief. --timeout 120",
     "wait Approve brief --timeout 30",
     "click Approve brief",
@@ -14,6 +25,69 @@
   "scripts": [
     {
       "match": "Make a lantern puzzle called Beacon Burrow",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": ["play", "look"],
+                "questions": [
+                  "How do you escape?",
+                  "What should the lanterns look like?"
+                ],
+                "bases": [
+                  "lines",
+                  "ink:...00.../..0110../.012210./01233210/01233210/.012210./..0110../...00..."
+                ],
+                "choices": [
+                  ["Light the way|Solve a path before it fades.|Light all three. Reach the gate!", "Stay hidden|Hide from the keeper.|Keep the flames low."],
+                  ["Embers|Gold on deep blue.|112,933,e63,ffb", "Fireflies|Cool green glow.|134,285,5da,ffd"]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Over to you."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. Light the way",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": ["name", "cover", "start"],
+                "questions": [
+                  "Keep the title?",
+                  "Which cover?",
+                  "How should it open?"
+                ],
+                "bases": [
+                  "given",
+                  "scene:132338,264063,dc9664,ffe68c t 80 22 15 3 @name",
+                  "scene:132338,264063,dc9664,ffe68c p 56 45 6 @look;t 80 22 15 3 @name"
+                ],
+                "choices": [
+                  ["Beacon Burrow"],
+                  ["Lone lantern|One bright flame.|o 80 82 45 1;p 44 46 9 @look", "Lantern trail|A path into the maze.|l 32 86 79 50 2;l 79 50 120 92 2;p 12 66 5 @look;p 60 34 5 @look;p 99 72 5 @look"],
+                  ["Light up|Light the first board.|t 80 114 10 3 LIGHT UP", "Board select|Choose a challenge.|t 80 108 10 3 EASY;t 80 121 10 3 HARD"]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "Over to you."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. Beacon Burrow",
       "steps": [
         {
           "call": [

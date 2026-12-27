@@ -104,6 +104,15 @@ class DecisionCues(unittest.TestCase):
         history = tool("queued", "chromatic_plan_progress", tasks=tasks[:1])
         self.assertIs(stage_context.decision_cues(history, PLAN), history)
 
+    def test_a_course_theme_leaves_course_layouts_open(self):
+        scene = tool("canyon", "chromatic_scene_create")
+        for topic in ("Course themes", "Track colors", "Race name", "look"):
+            plan = {**PLAN, "openTopics": [], "decisions": [{"kind": "question", "subject": topic}]}
+            reply = stage_context.decision_cues(scene, plan)
+            self.assertIn("layouts", json.loads(reply[-1]["content"])["guided"])
+        plan = {**PLAN, "openTopics": [], "resolvedTopics": ["Course layouts"]}
+        self.assertIs(stage_context.decision_cues(scene, plan), scene)
+
     def test_delegated_and_settled_topics_stay_quiet_but_a_new_area_in_a_later_edit_can_prompt(self):
         plan = {
             **PLAN,

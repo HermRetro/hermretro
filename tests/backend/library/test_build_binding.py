@@ -14,6 +14,7 @@ from backend.contributions import hooks as contributions_hooks
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import build_rpcs
 from backend.system import engines
+from tests.backend.build.interview import complete_interview
 from tests.support import isolated_home, make_c_game, make_project
 
 PROFILE = "/profiles/studio"
@@ -90,7 +91,8 @@ class Binding(unittest.TestCase):
             access = library.engine_access(self.registry, PROFILE, [chat])
             self.assertEqual((access.engine, access.mode, access.native_chat), (engines.MODRETRO_C, "guided", False))
             self.assertEqual(plan_stages.open_stage(access.stages), "brief")
-            self.assertTrue(access.visible("chromatic_plan_review"))
+            self.assertTrue(access.visible("chromatic_plan_ask"))
+            self.assertFalse(access.visible("chromatic_plan_review"))
 
     def test_build_it_without_a_delivery_flag_uses_the_last_presentation(self):
         edit = workflow.preview(workflow.EDIT_GAME, "gbstudio")
@@ -167,12 +169,12 @@ class Binding(unittest.TestCase):
             )
             self.assertEqual(self.registry.pending(PROFILE), [])
             before_brief = contributions_hooks.build_context(session_id="st-plan")["context"]
-            self.assertIn("Stage: brief", before_brief)
+            self.assertIn("Still open: play, look, name, cover, start", before_brief)
             brief = self.root / "docs" / "game" / "GAME-BRIEF.md"
             brief.parent.mkdir(parents=True, exist_ok=True)
             brief.write_text("- Status: proposed\n")
             bound = contributions_hooks.build_context(session_id="st-plan")["context"]
-            self.assertIn("Only the user approves a stage, on the Build page", bound)
+            self.assertIn("Create no project until they approve the brief", bound)
             self.assertNotIn("create the project", bound)
             self.assertEqual(contributions_hooks.build_context(session_id="st-live")["context"], bound)
             self.registry.upsert(str(self.root), build={"ok": True})
@@ -180,6 +182,7 @@ class Binding(unittest.TestCase):
             self.registry.unbind(self.game, "st-plan", PROFILE)
             self.registry.bind(self.game, "st-reopened", PROFILE)
             self.assertEqual(contributions_hooks.build_context(session_id="st-reopened")["context"], bound)
+            complete_interview("st-reopened", "Lamplight")
             session = bindings.plan_in(PROFILE, game=self.game)
             shown = plan_stages.show(self.registry, session, "brief", {}, None)
             with self.assertRaisesRegex(plan_stages.StageError, "conversation changed"):

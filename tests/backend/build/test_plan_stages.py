@@ -43,6 +43,10 @@ def shade(name):
 
 
 class PlanFixture:
+    # Exercise existing sessions saved before opening interviews became mandatory.
+    # TestPlanInterview uses the live start flow, including its initial gate.
+    legacy = True
+
     def setUp(self):
         self.home = isolated_home(self)
         patch = mock.patch.object(hermes_host, "profile_identity", lambda: PROFILE)
@@ -52,6 +56,11 @@ class PlanFixture:
         self.build = build_rpcs.rpc_build(mock.Mock(get_config=lambda _key, default: default))
         started = self.build({"action": "start", "stored": CHAT, "plan": True})
         self.assertTrue(started["ok"], started)
+        if self.legacy:
+            with self.registry.locked():
+                data = self.registry.load()
+                del data["pending"][CHAT]["stages"]["interview"]
+                self.registry.save(data)
         self.root = None
 
     def call(self, handler, args):

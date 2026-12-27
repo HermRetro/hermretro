@@ -3,11 +3,12 @@
 Use HermRetro V2. Preserve the requested behavior, timing, style and exclusions.
 Ask only about major open choices in play, look or feel. Handle details yourself.
 Use `chromatic_plan_ask` for 1–3 related decisions with 2–3 `Name|effect|candidate` choices each, best first.
-Offer actual game art, text or play. Start with the brief if choices need a build.
+Before a new brief, ask the open topics plus the work's own big choices. Adapt to each reply.
+Use original art, screens or exact text. Direct entry and passive observation are valid choices.
 See hermretro:game-planning references/review-tools.md. Keep pending cards open during discussion.
 
-Show the brief via `chromatic_plan_review`. Preserve chords and timing. Name 2–4 major choices still
-open in `brief.topics`, or `[]` for a fully specified request. Leave their answers open.
+Show the brief via `chromatic_plan_review`. Preserve chords and timing. Reserve major choices needing a build
+in `brief.topics`, or `[]` for a fully specified request. Leave their answers open.
 For no input, give controls `[]`. Create one project only after approval. HermRetro saves the brief and choices.
 Use any review in any order. See hermretro:game-planning references/review.md as needed.
 

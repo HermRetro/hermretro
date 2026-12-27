@@ -7,7 +7,11 @@ When a decision is pending, follow `nextStep`. Only the user can approve or repl
 
 Batch 1–3 major open decisions with 2–3 `Name|effect|candidate` choices each. Recommend the first.
 Use actual game content. Never substitute a stand-in. Follow `nextStep`. Reuse what the user picks.
-When the brief has open topics, send one exact label per question in `topics`. Use `""` for an unrelated choice.
+Before the brief, give one `topics` entry per question. Use `play` for the core experience, `look` for
+art direction, `name` for the game name, `cover` for cover art, `start` for the start screen or direct
+entry. Add short topic names for this game's other big decisions. Any order. Ask independent questions
+together. Use optional `depends`, one list per question, to reopen only choices that rely on earlier picks.
+After approval, use exact open labels and `""` for unrelated choices.
 
 - **Example:** `chromatic_plan_ask {"topics":["Story tone"],"questions":["What tone fits the story?"],"bases":["lines"],"choices":[["Welcoming|A village of allies|Come in, traveler!","Suspicious|Every stranger tests you|Show me the seal."]]}`
 
@@ -16,6 +20,9 @@ draft across the options, often 8×8. Omit the list for separate project PNGs.
 
 | Base | Candidate |
 |---|---|
+| `given` | One exact player-specified answer for confirmation or editing. Never fill this in yourself. |
+| Empty for `name` | Use `Name\|effect` for each title. The page typesets it. |
+| `scene:123,6ac,ffe` | Shared palette and optional shared commands, then only the differences per option. |
 | `lines` | Exact in-game words, up to 180 characters. Reserve for actual writing. |
 | `colors:123,6ac,ffe` | Original pixel rows, indices 0–f, dot transparent, slash between rows. |
 | `ink:rows` | Comma-separated RGBs for those pixels, e.g. `143,389,fff`. |
@@ -25,6 +32,15 @@ draft across the options, often 8×8. Omit the list for separate project PNGs.
 | `strip:4:8` | Game PNG with four horizontal frames, played at eight fps. |
 | `play:60:90` | Buttons from boot, e.g. `-:50 Start:3 Right+A:100`. Start at frame 60, show 90 frames. |
 | `tune:60:90 src/ship.h SPEED,DRAG Right:160` | Values like `3,1` for existing decimal integer defines, same input across private builds. |
+
+Draw original scenes at 160×144 with color 0 behind them. Put common commands after a space in the
+base. Separate commands with `;` and up to eight motion frames with `~`. Use hex color indices.
+Draw a box `b x y w h color`, disk `o x y radius color`, line `l x y x2 y2 color` or stamp
+`p x y scale rows`. Replace rows with `@topic` to reuse a still the user picked in a previous round.
+Center text with `t x y size color text`. Use `@name` for the player's title. Keep motion labels in
+the shared layer. For example, with `scene:113,f83,fea t 80 24 16 2 @name`, two covers for a sunrise
+could be `o 80 91 40 1;b 0 90 160 54 0` and `o 80 74 25 2;l 10 130 149 90 1`.
+Show real designs for look and cover. Use lines only for actual writing.
 
 Compare layouts from one real sheet. Change 8 to the tile size or use `tiles:16:3,9,22 art/land.png`
 to map digits 0, 1, 2 to tiles 3, 9, 22. The brief keeps the chosen rows and PNG.

@@ -166,15 +166,18 @@ the usual chat. It reads the session with the `build` RPC's `plan` action (again
 gains a step). With `continuous`, the agent can offer any relevant review after the initial brief, including
 on finished games. The page saves one batch of answers with `answer` or settles a review with `approve`,
 then sends one chat reply. Asking for advice leaves the card open. Request changes calls `withdraw` before sending.
-`plan/topics.jsx` keeps topic selection local through brief approval. The build card shows the remaining
+`plan/topics.jsx` keeps topic selection local until approval or a revisit. The build card shows the remaining
 choices in `openTopics`. Ask now uses the chat's existing steering queue. The choice deck identifies the
 current question with `subjects`, and sends one reply for the batch.
 When a pending conversation acquires its project, the plan reloads from the new target.
 The same conversation and review keep the choice card mounted, including any unsent picks.
 
 In an active game the shell fills the available panel. The two headers and the composer sit outside
-the scrolling transcript. `plan/examples/choice-deck.jsx` shows only the current decision's game images,
-captured frames or exact text. `plan/examples/playback.js` decodes each sheet once. A single local clock
+the scrolling transcript. `plan/examples/choice-deck.jsx` keeps one set of picks across Compare, Focus
+and Round. Short panels open on a single question. `illustration.jsx` displays game images, frames,
+exact text or a typeset name. Title labels follow the player's input locally. `brief-choices.jsx` links
+each answer back to its saved options. Back restores the proposed brief without sending a prompt.
+`plan/examples/playback.js` decodes each sheet once. A single local clock
 advances every clip. Reduced motion starts paused. Folding stops playback. A damaged snapshot offers
 Refresh choices. Custom answers, navigation and replay stay local. `plan/choice-reply.js` sends the picks in order.
 The original form remains available for questions saved without choices.

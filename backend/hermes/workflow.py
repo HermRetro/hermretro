@@ -7,7 +7,7 @@ from ..build import modes, pipeline, plan_stages, authoring as build_authoring
 from ..game import project
 from ..library import Access, bindings
 from ..system import engines
-from . import authoring
+from . import authoring, guided_tools
 
 NO_BATCH = "Never batch local tools in tool_call. "
 STEP_BATCH = "Never batch local tools in tool_call, except up to ten chromatic_emulator_step. "
@@ -125,41 +125,10 @@ def stage_guidance(stage: str, engine: str | None = None) -> str:
     )
 
 
-def _open_decision(stages):
-    """Restore only the live decision. Never copy image paths, sample data or archived choices."""
-
-    def options(group):
-        return " / ".join(
-            ("* " if o.get("recommended") else "") + o["name"] + (" — " + o["note"] if o.get("note") else "")
-            for o in group
-        )
-
-    if stages["questions"]:
-        choices = stages["choices"]
-        return " | ".join(
-            q + (" " + options(choices[i]) if i < len(choices) else "") for i, q in enumerate(stages["questions"])
-        )
-    card = stages["offer"]
-    parts = [card.get(k) for k in ("title", "topic", "name", "summary") if isinstance(card.get(k), str)]
-    parts.extend(options(card[k]) for k in ("options", "title", "cover") if isinstance(card.get(k), list))
-    parts.extend(", ".join(cue["name"] for cue in group) for group in card.get("sounds", {}).values())
-    return " | ".join(parts)
-
-
-def _waiting(stages, engine):
-    if not stages["guided"]:
-        return f"Mode: Guided. Stage: {plan_stages.open_stage(stages)}. End your turn and wait for the user to respond."
-    pending = stages["shown"] or "questions"
-    details = _open_decision(stages)
-    return (
-        f"Mode: Guided. Open {pending}. Discuss and recommend if asked. "
-        "Leave it open for the user on the Build page. No new card, edits or delivery."
-        + (" Pending only " + details[:1200] if details else "")
-    )
-
-
 def _stage_or_build(stages, engine):
     current = plan_stages.open_stage(stages)
+    if current == "brief" and "interview" in stages:
+        return guided_tools.opening(stages)
     if stages["guided"] and not current:
         guidance = guided_build(engine)
         need = plan_stages.required(stages)
@@ -202,12 +171,15 @@ def _guided_choices(stages, root, latest_only):
     recent = []
     left = 1200
     # Keep a user's choices in reach even if the agent just recorded a long batch of notes.
-    rows = sorted(reversed(plan_stages.memory(stages)), key=lambda row: row["kind"] == "note")
+    rows = sorted(reversed(stages["decisions"]), key=lambda row: row["kind"] == "note")
     for row in rows:
         if row["kind"] == "brief":
             continue
         who = "agent " if row["by"] == "agent" else ""
-        line = who + row["topic"] + "=" + row["value"]
+        topic = row.get("subject") if "interview" in stages else None
+        line = who + (topic or row["topic"]) + "=" + row["value"]
+        if topic and not on_disk and row.get("effect"):
+            line += " (" + row["effect"] + ")"
         if on_disk and len(line) > left:
             if left >= 100:
                 recent.append(line[:left] + "…")
@@ -355,10 +327,13 @@ def context(
         intro = f"[hermretro] New game{called}. Engine: {engines.of(engine).name}. "
         if stages:
             if held:
-                return intro + _waiting(stages, engine) + choices(stages)
+                return intro + guided_tools.waiting(stages) + choices(stages)
             if current == "brief":
-                picked = any(row["kind"] == "question" for row in stages["decisions"])
-                guidance = PLAN_BRIEF if picked else PLAN_START
+                if "interview" in stages:
+                    guidance = guided_tools.opening(stages)
+                else:
+                    asked = any(row["kind"] == "question" for row in stages["decisions"])
+                    guidance = PLAN_BRIEF if asked else PLAN_START
                 development = _after_engine_label(engine, authoring.of(engine).development)
                 return f"{intro}{development} {guidance}" + choices(stages)
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
@@ -381,7 +356,7 @@ def context(
     if stages:
         editing = stages["guided"] and project.last_delivery(bound) is not None
         if held:
-            guidance = _waiting(stages, engine)
+            guidance = guided_tools.waiting(stages)
         elif editing:
             guidance = GUIDED_EDIT
         else:

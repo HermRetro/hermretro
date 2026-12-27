@@ -1,11 +1,14 @@
 import { Codicon, useEffect, useRef, useState } from '#sdk'
 import { Card, Primary } from './review-card.jsx'
 import { answersMessage } from './question-form.js'
-import { illustratedQuestions, picksReply } from './choice-reply.js'
+import { illustratedQuestions } from './choice-reply.js'
 import { ChoiceDeck } from './examples/choice-deck.jsx'
 
-export function GuidedQuestions({ plan, game, refresh, stale, tryGame, send, onAnswer }) {
-  const examples = illustratedQuestions(plan)
+export function GuidedQuestions(props) {
+  return illustratedQuestions(props.plan) ? <ChoiceDeck {...props} /> : <SimpleQuestions {...props} />
+}
+
+function SimpleQuestions({ plan, send, onAnswer }) {
   const [at, set] = useState(0)
   const [answers, save] = useState([])
   const [selected, select] = useState([])
@@ -28,7 +31,7 @@ export function GuidedQuestions({ plan, game, refresh, stale, tryGame, send, onA
     all[at] = value
     save(all)
     if (!last) return set(at + 1)
-    const message = examples ? picksReply(all) : answersMessage(plan.questions, all)
+    const message = answersMessage(plan.questions, all)
     if (!onAnswer) return void send(message)
     const values = all.map((text, index) => {
       if (!text.trim()) return null
@@ -40,10 +43,6 @@ export function GuidedQuestions({ plan, game, refresh, stale, tryGame, send, onA
   useEffect(() => {
     form.current?.querySelector('textarea, button')?.focus({ preventScroll: true })
   }, [at])
-  if (examples) {
-    return <ChoiceDeck plan={plan} game={game} refresh={refresh} stale={stale} tryGame={tryGame} at={at} selected={selected} choose={choose}
-      answer={answer} next={next} last={last} back={() => set(at - 1)} />
-  }
   return (
     <Card
       label={'Question ' + (at + 1) + ' of ' + plan.questions.length}

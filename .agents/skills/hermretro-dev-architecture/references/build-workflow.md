@@ -16,9 +16,13 @@ delivery, Stop editing and a new conversation. Build It games have no Guided ses
 
 ### One open decision
 
-`backend/build/plan_stages.py` owns the session. A new Guided game requires brief approval before project
-creation. The user can choose original drafts first, or approve a brief and decide on a working sample.
-The agent can build in any order.
+`backend/build/plan_stages.py` owns the session. A new Guided game requires a design interview before the
+brief and approval before creation. `plan_interview.py` tracks play, look, name, cover and start alongside
+the game's own topics in any order. A Desktop answer or delegation settles each subject. The stored
+`interview` list tracks extra subjects reopened by a change. The page receives all outstanding subjects
+under that key. A missing key preserves an earlier session's rules.
+
+Once the brief is approved, the agent can build in any order.
 The session starts with a playtest requirement. The agent proposes game-specific `brief.topics`.
 Desktop approval selects or adds topics and delegates unchecked ones. `plan_topics.py` tracks
 `openTopics` separately from the required playtest and the kinds of review. Each question has a
@@ -36,7 +40,8 @@ Existing sessions get no new requirement during a build already in progress.
 `questions` and `choices` instead. Only one decision can be open. Earlier approvals remain in `cards` and
 `picked` until the user approves a replacement. An empty map list opens no card.
 
-- `workflow.PLAN_START` introduces the brief. `workflow.guided_build` guides the initial build.
+- `guided_tools.opening` introduces the outstanding decisions. Older chats keep `workflow.PLAN_START`.
+  `workflow.guided_build` guides the initial build.
   After delivery, `workflow.GUIDED_EDIT` focuses each turn on the requested change.
   `stage_context.decision_cues` attaches reminders to successful results in the parent's outgoing request.
   `design_cues` checks active tasks, authoring tools and filenames. It hints once per area per turn,
@@ -44,8 +49,9 @@ Existing sessions get no new requirement during a build already in progress.
   Only an explicit choice can reserve or settle a topic. Inferred areas never block work.
   A held card restores the pending question or draft separately from approved decisions. Only the main
   conversation can use planning tools. They use the bound session after compaction through `note_alias`.
-- The tool catalog stays stable while the user considers a card. `backend/hermes/guided_tools.py`
-  advertises just the brief fields until approval, then the complete review set in any order.
+- The tool catalog stays stable while the user considers a card. `Access.visible` hides the review tool
+  until the interview is complete. Direct early review calls return `INTERVIEW` with the remaining topics.
+  `backend/hermes/guided_tools.py` then advertises just the brief fields until approval, followed by the full review set.
   `Access.visible` exposes the progress tool only after the brief is approved in a continuous session.
   During opening, text and gameplay questions, the brief and an outstanding edit decision all authoring waits.
   Other reviews allow independent work through `workflow.meanwhile` and
@@ -69,6 +75,11 @@ Tools return `PARENT_ONLY` in a helper session, `NO_PLAN` without a session, `IN
 
 - `chromatic_plan_ask` advertises one to three questions, each with two or three distinct
   `Name|effect|candidate` strings. `bases` shares the image, palette or capture plan for each group.
+  During the interview each question needs a unique subject in `topics`. Use `Name|effect` for names
+  the page typesets, or `given` with a single player-supplied fact to confirm. Optional `depends` lists
+  prior subjects per question. Changing one reopens its dependents, including uses of a selected still.
+  `scene:` draws original 160×144 frames locally. Text labels stay separate from the PNG so `@name`
+  follows the player's title. The brief records the final text and its placement.
   Only Desktop answers a batch. The first choice is recommended by default. The handler also reads
   structured choices and old sheets. `plan_previews.prepare` validates actual media outside the registry
   lock. Recheck the review and game before display. The agent receives only a count and next action.
@@ -105,6 +116,8 @@ the `build` RPC with `game?`, `stored` and `review`.
   `skip` list and increments the revision. Approvals and answers send one message, even during a running turn.
 - Ordinary chat leaves the card open. `withdraw` takes it back before sending a revision request.
   `revisit` takes a stage and optional decision index. It can reopen just that choice with its saved options.
+  From a proposed brief, `topics` preserves unsent selections. While `backToBrief` is true, revisiting
+  the brief restores that draft without approval. Saving a new answer retires the outdated proposal.
   Playtests, artwork and sound need a fresh review of the actual game. Other approvals and files remain intact.
 - `plan_choices.py` records current choices by kind and topic, retains 24 prior values and keeps agent notes
   separate. `plan_documents.py` writes the approved brief and decisions on project creation and updates

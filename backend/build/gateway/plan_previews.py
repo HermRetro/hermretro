@@ -10,8 +10,9 @@ from pathlib import Path
 
 from ... import game, library
 from ...system import engines
+from .. import plan_interview
 from ..plan_fields import StageError
-from . import draft_art, game_clips
+from . import draft_art, draft_scene, game_clips
 
 _ABSENT = "This example changed. Request fresh choices."
 
@@ -63,7 +64,7 @@ def _keep(root, picture, snapshots):
     if root is None:
         # Small, indexed drafts belong to this pending chat. Cancelling it leaves no folder.
         if len(data) > 16384:
-            raise draft_art.invalid("Use a smaller initial draft or approve the brief first.")
+            raise draft_art.invalid("Use a smaller initial draft.")
         preview["draft"] = base64.b64encode(data).decode("ascii")
     else:
         snapshots[key] = data
@@ -83,7 +84,39 @@ def _line(value, item):
     return {"line": line, "digest": _hash(line.encode())}
 
 
-def prepare(root, engine, bases, groups, bound):
+def _scene(root, base, value, snapshots, bound, cache):
+    used = []
+
+    def picked(topic):
+        key = topic.casefold()
+        if key not in cache:
+            row = plan_interview.decisions(bound["stages"]).get(key, {})
+            for option in row.get("options", []):
+                preview = option.get("preview")
+                if not preview or "frames" in preview or "line" in preview or "play" in preview:
+                    continue
+                if row.get("asset") == _asset(preview):
+                    size = preview["width"], preview["height"]
+                    _, rgba = game.game_cover.sample_png(_bytes(root, preview), size)
+                    cache[key] = row["subject"], draft_art.Picture(*size, rgba)
+                    break
+            else:
+                raise draft_art.invalid("Stamp only a still the player already picked, or supply pixel rows.")
+        name, sprite = cache[key]
+        if name not in used:
+            used.append(name)
+        return sprite
+
+    picture, labels = draft_scene.draw(base, value, picked)
+    preview = _keep(root, picture, snapshots)
+    if used:
+        preview["uses"] = used
+    if labels:
+        preview["labels"] = labels
+    return preview
+
+
+def prepare(root, engine, bases, groups, bound, topics=None):
     if bound.get("projectRoot") != (str(root) if root else None) or engines.recorded(bound) != engine:
         raise StageError("WRONG_STAGE", "The game changed. Reopen its current decision.")
     if bases is None:
@@ -95,16 +128,23 @@ def prepare(root, engine, bases, groups, bound):
     ):
         raise draft_art.invalid("Use one base per question. Use an empty string for separate game PNGs.")
     snapshots = {}
+    cache = {}
     settings = set()
-    for base, group in zip(bases, groups, strict=True):
+    for i, (base, group) in enumerate(zip(bases, groups, strict=True)):
+        if group[0].get("given") or group[0].get("wordmark"):
+            continue
         values = [item.pop("example", "") for item in group]
         if not all(values):
             raise draft_art.invalid(
                 "Use Name|effect|candidate for every option. Supply actual game art, lines or play. "
-                "If it needs a project, show the brief first."
+                "Before creation use original pixels, screens or lines."
             )
         if base == "lines":
+            if plan_interview.active(bound.get("stages")) and topics[i].strip().casefold() in ("cover", "look"):
+                raise draft_art.invalid("Show original art for look and cover. Use scene:, ink: or colors:.")
             previews = [_line(value, item) for value, item in zip(values, group, strict=True)]
+        elif base.startswith("scene:"):
+            previews = [_scene(root, base, value, snapshots, bound, cache) for value in values]
         elif base.startswith("tiles:"):
             pictures = draft_art.layouts(root, engine, base, values)
             previews = [
@@ -124,7 +164,11 @@ def prepare(root, engine, bases, groups, bound):
             ]
         else:
             previews = [_keep(root, picture, snapshots) for picture in draft_art.pictures(root, engine, base, values)]
-        if len({p["digest"] for p in previews}) != len(previews):
+        if any(
+            a["digest"] == b["digest"] and a.get("labels") == b.get("labels")
+            for i, a in enumerate(previews)
+            for b in previews[:i]
+        ):
             raise draft_art.invalid("The examples look identical. Change the candidates or the capture window.")
         for item, preview in zip(group, previews, strict=True):
             item["preview"] = preview
@@ -133,7 +177,7 @@ def prepare(root, engine, bases, groups, bound):
 
 
 def _option(root, item, last):
-    result = {key: item[key] for key in ("name", "note", "recommended") if key in item}
+    result = {key: item[key] for key in ("name", "note", "recommended", "given", "wordmark") if key in item}
     preview = item.get("preview")
     if not preview:  # An open question from an older Desktop stays answerable, without stock art.
         return result
@@ -150,7 +194,7 @@ def _option(root, item, last):
         return {**result, "line": preview["line"]}
     return {
         **result,
-        **{key: preview[key] for key in ("width", "height", "frames", "fps") if key in preview},
+        **{key: preview[key] for key in ("width", "height", "frames", "fps", "labels") if key in preview},
         "image": "data:image/png;base64," + base64.b64encode(data).decode("ascii"),
     }
 
@@ -163,6 +207,20 @@ def public(bound, groups):
 def _asset(preview):
     suffix = ".txt" if "line" in preview else ".png"
     return "art/guided/" + preview["digest"][:16] + suffix
+
+
+def brief_cover(bound, plan):
+    """Reuse the actual selection on the draft brief, without transmitting the alternatives."""
+    if plan["shown"] == "brief" and plan_interview.active(plan):
+        row = plan_interview.decisions(plan).get("cover", {})
+        if row.get("asset"):
+            for option in row["options"]:
+                preview = option.get("preview", {})
+                if option["name"] == row["value"] and "frames" not in preview and row["asset"] == _asset(preview):
+                    cover = public(bound, [[option]])[0][0]
+                    if cover.get("image"):
+                        return {"briefCover": cover}
+    return {}
 
 
 def _publish(root, engine, preview):
@@ -221,6 +279,10 @@ def select(bound, plan, answers):
             continue
         assets.append(preview)
         record["asset"] = _asset(preview)
+        if "labels" in preview:
+            record["labels"] = preview["labels"]
+        if "uses" in preview:
+            record["uses"] = preview["uses"]
         if "tiles" in preview:
             record["layout"] = preview["tiles"]
         elif "frames" in preview:

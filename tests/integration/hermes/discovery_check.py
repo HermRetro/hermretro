@@ -98,7 +98,7 @@ class Discovery(unittest.TestCase):
             if guided:
                 fields = {t["function"]["name"]: t["function"]["parameters"] for t in payload["tools"]}
                 self.assertIn("topics", fields[REVIEW]["properties"]["brief"]["required"])
-                self.assertNotIn("topics", fields[ASK]["properties"])
+                self.assertIn("topics", fields[ASK]["required"])
             planning = bridge(
                 "skill_view", {"name": "hermretro:game-planning", "file_path": "references/review.md"}, session
             )
@@ -298,6 +298,29 @@ class Discovery(unittest.TestCase):
         described = self.lookup("tool_describe", {"names": [name]}, session)
         self.assertIn("parameters", described["tools"][name])
 
+    def opening(self, session):
+        self.exact(ASK, session)
+        self.assertNotIn(REVIEW, self.lookup("tool_describe", {"names": [REVIEW]}, session)["tools"])
+        for topics, bases, choices in (
+            (["play", "name"], ["given", ""], [[BRIEF["plays"][0]], ["Firefly|Glow", "Star dust|Twinkle"]]),
+            (
+                ["look", "cover", "start"],
+                ["ink:.1./121/.1.", "scene:112,ffa t 80 20 12 1 @name", "lines"],
+                [
+                    ["Dusk|Warm|123,f82,ff8", "Midnight|Cool|112,38c,bff"],
+                    ["One|Single star|o 80 70 10 1", "Two|Binary star|o 60 70 9 1;o 100 60 6 1"],
+                    ["Direct|Open in play|Touch the star!", "Menu|Show choices|New game"],
+                ],
+            ),
+        ):
+            args = {"topics": topics, "questions": [key + "?" for key in topics], "bases": bases, "choices": choices}
+            sent = bridge("tool_call", {"calls": [{"name": ASK, "arguments": args}]}, session)
+            self.assertEqual(sent.get("asked"), len(topics), sent)
+            held = build("plan", stored=session)["plan"]
+            result = build("answer", stored=session, review=held["review"], answers=[0] * len(topics))
+            self.assertTrue(result.get("ok"), result)
+        self.exact(REVIEW, session)
+
     def concurrent(self):
         self.assertTrue(build("start", stored="ordinary", plan=False)["ok"])
         denied = bridge(
@@ -378,6 +401,8 @@ class Discovery(unittest.TestCase):
                 if engine != "gbstudio":
                     self.assertTrue(build("start", stored=f"guided-{engine}", plan=True)["ok"])
                 self.assertTrue(build("start", stored="direct" if engine == "gbstudio" else engine, plan=False)["ok"])
+            for session in (CHAT, "guided-gbdk", "guided-hermretro"):
+                self.opening(session)
             self.catalog()
             self.concurrent()
             self.reload()
@@ -395,7 +420,9 @@ class Discovery(unittest.TestCase):
         self.modretro_games(db, phase)
         plan = build("plan", stored=CHAT)["plan"]
         self.assertEqual(plan["shown"], "brief", plan)
-        self.assertEqual(plan["review"], 1, plan)
+        self.assertEqual(plan["review"], 5, plan)
+        self.assertEqual(plan["interview"], [])
+        self.assertEqual(plan["gameName"], "Firefly")
         self.assertEqual(plan["approved"], [], plan)
         self.assertEqual(plan["cards"]["brief"]["title"], BRIEF["title"])
         self.assertEqual(plan["cards"]["brief"]["topics"], BRIEF["topics"])
