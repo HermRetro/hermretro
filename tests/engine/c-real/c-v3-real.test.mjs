@@ -25,3 +25,4 @@ import "./v3/views.mjs";
 import "./v3/history.mjs";
 import "./v3/projects.mjs";
 import "./v3/extensions.mjs";
+import "./v3/peripherals.mjs";

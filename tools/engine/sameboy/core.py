@@ -86,6 +86,7 @@ class Probe:
                 "-I",
                 str(source),
                 str(Path(__file__).with_name("probe.c")),
+                str(Path(__file__).with_name("ports.c")),
                 *modules,
                 "-lm",
                 "-o",

@@ -81,7 +81,11 @@ static uint32_t rgb(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b) {
     return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
 }
 
+int ports(const char *mode, const char *boot, const char *rom, unsigned length);
+
 int main(int argc, char **argv) {
+    if (argc == 6 && !strcmp(argv[1], "--ports"))
+        return ports(argv[2], argv[3], argv[4], strtoul(argv[5], NULL, 10));
     if (argc != 6) return 2;
     bool render = atoi(argv[5]) != 0;
     length = strtoul(argv[3], NULL, 10);

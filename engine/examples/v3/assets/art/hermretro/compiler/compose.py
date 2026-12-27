@@ -48,6 +48,7 @@ def compose(game, plan):
     game.audio.compile(out, plan)
     game.ui.compile(out, plan)
     game.illustrations.compile(out, plan)
+    game.printer.compile(out, plan)
     game.cycles.compile(out, plan)
     game.sky.compile(out, plan)
     game.raster.compile(out, plan)

@@ -1,0 +1,40 @@
+{
+  "id": "link",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Experimental serial exchange of a checked 16-bit value between two ROMs. Select one host and one guest.",
+  "example": "g.use(\"link\"); g.on(\"pressed & J_A\",\"hr_exchange(LINK_HOST,3,score)\")",
+  "keywords": [
+    "experimental",
+    "link",
+    "cable",
+    "multiplayer",
+    "serial",
+    "connect",
+    "coop",
+    "transfer",
+    "trade",
+    "battle"
+  ],
+  "hooks": [
+    "input",
+    "restart"
+  ],
+  "requires": [],
+  "type": "experimental",
+  "exports": "api.h",
+  "exclusive": [
+    "serial"
+  ],
+  "cost": {
+    "wram": 20
+  },
+  "settings": {
+    "timeout": {
+      "type": "integer",
+      "default": 180,
+      "minimum": 30,
+      "maximum": 255
+    }
+  }
+}

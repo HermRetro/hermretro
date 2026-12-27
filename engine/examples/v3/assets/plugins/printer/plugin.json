@@ -1,0 +1,32 @@
+{
+  "id": "printer",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Experimental printing of 160-pixel-wide, four-shade artwork strips over serial.",
+  "example": "ticket=g.printer.image(\"ticket\",\"assets/ticket.png\"); g.on(\"pressed & J_A\",ticket)",
+  "keywords": [
+    "printer",
+    "serial",
+    "print",
+    "gameboy",
+    "image",
+    "collectible",
+    "card",
+    "receipt",
+    "picture",
+    "experimental"
+  ],
+  "hooks": [
+    "input",
+    "restart"
+  ],
+  "requires": [],
+  "type": "experimental",
+  "exports": "api.h",
+  "exclusive": [
+    "serial"
+  ],
+  "cost": {
+    "wram": 22
+  }
+}

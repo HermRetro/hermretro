@@ -1,0 +1,44 @@
+# Experimental peripherals
+
+These APIs run on the cartridge. The paired tests use SameBoy. Device timing,
+cable behavior, physical infrared range and real paper output still need hardware
+qualification. Keep a single-player path and handle an absent accessory.
+
+## Link cable
+
+```python
+g.use("link",timeout=180)
+g.on("pressed & J_B","hr_exchange(LINK_GUEST,12,score)")
+g.on("pressed & J_A","hr_exchange(LINK_HOST,12,score)")
+g.on("link_state==LINK_RECEIVED","other=link_value; hr_link_cancel()")
+```
+
+Declare score and other as game fields. Start the guest first. Use the same byte
+channel on both machines. Both send an unsigned 16-bit value. Starting while
+busy returns zero. Check LINK_TIMEOUT, LINK_INVALID and LINK_MISMATCH before
+trying again. Only read link_value on LINK_RECEIVED. Cancel clears link_state.
+Keep irreversible game actions separate. This exchange alone cannot guarantee
+that both machines saved a trade.
+
+## Infrared
+
+Use `g.use("infrared")` in a color game. On the receiver call hr_ir_listen(1)
+and allow a frame to warm up. On the sender call hr_ir_pulse(). It shuts off
+after two timer ticks. Check ir_seen for a newly detected pulse or ir_events
+for a running count. Call hr_ir_off() to stop listening. This reserves the
+timer interrupt. Ambient light can interfere.
+
+## Printer
+
+```python
+ticket = g.printer.image("ticket","assets/ticket.png")
+g.on("pressed & J_A",ticket)
+g.on("pressed & J_B","hr_cancel_print()")
+```
+
+Use 160 pixels across and 16–144 high in multiples of 16. Indexed rows work
+too, from 0 for white to 3 for black. PNGs map to four grays. The printer
+shares the serial port with link games, so select one. Start a transfer once.
+Watch print_state for PRINT_BUSY, PRINT_DONE, PRINT_MISSING, PRINT_ERROR,
+PRINT_TIMEOUT or PRINT_CANCELLED. Cancelling stops the transfer. Paper already
+sent to the printer cannot be recalled.

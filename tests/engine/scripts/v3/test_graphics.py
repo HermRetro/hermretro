@@ -66,3 +66,14 @@ g.build()""")
         ]:
             with self.subTest(setup=setup):
                 self.convert(f"g=Game();{setup};g.build()", fails=error)
+
+    def test_prints_share_data_and_contenders_cannot_own_the_same_port(self):
+        basic = """g=Game()
+for ticket in ("north","east"):
+    g.printer.image(ticket,["0123"*40]*16)
+"""
+        info = self.convert(basic + "g.build()")
+        self.assertEqual(info["profile"]["systems"]["printer"]["rom"], 640)
+        self.convert(basic + 'g.use("link");g.build()', fails="both own serial")
+        self.convert('g=Game();g.printer.image("x",["0"*160]*8)', fails="multiple of 16")
+        self.convert('Game(target="compatible").use("infrared").build()', fails="does not support compatible")

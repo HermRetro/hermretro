@@ -1,0 +1,36 @@
+{
+  "id": "infrared",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Experimental color infrared pulse and signal detection using the cartridge runtime.",
+  "example": "g.use(\"infrared\"); g.on(\"pressed & J_B\",\"hr_ir_pulse()\")",
+  "keywords": [
+    "experimental",
+    "wireless",
+    "infrared",
+    "ir",
+    "sensor",
+    "light",
+    "pulse",
+    "beacon",
+    "accessory"
+  ],
+  "hooks": [
+    "init",
+    "input",
+    "restart"
+  ],
+  "requires": [],
+  "type": "experimental",
+  "targets": [
+    "gbc"
+  ],
+  "exports": "api.h",
+  "exclusive": [
+    "infrared",
+    "timer"
+  ],
+  "cost": {
+    "wram": 8
+  }
+}

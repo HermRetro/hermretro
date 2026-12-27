@@ -10,9 +10,10 @@ import tempfile
 from pathlib import Path
 
 from core import MAX_FRAMES, Probe, controller
-from v3 import journal
-from v3_video import video
 from regressions import camera, crowd, display, fixtures, play, require, saves
+from v3 import journal
+from v3_ports import ports
+from v3_video import video
 
 
 def main() -> None:
@@ -25,7 +26,9 @@ def main() -> None:
     route.add_argument("--inputs", help="buttons and frame counts, e.g. --inputs='-:120 right+a:60'")
     parser.add_argument("--all-cuts", action="store_true", help="reboot after every SRAM byte in four saves")
     parser.add_argument(
-        "--v3", action="store_true", help="test V3 display timing, save recovery, migrations and plugin state"
+        "--v3",
+        action="store_true",
+        help="test V3 peripherals, video timing, save recovery, migrations and plugin state",
     )
     args = parser.parse_args()
     if args.rom and args.v3:
@@ -51,6 +54,7 @@ def main() -> None:
             run.check()
             return
         if args.v3:
+            ports(probe, work, args.toolchain.resolve())
             video(probe, work, args.toolchain.resolve())
             journal(probe, work, args.toolchain.resolve(), args.all_cuts)
             return

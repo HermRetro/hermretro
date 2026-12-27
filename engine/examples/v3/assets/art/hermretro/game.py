@@ -16,6 +16,7 @@ from .graphics.illustrations import Illustrations
 from .graphics.lighting import Lighting
 from .graphics.particles import Particles
 from .graphics.pixels import palette
+from .graphics.printer import Printer
 from .graphics.raster import Raster
 from .graphics.weather import Weather
 from .interface.authoring import Interface
@@ -60,6 +61,7 @@ class Game(Checks, Gameplay):
         self.effects = Particles(self)
         self.lighting = Lighting(self)
         self.illustrations = Illustrations(self)
+        self.printer = Printer(self)
         self.world = World(self)
         self.machinery = Machinery(self)
         self.materials = Materials(self)

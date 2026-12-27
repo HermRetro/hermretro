@@ -39,3 +39,5 @@ Use `chromatic_component_search` by mechanic, then inspect by name. For an origi
 [Plugins](references/plugins.md) · [Graphics](references/art.md) · [Checks](references/play.md) · [Sound](references/sound.md) · [Saves](references/saves.md) · [RPG systems](references/rpg.md) · [Scenes](references/scenes.md) · [Worlds](references/worlds.md) · [Movement](references/movement.md) · [Actors](references/actors.md)
 
 [Card games](references/strategy.md)
+
+[Experimental peripherals](references/peripherals.md)
