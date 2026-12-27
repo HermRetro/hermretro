@@ -8,6 +8,12 @@ void hr_follow(int16_t x, int16_t y) BANKED {
     focus_x = x;
     focus_y = y;
 }
+void hr_frame_camera(int16_t x, int16_t y) BANKED {
+    hr_follow(x, y);
+    camera_x = base_x = x - 80;
+    camera_y = base_y = y - 72;
+}
+
 void hr_track(void) BANKED {
     camera_locked = 0;
 }

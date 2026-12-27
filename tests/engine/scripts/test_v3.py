@@ -175,3 +175,23 @@ g.build()""")
         ]:
             with self.subTest(code=code):
                 self.convert("g=Game(); " + code + "; g.build()", fails=message)
+
+    def test_detects_native_name_collisions_before_compilation(self):
+        for expr, name in [
+            ("Game(held=0)", "held"),
+            ("Game(hr_frame=1)", "hr_frame"),
+            ("Game(**{'while':1})", "while"),
+            ("Game(won=1); g.player()", "won"),
+            ("Game(choice=1); g.hud('Pick')", "choice"),
+        ]:
+            with self.subTest(name=name):
+                self.convert(f"g={expr}; g.build()", fails=f"{name} is reserved")
+        self.convert("Game(won=1,choice=0).build()")  # inactive systems reserve no fields
+
+    def test_sequence_reports_unknown_and_concurrent_targets(self):
+        self.convert("g=Game(); g.sequence('s',('say','hi'));g.build()", fails="define dialogue hi")
+        self.convert("g=Game(); g.sequence('s',('walk','p',4,6,10));g.build()", fails="unknown actor p")
+        self.convert(
+            "g=Game(); g.sequence('s',('parallel',('pan',4,6,10),('pan',0,4,20)));g.build()",
+            fails="multiple moves for camera",
+        )

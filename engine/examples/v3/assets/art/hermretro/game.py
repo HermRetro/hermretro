@@ -19,6 +19,7 @@ from .rpg.progression import Progression
 from .rpg.town import Town
 from .rpg.travel import Travel
 from .saves.schema import Saves
+from .sequence.authoring import Sequences
 from .testing.checks import Checks
 from .world.maps import World
 
@@ -36,6 +37,7 @@ class Game(Checks, Gameplay):
         self.actors = Actors(self)
         self.combat = Combat(self)
         self.ui = Interface(self)
+        self.sequences = Sequences(self)
         self.save = Saves(self)
         self.inventory = Inventory(self)
         self.battle = Battle(self)
@@ -56,6 +58,9 @@ class Game(Checks, Gameplay):
 
     def terrain(self, mark, pixels, material="", colors="default", **options):
         return self.world.define(mark, pixels, material, colors, **options)
+
+    def sequence(self, name, *steps, **options):
+        return self.sequences.add(name, steps, **options)
 
     def quest(self, name, objectives, **options):
         return self.progress.quest(name, objectives, **options)
@@ -131,7 +136,9 @@ class Game(Checks, Gameplay):
         self.town.compile(out, plan)
         self.travel.compile(out, plan)
         self.ui.compile(out, plan)
+        self.sequences.compile(out, plan)
         self.save.compile(out, plan)
+        plan.charge("game fields", "wram", len(self.fields) * 2)
         return out
 
     def build(self, *, upgrade=()):

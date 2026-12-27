@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 931,
+ "file_count": 938,
  "symlink_count": 0,
- "total_bytes": 39857010,
+ "total_bytes": 39870581,
  "suffix_counts": {
   ".js": 459,
-  ".c": 92,
-  ".py": 82,
+  ".c": 94,
+  ".py": 86,
   ".h": 74,
-  ".json": 69,
+  ".json": 70,
   ".gbsres": 29,
   ".md": 24,
   ".png": 22,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "22cc29b5d9943d4dbad245d2931d4f8411aac9de6c243066184b0f02e50af6d8",
+ "aggregate_sha256": "e4f2de541d6222c454e7685fb78fffc3da2db4a2f86a33d2827ed27fd1c2ac34",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 4655,
+   "size": 4759,
    "mode": "0o644",
-   "sha256": "9fbe82fe54989d918bfd653b3c98579f806c2e7a51d4ddc3a56717b9ec1b391b"
+   "sha256": "64e083a6b7792b8ae6c57cdf11e7a230f17f58ea1721909ca3eb8f8842c57c74"
   },
   {
    "path": "assets/music/README.md",
@@ -724,9 +724,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/actors.h",
    "type": "file",
-   "size": 2458,
+   "size": 2509,
    "mode": "0o644",
-   "sha256": "e927a3e01e659638b8974cc90be0bc8e2c5d6cb930715035224a6f4aea41c791"
+   "sha256": "1f263381f111b5f0c6f669a368786795f6dd96b54f6d6d1dfcec9742a96ceda4"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/animation.py",
@@ -808,9 +808,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/emit.py",
    "type": "file",
-   "size": 3285,
+   "size": 3376,
    "mode": "0o644",
-   "sha256": "899edb2677410f2a71526f4409e9a9964ef29fa9cae13f23140a788e2f1dcf90"
+   "sha256": "21288feb9a031c75508df56e3efd3e30b3ff7c668842a234bf75805c04b17d73"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/package.py",
@@ -841,11 +841,18 @@
    "sha256": "a56cd6c30cc8acea6f4ae2f267dd910f777b3c8b6868260e8a57c96523da175f"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/compiler/symbols.py",
+   "type": "file",
+   "size": 2229,
+   "mode": "0o644",
+   "sha256": "241bcb34306ceca9571c3f3708f836e4b4bcf4b1505866502e71a8fd9876884f"
+  },
+  {
    "path": "examples/v3/assets/art/hermretro/game.py",
    "type": "file",
-   "size": 6340,
+   "size": 6638,
    "mode": "0o644",
-   "sha256": "41b2803122cce1ca934a583229f07ea2a3a558a106f90f4bf358363d13d0c325"
+   "sha256": "e0afb555ccb77416000a145355b45dfaa1bc0bdff63e0f2f090a4c811202fe5a"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/__init__.py",
@@ -995,6 +1002,27 @@
    "sha256": "7f51981d702bddaad6bc0b2a897f4723f95f93d421d21e4166fb45612e3b3d1f"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/sequence/__init__.py",
+   "type": "file",
+   "size": 73,
+   "mode": "0o644",
+   "sha256": "a7269704f31eb441c5c32ea6022bfc46cf7db6302da7e2b1527eb8e6aa1054e9"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/authoring.py",
+   "type": "file",
+   "size": 2714,
+   "mode": "0o644",
+   "sha256": "0530e661b556b60e2a8f648de74649f87782fa069bc0ee8e3b3a567baff79200"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/sequence/steps.py",
+   "type": "file",
+   "size": 3469,
+   "mode": "0o644",
+   "sha256": "a8a51b0fc5d5e96808b55c02147803eace42d58b8000cde309401b21bef01bd2"
+  },
+  {
    "path": "examples/v3/assets/art/hermretro/testing/__init__.py",
    "type": "file",
    "size": 59,
@@ -1102,9 +1130,9 @@
   {
    "path": "examples/v3/assets/plugins/camera/src/plugin.c",
    "type": "file",
-   "size": 1512,
+   "size": 1652,
    "mode": "0o644",
-   "sha256": "10aa91f69b86929b4b041efadea6636fbd117dd6e6509658ba671a60ce034d0e"
+   "sha256": "270fc3c3f271fcec221f550faab2be624998b69b4324259f3d627bacdb914329"
   },
   {
    "path": "examples/v3/assets/plugins/combat/plugin.json",
@@ -1275,6 +1303,27 @@
    "sha256": "dddc05ca51d36651afdb70d8ee11d8767b5f0069bdc707cf13f84075b3d7b01f"
   },
   {
+   "path": "examples/v3/assets/plugins/sequence/plugin.json",
+   "type": "file",
+   "size": 646,
+   "mode": "0o644",
+   "sha256": "4f431d41f3245a83655d272119d53c4bf7b32221eda6710950d0d56281aa758b"
+  },
+  {
+   "path": "examples/v3/assets/plugins/sequence/src/motion.c",
+   "type": "file",
+   "size": 1575,
+   "mode": "0o644",
+   "sha256": "0219264f0be98e7d36136ea289dca03a9f08c13e6a9c2c11f540c961eb558e6f"
+  },
+  {
+   "path": "examples/v3/assets/plugins/sequence/src/plugin.c",
+   "type": "file",
+   "size": 1381,
+   "mode": "0o644",
+   "sha256": "efc707d43385d608b4404e154d29b5421b848a07206f087aa857dcf4b9667251"
+  },
+  {
    "path": "examples/v3/assets/plugins/town/plugin.json",
    "type": "file",
    "size": 524,
@@ -1375,9 +1424,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 11279,
+   "size": 12079,
    "mode": "0o644",
-   "sha256": "fdf1b5621171d9f1e89a8711994ebf30cf6ebf897d8b20c04eda88fc783f6b16"
+   "sha256": "c50038c826640d8f7c367b74f81ddf2404a1dacf5c19a1179cefb31b9c108056"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

@@ -4,6 +4,7 @@ from textwrap import indent
 
 from .contract import PHASES
 from .plugin_sources import compile_sources
+from .symbols import check_symbols
 
 
 def module(code):
@@ -44,6 +45,7 @@ def generate(game, plan, scene, art):
         files.update(part.files)
     declarations.extend(game.headers)
     files["game_runtime.h"] = header("\n".join(declarations))
+    check_symbols(files["game_runtime.h"], game.fields)
     files["game_fields.h"] = "#ifndef HR_FIELDS_H\n#define HR_FIELDS_H\n" + "\n".join(fields) + "\n#endif\n"
     files["art.h"] = '#include "game_runtime.h"\n#include "game_fields.h"\n'
 

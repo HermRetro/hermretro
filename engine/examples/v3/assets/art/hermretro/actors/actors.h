@@ -35,6 +35,7 @@ void hr_shake(uint8_t frames, uint8_t amount) BANKED;
 extern uint8_t camera_locked;
 extern int16_t focus_x, focus_y;
 void hr_track(void) BANKED;
+void hr_frame_camera(int16_t x, int16_t y) BANKED;
 uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED;
 
 #define HR_LEFT 1
