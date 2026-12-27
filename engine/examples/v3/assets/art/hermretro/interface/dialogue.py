@@ -144,4 +144,4 @@ def emit_message(ui, message, out):
 }}
 """
     )
-    return max_rows, font.digits
+    return max_rows, font

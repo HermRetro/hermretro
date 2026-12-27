@@ -49,3 +49,29 @@ void hr_meter(uint16_t offset, int16_t value, int16_t limit, uint8_t width, uint
     if (count) memset(&hr_panel[offset], full, count);
     if (width > count) memset(&hr_panel[offset + count], empty, width - count);
 }
+
+#ifdef HR_TIMECODE
+/* Nominal 60 Hz, truncated to hundredths. The static text row already
+   holds the separators. Each column takes at most nine subtractions. */
+void hr_timecode(uint16_t offset, uint16_t ticks60, uint8_t width) BANKED {
+    static const uint16_t units[] = {36000u, 3600, 600, 60, 6};
+    static const uint8_t hundredths[] = {0, 1, 3, 5, 6, 8};
+    if ((width != 5 && width != 8) || offset > sizeof(hr_panel) - width) {
+        overflow |= 64;
+        return;
+    }
+    uint8_t *cursor = hr_panel + offset;
+    uint8_t count = width == 5 ? 4 : 5;
+    for (uint8_t i = 0; i < count; ++i) {
+        if (i == 2 || i == 4) ++cursor;
+        uint16_t unit = units[i];
+        uint8_t digit = 0;
+        while (ticks60 >= unit) {
+            ticks60 -= unit;
+            ++digit;
+        }
+        *cursor++ = hr_digits[digit];
+    }
+    if (width == 8) *cursor = hr_digits[hundredths[ticks60]];
+}
+#endif

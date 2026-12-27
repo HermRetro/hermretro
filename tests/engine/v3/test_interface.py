@@ -4,6 +4,14 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_default_width_fits_initial_values_and_plain_counters_skip_clock_code(self):
+        self.convert('g=Game(debt=-123); g.hud("{debt}"); g.build()')
+        baked = self.index.parent
+        self.assertIn("hr_number(0,debt,4)", (baked / "game_interface.c").read_text())
+        self.assertNotIn("HR_TIMECODE", (baked / "game_runtime.h").read_text())
+        self.convert('g=Game(); g.hud("elapsed time {ticks:clock}"); g.build()', fails="21 columns")
+        self.convert('g=Game(); g.dialogue("talk","{ticks:bad}"); g.build()', fails="ticks:clock")
+
     def test_screen_errors_preserve_the_last_generated_game(self):
         before = self.index.read_bytes()
         for body, reason in [

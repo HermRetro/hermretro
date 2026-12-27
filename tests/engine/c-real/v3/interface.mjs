@@ -77,3 +77,35 @@ g.check("full","a:6 -:8",good=0,overflow=64)
 g.build()`,
   );
 });
+
+test("a clock renders nominal ticks and hundredths, including rollover and unsigned limits", { skip }, async (t) => {
+  const { PNG } = await import("pngjs");
+  const { default: assert } = await import("node:assert/strict");
+  const { images } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(seed=65535, tank=24, debt=-3, start_at=1, end_at=3599, minute=3600)
+g.hud("{start_at:clock} {end_at:clock}")
+g.hud("{minute:clock} {hr_random_state:clock}",row=1)
+g.hud("{tank} {debt} {end_at:timer} {minute:timer}",row=2)
+g.hud("00:00.01 00:59.98",row=3)
+g.hud("01:00.00 18:12.25",row=4)
+g.hud("24 -3 00:59 01:00",row=5)
+g.check("show","-:36",screen=True,overflow=0,hr_rows=6)
+g.build()`,
+  );
+  const { data, width, height } = PNG.sync.read(images[0]);
+  const block = 4 * width * height / 6;
+  assert.deepEqual(data.subarray(-2 * block, -block), data.subarray(-block));
+});
+
+test("a dialogue-only timer wraps at a complete field and closes normally", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(elapsed=4490)
+g.dialogue("result","Time to finish {elapsed:clock}",button="a",speed=0)
+g.test("open","a:4 -:8").expect(dialogue="result",hr_rows=2,overflow=0).then("a:4 -:8",dialogue=0,hr_rows=0)
+g.build()`,
+  );
+});

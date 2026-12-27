@@ -20,6 +20,7 @@ def emit_interface(ui, out, plan):
     hud = widgets(ui.labels, font)
     rows = max([item.row + 1 for item in ui.labels] or [1])
     digits = font.digits
+    clocks = font.clocks
     header = []
     shortcuts = []
     render = []
@@ -27,13 +28,18 @@ def emit_interface(ui, out, plan):
     number(len(ui.messages), 0, 250, "messages")
     for i, (name, message) in enumerate(ui.messages.items(), 1):
         header.append(f"#define MSG_{name} {i}")
-        height, numbers = emit_message(ui, message, out)
+        height, page = emit_message(ui, message, out)
         rows = max(height, rows)
-        digits = digits or numbers
+        digits = digits or page.digits
+        clocks = clocks or page.clocks
         render.append(f"case MSG_{name}: hr_page_{name}(); return;")
         choose.append(f"case MSG_{name}: hr_choose_{name}(selection); break;")
     for button, name in ui.shortcuts.items():
         shortcuts.append(f"if(pressed & J_{button}) {{ hr_show(MSG_{name}); return; }}")
+    if clocks:
+        header.append("#define HR_TIMECODE 1")
+        header.append("void hr_timecode(uint16_t offset, uint16_t ticks60, uint8_t width) BANKED;")
+        plan.charge("interface", "rom", 16)
     ui.rows = rows
     plan.charge("interface", "wram", 40 * rows + 20)
     palette = ui.game.art.color(ui.colors)

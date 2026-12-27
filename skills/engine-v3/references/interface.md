@@ -13,6 +13,10 @@ g.build()
 
 The window covers the bottom of the 160×144 display. Reserve eight pixels per row.
 Actors behind the window disappear. Use `when="!won"` for a label you can replace on victory.
+For numbers reserve the widest value you expect, including any sign, e.g. `{score:4}`.
+Without a width, a declared game field gets room for its starting value. Other fields get one column.
+Overflow shows # and sets bit 64 of overflow. Use `{ticks:timer}` for MM:SS or
+`{ticks:clock}` for MM:SS.hh with an unsigned count of 60 ticks per second. Dialogue accepts both.
 Draw a bar with `g.ui.meter("fuel",100,row=1,width=12)` after declaring fuel.
 
 For dialogue, supply one string or a list of pages. Each choice maps a label to a C action.

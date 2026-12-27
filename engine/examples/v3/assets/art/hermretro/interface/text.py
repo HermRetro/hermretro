@@ -9,6 +9,7 @@ from ..graphics.pixels import block, planar
 from .font import HUD
 
 VALUE = re.compile(r"[A-Za-z]\w*(?:\.\w+|\[\d+\])*", re.ASCII)
+CLOCKS = {"timer": "00:00", "clock": "00:00.00"}
 EXTRA = {
     "#": [10, 31, 10, 10, 31, 10, 0],
     "@": [14, 17, 23, 21, 23, 16, 14],
@@ -25,6 +26,7 @@ class Typesetter:
         self.proportional = ui.proportional
         self.strings = {}
         self.digits = None
+        self.clocks = False
 
     def tile(self, pixels):
         return self.art.allocate(planar(pixels))
@@ -40,9 +42,25 @@ class Typesetter:
     def letter(self, char):
         return self.tile([[0, *line, 0, 0] for line in self.glyph(char)])
 
+    def columns(self, field, spec, conversion):
+        if (
+            not VALUE.fullmatch(field)
+            or conversion is not None
+            or (spec and spec not in CLOCKS and spec not in ("1", "2", "3", "4", "5", "6"))
+        ):
+            raise ValueError(
+                f"Use a variable with 1–6 columns, {{score:3}} or {{ticks:clock}}, got {field!r}."
+            )
+        if spec in CLOCKS:
+            return len(CLOCKS[spec])
+        if spec:
+            return int(spec)
+        # A fixed layout must at least fit the starting value, including a minus sign.
+        return len(str(self.ui.game.fields.get(field, 0)))
+
     def width(self, text):
         size = 0
-        for literal, field, width, _ in Formatter().parse(text):
+        for literal, field, width, conversion in Formatter().parse(text):
             if self.proportional:
                 pixels = 0
                 for char in literal:
@@ -52,7 +70,7 @@ class Typesetter:
             else:
                 size += len(literal)
             if field is not None:
-                size += int(width or 1)
+                size += self.columns(field, width, conversion)
         return size
 
     def render(self, text):
@@ -75,15 +93,15 @@ class Typesetter:
             tiles.extend(self.render(literal))
             if field is None:
                 continue
-            if (
-                not VALUE.fullmatch(field)
-                or conversion
-                or (width and width not in ("1", "2", "3", "4", "5", "6"))
-            ):
-                raise ValueError(f"Use a variable with 1–6 columns, e.g. {{score:3}}, got {field!r}.")
-            columns = int(width or 1)
-            dynamic.append((len(tiles), field, columns))
-            tiles.extend([0] * columns)
+            columns = self.columns(field, width, conversion)
+            writer = "hr_timecode" if width in CLOCKS else "hr_number"
+            dynamic.append((len(tiles), field, columns, writer))
+            if width in CLOCKS:
+                self.clocks = True
+                # Only the digits change. Emit the separators in the static tile row.
+                tiles.extend(0 if c == "0" else self.letter(c) for c in CLOCKS[width])
+            else:
+                tiles.extend([0] * columns)
             if not self.digits:
                 self.digits = [self.letter(c) for c in "0123456789-#"]
         return tiles, dynamic
@@ -103,8 +121,8 @@ class Typesetter:
         if tiles and any(tiles):
             key = self.strings.setdefault(tuple(tiles), f"line_{len(self.strings)}")
             lines.append(f"memcpy(&hr_panel[{offset}],{key},{len(tiles)});")
-        for delta, field, width in dynamic:
-            lines.append(f"hr_number({offset + delta},{field},{width});")
+        for delta, field, width, writer in dynamic:
+            lines.append(f"{writer}({offset + delta},{field},{width});")
         return " ".join(lines)
 
     def tables(self):
