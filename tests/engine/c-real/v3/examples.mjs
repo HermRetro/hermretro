@@ -20,7 +20,7 @@ for (const id of Object.keys(manual).filter((name) => !name.startsWith("api:")))
 }
 
 const skill = new URL("../../../../skills/engine-v3/", import.meta.url);
-const guides = ["actors", "interface", "movement", "plugins", "rpg", "scenes", "worlds"];
+const guides = ["actors", "controls", "interface", "movement", "plugins", "rpg", "scenes", "worlds"];
 for (const file of ["SKILL.md", ...guides.map((name) => "references/" + name + ".md")]) {
   test("V3 guide " + file + " starts a playable game from just the documented files", { skip }, async (t) => {
     const guide = await readFile(new URL(file, skill), "utf8");

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
+import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
 import { nativeUnits } from "../shared/c-units.js";
 import { MAX_V3_CHECKS } from "../shared/runtime.js";
 import { utf16Prefix } from "../shared/values.js";
@@ -79,6 +80,54 @@ const composition = z.object({
   }),
 });
 
+const button = z.enum(EMULATOR_BUTTONS);
+const stateName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,38}$/);
+const labels = z.record(stateName, z.number().int().min(0).max(32767));
+const binding = z.object({
+  phase: z.enum([
+    "input",
+    "update",
+    "before_movement",
+    "after_collision",
+    "events",
+    "animate",
+    "camera",
+    "audio",
+    "render",
+  ]),
+  priority: z.array(button).min(1).max(8),
+  consume: z.boolean().optional(),
+  guarded: z.array(button).max(8).optional(),
+  when: z
+    .string()
+    .regex(/^(?:conditional|[a-zA-Z]\w{0,38}=[a-zA-Z]\w{0,38})$/)
+    .optional(),
+});
+
+// Keep the handoff small. A game can have hundreds of labels, and conditions
+// and actions can contain arbitrary native code. Never put that code in hints.
+function addLogic(answer, game) {
+  const pause = button.safeParse(game.pause);
+  if (pause.success) answer.pause = pause.data;
+  const states = z.record(stateName, labels).safeParse(game.states);
+  if (states.success) {
+    const visible = [];
+    let count = 0;
+    for (const [field, values] of Object.entries(states.data)) {
+      const entries = Object.entries(values);
+      if (count < 16) visible.push([field, Object.fromEntries(entries.slice(0, 16 - count))]);
+      count += entries.length;
+    }
+    if (visible.length) answer.states = Object.fromEntries(visible);
+    if (count > 16) answer.statesOmitted = count - 16;
+  }
+  const controls = z.array(binding).max(2048).safeParse(game.controls);
+  if (controls.success && controls.data.length) {
+    answer.controls = controls.data.slice(0, 8);
+    if (controls.data.length > 8) answer.controlsOmitted = controls.data.length - 8;
+  }
+}
+
 function addComposition(answer, data) {
   const parsed = composition.safeParse(data);
   if (!parsed.success) return;
@@ -93,6 +142,7 @@ function addComposition(answer, data) {
   if (profile.mapBytes) answer.mapBytes = profile.mapBytes;
   answer.estimates = profile.estimates;
   addCosts(answer, data.profile);
+  addLogic(answer, data.game);
   if (profile.warnings?.length) answer.warningCount = profile.warnings.length;
   if (profile.levels?.length) answer.levels = profile.levels.slice(0, 4);
   for (const key of ["plugins", "actors"]) {

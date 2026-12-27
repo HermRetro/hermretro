@@ -32,8 +32,10 @@ from .sequence.authoring import Sequences
 from .strategy.cards import Cards
 from .strategy.tactics import Tactics
 from .testing.checks import Checks
+from .timeline.controls import bind, note_press
 from .timeline.ghost import Ghost
 from .timeline.rewind import History
+from .timeline.states import States
 from .timeline.timers import Timers
 from .world.machinery import Machinery
 from .world.maps import World
@@ -84,6 +86,8 @@ class Game(Checks, Gameplay):
         self.tactics = Tactics(self)
         self.camera = Camera(self)
         self.fields = {}
+        self.state_sets = {}
+        self.bindings = []
         self.requested = {}
         self.checks = {}
         self.coverage = {}
@@ -123,6 +127,17 @@ class Game(Checks, Gameplay):
             if key in self.fields:
                 raise ValueError(f"Field {key} already declared")
             self.fields[ident(key)] = number(value, -32768, 32767, key)
+        return self
+
+    def states(self, name, labels, *, initial=None):
+        group = States(name, labels)
+        start = group.value(initial) if initial is not None else next(iter(group.values.values()))
+        self.state(**{name: start})
+        self.state_sets[name] = group
+        return group
+
+    def controls(self, when="1", *, phase="events", consume=True, after="", **buttons):
+        bind(self, when, phase, consume, after, buttons)
         return self
 
     def use(self, plugin, **settings):
@@ -220,7 +235,10 @@ class Game(Checks, Gameplay):
         return self
 
     def on(self, when, action, *, phase="events", edge=None):
-        return self.native(self.flow.event(when, action, phase, edge), phase=phase)
+        self.native(self.flow.event(when, action, phase, edge), phase=phase)
+        if edge is None:
+            note_press(self, when, phase)
+        return self
 
     def validate(self):
         requested = self.requested.copy()

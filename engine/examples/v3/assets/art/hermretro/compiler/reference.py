@@ -9,6 +9,7 @@ from ..actors.placements import OPTIONS
 from ..actors.prefabs import AI, CONTROLS, ROLES, Actor
 from ..graphics.background import background
 from ..testing.assertions import Scenario
+from ..timeline.states import States
 from ..world.layout import Layout
 from ..world.machinery import Machine
 from ..world.maps import MATERIALS, Room
@@ -17,8 +18,8 @@ from .contract import LIMITS, PHASES
 # These topics are API entry points. They never name loadable plugin packages.
 GUIDES = {
     "api:game": (
-        "Start a game, declare state, run native C, inspect costs and build.",
-        "Game g.state g.use g.on g.native g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
+        "Start a game, name states, bind buttons, run native C, inspect costs and build.",
+        "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
     ),
     "api:checks": (
         "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
@@ -113,6 +114,7 @@ def call(game, name):
         layout=Layout,
         machine=Machine,
         scenario=Scenario,
+        states=States,
         background=background,
     )
     target = "background" if name == "g.background" else FORWARD.get(name, name)

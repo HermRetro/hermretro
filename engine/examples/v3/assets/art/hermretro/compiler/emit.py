@@ -2,6 +2,7 @@
 
 from textwrap import indent
 
+from ..timeline.states import state_header
 from .contract import PHASES
 from .flow import SIMULATION
 from .plugin_sources import compile_sources, public_api
@@ -54,6 +55,8 @@ def generate(game, plan, scene, art):
     if restart:
         declarations.append("void hr_restart_fields(void) BANKED;")
     exposed = public_api(exports, files, declarations)
+    if game.state_sets:
+        declarations.append(state_header(game.state_sets))
     declarations.extend(game.headers)
     files["game_runtime.h"] = header("\n".join(declarations))
     check_symbols("\n".join([files["game_runtime.h"], *scene.public_headers, *exposed]), game.fields)

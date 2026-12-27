@@ -6,7 +6,7 @@ class Racing(PortableGame):
         begin = 'g=Game()\ng.race.track("track")\n'
         for script, message in [
             (begin, "Add g.race.driver"),
-            ('g=Game();g.race.track("track",clock="ticks")',"clock="),
+            ('g=Game();g.race.track("track",clock="ticks")', "clock="),
             (begin + "g.race.driver(fast_grip=129)", "fast_grip"),
             ('g=Game();g.race.track("bay",finish_direction="east")', "finish_direction"),
             (begin + "g.race.driver(sprite=['a','b'])", "clockwise poses"),

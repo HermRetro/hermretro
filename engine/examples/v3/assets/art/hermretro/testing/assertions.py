@@ -73,7 +73,9 @@ def resolve(game, values):
             field(f"actors[{index}].{key}", value)
 
     for key, value in values.items():
-        if key == "dialogue" and isinstance(value, str):
+        if key in game.state_sets and isinstance(value, str):
+            field(key, game.state_sets[key].value(value))
+        elif key == "dialogue" and isinstance(value, str):
             field("dialogue", dialogue_id(game, value))
         elif key == "choice" and isinstance(value, str):
             index, count = choice_id(game, dialogue_id(game, values.get("dialogue")), value)

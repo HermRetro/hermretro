@@ -6,7 +6,8 @@ separate play-routes file. Keep the examples in tests in step with both.
 
 import re
 
-BUTTONS = frozenset(["a", "b", "select", "start", "up", "down", "left", "right"])
+from ..compiler.contract import BUTTONS
+
 INPUT = re.compile(r"(-|[a-z]+(?:\+[a-z]+)*):([1-9]\d{0,3}|\$\w+)", re.ASCII)
 MAX_STEP = 3600
 

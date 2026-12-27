@@ -9,6 +9,7 @@ API = SPEC["api"]
 PACKAGES = Path("assets/plugins")
 LOCK = Path("assets/plugins.lock.json")
 PHASES = tuple(SPEC["phases"])
+BUTTONS = frozenset(["a", "b", "select", "start", "up", "down", "left", "right"])
 LIMITS = SPEC["limits"]
 TYPES = SPEC["types"]
 WIDTH = SPEC["width"]

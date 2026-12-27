@@ -1,11 +1,13 @@
 """Compact descriptive data for project inspection. Measurements come separately from a real build."""
 
+from ..timeline.controls import conflicts, pause_button, restart_button
 from .budgets import pressure
 from .placement_costs import placement_costs
 
 
 def outline(game, plan, checks):
-    return dict(
+    pause = pause_button(game, plan)
+    info = dict(
         rooms=[r.name for r in game.world.rooms],
         fields=list(game.fields),
         groups={"actors": game.actors.capacity} if game.actors.spawns else {},
@@ -14,12 +16,19 @@ def outline(game, plan, checks):
         native=any(game.code.values()),
         detached=False,
         loop="immediate",
-        restart="manual",
+        restart="button" if restart_button(game, plan) and pause != "start" else "manual",
         poses=list(game.art.poses),
         plugins=list(plan.packages),
         title=game.title,
         actors=list(game.actors.types),
     )
+    if pause:
+        info["pause"] = pause
+    if game.state_sets:
+        info["states"] = {key: group.values for key, group in game.state_sets.items()}
+    if game.bindings:
+        info["controls"] = game.bindings
+    return info
 
 
 def resources(game, plan):
@@ -38,7 +47,8 @@ def resources(game, plan):
         levels=game.world.findings,
         artwork=game.art.reports,
         audio=game.audio.report,
-        warnings=game.art.warnings
+        warnings=list(dict.fromkeys(conflicts(game, plan)))
+        + game.art.warnings
         + game.audio.warn
         + warnings
         + [f"{item['room']} {item['code']}: {item['message']}" for item in game.world.findings],

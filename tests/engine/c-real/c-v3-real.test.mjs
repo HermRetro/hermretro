@@ -5,4 +5,5 @@ import "./v3/extensions.mjs";
 import "./v3/peripherals.mjs";
 import "./v3/compatible.mjs";
 import "./v3/clock.mjs";
+import "./v3/controls.mjs";
 import "./v3/timers.mjs";

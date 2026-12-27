@@ -33,6 +33,14 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   const data = JSON.parse(await readFile(path.join(root, file)));
   data.game.plugins = Array.from({ length: 30 }, (_, i) => "local.rain" + i);
   data.game.actors = ["leaf", "drop"];
+  data.game.pause = "start";
+  data.game.states = { beat: Object.fromEntries(Array.from({ length: 24 }, (_, i) => ["step_" + i, i])) };
+  data.game.controls = Array.from({ length: 15 }, () => ({
+    phase: "events",
+    when: "beat=step_2",
+    priority: ["b", "select"],
+    action: "private();",
+  }));
   data.profile.target = "compatible";
   data.profile.pressure = ["world", "actors", "art"].map((owner) => ({
     used: 6000,
@@ -52,6 +60,12 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   await write(file, JSON.stringify(data));
   const first = await summary();
   assert.equal(first.settings.colorMode, "gbc");
+  assert.equal(first.lastConversion.pause, "start");
+  assert.equal(first.lastConversion.controls.length, 8);
+  assert.equal(first.lastConversion.controlsOmitted, 7);
+  assert.equal(first.lastConversion.controls[0].action, undefined);
+  assert.equal(first.lastConversion.states.beat.step_23, undefined);
+  assert.equal(first.lastConversion.statesOmitted, 8);
   assert.equal(first.lastConversion.plugins.length, 16);
   assert.equal(first.lastConversion.pluginsOmitted, 14);
   assert.equal(first.lastConversion.estimates.sprite_tiles, 1);
@@ -62,10 +76,16 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   );
   assert.equal(first.lastConversion.pressure[0].hint, undefined);
   assert.deepEqual(Object.keys(first.lastConversion.busyRooms), ["vault", "gate"]);
+  data.game.controls[0].when = "private();";
+  data.game.states.beat["../file"] = 5;
+  data.game.pause = "private";
   data.profile.pressure[0].owner = "../private";
   data.profile.rooms = { "../other": { linePeak: 30, spritePeak: 12 } };
   await write(file, JSON.stringify(data));
   const untrusted = await summary();
+  assert.equal(untrusted.lastConversion.pause, undefined);
+  assert.equal(untrusted.lastConversion.states, undefined);
+  assert.equal(untrusted.lastConversion.controls, undefined);
   assert.equal(untrusted.lastConversion.pressure, undefined);
   assert.equal(untrusted.lastConversion.busyRooms, undefined);
   assert.equal(untrusted.lastConversion.estimates.sprite_tiles, 1);

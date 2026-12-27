@@ -64,6 +64,7 @@ Use a fixed route or a solved goal for delivery recordings. Experiments run on s
 
 ## Return to a game
 
+Look in `lastConversion` for the [state names and button groups](controls.md), pause and restart behavior, actors and plugins.
 In Hermes, a project summary can show `lastVerification` for the same ROM, source tree and
 play-routes.json. An outdated result identifies what changed. Only a new build establishes
 new evidence. During editing, `routeChecks.regression` reports changed native systems and a
