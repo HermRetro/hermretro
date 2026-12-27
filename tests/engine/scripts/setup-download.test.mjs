@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile, li
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { GBDK_RELEASES, SOURCE_RELEASES, UV_RELEASES, getNodeReleases } from "../../../engine/scripts/dependency-catalog.mjs";
+import { GBDK_RELEASES, SOURCE_RELEASES, UV_RELEASES, getCompilerDownloads, getNodeReleases } from "../../../engine/scripts/dependency-catalog.mjs";
 import { downloadArchive } from "../../../engine/scripts/setup-download.mjs";
 
 const bytes = "game-tools";
@@ -20,8 +20,8 @@ async function fixture(t, prefix) {
   }
   const events = [], requests = [];
   const controller = new AbortController();
-  function run(reply,options={}) {
-    return downloadArchive(release,{setupRoot,signal:controller.signal,onProgress:event=>events.push(event)},{
+  function run(reply,options={},pin=release) {
+    return downloadArchive(pin,{setupRoot,signal:controller.signal,onProgress:event=>events.push(event)},{
       backoffMs:0, fetchImpl:async(url,{headers,redirect})=>{
         assert.equal(redirect,"manual");
         requests.push(headers.Range);
@@ -94,6 +94,29 @@ test("bounded retries for transient responses, no retries for permanent failures
   await assert.rejects(run(()=>new Response("corrupt")),{code:"CHECKSUM_MISMATCH"});
   await assert.rejects(run(()=>new Response(bytes),{maximumBytes:4}),{code:"SIZE_LIMIT"});
   assert.equal(requests.length,6);
+});
+
+test("a file GitHub's file host refuses comes from its API at the same commit",async t=>{
+  const {run} = await fixture(t);
+  const pin = getCompilerDownloads().find(item=>item.archive==="template.uge");
+  const file = {...pin,sha256:release.sha256};
+  const asked = [];
+  const answer = (...statuses) => async(url,{headers})=>{
+    asked.push([url.href,headers.Accept]);
+    const status = statuses.shift();
+    return new Response(status===200?bytes:"",{status});
+  };
+  const download = fetchImpl => run(null,{fetchImpl},file);
+  const raw = [pin.url,undefined];
+  const api = ["https://api.github.com/repos/chrismaltby/gb-studio/contents/appData/music/template.uge?ref=ccb891b2670134ba8237416772eea4ed09d34e1e",
+    "application/vnd.github.raw+json"];
+  await assert.rejects(download(answer(503,403,503)),error=>error.details.transient&&error.details.source===pin.url);
+  assert.deepEqual(asked.splice(0),[raw,api,raw]);
+  await assert.rejects(download(answer(404)),{code:"DOWNLOAD_FAILED"});
+  assert.deepEqual(asked.splice(0),[raw]);
+  const saved = await download(answer(503,200));
+  assert.equal(await readFile(saved.path,"utf8"),bytes);
+  assert.deepEqual(asked,[raw,api]);
 });
 
 test("abort during backoff retains the prefix", {timeout:3000},async t=>{
