@@ -106,6 +106,27 @@ class World:
         self.size = 0
         self.costs = {}
 
+    def reserve_edits(self, requested):
+        """Every simulated tile and gate may need one persistent record."""
+        areas = list(self.game.materials.fields.items())
+        areas.extend((gate.body.room.name, gate.body) for gate in self.game.puzzle.gates)
+        if not areas:
+            return
+        cells = {
+            (room, x, y)
+            for room, area in areas
+            for y in range(area.y, area.y + area.height)
+            for x in range(area.x, area.x + area.width)
+        }
+        count = len(cells)
+        world = requested.get("world", {})
+        if count > 128 or isinstance(world.get("changes"), int) and count > world["changes"]:
+            raise ValueError(
+                f"Allow {count} world changes for gates and simulations or reduce their area. Limit 128."
+            )
+        if "changes" not in world:
+            requested["world"] = {**world, "changes": max(16, count)}
+
     def layout(self, width, height, fill=".", *, seed=None):
         return Layout(width, height, fill, seed=self.game.seed if seed is None else seed)
 

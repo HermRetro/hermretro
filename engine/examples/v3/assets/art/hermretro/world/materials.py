@@ -88,11 +88,6 @@ class Materials:
         self.game.use("materials")
         return self
 
-    def reserve(self, requested):
-        if self.fields and "changes" not in requested.get("world", {}):
-            count = sum(f.cells for f in self.fields.values())
-            requested["world"] = {**requested.get("world", {}), "changes": max(16, min(128, count))}
-
     def compile(self, out, plan):
         if "materials" not in plan.packages:
             return
@@ -113,12 +108,6 @@ class Materials:
         if len(set(ids.values())) != len(ids):
             raise ValueError("Give each simulation material distinct terrain")
         cells = max(f.cells for f in self.fields.values())
-        changes = sum(f.cells for f in self.fields.values())
-        capacity = plan.packages["world"].values["changes"]
-        if changes > capacity:
-            raise ValueError(
-                f"Allow {changes} world changes for the simulation or reduce its area. Limit 128."
-            )
         values = plan.packages["materials"].values
         count = min(cells, values["writes"])
         if "fire" in ids and values["writes"] < 5:

@@ -64,3 +64,26 @@ Enter another room to suspend this pass. Re-enter to continue from the actual ma
 over multiple updates. An outside edit cancels stale work. Set `g.use("materials",work=6,writes=6)`
 to tune the per-update work and the maximum patch size. Watch material_steps,
 material_changes, late and overflow. Use five or more writes with fire.
+
+## Puzzles
+
+```python
+g.room("lab",["############","#@.Bp..X...#","############"])
+g.player(at="@",controller="grid").ability("push")
+g.crate(at="B")
+g.puzzle.plate("pad",at="p",roles="crate")
+g.puzzle.switch("lever",at=(3,1),reach=4)
+g.puzzle.connect("both","pad","lever",delay=3,hold=6)
+g.puzzle.gate("shutter","both",at="X")
+```
+
+Use marks or tile coordinates and optional room names. A plate counts centers of visible
+players and crates by default. Set roles and minimum to change that. Switches toggle
+with A within eight pixels by default. Use `signal("power","hr_at(24,40) & MAT_TRIGGER")`
+for a custom condition. Combine with `how="any"`, "all", "one" or "not". Delay filters
+short pulses. Hold extends release. Both count updates. Use `latch=True` to stay on until reset.
+
+Each named output is a game field. A gate uses solid # and empty . by default. Set
+size=(width,height), closed and opened to customize it. Check puzzle_waiting for
+obstructions, puzzle_refused for a full change log. Include switches and latches
+in save fields to keep their state. Gate collision follows saved terrain.

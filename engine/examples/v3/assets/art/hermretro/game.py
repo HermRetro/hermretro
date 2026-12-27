@@ -32,6 +32,7 @@ from .timeline.rewind import History
 from .world.machinery import Machinery
 from .world.maps import World
 from .world.materials import Materials
+from .world.puzzle import Puzzle
 
 
 class Game(Checks, Gameplay):
@@ -58,6 +59,7 @@ class Game(Checks, Gameplay):
         self.world = World(self)
         self.machinery = Machinery(self)
         self.materials = Materials(self)
+        self.puzzle = Puzzle(self)
         self.actors = Actors(self)
         self.combat = Combat(self)
         self.ui = Interface(self)
@@ -196,7 +198,7 @@ class Game(Checks, Gameplay):
 
     def validate(self):
         requested = self.requested.copy()
-        self.materials.reserve(requested)
+        self.world.reserve_edits(requested)
         return Plan(requested, target=self.target)
 
     def inspect(self):

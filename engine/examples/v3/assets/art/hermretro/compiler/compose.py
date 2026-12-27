@@ -33,6 +33,7 @@ def compose(game, plan):
     game.machinery.compile(out, plan)
     game.materials.compile(out, plan)
     game.actors.compile(out, plan)
+    game.puzzle.compile(out, plan)
     game.combat.compile(out, plan)
     game.town.compile(out, plan)
     game.travel.compile(out, plan)

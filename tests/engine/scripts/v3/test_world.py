@@ -100,4 +100,26 @@ g.build()""")
             ('g.simulate(area=(0,0,4,4), fire="f"); g.use("materials",writes=4)', "at least five"),
         ]:
             with self.subTest(code=code):
-                self.convert(f'g=Game()\ng.room("tank")\n{code}\ng.build()',fails=reason)
+                self.convert(f'g=Game()\ng.room("tank")\n{code}\ng.build()', fails=reason)
+
+    def test_signal_graph_and_gate_reservations(self):
+        start = 'g=Game()\ng.room("hall")\n'
+        ok = '''g.puzzle.connect("hide","clear", how="not")
+g.puzzle.signal("clear","held & J_A")
+g.puzzle.gate("east","hide",at=(1,1),size=(5,4))
+g.simulate(area=(4,2,5,4),sand="s")
+'''
+        self.convert(start + ok + "g.build()")
+        header = (self.index.parent / "game_runtime.h").read_text()
+        self.assertIn("hrp_world_changes (34)", header)
+        for code, reason in [
+            ('g.puzzle.connect("hot","cold");g.puzzle.connect("cold","hot")', "Puzzle cycle"),
+            ('g.puzzle.connect("open","missing")', "Unknown puzzle signal"),
+            ('g.puzzle.plate("pad",at=(0,0),roles="bogus")', "plate roles"),
+            ('g.puzzle.switch("lever",at=(2,2))', "Add a player"),
+            (ok + 'g.puzzle.gate("other","hide",at=(0,0),size=(2,2))', "overlaps east"),
+            (ok + 'g.use("world",changes=33)', "Allow 34"),
+            (ok + 'g.puzzle.gate("west","high",at=(0,0))', "no puzzle signal high"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(start + code + '\ng.build()', fails=reason)
