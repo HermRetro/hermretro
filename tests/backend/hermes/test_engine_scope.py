@@ -4,9 +4,11 @@ import json
 import os
 import unittest
 from functools import partial
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+from backend.build import modes
 from backend.build.gateway.playtest_tools import PLAYTEST_TOOL
+from backend.features import FEATURES
 from backend.hermes import catalog, contracts, declare, host, image_access, scope, results
 from backend.library.gateway import component_tools, hooks
 from backend.runs import batches, kinds
@@ -637,10 +639,51 @@ class EngineScope(unittest.TestCase):
                 self.assertEqual("Full options via" in context, session == "three")
             progress.assert_called_once()
 
-    def test_long_description_requests_use_one_scoped_dispatch(self):
-        from backend.features import FEATURES
-        from unittest.mock import Mock
+    def test_long_descriptions_match_smaller_lookups_for_every_engine(self):
+        schemas = catalog.described_here(declare.collect("backend", FEATURES).tools)
+        names = [
+            "chromatic_session_status",
+            "chromatic_project_inspect",
+            "chromatic_project_script",
+            "chromatic_game_info",
+            "chromatic_rom_inspect",
+            "chromatic_emulator_run",
+            "chromatic_emulator_observe",
+            "chromatic_emulator_status",
+            "chromatic_emulator_close",
+            "chromatic_emulator_checkpoint",
+            "chromatic_emulator_step",
+            "chromatic_emulator_inspect",
+            "chromatic_rom_build",
+        ]
 
+        def lookup(wanted):
+            args = {"names": wanted}
+            sent = catalog.describe_request(args, "chat", None, schemas)
+            self.assertLessEqual(len(sent["names"]), 10)
+            self.assertIsNone(scope.authorize("tool_describe", sent, "chat", None))
+            raw = json.dumps({"tools": {name: schemas[name] for name in sent["names"]}})
+            reply = catalog.discovery("tool_describe", sent, lambda _: raw, original_args=args, schemas=schemas)
+            return json.loads(reply)["tools"]
+
+        for engine in engines.PROFILES:
+            for mode, wanted in ((modes.BUILD, names), (modes.GUIDED, names[:11])):
+                policy = catalog.Access(engine, mode=mode)
+                with self.subTest(engine=engine, mode=mode), patch.object(scope, "current", return_value=policy):
+                    tools = lookup(wanted)
+                    self.assertEqual(set(tools), set(wanted))
+                    self.assertEqual(tools, lookup(wanted[:8]) | lookup(wanted[8:]))
+                    if not engines.of(engine).authoring_helpers:
+                        self.assertIn("parameters", tools["chromatic_emulator_step"])
+
+    def test_too_many_host_tools_ask_for_smaller_lookups_on_every_engine(self):
+        args = {"names": sorted(engines.HOST_TOOLS)[:11]}
+        for engine in engines.PROFILES:
+            with self.subTest(engine=engine), patch.object(scope, "current", return_value=catalog.Access(engine)):
+                reply = json.loads(catalog.discovery("tool_describe", args, self.fail))
+                self.assertIn("10 names", reply["error"])
+
+    def test_long_description_requests_use_one_scoped_dispatch(self):
         tools = declare.collect("backend", FEATURES).tools
         schemas = catalog.described_here(tools)
         discover = partial(catalog.discovery, schemas=schemas)
@@ -701,8 +744,7 @@ class EngineScope(unittest.TestCase):
             json.loads(discover("tool_describe", sent, locked, session_id="three", original_args=args)), answer
         )
         studio = scope.current("one")
-        for chat, sent in (("one", {"names": list(filter(studio.visible, args["names"]))}), ("two", args)):
-            self.assertEqual(catalog.describe_request(args, chat, None, schemas), sent)
-            upstream = Mock(return_value='{"error":"too many"}')
-            discover("tool_describe", args, upstream, session_id=chat)
-            upstream.assert_called_once_with(sent)
+        visible = list(filter(studio.visible, args["names"]))
+        self.assertEqual(catalog.describe_request(args, "one", None, schemas), {"names": visible})
+        self.assertEqual(catalog.describe_request(args, "two", None, schemas), args)
+        self.assertIn("error", json.loads(discover("tool_describe", args, self.fail, session_id="two")))

@@ -316,11 +316,10 @@ def _describe(args, schemas, policy):
 
 def _asked(args, policy, schemas):
     """What to ask Hermes, with the unavailable names and the descriptions to add to its answer."""
-    missing, overflow = [], {}
+    missing = []
     if _scoped(policy):
         args, missing = _described(args, policy)
-    if engines.of(policy.engine).authoring_helpers:
-        args, overflow = _describe(args, schemas, policy)
+    args, overflow = _describe(args, schemas, policy)
     return args, missing, overflow
 
 
@@ -371,12 +370,12 @@ def discovery(
         args, missing, overflow = _asked(original_args or args, policy, schemas or {})
         if args is None:
             return _compact({"error": engines.REFUSAL})
-    describe = tool_name == "tool_describe" and engines.of(policy.engine).authoring_helpers
+        names = args.get("names") if isinstance(args, dict) else None
+        if isinstance(names, list) and len(names) > DESCRIBE_LIMIT:
+            return _compact({"error": f"Use up to {DESCRIBE_LIMIT} names per tool_describe call. Split this list."})
     raw = next_call(args)
     try:
         result = json.loads(raw)
-        if describe and isinstance(args.get("names"), list) and len(args["names"]) > DESCRIBE_LIMIT:
-            return _compact({"error": "Use up to 10 names per tool_describe call. Split this list."})
         if not isinstance(result.get("tools"), dict):
             return json.dumps({"error": engines.REFUSAL})
         if overflow:
@@ -386,7 +385,7 @@ def discovery(
             result["tools"].update(overflow)
         tools = {key: _schema(key, value, policy) for key, value in result["tools"].items() if policy.visible(key)}
         answer = {"tools": tools, **({"unavailable": missing} if missing else {})}
-        if describe and len(tools) > 1:
+        if tool_name == "tool_describe" and len(tools) > 1 and engines.of(policy.engine).authoring_helpers:
             summaries = {key: tool_hints.overview(key, value) for key, value in tools.items()}
             if summaries != tools:
                 answer = {
