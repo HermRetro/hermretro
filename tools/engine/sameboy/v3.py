@@ -13,13 +13,23 @@ from core import Probe
 from regressions import ROOT, require
 
 
-def cartridges(work: Path, toolchain: Path, recipes: list[tuple[str, str]]) -> list[Path]:
+def cartridges(
+    work: Path,
+    toolchain: Path,
+    recipes: list[tuple[str, str]],
+    *,
+    plugins: dict[str, list[str]] | None = None,
+) -> list[Path]:
+    fixtures = ROOT / "tests/engine/fixtures/v3"
     roots = []
     for game, version in recipes:
         folder = work / f"{game}{version}"
         roots.append(folder)
         shutil.copytree(ROOT / "engine/examples/v3", folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        shutil.copyfile(ROOT / f"tests/engine/fixtures/v3/{game}.py", folder / "assets/art/make.py")
+        shutil.copyfile(fixtures / f"{game}.py", folder / "assets/art/make.py")
+        for plugin in (plugins or {}).get(game, []):
+            source = fixtures / plugin
+            shutil.copytree(source, folder / "assets/plugins" / source.name)
         subprocess.run(
             [toolchain / ".local/pyboy-venv/bin/python", "-B", "assets/art/make.py", str(version)],
             cwd=folder,

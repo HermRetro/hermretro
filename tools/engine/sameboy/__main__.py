@@ -13,6 +13,7 @@ from core import MAX_FRAMES, Probe, controller
 from regressions import camera, crowd, display, fixtures, play, require, saves
 from v3 import journal
 from v3_ports import ports
+from v3_showcases import showcases
 from v3_video import video
 
 
@@ -28,7 +29,7 @@ def main() -> None:
     parser.add_argument(
         "--v3",
         action="store_true",
-        help="test V3 peripherals, video timing, save recovery, migrations and plugin state",
+        help="test V3 games, peripherals, video timing, save recovery, migrations and plugin state",
     )
     args = parser.parse_args()
     if args.rom and args.v3:
@@ -54,6 +55,7 @@ def main() -> None:
             run.check()
             return
         if args.v3:
+            showcases(probe, work, args.toolchain.resolve())
             ports(probe, work, args.toolchain.resolve())
             video(probe, work, args.toolchain.resolve())
             journal(probe, work, args.toolchain.resolve(), args.all_cuts)

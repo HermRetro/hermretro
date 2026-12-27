@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import binascii
+import json
 import re
 import shutil
 import subprocess
@@ -112,16 +113,22 @@ def camera(probe: Probe, game: Path) -> None:
     print("Camera passed overlapping jumps, edge changes and both map limits.")
 
 
-def expect(rom: Path, run: Run, **values: int) -> None:
+def expect(rom: Path, run: Run, **values: int | range) -> None:
     run.check()
-    symbols = (rom.parent / f"{rom.name}.debug/game.noi").read_text()
+    debug = rom.parent / f"{rom.name}.debug"
+    types = json.loads((debug / "build.json").read_text()).get("types", {})
+    symbols = (debug / "game.noi").read_text()
     offsets = {name: int(addr, 16) - 0xC000 for name, addr in re.findall(r"^DEF _(\w+) 0x([\dA-Fa-f]+)", symbols, re.M)}
     for name, expected in values.items():
         offset = offsets[name]
-        require(0 <= offset < 0x1000, f"{name} is not in fixed WRAM")
-        width = 2 if name in {"cam_x", "cam_y", "x", "y", "late"} else 1
-        actual = int.from_bytes(run.ram[offset : offset + width], "little")
-        require(expected == actual, f"{rom.parents[1].name}: expected {name}={expected}, got {actual}")
+        field = types.get(name, {})
+        # Some hand-written V2 fixture declarations have no type information.
+        width = field.get("size", 2 if name in {"cam_x", "cam_y", "x", "y", "late"} else 1)
+        require(width in (1, 2) and 0 <= offset <= 0x1000 - width, f"{name} is not a scalar in fixed WRAM")
+        signed = field.get("type") in ("i8", "i16")
+        actual = int.from_bytes(run.ram[offset : offset + width], "little", signed=signed)
+        ok = actual in expected if isinstance(expected, range) else actual == expected
+        require(ok, f"{rom.parents[1].name}: expected {name}={expected}, got {actual}")
 
 
 def play(probe: Probe, games: dict[str, Path]) -> None:

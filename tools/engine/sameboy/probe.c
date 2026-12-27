@@ -86,13 +86,16 @@ int ports(const char *mode, const char *boot, const char *rom, unsigned length);
 int main(int argc, char **argv) {
     if (argc == 6 && !strcmp(argv[1], "--ports"))
         return ports(argv[2], argv[3], argv[4], strtoul(argv[5], NULL, 10));
-    if (argc != 6) return 2;
+    if (argc != 7) return 2;
     bool render = atoi(argv[5]) != 0;
     length = strtoul(argv[3], NULL, 10);
     if (!length || length > 36000) return 2;
     int fill = atoi(argv[4]);
     GB_random_seed(1);
     GB_gameboy_t *gb = GB_init(GB_alloc(), GB_MODEL_CGB_E);
+    /* Frame-exact input replays need settled contacts. Keep physical switch
+       chatter enabled for raw audits and an independent stress pass. */
+    GB_set_emulate_joypad_bouncing(gb, atoi(argv[6]) != 0);
     GB_set_log_callback(gb, quiet);
     if (GB_load_boot_rom(gb, argv[1]) || GB_load_rom(gb, argv[2])) return 3;
     keys = malloc(length);

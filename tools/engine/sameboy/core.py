@@ -96,9 +96,18 @@ class Probe:
             timeout=120,
         )
 
-    def run(self, rom: Path, keys: bytes, battery: bytes = b"", fill: int = -1, *, render: bool = False) -> Run:
+    def run(
+        self,
+        rom: Path,
+        keys: bytes,
+        battery: bytes = b"",
+        fill: int = -1,
+        *,
+        render: bool = False,
+        bounce: bool = True,
+    ) -> Run:
         done = subprocess.run(
-            [self.command, self.boot, rom, str(len(keys)), str(fill), str(int(render))],
+            [self.command, self.boot, rom, str(len(keys)), str(fill), str(int(render)), str(int(bounce))],
             input=keys + battery,
             capture_output=True,
             timeout=90,
