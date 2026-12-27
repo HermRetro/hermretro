@@ -19,6 +19,7 @@ PHASES = (
     "audio",
     "render",
     "leave",
+    "restart",
     "save",
     "load",
 )

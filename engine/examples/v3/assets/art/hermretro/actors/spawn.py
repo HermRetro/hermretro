@@ -119,10 +119,6 @@ static const hr_spawn_t spawns[] = {{
 
 
 def _contact(actors, out):
-    out.header += "\nvoid hr_restart_fields(void) BANKED;"
-    reset = " ".join(f"{k} = {v};" for k, v in actors.game.fields.items())
-    if actors.player:
-        reset += " abilities = HR_ABILITIES;"
     lines = []
     for name, (field, amount, effect) in actors.pickups.items():
         if field in actors.game.inventory.items:
@@ -135,12 +131,11 @@ def _contact(actors, out):
         lines.append(f"case KIND_{name}: {{ {action} }} break;")
     out.files["game_contacts.c"] = module(
         """
-void hr_restart_fields(void) BANKED {{ {} }}
 void hr_touch(hr_actor_t *other) BANKED {{
     switch (other->kind) {{
         {}
         default: break;
     }}
 }}
-""".format(reset, "\n        ".join(lines))
+""".format("\n        ".join(lines))
     )

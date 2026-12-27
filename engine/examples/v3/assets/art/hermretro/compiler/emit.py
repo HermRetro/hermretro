@@ -44,6 +44,9 @@ def generate(game, plan, scene, art):
     for part in (scene, art):
         declarations.append(part.header)
         files.update(part.files)
+    restart = "contact" in plan.packages or plan.hooks["restart"] or game.code["restart"]
+    if restart:
+        declarations.append("void hr_restart_fields(void) BANKED;")
     declarations.extend(game.headers)
     files["game_runtime.h"] = header("\n".join(declarations))
     check_symbols("\n".join([files["game_runtime.h"], *scene.public_headers]), game.fields)
@@ -86,6 +89,12 @@ for (;;) {{
 }}
 """
     events = ""
+    if restart:
+        reset = [f"{name} = {start};" for name, start in game.fields.items()]
+        if game.actors.player:
+            reset.append("abilities = HR_ABILITIES;")
+        reset.append(phases["restart"])
+        events += function("hr_restart_fields", "\n".join(reset))
     for phase in ("enter", "leave", "save", "load"):
         if scene.manages_entry or phases[phase] or ("save" in plan.packages and phase in ("save", "load")):
             events += function("hr_" + phase, phases[phase])
