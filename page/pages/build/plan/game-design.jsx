@@ -216,6 +216,20 @@ export function Decision({ plan, stage, game, children }) {
 }
 
 export function GuidedMessage({ plan, user, children }) {
+  if (plan.continuous && user.text?.startsWith('My picks\n1. ')) {
+    const picks = user.text.slice('My picks\n1. '.length).split(/\n[2-5]\. /)
+    return (
+      <details className="cs-gd-receipt">
+        <summary>
+          <Codicon name="check" size={16} />
+          <strong>My picks</strong>
+          <span className="cs-gd-picks">{picks.join(' · ')}</span>
+          <Codicon name="chevron-down" />
+        </summary>
+        {children}
+      </details>
+    )
+  }
   if (user.text?.startsWith('Playtest feedback · ')) return <FeedbackReceipt user={user}>{children}</FeedbackReceipt>
   return (
     <DecisionReceipt plan={plan} user={user}>

@@ -1,0 +1,45 @@
+{
+  "shows": "a creative choice and playable sample on a single Guided card",
+  "from": "plan",
+  "steps": [
+    "click Request changes",
+    "type Let me try the starting room before choosing the landings. --into '[aria-label=\"Requested changes\"]'",
+    "click Send",
+    "wait Which landings fit the pond? --timeout 300",
+    "wait Play Test --timeout 30",
+    "click Wider pads",
+    "click Play Test",
+    "wait Close the game --timeout 30",
+    "click Close the game",
+    "wait Which landings fit the pond? --timeout 30"
+  ],
+  "scripts": [
+    {
+      "match": "Let me try the starting room before choosing the landings.",
+      "steps": [
+        {"call": [{"tool": "chromatic_rom_build", "args": {}}]},
+        {"call": [{"tool": "chromatic_present_game", "args": {"unfinished": "Try the starting room."}}]},
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "questions": ["Which landings fit the pond?"],
+                "choices": [
+                  ["Wider pads|Land safely even near the edges.", "Precise jumps|Aim for the center of each lily pad."]
+                ]
+              }
+            }
+          ]
+        },
+        {"say": "Try the starting room."}
+      ]
+    },
+    {
+      "match": "My picks\n1. Wider pads",
+      "steps": [
+        {"say": "I'll keep the landings forgiving."}
+      ]
+    }
+  ]
+}

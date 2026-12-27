@@ -52,8 +52,10 @@ class StateFilesTest(unittest.TestCase):
                 "plan",
                 "plan-working",
                 "guided-ahead",
+                "guided-choices",
                 "guided-complete",
                 "guided-edit",
+                "guided-sample",
             },
         )
         for name, state in states.items():
@@ -272,7 +274,7 @@ class PlanStatesTest(unittest.TestCase):
     def test_guided_demo_stages_its_art_then_reaches_the_finished_game(self):
         turns = [
             "A frog delivers letters across a pond",
-            "What gets in the frog's way?\nHerons",
+            "My picks\n1. Hop between pads\n2. Herons",
             "Approved: brief.",
             "Approved: style (Dusk).",
             "Approved: art.",
@@ -342,6 +344,8 @@ class PlanStatesTest(unittest.TestCase):
         (pick,) = [o for o in cover["options"] if o.get("recommended")]
         self.assertEqual(calls[1]["args"], {"cover": pick["image"]})
         self.assertEqual(calls[-1]["args"]["stage"], "proposal")
+        self.assertEqual(self.calls("My picks\n1. Extra time"), [])
+        self.assertEqual(self.calls("Flash the timer for the last five seconds."), [calls[-1]])
 
     def test_skipping_the_rest_makes_the_project_only_from_the_brief(self):
         tools = [call["tool"] for call in self.calls(f"Approved: style (Dusk). {self.SKIP}")]

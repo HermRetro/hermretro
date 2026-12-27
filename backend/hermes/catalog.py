@@ -19,6 +19,7 @@ from . import (
     authoring,
     file_feedback,
     guides,
+    guided_tools,
     host,
     prompt,
     results,
@@ -117,12 +118,8 @@ def _schema(name, schema, policy):
         return {**schema, "description": _listed(schema.get("description", ""), policy)}
     if name == "chromatic_present_game":
         return _present_game(schema, policy)
-    if name == "chromatic_plan_review" and not engines.of(policy.engine).open_design:
-        schema = deepcopy(schema)
-        fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
-        controls = fields.get("brief", {}).get("properties", {}).get("controls")
-        if controls is not None:
-            controls["minItems"] = 1
+    if name in ("chromatic_plan_ask", "chromatic_plan_review"):
+        schema = guided_tools.schema(name, schema, policy)
     if name == "chromatic_project_create" and not engines.of(policy.engine).open_design:
         schema = deepcopy(schema)
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("foundation", None)

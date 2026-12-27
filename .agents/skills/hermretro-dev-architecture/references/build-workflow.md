@@ -16,8 +16,15 @@ delivery, Stop editing and a new conversation. Build It games have no Guided ses
 
 ### One open decision
 
-`backend/build/plan_stages.py` owns the session. A new Guided game requires brief approval before project
-creation or authoring. After that the agent can ask, review or build in any order, including on later edits.
+`backend/build/plan_stages.py` owns the session. A new Guided game requires an answered batch of choices
+and brief approval before project creation or authoring. The agent can build in any order.
+The session's `required` list starts with `choices`, `direction` and `playtest`. After brief approval, a
+question or a comparison of actual alternatives settles direction. A current unfinished presentation
+must precede a playtest. While both are due, asking on that sample offers both in one card. The build
+is checked again when the user answers. If it changed, keep the direction and request a new playtest.
+The first request after delivery requires an answer or review (`edit`) before authoring.
+Withdrawing a card leaves the requirement in place. Finish for me waives it for this request.
+Existing sessions get no new requirement during a build already in progress.
 `all` lists available kinds. An active review has `held`, `shown` and an `offer`. Questions use `held` with
 `questions` and `choices` instead. Only one decision can be open. Earlier approvals remain in `cards` and
 `picked` until the user approves a replacement. An empty map list opens no card.
@@ -26,8 +33,10 @@ creation or authoring. After that the agent can ask, review or build in any orde
   After delivery, `workflow.GUIDED_EDIT` focuses each turn on the requested change.
   A held card restores the pending question or draft separately from approved decisions. Only the main
   conversation can use planning tools. They use the bound session after compaction through `note_alias`.
-- The tool catalog stays stable while the user considers a card. During questions and the brief all
-  authoring waits. Other reviews allow independent work through `workflow.meanwhile` and
+- The tool catalog stays stable while the user considers a card. `backend/hermes/guided_tools.py`
+  advertises just the brief fields until approval, then the complete review set in any order.
+  During questions, the brief and an outstanding edit decision all authoring waits.
+  Other reviews allow independent work through `workflow.meanwhile` and
   `plan_stages.refusal`. A playtest or sound review freezes the ROM and sources. File tools and project
   scripts may write only in `art/`, `docs/` and `scratch/` via `Access.writable`. No other review,
   report or presentation can replace an open decision. Only Desktop approves.
@@ -46,9 +55,11 @@ Tools return `PARENT_ONLY` in a helper session, `NO_PLAN` without a session, `IN
 `WAITING` for an outstanding decision and `DELEGATED` for a review the user skipped. Ask and review return
 `nextStep` and increment `review`. The optional `plan` replaces the displayed sheet of up to 30 lines.
 
-- `chromatic_plan_ask` takes one to five distinct questions and optional choice groups in the same order.
-  Each group has at most five options. A question or visual option may include `note` and `recommended`.
-  At most one recommendation is allowed per group.
+- `chromatic_plan_ask` advertises one to three questions, each with two or three distinct
+  `Name|effect` strings. An optional third field selects a local illustration. The first option is
+  recommended by default. The handler also reads structured choices and old plan sheets.
+  Only Desktop answers a batch. The approved effect goes into the brief, and the saved options
+  let the user reopen a question. Repeating a settled question returns `SETTLED`.
 - `chromatic_plan_review` takes a `stage`. The `brief` has title, summary, plays, controls and optional details.
   Empty controls are valid for engines with open design. A `proposal` takes a topic and summary. `compare`
   takes a topic and one to three options. `style`, `title` and `cover` take one to three options each.

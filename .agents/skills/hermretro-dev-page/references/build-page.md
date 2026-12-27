@@ -363,7 +363,13 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   quiet for N minutes, may be stuck" with Open full chat and Stop; "waiting for your answer";
   "Reconnecting…" after three failed polls. The game switcher shows a spinner, "Needs
   your answer" or a new-reply dot per game.
-- **Questions** are asked in the message box: while one is open the box is the question (the oldest
+- **Guided choices** appear in the transcript in `plan/examples/choice-deck.jsx`. Number keys, custom
+  answers and delegation update one batch. The page saves it before sending one short reply. Local
+  examples use no asset RPC or model call. Check palettes and Back in `studio scenario guided-choices`.
+  Check the inline player on a choice card in `studio scenario guided-sample` and later decisions
+  in `studio scenario guided-edit`. The active game uses the host panel height.
+  Scroll the transcript on a short panel and verify that both headers and the composer stay visible.
+- **Hermes questions** take over the message box. While one is open the box is the question (the oldest
   first), its choices a numbered list (number keys pick), "(Recommended)" shown as a grey Suggested, an
   own-answer field, Send answer once every question has one, and Stop while the agent works. Answered,
   they become a step with the answers as chips. Approvals take the box the same way, with their choices.

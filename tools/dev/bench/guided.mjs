@@ -7,6 +7,7 @@ import { once } from 'node:events'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { toolFailed, unwrapCalls } from '../../../page/core/tool-results.js'
+import { illustratedQuestions, picksReply } from '../../../page/pages/build/plan/choice-reply.js'
 
 const [profile, prompt, log, seconds, cwd, edit] = process.argv.slice(2)
 const CARD_TOOLS = new Set(['chromatic_plan_ask', 'chromatic_plan_review'])
@@ -82,7 +83,8 @@ async function look(ended) {
       const answers = plan.questions.map((_, i) => recommended(plan.choices?.[i]))
       if (plan.continuous) await build('answer', { review: plan.review, answers })
       else if (busy) await build('withdraw', { review: plan.review })
-      return send(name, plan.questions.map((q, i) => `${q}\n${plan.choices?.[i]?.[answers[i]]?.name || 'You decide.'}`).join('\n\n'))
+      const labels = answers.map((answer, i) => plan.choices?.[i]?.[answer]?.name || 'You decide.')
+      return send(name, illustratedQuestions(plan) ? picksReply(labels) : plan.questions.map((q, i) => `${q}\n${labels[i]}`).join('\n\n'))
     }
     const [values, label] = choice(plan)
     await build('approve', { stage: name, review: plan.review, ...values })

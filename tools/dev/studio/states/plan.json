@@ -767,40 +767,18 @@
               "tool": "chromatic_plan_ask",
               "args": {
                 "questions": [
-                  "How does the frog get around: hopping pad to pad, or swimming freely?",
+                  "How does the frog get around?",
                   "What gets in the frog's way?"
-                ],
-                "plan": [
-                  {
-                    "section": "Concept",
-                    "text": "A frog delivers letters across a pond",
-                    "by": "user"
-                  }
                 ],
                 "choices": [
                   [
-                    {
-                      "name": "Hop between pads",
-                      "recommended": true,
-                      "note": "Each landing gives you time to line up the next jump."
-                    },
-                    {
-                      "name": "Swim freely",
-                      "note": "Dodge danger without stopping between pads."
-                    }
+                    "Hop between pads|Each landing gives you time to line up the next jump.",
+                    "Swim freely|Dodge danger without stopping between pads."
                   ],
                   [
-                    {
-                      "name": "Herons",
-                      "recommended": true,
-                      "note": "Watch for a shadow before a heron dives."
-                    },
-                    {
-                      "name": "A ticking clock"
-                    },
-                    {
-                      "name": "Fast currents"
-                    }
+                    "Herons|Watch for a shadow before a heron dives.",
+                    "A ticking clock|Reach every mailbox before the bell.",
+                    "Fast currents|Swim upstream to avoid drifting off course."
                   ]
                 ]
               }
@@ -813,7 +791,7 @@
       ]
     },
     {
-      "match": "What gets in the frog's way?\n",
+      "match": "My picks\n1. Hop between pads",
       "steps": [
         {
           "think": "Enough to write the brief.",
@@ -1221,14 +1199,7 @@
                   "What powers the lantern?"
                 ],
                 "choices": [
-                  [
-                    {
-                      "name": "Fireflies"
-                    },
-                    {
-                      "name": "Moonlight"
-                    }
-                  ]
+                  ["Fireflies|Catch sparks before they fade.", "Moonlight|Recharge in pools of light."]
                 ]
               }
             }

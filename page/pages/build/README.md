@@ -167,10 +167,19 @@ gains a step). With `continuous`, the agent can offer any relevant review after 
 on finished games. The page saves one batch of answers with `answer` or settles a review with `approve`,
 then sends one chat reply. Asking for advice leaves the card open. Request changes calls `withdraw` before sending.
 
+In an active game the shell fills the available panel. The two headers and the composer sit outside
+the scrolling transcript. `plan/examples/choice-deck.jsx` shows illustrated or written examples in that
+transcript. `plan/examples/options.js` maps labels or an explicit hint to local presets. Color choices can reuse the
+previous mechanic. Unknown or identical examples use the supplied descriptions. The canvas is static
+until selection, then plays once unless motion is reduced. A sound example plays only on selection.
+Custom answers, navigation, folding and replay stay local. `plan/choice-reply.js` sends only the picks in order.
+The original form remains available for questions saved without choices.
+When `trySample` is set, the same card opens the inline player. The user's picks stay with the card.
+
 | Part | File | Where it goes |
 |---|---|---|
 | Guided controls, Show work and Game design | `plan/plan-view.js`, `plan/game-design.jsx` | header and beside the chat (`.cs-b-plan`) |
-| Questions with choices, custom answers and delegation | `plan/guided-questions.jsx` | end of transcript, above the composer |
+| Questions with choices, custom answers and delegation | `plan/guided-questions.jsx`, `plan/examples/` | end of transcript, above the composer |
 | Inline cards, sound and Finish for me | `plan/guided-review.jsx`, `plan/plan-cards.js` and `plan/sound.jsx` | end of transcript (`PlanView.tail`) |
 | Current decisions, history, revisit and preferences | `plan/decisions.jsx` | Decisions in the header and design sheet |
 | The Art card: its rail, a sprite's row of animations, a tile | `plan/art-card.js` | inside the stage's card |

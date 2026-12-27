@@ -64,6 +64,16 @@ def _recommendations(items, options):
         raise plan_stages.StageError("INVALID", "Recommend only one option per choice.")
 
 
+def _choice(item):
+    """The compact wire format and the original structured form share all validation."""
+    if not isinstance(item, str):
+        return item
+    fields = item.split("|")
+    if len(fields) not in (2, 3):
+        raise plan_stages.StageError("INVALID", "Use Name|effect or Name|effect|example.")
+    return {"name": fields[0], "note": fields[1], **({"example": fields[2].strip()} if len(fields) == 3 else {})}
+
+
 def choices(args):
     raw = args.get("choices", [])
     questions = args.get("questions")
@@ -73,9 +83,15 @@ def choices(args):
     for group in raw:
         if not isinstance(group, list) or len(group) > 5:
             raise plan_stages.StageError("INVALID", "Give up to five choices per question.")
-        options = plan_fields.rows(group, 5, {"name": 100}, "choices")
-        _recommendations(group, options)
-        for item, option in zip(group, options, strict=True):
+        items = [_choice(item) for item in group]
+        options = plan_fields.rows(items, 5, {"name": 100}, "choices")
+        _recommendations(items, options)
+        for item, option in zip(items, options, strict=True):
+            if "example" in item:
+                key = item["example"]
+                if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,23}", key):
+                    raise plan_stages.StageError("INVALID", "Use a short local example name, or omit it.")
+                option["example"] = key.lower()
             palette = item.get("palette", [])
             if (
                 not isinstance(palette, list)
@@ -83,7 +99,8 @@ def choices(args):
                 or not all(isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in palette)
             ):
                 raise plan_stages.StageError("INVALID", "Supply up to eight #RRGGBB colours.")
-            option["palette"] = palette
+            if palette:
+                option["palette"] = palette
         result.append(options)
     return result
 

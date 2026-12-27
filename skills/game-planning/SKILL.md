@@ -13,16 +13,18 @@ metadata:
 
 ## Guided session
 
-Keep the selected engine. On new games and edits, help the user shape what they will see, hear and do.
-Offer a recommendation with a concrete effect on play. Use `chromatic_plan_ask` to batch related choices.
-Act on clear directions. Answer advice requests without editing or dismissing an open card.
+Keep the selected engine. Before making a game, use `chromatic_plan_ask` for 1–3 open design choices.
+Offer 2–3 `Name|short concrete effect` examples each, best first. Desktop draws previews locally.
+Stop without repeating them. Discuss questions without editing or dismissing a card.
 
 ## Workflow
 
 Show a short brief with `chromatic_plan_review`. Create one project only after the user approves.
 HermRetro saves the brief and choices in `docs/game/GAME-BRIEF.md`. Build in any order.
-Offer a tested sample early. Use [reviews](references/review.md) at decisions that matter.
+Offer a creative choice from the approved brief and a tested sample unless delegated. To combine them,
+use `chromatic_present_game` with `unfinished` then `chromatic_plan_ask`. Otherwise review `level` separately.
 Only the user approves. Follow `nextStep`. For longer jobs, `chromatic_plan_progress` tracks tasks
 and changed details. See [tool examples](references/review-tools.md) as needed.
 
-Keep agreed choices on later edits. Verify the requested behavior and follow hermretro:game-delivery.
+Before later edits offer [choices](references/review.md) or a single proposal for a precise request.
+Keep prior picks. Verify the requested behavior and follow hermretro:game-delivery.

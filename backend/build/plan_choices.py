@@ -9,6 +9,37 @@ _REUSABLE = ("proposal", "compare", "level", "levels", "sound")
 _HISTORY = 24
 
 
+def validate(plan, questions, groups):
+    """A new decision has alternatives with distinct consequences, even without a drawing."""
+    if len(questions) > 3:
+        raise StageError("INVALID", "Keep Guided batches to one to three questions.")
+    if len(questions) != len(groups) or any(not 2 <= len(group) <= 3 for group in groups):
+        raise StageError("INVALID", "Give each question two or three choices, e.g. Fast|Short rounds.")
+    settled = {r["topic"].casefold() for r in plan["decisions"] if r["kind"] == "question"}
+    for question, group in zip(questions, groups, strict=True):
+        if question.casefold() in settled and "edit" not in plan["required"]:
+            raise StageError("SETTLED", "This question was already answered. Use its saved answer.")
+        for field in ("name", "note"):
+            values = {item.get(field, "").casefold() for item in group}
+            if "" in values or len(values) != len(group):
+                raise StageError(
+                    "INVALID", "Give each choice a distinct name and short example of how it plays or looks."
+                )
+        if any(item["name"].casefold() == item["note"].casefold() for item in group):
+            raise StageError("INVALID", "Describe the effect instead of repeating the name.")
+        if not any(item.get("recommended") for item in group):
+            group[0]["recommended"] = True
+
+
+def alternatives(stage, card):
+    """A real comparison also counts as a creative choice. A lone approval doesn't."""
+    if stage in PICKED:
+        return len(card["options"]) > 1
+    if stage == "presentation":
+        return any(len(card[key]) > 1 for key in ("title", "cover"))
+    return any(len(group) > 1 for group in card.get("sounds", {}).values())
+
+
 def _save(plan, kind, topic, value, *, by="user", **extra):
     records = plan["decisions"]
     record = {"kind": kind, "topic": topic, "value": value, "by": by}
@@ -26,6 +57,7 @@ def answers(plan, values):
         raise StageError("INVALID", "Answer each question once.")
     for i, (question, value) in enumerate(zip(questions, values, strict=True)):
         options = choices[i] if i < len(choices) else []
+        effect = None
         if value is None:
             answer = "Decide for me"
         elif isinstance(value, str):
@@ -33,8 +65,11 @@ def answers(plan, values):
             if not answer:
                 raise StageError("INVALID", "Give a short answer or choose Decide for me.")
         else:
-            answer = options[pick_index(options, value)]["name"]
-        _save(plan, "question", question, answer, by="agent" if value is None else "user", options=options)
+            selected = options[pick_index(options, value)]
+            answer, effect = selected["name"], selected.get("note")
+        _save(
+            plan, "question", question, answer, by="agent" if value is None else "user", options=options, effect=effect
+        )
 
 
 def _audio(card, selections):

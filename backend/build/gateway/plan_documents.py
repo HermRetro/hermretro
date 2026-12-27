@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...hermes import host
-from .. import plan_stages
 from ...system.safe_io import atomic_write_bytes, read_nofollow
 
 _FILE = Path("docs", "game", "GAME-BRIEF.md")
@@ -18,8 +17,11 @@ def _bullets(title, lines):
 
 def _decisions(plan, by):
     return [
-        row["topic"] + (" " if row["kind"] == "question" else ", ") + row["value"]
-        for row in plan_stages.memory(plan)
+        row["topic"]
+        + (" " if row["kind"] == "question" else ", ")
+        + row["value"]
+        + (" — " + row["effect"] if row.get("effect") else "")
+        for row in plan["decisions"]
         if row["by"] == by and row["kind"] != "brief"
     ]
 

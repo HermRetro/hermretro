@@ -54,26 +54,26 @@ def preview(text, engine):
 
 
 PLAN_START = (
-    "Mode: Guided. Batch 1–3 open choices via chromatic_plan_ask with reasons and a recommendation, "
-    "or show the brief with chromatic_plan_review and stop. Create no project until they approve the brief. "
-    "As needed, see hermretro:game-design and hermretro:game-planning."
+    "Mode: Guided. First chromatic_plan_ask: 1–3 creative decisions from this idea. "
+    "Give distinct examples, best fit first. Then show the brief with chromatic_plan_review. "
+    "Use hermretro:game-design and hermretro:game-planning as needed. Create no project until they approve the brief."
 )
+PLAN_BRIEF = "Mode: Guided. Apply the picks. Show the brief with chromatic_plan_review and wait for approval."
+PLAN_CHOOSE = "Mode: Guided. Brief approved. Offer open choices via chromatic_plan_ask before creation."
 PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan before authoring. "
 PLAN_BUILD = (
     "Mode: Guided. The user completed the reviews. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
     "finish the whole brief, bind observed checks as you play and replay on the final ROM before delivery."
 )
 GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
-GUIDED_EDIT = (
-    "Mode: Guided. Change only what was requested. Batch open choices via chromatic_plan_ask. "
-    "Recommend one and explain its effect. Use chromatic_plan_review as needed. "
-    "Respect settled choices. Verify the revision on ROM."
+GUIDED_EDIT = "Mode: Guided. Change only what was requested. Respect saved picks. Verify on ROM."
+EDIT_CHOICE = (
+    " Before editing, use chromatic_plan_ask for open choices or chromatic_plan_review for a specific proposal."
 )
 _GUIDE = (
-    "Mode: Guided. Work in any order. For open decisions, even on edits, offer distinct effects on play. "
-    "Batch them in chromatic_plan_ask. Recommend one and say why. Apply answers and precise requests directly. "
-    "Use chromatic_plan_review for one proposal, visuals, sound or an early tested sample (present unfinished first). "
-    "Skip settled or delegated decisions. Only the user approves. Discuss without editing. Verify the final ROM."
+    "Mode: Guided. Work in any order. Before settling open choices from the brief (feel, look, routes, sound), "
+    "batch examples in chromatic_plan_ask. "
+    "Use chromatic_plan_review for existing visuals or sound. Only the user approves. Skip delegated topics. Verify the ROM."
 )
 
 _UNATTENDED = (
@@ -105,7 +105,7 @@ def guided_build(engine: str | None) -> str:
 
 
 def meanwhile(stages: dict, engine: str | None) -> str | None:
-    if not stages["guided"] or stages["shown"] in (None, "brief") or stages.get("retryTool"):
+    if not plan_stages.can_work_ahead(stages):
         return None
     work = (
         "Keep this ROM and sources unchanged. Prepare independent work only in art/, docs/ or scratch/."
@@ -162,7 +162,18 @@ def _waiting(stages, engine):
 def _stage_or_build(stages, engine):
     current = plan_stages.open_stage(stages)
     if stages["guided"] and not current:
-        return guided_build(engine)
+        guidance = guided_build(engine)
+        need = plan_stages.required(stages)
+        if {"direction", "playtest"} <= need:
+            guidance += (
+                " Offer a creative choice and an early playtest. To combine them, present unfinished then "
+                "chromatic_plan_ask. Otherwise review level separately."
+            )
+        elif "direction" in need:
+            guidance += " Offer a creative choice before delivery."
+        elif "playtest" in need:
+            guidance += " Offer an early playtest. Present unfinished, then review stage level before delivery."
+        return guidance
     return stage_guidance(current, engine) if current else PLAN_BUILD
 
 
@@ -341,13 +352,12 @@ def context(
             if held:
                 return intro + _waiting(stages, engine) + choices(stages)
             if current == "brief":
-                return (
-                    intro
-                    + _after_engine_label(engine, authoring.of(engine).development)
-                    + " "
-                    + PLAN_START
-                    + choices(stages)
-                )
+                picked = any(row["kind"] == "question" for row in stages["decisions"])
+                guidance = PLAN_BRIEF if picked else PLAN_START
+                development = _after_engine_label(engine, authoring.of(engine).development)
+                return f"{intro}{development} {guidance}" + choices(stages)
+            if "choices" in plan_stages.required(stages):
+                return intro + PLAN_CHOOSE + choices(stages)
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
         else:
             start = preview(BUILD_START, engine)
@@ -370,7 +380,9 @@ def context(
         if held:
             guidance = _waiting(stages, engine)
         elif editing:
-            guidance = GUIDED_EDIT
+            guidance = GUIDED_EDIT + (
+                EDIT_CHOICE if "edit" in plan_stages.required(stages) else " Apply picks without reconfirming."
+            )
         else:
             guidance = _stage_or_build(stages, engine)
         guidance += choices(stages, root, latest_only=editing and not resuming)

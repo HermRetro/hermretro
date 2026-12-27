@@ -1,0 +1,68 @@
+{
+  "shows": "a Guided race with local mechanics and palette previews before creating a project",
+  "from": "new-game",
+  "steps": [
+    "click '[data-mode=\"plan\"]'",
+    "type Make a top-down bird race called Wingtip Cup --into '[aria-label=\"Your game idea\"]'",
+    "click Start Guided mode",
+    "wait How should you earn a boost? --timeout 120",
+    "click Slipstream",
+    "click Next",
+    "wait Moonlit reef --timeout 30",
+    "click Sunset bay",
+    "click Back",
+    "wait Feather trails --timeout 30"
+  ],
+  "scripts": [
+    {
+      "match": "Make a top-down bird race called Wingtip Cup",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "questions": ["How should you earn a boost?", "Which look fits the race?"],
+                "choices": [
+                  [
+                    "Near misses|Skim two rocks to fill the meter. That rewards careful dodging.",
+                    "Feather trails|Collect three feathers. A detour can earn you a burst of speed.",
+                    "Slipstream|Follow a rival to charge up, then boost past them."
+                  ],
+                  [
+                    "Clear lagoon|Pale sand and turquoise water make hazards easy to spot.",
+                    "Sunset bay|Peach light and plum shadows give the race a warmer feel.",
+                    "Moonlit reef|Bright markers stand out against the dark water."
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {"say": "I’d start with near misses on a clear lagoon."}
+      ]
+    },
+    {
+      "match": "My picks\n1. Slipstream\n2. Sunset bay",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_review",
+              "args": {
+                "stage": "brief",
+                "brief": {
+                  "title": "Wingtip Cup",
+                  "summary": "Race three birds around a bay at sunset.",
+                  "plays": ["Steer through the gates.", "Follow a rival to charge a boost, then surge ahead."],
+                  "controls": [{"button": "D-pad", "action": "Steer"}, {"button": "A", "action": "Boost"}]
+                }
+              }
+            }
+          ]
+        },
+        {"say": "I’ve kept the slipstream and the sunset."}
+      ]
+    }
+  ]
+}

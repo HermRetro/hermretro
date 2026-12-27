@@ -8,6 +8,7 @@ import { GuidedReview } from './guided-review.jsx'
 import { Decisions } from './decisions.jsx'
 import { GuidedRecovery, recoveryFor } from './guided-recovery.jsx'
 import { GuidedQuestions } from './guided-questions.jsx'
+import { canPlayInBuild } from '#pages/build/player/play-card.js'
 import { lastSaid, notesMessage } from './art-card.js'
 import { BuildProgress } from './build-progress.js'
 import { LevelCard, PlanTail, ReviewBar, StageCard } from './plan-cards.js'
@@ -145,7 +146,7 @@ export function usePlanSession({
 
   // A card shown mid-turn needs the project, art and build made since the turn began.
   useEffect(() => {
-    if (shown && busy) onLibraryChanged()
+    if ((shown || found?.trySample) && busy) onLibraryChanged()
   }, [revision])
 
   const wasBusy = useRef(busy)
@@ -239,7 +240,9 @@ export function usePlanSession({
       onWork: () => setWork(!work)
     })
   } else if (plan && guided && asking) {
-    tail = jsx(GuidedQuestions, { plan, send: answer, onAnswer })
+    const idea = chat?.items?.find(item => item.kind === 'user' && !item.notice)?.text?.slice(0, 600)
+    const tryGame = plan.trySample && canPlayInBuild(game) ? onPlay : null
+    tail = jsx(GuidedQuestions, { plan, game, idea, tryGame, send: answer, onAnswer }, revision)
   } else if (plan && guided && reviewing) {
     tail = jsx(GuidedReview, {
       plan,

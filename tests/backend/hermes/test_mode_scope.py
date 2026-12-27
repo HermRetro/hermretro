@@ -215,6 +215,7 @@ class ModeScope(unittest.TestCase):
                 plan_stages.begin(bound, "studio")
                 bound["stages"].update(
                     approved=["brief", "proposal"],
+                    required=["edit"],
                     cards={"brief": {"summary": "Race the tide"}},
                     decisions=[
                         {"kind": "proposal", "topic": "Tide", "value": "Relaxed", "by": "user"},
@@ -264,9 +265,55 @@ class ModeScope(unittest.TestCase):
         stages.update(held=True, shown="level")
         self.assertIsNone(modes.recorded(bound, "studio"))
 
+    def test_new_guided_turns_load_only_the_choice_and_review_fields_they_can_use(self):
+        tools = [stage_tools.PLAN_ASK_TOOL, stage_tools.PLAN_REVIEW_TOOL]
+        original = json.dumps(tools)
+        for engine in engines.ENGINES:
+            with self.subTest(engine=engine):
+                chat = self.start(engine, True)
+
+                def listed(chat=chat):
+                    return catalog.request({"tools": tools}, session_id=chat)["request"]["tools"]
+
+                ask, review = listed()
+                self.assertEqual(ask["parameters"]["required"], ["questions", "choices"])
+                fields = ask["parameters"]["properties"]
+                self.assertEqual(set(fields), {"questions", "choices"})
+                self.assertEqual(fields["questions"]["maxItems"], 3)
+                self.assertEqual(fields["choices"]["items"]["items"]["type"], "string")
+                self.assertIn("Name|", ask["description"])
+                self.assertLess(len(json.dumps(ask)), len(json.dumps(tools[0])) * 0.65)
+                self.assertEqual(set(review["parameters"]["properties"]), {"stage", "brief"})
+                self.assertEqual(review["parameters"]["properties"]["stage"]["enum"], ["brief"])
+                self.assertLess(len(json.dumps(review)), len(json.dumps(tools[1])) * 0.35)
+                controls = review["parameters"]["properties"]["brief"]["properties"]["controls"]
+                self.assertEqual(controls.get("minItems", 0), 0 if engine == engines.HERMRETRO_V2 else 1)
+                if engine == engines.HERMRETRO_V2:
+                    self.assertIn("[]", controls["description"])
+                for original_tool, tool in zip(tools, (ask, review), strict=True):
+                    name = tool["name"]
+                    raw = json.dumps({"tools": {name: {k: v for k, v in original_tool.items() if k != "name"}}})
+                    details = catalog.discovery(
+                        "tool_describe", {"names": [name]}, lambda _, raw=raw: raw, session_id=chat
+                    )
+                    self.assertEqual(json.loads(details)["tools"][name]["parameters"], tool["parameters"])
+                find = bindings.plan_in("studio", ids=[chat])
+                plan_stages.show(self.registry, find, "brief", {}, None)
+                self.assertEqual(listed(), [ask, review])
+                plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
+                later, available = listed()
+                self.assertEqual(later, ask)
+                fields = available["parameters"]["properties"]
+                self.assertEqual(set(fields), set(tools[1]["parameters"]["properties"]) - {"plan"})
+                self.assertIn("level", fields["stage"]["enum"])
+        self.assertEqual(json.dumps(tools), original)
+
     def test_a_held_review_blocks_nested_edits_and_early_presentation(self):
         chat = self.start(engines.HERMRETRO, True)
-        asked = stage_tools.plan_ask_handler({"questions": ["What is the objective?"]}, session_id=chat)
+        asked = stage_tools.plan_ask_handler(
+            {"questions": ["What is the objective?"], "choices": [["Race|Beat a rival", "Deliver|Find a home"]]},
+            session_id=chat,
+        )
         self.assertTrue(json.loads(asked)["ok"])
         for name in (COMPONENT, "chromatic_present_game", "chromatic_project_create", "chromatic_build_report"):
             self.assertIsNotNone(scope.authorize("tool_call", {"calls": [{"name": name}]}, chat, None))
@@ -291,11 +338,19 @@ class ModeScope(unittest.TestCase):
         plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
         self.assertEqual(listed(), before)
 
+    def choose_pace(self, chat, find):
+        response = stage_tools.plan_ask_handler(
+            {"questions": ["How fast?"], "choices": [["Fast|Quick turns", "Slow|Time to steer"]]}, session_id=chat
+        )
+        self.assertTrue(json.loads(response)["ok"])
+        plan_stages.answer(self.registry, find, plan_stages.public(find(self.registry.load()))["review"], chat, [0])
+
     def test_a_level_being_played_leaves_only_drawings_to_write(self):
         chat = self.start(engines.HERMRETRO, True)
         find = bindings.plan_in("studio", ids=[chat])
         plan_stages.show(self.registry, find, "brief", {}, None)
         plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["style", "art"])
+        self.choose_pace(chat, find)
         game, root = make_library_game(self.home, chat, c=True)
         self.registry.claim_pending(game, "studio", [chat])
 
@@ -309,6 +364,7 @@ class ModeScope(unittest.TestCase):
         moved = f"Move File: {root}/art/map.png -> {root}/src/map.png"
         source = f"Update File: {root}/src/main.c"
         self.assertEqual([write("src/new.c"), patched(moved), patched(source)], [None] * 3)
+        self.registry.present(str(root), preview=True, unfinished={"request": "Try the first level."})
         shown = plan_stages.show(self.registry, find, "level", {}, None)
         for name in ("art/map.py", "docs/maps.md", "scratch/map.py"):
             self.assertIsNone(write(name), name)
@@ -416,6 +472,7 @@ class ModeScope(unittest.TestCase):
             find = bindings.plan_in("studio", ids=[chat])
             plan_stages.show(self.registry, find, "brief", {}, None)
             plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["style"])
+            self.choose_pace(chat, find)
             game, _ = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
             self.registry.claim_pending(game, "studio", [chat])
             while_waiting = json.loads(stage_tools.plan_review_handler({"stage": "art"}, session_id=chat))["nextStep"]

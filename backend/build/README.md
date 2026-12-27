@@ -2,7 +2,8 @@
 
 The Build page's work on a game: its Guided session, its playtests and its build reports. Its root half, which the
 broker loads, keeps a Guided session across builds and edits. `plan_stages.py` handles the active decision,
-preferences, tasks and tool restrictions. `plan_fields.py` validates the inputs and `plan_choices.py` keeps
+preferences, tasks and tool restrictions. `plan_requirements.py` checks outstanding decisions and sample
+freshness. `plan_fields.py` validates the inputs and `plan_choices.py` keeps
 approved choices, prior decisions and agent notes. The same feature owns the test
 plan's checks (`plan_checks.py`), their bindings to recorded attempts and the last run's results (`playtest.py`,
 `.hermretro/playtest.json`, each result tied to its ROM, binding and check words), the finishable run's recording
@@ -23,9 +24,11 @@ in `gateway/`.
   game's questions, current review and tasks. `gateway/plan_cards.py`
   checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures ROM excerpts for sound and playtest reviews through the pinned Desktop player in
   `gateway/sound_capture.cjs` and serves its stereo samples through the `build` RPC's `sound` action).
-- Hooks (`gateway/hooks.py`): `pre_tool_call` — holds the tools a Guided session's open card does not leave available,
-  project creation until the brief is approved and the build report until every stage is
-  (`backend/build/plan_stages.py`); `post_tool_call` — keeps the approved brief with the project created for it.
+- `gateway/hooks.py` checks the active decision in `pre_tool_call`. A new Guided game waits for a batch
+  of choices and an approved brief before creation. A creative decision from the brief and an offered playtest
+  can share one card before delivery. Later edits wait for
+  the user's direction. Delegation is handled by `plan_stages.py`. The `post_tool_call` hook keeps the approved
+  brief with the project created for it.
 - Events emitted: `library.build_reported` (through `announce.build_reported` of `backend.library.gateway`: a build card
   was accepted). Listens to: none.
 

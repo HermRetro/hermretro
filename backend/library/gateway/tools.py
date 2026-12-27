@@ -96,6 +96,8 @@ def present_game_handler(args: dict, **kwargs) -> str:
             return tool_error(reason, "REVIEW_REQUIRED")
         if plan_stages.open_stage(stages) and not unfinished:
             return tool_error("Use unfinished for a playable review.", "REVIEW_REQUIRED")
+        if not unfinished and (reason := plan_stages.delivery_refusal(stages)):
+            return tool_error(reason, "REVIEW_REQUIRED")
         sources = freshness.source_digest(Path(root))  # one walk of the sources for the whole call
         direct = direct_play.playable(Path(root), entry.get("lastBuild"))
         fresh, stale, next_step = (

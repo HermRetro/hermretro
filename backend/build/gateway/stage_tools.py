@@ -29,10 +29,24 @@ _PLAN = {
     },
 }
 
+_STRUCTURED_CHOICE = {
+    "type": "object",
+    "required": ["name"],
+    "additionalProperties": False,
+    "properties": {
+        "name": {"type": "string", "maxLength": 100},
+        "note": {"type": "string", "maxLength": 120},
+        "recommended": {"type": "boolean"},
+        "example": {"type": "string", "maxLength": 24},
+        "palette": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
+    },
+}
+
 PLAN_ASK_TOOL = {
     "name": "chromatic_plan_ask",
     "description": (
-        "Batch related open decisions. Match choices to questions. Recommend one per group and explain the effect in note. Stop for one combined reply."
+        'One group per question. Best first. Use "Name|short concrete effect", e.g. '
+        '"Near misses|Skim rocks to earn boosts". Desktop illustrates locally. Stop without repeating options.'
     ),
     "parameters": {
         "type": "object",
@@ -42,7 +56,6 @@ PLAN_ASK_TOOL = {
                 "minItems": 1,
                 "maxItems": 5,
                 "items": {"type": "string", "maxLength": 300},
-                "description": "One to five questions, each a single sentence about this game.",
             },
             "choices": {
                 "type": "array",
@@ -50,17 +63,7 @@ PLAN_ASK_TOOL = {
                 "items": {
                     "type": "array",
                     "maxItems": 5,
-                    "items": {
-                        "type": "object",
-                        "required": ["name"],
-                        "additionalProperties": False,
-                        "properties": {
-                            "name": {"type": "string", "maxLength": 100},
-                            "note": {"type": "string", "maxLength": 120},
-                            "recommended": {"type": "boolean"},
-                            "palette": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
-                        },
-                    },
+                    "items": {"anyOf": [{"type": "string", "maxLength": 246}, _STRUCTURED_CHOICE]},
                 },
             },
             "plan": _PLAN,
@@ -273,6 +276,7 @@ NEXT_STEPS = {
     "DELEGATED": "Choose for the user and continue without this review.",
     "WRONG_STAGE": "Show the stage the error names, once its work is done.",
     "WAITING": "Leave that card open and keep the finished work for later. End your turn.",
+    "SETTLED": "Use the saved choice or invite the user to revisit it in Decisions.",
     "NOT_BUILDING": "Show the current stage with chromatic_plan_review first.",
     "INVALID": "Send the call again with the arguments its schema describes.",
 }
@@ -306,7 +310,8 @@ def _handler(name: str, act):
 
 def _ask(registry, find, args, _root, _engine) -> dict:
     plan = plan_stages.ask(registry, find, args.get("questions"), args.get("plan"), plan_cards.choices(args))
-    return {"asked": len(plan["questions"]), "nextStep": WAIT}
+    step = "Playtest included. " if plan["sample"] else ""
+    return {"asked": len(plan["questions"]), "nextStep": step + WAIT}
 
 
 def _review(registry, find, args, root, engine) -> dict:

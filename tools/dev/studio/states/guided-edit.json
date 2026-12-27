@@ -16,7 +16,9 @@
     "wait Extra time --timeout 120",
     "click Extra time",
     "click Send",
-    "wait Longer rounds --timeout 120"
+    "wait keep the same jumps --timeout 120",
+    "say Flash the timer for the last five seconds. --no-wait",
+    "wait Timer warning --timeout 120"
   ],
   "scripts": [
     {
@@ -74,10 +76,7 @@
               "args": {
                 "questions": ["What would help your frog most?"],
                 "choices": [
-                  [
-                    {"name":"Extra time", "recommended":true, "note":"Keep the same jumps and allow a slower route."},
-                    {"name":"Wider pads", "note":"Make tricky landings easier."}
-                  ]
+                  ["Extra time|Keep the same jumps and allow ten more seconds.", "Wider pads|Make tricky landings easier."]
                 ]
               }
             }
@@ -87,17 +86,23 @@
       ]
     },
     {
-      "match": "What would help your frog most?\n",
+      "match": "My picks\n1. Extra time",
+      "steps": [
+        {"say": "I'll add ten seconds per delivery and keep the same jumps."}
+      ]
+    },
+    {
+      "match": "Flash the timer for the last five seconds.",
       "steps": [
         {
           "call": [
             {
               "tool": "chromatic_plan_review",
-              "args": {"stage":"proposal", "topic":"Longer rounds", "summary":"Give the frog ten more seconds per delivery and keep the pond layout."}
+              "args": {"stage":"proposal", "topic":"Timer warning", "summary":"Blink the timer once a second for the final five seconds."}
             }
           ]
         },
-        {"say":"Keep the jumps as they are?"}
+        {"say":"Does that timing work?"}
       ]
     }
   ]

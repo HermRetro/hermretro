@@ -24,6 +24,7 @@ def guard_plan_stage(tool_name=None, conversation_id=None, session_id=None, args
         target = (
             calls[0].get("name") if isinstance(calls, list) and len(calls) == 1 and isinstance(calls[0], dict) else None
         )
+        args = calls[0].get("arguments") if target else None
     if plan and plan["retryTool"]:
         lookup = isinstance(target, str) and target in _READ_ONLY
         if not lookup and (target != plan["retryTool"] or plan["held"]):
@@ -31,7 +32,7 @@ def guard_plan_stage(tool_name=None, conversation_id=None, session_id=None, args
                 "action": "block",
                 "message": "Only the missing Guided card can be retried. Leave the game unchanged.",
             }
-    message = plan_stages.refusal(plan, target)
+    message = plan_stages.refusal(plan, target, args)
     return {"action": "block", "message": message} if message else None
 
 

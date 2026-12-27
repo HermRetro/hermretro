@@ -79,8 +79,8 @@ class Access:
             name != "hermretro:game-planning" or self.mode in (modes.GUIDED, modes.UNATTENDED)
         )
 
-    def refusal(self, name: str) -> str | None:
-        return plan_stages.refusal(self.stages, name)
+    def refusal(self, name: str, args=None) -> str | None:
+        return plan_stages.refusal(self.stages, name, args)
 
     @property
     def studio_engine(self) -> Path | None:
