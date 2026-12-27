@@ -159,13 +159,27 @@ class BrokerControl:
         return {"ok": True, "writer": broker.lanes.holds_writer(lane)}
 
     @staticmethod
-    def worker_status(engine: EngineProcess, *, timeout: float) -> dict:
+    def worker_status(
+        engine: EngineProcess, *, timeout: float, tool: str = "session_status", arguments: dict | None = None
+    ) -> dict:
         try:
-            result = engine.call_tool("session_status", {}, timeout=timeout)
+            result = engine.call_tool(tool, arguments or {}, timeout=timeout)
         except (EngineError, OSError):
             return {}
         status = result.get("structuredContent") if isinstance(result, dict) and not result.get("isError") else None
         return status if isinstance(status, dict) and status.get("success") is not False else {}
+
+    def uses_device(self, engine: EngineProcess) -> bool:
+        """Whether this worker writes to or records a Chromatic: both go on after the call that started them."""
+        status = self.worker_status(engine, timeout=IDLE_PROBE_SECONDS)
+        if status.get("deviceOperationActive") is True:
+            return True
+        if status.get("deviceCaptureActive") is not True:
+            return False
+        capture = self.worker_status(
+            engine, timeout=IDLE_PROBE_SECONDS, tool="device_capture", arguments={"action": "status"}
+        )
+        return (capture.get("recording") or {}).get("state") in ("starting", "recording", "finishing")
 
     def _worker_can_be_probed(self, lane: Lane, engine: EngineProcess | None, now: float) -> bool:
         """Decide under broker.lanes.lock, with start_lock keeping the worker in place."""

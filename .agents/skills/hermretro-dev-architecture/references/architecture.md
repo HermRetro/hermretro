@@ -254,8 +254,9 @@ doctor) is admitted under that lock and counted until its answer has been writte
 (`RESTARTING`) and answers `RETIRING` (the client raises `BrokerRestarting`; an engine tool call waits for the new
 broker up to two minutes in all, `backend/hermes/host.py`) until nothing it must finish runs: admitted work, the
 page's install, and for up to 15 minutes engine work whose outcome is unknown (a call that timed out), a recording a
-call started and a browser preview someone records or saves in (it asks the engine to close each preview itself
-first). Idle workers do not keep it (a worker it started would run the new engine against the contracts it loaded,
+call started, a Chromatic a worker writes to or records (it asks each worker, since both go on after their call was
+answered) and a browser preview someone records or saves in (it asks the engine to close each preview itself first).
+Idle workers do not keep it (a worker it started would run the new engine against the contracts it loaded,
 `ENGINE_PIN_MISMATCH`): they close with it, and each of their conversations is told on its first call to a later
 broker (`notices.json` in the run folder, kept until a call's answer has carried it). A plain shutdown (Setup's
 removal, another copy) is decided under the same lock and refused while anything runs or a worker lives. A broker
