@@ -22,7 +22,7 @@ def rpc_build(ctx):
       {action: "unbind", game, stored}            stop editing: the game lets go of its conversation
       {action: "plan", game | stored}             a Guided session, with its cards
       {action: "sound", game, stored, review, kind, index, mode, offset?}    stereo samples for one Guided preview
-      {action: "approve", game?, stored, stage, review, pick?, rest?, delegate?, skip?, audio?}   settle a review
+      {action: "approve", game?, stored, stage, review, pick?, rest?, delegate?, skip?, audio?, topics?}   settle a review
       {action: "answer", game?, stored, review, answers}    save a batch of Guided answers
       {action: "preferences", game?, stored, review, skip}   set review preferences for the game
       {action: "withdraw", game?, stored, review}   take back a card before answering it with a message

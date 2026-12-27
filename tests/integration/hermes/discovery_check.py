@@ -26,12 +26,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio_timings import measure
 
 REVIEW = "chromatic_plan_review"
+ASK = "chromatic_plan_ask"
+PROGRESS = "chromatic_plan_progress"
 CHAT = "discovery-plan"
 MODRETRO_GAMES = {"saved-studio": "starter", "saved-standalone": "c"}
 STUDIO_EDITING = {"chromatic_scene_create", "chromatic_graphics_grid", "chromatic_project_resource"}
 BRIEF = {
     "title": "Firefly",
     "summary": "Light the star.",
+    "topics": ["Night sky", "Star trails"],
     "plays": ["Touch the star."],
     "controls": [{"action": "Move", "button": "D-pad"}],
 }
@@ -91,6 +94,11 @@ class Discovery(unittest.TestCase):
             offered = {tool["function"]["name"] for tool in payload["tools"]}
             guided = session == CHAT or session.startswith("guided-")
             self.assertEqual(REVIEW in offered, guided)
+            self.assertNotIn(PROGRESS, offered)
+            if guided:
+                fields = {t["function"]["name"]: t["function"]["parameters"] for t in payload["tools"]}
+                self.assertIn("topics", fields[REVIEW]["properties"]["brief"]["required"])
+                self.assertNotIn("topics", fields[ASK]["properties"])
             planning = bridge(
                 "skill_view", {"name": "hermretro:game-planning", "file_path": "references/review.md"}, session
             )
@@ -141,7 +149,8 @@ class Discovery(unittest.TestCase):
                     name in self.lookup("tool_describe", {"names": [name]}, session)["tools"], name in offered
                 )
             self.check_guides(session, guide)
-        self.assertEqual(visible, expected - {"chromatic_event_describe", "chromatic_music_compose"})
+        # Progress is only available after approval. Check its real lookup on the resumed chat.
+        self.assertEqual(visible, expected - {"chromatic_event_describe", "chromatic_music_compose", PROGRESS})
         print(
             f"ok: searched and described {len(visible)} visible studio tools across all six mode and engine pairs",
             flush=True,
@@ -389,8 +398,23 @@ class Discovery(unittest.TestCase):
         self.assertEqual(plan["review"], 1, plan)
         self.assertEqual(plan["approved"], [], plan)
         self.assertEqual(plan["cards"]["brief"]["title"], BRIEF["title"])
+        self.assertEqual(plan["cards"]["brief"]["topics"], BRIEF["topics"])
         if phase == "resume":
             self.delivery_budget(plan["review"])
+            self.topic_tools()
+
+    def topic_tools(self):
+        session = "guided-gbdk"
+        self.assertEqual(submit(session).get("stage"), "brief")
+        plan = build("plan", stored=session)["plan"]
+        reserved = ["Star trails"]
+        result = build("approve", stored=session, stage="brief", review=plan["review"], topics=reserved)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["stages"]["openTopics"], reserved)
+        self.assertEqual(result["stages"]["delegatedTopics"], ["Night sky"])
+        self.exact(PROGRESS, session)
+        described = self.lookup("tool_describe", {"names": [ASK]}, session)
+        self.assertIn("topics", described["tools"][ASK]["parameters"]["required"])
 
     def delivery_budget(self, review):
         def prompt(session, count):

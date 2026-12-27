@@ -606,8 +606,10 @@ share a temporary Studio profile with lazy installs off. The first loads this ch
 description for every regular tool, and checks concurrent chats with different toolsets. It calls Guided review
 during a forced plugin reload, when Hermes may temporarily withdraw the tool. Only the explicit unknown-name
 error before any review permits one exact lookup and retry. A second process reopens the saved chat and asks
-for a later stage. The Guided handler must reject it with `WAITING`, since that brief is still open. The check requires one pending brief,
-no approval and the full catalog after reload and restart. It needs no model or device.
+for a later stage. The Guided handler must reject it with `WAITING`, since that brief is still open.
+The brief keeps its proposed topics across reload and restart. Progress stays hidden until approval.
+After approval the check looks up progress and verifies that questions can target the player's reserved topics.
+It needs no model or device.
 
 ### Python SDK migration
 
