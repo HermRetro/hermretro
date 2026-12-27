@@ -79,7 +79,7 @@
     "assets/art/hermretro/compiler/plan.py": "faad246fca9ed1355ddeeefae760a40b7b35ff62a497c2a7f6f68394766052f2",
     "assets/art/hermretro/compiler/plugin_sources.py": "ef5be425322e120be83fec47d02baacee9bcaf8ca6b16c44d45999bd4b6adf7b",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "f090d51c0a1d9fdb1838d2d1da1a614c9ad9fd06d331830837d678381918cbe3",
+    "assets/art/hermretro/compiler/reference.py": "b45b597654056674c4e1a2b6c60565aadfbf7fc8e10922b20746473ef78c1b66",
     "assets/art/hermretro/compiler/report.py": "1456bf9475b3ad2dbd38a0eecbacf3401014841c39dcae3ca44be7e9282a5236",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
     "assets/art/hermretro/game.py": "bc3b6cf529a6ef75be1f54d6d0c8b2cd5b0b30969ab686d15900c0f6322c0683",
@@ -130,8 +130,8 @@
     "assets/art/hermretro/strategy/cards.py": "e1b16e9c9b7eb0a2699f6cd7c891e42b55895b97f557efcc57a6cc215d0cd322",
     "assets/art/hermretro/strategy/tactics.py": "3f98e7237edee2464407a6a05e55e90a11801b6c997d02857e0e79e1f3afd9d4",
     "assets/art/hermretro/testing/__init__.py": "0bb9128a0e752285105d60d9f0a8ffa9f2f2bf9e4284008ab742a05af42ef0c2",
-    "assets/art/hermretro/testing/assertions.py": "dbe01d976f4f292b1b26ce7c635f3d48de91f67a70e7a0a8d28507d8a8dd3976",
-    "assets/art/hermretro/testing/checks.py": "f337862cefa56cbf90a26c0d3eda19fc7a0addbfcfdb51af82b4ee37c92ccdc7",
+    "assets/art/hermretro/testing/assertions.py": "f9d27d66220141d0233d7225cf3048f80cb7dfe73769e08624ac9e7f072ccfc9",
+    "assets/art/hermretro/testing/checks.py": "5aa2d0adbdc0f5b686481fb2d91bef11b6e3bad9c6c04203a087cf6e95c22681",
     "assets/art/hermretro/testing/inputs.py": "6db82802dda173f4419b7e8ae7aa03b3b4b50554de83c49848d0932794c6885a",
     "assets/art/hermretro/testing/studies.py": "2e4a06ef4e603f854e56ed049db19567285554c7f2a2bad8b7b08bd88de2f170",
     "assets/art/hermretro/testing/views.py": "87e56092253739f62ef5bc98a78a66c1f4b8c0c0540a6b700eb40f484a6b027d",
@@ -669,7 +669,10 @@
         "g.ui.translate(translations)",
         "g.ui.pause(options, *, name='pause_menu', button='start', title='', columns=1)",
         "g.ui.settings(name, switches, *, button=None, title='', marker='*', on_change='')"
-      ]
+      ],
+      "check": "Use dialogue='shop', choice='Buy' (original label), dialogue_page=0 for the first page or dialogue=0 when closed.",
+      "portrait": "Use a sprite name. Its color indices use the window palette from g.ui.style.",
+      "speed": "0 shows the page instantly. Otherwise frames per nonblank tile. A or B reveals the page unless B cancels."
     },
     "inventory": {
       "calls": [

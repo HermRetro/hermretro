@@ -3,7 +3,7 @@
 import re
 
 from ..compiler.contract import key as plugin_key
-from .assertions import Scenario
+from .assertions import Scenario, resolve
 from .inputs import validate
 from .studies import Studies, plan
 from .views import view
@@ -56,6 +56,8 @@ class Checks(Studies):
         for name, item in self.checks.items():
             if isinstance(item, Scenario):
                 item = item.compile(self, expected)
+            elif "moves" in item:
+                item = dict(item, expect=expected(resolve(self, item["expect"])))
             elif "probe" in item:
                 item = plan(self, item, expected)
             result[name] = item
@@ -97,15 +99,14 @@ class Checks(Studies):
             not isinstance(step, (tuple, list)) or len(step) != 2 for step in steps
         ):
             raise ValueError(f"{name}: use 1 to 8 (inputs, expectations) pairs, then optional screen=True")
-        return self._add(
-            name,
-            dict(steps=[dict(inputs=i, expect=expected(e)) for i, e in steps], screen=bool(screen)),
-        )
+        scenario = Scenario(name, None, screen)
+        scenario.steps.extend(steps)
+        return self._add(name, scenario)
 
     def goal(self, name, moves, expect, *, setup=None, depth=12, screen=False):
         if not 1 <= len(moves) <= 12 or not 1 <= depth <= 32:
             raise ValueError(f"{name}: use 1 to 12 move choices and a depth of 1 to 32")
-        result = dict(moves=list(moves), expect=expected(expect), depth=depth, screen=bool(screen))
+        result = dict(moves=list(moves), expect=expect, depth=depth, screen=bool(screen))
         if setup is not None:
             result["setup"] = setup
         return self._add(name, result)

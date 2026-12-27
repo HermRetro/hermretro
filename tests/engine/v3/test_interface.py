@@ -29,3 +29,30 @@ class Screens(PortableGame):
         info = self.convert('g=Game(coins=3); g.save.enable(slots=8).menu(); g.build()')
         self.assertNotIn("game_slot.c", info["outputs"])
         self.assertEqual(info["profile"]["systems"]["interface"]["wram"], 340)
+
+    def test_named_menu_checks_resolve_after_all_pages_are_defined(self):
+        info = self.convert("""g=Game()
+g.check("show","a:8",dialogue="offer",choice="Sell")
+g.test("select","a:8").expect(dialogue=2,choice="Buy")
+g.route("open",("a:8",{"dialogue":"offer","choice":"Buy"}))
+g.goal("find",["a:4"],{"dialogue":"offer","choice":"Sell"})
+g.reboot("ready","b:4",after="a:8",expect={"dialogue":"offer","choice":"Buy"})
+g.dialogue("story","Intro")
+g.menu("offer",{"Buy":"","Sell":""},button="a")
+g.build()""")
+        for name, index in [("show", 1), ("select", 0), ("open", 0), ("find", 1), ("ready", 0)]:
+            check = info["checks"][name]
+            row = check["steps"][0] if "steps" in check else check
+            self.assertEqual(row["expect"], {"dialogue": 2, "choice": index, "hr_options": 2})
+
+    def test_bad_menu_expectations_name_the_available_labels(self):
+        for fields, reason in [
+            ('dialogue="typo"', "Choose from ['shop']"),
+            ('choice="Buy"', "together with its dialogue"),
+            ('dialogue="shop",choice="Buy"', "original label from ['Sell']"),
+            ('dialogue="shop",choice="Sell",hr_options=0', "Expected 1 options"),
+        ]:
+            with self.subTest(fields=fields):
+                self.convert(
+                    f'g=Game(); g.menu("shop",{{"Sell":""}}); g.check("shop","-:4",{fields}); g.build()', fails=reason
+                )

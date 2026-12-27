@@ -7,7 +7,7 @@ g.player(at=(12,64), health=3)
 g.hud("GEMS {gems}/3")
 g.ui.hearts(3,row=1)
 g.menu("options", {"Sound on":"sound=1","Sound off":"sound=0"}, title="Setup", button="start")
-g.test("mute","start:8 -:6").expect(dialogue=1).then("down:4 -:6 a:10",sound=0,dialogue=0)
+g.test("mute","start:8 -:6").expect(dialogue="options",choice="Sound on").then("down:4 -:6 a:10",sound=0,dialogue=0)
 g.build()
 ```
 
@@ -26,10 +26,15 @@ talk=g.dialogue("offer",["Welcome.","Light the path?"],speaker="Ivy",speed=2,
 g.on("gems && (pressed & J_B)",talk)
 ```
 
-Pass `portrait="ivy"` for a defined sprite. Use `g.ui.translate({"Yes":"Si"})` for
+Set `speed=0` to show the full page or set the frames per nonblank tile.
+A or B reveals the rest of a page. B cancels first if enabled.
+Pass `portrait="ivy"` for a defined sprite. Its four ink indices use the window
+palette set with `g.ui.style(palette=...)`. Use `g.ui.translate({"Yes":"Si"})` for
 build-time replacements and `g.ui.glyph(char, rows)` for seven or eight five-bit rows.
 While a menu owns input, A confirms, B cancels if enabled, and the D-pad changes selection.
-Inspect dialogue, dialogue_page, choice, hr_options and hr_rows in ROM checks.
+In checks, use the message name and original choice label, even after translation.
+Page and choice numbers start at zero. Message IDs start at one. `dialogue=0`
+means closed. Inspect hr_options and hr_rows for layout.
 
 ## Reusable screens
 

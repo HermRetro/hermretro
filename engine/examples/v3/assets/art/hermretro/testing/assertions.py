@@ -30,7 +30,30 @@ def actor_slot(game, name, room):
     return matches[0]
 
 
+def dialogue_id(game, label):
+    names = list(game.ui.messages)
+    if isinstance(label, str):
+        if label not in names:
+            raise ValueError(f"Unknown dialogue {label!r}. Choose from {names}")
+        return names.index(label) + 1
+    return label
+
+
+def choice_id(game, message, label):
+    messages = list(game.ui.messages.values())
+    if type(message) is not int or not 1 <= message <= len(messages):
+        raise ValueError(
+            "Check a named choice together with its dialogue, e.g. dialogue='shop', choice='Buy'"
+        )
+    options = list(messages[message - 1].choices)
+    if label not in options:
+        raise ValueError(f"Unknown choice {label!r}. Use an original label from {options}")
+    return options.index(label), len(options)
+
+
 def resolve(game, values):
+    if not isinstance(values, dict):
+        raise ValueError("Give a mapping of fields to expected values")
     fields = {}
 
     def field(name, value):
@@ -50,7 +73,17 @@ def resolve(game, values):
             field(f"actors[{index}].{key}", value)
 
     for key, value in values.items():
-        if key == "inventory" and isinstance(value, dict):
+        if key == "dialogue" and isinstance(value, str):
+            field("dialogue", dialogue_id(game, value))
+        elif key == "choice" and isinstance(value, str):
+            index, count = choice_id(game, dialogue_id(game, values.get("dialogue")), value)
+            field("choice", index)
+            # Choice zero is also the default on earlier pages without options.
+            if values.get("hr_options", count) != count:
+                raise ValueError(f"Expected {count} options in that dialogue")
+            if "hr_options" not in values:
+                field("hr_options", count)
+        elif key == "inventory" and isinstance(value, dict):
             for item, n in value.items():
                 if item not in game.inventory.items:
                     raise ValueError(f"{item} is not an inventory item. Check plain counters by name.")

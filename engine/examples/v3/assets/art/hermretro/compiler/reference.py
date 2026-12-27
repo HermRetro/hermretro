@@ -130,6 +130,12 @@ def call(game, name):
 def options(name):
     if name == "api:game":
         return dict(phases=PHASES, limits=LIMITS, target=["gbc", "compatible"], sprite_height=[8, 16])
+    if name == "interface":
+        return dict(
+            speed="0 shows the page instantly. Otherwise frames per nonblank tile. A or B reveals the page unless B cancels.",
+            portrait="Use a sprite name. Its color indices use the window palette from g.ui.style.",
+            check="Use dialogue='shop', choice='Buy' (original label), dialogue_page=0 for the first page or dialogue=0 when closed.",
+        )
     if name == "motion":
         return dict(
             controller=CONTROLS,

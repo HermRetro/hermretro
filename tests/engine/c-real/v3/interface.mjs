@@ -5,14 +5,14 @@ test("the HUD changes by game state and the menu consumes its own input", { skip
   await compose(
     t,
     `from hermretro import Game
-g=Game(seeds=2, sound=1, px=0)
+g=Game(seeds=2, sound=1)
 g.player(at=(12,64),health=3)
 g.hud("SEEDS {seeds}/3")
 g.ui.hearts(3,row=1)
 g.menu("options",{"SOUND ON":"sound=1","SOUND OFF":"sound=0"},title="Settings",button="start")
-g.native("px=hero.x;",phase="events")
-g.route("mute",("-:12",{"hr_rows":2,"overflow":0}),("start:8 -:6",{"dialogue":1,"hr_rows":3}),
-  ("down:4 right:10 -:6",{"px":12,"choice":1}),("a:10",{"sound":0,"dialogue":0,"hr_rows":2,"hr_locks":0}))
+g.route("mute",("-:12",{"hr_rows":2,"overflow":0}),("start:8 -:6",{"dialogue":"options","hr_rows":3}),
+  ("down:4 right:10 -:6",{"hero":{"x":12},"dialogue":"options","choice":"SOUND OFF"}),("a:10",{"sound":0,"dialogue":0,"hr_rows":2,"hr_locks":0}))
+g.check("open","start:4 -:8",dialogue="options",choice="SOUND ON")
 g.check("cancel","start:6 -:8 down:6 b:8",sound=1,dialogue=0,overflow=0)
 g.build()`,
   );
@@ -30,7 +30,7 @@ talk=g.dialogue("riddle",["The old mill.","Trade a bell?"], speaker="Ivy",portra
     choices={"Yes":"reward=9", "No":"reward=1"})
 g.on("pressed & J_B",talk)
 g.route("offer",("b:2 -:36",{"dialogue":1,"dialogue_page":0}),
-  ("a:5 -:48",{"dialogue_page":1,"hr_options":2}), ("a:8",{"dialogue":0,"reward":9,"hr_rows":0,"overflow":0}))
+  ("a:5 -:48",{"dialogue":"riddle","dialogue_page":1,"choice":"Yes"}), ("a:8",{"dialogue":0,"reward":9,"hr_rows":0,"overflow":0}))
 g.build()`,
   );
 });
@@ -60,7 +60,9 @@ g.build()`,
 });
 
 test("decimal HUD columns cover signed limits, leading spaces and overflow", { skip }, async (t) => {
-  await compose(t,`from hermretro import Game
+  await compose(
+    t,
+    `from hermretro import Game
 g=Game(low=-32768,high=32767,digit=7,good=0)
 g.hud("{low:6}{high:6}{digit:1}")
 g.on("pressed & J_A","digit=10")
@@ -72,5 +74,6 @@ for(uint8_t i=0;i<13;++i) {
 }""",phase="render")
 g.check("limits","-:12",good=1,overflow=0)
 g.check("full","a:6 -:8",good=0,overflow=64)
-g.build()`);
+g.build()`,
+  );
 });
