@@ -1,3 +1,4 @@
+
 /* Four decompressed regions cover a 32x32-tile neighborhood. Direct mapping
    avoids a search on every collision. Reversing direction reloads just the
    regions that were evicted. Changes survive eviction and scene transitions. */
@@ -159,35 +160,8 @@ void HR(enter)(void) BANKED {
     room_changed = 1;
 }
 
-static void paint(uint16_t x, uint16_t y) {
-    uint8_t tile = (x < (uint16_t)world_width >> 3 && y < (uint16_t)world_height >> 3) ? tile_at(x, y) : 0;
-    hr_cell((uint8_t)x, (uint8_t)y, hr_tiles[tile], hr_colors[tile]);
-}
+#include "stream.h"
+
 void HR(render)(void) BANKED {
-    int16_t left, top, end, bottom, x, y;
-    if (camera_x > world_width - 160) camera_x = world_width - 160;
-    if (camera_y > world_height - 144) camera_y = world_height - 144;
-    if (camera_x < 0) camera_x = 0;
-    if (camera_y < 0) camera_y = 0;
-    left = camera_x >> 3;
-    top = camera_y >> 3;
-    if (shown_x == left && shown_y == top) return;
-    end = left + 21;
-    bottom = top + 19;
-    /* Update only the newly exposed rows and columns. Keep objects and
-       camera aligned when the view moves diagonally or jumps far away. */
-    for (x = left; x < end; ++x) {
-        if ((uint16_t)(x - shown_x) >= 21) {
-            for (y = top; y < bottom; ++y)
-                paint(x, y);
-        }
-    }
-    for (y = top; y < bottom; ++y) {
-        if ((uint16_t)(y - shown_y) >= 19) {
-            for (x = left; x < end; ++x)
-                if ((uint16_t)(x - shown_x) < 21) paint(x, y);
-        }
-    }
-    shown_x = left;
-    shown_y = top;
+    scroll_view();
 }

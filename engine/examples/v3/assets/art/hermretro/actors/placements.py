@@ -124,8 +124,12 @@ class Actors:
                 if target is None and r and not isinstance(data.get("at"), str):
                     continue
                 at = data.get("at", (data.get("x", 0), data.get("y", 0)))
-                positions = room.markers.get(at, []) if isinstance(at, str) else [at]
+                positions = room.positions(at) if isinstance(at, str) else [at]
                 for point in positions:
+                    if len(instances) >= 96:
+                        raise ValueError(
+                            f"{room.name}: over 96 actors at once. Split the room or use terrain for repeated {actor.name}."
+                        )
                     seen.add(item)
                     role = data.get("role", "actor")
                     if role == "player" and any(spawn.player for spawn in instances):

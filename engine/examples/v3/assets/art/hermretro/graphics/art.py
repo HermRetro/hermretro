@@ -120,6 +120,20 @@ class Art:
                 data = b"".join(tiles)
                 definitions.append(array(f"hr_{routine}_tiles", data))
                 loads.append(f"set_{routine}_data(0, {len(data) // 16 % 256}, hr_{routine}_tiles);")
+        if self.poses and all(
+            len(parts) == 1 and parts[0][:2] == (0, 0) and self.pose_info[name][:2] == (8, self.height)
+            for name, parts in self.poses.items()
+        ):
+            # A one-piece sprite needs no call or switched bank to look up a pose.
+            header += [
+                "#define HR_SINGLE_POSES 1",
+                f"#define HR_POSE_COUNT {len(self.poses)}",
+                "extern const uint8_t hr_single[][2];",
+            ]
+            entries = ", ".join(f"{{{parts[0][2]}, {parts[0][3]}}}" for parts in self.poses.values())
+            out.files["art_single.c"] = (
+                '#include "art.h"\nconst uint8_t hr_single[][2] = {' + entries + "};\n"
+            )
         if self.poses:
             for i, (name, parts) in enumerate(self.poses.items()):
                 header.append(f"#define POSE_{name} {i}")

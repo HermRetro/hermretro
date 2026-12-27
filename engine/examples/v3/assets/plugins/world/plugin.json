@@ -28,7 +28,7 @@
   "requires": [],
   "order": -100,
   "cost": {
-    "wram": 1056
+    "wram": 1116
   },
   "settings": {
     "changes": {

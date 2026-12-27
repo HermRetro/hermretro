@@ -6,6 +6,7 @@ from ..compiler.contract import number
 from ..compiler.emit import module
 from .animation import compile_clips
 from .behavior import behavior
+from .hitboxes import hitboxes
 from .movement import tuning
 from .prefabs import AI, CONTROLS, ROLES, defines
 
@@ -95,6 +96,7 @@ static const hr_spawn_t spawns[] = {{
     if actors.player:
         tuning(actors, out, plan)
     if "contact" in plan.packages:
+        hitboxes(actors, out, plan)
         _contact(actors, out)
 
 

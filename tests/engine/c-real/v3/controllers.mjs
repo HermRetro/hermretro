@@ -115,3 +115,22 @@ g.build()`,
     );
   },
 );
+
+test(
+  "a fast one-pixel body crosses a thin pickup and trigger between updates",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(crossed=0,px=0)
+g.player(at=(8,48),width=1).ability("dash",distance=48,frames=2)
+g.pickup("bit",at=(17,48),width=1)
+g.trigger("line","crossed++",once=True,at=(38,48),width=1)
+g.trigger("aside","crossed+=10",once=True,at=(38,56),width=1)
+g.native("px=hero.x;",phase="events")
+g.check("dash","b:4 -:12",bit=1,crossed=1,px=56,overflow=0)
+g.build()`,
+    );
+  },
+);

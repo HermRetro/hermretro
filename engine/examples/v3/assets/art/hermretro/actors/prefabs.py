@@ -57,6 +57,14 @@ class Actor:
     abilities: dict = field(default_factory=dict)
     clips: dict = field(default_factory=dict)
 
+    boxes: tuple = ()
+
+    def hitboxes(self, *boxes):
+        number(len(boxes), 1, 8, "hitboxes per actor")
+        self.boxes = boxes
+        self.game.use("contact")
+        return self
+
     def movement(self, **values):
         self.tuning.update(values)
         return self

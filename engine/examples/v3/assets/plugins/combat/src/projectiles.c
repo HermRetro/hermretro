@@ -56,6 +56,9 @@ static uint8_t hit(Shot *s) {
     for (uint8_t i = 0; i < count; ++i, ++a) {
         if (a->role != s->target || !a->enabled || !a->awake) continue;
         if ((uint16_t)(s->x - a->x) >= a->w || (uint16_t)(s->y - a->y) >= a->h) continue;
+#ifdef HR_CUSTOM_HITS
+        if (!hr_intersects(a, s->x, s->y, 1, 1)) continue;
+#endif
         if (a == &hero && guarding && guarding <= HR_PARRY) {
             s->target = ROLE_ENEMY;
             s->dx = -s->dx;

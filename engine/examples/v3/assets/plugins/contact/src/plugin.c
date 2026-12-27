@@ -50,9 +50,21 @@ void HR(after_collision)(void) BANKED {
         return;
     }
     if (hero.y >= world_height) lost = 1;
+#ifdef HR_TERRAIN_HURT
     if (hr_at(hero.x + (hero.w >> 1), hero.y + hero.h - 1) & MAT_HURT) hr_hit(&hero, 1);
+#endif
+    int16_t top = hero.y < hero.old_y ? hero.y : hero.old_y;
+    int16_t bottom = (hero.y > hero.old_y ? hero.y : hero.old_y) + hero.h;
+    int16_t left = hero.x < hero.old_x ? hero.x : hero.old_x;
+    int16_t right = (hero.x > hero.old_x ? hero.x : hero.old_x) + hero.w;
     for (i = 1; i < HR_CAPACITY && !lost && !won; ++i, ++a) {
-        if (!a->enabled || a->hidden || !a->awake || !HR_OVERLAP(&hero, a)) continue;
+        if (!a->enabled || a->hidden || !a->awake) continue;
+        /* Avoid a bank switch for every distant object. Consider both ends of its sweep. */
+        if ((a->y >= bottom && a->old_y >= bottom) || (a->y + a->h <= top && a->old_y + a->h <= top))
+            continue;
+        if ((a->x >= right && a->old_x >= right) || (a->x + a->w <= left && a->old_x + a->w <= left))
+            continue;
+        if (!hr_contact(&hero, a)) continue;
         if (a->role == ROLE_ENEMY) {
             if ((abilities & ABILITY_STOMP) && hero.vy > 0 &&
                 (hero.y + hero.h - a->y) <= (hero.vy >> 4) + 1) {

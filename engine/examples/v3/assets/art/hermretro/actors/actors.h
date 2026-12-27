@@ -8,6 +8,9 @@ typedef struct {
 
 typedef struct {
     int16_t x, y, start_x, start_y, vx, vy, target_x, target_y;
+#ifdef HR_USE_contact
+    int16_t old_x, old_y;
+#endif
     uint16_t id;
     uint8_t kind, role, ai, pose, w, h, health, damage, speed, distance, delay;
     int8_t dir;

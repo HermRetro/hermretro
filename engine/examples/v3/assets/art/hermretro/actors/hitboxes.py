@@ -1,0 +1,44 @@
+"""Optional contact shapes are local to a prefab and stay inside its solid body."""
+
+from ..compiler.contract import number
+
+
+def hitboxes(actors, out, plan):
+    plan.charge("contact", "wram", actors.capacity * 4)
+    out.header += """
+uint8_t hr_contact(hr_actor_t *a,hr_actor_t *b) BANKED;
+uint8_t hr_intersects(hr_actor_t *a,int16_t x,int16_t y,uint16_t w,uint16_t h) BANKED;
+"""
+    cases = []
+    for kind, actor in enumerate(actors.types.values()):
+        if not actor.boxes:
+            continue
+        instances = [a for room in actors.records for a in room if a.kind == kind]
+        if not instances:
+            continue
+        width = min(a.width for a in instances)
+        height = min(a.height for a in instances)
+        entries = []
+        for box in actor.boxes:
+            if not isinstance(box, (list, tuple)) or len(box) != 4:
+                raise ValueError(f"{actor.name}: hitboxes use (left,top,width,height) in pixels")
+            x, y, w, h = box
+            number(x, 0, width - 1, actor.name + " hitbox x")
+            number(y, 0, height - 1, actor.name + " hitbox y")
+            number(w, 1, width - x, actor.name + " hitbox width")
+            number(h, 1, height - y, actor.name + " hitbox height")
+            entries.append(f"{{{x},{y},{w},{h}}}")
+        cases.append(f"""case KIND_{actor.name}: {{
+            static const Box data[]={{{", ".join(entries)}}};
+            *boxes=data;
+            return {len(entries)};
+        }}""")
+    if cases:
+        out.header += "\n#define HR_CUSTOM_HITS 1"
+        out.files["game_bounds.h"] = f"""static uint8_t shapes(uint8_t kind, const Box **boxes) {{
+    switch (kind) {{
+        {chr(10).join(cases)}
+        default: return 1;
+    }}
+}}
+"""

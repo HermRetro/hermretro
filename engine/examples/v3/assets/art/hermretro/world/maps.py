@@ -1,6 +1,6 @@
 """Scene definitions, marker positions and the shared terrain catalog."""
 
-from collections import defaultdict, deque
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -50,7 +50,14 @@ class Room:
     name: str
     rows: list
     controller: str | None
-    markers: dict
+
+    def positions(self, mark):
+        """Resolve only requested actor markers, without storing every empty or terrain tile."""
+        for y, row in enumerate(self.rows):
+            at = row.find(mark)
+            while at != -1:
+                yield at * 8, y * 8
+                at = row.find(mark, at + 1)
 
     def spawn(self, actor, **values):
         return self.world.game.spawn(actor, room=self.name, **values)
@@ -100,11 +107,11 @@ class World:
         number(len(rows[0]), 1, 4095, "room width")
         number(len(rows), 1, 4095, "room height")
         number(len(self.rooms), 0, 253, "room count before adding")
-        markers = defaultdict(list)
-        for y, row in enumerate(rows):
-            for x, c in enumerate(row):
-                markers[c].append((x * 8, y * 8))
-        room = Room(self, ident(name), rows, controller, markers)
+        if any(not isinstance(row, str) for row in rows):
+            raise ValueError(f"{name}: use one string of tile symbols per row")
+        regions_needed = ((len(rows[0]) + 15) // 16) * ((len(rows) + 15) // 16)
+        number(regions_needed, 1, 6000, f"{name} region count")
+        room = Room(self, ident(name), rows, controller)
         self.rooms.append(room)
         self.game.use("world")
         return room
@@ -188,6 +195,11 @@ class World:
             self.indices[mark] = self.records.index(record)
         number(len(self.records), 1, 255, "terrain definitions")
         header = [f"#define MAT_{name.upper()} {1 << i}u" for i, name in enumerate(MATERIALS)]
+        if any(color for _, color, _ in self.records):
+            header.append("#define HR_MAP_COLORS 1")
+        for i, material in enumerate(MATERIALS):
+            if any(m & 1 << i for _, _, m in self.records):
+                header.append(f"#define HR_TERRAIN_{material.upper()} 1")
         if any(mask("rise fall") & m for _, _, m in self.records):
             header.append("#define HR_SLOPES 1")
         header.extend(f"#define ROOM_{r.name} {i}" for i, r in enumerate(self.rooms))

@@ -7,6 +7,7 @@ import { meta, paths, skip } from "./v3/fixture.mjs";
 // register independent tests, filterable with --test-name-pattern.
 import "./v3/movement.mjs";
 import "./v3/controllers.mjs";
+import "./v3/streaming.mjs";
 import "./v3/combat.mjs";
 import "./v3/interface.mjs";
 import "./v3/saves.mjs";

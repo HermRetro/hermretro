@@ -36,3 +36,7 @@ invert (Select), run (hold B). Throw requires carry. Avoid binding different act
 Watch `grounded`, `facing`, `hanging`, `carrying` (255 for empty), `dashing`, `in_water`, `on_ladder`,
 `heading` (0 right, 4 down), `throttle`, `lost` and `won`. For a precise hero position put
 `g.native("px=hero.x;",phase="events")` in a game with a px field. Use a route to assert the value.
+
+Use `g.enemy("arch", at=(48,40), width=24, height=24, behavior="still").hitboxes((0,0,24,6),(0,16,24,8))`
+to leave a safe opening. Each tuple is (left, top, width, height) within the actor. Contacts and shots use
+these rectangles. Terrain still uses the outer body. Fast contacts sweep between positions up to 192 pixels apart.

@@ -25,6 +25,10 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
         memset(a, 0, sizeof(*a));
         a->kind = kind;
         a->pose = pose;
+#ifdef HR_USE_contact
+        a->old_x = x;
+        a->old_y = y;
+#endif
         a->x = a->start_x = x;
         a->y = a->start_y = y;
         a->w = 8;
@@ -45,6 +49,10 @@ void HR(update)(void) BANKED {
         a->awake = a->role == ROLE_PLAYER ||
                    ((uint16_t)(a->x - camera_x + 64) < 288u && (uint16_t)(a->y - camera_y + 64) < 272u);
         if (a->awake) {
+#ifdef HR_USE_contact
+            a->old_x = a->x;
+            a->old_y = a->y;
+#endif
             if (a->hurt) --a->hurt;
             if (a->cooldown) --a->cooldown;
         }
@@ -69,7 +77,14 @@ void HR(render)(void) BANKED {
 #ifdef HR_USE_combat
         if (a->windup & 2) continue;
 #endif
-        if ((uint16_t)(a->x - camera_x + 64) >= 224u || (uint16_t)(a->y - camera_y + 64) >= 208u) continue;
-        hr_draw(a->pose, a->x - camera_x, a->y - camera_y, a->flip);
+        int16_t x = a->x - camera_x, y = a->y - camera_y;
+#ifdef HR_SINGLE_POSES
+        if (a->pose >= HR_POSE_COUNT) continue;
+        const uint8_t *piece = hr_single[a->pose];
+        hr_sprite(x, y, piece[0], piece[1] ^ a->flip);
+#else
+        if ((uint16_t)(x + 128) >= 288u || (uint16_t)(y + 128) >= 272u) continue;
+        hr_draw(a->pose, x, y, a->flip);
+#endif
     }
 }
