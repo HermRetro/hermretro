@@ -378,7 +378,7 @@ class Retirement(unittest.TestCase):
         with self.assertRaises(Denied):
             broker.lifecycle.retire()
         self.assertFalse(stopped(broker, 0.2))
-        worker.recording = "completed"
+        worker.recording = "complete"
         self.assertTrue(stopped(broker))
 
     def test_a_device_that_never_finishes_does_not_hold_it_for_ever(self):
