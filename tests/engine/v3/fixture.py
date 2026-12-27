@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-TEMPLATE = Path(__file__).resolve().parents[4] / "engine/examples/v3"
+TEMPLATE = Path(__file__).resolve().parents[3] / "engine/examples/v3"
 PILLOW = importlib.util.find_spec("PIL") is not None
 
 

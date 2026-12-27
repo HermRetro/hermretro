@@ -17,10 +17,13 @@ export async function cChecks(project, digest) {
       fail("INVALID_INPUT", `${expected} does not fit ${symbol}:${kind}${bits}. Check the C type.`);
     const location = locate(base, displacement + length);
     const offset = location.offset + displacement;
-    if (location.region !== "wram" || offset + length > 8192)
+    // Only editable builds record bank assignments. Old or unmanaged builds
+    // cannot distinguish an overlay from a regular bank-1 allocation.
+    const limitBytes = locate.checkedWorkRam ? 8192 : 4096;
+    if (location.region !== "wram" || offset + length > limitBytes)
       fail(
         "SYMBOL_NOT_READABLE",
-        `Use a global in ordinary work RAM for checks. Inspect ${symbol} separately by symbol.`,
+        `Use a global in ${locate.checkedWorkRam ? "ordinary" : "fixed"} work RAM for checks. Inspect ${symbol} separately by symbol.`,
       );
     return { name, symbol, address: Number(location.address) + displacement, offset, length, signed };
   }

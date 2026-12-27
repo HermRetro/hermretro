@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1053,
  "symlink_count": 0,
- "total_bytes": 40244459,
+ "total_bytes": 40244804,
  "suffix_counts": {
   ".js": 466,
   ".py": 134,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "e9610944d7f6d6f21790881be5155cb41cc175d30ce755f13a0708101e23032b",
+ "aggregate_sha256": "30e44a42231d1c222bafaf102411fb7ef1f9c66dd8148a5012746ad8c67d2350",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 10842,
+   "size": 10834,
    "mode": "0o644",
-   "sha256": "cf2126e155c489a3aba6ee532ab544b2d23fb971309916f31105f8b33689f4ce"
+   "sha256": "fd0985c73cd7d762e7c337e8fbb5d2da5e27a4df7fa5ecc4ec293fab63690f38"
   },
   {
    "path": "assets/music/README.md",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2016884,
+   "size": 2016959,
    "mode": "0o644",
-   "sha256": "5f6006441dfb9506347cd85cdf3d7c61849e4dcbdcf64913652b9cd923bac6de"
+   "sha256": "1c84ff334e230cc00f69238c0027aa97f4a353c881be9b752af64945c6a9e84a"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -3034,16 +3034,16 @@
   {
    "path": "src/debug/c-checks.js",
    "type": "file",
-   "size": 2486,
+   "size": 2739,
    "mode": "0o644",
-   "sha256": "5cf7774306c1c76b1f00d87703b10f0b60b9f419779faaea5e6e17ec729c24b6"
+   "sha256": "8fe647f414f35552ba6dd81a37ddc3cb9404c8ed545b3900ed5bcd636331fd7c"
   },
   {
    "path": "src/debug/c-symbols.js",
    "type": "file",
-   "size": 9768,
+   "size": 9793,
    "mode": "0o644",
-   "sha256": "90fa2b32bff12b55d84f031651ce75c920c4262de5ab4dcb8552d1186984e47e"
+   "sha256": "082f5cac97f374f34874a49a8492a3da554c5a004c5d14fce9dfda430cae7581"
   },
   {
    "path": "src/debug/c-variable.js",

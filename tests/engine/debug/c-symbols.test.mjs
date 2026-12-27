@@ -241,3 +241,23 @@ test("typed C checks use fixed WRAM, preflight every route step and reject stale
   await refusal(playRoute(emulator,[{inputs},{inputs,expect:{variables:{unknown:1}}}]),"SYMBOL_NOT_FOUND");
   await assert.rejects(playRoute(emulator,[{inputs,expect:{}}]),{ message:"A route expectation needs 1–8 named variables." });
 });
+
+test("only checked layouts may cross into bank 1, and an explicitly switched global stays unreadable", async (t) => {
+  const { project } = await built(t, {
+    "game.noi": NOI + "DEF _seam 0xCFFF\nDEF _overlay 0xD010\nDEF _ordinary 0xD020\n",
+    "build.json": JSON.stringify({ romSha256: ROM, runtime: 3, wramBanks: { overlay: 2 } }),
+  });
+  const checks = await cChecks(project, ROM);
+  assert.throws(() => checks.variable("overlay"), { code: "SYMBOL_NOT_READABLE" });
+  const service = {
+    inspect: async ({ offset, bank, workRamBank }) => {
+      if (workRamBank) return { frame: 12, workRamBank: 2, hex: offset === 4095 ? "ab00" : "00" };
+      assert.equal(bank, 1);
+      return { frame: 12, bank, hex: offset === 0 ? "cd" : "ff" };
+    },
+  };
+  const result = await checks.read(service, ["seam:u16", "ordinary:i8"]);
+  assert.deepEqual(result.variables.map(item => item.value), [0xcdab, -1]);
+  const moved = { inspect: async (args) => ({ ...await service.inspect(args), frame: args.bank ? 13 : 12 }) };
+  await assert.rejects(checks.read(moved, ["seam:u16"]), /bank changed during inspection/);
+});

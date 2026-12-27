@@ -148,7 +148,7 @@ export async function cSymbolTable(project, runningRomSha256) {
       }
       return locate(symbols, symbol, length);
     },
-    { describe },
+    { describe, checkedWorkRam: !!banks },
   );
 }
 
