@@ -1,6 +1,7 @@
 // Keep expensive compile-and-play cases in one worker. Per-feature files
 // register independent tests, filterable with --test-name-pattern.
 import "./v3/movement.mjs";
+import "./v3/reactions.mjs";
 import "./v3/controllers.mjs";
 import "./v3/racing.mjs";
 import "./v3/streaming.mjs";

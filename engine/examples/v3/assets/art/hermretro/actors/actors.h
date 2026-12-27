@@ -16,6 +16,9 @@ typedef struct {
     int8_t dir;
     uint8_t persistent, enabled, awake, xs, ys, hits, hurt, timer, state;
     uint8_t clip, frame, clock, flip, cooldown, phase, hidden, max_health, alert;
+#ifdef HR_REACTIONS
+    uint8_t base_ai;
+#endif
 #ifdef HR_USE_combat
     uint8_t condition, duration, windup, active, power;
 #endif

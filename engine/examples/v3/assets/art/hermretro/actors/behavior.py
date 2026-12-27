@@ -3,10 +3,16 @@
 from ..compiler.contract import number
 from ..compiler.emit import array, module
 from .prefabs import AI
+from .reactions import compile_reactions
 
 
-def behavior(actors, out, plan):
-    modes = {AI[row.ai] for rows in actors.records for row in rows}
+def modes_for(actors):
+    initial = {AI[row.ai] for rows in actors.records for row in rows}
+    responses = {rule.behavior for actor in actors.types.values() for rule in actor.reactions}
+    return initial | responses
+
+
+def behavior(actors, out, plan, modes):
     needs_player = modes - {"still", "orbit", "wander", "formation", "patrol", "vertical", "path"}
     if needs_player and not actors.player:
         raise ValueError(f"{sorted(needs_player)} need a player target. Try patrol, orbit, path or wander.")
@@ -14,6 +20,7 @@ def behavior(actors, out, plan):
         "void hr_noise(int16_t x, int16_t y, uint8_t radius) BANKED;",
         "uint8_t hr_sees(hr_actor_t *a, int16_t x, int16_t y) BANKED;",
     ]
+    header += compile_reactions(actors, out)
     if "seek" in modes:
         plan.charge("seek", "wram", 184)
         header.append("""
@@ -30,7 +37,9 @@ extern hr_search_t hr_seek;
     tables = []
     cases = []
     for actor in actors.types.values():
-        if actor.values.get("behavior") != "path":
+        if actor.values.get("behavior") != "path" and not any(
+            rule.behavior == "path" for rule in actor.reactions
+        ):
             continue
         points = actor.values.get("path", [])
         if not 1 <= len(points) <= 128:

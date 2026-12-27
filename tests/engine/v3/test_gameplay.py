@@ -69,3 +69,24 @@ g.build()"""
             "g=Game(); g.sequence('s',('parallel',('pan',4,6,10),('pan',0,4,20)));g.build()",
             fails="multiple moves for camera",
         )
+
+    def test_reactions_need_valid_senses_and_only_allocate_the_selected_modes(self):
+        code = 'g=Game()\ng.actor("moth").react({})\ng.build()'
+        for params, reason in [
+            ('"chase",health=1', "need a player target"),
+            ('"orbit",seen=True', "needs a player"),
+            ('"circle",health=1', "Unknown reaction"),
+            ('"still"', "needs a reaction condition"),
+            ('"patrol",alerted=1', "needs a boolean"),
+            ('"wander",health=256', "reaction health"),
+            ('"path",when="1"', "Give moth a path"),
+        ]:
+            with self.subTest(params=params):
+                self.convert(code.format(params), fails=reason)
+        simple = self.convert('g=Game()\ng.actor("moth")\ng.build()')
+        self.assertNotIn("game_reactions.c", simple["outputs"])
+        composed = self.convert(code.format('"orbit",when="ticks & 16"'))
+        self.assertIn("game_reactions.c", composed["outputs"])
+        header = (self.index.parent / "game_runtime.h").read_text()
+        self.assertIn("#define HR_AI_ORBIT 1", header)
+        self.assertNotIn("#define HR_AI_SEEK", header)

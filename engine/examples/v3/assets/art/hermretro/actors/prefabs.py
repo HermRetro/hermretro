@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from ..compiler.contract import ident, number
 from .clips import clip
+from .reactions import Reaction
 
 ROLES = ("actor", "player", "enemy", "pickup", "door", "checkpoint", "platform", "crate", "trigger", "npc")
 AI = (
@@ -57,6 +58,7 @@ class Actor:
     tuning: dict = field(default_factory=dict)
     abilities: dict = field(default_factory=dict)
     clips: dict = field(default_factory=dict)
+    reactions: list = field(default_factory=list)
 
     boxes: tuple = ()
     layers: list = field(default_factory=list)
@@ -88,6 +90,13 @@ class Actor:
 
     def drop(self, field, amount=1):
         self.game.combat.reward(self, field, amount)
+        return self
+
+    def react(self, behavior, *, health=None, near=None, seen=None, alerted=None, when=None):
+        """Select the first matching response, otherwise use this instance's normal behavior."""
+        index(AI, behavior, "reaction")
+        self.reactions.append(Reaction(behavior, health, near, seen, alerted, when))
+        self.game.use("encounters")
         return self
 
     def path(self, points):

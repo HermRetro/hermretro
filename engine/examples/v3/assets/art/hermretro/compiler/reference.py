@@ -44,7 +44,7 @@ CALLS = {
     "combat": "actor.attack actor.resist actor.drop g.combat.block",
     "contact": "g.pickup g.door g.checkpoint g.trigger g.npc g.platform g.crate actor.hitboxes",
     "drift": "g.use g.sprite g.draw",
-    "encounters": "g.enemy g.boss actor.path actor.attack actor.drop",
+    "encounters": "g.enemy g.boss actor.react actor.path actor.attack actor.drop",
     "ghost": "g.ghost",
     "illustration": "g.illustration",
     "infrared": "g.use",

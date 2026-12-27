@@ -19,6 +19,23 @@ Choose patrol, vertical, chase, flee, follow, orbit, wander, guard, ambush, turr
 boss or seek. For a route use `g.enemy("bat",at="F").path([(48,32),(88,32)])`.
 `hr_noise(x,y,radius)` alerts listeners. `hr_sees(a,x,y)` tests sight.
 
+## Change behavior in play
+
+```python
+scout = g.enemy("scout", at="E", behavior="seek", distance=96, health=3)
+scout.react("flee",health=1).react("still",near=12,seen=True)
+```
+
+The first matching rule wins. Health means at or below the given value. Near checks both
+axes in pixels. Seen checks sight within the actor's distance, alerted tests the hearing timer,
+and when takes a C condition with `a` pointing to this instance. Conditions on one rule must
+all match. Each instance returns to its starting behavior when no rule matches. Use
+`g.test("hurt","a:12").expect(actors={"scout":{"behavior":"flee"}})` after setting up damage.
+Seek searches nine by nine nearby tiles, sharing work across enemies. Tune the per-update
+limit with `g.use("encounters",expansions=2)` and measure late frames.
+
+## Damage and animation
+
 `attack("melee", reach=12)` uses the facing direction. Both styles accept damage, button, cooldown,
 telegraph, charge, combo, repeat, hitstop, element, status and duration. For shots set sprite, speed and lifetime.
 Use `.resist(fire=50)`. Elements include normal, fire, ice, electric, water. Statuses include poison, stun, slow, burn.

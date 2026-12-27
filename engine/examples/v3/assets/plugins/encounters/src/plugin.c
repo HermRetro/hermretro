@@ -42,67 +42,7 @@ void hr_noise(int16_t x, int16_t y, uint8_t radius) BANKED {
 }
 
 #ifdef HR_AI_SEEK
-/* Share one 9 by 9 breadth-first search, four expansions per frame. Store
-   the first move for each visited cell instead of backtracking a full path. */
-hr_search_t hr_seek;
-static const int8_t offsets[] = {-9, -1, 1, 9};
-
-static void navigate(void) {
-    hr_actor_t *a;
-    uint8_t i;
-    if (!hr_seek.tail) {
-        for (i = 0; i < actor_count; ++i) {
-            if (++hr_seek.turn >= actor_count) hr_seek.turn = 0;
-            a = &actors[hr_seek.turn];
-            if (a->enabled && a->awake && a->ai == AI_SEEK && distance(hero.x - a->x) <= a->distance &&
-                distance(hero.y - a->y) <= a->distance &&
-                (!a->state || (a->x == a->target_x && a->y == a->target_y) || a->hits))
-                break;
-        }
-        if (i == actor_count) return;
-        hr_seek.owner = hr_seek.turn;
-        memset(hr_seek.first, 0, 81);
-        hr_seek.origin_x = a->x;
-        hr_seek.origin_y = a->y;
-        hr_seek.target_x = hero.x;
-        hr_seek.target_y = hero.y;
-        hr_seek.nearest =
-            distance(hr_seek.target_x - hr_seek.origin_x) + distance(hr_seek.target_y - hr_seek.origin_y);
-        hr_seek.search[0] = 40;
-        hr_seek.first[40] = 40;
-        hr_seek.head = 0;
-        hr_seek.best = 40;
-        hr_seek.tail = 1;
-    }
-    a = &actors[hr_seek.owner];
-    for (i = 0; i < 4 && hr_seek.head < hr_seek.tail && hr_seek.nearest > 4; ++i) {
-        uint8_t here = hr_seek.search[hr_seek.head++];
-        for (uint8_t k = 0; k < 4; ++k) {
-            uint8_t n = here + offsets[k];
-            if (n >= 81 || hr_seek.first[n] || (k == 1 && !(here % 9)) || (k == 2 && here % 9 == 8)) continue;
-            int16_t x = hr_seek.origin_x + ((int16_t)(n % 9) - 4) * 8;
-            int16_t y = hr_seek.origin_y + ((int16_t)(n / 9) - 4) * 8;
-            hr_seek.first[n] = 255;
-            if (y >= world_height || (hr_at(x, y) & (MAT_SOLID | MAT_HURT))) continue;
-            hr_seek.first[n] = here == 40 ? n + 1 : hr_seek.first[here];
-            hr_seek.search[hr_seek.tail++] = n;
-            uint16_t d = distance(x - hr_seek.target_x) + distance(y - hr_seek.target_y);
-            if (d < hr_seek.nearest) {
-                hr_seek.nearest = d;
-                hr_seek.best = n;
-            }
-        }
-    }
-    if (hr_seek.head < hr_seek.tail && hr_seek.nearest > 4) return;
-    if (hr_seek.best != 40) {
-        uint8_t n = hr_seek.first[hr_seek.best] - 1;
-        a->target_x = hr_seek.origin_x + ((int16_t)(n % 9) - 4) * 8;
-        a->target_y = hr_seek.origin_y + ((int16_t)(n / 9) - 4) * 8;
-        a->state = 1;
-    } else
-        a->state = 0;
-    hr_seek.tail = 0;
-}
+#include "navigation.h"
 #endif
 
 void HR(enter)(void) BANKED {
@@ -122,7 +62,6 @@ static int16_t offset(uint8_t time, uint8_t scale) {
 static void act(hr_actor_t *a) {
     int16_t dx = 0, dy = 0;
     int16_t speed = a->speed;
-    if (a->alert) --a->alert;
 #ifdef HR_USE_combat
     if (a->condition == EFFECT_STUN || (a->condition == EFFECT_SLOW && (updates & 1))) return;
 #endif
@@ -180,7 +119,7 @@ static void act(hr_actor_t *a) {
 #ifdef HR_PLAYER
 #ifdef HR_AI_SEEK
     case AI_SEEK:
-        if (!a->state) return;
+        if (!a->state || (a->x == a->target_x && a->y == a->target_y)) return;
         dx = a->target_x - a->x;
         dy = a->target_y - a->y;
         break;
@@ -263,13 +202,36 @@ static void act(hr_actor_t *a) {
 #endif
 }
 
+#ifdef HR_REACTIONS
+/* A change of mode invalidates its pending motion and path cursor. Keep
+   independent timers such as weapon cooldowns and damage protection. */
+static void react(void) {
+    hr_actor_t *a = actors;
+    for (uint8_t i = 0; i < actor_count; ++i, ++a) {
+        if (!a->enabled || !a->awake) continue;
+        uint8_t next = hr_reaction(a);
+        if (a->ai == next) continue;
+        if (a->ai == AI_AMBUSH) a->hidden = 0;
+        a->ai = next;
+        a->timer = a->hits = a->state = 0;
+        a->target_x = a->x;
+        a->target_y = a->y;
+    }
+}
+#endif
+
 void HR(update)(void) BANKED {
     if (won || lost) return;
+#ifdef HR_REACTIONS
+    react();
+#endif
 #ifdef HR_AI_SEEK
     navigate();
 #endif
     hr_actor_t *a = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++a) {
-        if (a->enabled && a->awake && a->ai != AI_STILL) act(a);
+        if (!a->enabled || !a->awake) continue;
+        if (a->alert) --a->alert;
+        if (a->ai != AI_STILL) act(a);
     }
 }

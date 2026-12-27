@@ -1,5 +1,6 @@
 """Resolve author-friendly assertions against actual room slots, never shadow state."""
 
+from ..actors.prefabs import AI
 from ..compiler.contract import ident
 
 
@@ -38,9 +39,13 @@ def resolve(game, values):
         fields[name] = int(value) if isinstance(value, bool) else value
 
     def actor(index, attributes):
-        if not attributes:
+        if not isinstance(attributes, dict) or not attributes:
             raise ValueError("Name at least one actor field")
         for key, value in attributes.items():
+            if key == "behavior":
+                if value not in AI:
+                    raise ValueError(f"Choose an actor behavior from {', '.join(AI)}")
+                key, value = "ai", AI.index(value)
             key = "enabled" if key == "alive" else ident(key)
             field(f"actors[{index}].{key}", value)
 

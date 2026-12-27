@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Patrol, chase, flee, orbit, aim and fire with bounded sight and cooldowns.",
-  "example": "g.player(at=(24,16)); g.enemy(\"bat\",at=(64,16),behavior=\"chase\",distance=80)",
+  "example": "g.room(\"store\", [\"############\",\"#..........#\",\"#..#.......#\",\"#@.#.E.....#\",\"#..#.......#\",\"#..........#\",\"############\"])\ng.player(at=\"@\").attack(\"shot\",speed=6)\nbat=g.enemy(\"bat\",at=\"E\",behavior=\"seek\",distance=96,speed=2,health=2)\nbat.react(\"flee\",health=1).react(\"still\",near=12,seen=True)",
   "keywords": [
     "ai",
     "intelligence",
@@ -38,6 +38,14 @@
   ],
   "order": -60,
   "checks": [
-    "g.test(\"pursue\",\"-:64\").expect(lost=1, hero={\"health\":0})"
-  ]
+    "g.test(\"hurt\",\"-:200\").expect(actors={\"bat\":{\"behavior\":\"still\"}}).then(\"up+a:1 -:80\",actors={\"bat\":{\"behavior\":\"flee\",\"health\":1}})"
+  ],
+  "settings": {
+    "expansions": {
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 8
+    }
+  }
 }
