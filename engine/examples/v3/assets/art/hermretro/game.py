@@ -236,5 +236,5 @@ class Game(Checks, Gameplay):
 
         return convert(deepcopy(self), dry=True)
 
-    def build(self, *, upgrade=()):
-        return convert(self, upgrade)
+    def build(self, *, upgrade=(), own=()):
+        return convert(self, upgrade, own=own)

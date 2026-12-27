@@ -30,7 +30,7 @@ g.check("both", "right:44", light=2, overflow=0)
 g.build()
 ```
 
-* Convert edits with `chromatic_project_script {"script":"assets/art/make.py"}`. Keep hand edits outside src/baked.
+* Convert edits with `chromatic_project_script {"script":"assets/art/make.py"}`. Keep hand edits outside src/baked unless you [own the unit](references/plugins.md#own-generated-c).
 * Build with `chromatic_rom_build {}`. Check verification, inspect failures and replay the finished ROM. Check idle when it matters.
 * Search `chromatic_component_search` by mechanic. Inspect `{"name":"motion"}` with `chromatic_component_inspect` for calls, defaults and a tested example. Use names for a short batch. Topics include api:game, api:art, api:maps and api:checks. Offline use `g.describe("motion")`.
 * Built-ins activate on use. For custom actions use `g.on("pressed & J_A","++score")` after declaring `g.state(score=0)`. Use `g.native(code, phase="update")` for per-tick C. Reusable extensions live in assets/plugins.

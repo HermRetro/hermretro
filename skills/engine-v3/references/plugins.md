@@ -83,3 +83,12 @@ It never executes an example.
 
 Use `hr_consume(J_A)` from an input hook to claim A through release, including held and
 buffered edges. Menus do this automatically for their buttons.
+
+## Own generated C
+
+Prefer g.native or a plugin for custom behavior. To take over a generated file, find names with
+`g.inspect()["outputs"]`. Use `g.build(own=["art.c"])` and convert **before** editing src/baked/art.c.
+Use `own=True` for all generated units. Project inspection lists editableUnits. Keep the declaration
+when changing artwork or checks. Native edits build and replay directly. The converter preserves them
+while its generated version agrees with the last baseline. A conflict blocks conversion. Reconcile
+the changes first. Remove own to return untouched units to the generator.

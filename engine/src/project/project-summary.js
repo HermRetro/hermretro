@@ -93,14 +93,20 @@ export async function cSummary({ projectRoot, projectPath }, runtimeVersion) {
     ? await lastConversion(projectRoot, sources, settings.runtimeVersion)
     : undefined;
   const routes = settings.runtimeVersion ? await routeNames(projectRoot) : undefined;
-  const shown = converted ? sources.filter((file) => !file.name.startsWith("src/baked/")) : sources;
+  const editable = new Set((converted?.editableUnits ?? []).map((name) => "src/baked/" + name));
+  const shown = converted
+    ? sources.filter((file) => !file.name.startsWith("src/baked/") || editable.has(file.name))
+    : sources;
   return {
     projectRoot,
     projectPath,
     format: "c",
     settings: settingsForTarget(settings, converted?.target),
     counts: { sources: sources.length, assets: files.length - sources.length },
-    ...(converted && { lastConversion: converted, bakedFiles: sources.length - shown.length }),
+    ...(converted && {
+      lastConversion: converted,
+      bakedFiles: Math.max(0, sources.length - shown.length - (converted.editableUnitsOmitted ?? 0)),
+    }),
     ...(routes && { routeNames: routes }),
     sources: shown.slice(0, limit).map((file) => utf16Prefix(file.name, 160)),
     truncated: { sources: shown.length > limit },

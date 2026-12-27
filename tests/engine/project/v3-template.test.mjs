@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { checkArtwork } from "../../../engine/src/build/c-art.js";
 import { readCGameSettings } from "../../../engine/src/build/c-game-settings.js";
 import { cStudio } from "../c-game-fixture.mjs";
 
@@ -21,7 +22,7 @@ test("the saved profile and descriptor have to agree to use runtime services", a
     assert.ok(info.sources.includes("src/main.c"));
   }
   for (const version of [undefined, 1, 2, "3"]) {
-    assert.throws(() => readCGameSettings(Buffer.from(JSON.stringify({hermretro: version})), 3), /hermretro/);
+    assert.throws(() => readCGameSettings(Buffer.from(JSON.stringify({ hermretro: version })), 3), /hermretro/);
   }
 });
 
@@ -49,4 +50,33 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   const broken = await summary();
   assert.equal(broken.lastConversion, undefined);
   assert.ok(broken.sources.some((name) => name.includes("baked")));
+});
+
+test("native ownership cannot excuse missing units, modified inputs or false paths", async (t) => {
+  const { root, write } = await cStudio(t, "Cove", meta);
+  const location = "src/baked/index.json";
+  const data = JSON.parse(await readFile(path.join(root, location)));
+  const options = { runtimeVersion: 3, saveKiB: 8, colorMode: "auto" };
+  const inputs = Object.entries({ ...data.inputs, "assets/preview.png": data.preview, [location]: "index" });
+  const outputs = Object.entries(data.outputs).map(([key, hash]) => ["src/baked/" + key, hash]);
+  const files = Object.fromEntries([...inputs, ...outputs]);
+  function check(list) {
+    return checkArtwork(
+      root,
+      Object.entries(list).map(([path, sha256]) => ({ path, sha256 })),
+      options,
+    );
+  }
+  for (const nativeUnits of [{}, { "../core.c": "a".repeat(64) }, { "art.c": "bad" }, ["art.c"], null]) {
+    await write(location, JSON.stringify({ ...data, nativeUnits }));
+    await assert.rejects(check({ ...files, "src/baked/art.c": "modified" }), /changed/);
+  }
+  await write(location, JSON.stringify({ ...data, nativeUnits: { "art.c": data.outputs["art.c"] } }));
+  const edited = { ...files, "src/baked/art.c": "modified" };
+  await check(edited);
+  for (const input of ["assets/plugins.lock.json", "assets/art/make.py", "src/baked/art.h"]) {
+    await assert.rejects(check({ ...edited, [input]: "modified" }), /changed/);
+  }
+  delete edited["src/baked/art.c"];
+  await assert.rejects(check(edited), /missing native file/);
 });

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
+import { nativeUnits } from "../shared/c-units.js";
 import { utf16Prefix } from "../shared/values.js";
 
 // Descriptive hints from the last conversion only. No script evaluation and
@@ -57,6 +58,11 @@ function addComposition(answer, data) {
   const parsed = composition.safeParse(data);
   if (!parsed.success) return;
   const { game, profile } = parsed.data;
+  const editable = nativeUnits(data);
+  if (editable?.length) {
+    answer.editableUnits = editable.slice(0, 16);
+    if (editable.length > 16) answer.editableUnitsOmitted = editable.length - 16;
+  }
   if (game.title) answer.title = utf16Prefix(game.title, 80);
   answer.target = profile.target;
   if (profile.mapBytes) answer.mapBytes = profile.mapBytes;

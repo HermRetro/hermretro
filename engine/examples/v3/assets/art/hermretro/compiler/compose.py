@@ -69,7 +69,7 @@ def compose(game, plan):
     return out
 
 
-def convert(game, upgrade=(), *, dry=False):
+def convert(game, upgrade=(), *, dry=False, own=()):
     plan = game.validate()
     scene = compose(game, plan)
     art = game.art.compile(plan)
@@ -81,7 +81,7 @@ def convert(game, upgrade=(), *, dry=False):
         return {"game": info, "profile": profile, "outputs": sorted(files)}
     if sys.argv[1:2] == ["accept"]:
         upgrade = sys.argv[2:]
-    publish(files, game.art, plan, info, checks, profile, upgrade, manual(game))
+    publish(files, game.art, plan, info, checks, profile, upgrade, manual(game), own)
     print("Ready:", len(plan.packages), "plugins,", len(checks), "ROM checks.", plan.used)
     for warning in profile["warnings"][:6]:
         print(warning)

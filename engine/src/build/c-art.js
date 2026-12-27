@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { isObject } from "../shared/values.js";
+import { generatedUnit, nativeUnits } from "../shared/c-units.js";
 import { readRegularBytes } from "./build-paths.js";
 import { C_SOURCE_LIMITS } from "./c-sources.js";
 
@@ -49,15 +50,25 @@ export async function checkArtwork(staging, files, settings = {}) {
     stale(INDEX);
   }
   if (!isObject(index) || !isObject(index.inputs) || !isObject(index.outputs)) stale(INDEX);
+  const names = composed ? nativeUnits(index) : [];
+  if (!names) stale(INDEX);
+  const editable = new Set(names);
   const expected = new Map();
   for (const [name, hash] of Object.entries(index.inputs)) {
     if (!input(name)) stale(INDEX);
     expected.set(name, hash);
   }
   for (const [name, hash] of Object.entries(index.outputs)) {
-    const output = composed ? /^(?:art|music|game|plugin)(?:_\w+)?\.[ch]$/ : /^(?:art|music)(?:_\w+)?\.[ch]$/;
+    const output = composed ? generatedUnit : /^(?:art|music)(?:_\w+)?\.[ch]$/;
     if (!output.test(name)) stale(INDEX);
-    expected.set(BAKED + name, hash);
+    if (editable.has(name) && !hashes.has(BAKED + name)) {
+      throw new GameStudioProjectError(
+        "STALE_ARTWORK",
+        "Restore the missing native file " + BAKED + name + ".",
+        BAKED + name,
+      );
+    }
+    expected.set(BAKED + name, editable.has(name) ? hashes.get(BAKED + name) : hash);
   }
   if (typeof index.preview !== "string") stale(INDEX);
   expected.set(PREVIEW, index.preview);
