@@ -55,14 +55,15 @@ def convert(game, upgrade=(), *, dry=False):
     scene = compose(game, plan)
     art = game.art.compile(plan)
     files = generate(game, plan, scene, art)
-    info = outline(game, plan)
+    checks = game.compile_checks()
+    info = outline(game, plan, checks)
     profile = resources(game, plan)
     if dry:
         return {"game": info, "profile": profile, "outputs": sorted(files)}
     if sys.argv[1:2] == ["accept"]:
         upgrade = sys.argv[2:]
-    publish(files, game.art, plan, info, game.checks, profile, upgrade)
-    print("Ready:", len(plan.packages), "plugins,", len(game.checks), "ROM checks.", plan.used)
+    publish(files, game.art, plan, info, checks, profile, upgrade)
+    print("Ready:", len(plan.packages), "plugins,", len(checks), "ROM checks.", plan.used)
     for warning in profile["warnings"][:6]:
         print(warning)
     return profile

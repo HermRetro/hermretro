@@ -15,7 +15,7 @@ const outline = z.object({
   fields: nameList,
   groups: z.record(gameName, z.number().int().min(1).max(128)),
   rules: z.number().int().min(0).max(65535),
-  checks: z.array(gameName).max(4),
+  checks: z.array(gameName).max(12),
   poses: nameList,
   native: z.boolean(),
   detached: z.boolean(),

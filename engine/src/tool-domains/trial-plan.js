@@ -118,7 +118,7 @@ export const findSchema = trialsSchema
     explore: trialsSchema.shape.explore.unwrap(),
   });
 
-function sequencePlan(text, param, field) {
+export function sequencePlan(text, param, field) {
   const parts = text
     .trim()
     .split(/\s+/u)

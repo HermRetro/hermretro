@@ -2,12 +2,12 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 996,
+ "file_count": 1000,
  "symlink_count": 0,
- "total_bytes": 40061040,
+ "total_bytes": 40093913,
  "suffix_counts": {
-  ".js": 460,
-  ".py": 114,
+  ".js": 461,
+  ".py": 117,
   ".c": 111,
   ".h": 78,
   ".json": 78,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "ede8633314383df882a4cb4a96e4affe39f224b71cb93c10071859c0cd943929",
+ "aggregate_sha256": "bae527184d52fea78f2256c9594ae73b435b4b8599b6e3f85e70a8312cb0727b",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 6324,
+   "size": 6457,
    "mode": "0o644",
-   "sha256": "c09d23749921398431cc11499f03a8bd14b37ccb72b6347f6c3feef622a4bf98"
+   "sha256": "5c31ec159abd890cea23596184929e849156c3193fdd0f6e7f4aa80786954a6c"
   },
   {
    "path": "assets/music/README.md",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2002163,
+   "size": 2007986,
    "mode": "0o644",
-   "sha256": "90209aa27696a2e727ecd97f7aa4bfcaf044169a876158aaeb61c45335f8105a"
+   "sha256": "832cd789e1cde87391f43cdfee44a8c731c92ae4a636d15a700237e993b6f371"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -892,9 +892,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/compose.py",
    "type": "file",
-   "size": 2560,
+   "size": 2593,
    "mode": "0o644",
-   "sha256": "055ab58526ade4ca67e8d9e6d9e61c1d6112ffeec23453f835a6592a63a47178"
+   "sha256": "aa3ea667813e60e047964afb82221b155623452250255c420f66516bec4ff580"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/contract.py",
@@ -941,9 +941,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
    "type": "file",
-   "size": 2994,
+   "size": 2997,
    "mode": "0o644",
-   "sha256": "f5f40c377431506cc35b67df6ec3c71f3c96a0950b327a28fa5c9fa9c8232be5"
+   "sha256": "8cf07b6c30f8e2b672a4b984c1e608c9277e6601d9890d13cacfa78552890ca5"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/symbols.py",
@@ -1191,11 +1191,25 @@
    "sha256": "0bb9128a0e752285105d60d9f0a8ffa9f2f2bf9e4284008ab742a05af42ef0c2"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/testing/assertions.py",
+   "type": "file",
+   "size": 3625,
+   "mode": "0o644",
+   "sha256": "748d726fe31f715960e205dbba384e0d519f5a0c338d8cb4679678c8d11e8cbc"
+  },
+  {
    "path": "examples/v3/assets/art/hermretro/testing/checks.py",
    "type": "file",
-   "size": 2112,
+   "size": 3379,
    "mode": "0o644",
-   "sha256": "c004b4644cb743878b1f817125e0e40d3513dd1d977348139fbb946f8a38fbe8"
+   "sha256": "ee5f2bea5f504c3e24e9fad7b5fd92a5cbd70f1bacfa40bf381d8262e149e4de"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/studies.py",
+   "type": "file",
+   "size": 5696,
+   "mode": "0o644",
+   "sha256": "79accc630cfad9e11b6d24eb7e0530da359e92ccf30042726f5ea09494be1c62"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/__init__.py",
@@ -1522,9 +1536,9 @@
   {
    "path": "examples/v3/assets/plugins/inventory/src/plugin.c",
    "type": "file",
-   "size": 4729,
+   "size": 4813,
    "mode": "0o644",
-   "sha256": "de4ef9d83848f365a1b77b59df5ad800ca0aea0c3eba3aea92299a5044c9afef"
+   "sha256": "d6eb42494aadc68bd6a12388882b2e8849403eb8fd74b09d32d1c836b1cf1cdc"
   },
   {
    "path": "examples/v3/assets/plugins/lighting/plugin.json",
@@ -1816,9 +1830,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 18796,
+   "size": 19029,
    "mode": "0o644",
-   "sha256": "3e0c19e0345bdd177b3c7d35578933ca00354c97edbe1c94718afd43d307511f"
+   "sha256": "ab7a898d0dfa2101ad55373c2978a6af532ecc954a331b47865e1f7b9bc38768"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -2059,6 +2073,13 @@
    "sha256": "53a086d7280a0bebb71e66e35695f6c769671d4f85f949884e9f423e490c5568"
   },
   {
+   "path": "scripts/emulator_worker/measurements.py",
+   "type": "file",
+   "size": 5175,
+   "mode": "0o644",
+   "sha256": "330d3c019564d3d71973ce2b9638b1a566f18772b3d73f430a240f7b66aa99df"
+  },
+  {
    "path": "scripts/emulator_worker/media.py",
    "type": "file",
    "size": 24900,
@@ -2096,9 +2117,9 @@
   {
    "path": "scripts/emulator_worker/trials.py",
    "type": "file",
-   "size": 7744,
+   "size": 8437,
    "mode": "0o644",
-   "sha256": "a01f4c29d72e3cbbdf5ed5a96e93a94c0daaecec217f5fd35e398b0192bcc607"
+   "sha256": "c6a0b6bcb7c7fcfc0768587a919b2f40f5735e631c30e7fa7d71a5b86e02925b"
   },
   {
    "path": "scripts/emulator_worker/watch.py",
@@ -3496,9 +3517,9 @@
   {
    "path": "src/project/c-conversion.js",
    "type": "file",
-   "size": 3711,
+   "size": 3712,
    "mode": "0o644",
-   "sha256": "1be43d8bb9ec71f1e14c0beeb1bc1d06c5d18e677da05a464560084ee166b3ba"
+   "sha256": "c2b7556c0d04e4a62446ce76880fd636481ffe443e543dbce30c046ae72e8bb0"
   },
   {
    "path": "src/project/inventory.js",
@@ -3811,9 +3832,16 @@
   {
    "path": "src/tool-domains/game-goals.js",
    "type": "file",
-   "size": 7849,
+   "size": 8287,
    "mode": "0o644",
-   "sha256": "64ddc9e4c837d2c68dff81cb31b78420363cf73618eb1acb3c4ba4b1fa0ce4e0"
+   "sha256": "a32609a766be93c75b530922741ac85d672ec35b5a6decaf1acc4ff09601d161"
+  },
+  {
+   "path": "src/tool-domains/game-studies.js",
+   "type": "file",
+   "size": 9582,
+   "mode": "0o644",
+   "sha256": "59185bbce503361b87cea27072dc4fcc4016256cb2a0b7226e3fddec7bd36c33"
   },
   {
    "path": "src/tool-domains/game-verification.js",
@@ -3888,9 +3916,9 @@
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 14572,
+   "size": 14652,
    "mode": "0o644",
-   "sha256": "5b7400f89544c08e189e17658c72c73e3ac6ef5819790f2df81faad444417f22"
+   "sha256": "7174a0adbb3bb597afb0bd38e79689f5c129bd0814c6ec0d8f486a1ab7d31687"
   },
   {
    "path": "src/tool-domains/schemas.js",
@@ -3937,9 +3965,9 @@
   {
    "path": "src/tool-domains/trial-plan.js",
    "type": "file",
-   "size": 12632,
+   "size": 12639,
    "mode": "0o644",
-   "sha256": "e8683bb1abc54b9e27cce3aba89f3ae8417252965d80a89ea48b3eb502727c5a"
+   "sha256": "cf9fdda7ff49bf87e5c8ed789fb3f24bf513300d62313992cf349d5c0d33d41a"
   },
   {
    "path": "src/tool-domains/trial-report.js",

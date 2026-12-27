@@ -1,6 +1,6 @@
 # ROM checks
 
-Use up to four named checks. Each starts at power-on on the current ROM, after emulator startup. Input words use held frames, + for simultaneous buttons and - for idle. Use screen=True for images. Give fixed work RAM fields and small integer expectations, including signed fields, array entries or struct members.
+Use up to twelve named checks within 14,400 frames. Each starts at power-on on the current ROM, after emulator startup. Input words use held frames, + for simultaneous buttons and - for idle. Use screen=True for images. Give fixed work RAM fields and small integer expectations, including signed fields, array entries or struct members.
 
 ```python
 g.check("move", "right:80", hrp_drift_x=152, screen=True)
@@ -8,7 +8,7 @@ g.route("return_trip", ("left:45", {"hrp_drift_x":0}), ("right:90", {"hrp_drift_
 g.goal("find", ["left:15","right:15"], {"hrp_drift_x":0}, depth=6)
 ```
 
-Convert and run `chromatic_rom_build {}`. Inspect verification for the test verdict. success covers compilation. Read routeChecks for per-check results. A miss gives the first failed expectation. Change the game if broken, or correct the timing after observing the ROM. Retest. `detail:"full"` includes passing inputs. For a passing check use `chromatic_emulator_run` with just romPath and verify set to the check name to replay and record it freshly. Use `chromatic_emulator_step` with savedRoute to try one from the current state. Also inspect the visual result and compare with idle or other inputs. Keep additional named routes in play-routes.json within the combined four-check limit.
+Convert and run `chromatic_rom_build {}`. Inspect verification for the test verdict. success covers compilation. Read routeChecks for per-check results. A miss gives the first failed expectation. Change the game if broken, or correct the timing after observing the ROM. Retest. `detail:"full"` includes passing inputs. For a passing check use `chromatic_emulator_run` with just romPath and verify set to the check name to replay and record it freshly. Use `chromatic_emulator_step` with savedRoute to try one from the current state. Also inspect the visual result and compare with idle or other inputs. Keep additional named routes in play-routes.json (up to four file routes within the combined limit of twelve).
 
 peak is the high water mark of submitted hardware sprites. dropped counts rejected pieces. overflow records exhausted queues. late counts extra VBlanks. A sprite scanline may still overflow at fewer than 40 total pieces. Inspect crowded poses during movement, skipped frames and the close edges of collision. Check the final cartridge again after changes.
 
@@ -16,3 +16,35 @@ Call `g.inspect()` to check a composition in memory before writing. The result l
 filenames and a profile. The profile from `g.build()` also includes estimates per system and room.
 `linePeak` estimates the most sprite pieces on a single world line in a 160-pixel view at the initial
 placements. Later movement, attachment layers, custom drawing and weather need a live check.
+
+## Name the outcome
+
+```python
+g.test("power","right:32").expect(
+    room="dock", inventory={"cell":1}, actors={"cell":{"alive":False}}, hero={"health":4}
+).then("right:75",won=True)
+```
+
+For actors use one unique placement in that room. Otherwise read an explicit selector such as
+`{"actors[2].enabled":0}`. Inventory assertions use item IDs. Check plain counters directly.
+A built-in winning door adds 300 idle frames checking that won never becomes 1.
+Override that with `g.idle("won",frames=600,policy="require")` for a passive game,
+`policy="allow"` to record either result or `policy="forbid"` to reject even a one-frame win.
+Custom wins use their own field and value. The idle window starts after boot and optional setup.
+
+## Measure the cartridge
+
+```python
+g.response("tap","a","jumping",within=6,offsets=8)
+g.timing("edge","right:$run right+a:9 right:45",vary={"run":range(4,17)},expect={"won":1},minimum=5)
+g.measure("cross","right+a:15 right:30",setup="-:20",landing=(20,120),max_damage=0,max_late=0)
+g.reboot("remember","a:30 -:40",expect={"score":99})
+```
+
+* Response compares each button press with neutral from the same state. Use a changing game field.
+* Timing reports successful frame counts, the longest run of adjacent tested cases and the first miss. Use one increasing list of up to 32 delays. Zero skips that input.
+* Measure watches the player's origin against the camera, health losses, checkpoints, landings, late updates and overflow. A landing interval checks the x coordinate on each landing. Use `enemy="guard"` for alert to first health loss, or map an attack signal with `observe={"attack":"fired"}`.
+* Map your own meaningful event counter with `observe={"event":"switches"}` and set `max_gap=90` for the longest quiet stretch including both ends. These measurements are design signals. They do not determine whether the game is fun. Up to twelve distinct fields including `expect`. Set an unused observation to None to make room.
+* Reboot plays the save path, copies cartridge RAM and powers on from scratch. Set `after="start:10 -:40"` for manual load or `corrupt=0` to invert one byte on the copy.
+
+Use a fixed route or a solved goal for delivery recordings. Experiments run on separate copies.

@@ -310,7 +310,7 @@ g.build()""")
             ("g=Game(target='compatible');g.flash()", "does not support compatible"),
         ]:
             with self.subTest(code=code):
-                self.convert("g=Game();"+code+";g.build()", fails=error)
+                self.convert("g=Game();" + code + ";g.build()", fails=error)
 
     def test_raster_preflights_display_memory_and_interrupt_owners(self):
         for setup, error in [
@@ -324,7 +324,7 @@ g.build()""")
                 self.convert(f"g=Game();{setup};g.build()", fails=error)
 
     def test_dry_conversion_breaks_down_costs_without_publishing_or_mutating_the_game(self):
-        info=self.convert("""from pathlib import Path
+        info = self.convert("""from pathlib import Path
 g=Game()
 g.room("city",["E"*11 + "."*39 + "E"*7])
 g.actor("bat",at="E")
@@ -334,11 +334,11 @@ assert g.actors.records==[] and not g.art.poses
 assert report==g.inspect()
 assert Path("src/baked/index.json").read_bytes()==before
 assert report["profile"]==g.build()""")
-        profile=info["profile"]
+        profile = info["profile"]
         self.assertEqual(profile["rooms"]["city"]["linePeak"], 11)
         self.assertEqual(profile["rooms"]["city"]["pieces"], 18)
-        self.assertIn("11 bat",profile["warnings"][0])
-        self.assertEqual(sum(cost.get("wram",0) for cost in profile["systems"].values()),profile["estimates"]["wram"])
+        self.assertIn("11 bat", profile["warnings"][0])
+        self.assertEqual(sum(cost.get("wram", 0) for cost in profile["systems"].values()), profile["estimates"]["wram"])
 
     def test_audio_reports_exact_grid_and_costs_with_zero_driver_in_silent_projects(self):
         self.assertEqual(self.convert("Game().build()")["profile"]["audio"], {})

@@ -133,6 +133,7 @@ uint8_t hr_use(uint8_t id) BANKED {
     return 1;
 }
 
+#if HR_ITEMS > 1
 static uint8_t earlier(uint8_t mode, const hr_item_t *a, const hr_item_t *b) {
     if (mode == SORT_QUANTITY && *a->quantity != *b->quantity) return *a->quantity > *b->quantity;
     if (mode == SORT_PRICE && a->price != b->price) return a->price > b->price;
@@ -149,3 +150,8 @@ void hr_sort(uint8_t mode) BANKED {
         item_order[j] = id;
     }
 }
+#else
+void hr_sort(uint8_t mode) BANKED {
+    (void)mode;
+}
+#endif

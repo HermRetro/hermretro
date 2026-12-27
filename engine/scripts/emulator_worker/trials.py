@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import io
 
-from . import explore
+from . import explore, measurements
 from .protocol import CARTRIDGE_RAM_KIB, MAX_FRAMES, RequestValidationError, SessionCancelled, bounded_integer
 from .quality import Sprites
 from .watch import StepWatch, create_pyboy
@@ -33,7 +33,7 @@ def cartridge(worker, mode, damage):
 
 
 def prepare(worker, params):
-    if not isinstance(params, dict) or set(params) != {"boot", "bootFrames", "corruptByte", "cases", "watch", "guard"}:
+    if not isinstance(params, dict) or set(params) - {"measure"} != {"boot", "bootFrames", "corruptByte", "cases", "watch", "guard"}:
         raise RequestValidationError("Invalid trial fields")
     mode = params["boot"]
     if mode not in ("live", "fresh", "retained", "corrupt"):
@@ -45,6 +45,10 @@ def prepare(worker, params):
     probes = watch.probes if watch else []
     if any(p["length"] > 2 or p["address"] + p["length"] > 0xd000 for p in probes):
         raise RequestValidationError("Use fixed work RAM bytes and words only")
+    if "measure" in params:
+        if not watch or params["boot"] != "live" or not isinstance(params["cases"], list) or len(params["cases"]) != 1:
+            raise RequestValidationError("Measure one watched copy of a live game")
+        measurements.validate(params["measure"], len(probes))
     if params["guard"] is not None:
         bounded_integer(params["guard"], "guard", 0, len(probes) - 1)
     cases = params["cases"]
@@ -129,6 +133,7 @@ def execute(worker, game, snapshot, params, plan):
         low = watch.values.copy()
         high = watch.values.copy()
         widest = [[value, frame] for value in watch.values]
+    metrics = measurements.Measurements(params["measure"], watch.values, frame) if "measure" in params else None
     sprites = Sprites()
     for index in play(inputs):
         sprites.sample(game.memory, frame)
@@ -136,6 +141,8 @@ def execute(worker, game, snapshot, params, plan):
             continue
         previous = watch.values
         stopped = watch.frame(game.memory, frame, index)
+        if metrics:
+            metrics.sample(watch.values, frame)
         for i, value in enumerate(watch.values):
             if len(str(value)) > len(str(widest[i][0])):
                 widest[i] = [value, frame]
@@ -147,6 +154,8 @@ def execute(worker, game, snapshot, params, plan):
             break
     if watch:
         result.update(after=watch.values, min=low, max=high, widest=widest, **watch.result())
+    if metrics:
+        result["measure"] = metrics.finish(frame)
     return {**result, "frame": frame, "sprites": sprites.report()}
 
 
@@ -157,6 +166,8 @@ def run(worker, params):
         params = {key: value for key, value in params.items() if key != "explore"}
     try:
         plans = prepare(worker, params)
+        if searching and "measure" in params:
+            raise RequestValidationError("Choose measurement or exploration")
         if searching:
             watch = explore.validate(options, params, plans, worker.cgb)
         ram = cartridge(worker, params["boot"], params["corruptByte"])

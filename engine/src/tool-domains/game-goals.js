@@ -6,6 +6,7 @@ import { currentCheck } from "../build/c-art.js";
 import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
 import { expandInputs } from "./input-sequence.js";
+import { runStudy, selector, studyFrames, studySchema } from "./game-studies.js";
 import { planTrials } from "./trial-plan.js";
 
 const inputs = z.string().min(1).max(1500);
@@ -27,10 +28,6 @@ const search = z
   .strict();
 // Hand-written C also has unsigned fields and indexed objects. The
 // current ROM's symbols must resolve every selector and verify its width.
-const selector = z
-  .string()
-  .max(80)
-  .regex(/^[a-zA-Z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?$/);
 const fileSearch = search.extend({ expect: expected(selector, 65535) });
 const check = z.union([
   z.object({ steps: z.array(step).min(1).max(8), screen }).strict(),
@@ -68,6 +65,7 @@ export function goalFrames(goal) {
 }
 
 const composedCheck = z.union([
+  studySchema,
   z
     .object({
       steps: z
@@ -89,7 +87,7 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
     Array.isArray(checks) ||
     Object.keys(checks).length + routes.size > limit
   )
-    throw new Error("Use at most four checks across the game and play-routes.json.");
+    throw new Error("Use at most " + (limit === 4 ? "four" : limit) + " checks across the game and play-routes.json.");
   let total = 0;
   for (const { steps, goal } of routes.values()) {
     if (goal) total += goalFrames(goal);
@@ -99,9 +97,17 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
     if (!/^[A-Za-z]\w{0,31}$/.test(name) || routes.has(name))
       throw new Error("Give each game check a distinct name, up to 32 letters, digits or underscores.");
     const result = (runtimeVersion === 3 ? composedCheck : check).safeParse(entry);
-    if (!result.success) throw new Error(name + ": use check, route or goal with 1–8 expected globals.");
+    if (!result.success) {
+      if (runtimeVersion === 3 && entry?.probe) {
+        const study = studySchema.safeParse(entry);
+        const issue = study.error?.issues[0];
+        if (issue) throw new Error(name + " at " + (issue.path.join(".") || "probe") + ": " + issue.message);
+      }
+      throw new Error(name + ": use check, route or goal with 1–8 expected globals.");
+    }
     const spec = result.data;
-    if (spec.steps) {
+    if (spec.probe) total += studyFrames(spec, frames, checkController);
+    else if (spec.steps) {
       for (const step of spec.steps) total += frames(step.inputs);
     } else {
       if (spec.inputs) frames(spec.inputs);
@@ -154,6 +160,7 @@ export async function goalSteps(player, project, digest, name, file) {
 }
 
 export async function runGoal(name, spec, history, play, boot, v2) {
+  if (spec.probe) return runStudy(spec, boot, checkController);
   const { moves, depth, expect, screen, setup } = spec;
   const signature = JSON.stringify({ moves, depth, expect, setup });
   const images = v2.images;

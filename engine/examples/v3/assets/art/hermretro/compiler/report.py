@@ -47,12 +47,12 @@ def placement_costs(game):
     return rooms, warnings
 
 
-def outline(game, plan):
+def outline(game, plan, checks):
     return dict(
         rooms=[r.name for r in game.world.rooms],
         fields=list(game.fields),
         groups={"actors": game.actors.capacity} if game.actors.spawns else {},
-        checks=list(game.checks),
+        checks=list(checks),
         rules=sum(map(len, game.code.values())),
         native=any(game.code.values()),
         detached=False,

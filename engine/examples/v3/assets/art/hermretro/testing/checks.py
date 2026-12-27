@@ -2,6 +2,9 @@
 
 import re
 
+from .assertions import Scenario
+from .studies import Studies, plan
+
 NAME = re.compile(r"[A-Za-z]\w{0,31}", re.ASCII)
 SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
 
@@ -26,10 +29,38 @@ def recipe(text):
     return text
 
 
-class Checks:
+class Checks(Studies):
+    def test(self, name, inputs="-:1", *, screen=False):
+        scenario = Scenario(name, inputs, screen)
+        self._add(name, scenario)
+        return scenario
+
+    def compile_checks(self):
+        result = {}
+        for name, item in self.checks.items():
+            if isinstance(item, Scenario):
+                item = item.compile(self, recipe, expected)
+            elif "probe" in item:
+                item = plan(self, item, expected)
+            result[name] = item
+        # Only a built-in exit defines an automatic victory condition.
+        if any(target is None for _, target, _, _ in self.actors.doors) and not any(
+            item.get("probe") == "idle" and item["variable"] == "won" for item in result.values()
+        ):
+            key = next(f"idleWin{i or ''}" for i in range(13) if f"idleWin{i or ''}" not in result)
+            result[key] = dict(probe="idle", variable="won", value=1, frames=300, policy="forbid", setup=None)
+        if len(result) > 12:
+            raise ValueError("Use up to twelve checks including the exit's idle test")
+        return result
+
     def _add(self, name, result):
-        if not NAME.fullmatch(name) or name in self.checks or len(self.checks) >= 4:
-            raise ValueError(f"{name}: use up to four distinct short check names")
+        if (
+            not isinstance(name, str)
+            or not NAME.fullmatch(name)
+            or name in self.checks
+            or len(self.checks) >= 12
+        ):
+            raise ValueError(f"{name}: use up to twelve distinct short check names")
         self.checks[name] = result
         return self
 
