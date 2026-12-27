@@ -56,7 +56,7 @@ def costs(histograms, colors):
     return result
 
 
-def group(tiles, slots, protected):
+def group(tiles, slots, protected, columns):
     """Cluster complete tiles, so no tile ever requires two palettes."""
     histograms = [Counter(tile) for tile in tiles]
     # Preserve indexed artwork when each distinct tile palette already fits.
@@ -94,7 +94,7 @@ def group(tiles, slots, protected):
         ]
         palettes = improved
     if max(errors):
-        return refine(tiles, histograms, protected, palettes) or (palettes, assignment)
+        return refine(tiles, histograms, protected, palettes, columns) or (palettes, assignment)
     return palettes, assignment
 
 
@@ -178,7 +178,7 @@ def solve(image, slots, required, dither, bands):
     stride = w // 8 if bands else len(tiles)
     for start in range(0, len(tiles), stride):
         chunk = tiles[start : start + stride]
-        palettes, groups = group(chunk, slots, required)
+        palettes, groups = group(chunk, slots, required, w // 8)
         indices.extend(len(bank) + i for i in groups)
         bank.extend(palettes + [palettes[-1]] * (slots - len(palettes)) if bands else palettes)
         for tile, n in zip(chunk, groups, strict=True):

@@ -1,10 +1,11 @@
-"""Refine small pixel-art palettes without hiding high-contrast interior edges."""
+"""Refine small pixel-art palettes without hiding high-contrast edges."""
 
 from collections import Counter
 from itertools import combinations
 from math import comb
 
 EDGE_THRESHOLD = 4096
+STROKE_COST = EDGE_THRESHOLD * 8
 
 
 def distance(a, b):
@@ -29,11 +30,47 @@ def costs(bank, colors, samples):
         error = sum(n * losses[c] for c, n in counts.items())
         lost = sum(n for (a, b), n in edges.items() if nearest[a] == nearest[b])
         # Prefer a small change in hue over flattening a one-pixel stroke.
-        result.append(error + lost * EDGE_THRESHOLD * 8)
+        result.append(error + lost * STROKE_COST)
     return result
 
 
-def refine(tiles, histograms, protected, palettes):
+def boundaries(tiles, columns):
+    """Store each high-contrast border pixel pair at both adjacent tiles."""
+    edges = [[] for _ in tiles]
+    for i, tile in enumerate(tiles):
+        for j, horizontal in ((i - 1, True), (i - columns, False)):
+            if j < 0 or (horizontal and not i % columns):
+                continue
+            for k in range(8):
+                a = tile[8 * k if horizontal else k]
+                b = tiles[j][8 * k + 7 if horizontal else 56 + k]
+                if distance(a, b) > EDGE_THRESHOLD:
+                    edges[i].append((a, j, b))
+                    edges[j].append((b, i, a))
+    return edges
+
+
+def preserve_seams(tiles, columns, colors, banks, scores, assigns):
+    """Resolve remaining losses across tile borders with the banks already paid for."""
+    nearest = [{c: min(bank, key=lambda p: distance(c, p)) for c in colors} for bank in banks]
+    borders = boundaries(tiles, columns)
+    for i, links in enumerate(borders):
+        if not links:
+            continue
+        neighbors = [(a, nearest[assigns[j]][b]) for a, j, b in links]
+        current = assigns[i]
+        if not any(nearest[current][a] == b for a, b in neighbors):
+            continue
+        totals = [
+            scores[bank][i] + STROKE_COST * sum(nearest[j][a] == b for a, b in neighbors)
+            for j, bank in enumerate(banks)
+        ]
+        best = min(totals)
+        if best < totals[current]:
+            assigns[i] = totals.index(best)
+
+
+def refine(tiles, histograms, protected, palettes, columns):
     """Exchange one four-color bank at a time, with a fixed work budget per picture."""
     colors = set()
     for hist in histograms:
@@ -67,4 +104,5 @@ def refine(tiles, histograms, protected, palettes):
         if not changed:
             break
     assigns = [row.index(min(row)) for row in zip(*(scores[p] for p in selected), strict=True)]
+    preserve_seams(tiles, columns, colors, selected, scores, assigns)
     return selected, assigns

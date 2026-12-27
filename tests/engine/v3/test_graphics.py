@@ -63,6 +63,19 @@ for size, n in [(8,24), (256,15)]:
     assert quantize.convert(art,slots=2).image.size==(size,size)
 Game().build()""")
 
+    def test_distinct_edges_survive_a_palette_change_across_either_tile_boundary(self):
+        self.convert("""from PIL import Image
+from hermretro.graphics.quantize import convert
+ink=["111b37","816a94","d67e87","f5af74","ffe8aa","3e7876","353962"]
+image=Image.new("RGB",(24,8))
+for i, stripe in enumerate(((2,4,3),(1,5,6,0),(6,3,5))):
+    for x in range(8):
+        image.paste("#"+ink[stripe[x%len(stripe)]],(i*8+x,0,i*8+x+1,8))
+for source in (image, image.transpose(Image.Transpose.TRANSPOSE)):
+    fit = convert(source, slots=2)
+    assert fit.lost == 0 and fit.error <= 152
+Game().build()""")
+
     def test_picture_overlay_spends_no_tile_slots_on_covered_cells(self):
         info = self.convert("""from PIL import Image
 g=Game()
