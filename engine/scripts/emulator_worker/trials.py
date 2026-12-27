@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import io
 
-from . import explore, measurements
+from . import explore, measurements, synchronized
 from .protocol import CARTRIDGE_RAM_KIB, MAX_FRAMES, RequestValidationError, SessionCancelled, bounded_integer
 from .quality import Sprites
 from .watch import StepWatch, create_pyboy
@@ -162,6 +162,8 @@ def execute(worker, game, snapshot, params, plan):
 
 
 def run(worker, params):
+    if isinstance(params, dict) and "sync" in params:
+        return synchronized.run(worker, params, lambda game: tick(worker, game))
     searching = isinstance(params, dict) and "explore" in params
     if searching:
         options = params["explore"]

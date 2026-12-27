@@ -8,6 +8,12 @@ g.route("return_trip", ("left:45", {"hrp_drift_x":0}), ("right:90", {"hrp_drift_
 g.goal("find", ["left:15","right:15"], {"hrp_drift_x":0}, depth=6)
 ```
 
+For exact input timing, `g.test("first","right:1",sync=True).expect(hero={"x":18})`
+checks after one complete game tick from the first draw. `g.check` and `g.route` also
+accept `sync=True`. Ticks count presentations including pauses. Use `updates` to check
+simulation progress. Leave sync off for video frames, screenshots and replayable routes.
+A video frame can end during a game tick.
+
 Use the same names in a check, a route step or a goal. For example,
 `g.check("offer","b:8",dialogue="shop",choice="Buy")` checks both the
 message and a visible option. Use the original choice label before translation.

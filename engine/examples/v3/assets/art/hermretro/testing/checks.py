@@ -28,8 +28,8 @@ def expected(fields):
 
 
 class Checks(Studies):
-    def test(self, name, inputs="-:1", *, screen=False):
-        scenario = Scenario(name, inputs, screen)
+    def test(self, name, inputs="-:1", *, screen=False, sync=False):
+        scenario = Scenario(name, inputs, screen, sync)
         self._add(name, scenario)
         return scenario
 
@@ -91,15 +91,15 @@ class Checks(Studies):
         self.checks[name] = result
         return self
 
-    def check(self, name, inputs, *, screen=False, **fields):
-        return self.route(name, (inputs, fields), screen=screen)
+    def check(self, name, inputs, *, screen=False, sync=False, **fields):
+        return self.route(name, (inputs, fields), screen=screen, sync=sync)
 
-    def route(self, name, *steps, screen=False):
+    def route(self, name, *steps, screen=False, sync=False):
         if not 1 <= len(steps) <= 8 or any(
             not isinstance(step, (tuple, list)) or len(step) != 2 for step in steps
         ):
             raise ValueError(f"{name}: use 1 to 8 (inputs, expectations) pairs, then optional screen=True")
-        scenario = Scenario(name, None, screen)
+        scenario = Scenario(name, None, screen, sync)
         scenario.steps.extend(steps)
         return self._add(name, scenario)
 

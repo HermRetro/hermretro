@@ -105,7 +105,14 @@ def resolve(game, values):
 class Scenario:
     """A route whose actor and room names are translated after placement."""
 
-    def __init__(self, name, inputs, screen):
+    def __init__(self, name, inputs, screen, sync):
+        if type(sync) is not bool:
+            raise ValueError(f"{name}: use sync=True to count game ticks from the first draw")
+        if sync and screen:
+            raise ValueError(
+                f"{name}: sync checks read completed game ticks. Use a separate screen=True route for video."
+            )
+        self.sync = sync
         self.name = name
         self.screen = bool(screen)
         self.steps = []
@@ -127,7 +134,7 @@ class Scenario:
     def compile(self, game, expected):
         if self.pending is not None or not self.steps:
             raise ValueError(f"{self.name}: finish the route with .expect")
-        return dict(
-            steps=[dict(inputs=i, expect=expected(resolve(game, fields))) for i, fields in self.steps],
-            screen=self.screen,
-        )
+        steps = [dict(inputs=i, expect=expected(resolve(game, fields))) for i, fields in self.steps]
+        if self.sync:
+            return dict(probe="sync", steps=steps)
+        return dict(steps=steps, screen=self.screen)

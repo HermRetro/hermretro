@@ -19,7 +19,15 @@ test("V3 studies accept only controller actions and named selectors, with bounde
   assert.equal(read(timing, 30).size, 1);
   assert.throws(() => read(timing, 29), /29/);
   assert.throws(() => gameGoals({ idle }, new Map(), 4, 14400, 2));
+  const sync = { probe: "sync", steps: [{ inputs: "right:3", expect: { "actors[0].x": 12 } }] };
+  assert.equal(read(sync, 3).size, 1);
+  assert.throws(() => read(sync, 2));
   for (const spec of [
+    { ...sync, entry: 4096 },
+    { ...sync, steps: [] },
+    { ...sync, steps: Array(9).fill(sync.steps[0]) },
+    { ...sync, steps: [{ inputs: "up+down:2", expect: { won: 1 } }] },
+    { ...sync, steps: [{ inputs: "a:1", expect: { "0xc000": 1 } }] },
     { ...idle, variable: "C000:4" },
     { ...idle, start: { won: 1 } },
     { ...idle, setup: "up+down:4" },

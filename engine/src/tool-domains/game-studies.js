@@ -2,6 +2,7 @@
 // selector against this ROM and never expose temporary state edits in a build check.
 import { z } from "zod";
 import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
+import { runSynchronized } from "./synchronized-steps.js";
 import { inputProbe } from "./play-feedback.js";
 import { planTrials, sequencePlan } from "./trial-plan.js";
 
@@ -38,6 +39,15 @@ const delays = z
   .refine((values) => values.every((n, i) => !i || n > values[i - 1]));
 
 export const studySchema = z.discriminatedUnion("probe", [
+  z
+    .object({
+      probe: z.literal("sync"),
+      steps: z
+        .array(z.object({ inputs: recipe, expect }).strict())
+        .min(1)
+        .max(8),
+    })
+    .strict(),
   z
     .object({
       probe: z.literal("idle"),
@@ -121,6 +131,7 @@ function options(spec) {
 // Charge the exact expanded schedule, including neutral controls and tap offsets.
 // No emulator work begins until the entire game's frame budget is known.
 export function studyFrames(spec, frames, checkController) {
+  if (spec.probe === "sync") return spec.steps.reduce((sum, step) => sum + frames(step.inputs), 0);
   if (spec.probe === "response") {
     if (spec.hold > spec.within) throw new Error("within must cover hold");
     const n = spec.offsets;
@@ -230,6 +241,7 @@ function measured(spec, plan, row) {
 
 export async function runStudy(spec, boot, checkController) {
   const { service, symbols } = await boot(spec.probe === "reboot" ? spec.inputs : undefined);
+  if (spec.probe === "sync") return runSynchronized(service, symbols, spec.steps);
   if (spec.probe === "response") {
     const { button, variable, hold, within, offsets, value } = spec;
     const options = inputProbe(symbols, { button, variable, hold, within, expected: value ?? undefined });

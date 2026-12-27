@@ -50,5 +50,5 @@ export async function cChecks(project, digest) {
     if (typeof source !== "string" || !source.startsWith("src/") || !Array.isArray(lines) || !lines.length) return;
     return { resourcePath: source, lines: lines.filter(Number.isSafeInteger).slice(0, 3) };
   }
-  return { variable, validate, read, references };
+  return { variable, validate, read, references, frameEntry: locate.frameEntry };
 }

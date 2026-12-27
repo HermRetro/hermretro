@@ -84,13 +84,12 @@ test("fast grip affects only high forward throttle and reverse cannot score", { 
   await compose(
     t,
     `from hermretro import Game
-g=Game(first_turn=0)
+g=Game()
 g.room("yard",["."*40]*24)
 g.race.course([(20,10),(32,10),(32,19),(4,19),(4,10)],reach=8,laps=1)
 g.race.driver(dx=-96,speed=3,steering=6,grip=6,fast_grip=3,acceleration_frames=16,friction=2)
-g.on("pressed & J_RIGHT","first_turn=hero.vy")
-g.check("slow","a:10 a+right:1 -:8",heading=1,first_turn=6)
-g.check("fast","a:30 a+right:1 -:8",heading=1,first_turn=3)
+g.check("slow","a:10 a+right:1",sync=True,heading=1,throttle=33,hero={"vy":6})
+g.test("fast","a:30 a+right:1",sync=True).expect(heading=1,throttle=48,hero={"vy":3}).then("a+right:4",hero={"vy":15})
 # Start this test just after the last checkpoint, with the car facing west.
 g.on("pressed & J_SELECT", "race_next=0; heading=8")
 g.route("reverse",

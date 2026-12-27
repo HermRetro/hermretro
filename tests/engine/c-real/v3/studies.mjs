@@ -72,6 +72,7 @@ g.idle("pulse",frames=100)
 g.idle("pulse",name="passive",frames=100,policy="require")
 g.idle("pulse",name="optional",frames=100,policy="allow")
 g.timing("window","-:$wait",vary={"wait":[2,5]},expect={"pulse":1})
+g.test("edge","-:69",sync=True).expect(pulse=0).then("-:1",pulse=0)
 g.measure("trap","-:100",observe={"health":"hp","event":"pulse","alert":"awake"},max_damage=1,max_gap=60)
 g.build()
 `,
@@ -86,6 +87,10 @@ g.build()
     assert.equal(byName.idle.reachedAt, byName.passive.reachedAt);
     assert.ok(byName.passive.reachedAt < 180);
     assert.equal(byName.window.status, "failed");
+    assert.equal(byName.edge.status, "failed");
+    assert.equal(byName.edge.step, 1);
+    assert.equal(byName.edge.ticks, 70);
+    assert.match(byName.edge.problem, /pulse=0, observed 1/);
     assert.equal(byName.trap.status, "failed");
     assert.equal(byName.trap.metrics.damage.count, 2);
     assert.equal(byName.trap.metrics.worst60.hits, 2);
@@ -140,4 +145,51 @@ ${end}
   assert.equal(next.rom.sha256, repeat.rom.sha256);
   assert.deepEqual(repeat.routeChecks.regression, { systems: [], focus: ["read"] });
   assert.equal(repeat.verification, "failed");
+});
+
+test(
+  "synchronized assertions see the first playable tick and every button edge after a long init",
+  { skip },
+  async (t) => {
+    const { build } = await compose(
+      t,
+      `from hermretro import Game
+g=Game(taps=0,held_ticks=0,rests=0)
+g.room("pier",["."*72]*64)
+g.player(at=(20,60))
+g.on("pressed & J_A","++taps")
+g.on("held & J_A","++held_ticks")
+g.on("released & J_A","++rests")
+g.route("first", ("a+right:1", {"ticks":1,"updates":2,"hero":{"x":22},"taps":1,"held_ticks":1}),
+  ("a+right:2",{"ticks":3,"hero":{"x":26},"held_ticks":3}),
+  ("-:1",{"ticks":4,"rests":1}),("a:1",{"ticks":5,"taps":2,"rests":1,"held_ticks":4}),sync=True)
+g.check("fresh","-:2",sync=True,ticks=2,held_ticks=0,taps=0)
+g.build()`,
+    );
+    const [first, fresh] = build.routeChecks.results;
+    assert.equal(first.source, "sync");
+    assert.equal(first.ticks, 5);
+    assert.ok(first.readyAt > 0 && first.readyAt < first.frame);
+    assert.equal(fresh.readyAt, first.readyAt);
+  },
+);
+
+test("synchronized steps count presentations through a stall, pause and tick 256", { skip }, async (t) => {
+  const { build } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(moves=0,edges=0)
+g.pause()
+g.on("held & J_RIGHT", "++moves")
+g.on("pressed & J_RIGHT", "++edges")
+g.native("if(ticks==2) { vsync(); vsync(); }",phase="events")
+g.test("stall","right:2",sync=True).expect(ticks=2,updates=3,moves=2,edges=1).then(
+    "start:1 -:5",ticks=8,updates=3,paused=1).then(
+    "start:1 right:247",ticks=256,moves=249,edges=2,paused=0).then(
+    "left:1",ticks=257,moves=249,edges=2)
+g.build()`,
+  );
+  const [row] = build.routeChecks.results;
+  assert.equal(row.ticks, 257);
+  assert.ok(row.frame > row.readyAt + 258, JSON.stringify(row));
 });
