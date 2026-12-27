@@ -48,10 +48,10 @@ export const EXAMPLE_CSS = `
 .cs-gd-copy > span:first-child > .codicon { margin-left: auto; color: var(--p); }
 .cs-gd-copy strong { font-size: 15px; line-height: 1.25; font-weight: 650; letter-spacing: -.015em; }
 .cs-gd-copy > span:nth-child(2) { font-size: 13px; line-height: 1.48; color: var(--sub); text-wrap: pretty; }
-.cs-gd-copy b { font: 600 10px/1.2 var(--mono); text-transform: uppercase; color: var(--p); letter-spacing: .045em; display: flex; align-items: center; gap: 5px; }
-.cs-gd-options.illustrated .cs-gd-copy b { position: absolute; top: 8px; left: 8px; background: var(--bg); padding: 5px 7px; color: var(--fg); }
-.cs-gd-copy b .codicon { color: var(--p); }
-.cs-gd-options.illustrated .cs-gd-option[aria-pressed=true] b { opacity: 0; }
+.cs-gd-copy b {
+  margin-top: auto; display: flex; align-items: center; gap: 5px;
+  font: 600 10px/1.2 var(--mono); text-transform: uppercase; color: var(--p); letter-spacing: .045em;
+}
 .cs-gd-questions footer { gap: 18px; }
 .cs-gd-questions footer button { min-height: 34px; }
 .cs-gd-questions footer button[aria-pressed=true] { background: transparent; color: var(--p); box-shadow: none; }
@@ -66,8 +66,7 @@ export const EXAMPLE_CSS = `
   .cs-gd-copy { padding: 10px 12px; gap: 5px; justify-content: center; }
   .cs-gd-copy strong { font-size: 14px; }
   .cs-gd-copy > span:nth-child(2) { font-size: 12px; line-height: 1.35; }
-  .cs-gd-options.illustrated .cs-gd-copy b { position: static; background: transparent; padding: 0; color: var(--p); }
-  .cs-gd-options.illustrated .cs-gd-option[aria-pressed=true] b { opacity: 1; }
+  .cs-gd-copy b { margin-top: 0; }
   .cs-gd-questions footer { gap: 9px; }
   .cs-gd-questions footer button { font-size: 15px; }
 }
@@ -91,11 +90,13 @@ export const EXAMPLE_CSS = `
   .cs-gd-questions header { padding-top: 9px; }
   .cs-gd-questions h2 { font-size: 23px; margin-top: 2px; }
   .cs-gd-questions .cs-gd-copy { padding: 10px 12px; gap: 5px; }
-  .cs-gd-questions .cs-gd-art canvas { max-height: clamp(94px, calc(100cqh - 468px), 185px); }
+  .cs-gd-questions .cs-gd-art canvas { max-height: clamp(84px, calc(100cqh - 485px), 170px); }
   .cs-gd-questions footer { padding-block: 9px; }
 }
 @container (max-height: 620px) {
-  .cs-gd-review.cs-gd-questions { gap: 9px; }
+  .cs-b-col:has(> .cs-b-pm-tail .cs-gd-questions) { padding-bottom: 8px; }
+  .cs-gd-review.cs-gd-questions { gap: 7px; }
+  .cs-gd-questions header { padding-top: 7px; }
   .cs-gd-questions .cs-gd-copy { padding: 7px 10px; }
   .cs-gd-questions .cs-gd-copy > span:nth-child(2) { font-size: 12px; line-height: 1.35; }
   .cs-gd-questions h2 { font-size: 21px; }
