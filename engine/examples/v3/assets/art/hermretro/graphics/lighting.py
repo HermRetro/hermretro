@@ -1,0 +1,110 @@
+"""Compile small palette ramps so the cartridge needs no per-color arithmetic."""
+
+from ..compiler.contract import ident, number
+from ..compiler.emit import array, module
+from .pixels import palette, word
+
+
+def _blend(original, tint, step):
+    return word(tuple((a * (64 - step) + b * step + 32) // 64 for a, b in zip(original, tint, strict=True)))
+
+
+class Lighting:
+    def __init__(self, game):
+        self.game = game
+        self.tints = {}
+        self.calls = set()
+        self.schedule = []
+        self.interval = 0
+
+    def tint(self, name, color, *, strength=8, scope="both"):
+        if ident(name) == "base" or name in self.tints:
+            raise ValueError(f"Duplicate light {name}")
+        if scope not in ("both", "background", "sprites"):
+            raise ValueError("Choose lighting for both, background or sprites")
+        number(strength, 1, 8, "tint strength")
+        self.tints[name] = (palette([color])[0], strength, scope)
+        self.game.use("lighting")
+        return self
+
+    def fade(self, name="base", *, every=2):
+        number(every, 0, 255, "ticks per fade step")
+        self.calls.add(ident(name))
+        self.game.use("lighting")
+        return f"hr_set_light(LIGHT_{name},{every})"
+
+    def flash(self, color="ffffff", *, duration=4, strength=6, scope="both"):
+        number(duration, 1, 255, "flash duration")
+        name = f"flash{len(self.tints)}"
+        self.tint(name, color, strength=strength, scope=scope)
+        return f"hr_flash(LIGHT_{name},{duration})"
+
+    def cycle(self, phases, *, every=4):
+        number(len(phases), 2, 32, "daylight phases")
+        self.interval = number(every, 0, 255, "ticks per fade step")
+        self.schedule = []
+        for name, duration in phases:
+            self.calls.add(ident(name))
+            self.schedule.append((name, number(duration, 1, 65535, "daylight duration")))
+        self.game.use("lighting")
+        return self
+
+    def compile(self, out, plan):
+        if "lighting" not in plan.packages:
+            return
+        if missing := self.calls - self.tints.keys() - {"base"}:
+            raise ValueError(f"Define lights {sorted(missing)} with g.lighting.tint before converting")
+        number(len(self.tints), 1, 63, "lighting effects")
+        art = self.game.art
+        header = ["#define LIGHT_base 0"]
+        cases = []
+        for i, (name, (color, amount, scope)) in enumerate(self.tints.items(), 1):
+            fn = f"void hr_ramp_{name}(uint8_t step) BANKED"
+            header.extend([f"#define LIGHT_{name} {i}", fn + ";"])
+            cases.append(f"case LIGHT_{name}: hr_ramp_{name}(step); break;")
+            values = []
+            for step in range(9):
+                for bank, kind in ((art.bg, "background"), (art.obj, "sprites")):
+                    power = step * amount if scope in ("both", kind) else 0
+                    values.extend(_blend(c, color, power) for row in bank for c in row)
+            stride = 4 * (len(art.bg) + len(art.obj))
+            plan.charge("lighting", "rom", 2 * len(values))
+            sprites = f"hr_palette(8,{len(art.obj)},row+{len(art.bg) * 4});" if art.obj else ""
+            out.files[f"game_ramp_{name}.c"] = module(
+                array("colors", values, "uint16_t", private=True)
+                + f"""
+{fn} {{
+    const uint16_t *row=colors+(uint16_t)step*{stride};
+    hr_palette(0,{len(art.bg)},row);
+    {sprites}
+}}
+"""
+            )
+        out.header += (
+            "\n"
+            + "\n".join(header)
+            + f"""
+#define HR_LIGHTS {len(self.tints)}
+#define HR_DAY_PARTS {len(self.schedule)}
+#define HR_DAY_INTERVAL {self.interval}
+extern uint8_t light_id,light_level,flash_left,light_dirty;
+void hr_set_light(uint8_t id,uint8_t every) BANKED;
+void hr_flash(uint8_t id,uint8_t duration) BANKED;
+"""
+        )
+        day = ""
+        if self.schedule:
+            ids = ",".join("LIGHT_" + key for key, _ in self.schedule)
+            lengths = ",".join(str(duration) for _, duration in self.schedule)
+            day = f"static const uint8_t ids[]={{{ids}}};\nstatic const uint16_t durations[]={{{lengths}}};"
+        out.files["game_lights.h"] = (
+            day
+            + f"""
+static void apply(uint8_t id,uint8_t step) {{
+    switch(id) {{
+        {chr(10).join(cases)}
+        default: hr_ramp_{next(iter(self.tints))}(0); break;
+    }}
+}}
+"""
+        )

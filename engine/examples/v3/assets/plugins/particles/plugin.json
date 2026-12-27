@@ -1,0 +1,35 @@
+{
+  "id": "particles",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Sparks, smoke, explosions and fading trails in a bounded pool. Effects respect the gameplay pause.",
+  "example": "g.on(\"pressed & J_A\",g.burst(\"sparks\",\"hero.x\",\"hero.y\"))",
+  "keywords": [
+    "particle",
+    "effect",
+    "explosion",
+    "smoke",
+    "sparks",
+    "trail",
+    "afterimage",
+    "echo",
+    "fire",
+    "blast"
+  ],
+  "hooks": [
+    "enter",
+    "update",
+    "render"
+  ],
+  "requires": [],
+  "type": "graphics",
+  "order": 108,
+  "settings": {
+    "slots": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 1,
+      "maximum": 32
+    }
+  }
+}

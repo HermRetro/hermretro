@@ -47,6 +47,49 @@ KEYWORDS = set(
         "NONBANKED",
     ]
 )
+# Common public names included through core.h. Catch likely choices for game
+# fields before the compiler points the author at a toolchain header.
+GBDK = {
+    "delay",
+    "mode",
+    "get_mode",
+    "get_system",
+    "reset",
+    "vsync",
+    "joypad",
+    "waitpad",
+    "waitpadup",
+    "set_interrupts",
+    "enable_interrupts",
+    "disable_interrupts",
+    "wait_vbl_done",
+    "display_off",
+    "refresh_OAM",
+    "shadow_OAM",
+    "sys_time",
+    "move_sprite",
+    "scroll_sprite",
+    "set_sprite_tile",
+    "set_sprite_prop",
+    "move_bkg",
+    "set_bkg_data",
+    "set_sprite_data",
+    "set_bkg_tiles",
+    "set_win_tiles",
+    "set_bkg_palette",
+    "set_sprite_palette",
+    "cpu_fast",
+    "cpu_slow",
+    "CURRENT_BANK",
+    "J_A",
+    "J_B",
+    "J_UP",
+    "J_DOWN",
+    "J_LEFT",
+    "J_RIGHT",
+    "J_SELECT",
+    "J_START",
+}
 MACRO = re.compile(r"^#define\s+(\w+)")
 VARIABLES = re.compile(r"^extern\s+([^;()]+);")
 FUNCTION = re.compile(r"^(?:void|u?int(?:8|16|32)_t)\s+(\w+)\(")
@@ -74,6 +117,8 @@ def check_symbols(header, fields):
             raise ValueError(f"Native symbol {name} is both a {known[name]} and a {kind}. Rename one.")
         known[name] = kind
     for name in fields:
+        if name in GBDK:
+            raise ValueError(f"{name} is reserved by GBDK. Rename the game field to my_{name}.")
         if name in known or name in KEYWORDS or name.startswith(("hr_", "hrp_", "HR_")):
             raise ValueError(
                 f"{name} is reserved by C or an active plugin. Rename the game field to my_{name}."

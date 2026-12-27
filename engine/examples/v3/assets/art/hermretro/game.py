@@ -14,7 +14,10 @@ from .graphics.animation import Cycles
 from .graphics.art import Art
 from .graphics.background import background
 from .graphics.illustrations import Illustrations
+from .graphics.lighting import Lighting
+from .graphics.particles import Particles
 from .graphics.pixels import palette
+from .graphics.weather import Weather
 from .interface.authoring import Interface
 from .rpg.battle import Battle
 from .rpg.inventory import Inventory
@@ -39,6 +42,9 @@ class Game(Checks, Gameplay):
         self.sprite_height = sprite_height
         self.art = Art(sprite_height)
         self.cycles = Cycles(self)
+        self.sky = Weather(self)
+        self.effects = Particles(self)
+        self.lighting = Lighting(self)
         self.illustrations = Illustrations(self)
         self.world = World(self)
         self.actors = Actors(self)
@@ -98,6 +104,18 @@ class Game(Checks, Gameplay):
 
     def tile(self, name, pixels, colors="default"):
         return self.art.tile(name, pixels, colors)
+
+    def burst(self, kind, x, y, **options):
+        return self.effects.burst(kind, x, y, **options)
+
+    def trail(self, **options):
+        return self.effects.trail(**options)
+
+    def flash(self, color="ffffff", **options):
+        return self.lighting.flash(color, **options)
+
+    def weather(self, kind, **options):
+        return self.sky.add(kind, **options)
 
     def animated_tile(self, name, frames, colors="default", *, speed=8, when="1"):
         return self.cycles.add(name, frames, colors, speed=speed, when=when)
@@ -159,6 +177,9 @@ class Game(Checks, Gameplay):
         self.ui.compile(out, plan)
         self.illustrations.compile(out, plan)
         self.cycles.compile(out, plan)
+        self.sky.compile(out, plan)
+        self.effects.compile(out, plan)
+        self.lighting.compile(out, plan)
         self.sequences.compile(out, plan)
         self.save.compile(out, plan)
         plan.charge("game fields", "wram", len(self.fields) * 2)

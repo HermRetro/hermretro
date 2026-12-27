@@ -1,0 +1,38 @@
+{
+  "id": "lighting",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Blend palette sets, flash, fade and cycle through a game day. Repaint only when lighting changes.",
+  "example": "g.lighting.tint(\"dusk\",\"321850\",strength=5); g.on(\"pressed & J_B\",g.lighting.fade(\"dusk\"))",
+  "keywords": [
+    "day",
+    "cycle",
+    "night",
+    "flash",
+    "lightning",
+    "light",
+    "tint",
+    "fade",
+    "lighting",
+    "transition",
+    "palette",
+    "color"
+  ],
+  "hooks": [
+    "init",
+    "update",
+    "render"
+  ],
+  "requires": [],
+  "targets": [
+    "gbc"
+  ],
+  "type": "graphics",
+  "order": 98,
+  "exclusive": [
+    "palette.runtime"
+  ],
+  "cost": {
+    "wram": 16
+  }
+}

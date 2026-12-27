@@ -204,6 +204,8 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {{
     }}
 }}
 """)
+        if "lighting" in plan.packages:
+            loads.append("light_dirty = 1;")
         out.header = "\n".join(header)
         definitions.append("void hr_art(void) BANKED {\n    " + "\n    ".join(loads) + "\n}")
         out.files["art_tiles.c"] = module("\n".join(definitions))

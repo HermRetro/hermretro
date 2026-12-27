@@ -52,3 +52,24 @@ Native code can queue `hr_transfer(first,count,data,sprites)` with banked consta
 `uploads` reaches zero. Four jobs fit at once, four tiles per frame. `upload_peak`, `upload_wait` and
 `upload_rejected` count peak jobs, frames with unfinished jobs and refusals. A refusal returns 0 and sets
 overflow bit 1. `uploaded` counts tiles sent in the last frame.
+
+## Weather, trails and light
+
+```python
+g.weather("rain",count=6,wind=-1,when="stage == ROOM_pier")
+g.trail(when="dashing",interval=2,duration=6)
+g.on("pressed & J_B", g.burst("sparks","hero.x","hero.y",count=4))
+g.lighting.tint("dusk","321850",strength=5,scope="background")
+g.on("pressed & J_SELECT",g.lighting.fade("dusk",every=3))
+g.on("pressed & J_START",g.flash(duration=4))
+```
+
+Weather uses one sprite piece per drop. Try snow, dust, ash or clouds. Choose speed, wind, interval and
+optional sprite or colors. Bursts also support smoke and explosion. Positions are world pixels.
+`g.use("particles",slots=12)` resizes the shared burst and trail pool. Watch `particles`,
+`particle_drops`, `weather_count`, `peak` and the emulator's per-line sprite report.
+
+Color lighting accepts strength 1 through 8 and scope background, sprites or both. A fade takes eight
+steps through the original palette, or use every=0 for an instant switch. Fade to "base" to restore
+the original. For a repeating day use `g.lighting.cycle([("base",1200),("dusk",600)],every=8)`.
+Flashes take precedence and the interrupted fade resumes afterwards.

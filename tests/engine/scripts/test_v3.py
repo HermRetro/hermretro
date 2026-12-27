@@ -179,6 +179,8 @@ g.build()""")
     def test_detects_native_name_collisions_before_compilation(self):
         for expr, name in [
             ("Game(held=0)", "held"),
+            ("Game(delay=0)", "delay"),
+            ("Game(mode=1)", "mode"),
             ("Game(hr_frame=1)", "hr_frame"),
             ("Game(**{'while':1})", "while"),
             ("Game(won=1); g.player()", "won"),
@@ -295,3 +297,17 @@ g.build()""")
         ]:
             with self.subTest(code=code):
                 self.convert(image + code, fails=error)
+
+    def test_effects_validate_costs_targets_and_timing(self):
+        for code, error in [
+            ("g.lighting.fade('unknown')", "Define lights"),
+            ("g.lighting.tint('light','ffffff',strength=12)", "tint strength"),
+            ("g.trail()", "trail needs a player"),
+            ("g.weather('rain',count=30);g.weather('snow',count=12)", "weather.sprites"),
+            ("g.burst('smoke',0,0,count=10)", "slots=10"),
+            ("g.burst('sparks',2,2,duration=0)", "particle duration"),
+            ("g.animated_tile('boo',[['1']]*2)", "8x8 pixels"),
+            ("g=Game(target='compatible');g.flash()", "does not support compatible"),
+        ]:
+            with self.subTest(code=code):
+                self.convert("g=Game();"+code+";g.build()", fails=error)

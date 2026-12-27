@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 963,
+ "file_count": 972,
  "symlink_count": 0,
- "total_bytes": 39947297,
+ "total_bytes": 39968681,
  "suffix_counts": {
   ".js": 460,
-  ".c": 102,
-  ".py": 98,
+  ".c": 105,
+  ".py": 101,
   ".h": 76,
-  ".json": 72,
+  ".json": 75,
   ".gbsres": 29,
   ".md": 24,
   ".png": 22,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "92765b303ad3c84507f0eaa043044e84468be7db379c73327962764e4c9c5fee",
+ "aggregate_sha256": "2500007f2fbda74f7936b1f88130cba1b4ce89ca2f0c8bb890d78b901cf058d2",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 5658,
+   "size": 5837,
    "mode": "0o644",
-   "sha256": "86d7ed648e7f710f1e65ba7c632c96c99c89e5fa2c574e8ea90e69f325baebde"
+   "sha256": "f9b0be995a56d650fb5de3bcd5296702a398ae56a0966b3db1efd1cf5dd1b7c4"
   },
   {
    "path": "assets/music/README.md",
@@ -864,16 +864,16 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/symbols.py",
    "type": "file",
-   "size": 2229,
+   "size": 3202,
    "mode": "0o644",
-   "sha256": "241bcb34306ceca9571c3f3708f836e4b4bcf4b1505866502e71a8fd9876884f"
+   "sha256": "34584b9c858c6b90f780c76a11604e32e9343bd7d553c3f871dd0c7b21e551e5"
   },
   {
    "path": "examples/v3/assets/art/hermretro/game.py",
    "type": "file",
-   "size": 7983,
+   "size": 8699,
    "mode": "0o644",
-   "sha256": "48e6f91b9e25d4f245172d0bd52060ce6bbb741be254eab3089fb7014498eef2"
+   "sha256": "5c4850762ca633156633075a9a9383c600670fe70daa7b2e40e9629b63be47f0"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/__init__.py",
@@ -892,9 +892,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/art.py",
    "type": "file",
-   "size": 9357,
+   "size": 9442,
    "mode": "0o644",
-   "sha256": "608ee7dc14809f0e90e3b52f9bbae2944925b80c75e7c4f2c217edd71f7024c2"
+   "sha256": "dca35120379f86fceba971cdea226ac8feb49615afde8d685a4d5880c80476c0"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/background.py",
@@ -911,6 +911,20 @@
    "sha256": "3370e34fdf743152026f167a6402eb27a2b364c34bee8cd90afca348cdd2e3a0"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/graphics/lighting.py",
+   "type": "file",
+   "size": 4370,
+   "mode": "0o644",
+   "sha256": "fef1f7ec7f92e173582d83dfea94c78d980f4da935ccdefb025e2e5beddb1904"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/particles.py",
+   "type": "file",
+   "size": 3170,
+   "mode": "0o644",
+   "sha256": "c1a0cb6caa886b378d0e1230991cc7a7a0f548246c82988e802e655f5e7300cf"
+  },
+  {
    "path": "examples/v3/assets/art/hermretro/graphics/pixels.py",
    "type": "file",
    "size": 2787,
@@ -923,6 +937,13 @@
    "size": 6188,
    "mode": "0o644",
    "sha256": "2de0dec145ecf4090eeac1e73bd68064cf50678f825e400200d84436cf100b95"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/weather.py",
+   "type": "file",
+   "size": 2937,
+   "mode": "0o644",
+   "sha256": "27c402ad0579d8ddede4bd32b6ec28f465ca49fedf757b32b5b29d24691f3ba6"
   },
   {
    "path": "examples/v3/assets/art/hermretro/interface/__init__.py",
@@ -1366,6 +1387,20 @@
    "sha256": "de4ef9d83848f365a1b77b59df5ad800ca0aea0c3eba3aea92299a5044c9afef"
   },
   {
+   "path": "examples/v3/assets/plugins/lighting/plugin.json",
+   "type": "file",
+   "size": 694,
+   "mode": "0o644",
+   "sha256": "16a4ea35b261544321df7cb4ddee6d44890ac7691e8d31318ad10fc9ea113c9e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/lighting/src/plugin.c",
+   "type": "file",
+   "size": 1695,
+   "mode": "0o644",
+   "sha256": "4ff03f31e7502961bde219f3af724baea6ffc7a7bb6f3774ff25f2f4c9653879"
+  },
+  {
    "path": "examples/v3/assets/plugins/motion/plugin.json",
    "type": "file",
    "size": 618,
@@ -1406,6 +1441,20 @@
    "size": 2352,
    "mode": "0o644",
    "sha256": "8d0445896778d1607bb48fca05265a48c2f318d801565dc8b5347049d8be2a38"
+  },
+  {
+   "path": "examples/v3/assets/plugins/particles/plugin.json",
+   "type": "file",
+   "size": 662,
+   "mode": "0o644",
+   "sha256": "a665918a455d9e1f6b692ddd1ee0f75a0e6433fdcb05f9fb5583797934a1dd3e"
+  },
+  {
+   "path": "examples/v3/assets/plugins/particles/src/plugin.c",
+   "type": "file",
+   "size": 2482,
+   "mode": "0o644",
+   "sha256": "a941a0a7ff38a40faa24f69f4ec9f17f03768a70a8389791893d35832ee22b84"
   },
   {
    "path": "examples/v3/assets/plugins/progression/plugin.json",
@@ -1499,6 +1548,20 @@
    "sha256": "8bc8860a9568287b15112e3a56d9da07a615b54f2eb65f02f355d5b424e51653"
   },
   {
+   "path": "examples/v3/assets/plugins/weather/plugin.json",
+   "type": "file",
+   "size": 526,
+   "mode": "0o644",
+   "sha256": "d6169256cbb94589678db235f736dc1de671b676425b596d761106ba232385d5"
+  },
+  {
+   "path": "examples/v3/assets/plugins/weather/src/plugin.c",
+   "type": "file",
+   "size": 1875,
+   "mode": "0o644",
+   "sha256": "d5d2754100e5885c65cbd6c6b6112bc8f8152a48a3fbe1c32f46d11412644496"
+  },
+  {
    "path": "examples/v3/assets/plugins/world/plugin.json",
    "type": "file",
    "size": 791,
@@ -1585,9 +1648,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 14818,
+   "size": 15838,
    "mode": "0o644",
-   "sha256": "593ea365b5c2402e80a21b24100db9c8872c4fd95901979c6aed6d4fd13c8f69"
+   "sha256": "c454eb4b0b6770798460c45a3fa6288056df133bf70b3a653257002b6fea3909"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
