@@ -104,6 +104,8 @@ test("a file GitHub's file host refuses comes from its API at the same commit",a
   const answer = (...statuses) => async(url,{headers})=>{
     asked.push([url.href,headers.Accept]);
     const status = statuses.shift();
+    if (status==="full")
+      return new Response(new ReadableStream({pull:body=>body.error(Object.assign(new Error("full"),{code:"ENOSPC"}))}));
     return new Response(status===200?bytes:"",{status});
   };
   const download = fetchImpl => run(null,{fetchImpl},file);
@@ -114,6 +116,8 @@ test("a file GitHub's file host refuses comes from its API at the same commit",a
   assert.deepEqual(asked.splice(0),[raw,api,raw]);
   await assert.rejects(download(answer(404)),{code:"DOWNLOAD_FAILED"});
   assert.deepEqual(asked.splice(0),[raw]);
+  await assert.rejects(download(answer(503,"full")),{code:"ENOSPC"});
+  assert.deepEqual(asked.splice(0),[raw,api]);
   const saved = await download(answer(503,200));
   assert.equal(await readFile(saved.path,"utf8"),bytes);
   assert.deepEqual(asked,[raw,api]);

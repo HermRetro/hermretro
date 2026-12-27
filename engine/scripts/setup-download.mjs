@@ -159,7 +159,10 @@ export async function downloadArchive(
         }
       }
       const retry =
-        code === "DOWNLOAD_TIMEOUT" || transient(error) || from !== source || (resumed && code === "CHECKSUM_MISMATCH");
+        code === "DOWNLOAD_TIMEOUT" ||
+        transient(error) ||
+        (from !== source && error instanceof SetupIoError) ||
+        (resumed && code === "CHECKSUM_MISMATCH");
       if (!retry || attempt >= limit) {
         details.transient = retry && code !== "CHECKSUM_MISMATCH";
         throw new SetupIoError(
