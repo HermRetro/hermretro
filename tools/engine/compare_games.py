@@ -12,6 +12,7 @@ import statistics
 from pathlib import Path
 
 ENGINES = ("modretro", "hermretro", "hermretro_v2")
+RUNTIME_PAIR = ("hermretro_v2", "hermretro_v3")
 CATEGORIES = ("looks", "motion", "play", "content", "clarity", "sound", "solidity", "originality")
 MEASURES = ("outputTokens", "elapsedSeconds", "firstPlayableSeconds", "verifiedChallenges")
 JUDGES = ("one", "two")
@@ -61,16 +62,17 @@ def prepare(manifest: Path, folder: Path) -> None:
     if not isinstance(groups, list) or not 1 <= len(groups) <= 100:
         raise ValueError("Provide 1–100 matched requests")
     rng = random.SystemRandom()
-    codes = iter(rng.sample(range(1000, 10000), 2 * len(groups) * len(ENGINES)))
+    engines = RUNTIME_PAIR if set(groups[0].get("games", {})) == set(RUNTIME_PAIR) else ENGINES
+    codes = iter(rng.sample(range(1000, 10000), 2 * len(groups) * len(engines)))
     records = []
     seen = set()
     for number, group in enumerate(groups, 1):
         request = text(group, "request")
         if IDENTITY.search(request):
             raise ValueError(f"Identifying text in request {number}")
-        if set(group.get("games", {})) != set(ENGINES):
-            raise ValueError(f"Request {number} needs one entry for each of {', '.join(ENGINES)}")
-        order = list(ENGINES)
+        if set(group.get("games", {})) != set(engines):
+            raise ValueError(f"Request {number} needs one entry for each of {', '.join(engines)}")
+        order = list(engines)
         rng.shuffle(order)
         for engine in order:
             game = group["games"][engine]
@@ -179,7 +181,7 @@ def score(folder: Path) -> dict:
     summary = {}
     # Keep the denominator identical for all arms, even if one metric is missing on a single game.
     complete = [k for k in MEASURES if all(k in g for g in games)]
-    for engine in ENGINES:
+    for engine in dict.fromkeys(g["engine"] for g in games):
         entries = [g for g in games if g["engine"] == engine]
         summary[engine] = {k: statistics.mean(g[k] for g in entries) for k in ("overall", *complete)}
     return dict(games=games, means=summary, incomplete=[k for k in MEASURES if k not in complete])

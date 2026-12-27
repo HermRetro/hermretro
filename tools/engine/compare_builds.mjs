@@ -12,13 +12,13 @@ const toolchainRoot = process.env.GB_STUDIO_TOOLCHAIN_ROOT;
 if (!toolchainRoot) throw new Error("Set GB_STUDIO_TOOLCHAIN_ROOT to a prepared toolchain.");
 const starter = fileURLToPath(new URL("../../engine/examples/v2", import.meta.url));
 
-async function compile(projectRoot, v2 = true) {
+async function compile(projectRoot, runtimeVersion) {
   const project = { projectRoot, projectPath: path.join(projectRoot, "gbdk.json"), format: "c" };
   const start = performance.now();
-  const { result, sourcesDigest } = await buildCGame(project, { toolchainRoot, runtimeVersion: v2 ? 2 : undefined });
+  const { result, sourcesDigest } = await buildCGame(project, { toolchainRoot, runtimeVersion });
   const ms = Math.round(performance.now() - start);
   if (!result.success) throw new Error(JSON.stringify(result.diagnostics ?? result.stderr));
-  assert.equal(Boolean(result.incremental), v2, "Use a V2 descriptor in both snapshots.");
+  assert.equal(Boolean(result.incremental), Boolean(runtimeVersion), "Use matching runtime descriptors in both snapshots.");
   const rom = await readFile(result.rom.path);
   const debug = await readFile(result.rom.path + ".debug/build.json");
   const codes = (result.diagnostics ?? []).map((item) => item.code);
@@ -43,7 +43,10 @@ async function measure(dir, pair, index) {
     await writeFile(main, edited);
   }
   await stageCSources(next, clean, "gbdk.json");
-  const first = await compile(active);
+  const version = JSON.parse(await readFile(path.join(active, "gbdk.json"), "utf8")).hermretro;
+  assert.ok([2, 3].includes(version), "Choose a V2 or V3 project.");
+  assert.equal(JSON.parse(await readFile(path.join(next, "gbdk.json"), "utf8")).hermretro, version);
+  const first = await compile(active, version);
   assert.equal(first.reused, 0);
   await rename(active, path.join(dir, "prior"));
   await rename(next, active);
@@ -52,7 +55,7 @@ async function measure(dir, pair, index) {
   const builds = {};
   const order = index % 2 ? ["clean", "reuse"] : ["reuse", "clean"];
   if (pair.ordinary) order.splice(index % 3, 0, "ordinary");
-  for (const name of order) builds[name] = await compile(name === "reuse" ? active : clean, name !== "ordinary");
+  for (const name of order) builds[name] = await compile(name === "reuse" ? active : clean, name === "ordinary" ? undefined : version);
   assert.equal(builds.clean.reused, 0);
   for (const item of Object.values(builds)) {
     assert.equal(item.sourcesDigest, builds.clean.sourcesDigest);
@@ -74,7 +77,7 @@ const pairs = file ? JSON.parse(await readFile(file, "utf8")) : [
   {id: "turn", ordinary: true, before: starter, after: starter, edit: ["y -= 2;", "y -= 3;"]},
 ];
 for (const [index, pair] of pairs.entries()) {
-  const work = await mkdtemp(path.join(os.tmpdir(), "v2-"));
+  const work = await mkdtemp(path.join(os.tmpdir(), "runtime-"));
   try {
     await measure(work, pair, index);
   } finally {

@@ -44,6 +44,15 @@ class Comparison(unittest.TestCase):
             games.write(self.folder / judge / "ballot.json", votes)
         return key["games"]
 
+    def test_matched_runtime_pair_keeps_separate_blind_aliases(self):
+        for group in self.requests:
+            entries = group["games"]
+            group["games"] = {"hermretro_v2": entries["hermretro_v2"], "hermretro_v3": entries["hermretro"]}
+        games.write(self.manifest, self.requests)
+        rows = self.pack()
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(set(games.score(self.folder)["means"]), set(games.RUNTIME_PAIR))
+
     def test_distinct_aliases_opposite_orders_and_symmetric_coverage(self):
         key = self.pack()
         codes = set()

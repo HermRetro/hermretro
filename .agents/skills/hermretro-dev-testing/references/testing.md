@@ -199,9 +199,9 @@ and approval for the specific action.
 Run `node --import ./tests/engine/register.mjs tools/engine/compare_builds.mjs` with
 `GB_STUDIO_TOOLCHAIN_ROOT` set. The defaults measure an unchanged starter and two small edits.
 An optional JSON file argument takes a list of objects with `id`, `before` and `after` project folders
-using V2 descriptors. Add `"ordinary":true` to include the existing C builder for compatible sources.
+using matching V2 or V3 descriptors. Add `"ordinary":true` to include the existing C builder for compatible sources.
 The harness stages copies, alternates execution order and asserts identical ROMs. It also compares the
-clean and warm V2 debug data and diagnostic codes. Build durations exclude model time and staging the
+clean and warm runtime debug data and diagnostic codes. Build durations exclude model time and staging the
 comparison copies.
 
 For independent local blind trials keep all source, keys and reports in ignored notes. Use the same
@@ -212,7 +212,7 @@ including reasoning, and the distinct challenges verified in play. Leave unmeasu
 
 `python -B tools/engine/compare_games.py prepare MANIFEST FOLDER` takes a JSON list of groups.
 Each has `request`, `model`, `effort` and `games`. Use keys `modretro`, `hermretro`, `hermretro_v2` in
-`games`, each with a `rom` path relative to the manifest and a short neutral `controls` string. Inspect
+`games`, or use the pair `hermretro_v2`, `hermretro_v3` for every request, each with a `rom` path relative to the manifest and a short neutral `controls` string. Inspect
 the controls, titles and games for identifying details. The command creates a new folder with a private
 key and two directories, `one` and `two`, in opposite play order. Give each judge access to just their
 own directory and an identical offline player. The scripts do not launch agents or use a provider.
