@@ -76,7 +76,7 @@ class Cards:
         )
         rows = ",\n    ".join(data)
         out.files["game_cards.h"] = f"""#include "game_fields.h"
-static const Card hr_cards[]={{
+static const hr_deck_card_t hr_cards[]={{
     {rows}
 }};
 """

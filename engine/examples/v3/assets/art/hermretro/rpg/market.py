@@ -113,9 +113,9 @@ uint8_t hr_produce(uint8_t producer) BANKED;
             f"static int16_t *const hr_wallet=&{self.game.inventory.currency};",
         ]
         for kind, name, values in (
-            ("Stall", "hr_stalls", stalls),
-            ("Batch", "hr_recipes", recipes),
-            ("Change", "hr_trades", trades),
+            ("hr_market_stall_t", "hr_stalls", stalls),
+            ("hr_market_batch_t", "hr_recipes", recipes),
+            ("hr_market_change_t", "hr_trades", trades),
         ):
             if values:
                 data.append(f"static const {kind} {name}[]={{\n    " + ",\n    ".join(values) + "\n};")

@@ -50,7 +50,7 @@ class Travel:
             cases.append(f"case ROOM_{name}: *x={x}; *y={y}; return &visited_{name};")
         out.header += "\nextern uint8_t travel_locked;\nuint8_t hr_travel(uint8_t room) BANKED;"
         out.files["game_atlas.h"] = f"""#include "game_fields.h"
-static int16_t *find_destination(uint8_t room, int16_t *x, int16_t *y) {{
+static int16_t *hr_travel_find_destination(uint8_t room, int16_t *x, int16_t *y) {{
     switch (room) {{
         {" ".join(cases)}
         default: return 0;

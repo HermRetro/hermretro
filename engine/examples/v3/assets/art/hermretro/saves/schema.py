@@ -98,13 +98,13 @@ class Saves:
             if after:
                 changes.append(f"if (version == {old}) {{ {after}; }}")
         return f"""
-static uint8_t supported(uint8_t version) {{ return {" || ".join(allowed)}; }}
-static uint32_t migrate_key(uint8_t version, uint32_t key) {{
+static uint8_t hr_save_supported(uint8_t version) {{ return {" || ".join(allowed)}; }}
+static uint32_t hr_save_migrate_key(uint8_t version, uint32_t key) {{
     (void)version;
     {" ".join(keys)}
     return key;
 }}
-static void migrated(uint8_t version) {{
+static void hr_save_migrated(uint8_t version) {{
     (void)version;
     {" ".join(changes)}
 }}
@@ -171,7 +171,7 @@ void hr_load(void) BANKED;
         blobs = "\n".join(f"uint8_t {k}[{n}];" for k, n in self.blobs.items())
         table = ",\n    ".join(field.record() for field in data)
         out.files["game_save.h"] = f"""{blobs}
-static const Field fields[HR_SAVE_FIELDS] = {{
+static const hr_save_field_t hr_save_fields[HR_SAVE_FIELDS] = {{
     {table}
 }};
 {self._migration(version)}

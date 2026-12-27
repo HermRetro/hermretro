@@ -55,19 +55,19 @@ void hr_walk(uint8_t lane, uint8_t kind, int16_t x, int16_t y, uint16_t duration
 void hr_pan(uint8_t lane, int16_t x, int16_t y, uint16_t duration) BANKED;
 """
         out.files["game_dispatch.h"] = f"""#include "game_fields.h"
-static uint8_t first_step(uint8_t id, uint8_t *mask) {{
+static uint8_t hr_scene_first_step(uint8_t id, uint8_t *mask) {{
     switch (id) {{
         {chr(10).join(start)}
         default: return 0;
     }}
 }}
-static uint8_t next_step(uint8_t step) {{
+static uint8_t hr_scene_next_step(uint8_t step) {{
     switch (scene) {{
         {chr(10).join(tick)}
         default: return 0;
     }}
 }}
-static void completed(uint8_t id, uint8_t result) {{
+static void hr_scene_completed(uint8_t id, uint8_t result) {{
     switch (id) {{
         {chr(10).join(end)}
         default: break;

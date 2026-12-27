@@ -85,7 +85,7 @@ class Town:
 #define HR_ROUTINES {len(self.schedules)}
 {chr(10).join(functions)}
 #if HR_ROUTINES
-static void reposition(hr_actor_t *a) {{
+static void hr_town_reposition(hr_actor_t *a) {{
     switch (a->kind) {{
         {entries}
         default: return;

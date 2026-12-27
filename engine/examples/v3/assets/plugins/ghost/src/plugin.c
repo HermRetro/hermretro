@@ -3,16 +3,16 @@
 typedef struct {
     int16_t x, y;
     uint8_t pose, flip;
-} Sample;
+} hr_ghost_sample_t;
 
-static Sample frames[HR(samples)];
-static uint8_t delay_left;
+static hr_ghost_sample_t hr_ghost_frames[HR(samples)];
+static uint8_t hr_ghost_delay_left;
 uint16_t ghost_count, ghost_index;
 int16_t ghost_x, ghost_y;
 uint8_t ghost_playing, ghost_recording, ghost_done;
 
 void hr_stop_ghost(void) BANKED {
-    ghost_playing = ghost_recording = delay_left = 0;
+    ghost_playing = ghost_recording = hr_ghost_delay_left = 0;
 }
 
 void HR(enter)(void) BANKED {
@@ -29,11 +29,11 @@ void hr_record(void) BANKED {
     ghost_recording = 1;
 }
 
-static void show(void) {
-    const Sample *frame = &frames[ghost_index];
+static void hr_ghost_show(void) {
+    const hr_ghost_sample_t *frame = &hr_ghost_frames[ghost_index];
     ghost_x = frame->x;
     ghost_y = frame->y;
-    delay_left = HR(every);
+    hr_ghost_delay_left = HR(every);
 }
 
 void hr_replay(void) BANKED {
@@ -41,7 +41,7 @@ void hr_replay(void) BANKED {
     if (!ghost_count) return;
     ghost_done = ghost_index = 0;
     ghost_playing = 1;
-    show();
+    hr_ghost_show();
 }
 
 void HR(animate)(void) BANKED {
@@ -55,18 +55,18 @@ void HR(animate)(void) BANKED {
     }
     if (HR_GHOST_RECORD) hr_record();
     if (ghost_recording) {
-        if (delay_left) {
-            --delay_left;
+        if (hr_ghost_delay_left) {
+            --hr_ghost_delay_left;
             return;
         }
-        Sample *frame = &frames[ghost_count++];
+        hr_ghost_sample_t *frame = &hr_ghost_frames[ghost_count++];
         frame->x = HR_GHOST_X;
         frame->y = HR_GHOST_Y;
         frame->pose = HR_GHOST_POSE;
         frame->flip = HR_GHOST_FLIP;
-        delay_left = HR(every) - 1;
+        hr_ghost_delay_left = HR(every) - 1;
         if (ghost_count == HR(samples)) ghost_recording = 0;
-    } else if (ghost_playing && !--delay_left) {
+    } else if (ghost_playing && !--hr_ghost_delay_left) {
         if (++ghost_index == ghost_count) {
 #if hrp_ghost_loop
             ghost_index = 0;
@@ -76,12 +76,12 @@ void HR(animate)(void) BANKED {
             return;
 #endif
         }
-        show();
+        hr_ghost_show();
     }
 }
 
 void HR(render)(void) BANKED {
     if (!ghost_playing) return;
-    const Sample *frame = &frames[ghost_index];
+    const hr_ghost_sample_t *frame = &hr_ghost_frames[ghost_index];
     hr_draw(frame->pose, ghost_x - camera_x, ghost_y - camera_y, frame->flip);
 }

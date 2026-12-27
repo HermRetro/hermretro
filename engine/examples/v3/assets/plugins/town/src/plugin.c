@@ -1,9 +1,9 @@
 #include "game_town.h"
 
-static void activity(void) {
+static void hr_town_activity(void) {
 #if HR_ROUTINES
     for (uint8_t i = 0; i < actor_count; ++i)
-        if (actors[i].enabled) reposition(&actors[i]);
+        if (actors[i].enabled) hr_town_reposition(&actors[i]);
 #endif
 }
 
@@ -15,16 +15,16 @@ void hr_advance(uint8_t hours) BANKED {
         if (day < 32767) ++day;
     }
     clock_ticks = 0;
-    activity();
+    hr_town_activity();
 }
 #endif
 
 void HR(enter)(void) BANKED {
-    activity();
+    hr_town_activity();
 }
 
 void HR(load)(void) BANKED {
-    activity();
+    hr_town_activity();
 }
 
 void HR(update)(void) BANKED {

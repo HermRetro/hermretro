@@ -1,7 +1,7 @@
 typedef struct {
     int16_t *copies;
     uint8_t cost, exhaust;
-} Card;
+} hr_deck_card_t;
 #include "game_cards.h"
 
 /* Draw from the low end and discard to the high end. The total in the
@@ -10,14 +10,14 @@ uint8_t deck_pile[HR_DECK_CAPACITY], deck_hand[HR_HAND];
 uint16_t deck_seed;
 uint8_t deck_count, deck_stock, deck_discarded, deck_exhausted;
 uint8_t deck_energy, deck_turn, deck_error, deck_last;
-static uint8_t busy;
+static uint8_t hr_deck_busy;
 
-static uint8_t reject(uint8_t reason) {
+static uint8_t hr_deck_reject(uint8_t reason) {
     deck_error = reason;
     return 0;
 }
 
-static void shuffle(void) {
+static void hr_deck_shuffle(void) {
 #if HR_SHUFFLE
     /* A private stream makes the deal independent of combat or visual effects. */
     uint8_t mask = 127;
@@ -42,9 +42,9 @@ uint8_t hr_card_cost(uint8_t id) BANKED {
     return id < HR_CARD_TYPES ? hr_cards[id].cost : 255;
 }
 
-static uint8_t total(void) {
+static uint8_t hr_deck_total(void) {
     uint8_t n = 0;
-    const Card *c = hr_cards;
+    const hr_deck_card_t *c = hr_cards;
     for (uint8_t i = 0; i < HR_CARD_TYPES; ++i, ++c) {
         if ((uint16_t)*c->copies > HR_DECK_CAPACITY - n) return 255;
         n += *c->copies;
@@ -53,23 +53,23 @@ static uint8_t total(void) {
 }
 
 uint8_t hr_gain_card(uint8_t id, int16_t amount) BANKED {
-    if (id >= HR_CARD_TYPES) return reject(CARD_SLOT);
+    if (id >= HR_CARD_TYPES) return hr_deck_reject(CARD_SLOT);
     int16_t *quantity = hr_cards[id].copies;
-    uint8_t n = total();
-    if (n == 255 || amount < -*quantity || amount > HR_DECK_CAPACITY - n) return reject(CARD_LIMIT);
+    uint8_t n = hr_deck_total();
+    if (n == 255 || amount < -*quantity || amount > HR_DECK_CAPACITY - n) return hr_deck_reject(CARD_LIMIT);
     *quantity += amount;
     deck_error = 0;
     return 1;
 }
 
-static uint8_t draw(void) {
-    if (deck_count >= HR_HAND) return reject(CARD_FULL);
+static uint8_t hr_deck_draw(void) {
+    if (deck_count >= HR_HAND) return hr_deck_reject(CARD_FULL);
     if (!deck_stock) {
-        if (!deck_discarded) return reject(CARD_EMPTY);
+        if (!deck_discarded) return hr_deck_reject(CARD_EMPTY);
         deck_stock = deck_discarded;
         deck_discarded = 0;
         memmove(deck_pile, deck_pile + HR_DECK_CAPACITY - deck_stock, deck_stock);
-        shuffle();
+        hr_deck_shuffle();
     }
     deck_hand[deck_count++] = deck_pile[--deck_stock];
     deck_error = 0;
@@ -77,21 +77,21 @@ static uint8_t draw(void) {
 }
 
 uint8_t hr_draw_card(void) BANKED {
-    return draw();
+    return hr_deck_draw();
 }
 
-static void deal(void) {
+static void hr_deck_deal(void) {
     deck_energy = HR_ENERGY;
     if (deck_turn < 255) ++deck_turn;
     while (deck_count < HR_HAND && (deck_stock || deck_discarded))
-        draw();
+        hr_deck_draw();
     deck_error = 0;
 }
 
 uint8_t hr_deck_start(void) BANKED {
-    if (busy) return reject(CARD_BUSY);
-    uint8_t count = total();
-    if (count == 255) return reject(CARD_LIMIT);
+    if (hr_deck_busy) return hr_deck_reject(CARD_BUSY);
+    uint8_t count = hr_deck_total();
+    if (count == 255) return hr_deck_reject(CARD_LIMIT);
     deck_stock = count;
     for (uint8_t i = 0; i < HR_CARD_TYPES; ++i) {
         uint8_t copies = *hr_cards[i].copies;
@@ -102,12 +102,12 @@ uint8_t hr_deck_start(void) BANKED {
     deck_last = CARD_NONE;
     memset(deck_hand, CARD_NONE, sizeof(deck_hand));
     deck_seed = HR_CARD_SEED;
-    shuffle();
-    deal();
+    hr_deck_shuffle();
+    hr_deck_deal();
     return 1;
 }
 
-static void remove_card(uint8_t slot, uint8_t exhaust) {
+static void hr_deck_remove_card(uint8_t slot, uint8_t exhaust) {
     if (exhaust)
         ++deck_exhausted;
     else
@@ -119,34 +119,34 @@ static void remove_card(uint8_t slot, uint8_t exhaust) {
 }
 
 uint8_t hr_discard_card(uint8_t slot) BANKED {
-    if (busy) return reject(CARD_BUSY);
-    if (slot >= deck_count) return reject(CARD_SLOT);
-    remove_card(slot, 0);
+    if (hr_deck_busy) return hr_deck_reject(CARD_BUSY);
+    if (slot >= deck_count) return hr_deck_reject(CARD_SLOT);
+    hr_deck_remove_card(slot, 0);
     deck_error = 0;
     return 1;
 }
 
 uint8_t hr_play_card(uint8_t slot) BANKED {
-    if (busy) return reject(CARD_BUSY);
-    if (slot >= deck_count || deck_hand[slot] >= HR_CARD_TYPES) return reject(CARD_SLOT);
+    if (hr_deck_busy) return hr_deck_reject(CARD_BUSY);
+    if (slot >= deck_count || deck_hand[slot] >= HR_CARD_TYPES) return hr_deck_reject(CARD_SLOT);
     uint8_t id = deck_hand[slot];
-    const Card *card = hr_cards + id;
-    if (card->cost > deck_energy) return reject(CARD_ENERGY);
-    if (!hr_card_allowed(id)) return reject(CARD_CONDITION);
+    const hr_deck_card_t *card = hr_cards + id;
+    if (card->cost > deck_energy) return hr_deck_reject(CARD_ENERGY);
+    if (!hr_card_allowed(id)) return hr_deck_reject(CARD_CONDITION);
     deck_energy -= card->cost;
     deck_last = id;
-    remove_card(slot, card->exhaust);
-    busy = 1;
+    hr_deck_remove_card(slot, card->exhaust);
+    hr_deck_busy = 1;
     hr_card_action(id);
-    busy = deck_error = 0;
+    hr_deck_busy = deck_error = 0;
     return 1;
 }
 
 uint8_t hr_end_turn(void) BANKED {
-    if (busy) return reject(CARD_BUSY);
+    if (hr_deck_busy) return hr_deck_reject(CARD_BUSY);
     while (deck_count)
-        remove_card(deck_count - 1, 0);
-    deal();
+        hr_deck_remove_card(deck_count - 1, 0);
+    hr_deck_deal();
     return 1;
 }
 

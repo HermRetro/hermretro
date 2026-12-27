@@ -3,15 +3,15 @@
 typedef struct {
     uint8_t *address;
     uint16_t bytes;
-} Block;
+} hr_rewind_block_t;
 #include "game_history.h"
 
-static uint8_t history[HR(steps)][HR_HISTORY_BYTES];
-static uint8_t next, skip;
+static uint8_t hr_rewind_history[HR(steps)][HR_HISTORY_BYTES];
+static uint8_t hr_rewind_next, hr_rewind_skip;
 uint8_t history_count, rewinding;
 
 void hr_forget(void) BANKED {
-    history_count = next = skip = 0;
+    history_count = hr_rewind_next = hr_rewind_skip = 0;
 }
 
 void HR(enter)(void) BANKED {
@@ -25,18 +25,18 @@ void HR(load)(void) BANKED {
 }
 
 void HR(update)(void) BANKED {
-    if (skip) {
-        --skip;
+    if (hr_rewind_skip) {
+        --hr_rewind_skip;
         return;
     }
-    skip = HR(every) - 1;
-    uint8_t *dest = history[next];
-    const Block *block = blocks;
-    for (; block < blocks + sizeof(blocks) / sizeof(Block); ++block) {
+    hr_rewind_skip = HR(every) - 1;
+    uint8_t *dest = hr_rewind_history[hr_rewind_next];
+    const hr_rewind_block_t *block = hr_rewind_blocks;
+    for (; block < hr_rewind_blocks + sizeof(hr_rewind_blocks) / sizeof(hr_rewind_block_t); ++block) {
         memcpy(dest, block->address, block->bytes);
         dest += block->bytes;
     }
-    if (++next == HR(steps)) next = 0;
+    if (++hr_rewind_next == HR(steps)) hr_rewind_next = 0;
     if (history_count < HR(steps)) ++history_count;
 }
 
@@ -44,16 +44,16 @@ void HR(input)(void) BANKED {
     rewinding = !paused && !hr_locks && (held & (J_A << HR(button)));
     if (!rewinding) return;
     hr_locks |= HR_LOCK_REWIND;
-    stopped = skip = 0;
+    stopped = hr_rewind_skip = 0;
     if (!history_count) return;
-    if (!next) next = HR(steps);
+    if (!hr_rewind_next) hr_rewind_next = HR(steps);
     --history_count;
 #if hrp_rewind_terrain
     uint8_t refresh = 0;
 #endif
-    const uint8_t *src = history[--next];
-    const Block *block = blocks;
-    for (; block < blocks + sizeof(blocks) / sizeof(Block); ++block) {
+    const uint8_t *src = hr_rewind_history[--hr_rewind_next];
+    const hr_rewind_block_t *block = hr_rewind_blocks;
+    for (; block < hr_rewind_blocks + sizeof(hr_rewind_blocks) / sizeof(hr_rewind_block_t); ++block) {
 #if hrp_rewind_terrain
         if (block->address == (uint8_t *)&hr_progress && memcmp(block->address, src, block->bytes))
             refresh = 1;

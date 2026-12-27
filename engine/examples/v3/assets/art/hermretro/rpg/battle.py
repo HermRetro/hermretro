@@ -120,15 +120,15 @@ void hr_turn(uint8_t move) BANKED;
 #define HR_ESCAPE {int(bool(self.escape))}
 #define HR_SPEED {self.speed}
 #define HR_MAX_HP {self.maximum}
-static const Move moves[] = {{{", ".join(entries)}}};
-static const Foe opponents[] = {{{", ".join(foes)}}};
-static const uint8_t pattern[] = {{{", ".join(map(str, patterns))}}};
-static uint8_t permitted(uint8_t move) {{
+static const hr_battle_move_t hr_battle_moves[] = {{{", ".join(entries)}}};
+static const hr_battle_foe_t hr_battle_opponents[] = {{{", ".join(foes)}}};
+static const uint8_t hr_battle_pattern[] = {{{", ".join(map(str, patterns))}}};
+static uint8_t hr_battle_permitted(uint8_t move) {{
     (void)move; {" ".join(checks)}
     return 1;
 }}
-static void after_move(uint8_t move) {{ (void)move; {" ".join(effects)} }}
-static void finish(void) {{
+static void hr_battle_after_move(uint8_t move) {{ (void)move; {" ".join(effects)} }}
+static void hr_battle_finish(void) {{
     switch (battle_foe) {{
         {chr(10).join(endings)}
     }}

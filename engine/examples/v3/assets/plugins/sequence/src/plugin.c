@@ -2,12 +2,12 @@
 
 uint8_t scene, scene_result;
 uint16_t scene_frame;
-static uint8_t cue, skip_mask;
+static uint8_t hr_scene_cue, hr_scene_skip_mask;
 
 uint8_t hr_scene(uint8_t id) BANKED {
     if (scene || hr_locks) return 0;
-    cue = first_step(id, &skip_mask);
-    if (!cue) return 0;
+    hr_scene_cue = hr_scene_first_step(id, &hr_scene_skip_mask);
+    if (!hr_scene_cue) return 0;
     scene = id;
     scene_result = 0;
     scene_frame = 1;
@@ -15,7 +15,7 @@ uint8_t hr_scene(uint8_t id) BANKED {
     return 1;
 }
 
-static void end_scene(uint8_t result) {
+static void hr_scene_end_scene(uint8_t result) {
     if (!scene) return;
     uint8_t id = scene;
     scene_result = result;
@@ -27,11 +27,11 @@ static void end_scene(uint8_t result) {
 #ifdef HR_USE_camera
     if (result != SCENE_DONE) hr_track();
 #endif
-    completed(id, result);
+    hr_scene_completed(id, result);
 }
 
 void hr_cancel_scene(void) BANKED {
-    end_scene(SCENE_CANCEL);
+    hr_scene_end_scene(SCENE_CANCEL);
 }
 void HR(leave)(void) BANKED {
     hr_cancel_scene();
@@ -42,24 +42,24 @@ void HR(load)(void) BANKED {
 
 void HR(input)(void) BANKED {
     if (!scene || paused) return;
-    if (pressed & skip_mask) {
+    if (pressed & hr_scene_skip_mask) {
         hr_consume(0xff);
-        end_scene(SCENE_SKIP);
+        hr_scene_end_scene(SCENE_SKIP);
         return;
     }
 #ifdef HR_USE_interface
     if (dialogue) return;
 #endif
     uint8_t id = scene;
-    uint8_t next = next_step(cue);
+    uint8_t next = hr_scene_next_step(hr_scene_cue);
     if (scene != id) return;
     if (!next) {
-        end_scene(SCENE_DONE);
+        hr_scene_end_scene(SCENE_DONE);
         return;
     }
-    if (cue != next) {
+    if (hr_scene_cue != next) {
         scene_frame = 1;
-        cue = next;
+        hr_scene_cue = next;
     } else if (scene_frame != 65535u)
         ++scene_frame;
 }

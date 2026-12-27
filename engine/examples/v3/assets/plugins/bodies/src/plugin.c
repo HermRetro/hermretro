@@ -69,6 +69,9 @@ uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
 
 #if defined(HR_HAS_PLATFORM) || defined(HR_HAS_CRATE)
 static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
+#if !defined(HR_HAS_CRATE) || !defined(HR_PLAYER)
+    (void)dx;
+#endif
     if (a->role != ROLE_PLAYER) return 0;
     hr_actor_t *b = actors + 1;
     for (uint8_t i = 1; i < actor_count; ++i, ++b) {

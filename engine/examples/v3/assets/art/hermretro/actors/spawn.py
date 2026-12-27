@@ -114,7 +114,7 @@ static void hr_start_clip(hr_actor_t *a) {{
         out.files[f"game_spawns_{i}.c"] = module(f"""
 #include "game_place.h"
 
-static const hr_spawn_t spawns[] = {{
+static const hr_spawn_t hr_spawns[] = {{
 {table}
 }};
 {fn} {{
@@ -124,16 +124,18 @@ static const hr_spawn_t spawns[] = {{
         {" ".join(cases)}
         default: return 0;
     }}
-    return hr_place_rows(spawns + start, base, count, group);
+    return hr_place_rows(hr_spawns + start, base, count, group);
 }}
 """)
-    launch = "uint8_t hr_launch(uint8_t group) BANKED { return group && place(group); }" if waves else ""
+    launch = (
+        "uint8_t hr_launch(uint8_t group) BANKED { return group && hr_place_group(group); }" if waves else ""
+    )
     out.files["game_spawn.c"] = module(f"""
-static uint8_t place(uint8_t group) {{
+static uint8_t hr_place_group(uint8_t group) {{
     {" ".join(calls)}
     return 0;
 }}
-void hr_place(void) BANKED {{ place(0); }}
+void hr_place(void) BANKED {{ hr_place_group(0); }}
 {launch}
 """)
 

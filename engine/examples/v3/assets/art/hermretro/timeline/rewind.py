@@ -73,12 +73,12 @@ void hr_forget(void) BANKED;
         table = []
         guards = []
         for i, (name, size) in enumerate(self.blocks.items()):
-            guards.append(f"typedef char history_size_{i}[sizeof({name}) == {size} ? 1 : -1];")
+            guards.append(f"typedef char hr_history_size_{i}[sizeof({name}) == {size} ? 1 : -1];")
             table.append(f"    {{(uint8_t*)&{name},sizeof({name})}}")
         out.files["game_history.h"] = (
             '#include "game_fields.h"\n'
             + "\n".join(guards)
-            + "\nstatic const Block blocks[] = {\n"
+            + "\nstatic const hr_rewind_block_t hr_rewind_blocks[] = {\n"
             + ",\n".join(table)
             + "\n};\n"
         )

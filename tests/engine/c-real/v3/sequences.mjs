@@ -35,7 +35,7 @@ test(
     await compose(
       t,
       `from hermretro import Game
-g=Game(handled=0,done=0)
+g=Game(handled=0,done=0,cue=0)
 cue=g.sequence("intro",("wait",16),("until","held & J_B"),("do","done=1"),skip=None,cancel="++handled")
 g.on("pressed & J_A",cue)
 g.on("scene && (pressed & J_SELECT)","hr_cancel_scene()",phase="input")

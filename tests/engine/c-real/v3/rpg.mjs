@@ -125,7 +125,7 @@ test(
     await compose(
       t,
       `from hermretro import Game
-g=Game(coins=0,victories=0)
+g=Game(coins=0,victories=0,turn=0,attack=0,pattern=0,moves=0)
 b=g.battle.hero(health=5,mana=2,speed=1)
 b.ability("Spark",damage=3,cost=2,quick=True,stun=1,poison=2)
 b.ability("Bash",damage=2)
@@ -140,3 +140,19 @@ g.build()`,
     );
   },
 );
+
+test("private plugin helpers leave ordinary game field names available", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(worn=0,available=1,current=3,store=9,fields=7,place=2,spawns=4,layout=8,turn=0)
+g.player()
+g.inventory.add("charm",initial=1,slot="coat")
+g.on("pressed & J_B","hr_equip(ITEM_charm)")
+g.on("1","worn=hr_equipped(ITEM_charm)")
+g.save.enable(slots=1,autoload=True)
+g.on("pressed & J_SELECT","turn=current+store+fields+place+spawns+layout+available; hr_store(0)")
+g.reboot("kept","b:8 -:8 select:20 -:48",expect={"worn":1,"turn":34})
+g.build()`,
+  );
+});

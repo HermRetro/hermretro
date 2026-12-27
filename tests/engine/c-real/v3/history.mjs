@@ -81,7 +81,7 @@ test("rewind keeps cartridge saves as barriers and refreshes changed terrain and
   await compose(
     t,
     `from hermretro import Game
-g=Game(wall=0, coins=0)
+g=Game(wall=0, coins=0, history=0, next=0, skip=0)
 g.room("blocks",[".#.."])
 g.use("world",changes=4,stack=1)
 g.rewind(steps=16,every=2,terrain=True)

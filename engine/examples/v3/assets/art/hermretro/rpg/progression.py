@@ -93,8 +93,8 @@ class Progression:
 #define HR_SKILLS {len(cases)}
 #define HR_POINTS {self.points}
 #if HR_LEVELS
-static const int16_t thresholds[] = {{{", ".join(map(str, self.curve))}}};
-static void level_up(void) {{ {self.on_level}; }}
+static const int16_t hr_xp_thresholds[] = {{{", ".join(map(str, self.curve))}}};
+static void hr_xp_level_up(void) {{ {self.on_level}; }}
 #endif
 #if HR_SKILLS
 uint8_t hr_learn(uint8_t id) BANKED {{
@@ -104,7 +104,7 @@ uint8_t hr_learn(uint8_t id) BANKED {{
     }}
 }}
 #endif
-static void objectives(void) {{
+static void hr_xp_objectives(void) {{
     {rewards}
 }}
 """
