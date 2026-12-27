@@ -14,6 +14,7 @@ extern uint16_t ticks, updates, late;
 extern uint8_t hr_stepping;
 extern uint8_t stopped, paused, slow, overflow, dropped, peak;
 extern int16_t camera_x, camera_y;
+extern volatile int16_t hr_display_x, hr_display_y;
 extern uint8_t sprite_height, hr_window_top;
 
 void hr_begin(uint16_t seed, uint8_t height);

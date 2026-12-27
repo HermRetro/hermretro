@@ -9,6 +9,8 @@ uint8_t hr_stepping;
 static uint8_t queued_down, queued_up;
 uint8_t stopped, paused, slow, overflow, dropped, peak;
 int16_t camera_x, camera_y;
+/* Stable origin of the last submitted sprite list, even during the next update. */
+volatile int16_t hr_display_x, hr_display_y;
 uint8_t sprite_height, hr_window_top = 144;
 static volatile uint8_t buttons, down, up, pending, elapsed;
 static uint8_t used, last;
@@ -23,6 +25,8 @@ static void present(void) {
         refresh_OAM();
         SCX_REG = (uint8_t)camera_x;
         SCY_REG = (uint8_t)camera_y;
+        hr_display_x = camera_x;
+        hr_display_y = camera_y;
         pending = 0;
     }
 }

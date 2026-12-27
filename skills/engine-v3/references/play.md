@@ -56,3 +56,26 @@ play-routes.json. An outdated result identifies what changed. Only a new build e
 new evidence. During editing, `routeChecks.regression` reports changed native systems and a
 shortlist of checks to examine first. Add `g.covers("edge","motion","world")` after a test
 to name the systems it exercises. Every build with checks still replays them all.
+
+## Inspect a paused frame
+
+Attach up to four views to routes or goals. A view captures the first failing step or
+the last successful step. It adds no cartridge code. Set screen=True on the route to
+keep its unmarked screenshot too.
+
+```python
+g.debug("power", room="dock", actors=["player","cell",2], tiles=[(32,64)], read=["score"])
+```
+
+`debug.image` indexes a copy of the frame. Cyan, pink and yellow outline player, enemy
+and other contacts. Lavender is the actor body when contacts use smaller boxes.
+Blue marks solid floors and ledges, orange hazards and green trigger tiles.
+`terrain=False` skips terrain outlines. Tiles use screen pixels on the scrolling
+background below any window or raster bands. An ambiguous graphic can represent
+several materials. The view leaves that collision outline blank.
+
+The report includes the last presented camera position, live actor fields, AI targets,
+queue and sprite peaks, late frames and active audio channels. Simulation may already
+be working on the next frame. With multiple rooms give the expected room. A mismatch
+keeps numeric actor identities. Default to the first four placements or select up to
+eight by slot or unique name, twelve sample points and eight extra variables.

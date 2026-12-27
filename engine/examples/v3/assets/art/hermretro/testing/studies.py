@@ -24,8 +24,8 @@ def signals(game, spec):
             x="actors[0].x",
             y="actors[0].y",
             health="actors[0].health",
-            cx="camera_x",
-            cy="camera_y",
+            cx="hr_display_x",
+            cy="hr_display_y",
             ground="grounded",
             checkpoint="checkpoint",
         )

@@ -5,6 +5,7 @@ import re
 from ..compiler.contract import key as plugin_key
 from .assertions import Scenario
 from .studies import Studies, plan
+from .views import view
 
 NAME = re.compile(r"[A-Za-z]\w{0,31}", re.ASCII)
 SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
@@ -43,7 +44,18 @@ class Checks(Studies):
         self.coverage[name] = sorted(set(plugin_key(item) for item in systems))
         return self
 
-    def compile_checks(self):
+    def debug(self, name, *, actors=None, room=None, tiles=(), terrain=True, read=()):
+        """Attach a diagnostic overlay to a route or goal, without changing the ROM."""
+        if name in self.views or len(self.views) >= 4:
+            raise ValueError("Use up to four distinct debug views")
+        if isinstance(read, str) or any(
+            not isinstance(key, str) or len(key) > 80 or not SELECTOR.fullmatch(key) for key in read
+        ):
+            raise ValueError("Give a list of selectors such as read=['score', 'actors[0].x']")
+        self.views[name] = (actors, room, tiles, terrain, read)
+        return self
+
+    def compile_checks(self, plugins):
         result = {}
         for name, item in self.checks.items():
             if isinstance(item, Scenario):
@@ -59,6 +71,10 @@ class Checks(Studies):
             result[key] = dict(probe="idle", variable="won", value=1, frames=300, policy="forbid", setup=None)
         if len(result) > 12:
             raise ValueError("Use up to twelve checks including the exit's idle test")
+        for name, request in self.views.items():
+            if name not in result or "probe" in result[name]:
+                raise ValueError(f"{name}: attach a debug view to a fixed route or goal")
+            result[name] = dict(result[name], debug=view(self, request, plugins))
         for name, systems in self.coverage.items():
             if name not in result:
                 raise ValueError(f"Unknown check in g.covers: {name}")

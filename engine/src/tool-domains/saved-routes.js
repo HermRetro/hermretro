@@ -1,5 +1,6 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { debugView } from "./game-views.js";
 import { compareChecks } from "./regression.js";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
@@ -205,7 +206,7 @@ async function fresh(service, project, digest, signal) {
   return { service, symbols: await cChecks(project, boot.romSha256) };
 }
 
-async function check({ service, symbols }, { steps: route, quick, screens, inspect }, signal, v2) {
+async function check({ service, symbols }, { steps: route, quick, screens, inspect, debug }, signal, v2) {
   const images = v2?.images;
   if (quick) {
     const probe = inputProbe(symbols, quick);
@@ -242,6 +243,15 @@ async function check({ service, symbols }, { steps: route, quick, screens, inspe
     v2,
   );
   const last = watchResult.route.steps.at(-1);
+  if (debug) {
+    try {
+      warning.debug = await debugView(service, symbols, images, observation.samples[last.index], debug);
+    } catch (error) {
+      // An unavailable optional view must not hide the original failure.
+      if (signal?.aborted || watchResult.route.status === "completed") throw error;
+      warning.debug = problem(error);
+    }
+  }
   if (images) {
     if (inspect?.length) warning.variables = (await symbols.read(service, inspect)).variables;
     const failed = watchResult.route.status !== "completed";

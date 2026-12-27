@@ -2,6 +2,7 @@
 // Keep only input recipes between builds. Every verdict comes from a new boot.
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { viewSchema } from "./game-views.js";
 import { currentCheck } from "../build/c-art.js";
 import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
@@ -97,7 +98,8 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
     Object.keys(checks).length + routes.size > limit
   )
     throw new Error("Use at most " + (limit === 4 ? "four" : limit) + " checks across the game and play-routes.json.");
-  let total = 0;
+  let total = 0,
+    views = 0;
   for (const { steps, goal } of routes.values()) {
     if (goal) total += goalFrames(goal);
     else for (const { inputs } of steps) total += stepInputs(expandInputs({ inputs })).frames;
@@ -111,6 +113,15 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
       ({ covers, ...input } = entry);
       if (!coverage.safeParse(covers).success) throw new Error(name + ": invalid systems for coverage.");
     }
+    let debug;
+    if (runtimeVersion === 3 && input && Object.hasOwn(input, "debug")) {
+      const { debug: raw, ...fields } = input;
+      const parsed = viewSchema.safeParse(raw);
+      if (!parsed.success || ++views > 4 || fields.probe)
+        throw new Error(name + ": use up to four valid views on routes or goals.");
+      debug = parsed.data;
+      input = fields;
+    }
     const result = (runtimeVersion === 3 ? composedCheck : check).safeParse(input);
     if (!result.success) {
       if (runtimeVersion === 3 && entry?.probe) {
@@ -122,6 +133,7 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
     }
     const spec = result.data;
     if (covers) spec.covers = covers;
+    if (debug) spec.debug = debug;
     if (spec.probe) total += studyFrames(spec, frames, checkController);
     else if (spec.steps) {
       for (const step of spec.steps) total += frames(step.inputs);
@@ -184,7 +196,11 @@ export async function runGoal(name, spec, history, play, boot, v2) {
   let failed;
   async function replay(steps, source) {
     if (images) images.length = first;
-    const result = await play({ steps, screens: screen ? [steps.length - 1] : [] });
+    const result = await play({
+      steps,
+      ...(spec.debug && { debug: spec.debug }),
+      screens: screen ? [steps.length - 1] : [],
+    });
     if (result.status === "passed") {
       history.remember(name, steps, signature);
       if (v2.detail === "full") result.steps = steps;

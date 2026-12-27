@@ -55,7 +55,7 @@ def convert(game, upgrade=(), *, dry=False):
     scene = compose(game, plan)
     art = game.art.compile(plan)
     files = generate(game, plan, scene, art)
-    checks = game.compile_checks()
+    checks = game.compile_checks(plan)
     info = outline(game, plan, checks)
     profile = resources(game, plan)
     if dry:

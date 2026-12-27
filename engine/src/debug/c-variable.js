@@ -20,7 +20,7 @@ export function variablePath(types, name) {
   let current = own(types, base);
   if (!current && !path) return { base, offset: 0, type: explicit ?? "u8" };
   const invalid = (reason) => fail("SYMBOL_NOT_READABLE", name + ": " + reason);
-  if (!current) invalid("Build the V2 game with this global's type information first.");
+  if (!current) invalid("Rebuild the game with this global's type information first.");
   if (!bytes(current.size)) invalid("Choose an 8-bit or 16-bit integer field or array element.");
   const source = current.source;
   const lines = current.lines;

@@ -377,3 +377,16 @@ g.build()""")["profile"]
         ]:
             with self.subTest(code=code):
                 self.convert(f"g = Game()\n{code}\ng.build()", fails=reason)
+
+    def test_debug_view_preflight_checks_room_actor_and_point_selectors(self):
+        for code, reason in [
+            ('g.debug("route",actors=[0])', "placement"),
+            ('g.room("a"); g.room("b"); g.debug("route")', "expected room"),
+            ('g.debug("route",read="score")', "list of selectors"),
+            ('g.debug("route",tiles=[(160,12)])', "screen x"),
+            ('g.player(at=(8,8)); g.debug("route",actors=["player",0])', "only once"),
+            ('g.player(at=(8,8)); g.debug("route",actors=[99])', "actor slot"),
+            ('g.idle("score"); g.debug("idle")', "fixed route"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(f'g = Game(score=0)\ng.check("route","-:10",score=0)\n{code}\ng.build()', fails=reason)

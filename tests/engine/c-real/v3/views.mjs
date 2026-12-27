@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import test from "node:test";
+import { promisify } from "node:util";
+import { PNG } from "pngjs";
+import { compose, paths, skip } from "./fixture.mjs";
+
+const scene = `from hermretro import Game
+g=Game()
+g.room("dock", ["#@..*.....D.......#"])
+g.player(at="@",health=4).hitboxes((1,1,6,6))
+g.pickup("charge",at="*",effect="inventory")
+g.door("gate",at="D",requires={"charge":1})
+g.test("take","right:36 -:12",screen=True).expect(room="dock",inventory={"charge":1},actors={"charge":{"alive":False}})
+`;
+
+test("debug views explain paused RAM, hardware sprites and map cells without altering the ROM", { skip }, async (t) => {
+  const extra = 'g.debug("take",actors=["player","charge","gate"],tiles=[(3,1),(32,4)],read=["charge"])\n';
+  const { call, root, write, build, images } = await compose(t, scene + extra + "g.build()");
+  const { debug, frame, screens } = build.routeChecks.results.find((r) => r.name === "take");
+  assert.equal(debug.frame, frame);
+  assert.deepEqual(debug.camera, { x: 0, y: 0, stage: 0, width: 152, height: 8 });
+  assert.equal(debug.performance.visible, 2);
+  assert.equal(debug.performance.linePeak, 2);
+  assert.equal(debug.performance.overflow, 0);
+  assert.deepEqual(
+    debug.tiles.map(({ palette, material }) => [palette, material]),
+    [
+      [0, 1],
+      [0, 0],
+    ],
+  );
+  assert.deepEqual(debug.actors[1], { slot: 1, name: "charge", enabled: 0 });
+  assert.deepEqual(debug.variables, { charge: 1 });
+  assert.deepEqual(debug.actors[0].boxes, [[1, 1, 6, 6]]);
+  assert.equal(images.length, 2);
+  const overlay = PNG.sync.read(images[debug.image - 1]);
+  const raw = PNG.sync.read(images[screens[0].image - 1]);
+  const pixel = (img, x, y) => img.data.readUInt32BE(4 * (img.width * y + x));
+  assert.equal(pixel(overlay, 0, 1), 0x709ef7ff);
+  const x = debug.actors[0].x + 1;
+  assert.equal(pixel(overlay, x, 1), 0x4bfff7ff);
+  assert.notEqual(pixel(raw, x, 1), 0x4bfff7ff);
+
+  const rebuild = async (code) => {
+    await write("assets/art/make.py", code + "g.build()");
+    await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: root, timeout: 30000 });
+    return call("rom_build");
+  };
+  const clean = await rebuild(scene);
+  assert.equal(clean.rom.sha256, build.rom.sha256);
+  assert.equal(clean.incremental.compiled, 0);
+  assert.equal(clean.routeChecks.results.find((r) => r.name === "take").debug, undefined);
+  const failure = await rebuild(
+    scene.replace('"charge":1},actors', '"charge":2},actors') +
+      extra.replace('read=["charge"]', 'read=["nonexistent"]'),
+  );
+  const row = failure.routeChecks.results.find((r) => r.name === "take");
+  assert.equal(row.status, "failed");
+  assert.equal(row.expected.charge, 2);
+  assert.equal(row.debug.status, "error");
+  assert.match(row.debug.problem, /nonexistent/);
+});
+
+test(
+  "camera smoothing, shake and locks respect small rooms and leave gameplay randomness alone",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(bad=0, anchor=0, pick=0)
+g.room("pan",["."*45])
+g.player(at=(8,0))
+g.camera.follow(smooth=4,dead_x=4)
+g.native("hr_seed(17); pick=hr_random(255); hr_seed(17);",phase="enter")
+g.on("pressed & J_A","hr_follow(180, 50)")
+g.on("pressed & J_B","hr_shake(12, 12)")
+g.on("pressed & J_SELECT","anchor = hr_random(255) == pick; hr_frame_camera(345,0)")
+g.on("pressed & J_START","hr_track()")
+g.on("camera_x < 0 || camera_x > 200 || camera_y != 0", "bad=1",phase="camera")
+g.route("pan",("-:12",{"camera_x":0}),("a:4 -:40",{"camera_locked":1,"hr_display_x":96}),
+ ("b:4 -:24",{"hr_display_x":96,"bad":0}),("select:6 -:12",{"hr_display_x":200,"anchor":1}),
+ ("start:4 -:44",{"camera_locked":0,"hr_display_x":0,"hr_display_y":0,"bad":0}))
+g.build()`,
+    );
+  },
+);

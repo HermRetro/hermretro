@@ -19,6 +19,8 @@ def actor_slot(game, name, room):
     if room is None and len(game.world.rooms) > 1:
         raise ValueError(f"Choose room= for assertions about {label}")
     stage = 0 if room is None else room_id(game, room)
+    if stage >= len(game.actors.records):
+        raise ValueError(f"Place {label} before checking it")
     matches = [i for i, spawn in enumerate(game.actors.records[stage]) if kinds[spawn.kind] == label]
     if len(matches) != 1:
         raise ValueError(
