@@ -68,3 +68,11 @@ are merged across skipped updates. Modal locks and pause consume pending edges. 
   Supply `phases=["update"]` to choose specific frame hooks.
 * `g.replace("before_movement","my_walk();",system="motion")` swaps just that hook in place.
   Omit system to replace a whole frame phase's plugin calls. Native rules and lifecycle hooks still run.
+
+## Make a plugin easy to discover
+
+Add keywords, a short description and an example usable after `g=Game()`.
+Use a `checks` list of short Python calls such as `g.check("tap","a:5",hrp_local__pulse_count=1)`
+for the matching default settings. These are examples for the author. Include the desired checks
+in make.py before building. Inspecting a plugin reads data and the public function declarations.
+It never executes an example.

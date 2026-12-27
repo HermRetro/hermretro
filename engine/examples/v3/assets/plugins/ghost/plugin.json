@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Record positions and poses, then replay a non-colliding ghost on demand.",
-  "example": "g.ghost(samples=120, every=2)",
+  "example": "g.player(); g.ghost(samples=9,every=3)",
   "keywords": [
     "ghost",
     "echo",
@@ -43,5 +43,8 @@
       "type": "boolean",
       "default": false
     }
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a+right:42\", ghost_count=9)"
+  ]
 }

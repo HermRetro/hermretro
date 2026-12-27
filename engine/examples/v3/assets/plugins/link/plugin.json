@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Experimental serial exchange of a checked 16-bit value between two ROMs. Select one host and one guest.",
-  "example": "g.use(\"link\"); g.on(\"pressed & J_A\",\"hr_exchange(LINK_HOST,3,score)\")",
+  "example": "g.use(\"link\",timeout=48); g.on(\"pressed & J_A\",\"hr_exchange(LINK_GUEST,3,42)\")",
   "keywords": [
     "experimental",
     "link",
@@ -36,5 +36,8 @@
       "minimum": 30,
       "maximum": 255
     }
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:8\", link_state=1)"
+  ]
 }

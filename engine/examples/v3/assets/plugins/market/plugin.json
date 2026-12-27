@@ -29,5 +29,8 @@
     "inventory"
   ],
   "order": 10,
-  "type": "system"
+  "type": "system",
+  "checks": [
+    "g.check(\"demo\", \"-:8\", stock_mill=4)"
+  ]
 }

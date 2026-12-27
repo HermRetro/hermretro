@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Plan weighted paths and movement ranges around actors and mutable terrain over multiple updates.",
-  "example": "g.tactics.board(costs={\"~\":4}); g.on(\"pressed & J_A\",g.tactics.path((1,1),(9,6)))",
+  "example": "g.room(\"ford\",[\".....\",\".~~~.\"]); g.tactics.board(costs={\"~\":4}); g.on(\"pressed & J_A\",g.tactics.path((0,1),(4,1)))",
   "keywords": [
     "turns",
     "tactical",
@@ -34,5 +34,8 @@
       "minimum": 1,
       "maximum": 16
     }
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:18\", path_status=2, path_cost=6)"
+  ]
 }

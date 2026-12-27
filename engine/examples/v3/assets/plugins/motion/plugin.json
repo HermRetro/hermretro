@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Subpixel movement with solid, one-way, ice, slope, ladder and conveyor terrain.",
-  "example": "g.player(controller='platformer', jump_height=32)",
+  "example": "g.room(\"ledge\",[\".\"*20]*16+[\"#\"*20]*2); g.player(at=(16,120),controller=\"platformer\",jump_height=32).ability(\"double_jump\")",
   "keywords": [
     "topdown",
     "walking",
@@ -23,7 +23,14 @@
     "climb",
     "push",
     "pull",
-    "ropes"
+    "ropes",
+    "long",
+    "platform",
+    "side",
+    "scrolling",
+    "running",
+    "coyote",
+    "jumping"
   ],
   "hooks": [
     "enter",
@@ -32,5 +39,8 @@
   "requires": [
     "bodies"
   ],
-  "order": -50
+  "order": -50,
+  "checks": [
+    "g.test(\"jump\",\"-:8\").expect(grounded=1).then(\"a:6\",grounded=0)"
+  ]
 }

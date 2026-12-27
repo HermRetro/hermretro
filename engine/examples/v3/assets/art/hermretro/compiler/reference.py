@@ -1,0 +1,166 @@
+"""Generate short, searchable call sheets from the exported game's own Python API."""
+
+from dataclasses import asdict
+from inspect import signature
+
+from ..actors.combat import EFFECTS, ELEMENTS, Weapon
+from ..actors.movement import ABILITIES, MOVEMENT, RANGES
+from ..actors.placements import OPTIONS
+from ..actors.prefabs import AI, CONTROLS, ROLES, Actor
+from ..graphics.background import background
+from ..testing.assertions import Scenario
+from ..world.layout import Layout
+from ..world.machinery import Machine
+from ..world.maps import MATERIALS, Room
+from .contract import LIMITS, PHASES
+
+# These topics are API entry points. They never name loadable plugin packages.
+GUIDES = {
+    "api:game": (
+        "Start a game, declare state, run native C, inspect costs and build.",
+        "Game g.state g.use g.on g.native g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
+    ),
+    "api:checks": (
+        "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
+        "g.check g.test scenario.expect scenario.then g.route g.goal g.idle g.measure g.response g.timing g.reboot g.covers g.debug",
+    ),
+    "api:art": (
+        "Create pixel art, sprite sheets, backgrounds, palettes and tiles.",
+        "g.palette g.background g.tile g.paint g.sprite g.draw g.art.sheet g.art.swap",
+    ),
+    "api:maps": (
+        "Generate dungeons, connected terrain and paths or import levels.",
+        "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.path room.inputs room.reachable",
+    ),
+}
+CALLS = {
+    "actors": "g.actor g.prefab g.spawn g.pool room.spawn actor.animation actor.layer actor.hitboxes",
+    "animation": "g.animated_tile g.terrain actor.animation actor.layer",
+    "audio": "g.sfx g.audio.sample g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
+    "battle": "g.battle.hero g.battle.ability g.battle.foe",
+    "bodies": "g.player g.crate g.platform actor.hitboxes g.terrain",
+    "camera": "g.camera.follow",
+    "cards": "g.cards.add g.cards.deck",
+    "combat": "actor.attack actor.resist actor.drop g.combat.block",
+    "contact": "g.pickup g.door g.checkpoint g.trigger g.npc g.platform g.crate actor.hitboxes",
+    "drift": "g.use g.sprite g.draw",
+    "encounters": "g.enemy g.boss actor.path actor.attack actor.drop",
+    "ghost": "g.ghost",
+    "illustration": "g.illustration",
+    "infrared": "g.use",
+    "interface": "g.hud g.ui.hearts g.ui.meter g.dialogue g.menu g.ui.style g.ui.glyph g.ui.localize g.ui.translate",
+    "inventory": "g.inventory.add g.inventory.recipe g.inventory.wallet g.inventory.menu g.pickup",
+    "lighting": "g.lighting.tint g.lighting.cycle g.lighting.fade g.flash",
+    "link": "g.use",
+    "machine": "g.machine machine.part machine.weakpoint machine.variant machine.show",
+    "market": "g.market.stall g.market.producer g.inventory.wallet",
+    "materials": "g.simulate g.terrain",
+    "motion": "g.player actor.movement actor.ability",
+    "particles": "g.burst g.trail",
+    "pause": "g.pause g.freeze",
+    "printer": "g.printer.image",
+    "progression": "g.progress.levels g.progress.skill g.quest g.achievement",
+    "puzzle": "g.puzzle.plate g.puzzle.switch g.puzzle.connect g.puzzle.signal g.puzzle.gate",
+    "race": "g.race.track g.race.course g.race.driver g.race.rival",
+    "raster": "g.band",
+    "rewind": "g.rewind g.history.include",
+    "save": "g.save.enable g.save.migrate g.save.blob g.reboot",
+    "sequence": "g.sequence g.sequences.add g.on",
+    "tactics": "g.tactics.board g.tactics.path g.tactics.reach",
+    "town": "g.town.clock g.town.relationship g.town.schedule g.npc",
+    "travel": "g.travel.add g.travel.menu g.door",
+    "weather": "g.weather",
+    "world": "g.room g.terrain g.world.reference room.positions room.spawn room.point g.door",
+}
+
+# Public shortcuts forward keyword options unchanged. Show the underlying
+# function's exact defaults without duplicating them in a second signature.
+FORWARD = {
+    "g.room": "g.world.add",
+    "g.terrain": "g.world.define",
+    "g.simulate": "g.materials.add",
+    "g.hud": "g.ui.label",
+    "g.dialogue": "g.ui.dialogue",
+    "g.menu": "g.ui.menu",
+    "g.sfx": "g.audio.effect",
+    "g.quest": "g.progress.quest",
+    "g.burst": "g.effects.burst",
+    "g.trail": "g.effects.trail",
+    "g.flash": "g.lighting.flash",
+    "g.band": "g.raster.add",
+    "g.weather": "g.sky.add",
+    "g.illustration": "g.illustrations.add",
+    "g.rewind": "g.history.enable",
+    "g.ghost": "g.replay.enable",
+    "g.spawn": "g.actors.spawn",
+}
+
+
+def call(game, name):
+    objects = dict(
+        g=game,
+        Game=type(game),
+        actor=Actor,
+        room=Room,
+        layout=Layout,
+        machine=Machine,
+        scenario=Scenario,
+        background=background,
+    )
+    target = "background" if name == "g.background" else FORWARD.get(name, name)
+    first, *path = target.split(".")
+    obj = objects[first]
+    for part in path:
+        obj = getattr(obj, part)
+    shape = signature(obj)
+    params = list(shape.parameters.values())
+    if params and params[0].name in ("self", "game"):
+        shape = shape.replace(parameters=params[1:])
+    return name + str(shape)
+
+
+def options(name):
+    if name == "api:game":
+        return dict(phases=PHASES, limits=LIMITS, target=["gbc", "compatible"], sprite_height=[8, 16])
+    if name == "motion":
+        return dict(
+            controller=CONTROLS,
+            defaults=MOVEMENT,
+            ranges={k: [a, b] for k, a, b in RANGES},
+            directions=[4, 8],
+            ability=ABILITIES,
+        )
+    if name == "actors":
+        return dict(options=sorted(OPTIONS | {"room"}), role=ROLES, behavior=AI)
+    if name == "encounters":
+        return dict(behavior=AI, options=sorted(OPTIONS | {"room"}))
+    if name == "combat":
+        return dict(weapon=asdict(Weapon()), style=["melee", "shot"], element=ELEMENTS, status=EFFECTS)
+    if name in ("world", "bodies"):
+        return dict(material=MATERIALS)
+    return {}
+
+
+def topic(game, name):
+    if name in GUIDES:
+        description, methods = GUIDES[name]
+        info = {"description": description}
+    else:
+        info, methods = {}, CALLS[name]
+    return {**info, "calls": [call(game, method) for method in methods.split()], **options(name)}
+
+
+def manual(game):
+    return {name: topic(game, name) for name in (*GUIDES, *CALLS)}
+
+
+def describe(game, name):
+    from .package import load
+
+    if name in GUIDES:
+        return topic(game, name)
+    package = load(name, game.requested.get(name, {}), game.target)
+    info = {**package.meta, "prefix": package.prefix}
+    if name in CALLS:
+        info["guide"] = topic(game, name)
+    return info

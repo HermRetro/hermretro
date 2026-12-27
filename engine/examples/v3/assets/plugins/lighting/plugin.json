@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Blend palette sets, flash, fade and cycle through a game day. Repaint only when lighting changes.",
-  "example": "g.lighting.tint(\"dusk\",\"321850\",strength=5); g.on(\"pressed & J_B\",g.lighting.fade(\"dusk\"))",
+  "example": "g.lighting.tint(\"dusk\",\"bb3000\",strength=8); g.on(\"pressed & J_A\",g.lighting.fade(\"dusk\",every=2))",
   "keywords": [
     "day",
     "cycle",
@@ -34,5 +34,8 @@
   ],
   "cost": {
     "wram": 16
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:30\", light_id=1, light_level=8)"
+  ]
 }

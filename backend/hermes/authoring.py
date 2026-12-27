@@ -221,7 +221,9 @@ AUTHORING[engines.HERMRETRO_V3] = replace(
     development=V3_DEVELOPMENT,
     schema=c_tools.composed_schema,
     rules=f"{V3_DEVELOPMENT} Create with foundation runtime or bare. "
-    "Edit assets/art/make.py then run chromatic_project_script on it. Build with chromatic_rom_build {}. "
+    "For runtime, chromatic_component_inspect by name gives calls and tested examples. "
+    "Edit assets/art/make.py and convert with chromatic_project_script. For bare, edit src/main.c. "
+    "Build with chromatic_rom_build {}. "
     "Verify the defining behavior early and check the final ROM. Preserve passive and open-ended designs.",
     hints={
         **C.hints,

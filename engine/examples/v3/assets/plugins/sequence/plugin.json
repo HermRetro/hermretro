@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Script parallel walks, camera pans, dialogue, waits, branches and resumable controls.",
-  "example": "cue=g.sequence(\"gate\", (\"wait\", 45), (\"do\",\"open_gate=1\")); g.on(\"pressed & J_A\",cue)",
+  "example": "g.state(gate=0); cue=g.sequence(\"open\", (\"wait\",15), (\"do\",\"gate=1\")); g.on(\"pressed & J_A\",cue)",
   "keywords": [
     "sequence",
     "scene",
@@ -31,5 +31,8 @@
   "type": "scene",
   "cost": {
     "wram": 8
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:30\", gate=1)"
+  ]
 }

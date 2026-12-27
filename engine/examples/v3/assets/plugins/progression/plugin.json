@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Level up, spend points on skills and track quests, milestones and achievements.",
-  "example": "g.progress.levels([10, 30, 75]); g.quest(\"cache\", {\"keys\": 2}, reward={\"xp\": 10})",
+  "example": "g.state(keys=0); g.progress.levels([10,30]); g.quest(\"cache\",{\"keys\":2},reward={\"xp\":10}); g.on(\"pressed & J_A\",\"keys+=2\")",
   "keywords": [
     "quest",
     "objective",
@@ -26,5 +26,8 @@
   ],
   "requires": [],
   "order": 40,
-  "type": "system"
+  "type": "system",
+  "checks": [
+    "g.check(\"demo\", \"a:8\", cache=1, level=2)"
+  ]
 }

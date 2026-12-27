@@ -12,6 +12,7 @@ cue = g.sequence("welcome",
     ("say","offer"), ("if","answer==1",[("do","gate=1")],[("wait",8)]),
     ("track",), finish="met=1", skip="start")
 g.on("!met && (pressed & J_A)",cue)
+g.check("offer","a:4 -:48",dialogue=1,scene=1)
 g.build()
 ```
 

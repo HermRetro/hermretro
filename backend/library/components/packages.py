@@ -4,10 +4,12 @@ import base64
 import json
 import os
 import re
+from functools import cached_property
 from pathlib import Path
 
 from ...system import capture_staging, paths
 from .. import source_files
+from .guidance import Guidance, declarations
 from .shipped import Component
 
 ROOT = Path("assets/plugins")
@@ -79,6 +81,15 @@ def metadata(name, data):
             raise ValueError(f"{name}.{field} must be a short list of names.")
     for spec in meta.get("requires", []):
         selector(spec, dependency=True)
+    if meta.keys() & {"source", "files", "versions", "ok", "guide", "lastEstimate", "native", "error"}:
+        raise ValueError(f"{name} contains reserved fields.")
+    checks = meta.get("checks", [])
+    if (
+        not isinstance(checks, list)
+        or len(checks) > 12
+        or not all(isinstance(s, str) and len(s) <= 512 for s in checks)
+    ):
+        raise ValueError(f"Use short example checks in {name}.")
     for field in ("description", "example"):
         if not isinstance(meta.get(field, ""), str) or len(meta.get(field, "")) > 512:
             raise ValueError(f"Use a short {field} in {name}.")
@@ -189,6 +200,10 @@ class Packages:
         if sum(map(len, self.versions.values())) > MAX_PACKAGES:
             raise ValueError("Personal library exceeds 128 plugin versions.")
 
+    @cached_property
+    def guidance(self):
+        return Guidance(self.root, STOCK.parents[1])
+
     def installed(self):
         if not self.root:
             return []
@@ -222,19 +237,36 @@ class Packages:
             files = self.published(name, version)
             source = "built-in" if name in self.stock else "personal"
         meta = validate(name, files)
-        return {"source": source, "files": sorted(files), "versions": self.versions.get(name, []), **meta}
+        if native := declarations(name, files, meta):
+            meta["native"] = native
+        return {**meta, "source": source, "files": sorted(files), "versions": self.versions.get(name, [])}
+
+    def describe(self, spec, *, short=False):
+        if isinstance(spec, str) and spec.startswith("api:"):
+            return self.guidance.inspect(spec, short=short)
+        return self.guidance.detail(self.inspect(spec), short=short)
+
+    def _summary(self, name, installed):
+        # Search may touch every package. Only an explicit inspect, validation
+        # or installation needs to read each source and embedded asset.
+        if name in installed or name in self.stock:
+            folder = self.root / ROOT if name in installed else STOCK
+            return metadata(name, source_files.read(folder / name / "plugin.json", 32768))
+        return self.inspect(name)
 
     def summaries(self):
-        for name in dict.fromkeys([*self.stock, *self.installed(), *self.versions]):
+        yield from self.guidance.summaries()
+        installed = self.installed()
+        for name in dict.fromkeys([*self.stock, *installed, *self.versions]):
             try:
-                meta = self.inspect(name)
+                meta = self._summary(name, installed)
                 yield (
                     name,
                     Component(
                         meta.get("description", name)[:128],
                         meta.get("example", ""),
                         "",
-                        keywords=" ".join(meta.get("keywords", [])),
+                        keywords=" ".join([*meta.get("keywords", []), self.guidance.keywords(name)]),
                     ),
                 )
             except (OSError, ValueError, TypeError, RecursionError):

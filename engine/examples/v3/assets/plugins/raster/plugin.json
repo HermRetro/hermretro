@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Use spare window map rows for fixed, slow or drifting layers with water ripples, reflection and heat effects.",
-  "example": "g.band(0, [\"c...\"]*3, parallax=4, drift=1, every=8)",
+  "example": "g.room(\"shore\"); g.terrain(\"c\",[[1,2]*4]*8); g.band(0, [\"c...\"]*3, parallax=4, drift=1, every=8)",
   "keywords": [
     "parallax",
     "sky",
@@ -29,5 +29,8 @@
     "lcd.stat",
     "map.backdrop"
   ],
-  "type": "graphics"
+  "type": "graphics",
+  "checks": [
+    "g.check(\"demo\", \"-:60\", overflow=0, late=0)"
+  ]
 }

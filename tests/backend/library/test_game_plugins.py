@@ -191,3 +191,43 @@ class PluginTools(unittest.TestCase):
         self.assertEqual(first.read_bytes(), previous)
         self.assertEqual(second.read_text(), "player edit")
         self.assertFalse(third.exists())
+
+    def test_discovery_uses_the_project_api_without_loading_game_code_or_private_assets(self):
+        root = self.one
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        (root / "assets/art/hermretro/game.py").write_text('raise RuntimeError("not a search index")')
+        (root / "assets/plugins/motion/src/extra.c").write_text("do not read during search")
+        with patch.object(source_files, "read", wraps=source_files.read) as reads:
+            names = self.call("search", query="enemy follows the player, avoids walls and retreats when injured")
+        self.assertEqual(next(iter(names["matches"])), "encounters")
+        self.assertLess(len(json.dumps(names)), 1100)
+        self.assertTrue(all(call.args[0].suffix == ".json" for call in reads.call_args_list))
+        self.assertIn("api:art", self.call("search", query="sprite sheet", namesOnly=True)["names"])
+        motion = self.call("inspect", name="motion")
+        self.assertIn("platformer", motion["guide"]["controller"])
+        self.assertEqual(motion["guide"]["ranges"]["jump_height"], [1, 96])
+        self.assertIn("g.test", motion["checks"][0])
+        self.assertLess(len(json.dumps(motion)), 2500)
+        batch = self.call("inspect", names=["motion", "encounters", "api:checks"])["plugins"]
+        self.assertNotIn("files", batch["motion"])
+        self.assertIn("example", batch["encounters"])
+        self.assertLess(len(json.dumps(batch)), 1000)
+        self.assertEqual(self.call("inspect", name="api:game")["source"], "conversion")
+        self.assertIn("wram", self.call("inspect", name="drift")["lastEstimate"])
+        self.assertEqual(self.call("inspect", "two", name="api:game")["source"], "template")
+        self.call("add", ok=False, names=["api:art"])
+        self.call("inspect", ok=False, name="api:nonsense")
+
+    def test_plan_search_finds_v3_names_and_single_inspection_expands_the_exported_api(self):
+        brief = self.one / "docs/game/GAME-BRIEF.md"
+        brief.parent.mkdir(parents=True, exist_ok=True)
+        brief.write_text("Private story detail. Drive a racing circuit against rivals.")
+        result = self.call("search", plan=True)
+        self.assertIn("race", result["matches"])
+        self.assertNotIn("Private story detail", json.dumps(result))
+        path = self.new(exports="api.h")
+        (path.parent / "src/api.h").write_text("void HR(gust)(uint8_t force) BANKED;\n")
+        api = self.call("inspect", name="local.wind")
+        self.assertEqual(api["native"], ["void hrp_local__wind_gust(uint8_t force)"])
+        path.write_text(json.dumps({**json.loads(path.read_text()), "source": "built-in", "ok": True}))
+        self.call("inspect", ok=False, name="local.wind")

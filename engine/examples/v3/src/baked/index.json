@@ -45,8 +45,8 @@
     "assets/art/hermretro/actors/controls.h": "a19e015fac05c9e7ec591246e4ea09ab91158d240d46f452d101f1e0f8b29eb4",
     "assets/art/hermretro/actors/hitboxes.py": "ce193acc8b881bb8ec14abbdb1b752567c95ecd4ba80c27797bc5c1e7c8008cf",
     "assets/art/hermretro/actors/layers.py": "52237d960e827dd81f4ec7e24c69608655504baf6d73afb975ed3cce7120e881",
-    "assets/art/hermretro/actors/movement.py": "57f4d33404139b7a9d3a987265e9d6a316da57ab0f015999f3d5cca03e1b96d8",
-    "assets/art/hermretro/actors/placements.py": "5b60803d124dfb670f3cee3ccacd05b166d9dd0c83a885447fdae1696874c73a",
+    "assets/art/hermretro/actors/movement.py": "07dc6543e47d82c805cba468012c5b68d8fcacb029c45f69409b540b581ed100",
+    "assets/art/hermretro/actors/placements.py": "735ae2fe9b0bd7c334470ad9896c4eab4cfdd87b6a6a52cfc432029ee7096a40",
     "assets/art/hermretro/actors/prefabs.py": "8cbcb8ccf60c7e98bf0b21f7b6c6ba66048978459641ae15fe5a80bc21c5c337",
     "assets/art/hermretro/actors/records.py": "7a0059d109f2bb65b43aaa31346821ce8704d698000ecb0070e14778ed67e818",
     "assets/art/hermretro/actors/spawn.py": "6888c1e41e3fc3b4083be82c9ba3cc8d486bc41b9e2705d523e6a73dd6bd3d77",
@@ -61,17 +61,18 @@
     "assets/art/hermretro/audio/score.py": "df6921e1afbb6fcc6c419917ccf9cfea3351c94b95e89137bc8f05e250073afe",
     "assets/art/hermretro/audio/streams.py": "7e6524c32bdba5ce983a3ae4d8602d7dd0115ecb8882bb4c21b58245bc911dd6",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
-    "assets/art/hermretro/compiler/compose.py": "f01cfd262c0e6b6d39bf835bea17babb521d89d598cea81109ea2df8db54e24c",
+    "assets/art/hermretro/compiler/compose.py": "4baa6dff670307127a99fe5543a733a269c980799b048690d32a2726b012b1f6",
     "assets/art/hermretro/compiler/contract.py": "ccaaf222f22e094cec01c06a930ce188c3984a67e3b1fca302b49b2faa184675",
     "assets/art/hermretro/compiler/emit.py": "dcae083881fb4412723ba02ab3242865294b86dc6cac99b8d5b017059bfed520",
     "assets/art/hermretro/compiler/flow.py": "01c8730d751abeb2d6616a983abdbcb9947d7bee57baf30e1a1523e754c8e79d",
     "assets/art/hermretro/compiler/package.py": "ecccf1bc750a218f957f3fca666063762b0e700221f9d87ee3af725fe791c57f",
     "assets/art/hermretro/compiler/plan.py": "2af2c40e711eebb70936db442c4f8ed6b374d62bd984a0800ac96aa1229cc24e",
     "assets/art/hermretro/compiler/plugin_sources.py": "bbecfd64f037c4c4b140c5ef1c35713fea9fb459987d410be1cf9a2136465a6c",
-    "assets/art/hermretro/compiler/publish.py": "bcc40503a48c2634b7516e1b642428b8c6d7d41e4ad1274622fd033a6172751e",
+    "assets/art/hermretro/compiler/publish.py": "e8aaa362784f3ed2e5d98be57b7d8334a2fdba15937d6f6ebba110325121e3ed",
+    "assets/art/hermretro/compiler/reference.py": "c5021bfeb5bde33f2168adb7a37ec06d71cbd9257bcb3669b31b51d90cdabac3",
     "assets/art/hermretro/compiler/report.py": "b73ea7670c2d6fd131bb7e68c08143c6adadb94e10b08516dfe78438491b598b",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
-    "assets/art/hermretro/game.py": "1ab7997c546fb61d013b96b1ad77f1376c92b4bd5cb2e325f0bfb22def470b0c",
+    "assets/art/hermretro/game.py": "e5f8092f08afcda274a55d399332f4aeec845e605d83f0147157a3a09dec36c2",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "890f036fa7bd84d9725b4036508d36512acfccd4798b07e7de7c3ce94f4eb0b2",
     "assets/art/hermretro/graphics/art.py": "dca35120379f86fceba971cdea226ac8feb49615afde8d685a4d5880c80476c0",
@@ -137,103 +138,772 @@
     "assets/art/hermretro/world/signals.py": "eac98acbe0e9348ed05b16b631e209de8f8af2b10d1ac463db376f97193be1a7",
     "assets/art/hermretro/world/tiles.py": "6b40c3c5c8d3b5420245717c20c3ba5bfc8bdc983590d1115a0166d2bb4438c3",
     "assets/art/make.py": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125",
-    "assets/plugins.lock.json": "fcb595bab86788b2bf4851b8c52fa7e87dfbdf7ba15a08c9c77a9e8648706b6a",
-    "assets/plugins/actors/plugin.json": "3f43eeb9bf852ad9a145a573d50774b2294558d0316e8210c120da18c3948af7",
+    "assets/plugins.lock.json": "b7bef362c078bc40e07e39b62505ff5ed65e2337e3a4c0476036808ee270d146",
+    "assets/plugins/actors/plugin.json": "60a9ad11e66d33447f272706bf12bdadf5c9dd340aa566edf694b2d4db78b041",
     "assets/plugins/actors/src/plugin.c": "7fd9274aa6951b5d75973e7c69d6be84e4239e46cdd5e965f6aa4b80c78db85b",
-    "assets/plugins/animation/plugin.json": "0b0e7fc34e2d508c1854460458eccf30f7dfc5cfad11e8f983dc0443430166c1",
+    "assets/plugins/animation/plugin.json": "4783422b62088ca792f9877f0fe9fd8fcc74bd7a7663e3ad244c3785a6c815ee",
     "assets/plugins/animation/src/plugin.c": "9c4574f435ac2eb168ead329e3f787249a507c82a733e42c4e0755235af86cf5",
-    "assets/plugins/audio/plugin.json": "a329736c2bb4642516251e9e06e5d128f788b0280999e2390f0bdc9d662e5574",
+    "assets/plugins/audio/plugin.json": "f318fe734778625539e18ff003cf9ad76c796064550196162f15bfe56a7c62bf",
     "assets/plugins/audio/src/clock.c": "2a06b6da0a9503b634788f26d6eff08a2a4ea6cf658bc98cab18c8e529b294f7",
     "assets/plugins/audio/src/driver.h": "764a7e3765b41227639143f3f73202390a6fb1d696586d093d5f84a5d54bf37d",
     "assets/plugins/audio/src/mixer.c": "3b62e16f50b34767ebfdb2370fcda01a25a1387973ae7fa36888c2eb8367f789",
     "assets/plugins/audio/src/plugin.c": "16ce677754db39a373f7dd64b2fc9cce02ff6e8d5ebef71f0b83469bcc80007e",
     "assets/plugins/audio/src/streams.c": "0e4b111a3be1f1afb2dbc7bd2d1c8215262b6d0f9dc1fc1ceeb8c7c21eed8185",
-    "assets/plugins/battle/plugin.json": "4456aaf157d169ba26473cab0c4f82cf54e446622243d0992350f674ffdc0e71",
+    "assets/plugins/battle/plugin.json": "f323c91f6b785ad95fdf32589f72788bd6c61b75983ef6d96feb7d45f714d930",
     "assets/plugins/battle/src/plugin.c": "ce78630fe0e95bcd56011f4dd97d617eaca5a399cb37a5c3b22e58633fe5964b",
-    "assets/plugins/bodies/plugin.json": "afd1a5b8fb16579dc76f5fa0c2f05349cea51cd3b487fee549f3a926ef979460",
+    "assets/plugins/bodies/plugin.json": "0ab10dd94d920b898455120341b623f30893cd9bae3aac30ea77af6428631216",
     "assets/plugins/bodies/src/plugin.c": "2f81ca318a1cdd6187fe446eac1ce1e1747bf8161aafdc718283a2d96c112a89",
-    "assets/plugins/camera/plugin.json": "8e015ffb20055e7734282e794115c19165c9b463ef6aed4c39ecdc077f49de15",
+    "assets/plugins/camera/plugin.json": "1e088470076aa798d9cef8c8c07bd2c1914dd00f38c5e5ef730783e1c9c3d20e",
     "assets/plugins/camera/src/plugin.c": "1a11c67959c87671aa191e11c312f9e135247fb60a14108b81fdd545e3605a40",
-    "assets/plugins/cards/plugin.json": "b430cc9126a604d3e6e9ada4993118c5379e92d9ca85802c1756878c7f7d9e47",
+    "assets/plugins/cards/plugin.json": "8809533e781445b12f6135d9e1c45cead360be8b0a6df9d45686d47f37cefd17",
     "assets/plugins/cards/src/plugin.c": "53e947ac20fdc1a6035f7ac52d0a95580c6efa4f6caba2594439e15668024b2e",
-    "assets/plugins/combat/plugin.json": "14ee779370dd020f1dd5e4b0e53776be51a3201acfdcd5923c92197ed4088913",
+    "assets/plugins/combat/plugin.json": "885d8f0b66fed4f6f940e263e5b4f65ef2ecbe6988aca71a4b75b29d2602f797",
     "assets/plugins/combat/src/combat.h": "827d2830eed9e5361096d3852826b0d51d07df99ac54ae748b18249a6b3410ed",
     "assets/plugins/combat/src/hits.c": "60846833c7dd99cb517e86fdfc7e9b02ad2f9e167d3a25e8bc7f19a6f0126393",
     "assets/plugins/combat/src/plugin.c": "b2646aaffbb1864cbf9a492a1c7e5156424e5028481e94ad1124a026fd0e7e74",
     "assets/plugins/combat/src/projectiles.c": "be1f8db5e3c37926a038919e0d21e0ccf1eca1b7fc0a0b4f8866c3e2bf58eecd",
-    "assets/plugins/contact/plugin.json": "31483d32b9a40ce182bb34a64c0b9fd7cb4acfa7dbe0b95a353eea45b3c1471d",
+    "assets/plugins/contact/plugin.json": "64d721319b4fd022886bc257ed4ae57bb5e749c27dd5eadc539e54d4c84e45ae",
     "assets/plugins/contact/src/geometry.c": "b0ee46169041df16f53ab4c2e7b0a23a1b11d919e32fd32466c4f64de1f07f96",
     "assets/plugins/contact/src/plugin.c": "e39875ae304e49db3752aba3c7f5977e92fc49e463feed71cb038cce45e8259f",
-    "assets/plugins/drift/plugin.json": "a44f455f66561b38d44f5bf19c1ea8ed6d14171a77dfa73de100dca82b1eae8a",
+    "assets/plugins/drift/plugin.json": "98b3cea65319254664e3a81b0aa73d88ae3a00db5e7cb6b1e5094a25c447b39c",
     "assets/plugins/drift/src/plugin.c": "e1a13531cdfb8ab1ef0d102e9cc1b2234bb9da3704047b899f68ef3f977dcfce",
-    "assets/plugins/encounters/plugin.json": "464b236e0bf26f002bf13580d499f96b6e6c4992643d859cc2e049c0653b63d8",
+    "assets/plugins/encounters/plugin.json": "2eebbf4d0b0af411090c9972fc68aa6a441873572411115b5908607dbd52fc1f",
     "assets/plugins/encounters/src/plugin.c": "e5dda24884554f045206fa5cf4401220c828f2bd8a832354f6d3b74647d1bbb9",
-    "assets/plugins/ghost/plugin.json": "322a88ff33f633148b44e9536988d6e82fdcf4a87b388db6f94226f04767f63a",
+    "assets/plugins/ghost/plugin.json": "c0cebe3de713d392341035d14b3aaf47b5a2f34f122028c9d3b6f4aeab42542d",
     "assets/plugins/ghost/src/plugin.c": "fc6ae546857c0ba57f4f079753a3cb8c1ef4424f1213ea2f1a7e66d2591b2664",
-    "assets/plugins/illustration/plugin.json": "16c0a68142582bd96df12ecdda7859aab4f3179cde905ca5e539f3096955b607",
+    "assets/plugins/illustration/plugin.json": "82157c9a20961564e6e1202e2a84e944819388b871f9f391283210d26dcabe1e",
     "assets/plugins/illustration/src/plugin.c": "a7c4b40bf92561d86c6c51dbb0eb83c822ec738452ef5537274a570a28e266bf",
-    "assets/plugins/infrared/plugin.json": "bc9b850edd8ed93fe15766c75319c5f414a6e0dc4f0b035ec0dd9af206667479",
+    "assets/plugins/infrared/plugin.json": "fe327f020f08173da58fb7505e174b57a9bd0f341f93a3f424cad948bdf8090d",
     "assets/plugins/infrared/src/api.h": "880b8300c4c1aabc54bbb4f70b71a6eaa578634a6fec08ddbd272e7fb3e8accd",
     "assets/plugins/infrared/src/plugin.c": "0f68829690387c57f0919de000bab25c9102bec1a53cd5fcb6ab770e363a50f0",
-    "assets/plugins/interface/plugin.json": "66dad3312109600e0505c9246777edf8de32d0a6fa74b7b944ef5c4fc871ee17",
+    "assets/plugins/interface/plugin.json": "8f3f055acf466a11aebc4d25c1e110194bac94d303dcc3d28c337e832df17453",
     "assets/plugins/interface/src/plugin.c": "88763e9ee6935c0cc994692ae53220424718746978ae6885c6b00171252f3c40",
     "assets/plugins/interface/src/widgets.c": "e6140a979c2bc8718f17ee555f701389f48ff22f8ad22523990fb72dc722029e",
-    "assets/plugins/inventory/plugin.json": "40b1994491597a1c42c78a2f2f1a1b30cd01ebec8d86133da3923c12edd3192c",
+    "assets/plugins/inventory/plugin.json": "fe59f6d599b5511cbf3e22e29f32a1ee81ffd30ffd0bec6cb67dc6b8f7ad7b20",
     "assets/plugins/inventory/src/plugin.c": "d6eb42494aadc68bd6a12388882b2e8849403eb8fd74b09d32d1c836b1cf1cdc",
-    "assets/plugins/lighting/plugin.json": "16a4ea35b261544321df7cb4ddee6d44890ac7691e8d31318ad10fc9ea113c9e",
+    "assets/plugins/lighting/plugin.json": "614af1669250651441044f4819ca6d1c890ecd7a1e38aab1902aeddc7442b2aa",
     "assets/plugins/lighting/src/plugin.c": "4ff03f31e7502961bde219f3af724baea6ffc7a7bb6f3774ff25f2f4c9653879",
-    "assets/plugins/link/plugin.json": "9acb3cf42f55157a1947aed7ee5a7ae955c32751a53236c0c7b5c81a3f448754",
+    "assets/plugins/link/plugin.json": "5bef4d0c7c6331447d27d449eefd3cbece4656c1905a3b3696181b909c92218b",
     "assets/plugins/link/src/api.h": "d14e5e6b5646ddf8d7500e66fde981f37a23770c0468f0aed8baa2dc71385e5e",
     "assets/plugins/link/src/plugin.c": "00cc43e1ff2d08f60c3436de275e72092679c09c5d3f82b20cabe429bdf79e45",
-    "assets/plugins/machine/plugin.json": "d62b30aeee07b0252f24aeaba21ba8f52e9f8f19b411511701814d1acaa10a98",
+    "assets/plugins/machine/plugin.json": "ca03393179be37b5ca291d0166173ce3151c36070a077084ce3622c26218d667",
     "assets/plugins/machine/src/plugin.c": "162b10437fd7ea669f1015a92926ca3d4bc88457570c316738f3d13660aa31d2",
-    "assets/plugins/market/plugin.json": "97bbab37c9605053347cfe60ff967b2eea0168002872cec27eb69e720f463c79",
+    "assets/plugins/market/plugin.json": "a2a9277c0dd5135d8113316a6de9912ad39cfae426bdd6076a97424b53b813c4",
     "assets/plugins/market/src/plugin.c": "52f149d3fbf66b8139358205bc5219576657cddb7aadd63ab19d0327398d9ba9",
-    "assets/plugins/materials/plugin.json": "a0734e3ce7b8f3af819eef8b2e9bfd2ccfe99192690260a9f4a58b5d870bdbd1",
+    "assets/plugins/materials/plugin.json": "43fefb91be9da9b70d333e76f0baba0135c862c090b3a11482f6f16ca9815534",
     "assets/plugins/materials/src/plugin.c": "71215c7d872bd6f9dfc5cd36aa76a54cf3fc8c37e6589112c3e40bdd5dd9a52d",
     "assets/plugins/materials/src/reactions.h": "fc7bdd58757bcaee9ea3c33665bfde629171e36f9e5ed2f692cd61a2bcdad746",
-    "assets/plugins/motion/plugin.json": "ee5ad17c0ce4a74a43697cf6738d5f0a62562da3a657ce95fbb2950a476380ec",
+    "assets/plugins/motion/plugin.json": "4d5c9633dd0a536e03cfbfe1e4b575dc98f9c8c7ac4a9d8c7217acda5399ed9a",
     "assets/plugins/motion/src/controls.h": "3ef4b51e0a9d159761571069b128f89668ba49f9820175212e203248df1adece",
     "assets/plugins/motion/src/objects.c": "42aa09c91cd7e1121cc585d31867293b930087f9deac1c956c43c7e3abe52871",
     "assets/plugins/motion/src/platform.c": "597f428d5bfa79e5f40af36e4feb12f5589bd567356d1aa404be16e1b3bfca99",
     "assets/plugins/motion/src/plugin.c": "4945756672df5f67058758d07b04f218d87384d7541c1f5716abf578d2f07881",
     "assets/plugins/motion/src/steering.c": "b72687b468ce6a65e85ff73ebc80688b9537240500034a194bca374dba25ee70",
-    "assets/plugins/particles/plugin.json": "a665918a455d9e1f6b692ddd1ee0f75a0e6433fdcb05f9fb5583797934a1dd3e",
+    "assets/plugins/particles/plugin.json": "c7fc11f37a1cf4eabc238c86eecd121e9719ccd54c4bff823ea35f14a3d198dd",
     "assets/plugins/particles/src/plugin.c": "a941a0a7ff38a40faa24f69f4ec9f17f03768a70a8389791893d35832ee22b84",
-    "assets/plugins/pause/plugin.json": "b0e5aa1027ff090df6c52c62b1d4c92ebcac4f66f314902a203d08dafbcd8756",
+    "assets/plugins/pause/plugin.json": "a70578bf6f138aff63668867e4190ca2d9a55bfce73fbd60271a53e66e5da1c7",
     "assets/plugins/pause/src/plugin.c": "29240baa4470bf07b7adc829178f285098e9ef2f5f9b63ae32e24c7694efee26",
-    "assets/plugins/printer/plugin.json": "61c0604319645c09b89411d5dce899c69cc384a1faa55a5230c14fc6837ff924",
+    "assets/plugins/printer/plugin.json": "f074894b0ce0cf23a5e8531130169111d0b447e77ef01344d5b198f62abdedc2",
     "assets/plugins/printer/src/api.h": "a96c0829ec1e476b3be829f82e55f2413a306b833495f97e2415fcaa46cb8e0d",
     "assets/plugins/printer/src/plugin.c": "38cd06bd632f49a07cf67d54b873290d2d8c3d7bb3f733b50460f90c63d30784",
-    "assets/plugins/progression/plugin.json": "973f200a5b81cd60c7b1f46e529bd5d194ac559023192b15c04fc5511ca67236",
+    "assets/plugins/progression/plugin.json": "7110c6eaad5ff43e27b0f82ce8ee0ed1df1293817cc165adf4fba69555fd24b2",
     "assets/plugins/progression/src/plugin.c": "79601798fa6a50a6c6e90a4b25edfd5b7eabd6648dd6d448a317916eae7fe902",
-    "assets/plugins/puzzle/plugin.json": "dc2a07b78e0336e54b61fb198d7c9d2c8f83ae83c0da2a78cebcba720dc98ddf",
+    "assets/plugins/puzzle/plugin.json": "f3a25d646a6bdc1201ada9421f959df113a57c07bdb2fc12f132d11761bf7f05",
     "assets/plugins/puzzle/src/plugin.c": "d78cce13e0081c53112b7cd5fa4bd8e93cb5e108b0f9492a131c478d43b270a6",
-    "assets/plugins/race/plugin.json": "848aa9ef0cbe670d0d80e0fc2a736d9f455f49056226b3d5dd24b00f85bd0e3d",
+    "assets/plugins/race/plugin.json": "a2c47c8468279199aec5be0e29f7346f65108f828e29a25f912a0f2722041944",
     "assets/plugins/race/src/plugin.c": "6fe154a0f97c7ae6b0b3973fe6a8eb85f08be8869143711f2fb8750284be2e3b",
-    "assets/plugins/raster/plugin.json": "d27b93118210c2a7a897915ce06414dbee363bb049dc5812e00d1a4011af56d0",
+    "assets/plugins/raster/plugin.json": "7703ee4248ebad52bee8b09184177d562c9c626919228823ef80d1808faa3dcb",
     "assets/plugins/raster/src/plugin.c": "e699a273a8726ce56c1e1950357090e6835b3b2e9905d61f70ca4e5eee85bdb6",
-    "assets/plugins/rewind/plugin.json": "c5d07290fdcdf3a8d586dbe87a30ff7c8a571874b289eac1de3e03bd833a7998",
+    "assets/plugins/rewind/plugin.json": "59650467aca2efe38b254ac9c0551d981974af0e7081748f0ef3e212c93913af",
     "assets/plugins/rewind/src/plugin.c": "e00330174f2e0cb8252ea84bc456b26d17ce15f779439429e9cb26c7536a4bcb",
-    "assets/plugins/save/plugin.json": "7424ed6716157c52fb253687bd04199b96ef5858ddf356c33b725ff02a523df2",
+    "assets/plugins/save/plugin.json": "f9ed556389207e3ed01c5841487315fe01294f57a62b06818dbfb76d4de4fc2d",
     "assets/plugins/save/src/journal.c": "a29cd8702477f75d362844a5a204eda98bb26ed243f62f6ce4a0284459759357",
     "assets/plugins/save/src/journal.h": "4cc6375240703fa2a1f954018a313c57ba0317693c2fe698835476e3c0d7f97a",
     "assets/plugins/save/src/plugin.c": "dddc05ca51d36651afdb70d8ee11d8767b5f0069bdc707cf13f84075b3d7b01f",
-    "assets/plugins/sequence/plugin.json": "4f431d41f3245a83655d272119d53c4bf7b32221eda6710950d0d56281aa758b",
+    "assets/plugins/sequence/plugin.json": "b9c78fac84641eed4d97371111195e9e14cde80abcc51771aea433bfd11acc9f",
     "assets/plugins/sequence/src/motion.c": "caa1f12603fe6563aad5b76fe30914532d489e8be9dc7443d4d9f8bad878677d",
     "assets/plugins/sequence/src/plugin.c": "efc707d43385d608b4404e154d29b5421b848a07206f087aa857dcf4b9667251",
-    "assets/plugins/tactics/plugin.json": "7afb92df00385c8d608d423fad217bfecab003ed725323b70794041e01ac4033",
+    "assets/plugins/tactics/plugin.json": "01c081920bf690a6832cb40181a8728c6001423eb5f784857fd1429a0e13f288",
     "assets/plugins/tactics/src/plugin.c": "46b97214c1831ec9f4320a6ae8d8e51088badeeba88eb01a84def946ea717a7c",
-    "assets/plugins/town/plugin.json": "f20f21f1d7513aacbebae6937b4ece98904f51038fad280464108cac21fd24f0",
+    "assets/plugins/town/plugin.json": "0692d32eebb6548c00a298e49614327e57749ed0f761dbc136cb15e90414f79e",
     "assets/plugins/town/src/plugin.c": "f0fe2f60b440ba9b6fe2b9e847f1ec10cf141a5ee53e74cfc48203b5684ef0eb",
-    "assets/plugins/travel/plugin.json": "de41284297ffe0990fe1790ef6ddab5829aacd38cd6dd954328ad86460279ae6",
+    "assets/plugins/travel/plugin.json": "48e861c4fc10ac4f69b9f783752c5ae696849e71641c1cdaaa08db1f7b96a3c2",
     "assets/plugins/travel/src/plugin.c": "8bc8860a9568287b15112e3a56d9da07a615b54f2eb65f02f355d5b424e51653",
-    "assets/plugins/weather/plugin.json": "d6169256cbb94589678db235f736dc1de671b676425b596d761106ba232385d5",
+    "assets/plugins/weather/plugin.json": "7fac258348f8623f701748841c7ec2c690df17192542fa5799e35bf77c9e5c57",
     "assets/plugins/weather/src/plugin.c": "d5d2754100e5885c65cbd6c6b6112bc8f8152a48a3fbe1c32f46d11412644496",
-    "assets/plugins/world/plugin.json": "90e92891a366c14e3bbd120e32b9dfe065742b4088095c3243d6309be739bcfe",
+    "assets/plugins/world/plugin.json": "d059d76c758e12d98632e4cbbf6ae41b389d822d49e2ee7e6556b7703c69c4a5",
     "assets/plugins/world/src/changes.h": "a2c14aa305d0fcb76eea8d922d47bc4ea23adf0ec640f7d42a64807ebb294dd6",
     "assets/plugins/world/src/plugin.c": "088546889406a9ce46bb81a20a7eb70e1218c536d34b30c2881907137c9fbc9b",
     "assets/plugins/world/src/stream.h": "9a42f418db4821b1782ebdd6003ba3470c45e9474919db2d3071ae8fceced26b"
+  },
+  "manual": {
+    "actors": {
+      "behavior": [
+        "still",
+        "patrol",
+        "vertical",
+        "chase",
+        "flee",
+        "follow",
+        "orbit",
+        "wander",
+        "guard",
+        "ambush",
+        "turret",
+        "path",
+        "formation",
+        "investigate",
+        "boss",
+        "seek"
+      ],
+      "calls": [
+        "g.actor(name, **options)",
+        "g.prefab(name, **options)",
+        "g.spawn(actor, *, room=None, **values)",
+        "g.pool(extra)",
+        "room.spawn(actor, **values)",
+        "actor.animation(name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None)",
+        "actor.layer(sprite, *, offset=(0, 0), socket=None, when='1')",
+        "actor.hitboxes(*boxes)"
+      ],
+      "options": [
+        "at",
+        "behavior",
+        "controller",
+        "damage",
+        "delay",
+        "direction",
+        "distance",
+        "dx",
+        "dy",
+        "health",
+        "height",
+        "path",
+        "persistent",
+        "role",
+        "room",
+        "speed",
+        "sprite",
+        "width",
+        "x",
+        "y"
+      ],
+      "role": [
+        "actor",
+        "player",
+        "enemy",
+        "pickup",
+        "door",
+        "checkpoint",
+        "platform",
+        "crate",
+        "trigger",
+        "npc"
+      ]
+    },
+    "animation": {
+      "calls": [
+        "g.animated_tile(name, frames, colors='default', *, speed=8, when='1')",
+        "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)",
+        "actor.animation(name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None)",
+        "actor.layer(sprite, *, offset=(0, 0), socket=None, when='1')"
+      ]
+    },
+    "api:art": {
+      "calls": [
+        "g.palette(name, colors)",
+        "g.background(name, image, *, markers=None, materials=None, slots=None, protect=(), dither=False, proof=None, controller=None)",
+        "g.tile(name, pixels, colors='default')",
+        "g.paint(name, x, y, *, phase='render', when='1')",
+        "g.sprite(name, pixels, colors='default')",
+        "g.draw(pose, x, y, flip=0, *, when='1')",
+        "g.art.sheet(name, source, *, width=8, height=None, colors='default')",
+        "g.art.swap(name, pose, colors)"
+      ],
+      "description": "Create pixel art, sprite sheets, backgrounds, palettes and tiles."
+    },
+    "api:checks": {
+      "calls": [
+        "g.check(name, inputs, *, screen=False, **fields)",
+        "g.test(name, inputs='-:1', *, screen=False)",
+        "scenario.expect(**values)",
+        "scenario.then(inputs, **values)",
+        "g.route(name, *steps, screen=False)",
+        "g.goal(name, moves, expect, *, setup=None, depth=12, screen=False)",
+        "g.idle(field='won', *, name='idle', frames=300, value=1, policy='forbid', setup=None)",
+        "g.measure(name, inputs, *, room=None, enemy=None, observe=None, expect=None, landing=None, max_late=None, max_damage=None, max_gap=None, setup=None)",
+        "g.response(name, button, variable, *, hold=2, within=12, offsets=8, value=None)",
+        "g.timing(name, inputs, *, vary, expect, minimum=1, setup=None)",
+        "g.reboot(name, inputs, *, expect, after='-:12', corrupt=None, boot=120)",
+        "g.covers(name, *systems)",
+        "g.debug(name, *, actors=None, room=None, tiles=(), terrain=True, read=())"
+      ],
+      "description": "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route."
+    },
+    "api:game": {
+      "calls": [
+        "Game(title='', *, target='gbc', seed=1, sprite_height=8, **state)",
+        "g.state(**fields)",
+        "g.use(plugin, **settings)",
+        "g.on(when, action, *, phase='events')",
+        "g.native(code, *, phase='update')",
+        "g.pause(button='start', *, step='none', music=True)",
+        "g.freeze(system, *, when, phases=None)",
+        "g.replace(phase, code, *, system=None)",
+        "g.describe(name)",
+        "g.validate()",
+        "g.inspect()",
+        "g.build(*, upgrade=())"
+      ],
+      "description": "Start a game, declare state, run native C, inspect costs and build.",
+      "limits": {
+        "audio_channels": 4,
+        "palettes": 8,
+        "rom": 8388608,
+        "scanline": 10,
+        "sprite_palettes": 8,
+        "sprite_tiles": 128,
+        "sprites": 40,
+        "sram": 8192,
+        "tiles": 256,
+        "transfers": 4,
+        "wram": 7168
+      },
+      "phases": [
+        "init",
+        "enter",
+        "input",
+        "update",
+        "before_movement",
+        "after_collision",
+        "events",
+        "animate",
+        "camera",
+        "audio",
+        "render",
+        "leave",
+        "restart",
+        "save",
+        "load"
+      ],
+      "sprite_height": [
+        8,
+        16
+      ],
+      "target": [
+        "gbc",
+        "compatible"
+      ]
+    },
+    "api:maps": {
+      "calls": [
+        "g.world.layout(width, height, fill='.', *, seed=None)",
+        "layout.rect(x, y, width, height, mark, *, outline=False)",
+        "layout.stamp(x, y, rows, *, transparent=None)",
+        "layout.scatter(marks, *, chance=12, over='.')",
+        "layout.road(start, end, mark, *, vertical_first=False)",
+        "g.world.dungeon(name, width=40, height=28, *, seed=None, **options)",
+        "g.world.biome(definitions)",
+        "g.world.connected(mark, pattern, material='', colors='default', *, edge=3)",
+        "g.world.import_rooms(path)",
+        "g.world.load(name, path, legend, *, layer_name=None, **opts)",
+        "room.path(start, goal, *, blocked='#')",
+        "room.inputs(start, goal, *, blocked='#', speed=2)",
+        "room.reachable(start, goal, *, blocked='#')"
+      ],
+      "description": "Generate dungeons, connected terrain and paths or import levels."
+    },
+    "audio": {
+      "calls": [
+        "g.sfx(name, pattern=None, *, channel=None, priority=1)",
+        "g.audio.sample(name, source, *, priority=1)",
+        "g.audio.ambience(name, *, when='1')",
+        "g.audio.footsteps(sounds, *, interval=12, when='hero.vx || hero.vy')",
+        "g.audio.score(text)",
+        "g.audio.play(name, *, sync='now')",
+        "g.audio.load(path)",
+        "g.audio.intensity(*parts)",
+        "g.audio.region(room, name, *, sync='now')",
+        "g.audio.vary(base, name, *, pitch=0, length=1.0, volume=0)",
+        "g.audio.on_beat(action, *, track=None, bar=None, beat=None, every=1, offset=0, when='1')",
+        "g.audio.cue(name)",
+        "g.audio.reserve(*parts)"
+      ]
+    },
+    "battle": {
+      "calls": [
+        "g.battle.hero(*, health=12, mana=0, speed=4, escape=True, title=None)",
+        "g.battle.ability(label, *, damage=0, heal=0, cost=0, guard=False, poison=0, stun=0, quick=False, when='1', effect='')",
+        "g.battle.foe(name, *, health, damage=1, speed=2, pattern=None, reward=None, win='', lose='')"
+      ]
+    },
+    "bodies": {
+      "calls": [
+        "g.player(name='player', *, controller='topdown', **options)",
+        "g.crate(name='crate', **options)",
+        "g.platform(name, *, vertical=False, **options)",
+        "actor.hitboxes(*boxes)",
+        "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)"
+      ],
+      "material": [
+        "solid",
+        "ledge",
+        "hurt",
+        "water",
+        "ice",
+        "ladder",
+        "breakable",
+        "left",
+        "right",
+        "rise",
+        "fall",
+        "bounce",
+        "mud",
+        "metal",
+        "rope",
+        "trigger"
+      ]
+    },
+    "camera": {
+      "calls": [
+        "g.camera.follow(actor=None, *, lookahead=0, smooth=1, dead_x=0, dead_y=0)"
+      ]
+    },
+    "cards": {
+      "calls": [
+        "g.cards.add(name, *, copies=1, cost=1, when='1', play='', exhaust=False)",
+        "g.cards.deck(*, hand=5, energy=3, capacity=None, shuffle=True)"
+      ]
+    },
+    "combat": {
+      "calls": [
+        "actor.attack(style='melee', **options)",
+        "actor.resist(**defenses)",
+        "actor.drop(field, amount=1)",
+        "g.combat.block(button='b', *, parry=5)"
+      ],
+      "element": [
+        "normal",
+        "fire",
+        "ice",
+        "electric",
+        "water"
+      ],
+      "status": [
+        "none",
+        "stun",
+        "poison",
+        "slow",
+        "burn"
+      ],
+      "style": [
+        "melee",
+        "shot"
+      ],
+      "weapon": {
+        "button": "a",
+        "charge": 0,
+        "combo": 1,
+        "cooldown": 16,
+        "damage": 1,
+        "duration": 60,
+        "element": "normal",
+        "hitstop": 0,
+        "lifetime": 54,
+        "reach": 12,
+        "repeat": false,
+        "speed": 3,
+        "sprite": null,
+        "status": "none",
+        "style": "melee",
+        "telegraph": 0,
+        "window": null
+      }
+    },
+    "contact": {
+      "calls": [
+        "g.pickup(name, *, field=None, amount=1, effect='', **options)",
+        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, **options)",
+        "g.checkpoint(name, **options)",
+        "g.trigger(name, action, *, once=False, button=None, **options)",
+        "g.npc(name, text, *, speaker='', choices=None, schedule=None, reactions=None, **options)",
+        "g.platform(name, *, vertical=False, **options)",
+        "g.crate(name='crate', **options)",
+        "actor.hitboxes(*boxes)"
+      ]
+    },
+    "drift": {
+      "calls": [
+        "g.use(plugin, **settings)",
+        "g.sprite(name, pixels, colors='default')",
+        "g.draw(pose, x, y, flip=0, *, when='1')"
+      ]
+    },
+    "encounters": {
+      "behavior": [
+        "still",
+        "patrol",
+        "vertical",
+        "chase",
+        "flee",
+        "follow",
+        "orbit",
+        "wander",
+        "guard",
+        "ambush",
+        "turret",
+        "path",
+        "formation",
+        "investigate",
+        "boss",
+        "seek"
+      ],
+      "calls": [
+        "g.enemy(name, *, behavior='patrol', **options)",
+        "g.boss(name, *, health=12, **options)",
+        "actor.path(points)",
+        "actor.attack(style='melee', **options)",
+        "actor.drop(field, amount=1)"
+      ],
+      "options": [
+        "at",
+        "behavior",
+        "controller",
+        "damage",
+        "delay",
+        "direction",
+        "distance",
+        "dx",
+        "dy",
+        "health",
+        "height",
+        "path",
+        "persistent",
+        "role",
+        "room",
+        "speed",
+        "sprite",
+        "width",
+        "x",
+        "y"
+      ]
+    },
+    "ghost": {
+      "calls": [
+        "g.ghost(sprite=None, *, at=None, flip=None, samples=120, every=2, loop=False, record='pressed & J_A', play='pressed & J_B', stop='0')"
+      ]
+    },
+    "illustration": {
+      "calls": [
+        "g.illustration(name, image, *, protect=(), dither=False, proof=None, duration=0)"
+      ]
+    },
+    "infrared": {
+      "calls": [
+        "g.use(plugin, **settings)"
+      ]
+    },
+    "interface": {
+      "calls": [
+        "g.hud(text, *, row=0, when='1', align='left')",
+        "g.ui.hearts(maximum, field='hero.health', **options)",
+        "g.ui.meter(field, maximum, *, row=0, x=0, width=8, full='|', empty='.', when='1')",
+        "g.dialogue(name, text, *, speaker='', portrait=None, choices=None, speed=1, columns=1, cancel=False, on_close='', button=None)",
+        "g.menu(name, options, *, title='', button=None, columns=1, cancel=True, on_close='')",
+        "g.ui.style(*, palette='default', proportional=False, lines=3, cursor='>')",
+        "g.ui.glyph(char, rows)",
+        "g.ui.localize(text)",
+        "g.ui.translate(translations)"
+      ]
+    },
+    "inventory": {
+      "calls": [
+        "g.inventory.add(name, *, label=None, maximum=99, initial=0, price=0, heal=0, slot=None, attack=0, defense=0, use='')",
+        "g.inventory.recipe(product, ingredients, *, count=1)",
+        "g.inventory.wallet(field='gold', *, initial=0)",
+        "g.inventory.menu(name='bag', *, action='use', items=None, button='select', columns=1, title='')",
+        "g.pickup(name, *, field=None, amount=1, effect='', **options)"
+      ]
+    },
+    "lighting": {
+      "calls": [
+        "g.lighting.tint(name, color, *, strength=8, scope='both')",
+        "g.lighting.cycle(phases, *, every=4)",
+        "g.lighting.fade(name='base', *, every=2)",
+        "g.flash(color='ffffff', *, duration=4, strength=6, scope='both')"
+      ]
+    },
+    "link": {
+      "calls": [
+        "g.use(plugin, **settings)"
+      ]
+    },
+    "machine": {
+      "calls": [
+        "g.machine(name, body, *, at, room=None)",
+        "machine.part(name, *, offset, role='actor', **options)",
+        "machine.weakpoint(name, *, offset, health=1, **options)",
+        "machine.variant(name, rows)",
+        "machine.show(name='base')"
+      ]
+    },
+    "market": {
+      "calls": [
+        "g.market.stall(name, item, *, stock=0, capacity=99, price=None, scarcity=0, spread=0)",
+        "g.market.producer(name, outputs, *, inputs=None, every=0)",
+        "g.inventory.wallet(field='gold', *, initial=0)"
+      ]
+    },
+    "materials": {
+      "calls": [
+        "g.simulate(*, room=None, area=None, pause=2, empty='.', **marks)",
+        "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)"
+      ]
+    },
+    "motion": {
+      "ability": {
+        "carry": {},
+        "climb": {},
+        "dash": {
+          "cooldown": 24,
+          "distance": 24,
+          "frames": 6
+        },
+        "dive": {},
+        "double_jump": {},
+        "float": {},
+        "invert": {},
+        "ledge_grab": {},
+        "pull": {},
+        "push": {},
+        "run": {},
+        "slide": {},
+        "stomp": {},
+        "throw": {
+          "distance": 32,
+          "speed": 4
+        },
+        "wall_jump": {}
+      },
+      "calls": [
+        "g.player(name='player', *, controller='topdown', **options)",
+        "actor.movement(**values)",
+        "actor.ability(name, **values)"
+      ],
+      "controller": [
+        "none",
+        "topdown",
+        "platformer",
+        "grid",
+        "swim",
+        "fly",
+        "vehicle",
+        "climb",
+        "gravity"
+      ],
+      "defaults": {
+        "acceleration_frames": 1,
+        "auto_retry": false,
+        "coyote_frames": 5,
+        "directions": 8,
+        "friction": 4,
+        "gravity": 0,
+        "gravity_direction": "down",
+        "grid": 8,
+        "grip": 10,
+        "jump_buffer": 5,
+        "jump_distance": 0,
+        "jump_height": 28,
+        "restart": true,
+        "reverse": false,
+        "speed": 2,
+        "steering": 4,
+        "terminal": 6,
+        "time_to_apex": 14
+      },
+      "directions": [
+        4,
+        8
+      ],
+      "ranges": {
+        "acceleration_frames": [
+          1,
+          60
+        ],
+        "coyote_frames": [
+          0,
+          60
+        ],
+        "friction": [
+          1,
+          128
+        ],
+        "gravity": [
+          0,
+          64
+        ],
+        "grid": [
+          1,
+          32
+        ],
+        "grip": [
+          1,
+          128
+        ],
+        "jump_buffer": [
+          0,
+          60
+        ],
+        "jump_distance": [
+          0,
+          240
+        ],
+        "jump_height": [
+          1,
+          96
+        ],
+        "speed": [
+          1,
+          12
+        ],
+        "steering": [
+          1,
+          32
+        ],
+        "terminal": [
+          1,
+          16
+        ],
+        "time_to_apex": [
+          4,
+          48
+        ]
+      }
+    },
+    "particles": {
+      "calls": [
+        "g.burst(kind, x, y, *, count=5, duration=14, sprite=None, colors='default')",
+        "g.trail(*, when='1', interval=3, duration=9, sprite=None, actor='hero')"
+      ]
+    },
+    "pause": {
+      "calls": [
+        "g.pause(button='start', *, step='none', music=True)",
+        "g.freeze(system, *, when, phases=None)"
+      ]
+    },
+    "printer": {
+      "calls": [
+        "g.printer.image(name, image)"
+      ]
+    },
+    "progression": {
+      "calls": [
+        "g.progress.levels(thresholds, *, points=1, on_level='')",
+        "g.progress.skill(name, *, requires=None, cost=1, unlock='')",
+        "g.quest(name, objectives, *, start=None, reward=None, on_complete='')",
+        "g.achievement(name, when, **options)"
+      ]
+    },
+    "puzzle": {
+      "calls": [
+        "g.puzzle.plate(name, *, at, room=None, roles='player crate', minimum=1, **timing)",
+        "g.puzzle.switch(name, *, at, room=None, button='a', reach=8)",
+        "g.puzzle.connect(name, *signals, how='all', **timing)",
+        "g.puzzle.signal(name, when, **timing)",
+        "g.puzzle.gate(name, source, *, at, room=None, size=(1, 1), closed='#', opened='.')"
+      ]
+    },
+    "race": {
+      "calls": [
+        "g.race.track(name, width=38, height=28, *, points=None, radius=2, laps=3, road=':', edge='#', finish='|')",
+        "g.race.course(points, *, room=None, laps=3, reach=14)",
+        "g.race.driver(name='driver', *, sprite=None, **options)",
+        "g.race.rival(name, *, sprite=None, speed=1.5, lane=1)"
+      ]
+    },
+    "raster": {
+      "calls": [
+        "g.band(y, rows, *, parallax=2, drift=0, every=4, wave=0, reflect=False, when='1')"
+      ]
+    },
+    "rewind": {
+      "calls": [
+        "g.rewind(*, steps=16, every=3, button='select', fields=None, terrain=False)",
+        "g.history.include(symbol, size)"
+      ]
+    },
+    "save": {
+      "calls": [
+        "g.save.enable(*, slots=3, version=1, fields=None, namespace='main', autosave=None, autoload=False)",
+        "g.save.migrate(version, *, rename=None, after='')",
+        "g.save.blob(name, size)",
+        "g.reboot(name, inputs, *, expect, after='-:12', corrupt=None, boot=120)"
+      ]
+    },
+    "sequence": {
+      "calls": [
+        "g.sequence(name, *steps, **options)",
+        "g.sequences.add(name, steps, *, skip='start', finish='', cancel='')",
+        "g.on(when, action, *, phase='events')"
+      ]
+    },
+    "tactics": {
+      "calls": [
+        "g.tactics.board(*, room=None, area=None, costs=None, obstacles='actor enemy npc crate player')",
+        "g.tactics.path(start, goal, *, budget=65535)",
+        "g.tactics.reach(start, budget)"
+      ]
+    },
+    "town": {
+      "calls": [
+        "g.town.clock(*, hour=6, ticks=1800)",
+        "g.town.relationship(field, *, initial=0, minimum=0, maximum=100)",
+        "g.town.schedule(actor, positions)",
+        "g.npc(name, text, *, speaker='', choices=None, schedule=None, reactions=None, **options)"
+      ]
+    },
+    "travel": {
+      "calls": [
+        "g.travel.add(room, *, at=(-1, -1), label=None, known=False)",
+        "g.travel.menu(name='atlas', *, button='select', **options)",
+        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, **options)"
+      ]
+    },
+    "weather": {
+      "calls": [
+        "g.weather(kind, *, count=6, speed=None, wind=None, interval=1, when='1', sprite=None, colors='default')"
+      ]
+    },
+    "world": {
+      "calls": [
+        "g.room(name, rows=None, *, controller=None)",
+        "g.terrain(mark, pixels, material='', colors='default', *, variants=None, name=None)",
+        "g.world.reference(mark)",
+        "room.positions(mark)",
+        "room.spawn(actor, **values)",
+        "room.point(value)",
+        "g.door(name, *, to=None, requires=None, destination=(-1, -1), push=False, **options)"
+      ],
+      "material": [
+        "solid",
+        "ledge",
+        "hurt",
+        "water",
+        "ice",
+        "ladder",
+        "breakable",
+        "left",
+        "right",
+        "rise",
+        "fall",
+        "bounce",
+        "mud",
+        "metal",
+        "rope",
+        "trigger"
+      ]
+    }
   },
   "outputs": {
     "art.c": "21d6a01cf54db3649578b4437c79a708dae9eabb13c230ad25228cbad80b43bd",

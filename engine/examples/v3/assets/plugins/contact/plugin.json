@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Handle collectibles, exits, checkpoints, damage, retry and actor interactions.",
-  "example": "g.pickup('key', at='k')",
+  "example": "g.player(); g.pickup(\"key\",at=(24,0)); g.door(\"gate\",at=(56,0),requires={\"key\":1})",
   "keywords": [
     "item",
     "quest",
@@ -15,7 +15,14 @@
     "keys",
     "door",
     "collect",
-    "inventory"
+    "inventory",
+    "picked",
+    "locked",
+    "unlock",
+    "collectable",
+    "collectibles",
+    "finish",
+    "exit"
   ],
   "hooks": [
     "after_collision"
@@ -23,5 +30,8 @@
   "requires": [
     "actors"
   ],
-  "order": 0
+  "order": 0,
+  "checks": [
+    "g.check(\"demo\", \"right:36\", key=1, won=1)"
+  ]
 }

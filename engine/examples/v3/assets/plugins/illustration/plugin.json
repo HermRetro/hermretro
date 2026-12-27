@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Dedicated color stills with four fresh palettes for each 8-pixel row. A, B or Start returns to play.",
-  "example": "cover=g.illustration(\"cover\",\"assets/cover.png\"); g.on(\"pressed & J_SELECT\",cover)",
+  "example": "from PIL import Image\ncover=g.illustration(\"cover\", Image.new(\"RGB\",(160,144),\"indigo\")); g.on(\"pressed & J_SELECT\",cover)",
   "keywords": [
     "picture",
     "high",
@@ -28,5 +28,8 @@
   ],
   "cost": {
     "wram": 1304
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"select:18\", picture=1)"
+  ]
 }

@@ -45,5 +45,8 @@
       "type": "boolean",
       "default": true
     }
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"start:6\", paused=1)"
+  ]
 }

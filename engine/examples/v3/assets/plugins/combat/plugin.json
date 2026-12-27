@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Equip melee and ranged weapons, charged attacks, combos, parries, status effects and loot.",
-  "example": "g.player().attack('shot', damage=2, speed=4); g.combat.block(parry=6)",
+  "example": "g.player().attack(\"shot\",damage=2,speed=4); g.combat.block(parry=6)",
   "keywords": [
     "melee",
     "sword",
@@ -46,5 +46,8 @@
       "minimum": 0,
       "maximum": 255
     }
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:5\", shots_active=1)"
+  ]
 }

@@ -47,27 +47,49 @@ MOVEMENT = dict(
 )
 
 
+RANGES = (
+    ("speed", 1, 12),
+    ("jump_height", 1, 96),
+    ("time_to_apex", 4, 48),
+    ("acceleration_frames", 1, 60),
+    ("coyote_frames", 0, 60),
+    ("jump_buffer", 0, 60),
+    ("jump_distance", 0, 240),
+    ("terminal", 1, 16),
+    ("friction", 1, 128),
+    ("gravity", 0, 64),
+    ("grid", 1, 32),
+    ("steering", 1, 32),
+    ("grip", 1, 128),
+)
+
+
+ABILITIES = dict(
+    dash={"distance": 24, "frames": 6, "cooldown": 24},
+    double_jump={},
+    wall_jump={},
+    push={},
+    carry={},
+    float={},
+    climb={},
+    stomp={},
+    invert={},
+    run={},
+    ledge_grab={},
+    slide={},
+    pull={},
+    throw={"speed": 4, "distance": 32},
+    dive={},
+)
+
+
 def tuning(actors, out, plan):
     actor = actors.player
     options = {**MOVEMENT, "speed": actor.values.get("speed", 2)}
     if extra := actor.tuning.keys() - options.keys():
         raise ValueError(f"Unknown movement settings {sorted(extra)}. Choose from {sorted(options)}")
     options.update(actor.tuning)
-    for name, minimum, maximum in (
-        ("speed", 1, 12),
-        ("jump_height", 1, 96),
-        ("time_to_apex", 4, 48),
-        ("acceleration_frames", 1, 60),
-        ("coyote_frames", 0, 60),
-        ("jump_buffer", 0, 60),
-        ("jump_distance", 0, 240),
-        ("terminal", 1, 16),
-        ("friction", 1, 128),
-        ("gravity", 0, 64),
-        ("grid", 1, 32),
-        ("steering", 1, 32),
-        ("grip", 1, 128),
-    ):
+    for name, minimum, maximum in RANGES:
         number(options[name], minimum, maximum, name)
     if options["directions"] not in (4, 8):
         raise ValueError("Choose directions=4 or 8 for topdown movement")
@@ -80,23 +102,7 @@ def tuning(actors, out, plan):
     speed = round(8 * options["jump_distance"] / apex) if options["jump_distance"] else 16 * options["speed"]
     jump, gravity = arc(options["jump_height"], apex)
     acceleration = max(1, round(speed / options["acceleration_frames"]))
-    abilities = dict(
-        dash={"distance": 24, "frames": 6, "cooldown": 24},
-        double_jump={},
-        wall_jump={},
-        push={},
-        carry={},
-        float={},
-        climb={},
-        stomp={},
-        invert={},
-        run={},
-        ledge_grab={},
-        slide={},
-        pull={},
-        throw={"speed": 4, "distance": 32},
-        dive={},
-    )
+    abilities = {key: value.copy() for key, value in ABILITIES.items()}
     if unknown := actor.abilities.keys() - abilities.keys():
         raise ValueError(f"Unknown abilities {sorted(unknown)}. Use g.use for custom plugins.")
     defaults = 0

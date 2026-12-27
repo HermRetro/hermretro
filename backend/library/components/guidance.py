@@ -1,0 +1,89 @@
+"""Read one topic from the game's last conversion. Never import or evaluate game examples."""
+
+import json
+import re
+
+from .. import source_files
+from .shipped import Component
+
+INDEX = "src/baked/index.json"
+GUIDES = ("api:game", "api:art", "api:checks", "api:maps")
+DECLARATION = re.compile(r"\s*(\w+\s+\w+\s*\([^(){};]{0,240}\))\s*(?:BANKED|NONBANKED)?\s*;")
+
+
+def _read(root):
+    try:
+        data = json.loads(source_files.read(root / INDEX, 256 << 10))
+        if isinstance(data, dict) and data.get("version") == 3:
+            return data
+    except (OSError, ValueError, RecursionError):
+        pass
+    return {}
+
+
+def _small(value):
+    return value if isinstance(value, dict) and len(json.dumps(value)) <= 4096 else {}
+
+
+def declarations(name, files, meta):
+    """Offer short public function declarations only, without macro or include expansion."""
+    api = meta.get("exports")
+    if not api:
+        return []
+    header = files["src/" + api][:8192].decode(errors="replace")
+    prefix = "hrp_" + name.replace(".", "__") + "_"
+    lines = re.sub(r"\bHR\(\s*(\w+)\s*\)", prefix + r"\1", header).splitlines()
+    return [match[1] for line in lines if (match := DECLARATION.fullmatch(line))][:12]
+
+
+class Guidance:
+    def __init__(self, project, template):
+        data = _read(project) if project else {}
+        self.project = isinstance(data.get("manual"), dict)
+        if not self.project:
+            data = _read(template)
+        self.manual = data.get("manual", {})
+        profile = data.get("profile")
+        costs = profile.get("systems") if isinstance(profile, dict) else None
+        self.costs = costs if self.project and isinstance(costs, dict) else {}
+
+    def topic(self, name):
+        info = _small(self.manual.get(name))
+        calls = info.get("calls")
+        if not (isinstance(calls, list) and calls and all(isinstance(s, str) for s in calls)):
+            return {}
+        return info
+
+    def summaries(self):
+        for key in GUIDES:
+            info = self.topic(key)
+            if isinstance(label := info.get("description"), str):
+                yield key, Component(label[:128], "", "", keywords=" ".join(info["calls"]))
+
+    def keywords(self, name):
+        info = self.topic(name)
+        return " ".join(info.get("calls", []))
+
+    def inspect(self, name, *, short):
+        info = self.topic(name)
+        if not info:
+            raise ValueError(f"Unknown guide {name}. Choose from {', '.join(GUIDES)}.")
+        return {
+            "source": "conversion" if self.project else "template",
+            "guide": {"calls": info["calls"][:3]} if short else info,
+        }
+
+    def detail(self, meta, *, short):
+        name = meta["id"]
+        info = self.topic(name)
+        if short:
+            result = {k: meta[k] for k in ("example", "cost", "requires", "exclusive") if meta.get(k)}
+            if not result.get("example"):
+                result["example"] = f"g.use('{name}')"
+        else:
+            result = dict(meta)
+            if info:
+                result["guide"] = info
+        if cost := _small(self.costs.get(name)):
+            result["lastEstimate"] = cost
+        return result

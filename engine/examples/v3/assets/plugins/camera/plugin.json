@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Follow a subject with smoothing, dead zones, look-ahead, locks and shake.",
-  "example": "g.camera.follow(lookahead=14, smooth=3)",
+  "example": "g.room(\"road\",[\".\"*40]*18); p=g.player(at=(144,40)); g.camera.follow(p)",
   "keywords": [
     "track",
     "view",
@@ -46,5 +46,8 @@
       "minimum": 0,
       "maximum": 72
     }
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"-:24\", camera_x=68)"
+  ]
 }

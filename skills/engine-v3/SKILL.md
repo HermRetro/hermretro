@@ -11,33 +11,29 @@ metadata:
 
 # HermRetro V3
 
+Start with the requested experience and exclusions. A self-running scene can have no player, buttons, text, score or ending.
+
 Create once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`.
-For plain GBDK choose `"foundation":"bare"`. Own the loop in C when that fits.
-On return use `chromatic_project_inspect {"summary":true}` for the last conversion's plugins, actors, rooms, estimated costs and check names.
-Use `Game(target="compatible")` to support monochrome Game Boy and color. The default is color only.
-The V3 template follows the target automatically. Bare C uses gbdk.json.
+For plain GBDK and your own loop choose `"foundation":"bare"` and edit src/main.c.
+On return use `chromatic_project_inspect {"summary":true}`. Preserve the existing game.
 
-Start from the requested experience. Include only what suits the game. A passive world, an endless game or a single gesture needs no menu, scoring or ending.
-After editing assets/art/make.py run `chromatic_project_script {"script":"assets/art/make.py"}`.
-Build with `chromatic_rom_build {}`. Verify the defining behavior early and retest the finished ROM.
-
-The runtime starts with an editable example. Replace assets/art/make.py with your game. Native rules use C expressions and GBDK button masks.
+For the runtime replace assets/art/make.py. Include only the systems you need.
 
 ```python
 from hermretro import Game
-g = Game(seed=7, taps=0)
-g.use("drift", speed=2)
-g.sprite("bug", "..1..1.. ...11... .233332. 23333332 .233332. ..1..1..")
-g.draw("bug", "hrp_drift_x", "hrp_drift_y")
-g.on("pressed & J_A", "++taps")
-g.check("tap", "a:4 -:6", taps=1)
+g = Game("Lanterns")
+g.room("park", ["."*20]*7 + ["..@...*....*........"] + ["."*20]*10)
+g.player(at="@")
+g.pickup("light", at="*")
+g.hud("LIGHTS {light}/2")
+g.check("both", "right:44", light=2, overflow=0)
 g.build()
 ```
 
-Use `chromatic_component_search` by mechanic, then inspect by name. For an original mechanic write g.native(code, phase="update") or create a reusable plugin. In C, held, pressed and released are button masks. Keep hand edits outside src/baked.
+* Convert edits with `chromatic_project_script {"script":"assets/art/make.py"}`. Keep hand edits outside src/baked.
+* Build with `chromatic_rom_build {}`. Check verification, inspect failures and replay the finished ROM. Check idle when it matters.
+* Search `chromatic_component_search` by mechanic. Inspect `{"name":"motion"}` with `chromatic_component_inspect` for calls, defaults and a tested example. Use names for a short batch. Topics include api:game, api:art, api:maps and api:checks. Offline use `g.describe("motion")`.
+* Built-ins activate on use. For custom actions use `g.on("pressed & J_A","++score")` after declaring `g.state(score=0)`. Use `g.native(code, phase="update")` for per-tick C. Reusable extensions live in assets/plugins.
+* Color is the default. Use `Game(target="compatible")` for both monochrome and color.
 
-[Plugins](references/plugins.md) · [Graphics](references/art.md) · [Checks](references/play.md) · [Sound](references/sound.md) · [Saves](references/saves.md) · [RPG systems](references/rpg.md) · [Scenes](references/scenes.md) · [Worlds](references/worlds.md) · [Movement](references/movement.md) · [Actors](references/actors.md)
-
-[Card games](references/strategy.md)
-
-[Experimental peripherals](references/peripherals.md)
+[Movement and racing](references/movement.md) · [Actors and combat](references/actors.md) · [Worlds and puzzles](references/worlds.md) · [Art and effects](references/art.md) · [HUD and dialogue](references/interface.md) · [Sequences](references/scenes.md) · [RPG](references/rpg.md) · [Cards and tactics](references/strategy.md) · [Sound](references/sound.md) · [Saves](references/saves.md) · [Plugins](references/plugins.md) · [Checks and debugging](references/play.md) · [Experimental peripherals](references/peripherals.md)

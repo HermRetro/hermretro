@@ -53,7 +53,7 @@ def validate_lock(plan, upgrade):
     return current
 
 
-def publish(files, art, plan, game, checks, profile, upgrade):
+def publish(files, art, plan, game, checks, profile, upgrade, manual):
     lock = validate_lock(plan, upgrade)
     if BAKED.is_symlink() or INDEX.is_symlink() or LOCK.is_symlink():
         raise ValueError("Keep the conversion index and plugin lock in ordinary files")
@@ -87,6 +87,7 @@ def publish(files, art, plan, game, checks, profile, upgrade):
         game=game,
         checks=checks,
         profile=profile,
+        manual=manual,
         version=3,
     )
     write(INDEX, encoded(index))

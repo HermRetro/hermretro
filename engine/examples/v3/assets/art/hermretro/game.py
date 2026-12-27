@@ -211,6 +211,14 @@ class Game(Checks, Gameplay):
         self.world.reserve_edits(requested)
         return Plan(requested, target=self.target)
 
+    def describe(self, name):
+        """Inspect one API topic or local plugin without changing this game."""
+        from copy import deepcopy
+
+        from .compiler.reference import describe
+
+        return deepcopy(describe(self, name))
+
     def inspect(self):
         """Check the full composition without writing outputs or changing this game."""
         from copy import deepcopy

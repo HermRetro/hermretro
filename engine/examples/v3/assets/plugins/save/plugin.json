@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Journal named game values, plugin state, world edits and checkpoint progress in battery RAM.",
-  "example": "g.save.enable(slots=3, version=1, autosave='checkpoint', autoload=True)",
+  "example": "g.state(stars=0); g.save.enable(slots=3,version=1,autoload=True); g.on(\"pressed & J_A\",\"++stars; hr_store(0)\")",
   "keywords": [
     "saves",
     "slots",
@@ -42,5 +42,8 @@
       "minimum": 1,
       "maximum": 255
     }
-  }
+  },
+  "checks": [
+    "g.reboot(\"restore\",\"a:80\",expect={\"stars\":1})"
+  ]
 }

@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Spawn reusable prefabs, animate independent poses, sleep distant actors and remember pickups.",
-  "example": "g.actor('fox', at='F', sprite='fox')",
+  "example": "bat=g.prefab(\"bat\"); g.spawn(bat, at=(24,40)); g.spawn(bat, at=(64,56))",
   "keywords": [
     "pool",
     "actor",
@@ -26,5 +26,8 @@
   "requires": [
     "world"
   ],
-  "order": -80
+  "order": -80,
+  "checks": [
+    "g.check(\"demo\", \"-:6\", actor_count=2)"
+  ]
 }

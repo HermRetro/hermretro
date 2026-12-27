@@ -22,5 +22,8 @@
     "world"
   ],
   "order": -43,
-  "type": "scene"
+  "type": "scene",
+  "checks": [
+    "g.check(\"demo\", \"-:12\", visited_camp=1)"
+  ]
 }

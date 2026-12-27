@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Stamp large tile bodies, attach moving components or weak points and change only the affected cells atomically.",
-  "example": "m=g.machine(\"mill\", body, at=(8,3)); m.part(\"arm\",offset=(8,12),behavior=\"vertical\")",
+  "example": "m=g.machine(\"mill\",[\"###\",\"###\"],at=(8,3)); m.variant(\"open\",[\"###\",\"#.#\"]); g.on(\"pressed & J_A\", m.show(\"open\"))",
   "keywords": [
     "boss",
     "machine",
@@ -24,5 +24,8 @@
   "type": "graphics",
   "cost": {
     "wram": 2
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:8\", machine_writes=1, machine_refused=0)"
+  ]
 }

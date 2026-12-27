@@ -16,6 +16,7 @@ g.progress.levels([10, 30, 75])
 g.quest("brew", {"tea": 1}, reward={"xp": 10, "gold": 2})
 g.hud("G{gold:3} H{herb:2} L{level:2}")
 g.save.enable(slots=2)
+g.check("bag","select:8",dialogue=1,gold=10,herb=0)
 g.build()
 ```
 

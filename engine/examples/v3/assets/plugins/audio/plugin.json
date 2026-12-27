@@ -34,5 +34,8 @@
   ],
   "cost": {
     "wram": 80
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:4\", last_sound=1)"
+  ]
 }

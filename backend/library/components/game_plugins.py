@@ -151,8 +151,8 @@ def inspect_plugins(catalog, args):
     if "names" in args:
         if "name" in args:
             raise ValueError("Choose name or names.")
-        return {"plugins": {key: catalog.inspect(key) for key in _names(args["names"])}}
-    return catalog.inspect(args["name"])
+        return {"plugins": {key: catalog.describe(key, short=True) for key in _names(args["names"])}}
+    return catalog.describe(args["name"])
 
 
 def project_action(catalog, action, args, authorize):

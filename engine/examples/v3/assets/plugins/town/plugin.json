@@ -25,5 +25,8 @@
   ],
   "requires": [],
   "order": -55,
-  "type": "system"
+  "type": "system",
+  "checks": [
+    "g.check(\"demo\", \"-:18\", hour=8, trust=0)"
+  ]
 }

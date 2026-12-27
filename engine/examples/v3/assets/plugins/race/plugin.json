@@ -26,5 +26,8 @@
     "motion"
   ],
   "order": 10,
-  "type": "gameplay"
+  "type": "gameplay",
+  "checks": [
+    "g.check(\"demo\", \"-:60\", race_started=0, race_place=1)"
+  ]
 }

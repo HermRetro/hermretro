@@ -5,6 +5,28 @@ from .prefabs import SHAPES, Actor
 from .records import record
 from .spawn import compile_actors
 
+OPTIONS = {
+    "role",
+    "at",
+    "x",
+    "y",
+    "dx",
+    "dy",
+    "sprite",
+    "width",
+    "height",
+    "controller",
+    "behavior",
+    "health",
+    "damage",
+    "speed",
+    "distance",
+    "delay",
+    "direction",
+    "persistent",
+    "path",
+}
+
 
 class Actors:
     def __init__(self, game):
@@ -58,30 +80,9 @@ class Actors:
             self.game.use("encounters")
         if role not in ("actor", "player"):
             self.game.use("contact")
-        allowed = {
-            "role",
-            "at",
-            "x",
-            "y",
-            "dx",
-            "dy",
-            "sprite",
-            "width",
-            "height",
-            "controller",
-            "behavior",
-            "health",
-            "damage",
-            "speed",
-            "distance",
-            "delay",
-            "direction",
-            "persistent",
-            "path",
-        }
-        if unknown := options.keys() - allowed:
+        if unknown := options.keys() - OPTIONS:
             raise ValueError(
-                f"{actor.name}: unknown options {sorted(unknown)}. Choose from {sorted(allowed)}"
+                f"{actor.name}: unknown options {sorted(unknown)}. Choose from {sorted(OPTIONS)}"
             )
         self.spawns.append((actor, room, options))
         return actor

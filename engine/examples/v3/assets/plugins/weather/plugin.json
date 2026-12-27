@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Layer wind, rain, snow, dust, ash or moving clouds over any scene, with a separate visual seed.",
-  "example": "g.weather(\"rain\", count=8, wind=-1, when=\"stage==ROOM_pier\")",
+  "example": "g.weather(\"rain\",count=8,wind=-1)",
   "keywords": [
     "atmosphere",
     "rain",
@@ -23,5 +23,8 @@
   ],
   "requires": [],
   "type": "graphics",
-  "order": 114
+  "order": 114,
+  "checks": [
+    "g.check(\"demo\", \"-:12\", weather_count=8)"
+  ]
 }

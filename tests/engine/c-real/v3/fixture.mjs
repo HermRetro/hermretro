@@ -16,10 +16,11 @@ export function fixture(name) {
   return readFile(new URL(`../../fixtures/v3/${name}.py`, import.meta.url), "utf8");
 }
 
-export async function compose(t, code) {
+export async function compose(t, code, files = {}) {
   const { execFile } = await import("node:child_process");
   const { promisify } = await import("node:util");
   const studio = await cStudio(t, "Workshop", meta);
+  for (const [file, content] of Object.entries(files)) await studio.write(file, content);
   await studio.write("assets/art/make.py", code);
   await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: studio.root, timeout: 30000 });
   const reply = await studio.attempt("rom_build");

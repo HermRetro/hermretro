@@ -4,6 +4,7 @@ import sys
 
 from .emit import Output, generate
 from .publish import publish
+from .reference import manual
 from .report import outline, resources
 
 
@@ -75,7 +76,7 @@ def convert(game, upgrade=(), *, dry=False):
         return {"game": info, "profile": profile, "outputs": sorted(files)}
     if sys.argv[1:2] == ["accept"]:
         upgrade = sys.argv[2:]
-    publish(files, game.art, plan, info, checks, profile, upgrade)
+    publish(files, game.art, plan, info, checks, profile, upgrade, manual(game))
     print("Ready:", len(plan.packages), "plugins,", len(checks), "ROM checks.", plan.used)
     for warning in profile["warnings"][:6]:
         print(warning)

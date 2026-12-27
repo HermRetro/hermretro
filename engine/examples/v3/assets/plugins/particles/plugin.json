@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Sparks, smoke, explosions and fading trails in a bounded pool. Effects respect the gameplay pause.",
-  "example": "g.on(\"pressed & J_A\",g.burst(\"sparks\",\"hero.x\",\"hero.y\"))",
+  "example": "g.on(\"pressed & J_A\",g.burst(\"sparks\",72,64,count=6,duration=24))",
   "keywords": [
     "particle",
     "effect",
@@ -31,5 +31,8 @@
       "minimum": 1,
       "maximum": 32
     }
-  }
+  },
+  "checks": [
+    "g.check(\"demo\", \"a:6\", particles=6)"
+  ]
 }

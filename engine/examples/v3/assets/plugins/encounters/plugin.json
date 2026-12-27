@@ -3,7 +3,7 @@
   "api": 1,
   "version": "1.0.0",
   "description": "Patrol, chase, flee, orbit, aim and fire with bounded sight and cooldowns.",
-  "example": "g.enemy('bat', at='B', behavior='chase')",
+  "example": "g.player(at=(24,16)); g.enemy(\"bat\",at=(64,16),behavior=\"chase\",distance=80)",
   "keywords": [
     "ai",
     "intelligence",
@@ -15,7 +15,19 @@
     "patrol",
     "shooter",
     "hostile",
-    "pathfinding"
+    "pathfinding",
+    "follows",
+    "follow",
+    "avoid",
+    "avoids",
+    "walls",
+    "injured",
+    "retreat",
+    "retreats",
+    "pursues",
+    "seek",
+    "evade",
+    "attack"
   ],
   "hooks": [
     "enter",
@@ -24,5 +36,8 @@
   "requires": [
     "bodies"
   ],
-  "order": -60
+  "order": -60,
+  "checks": [
+    "g.test(\"pursue\",\"-:64\").expect(lost=1, hero={\"health\":0})"
+  ]
 }
