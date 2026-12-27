@@ -123,3 +123,44 @@ g.simulate(area=(4,2,5,4),sand="s")
         ]:
             with self.subTest(code=code):
                 self.convert(start + code + '\ng.build()', fails=reason)
+
+    def test_paths_and_advice_use_the_entire_player_body(self):
+        source = """g=Game()
+r=g.room("ice",["...#...","@....D.","...#...","...#..."])
+assert r.reachable("@","D")
+assert not r.reachable("@","D",body=(8,9))
+assert r.inputs("@","D",body=(16,8)) == "right:20"
+g.player(at="@",width=9,height=12)
+g.door("exit",at="D")
+g.build()"""
+        issue = self.convert(source)["profile"]["levels"][0]
+        self.assertEqual(issue["code"], "blocked_goal")
+        self.assertIn("9x12px", issue["message"])
+        self.convert(source.replace("body=(16,8)", "body=(0,8)"), fails="body size")
+
+    def test_just_short_of_a_one_way_ledge_is_advice_even_in_strict_mode(self):
+        base = """g=Game()
+g.room("roof",["........","....====","........","........",".@......","====...."])
+g.player(at="@",controller="platformer",jump_height=30)
+g.world.strict=True
+g.build()"""
+        issue = self.convert(base)["profile"]["levels"][0]
+        self.assertTrue(issue["advisory"])
+        self.assertEqual(issue["code"], "near_ledge")
+        self.assertIn("falls 2px short", issue["message"])
+        self.assertEqual(self.convert(base.replace("height=30", "height=32"))["profile"]["levels"], [])
+
+    def test_strip_path_search_matches_full_footprints_across_random_layouts(self):
+        self.convert("""from hermretro.world.paths import flood
+from random import Random
+random = Random(429)
+for seed in range(100):
+    w,h=random.randint(1,4),random.randint(1,4)
+    rows=["".join(random.choices(".#",weights=[9,1],k=16)) for _ in range(12)]
+    clean=[[any("#" in r[x:x+w] for r in rows[y:y+h]) for x in range(17-w)] for y in range(13-h)]
+    start=random.randrange(17-w),random.randrange(13-h)
+    narrow,_=flood(clean,start,{True})
+    wide,_=flood(rows,start,{"#"},body=(8*w-3,8*h-1))
+    assert narrow==wide, (seed,w,h)
+g=Game()
+g.build()""")

@@ -74,14 +74,14 @@ class Room:
             raise ValueError(f"{self.name} needs exactly one {value!r} goal marker")
         return places[0][0] // 8, places[0][1] // 8
 
-    def path(self, start, goal, *, blocked="#"):
-        return route(self.overlay or self.rows, self.point(start), self.point(goal), blocked)
+    def path(self, start, goal, *, blocked="#", body=(8, 8)):
+        return route(self.overlay or self.rows, self.point(start), self.point(goal), blocked, body=body)
 
-    def reachable(self, start, goal, *, blocked="#"):
-        return self.path(start, goal, blocked=blocked) is not None
+    def reachable(self, start, goal, *, blocked="#", body=(8, 8)):
+        return self.path(start, goal, blocked=blocked, body=body) is not None
 
-    def inputs(self, start, goal, *, blocked="#", speed=2):
-        moves = self.path(start, goal, blocked=blocked)
+    def inputs(self, start, goal, *, blocked="#", speed=2, body=(8, 8)):
+        moves = self.path(start, goal, blocked=blocked, body=body)
         if moves is None:
             raise ValueError(f"{self.name}: no open path from {start} to {goal}")
         return grid_inputs(moves, number(speed, 1, 8, "grid speed"))

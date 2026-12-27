@@ -19,7 +19,10 @@ A door wins by default. Use `to="hall",destination=(24,40)` for other rooms, in 
 Add `push=True` and a door with `to="return"` for a temporary visit. A player needs a start in each room.
 
 `r.path("@","D",blocked="#^")` finds a tile path. `r.inputs` maps it to D-pad input for an 8-pixel grid.
-Pass the same speed as the player. A static route ignores other actors, unlocks and scripted changes.
+Pass the same speed as the player. For a larger actor pass body=(16,12) in pixels to path, reachable or
+inputs. A static route ignores other actors, unlocks and scripted changes. Checks use the entire player
+body. A near_ledge hint flags a full jump up to three pixels short of a one-way landing. This advisory
+allows deliberate near misses in strict mode.
 Play it on the ROM. Review level warnings before delivery. `g.world.strict=True` makes warnings fail conversion.
 
 Use `g.terrain("i", ["11111111"]*8, "ice", name="frost")` to add a tile.

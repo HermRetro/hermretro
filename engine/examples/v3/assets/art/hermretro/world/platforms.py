@@ -64,6 +64,10 @@ def jumps(review, room, actors, kinds, cells, solid, ledge):
                 continue
             seen.add(i)
             pending.append(i)
+    # A nearly reachable one-way ledge can look like a successful landing for
+    # several frames. It may be intentional even if another approach works.
+    if ledge:
+        near_miss(review, room, spans, seen, cells, ledge, height, apex * speed + hero.width)
     for actor, kind in zip(actors, kinds, strict=True):
         if kind not in ("door", "pickup", "checkpoint"):
             continue
@@ -75,3 +79,20 @@ def jumps(review, room, actors, kinds, cells, solid, ledge):
         if flat and seen.isdisjoint(flat):
             message = f"{kind} at {(actor.x, actor.y)} lies beyond a normal {height}px jump. Check platforms or abilities."
             review.report(room, "jump_gap", message)
+
+
+def near_miss(review, room, spans, seen, cells, ledge, height, reach):
+    for i in sorted(seen):
+        left, right, y = spans[i]
+        for a, b, top in spans:
+            gap = y - top
+            if not height < gap <= height + 3 or max(a - right, left - b) > reach:
+                continue
+            if any(tile in ledge for tile in cells[top // 8][a // 8 : b // 8]):
+                review.hint(
+                    room,
+                    "near_ledge",
+                    f"From y={y} the ledge at ({a},{top}) is {gap}px up. A full {height}px jump "
+                    f"falls {gap - height}px short. Check the landing or adjust the gap.",
+                )
+                return

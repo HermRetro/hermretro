@@ -2,13 +2,25 @@
 
 from collections import deque
 
+from ..compiler.contract import number
+
 DIRECTIONS = ((0, -1, "up"), (1, 0, "right"), (0, 1, "down"), (-1, 0, "left"))
 
 
-def flood(rows, start, blocked, *, goal=None, limit=65536):
-    width, height = len(rows[0]), len(rows)
+def footprint(body):
+    if not isinstance(body, (tuple, list)) or len(body) != 2:
+        raise ValueError("Give a body as (width, height) in pixels")
+    return tuple((number(size, 1, 128, "body size") + 7) // 8 for size in body)
+
+
+def flood(rows, start, blocked, *, goal=None, limit=65536, body=(8, 8)):
+    """Nodes are aligned top-left corners. Moving one tile exposes only one new strip."""
+    w, h = footprint(body)
+    width, height = len(rows[0]) - w + 1, len(rows) - h + 1
     x, y = start
-    if not (0 <= x < width and 0 <= y < height) or rows[y][x] in blocked:
+    if not (0 <= x < width and 0 <= y < height):
+        return {}, True
+    if any(rows[j][i] in blocked for j in range(y, y + h) for i in range(x, x + w)):
         return {}, True
     queue = deque([start])
     seen = {start: None}
@@ -19,7 +31,15 @@ def flood(rows, start, blocked, *, goal=None, limit=65536):
         x, y = current
         for dx, dy, button in DIRECTIONS:
             a, b = x + dx, y + dy
-            if (a, b) in seen or not (0 <= a < width and 0 <= b < height) or rows[b][a] in blocked:
+            if (a, b) in seen or not (0 <= a < width and 0 <= b < height):
+                continue
+            edge_x = a + (w - 1 if dx > 0 else 0)
+            edge_y = b + (h - 1 if dy > 0 else 0)
+            if rows[edge_y][edge_x] in blocked:
+                continue
+            if dx and h > 1 and any(rows[j][edge_x] in blocked for j in range(b + 1, b + h)):
+                continue
+            if dy and w > 1 and any(rows[edge_y][i] in blocked for i in range(a + 1, a + w)):
                 continue
             if len(seen) >= limit:
                 return seen, False
@@ -28,8 +48,8 @@ def flood(rows, start, blocked, *, goal=None, limit=65536):
     return seen, True
 
 
-def route(rows, start, goal, blocked):
-    seen, complete = flood(rows, start, blocked, goal=goal)
+def route(rows, start, goal, blocked, *, body=(8, 8)):
+    seen, complete = flood(rows, start, blocked, goal=goal, body=body)
     if not complete:
         raise ValueError("The path search visited 65,536 cells. Choose a closer goal.")
     if goal not in seen:

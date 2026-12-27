@@ -15,6 +15,11 @@ class Review:
         self.gates = []
         self.arrivals = {}
         self.issues = []
+        self.advice = []
+
+    def hint(self, room, kind, message):
+        if len(self.advice) < 16:
+            self.advice.append(dict(room=room.name, code=kind, message=message, advisory=True))
 
     def report(self, room, kind, message):
         if len(self.issues) < 64:
@@ -64,7 +69,7 @@ class Review:
         targets = [i for i, k in enumerate(kinds) if k in ("pickup", "door", "npc", "checkpoint")]
         if not targets:
             return
-        seen, complete = flood(cells, start, blocked)
+        seen, complete = flood(cells, start, blocked, body=(hero.width, hero.height))
         if not complete:
             self.report(
                 room, "path_limit", "Static search reached 65,536 cells. Verify distant goals on the ROM."
@@ -74,13 +79,14 @@ class Review:
             a = actors[i]
             if not any(
                 (x, y) in seen
-                for x in range(a.x // 8, (a.x + a.width - 1) // 8 + 1)
-                for y in range(a.y // 8, (a.y + a.height - 1) // 8 + 1)
+                for x in range((a.x - hero.width) // 8 + 1, (a.x + a.width - 1) // 8 + 1)
+                for y in range((a.y - hero.height) // 8 + 1, (a.y + a.height - 1) // 8 + 1)
             ):
                 self.report(
                     room,
                     "blocked_goal",
-                    f"No open tile path from {start} to {names[i]} at {(a.x // 8, a.y // 8)}. Check unlocks or a route.",
+                    f"No open tile path from {start} to {names[i]} at {(a.x // 8, a.y // 8)} for a "
+                    f"{hero.width}x{hero.height}px body. Check passage width or unlocks.",
                 )
 
     def _warnings(self, room, actors, kinds, cells, terrain, hurt):
@@ -146,7 +152,7 @@ class Review:
         if self.issues and self.world.strict:
             first = self.issues[0]
             raise ValueError(f"{first['room']} {first['code']}: {first['message']}")
-        return self.issues
+        return self.issues + self.advice[: 64 - len(self.issues)]
 
     def _satisfied(self, required, rooms):
         for key, needed in required.items():
