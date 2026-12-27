@@ -19,6 +19,7 @@ page/app/options/
   tabs.js             the tab list plus Player and Chromatic tabs
   recorder.jsx        Chromatic’s optional Recorder installation, verification and removal
   build.js            BUILD_TAB, MODEL_SCREEN and PROVIDERS_SCREEN
+  dev.js              useDevTab for the private companion
   studio.js           STUDIO_TAB and its Images, Tools & reset and Reset screens
 ```
 
@@ -45,12 +46,16 @@ A touch leaving a row keeps it. A button the mouse focused gives its focus back 
 leaves its row, whatever key was pressed since; a button the keys focused keeps it.
 A screen opened by a mouse click (`detail > 0`) starts hidden, one opened by a key shown.
 
-The four tabs are:
+The four built-in tabs are:
 
 - **Build** groups First step, New chat model, Reasoning effort and Fast mode when supported, Model providers, and Refresh playable copy after each successful build.
 - **Player** shows Screen scale for Screen only, Device skin and Open skins folder for Chromatic, and the Playtest panel preference for both. The newest game with a picture supplies the preview. Only the Chromatic view requests the demo player for its skins.
 - **Chromatic** has Allow hardware tools, the verified Device software download, the Firmware & activation guide and HermRetro Recorder.
 - **Studio** has the background and its preview, Allow image generation, Hermes image settings when enabled, Studio version and Tools & reset. That screen holds checks, repairs, Remove downloaded tools and Factory reset. Reset uses the studio page's `#app/reset/use-reset.js` with typed confirmation. Its progress and result stay up when the menu closes.
+
+The private companion adds **Dev** after Studio. Each opening of Settings requests the active workspace's
+controls with the `hermretro:dev-settings` window event. The companion supplies the branch, fields, selection and
+save callback. Only Save applies changes. Closing Settings discards the draft.
 
 ## Add a setting
 
@@ -91,5 +96,6 @@ by itself (as the Model screen does after a choice); `back` closes only that scr
 `tests/page/app/options/page-options-rows.test.mjs` reads the sources: the row kinds, the hints, the tones drawn and a dialog's keys;
 `page-options-hover.test.mjs` too: the mouse pointing a row, the hidden cursor, the keys that show it and the focus a row's
 button keeps or gives back. The others drive the built
-bundle (`node tools/bundle/bundle.mjs` first): `page-options.test.mjs` (the menu: keys, tabs, values, saving, the
+bundle (`node tools/bundle/bundle.mjs` first). The private tab has `page-options-dev.test.mjs` for availability,
+navigation, drafts and saving. The other tests are `page-options.test.mjs` (the menu: keys, tabs, values, saving, the
 Player tab and Studio background; the Build tab, Model screen and New Game following them; the Chromatic switch, download consent and guide), `page-options-studio.test.mjs` (the Studio tab, its repairs, removal, Images and Reset screens, typed reset, and studio guards for inert menus, changed reset plans, resets outliving the menu and connection switches), and `page-options-models.test.mjs` (connected provider rows, refreshing the catalog, opening Hermes settings without changing game defaults, and the Model screen's cursor, disallowed effort fallback, clicks and focus). A new tab or screen can add a scenario to one of these files or its own `page-options-<name>.test.mjs`.

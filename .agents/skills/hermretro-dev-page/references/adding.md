@@ -30,7 +30,7 @@ the registry test's nav list (`tests/page/app/registry.test.mjs`) in the same pl
 
 ## Development settings
 
-The private Dev menu renders the active build's `backend/system/experiments.json` in order. Each key has a
+The private Dev tab in Settings renders the active build's `backend/system/experiments.json` in order. Each key has a
 `label`, `type` and `default`. A `toggle` takes a boolean. A `choice` takes a string ID and an `options` map
 of IDs to labels. Keep `flags` reserved for older saves. The linked workspace supplies overrides.
 Read a choice with `flags.values()` in the backend. Existing engine and visibility checks use `flags.read()`
@@ -48,7 +48,7 @@ The public manifest and settings RPC expose no switches.
    or a tab without one), and `listens`, `contributes` or `register` on anything flags can hide (a flagged page or
    tab, a tab of a flagged page, a page without a `Page` whose tabs are all flagged), which would run for users who
    cannot see it: add those when the flag ships.
-3. Use Dev in the private branch menu to enable a flag for that workspace. In the isolated
+3. Use Settings → Dev with the private companion to enable a flag for that workspace. In the isolated
    sandbox only, `HERMRETRO_FLAGS=<name> python tools/dev studio up` seeds a test selection.
    The gateway ignores this variable. Status lists enabled names in `flags`.
 4. To ship, remove both entries and the feature's guards. `tests/page/app/registry.test.mjs` checks the two lists.
