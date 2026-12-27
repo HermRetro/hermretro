@@ -1,0 +1,42 @@
+/* Positions in pixels, velocity in sixteenths of a pixel per update. */
+typedef struct {
+    int16_t x, y;
+    uint8_t kind, role, ai, pose, w, h, health, damage, speed, distance, delay;
+    int8_t dir;
+    uint8_t persistent;
+} hr_spawn_t;
+
+typedef struct {
+    int16_t x, y, start_x, start_y, vx, vy, target_x, target_y;
+    uint16_t id;
+    uint8_t kind, role, ai, pose, w, h, health, damage, speed, distance, delay;
+    int8_t dir;
+    uint8_t persistent, enabled, awake, xs, ys, hits, hurt, timer, state;
+    uint8_t clip, frame, clock, flip, cooldown, phase, hidden, max_health, alert;
+} hr_actor_t;
+
+extern hr_actor_t actors[HR_CAPACITY];
+extern uint8_t collected[(HR_PLACEMENTS + 7) / 8];
+extern uint8_t won, lost, retries, checkpoint, refused;
+extern int16_t checkpoint_x, checkpoint_y;
+void hr_move(hr_actor_t *a) BANKED;
+uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED;
+void hr_place(void) BANKED;
+void hr_touch(hr_actor_t *other) BANKED;
+void hr_take(hr_actor_t *a) BANKED;
+void hr_retry(void) BANKED;
+void hr_restart(void) BANKED;
+void hr_hit(hr_actor_t *a, uint8_t damage) BANKED;
+void hr_follow(int16_t x, int16_t y) BANKED;
+void hr_shake(uint8_t frames, uint8_t amount) BANKED;
+extern uint8_t camera_locked;
+extern int16_t focus_x, focus_y;
+void hr_track(void) BANKED;
+uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED;
+
+#define HR_LEFT 1
+#define HR_RIGHT 2
+#define HR_CEILING 4
+#define HR_FLOOR 8
+#define HR_CLIP(a, label) do { if ((a)->clip != (label)) { (a)->clip = (label); (a)->clock = (a)->frame = 0; } } while (0)
+#define HR_OVERLAP(a,b) ((a)->x < (b)->x + (b)->w && (a)->x + (a)->w > (b)->x && (a)->y < (b)->y + (b)->h && (a)->y + (a)->h > (b)->y)

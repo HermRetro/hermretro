@@ -1,0 +1,22 @@
+{
+  "id": "bodies",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Sweep bodies against terrain and moving platforms in pixels or sixteenths.",
+  "example": "g.player(speed=2)",
+  "keywords": [
+    "solids",
+    "collisions",
+    "slopes",
+    "platforms",
+    "crates",
+    "swept",
+    "physics",
+    "gravity"
+  ],
+  "hooks": [],
+  "requires": [
+    "actors"
+  ],
+  "order": -75
+}

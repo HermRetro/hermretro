@@ -89,3 +89,50 @@ class PortableGame(unittest.TestCase):
         second = self.convert("Game().use('bird').use('wind').build()")
         self.assertEqual(first["outputs"], second["outputs"])
         self.assertEqual(first["inputs"]["assets/plugins.lock.json"], second["inputs"]["assets/plugins.lock.json"])
+
+    def test_gameplay_auto_selects_required_plugins_and_counts_spawn_storage(self):
+        game = """g=Game()
+g.room('cliff',['@.*.E..E.D'])
+g.player(at='@',controller='platformer').ability('dash')
+g.enemy('bee',at='E')
+g.pickup('seed',at='*')
+g.door('gate',requires={'seed':1}, at='D')
+g.build()"""
+        first = self.convert(game)
+        self.assertIn("encounters", first["game"]["plugins"])
+        self.assertEqual(first["game"]["groups"], {"actors": 5})
+        self.assertEqual(first["game"]["fields"], ["seed"])
+        self.assertEqual(first["game"]["rooms"], ["cliff"])
+        self.assertEqual(first["outputs"], self.convert()["outputs"])
+        self.convert(game.replace("at='E'", "at='K'").replace("E","."), fails="no spawn")
+        self.convert(game.replace("at='D'", "at='D',to='elsewhere'"), fails="missing room")
+        self.convert(game.replace("'seed':1","'seeds':1"), fails="unknown fields")
+        self.convert(game.replace("dash", "daash"), fails="Unknown abilities")
+
+    def test_level_diagnostics_and_tile_import(self):
+        self.convert("g=Game(); g.room('outside',['a','bb']); g.build()",fails="rectangular")
+        self.convert("g=Game(); g.room('outside',['.b']); g.build()",fails="at tile (1,0)")
+        self.convert("g=Game(); g.actor('cat',speed=-1); g.build()",fails="speed")
+        self.convert("g=Game(); g.enemy('bug',behavior='seek'); g.build()",fails="target")
+        self.convert("g=Game(); g.actor('cat',heath=4); g.build()",fails="heath")
+        layers = {
+            "map.csv": "0,1,2\n1,0,1",
+            "map.tmj": json.dumps(dict(layers=[dict(type="tilelayer",width=3,data=[0,1,2,1,0,1])])),
+            "map.ldtk": json.dumps(dict(levels=[dict(layerInstances=[
+                dict(__cWid=3,intGridCsv=[0,1,2,1,0,1])
+            ])])),
+        }
+        outputs = []
+        for name, data in layers.items():
+            (self.game / name).write_text(data)
+            uploaded = self.convert(f"""g=Game()
+r=g.world.load('hill','{name}',{{0:'.',1:'#',2:'~'}})
+assert not r.reachable((0,0),(2,0))
+g.build()""")
+            outputs.append(uploaded["outputs"])
+        self.assertTrue(all(data==outputs[0] for data in outputs))
+
+    def test_large_repeated_world_shares_one_encoded_region_and_stays_small(self):
+        info = self.convert("g=Game();g.room('wide',['.'*1024]*128);g.build()")
+        self.assertLess(info["profile"]["mapBytes"],1100)
+        self.assertLess(info["profile"]["estimates"]["wram"],1500)

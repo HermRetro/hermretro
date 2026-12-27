@@ -1,0 +1,28 @@
+{
+  "id": "encounters",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Patrol, chase, flee, orbit, aim and fire with bounded sight and cooldowns.",
+  "example": "g.enemy('bat', at='B', behavior='chase')",
+  "keywords": [
+    "ai",
+    "intelligence",
+    "enemies",
+    "aggro",
+    "projectiles",
+    "damage",
+    "boss",
+    "patrol",
+    "shooter",
+    "hostile",
+    "pathfinding"
+  ],
+  "hooks": [
+    "enter",
+    "update"
+  ],
+  "requires": [
+    "bodies"
+  ],
+  "order": -60
+}

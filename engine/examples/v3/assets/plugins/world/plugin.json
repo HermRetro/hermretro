@@ -1,0 +1,47 @@
+{
+  "id": "world",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Stream compressed terrain, remember block changes, travel between rooms and return from subscenes.",
+  "example": "g.room('town', rows)",
+  "keywords": [
+    "maps",
+    "scenes",
+    "stack",
+    "solid",
+    "collision",
+    "slopes",
+    "tiles",
+    "scroll",
+    "puzzles",
+    "breakable",
+    "ladder",
+    "water",
+    "doors",
+    "regions",
+    "rooms"
+  ],
+  "hooks": [
+    "enter",
+    "render"
+  ],
+  "requires": [],
+  "order": -100,
+  "cost": {
+    "wram": 1056
+  },
+  "settings": {
+    "changes": {
+      "type": "integer",
+      "default": 16,
+      "minimum": 0,
+      "maximum": 128
+    },
+    "stack": {
+      "type": "integer",
+      "default": 4,
+      "minimum": 1,
+      "maximum": 16
+    }
+  }
+}

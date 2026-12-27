@@ -22,12 +22,15 @@ void main(void) {
   const result = await call("rom_build");
   assert.ok(result.rom, JSON.stringify(result.diagnostics));
   assert.equal(result.routeChecks.results[0].status, "passed", JSON.stringify(result.routeChecks));
+  assert.equal(result.verification,"passed");
   const run = await attempt("emulator_run", { romPath: result.rom.path }, { ...meta, "hermretro/verify":"crest" });
   assert.equal(run.structuredContent?.recording?.outcome, "passed", JSON.stringify(run.structuredContent));
   await write("src/main.c", main.replace("-23", "-24"));
   const next = await call("rom_build");
   assert.equal(next.incremental.compiled, 1);
   assert.notEqual(next.rom.sha256, result.rom.sha256);
+  assert.equal(next.verification,"failed");
+  assert.equal(next.success,true);
   assert.equal(next.routeChecks.results[0].status, "failed");
 });
 
@@ -76,4 +79,82 @@ g.build()
   assert.equal(next.routeChecks.results[0].status, "failed");
   assert.equal(next.incremental.compiled, 1);
   assert.ok(next.incremental.reused > 1);
+});
+
+async function compose(t, code) {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const studio = await cStudio(t, "Workshop", meta);
+  await studio.write("assets/art/make.py", code);
+  await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: studio.root, timeout: 30000 });
+  const build = await studio.call("rom_build");
+  assert.ok(build.rom, JSON.stringify(build.diagnostics));
+  assert.ok(build.routeChecks?.results?.length, JSON.stringify(build.routeChecks));
+  for (const row of build.routeChecks.results) assert.equal(row.status,"passed",JSON.stringify(row));
+  return { ...studio, build };
+}
+
+test("the streamed world reloads evicted tiles, remembers changes and restores the parent scene", {skip}, async (t) => {
+  await compose(t, `from hermretro import Game
+g = Game(first=0, far=0, back=0, returned=0)
+g.room("coast", ["#"+ "."*254+"#"]*48)
+g.room("cave", ["="*20]*18)
+g.on("pressed & J_A", "first = hr_at(0,0); hr_put(0,0,0); camera_x = 1888; far = hr_at(2040,0)")
+g.on("pressed & J_B", "camera_x = 0; back = hr_at(0,0) + 5")
+g.on("pressed & J_UP", "hr_push(ROOM_cave,0,0)")
+g.on("pressed & J_DOWN", "hr_pop(); returned = hr_at(0,0)")
+g.route("travel", ("a:30", {"first":1,"far":1}), ("b:30", {"back":5}), ("up:30", {"stage":1}),
+        ("down:30", {"stage":0, "returned":2,"overflow":0}))
+g.build()`);
+});
+
+test("a grid of markers builds an observable pickup, locked exit, retry and collision game", {skip}, async (t) => {
+  await compose(t, `from hermretro import Game
+g = Game(px=0)
+g.room("hill", ["#@..D...*.#"])
+g.player(at="@")
+g.pickup("gem", at="*")
+g.door("exit", at="D", requires={"gem":1})
+g.native("px=hero.x;",phase="events")
+g.route("there_and_back", ("right:13", {"won":0,"refused":1,"gem":0}),
+    ("right:40", {"gem":1,"px":72}), ("left:24",{"won":1}), ("start:8",{"gem":0,"won":0,"px":8}))
+g.check("wall","left:40",px=8,overflow=0)
+g.build()`);
+});
+
+test("a platformer runs, jumps, lands, dashes and replays without manual physics", {skip}, async (t) => {
+  await compose(t, `from hermretro import Game
+g = Game(px=0,py=0,apex=120)
+g.room("roof", ["."*20]*14 + ["..@................."] + ["#"*20])
+p=g.player(at="@", controller="platformer",jump_height=28,time_to_apex=14)
+p.ability("dash", frames=4, distance=24)
+g.native("px=hero.x; py=hero.y; if(py<apex) apex=py;", phase="events")
+g.route("jump", ("-:15",{"grounded":1,"py":112}), ("a:34 -:10", {"grounded":1,"py":112,"apex":84}),
+    ("b:9 -:10",{"px":40,"overflow":0}))
+g.build()`);
+});
+
+test("prefabs, moving patrols and contact retry run in a real ROM", {skip}, async (t) => {
+  await compose(t, `from hermretro import Game
+g = Game(px=0,saw_motion=0, animation_ticks=0)
+g.room("cliff", ["#@......E.......#"])
+p=g.player(at="@")
+p.animation("idle","default_player default_player",speed=[3,4],events={0:"++animation_ticks"})
+g.enemy("bee", at="E", distance=12)
+g.native("px=hero.x; if(actors[1].x>66 && animation_ticks>1) saw_motion=1;", phase="events")
+g.route("retry", ("-:20", {"saw_motion":1}), ("right:65", {"lost":1}),
+        ("a:20", {"lost":0,"retries":1,"px":8,"overflow":0}))
+g.build()`);
+});
+
+test("sight and a bounded local search navigate around walls without crossing them", {skip}, async (t) => {
+  await compose(t, `from hermretro import Game
+g = Game(blocked=0,crossed=0,noticed=0)
+g.room("rooms", ["############","#..........#","#..#.......#","#@.#.E.....#","#..#.......#","#..........#","############"])
+g.player(at="@")
+g.enemy("warden",at="E",behavior="seek",distance=96,speed=2)
+g.native("blocked = !hr_sees(&actors[1], hero.x, hero.y); hr_noise(hero.x, hero.y, 50); noticed = actors[1].alert;",phase="enter")
+g.native("if (hr_at(actors[1].x, actors[1].y)&MAT_SOLID) crossed=1;",phase="events")
+g.check("pursuit","-:320",blocked=1,crossed=0,noticed=90,lost=1,overflow=0)
+g.build()`);
 });

@@ -1,0 +1,50 @@
+{
+  "id": "camera",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Follow a subject with smoothing, dead zones, look-ahead, locks and shake.",
+  "example": "g.camera.follow(lookahead=14, smooth=3)",
+  "keywords": [
+    "track",
+    "view",
+    "framing",
+    "cinematic",
+    "pan",
+    "camera",
+    "shake"
+  ],
+  "hooks": [
+    "enter",
+    "camera"
+  ],
+  "requires": [
+    "actors"
+  ],
+  "order": 80,
+  "settings": {
+    "lead": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 64
+    },
+    "smooth": {
+      "type": "integer",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 16
+    },
+    "dead_x": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 80
+    },
+    "dead_y": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 72
+    }
+  }
+}

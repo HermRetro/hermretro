@@ -119,7 +119,7 @@ class Package:
         return self.meta.get("state", {})
 
     def declaration(self):
-        lines = []
+        lines = [f"#define HR_USE_{self.name.replace('.', '__')} 1"]
         for name, value in self.values.items():
             lines.append(f"#define {self.prefix}{name} ({value})")
         for name, kind in self.state.items():

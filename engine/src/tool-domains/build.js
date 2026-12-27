@@ -47,6 +47,16 @@ function compactRuntimeBuild(result) {
   };
 }
 
+// A build receipt is also consumed by the player. Keep compilation success
+// separate from the verdict on the game, and put the latter first in chat.
+function verification(report) {
+  const rows = [report?.quickCheck, ...(report?.results ?? [])].filter(Boolean);
+  if (report?.status === "error" || rows.some(({ status }) => status === "error")) return "error";
+  if (rows.some(({ status }) => status === "failed")) return "failed";
+  if (!rows.length) return "untested";
+  return rows.every(({ status }) => status === "passed") ? "passed" : "inconclusive";
+}
+
 export function registerBuildTools(server, context) {
   const {
     session,
@@ -80,6 +90,8 @@ export function registerBuildTools(server, context) {
               ? { images, routePlayer, spritePoses, checks, detail, runtimeVersion }
               : undefined,
           );
+          if (runtimeVersion === 3)
+            return { verification: verification(routeChecks), ...result, ...(routeChecks && { routeChecks }) };
           if (routeChecks) return { ...result, routeChecks };
         }
       }

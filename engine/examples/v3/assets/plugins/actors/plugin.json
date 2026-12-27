@@ -1,0 +1,30 @@
+{
+  "id": "actors",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Spawn reusable prefabs, animate independent poses, sleep distant actors and remember pickups.",
+  "example": "g.actor('fox', at='F', sprite='fox')",
+  "keywords": [
+    "pool",
+    "actor",
+    "prefab",
+    "enemy",
+    "spawn",
+    "pickups",
+    "sprites",
+    "movement",
+    "animation",
+    "actors",
+    "npc"
+  ],
+  "hooks": [
+    "enter",
+    "update",
+    "animate",
+    "render"
+  ],
+  "requires": [
+    "world"
+  ],
+  "order": -80
+}

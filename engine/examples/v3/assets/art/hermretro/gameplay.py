@@ -1,0 +1,62 @@
+"""Conveniences over the same public plugins an author can replace."""
+
+from .plugins import ident, number
+
+
+class Gameplay:
+    def prefab(self, name, **options):
+        return self.actors.prefab(name, **options)
+
+    def spawn(self, actor, **values):
+        return self.actors.spawn(actor, **values)
+
+    def actor(self, name, **options):
+        return self.spawn(self.prefab(name, **options))
+
+    def player(self, name="player", *, controller="topdown", **options):
+        tuning = {key: options.pop(key) for key in list(options)
+                  if key in ("jump_height","jump_distance","time_to_apex","acceleration_frames","jump_buffer",
+                             "coyote_frames","terminal","gravity","friction","grid","auto_retry","restart","reverse")}
+        return self.actor(name, controller=controller, **options).movement(**tuning)
+
+    def enemy(self, name, *, behavior="patrol", **options):
+        return self.actor(name, role="enemy", behavior=behavior, **options)
+
+    def pickup(self, name, *, field=None, amount=1, effect="", **options):
+        field = ident(field or name)
+        if field not in self.fields:
+            self.state(**{field: 0})
+        number(amount, -32768, 32767, "pickup value")
+        self.actors.on_contact[name] = f"{field} += ({amount}); hr_take(other); {effect};"
+        return self.actor(name, role="pickup", **options)
+
+    def trigger(self, name, action, *, once=False, button=None, **options):
+        when = "1" if not button else f"pressed & J_{ident(button).upper()}"
+        self.actors.on_contact[name] = f"if ({when}) {{ {action}; {'hr_take(other);' if once else ''} }}"
+        return self.actor(name, role="trigger", persistent=once, **options)
+
+    def door(self, name, *, to=None, requires=None, destination=(-1,-1), push=False, **options):
+        requires = requires or {}
+        conditions = [f"{ident(k)} >= {number(v,0,32767,k)}" for k,v in requires.items()]
+        x, y = destination
+        number(x,-1,32767,"destination x")
+        number(y,-1,32767,"destination y")
+        if to is None:
+            action = "won = 1;"
+        elif to == "return":
+            action = "hr_pop();"
+        else:
+            action = f"{'hr_push' if push else 'hr_go'}(ROOM_{ident(to)}, {x}, {y});"
+        self.actors.on_contact[name] = f"if ({' && '.join(conditions) or '1'}) {{ {action} }} else refused = 1;"
+        self.actors.doors.append((name,to,destination,requires))
+        return self.actor(name, role="door", **options)
+
+    def checkpoint(self, name, **options):
+        return self.actor(name, role="checkpoint", **options)
+
+    def platform(self, name, *, vertical=False, **options):
+        return self.actor(name, role="platform", behavior="vertical" if vertical else "patrol", **options)
+
+    def pool(self, extra):
+        self.actors.extra = number(extra, 1, 64, "extra actor slots")
+        return self

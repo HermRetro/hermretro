@@ -1,0 +1,36 @@
+{
+  "id": "motion",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Subpixel movement with solid, one-way, ice, slope, ladder and conveyor terrain.",
+  "example": "g.player(controller='platformer', jump_height=32)",
+  "keywords": [
+    "topdown",
+    "walking",
+    "adventure",
+    "physics",
+    "collision",
+    "movement",
+    "gravity",
+    "swimming",
+    "flying",
+    "racing",
+    "vehicle",
+    "platformer",
+    "ledge",
+    "jump",
+    "dash",
+    "climb",
+    "push",
+    "pull",
+    "ropes"
+  ],
+  "hooks": [
+    "enter",
+    "before_movement"
+  ],
+  "requires": [
+    "bodies"
+  ],
+  "order": -50
+}

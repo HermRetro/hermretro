@@ -1,0 +1,27 @@
+{
+  "id": "contact",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Handle collectibles, exits, checkpoints, damage, retry and actor interactions.",
+  "example": "g.pickup('key', at='k')",
+  "keywords": [
+    "item",
+    "quest",
+    "trigger",
+    "contact",
+    "checkpoints",
+    "death",
+    "puzzle",
+    "keys",
+    "door",
+    "collect",
+    "inventory"
+  ],
+  "hooks": [
+    "after_collision"
+  ],
+  "requires": [
+    "actors"
+  ],
+  "order": 0
+}

@@ -32,6 +32,13 @@ def composed_schema(name, advertised, policy):
         "remove": "Remove an inactive custom plugin with a clean saved copy.",
     }
     action = name.removeprefix("chromatic_component_")
+    if name == "chromatic_rom_build":
+        result = runtime_schema(name, advertised, policy)
+        result["description"] = (
+            "Compile and run Game checks, play-routes.json and optional quickCheck. "
+            "Read verification for the test verdict and routeChecks for the first miss. success covers compilation."
+        )
+        return result
     if action not in descriptions:
         return runtime_schema(name, advertised, policy)
     result = deepcopy(advertised)

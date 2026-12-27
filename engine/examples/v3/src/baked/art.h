@@ -4,6 +4,7 @@
 #include "core.h"
 #include <string.h>
 
+#define HR_USE_drift 1
 #define hrp_drift_speed (2)
 #define hrp_drift_margin (8)
 extern int16_t hrp_drift_x;

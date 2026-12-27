@@ -2,14 +2,18 @@
 
 import sys
 
+from .actors import Actors
+from .movement import Camera
+from .gameplay import Gameplay
 from .art import Art, palette
 from .bake import publish
 from .checks import Checks
 from .code import Output, generate
 from .plugins import PHASES, Plan, ident, number
+from .world import World
 
 
-class Game(Checks):
+class Game(Checks, Gameplay):
     def __init__(self, title="", *, target="gbc", seed=1, sprite_height=8, **state):
         if target not in ("gbc", "compatible") or sprite_height not in (8, 16):
             raise ValueError("Use target='gbc' or 'compatible' and sprite_height=8 or 16")
@@ -18,6 +22,9 @@ class Game(Checks):
         self.seed = number(seed, 1, 65535, "seed")
         self.sprite_height = sprite_height
         self.art = Art(sprite_height)
+        self.world = World(self)
+        self.actors = Actors(self)
+        self.camera = Camera(self)
         self.fields = {}
         self.requested = {}
         self.checks = {}
@@ -25,6 +32,12 @@ class Game(Checks):
         self.headers = []
         self.functions = []
         self.state(**state)
+
+    def room(self, name, rows=None, **options):
+        return self.world.add(name, rows, **options)
+
+    def terrain(self, mark, pixels, material="", colors="default", **options):
+        return self.world.define(mark, pixels, material, colors, **options)
 
     def state(self, **fields):
         for key, value in fields.items():
@@ -63,18 +76,22 @@ class Game(Checks):
         return Plan(self.requested, target=self.target)
 
     def _compose(self, plan):
-        return Output()
+        out = Output()
+        self.actors.prepare()
+        self.world.compile(out)
+        self.actors.compile(out, plan)
+        return out
 
     def build(self, *, upgrade=()):
         plan = self.validate()
         scene = self._compose(plan)
         art = self.art.compile(plan)
         files = generate(self, plan, scene, art)
-        info = dict(rooms=[], fields=list(self.fields), groups={}, checks=list(self.checks),
+        info = dict(rooms=[r.name for r in self.world.rooms], fields=list(self.fields), groups={"actors": self.actors.capacity} if self.actors.spawns else {}, checks=list(self.checks),
                     rules=sum(map(len, self.code.values())), native=any(self.code.values()),
                     detached=False, loop="immediate", restart="manual", poses=list(self.art.poses),
                     plugins=list(plan.packages))
-        profile = dict(target=self.target, saveBytes=plan.used.get("sram", 0), estimates=plan.used,
+        profile = dict(target=self.target, saveBytes=plan.used.get("sram", 0), estimates=plan.used, mapBytes=self.world.size,
                        claims=plan.claims, warnings=self.art.warnings)
         if sys.argv[1:2] == ["accept"]:
             upgrade = sys.argv[2:]
