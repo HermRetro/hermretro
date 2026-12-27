@@ -138,6 +138,32 @@ for i, (dx,dy) in enumerate([(1,0),(-1,0),(0,1),(0,-1)]):
 g.build()`);
 });
 
+test("straight bolts break only the closest wall and respect ties on all four axes", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(changed=0)
+g.terrain("X",["33333333"]*8,"breakable")
+field=g.world.layout(20,18,".")
+g.player(at=(80,72),controller="none").attack("shot", speed=16, cooldown=4)
+for i,(name,dx,dy) in enumerate([("right",1,0),("left",-1,0),("down",0,1),("up",0,-1)]):
+    g.on("held & J_"+name.upper(),"facing=J_"+name.upper(),phase="before_movement")
+    x,y=84+dx*12,76+dy*12
+    if dx<0 or dy<0: x+=dx; y+=dy
+    field.rect(x//8,y//8,1,1,"X" if name!="up" else "#")
+    for tag,step in [("near",-1),("behind",0)]:
+        g.enemy(name+tag,at=(x+step*dx,y+step*dy),behavior="still",width=1,height=1).drop(tag)
+    press=name+"+a:4 -:10"
+    breaks=int(name!="up")
+    g.route(name,(press,{"near":1,"behind":0,"changed":0}),
+            (press,{"near":1,"behind":0,"changed":breaks}),
+            (press,{"near":1,"behind":breaks,"changed":breaks,"overflow":0}))
+g.room("arena",field)
+g.native("changed=hr_progress.changed;",phase="events")
+g.build()`,
+  );
+});
+
 test("aim keeps shallow positive and negative slopes all the way to a one-pixel target", { skip }, async (t) => {
   await compose(t,`from hermretro import Game
 g=Game(target_y=0)

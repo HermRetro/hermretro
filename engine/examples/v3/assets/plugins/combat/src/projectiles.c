@@ -72,14 +72,16 @@ static uint8_t hit(hr_shot_t *s, uint16_t length) {
     return 0;
 }
 
-#if !defined(HR_CUSTOM_HITS) && !defined(HR_TERRAIN_BREAKABLE) && !defined(HR_TERRAIN_SOLID)
+#ifndef HR_CUSTOM_HITS
 #include "straight.h"
 #endif
 
 static uint8_t advance(hr_shot_t *s) {
 #ifdef STRAIGHT_FLIGHT
-    if (!s->dy && s->dx && !guarding) return straight(s, 0);
-    if (!s->dx && s->dy && !guarding) return straight(s, 1);
+    if (!guarding || s->target != ROLE_PLAYER) {
+        if (!s->dy && s->dx) return straight(s, 0);
+        if (!s->dx && s->dy) return straight(s, 1);
+    }
 #endif
     /* Sweep to prevent a fast bolt from passing through a thin hurtbox.
        Query terrain once per tile, even if we take sixteen pixel steps. */

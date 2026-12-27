@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1094,
  "symlink_count": 0,
- "total_bytes": 40417413,
+ "total_bytes": 40419080,
  "suffix_counts": {
   ".js": 468,
   ".py": 149,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "5655489a37b35934812440fee952ec29e3eb8b9a49bfa9a8ce40a38df79150f4",
+ "aggregate_sha256": "80e6686846e987b408604ca5631a8a7b3daab90a09d140d96b7f20cf49a72b3a",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 20015,
+   "size": 20733,
    "mode": "0o644",
-   "sha256": "6e3aca8b771377cd2639cac07dfe7609c4ecd35dd98bf3b1c707c8fd1e07afaa"
+   "sha256": "762b22ee9cb71ed8783f0ae3f993f5c0d1b7f5e8a4556636a3f7653c0b3352cc"
   },
   {
    "path": "assets/music/README.md",
@@ -1711,16 +1711,16 @@
   {
    "path": "examples/v3/assets/plugins/combat/src/projectiles.c",
    "type": "file",
-   "size": 4318,
+   "size": 4285,
    "mode": "0o644",
-   "sha256": "291007eeaa30d4db79083287b735e6310ae0d9d36a35ab8666a2144d10102072"
+   "sha256": "d0a0ab193871eb02696f9a2caef86c6f63b0f4077b26fae37478f773061efac0"
   },
   {
    "path": "examples/v3/assets/plugins/combat/src/straight.h",
    "type": "file",
-   "size": 1499,
+   "size": 2481,
    "mode": "0o644",
-   "sha256": "6dc3faa13ccb0291174d53ad88ef8d3323a338230a7c0009c034659f01207813"
+   "sha256": "eff4177a91b14fa633a45af347f9943fc49f78f74d4d1cf5d9be755b37aa2c25"
   },
   {
    "path": "examples/v3/assets/plugins/contact/plugin.json",
@@ -2434,7 +2434,7 @@
    "type": "file",
    "size": 51844,
    "mode": "0o644",
-   "sha256": "2369e70c7de96c9ec95c441289d44c6c17fd1dd2a5e4b38d707719d43e87961e"
+   "sha256": "66cb66e36322ae7357934d51ea7e8e3786435f8efa93141b8da81846cfad5d25"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

@@ -20,8 +20,8 @@ ROUTES = {
 
 
 # These routes reload the visible tile map at a doorway. Rustfall also
-# fires through a moving boss and replaces two banks of vents on defeat.
-MAX_LATE = {"emberwood": 4, "rustfall": 8}
+# fires through a moving boss and replaces two rows of vents on defeat.
+MAX_LATE = {"emberwood": 4, "rustfall": 5}
 
 
 def showcases(probe: Probe, work: Path, toolchain: Path) -> None:
