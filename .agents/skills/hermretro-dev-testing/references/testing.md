@@ -181,14 +181,19 @@ additional account is involved.
 ```sh
 python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT"
 python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --all-cuts
+python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --v3 --all-cuts
 python -B tools/engine/sameboy --source "$SAMEBOY" --rom "$ROM" --inputs='-:120 right+a:24 -:30'
 ```
+
+The V3 command builds three versions of a game with a saved buffer, a game variable and plugin state.
+It checks interrupted transactions, sequence wrap, rollback after corruption of each byte in the newest
+record, a renamed field and refusal of an unsupported schema.
 
 The first command checks display updates, scrolling, camera jumps and edits at the widest and tallest map
 edges, a full sprite list, movement, sound, compiler regressions and selected interrupted saves.
 An unsafe ROM must trip every bus counter. The second
 reboots after every byte prefix of each save transaction, including the first commit, overwrites
-and sequence wrap. The third checks one ROM and prints the minimum observed work RAM stack pointer,
+and sequence wrap. The last command checks one ROM and prints the minimum observed work RAM stack pointer,
 blocked access counts and the first fault location. Use `--frames N` for idle instead of `--inputs`.
 Input counts start after the boot ROM. The timing differs from PyBoy, so verify checkpoints separately.
 The stack check covers the execution path observed. Physical Chromatic checks still require a device

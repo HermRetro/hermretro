@@ -78,6 +78,7 @@ python tools/engine/reconcile_schemas.py --write  # refresh engine/contract/tool
 python tools/engine/package_compiler.py SETUP_ROOT OUTPUT_DIRECTORY  # package a fresh source build (hermretro-dev-testing)
 python tools/engine/manifest.py write   # record the engine's files after any change under engine/
 python -B tools/engine/sameboy --source SAMEBOY --toolchain TOOLCHAIN --all-cuts  # optional V2 emulator checks
+python -B tools/engine/sameboy --source SAMEBOY --toolchain TOOLCHAIN --v3 --all-cuts  # V3 save recovery
 node --import ./tests/engine/register.mjs tools/engine/compare_builds.mjs  # V2 edit timings, GB_STUDIO_TOOLCHAIN_ROOT
 python -B tools/engine/compare_games.py prepare MANIFEST FOLDER  # matched, offline blind play orders
 python -B tools/engine/compare_games.py score FOLDER  # validate both ballots and summarize the pilot

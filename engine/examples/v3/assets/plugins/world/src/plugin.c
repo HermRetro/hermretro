@@ -1,28 +1,15 @@
 /* Four decompressed regions cover a 32x32-tile neighborhood. Direct mapping
    avoids a search on every collision. Reversing direction reloads just the
    regions that were evicted. Changes survive eviction and scene transitions. */
-typedef struct {
-    uint16_t region;
-    uint8_t offset, tile;
-} hr_change_t;
-typedef struct {
-    int16_t x, y;
-    uint8_t stage;
-} hr_return_t;
 static uint8_t cache[4][256];
 static uint16_t cached[4];
-static hr_return_t stack[HR(stack)];
-static uint8_t depth, next_room = 255;
+hr_progress_t hr_progress;
+static uint8_t next_room = 255;
 static int16_t next_x, next_y;
 static uint16_t row_width, start;
 static int16_t shown_x, shown_y;
 uint8_t stage, previous_stage, room_changed;
 int16_t world_width, world_height, spawn_x = -1, spawn_y = -1;
-#if hrp_world_changes
-static hr_change_t changes[HR(changes)];
-static uint8_t changed;
-#endif
-
 static uint8_t *region(uint16_t x, uint16_t y) {
     uint8_t slot = ((x >> 4) & 1) | ((y >> 3) & 2);
     uint16_t id = start + (y >> 4) * row_width + (x >> 4);
@@ -31,8 +18,9 @@ static uint8_t *region(uint16_t x, uint16_t y) {
         hr_region(id, data);
         cached[slot] = id;
 #if hrp_world_changes
-        for (uint8_t i = 0; i < changed; ++i) {
-            if (changes[i].region == id) data[changes[i].offset] = changes[i].tile;
+        for (uint8_t i = 0; i < hr_progress.changed; ++i) {
+            if (hr_progress.changes[i].region == id)
+                data[hr_progress.changes[i].offset] = hr_progress.changes[i].tile;
         }
 #endif
     }
@@ -64,16 +52,16 @@ uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
     y >>= 3;
     id = start + (y >> 4) * row_width + (x >> 4);
     at = offset(x, y);
-    for (i = 0; i < changed; ++i)
-        if (changes[i].region == id && changes[i].offset == at) break;
+    for (i = 0; i < hr_progress.changed; ++i)
+        if (hr_progress.changes[i].region == id && hr_progress.changes[i].offset == at) break;
     if (i == HR(changes)) {
         overflow |= 4;
         return 0;
     }
-    if (i == changed) ++changed;
-    changes[i].region = id;
-    changes[i].offset = at;
-    changes[i].tile = tile;
+    if (i == hr_progress.changed) ++hr_progress.changed;
+    hr_progress.changes[i].region = id;
+    hr_progress.changes[i].offset = at;
+    hr_progress.changes[i].tile = tile;
     region(x, y)[at] = tile;
     if ((uint16_t)(x - shown_x) < 21 && (uint16_t)(y - shown_y) < 19) {
         hr_cell(x, y, hr_tiles[tile], hr_colors[tile]);
@@ -98,11 +86,11 @@ void hr_go(uint8_t room, int16_t x, int16_t y) BANKED {
 }
 void hr_push(uint8_t room, int16_t x, int16_t y) BANKED {
     hr_return_t *back;
-    if (depth == HR(stack) || room >= HR_ROOMS || next_room != 255) {
+    if (hr_progress.depth == HR(stack) || room >= HR_ROOMS || next_room != 255) {
         overflow |= 8;
         return;
     }
-    back = &stack[depth++];
+    back = &hr_progress.stack[hr_progress.depth++];
     back->stage = stage;
 #ifdef HR_PLAYER
     back->x = hero.x;
@@ -115,21 +103,32 @@ void hr_push(uint8_t room, int16_t x, int16_t y) BANKED {
 }
 void hr_pop(void) BANKED {
     hr_return_t *back;
-    if (!depth || next_room != 255) {
+    if (!hr_progress.depth || next_room != 255) {
         overflow |= 8;
         return;
     }
-    back = &stack[--depth];
+    back = &hr_progress.stack[--hr_progress.depth];
     hr_go(back->stage, back->x, back->y);
 }
 
 void hr_reset_world(void) BANKED {
 #if hrp_world_changes
-    if (changed) shown_x = shown_y = -32;
-    changed = 0;
+    if (hr_progress.changed) shown_x = shown_y = -32;
+    hr_progress.changed = 0;
 #endif
-    depth = 0;
+    hr_progress.depth = 0;
     hr_go(0, -1, -1);
+}
+
+void hr_restore_world(void) BANKED {
+    shown_x = shown_y = -32;
+    if (hr_progress.depth > HR(stack)) hr_progress.depth = 0;
+#if hrp_world_changes
+    if (hr_progress.changed > HR(changes)) hr_progress.changed = 0;
+    for (uint8_t i = 0; i < hr_progress.changed; ++i) {
+        if (hr_progress.changes[i].tile >= HR_TERRAIN) hr_progress.changed = 0;
+    }
+#endif
 }
 
 void hr_transition(void) BANKED {

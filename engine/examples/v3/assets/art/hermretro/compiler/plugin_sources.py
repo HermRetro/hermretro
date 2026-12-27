@@ -33,7 +33,11 @@ def compile_sources(package):
     for name, code in sources.items():
         lines = []
         if name.endswith(".c"):
-            lines = ["#pragma bank 255", '#include "art.h"', f"#define HR(name) {package.prefix}##name"]
+            lines = [
+                "#pragma bank 255",
+                '#include "game_runtime.h"',
+                f"#define HR(name) {package.prefix}##name",
+            ]
         if name == "plugin.c":
             for field, kind in package.state.items():
                 lines.append(f"{TYPES[kind]} {package.prefix}{field};")

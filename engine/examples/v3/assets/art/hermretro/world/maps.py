@@ -2,6 +2,7 @@
 
 from collections import defaultdict, deque
 from dataclasses import dataclass
+from pathlib import Path
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import array
@@ -213,6 +214,7 @@ class World:
                 "void hr_leave(void) BANKED;",
             ]
         )
+        header.append(Path(__file__).with_name("progress.h").read_text())
         out.header += "\n" + "\n".join(header)
         out.manages_entry = True
         out.after["init"] = "hr_enter();"

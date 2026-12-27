@@ -13,6 +13,7 @@ from .compiler.publish import publish
 from .graphics.art import Art
 from .graphics.pixels import palette
 from .interface.authoring import Interface
+from .saves.schema import Saves
 from .testing.checks import Checks
 from .world.maps import World
 
@@ -30,6 +31,7 @@ class Game(Checks, Gameplay):
         self.actors = Actors(self)
         self.combat = Combat(self)
         self.ui = Interface(self)
+        self.save = Saves(self)
         self.camera = Camera(self)
         self.fields = {}
         self.requested = {}
@@ -108,6 +110,7 @@ class Game(Checks, Gameplay):
         self.actors.compile(out, plan)
         self.combat.compile(out, plan)
         self.ui.compile(out, plan)
+        self.save.compile(out, plan)
         return out
 
     def build(self, *, upgrade=()):
@@ -131,6 +134,7 @@ class Game(Checks, Gameplay):
         profile = dict(
             target=self.target,
             saveBytes=plan.used.get("sram", 0),
+            save=self.save.layout,
             estimates=plan.used,
             mapBytes=self.world.size,
             claims=plan.claims,

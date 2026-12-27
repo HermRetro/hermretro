@@ -1,4 +1,4 @@
-"""Compile and run the V2 hardware tests, or audit a supplied CGB ROM."""
+"""Compile and run the V2 or V3 hardware tests, or audit a supplied CGB ROM."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from core import MAX_FRAMES, Probe, controller
+from v3 import journal
 from regressions import camera, crowd, display, fixtures, play, require, saves
 
 
@@ -22,7 +23,10 @@ def main() -> None:
     route.add_argument("--frames", type=int, help="neutral frames after boot (default 600)")
     route.add_argument("--inputs", help="buttons and frame counts, e.g. --inputs='-:120 right+a:60'")
     parser.add_argument("--all-cuts", action="store_true", help="reboot after every SRAM byte in four saves")
+    parser.add_argument("--v3", action="store_true", help="test V3 save recovery, migrations and plugin state")
     args = parser.parse_args()
+    if args.rom and args.v3:
+        parser.error("Use --v3 for the V3 fixtures or --rom for a supplied ROM")
     if not args.rom and (args.inputs is not None or args.frames is not None):
         parser.error("Use --inputs or --frames with --rom")
     if args.rom and args.all_cuts:
@@ -42,6 +46,9 @@ def main() -> None:
             run = probe.run(args.rom.resolve(), keys)
             print(json.dumps(run.stats))
             run.check()
+            return
+        if args.v3:
+            journal(probe, work, args.toolchain.resolve(), args.all_cuts)
             return
         games = fixtures(
             work,

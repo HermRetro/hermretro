@@ -12,6 +12,7 @@ class Actors:
         self.types = {}
         self.spawns = []
         self.player = None
+        self.initial_abilities = 0
         self.extra = 0
         self.capacity = 0
         self.records = []

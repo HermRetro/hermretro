@@ -92,6 +92,7 @@ def tuning(actors, out, plan):
             if given.get("unlocked", True):
                 defaults |= bit
             args.update(given)
+    actors.initial_abilities = defaults
     dash = abilities["dash"]
     frames = number(dash["frames"], 1, 60, "dash frames")
     values = dict(

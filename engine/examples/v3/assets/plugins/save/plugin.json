@@ -1,0 +1,46 @@
+{
+  "id": "save",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Journal named game values, plugin state, world edits and checkpoint progress in battery RAM.",
+  "example": "g.save.enable(slots=3, version=1, autosave='checkpoint', autoload=True)",
+  "keywords": [
+    "saves",
+    "slots",
+    "checkpoint",
+    "continue",
+    "load",
+    "persistence",
+    "migration",
+    "recovery",
+    "sram",
+    "battery",
+    "highscore"
+  ],
+  "hooks": [
+    "events"
+  ],
+  "requires": [],
+  "order": 115,
+  "type": "data",
+  "exclusive": [
+    "sram.0"
+  ],
+  "cost": {
+    "wram": 28
+  },
+  "settings": {
+    "slots": {
+      "type": "integer",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 8
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 255
+    }
+  }
+}

@@ -32,7 +32,8 @@ void hr_run(void) BANKED;
 
 
 def generate(game, plan, scene, art):
-    declarations = [f"extern int16_t {name};" for name in game.fields]
+    declarations = []
+    fields = [f"extern int16_t {name};" for name in game.fields]
     definitions = [f"int16_t {name} = {start};" for name, start in game.fields.items()]
     files = {}
     for package in plan.packages.values():
@@ -42,7 +43,9 @@ def generate(game, plan, scene, art):
         declarations.append(part.header)
         files.update(part.files)
     declarations.extend(game.headers)
-    files["art.h"] = header("\n".join(declarations))
+    files["game_runtime.h"] = header("\n".join(declarations))
+    files["game_fields.h"] = "#ifndef HR_FIELDS_H\n#define HR_FIELDS_H\n" + "\n".join(fields) + "\n#endif\n"
+    files["art.h"] = '#include "game_runtime.h"\n#include "game_fields.h"\n'
 
     def run(phase):
         return "\n".join(
@@ -82,7 +85,7 @@ for (;;) {{
 """
     events = ""
     for phase in ("enter", "leave", "save", "load"):
-        if scene.manages_entry or phases[phase]:
+        if scene.manages_entry or phases[phase] or ("save" in plan.packages and phase in ("save", "load")):
             events += function("hr_" + phase, phases[phase])
     files["art.c"] = module(
         "\n".join(definitions) + "\n" + "\n".join(game.functions) + "\n" + events + function("hr_run", loop)

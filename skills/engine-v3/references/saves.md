@@ -1,0 +1,25 @@
+# Battery saves
+
+Enable only for a game that needs persistent data. A composed game defaults to 8 KiB of cartridge RAM.
+One bank holds a directory and two records per slot. Slot numbers start at zero. Keep the namespace and slot count stable across releases.
+
+```python
+g.save.enable(slots=3, fields=["keys", "gold"], version=1, autosave="checkpoint", autoload=True)
+g.on("pressed & J_SELECT", "hr_store(1)")
+g.on("pressed & J_B", "hr_restore(1)")
+```
+
+Omit fields to store all game variables. Plugin state, the current room, player location, health, unlocked abilities, collected items, checkpoint and terrain changes are included when present. For a raw WRAM buffer use `g.save.blob("flags", 128)`. The converter reports record size and capacity. Reduce fields or slots if full.
+
+`hr_store(slot)`, `hr_restore(slot)` and `hr_exists(slot)` return 1 on success. The first two update save_ok and save_error. save_slot selects the active slot. Error codes are 1 empty, 2 damaged, 3 incompatible version, 4 different layout, 5 invalid slot or missing cartridge RAM. A failed restore leaves game fields intact.
+
+Autosave accepts "checkpoint", "room" or a positive update interval. The default is manual. Autoload tries slot zero after initialization. Avoid frequent writes during action. Capture longer evidence around large saves. Verify a restart and a load from an empty slot.
+
+To rename a field, increase version and specify the supported old version.
+
+```python
+g.save.enable(slots=3, version=2)
+g.save.migrate(1, rename={"coins":"gold"}, after="if (gold < 0) gold = 0")
+```
+
+Each migration goes directly to the current version. Old fields with no match are ignored. Added fields take their initial value. A plugin state field matches by ID, save_version, name and type. Changing save_version starts fresh state for that plugin. Changing placements or terrain layout can invalidate their positional data. Preserve a backup before changing a shipped game.

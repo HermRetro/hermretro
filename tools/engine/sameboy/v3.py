@@ -1,0 +1,117 @@
+"""Reboot real V3 cartridges with each prefix of a save write observed by SameBoy."""
+
+from __future__ import annotations
+
+import binascii
+import json
+import shutil
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from core import Probe
+from regressions import ROOT, require
+
+
+def fixtures(work: Path, toolchain: Path) -> tuple[list[Path], dict]:
+    roots = []
+    for version in (1, 2, 3):
+        folder = work / f"journal{version}"
+        roots.append(folder)
+        shutil.copytree(ROOT / "engine/examples/v3", folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copyfile(ROOT / "tests/engine/fixtures/v3/journal.py", folder / "assets/art/make.py")
+        subprocess.run(
+            [toolchain / ".local/pyboy-venv/bin/python", "-B", "assets/art/make.py", str(version)],
+            cwd=folder,
+            timeout=30,
+            check=True,
+        )
+    subprocess.run(
+        [
+            "node",
+            "--import",
+            "./tests/engine/register.mjs",
+            "tools/engine/sameboy/build.mjs",
+            toolchain,
+            "--v3",
+            *roots,
+        ],
+        cwd=ROOT,
+        timeout=180,
+        check=True,
+    )
+    index = json.loads((roots[0] / "src/baked/index.json").read_text())
+    return [p / "build/game.gbc" for p in roots], index["profile"]["save"]
+
+
+def end_of_sequence(battery: bytes, capacity: int) -> bytes:
+    """Make the next transaction wrap the one-byte sequence counter."""
+    result = bytearray(battery)
+    for start, seq in ((12, 255), (12 + capacity, 254)):
+        size = int.from_bytes(result[start + 3 : start + 5], "little")
+        result[start + 2] = seq
+        crc = binascii.crc_hqx(result[start + 1 : start + 5] + result[start + 7 : start + size], 0xFFFF)
+        result[start + 5 : start + 7] = crc.to_bytes(2, "little")
+    return bytes(result)
+
+
+def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None:
+    (rom, upgrade, unsupported), layout = fixtures(work, toolchain)
+    size, capacity = layout["recordBytes"], layout["capacity"]
+
+    def verify(item: tuple[int, bytes, int]) -> int:
+        cut, image, expected = item
+        run = probe.run(rom, bytes(35), image)
+        run.check()
+        require(not run.writes and run.battery == image, "Read changed the battery")
+        result = run.ram[0xC00:0xC07]
+        target = bytes([0x57, bool(expected), expected, expected, expected + 20 if expected else 76])
+        require(result[:5] == target and result[6] == 0x5A, f"Cut {cut}, expected {list(target)}, got {list(result)}")
+        return 1
+
+    total = 0
+    battery = bytes([255]) * 8192
+    verify((0, bytes(8192), 0))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for generation in range(1, 5):
+            if generation == 4:
+                battery = end_of_sequence(battery, capacity)
+            written = probe.run(rom, bytes([16]) * 80, battery)
+            written.check()
+            result = written.ram[0xC00:0xC07]
+            count = written.stats["sramWrites"]
+            require(result[2] == generation - 1 and result[5:] == bytes([0, 0x5A]), f"Store failed: {list(result)}")
+            require(count == size + 1 + (12 if generation == 1 else 0), f"Unexpected journal writes {count}")
+            cases = (
+                (cut, data, generation if cut == count else generation - 1)
+                for cut, data in enumerate(written.cuts(battery))
+                if exhaustive or cut in (0, 1, 2, 6, 11, 12, 13, count // 2, count - 1, count)
+            )
+            total += sum(pool.map(verify, cases))
+            battery = written.battery
+        require(battery[12 + capacity + 2] == 0, "Generation did not wrap")
+        corruptions = []
+        for offset in range(size):
+            broken = bytearray(battery)
+            broken[12 + capacity + offset] ^= 0x80
+            corruptions.append((offset, bytes(broken), 3))
+        sum(pool.map(verify, corruptions))
+
+    migrated = probe.run(upgrade, bytes(40), battery)
+    migrated.check()
+    require(migrated.battery == battery and not migrated.writes, "Migration must wait for the next save")
+    require(migrated.ram[0xC00:0xC07] == bytes([0x57, 1, 14, 4, 24, 0, 0x5A]), "Field migration or plugin state failed")
+    upgraded = probe.run(upgrade, bytes([16]) * 80, battery)
+    upgraded.check()
+    require(upgraded.writes and upgraded.ram[0xC05] == 0, "Migrated save failed")
+    older = probe.run(rom, bytes([16]) * 80, upgraded.battery)
+    older.check()
+    require(older.ram[0xC05] == 3 and not older.writes and upgraded.battery == older.battery, "Downgrade wrote SRAM")
+    blocked = probe.run(unsupported, bytes([16]) * 80, battery)
+    blocked.check()
+    require(
+        blocked.ram[0xC05] == 3 and not blocked.writes and battery == blocked.battery, "Unsupported upgrade wrote SRAM"
+    )
+    print(
+        f"V3 passed {total} interrupted reboots, {size} corruptions, sequence wrap, migration and downgrade protection."
+    )

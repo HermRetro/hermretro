@@ -134,3 +134,27 @@ g.build()""")
         info = self.convert("g=Game();g.room('wide',['.'*1024]*128);g.build()")
         self.assertLess(info["profile"]["mapBytes"], 1100)
         self.assertLess(info["profile"]["estimates"]["wram"], 1500)
+
+    def test_save_layout_and_field_selection_fail_before_replacing_generated_code(self):
+        data = self.convert("g=Game(bells=3); g.save.enable(slots=2).blob('flags',768); g.build()")
+        self.assertEqual(data["profile"]["save"]["recordBytes"], 7 + 8 + 6 + 768)
+        first = self.index.read_bytes()
+        for code, expected in [
+            ("g=Game(bells=3); g.save.enable(slots=8).blob('flags',768)", "allow"),
+            ("g=Game(); g.save.enable(fields=['score'])", "unknown field"),
+            ("g=Game(bells=3); g.save.enable(version=1).migrate(1)", "earlier version"),
+            ("g=Game(bells=3); g.save.enable(fields=['bells','bells'])", "overlap"),
+            ("g=Game(bells=3); g.save.enable(autosave='checkpoint')", "checkpoint"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(code + "; g.build()", fails=expected)
+                self.assertEqual(self.index.read_bytes(), first)
+
+    def test_message_layout_checks_the_final_locale_and_exposes_only_needed_hooks(self):
+        game = "g=Game(); g.hud('Ready'); g.build()"
+        data = self.convert(game)
+        self.assertEqual(data["game"]["plugins"], ["interface"])
+        self.convert(
+            game.replace("g.hud", "g.ui.translate({'Ready':'too long to fit in a row'}); g.hud"), fails="columns"
+        )
+        self.convert("g=Game();g.hud('more {points:7}');g.build()", fails="1–6 columns")
