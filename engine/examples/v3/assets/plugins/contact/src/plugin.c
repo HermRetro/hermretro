@@ -27,7 +27,7 @@ void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
             lost = 1;
         } else {
 #ifdef HR_USE_combat
-            hr_reward(a->kind);
+            hr_reward(a);
 #endif
             hr_take(a);
         }

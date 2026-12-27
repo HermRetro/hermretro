@@ -59,6 +59,7 @@ class Actor:
     abilities: dict = field(default_factory=dict)
     clips: dict = field(default_factory=dict)
     reactions: list = field(default_factory=list)
+    defeat_actions: list = field(default_factory=list)
 
     boxes: tuple = ()
     inset: int | None = None
@@ -109,6 +110,16 @@ class Actor:
 
     def drop(self, field, amount=1):
         self.game.combat.reward(self, field, amount)
+        return self
+
+    def on_defeat(self, *actions):
+        """After drops, run once at the defeated enemy. The instance is available as other."""
+        if self.values.get("role") != "enemy":
+            raise ValueError(f"{self.name}: on_defeat needs an enemy")
+        if not actions or any(not isinstance(a, str) or not a.strip() for a in actions):
+            raise ValueError(f"{self.name}: add an effect or action to on_defeat")
+        self.game.use("combat")
+        self.defeat_actions.extend(a.rstrip().rstrip(";") + ";" for a in actions)
         return self
 
     def react(self, behavior, *, health=None, near=None, seen=None, alerted=None, when=None):

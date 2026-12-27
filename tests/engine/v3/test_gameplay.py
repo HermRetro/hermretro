@@ -146,3 +146,7 @@ g.build()"""
             fails="no shared contact area",
         )
         self.convert(base.replace('fit_hitbox()', 'fit_hitbox().hitboxes((0,0,2,2))'), fails="choose hitboxes")
+
+    def test_only_enemies_take_defeat_actions(self):
+        self.convert("g=Game()\ng.player(at=(0,0)).on_defeat('++score')", fails="needs an enemy")
+        self.convert("g=Game()\ng.enemy('bee', at=(0,0)).on_defeat('')", fails="add an effect")

@@ -162,3 +162,14 @@ g.enemy("right",at=(72,32),behavior="still").drop("hits")
 g.route("strafe",("a:6 -:8",{"hits":0,"shots_active":0}),("right:19 right+a:4 -:18",{"hits":1,"shots_active":0}))
 g.build()`);
 });
+
+test("defeat effects see the struck instance and the awarded loot exactly once", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g = Game(calls=0, last_x=0, paid=0)
+g.room("path",["#@...E...E.....#"])
+g.player(at="@").attack("shot",speed=8,cooldown=4,repeat=True)
+g.enemy("beetle",at="E",behavior="still").drop("gems",3).on_defeat(
+    "++calls","last_x=other->x", "paid=gems")
+g.test("tally","a:24 -:24").expect(calls=2,paid=6,gems=6,last_x=72,overflow=0)
+g.build()`);
+});

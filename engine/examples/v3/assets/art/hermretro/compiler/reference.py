@@ -41,7 +41,7 @@ CALLS = {
     "bodies": "g.player g.crate g.platform actor.hitboxes actor.fit_hitbox g.terrain",
     "camera": "g.camera.follow",
     "cards": "g.cards.add g.cards.deck",
-    "combat": "actor.attack actor.resist actor.drop g.combat.block",
+    "combat": "actor.attack actor.resist actor.drop actor.on_defeat g.combat.block",
     "contact": "g.pickup g.door g.checkpoint g.trigger g.npc g.platform g.crate actor.hitboxes actor.fit_hitbox",
     "drift": "g.use g.sprite g.draw",
     "encounters": "g.enemy g.boss actor.react actor.path actor.attack actor.drop",

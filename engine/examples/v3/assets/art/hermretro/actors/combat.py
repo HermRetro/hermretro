@@ -134,15 +134,17 @@ class Combat:
             records.append(weapon.record(self.game.art, actors.types[name]) if weapon else "{0}")
             defenses = self.resistances.get(name, {})
             resistance.append("{" + ", ".join(str(defenses.get(k, 0)) for k in ELEMENTS) + "}")
-            if name in self.rewards:
+            actions = actors.types[name].defeat_actions
+            if name in self.rewards or actions:
                 lines = [
                     (
                         f"hr_give(ITEM_{k}, {v});"
                         if k in self.game.inventory.items
                         else f"if ({k} <= {32767 - v}) {k} += {v}; else {k} = 32767;"
                     )
-                    for k, v in self.rewards[name].items()
+                    for k, v in self.rewards.get(name, {}).items()
                 ]
+                lines.extend(actions)
                 rewards.append(f"case KIND_{name}: {' '.join(lines)} break;")
         slots = plan.packages["combat"].values["slots"]
         plan.charge("combat", "wram", slots * 16 + actors.capacity * 5 + 16)
@@ -167,7 +169,7 @@ typedef struct {{
 }} hr_shot_t;
 extern hr_shot_t hr_shots[{slots}];
 extern uint8_t guarding, parries, combo, charging, shots_active, hr_combo_time;
-void hr_reward(uint8_t kind) BANKED;
+void hr_reward(const hr_actor_t *other) BANKED;
 void hr_strike(hr_actor_t *target, uint8_t power, uint8_t element) BANKED;
 """
         # Fixed lookup tables can be read from any bank. Keep larger behavior code banked.
@@ -181,8 +183,8 @@ void hr_strike(hr_actor_t *target, uint8_t power, uint8_t element) BANKED;
         )
         cases = "\n        ".join(rewards)
         out.files["game_rewards.c"] = module(f"""
-void hr_reward(uint8_t kind) BANKED {{
-    switch (kind) {{
+void hr_reward(const hr_actor_t *other) BANKED {{
+    switch (other->kind) {{
         {cases}
         default: break;
     }}
