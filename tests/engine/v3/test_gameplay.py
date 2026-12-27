@@ -2,6 +2,20 @@ from .fixture import PortableGame
 
 
 class Gameplay(PortableGame):
+    def test_instance_rules_validate_phase_and_ignore_empty_programs(self):
+        code = """g=Game()
+a=g.actor("moth")
+"""
+        for call, reason in [
+            ('a.on("1", "++other->state", phase="init")', "actor phase"),
+            ('a.on("", "other->state=1")', "condition and action"),
+            ('a.on("1", None)', "condition and action"),
+        ]:
+            self.convert(code + call, fails=reason)
+        self.convert(code + "g.build()")
+        baked = self.game / "src/baked"
+        self.assertFalse(any("switch (other->kind)" in f.read_text() for f in baked.glob("*.c")))
+
     def test_gameplay_auto_selects_required_plugins_and_counts_spawn_storage(self):
         game = """g=Game()
 g.room('cliff',['@.*.E..E.D'])

@@ -34,7 +34,7 @@ GUIDES = {
     ),
 }
 CALLS = {
-    "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.animation actor.layer actor.pose actor.hitboxes actor.fit_hitbox",
+    "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.animation actor.layer actor.pose actor.hitboxes actor.fit_hitbox",
     "animation": "g.animated_tile g.terrain actor.animation actor.layer",
     "audio": "g.sfx g.audio.sample g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
     "battle": "g.battle.hero g.battle.ability g.battle.foe",

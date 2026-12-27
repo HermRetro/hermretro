@@ -83,6 +83,7 @@ g.puzzle.connect("both","pad","lever",delay=3,hold=6)
 g.puzzle.gate("shutter","both",at="X")
 ```
 
+Path review assumes gates with a passable open tile can open. Verify the puzzle on the ROM.
 Use marks or tile coordinates and optional room names. A plate counts centers of visible
 players and crates by default. Set roles and minimum to change that. Switches toggle
 with A within eight pixels by default. Use `signal("power","hr_at(24,40) & MAT_TRIGGER")`

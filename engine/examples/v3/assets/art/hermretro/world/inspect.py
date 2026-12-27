@@ -6,7 +6,8 @@ from .platforms import jumps
 
 
 class Review:
-    def __init__(self, world):
+    def __init__(self, world, *, solid, hurt, ledge):
+        self.solid, self.hurt, self.ledge = solid, hurt, ledge
         self.world = world
         self.actors = world.game.actors
         self.names = list(self.actors.types)
@@ -25,18 +26,18 @@ class Review:
         if len(self.issues) < 64:
             self.issues.append(dict(room=room.name, code=kind, message=message))
 
-    def room(self, index, room, cells, solid, hurt, ledge):
+    def room(self, index, room, cells):
         actors = self.actors.records[index]
         if not actors:
             return
         names = [self.names[a.kind] for a in actors]
         kinds = [ROLES[a.role] for a in actors]
         terrain = [r[2] for r in self.world.records]
-        blocked = {id for id, value in enumerate(terrain) if value & solid}
+        blocked = {id for id, value in enumerate(terrain) if value & self.solid}
         if self.actors.player:
             self.arrivals[room.name] = (room, actors[0], cells, blocked)
-            self._player(room, actors, names, kinds, cells, blocked, terrain, hurt, ledge)
-        self._warnings(room, actors, kinds, cells, terrain, hurt)
+            self._player(room, actors, names, kinds, cells, blocked, terrain)
+        self._warnings(room, actors, kinds, cells, terrain)
         for name, other, destination, required in self.actors.doors:
             if name not in names:
                 continue
@@ -47,7 +48,23 @@ class Review:
                     self.items.get((room.name, field), 0) + names.count(name) * amount
                 )
 
-    def _player(self, room, actors, names, kinds, cells, blocked, terrain, hurt, ledge):
+    def _passages(self, room, cells):
+        """Allow traversable open gates in the path search only. The ROM still starts closed."""
+        paths = cells.copy()
+        for gate in self.world.game.puzzle.gates:
+            body = gate.body
+            if body.room is not room:
+                continue
+            opened = body.frames["open"][0][0]
+            terrain = self.world.terrain.get(opened)
+            if terrain is None or terrain[2] & self.solid:
+                continue
+            for y in range(body.y, body.y + body.height):
+                row = paths[y]
+                paths[y] = row[: body.x] + bytes(body.width) + row[body.x + body.width :]
+        return paths
+
+    def _player(self, room, actors, names, kinds, cells, blocked, terrain):
         hero = actors[0]
         start = hero.x // 8, hero.y // 8
         under = {
@@ -57,19 +74,28 @@ class Review:
         }
         if under & blocked:
             self.report(room, "solid_start", f"Player overlaps a wall at {start}. Move or resize the start.")
-        if any(terrain[n] & hurt for n in under):
+        if any(terrain[n] & self.hurt for n in under):
             self.report(room, "hurt_start", f"Player touches hazardous terrain at {start}.")
         mode = room.controller or self.actors.player.values.get("controller")
         mode = ALIASES.get(mode, mode)
         if mode in ("platformer", "climb"):
-            jumps(self, room, actors, kinds, cells, blocked, {i for i, m in enumerate(terrain) if m & ledge})
+            jumps(
+                self,
+                room,
+                actors,
+                kinds,
+                cells,
+                blocked,
+                {i for i, m in enumerate(terrain) if m & self.ledge},
+            )
             return
         if mode not in ("topdown", "grid", "fly", "swim") or under & blocked:
             return
         targets = [i for i, k in enumerate(kinds) if k in ("pickup", "door", "npc", "checkpoint")]
         if not targets:
             return
-        seen, complete = flood(cells, start, blocked, body=(hero.width, hero.height))
+        paths = self._passages(room, cells)
+        seen, complete = flood(paths, start, blocked, body=(hero.width, hero.height))
         if not complete:
             self.report(
                 room, "path_limit", "Static search reached 65,536 cells. Verify distant goals on the ROM."
@@ -89,7 +115,7 @@ class Review:
                     f"{hero.width}x{hero.height}px body. Check passage width or unlocks.",
                 )
 
-    def _warnings(self, room, actors, kinds, cells, terrain, hurt):
+    def _warnings(self, room, actors, kinds, cells, terrain):
         foes = [a for i, a in enumerate(actors) if kinds[i] == "enemy"]
         if any(sum(abs(b.x - a.x) < 40 and abs(b.y - a.y) < 32 for b in foes) > 8 for a in foes):
             self.report(
@@ -97,7 +123,7 @@ class Review:
                 "crowding",
                 "At least nine enemies cluster within one small area. Check timing and sprite loss.",
             )
-        hidden = {i for i, m in enumerate(terrain) if m & hurt and self.world.records[i][:2] == (0, 0)}
+        hidden = {i for i, m in enumerate(terrain) if m & self.hurt and self.world.records[i][:2] == (0, 0)}
         if hidden and any(hidden.intersection(row) for row in cells):
             self.report(
                 room, "hidden_hurt", "A hazard matches the empty tile. Give it distinct art or a warning cue."

@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from ..compiler.contract import ident, number
 from .clips import clip
 from .reactions import Reaction
+from .rules import add_rule
 
 ROLES = ("actor", "player", "enemy", "pickup", "door", "checkpoint", "platform", "crate", "trigger", "npc")
 AI = (
@@ -60,6 +61,7 @@ class Actor:
     clips: dict = field(default_factory=dict)
     reactions: list = field(default_factory=list)
     defeat_actions: list = field(default_factory=list)
+    rules: dict = field(default_factory=dict)
 
     boxes: tuple = ()
     inset: int | None = None
@@ -110,6 +112,11 @@ class Actor:
 
     def drop(self, field, amount=1):
         self.game.combat.reward(self, field, amount)
+        return self
+
+    def on(self, when, action, *, phase="events"):
+        """Run a rule for each awake instance of this prefab, available as other."""
+        add_rule(self, when, action, phase)
         return self
 
     def on_defeat(self, *actions):

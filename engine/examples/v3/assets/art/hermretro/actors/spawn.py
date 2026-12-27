@@ -9,6 +9,7 @@ from .behavior import behavior, modes_for
 from .hitboxes import hitboxes
 from .movement import tuning
 from .prefabs import AI, CONTROLS, ROLES, defines
+from .rules import compile_rules
 
 
 def compile_actors(actors, out, plan):
@@ -66,6 +67,7 @@ def compile_actors(actors, out, plan):
         _contact(actors, out)
         plan.charge("contact", "wram", 1)
         out.after["events"] = "hr_commit_reset();\n" + out.after["events"]
+    compile_rules(actors, out)
 
 
 def _placements(actors, out, header, waves):

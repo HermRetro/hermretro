@@ -253,7 +253,7 @@ class World:
         tables = []
         unique = {}
         slots = []
-        review = Review(self)
+        review = Review(self, solid=mask("solid"), hurt=mask("hurt"), ledge=mask("ledge"))
         for i, room in enumerate(self.rooms):
             w, h = len(room.rows[0]), len(room.rows)
             cells = [bytes(self._cell(room, x, y) for x in range(w)) for y in range(h)]
@@ -264,7 +264,7 @@ class World:
                 patterns=len({self.records[i][0] for i in ids}),
                 palettes=len({self.records[i][1] & 7 for i in ids}),
             )
-            review.room(i, room, cells, mask("solid"), mask("hurt"), mask("ledge"))
+            review.room(i, room, cells)
             if i == 0:
                 for y in range(min(18, h)):
                     for x in range(min(20, w)):

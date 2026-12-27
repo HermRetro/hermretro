@@ -72,6 +72,23 @@ g.build()""",
             fails="jump_gap",
         )
 
+    def test_path_review_allows_open_gates_but_keeps_start_and_solid_wall_checks(self):
+        game = """g=Game()
+g.room("channel", ["@...D"])
+g.player(at="@")
+g.door("bloom",at="D")
+g.puzzle.signal("power","held & J_A")
+g.puzzle.gate("arch","power",at=(1,0),size=(2,1))
+g.world.strict=True
+g.build()"""
+        self.assertEqual(self.convert(game)["profile"]["levels"], [])
+        self.convert(game.replace("@...D", "@..#D"), fails="blocked_goal")
+        self.convert(
+            game.replace('g.player(at="@")', "g.player(at=(8,0))").replace("@...D", "....D"), fails="solid_start"
+        )
+        wall = game.replace("g.room", 'g.terrain("s",["11111111"]*8,"solid")\ng.room')
+        self.convert(wall.replace("size=(2,1)", 'size=(2,1),opened="s"'), fails="blocked_goal")
+
     def test_scripted_lock_and_finale_keep_the_placed_key_and_path_checks(self):
         game = """g=Game(key=0,ready=0)
 g.room("start",["@kD"])

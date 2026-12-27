@@ -37,3 +37,23 @@ g.route("resume",("a:8 b:8",{"actors[1].ai":0,"actors[2].ai":4}),("-:90",{"actor
 g.build()`,
   );
 });
+
+test("prefab rules follow live instances across placement changes, removal and sleep", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(count=0,removed=0)
+g.room("dark", ["."*48])
+g.actor("decoy",at=(8,0))
+moth=g.prefab("moth")
+for x in [24,40,320]:
+    g.spawn(moth,at=(x,0))
+moth.on("pressed & J_A", "other->state=1",phase="update")
+moth.on("pressed & J_B", "hr_take(other); ++removed")
+moth.on("other->state", "++count")
+g.on("1","count=0")
+g.route("active",("a:8",{"count":2,"removed":0}),("b:4",{"count":0,"removed":2}),
+        ("-:10",{"count":0,"removed":2,"overflow":0}))
+g.build()`,
+  );
+});

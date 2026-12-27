@@ -38,6 +38,18 @@ all match. Each instance returns to its starting behavior when no rule matches. 
 Seek searches nine by nine nearby tiles, sharing work across enemies. Tune the per-update
 limit with `g.use("encounters",expansions=2)` and measure late frames.
 
+## Rules for each instance
+
+```python
+moth = g.actor("moth", at="m")
+moth.on("pressed & J_B", "other->state ^= 1")
+moth.on("other->state && other->y > 8", "--other->y")
+```
+
+Use `other` for the matching instance. Rules run in order for each awake, enabled instance after
+global rules in that phase. Default events. Also accepts update, before_movement, after_collision
+and animate. Use g.on for a single global action, regardless of how many moths are awake.
+
 ## Doors and feedback
 
 ```python
