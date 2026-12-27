@@ -39,6 +39,9 @@ CONFIG = (
     "-c", "gc.auto=0",
     "-c", "init.defaultBranch=main",
 )  # fmt: skip
+# Seconds an upload may take while its bytes keep moving. One that stops moving ends after STALL_LIMIT.
+UPLOAD_TIMEOUT = 1800
+STALL_LIMIT = ("-c", "http.lowSpeedLimit=1", "-c", f"http.lowSpeedTime={install_git.CLONE_TIMEOUT}")
 FILE_MODE = "100644"
 # What git says when the server cannot take branch and tag in one push.
 _NO_ATOMIC = ("does not support --atomic", "atomic push is not supported", "the receiving end does not support")
@@ -151,8 +154,8 @@ def commit(
     run_git(["init", "-q", "--", str(repository)], cwd=Path(work))
     where = ["--git-dir", str(repository / ".git"), "--work-tree", str(snapshot)]
     if parent:
-        run_git([*where, "fetch", "-q", "--depth=1", "--no-tags", "--", url, parent], cwd=snapshot, account=account,
-             timeout=install_git.CLONE_TIMEOUT)  # fmt: skip
+        run_git([*STALL_LIMIT, *where, "fetch", "-q", "--depth=1", "--no-tags", "--", url, parent], cwd=snapshot,
+             account=account, timeout=UPLOAD_TIMEOUT)  # fmt: skip
         if run_git([*where, "cat-file", "-t", parent], cwd=snapshot).strip() != "commit":
             raise PublishGitError("NOT_PARENT", "The last publish's commit could not be fetched.")
     paths = "".join(_quoted(name) + "\n" for name in names).encode()
@@ -182,9 +185,10 @@ def push(
     secrets, one of ``problems`` for each place)."""
     repository = Path(work) / "repo"
     leases = [f"--force-with-lease=refs/heads/{branch}:{old or ''}", f"--force-with-lease=refs/tags/{tag}:"]
-    arguments = ["--git-dir", str(repository / ".git"), "push", "--porcelain", "--atomic", "--no-verify", *leases]
+    arguments = [*STALL_LIMIT, "--git-dir", str(repository / ".git")]
+    arguments += ["push", "--porcelain", "--atomic", "--no-verify", *leases]
     arguments += ["--", url, f"{commit}:refs/heads/{branch}", f"{commit}:refs/tags/{tag}"]
-    code, output, error = _run(arguments, cwd=Path(work), account=account, timeout=install_git.CLONE_TIMEOUT)
+    code, output, error = _run(arguments, cwd=Path(work), account=account, timeout=UPLOAD_TIMEOUT)
     if code == 0:
         return
     if "remove secret" in error and (places := dict.fromkeys(_SECRET.findall(error))):
@@ -278,4 +282,6 @@ def _run(
         )
     except install_source.SourceError as failure:
         raise PublishGitError(failure.code, publish_github.scrub(failure.message)) from failure
+    if code and "Operation too slow" in error:
+        raise PublishGitError("TIMEOUT", "The connection to GitHub stalled; check it and retry.")
     return code, output, error

@@ -60,6 +60,7 @@ account switch. Avoid switching during a request. A mismatch stops further work 
   files they changed (`repo.replaced`) and counts those only GitHub has as removed. A renamed default branch is followed.
   Rewritten history, or another branch made the default beside the recorded one, stops publication.
   Older commits remain in the history.
+- An upload may take 30 minutes while its bytes keep moving, and ends once none have moved for 5.
 - Before Git push, a pending record holds the expected refs, metadata, mode, baseline and payload digest.
   The next check resolves an interrupted push before staging another. Never treat an unknown outcome as failure.
   A successful push records its commit and a bounded version history. If the live project no longer matches the
