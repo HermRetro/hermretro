@@ -25,10 +25,7 @@ g.check("detail","select:10 -:72",screen=True,picture=1)
 g.check("return","select:12 -:25 a:8 -:32",screen=True,picture=0,back=1,overflow=0)
 g.build()`,
     );
-    assert.ok(
-      !build.diagnostics?.some((d) => d.code === "COMPILER_WARNING"),
-      JSON.stringify(build.diagnostics),
-    );
+    assert.ok(!build.diagnostics?.some((d) => d.code === "COMPILER_WARNING"), JSON.stringify(build.diagnostics));
     const [sheet, room] = images.map((data) => PNG.sync.read(data));
     const palette = new Set();
     const color = (screen, x, y) => screen.data.readUInt32BE((y * 160 + x) * 4);
@@ -64,7 +61,60 @@ g.check("stop","right:18 -:12",screen=True,px=24,overflow=0)
 assert g.build()["artwork"]["base"]["newTiles"]==1`,
     );
     const screen = PNG.sync.read(images[0]);
-    for (let x = 0; x < 160; x++)
-      assert.equal(screen.data[4 * x] > 180, [0, 15].includes(x % 16));
+    for (let x = 0; x < 160; x++) assert.equal(screen.data[4 * x] > 180, [0, 15].includes(x % 16));
   },
 );
+
+test("animated terrain shares its moving pattern without changing identical static tiles", { skip }, async (t) => {
+  const { images, build } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(step=0)
+off=["11111111"]*8
+on=["33333333"]*8
+g.animated_tile("ripple",[off,on],speed=2,when="step")
+g.tile("wall",off)
+g.terrain("r","ripple","water")
+g.terrain("#","wall","solid")
+g.room("pond",["r#"*10]*18)
+g.on("pressed & J_A","step=2")
+g.on("step","--step",phase="render")
+g.check("rest","-:6",screen=True,step=0,upload_peak=0)
+g.check("glow","a:5 -:14",screen=True,step=0,upload_peak=1,overflow=0,uploads=0)
+g.build()
+`,
+  );
+  const screen = (name) =>
+    PNG.sync.read(images[build.routeChecks.results.find((r) => r.name === name).screens[0].image - 1]);
+  const glow = screen("glow"),
+    rest = screen("rest");
+  for (let y = 0; y < 144; y++)
+    for (let x = 0; x < 160; x++) {
+      const index = 4 * (x + y * 160);
+      assert.equal(glow.data[index] !== rest.data[index], x % 16 < 8);
+    }
+});
+
+test("long tile transfers span frames, restore banks and report rejected jobs", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(stored=0, switched=0)
+g.functions.append("""static const uint8_t bars[192]={ 255, 255, [64]=255, [128]=255, [160]=255, [191]=255 };""")
+g.native("""
+if(pressed & J_A){
+    hr_transfer(1,12,bars,0);
+    for (uint8_t i=0;i<4;i++) hr_transfer(16+i,1,bars+16*i,0);
+    switched=CURRENT_BANK;
+}
+if(!uploads && upload_peak) {
+    uint8_t dst[16];
+    get_bkg_data(12,1,dst);
+    stored=(dst[15]==255 && switched==CURRENT_BANK);
+}
+""")
+g.check("queued","a:7 -:24",stored=1,uploads=0,upload_peak=4,upload_wait=3,upload_rejected=1,overflow=1,uploaded=0)
+g.build()
+`,
+  );
+});

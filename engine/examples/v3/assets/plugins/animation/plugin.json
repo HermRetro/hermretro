@@ -1,0 +1,25 @@
+{
+  "id": "animation",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Animate selected terrain or scenery patterns without changing their collision or reloading the map.",
+  "example": "g.animated_tile('lamp', [off, on], speed=12); g.terrain('L','lamp')",
+  "keywords": [
+    "tiles",
+    "animated",
+    "background",
+    "vram",
+    "dynamic",
+    "animation",
+    "machinery",
+    "terrain",
+    "water",
+    "lighting"
+  ],
+  "hooks": [
+    "animate"
+  ],
+  "requires": [],
+  "type": "graphics",
+  "order": 30
+}

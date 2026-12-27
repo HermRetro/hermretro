@@ -16,6 +16,7 @@ class Art:
         self.bg = [self.palettes["default"]]
         self.obj = []
         self.tiles = [bytes(16)]
+        self.static = {self.tiles[0]: 0}
         self.patterns = []
         self.poses = {}
         self.pose_info = {}
@@ -38,6 +39,18 @@ class Art:
             bank.append(colors)
         return bank.index(colors)
 
+    def allocate(self, data, *, animated=False):
+        """Animation slots never share storage, even with identical initial art."""
+        if not animated and data in self.static:
+            return self.static[data]
+        if len(self.tiles) == 256:
+            raise ValueError("Over 256 background tiles. Reuse 8x8 motifs, reduce dithering or use a still.")
+        index = len(self.tiles)
+        self.tiles.append(data)
+        if not animated:
+            self.static[data] = index
+        return index
+
     def tile(self, name, rows, colors="default"):
         ident(name)
         index = self.color(colors)
@@ -45,9 +58,7 @@ class Art:
         if len(image) != 8 or len(image[0]) != 8:
             raise ValueError(f"{name}: a terrain tile is 8 by 8")
         data = planar(image)
-        if data not in self.tiles:
-            self.tiles.append(data)
-        self.tile_names[name] = (self.tiles.index(data), index)
+        self.tile_names[name] = (self.allocate(data), index)
         return name
 
     def sprite(self, name, rows, colors="default"):

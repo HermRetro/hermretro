@@ -23,5 +23,12 @@ uint8_t hr_random(uint8_t limit);
 void hr_seed(uint16_t seed);
 void hr_cell(uint8_t x, uint8_t y, uint8_t tile, uint8_t palette);
 void hr_palette(uint8_t first, uint8_t count, const uint16_t *values);
+/* A job references stable data in the caller's bank until uploads returns to zero.
+   Check space first if you can defer work. hr_frame processes at most four tiles. */
+#define HR_UPLOAD_JOBS 4
+#define HR_UPLOAD_TILES 4
+extern uint8_t uploads, uploaded, upload_peak, upload_rejected;
+extern uint16_t upload_wait;
+void hr_upload(void);
 uint8_t hr_transfer(uint8_t first, uint8_t count, const uint8_t *tiles, uint8_t sprites);
 #endif

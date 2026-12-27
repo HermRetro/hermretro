@@ -11,13 +11,6 @@ uint8_t sprite_height, hr_window_top = 144;
 static volatile uint8_t buttons, down, up, pending, elapsed;
 static uint8_t used, last;
 static uint16_t random_state;
-typedef struct {
-    const uint8_t *data;
-    uint8_t bank, first, count, sprites;
-} transfer_t;
-static transfer_t queue[4];
-static uint8_t queued;
-
 static void present(void) {
     uint8_t next = joypad();
     down |= next & ~buttons;
@@ -93,37 +86,6 @@ void hr_palette(uint8_t first, uint8_t count, const uint16_t *values) {
         set_sprite_palette(first - 8, count, values);
 }
 
-/* Keep tile data alive until hr_frame(). Upload small batches and restore
-   the caller's bank between jobs, including callers in a switchable bank. */
-uint8_t hr_transfer(uint8_t first, uint8_t count, const uint8_t *tiles, uint8_t sprites) {
-    transfer_t *job;
-    if (!tiles || !count || (uint16_t)first + count > 256 || queued == 4) {
-        overflow |= 1;
-        return 0;
-    }
-    job = &queue[queued++];
-    job->first = first;
-    job->count = count;
-    job->data = tiles;
-    job->bank = CURRENT_BANK;
-    job->sprites = sprites;
-    return 1;
-}
-
-static void upload(void) {
-    uint8_t i, bank = CURRENT_BANK;
-    for (i = 0; i < queued; ++i) {
-        transfer_t *job = &queue[i];
-        SWITCH_ROM(job->bank);
-        if (job->sprites)
-            set_sprite_data(job->first, job->count, job->data);
-        else
-            set_bkg_data(job->first, job->count, job->data);
-        SWITCH_ROM(bank);
-    }
-    queued = 0;
-}
-
 uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags) {
     OAM_item_t *piece;
     if (x <= -8 || y <= -(int16_t)sprite_height || x >= 160 || y >= 144) return 1;
@@ -152,7 +114,7 @@ void hr_flush_input(void) {
 
 void hr_frame(void) {
     uint8_t i;
-    if (queued) upload();
+    if (uploads || uploaded) hr_upload();
     if (used > peak) peak = used;
     for (i = used; i < last; i++)
         shadow_OAM[i].y = 0;

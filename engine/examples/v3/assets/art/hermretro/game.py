@@ -10,6 +10,7 @@ from .compiler.contract import PHASES, ident, number
 from .compiler.emit import Output, generate
 from .compiler.plan import Plan
 from .compiler.publish import publish
+from .graphics.animation import Cycles
 from .graphics.art import Art
 from .graphics.background import background
 from .graphics.illustrations import Illustrations
@@ -37,6 +38,7 @@ class Game(Checks, Gameplay):
         self.seed = number(seed, 1, 65535, "seed")
         self.sprite_height = sprite_height
         self.art = Art(sprite_height)
+        self.cycles = Cycles(self)
         self.illustrations = Illustrations(self)
         self.world = World(self)
         self.actors = Actors(self)
@@ -97,6 +99,9 @@ class Game(Checks, Gameplay):
     def tile(self, name, pixels, colors="default"):
         return self.art.tile(name, pixels, colors)
 
+    def animated_tile(self, name, frames, colors="default", *, speed=8, when="1"):
+        return self.cycles.add(name, frames, colors, speed=speed, when=when)
+
     def paint(self, name, x, y, *, phase="render", when="1"):
         if ident(name) not in self.art.tile_names:
             raise ValueError(f"Define tile {name} with g.tile before painting")
@@ -153,6 +158,7 @@ class Game(Checks, Gameplay):
         self.travel.compile(out, plan)
         self.ui.compile(out, plan)
         self.illustrations.compile(out, plan)
+        self.cycles.compile(out, plan)
         self.sequences.compile(out, plan)
         self.save.compile(out, plan)
         plan.charge("game fields", "wram", len(self.fields) * 2)

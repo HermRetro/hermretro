@@ -27,10 +27,7 @@ class Typesetter:
         self.digits = None
 
     def tile(self, pixels):
-        data = planar(pixels)
-        if data not in self.art.tiles:
-            self.art.tiles.append(data)
-        return self.art.tiles.index(data)
+        return self.art.allocate(planar(pixels))
 
     def glyph(self, char):
         if char not in self.glyphs:

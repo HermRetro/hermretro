@@ -38,3 +38,17 @@ g.on("pressed & J_SELECT", show)
 Use a 160×144 image and a GBC target. Each 8-pixel band gets four palettes. A, B or Start resumes sooner.
 Omit duration to wait for input. The still takes over the LCD interrupt and pauses game updates.
 For moving scenes, collisions or a compatible cartridge, use a background.
+
+## Animated scenery
+
+```python
+g.animated_tile("lamp", [off, on], speed=8, when="powered")
+g.terrain("L", "lamp", "solid")
+```
+
+Each frame is an 8×8 pattern. All lamps share one update and retain their collision. Choose up to four
+animated tiles. The starting image can match a static tile without changing it.
+Native code can queue `hr_transfer(first,count,data,sprites)` with banked constant data. Keep data valid until
+`uploads` reaches zero. Four jobs fit at once, four tiles per frame. `upload_peak`, `upload_wait` and
+`upload_rejected` count peak jobs, frames with unfinished jobs and refusals. A refusal returns 0 and sets
+overflow bit 1. `uploaded` counts tiles sent in the last frame.

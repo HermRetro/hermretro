@@ -10,14 +10,9 @@ def pattern(art, pixels, mirror):
     for flags in (0, 32, 64, 96) if mirror else (0,):
         rows = pixels[::-1] if flags & 64 else pixels
         encoded = planar([line[::-1] for line in rows] if flags & 32 else rows)
-        if encoded in art.tiles:
-            return art.tiles.index(encoded), flags
-    if len(art.tiles) >= 256:
-        raise ValueError(
-            "Background exceeds 256 unique tiles. Repeat 8x8 motifs, reduce dithering or use g.illustration for a still."
-        )
-    art.tiles.append(planar(pixels))
-    return len(art.tiles) - 1, 0
+        if encoded in art.static:
+            return art.static[encoded], flags
+    return art.allocate(planar(pixels)), 0
 
 
 def background(
