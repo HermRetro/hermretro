@@ -85,6 +85,14 @@ class Verification(unittest.TestCase):
         self.routes.write_text("{}")
         self.assertEqual(self.inspect(), {"status": "outdated", "changed": "routes"})
 
+    def test_every_check_in_a_full_game_report_survives_reopening(self):
+        names = [f"visit{i}" for i in range(32)]
+        self.report["results"] = [{"name": name, "status": "passed"} for name in names]
+        self.record()
+        self.assertEqual(self.inspect()["passed"], names)
+        self.report["results"].append({"name": "more", "status": "passed"})
+        self.assertIsNone(verification.summary(self.result, self.sha))
+
     def test_a_wrong_rom_unknown_status_or_unbounded_names_cannot_be_reused(self):
         self.assertIsNone(verification.summary(self.result, "c" * 64))
         for changes in [

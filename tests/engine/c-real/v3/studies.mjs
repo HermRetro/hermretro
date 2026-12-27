@@ -193,3 +193,23 @@ g.build()`,
   assert.equal(row.ticks, 257);
   assert.ok(row.frame > row.readyAt + 258, JSON.stringify(row));
 });
+
+test("32 short checks play independently and remain available on inspection", { skip }, async (t) => {
+  const { build, call, write } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(count=0)
+g.on("pressed & J_A", "++count")
+for i in range(32):
+    g.check("test%02d"%i, "a:2 -:4 "*(i+1), count=i+1)
+g.build()`,
+  );
+  const names = build.routeChecks.results.map(({ name }) => name);
+  assert.equal(names.length, 32);
+  const { lastConversion } = await call("project_inspect", { summary: true });
+  assert.deepEqual(lastConversion.checks, names);
+  await write("play-routes.json", JSON.stringify({ another: [{ inputs: "a:3" }] }));
+  const extra = await call("rom_build", {});
+  assert.equal(extra.verification, "error");
+  assert.match(extra.routeChecks.problem, /32 checks across/);
+});

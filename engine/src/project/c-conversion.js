@@ -2,6 +2,7 @@ import path from "node:path";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
 import { nativeUnits } from "../shared/c-units.js";
+import { MAX_V3_CHECKS } from "../shared/runtime.js";
 import { utf16Prefix } from "../shared/values.js";
 
 // Descriptive hints from the last conversion only. No script evaluation and
@@ -16,7 +17,7 @@ const outline = z.object({
   fields: nameList,
   groups: z.record(gameName, z.number().int().min(1).max(128)),
   rules: z.number().int().min(0).max(65535),
-  checks: z.array(gameName).max(12),
+  checks: z.array(gameName).max(MAX_V3_CHECKS),
   poses: nameList,
   native: z.boolean(),
   detached: z.boolean(),

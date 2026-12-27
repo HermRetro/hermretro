@@ -49,6 +49,19 @@ g.build()""")
             with self.subTest(code=code):
                 self.convert(f"g=Game()\n{code}\ng.build()", fails=reason)
 
+    def test_more_short_checks_share_the_original_combined_frame_budget(self):
+        def suite(count, frames=450):
+            return f"""g=Game(coins=0)
+for i in range({count}):
+    g.check("visit"+str(i), "-:{frames}", coins=0)
+"""
+
+        info = self.convert(suite(32) + "g.build()")
+        self.assertEqual(len(info["checks"]), 32)
+        self.convert(suite(33, 5) + "g.build()", fails="32 distinct")
+        self.convert(suite(32, 451) + "g.build()", fails="14400")
+        self.convert(suite(32, 5) + 'g.player(); g.door("gate", at=(112,80)); g.build()', fails="idle test")
+
     def test_malformed_input_reports_its_check_step_and_token_before_compiling(self):
         before = self.index.read_bytes()
         for code, reason in [

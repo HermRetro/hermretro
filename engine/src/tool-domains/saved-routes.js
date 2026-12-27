@@ -5,6 +5,7 @@ import { compareChecks } from "./regression.js";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
 import { cChecks } from "../debug/c-checks.js";
+import { MAX_V3_CHECKS } from "../shared/runtime.js";
 import { RoutePlayer } from "../emulator/route-player.js";
 import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { expandInputs } from "./input-sequence.js";
@@ -304,7 +305,7 @@ export async function checkRoutes(project, build, toolchainRoot, signal, quick, 
       goals = gameGoals(
         v2.checks,
         routes ?? new Map(),
-        v2.runtimeVersion === 3 ? 12 : MAX_ROUTES,
+        composed ? MAX_V3_CHECKS : MAX_ROUTES,
         MAX_FILE_FRAMES,
         v2.runtimeVersion,
       );

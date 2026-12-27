@@ -8,6 +8,7 @@ from .inputs import validate
 from .studies import Studies, plan
 from .views import view
 
+MAX_CHECKS = 32
 NAME = re.compile(r"[A-Za-z]\w{0,31}", re.ASCII)
 SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
 
@@ -65,10 +66,12 @@ class Checks(Studies):
         if any(target is None for _, target, _, _ in self.actors.doors) and not any(
             item.get("probe") == "idle" and item["variable"] == "won" for item in result.values()
         ):
-            key = next(f"idleWin{i or ''}" for i in range(13) if f"idleWin{i or ''}" not in result)
+            key = next(
+                f"idleWin{i or ''}" for i in range(MAX_CHECKS + 1) if f"idleWin{i or ''}" not in result
+            )
             result[key] = dict(probe="idle", variable="won", value=1, frames=300, policy="forbid", setup=None)
-        if len(result) > 12:
-            raise ValueError("Use up to twelve checks including the exit's idle test")
+        if len(result) > MAX_CHECKS:
+            raise ValueError(f"Use up to {MAX_CHECKS} checks including the exit's idle test")
         for name, request in self.views.items():
             if name not in result or "probe" in result[name]:
                 raise ValueError(f"{name}: attach a debug view to a fixed route or goal")
@@ -85,9 +88,9 @@ class Checks(Studies):
             not isinstance(name, str)
             or not NAME.fullmatch(name)
             or name in self.checks
-            or len(self.checks) >= 12
+            or len(self.checks) >= MAX_CHECKS
         ):
-            raise ValueError(f"{name}: use up to twelve distinct short check names")
+            raise ValueError(f"{name}: use up to {MAX_CHECKS} distinct short check names")
         self.checks[name] = result
         return self
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from ..game import cartridge, freshness, project
 from ..system.safe_io import read_nofollow
 
+MAX_CHECKS = 32
 DIGEST = re.compile(r"[a-f0-9]{64}")
 NAME = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]{0,31}")
 SYSTEM = re.compile(r"[a-z][a-z0-9_.]{0,39}")
@@ -27,7 +28,7 @@ def summary(result: dict, sha: str) -> dict | None:
     if status not in STATUS:
         return None
     rows = report.get("results", [])
-    if not isinstance(rows, list) or len(rows) > 12:
+    if not isinstance(rows, list) or len(rows) > MAX_CHECKS:
         return None
     record = {"status": status}
     for row in rows:

@@ -1,6 +1,6 @@
 # ROM checks
 
-Use up to twelve named checks within 14,400 frames. Each starts at power-on on the current ROM, after emulator startup. Input words use held frames, + for simultaneous buttons and - for idle. Use screen=True for images. Give ordinary work RAM fields (including GBDK bank 1) and small integer expectations, including signed fields, array entries or struct members.
+Use up to 32 named checks within 14,400 frames. Each starts at power-on on the current ROM, after emulator startup. Input words use held frames, + for simultaneous buttons and - for idle. Use screen=True for images. Give ordinary work RAM fields (including GBDK bank 1) and small integer expectations, including signed fields, array entries or struct members.
 
 ```python
 g.check("move", "right:80", hrp_drift_x=152, screen=True)
@@ -18,7 +18,7 @@ Use the same names in a check, a route step or a goal. For example,
 `g.check("offer","b:8",dialogue="shop",choice="Buy")` checks both the
 message and a visible option. Use the original choice label before translation.
 
-Convert and run `chromatic_rom_build {}`. Inspect verification for the test verdict. success covers compilation. Read routeChecks for per-check results. A miss gives the first failed expectation. Change the game if broken, or correct the timing after observing the ROM. Retest. `detail:"full"` includes passing inputs. For a passing check use `chromatic_emulator_run` with just romPath and verify set to the check name to replay and record it freshly. Use `chromatic_emulator_step` with savedRoute to try one from the current state. Also inspect the visual result and compare with idle or other inputs. Keep additional named routes in play-routes.json (up to four file routes within the combined limit of twelve).
+Convert and run `chromatic_rom_build {}`. Inspect verification for the test verdict. success covers compilation. Read routeChecks for per-check results. A miss gives the first failed expectation. Change the game if broken, or correct the timing after observing the ROM. Retest. `detail:"full"` includes passing inputs. For a passing check use `chromatic_emulator_run` with just romPath and verify set to the check name to replay and record it freshly. Use `chromatic_emulator_step` with savedRoute to try one from the current state. Also inspect the visual result and compare with idle or other inputs. Keep additional named routes in play-routes.json (up to four file routes within the combined limit of 32).
 
 peak is the high water mark of submitted hardware sprites. dropped counts rejected pieces. overflow records exhausted queues. late counts extra VBlanks. A sprite scanline may still overflow at fewer than 40 total pieces. Inspect crowded poses during movement, skipped frames and the close edges of collision. Check the final cartridge again after changes.
 

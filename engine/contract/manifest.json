@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1095,
  "symlink_count": 0,
- "total_bytes": 40423138,
+ "total_bytes": 40423507,
  "suffix_counts": {
   ".js": 468,
   ".py": 150,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "56cf22633bd49f59be4b39df22e9710dd73eba348760776b3f81fc1027e41ed0",
+ "aggregate_sha256": "f769f80840284f2354e41eb8053e50bfbff40554a35f4fcb1c76f46179079f3c",
  "entries": [
   {
    "path": "LICENSE",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2019967,
+   "size": 2019950,
    "mode": "0o644",
-   "sha256": "cc1aa1b9b7fe9f263624bcfad1046db5d7151fce180d9cf1934da247a8f0c85f"
+   "sha256": "57468deca98e31851c7e0ba924b69fb88cc31d8a79a105b51e6df410dcfdc06e"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1389,9 +1389,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/checks.py",
    "type": "file",
-   "size": 5047,
+   "size": 5134,
    "mode": "0o644",
-   "sha256": "af1c909c3fceff95a34be8b4fccb889ceb125d6e5c98903d4960e3bb7e400468"
+   "sha256": "393ba17a987d4786c5f43e9b393d565f29099c6bb243c2d0eeb9ad4bcaff82d2"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/inputs.py",
@@ -2441,7 +2441,7 @@
    "type": "file",
    "size": 51957,
    "mode": "0o644",
-   "sha256": "2adaf547443068128c044ca50b2f59b208aed31b6af180da1b57b60d22644c6d"
+   "sha256": "7a9e0e77c90e727b3478daf9d8997d150097267a75d320dc1806cf3e55730b81"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -4154,9 +4154,9 @@
   {
    "path": "src/project/c-conversion.js",
    "type": "file",
-   "size": 5099,
+   "size": 5164,
    "mode": "0o644",
-   "sha256": "69dc4eabdd92a014a91bc020955b5c273efc80febbcd4495e6d6f1b408e05773"
+   "sha256": "59708007962de691bbb02dc24d9abcd20e0bc5e846193b5a430adad5ac3fbf34"
   },
   {
    "path": "src/project/inventory.js",
@@ -4350,9 +4350,9 @@
   {
    "path": "src/shared/runtime.js",
    "type": "file",
-   "size": 156,
+   "size": 340,
    "mode": "0o644",
-   "sha256": "db136a19c594b58e1edb4dd5ae85b38c16c3315309911a73a0e84422e101e0cb"
+   "sha256": "67854fcf56ec7cae856b1df136d88ea23a94f6f3133fa24c67d62b8bb72e6249"
   },
   {
    "path": "src/shared/values.js",
@@ -4574,9 +4574,9 @@
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 15588,
+   "size": 15638,
    "mode": "0o644",
-   "sha256": "a6e84325f5dab6bdf1277674f5de304b836cc3bf10426326975215cce4fa014f"
+   "sha256": "c3f3bb72bbe2b529ebe4a36e14e3e54e61ba14151af248a48362b0c4f97e6b21"
   },
   {
    "path": "src/tool-domains/schemas.js",
