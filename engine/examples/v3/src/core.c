@@ -4,7 +4,9 @@
 /* Keep the shadow list private until a whole frame is ready. Capture edges
    even when decompression or a tile upload spans more than one VBlank. */
 uint8_t held, pressed, released, hr_locks;
-uint16_t ticks, late;
+uint16_t ticks, updates, late;
+uint8_t hr_stepping;
+static uint8_t queued_down, queued_up;
 uint8_t stopped, paused, slow, overflow, dropped, peak;
 int16_t camera_x, camera_y;
 uint8_t sprite_height, hr_window_top = 144;
@@ -106,7 +108,29 @@ uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags) {
     return 1;
 }
 
+/* A tap can start and finish between simulation ticks. Carry both edges
+   across hit stop or slow motion. Never replay a modal dialog's input. */
+uint8_t hr_advance(void) {
+    uint8_t once = hr_stepping;
+    hr_stepping = 0;
+    if (hr_locks || (paused && !once)) {
+        queued_down = queued_up = 0;
+        return 0;
+    }
+    if (!once && (stopped || (slow >= 2 && ticks % slow))) {
+        if (stopped) --stopped;
+        queued_down |= pressed;
+        queued_up |= released;
+        return 0;
+    }
+    pressed |= queued_down;
+    released |= queued_up;
+    queued_down = queued_up = 0;
+    return 1;
+}
+
 void hr_flush_input(void) {
+    queued_down = queued_up = 0;
     CRITICAL {
         held = buttons;
         pressed = released = down = up = elapsed = 0;

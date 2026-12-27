@@ -7,6 +7,7 @@ from .actors.placements import Actors
 from .audio.authoring import Audio
 from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number
+from .compiler.flow import Flow
 from .compiler.plan import Plan
 from .graphics.animation import Cycles
 from .graphics.art import Art
@@ -40,6 +41,7 @@ class Game(Checks, Gameplay):
         self.target = target
         self.seed = number(seed, 1, 65535, "seed")
         self.sprite_height = sprite_height
+        self.flow = Flow()
         self.art = Art(sprite_height)
         self.audio = Audio(self)
         self.cycles = Cycles(self)
@@ -153,6 +155,19 @@ class Game(Checks, Gameplay):
 
     def menu(self, name, options, **settings):
         return self.ui.menu(name, options, **settings)
+
+    def pause(self, button="start", *, step="none", music=True):
+        if step == button:
+            raise ValueError("Use different pause and frame advance buttons")
+        return self.use("pause", button=button, step=step, music=music)
+
+    def freeze(self, system, *, when, phases=None):
+        self.flow.freeze(system, when, phases)
+        return self
+
+    def replace(self, phase, code, *, system=None):
+        self.flow.replace(phase, code, system)
+        return self
 
     def native(self, code, *, phase="update"):
         if phase not in self.code:

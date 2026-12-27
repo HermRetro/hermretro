@@ -1,0 +1,49 @@
+{
+  "id": "pause",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Pause gameplay with one button and optionally advance one simulation tick at a time.",
+  "example": "g.pause(\"start\",step=\"select\")",
+  "keywords": [
+    "pause",
+    "step",
+    "debug",
+    "frame",
+    "slow",
+    "freeze",
+    "clock"
+  ],
+  "hooks": [
+    "input"
+  ],
+  "requires": [],
+  "type": "controls",
+  "order": -126,
+  "settings": {
+    "button": {
+      "type": "enum",
+      "default": "start",
+      "values": [
+        "a",
+        "b",
+        "select",
+        "start"
+      ]
+    },
+    "step": {
+      "type": "enum",
+      "default": "none",
+      "values": [
+        "none",
+        "a",
+        "b",
+        "select",
+        "start"
+      ]
+    },
+    "music": {
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

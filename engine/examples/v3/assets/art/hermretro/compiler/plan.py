@@ -52,7 +52,7 @@ class Plan:
         self._visiting.pop()
         self.packages[name] = item
         for phase in item.hooks:
-            self.hooks[phase].append(item.prefix + phase + "();")
+            self.hooks[phase].append(item.name)
 
     def _validate(self):
         symbols = set()
@@ -84,9 +84,6 @@ class Plan:
         self.used[resource] = used + value
         costs = self.costs.setdefault(name, {})
         costs[resource] = costs.get(resource, 0) + value
-
-    def emit(self, phase):
-        return "\n".join(self.hooks[phase])
 
     def lock(self):
         return {

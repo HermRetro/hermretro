@@ -3,6 +3,7 @@
 from textwrap import indent
 
 from .contract import PHASES
+from .flow import SIMULATION
 from .plugin_sources import compile_sources
 from .symbols import check_symbols
 
@@ -49,6 +50,8 @@ def generate(game, plan, scene, art):
     files["game_fields.h"] = "#ifndef HR_FIELDS_H\n#define HR_FIELDS_H\n" + "\n".join(fields) + "\n#endif\n"
     files["art.h"] = '#include "game_runtime.h"\n#include "game_fields.h"\n'
 
+    dispatch = game.flow.compile(plan)
+
     def run(phase):
         return "\n".join(
             filter(
@@ -56,7 +59,7 @@ def generate(game, plan, scene, art):
                 [
                     scene.before.get(phase, ""),
                     art.before.get(phase, ""),
-                    plan.emit(phase),
+                    dispatch[phase],
                     *game.code[phase],
                     scene.after.get(phase, ""),
                     art.after.get(phase, ""),
@@ -68,17 +71,15 @@ def generate(game, plan, scene, art):
     init = f"hr_begin({game.seed}u, {game.sprite_height});\n" + phases["init"]
     if not scene.manages_entry:
         init += "\n" + phases["enter"]
-    logic = "\n".join(
-        phases[phase] for phase in ("update", "before_movement", "after_collision", "events", "animate")
-    )
+    logic = "\n".join(phases[phase] for phase in SIMULATION)
     display = "\n".join(phases[phase] for phase in ("camera", "audio", "render"))
     loop = f"""
 {init}
 for (;;) {{
 {indent(phases["input"], "    ")}
-    if (stopped) --stopped;
-    else if (!paused && !hr_locks && (slow < 2 || ticks % slow == 0)) {{
+    if (hr_advance()) {{
 {indent(logic, "        ")}
+        ++updates;
     }}
 {indent(display, "    ")}
     hr_frame();

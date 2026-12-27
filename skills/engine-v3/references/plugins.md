@@ -49,3 +49,16 @@ Read `src/core.h` for hardware helpers. Use held, pressed, released with J_A, J_
 ## Reuse
 
 `chromatic_component_save {"name":"local.pulse"}` saves this version locally. Save custom dependencies too. In another game preview with `chromatic_component_validate {"names":["local.pulse@1.0.0"]}`, then install with `chromatic_component_add` and the same names. Use another explicit version to upgrade or roll back. Edits must be saved under a new version before replacement. Remove the use from make.py and convert before `chromatic_component_remove {"name":"local.pulse"}`. Existing builds stay available until a replacement succeeds.
+
+## Change the frame loop
+
+`ticks` counts presented frames. `updates` counts completed gameplay updates. Set `slow=3` for one
+update per three frames, `stopped=6` for hit stop, or `paused=1` to suspend gameplay. Input edges
+are merged across skipped updates. Modal locks and pause consume pending edges. Rendering continues.
+
+* `g.pause("start",step="select")` consumes Start and lets Select advance one tick while paused.
+  It holds music by default. Omit step for a normal pause toggle. Give menus a different button.
+* `g.freeze("encounters",when="frozen")` suppresses that plugin's simulation hooks only.
+  Supply `phases=["update"]` to choose specific frame hooks.
+* `g.replace("before_movement","my_walk();",system="motion")` swaps just that hook in place.
+  Omit system to replace a whole frame phase's plugin calls. Native rules and lifecycle hooks still run.

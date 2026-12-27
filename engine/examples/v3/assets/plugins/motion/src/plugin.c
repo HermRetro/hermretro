@@ -177,7 +177,7 @@ void HR(before_movement)(void) BANKED {
     uint8_t mode = hr_mode[stage];
     if (won || lost || !hero.enabled || mode == CONTROL_NONE) return;
 #ifdef HR_USE_combat
-    if (hero.condition == EFFECT_STUN || (hero.condition == EFFECT_SLOW && (ticks & 1))) return;
+    if (hero.condition == EFFECT_STUN || (hero.condition == EFFECT_SLOW && (updates & 1))) return;
 #endif
     if (hero.hurt >= 30) {
         hr_move(&hero);

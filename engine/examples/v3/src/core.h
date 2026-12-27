@@ -10,13 +10,15 @@ extern uint8_t hr_locks;
 #define HR_LOCK_UI 1u
 #define HR_LOCK_SCENE 2u
 #define HR_LOCK_GAME 4u
-extern uint16_t ticks, late;
+extern uint16_t ticks, updates, late;
+extern uint8_t hr_stepping;
 extern uint8_t stopped, paused, slow, overflow, dropped, peak;
 extern int16_t camera_x, camera_y;
 extern uint8_t sprite_height, hr_window_top;
 
 void hr_begin(uint16_t seed, uint8_t height);
 void hr_frame(void);
+uint8_t hr_advance(void);
 void hr_flush_input(void);
 uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags);
 uint8_t hr_random(uint8_t limit);

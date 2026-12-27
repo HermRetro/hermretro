@@ -125,7 +125,7 @@ static void act(hr_actor_t *a) {
     int16_t speed = a->speed;
     if (a->alert) --a->alert;
 #ifdef HR_USE_combat
-    if (a->condition == EFFECT_STUN || (a->condition == EFFECT_SLOW && (ticks & 1))) return;
+    if (a->condition == EFFECT_STUN || (a->condition == EFFECT_SLOW && (updates & 1))) return;
 #endif
     if (a->hurt >= 30) {
         hr_move(a);
@@ -156,8 +156,8 @@ static void act(hr_actor_t *a) {
 #endif
 #ifdef HR_AI_FORMATION
     case AI_FORMATION:
-        dx = a->start_x + offset(ticks >> 2, a->distance) - a->x;
-        dy = a->start_y + offset((ticks >> 2) + 8, a->distance >> 2) - a->y;
+        dx = a->start_x + offset(updates >> 2, a->distance) - a->x;
+        dy = a->start_y + offset((updates >> 2) + 8, a->distance >> 2) - a->y;
         break;
 #endif
 #ifdef HR_AI_WANDER
