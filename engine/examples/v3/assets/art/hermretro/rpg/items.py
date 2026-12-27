@@ -58,6 +58,8 @@ def emit_items(inv, out, plan):
             actions.append(f"if (item == ITEM_{name}) {{ {item.use}; }}")
     number(len(parts), 0, 255, "total recipe ingredients")
     plan.charge("inventory", "wram", len(items) + 4)
+    out.remember(1, "item_error")
+    out.remember(len(items), "item_order")
     out.header += (
         "\n"
         + "\n".join(headers)

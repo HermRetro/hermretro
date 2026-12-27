@@ -16,6 +16,15 @@ def behavior(actors, out, plan):
     ]
     if "seek" in modes:
         plan.charge("seek", "wram", 184)
+        header.append("""
+typedef struct {
+    uint8_t search[81],first[81],head,tail,best,owner,turn;
+    int16_t origin_x,origin_y,target_x,target_y;
+    uint16_t nearest;
+} hr_search_t;
+extern hr_search_t hr_seek;
+""")
+        out.remember(177, "hr_seek")
     if "path" not in modes:
         return header
     tables = []

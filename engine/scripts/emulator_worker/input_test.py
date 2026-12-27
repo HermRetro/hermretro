@@ -8,7 +8,7 @@ from typing import Any
 from . import frame_profile
 from .quality import Sprites
 from .protocol import BUTTONS, RequestValidationError, SessionCancelled, bounded_integer
-from .watch import StepWatch, create_pyboy
+from .watch import StepWatch, create_pyboy, read_probe
 
 
 def validate(params: dict[str, Any]) -> None:
@@ -18,8 +18,8 @@ def validate(params: dict[str, Any]) -> None:
     if not isinstance(button, str) or button not in BUTTONS:
         raise RequestValidationError("Choose one Game Boy button")
     probe = StepWatch.probe(params["probe"], 0)
-    if probe["length"] > 2 or probe["address"] + probe["length"] > 0xD000:
-        raise RequestValidationError("Use a byte or word in fixed work RAM")
+    if probe["length"] > 2:
+        raise RequestValidationError("Use a byte or word in work RAM")
     try:
         bounded_integer(params["offsets"], "offsets", 1, 64)
         hold = bounded_integer(params["hold"], "hold", 1, 8)
@@ -53,7 +53,7 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
         if profiling:
             return {"profile": frame_profile.measure(candidate, snapshot, worker.cancel_event, **params)}
         sprites = Sprites(sprite_rows=monitor == "spriteRows") if monitor else None
-        result = measure(candidate, snapshot, worker.cancel_event, sprites=sprites, start=worker.frame if monitor else 0, **params)
+        result = measure(candidate, snapshot, worker.cancel_event, cgb=worker.cgb, sprites=sprites, start=worker.frame if monitor else 0, **params)
         if sprites and sprites.over:
             result["sprites"] = sprites.report()
         # Install breakpoints only after all tap trials. Never instrument the measured button response.
@@ -69,7 +69,7 @@ def test_input(worker: Any, params: dict[str, Any]) -> dict[str, Any]:
         candidate.stop(save=False)
 
 
-def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, within, sprites=None, start=0):
+def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, within, cgb=False, sprites=None, start=0):
     def rewind():
         snapshot.seek(0)
         game.load_state(snapshot)
@@ -81,8 +81,7 @@ def measure(game, snapshot, cancel, *, button, probe, expected, offsets, hold, w
             raise RuntimeError("Emulator stopped during the input test")
 
     def sample():
-        address = probe["address"]
-        return int.from_bytes(bytes(game.memory[address:address + probe["length"]]), "little", signed=probe["signed"])
+        return read_probe(game.memory, probe, cgb)
 
     # PyBoy 2.7 omits the window line counter. Prime the renderer as for checkpoint restore.
     rewind()

@@ -27,6 +27,8 @@ from .rpg.travel import Travel
 from .saves.schema import Saves
 from .sequence.authoring import Sequences
 from .testing.checks import Checks
+from .timeline.ghost import Ghost
+from .timeline.rewind import History
 from .world.machinery import Machinery
 from .world.maps import World
 
@@ -42,6 +44,8 @@ class Game(Checks, Gameplay):
         self.seed = number(seed, 1, 65535, "seed")
         self.sprite_height = sprite_height
         self.flow = Flow()
+        self.history = History(self)
+        self.replay = Ghost(self)
         self.art = Art(sprite_height)
         self.audio = Audio(self)
         self.cycles = Cycles(self)
@@ -156,6 +160,12 @@ class Game(Checks, Gameplay):
 
     def menu(self, name, options, **settings):
         return self.ui.menu(name, options, **settings)
+
+    def ghost(self, sprite=None, **options):
+        return self.replay.enable(sprite, **options)
+
+    def rewind(self, **options):
+        return self.history.enable(**options)
 
     def pause(self, button="start", *, step="none", music=True):
         if step == button:

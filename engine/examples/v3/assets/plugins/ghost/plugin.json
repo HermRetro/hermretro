@@ -1,0 +1,47 @@
+{
+  "id": "ghost",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Record positions and poses, then replay a non-colliding ghost on demand.",
+  "example": "g.ghost(samples=120, every=2)",
+  "keywords": [
+    "ghost",
+    "echo",
+    "replay",
+    "shadow",
+    "trail",
+    "race",
+    "recording",
+    "clone",
+    "time"
+  ],
+  "hooks": [
+    "enter",
+    "animate",
+    "render",
+    "load"
+  ],
+  "requires": [],
+  "order": 86,
+  "cost": {
+    "wram": 16
+  },
+  "settings": {
+    "samples": {
+      "type": "integer",
+      "default": 120,
+      "minimum": 1,
+      "maximum": 1024
+    },
+    "every": {
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 255
+    },
+    "loop": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

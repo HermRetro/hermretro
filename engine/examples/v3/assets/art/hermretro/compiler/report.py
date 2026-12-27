@@ -71,6 +71,7 @@ def resources(game, plan):
         target=game.target,
         saveBytes=plan.used.get("sram", 0),
         save=game.save.layout,
+        rewind=game.history.report,
         estimates=plan.used,
         systems=plan.costs,
         rooms=rooms,

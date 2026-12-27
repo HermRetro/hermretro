@@ -1,5 +1,7 @@
 """Translate desired game feel to bounded fixed-point constants."""
 
+from pathlib import Path
+
 from ..compiler.contract import number
 from ..compiler.emit import array
 from .prefabs import ALIASES, CONTROLS, index
@@ -140,7 +142,27 @@ def tuning(actors, out, plan):
         DASH_WAIT=number(dash["cooldown"], 0, 255, "dash cooldown"),
     )
     constants.extend(f"#define HR_{key} {value}" for key, value in values.items())
+    out.remember(19, "hr_controls")
+    out.remember(2, "abilities", "throttle")
+    out.remember(
+        1,
+        "grounded",
+        "facing",
+        "jumps",
+        "inverted",
+        "carrying",
+        "dashing",
+        "on_ladder",
+        "in_water",
+        "hanging",
+        "sliding",
+        "diving",
+        "gravity_dir",
+        "heading",
+        "thrown",
+    )
     constants += [
+        Path(__file__).with_name("controls.h").read_text(),
         "extern const uint8_t hr_mode[];",
         "extern uint16_t abilities;",
         "extern uint8_t grounded, facing, jumps, inverted;",

@@ -44,71 +44,70 @@ void hr_noise(int16_t x, int16_t y, uint8_t radius) BANKED {
 #ifdef HR_AI_SEEK
 /* Share one 9 by 9 breadth-first search, four expansions per frame. Store
    the first move for each visited cell instead of backtracking a full path. */
-static uint8_t search[81], first[81], head, tail, best, owner, turn;
-static int16_t origin_x, origin_y, target_x, target_y;
-static uint16_t nearest;
+hr_search_t hr_seek;
 static const int8_t offsets[] = {-9, -1, 1, 9};
 
 static void navigate(void) {
     hr_actor_t *a;
     uint8_t i;
-    if (!tail) {
+    if (!hr_seek.tail) {
         for (i = 0; i < actor_count; ++i) {
-            if (++turn >= actor_count) turn = 0;
-            a = &actors[turn];
+            if (++hr_seek.turn >= actor_count) hr_seek.turn = 0;
+            a = &actors[hr_seek.turn];
             if (a->enabled && a->awake && a->ai == AI_SEEK && distance(hero.x - a->x) <= a->distance &&
                 distance(hero.y - a->y) <= a->distance &&
                 (!a->state || (a->x == a->target_x && a->y == a->target_y) || a->hits))
                 break;
         }
         if (i == actor_count) return;
-        owner = turn;
-        memset(first, 0, 81);
-        origin_x = a->x;
-        origin_y = a->y;
-        target_x = hero.x;
-        target_y = hero.y;
-        nearest = distance(target_x - origin_x) + distance(target_y - origin_y);
-        search[0] = 40;
-        first[40] = 40;
-        head = 0;
-        best = 40;
-        tail = 1;
+        hr_seek.owner = hr_seek.turn;
+        memset(hr_seek.first, 0, 81);
+        hr_seek.origin_x = a->x;
+        hr_seek.origin_y = a->y;
+        hr_seek.target_x = hero.x;
+        hr_seek.target_y = hero.y;
+        hr_seek.nearest =
+            distance(hr_seek.target_x - hr_seek.origin_x) + distance(hr_seek.target_y - hr_seek.origin_y);
+        hr_seek.search[0] = 40;
+        hr_seek.first[40] = 40;
+        hr_seek.head = 0;
+        hr_seek.best = 40;
+        hr_seek.tail = 1;
     }
-    a = &actors[owner];
-    for (i = 0; i < 4 && head < tail && nearest > 4; ++i) {
-        uint8_t here = search[head++];
+    a = &actors[hr_seek.owner];
+    for (i = 0; i < 4 && hr_seek.head < hr_seek.tail && hr_seek.nearest > 4; ++i) {
+        uint8_t here = hr_seek.search[hr_seek.head++];
         for (uint8_t k = 0; k < 4; ++k) {
             uint8_t n = here + offsets[k];
-            if (n >= 81 || first[n] || (k == 1 && !(here % 9)) || (k == 2 && here % 9 == 8)) continue;
-            int16_t x = origin_x + ((int16_t)(n % 9) - 4) * 8;
-            int16_t y = origin_y + ((int16_t)(n / 9) - 4) * 8;
-            first[n] = 255;
+            if (n >= 81 || hr_seek.first[n] || (k == 1 && !(here % 9)) || (k == 2 && here % 9 == 8)) continue;
+            int16_t x = hr_seek.origin_x + ((int16_t)(n % 9) - 4) * 8;
+            int16_t y = hr_seek.origin_y + ((int16_t)(n / 9) - 4) * 8;
+            hr_seek.first[n] = 255;
             if (y >= world_height || (hr_at(x, y) & (MAT_SOLID | MAT_HURT))) continue;
-            first[n] = here == 40 ? n + 1 : first[here];
-            search[tail++] = n;
-            uint16_t d = distance(x - target_x) + distance(y - target_y);
-            if (d < nearest) {
-                nearest = d;
-                best = n;
+            hr_seek.first[n] = here == 40 ? n + 1 : hr_seek.first[here];
+            hr_seek.search[hr_seek.tail++] = n;
+            uint16_t d = distance(x - hr_seek.target_x) + distance(y - hr_seek.target_y);
+            if (d < hr_seek.nearest) {
+                hr_seek.nearest = d;
+                hr_seek.best = n;
             }
         }
     }
-    if (head < tail && nearest > 4) return;
-    if (best != 40) {
-        uint8_t n = first[best] - 1;
-        a->target_x = origin_x + ((int16_t)(n % 9) - 4) * 8;
-        a->target_y = origin_y + ((int16_t)(n / 9) - 4) * 8;
+    if (hr_seek.head < hr_seek.tail && hr_seek.nearest > 4) return;
+    if (hr_seek.best != 40) {
+        uint8_t n = hr_seek.first[hr_seek.best] - 1;
+        a->target_x = hr_seek.origin_x + ((int16_t)(n % 9) - 4) * 8;
+        a->target_y = hr_seek.origin_y + ((int16_t)(n / 9) - 4) * 8;
         a->state = 1;
     } else
         a->state = 0;
-    tail = 0;
+    hr_seek.tail = 0;
 }
 #endif
 
 void HR(enter)(void) BANKED {
 #ifdef HR_AI_SEEK
-    turn = tail = 0;
+    hr_seek.turn = hr_seek.tail = 0;
 #endif
 }
 

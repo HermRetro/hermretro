@@ -1,18 +1,15 @@
 #include "controls.h"
 
 #ifdef HR_HAS_CRATE
-static int16_t old_x, old_y;
-static uint8_t pulling, distance_left;
-static int8_t flight_x, flight_y;
 
 static void flight(void) {
     hr_actor_t *a = &actors[thrown];
     for (uint8_t step = 0; step < HR_THROW_SPEED; ++step) {
-        int16_t x = a->x + flight_x, y = a->y + flight_y;
+        int16_t x = a->x + hr_controls.flight_x, y = a->y + hr_controls.flight_y;
         if (!a->enabled || !hr_clear(a, x, y)) break;
         a->x = x;
         a->y = y;
-        if (!--distance_left) break;
+        if (!--hr_controls.distance_left) break;
         if (step + 1 == HR_THROW_SPEED) return;
     }
     thrown = 255;
@@ -26,16 +23,16 @@ static void release(void) {
     a->x = x;
     a->y = y;
     if ((abilities & ABILITY_THROW) && thrown == 255 && (held & (J_UP | J_DOWN | J_LEFT | J_RIGHT))) {
-        flight_x = dx;
-        flight_y = dy;
+        hr_controls.flight_x = dx;
+        hr_controls.flight_y = dy;
         thrown = carrying;
-        distance_left = HR_THROW_DISTANCE;
+        hr_controls.distance_left = HR_THROW_DISTANCE;
     }
     carrying = 255;
 }
 
 uint8_t HR(interact)(int8_t x, int8_t y) BANKED {
-    pulling = 255;
+    hr_controls.pulling = 255;
     if (thrown != 255) flight();
     if (!(held & J_B)) return 0;
     if (carrying != 255) {
@@ -51,9 +48,9 @@ uint8_t HR(interact)(int8_t x, int8_t y) BANKED {
         if ((abilities & ABILITY_PULL) &&
             ((x > 0 && a->x + a->w <= hero.x) || (x < 0 && hero.x + hero.w <= a->x) ||
              (y > 0 && a->y + a->h <= hero.y) || (y < 0 && hero.y + hero.h <= a->y))) {
-            pulling = i;
-            old_x = hero.x;
-            old_y = hero.y;
+            hr_controls.pulling = i;
+            hr_controls.old_x = hero.x;
+            hr_controls.old_y = hero.y;
             return 1;
         }
         if ((abilities & ABILITY_CARRY) && (pressed & J_B)) {
@@ -68,9 +65,9 @@ void HR(objects)(void) BANKED {
     if (carrying != 255) {
         actors[carrying].x = hero.x;
         actors[carrying].y = hero.y - actors[carrying].h;
-    } else if (pulling != 255) {
-        hr_actor_t *a = &actors[pulling];
-        int16_t x = a->x + (hero.x - old_x), y = a->y + (hero.y - old_y);
+    } else if (hr_controls.pulling != 255) {
+        hr_actor_t *a = &actors[hr_controls.pulling];
+        int16_t x = a->x + (hero.x - hr_controls.old_x), y = a->y + (hero.y - hr_controls.old_y);
         if (hr_clear(a, x, y)) {
             a->x = x;
             a->y = y;

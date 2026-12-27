@@ -16,7 +16,7 @@ export const tryInput = z
   .strict()
   .optional()
   .describe(
-    "C only. Test a button against neutral on a booted copy. Fixed WRAM global, e.g. x:i16. Default hold 2, within 30.",
+    "C only. Test a button against neutral on a booted copy. WRAM global in bank 0 or 1, e.g. x:i16. Default hold 2, within 30.",
   );
 
 export function inputProbe(checks, { button, variable, hold = 2, within = 30, expected }) {

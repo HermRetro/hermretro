@@ -4,11 +4,11 @@ uint16_t abilities = HR_ABILITIES;
 uint8_t grounded, facing, jumps, inverted, carrying, dashing, on_ladder, in_water;
 uint8_t hanging, sliding, diving, gravity_dir, heading, thrown;
 int16_t throttle;
-static uint8_t wait_dash, grid_left, grid_dir, dash_dir;
+hr_controls_t hr_controls;
 
 void HR(enter)(void) BANKED {
     grounded = jumps = dashing = in_water = on_ladder = diving = 0;
-    wait_dash = grid_left = grid_dir = 0;
+    memset(&hr_controls, 0, sizeof(hr_controls));
     carrying = thrown = 255;
     facing = hero.dir < 0 ? J_LEFT : J_RIGHT;
     inverted = HR_INVERTED;
@@ -22,31 +22,33 @@ void HR(enter)(void) BANKED {
 }
 #ifdef HR_MODE_GRID
 static void grid(int8_t x, int8_t y) {
-    if (!grid_left) {
-        if (grid_dir && !hero.hits && (hr_at(hero.x + (hero.w >> 1), hero.y + (hero.h >> 1)) & MAT_ICE)) {
-            x = (grid_dir == J_RIGHT) - (grid_dir == J_LEFT);
-            y = (grid_dir == J_DOWN) - (grid_dir == J_UP);
+    if (!hr_controls.grid_left) {
+        if (hr_controls.grid_dir && !hero.hits &&
+            (hr_at(hero.x + (hero.w >> 1), hero.y + (hero.h >> 1)) & MAT_ICE)) {
+            x = (hr_controls.grid_dir == J_RIGHT) - (hr_controls.grid_dir == J_LEFT);
+            y = (hr_controls.grid_dir == J_DOWN) - (hr_controls.grid_dir == J_UP);
         }
         if (!x && !y) {
             hero.vx = hero.vy = 0;
             return;
         }
-        grid_dir = x ? (x > 0 ? J_RIGHT : J_LEFT) : (y > 0 ? J_DOWN : J_UP);
-        facing = grid_dir;
+        hr_controls.grid_dir = x ? (x > 0 ? J_RIGHT : J_LEFT) : (y > 0 ? J_DOWN : J_UP);
+        facing = hr_controls.grid_dir;
         if ((!x && y > 0 && hero.y + hero.h > world_height - HR_GRID) || (!x && y < 0 && hero.y < HR_GRID)) {
-            grid_dir = 0;
+            hr_controls.grid_dir = 0;
             return;
         }
-        grid_left = HR_GRID;
+        hr_controls.grid_left = HR_GRID;
     }
     uint8_t step = (HR_SPEED + 15) >> 4;
-    if (step > grid_left) step = grid_left;
-    grid_left -= step;
-    facing = grid_dir;
-    hero.vx = grid_dir == J_LEFT ? -(step << 4) : (grid_dir == J_RIGHT ? step << 4 : 0);
-    hero.vy = grid_dir == J_UP ? -(step << 4) : (grid_dir == J_DOWN ? step << 4 : 0);
+    if (step > hr_controls.grid_left) step = hr_controls.grid_left;
+    hr_controls.grid_left -= step;
+    facing = hr_controls.grid_dir;
+    hero.vx =
+        hr_controls.grid_dir == J_LEFT ? -(step << 4) : (hr_controls.grid_dir == J_RIGHT ? step << 4 : 0);
+    hero.vy = hr_controls.grid_dir == J_UP ? -(step << 4) : (hr_controls.grid_dir == J_DOWN ? step << 4 : 0);
     hr_move(&hero);
-    if (hero.hits) grid_left = 0;
+    if (hero.hits) hr_controls.grid_left = 0;
 }
 #endif
 
@@ -157,19 +159,19 @@ static void free_move(uint8_t mode, int8_t x, int8_t y) {
 }
 
 static uint8_t dash(uint8_t button) {
-    if (wait_dash) --wait_dash;
-    if (button && !wait_dash && !dashing && (abilities & ABILITY_DASH)) {
+    if (hr_controls.wait_dash) --hr_controls.wait_dash;
+    if (button && !hr_controls.wait_dash && !dashing && (abilities & ABILITY_DASH)) {
         dashing = HR_DASH_TIME;
-        wait_dash = HR_DASH_WAIT;
-        dash_dir = facing;
+        hr_controls.wait_dash = HR_DASH_WAIT;
+        hr_controls.dash_dir = facing;
 #if defined(HR_MODE_PLATFORMER) || defined(HR_MODE_CLIMB)
         HR(reset_jump)();
 #endif
     }
     if (!dashing) return 0;
     --dashing;
-    hero.vx = dash_dir == J_LEFT ? -HR_DASH : (dash_dir == J_RIGHT ? HR_DASH : 0);
-    hero.vy = dash_dir == J_UP ? -HR_DASH : (dash_dir == J_DOWN ? HR_DASH : 0);
+    hero.vx = hr_controls.dash_dir == J_LEFT ? -HR_DASH : (hr_controls.dash_dir == J_RIGHT ? HR_DASH : 0);
+    hero.vy = hr_controls.dash_dir == J_UP ? -HR_DASH : (hr_controls.dash_dir == J_DOWN ? HR_DASH : 0);
     return 1;
 }
 

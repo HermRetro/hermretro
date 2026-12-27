@@ -37,6 +37,11 @@ void hr_restart(void) BANKED;
 void hr_hit(hr_actor_t *a, uint8_t damage) BANKED;
 void hr_follow(int16_t x, int16_t y) BANKED;
 void hr_shake(uint8_t frames, uint8_t amount) BANKED;
+typedef struct {
+    int16_t base_x, base_y;
+    uint8_t shake_time, shake_range, noise;
+} hr_camera_t;
+extern hr_camera_t hr_lens;
 extern uint8_t camera_locked;
 extern int16_t focus_x, focus_y;
 void hr_track(void) BANKED;

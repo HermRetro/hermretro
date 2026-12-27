@@ -87,6 +87,10 @@ class Room:
         return grid_inputs(moves, number(speed, 1, 8, "grid speed"))
 
 
+def progress_bytes(world):
+    return 2 + 4 * world["changes"] + 5 * world["stack"]
+
+
 class World:
     def __init__(self, game):
         self.game = game

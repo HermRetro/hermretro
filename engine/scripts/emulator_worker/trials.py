@@ -43,8 +43,8 @@ def prepare(worker, params):
         raise RequestValidationError("Boot options do not match the trial")
     watch = StepWatch(params["watch"], cgb=worker.cgb) if params["watch"] is not None else None
     probes = watch.probes if watch else []
-    if any(p["length"] > 2 or p["address"] + p["length"] > 0xd000 for p in probes):
-        raise RequestValidationError("Use fixed work RAM bytes and words only")
+    if any(p["length"] > 2 for p in probes):
+        raise RequestValidationError("Use work RAM bytes and words only")
     if "measure" in params:
         if not watch or params["boot"] != "live" or not isinstance(params["cases"], list) or len(params["cases"]) != 1:
             raise RequestValidationError("Measure one watched copy of a live game")
@@ -69,6 +69,8 @@ def prepare(worker, params):
             if value is None:
                 continue
             size = probe["length"]
+            if probe["address"] + size > 0xD000:
+                raise RequestValidationError("Temporary starting values require fixed work RAM")
             limit = 1 << (size * 8 - int(probe["signed"]))
             bounded_integer(value, "start", -limit if probe["signed"] else 0, limit - 1)
             for offset, byte in enumerate(value.to_bytes(size, "little", signed=probe["signed"])):

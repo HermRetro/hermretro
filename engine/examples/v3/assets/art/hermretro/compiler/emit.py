@@ -103,6 +103,11 @@ class Output:
         self.header = ""
         self.manages_entry = False
         self.public_headers = []
+        self.snapshots = []
+
+    def remember(self, size, *symbols):
+        """Opt in gameplay data to rewind. No extra storage unless a game selects it."""
+        self.snapshots.append((size, symbols))
 
     def public(self, name, code):
         self.header += f'\n#include "{name}"\n'

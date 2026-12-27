@@ -1952,7 +1952,7 @@
             "type": "boolean"
           },
           "tryInput": {
-            "description": "C only. Test a button against neutral on a booted copy. Fixed WRAM global, e.g. x:i16. Default hold 2, within 30.",
+            "description": "C only. Test a button against neutral on a booted copy. WRAM global in bank 0 or 1, e.g. x:i16. Default hold 2, within 30.",
             "type": "object",
             "properties": {
               "button": {
@@ -2419,7 +2419,7 @@
                 }
               },
               "read": {
-                "description": "Fixed WRAM globals, e.g. hp, x:i16, score:u16.",
+                "description": "WRAM globals in banks 0 or 1, e.g. hp, x:i16, score:u16.",
                 "minItems": 1,
                 "maxItems": 8,
                 "type": "array",
@@ -3052,7 +3052,7 @@
     {
       "name": "emulator_input_test",
       "title": "Test tap response",
-      "description": "Profile frame pacing or test tap response on a neutral C game copy. Pass profileFrames alone for joypad, vsync and render calls. Or test button + fixed WRAM variable (u8 or x:i16) against neutral or expected. Defaults: 16 offsets, hold 1, within 6. No live advance.",
+      "description": "Profile frame pacing or test tap response on a neutral C game copy. Pass profileFrames alone for joypad, vsync and render calls. Or test button + ordinary WRAM variable (u8 or x:i16) against neutral or expected. Defaults: 16 offsets, hold 1, within 6. No live advance.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3216,7 +3216,7 @@
             "maximum": 131071
           },
           "start": {
-            "description": "Temporary globals on copies only.",
+            "description": "Temporary fixed WRAM globals on copies only.",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -3252,7 +3252,7 @@
             }
           },
           "read": {
-            "description": "Fixed WRAM globals, e.g. hp, x:i16, score:u16.",
+            "description": "WRAM globals in banks 0 or 1, e.g. hp, x:i16, score:u16.",
             "minItems": 1,
             "maxItems": 8,
             "type": "array",

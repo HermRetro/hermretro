@@ -1,20 +1,14 @@
 #include "combat.h"
 
-typedef struct {
-    int16_t x, y;
-    int8_t dx, dy;
-    uint8_t life, source, target, power, pose;
-} Shot;
-
-static Shot pool[HR(slots)];
+hr_shot_t hr_shots[HR(slots)];
 uint8_t shots_active;
 
 void HR(clear_shots)(void) BANKED {
     shots_active = 0;
-    memset(pool, 0, sizeof(pool));
+    memset(hr_shots, 0, sizeof(hr_shots));
 }
 
-static void aim(Shot *s, uint8_t speed) {
+static void aim(hr_shot_t *s, uint8_t speed) {
     int16_t x = hero.x + (hero.w >> 1) - s->x;
     int16_t y = hero.y + (hero.h >> 1) - s->y;
     uint16_t length = x < 0 ? -x : x;
@@ -27,7 +21,7 @@ static void aim(Shot *s, uint8_t speed) {
 
 void HR(shoot)(hr_actor_t *a, uint8_t power) BANKED {
     const hr_weapon_t *w = &hr_weapons[a->kind];
-    Shot *s = pool;
+    hr_shot_t *s = hr_shots;
     for (uint8_t i = 0; i < HR(slots); ++i, ++s) {
         if (s->life) continue;
         s->x = a->x + (a->w >> 1);
@@ -50,7 +44,7 @@ void HR(shoot)(hr_actor_t *a, uint8_t power) BANKED {
     overflow |= 32;
 }
 
-static uint8_t hit(Shot *s) {
+static uint8_t hit(hr_shot_t *s) {
     hr_actor_t *a = actors;
     uint8_t count = s->target == ROLE_PLAYER ? 1 : actor_count;
     for (uint8_t i = 0; i < count; ++i, ++a) {
@@ -72,7 +66,7 @@ static uint8_t hit(Shot *s) {
     return 0;
 }
 
-static uint8_t advance(Shot *s) {
+static uint8_t advance(hr_shot_t *s) {
     /* Sweep to prevent a fast bolt from passing through a thin hurtbox.
        Query terrain once per tile, even if we take sixteen pixel steps. */
     int8_t dx = s->dx < 0 ? -s->dx : s->dx;
@@ -108,7 +102,7 @@ static uint8_t advance(Shot *s) {
 
 void HR(fly)(void) BANKED {
     if (!shots_active) return;
-    Shot *s = pool;
+    hr_shot_t *s = hr_shots;
     for (uint8_t i = 0; i < HR(slots); ++i, ++s) {
         if (!s->life) continue;
         s->life = advance(s);
@@ -118,7 +112,7 @@ void HR(fly)(void) BANKED {
 
 void HR(draw_shots)(void) BANKED {
     if (!shots_active) return;
-    Shot *s = pool;
+    hr_shot_t *s = hr_shots;
     for (uint8_t i = 0; i < HR(slots); ++i, ++s) {
         if (s->life) hr_draw(s->pose, s->x - camera_x - 4, s->y - camera_y - 4, s->dx < 0 ? S_FLIPX : 0);
     }

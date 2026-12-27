@@ -10,6 +10,8 @@ extern uint8_t hr_locks;
 #define HR_LOCK_UI 1u
 #define HR_LOCK_SCENE 2u
 #define HR_LOCK_GAME 4u
+#define HR_LOCK_REWIND 8u
+extern uint16_t hr_random_state;
 extern uint16_t ticks, updates, late;
 extern uint8_t hr_stepping;
 extern uint8_t stopped, paused, slow, overflow, dropped, peak;

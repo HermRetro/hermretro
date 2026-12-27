@@ -17,7 +17,17 @@ def compile_actors(actors, out, plan):
     game = actors.game
     count = sum(map(len, actors.records))
     number(count, 1, 4096, "placed actors")
-    plan.charge("actors", "wram", actors.capacity * 48 + (count + 7) // 8)
+    flags = (count + 7) // 8
+    plan.charge("actors", "wram", actors.capacity * 48 + flags)
+    stride = 48 + (4 if "contact" in plan.packages else 0) + (5 if "combat" in plan.packages else 0)
+    out.remember(stride * actors.capacity, "actors")
+    out.remember(flags, "collected")
+    out.remember(1, "actor_count", "won", "lost", "retries", "checkpoint", "refused")
+    out.remember(2, "checkpoint_x", "checkpoint_y")
+    if "camera" in plan.packages:
+        out.remember(1, "camera_locked")
+        out.remember(2, "focus_x", "focus_y")
+        out.remember(7, "hr_lens")
     header = [
         defines("ROLE", ROLES),
         defines("AI", AI),

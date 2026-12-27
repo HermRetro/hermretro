@@ -140,6 +140,8 @@ class Combat:
                 rewards.append(f"case KIND_{name}: {' '.join(lines)} break;")
         slots = plan.packages["combat"].values["slots"]
         plan.charge("combat", "wram", slots * 14 + actors.capacity * 5 + 16)
+        out.remember(1, "guarding", "parries", "combo", "charging", "shots_active", "hr_combo_time")
+        out.remember(11 * slots, "hr_shots")
         out.header += f"""
 {defines("ELEMENT", ELEMENTS)}
 {defines("EFFECT", EFFECTS)}
@@ -152,7 +154,13 @@ typedef struct {{
 }} hr_weapon_t;
 extern const hr_weapon_t hr_weapons[];
 extern const uint8_t hr_resist[][{len(ELEMENTS)}];
-extern uint8_t guarding, parries, combo, charging, shots_active;
+typedef struct {{
+    int16_t x,y;
+    int8_t dx,dy;
+    uint8_t life,source,target,power,pose;
+}} hr_shot_t;
+extern hr_shot_t hr_shots[{slots}];
+extern uint8_t guarding, parries, combo, charging, shots_active, hr_combo_time;
 void hr_reward(uint8_t kind) BANKED;
 void hr_strike(hr_actor_t *target, uint8_t power, uint8_t element) BANKED;
 """

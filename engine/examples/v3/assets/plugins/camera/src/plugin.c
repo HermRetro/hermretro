@@ -1,7 +1,6 @@
 uint8_t camera_locked;
 int16_t focus_x, focus_y;
-static int16_t base_x, base_y;
-static uint8_t shake_time, shake_range, noise = 137;
+hr_camera_t hr_lens = {0, 0, 0, 0, 137};
 
 /* Keep the smoothing origin in the room. The streamer also clamps
    arbitrary positions from games with their own camera code. */
@@ -11,14 +10,14 @@ static int16_t clamp_axis(int16_t position, int16_t extent) {
 }
 
 static void center_on(int16_t x, int16_t y) {
-    base_x = camera_x = clamp_axis(x, world_width - 160);
-    base_y = camera_y = clamp_axis(y, world_height - 144);
+    hr_lens.base_x = camera_x = clamp_axis(x, world_width - 160);
+    hr_lens.base_y = camera_y = clamp_axis(y, world_height - 144);
 }
 
 /* Cosmetic noise must never consume a gameplay random number. */
 static int8_t jitter(void) {
-    noise = (uint8_t)(noise * 65u + 17u);
-    return (int8_t)(((uint16_t)noise * (shake_range * 2 + 1)) >> 8) - shake_range;
+    hr_lens.noise = (uint8_t)(hr_lens.noise * 65u + 17u);
+    return (int8_t)(((uint16_t)hr_lens.noise * (hr_lens.shake_range * 2 + 1)) >> 8) - hr_lens.shake_range;
 }
 
 void hr_follow(int16_t x, int16_t y) BANKED {
@@ -35,8 +34,8 @@ void hr_track(void) BANKED {
     camera_locked = 0;
 }
 void hr_shake(uint8_t frames, uint8_t amount) BANKED {
-    shake_time = frames;
-    shake_range = amount > 24 ? 24 : amount;
+    hr_lens.shake_time = frames;
+    hr_lens.shake_range = amount > 24 ? 24 : amount;
 }
 
 static int16_t approach(int16_t current, int16_t target, uint8_t dead) {
@@ -59,16 +58,20 @@ static void aim(void) {
 }
 
 void HR(enter)(void) BANKED {
-    camera_locked = shake_time = 0;
+    camera_locked = hr_lens.shake_time = 0;
     aim();
     center_on(focus_x - 80, focus_y - 72);
 }
 void HR(camera)(void) BANKED {
+#ifdef HR_USE_rewind
+    if (rewinding) return;
+#endif
     aim();
-    center_on(approach(base_x, focus_x - 80, HR(dead_x)), approach(base_y, focus_y - 72, HR(dead_y)));
-    if (shake_time) {
-        --shake_time;
-        camera_x = clamp_axis(base_x + jitter(), world_width - 160);
-        camera_y = clamp_axis(base_y + jitter(), world_height - 144);
+    center_on(approach(hr_lens.base_x, focus_x - 80, HR(dead_x)),
+              approach(hr_lens.base_y, focus_y - 72, HR(dead_y)));
+    if (hr_lens.shake_time) {
+        --hr_lens.shake_time;
+        camera_x = clamp_axis(hr_lens.base_x + jitter(), world_width - 160);
+        camera_y = clamp_axis(hr_lens.base_y + jitter(), world_height - 144);
     }
 }

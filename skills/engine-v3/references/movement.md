@@ -40,3 +40,31 @@ Watch `grounded`, `facing`, `hanging`, `carrying` (255 for empty), `dashing`, `i
 Use `g.enemy("arch", at=(48,40), width=24, height=24, behavior="still").hitboxes((0,0,24,6),(0,16,24,8))`
 to leave a safe opening. Each tuple is (left, top, width, height) within the actor. Contacts and shots use
 these rectangles. Terrain still uses the outer body. Fast contacts sweep between positions up to 192 pixels apart.
+
+## Ghost recording and rewind
+
+```python
+g.ghost(samples=120, every=2)
+g.rewind(steps=16, every=3)
+```
+
+Ghost starts a fresh recording on A. B plays it from the beginning at the recorded cadence.
+It uses six bytes per sample, has no collision, and clears on room entry or load.
+Use `g.ghost("shade", at=("x","y"), flip=0, loop=True, record="pressed & J_START", play="pressed & J_B", stop="won")`
+to record independent world coordinates and a custom sprite. Otherwise it copies the player.
+Read ghost_count, ghost_recording, ghost_playing, ghost_index, ghost_x, ghost_y and ghost_done.
+Call hr_record(), hr_replay() or hr_stop_ghost() from your own events.
+
+Hold Select to rewind. Each step restores one snapshot taken every three simulation updates
+by default. Release to branch. Set button to a, b, start or select. It needs a separate
+button from pause or frame advance. Check history_count and rewinding. Call hr_forget()
+for an irreversible event. Room entry, saving, loading and ordinary terrain edits clear
+the past. Use terrain=True to rewind changed cells as well.
+
+`g.inspect()["profile"]["rewind"]` lists every block and its size. By default this includes
+game fields, declared plugin state, the gameplay RNG, update number, actors, collectibles,
+movement, camera and combat. Choose fields=["score"] to rewind only that **game field**.
+Register another fixed native object with `g.history.include("tiles_seen", 12)` before
+building. Its exact byte size is checked at compile time. Screens, audio, ghost paths,
+dialogue, machine time, cartridge saves and unregistered internals stay outside history.
+Reduce steps and increase every for a longer interval within the same memory budget.

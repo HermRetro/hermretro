@@ -21,6 +21,7 @@ import "./v3/audio.mjs";
 import "./v3/studies.mjs";
 import "./v3/clock.mjs";
 import "./v3/views.mjs";
+import "./v3/history.mjs";
 
 test("V3 bare C keeps typed checks, incremental builds and a recorded route", { skip }, async (t) => {
   const { call, write, attempt } = await cStudio(t, "Tides", { ...meta, "hermretro/foundation": "bare" });

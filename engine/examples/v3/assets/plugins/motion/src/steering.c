@@ -4,22 +4,21 @@
 /* 16 headings, clockwise. Acceleration follows the nose while tire grip
    turns velocity toward it. A low grip gives a long, controllable slide. */
 static const int8_t wheel[] = {16, 15, 11, 6, 0, -6, -11, -15, -16, -15, -11, -6, 0, 6, 11, 15};
-static uint8_t steering;
 
 void HR(reset_steering)(void) BANKED {
-    throttle = steering = 0;
+    throttle = hr_controls.steering = 0;
     heading = hero.dir < 0 ? 8 : 0;
 }
 
 void HR(steer)(int8_t x, uint16_t terrain) BANKED {
     if (hero.hits) throttle = 0;
     if (!x)
-        steering = 0;
-    else if (!steering) {
+        hr_controls.steering = 0;
+    else if (!hr_controls.steering) {
         heading = (heading + x) & 15;
-        steering = HR_STEERING - 1;
+        hr_controls.steering = HR_STEERING - 1;
     } else
-        --steering;
+        --hr_controls.steering;
     uint16_t top = HR_SPEED;
     if (terrain & MAT_MUD) top >>= 1;
     int16_t target = (held & J_DOWN) ? -(int16_t)(top >> 1) : ((held & (J_A | J_UP)) ? top : 0);

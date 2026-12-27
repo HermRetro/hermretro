@@ -55,12 +55,17 @@ export const trialsSchema = z
     start: z
       .record(variable, z.union([number, z.string().regex(/^\$[a-zA-Z]\w{0,31}$/)]))
       .optional()
-      .describe("Temporary globals on copies only."),
+      .describe("Temporary fixed WRAM globals on copies only."),
     release: z
       .record(variable, number)
       .optional()
       .describe("Verify normal start after fresh boot and setup, before inputs. Excludes start."),
-    read: z.array(variable).min(1).max(8).optional().describe("Fixed WRAM globals, e.g. hp, x:i16, score:u16."),
+    read: z
+      .array(variable)
+      .min(1)
+      .max(8)
+      .optional()
+      .describe("WRAM globals in banks 0 or 1, e.g. hp, x:i16, score:u16."),
     explore: z
       .object({
         targets: z

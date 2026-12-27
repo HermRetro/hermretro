@@ -1,3 +1,18 @@
+// GBDK uses bank 1 above 0xcfff. An ordinary DMG or bank-1 read needs
+// one round trip. Resolve a different active window explicitly on the
+// same paused frame. A word may straddle the two 4 KiB banks.
+export async function readWorkRam(service, offset, length) {
+  const end = offset + length;
+  const switched = end > 4096;
+  const read = (args) => service.inspect({ view: "memory", region: "wram", ...args }, { keepSession: true });
+  const data = await read({ offset, length, ...(switched && { workRamBank: true }) });
+  if (!switched || data.workRamBank === 1) return data;
+  const split = Math.max(offset, 4096);
+  const high = await read({ offset: split - 4096, length: end - split, bank: 1 });
+  if (high.frame !== data.frame || high.bank !== 1) throw new Error("Work RAM bank changed during inspection");
+  return { frame: data.frame, hex: data.hex.slice(0, (split - offset) * 2) + high.hex };
+}
+
 // Read the current C symbols in groups. The emulator remains paused between
 // reads and an unexpected change of frame invalidates the view.
 export async function readFrame(service, symbols, names, frame) {
@@ -14,10 +29,7 @@ export async function readFrame(service, symbols, names, frame) {
       count++;
     }
     if (!count) throw new Error("Debug view needs individual 8-bit or 16-bit fields");
-    const data = await service.inspect(
-      { view: "memory", region: "wram", offset, length: end - offset },
-      { keepSession: true },
-    );
+    const data = await readWorkRam(service, offset, end - offset);
     if (data.frame !== frame) throw new Error("Frame changed during debug view");
     const bytes = Buffer.from(data.hex, "hex");
     for (const p of probes.splice(0, count)) {

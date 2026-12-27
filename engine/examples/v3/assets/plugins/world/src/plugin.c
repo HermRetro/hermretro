@@ -81,6 +81,9 @@ uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
         overflow |= 4;
         return 0;
     }
+#if defined(HR_USE_rewind) && !hrp_rewind_terrain
+    hr_forget();
+#endif
     if (i == hr_progress.changed) ++hr_progress.changed;
     hr_progress.changes[i].region = id;
     hr_progress.changes[i].offset = at;
@@ -144,6 +147,7 @@ void hr_reset_world(void) BANKED {
 }
 
 void hr_restore_world(void) BANKED {
+    memset(cached, 255, sizeof(cached));
     shown_x = shown_y = -32;
     if (hr_progress.depth > HR(stack)) hr_progress.depth = 0;
 #if hrp_world_changes

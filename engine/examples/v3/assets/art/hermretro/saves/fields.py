@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from zlib import crc32
 
 from ..compiler.contract import WIDTH, ident, number
+from ..world.maps import progress_bytes
 
 
 def tag(name):
@@ -55,7 +56,7 @@ def fields(saves, plan):
             yield Field(key + ":cx", "checkpoint_x", 2)
             yield Field(key + ":cy", "checkpoint_y", 2)
         world = plan.packages["world"].values
-        world_size = 2 + 4 * world["changes"] + 5 * world["stack"]
+        world_size = progress_bytes(world)
         world_schema = tag(repr((world, game.world.records, [room.rows for room in game.world.rooms])))
         yield Field(f"{key}:state:{world_schema}", "hr_progress", world_size)
 

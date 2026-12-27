@@ -44,9 +44,11 @@ def compose(game, plan):
     game.effects.compile(out, plan)
     game.lighting.compile(out, plan)
     game.sequences.compile(out, plan)
-    # Save layout is last so it can see every field and state contribution.
+    game.replay.compile(out, plan)
+    # Persistence and history need the final field and actor layouts.
     game.save.compile(out, plan)
     plan.charge("game fields", "wram", len(game.fields) * 2)
+    game.history.compile(out, plan)
     return out
 
 

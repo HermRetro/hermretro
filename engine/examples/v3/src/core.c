@@ -14,7 +14,7 @@ volatile int16_t hr_display_x, hr_display_y;
 uint8_t sprite_height, hr_window_top = 144;
 static volatile uint8_t buttons, down, up, pending, elapsed;
 static uint8_t used, last;
-static uint16_t random_state;
+uint16_t hr_random_state;
 static void present(void) {
     uint8_t next = joypad();
     down |= next & ~buttons;
@@ -32,14 +32,14 @@ static void present(void) {
 }
 
 void hr_seed(uint16_t seed) {
-    random_state = seed ? seed : 1;
+    hr_random_state = seed ? seed : 1;
 }
 
 uint8_t hr_random(uint8_t limit) {
-    random_state ^= random_state << 7;
-    random_state ^= random_state >> 9;
-    random_state ^= random_state << 8;
-    return ((uint16_t)(random_state >> 8) * limit) >> 8;
+    hr_random_state ^= hr_random_state << 7;
+    hr_random_state ^= hr_random_state >> 9;
+    hr_random_state ^= hr_random_state << 8;
+    return ((uint16_t)(hr_random_state >> 8) * limit) >> 8;
 }
 
 void hr_begin(uint16_t seed, uint8_t height) {

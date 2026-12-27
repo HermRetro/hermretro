@@ -1,6 +1,6 @@
 # ROM checks
 
-Use up to twelve named checks within 14,400 frames. Each starts at power-on on the current ROM, after emulator startup. Input words use held frames, + for simultaneous buttons and - for idle. Use screen=True for images. Give fixed work RAM fields and small integer expectations, including signed fields, array entries or struct members.
+Use up to twelve named checks within 14,400 frames. Each starts at power-on on the current ROM, after emulator startup. Input words use held frames, + for simultaneous buttons and - for idle. Use screen=True for images. Give ordinary work RAM fields (including GBDK bank 1) and small integer expectations, including signed fields, array entries or struct members.
 
 ```python
 g.check("move", "right:80", hrp_drift_x=152, screen=True)
