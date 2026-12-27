@@ -59,27 +59,6 @@
         {
           "call": [
             {
-              "tool": "chromatic_build_report",
-              "args": {
-                "title": "A brighter robot",
-                "summary": "The player marker has a bright face and rounded corners.",
-                "changes": [
-                  {
-                    "kind": "changed",
-                    "text": "A brighter face",
-                    "asset": "assets/sprites/marker.png"
-                  }
-                ],
-                "tested": [
-                  "The marker stands out against the floor"
-                ],
-                "suggestions": [
-                  "A bit darker",
-                  "Blue instead"
-                ]
-              }
-            },
-            {
               "tool": "chromatic_present_game",
               "args": {
                 "note": "The player marker has a face now."

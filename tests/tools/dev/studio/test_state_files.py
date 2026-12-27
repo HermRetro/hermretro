@@ -8,6 +8,8 @@ from pathlib import Path
 
 TOP = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(TOP / "tools" / "dev"))
+from backend.build import modes
+from backend.library import Access
 from backend.system import engines
 from studio import state_files
 
@@ -58,6 +60,17 @@ class StateFilesTest(unittest.TestCase):
                 if step.startswith(("say ", "type ")):
                     answered = [script for script in state["scripts"] if script["match"].lower() in step.lower()]
                     self.assertTrue(answered, f"{name}: no script of its own answers {step!r}")
+
+    def test_build_it_fixtures_use_only_tools_available_in_a_native_modretro_chat(self):
+        access = Access(engines.MODRETRO, mode=modes.BUILD)
+        states = state_files.read()
+        for name in ("first-build", "builds"):
+            for script in states[name]["scripts"]:
+                tools = [call["tool"] for step in script["steps"] for call in step.get("call", [])]
+                with self.subTest(state=name, prompt=script["match"]):
+                    self.assertEqual([tool for tool in tools if not access.visible(tool)], [])
+                    if not any(step.get("expectBuildFailure") for step in script["steps"]):
+                        self.assertEqual(tools[-1], "chromatic_present_game")
 
     def test_failed_build_removes_only_the_event_it_added_to_the_start_scene(self):
         state = state_files.read()["builds"]

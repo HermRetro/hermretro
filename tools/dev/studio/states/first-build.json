@@ -57,39 +57,6 @@
         {
           "call": [
             {
-              "tool": "chromatic_build_report",
-              "args": {
-                "title": "Tinker Shop",
-                "summary": "Move the robot's placeholder around an empty room with the D-pad.",
-                "changes": [
-                  {
-                    "kind": "added",
-                    "text": "The empty room",
-                    "asset": "assets/backgrounds/blank.png"
-                  },
-                  {
-                    "kind": "added",
-                    "text": "The player marker",
-                    "asset": "assets/sprites/marker.png"
-                  }
-                ],
-                "tested": [
-                  "The player marker moves in all four directions"
-                ],
-                "untested": [
-                  "A real Chromatic"
-                ],
-                "notes": [
-                  "There are no toys to fix yet"
-                ],
-                "suggestions": [
-                  "Add broken toys",
-                  "Make the robot brighter",
-                  "Add a morning bell"
-                ]
-              }
-            },
-            {
               "tool": "chromatic_present_game",
               "args": {
                 "note": "Walk around the workshop with the D-pad."
