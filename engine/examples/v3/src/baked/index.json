@@ -150,7 +150,7 @@
     "assets/art/make.py": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125",
     "assets/plugins.lock.json": "b7bef362c078bc40e07e39b62505ff5ed65e2337e3a4c0476036808ee270d146",
     "assets/plugins/actors/plugin.json": "60a9ad11e66d33447f272706bf12bdadf5c9dd340aa566edf694b2d4db78b041",
-    "assets/plugins/actors/src/plugin.c": "00fee340d307cc716e33328cdb21fe1f7bd811e04c95ce1b3b84c7784fa14629",
+    "assets/plugins/actors/src/plugin.c": "9e9d34308272e31c882b0e2b0acbda4b4af12d74a2da9adb9ab85f469913152b",
     "assets/plugins/animation/plugin.json": "4783422b62088ca792f9877f0fe9fd8fcc74bd7a7663e3ad244c3785a6c815ee",
     "assets/plugins/animation/src/plugin.c": "9c4574f435ac2eb168ead329e3f787249a507c82a733e42c4e0755235af86cf5",
     "assets/plugins/audio/plugin.json": "f318fe734778625539e18ff003cf9ad76c796064550196162f15bfe56a7c62bf",

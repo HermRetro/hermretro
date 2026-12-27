@@ -20,11 +20,18 @@ void hr_take(hr_actor_t *a) BANKED {
 }
 
 uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
+#if defined(HR_PLAYER) && HR_CAPACITY == 1
+    /* The only slot always belongs to the player. */
+    (void)kind;
+    (void)x;
+    (void)y;
+    (void)pose;
+#else
     uint8_t i = 0;
 #ifdef HR_PLAYER
     i = 1;
 #endif
-    while (i < actor_count) {
+    while (i < HR_CAPACITY && i < actor_count) {
 #ifdef HR_USE_waves
         if (!actors[i].enabled && !actors[i].wave) break;
 #else
@@ -50,6 +57,7 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
         a->enabled = a->awake = 1;
         return i;
     }
+#endif
     overflow |= 16;
     return 255;
 }

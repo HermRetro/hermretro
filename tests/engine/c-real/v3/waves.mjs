@@ -29,3 +29,16 @@ g.build()`,
     );
   },
 );
+
+test("a player-only pool refuses a spawn without overwriting the player", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(slot=0,px=0)
+g.player(at=(8,40))
+g.on("pressed & J_B","slot=hr_spawn(0,88,40,0)")
+g.native("px=hero.x;",phase="events")
+g.check("full","b:4 -:10",slot=255,px=8,actor_count=1,overflow=16)
+g.build()`,
+  );
+});
