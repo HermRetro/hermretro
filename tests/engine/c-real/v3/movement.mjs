@@ -84,3 +84,22 @@ g.check("pursuit","-:320",blocked=1,crossed=0,noticed=90,lost=1,overflow=0)
 g.build()`,
   );
 });
+
+test("an empty room clamps long moves, leaves the pit open and preserves scripted positions", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g = Game(edges=0, outside=0, crossed=0, fell=0)
+g.player(at=(32,24))
+g.native("""
+    uint8_t hit = hr_slide(&hero, -63, -45);
+    edges = (hit == (HR_LEFT | HR_CEILING) && !hero.x && !hero.y);
+    hit = hr_slide(&hero, 215, 152);
+    fell = (hit == HR_RIGHT && hero.x == world_width - hero.w && hero.y == 152);
+    hero.x = -4; hero.y = -1;
+    hit = hr_slide(&hero, 0, 0);
+    outside = (!hit && hero.x == -4 && hero.y == -1);
+    hr_slide(&hero, 12, 9);
+    crossed = (hero.x == 8 && hero.y == 8);
+""",phase="enter")
+g.check("bounds","-:6",edges=1,fell=1,outside=1,crossed=1)
+g.build()`);
+});

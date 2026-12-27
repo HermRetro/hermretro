@@ -289,6 +289,8 @@ class World:
         header = [f"#define MAT_{name.upper()} {1 << i}u" for i, name in enumerate(MATERIALS)]
         if all(len(room.rows) <= 32 and len(room.rows[0]) <= 32 for room in self.rooms):
             header.append("#define HR_RESIDENT_MAPS 1")
+        if not any(material for _, _, material in self.records):
+            header.append("#define HR_NO_MATERIALS 1")
         if any(color for _, color, _ in self.records):
             header.append("#define HR_MAP_COLORS 1")
         for i, material in enumerate(MATERIALS):

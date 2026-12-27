@@ -9,6 +9,7 @@ from .prefabs import defines, index
 ELEMENTS = ("normal", "fire", "ice", "electric", "water")
 EFFECTS = ("none", "stun", "poison", "slow", "burn")
 BUTTONS = ("a", "b", "start", "select")
+DIRECTIONS = ("auto", "up", "down", "left", "right")
 ORB = "........ ...33... ..3223.. .321123. .321123. ..3223.. ...33... ........"
 
 
@@ -30,6 +31,7 @@ class Weapon:
     status: str = "none"
     duration: int = 60
     hitstop: int = 0
+    direction: str = "auto"
 
     window: int | tuple | None = None
 
@@ -55,6 +57,9 @@ class Weapon:
                 art.sprite(sprite, ORB)
             pose = index(list(art.poses), sprite, "shot sprite")
         index(BUTTONS, self.button, "attack button")
+        index(DIRECTIONS, self.direction, "shot direction")
+        if not projectile and self.direction != "auto":
+            raise ValueError("Only shots can have a fixed direction")
         delay, active, recovery = self.timing(actor)
         values = [
             1 + projectile,
@@ -75,6 +80,7 @@ class Weapon:
             number(self.hitstop, 0, 60, "hitstop"),
             number(active, 1, 255, "active ticks"),
             f"CLIP_{actor.name}_attack" if "attack" in actor.clips else 0,
+            "J_" + self.direction.upper() if self.direction != "auto" else 0,
         ]
         return "{" + ", ".join(map(str, values)) + "}"
 
@@ -139,9 +145,9 @@ class Combat:
                 ]
                 rewards.append(f"case KIND_{name}: {' '.join(lines)} break;")
         slots = plan.packages["combat"].values["slots"]
-        plan.charge("combat", "wram", slots * 14 + actors.capacity * 5 + 16)
+        plan.charge("combat", "wram", slots * 16 + actors.capacity * 5 + 16)
         out.remember(1, "guarding", "parries", "combo", "charging", "shots_active", "hr_combo_time")
-        out.remember(11 * slots, "hr_shots")
+        out.remember(16 * slots, "hr_shots")
         out.header += f"""
 {defines("ELEMENT", ELEMENTS)}
 {defines("EFFECT", EFFECTS)}
@@ -150,14 +156,14 @@ class Combat:
 #define HR_KINDS {len(records)}
 typedef struct {{
     uint8_t style, button, pose, damage, reach, speed, lifetime, cooldown;
-    uint8_t telegraph, charge, combo, repeat, element, effect, duration, hitstop, active, clip;
+    uint8_t telegraph, charge, combo, repeat, element, effect, duration, hitstop, active, clip, direction;
 }} hr_weapon_t;
 extern const hr_weapon_t hr_weapons[];
 extern const uint8_t hr_resist[][{len(ELEMENTS)}];
 typedef struct {{
-    int16_t x,y;
-    int8_t dx,dy;
-    uint8_t life,source,target,power,pose;
+    int16_t x, y, dx, dy;
+    uint16_t error;
+    uint8_t speed, life, source, target, power, pose;
 }} hr_shot_t;
 extern hr_shot_t hr_shots[{slots}];
 extern uint8_t guarding, parries, combo, charging, shots_active, hr_combo_time;

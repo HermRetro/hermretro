@@ -1,5 +1,9 @@
 /* Probe the leading edge, including the two corners and every intervening
    tile. The first step checks the starting tile even for scripted teleports. */
+#if !defined(HR_TERRAIN_SOLID) && !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES) &&                       \
+    !defined(HR_HAS_PLATFORM) && !defined(HR_HAS_CRATE)
+#define OPEN_FLOOR
+#else
 static uint8_t wall(hr_actor_t *a, int16_t x) {
     int16_t y = a->y, bottom = y + a->h - 1;
     for (;;) {
@@ -19,6 +23,8 @@ static uint8_t floor_at(hr_actor_t *a, int16_t y, int8_t dir) {
         if (x > end) return 0;
     }
 }
+
+#endif
 
 #ifdef HR_SLOPES
 /* The foot at the horizontal midpoint chooses the ramp height. */
@@ -94,6 +100,24 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
 #endif
 
 uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED {
+#ifdef OPEN_FLOOR
+    /* No obstacle can interrupt the sweep. The bottom stays open for falls. */
+    uint8_t hits = 0;
+    if (dx < 0 && dx < -a->x) {
+        dx = a->x > 0 ? -a->x : 0;
+        hits |= HR_LEFT;
+    } else if (dx > 0 && dx > world_width - a->w - a->x) {
+        dx = a->x < world_width - a->w ? world_width - a->w - a->x : 0;
+        hits |= HR_RIGHT;
+    }
+    if (dy < 0 && dy < -a->y) {
+        dy = a->y > 0 ? -a->y : 0;
+        hits |= HR_CEILING;
+    }
+    a->x += dx;
+    a->y += dy;
+    return hits;
+#else
     uint8_t hits = 0, probe = 1;
     int8_t dir = dx < 0 ? -1 : 1;
     while (dx) {
@@ -132,6 +156,7 @@ uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED {
 #endif
     }
     return hits;
+#endif
 }
 
 void hr_move(hr_actor_t *a) BANKED {

@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from inspect import signature
 
-from ..actors.combat import EFFECTS, ELEMENTS, Weapon
+from ..actors.combat import DIRECTIONS, EFFECTS, ELEMENTS, Weapon
 from ..actors.movement import ABILITIES, MOVEMENT, RANGES
 from ..actors.placements import OPTIONS
 from ..actors.prefabs import AI, CONTROLS, ROLES, Actor
@@ -146,7 +146,13 @@ def options(name):
 
         return dict(curve=CURVES, repeat=[False, True, "yoyo"])
     if name == "combat":
-        return dict(weapon=asdict(Weapon()), style=["melee", "shot"], element=ELEMENTS, status=EFFECTS)
+        return dict(
+            weapon=asdict(Weapon()),
+            style=["melee", "shot"],
+            direction=DIRECTIONS,
+            element=ELEMENTS,
+            status=EFFECTS,
+        )
     if name in ("world", "bodies"):
         return dict(material=MATERIALS)
     return {}

@@ -56,6 +56,8 @@ at its position in the chosen frame phase. Restart clears the previous value and
 
 `attack("melee", reach=12)` uses the facing direction. Both styles accept damage, button, cooldown,
 telegraph, charge, combo, repeat, hitstop, element, status and duration. For shots set sprite, speed and lifetime.
+Use `direction="up"` for a fixed upward shot even while strafing. Other fixed directions are down, left
+and right. With auto, players fire in the facing direction and enemies aim at the player on launch.
 Use `.resist(fire=50)`. Elements include normal, fire, ice, electric, water. Statuses include poison, stun, slow, burn.
 Guard with B to deflect a bolt during the parry window. `g.use("combat",slots=12)` sets the shared shot pool.
 A ranged enemy gets a warning delay. `g.boss("rook",at="R",health=9).attack("shot")` accelerates as health drops.

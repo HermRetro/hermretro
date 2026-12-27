@@ -58,3 +58,19 @@ g.build()`,
   }
   assert.ok(ink > 10, "HUD letters are visible");
 });
+
+test("decimal HUD columns cover signed limits, leading spaces and overflow", { skip }, async (t) => {
+  await compose(t,`from hermretro import Game
+g=Game(low=-32768,high=32767,digit=7,good=0)
+g.hud("{low:6}{high:6}{digit:1}")
+g.on("pressed & J_A","digit=10")
+g.native("""
+static const uint8_t digits[]={10,3,2,7,6,8,99,3,2,7,6,7,7};
+good=1;
+for(uint8_t i=0;i<13;++i) {
+    if(hr_panel[i] != (digits[i]==99 ? 0 : hr_digits[digits[i]])) good=0;
+}""",phase="render")
+g.check("limits","-:12",good=1,overflow=0)
+g.check("full","a:6 -:8",good=0,overflow=64)
+g.build()`);
+});

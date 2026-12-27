@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1082,
+ "file_count": 1083,
  "symlink_count": 0,
- "total_bytes": 40363817,
+ "total_bytes": 40368947,
  "suffix_counts": {
   ".js": 467,
   ".py": 145,
   ".c": 128,
   ".json": 96,
-  ".h": 91,
+  ".h": 92,
   ".gbsres": 29,
   ".md": 24,
   ".png": 22,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "124fd2e176788f5658551d6db2ea3352e40b3c9636cc5c72abc4a41516c17575",
+ "aggregate_sha256": "ac4528fee9dfa4601271867da4412d62afa217b9d5421102adf9458e93061a46",
  "entries": [
   {
    "path": "LICENSE",
@@ -759,9 +759,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/combat.py",
    "type": "file",
-   "size": 7119,
+   "size": 7497,
    "mode": "0o644",
-   "sha256": "d150d388ebcf440a5f479cea3405d1fc46a8ed7b36870b3baeb3908f2ea4e313"
+   "sha256": "25903978195e6fd435097fb333d88b013362919e481cdd9b20630a669b398d0d"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/controls.h",
@@ -1011,9 +1011,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 7462,
+   "size": 7567,
    "mode": "0o644",
-   "sha256": "e7f08ebd1dacbeafb3df0a370211229baed18ee144ba879097b68db78867fce2"
+   "sha256": "eeec86edac21525a40411cce29ee362df2b148bec8430d6016e74dc37b4e2779"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -1053,9 +1053,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/art.py",
    "type": "file",
-   "size": 9397,
+   "size": 9403,
    "mode": "0o644",
-   "sha256": "81f00249ce6c47339a241a9e0a1c5ae2dd9ffc807ac490d77ab332b6cdceb26b"
+   "sha256": "5eccfc48ad8ce35cbd649ad28fbfb8558f1c9e12a613987ccfc0225b5e3d440e"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/background.py",
@@ -1102,9 +1102,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/poses.py",
    "type": "file",
-   "size": 2313,
+   "size": 2977,
    "mode": "0o644",
-   "sha256": "4d29fd954c9e5a50e78470f009e360adf33b256b2eddc59b6e86165ca7d3b669"
+   "sha256": "2a7eaa1cbd9bbaac8d31502e5b7a6645c45c31f12be5264acf3b16c5d3036241"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/printer.py",
@@ -1459,9 +1459,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/world/maps.py",
    "type": "file",
-   "size": 14063,
+   "size": 14183,
    "mode": "0o644",
-   "sha256": "6006bbdb89bc6c7eebea95608ed5b0155c6c66583fe70110e543aed2f8e5d29c"
+   "sha256": "9c1e3c7a459462b3c0d357dd06062f84a0b005baaf1511c8d2c380a2688aa019"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/materials.py",
@@ -1536,9 +1536,9 @@
   {
    "path": "examples/v3/assets/plugins/actors/src/plugin.c",
    "type": "file",
-   "size": 3296,
+   "size": 3531,
    "mode": "0o644",
-   "sha256": "577d9b2bbee050bb4d06ad47564c21d13ffc631d83b1dbe4ea4a0db7017a0c5e"
+   "sha256": "11ce4b6b09a506a328824aa7608ad065b6c9e3319bd0bb81a45f9079bf2c6fee"
   },
   {
    "path": "examples/v3/assets/plugins/animation/plugin.json",
@@ -1620,9 +1620,9 @@
   {
    "path": "examples/v3/assets/plugins/bodies/src/plugin.c",
    "type": "file",
-   "size": 4848,
+   "size": 5586,
    "mode": "0o644",
-   "sha256": "2f81ca318a1cdd6187fe446eac1ce1e1747bf8161aafdc718283a2d96c112a89"
+   "sha256": "d9dc1f4c3708e6e4953edf484002bc6df4479feacc594e91f0e0d4be33b11857"
   },
   {
    "path": "examples/v3/assets/plugins/camera/plugin.json",
@@ -1683,9 +1683,16 @@
   {
    "path": "examples/v3/assets/plugins/combat/src/projectiles.c",
    "type": "file",
-   "size": 3692,
+   "size": 4318,
    "mode": "0o644",
-   "sha256": "be1f8db5e3c37926a038919e0d21e0ccf1eca1b7fc0a0b4f8866c3e2bf58eecd"
+   "sha256": "291007eeaa30d4db79083287b735e6310ae0d9d36a35ab8666a2144d10102072"
+  },
+  {
+   "path": "examples/v3/assets/plugins/combat/src/straight.h",
+   "type": "file",
+   "size": 1499,
+   "mode": "0o644",
+   "sha256": "6dc3faa13ccb0291174d53ad88ef8d3323a338230a7c0009c034659f01207813"
   },
   {
    "path": "examples/v3/assets/plugins/contact/plugin.json",
@@ -1739,9 +1746,9 @@
   {
    "path": "examples/v3/assets/plugins/encounters/src/plugin.c",
    "type": "file",
-   "size": 7202,
+   "size": 7267,
    "mode": "0o644",
-   "sha256": "37c8c2d81986ca45cfafcd58bcc78bf6822304930620960bba75a6338995a572"
+   "sha256": "612fb18131a1fa8e8b4fa77aba9d7d10aca71d9abc1827c979d0fd4bcc93796d"
   },
   {
    "path": "examples/v3/assets/plugins/ghost/plugin.json",
@@ -1809,9 +1816,9 @@
   {
    "path": "examples/v3/assets/plugins/interface/src/widgets.c",
    "type": "file",
-   "size": 1238,
+   "size": 1539,
    "mode": "0o644",
-   "sha256": "e6140a979c2bc8718f17ee555f701389f48ff22f8ad22523990fb72dc722029e"
+   "sha256": "0762ad5b68becbad5e8933424187b15d30856a7d520f591777e21b99e4345acb"
   },
   {
    "path": "examples/v3/assets/plugins/inventory/plugin.json",
@@ -1984,9 +1991,9 @@
   {
    "path": "examples/v3/assets/plugins/particles/src/plugin.c",
    "type": "file",
-   "size": 2482,
+   "size": 2576,
    "mode": "0o644",
-   "sha256": "a941a0a7ff38a40faa24f69f4ec9f17f03768a70a8389791893d35832ee22b84"
+   "sha256": "81d658841bac1552834f4eea2aa84dccc254e6adaf86f6a17147ece2a080e7ea"
   },
   {
    "path": "examples/v3/assets/plugins/pause/plugin.json",
@@ -2285,9 +2292,9 @@
   {
    "path": "examples/v3/assets/plugins/world/src/plugin.c",
    "type": "file",
-   "size": 4833,
+   "size": 4883,
    "mode": "0o644",
-   "sha256": "1714c93477f5af282426b9075dfec56a5b485e7477f38d8b5920412fc275925a"
+   "sha256": "09919191bb17047083cad15f7374703c722866754e1534ac8ee24952fd5485cb"
   },
   {
    "path": "examples/v3/assets/plugins/world/src/stream.h",
@@ -2362,9 +2369,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 49540,
+   "size": 49789,
    "mode": "0o644",
-   "sha256": "9c84e34bb46e29a9791fa57f0f8d13da57eebb1c094d43778a161b3a16fb7adb"
+   "sha256": "af770cfc2aecc1ceb28ceec72ba480641de5c128c73354b987f7485e64a28fa2"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

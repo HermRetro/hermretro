@@ -3,15 +3,16 @@
 from ..compiler.emit import array
 
 
-def emit_poses(art, out, header, definitions):
+def emit_poses(art, out, header, definitions, plan):
     if not art.poses:
         return
     header.extend(f"#define POSE_{name} {i}" for i, name in enumerate(art.poses))
     count = len(art.poses)
-    if all(
+    single = [
         len(parts) == 1 and parts[0][:2] == (0, 0) and art.pose_info[name][:2] == (8, art.height)
         for name, parts in art.poses.items()
-    ):
+    ]
+    if all(single):
         header += [
             "#define HR_SINGLE_POSES 1",
             f"#define HR_POSE_COUNT {count}",
@@ -28,6 +29,17 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
 }
 """)
         return
+
+    if any(single) and "actors" in plan.packages:
+        # Keep the actor fast path even when a boss or scenery uses more than
+        # one piece. Attribute 255 is outside the compiler's palette/flip bits.
+        header.extend(["#define HR_MIXED_POSES 1", f"#define HR_POSE_COUNT {count}"])
+        entries = [
+            f"{{{parts[0][2]}, {parts[0][3]}}}" if direct else "{0, 255}"
+            for parts, direct in zip(art.poses.values(), single, strict=True)
+        ]
+        out.files["game_single.h"] = "static const uint8_t hr_single[][2] = { " + ", ".join(entries) + " };\n"
+        plan.charge("actors", "rom", count * 2)
 
     # Repeated multipart poses can share their offsets and flags as well as their tiles.
     tables = {}

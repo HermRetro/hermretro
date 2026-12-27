@@ -49,8 +49,12 @@ uint8_t hr_get(int16_t x, int16_t y) BANKED {
 }
 uint16_t hr_at(int16_t x, int16_t y) BANKED {
     if ((uint16_t)x >= world_width || y < 0) return MAT_SOLID;
+#ifdef HR_NO_MATERIALS
+    return 0;
+#else
     if (y >= world_height) return 0;
     return hr_kinds[tile_at((uint16_t)x >> 3, (uint16_t)y >> 3)];
+#endif
 }
 
 #include "changes.h"

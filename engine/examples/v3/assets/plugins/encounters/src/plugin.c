@@ -184,6 +184,10 @@ static void act(hr_actor_t *a) {
     default:
         return;
     }
+    if (!dx && !dy) {
+        a->hits = 0;
+        return;
+    }
     dx = approach(dx, speed);
     dy = approach(dy, speed);
     if (dx) {

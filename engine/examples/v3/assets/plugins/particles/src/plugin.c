@@ -64,10 +64,11 @@ void hr_burst(int16_t x, int16_t y, uint8_t pose, uint8_t kind, uint8_t count, u
 }
 
 void HR(update)(void) BANKED {
-    if (!particles) return;
-    for (uint8_t i = 0; i < HR(slots); ++i) {
-        Particle *p = pool + i;
+    uint8_t remaining = particles;
+    Particle *p = pool;
+    for (uint8_t i = 0; remaining && i < HR(slots); ++i, ++p) {
         if (!p->life) continue;
+        --remaining;
         if (!--p->life) {
             --particles;
             continue;
@@ -79,10 +80,12 @@ void HR(update)(void) BANKED {
 }
 
 void HR(render)(void) BANKED {
-    if (!particles) return;
-    for (uint8_t i = 0; i < HR(slots); ++i) {
-        Particle *p = pool + i;
-        if (!p->life || (p->life < 6 && !(p->life & 1))) continue;
+    uint8_t remaining = particles;
+    Particle *p = pool;
+    for (uint8_t i = 0; remaining && i < HR(slots); ++i, ++p) {
+        if (!p->life) continue;
+        --remaining;
+        if (p->life < 6 && !(p->life & 1)) continue;
         hr_draw(p->pose, p->x - camera_x, p->y - camera_y, p->flip);
     }
 }

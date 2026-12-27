@@ -195,7 +195,7 @@ class Art:
                 data = b"".join(tiles)
                 definitions.append(array(f"hr_{routine}_tiles", data))
                 loads.append(f"set_{routine}_data(0, {len(data) // 16 % 256}, hr_{routine}_tiles);")
-        emit_poses(self, out, header, definitions)
+        emit_poses(self, out, header, definitions, plan)
         if "lighting" in plan.packages:
             loads.append("light_dirty = 1;")
         out.header = "\n".join(header)

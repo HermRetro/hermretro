@@ -122,3 +122,43 @@ g.build()`,
     );
   },
 );
+
+test("straight shots on every axis hit the nearest pixel and use placement order for ties", { skip }, async (t) => {
+  await compose(t,`from hermretro import Game
+g=Game()
+g.player(at=(76,68),controller="none").attack("shot", speed=16, cooldown=4)
+for axis in ("UP","RIGHT","DOWN","LEFT"):
+    g.on("held & J_"+axis,"facing=J_"+axis,phase="before_movement")
+for i, (dx,dy) in enumerate([(1,0),(-1,0),(0,1),(0,-1)]):
+    for name, distance in (("far",16),("near",9),("same",9)):
+        g.enemy(name+str(i), at=(80+dx*distance,72+dy*distance), behavior="still", width=1,height=1).drop(name)
+    press=["right","left","down","up"][i]+"+a:5 -:8"
+    g.route("order"+str(i), (press,{"near":1,"same":0,"far":0}),
+            (press,{"near":1,"same":1,"far":0}), (press,{"near":1,"same":1,"far":1,"overflow":0}))
+g.build()`);
+});
+
+test("aim keeps shallow positive and negative slopes all the way to a one-pixel target", { skip }, async (t) => {
+  await compose(t,`from hermretro import Game
+g=Game(target_y=0)
+g.use("combat",grace=100)
+g.player(at=(76,68),controller="none",width=1,height=1)
+g.enemy("gun",at=(8,63),width=1,height=1,behavior="still",distance=135).attack("shot",speed=2,telegraph=0)
+g.on("pressed & J_A","hero.y=52",phase="before_movement")
+g.native("target_y=hero.y;",phase="events")
+for name, button, y in (("down","-",68),("up","a",52)):
+    g.route(name,(button+":5 -:6",{"target_y":y,"lost":0,"shots_active":0}),
+            ("-:131",{"target_y":y,"lost":1,"shots_active":0}))
+g.build()`);
+});
+
+test("fixed shots strafe with the player and stop on intervening terrain", { skip }, async (t) => {
+  await compose(t,`from hermretro import Game
+g=Game()
+g.room("ring",["."*20]*7+["....#..............."]+["."*20]*10)
+g.player(at=(32,96)).attack("shot",direction="up",speed=16)
+g.enemy("left",at=(32,32),behavior="still").drop("hits")
+g.enemy("right",at=(72,32),behavior="still").drop("hits")
+g.route("strafe",("a:6 -:8",{"hits":0,"shots_active":0}),("right:19 right+a:4 -:18",{"hits":1,"shots_active":0}))
+g.build()`);
+});

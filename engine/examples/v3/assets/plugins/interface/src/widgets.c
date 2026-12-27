@@ -6,10 +6,17 @@ void hr_number(uint16_t offset, int16_t value, uint8_t width) BANKED {
     uint16_t end = offset + width;
     uint16_t magnitude = value < 0 ? 0u - (uint16_t)value : value;
     memset(&hr_panel[offset], 0, width);
-    do {
-        hr_panel[--end] = hr_digits[magnitude % 10];
-        magnitude /= 10;
-    } while (magnitude && end > offset);
+    /* Finish the most significant digit without a software divide. For
+       wider numbers one quotient gives both the next value and remainder. */
+    while (magnitude >= 10 && end > offset) {
+        uint16_t next = magnitude / 10;
+        hr_panel[--end] = hr_digits[magnitude - next * 10];
+        magnitude = next;
+    }
+    if (end > offset) {
+        hr_panel[--end] = hr_digits[magnitude];
+        magnitude = 0;
+    }
     if (magnitude || (value < 0 && end == offset)) {
         memset(&hr_panel[offset], hr_digits[11], width);
         overflow |= 64;
