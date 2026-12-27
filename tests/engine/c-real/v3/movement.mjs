@@ -103,3 +103,19 @@ g.native("""
 g.check("bounds","-:6",edges=1,fell=1,outside=1,crossed=1)
 g.build()`);
 });
+
+test("a script can install a new surface after another room used the same cache slot", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g = Game()
+g.terrain("w", ["21112111"]*8, "water", name="pool")
+g.room("dry",["."*64]*18)
+pier = g.room("pier",["."*64]*18)
+player = g.player(at=(16,24),speed=4)
+pier.spawn(player,at=(16,24))
+g.on("pressed & J_B","hr_go(ROOM_pier,16,24)")
+g.on("pressed & J_A","hr_put(16,24,TERRAIN_pool)")
+g.on("pressed & J_SELECT","hr_go(ROOM_dry,16,24)")
+g.test("wet","b:6").expect(room="pier",in_water=0).then("a:6",in_water=1).then(
+    "select:6",room="dry",in_water=0).then("b:6",room="pier",in_water=1,overflow=0)
+g.build()`);
+});

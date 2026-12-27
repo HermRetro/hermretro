@@ -105,9 +105,18 @@ void HR(render)(void) BANKED {
     for (uint8_t row = 0; row < hr_layout_rows; ++row) {
         uint16_t start = row * 20u;
         uint8_t *next = &hr_panel[start], *old = &visible[start];
-        if (row < hr_rows && !memcmp(old, next, 20)) continue;
-        memcpy(old, next, 20);
-        set_win_tiles(0, row, 20, 1, next);
+        /* Most frames change a single digit. Keep a restored or newly
+           exposed row complete, but send only the dirty span otherwise. */
+        uint8_t left = 0, end = 20;
+        if (row < hr_rows) {
+            if (!memcmp(old, next, 20)) continue;
+            while (old[left] == next[left])
+                ++left;
+            while (old[end - 1] == next[end - 1])
+                --end;
+        }
+        memcpy(old + left, next + left, end - left);
+        set_win_tiles(left, row, end - left, 1, next + left);
     }
     hr_window_top = 144 - hr_layout_rows * 8;
     if (hr_rows == hr_layout_rows) return;

@@ -38,6 +38,8 @@ void hr_shake(uint8_t frames, uint8_t amount) BANKED {
     hr_lens.shake_range = amount > 24 ? 24 : amount;
 }
 
+#if HR(smooth) != 1 || HR(dead_x) || HR(dead_y)
+#define SMOOTH_FOLLOW
 static int16_t approach(int16_t current, int16_t target, uint8_t dead) {
     int16_t d = target - current;
     if (d > dead)
@@ -49,6 +51,8 @@ static int16_t approach(int16_t current, int16_t target, uint8_t dead) {
     if (d > 0) return current + 1 + (d - 1) / HR(smooth);
     return current - 1 + (d + 1) / HR(smooth);
 }
+
+#endif
 
 static void aim(void) {
     if (!camera_locked) {
@@ -71,8 +75,12 @@ void HR(camera)(void) BANKED {
         hr_lens.base_x = hr_lens.base_y = camera_x = camera_y = 0;
         return;
     }
+#ifdef SMOOTH_FOLLOW
     center_on(approach(hr_lens.base_x, focus_x - 80, HR(dead_x)),
               approach(hr_lens.base_y, focus_y - 72, HR(dead_y)));
+#else
+    center_on(focus_x - 80, focus_y - 72);
+#endif
     if (hr_lens.shake_time) {
         --hr_lens.shake_time;
         camera_x = clamp_axis(hr_lens.base_x + jitter(), world_width - 160);

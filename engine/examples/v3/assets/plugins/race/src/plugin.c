@@ -78,8 +78,8 @@ static void drive(hr_actor_t *a, hr_rival_t *r, const Lane *lane) {
     a->state = leg->direction;
     a->dir = leg->dx < 0 ? -1 : 1;
     a->flip = leg->dx < 0 ? S_FLIPX : 0;
-    a->x += step(&r->rx, leg->dx, leg->frames);
-    a->y += step(&r->ry, leg->dy, leg->frames);
+    if (leg->dx) a->x += step(&r->rx, leg->dx, leg->frames);
+    if (leg->dy) a->y += step(&r->ry, leg->dy, leg->frames);
     if (++r->elapsed < leg->frames) return;
     r->elapsed = 0;
     if (!r->next && ++r->lap == HR_LAPS) ++race_finishers;
@@ -93,10 +93,10 @@ static uint16_t remaining(const hr_actor_t *a) {
     return (uint16_t)(x < 0 ? -x : x) + (uint16_t)(y < 0 ? -y : y);
 }
 
-static uint8_t ahead(const hr_rival_t *r, const hr_actor_t *a) {
+static uint8_t ahead(const hr_rival_t *r, const hr_actor_t *a, uint16_t player_distance) {
     if (r->lap != race_lap) return r->lap > race_lap;
     if (r->next != race_next) return !r->next || (race_next && r->next > race_next);
-    return remaining(a) < remaining(&hero);
+    return remaining(a) < player_distance;
 }
 #endif
 
@@ -111,6 +111,7 @@ void HR(after_collision)(void) BANKED {
     advance();
 #if HR_RIVALS
     uint8_t place = 1;
+    uint16_t player_distance = remaining(&hero);
     /* A dead heat favors the player. Count earlier finishes once. */
     uint8_t finish = race_finishers + 1;
     for (uint8_t i = 0; i < HR_RIVALS; ++i) {
@@ -122,7 +123,7 @@ void HR(after_collision)(void) BANKED {
             drive(a, r, lane);
             face(a, i + 1, a->state);
         }
-        if (ahead(r, a)) ++place;
+        if (ahead(r, a, player_distance)) ++place;
     }
     race_place = race_done ? finish : place;
 #endif

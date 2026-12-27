@@ -15,12 +15,16 @@ static int16_t shown_x, shown_y;
 uint8_t stage, previous_stage, room_changed;
 int16_t world_width, world_height, spawn_x = -1, spawn_y = -1;
 static uint8_t *region(uint16_t x, uint16_t y) {
-    uint8_t slot = ((x >> 4) & 1) | ((y >> 3) & 2);
-    uint16_t id = start + (y >> 4) * row_width + (x >> 4);
+    /* Tags are local region coordinates. Enter and restore invalidate the
+       cache, so only a miss needs a multiply and the global change-log id. */
+    uint8_t rx = x >> 4, ry = y >> 4;
+    uint8_t slot = (rx & 1) | ((ry & 1) << 1);
+    uint16_t tag = ((uint16_t)ry << 8) | rx;
     uint8_t *data = cache[slot];
-    if (cached[slot] != id) {
+    if (cached[slot] != tag) {
+        uint16_t id = start + (uint16_t)ry * row_width + rx;
         hr_region(id, data);
-        cached[slot] = id;
+        cached[slot] = tag;
 #if hrp_world_changes
         for (uint8_t i = 0; i < hr_progress.changed; ++i) {
             if (hr_progress.changes[i].region == id)
@@ -49,7 +53,7 @@ uint8_t hr_get(int16_t x, int16_t y) BANKED {
 }
 uint16_t hr_at(int16_t x, int16_t y) BANKED {
     if ((uint16_t)x >= world_width || y < 0) return MAT_SOLID;
-#ifdef HR_NO_MATERIALS
+#if !HR_TERRAIN_MASK
     return 0;
 #else
     if (y >= world_height) return 0;

@@ -116,10 +116,7 @@ static void pose(void) {
 #endif
 }
 
-static void free_move(uint8_t mode, int8_t x, int8_t y) {
-    int16_t mid = hero.x + (hero.w >> 1);
-    uint16_t terrain = hr_at(mid, hero.y + (hero.h >> 1));
-    uint16_t under = hr_at(mid, inverted ? hero.y - 1 : hero.y + hero.h);
+static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t under) {
     in_water = !!(terrain & MAT_WATER);
 #ifdef HR_MODE_VEHICLE
     if (mode == CONTROL_VEHICLE) {
@@ -156,6 +153,21 @@ static void free_move(uint8_t mode, int8_t x, int8_t y) {
             hero.vy = approach(hero.vy, -6, 2);
     }
 #endif
+}
+
+static void free_move(uint8_t mode, int8_t x, int8_t y) {
+    int16_t mid = hero.x + (hero.w >> 1);
+    /* The mask includes tiles a script can insert later, even if no room
+       starts with them. Plain floors only need the body collision queries. */
+    uint16_t terrain = 0, under = 0;
+#if HR_TERRAIN_MASK & (MAT_WATER | MAT_ICE | MAT_LEFT | MAT_RIGHT | MAT_MUD | MAT_ROPE | MAT_LADDER)
+    terrain = hr_at(mid, hero.y + (hero.h >> 1));
+#endif
+#if HR_TERRAIN_MASK & (MAT_ICE | MAT_LEFT | MAT_RIGHT | MAT_BOUNCE)
+    under = hr_at(mid, inverted ? hero.y - 1 : hero.y + hero.h);
+#endif
+    (void)mid;
+    steer(mode, x, y, terrain, under);
 }
 
 static uint8_t dash(uint8_t button) {

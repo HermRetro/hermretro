@@ -289,14 +289,16 @@ class World:
         header = [f"#define MAT_{name.upper()} {1 << i}u" for i, name in enumerate(MATERIALS)]
         if all(len(room.rows) <= 32 and len(room.rows[0]) <= 32 for room in self.rooms):
             header.append("#define HR_RESIDENT_MAPS 1")
-        if not any(material for _, _, material in self.records):
-            header.append("#define HR_NO_MATERIALS 1")
+        materials = 0
+        for _, _, bits in self.records:
+            materials |= bits
+        header.append(f"#define HR_TERRAIN_MASK {materials}u")
         if any(color for _, color, _ in self.records):
             header.append("#define HR_MAP_COLORS 1")
         for i, material in enumerate(MATERIALS):
-            if any(m & 1 << i for _, _, m in self.records):
+            if materials & 1 << i:
                 header.append(f"#define HR_TERRAIN_{material.upper()} 1")
-        if any(mask("rise fall") & m for _, _, m in self.records):
+        if materials & mask("rise fall"):
             header.append("#define HR_SLOPES 1")
         header.extend(f"#define {self.reference(m)} {i}" for m, i in self.indices.items())
         header.extend(f"#define ROOM_{r.name} {i}" for i, r in enumerate(self.rooms))
