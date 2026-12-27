@@ -2,6 +2,7 @@
 
 import json
 import re
+from contextlib import contextmanager
 from unittest import mock
 
 from backend.game import release
@@ -45,6 +46,26 @@ class Traffic(PublishBase):
             result = step()
         return result, [call["args"][-1] for call in self.gh_calls()[before:]], commands
 
+    @contextmanager
+    def unknown_to_git(self, times):
+        """GitHub's API has the repository, and git is told so many ``times`` for each command that there is none.
+        Yields the seconds waited."""
+        real, left, waited = publish_git.install_git.run_command, dict(times), []
+
+        def run(command, *args):
+            name = next((name for name in left if name in command), None)
+            if name and left[name] and self.remote(REPO).exists():
+                left[name] -= 1
+                url = f"https://github.com/{REPO}.git/"
+                return 128, "", f"remote: Repository not found.\nfatal: repository '{url}' not found"
+            return real(command, *args)
+
+        with (
+            mock.patch.object(publish_git.install_git, "run_command", run),
+            mock.patch.object(publish_git, "time", mock.Mock(sleep=waited.append)),
+        ):
+            yield waited
+
     def switch(self):
         self.fixture["api"]["user"]["body"].update(id=99, login="someone-else", node_id="user-99")
         self.write_fixture()
@@ -57,6 +78,31 @@ class Traffic(PublishBase):
         self.assertEqual(gh, ["user", "graphql", "graphql", "graphql", f"repos/{REPO}"])
         self.assertEqual(git, ["ls-remote", "ls-remote", "push"])
         self.assertEqual(self.refs(), {"refs/heads/trunk": result["commit"], "refs/tags/v0.0.1": result["commit"]})
+
+    def test_a_first_upload_waits_until_git_knows_the_repository_just_created(self):
+        checked = self.call(action="check", repo=REPO, changes="First.")
+        with self.unknown_to_git({"ls-remote": 2, "push": 1}) as waited:
+            result, _, git = self.traffic(lambda: self.call(action="push", review=checked["review"]))
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(git, ["ls-remote"] * 4 + ["push"] * 2)
+        self.assertEqual(waited, [1, 2, 1])
+        self.assertEqual(self.refs(), {"refs/heads/trunk": result["commit"], "refs/tags/v0.0.1": result["commit"]})
+
+    def test_a_repository_git_never_gets_to_know_stops_after_half_a_minute_and_the_next_upload_uses_it(self):
+        checked = self.call(action="check", repo=REPO, changes="First.")
+        with self.unknown_to_git({"ls-remote": 99}) as waited:
+            refused, _, git = self.traffic(lambda: self.call(action="push", review=checked["review"]))
+        self.assertIn("Repository not found", refused["error"])
+        self.assertEqual((sum(waited), "push" in git), (30, False))
+        self.assertIsNone(release.pending(self.root))
+        self.assertTrue(self.publish()["ok"])
+
+    def test_a_repository_that_was_already_there_is_not_waited_for(self):
+        self.github_repo()
+        checked = self.call(action="check", repo=REPO, changes="First.")
+        with self.unknown_to_git({"push": 99}) as waited:
+            refused = self.call(action="push", review=checked["review"])
+        self.assertEqual((refused["code"], waited), ("PUSH_FAILED", []))
 
     def test_a_ready_game_goes_out_after_one_check(self):
         self.github_repo()

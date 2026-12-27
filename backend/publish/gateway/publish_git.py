@@ -17,6 +17,7 @@ import hashlib
 import os
 import shlex
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -38,6 +39,8 @@ CONFIG = (
     "-c", "init.defaultBranch=main",
 )  # fmt: skip
 FILE_MODE = "100644"
+# Seconds between tries while GitHub's git servers do not know a repository it just made.
+NEW_REPOSITORY_WAITS = (1, 2, 4, 8, 15)
 # What git says when the server cannot take branch and tag in one push.
 _NO_ATOMIC = ("does not support --atomic", "atomic push is not supported", "the receiving end does not support")
 
@@ -55,6 +58,18 @@ class PublishGitError(Exception):
 def remote_url(repo: str) -> str:
     """The HTTPS address git pushes ``owner/name`` to."""
     return f"{install_source.GITHUB}{repo}.git"
+
+
+def once_known(step, *, new: bool):
+    """``step()``, tried again on a repository GitHub just made (``new``) while git is told there is none."""
+    for wait in NEW_REPOSITORY_WAITS if new else ():
+        try:
+            return step()
+        except PublishGitError as error:
+            if "Repository not found" not in error.message:
+                raise
+        time.sleep(wait)
+    return step()
 
 
 def remote_refs(url: str, account: publish_github.Identity) -> dict[str, str]:
