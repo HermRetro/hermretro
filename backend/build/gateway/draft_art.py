@@ -88,7 +88,7 @@ def project_picture(root: Path | None, engine: str, name: str) -> Picture:
     except (OSError, ValueError, RuntimeError, IndexError, struct.error) as error:
         raise invalid("Use this game's non-interlaced PNG (up to 512 KiB and 262144 pixels).") from error
     # GB Studio reserves this green for transparency only on native sprite sheets.
-    sprite = engine == engines.MODRETRO and path.is_relative_to(root / "assets/sprites")
+    sprite = engines.of(engine).format == "gbstudio" and path.is_relative_to(root / "assets/sprites")
     rgba = b"".join(
         _CLEAR if not pixel[3] or (sprite and pixel[:3] == (0x65, 0xFF, 0)) else bytes(pixel) for pixel in pixels
     )
