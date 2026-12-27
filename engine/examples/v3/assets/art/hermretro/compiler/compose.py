@@ -25,6 +25,7 @@ def compose(game, plan):
             game.room("start")
     # Inventory and progression can declare fields referenced by contacts.
     game.inventory.compile(out, plan)
+    game.market.compile(out, plan)
     game.cards.compile(out, plan)
     game.battle.compile(out, plan)
     game.progress.compile(out, plan)

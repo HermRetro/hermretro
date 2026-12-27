@@ -22,6 +22,7 @@ from .interface.authoring import Interface
 from .racing.race import Race
 from .rpg.battle import Battle
 from .rpg.inventory import Inventory
+from .rpg.market import Market
 from .rpg.progression import Progression
 from .rpg.town import Town
 from .rpg.travel import Travel
@@ -68,6 +69,7 @@ class Game(Checks, Gameplay):
         self.sequences = Sequences(self)
         self.save = Saves(self)
         self.inventory = Inventory(self)
+        self.market = Market(self)
         self.battle = Battle(self)
         self.progress = Progression(self)
         self.town = Town(self)

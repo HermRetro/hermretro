@@ -52,3 +52,22 @@ g.on("pressed & J_B",fight)
 Battle HP and MP are separate fields. Attacks can use `heal`, `guard`, `poison`, `when` and `effect`.
 A denied move consumes no turn. Watch `battle_result` for BATTLE_WIN, BATTLE_LOSS or BATTLE_FLED.
 Set `win` and `lose` actions on the foe. `battle_reward_full` flags a bundle that would overflow.
+
+## Finite markets and production
+
+```python
+g.inventory.wallet(initial=60).add("ore",price=2).add("steel",price=9)
+g.market.stall("mine","ore",stock=6,capacity=10,scarcity=1,spread=1)
+g.market.stall("forge","steel",capacity=5)
+g.market.producer("smelt",{"forge":1},inputs={"mine":2},every=300)
+g.on("pressed & J_A","hr_trade(STALL_forge,1)")
+```
+
+Use positive quantities to buy, negative to sell, up to 99 per trade. Preview with
+`hr_quote(STALL_mine,-2)`. Price rises by scarcity per missing unit. Selling returns
+the price after restocking minus spread. Refusal leaves balances alone. Check
+market_error and item_error. Use stock_mine, stock_forge and clock_smelt as fields.
+
+Production checks the entire batch before moving stock. Use every in updates,
+or omit it and call `hr_produce(PRODUCE_smelt)`. Watch market_blocked for
+automatic batches that could not fit or ran short. Multiple stalls can trade one item.

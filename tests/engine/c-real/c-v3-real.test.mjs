@@ -19,6 +19,7 @@ import "./v3/combat.mjs";
 import "./v3/interface.mjs";
 import "./v3/saves.mjs";
 import "./v3/rpg.mjs";
+import "./v3/market.mjs";
 import "./v3/cards.mjs";
 import "./v3/sequences.mjs";
 import "./v3/audio.mjs";
