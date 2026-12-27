@@ -62,6 +62,7 @@ account switch. Avoid switching during a request. A mismatch stops further work 
   Older commits remain in the history.
 - GitHub's git servers can answer "Repository not found" for a repository the API just made. That answer alone is tried
   again for 30 seconds, only on a repository this upload created.
+- An upload may take 30 minutes while its bytes keep moving, and ends once none have moved for 5.
 - Before Git push, a pending record holds the expected refs, metadata, mode, baseline and payload digest.
   The next check resolves an interrupted push before staging another. Never treat an unknown outcome as failure.
   A successful push records its commit and a bounded version history. If the live project no longer matches the

@@ -74,7 +74,8 @@ copy, `UNREADABLE`, `FILE_TOO_LARGE`, `HARD_LINK`, `TOO_MANY`, `TOO_LARGE` (coun
 holds), `SOURCE_UNREADABLE` (a source a build reads that the publish cannot hold or read safely: a linked source
 folder or file, a hard link, a leftover too large, so the ROM cannot be held to the sources; for a game written in C,
 a link or a special file anywhere in its project file, `src/`, `assets/` or `art/`, the sentence saying which and what
-to do), `BAD_NAME`) or a single problem's own code (`NO_README`, `HOME_PATH`, `SECRET`, …); `NOT_YOURS`,
+to do), `BAD_NAME`) or a single problem's own code (`NO_README`, `HOME_PATH`, `SECRET` (also what GitHub's
+push protection found: one of `problems` for each file and `line` it names), …); `NOT_YOURS`,
 `NO_CHANGES`, `LICENSE_CONFLICT` (the game's own `LICENSE` does not state the licence being published, or its
 copyright line, CC0's waiver, names another holder than `copyright`);
 `CREATE_UNKNOWN`, `REPO_GONE`, `REPO_NOT_EMPTY` (any ref, tags too), `REPO_UNKNOWN`, `NO_ACCESS`, `OTHER_ACCOUNT` (not
