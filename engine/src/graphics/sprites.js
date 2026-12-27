@@ -3,6 +3,7 @@ import { nativeSpriteAnimationIndices } from "./sprite-analysis.js";
 import { resourceSlug, stableResourceId, writeProjectJsonAtomic } from "../project/project-files.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { findAssetMetadata } from "../assets/asset-common.js";
+import { modretro } from "../shared/offered.js";
 export const SOURCE_PREVIEW_LABEL =
   "Authored sprite source composite; not an emulator framebuffer or gameplay capture.";
 export const MAX_PREVIEW_FRAMES = 32;
@@ -73,6 +74,7 @@ function simpleProfile(profile) {
   if (profile === "static" || profile === "static16x16") {
     return {
       width: 16,
+      numTiles: 2,
       animationType: "fixed",
       flipLeft: false,
       boundsY: -8,
@@ -83,6 +85,7 @@ function simpleProfile(profile) {
   if (profile === "directional" || profile === "directional48x16") {
     return {
       width: 48,
+      numTiles: 5,
       animationType: "multi",
       flipLeft: true,
       boundsY: -8,
@@ -93,6 +96,7 @@ function simpleProfile(profile) {
   if (profile === "directional_animated" || profile === "directional_animated96x16") {
     return {
       width: 96,
+      numTiles: 10,
       animationType: "multi_movement",
       flipLeft: true,
       boundsY: 0,
@@ -113,6 +117,7 @@ function simpleLayout(input) {
   const cellBounds = input.gridSize === 16 && input.sceneType === "TOPDOWN";
   return {
     animationType: profile.animationType,
+    numTiles: modretro() ? profile.numTiles : undefined,
     flipLeft: profile.flipLeft,
     canvasWidth: 16,
     canvasHeight: 16,
@@ -324,7 +329,7 @@ export async function createSpriteResource(projectRoot, input, access) {
     );
   }
   const layout = input.profile === "metasprite" ? metaspriteLayout(input) : simpleLayout(input);
-  const numTiles = spriteObjectCount(input.image, layout.animations);
+  const numTiles = layout.numTiles ?? spriteObjectCount(input.image, layout.animations);
   assertSpriteTileLimit(numTiles, input.colorMode);
   const metadata = {
     _resourceType: "sprite",

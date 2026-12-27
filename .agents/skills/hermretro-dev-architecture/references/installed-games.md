@@ -10,11 +10,12 @@ the last tool only with a verified HermRetro Recorder installation.
 Developer Mode activation always stays in the official ModRetro Updater.
 Chat requests for setup, play and flash use a fresh Hermes approval key on every call, even when
 an engine request ID repeats. For capture, this applies to `connect` and `start_recording`.
-Each hardware action goes through Hermes's approval prompt (`pre_tool_call`, `backend/hermes/hooks.py`), or, for the
-Games page's Install on Chromatic, through hermretro's own confirm dialog, every time (`device_install`, below): a
+Each hardware action goes through Hermes's approval prompt (`pre_tool_call`, `backend/hermes/hooks.py`), or, on the
+page, through hermretro's own dialog, every time. For Install on Chromatic (`device_install`, below) that is a
 single-use confirmation bound to the profile, the game as reviewed, its ROM's SHA-256 and size, the session and the
-device. No agent tool, skill, chat, the player frame or a capture route reaches `device_install` or the broker's
-`page_flash`. Neither guards against a process running as the user: Hermes skips its prompt when Approvals are off,
+device. For the Chromatic shown in the emulator's place ([below](#recording-the-chromatic)) it is the dialog that
+connects it. No agent tool, skill, chat, the player frame or a capture route reaches `device_install`,
+`device_recording` or the broker's `page_flash`. Neither guards against a process running as the user: Hermes skips its prompt when Approvals are off,
 and the agent's terminal can run the toolchain's Chromatic CLI directly.
 The engine's `device` tool (`engine/src/device/chromatic.js`, `ChromaticService`): `status` answers at
 once without touching USB (`{success, sessionId, platform, arch, backend: {supported, target | reason}, drivers,
@@ -45,6 +46,14 @@ changed since is `CHANGED`); without one, the same game from another source is `
 has `replaced` (`{ id, deleted }`: the game it replaced and the chats deleted with it) and, when Delete left
 something, `warning`. Each failure is `{ ok: false, code, error }`, and the page shows `error` as it is.
 
+- **ROM inspection in Build** uses the same `game_inspect` transfer format for a single .gb or .gbc up to 8 MiB.
+  A new ModRetro Build It chat sends `romChunk` with `storedId`, `requestId`, a zero-based `sequence` and
+  `chunks: [{ path, offset, data }]`. Each piece carries at most 192 KiB encoded as base64, with a fixed file name.
+  `romAttach` with the next sequence returns `{ ok, romPath, sizeBytes, sha256 }`. If submission fails, send
+  `romDiscard` with the same `storedId`, `requestId` and the returned `romPath` when available. This releases
+  completed attachments as well as unfinished transfers. Cancelling the pending chat releases its remaining handles.
+  The broker keeps up to eight attachments in memory for ten minutes or until restart. The opaque handle works only
+  for `chromatic_rom_inspect` in the owning pending chat. No library entry or device grant is made.
 - **Local import** sends `game_inspect` chunks under one request id and increasing sequence number, then `files` to
   preview or `discard` to abandon. A request with `action: accounts` lists active CLI logins. A GitHub preview uses only the named `account`. Confirmation of
   either requires cached bytes. A storage failure returns `PREVIEW_UNAVAILABLE` before confirmation.
@@ -146,6 +155,26 @@ studio profile only, every action synchronous, `hardware_enabled` read from its 
 profile, game, title, version, commit, romSha256, sizeBytes, device, phase, outcome, stage, error?, t }`, `phase`
 `dispatching`, `admitted` or `settled`, `outcome` `succeeded`, `failed`, `refused` or `unknown`. The flash receipts
 (`device/flashes.json`) say what was last flashed from this computer for each game, page or chat.
+
+## Recording the Chromatic
+
+The page opens the Chromatic's camera and microphone itself
+([areas/chromatic](../../../../page/areas/README.md#chromatic-the-chromatic-in-the-emulators-place)).
+`device_recording` (`backend/device/gateway/recording_rpcs.py`, studio profile only) stores what it records as a
+clip among the game's captures (`backend/player/clips.py`) and reaches no device. `id` is the game's, or `demo`:
+- `{ action: "prepare", id }` → `{ ok, hardware_enabled, instance? }`. With hardware tools on, the page keeps the
+  returned `instance` for that connection. It identifies the game and its folder even if a replacement reuses the id.
+- `{ action: "begin", id, instance, last30?, mac? }` → `{ ok, clip }`. For Last 30 s, `last30: true` limits playback to the last
+  half minute even when the first fragment starts earlier. The page sends `mac: true` when the Mac captured the
+  clip, so playback accounts for the Chromatic's USB sound arriving 40 ms before its picture.
+- `{ action: "append", id, instance, clip, at, data }` → `{ ok }` stores up to 1 MiB in base64 at its place in the recording.
+  One whose answer was lost can be sent again.
+- `{ action: "finish", id, clip }` → `{ ok, path }`, also when the clip was saved before.
+
+It refuses with `BAD_PARAMS`, `NO_GAME`, `GAME_CHANGED` (a different instance), `HARDWARE_DISABLED` (all but `prepare` and `finish`), `OVER` (the recording
+ended, a part is missing, or it is over 2 GiB), `BUSY` (it is being saved), `CHANGED` (the game or its captures changed
+meanwhile), `NOTHING` (there is nothing to save) or `IO_ERROR`. The page asks again after `BUSY`, `CHANGED` and no
+answer.
 
 ## Captures and save states
 

@@ -38,6 +38,7 @@ function readState(root) {
 
   return {
     ready: true,
+    ...(root.dataset.history === 'true' ? { history: true } : {}),
     paused: root.dataset.paused === 'true',
     muted: root.dataset.muted === 'true',
     annotating: root.dataset.annotating === 'true',
@@ -75,7 +76,7 @@ export function watchState(onBindings = () => {}) {
     const observer = new MutationObserver(() => report(root))
 
     // One call: observing the same node twice replaces the first options. `hidden` is the record badge.
-    observer.observe(root, { subtree: true, attributes: true, attributeFilter: ['data-paused', 'data-muted', 'data-annotating', 'hidden'] })
+    observer.observe(root, { subtree: true, attributes: true, attributeFilter: ['data-paused', 'data-muted', 'data-annotating', 'data-history', 'hidden'] })
     report(root)
   }
 

@@ -84,3 +84,8 @@ def review_text(records: list[dict]) -> str:
     if left:
         lines += ["", "Left for after the merge:"] + [f"- {o['label']}: {o['what']}" for o in left]
     return "\n".join(lines)
+
+
+def purpose(view: dict) -> str:
+    parts = [view["title"]] + [text for name in ("Summary", "Why") if (text := section(view["body"], name))]
+    return "\n>\n".join("> " + part.replace("\n", "\n> ") for part in parts)

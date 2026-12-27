@@ -63,6 +63,7 @@ export function ControlBar({ game, sending, image, note, guided, modes, panelOpe
           }))),
           { id: 'issue', icon: 'flag', label: guided ? 'Pin feedback' : 'Report issue' },
           ...(hasList ? [{ id: 'checks', icon: 'checklist', label: 'All checks' }] : []),
+          ...(frame.history ? [{ id: 'history', icon: 'history', label: 'Saved states', disabled: frame.recording }] : []),
           { id: 'annotate', icon: 'inspect', label: 'Annotate' },
           { id: 'shot', icon: 'device-camera', label: 'Screenshot' },
           { id: 'ask', icon: 'comment-discussion', label: `Ask ${AGENT}` },
@@ -73,6 +74,7 @@ export function ControlBar({ game, sending, image, note, guided, modes, panelOpe
           if (id === 'issue' || id === 'checks') return setPanelOpen(id)
           if (SCALES.includes(id)) setPrefs({ scale: id })
           else if (id === 'view') setPrefs({ view: prefs.view === 'device' ? 'screen' : 'device' })
+          else if (id === 'history') frame.press('history')
           else if (id === 'annotate') onAnnotate()
           else if (id === 'shot') onShot()
           else if (id === 'ask') onAsk()

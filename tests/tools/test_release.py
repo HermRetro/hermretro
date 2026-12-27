@@ -2,6 +2,7 @@ import json
 import importlib.util
 import io
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -42,42 +43,59 @@ class Versions(unittest.TestCase):
         self.assertRegex(release.manifest_version((ROOT / "plugin.yaml").read_text()), r"^\d+\.\d+\.\d+$")
 
 
+def git(repo, *args):
+    return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+
+def commit_version(repo, version, title):
+    (repo / "plugin.yaml").write_text(f'version: {version}\nrequires_hermes: ">=1.0.0"\n')
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "--allow-empty", "-m", title)
+    return git(repo, "rev-parse", "HEAD")
+
+
 class Rehearsal(unittest.TestCase):
     """Real local Git transactions, with only the GitHub API and Desktop replaced."""
 
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        root = Path(folder.name)
-        self.repo = root / "repo"
-        self.repo.mkdir()
-        for context in (
-            mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}),
-            mock.patch.object(release.remote, "ROOT", self.repo),
-            redirect_stdout(io.StringIO()),
-        ):
-            context.__enter__()
-            self.addCleanup(context.__exit__, None, None, None)
-        self.git("init", "-q", "-b", "main")
-        self.git("config", "user.name", "Rehearsal")
-        self.git("config", "user.email", "test@example.invalid")
-        self.git("init", "-q", "--bare", "-b", "main", str(root / "origin"))
-        self.git("remote", "add", "origin", str(root / "origin"))
-        workflow = self.repo / ".github/workflows/ci.yml"
+    @classmethod
+    def setUpClass(cls):
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}):
+            cls.make_template()
+
+    @classmethod
+    def make_template(cls):
+        cls.template = root = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        repo = root / "repo"
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        git(repo, "config", "user.name", "Rehearsal")
+        git(repo, "config", "user.email", "test@example.invalid")
+        git(repo, "init", "-q", "--bare", "-b", "main", str(root / "origin"))
+        git(repo, "remote", "add", "origin", str(root / "origin"))
+        workflow = repo / ".github/workflows/ci.yml"
         workflow.parent.mkdir(parents=True)
         workflow.write_text(f"env:\n  HERMES_REF: {'a' * 40}\n")
-        (self.repo / "skills").mkdir()
-        (self.repo / "skills/plugin.yaml").write_text('requires_hermes: ">=1.0.0"\n')
-        (self.repo / "backend").mkdir()
-        (self.repo / "backend/library.py").write_text("# original library")
-        (self.repo / "__init__.py").write_text("# previous runtime")
-        self.old = self.commit("87.43.15", "initial")
-        self.git("tag", "v87.43.15")
-        self.git("switch", "-q", "-c", "dev")
-        (self.repo / "__init__.py").write_text("# new runtime")
+        (repo / "skills").mkdir()
+        (repo / "skills/plugin.yaml").write_text('requires_hermes: ">=1.0.0"\n')
+        (repo / "backend").mkdir()
+        (repo / "backend/library.py").write_text("# original library")
+        (repo / "__init__.py").write_text("# previous runtime")
+        cls.old = commit_version(repo, "87.43.15", "initial")
+        git(repo, "tag", "v87.43.15")
+        git(repo, "switch", "-q", "-c", "dev")
+        (repo / "__init__.py").write_text("# new runtime")
         workflow.write_text(workflow.read_text() + "# new automation\n")
-        self.sha = self.commit("87.43.16", "feat(testing): safer releases (#1)")
-        self.git("push", "-q", "origin", "main", "dev", "--tags")
+        cls.sha = commit_version(repo, "87.43.16", "feat(testing): safer releases (#1)")
+        git(repo, "push", "-q", "origin", "main", "dev", "--tags")
+
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.repo = root / "repo"
+        self.enterContext(mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}))
+        self.enterContext(mock.patch.object(release.remote, "ROOT", self.repo))
+        self.enterContext(redirect_stdout(io.StringIO()))
+        shutil.copytree(self.template, root, dirs_exist_ok=True)
+        self.git("remote", "set-url", "origin", str(root / "origin"))
         self.made = {"v87.43.15": dict(tag_name="v87.43.15", draft=False, prerelease=False, published_at="then")}
         self.evidence = {"qualification": dict(id=100, attempt=1, jobs={"Release ready": [1, 1]})}
         self.actions = []
@@ -140,13 +158,15 @@ class Rehearsal(unittest.TestCase):
             self.addCleanup(context.stop)
 
     def git(self, *args):
-        return subprocess.check_output(["git", *args], cwd=self.repo, text=True).strip()
+        return git(self.repo, *args)
 
     def commit(self, version, title):
-        (self.repo / "plugin.yaml").write_text(f'version: {version}\nrequires_hermes: ">=1.0.0"\n')
-        self.git("add", ".")
-        self.git("commit", "-q", "--allow-empty", "-m", title)
-        return self.git("rev-parse", "HEAD")
+        return commit_version(self.repo, version, title)
+
+    def test_pushes_are_private_to_each_copy(self):
+        self.git("push", "-q", "origin", "HEAD:refs/heads/only-here")
+        self.assertEqual(self.git("ls-remote", "origin", "refs/heads/only-here").split()[0], self.sha)
+        self.assertEqual(git(self.template / "repo", "ls-remote", "origin", "refs/heads/only-here"), "")
 
     def operate(self, command="start", rc=False, *, tag=None, options=()):
         argv = [command, *options]

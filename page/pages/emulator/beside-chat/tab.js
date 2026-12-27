@@ -4,6 +4,7 @@ import { callBackend, callStudio } from '#core/backend.js'
 import { on } from '#core/events.js'
 import { DEMO_GAME, DEMO_ID, ID } from '#core/ids.js'
 import { RPC_PLAYER } from '#core/rpc.js'
+import { useChromatic } from '#areas/chromatic/index.js'
 import { annotateGame, askAboutGame, playableUpdate, PlayerAway, PlayerNotice, PlayerStage, readGameBuildStatus, usePlayerQuery } from '#areas/player/index.js'
 import { EmulatorBar } from '#pages/emulator/emulator-bar.js'
 import { OverPlayer } from '#pages/emulator/over-player.js'
@@ -166,7 +167,8 @@ function SideEmulator({ ctx, initialGame, paneId }) {
   const currentBuild = buildStatus.isError ? null : playableUpdate(buildStatus.data?.game, player.data)
   const rebuilt = Boolean(live && currentBuild && dismissed !== currentBuild)
   const frameKey = live && player.data?.url ? `${opened}:${player.data.url}` : null
-  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data), scopeRef, visible: live && shown })
+  const chromatic = useChromatic(game)
+  const bridge = usePlayerBridge({ ctx, frameKey, frameRef, onAnnotate: data => annotateGame(ctx, game, data), scopeRef, visible: live && shown && !chromatic })
   const hardwareOn = Boolean(buildStatus.data?.device?.hardwareEnabled)
 
   return jsxs('div', {
@@ -185,10 +187,11 @@ function SideEmulator({ ctx, initialGame, paneId }) {
                 focused: bridge.focused,
                 game,
                 hardwareOn,
-                onAsk: () => askAboutGame(ctx, game, bridge.snap),
+                onAsk: () => askAboutGame(ctx, game, chromatic ?? bridge),
                 onFull: () => void stageRef.current?.requestFullscreen?.()?.catch?.(() => {}),
                 onToggleCaptures: () => setCapturesOpen(open => !open),
-                player
+                player,
+                visible: shown
               }, 'bar'),
               note
                 ? jsxs('div', {
@@ -211,7 +214,7 @@ function SideEmulator({ ctx, initialGame, paneId }) {
               jsx(PlayerNotice, { game, onRefresh: () => setReload(value => value + 1), player, refreshing: player.isFetching }, 'notice'),
               jsx(PlayerStage, {
                 ctx, frameKey, frameRef, game, player, ready: bridge.frame.ready, stageRef, visible: true,
-                over: jsx(OverPlayer, { game, onLater: () => setDismissed(currentBuild), onReload: () => setReload(value => value + 1), rebuilt }, 'over')
+                over: shown ? jsx(OverPlayer, { game, onLater: () => setDismissed(currentBuild), onReload: () => setReload(value => value + 1), rebuilt }, 'over') : null
               }, 'player')
             ]
         : [jsx(PlayerAway, { onBring: () => claimLive(surface), where: 'Playing in hermretro' }, 'away')])

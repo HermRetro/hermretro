@@ -134,6 +134,54 @@ class Rehearsal(unittest.TestCase):
             with self.assertRaises(ValueError):
                 producer({1: broken})
 
+    def test_only_the_compiler_shard_can_start_without_a_pair_of_roms(self):
+        from tests.acceptance import broker_acceptance as suite
+
+        with (
+            patch.object(suite, "check_election", return_value=("a", "b", "control")),
+            patch.object(suite, "check_missing_identity"),
+            patch.object(suite.projects, "create_and_edit", return_value=("status", None)),
+            patch.object(suite.projects, "build_roms", return_value=("a.gb", "b.gb", "ha", "hb", {})) as build,
+        ):
+            run = suite.start(None, None, ("compiler",))
+            build.assert_not_called()
+            self.assertEqual(run.client_b, "b")
+            for parts in (("author",), ("repeat",), ("play",), ("compiler", "play"), tuple(suite.PARTS)):
+                with self.subTest(parts=parts):
+                    build.reset_mock()
+                    self.assertEqual(suite.start(None, None, parts).rom_b, "b.gb")
+                    build.assert_called_once_with(None, "a", "b")
+
+    @patch.dict(os.environ, GITHUB_RUN_ID="42", GITHUB_SHA="abc")
+    def test_coverage_requires_the_exact_startup_checks_for_each_job(self):
+        manifest = json.loads((ROOT / "tools/ci/acceptance_ids.json").read_text())
+        for part in (*coverage_ids.GROUPS, "whole"):
+            groups = list(coverage_ids.GROUPS) if part == "whole" else [part]
+            ids = [name for group in ["startup", *groups] for name in manifest[group].split()]
+            if part == "compiler":
+                ids.remove("O3")
+            report = dict(run="42", sha="abc", platform=["linux", "x86_64"], part=part, attempt=1, groups=groups)
+            with self.subTest(part=part):
+                checks = [{"id": name} for name in ids]
+                coverage_ids.validate(dict(report, checks=checks), "ubuntu-latest", part, 1)
+                for bad in (checks[1:], checks + [{"id": "O3"}], checks + [checks[0]]):
+                    with self.assertRaises(ValueError):
+                        coverage_ids.validate(dict(report, checks=bad), "ubuntu-latest", part, 1)
+                if part == "compiler":
+                    for startup in (manifest["startup"].replace("O3", ""), manifest["startup"] + " O3"):
+                        with self.assertRaises(ValueError):
+                            coverage_ids.validate(
+                                dict(report, checks=checks),
+                                "ubuntu-latest",
+                                part,
+                                1,
+                                manifest=dict(manifest, startup=startup),
+                            )
+                else:
+                    with self.assertRaises(ValueError):
+                        without_pair = [item for item in checks if item["id"] != "O3"]
+                        coverage_ids.validate(dict(report, checks=without_pair), "ubuntu-latest", part, 1)
+
     @patch.dict(os.environ, GITHUB_RUN_ID="42", GITHUB_SHA="abc")
     def test_equal_incomplete_suites_and_wrong_attempts_cannot_pass(self):
         manifest = json.loads((ROOT / "tools/ci/acceptance_ids.json").read_text())

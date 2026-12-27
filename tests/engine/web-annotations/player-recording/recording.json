@@ -177,7 +177,7 @@
   {
     "step": "the recorder",
     "value": {
-      "mimeType": "video/webm;codecs=vp9,opus",
+      "mimeType": "video/mp4;codecs=avc1.42E01F,opus",
       "timeslice": 1000
     }
   },
@@ -223,7 +223,7 @@
           "text": "Video saved locally."
         },
         "body > div.cgv-notices > div.cgv-capture-toast > div.cgv-toast-actions > a.cgv-capture-link:1": {
-          "download": "video-1.webm",
+          "download": "video-1.mp4",
           "href": "https://preview.invalid/game/codex-captures/0f0f0f0f-0000-4000-8000-000000000001/media?download=1",
           "text": "Download"
         },
@@ -247,20 +247,20 @@
           "kind": "video",
           "media": {
             "bytes": 80,
-            "type": "video/webm;codecs=vp9,opus"
+            "type": "video/mp4;codecs=avc1.42e01f,opus"
           },
           "metadata": {
             "schemaVersion": 1,
             "source": "live-game-canvas-and-game-audio",
-            "mimeType": "video/webm;codecs=vp9,opus",
+            "mimeType": "video/mp4;codecs=avc1.42e01f,opus",
             "audioIncluded": true,
             "status": "complete",
             "error": null,
             "omittedBytes": 0,
             "releaseConfirmed": true,
             "bytes": 80,
-            "width": 160,
-            "height": 144,
+            "width": 640,
+            "height": 576,
             "maxVideoFramesPerSecond": 60,
             "startRequested": {
               "utc": "<time>",
@@ -336,7 +336,7 @@
     "value": 1
   },
   {
-    "step": "a browser without VP9: recorded and saved as VP8",
+    "step": "a browser without H.264 or VP9: recorded and saved as VP8",
     "value": {
       "page": {
         "body > div.cgv-notices > div.cgv-capture-toast > div.cgv-toast-actions > a.cgv-capture-link:1": {
@@ -367,8 +367,8 @@
             "omittedBytes": 0,
             "releaseConfirmed": true,
             "bytes": 16,
-            "width": 160,
-            "height": 144,
+            "width": 640,
+            "height": 576,
             "maxVideoFramesPerSecond": 60,
             "startRequested": {
               "utc": "<time>",

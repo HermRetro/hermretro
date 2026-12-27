@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 
 from .. import build
+from ..system import engines
 from . import host
 
 
-def reminder(count, limit):
+def reminder(count, limit, *, open_design=False):
     """count includes the request being prepared. Coalesce coincident milestones on short turns."""
     if type(limit) is not int or limit <= 0:
         return None
@@ -19,6 +20,12 @@ def reminder(count, limit):
         tip = "Report what's playable, untested or blocked. Mark any incomplete preview unfinished."
     elif left <= limit // 10:
         tip = "Leave time to verify the latest ROM and present it with honest gaps."
+    elif open_design:
+        tip = (
+            "Check requested behavior and exclusions on the real build before delivery."
+            if left <= limit // 4
+            else "Consider testing the defining behavior before more polish."
+        )
     elif left <= limit // 4:
         tip = "Check the main route, restart and outstanding mechanics before delivery."
     else:
@@ -30,7 +37,7 @@ def notice(access, session, conversation, count, limit):
     if type(count) is not int or count < 1 or not access.root:
         return None
     try:
-        tip = reminder(count, limit)
+        tip = reminder(count, limit, open_design=engines.of(access.engine).open_design)
         if type(limit) is not int or limit <= count:
             return None
         left = limit - count

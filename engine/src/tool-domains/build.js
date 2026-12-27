@@ -1,4 +1,5 @@
 import { tryInput } from "./play-feedback.js";
+import { retireGoals } from "./game-goals.js";
 import { checkRoutes } from "./saved-routes.js";
 import { projectWarnings } from "../project/project-summary.js";
 import path from "node:path";
@@ -22,10 +23,34 @@ function compactBuildDebug({ debugArtifacts, sourceDebug, ...result }) {
   };
 }
 
+// Keep the broker's receipt, the exact ROM identity, budget and warnings.
+// A C game's link arguments repeat every object path on every edit.
+function compactRuntimeBuild(result) {
+  if (!result.success) return result;
+  const { path, sha256, sizeBytes } = result.rom;
+  return {
+    success: true,
+    builder: result.builder,
+    outputPath: result.outputPath,
+    rom: { path, sha256, sizeBytes },
+    durationMs: result.durationMs,
+    incremental: result.incremental,
+    budget: result.budget,
+    ...(result.logPath && { logPath: result.logPath }),
+    ...(result.logError && { logError: result.logError }),
+    ...(result.stdoutOmittedLines && { stdoutOmittedLines: result.stdoutOmittedLines }),
+    ...(result.diagnostics?.length && { diagnostics: result.diagnostics }),
+    ...(result.diagnosticsTruncated && { diagnosticsTruncated: true }),
+    ...(result.stderr && { stderr: result.stderr }),
+    ...(result.stdout && { stdout: result.stdout }),
+  };
+}
+
 export function registerBuildTools(server, context) {
   const {
     session,
     emulator,
+    routePlayer,
     configuredToolchain,
     safely,
     selectedProject,
@@ -33,30 +58,39 @@ export function registerBuildTools(server, context) {
     runArtifact,
     runProjectArtifact,
   } = context;
-  function buildSelectedCGame(input, meta, routes, quickCheck) {
+  function buildSelectedCGame(input, { meta, images }, routes, quickCheck, detail) {
     return runProjectArtifact(async (project) => {
       if (project.format !== "c") {
         throw new GameStudioProjectError("PROJECT_BUSY", "The selected project changed while the build started.");
       }
-      const { result, sourcesDigest } = await buildCGame(project, input);
+      if (input.runtimeVersion === 2) retireGoals(routePlayer);
+      const { result: build, sourcesDigest, runtimeVersion, spritePoses, checks } = await buildCGame(project, input);
+      const result = runtimeVersion === 2 && detail !== "full" ? compactRuntimeBuild(build) : build;
       if (result.success) {
         meta["hermretro/build-sources"] = sourcesDigest;
         if (routes) {
-          const routeChecks = await checkRoutes(project, result, configuredToolchain, input.signal, quickCheck);
+          const routeChecks = await checkRoutes(
+            project,
+            result,
+            configuredToolchain,
+            input.signal,
+            quickCheck,
+            runtimeVersion === 2 ? { images, routePlayer, spritePoses, checks, detail } : undefined,
+          );
           if (routeChecks) return { ...result, routeChecks };
         }
       }
       return result;
     });
   }
-  async function buildSelectedRom({ detail = "compact", quickCheck, ...input }, meta, routes) {
+  async function buildSelectedRom({ detail = "compact", quickCheck, ...input }, output, routes) {
     if (quickCheck && (!routes || input.sourcePath || input.projectPath))
       throw new Error("Use quickCheck on the selected HermRetro project only.");
     if (input.sourcePath) {
       if (input.projectPath) throw new Error("Provide either projectPath or sourcePath, not both.");
       return runActivity(() => buildRom({ ...input, projectRoot: emulator.authorizedRoot(), projectPath: undefined }));
     }
-    if ((await selectedProject()).format === "c") return buildSelectedCGame(input, meta, routes, quickCheck);
+    if ((await selectedProject()).format === "c") return buildSelectedCGame(input, output, routes, quickCheck, detail);
     if (quickCheck) throw new Error("Select a HermRetro game for quickCheck.");
     return runArtifact(async (project, access) => {
       const projectPath = input.projectPath ?? project.projectPath;
@@ -98,7 +132,7 @@ export function registerBuildTools(server, context) {
         ).catch(() => false);
         if (sameSources && direct) {
           const receipt = await directPlayerReceipt(direct, result, configuredToolchain).catch(() => null);
-          if (receipt) meta["hermretro/direct-player"] = receipt;
+          if (receipt) output.meta["hermretro/direct-player"] = receipt;
         }
       }
       const relative = path.relative(project.projectRoot, result.outputPath).split(path.sep).join("/");
@@ -133,7 +167,10 @@ export function registerBuildTools(server, context) {
     async (input, extra) =>
       safely(() =>
         emulator.perform(
-          (signal) => runProjectArtifact((project) => checkCGame(project, { ...input, signal })),
+          (signal) =>
+            runProjectArtifact((project) =>
+              checkCGame(project, { ...input, signal, runtimeVersion: extra._meta?.["hermretro/runtime"] }),
+            ),
           extra.signal,
         ),
       ),
@@ -187,13 +224,20 @@ export function registerBuildTools(server, context) {
     },
     async (input, extra) => {
       const meta = {};
+      const images = [];
       const result = await safely(() =>
         emulator.perform(
-          (signal) => buildSelectedRom({ ...input, signal }, meta, extra._meta?.["hermretro/playtests"] === true),
+          (signal) =>
+            buildSelectedRom(
+              { ...input, signal, runtimeVersion: extra._meta?.["hermretro/runtime"] },
+              { meta, images },
+              extra._meta?.["hermretro/playtests"] === true,
+            ),
           extra.signal,
         ),
       );
       if (Object.keys(meta).length > 0 && !result.isError) result._meta = { ...result._meta, ...meta };
+      if (!result.isError) result.content.push(...images);
       return result;
     },
   );

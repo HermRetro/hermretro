@@ -2,6 +2,7 @@ import { open, realpath } from "node:fs/promises";
 import path from "node:path";
 import { includesPalette, MAX_PALETTES, packTilePalettes, shareObjectColors } from "./graphics-palette-packing.js";
 import { PNG_SIGNATURE } from "../shared/bytes.js";
+import { modretro } from "../shared/offered.js";
 import { decodeValidatedPng } from "../assets/png.js";
 const MAX_IMAGE_BYTES = 24 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 4096;
@@ -204,10 +205,12 @@ export async function loadPng(projectRoot, assetPath) {
     if (information.size > MAX_IMAGE_BYTES) {
       throw new RangeError(`Graphics asset exceeds the ${MAX_IMAGE_BYTES}-byte safety limit.`);
     }
-    const image = decodePng(await handle.readFile(), assetPath);
+    const content = await handle.readFile();
+    const image = decodePng(content, assetPath);
     return {
       assetPath: path.relative(root, resolvedPath).split(path.sep).join("/"),
       image,
+      content,
     };
   } finally {
     await handle.close();
@@ -393,12 +396,12 @@ export function analyzeGraphicsImage(image, assetPath, options = {}) {
     });
   }
   const allowFlipDeduplication = options.allowFlipDeduplication ?? colorMode === "color";
-  const usedTiles =
-    kind === "sprite"
-      ? spriteTileUse(orientedTiles, tileWidth, tileHeight, options.spriteMode)
-      : allowFlipDeduplication
-        ? flippedTilePatterns.size
-        : tilePatterns.size;
+  const compiledSprite = kind === "sprite" && !modretro();
+  const usedTiles = compiledSprite
+    ? spriteTileUse(orientedTiles, tileWidth, tileHeight, options.spriteMode)
+    : allowFlipDeduplication
+      ? flippedTilePatterns.size
+      : tilePatterns.size;
   const tileLimit = options.tileLimit ?? (colorMode === "color" ? 384 : 192);
   const totalTiles = tileWidth * tileHeight;
   const invalidTiles = totalTiles - encodableTiles.length;
@@ -409,7 +412,7 @@ export function analyzeGraphicsImage(image, assetPath, options = {}) {
       message:
         options.tileLimit !== undefined
           ? `${kind === "sprite" ? "Sprite" : "Image"} uses ${usedTiles} different tiles, more than the ${tileLimit} a tile number can name.`
-          : kind === "sprite"
+          : compiledSprite
             ? `Sprite uses ${usedTiles} tiles as GB Studio compiles it (distinct ${options.spriteMode === "8x8" ? "8 × 8 tiles" : "8 × 16 pairs"} after flip deduplication), exceeding the ${tileLimit}-tile native ${colorMode} mode sprite budget.`
             : `Image uses ${usedTiles} unique tiles, exceeding the ${tileLimit}-tile native ${colorMode} mode budget.`,
       severity: "error",

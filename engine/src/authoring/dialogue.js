@@ -1,6 +1,7 @@
 import path from "node:path";
 import { PROJECT_RESPONSE_LIMITS } from "../project/project-access.js";
 import { loadProjectSnapshot } from "../project/project-snapshot.js";
+import { modretro } from "../shared/offered.js";
 import { isObject } from "../shared/values.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { TILE_SIZE, loadDialogueFont } from "./dialogue-font.js";
@@ -124,7 +125,7 @@ export function textBoxFields(args) {
 export function dialogueTextBox(event, input = {}, pageLines = 1) {
   const box = event?.box ?? DEFAULT_TEXT_BOX;
   const avatar = Boolean(input.avatarId ?? event?.avatarId);
-  const conservative = input.profile === "conservative";
+  const conservative = modretro() || input.profile === "conservative";
   const frameTile = box.showFrame ? 1 : 0;
   const autoWidth = ((box.showFrame ? 19 : 20) - box.textX) * TILE_SIZE;
   const autoLines = Math.min(box.textHeight, box.maxHeight - box.textY - frameTile);
@@ -386,8 +387,7 @@ export async function prepareDialogue(projectPath, input = {}, access) {
       ...(event.triggerId ? { triggerId: event.triggerId } : {}),
       scriptKey: event.scriptKey,
       pageCount: analyzedPages.length,
-      maxWidthPx,
-      maxVisibleLines: visibleLines,
+      ...(modretro() ? {} : { maxWidthPx, maxVisibleLines: visibleLines }),
       resourcePath: event.resourcePath,
     });
     for (let pageIndex = 0; pageIndex < analyzedPages.length; pageIndex += 1) {
@@ -398,7 +398,9 @@ export async function prepareDialogue(projectPath, input = {}, access) {
         report({
           severity: "error",
           code: "PAGE_OVERFLOW",
-          message: `Page ${pageIndex + 1} has ${lines.length} lines; its text box shows ${visibleLines}`,
+          message: modretro()
+            ? `Page ${pageIndex + 1} has ${lines.length} visible lines; the selected profile allows ${visibleLines}`
+            : `Page ${pageIndex + 1} has ${lines.length} lines; its text box shows ${visibleLines}`,
           ...(event.id ? { eventId: event.id } : {}),
           pageIndex,
           ...(event.resourcePath ? { resourcePath: event.resourcePath } : {}),
@@ -470,7 +472,7 @@ export async function prepareDialogue(projectPath, input = {}, access) {
     layout: {
       screenWidth: SCREEN_WIDTH,
       screenHeight: SCREEN_HEIGHT,
-      profile: input.profile === "conservative" ? "conservative" : "auto",
+      ...(modretro() ? {} : { profile: input.profile === "conservative" ? "conservative" : "auto" }),
       maxWidthPx: layoutBox?.maxWidthPx ?? Math.min(...boxes.map((box) => box.maxWidthPx)),
       maxVisibleLines: layoutBox?.maxVisibleLines ?? Math.min(...boxes.map((box) => box.maxVisibleLines)),
       avatarPresent: anyAvatar,

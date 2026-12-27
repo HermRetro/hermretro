@@ -9,7 +9,7 @@ import stat
 from pathlib import Path
 
 from .descriptors import C_PROJECT_FILE, game_project_file
-from .project import PYTHON_CACHE, SAVE_LEFTOVERS, file_sha256
+from .project import PYTHON_CACHE, SAVE_LEFTOVERS, _c_project_json, file_sha256
 
 __all__ = ["Refused", "entries"]
 
@@ -56,6 +56,13 @@ def entries(root: Path, folders: tuple[str, ...] = FOLDERS) -> list[tuple[str, P
         total += info.st_size
         if info.st_size > MAX_FILE_BYTES or total > MAX_TOTAL_BYTES:
             raise Refused(f"{relative} passes a limit on bytes.")
+    # A standalone recipe uses only this game's own files, even if a second name points to the same bytes.
+    if (
+        descriptor
+        and any(info.st_nlink != 1 for _, _, info in found)
+        and "standaloneSource" in _c_project_json(descriptor)
+    ):
+        raise Refused("A standalone source has another hard link.")
     return sorted(found, key=_utf8)
 
 

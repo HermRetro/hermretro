@@ -4,10 +4,24 @@
 
 In HermRetro studio chats only, the broker marks selected builds and steps with playtest metadata.
 A successful C build reads optional project-root `play-routes.json` as up to four named step routes.
-The engine boots the exact cartridge in an isolated temporary workspace per build with fresh RAM per route.
+The engine boots the exact cartridge in an isolated temporary workspace with fresh RAM per route.
+V2 can keep a private Python worker warm across builds for up to 90 idle seconds. Each route creates
+a fresh emulator. The worker reads the ROM into memory. The temporary cartridge is removed after
+the checks and the server releases the workspace on idle or shutdown.
 `routeChecks.results` reports the name, status and endpoint or error. File errors stay separate from compilation.
 `emulator_step {savedRoute}` reads the same definition and plays from the live frame. These routes
 never bind or grade the test plan. See the C guide's [saved routes](../../../../skills/c-game-development/references/playing-and-faults.md#saved-routes).
+
+V2 also accepts a [route object](../../../../skills/engine-v2/references/play.md) with `steps`, up to eight
+`inspect` names and up to two zero-based `screens` indices. V2 pools the four routes' 14,400 frames
+across the file. Each named route has up to eight steps of 64 inputs and 3,600 frames each.
+Ordinary inline routes keep a single 64-input and 3,600-frame limit. Live play checks all step
+budgets and selectors before sending any input. On a build the worker returns numbered PNG
+blocks for the selected endpoints, normally the last one, and for a miss. Each route starts from a fresh
+boot. The live saved route uses its steps from the current frame. Build checks do not replace recorded play.
+Type records beside the ROM identify signed and unsigned bytes, words, array dimensions and struct fields.
+The worker checks the running ROM digest and reads only within fixed work RAM. Source lines are uses
+in the compile listing. A missing, stale, or unsuitable field reports an error.
 
 HermRetro's optional `emulator_trials.explore` searches input alternatives from a paused copy. The worker
 replays a candidate from the same starting frame before returning its inputs. Only `found` reached the goal.

@@ -257,7 +257,7 @@ test('each host passes a contribution exactly the props its slot documents', asy
 
 // The real shell (page/app/studio-page.js) with a probe in Games' place: every shell field a page reads
 // (shell.viaProfile) is one the real shell has, and pageShell() has exactly its fields, each with the same kind of value.
-test('pages read only shell fields the real shell provides, and pageShell() matches it', async () => {
+test('pages read only shell fields the real shell provides, and pageShell() matches it', async t => {
   const { StudioPage } = await import('#app/studio-page.js')
   const probe = pageOf('games')
   const original = probe.Page
@@ -272,6 +272,7 @@ test('pages read only shell fields the real shell provides, and pageShell() matc
   probe.Page = ({ shell }) => { seen.push(shell); return null }
   try {
     const shown = await render(jsx(StudioPage, { ctx: real }))
+    t.after(shown.close)
 
     assert.ok(seen.length, 'the probe rendered')
     const shell = seen.at(-1)
@@ -290,7 +291,6 @@ test('pages read only shell fields the real shell provides, and pageShell() matc
 
     assert.ok(reads.length, 'the pages\' shell reads were found in their sources')
     assert.deepEqual([...new Set(reads)].filter(read => !(read.split(' ')[0] in shell)), [], 'FIX: a page reads a shell field the real shell (page/app/studio-page.js) does not provide')
-    await shown.close()
   } finally {
     probe.Page = original
   }

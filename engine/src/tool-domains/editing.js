@@ -1,13 +1,22 @@
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { analyzeDialogue } from "../authoring/dialogue.js";
-import { customProperties, direction, identifier, revision, tileCoordinate } from "./schemas.js";
+import {
+  boundedName,
+  boundedPath,
+  customProperties,
+  direction,
+  identifier,
+  revision,
+  tileCoordinate,
+} from "./schemas.js";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { offered } from "../shared/offered.js";
 import { createOnly, updateExisting } from "./annotations.js";
 import { createScene, updateScene, updateSettings } from "../authoring/scene-edits.js";
 import { updateDialogue } from "../authoring/dialogue-edits.js";
 import { createActor } from "../authoring/actors.js";
+import { projectResource } from "../authoring/project-resource.js";
 
 const position = z.number().int().min(-32768).max(32767);
 const sceneDimension = z.number().int().min(1).max(255);
@@ -325,5 +334,47 @@ export function registerEditingTools(server, context) {
           };
         }),
       ),
+  );
+  server.registerTool(
+    "project_resource",
+    {
+      title: "Inspect, create or edit a native GB Studio resource",
+      description:
+        "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. Edit with its revision as expectedRevision and changes to editable fields only. In ModRetro, list project/scripts/, project/prefabs/actors/ or project/prefabs/triggers/ by passing the folder as resourcePath. Page with nextCursor as cursor. Create a new .gbsres there with create:{name} and project_inspect's revision as expectedRevision. Actor prefabs need create.spriteSheetId. Assign an instance with changes.prefabId. Each editable script field takes one operation with optional branchPath, e.g. changes:{script:{action:'update',eventId:'price',patch:{args:{text:'Five coins.'}}}}. Update patches args only. Insert takes event. Move and delete take eventId. Place by index, beforeEventId or afterEventId. dryRun previews without writing.",
+      inputSchema: z
+        .object({
+          resourcePath: boundedPath,
+          cursor: utf16Max(z.string().min(1), 2048).optional(),
+          create: z
+            .object({
+              name: boundedName,
+              spriteSheetId: identifier.optional(),
+              actorParameters: z.array(boundedName).max(10).optional(),
+              variableParameters: z
+                .array(z.object({ name: boundedName, passByReference: z.boolean() }).strict())
+                .max(10)
+                .optional(),
+            })
+            .strict()
+            .optional(),
+          expectedRevision: z
+            .string()
+            .regex(/^[a-f0-9]{64}$/)
+            .optional(),
+          changes: customProperties.optional(),
+          dryRun: z.boolean().optional(),
+        })
+        .strict(),
+      annotations: updateExisting,
+    },
+    async (input) =>
+      safely(() => {
+        const run = input.create
+          ? context.runTransaction
+          : input.changes === undefined || input.dryRun
+            ? context.runRead
+            : runMutation;
+        return run((project, access) => projectResource(project, access, input));
+      }),
   );
 }

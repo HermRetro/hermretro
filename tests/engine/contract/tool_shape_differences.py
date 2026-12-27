@@ -6,6 +6,9 @@ tests/engine/contract/test_tool_shapes.py reads these. A path is the tool, then 
 
 # Path: why the field means something of its own, so it is compared with no other field of its name.
 OWN = {
+    "graphics_grid.action": "the keyed chart workflow's own three operations",
+    "graphics_grid.cells": "the cell count per chart axis, independent of map tile edits",
+    "project_resource.changes": "the native fields to update in one file. Emulator conditions use changes to detect a value change",
     "emulator_trials.route": "the name of a stored copy recipe, rather than a live route's steps",
     "web_preview.action": "the browser preview's own verbs",
     "device_capture.action": "the capture device's own verbs",
@@ -63,7 +66,8 @@ GROUPS = {
         for key in ("x", "y", "width", "height", "text")
     },
     "stop when a text box shows": ["emulator_step.until[].dialogue", "emulator_step.route[].until.dialogue"],
-    "the whole-project revision as its SHA-256; the others take any revision string": [
+    "an exact file or project SHA-256. Other tools accept any revision string": [
+        "project_resource.expectedRevision",
         "settings_update.expectedRevision",
         "tilemap_atlas_create.expectedRevision",
         "tilemap_create.expectedRevision",

@@ -86,6 +86,55 @@ export const graphicsSchemas = {
         ),
     })
     .strict(),
+  graphicsGrid: z
+    .object({
+      action: z
+        .enum(["template", "stage", "evaluate"])
+        .optional()
+        .describe(
+          "template copies the blank 32×32 guide. stage copies the source. evaluate (default) measures the grid and recovers one pixel per cell.",
+        ),
+      sourcePath: boundedPath.optional().describe("A PNG in the project. Omit for template."),
+      sourcePng: z.string().max(SOURCE_PNG_BASE64).optional().describe("PNG bytes in base64 instead of sourcePath."),
+      outputPath: boundedPath.describe(
+        "New PNG under art/. For evaluate, the strict-majority candidate. All reports and previews go beside it.",
+      ),
+      cells: z
+        .number()
+        .int()
+        .min(2)
+        .max(64)
+        .optional()
+        .describe("Cells per axis. Default 16. Use 32 for the blank chart."),
+      grid: boundedName
+        .optional()
+        .describe("x,y,pitchX,pitchY in source pixels after any crop. Use 32,32,30,30 for the 1024px blank chart."),
+      crop: boundedName.optional().describe("x,y,width,height in original image pixels."),
+      guide: z.enum(["black", "magenta"]).optional().describe("Guide line color. Default black."),
+      palette: z
+        .string()
+        .trim()
+        .min(1)
+        .max(1024)
+        .optional()
+        .describe(
+          "2–12 comma-separated source colors, e.g. transparent=#ff00ff,ink=#22303a,green=#86c06c,cream=#e0f8cf.",
+        ),
+      transparent: boundedName.optional().describe("Palette name, zero-based index or none. Default transparent."),
+      spritePalette: z
+        .array(paletteColor)
+        .min(1)
+        .max(12)
+        .optional()
+        .describe(
+          "Also map each visible source entry in order to a GB Studio sprite shade (#071821, #86c06c or #e0f8cf). Skip the transparent entry.",
+        ),
+      tolerance: z.number().min(0).optional().describe("Off-palette RGB distance. Default 42."),
+      margin: z.number().min(0.1).optional().describe("Interior sampling margin, below 0.39. Default 0.19."),
+      phaseSearch: z.number().min(0).optional().describe("Guide origin search radius in source pixels."),
+      pitchSearch: z.number().min(0).optional().describe("Guide spacing search radius in source pixels."),
+    })
+    .strict(),
   graphicsToC: z
     .object({
       sourcePath: boundedPath.describe("The picture: a PNG in the game, such as assets/title.png."),

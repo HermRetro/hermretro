@@ -4,7 +4,7 @@ import { reopenBuildChat } from './actions.js'
 import { applyBuildPick } from './model-pick.js'
 import { watchQueue } from './send-queued.js'
 import { reduceChat } from './reducer.js'
-import { schedulePromptCheck, startPromptChecks, stopPromptChecks } from './requests.js'
+import { notePromptSettlement, schedulePromptCheck, startPromptChecks, stopPromptChecks } from './requests.js'
 import { BUILD_CHATS, BUILD_EVENTS, buildRuntime, patchChat, releaseBuildChats } from './store.js'
 
 // Events are applied in batches, once per animation frame: a fast token stream then costs one render
@@ -21,7 +21,13 @@ function flushChatEvents() {
   queuedEvents.clear()
 
   for (const [stored, events] of batches) {
-    patchChat(stored, chat => events.reduce(reduceChat, chat))
+    patchChat(stored, chat => events.reduce((current, event) => {
+      const next = reduceChat(current, event)
+      if (next !== current && (event.type === 'approval.settled' || event.type === 'clarify.settled')) {
+        notePromptSettlement(stored, event.payload?.request_id ?? event.payload?.prompt_id)
+      }
+      return next
+    }, chat))
 
     const chat = BUILD_CHATS.get()[stored]
 

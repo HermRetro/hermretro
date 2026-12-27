@@ -90,8 +90,10 @@ waited), `GAME_BUSY`; the git steps' `PUSH_FAILED`, `ATOMIC_UNSUPPORTED`, `TIMEO
 
 ## Build history (snapshots)
 
+For a `sourcePath` build the broker sets `gameBuild` to true when a new ModRetro game adopts the source,
+or false for a separate experiment in an existing game. Only the former gets a snapshot.
 After each successful `chromatic_rom_build` (Hermes's `post_tool_call`: result without `error`/`isError`
-and `structuredContent.success === true`, not a `sourcePath` build) of a game in the library, the plugin
+and `structuredContent.success === true`) of a game in the library, the plugin
 copies the project to `<plugin data>/snapshots/<game id>/<ms>/files/` with `<ms>/snapshot.json`
 `{ at, game, root, files, bytes, reason: "build" | "before-restore", from?, backup?, fingerprint, digests?, stamps?, builds: [ms…], buildRefs? }`.
 Never copied, compared, deleted or restored: top-level `build/`, `artifacts/`, `.git/`, `node_modules/`,

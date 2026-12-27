@@ -1,11 +1,11 @@
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, useEffect, useQueryClient, useRef, useState, useValue } from '#sdk'
 import { STATUS_QUERY, studioError } from '#core/backend.js'
+import { bindingCurrent, requestAt, studioBinding } from '#core/binding.js'
 import { formatBytes } from '#core/format.js'
 import { OptionsDialog } from '#shared/ui/options-dialog.js'
-import { activeVisit, routeRevisions, routingVisit, studioTarget } from '#core/routing.js'
+import { activeVisit, studioTarget } from '#core/routing.js'
 import { RPC_DEVICE_INSTALL, RPC_DEVICE_SOFTWARE, RPC_PLUGIN_SETTING } from '#core/rpc.js'
 import { ExternalLink, LINKS } from '#shared/ui/links.js'
-import { bindingCurrent, requestAt } from './first-run/route.js'
 
 export function deviceSoftware(cli) {
   if (!cli) return { value: '…' }
@@ -90,7 +90,7 @@ export function useDeviceSetup(ctx, { options, binding, refresh, softwareOnly = 
   }
   const start = async (game, ready) => {
     if (active.current) return
-    const target = binding ? binding.current : { owner: routingVisit(), revision: routeRevisions.get(), route: studioTarget()?.route }
+    const target = binding ? binding.current : studioBinding()
     const task = { target, ready }
     active.current = task
     setPending(true)

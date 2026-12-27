@@ -33,6 +33,7 @@ export const RPC_NAMES = Object.freeze({
   capture_image: `plugin.${ID}.capture_image`,
   captures: `plugin.${ID}.captures`,
   device_install: `plugin.${ID}.device_install`,
+  device_recording: `plugin.${ID}.device_recording`,
   device_software: `plugin.${ID}.device_software`,
   doctor: `plugin.${ID}.doctor`,
   first_run: `plugin.${ID}.first_run`,
@@ -95,6 +96,7 @@ export const RPC_BUILDS = RPC_NAMES.builds // backend/history/rpcs.py
 export const RPC_CAPTURE_IMAGE = RPC_NAMES.capture_image // backend/player/rpcs.py
 export const RPC_CAPTURES = RPC_NAMES.captures // backend/player/rpcs.py
 export const RPC_DEVICE_INSTALL = RPC_NAMES.device_install // backend/device/gateway/device_rpcs.py
+export const RPC_DEVICE_RECORDING = RPC_NAMES.device_recording // backend/device/gateway/recording_rpcs.py
 export const RPC_DEVICE_SOFTWARE = RPC_NAMES.device_software // backend/setup/rpcs.py
 export const RPC_DOCTOR = RPC_NAMES.doctor // backend/setup/rpcs.py
 export const RPC_FIRST_RUN = RPC_NAMES.first_run // backend/setup/first_run_rpcs.py

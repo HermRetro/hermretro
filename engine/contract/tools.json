@@ -856,6 +856,104 @@
       }
     },
     {
+      "name": "project_resource",
+      "title": "Inspect, create or edit a native GB Studio resource",
+      "description": "Use when a dedicated tool cannot express a change. Pass resourcePath alone to inspect the selected game's .gbsproj or a .gbsres under project/ or assets/. Edit with its revision as expectedRevision and changes to editable fields only. In ModRetro, list project/scripts/, project/prefabs/actors/ or project/prefabs/triggers/ by passing the folder as resourcePath. Page with nextCursor as cursor. Create a new .gbsres there with create:{name} and project_inspect's revision as expectedRevision. Actor prefabs need create.spriteSheetId. Assign an instance with changes.prefabId. Each editable script field takes one operation with optional branchPath, e.g. changes:{script:{action:'update',eventId:'price',patch:{args:{text:'Five coins.'}}}}. Update patches args only. Insert takes event. Move and delete take eventId. Place by index, beforeEventId or afterEventId. dryRun previews without writing.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "resourcePath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "create": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "spriteSheetId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "actorParameters": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "variableParameters": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "passByReference": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "passByReference"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "expectedRevision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "changes": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resourcePath"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
       "name": "graphics_analyze",
       "title": "Analyze Game Boy pixel art",
       "description": "Check a PNG against tile, color, palette and hardware budgets. Reports dimensions, distinct/flipped tiles, 15-bit GBC colors, quantization, viewport usage and violations. In a game written in C the budget is the hardware's: 256 tiles, what one tile map names (sprites counted as 8 x 8 tiles), flips allowed, colours raw 15-bit, and colorMode does not apply.",
@@ -971,6 +1069,124 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "graphics_grid",
+      "title": "Recover a sprite from a keyed grid",
+      "description": "Stage art or recover a sprite from a keyed grid. Measure every cell and save native candidates, zooms, an overlay and a JSON report. Check strict.status, flagged cells and the artwork before import. Never overwrites files.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "action": {
+            "description": "template copies the blank 32×32 guide. stage copies the source. evaluate (default) measures the grid and recovers one pixel per cell.",
+            "type": "string",
+            "enum": [
+              "template",
+              "stage",
+              "evaluate"
+            ]
+          },
+          "sourcePath": {
+            "description": "A PNG in the project. Omit for template.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "sourcePng": {
+            "description": "PNG bytes in base64 instead of sourcePath.",
+            "type": "string",
+            "maxLength": 33554432
+          },
+          "outputPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "New PNG under art/. For evaluate, the strict-majority candidate. All reports and previews go beside it."
+          },
+          "cells": {
+            "description": "Cells per axis. Default 16. Use 32 for the blank chart.",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 64
+          },
+          "grid": {
+            "description": "x,y,pitchX,pitchY in source pixels after any crop. Use 32,32,30,30 for the 1024px blank chart.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "crop": {
+            "description": "x,y,width,height in original image pixels.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "guide": {
+            "description": "Guide line color. Default black.",
+            "type": "string",
+            "enum": [
+              "black",
+              "magenta"
+            ]
+          },
+          "palette": {
+            "description": "2–12 comma-separated source colors, e.g. transparent=#ff00ff,ink=#22303a,green=#86c06c,cream=#e0f8cf.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "transparent": {
+            "description": "Palette name, zero-based index or none. Default transparent.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "spritePalette": {
+            "description": "Also map each visible source entry in order to a GB Studio sprite shade (#071821, #86c06c or #e0f8cf). Skip the transparent entry.",
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^#?[\\da-fA-F]{6}$"
+            }
+          },
+          "tolerance": {
+            "description": "Off-palette RGB distance. Default 42.",
+            "type": "number",
+            "minimum": 0
+          },
+          "margin": {
+            "description": "Interior sampling margin, below 0.39. Default 0.19.",
+            "type": "number",
+            "minimum": 0.1
+          },
+          "phaseSearch": {
+            "description": "Guide origin search radius in source pixels.",
+            "type": "number",
+            "minimum": 0
+          },
+          "pitchSearch": {
+            "description": "Guide spacing search radius in source pixels.",
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "outputPath"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
       },

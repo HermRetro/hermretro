@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest import mock
 
-from backend.assets import listeners
+from backend.assets import listeners, sprites
 from backend.assets import rpcs as assets_rpcs
 from backend.hermes import host as hermes_host
 from tests.support import isolated_home, make_project
@@ -85,6 +85,31 @@ class AssetRpc(unittest.TestCase):
         drawn = {scene["id"]: scene["actors"][0]["palette"]["colors"][0] for scene in info["scenes"]}
         self.assertEqual(drawn, {"filled": "#333333", "empty": "#D3D3D3"})
         self.assertEqual(self.asset({"path": str(sprite)})["sprite"]["palette"][0], "#333333")  # its first use
+
+    def test_asset_info_reuses_animations_across_scenes_but_faces_each_actor(self):
+        folder = self.frog / "assets" / "sprites"
+        folder.mkdir(parents=True)
+        right = {"frames": [{"tiles": [{"x": 0, "y": 0}]}]}
+        fly = {"id": "fly", "states": [{"animationType": "horizontal", "flipLeft": True, "animations": [right]}]}
+        for meta in ({"id": "frog"}, fly):
+            image = folder / f"{meta['id']}.png"
+            image.write_bytes(SPRITE_PNG)
+            image.with_suffix(".png.gbsres").write_text(json.dumps(meta))
+        for order, direction in enumerate(("right", "left")):
+            scene = self.frog / "project" / "scenes" / direction
+            (scene / "actors").mkdir(parents=True)
+            (scene / "scene.gbsres").write_text(json.dumps({"id": direction, "_index": order}))
+            for sprite_id in ("frog", "fly"):
+                actor = {"spriteSheetId": sprite_id, "direction": direction}
+                (scene / "actors" / f"{sprite_id}.gbsres").write_text(json.dumps(actor))
+
+        info = assets_rpcs.rpc_asset_info(mock.Mock())
+        with mock.patch.object(sprites, "_sprite_animations", wraps=sprites._sprite_animations) as convert:
+            answer = info({"root": str(self.frog), "path": str(folder / "frog.png")})
+        self.assertTrue(answer["ok"], answer)
+        convert.assert_called_once_with(fly)  # The RPC already converted the requested frog.
+        flies = [actor for scene in answer["scenes"] for actor in scene["actors"] if actor["spriteId"] == "fly"]
+        self.assertEqual([actor["flip"] for actor in flies], [False, True])
 
     def test_saved_frames_are_served_and_everything_else_is_refused(self):
         frame = self.home / "frames" / "f.png"

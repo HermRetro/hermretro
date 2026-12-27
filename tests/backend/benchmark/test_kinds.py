@@ -10,7 +10,7 @@ from backend.benchmark import driver, removal, report, results
 from backend.runs import batches, kinds, store
 from backend.game import game_card
 from backend.build import pipeline
-from backend.system import paths
+from backend.system import engines, paths
 from tests.backend.benchmark.driving import DONE, OPUS, SOL
 from tests.backend.benchmark.test_removal import Hermes
 from tests.backend.benchmark.test_results import cover_png
@@ -117,6 +117,30 @@ class EitherKind(unittest.TestCase):
         self.end(folder, c_game, batch)
         kept = library.Registry(paths.library_dir()).get(results.keep(batch, folder)["game"])
         self.assertEqual((kept["engine"], kept["kind"]), ("hermretro", "gbdk"))
+
+    def test_modretro_c_keeps_the_profile_recorded_by_the_run(self):
+        made = batch_of(engines.MODRETRO, "c" * 16)
+        batch, folder = made["id"], made["runs"][0]["folder"]
+        self.end(folder, c_game, batch)
+        registry = library.Registry(paths.library_dir())
+        root = batches.game_path(batch, folder)
+        with self.assertRaises(store.StoreError) as mismatch:
+            results.keep(batch, folder)
+        self.assertEqual(mismatch.exception.code, "ENGINE_MISMATCH")
+        registry.upsert(str(root), engine=engines.MODRETRO_C)
+        kept = registry.get(results.keep(batch, folder)["game"])
+        self.assertEqual((kept["engine"], kept["kind"]), (engines.MODRETRO_C, "gbdk"))
+        registry.bind(kept["id"], "reopen", "profile")
+        access = library.engine_access(registry, "profile", ["reopen"])
+        self.assertEqual((access.engine, access.native_chat), (engines.MODRETRO_C, True))
+
+    def test_a_run_cannot_switch_to_another_c_engine_through_its_registry(self):
+        batch, folder = self.ids["gbdk"], self.folders["gbdk"]
+        registry = library.Registry(paths.library_dir())
+        registry.upsert(str(batches.game_path(batch, folder)), engine=engines.MODRETRO_C)
+        with self.assertRaises(store.StoreError) as mismatch:
+            results.keep(batch, folder)
+        self.assertEqual(mismatch.exception.code, "ENGINE_MISMATCH")
 
     def test_each_kind_is_kept_as_a_game_of_its_kind(self):
         registry = library.Registry(paths.library_dir())

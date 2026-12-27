@@ -21,6 +21,7 @@ import { resolveProjectPath, projectRelativePath, resourceSlug } from "../projec
 import { mkdir, open, readFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { requirePalette, paletteProject, validColors, chromaticDisplayColor } from "./palettes.js";
+import { modretro } from "../shared/offered.js";
 function compositeFrame(source, metadata, frame) {
   const width = integer(asNumber(metadata.canvasWidth, 16), "sprite canvasWidth", 1, 256);
   const height = integer(asNumber(metadata.canvasHeight, 16), "sprite canvasHeight", 1, 256);
@@ -121,7 +122,18 @@ function enlargedScale(metadata, side) {
   const largest = Math.max(asNumber(metadata.canvasWidth, 16), asNumber(metadata.canvasHeight, 16));
   return Math.min(8, Math.max(1, Math.floor(side / largest)));
 }
-async function spriteDisplay(projectRoot, input, access) {
+async function spriteDisplay(loaded, input, access, sheet = false) {
+  const { projectRoot, metadata } = loaded;
+  if (modretro()) {
+    const scale = integer(input.scale ?? (sheet ? 2 : 1), "scale", 1, 8);
+    return { scale, paint: (image) => image, details: {} };
+  }
+  const scale = integer(
+    input.scale ?? enlargedScale(metadata, sheet ? SHEET_FRAME_SIDE : PREVIEW_FRAME_SIDE),
+    "scale",
+    1,
+    8,
+  );
   let shades;
   if (input.paletteId !== undefined) {
     const palette = requirePalette(await paletteProject(projectRoot, access), input.paletteId, access);
@@ -136,6 +148,7 @@ async function spriteDisplay(projectRoot, input, access) {
   }
   const corrected = input.colorCorrection === "chromatic";
   return {
+    scale,
     paint(image) {
       if (shades === undefined && !corrected) return image;
       for (let offset = 0; offset < image.data.length; offset += 4) {
@@ -149,6 +162,7 @@ async function spriteDisplay(projectRoot, input, access) {
       return image;
     },
     details: {
+      scale,
       ...(input.paletteId === undefined ? {} : { paletteId: input.paletteId }),
       colorCorrection: corrected ? "chromatic" : "none",
     },
@@ -159,8 +173,8 @@ export async function previewSprite(projectRoot, input, access) {
   const stateIndex = integer(input.stateIndex ?? 0, "stateIndex", 0, 31);
   const animationIndex = integer(input.animationIndex ?? 0, "animationIndex", 0, 7);
   const frameIndex = integer(input.frameIndex ?? 0, "frameIndex", 0, 31);
-  const scale = integer(input.scale ?? enlargedScale(loaded.metadata, PREVIEW_FRAME_SIDE), "scale", 1, 8);
-  const display = await spriteDisplay(loaded.projectRoot, input, access);
+  const display = await spriteDisplay(loaded, input, access);
+  const { scale } = display;
   const frame = selectedFrame(loaded.metadata, stateIndex, animationIndex, frameIndex);
   const source = PNG.sync.read(
     await readFile(await resolveProjectPath(loaded.projectRoot, loaded.assetPath, { mustExist: true })),
@@ -173,7 +187,6 @@ export async function previewSprite(projectRoot, input, access) {
     `artifacts/sprite-previews/${resourceSlug(String(loaded.metadata.name), "sprite")}-s${stateIndex}-a${animationIndex}-f${frameIndex}-x${scale}-${randomUUID()}.png`;
   return {
     id: String(loaded.metadata.id),
-    scale,
     ...display.details,
     ...(await writePreview(
       loaded.projectRoot,
@@ -253,8 +266,8 @@ export async function spriteContactSheet(projectRoot, input, access) {
   const loaded = await loadSprite(projectRoot, input, access);
   const stateIndex = integer(input.stateIndex ?? 0, "stateIndex", 0, 31);
   const columns = integer(input.columns ?? 4, "columns", 1, 8);
-  const scale = integer(input.scale ?? enlargedScale(loaded.metadata, SHEET_FRAME_SIDE), "scale", 1, 8);
-  const display = await spriteDisplay(loaded.projectRoot, input, access);
+  const display = await spriteDisplay(loaded, input, access, true);
+  const { scale } = display;
   const state = asObject(asArray(loaded.metadata.states, "states")[stateIndex], `state ${stateIndex}`);
   const frames = [];
   for (const [animationIndex, animationEntry] of asArray(state.animations, "animations").entries()) {
@@ -265,6 +278,7 @@ export async function spriteContactSheet(projectRoot, input, access) {
     if (animationFrames.every((frame, frameIndex) => asArray(frame.tiles, `frame ${frameIndex} tiles`).length === 0))
       continue;
     for (const [frameIndex, frame] of animationFrames.entries()) {
+      if (modretro() && asArray(frame.tiles, `frame ${frameIndex} tiles`).length === 0) continue;
       if (frames.length >= MAX_PREVIEW_FRAMES) {
         spriteError(
           "SPRITE_PREVIEW_LIMIT",
@@ -298,7 +312,6 @@ export async function spriteContactSheet(projectRoot, input, access) {
   });
   return {
     id: String(loaded.metadata.id),
-    scale,
     ...display.details,
     ...(await writePreview(loaded.projectRoot, input.outputPath, image)),
     frameCount: frames.length,

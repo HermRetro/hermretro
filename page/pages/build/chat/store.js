@@ -1,4 +1,4 @@
-import { atom, host, randomUuid, useRef, useSyncExternalStore } from '#sdk'
+import { atom, host, randomUuid, useMemo, useRef, useSyncExternalStore } from '#sdk'
 import { describeRequestError } from '#core/backend.js'
 import { ambientConnection, requestRoute, routeProfile, StudioProfileMissing, studioTarget } from '#core/routing.js'
 import { HELPER_EVENTS } from './helpers.js'
@@ -159,12 +159,33 @@ function sameChatStates(prev, next) {
   return true
 }
 
-/** Subscribe only to one Build conversation so another streaming session never re-renders the active page. */
+// Only the reducer and queue need the unfinished reply and its replay bookkeeping.
+// Words reach the page through items. Keep activity, lastEventAt and every other field live.
+function chatView(chat, previous) {
+  if (!chat) return null
+  const { reply, turnText, seq, segments, ...view } = chat
+  if (!previous) return view
+  const keys = Object.keys(view)
+  return keys.length === Object.keys(previous).length && keys.every(key => Object.hasOwn(previous, key) && Object.is(view[key], previous[key]))
+    ? previous
+    : view
+}
+
+/** Subscribe only to changes the page can show in the selected conversation. */
 export function useBuildChat(stored) {
-  return useSyncExternalStore(
-    subscribeChats,
-    () => (stored ? (BUILD_CHATS.get()[stored] ?? null) : null)
-  )
+  const snapshot = useMemo(() => {
+    let current = null
+    let view = null
+    return () => {
+      const chat = stored ? (BUILD_CHATS.get()[stored] ?? null) : null
+      if (chat !== current) {
+        current = chat
+        view = chatView(chat, view)
+      }
+      return view
+    }
+  }, [stored])
+  return useSyncExternalStore(subscribeChats, snapshot)
 }
 
 /** Subscribe only to per-chat busy/waiting/unread switcher flags, keeping the same object while unchanged. */

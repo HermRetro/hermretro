@@ -92,6 +92,19 @@ def hermes_schema(tool: dict) -> dict:
                 f"Optional. Default: {games}/<name>. Only for a folder the user "
                 f"asked for under the Studio games folder."
             )
+    if tool["name"] == "project_create":
+        parameters["properties"]["foundation"] = {
+            "type": "string",
+            "enum": ["runtime", "bare"],
+            "description": "V2 only. runtime gives an empty game() and replaceable art. bare gives only GBDK main(). Omit for the example.",
+        }
+    if tool["name"] == "emulator_run":
+        # V2-only broker argument. Registered before a chat has selected an engine.
+        parameters["properties"]["verify"] = {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$",
+            "description": "With romPath alone, record a passing V2 check or file route ending in expect.variables from boot. Returns finishRun on success.",
+        }
     if tool["name"] == "emulator_step":
         parameters["properties"].update(
             routePath={
@@ -118,6 +131,12 @@ def hermes_schema(tool: dict) -> dict:
                 "build/game.gbc (build/game.gb for a monochrome project), and refuses any other path. Only for "
                 "a single C file (sourcePath)."
             )
+    if tool["name"] == "graphics_grid":
+        fields = parameters["properties"]
+        fields.pop("sourcePng", None)
+        fields["sourcePath"]["description"] = (
+            "Omit for template. For stage or evaluate, give a project PNG or this chat's local image_generate result."
+        )
     if tool["name"] == "graphics_reduce":
         # hermretro's own step: backend/hermes/picture_source.py gives the engine such a picture as sourcePng.
         properties = parameters.get("properties", {})

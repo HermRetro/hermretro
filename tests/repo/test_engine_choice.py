@@ -12,7 +12,7 @@ from backend.system import engines
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFINITIONS = {"backend/system/engines.py", "backend/hermes/authoring.py"}
-NAMES = {"MODRETRO", "HERMRETRO", "SCRATCH"}
+NAMES = {"MODRETRO", "MODRETRO_C", "HERMRETRO", "HERMRETRO_V2", "SCRATCH"}
 # No file format is called this, so a string key can only be the engine.
 ONLY_AN_ENGINE = engines.HERMRETRO
 
@@ -41,7 +41,7 @@ def reads_engine(node) -> bool:
 def compares_engine(node) -> bool:
     sides = [node.left, *node.comparators]
     literal = {part.value for side in sides for part in ast.walk(side) if isinstance(part, ast.Constant)}
-    return names_engine(node) or (any(map(reads_engine, sides)) and not literal.isdisjoint(engines.ENGINES))
+    return names_engine(node) or (any(map(reads_engine, sides)) and not literal.isdisjoint(engines.PROFILES))
 
 
 def scattered(source: str) -> list[int]:
@@ -72,6 +72,7 @@ class EngineChoice(unittest.TestCase):
     def test_the_check_sees_each_form(self):
         for source in (
             "if access.engine == engines.MODRETRO: pass",
+            "if access.engine == engines.HERMRETRO_V2: pass",
             "ok = engine in (engines.HERMRETRO, engines.SCRATCH)",
             "if access.engine == 'hermretro': pass",
             "ok = record.get('engine') in ('hermretro', 'gbdk')",
@@ -89,7 +90,8 @@ class EngineChoice(unittest.TestCase):
 
     def test_every_engine_is_described_in_both(self):
         self.assertEqual(engines.ENGINES.keys(), authoring.AUTHORING.keys())
-        for engine, chosen in engines.ENGINES.items():
+        self.assertEqual(engines.PROFILES.keys(), authoring.PROFILES.keys())
+        for engine, chosen in engines.PROFILES.items():
             with self.subTest(engine):
                 self.assertTrue((ROOT / "skills" / chosen.guide / "SKILL.md").is_file())
                 text = authoring.of(engine)

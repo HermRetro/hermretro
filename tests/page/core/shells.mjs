@@ -19,6 +19,7 @@ export function pageShell(overrides = {}) {
     setupModel: null,
     ctx: { storage: { get: (key, fallback) => fallback, set: noop }, os: {} },
     page: 'games',
+    optionsOpen: false,
     go: noop,
     refresh: noop,
     refreshing: false,

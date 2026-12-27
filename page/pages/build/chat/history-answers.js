@@ -17,7 +17,7 @@ async function thoughtsShown(runtime) {
 /** Compact history leaves ROM results unknown until a kept snapshot corroborates the exact row. */
 async function confirmedBuilds(stored, game, items) {
   const unresolved = items.flatMap(item => item.kind === 'tools' ? item.tools : [])
-    .filter(tool => tool.name === ROM_BUILD_TOOL && tool.state === 'unknown' && tool.resultCall && !tool.args?.sourcePath)
+    .filter(tool => tool.name === ROM_BUILD_TOOL && tool.state === 'unknown' && tool.resultCall)
   if (!game || !unresolved.length) {
     return new Set()
   }
@@ -50,9 +50,10 @@ export function answersSoon(stored, answers) {
 
 /** The confirmed tools are the resume's own objects, so this also settles a transcript that live events have added to. */
 export function answered(items, { shown, confirmed }) {
+  const markBuild = tool => confirmed.has(tool) ? { ...tool, state: 'done', info: { ...tool.info, gameBuild: true } } : tool
   const built = confirmed.size
     ? items.map(item => item.kind === 'tools' && item.tools.some(tool => confirmed.has(tool))
-        ? { ...item, tools: item.tools.map(tool => confirmed.has(tool) ? { ...tool, state: 'done' } : tool) }
+        ? { ...item, tools: item.tools.map(markBuild) }
         : item)
     : items
 

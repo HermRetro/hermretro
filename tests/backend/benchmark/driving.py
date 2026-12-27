@@ -10,7 +10,9 @@ from tests.support import isolated_home
 # What a run's chat is sent for the batch prompt "Make a game.".
 PREFIX = "Make a game.\n\n" + ON_ITS_OWN
 SENT = (
-    PREFIX + " Create its project with chromatic_project_create or chromatic_project_create_blank. " + rules("gbstudio")
+    PREFIX
+    + " Create its project with chromatic_project_create_blank or chromatic_project_create with template \"starter\" or \"c\". "
+    + rules("gbstudio")
 )
 OPUS = {"provider": "claude-sub", "model": "claude-opus-5-5[1m]"}
 SOL = {"provider": "openai-codex", "model": "gpt-6.1-sol"}

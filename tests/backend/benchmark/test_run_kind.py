@@ -102,11 +102,12 @@ class Switch(unittest.TestCase):
 class Context(unittest.TestCase):
     """What a run's chat is sent after the batch's prompt, by its batch's kind."""
 
-    def test_standard_runs_allow_c_scenes_without_standalone_c_instructions(self):
+    def test_modretro_runs_allow_c_scenes_and_standalone_c(self):
         for batch in ({"prompt": {"text": "Make a game."}}, {"prompt": {"text": "Make a game."}, "kind": "gbstudio"}):
             with self.subTest(batch=batch):
                 self.assertEqual(driver.sent(batch), SENT)
                 self.assertIn("custom C scene", driver.sent(batch))
+                self.assertIn('chromatic_project_create with template "c"', driver.sent(batch))
                 self.assertEqual(foreign("gbstudio", driver.sent(batch)), [])
         self.assertIn(rules("gbstudio"), driver.kind_context("gbstudio"))
 
@@ -118,6 +119,15 @@ class Context(unittest.TestCase):
             self.assertIn(words, sent)
         self.assertEqual(foreign("gbdk", sent), [])
         self.assertIn("do not ask questions or wait for approval", ON_ITS_OWN)
+
+    def test_unattended_v2_tests_what_the_user_asked_for(self):
+        batch = {"prompt": {"text": "Observe the shoreline."}, "kind": "gbdk", "engine": "hermretro_v2"}
+        sent = driver.sent(batch)
+        self.assertIn("do not ask questions or wait for approval", sent)
+        self.assertIn("Use observation, input or both", sent)
+        self.assertIn(rules("hermretro_v2"), sent)
+        self.assertNotIn("Test controls, visuals, mechanics and recovery", sent)
+        self.assertEqual(foreign("hermretro_v2", sent), [])
 
     def test_an_unknown_kind_cannot_author_a_game(self):
         for kind in ("rust", None, 2, "GBDK"):

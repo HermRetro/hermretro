@@ -191,7 +191,10 @@ def _scene_view(index: dict, scene: dict, sprites_cache: dict) -> dict:
         entry = index["sprites"].get(sprite_id)
         if not entry or len(actors) >= _ASSET_INFO_ACTORS:
             return
-        sprite = sprites_cache.setdefault(sprite_id, _sprite_animations(entry["meta"]))
+        sprite = sprites_cache.get(sprite_id)
+        if sprite is None:
+            sprite = _sprite_animations(entry["meta"])
+            sprites_cache[sprite_id] = sprite
         actors.append(
             {
                 "name": name,

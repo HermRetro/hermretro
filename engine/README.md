@@ -21,6 +21,35 @@ tag `engine-upstream-1.0.34` holds that release as published.
 - **The manifest.** The plugin starts only an engine whose files match `contract/manifest.json`. The record (`contract/`, `CHANGES.md` and `README.md`) is excluded from runtime identity.
 - **Tool names.** The guides use the engine's own tool names; hermretro's agent calls each one `chromatic_<name>`.
 
+## Comparing the ModRetro workflow
+
+Use a trusted local copy of the 1.0.35 plugin. From the repository root, run
+`python tools/dev bounded -- python tools/engine/compare_modretro.py PLUGIN --toolchain TOOLCHAIN`.
+Pass the plugin directory and a prepared toolchain containing `.local/`. Omit the toolchain for
+authoring checks alone. Each server has a temporary home and workspace. The comparison checks the published
+contract, creates projects, edits resources and compares gameplay settings and generated previews.
+With the toolchain it also compiles and steps GB Studio and single-file C games, checks recordings,
+and reopens previews. In five playable courses it checks tile movement, diagonal steering, jumping and
+landing, automatic scrolling, and pointing and clicking. Each course checks collisions and the destination
+scene on the compiled ROM. This covers 74 of 81 names. The comparison skips the five device actions,
+dependency installation and the Wrecklight-specific renderer.
+
+Run `python tools/engine/compare_chromatic_skills.py PLUGIN` to check the five full skill descriptions,
+all entry and reference pages, their section order, key procedures, examples and linked assets as seen
+in ModRetro Build It with Recorder. The check also flags changes to the original grid diagnostic.
+Use `--diff` to review changes to wording, links and examples. This check reads local guides only.
+Use `python tools/dev studio scenario modretro-preview` to exercise the same starter and open its
+preview through the scripted Hermes sandbox. After playing, close the player and send
+`Reopen the garden preview` to test paused recovery, or `Open a second garden export` to
+check a custom folder. The ordinary Play button keeps its library target.
+
+The broker chooses the ModRetro behavior for each request. Ordinary studio calls and the other engines
+keep their own defaults. The [Hermes adapter](../backend/hermes/README.md#modretro-chromatic-compatibility)
+handles the game library, separate C files, tool names and assisted native resource edits.
+The studio exposes two workflows the original performs outside its MCP server. `graphics_grid` runs
+the keyed sprite diagnostic and `project_resource` supports revision-checked creation and assignment
+of reusable scripts and prefabs. The public 1.0.35 contract stays pinned separately.
+
 ## Layout
 
 | Path | What it is |
@@ -30,7 +59,7 @@ tag `engine-upstream-1.0.34` holds that release as published.
 | `contract/` | hermretro's record of the engine: its tool contracts and file manifest |
 | `CHANGES.md` | Also part of the record: where the engine came from and how to read hermretro's changes to it |
 | `scripts/` | The launcher, setup and doctor, the emulator worker and the Chromatic CLI runtime, used as they are (the bundle imports some of them) |
-| `examples/` | The templates new games are made from (`starter`, GB Studio; `c`, a game written in C) and the `hello-color` demo source |
+| `examples/` | The base template (`starter`), ModRetro's blank games and sample (`garden`), the GBDK template (`c`) and the `hello-color` demo source |
 | `assets/music/` | The bundled music tracks |
 | `native/capture/` | Release pins for the optional Mac recorder and the Linux helper manifest |
 | `third-party/chromatic-cli/` | The provenance, SBOM and notice of ModRetro's Chromatic CLI, which setup downloads |
@@ -59,7 +88,7 @@ stay at the top.
 | Tilemaps | `tilemaps/`: `tilemaps.js` (with `tilemap-files.js` and `tilemap-compile.js`), `tilemap-compose.js`, `tilemap-schema.js` |
 | The Chromatic | `device/`: `chromatic.js` (the device tool's service; with `chromatic-errors.js`, its errors and how to recover from each, `chromatic-vendor.js`, the vendor tool's answers and what a run came to, `chromatic-operations.js`, what an operation reports of itself and what a flash or play must be given, `chromatic-host.js`, the host it is used from, `chromatic-saves.js`, where a live session's battery saves are kept for its ROM, `chromatic-devices.js`, the devices listed, and `chromatic-values.js`), `chromatic-journal.js`, `chromatic-failure-diagnostics.js`, `native-device-capture.js` (the device capture service: its session, controls and permissions; with `native-capture-view.js`, the session's loopback view, `native-capture-http.js`, what that view reads and answers, `native-capture-frames.js`, how a frame reaches its waiters, `native-capture-status.js`, what a session reports, `native-capture-launch.js`, the helper it runs, `native-capture-events.js`, what it does with the helper's events, `native-capture-poll.js`, one poll's status read and frame, `native-capture-control.js`, connecting and starting a recording, `native-capture-recording.js`, a recording's receipt published, `native-capture-shutdown.js`, a session released, and `native-capture-trace.js`, its diagnostic trace) and the server's side of `device-capture/` (its capture helpers, protocol and schemas: the Linux helper `linux-helper.js`, with `linux-ffmpeg.js`, the FFmpeg command lines it runs, and `linux-recording.js`, a recording's file and what it reports) |
 | Shared | `platform.js` (paths and the environment on each system), `shared/` (the helpers many modules use: plain values, files, bytes, and `offered.js`, what advice may name; it imports only Node's own, and no module declares a copy of one or writes out one of its constants, `tests/engine/shared.test.mjs`) |
-| The browser's files | `web-annotations/` (the player page's scripts, served flat by name: among them `view.js`, the player's view, with `view-elements.js`, how it makes its elements, `view-colors.js`, the device's colors, `view-history.js`, the saved-states menu, and `view-styles.js`; `flash.js`, the Install on Chromatic control, with `flash-dialog.js`, its elements, `flash-panel.js`, the panel drawn from its state, `flash-request.js`, its requests to the device route, `flash-report.js`, the error report it copies, and `flash-styles.js`; `recording.js`, the screenshot and recording controls, with `canvas-recording.js`, the recorder of the game's canvas and audio, and `recording-elements.js`, the controls' elements; `player.js`, the player's controls, with `player-keys.js`, the game's buttons and keys, `player-toolbar-pointer.js`, a toolbar press while annotating, `player-remote-input.js`, the input the preview holds, and `preview-game.js`, the game checked against its preview and a capture saved to it; `control-tooltips.js`, the controls' tooltips, which the capture page shares with `dialog-styles.js` and `icons.js`); in `device-capture/`, the capture page's scripts (`native-client.js`, the page's client: its controls, its status and its requests; with `native-client-view.js`, where its controls go and how they are drawn, `native-client-feed.js`, the live view's frames, `native-client-frame.js`, what a frame's answer says, `native-client-metrics.js`, a connection's frame measurement, `native-client-stage-trace.js`, its stage trace, `native-client-notices.js`, `native-client-settings.js` and `native-client-colors.js`; `native-entry.js`, `device-picker.js`, `native-timing-diagnostics.js`), served with the helpers they import. `page.js` and `native-page.js` are both: the server imports them and serves them to the page, which imports them too. Each process reads each page's scripts once, on first use (`preview/browser-files.js`), and serves them as it read them, so once that read has completed a tree updated under a running worker no longer reaches its pages. Broker workers read these from their pinned runtime. Changes reach newly started workers after rebuilding the bundle and manifest. |
+| The browser's files | `web-annotations/` (the player page's scripts, served flat by name: among them `view.js`, the player's view, with `view-elements.js`, how it makes its elements, `view-colors.js`, the device's colors, `view-history.js`, the saved-states menu, and `view-styles.js`; `flash.js`, the Install on Chromatic control, with `flash-dialog.js`, its elements, `flash-panel.js`, the panel drawn from its state, `flash-request.js`, its requests to the device route, `flash-report.js`, the error report it copies, and `flash-styles.js`; `recording.js`, the screenshot and recording controls, with `canvas-recording.js`, the recorder of the game's picture and audio, `video-capture.js`, that picture at four times its size, and `recording-elements.js`, the controls' elements; `player.js`, the player's controls, with `player-keys.js`, the game's buttons and keys, `player-toolbar-pointer.js`, a toolbar press while annotating, `player-remote-input.js`, the input the preview holds, and `preview-game.js`, the game checked against its preview and a capture saved to it; `control-tooltips.js`, the controls' tooltips, which the capture page shares with `dialog-styles.js` and `icons.js`); in `device-capture/`, the capture page's scripts (`native-client.js`, the page's client: its controls, its status and its requests; with `native-client-view.js`, where its controls go and how they are drawn, `native-client-feed.js`, the live view's frames, `native-client-frame.js`, what a frame's answer says, `native-client-metrics.js`, a connection's frame measurement, `native-client-stage-trace.js`, its stage trace, `native-client-notices.js`, `native-client-settings.js` and `native-client-colors.js`; `native-entry.js`, `device-picker.js`, `native-timing-diagnostics.js`), served with the helpers they import. `page.js` and `native-page.js` are both: the server imports them and serves them to the page, which imports them too. Each process reads each page's scripts once, on first use (`preview/browser-files.js`), and serves them as it read them, so once that read has completed a tree updated under a running worker no longer reaches its pages. Broker workers read these from their pinned runtime. Changes reach newly started workers after rebuilding the bundle and manifest. |
 
 Five rules keep it that way, each checked:
 

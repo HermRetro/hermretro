@@ -1,0 +1,25 @@
+sfx blip = c6 6 d50 v10, g6 10 v10-2
+sfx jet = 12>4 12 v9-1
+
+; A quiet wave bass and a skipping pulse. The second pulse joins on a pickup.
+inst ripple = pulse 25 env 6-2 gate 76
+inst glint = pulse 50 env 4-2 gate 70
+inst wake = wave tri env 10 gate 86
+song afterglow bpm 106 step 1/8 bar 8 swing 0
+[A]
+p1 ripple: . d5 a4:2 . e5 f5 . | a5:2 . e5 . d5:2 .
+p2 glint: f4 . . c5 . . a4 . | . c5 . . g4 . . c5
+w wake: d3:3 . a3:2 c4 . | c3:3 . g3:2 . e3
+[B]
+p1 ripple: . a4 c5 . e5:2 . d5 | g4 . d5:2 . a4 . .
+p2 glint: . f4 . . d4 . a4 . | b4 . . c5 . . e4 .
+w wake: bb2:3 . f3:3 . | g2:3 d3 . a3:2 .
+[C]
+p1 ripple: . d5 a4:2 . c5 d5 . | g5:2 . a5 . e5:2 .
+p2 glint: . a4 . . f4 . a4 . | c5 . . g4 . . c5 .
+w wake: f3:3 . c3:2 a3 . | e3:3 . g3:2 . c4
+[D]
+p1 ripple: f5 . d5:2 . c5 a4 . | e5:2 . g4 . . a4 .
+p2 glint: . d4 . f4 . . c5 . | a4 . . e4 . g4 . .
+w wake: g2:3 . a3:2 d3 . | a2:3 . e3:2 . c3
+play: | A B C D

@@ -17,12 +17,12 @@ SCREEN = (160, 144)
 _COUNTS = {"style": (3, 3), "title": (3, 3), "cover": (3, 3), "levels": (0, 12)}
 
 
-def card(stage, args: dict, root: Path | None, frames: Path) -> dict:
+def card(stage, args: dict, root: Path | None, frames: Path, *, allow_passive=False) -> dict:
     if stage == "presentation":
         groups = {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
         return {key: _keep_options(options, root) for key, options in groups.items()}
     if stage == "brief":
-        return plan_stages.brief_card(args.get("brief"))
+        return plan_stages.brief_card(args.get("brief"), allow_passive=allow_passive)
     if stage in _COUNTS:
         return {"options": _keep_options(_options(stage, args.get("options"), root, frames), root)}
     if stage == "level":
@@ -100,15 +100,11 @@ def _option(stage: str, item, root: Path, frames: Path) -> dict:
     return {"name": name, "note": plan_stages.text(item.get("note"), 120) or "", "data": data}
 
 
-def _look(data: bytes) -> str:
+def _look(data: bytes) -> tuple[int | None, bytes]:
     try:
-        width, height, pixels = game.game_cover.decode_png(data)
+        return game.game_cover.sample_png(data, SCREEN)
     except game.game_cover.PngError:
-        return hashlib.sha256(data).hexdigest()
-    step = width // SCREEN[0] if (width % SCREEN[0], height % SCREEN[1]) == (0, 0) else 1
-    step = step if height // SCREEN[1] == step else 1
-    seen = [pixels[y * width + x] for y in range(0, height, step) for x in range(0, width, step)]
-    return hashlib.sha256(repr((width // step, seen)).encode()).hexdigest()
+        return None, data
 
 
 def _cover(root: Path, source: Path) -> None:

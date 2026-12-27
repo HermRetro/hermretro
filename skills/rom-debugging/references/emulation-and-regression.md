@@ -1,17 +1,36 @@
 # Stepped emulation and gameplay checks
 
-Use hermretro:setup if PyBoy is missing.
+## Runtime availability
+
+PyBoy is an optional, separately installed LGPL Python runtime. The plugin
+discovers its prepared interpreter in the studio toolchain on macOS and Linux.
+
+Headless play of an existing ROM needs the runtime and `emulator` components.
+Building a ROM also needs `build` for the official GB Studio CLI and GBDK. Linux
+needs no macOS application bundle or graphical desktop. `chromatic_toolchain_doctor` reports compatible
+metadata by default. It does not launch Python or a game. An explicitly selected
+`emulator-import` probe checks isolated PyBoy/Pillow imports and reports its
+result separately. Neither a successful generic compiler check nor an import
+probe proves that the user's ROM has run.
+
+If the emulator is missing or unhealthy, follow the [setup skill](../../setup/SKILL.md)
+and [packaged setup](../../setup/references/setup.md). Use existing task
+authorization for necessary setup. Respect refusals, external roots and active
+installations. If setup remains unavailable, report that gameplay and real-frame
+observation did not run. The `emulator` group prepares isolated Python,
+PyBoy, and Pillow and reuses healthy tools. Do not run npm in the immutable
+payload, modify global Python, repair an active shared runtime, or rerun setup
+for every session. Use only authorized homebrew or licensed ROMs, never
+proprietary boot ROMs.
 
 ## Official browser play
 
-```text
-chromatic_web_preview {}
-chromatic_web_build {"outputPath":"build/browser-preview"}
-chromatic_web_preview {"outputPath":"build/browser-preview"}
-chromatic_web_preview_close {}
-```
-
-Use `chromatic_present_game` to show a build in the studio player.
+Use `chromatic_web_preview {}` for an early playable build in the studio player. Inspect
+`chromatic_web_preview {"action":"status"}` before reusing a listener. After a restart,
+`chromatic_web_preview {"action":"recover"}` reopens a verified export without compiling.
+See [browser play](chromatic-preview.md) for custom export paths, saved progress,
+input, annotation, timed recordings and careful closure. Use `chromatic_present_game`
+with `unfinished` for a requested level review.
 
 For an unavailable, locked or unreachable browser, continue the separate
 [headless gameplay workflow](stepped-playtesting.md#when-browser-play-is-unavailable).

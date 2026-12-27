@@ -50,7 +50,7 @@ class Helpers(unittest.TestCase):
         answer = json.loads(file_feedback.after_edit(raw, "game", None))
         self.assertIn("kit:tilemaps", answer["components"]["optional"])
         self.assertNotIn("private", str(answer["components"]))
-        for engine in ("gbdk", "gbstudio", "hermretro"):
+        for engine in ("gbdk", "gbstudio", "hermretro", "hermretro_v2"):
             with patch.object(
                 file_feedback.scope, "current", return_value=Access(engine, self.root, engine != "hermretro")
             ):

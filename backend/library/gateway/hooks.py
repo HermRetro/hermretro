@@ -69,7 +69,8 @@ def game_context(source_guidance):
             return unavailable
         if kind not in ("game", "pending"):
             return None
-        context = workflow.context(kind, bound, profile, is_first_turn)
+        source = bindings.standalone_workspace(bound) if kind == "pending" else None
+        context = workflow.context(kind, bound, profile, is_first_turn, workspace=source)
         if kind == "game":
             context += source_guidance(bound.get("projectRoot"))
         return {"context": context}
@@ -99,16 +100,17 @@ def make_chat_context(ctx):
                 return None
             registry, profile = host.registry(), host.profile_identity()
             made_in = registry.chat_kind(profile, session_id, bindings.kind)
+            if made_in is None:  # Already bound. build_context owns this turn.
+                return None
+            choice = engines.of(made_in)
+            source = access.resolve(registry, profile, [session_id]).workspace if choice.native_chat else None
         except Exception:
             return None
-        if made_in is None:  # Already bound. build_context owns this turn.
-            return None
-        return {
-            "context": f"[hermretro] For a new game in this chat, use {engines.of(made_in).new_project}. "
-            + workflow.BUILD_START
-            + " "
-            + workflow.rules(made_in)
-        }
+        start = workflow.preview(workflow.BUILD_START, made_in)
+        rules = workflow.rules(made_in)
+        if source:
+            return {"context": f"[hermretro] {rules} {start} {workflow.standalone(source)}"}
+        return {"context": f"[hermretro] For a new game in this chat, use {choice.new_project}. {start} {rules}"}
 
     return chat_context
 

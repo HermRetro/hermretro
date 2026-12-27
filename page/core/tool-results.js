@@ -18,18 +18,29 @@ export function toolResultObject(value) {
   return null
 }
 
-/** A ROM result starts with its unique reference, even in Hermes's bounded event or spill preview. */
-export function toolBuildRef(value, parsed) {
-  if (typeof parsed?.buildRef === 'string' && parsed.buildRef) {
-    return parsed.buildRef
-  }
-
+function resultPreview(value, parsed) {
   const output = parsed?.truncated === true ? parsed.output : value
-  const body = typeof output === 'string' && output.startsWith('<persisted-output>\n')
+  return typeof output === 'string' && output.startsWith('<persisted-output>\n')
     ? output.split(/^Preview \(first [0-9]+ chars\):\n/m, 2)[1]
     : parsed?.truncated === true ? output : null
+}
 
-  return /^\{\s*"buildRef"\s*:\s*"([0-9a-f]{32})"\s*[,}]/.exec(body ?? '')?.[1] ?? null
+/** Recover only the encoder's leading ROM fields from a bounded event or spill preview. */
+export function toolBuildInfo(value, parsed) {
+  const body = resultPreview(value, parsed)
+  const prefix = /^\{\s*"buildRef"\s*:\s*"([0-9a-f]{32})"\s*(?:,\s*"gameBuild"\s*:\s*(true|false)\s*)?[,}]/.exec(body ?? '')
+  const buildRef = typeof parsed?.buildRef === 'string' && parsed.buildRef ? parsed.buildRef : prefix?.[1] ?? null
+  const gameBuild = prefix?.[2] ? prefix[2] === 'true' : parsed?.gameBuild
+  return { buildRef, ...(typeof gameBuild === 'boolean' ? { gameBuild } : {}) }
+}
+
+/** The browser export diagnostics can be much larger than the gateway's tool event. */
+export function desktopPreview(value) {
+  const parsed = toolResultObject(value)
+  if (parsed?.desktopPreview) return parsed.desktopPreview
+  const body = resultPreview(value, parsed)
+  const match = /^\{\s*"desktopPreview"\s*:\s*(\{[^{}]{1,128}\})\s*[,}]/.exec(body ?? '')
+  return match ? toolResultObject(match[1]) : null
 }
 
 function jsonValue(value) {

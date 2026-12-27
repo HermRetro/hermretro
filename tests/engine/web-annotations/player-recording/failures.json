@@ -259,8 +259,8 @@
             "omittedBytes": 0,
             "releaseConfirmed": false,
             "bytes": 16,
-            "width": 160,
-            "height": 144,
+            "width": 640,
+            "height": 576,
             "maxVideoFramesPerSecond": 60,
             "startRequested": {
               "utc": "<time>",

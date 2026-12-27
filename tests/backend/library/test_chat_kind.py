@@ -6,7 +6,7 @@ from contextlib import closing
 from unittest import mock
 
 from backend.hermes import host, workflow
-from backend.library import games
+from backend.library import bindings, games
 from backend.library.gateway import hooks as library_hooks
 from backend.contributions import hooks as contributions_hooks
 from backend.build.gateway import build_rpcs
@@ -17,16 +17,11 @@ from tests.support import isolated_home, make_library_game, registered_hook
 
 IN_C = (
     '[hermretro] For a new game in this chat, use chromatic_project_create, template "c". '
-    + workflow.BUILD_START
+    + workflow.preview(workflow.BUILD_START, "gbdk")
     + " "
     + workflow.rules("gbdk")
 )
-IN_STUDIO = (
-    "[hermretro] For a new game in this chat, use chromatic_project_create or chromatic_project_create_blank. "
-    + workflow.BUILD_START
-    + " "
-    + workflow.rules("gbstudio")
-)
+IN_STUDIO = "[hermretro] " + workflow.rules("gbstudio") + " " + workflow.preview(workflow.BUILD_START, "gbstudio")
 
 
 class ChatKind(unittest.TestCase):
@@ -44,12 +39,19 @@ class ChatKind(unittest.TestCase):
     def kept(self) -> dict:
         return host.registry().load().get("chatKinds", {})
 
+    def studio(self, chat):
+        workspace = bindings.standalone_workspace(self.kept()[chat])
+        self.assertIsNotNone(workspace)
+        return IN_STUDIO + " " + workflow.standalone(workspace)
+
     def test_switch_on_a_chat_is_told_to_make_its_game_in_c(self):
         self.assertEqual(self.turn("plain", on=True), IN_C)
         self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "gbdk")
 
     def test_switch_off_a_chat_gets_the_gb_studio_rules(self):
-        self.assertEqual(self.turn("plain", on=False), IN_STUDIO)
+        self.assertEqual(self.turn("plain", on=False), self.studio("plain"))
+        self.assertIn("chromatic_web_preview", IN_STUDIO)
+        self.assertIn("chromatic_present_game with unfinished for standalone C", IN_STUDIO)
         self.assertEqual(host.registry().kept_kind(host.profile_identity(), ["plain"]), "gbstudio")
         self.assertNotIn(workflow.rules("gbstudio"), workflow.SYSTEM_PROMPT_SECTION)
 
@@ -62,7 +64,11 @@ class ChatKind(unittest.TestCase):
                     experiments, "read", return_value=experiments.Selection(engine="gbstudio" if on else "gbdk")
                 ):
                     self.assertEqual(self.turn(chat), first)
-                    self.assertEqual(self.turn(f"new-{on}"), IN_STUDIO if on else IN_C, "a new chat follows the switch")
+                    self.assertEqual(
+                        self.turn(f"new-{on}"),
+                        self.studio(f"new-{on}") if on else IN_C,
+                        "a new chat follows the switch",
+                    )
 
     def test_the_kept_kind_follows_the_conversation_through_every_compaction_into_its_next_session(self):
         compacted = registered_hook("post_compaction")
@@ -125,13 +131,13 @@ class ChatKind(unittest.TestCase):
         self.assertEqual(self.turn("plain", on=False), IN_C)
 
     def test_a_chat_that_made_a_game_and_compacted_keeps_its_kind_after_games_are_deleted(self):
-        self.assertEqual(self.turn("plain", on=False), IN_STUDIO)
+        self.assertEqual(self.turn("plain", on=False), self.studio("plain"))
         _, root = make_library_game(self.home, "Bee Run")
         host.registry().upsert(str(root), claim=(host.profile_identity(), "plain", ()))
         registered_hook("post_compaction")(session_id="plain-next", old_session_id="plain", kind="summarize")
         self.selection.return_value = experiments.Selection(engine="gbdk")
         self.assertTrue(reset.clear("games", self.home.data, [])["ok"])
-        self.assertEqual(self.turn("plain-next"), IN_STUDIO)
+        self.assertEqual(self.turn("plain-next"), self.studio("plain"))
         self.assertEqual(list(self.kept()), ["plain"])
 
     def test_deleting_chats_drops_the_kinds_of_the_chats_that_went(self):

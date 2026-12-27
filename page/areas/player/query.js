@@ -17,14 +17,13 @@ const absent = atom(null)
 const playerRecovery = atom(null)
 const settledCount = query => query.state.dataUpdateCount + query.state.errorUpdateCount
 
-async function recoverOpen(queryClient, query, id, { promise, expectedCount }, { target, isCurrent }) {
+async function recoverOpen(queryClient, query, params, { promise, expectedCount }, { target, isCurrent }) {
   // TanStack joins a pending first fetch even when it is asked to refetch. Wait for that fetch to
   // settle, then check whether this is still the failed open that the surface is observing.
   if (promise) await promise.catch(() => {})
   if (!isCurrent() || host.state.gateway.get() !== 'open' || !query.isActive() || settledCount(query) !== expectedCount
     || query.state.fetchStatus !== 'idle' || query.state.status === 'pending' || query.state.data?.url) return
 
-  const params = { id }
   const timeout = 30_000
   await queryClient.fetchQuery({
     ...query.options,
@@ -53,12 +52,12 @@ export function recoverPlayerOpens(queryClient, target, isCurrent) {
 function unavailable(game, playing) {
   const retained = playing?.buildId && game?.rom
 
-  return Boolean(game) && !game.webExport && !retained
+  return Boolean(game) && !game.previewAt && !game.webExport && !retained
 }
 
 /** `opened` names the frame asked for (its target, game and reload): it changes once the frame it replaces kept its
  *  battery save. */
-export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, followBuild = false, target = null, canRequest = true }) {
+export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, preview, followBuild = false, target = null, canRequest = true }) {
   const studioReady = useContext(PlayerRequestsAllowed)
   const { revision, pending, held } = useInstallation(id)
   const requestAllowed = studioReady && canRequest && !pending
@@ -112,8 +111,8 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, foll
     const attempt = recovery.attempts.get(query)
     if (!attempt) return
     recovery.attempts.delete(query)
-    void recoverOpen(queryClient, query, request.id, attempt, recovery)
-  }, [enabled, requestAllowed, recovery, queryClient, queryKey, request.id])
+    void recoverOpen(queryClient, query, { id: request.id, ...preview }, attempt, recovery)
+  }, [enabled, requestAllowed, recovery, queryClient, queryKey, request.id, preview])
 
   useEffect(() => {
     if (enabled && url) {

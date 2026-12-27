@@ -142,6 +142,32 @@ def unknown_outcome(response: dict, tool: str) -> str:
     )
 
 
+def restore_images(tool: str, value: str):
+    """The SDK serializes tool dictionaries. Give Hermes the image blocks created by encode."""
+    try:
+        envelope = json.loads(value)
+    except (ValueError, RecursionError):
+        return value
+    if not isinstance(envelope, dict) or envelope.get("_multimodal") is not True:
+        return value
+    blocks = envelope.get("content")
+    summary = envelope.get("text_summary")
+    if (
+        not isinstance(blocks, list)
+        or len(blocks) < 2
+        or envelope.get("meta") != {"tool": tool, "images": len(blocks) - 1}
+        or not isinstance(summary, str)
+        or blocks[0] != {"type": "text", "text": summary}
+    ):
+        return value
+    for block in blocks[1:]:
+        image = block.get("image_url") if isinstance(block, dict) else None
+        url = image.get("url") if isinstance(image, dict) else None
+        if not isinstance(url, str) or block.get("type") != "image_url" or not url.startswith("data:image/png;base64,"):
+            return value
+    return envelope
+
+
 def encode(
     response: dict,
     tool: str,
@@ -151,7 +177,7 @@ def encode(
     extra: dict | None = None,
 ):
     """Return a JSON string, or the Hermes multimodal envelope when images are attached. ``context`` (where the chat
-    stands, after a compaction) leads a result that reached the engine as ``hermretroContext``; ``extra`` holds
+    stands, after a compaction) follows any build reference as ``hermretroContext``; ``extra`` holds
     hermretro's own fields about the result (a build's ``testPlan``), after the build reference."""
     if response.get("denied"):
         denied = response["denied"]
@@ -179,7 +205,6 @@ def encode(
     result = response["result"]
     texts = [block.get("text", "") for block in result.get("content") or [] if block.get("type") == "text"]
     other = [block.get("type") for block in result.get("content") or [] if block.get("type") not in ("text", "image")]
-    # First, so a preview or a shortened result still holds it.
     payload: dict = {CONTEXT_KEY: context} if context else {}
     text = "\n".join(t for t in texts if t)
     structured = result.get("structuredContent")
@@ -195,14 +220,14 @@ def encode(
         payload["error"] = payload["error"] or text or "The engine reported an error."
         if isinstance(structured, dict) and structured.get("code"):
             payload["code"] = structured["code"]
-    if (
-        tool == "chromatic_rom_build"
-        and isinstance(structured, dict)
-        and structured.get("success") is True
-        and not result.get("isError")
-    ):
-        # Keep the reference ahead of verbose diagnostics in any leading preview.
-        payload["buildRef"] = uuid4().hex
+    if tool == "chromatic_rom_build":
+        # Failed attempts also need a role so a probe retry cannot hide the game's outcome.
+        role = {"gameBuild": response["gameBuild"]} if "gameBuild" in response else {}
+        if isinstance(structured, dict) and structured.get("success") is True and not result.get("isError"):
+            # Keep both fields together in the prefix of a stored result or spill preview.
+            payload = {"buildRef": uuid4().hex, **role, **payload}
+        else:
+            payload.update(role)
     payload.update(extra or {})
     if text and not (result.get("isError") and structured):
         payload["result"] = text

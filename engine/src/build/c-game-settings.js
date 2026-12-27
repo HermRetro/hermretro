@@ -33,7 +33,7 @@ export function headerTitle(name) {
 }
 
 /** A C game's build settings from its gbdk.json bytes; unknown keys are ignored. */
-export function readCGameSettings(bytes) {
+export function readCGameSettings(bytes, runtimeVersion) {
   let descriptor;
   try {
     descriptor = JSON.parse(bytes.toString("utf8"));
@@ -41,27 +41,80 @@ export function readCGameSettings(bytes) {
     throw invalidSettings(`gbdk.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
   if (!isObject(descriptor)) throw invalidSettings("gbdk.json must hold a JSON object.");
+  // A saved single-file recipe is portable with the project. It grants no tools or filesystem access.
+  if (descriptor.standaloneSource !== undefined) {
+    const source = descriptor.standaloneSource;
+    if (
+      typeof source !== "string" ||
+      !source.startsWith("src/") ||
+      !source.endsWith(".c") ||
+      /[\\\x00-\x1f]/.test(source) ||
+      source.split("/").some((part) => !part || part.startsWith(".") || part === "__pycache__")
+    ) {
+      throw invalidSettings("gbdk.json's standaloneSource must name a .c file under src/.");
+    }
+    return {
+      standaloneSource: source,
+      colorMode: setting(descriptor, "colorMode", ["dmg", ...C_COLOR_MODES], "dmg"),
+      saveKiB: setting(descriptor, "saveKiB", [0], 0),
+      title: "",
+    };
+  }
+  const v2 = runtimeVersion === 2 && descriptor.hermretro === 2;
+  const banks = descriptor.wramBanks ?? {};
+  if (
+    v2 &&
+    (!isObject(banks) ||
+      Object.entries(banks).some(
+        ([name, bank]) => !/^[a-zA-Z_]\w*$/.test(name) || !Number.isInteger(bank) || bank < 1 || bank > 7,
+      ))
+  ) {
+    throw invalidSettings("wramBanks maps C variable names to work RAM banks 1 through 7.");
+  }
   return {
     colorMode: setting(descriptor, "colorMode", C_COLOR_MODES, "gbc-only"),
     saveKiB: setting(descriptor, "saveKiB", C_SAVE_KIB, 0),
     title: headerTitle(descriptor.name),
+    ...(v2 ? { v2: true, wramBanks: banks } : {}),
   };
 }
 
-export function compileArguments(source, object) {
-  return ["-Isrc", "-Wf-MD", "-c", "-o", object, source];
+/** The same one-step lcc invocation for an independent C probe and for its retained game. */
+export function standaloneArguments(source, rom, colorMode) {
+  const colorFlags = colorMode === "gbc-only" ? ["-Wm-yC"] : colorMode === "gbc" ? ["-Wm-yc"] : [];
+  return [...colorFlags, "-o", rom, source];
+}
+
+export function compileArguments(source, object, standalone, listing = false) {
+  // V2 reads the optimizer's annotations in the assembly comments. Keep the
+  // target, optimizer and linker settings identical to the ordinary C build.
+  // Ask the preprocessor to report time macros even when a macro pasted their names together.
+  const notes = !standalone && listing && source.endsWith(".c") ? ["-Wf--i-code-in-asm", "-Wf-Wp-Wdate-time"] : [];
+  return [...(standalone ? [] : ["-Isrc"]), "-Wf-MD", ...notes, "-c", "-o", object, source];
 }
 
 /** sdcc's preprocessor alone on `source` in `staging`, writing the files it read to `dependencies`: each by its
  * absolute path, as `source` and src/ are named by theirs, and a header it could not find as the source spells it. */
-export function preprocessArguments(staging, source, object, dependencies) {
+export function preprocessArguments(staging, source, object, dependencies, standalone) {
   const sources = path.join(staging, "src");
-  return [`-I${sources}`, "-Wf-M", `-Wf-Wp-MG,-MF,${dependencies}`, "-c", "-o", object, path.join(staging, source)];
+  return [
+    ...(standalone ? [] : [`-I${sources}`]),
+    "-Wf-M",
+    `-Wf-Wp-MG,-MF,${dependencies}`,
+    "-c",
+    "-o",
+    object,
+    path.join(staging, source),
+  ];
 }
 
 /** A compile of `source` to `assembly` alone, with sdcc's debug information beside it. */
-export function debugArguments(source, assembly) {
-  return ["-Isrc", "-Wf--debug", "-S", "-o", assembly, source];
+export function debugArguments(source, assembly, typesOnly = false) {
+  // V2 needs global declarations and absolute addresses from most sources.
+  // Local register allocation and peephole optimization cannot affect them.
+  // These flags never reach an object file or the linker.
+  const fast = typesOnly ? ["-Wf--max-allocs-per-node", "-Wf1", "-Wf--no-peep"] : [];
+  return ["-Isrc", "-Wf--debug", ...fast, "-S", "-o", assembly, source];
 }
 
 export function linkArguments(settings, objects, rom) {
@@ -84,6 +137,10 @@ export function linkArguments(settings, objects, rom) {
 
 /** The header bytes a build with these settings must write. */
 export function expectedCartridge(settings) {
+  if (settings.standaloneSource) {
+    const colorFlag = settings.colorMode === "dmg" ? 0 : settings.colorMode === "gbc" ? 0x80 : 0xc0;
+    return { cartridgeType: 0, ramSizeCode: 0, colorFlag };
+  }
   return {
     cartridgeType: settings.saveKiB === 0 ? 0x19 : 0x1b,
     ramSizeCode: RAM_SIZE_CODES[settings.saveKiB],

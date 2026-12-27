@@ -66,6 +66,78 @@ class SpritePressure(unittest.TestCase):
         self.assertNotIn("partial", state)
         self.assertEqual(state["frames"], 3)
 
+    def test_v2_distinguishes_opaque_rows_from_full_oam_exclusion_with_clipping_and_flips(self):
+        for slot in range(10):
+            self.place(slot, -8, 0)
+        self.memory[0xFF40] = 0x86
+        self.place(10, -6, 15)  # Only its top row loses the race, only its rightmost two pixels fit.
+        self.memory[0xFE2A:0xFE2C] = bytes([7, 0x68])  # Tile 6, bank 1, flipped both ways.
+        tile = bytearray(32)
+        ram = self.memory
+
+        class Memory:
+            def __getitem__(self, key):
+                if not isinstance(key, tuple):
+                    return ram[key]
+                if key != (1, slice(0x8060, 0x8080)):
+                    raise IndexError(key)
+                return tile
+
+        monitor = quality.Monitor("spriteRows", 120)
+        monitor.sample(Memory(), 121)  # blank
+        tile[-1] = 1  # clipped horizontally
+        monitor.sample(Memory(), 122)
+        tile[-1] = 128  # only the rejected row has a visible pixel
+        monitor.sample(Memory(), 123)
+        monitor.sample(Memory(), 124)
+        key = tile.hex()
+        tile[0] = 128  # another opaque pixel survives
+        monitor.sample(Memory(), 125)
+        data = monitor.report()
+        self.assertEqual((data["over"], data["excludedObjects"]), (5, 0))
+        self.assertEqual(
+            data["spriteRows"],
+            {
+                "lost": 2,
+                "partial": False,
+                "byImage": {key: dict(frame=123, slot=10, x=-6, y=15, tile=6, bank=1, count=2)},
+            },
+        )
+
+    def test_v2_animation_keeps_bounded_examples_and_counts_beyond_them(self):
+        for slot in range(11):
+            self.place(slot, 158, -7)
+        self.memory[0xFE2A] = 3  # 8x8 sprites use odd tile numbers too.
+        oam = self.memory
+        tile = bytearray(16)
+        tile[14] = 64  # visible second pixel, bottom row
+
+        class Memory:
+            def __getitem__(self, key):
+                if not isinstance(key, tuple):
+                    return oam[key]
+                if key != (0, slice(0x8030, 0x8040)):
+                    raise IndexError(key)
+                return tile
+
+        monitor = quality.Monitor("spriteRows", 0)
+        for frame in range(1, 41):
+            tile[0] = frame
+            monitor.sample(Memory(), frame)
+        rows = monitor.report()["spriteRows"]
+        self.assertEqual((rows["lost"], len(rows["byImage"])), (40, 32))
+
+    def test_missing_vram_keeps_oam_and_does_not_claim_complete_coverage(self):
+        for slot in range(11):
+            self.place(slot, 0, -3)
+        monitor = quality.Monitor("spriteRows", 120)
+        monitor.sample(self.memory, 121)
+        report = monitor.report()
+        self.assertTrue(report["spriteRows"]["partial"])
+        self.assertEqual(report["excludedObjects"], 1)
+        self.sprites.sample(self.memory, 121)
+        self.assertNotIn("spriteRows", self.sprites.report())
+
     def test_sampling_failure_preserves_prior_observations_and_marks_partial(self):
         self.sprites.sample(self.memory, 5)
         self.sprites.sample(None, 6)

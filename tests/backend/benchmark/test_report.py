@@ -152,6 +152,19 @@ class Report(unittest.TestCase):
         self.assertEqual(report.timeline(self.id, self.second), {"steps": [], "more": 0, "errors": {}})
         self.assertEqual(self.code(report.timeline, self.id, "09-nobody"), "BATCH_UNKNOWN")
 
+    def test_a_timeline_reads_only_the_selected_runs_start_and_events(self):
+        self.end(self.first)
+        self.end(self.second)
+        self.events(self.second, (104.0, "write_file", "ok"))
+        with mock.patch.object(os, "open", wraps=os.open) as opened:
+            told = report.timeline(self.id, self.second)
+        self.assertEqual(told["steps"][0]["at"], 4.0)
+        names = [call.args[0] for call in opened.call_args_list]
+        self.assertEqual(names.count(batches.RUN), 1)
+        self.assertEqual(names.count(batches.EVENTS), 1)
+        for name in (self.first, batches.RESULT, batches.RATING, batches.KEPT, "game.gbc"):
+            self.assertNotIn(name, names)
+
     def test_a_long_run_answers_its_first_steps_and_counts_the_rest(self):
         self.end(self.first)
         self.events(self.first, *((100.0 + n, f"tool_{n % 2}", "error") for n in range(6)))

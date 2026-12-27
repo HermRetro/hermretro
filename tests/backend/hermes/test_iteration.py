@@ -40,6 +40,11 @@ class Iterations(unittest.TestCase):
             self.assertIsNone(self.notice(72, max_turns=100))
         self.assertIn("unfinished", self.notice(97, max_turns=100))
 
+    def test_open_design_milestones_follow_the_brief(self):
+        self.assertIn("defining behavior", iteration.reminder(50, 100, open_design=True))
+        self.assertIn("exclusions", iteration.reminder(75, 100, open_design=True))
+        self.assertIn("restart", iteration.reminder(75, 100))
+
     def test_reserve_depends_on_open_checks_and_finds_the_finish_beyond_the_preview(self):
         plan = self.root / "docs/game/TEST-PLAN.md"
         plan.parent.mkdir(parents=True, exist_ok=True)

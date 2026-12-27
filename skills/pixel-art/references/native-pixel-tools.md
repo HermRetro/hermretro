@@ -4,8 +4,9 @@ Use this route for a small exact repair, deliberate hand-placed frames, or a
 room built from authored tiles. First check the tools exposed in the current
 session. For project edits, select the intended `.gbsproj`; use `chromatic_project_inspect` and a focused
 `chromatic_project_inventory` to identify the actual asset, scene, and color mode. Do not
-change a different selected project or the bundled template. Standalone source
-art can be authored in the workspace before project selection.
+change a different selected project or the bundled template. Keep editable sources under `art/`.
+Use `chromatic_project_script` to run a Python helper there with project-relative
+paths. Use absolute project paths with the studio's file and image tools.
 
 ## Choose the operation that changes the right data
 
@@ -17,6 +18,7 @@ art can be authored in the workspace before project selection.
 | Create/update a shared four-color palette or assign a scene slot | `chromatic_palette_create`, `chromatic_palette_update`, `chromatic_palette_assign`; background and sprite slots are separate. |
 | Change palette slots on an unbound background region | `chromatic_palette_paint`; coordinates are 8 × 8 tiles. It changes native attributes, never the PNG pixels. |
 | Replace room tiles in a bound native tilemap | `chromatic_tilemap_inspect`, then exclusive `chromatic_tilemap_edit` with `replace_cells`; it replaces whole 8 × 8 cells with registered atlas tiles, not arbitrary individual pixels. |
+| Register a complete sprite PNG/JSON pair | Use [native sprite import](native-sprite-import.md) with `chromatic_asset_import` and the `native_metadata` profile to preserve authored animation and tile placement. |
 | Register a finished sprite/background PNG | `chromatic_asset_import`; it copies or registers an already existing project-local PNG and creates native metadata. It does not draw or replace existing assets. |
 
 Do not assume a general PNG drawing tool from a tool's name or an unreleased
@@ -68,7 +70,7 @@ per-pixel painting.
   project when integration is requested; `chromatic_asset_import`
   handles registration. Standard sprite profiles use 16 × 16 static, 48 × 16
   directional, or 96 × 16 directional-animated; an existing compatible template
-  can supply other supported layouts. See [source colors and import rules](hardware-and-imports.md).
+  or complete native metadata can supply other supported layouts. See [source colors and import rules](hardware-and-imports.md).
 - To create a new background through native tile tools from existing source art,
   register the project-owned atlas with `chromatic_tilemap_atlas_create`, then use
   `chromatic_tilemap_create` to fill a fixed-size background or exactly capture an existing
@@ -77,4 +79,4 @@ per-pixel painting.
 - Use `chromatic_sprite_preview`/`chromatic_sprite_contact_sheet` or `chromatic_graphics_preview_scene` for
   static review. For an in-game appearance claim, build the actual ROM and inspect
   genuine `chromatic_emulator_observe`/`chromatic_emulator_step` frames. For deliberately authored
-  movement, see [native animation](prompting-grid-animation.md).
+  movement, see [native animation](chromatic-grid-animation.md).

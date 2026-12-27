@@ -1,4 +1,6 @@
 import { atom, host, useEffect, useQuery, useQueryClient, useValue } from '#sdk'
+import { recordAction } from '#areas/chromatic/index.js'
+import { openEmulator } from '#areas/player/index.js'
 import { ID } from '#core/ids.js'
 import { askDevice } from './ask.js'
 
@@ -36,15 +38,17 @@ export function flashLabel(record) {
   return ENDED[record?.outcome] ?? null
 }
 
-function tell(record) {
+function tell(ctx, record) {
   if (record.outcome === 'succeeded') {
-    host.notify({ kind: 'success', message: `Installed on Chromatic: ${record.title ?? 'the game'}` })
+    const action = recordAction(record.game, () => openEmulator(ctx, record.game))
+
+    host.notify({ kind: 'success', message: `Installed on Chromatic: ${record.title ?? 'the game'}`, action, durationMs: 10_000 })
   } else if (record.outcome === 'failed' || record.outcome === 'refused') {
     host.notify({ kind: 'error', message: `Install failed${record.error ? `: ${record.error}` : '.'}` })
   }
 }
 
-function observe(records) {
+function observe(ctx, records) {
   for (const record of records) {
     const followed = FOLLOWED.get(record.requestId)
 
@@ -54,12 +58,12 @@ function observe(records) {
       }
     } else if (followed === 'following') {
       FOLLOWED.set(record.requestId, 'told')
-      tell(record)
+      tell(ctx, record)
     }
   }
 }
 
-export function useDeviceOps(games) {
+export function useDeviceOps(ctx, games) {
   const queryClient = useQueryClient()
   const follow = useValue(FOLLOW)
   const removals = useValue(REMOVED)
@@ -87,7 +91,7 @@ export function useDeviceOps(games) {
   }, [follow])
 
   useEffect(() => {
-    observe(fresh)
+    observe(ctx, fresh)
 
     if (fresh.some(record => record.phase === 'settled' && FOLLOWED.get(record.requestId) === 'told')) {
       void queryClient.invalidateQueries({ queryKey: [ID, 'games'] })
@@ -102,7 +106,7 @@ export function useDeviceOps(games) {
     } else if (answer.record?.outcome === 'unknown') {
       host.notify({ kind: 'info', message: 'The install outcome is still unknown.' })
     } else if (answer.record) {
-      tell(answer.record)
+      tell(ctx, answer.record)
     }
 
     void queryClient.invalidateQueries({ queryKey: [ID, 'games'] })
