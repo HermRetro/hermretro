@@ -65,12 +65,21 @@ export const GUIDED_CSS = `
 .cs-gd-meter i.done { background: var(--p); }
 .cs-gd-meter i.now { background: color-mix(in srgb,var(--p) 55%,transparent); }
 .cs-gd-meter img, .cs-gd-meter canvas { max-height: 38px; max-width: 50px; image-rendering: pixelated; }
+/* Keep three Guided actions clickable beside a long game name. */
+.cs-b-pm-head:has(> .cs-gd-nav) { min-width: 88px; }
+.cs-b-pm-head:has(> .cs-gd-nav) ~ .cs-b-swwrap { flex: none; }
+.cs-b-head:has(.cs-gd-nav) .cs-b-sw > .codicon { flex: none; }
+@container (max-width: 490px) {
+  .cs-b-head:has(.cs-gd-nav) { flex-wrap: wrap; height: auto; row-gap: 5px; }
+  .cs-b-head:has(.cs-gd-nav) > .cs-b-swwrap:first-child { flex: 1; }
+  .cs-b-pm-head:has(> .cs-gd-nav) { flex-basis: 100%; order: 1; }
+}
 .cs-gd-nav { display:flex; flex:1; min-width:0; align-items:center; gap:12px; }
 .cs-gd-nav .cs-b-pm-tag { margin-right:auto; }
 .cs-gd-nav button { white-space:nowrap; }
 .cs-gd-nav button[aria-pressed=true] { color:var(--ui-accent); }
 .cs-gd-nav button .codicon { display:none; }
-@container (max-width: 350px) {
+@container (max-width: 320px) {
   .cs-gd-nav { gap:4px; }
   .cs-gd-nav button { padding:6px; }
   .cs-gd-nav button .codicon { display:block; }

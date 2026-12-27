@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 ce3691f6780c61d1132ff3f0a4ad7837878dccd95619a1aee21d7a724155a0f6
- * body: sha256 338c55ffa203936ad097526dacaa53c6ad9633a999adaace63ba1700bc81bfbb
+ * sources: sha256 6cd6f5400d6abaed601010ba3890fa90068c2306f4f15a2fc68a2ff63bd37186
+ * body: sha256 12246e6ef41829a536e91d0d2792a224947ba99975e5c84d92c0305d46d1e92a
  */
 import{atom as Ee,Button as $,Codicon as M,CopyButton as Bc,Dialog as At,DialogContent as xt,DialogFooter as Wt,DialogHeader as gt,DialogTitle as bt,host as L,Input as _c,ListRow as gb,MessageTextContent as Fa,
 PALETTE_AREA as bb,randomUuid as bo,ROUTES_AREA as Tf,SandboxedFrame as yb,ScrollArea as lO,SegmentedControl as wb,SIDEBAR_NAV_AREA as vb,Tip as It,ToolsetConfigPanel as kb,useQuery as Te,useQueryClient as He,
@@ -510,7 +510,7 @@ ot save update progress."}}if(l&&l!==he())return{kind:"partial",error:"The activ
 offer??c?.offer,C=S.length>0,D=w.external??rm(R,E.sha??c?.sha,c?c.expected:s);return b({result:"updated",restart:C,gateways:S,processes:A,at:Date.now(),...D}),{kind:"updated",restart:C}}async function Nl({
 install:e,studio:t,root:n,busy:o=async()=>[],confirmInstallIdle:r,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await o()}catch(p){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(p?.message??p)})`}}if(u.length)return{kind:"busy",chats:u};let d=await cv({install:e,studio:t,root:n,busy:o,confirmInstallIdle:r,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ie,process:d.process}:{kind:"failed",error:d.error}}var lm="0.28.2:ce3691f6780c61d1132ff3f0a4ad7837878dccd95619a1aee21d7a724155a0f6";async function uv(e,t,n){let o=he(),r=await Qs(e,o);if(!r||(o.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??Ie,process:d.process}:{kind:"failed",error:d.error}}var lm="0.28.2:6cd6f5400d6abaed601010ba3890fa90068c2306f4f15a2fc68a2ff63bd37186";async function uv(e,t,n){let o=he(),r=await Qs(e,o);if(!r||(o.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 Ie?await Qs({profile:Ie},o):null;if(n&&e.profile!==Ie&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([bu(r),s&&bu(s),a&&El(r)]);if(o!==he())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,Ie]),a){if(!u)return{restartFor:"manager"};if(sm(t,u)){let h=av(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let p=t.gateways??(t.restart?[t.gateway??e.profile]:[]),f={...t.processes};for(let[h,g]of d){let b=h?.plugin;if(!h?.
