@@ -147,6 +147,21 @@ uint8_t hr_slide(hr_actor_t *a, int16_t dx, int16_t dy) BANKED {
     a->y += dy;
     return hits;
 #else
+    /* On ordinary floors each sweep exposes a rectangle. One banked
+       query can accept the whole move. A blocked sweep still resolves
+       the exact last free pixel, including the open bottom of the room. */
+#if !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES) && !defined(HR_HAS_PLATFORM) && !defined(HR_HAS_CRATE)
+    if (dx && dx > -256 && dx < 256 &&
+        hr_terrain_clear(dx < 0 ? a->x + dx : a->x + a->w, a->y, dx < 0 ? -dx : dx, a->h)) {
+        a->x += dx;
+        dx = 0;
+    }
+    if (!dx && dy && dy > -256 && dy < 256 &&
+        hr_terrain_clear(a->x, dy < 0 ? a->y + dy : a->y + a->h, a->w, dy < 0 ? -dy : dy)) {
+        a->y += dy;
+        return 0;
+    }
+#endif
     uint8_t hits = 0, probe = 1;
     int8_t dir = dx < 0 ? -1 : 1;
     while (dx) {

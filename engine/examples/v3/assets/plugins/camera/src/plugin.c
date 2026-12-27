@@ -41,15 +41,12 @@ void hr_shake(uint8_t frames, uint8_t amount) BANKED {
 #if HR(smooth) != 1 || HR(dead_x) || HR(dead_y)
 #define SMOOTH_FOLLOW
 static int16_t approach(int16_t current, int16_t target, uint8_t dead) {
-    int16_t d = target - current;
-    if (d > dead)
-        d -= dead;
-    else if (d < -(int16_t)dead)
-        d += dead;
-    else
-        return current;
-    if (d > 0) return current + 1 + (d - 1) / HR(smooth);
-    return current - 1 + (d + 1) / HR(smooth);
+    /* Use the unsigned distance for both directions. Rounding magnitude
+       up by a pixel prevents the camera stalling just outside its dead zone. */
+    uint16_t distance = target > current ? (uint16_t)target - current : (uint16_t)current - target;
+    if (distance <= dead) return current;
+    uint16_t step = 1 + (distance - dead - 1) / HR(smooth);
+    return target > current ? current + step : current - step;
 }
 
 #endif

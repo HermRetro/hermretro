@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
@@ -35,4 +36,30 @@ g.route("visit",
     ("start:20 -:10",{"race_lap":0,"race_place":1,"race_time":0,"race_finishers":0,"race_best":0}))
 g.build()`,
   );
+});
+
+test("a full-speed diagonal race streams dense scenery alongside two rivals and a live clock", { skip }, async (t) => {
+  const { build } = await compose(
+    t,
+    `from hermretro import Game
+from random import Random
+
+g=Game()
+rng=Random(29)
+for tile,color in zip("RGB",["ad5f57","336650","425082"]):
+    g.terrain(tile,["11111111"]*8,colors=f"000000 {color}")
+g.terrain("X",["33333333"]*8,"solid")
+g.room("lake",["X"*81]+["X"+"".join(rng.choices("RGB",k=79))+"X" for _ in range(59)]+["X"*81])
+g.race.course([(40,6),(64,30),(40,54),(16,30)],laps=2,reach=17)
+car=g.race.driver(speed=3,acceleration_frames=1,steering=1,grip=48)
+g.race.rival("blue",speed=2.8,lane=1)
+g.race.rival("green",speed=2.6,lane=-1)
+g.camera.follow(car,smooth=2,dead_x=1,dead_y=1)
+g.hud("P{race_place} L{race_lap} T{race_time:4}",when="!race_done")
+g.hud("FINISH",when="race_done",row=1)
+lap="a:89 a+right:4 " * 4
+g.check("finish",lap*2+"-:10",race_lap=2,race_done=1,race_place=2,race_finishers=1,late=0,dropped=0,overflow=0)
+assert g.build()["mapBytes"] == 81*61`,
+  );
+  assert.deepEqual(build.diagnostics ?? [], []);
 });

@@ -1,0 +1,93 @@
+
+/* Four decompressed regions cover a 32x32-tile neighborhood. Direct mapping
+   avoids a search on every collision. Reversing direction reloads just the
+   regions that were evicted. Changes survive eviction and scene transitions. */
+static uint8_t cache[4][256];
+static uint16_t cached[4];
+#ifdef HR_DIRECT_WIDTH
+#include "direct.h"
+#else
+#define HR_ROW_STRIDE 16
+#endif
+
+static uint8_t *region(uint16_t x, uint16_t y) {
+    /* Tags are local region coordinates. Enter and restore invalidate the
+       cache, so only a miss needs a multiply and the global change-log id. */
+    uint8_t rx = x >> 4, ry = y >> 4;
+    uint8_t slot = (rx & 1) | ((ry & 1) << 1);
+    uint16_t tag = ((uint16_t)ry << 8) | rx;
+    uint8_t *data = cache[slot];
+    if (cached[slot] != tag) {
+        uint16_t id = start + (uint16_t)ry * row_width + rx;
+        hr_region(id, data);
+        cached[slot] = tag;
+#if hrp_world_changes
+        for (uint8_t i = 0; i < hr_progress.changed; ++i) {
+            if (hr_progress.changes[i].region == id)
+                data[hr_progress.changes[i].offset] = hr_progress.changes[i].tile;
+        }
+#endif
+    }
+    return data;
+}
+static uint8_t offset(uint16_t x, uint16_t y) {
+    return (uint8_t)(y << 4) | (x & 15);
+}
+static const uint8_t *hr_tile_ptr(uint16_t x, uint16_t y) {
+#ifdef HR_DIRECT_WIDTH
+    if (!hr_progress.changed) return hr_map_data + y * HR_DIRECT_WIDTH + x;
+#endif
+#ifdef HR_RESIDENT_MAPS
+    /* A 2x2 region room fits without eviction. Restores and room changes
+       invalidate all four slots before the first lookup. */
+    uint8_t slot = ((uint8_t)x >> 4) | (((uint8_t)y & 16) >> 3);
+    if (cached[slot] != 0xffffu) return cache[slot] + offset(x, y);
+#endif
+    return region(x, y) + offset(x, y);
+}
+
+uint8_t hr_get(int16_t x, int16_t y) BANKED {
+    if ((uint16_t)x >= world_width || (uint16_t)y >= world_height) return 0;
+    return *hr_tile_ptr((uint16_t)x >> 3, (uint16_t)y >> 3);
+}
+uint16_t hr_at(int16_t x, int16_t y) BANKED {
+    if ((uint16_t)x >= world_width || y < 0) return MAT_SOLID;
+#if !HR_TERRAIN_MASK
+    return 0;
+#else
+    if (y >= world_height) return 0;
+    return hr_kinds[*hr_tile_ptr((uint16_t)x >> 3, (uint16_t)y >> 3)];
+#endif
+}
+
+#ifdef HR_USE_bodies
+/* Validate a complete placement in one bank call. A tile-aligned 16px
+   grid square starting on an even tile cannot cross a region boundary. */
+uint8_t hr_terrain_clear(int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED {
+    if (!w || !h || x < 0 || y < 0 || x > world_width - w || y > world_height - h) return 0;
+#ifdef HR_TERRAIN_SOLID
+    if (w == 16 && h == 16 && !((x | y) & 15)) {
+        const uint8_t *top = hr_tile_ptr(x >> 3, y >> 3);
+        return !((hr_kinds[top[0]] | hr_kinds[top[1]] | hr_kinds[top[HR_ROW_STRIDE]] |
+                  hr_kinds[top[HR_ROW_STRIDE + 1]]) &
+                 MAT_SOLID);
+    }
+    int16_t last_col = (x + w - 1) >> 3, last_row = (y + h - 1) >> 3;
+    if ((x >> 7) == (last_col >> 4) && (y >> 7) == (last_row >> 4)) {
+        const uint8_t *data = hr_tile_ptr(x >> 3, y >> 3);
+        uint8_t cols = last_col - (x >> 3) + 1, rows = last_row - (y >> 3) + 1;
+        for (;;) {
+            for (uint8_t i = 0; i < cols; ++i) {
+                if (hr_kinds[data[i]] & MAT_SOLID) return 0;
+            }
+            if (!--rows) return 1;
+            data += HR_ROW_STRIDE;
+        }
+    }
+    for (int16_t row = y >> 3; row <= last_row; ++row)
+        for (int16_t col = x >> 3; col <= last_col; ++col)
+            if (hr_kinds[*hr_tile_ptr(col, row)] & MAT_SOLID) return 0;
+#endif
+    return 1;
+}
+#endif

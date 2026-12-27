@@ -1,20 +1,23 @@
 /* Fetch up to 16 adjacent cells per cache lookup. Batched map writes also
    avoid a VRAM bank change for every palette in the newly visible edge. */
 static void strip(uint16_t x, uint16_t y, uint8_t column) {
-    static uint8_t tiles[21];
+    static uint8_t tiles[HR_VIEW_COLUMNS];
 #ifdef HR_MAP_COLORS
-    static uint8_t colors[21];
+    static uint8_t colors[HR_VIEW_COLUMNS];
 #endif
-    uint8_t count = column ? 19 : 21;
-    uint8_t w = column ? 1 : 21, h = column ? 19 : 1;
+    uint8_t count = column ? HR_VIEW_ROWS : HR_VIEW_COLUMNS;
+    uint8_t w = column ? 1 : HR_VIEW_COLUMNS, h = column ? HR_VIEW_ROWS : 1;
     uint8_t left = x & 31, top = y & 31;
     uint16_t width = (uint16_t)world_width >> 3, height = (uint16_t)world_height >> 3;
     uint8_t i = 0;
     while (i < count && x < width && y < height) {
-        const uint8_t *data = region(x, y) + offset(x, y);
-        uint8_t step = column ? 16 : 1;
+        const uint8_t *data = hr_tile_ptr(x, y);
+        uint16_t step = column ? HR_ROW_STRIDE : 1;
         uint16_t available = column ? height - y : width - x;
         uint8_t n = 16 - ((column ? y : x) & 15);
+#ifdef HR_DIRECT_WIDTH
+        if (!hr_progress.changed) n = count;
+#endif
         if (n > available) n = available;
         if (n > count - i) n = count - i;
         if (column)
@@ -47,21 +50,39 @@ static void strip(uint16_t x, uint16_t y, uint8_t column) {
     set_tiles(left, top, w, h, (uint8_t *)0x9800, tiles);
 }
 
+/* The camera needs columns view..view+20. Keep one spare on each side
+   for diagonal motion. If drawing a row or resizing the window already
+   occupies this tick, refill a spare column on the next quiet tick.
+   Move at most one column when catching up, unless the camera jumped. */
+static int16_t column_origin(int16_t view, uint8_t busy) {
+    if (busy && (uint16_t)(view - shown_x) <= 2) return shown_x;
+    if (view == shown_x - 1) return view;
+    if (view == shown_x + 3) return view - 2;
+    return view > 0 ? view - 1 : 0;
+}
+
 static void scroll_view(void) {
     if (camera_x > world_width - 160) camera_x = world_width - 160;
     if (camera_y > world_height - 144) camera_y = world_height - 144;
     if (camera_x < 0) camera_x = 0;
     if (camera_y < 0) camera_y = 0;
-    int16_t left = camera_x >> 3, top = camera_y >> 3;
+    int16_t top = camera_y >> 3;
+    uint8_t busy = top != shown_y;
+#ifdef HR_USE_interface
+    static uint8_t last_window;
+    if (hr_window_top != last_window) busy = 1;
+    last_window = hr_window_top;
+#endif
+    int16_t left = column_origin(camera_x >> 3, busy);
     if (shown_x == left && shown_y == top) return;
     int16_t dx = left - shown_x, dy = top - shown_y;
-    if (dx >= 21 || dx <= -21 || dy >= 19 || dy <= -19) {
-        for (uint8_t i = 0; i < 19; ++i)
+    if (dx >= HR_VIEW_COLUMNS || dx <= -HR_VIEW_COLUMNS || dy >= HR_VIEW_ROWS || dy <= -HR_VIEW_ROWS) {
+        for (uint8_t i = 0; i < HR_VIEW_ROWS; ++i)
             strip(left, top + i, 0);
     } else {
         /* GBDK wraps the destination at 32 tiles. Only new edges change. */
         while (dx > 0) {
-            strip(left + 21 - dx, top, 1);
+            strip(left + HR_VIEW_COLUMNS - dx, top, 1);
             --dx;
         }
         while (dx < 0) {
@@ -69,7 +90,7 @@ static void scroll_view(void) {
             ++dx;
         }
         while (dy > 0) {
-            strip(left, top + 19 - dy, 0);
+            strip(left, top + HR_VIEW_ROWS - dy, 0);
             --dy;
         }
         while (dy < 0) {

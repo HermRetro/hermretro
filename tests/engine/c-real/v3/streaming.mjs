@@ -3,13 +3,24 @@ import test from "node:test";
 import { PNG } from "pngjs";
 import { compose, skip } from "./fixture.mjs";
 
-test(
-  "sixteen active 8x8 actors and a scrolling room sustain a frame per update",
-  { skip },
-  async (t) => {
-    await compose(
-      t,
-      `from hermretro import Game
+// Check every visible pixel, including the partial tile at either edge.
+function assertMap(image, label, expected, height = 144) {
+  const { width, data } = PNG.sync.read(image);
+  const scale = width / 160;
+  for (let y = 0; y < height; ++y) {
+    for (let x = 0; x < 160; ++x) {
+      const i = 4 * (y * width + x) * scale;
+      const channels = data.subarray(i, i + 3);
+      const color = channels.indexOf(Math.max(...channels));
+      assert.equal(color, expected(x, y), label + " pixel " + x + "," + y);
+    }
+  }
+}
+
+test("sixteen active 8x8 actors and a scrolling room sustain a frame per update", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
 g=Game(px=0)
 g.room("dock",["."*80]*20)
 g.player(at=(16,64))
@@ -19,9 +30,8 @@ for n in range(15):
 g.native("px=hero.x;",phase="events")
 g.route("steady",("-:120",{"overflow":0,"late":0,"peak":16}),("right:160 -:30",{"overflow":0,"late":0,"px":336}))
 g.build()`,
-    );
-  },
-);
+  );
+});
 
 test(
   "diagonal streaming restores the correct tile and color on both sides of a wrapping boundary",
@@ -40,29 +50,14 @@ g.on("pressed & J_SELECT","camera_x=camera_y=248")
 g.check("fold","a:8 -:28 b:8 -:18 select:8 -:22",screen=True,camera_x=248,camera_y=248,overflow=0)
 g.build()`,
     );
-    const screen = PNG.sync.read(images[0]);
-    const scale = screen.width / 160;
-    for (let y = 0; y < 18; y++)
-      for (let x = 0; x < 20; x++) {
-        const i =
-          4 * ((y * 8 + 4) * scale * screen.width + (x * 8 + 4) * scale);
-        const channels = [...screen.data.subarray(i, i + 3)];
-        assert.equal(
-          channels.indexOf(Math.max(...channels)),
-          (x + 2 * y) % 3,
-          `tile ${x},${y} color ${channels}`,
-        );
-      }
+    assertMap(images[0], "fold", (x, y) => ((x >> 3) + 2 * (y >> 3)) % 3);
   },
 );
 
-test(
-  "a seeded dungeon supplies its own playable route through a key and a locked door",
-  { skip },
-  async (t) => {
-    await compose(
-      t,
-      `from hermretro import Game
+test("a seeded dungeon supplies its own playable route through a key and a locked door", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
 g=Game(seed=9)
 r=g.world.dungeon("workshop",width=20,height=18,rooms=5,extras="k")
 g.player(at="@",controller="grid")
@@ -71,12 +66,13 @@ g.door("gate",at="D",requires={"key":1})
 g.world.strict=True
 g.route("finish",(r.inputs("@","k")+" -:4",{"key":1}), (r.inputs("k","D")+" -:12",{"won":1,"overflow":0,"lost":0}))
 g.build()`,
-    );
-  },
-);
+  );
+});
 
 test("a full four-region room keeps its own changes after visiting a second resident map", { skip }, async (t) => {
-  await compose(t,`from hermretro import Game
+  await compose(
+    t,
+    `from hermretro import Game
 g=Game(probes=0, dirty=0)
 g.room("north", ["."*16+"#"*16]*16+["~"*16+"^"*16]*16)
 g.room("south", ["#"*16+"."*16]*16+["^"*16+"~"*16]*16)
@@ -92,5 +88,73 @@ g.native("""
 """,phase="events")
 g.route("probe",("-:20",{"probes":14}),("a:6 -:12",{"dirty":1,"probes":22}),
         ("down:4 -:40",{"stage":1,"probes":1}),("up:4 -:40",{"stage":0,"probes":22,"overflow":0}))
-g.build()`);
+g.build()`,
+  );
 });
+
+test("a dense bank-local map survives scrolling, a corner edit, eviction and reset", { skip }, async (t) => {
+  let seed = 17;
+  const rows = Array.from({ length: 47 }, () =>
+    Array.from({ length: 63 }, () => {
+      seed = (seed * 25173 + 13849) & 65535;
+      return "RGB"[(seed >> 8) % 3];
+    }).join(""),
+  );
+  rows[46] = rows[46].slice(0, 62) + "R";
+  const { images, build } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(changed=0,blocked=0)
+for mark,color in zip("RGB",["ff0000","00ff00","0000ff"]):
+    g.terrain(mark,["11111111"]*8,"solid" if mark=="B" else "",f"000000 {color}",name=mark)
+g.room("pier",${JSON.stringify(rows)})
+g.actor("rock",at=(16,16))
+g.use("bodies")
+g.on("pressed & J_A","camera_x=344;camera_y=232")
+g.on("pressed & J_B","changed=hr_put(496,368,TERRAIN_B)")
+g.on("pressed & J_SELECT","camera_x=camera_y=0")
+g.on("pressed & J_START","hr_reset_world()")
+g.native("blocked=!hr_terrain_clear(496,368,8,8);",phase="events")
+g.check("original","a:6 -:24",camera_x=344,camera_y=232,blocked=0,screen=True)
+g.check("edited","a:6 -:24 b:4 -:12 select:6 -:28 a:6 -:28",changed=1,blocked=1,overflow=0,screen=True)
+g.check("reset","b:4 -:10 start:6 -:24 a:6 -:24",blocked=0,screen=True,overflow=0)
+assert g.build()["mapBytes"] == 63*47`,
+  );
+  assert.deepEqual(build.diagnostics ?? [], []);
+  for (const run of build.routeChecks.results) {
+    assertMap(images[run.screens[0].image - 1], run.name, (x, y) => {
+      const edited = run.name === "edited" && x >= 152 && y >= 136;
+      return "RGB".indexOf(edited ? "B" : rows[29 + (y >> 3)][43 + (x >> 3)]);
+    });
+  }
+});
+
+test(
+  "diagonal scrolling keeps the right and left fringes valid while a window opens and closes",
+  { skip },
+  async (t) => {
+    const { images, build } = await compose(
+      t,
+      `from hermretro import Game
+g=Game()
+for mark,color in zip("RGB",["ff0000","00ff00","0000ff"]):
+    g.terrain(mark,["11111111"]*8,colors=f"000000 {color}")
+g.room("sea",["".join("RGB"[(x+2*y)%3] for x in range(96)) for y in range(80)])
+g.hud("NORTH",when="camera_x & 8")
+g.on("held & J_RIGHT","camera_x+=2;camera_y+=2")
+g.on("held & J_LEFT","camera_x-=2;camera_y-=2")
+g.check("out","right:133 -:6",screen=True,camera_x=266,camera_y=266,late=0)
+g.check("back","right:175 left:44 -:6",screen=True,camera_x=262,camera_y=262,late=0)
+g.build()`,
+    );
+    for (const row of build.routeChecks.results) {
+      const scroll = row.name === "back" ? 262 : 266;
+      assertMap(
+        images[row.screens[0].image - 1],
+        row.name,
+        (x, y) => (((x + scroll) >> 3) + 2 * ((y + scroll) >> 3)) % 3,
+        row.name === "back" ? 144 : 136,
+      );
+    }
+  },
+);

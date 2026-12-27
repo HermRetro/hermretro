@@ -37,6 +37,19 @@ def regions(rows):
             )
 
 
+def direct(out, cells, cost):
+    """Keep one dense scrolling map beside its reader when packing would cost more."""
+    width, height = len(cells[0]), len(cells)
+    size = width * height
+    # Reserve the rest of the 16 KiB switchable bank for the world runtime.
+    if max(width, height) <= 32 or size > min(6144, cost["mapBytes"]):
+        return False
+    out.header += f"\n#define HR_DIRECT_WIDTH {width}\n#define HR_DIRECT_HEIGHT {height}\n"
+    out.files["game_direct.h"] = array("hr_map_data", b"".join(cells), private=True)
+    cost.update(mapBytes=size, sharedRegions=0)
+    return True
+
+
 def pack(out, regions, slots):
     # The tiny lookup lives beside the index. The decoder runs in the data's own bank.
     pieces = []

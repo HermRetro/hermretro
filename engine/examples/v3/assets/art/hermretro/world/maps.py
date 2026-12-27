@@ -9,7 +9,7 @@ from .importers import layer, read_world
 from .inspect import Review
 from .layout import Layout, dungeon, symbol
 from .paths import grid_inputs, route
-from .regions import pack, regions
+from .regions import direct, pack, regions
 from .tiles import connected
 
 MATERIALS = (
@@ -253,6 +253,7 @@ class World:
         tables = []
         unique = {}
         slots = []
+        in_place = False
         review = Review(self, solid=mask("solid"), hurt=mask("hurt"), ledge=mask("ledge"))
         for i, room in enumerate(self.rooms):
             w, h = len(room.rows[0]), len(room.rows)
@@ -281,8 +282,12 @@ class World:
                 else:
                     sizes["mapBytes"] += 2 + len(data)
                 slots.append(unique.setdefault(data, len(unique)))
+            if len(self.rooms) == 1:
+                in_place = direct(out, cells, sizes)
         self.findings = review.finish()
         number(len(slots), 1, 6000, "region index size")
+        if not in_place:
+            pack(out, unique, slots)
         self.size = sum(row["mapBytes"] for row in self.costs.values())
         for mark, record in self.terrain.items():
             if record not in self.records:
@@ -341,4 +346,3 @@ class World:
             + array("hr_colors", [t[1] for t in self.records])
             + array("hr_kinds", [t[2] for t in self.records], "uint16_t")
         )
-        pack(out, unique, slots)
