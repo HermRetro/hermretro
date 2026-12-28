@@ -62,6 +62,12 @@ def build(action, **params):
     return rpc("build", action=action, **params)
 
 
+def definitions(*, raw=False):
+    from tools.schemas import get_tool_definitions
+
+    return get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=raw)
+
+
 class Discovery(unittest.TestCase):
     @staticmethod
     def request(session, payload, **context):
@@ -71,15 +77,14 @@ class Discovery(unittest.TestCase):
 
     def catalog(self):
         import hermes_yaml
-        from tools.schemas import get_tool_definitions
 
         expected = set(hermes_yaml.safe_load((ROOT / "skills/plugin.yaml").read_text())["provides_tools"])
         expected.remove("chromatic_device_capture")  # optional recorder absent in this home
         started = time.monotonic()
-        raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
+        raw = definitions(raw=True)
         measure("tool discovery", time.monotonic() - started)
         names = {tool["function"]["name"] for tool in raw}
-        bridged = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True)
+        bridged = definitions()
         self.assertEqual({name for name in names if name.startswith("chromatic_")}, expected)
         visible = set()
         for session, guide in (
@@ -390,12 +395,14 @@ class Discovery(unittest.TestCase):
             answer = submit()
         self.assertEqual(answer.get("stage"), "brief", answer)
 
-    def live(self, engine):
-        from tools.schemas import get_tool_definitions
+    def catalog_size(self, session, tools):
+        offered = self.request(session, {"tools": tools})["tools"]
+        return len(json.dumps(offered, separators=(",", ":")).encode())
 
+    def live(self, engine):
         session = f"live-{engine}"
         self.assertTrue(build("start", stored=session, plan=True)["ok"])
-        raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
+        raw = definitions(raw=True)
 
         def visible():
             return {t["function"]["name"]: t["function"] for t in self.request(session, {"tools": raw})["tools"]}
@@ -406,12 +413,9 @@ class Discovery(unittest.TestCase):
             "foundation" in initial["chromatic_project_create"]["parameters"]["properties"], engine == "hermretro_v2"
         )
         self.assertFalse({ASK, REVIEW, "chromatic_project_discover"} & initial.keys())
-        bridged = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True)
+        bridged = definitions()
 
-        def size(session):
-            return len(json.dumps(self.request(session, {"tools": bridged})["tools"], separators=(",", ":")).encode())
-
-        opening = size(session)
+        opening = self.catalog_size(session, bridged)
         self.bind_fixture(session, "starter" if engine == "gbstudio" else "c")
         after = visible()
         self.assertNotIn("chromatic_project_create", after)
@@ -435,7 +439,9 @@ class Discovery(unittest.TestCase):
         self.assertTrue(plan["live"])
         self.assertEqual(plan["choices"][0][1]["line"], "I used to tend this light.")
         self.assertTrue(build("answer", stored=session, review=plan["review"], answers=[1])["ok"])
-        print(engine, "deferred catalog bytes at opening and after creation", opening, size(session))
+        print(
+            engine, "deferred catalog bytes at opening and after creation", opening, self.catalog_size(session, bridged)
+        )
         self.assertLess(len(json.dumps(initial)), len(json.dumps(after)))
         return opening
 
@@ -471,10 +477,7 @@ class Discovery(unittest.TestCase):
                 from tests.backend.build.interview import saved_chat
             for session in (CHAT, "guided-gbdk", "guided-hermretro"):
                 saved_chat(Registry(home.parents[1] / "hermretro/library"), session)
-                from tools.schemas import get_tool_definitions
-
-                raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True)
-                old = len(json.dumps(self.request(session, {"tools": raw})["tools"], separators=(",", ":")).encode())
+                old = self.catalog_size(session, definitions())
                 engine = "gbstudio" if session == CHAT else session.removeprefix("guided-")
                 self.assertLess(live_sizes[engine], old)
                 print(session, "saved interview catalog bytes", old)

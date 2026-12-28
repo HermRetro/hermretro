@@ -269,7 +269,7 @@ class GuidedOpening(PlanFixture, unittest.TestCase):
     def test_mystery_alternates_choices_with_work(self):
         scripts = state_files.read()["guided-dialogue"]["scripts"]
         self.create_project()
-        for script, topic in zip(scripts, ["Story tone", "Final transmission"]):
+        for script, topic in zip(scripts[:2], ["Story tone", "Final transmission"], strict=True):
             for step in script["steps"]:
                 for call in step.get("call", []):
                     if call["tool"] == "chromatic_plan_progress":
