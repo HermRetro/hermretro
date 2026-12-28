@@ -62,10 +62,15 @@ def build(action, **params):
     return rpc("build", action=action, **params)
 
 
-def definitions(*, raw=False):
+def definitions(*, raw=False, timed=False):
     from tools.schemas import get_tool_definitions
 
-    return get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=raw)
+    # Keep the discovery benchmark independent of the first Hermes module import.
+    started = time.monotonic()
+    tools = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=raw)
+    if timed:
+        measure("tool discovery", time.monotonic() - started)
+    return tools
 
 
 class Discovery(unittest.TestCase):
@@ -80,9 +85,7 @@ class Discovery(unittest.TestCase):
 
         expected = set(hermes_yaml.safe_load((ROOT / "skills/plugin.yaml").read_text())["provides_tools"])
         expected.remove("chromatic_device_capture")  # optional recorder absent in this home
-        started = time.monotonic()
-        raw = definitions(raw=True)
-        measure("tool discovery", time.monotonic() - started)
+        raw = definitions(raw=True, timed=True)
         names = {tool["function"]["name"] for tool in raw}
         bridged = definitions()
         self.assertEqual({name for name in names if name.startswith("chromatic_")}, expected)
