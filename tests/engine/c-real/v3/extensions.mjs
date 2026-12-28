@@ -26,12 +26,16 @@ test("V3 rejects stale package inputs, compiles custom hooks and leaves a previo
   );
   const hook = "void HR(update)(void) BANKED { if (pressed & J_B) HR(fog) += 2; }";
   await write(source, hook);
+  await write("assets/plugins/local.mist/play-routes.json", JSON.stringify({
+    repeated: [["b:5", { fog: 2 }], ["-:6 b:5", { fog: 4 }]],
+  }));
   await write(
     script,
     `from hermretro import Game
 g = Game()
 g.use("local.mist")
 g.check("clear", "b:5 -:4", hrp_local__mist_fog=2)
+g.plugin_checks("local.mist", prefix="mist_")
 g.build()
 `,
   );
@@ -40,12 +44,16 @@ g.build()
   await convert();
   const built = await call("rom_build");
   assert.equal(built.routeChecks.results[0].status, "passed", JSON.stringify(built.routeChecks));
+  assert.equal(built.routeChecks.results[1].name, "mist_repeated");
+  assert.equal(built.routeChecks.results[1].status, "passed", JSON.stringify(built.routeChecks));
   await write(source, hook.replace("+= 2", "+= 3"));
   await assert.rejects(convert(), /changed since/);
   assert.equal((await attempt("rom_build")).isError, true);
   await convert("accept", "local.mist");
   const next = await call("rom_build");
   assert.equal(next.routeChecks.results[0].status, "failed");
+  assert.equal(next.routeChecks.results[1].status, "failed");
+  assert.deepEqual(next.routeChecks.results[1].expected, { hrp_local__mist_fog: 2 });
   assert.equal(next.incremental.compiled, 1);
   assert.ok(next.incremental.reused > 1);
 });

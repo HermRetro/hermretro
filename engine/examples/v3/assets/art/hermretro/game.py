@@ -92,6 +92,7 @@ class Game(Checks, Gameplay):
         self.bindings = []
         self.requested = {}
         self.checks = {}
+        self.plugin_routes = []
         self.coverage = {}
         self.views = {}
         self.code = {phase: [] for phase in PHASES}

@@ -5,6 +5,7 @@ import re
 from ..compiler.contract import key as plugin_key
 from .assertions import Scenario, resolve
 from .inputs import validate
+from .plugin_routes import plugin_routes
 from .studies import Studies, plan
 from .views import view
 
@@ -34,6 +35,13 @@ class Checks(Studies):
         self._add(name, scenario)
         return scenario
 
+    def plugin_checks(self, plugin, *names, prefix=""):
+        """Replay all or selected checks shipped in an active plugin's play-routes.json."""
+        if not isinstance(prefix, str) or not all(isinstance(name, str) for name in names):
+            raise ValueError("Use a string prefix and plugin check names")
+        self.plugin_routes.append((plugin_key(plugin), names, prefix))
+        return self
+
     def covers(self, name, *systems):
         """Focus a regression report on named systems. All checks are still played."""
         if not 1 <= len(systems) <= 16:
@@ -61,6 +69,12 @@ class Checks(Studies):
                 item = dict(item, expect=expected(resolve(self, item["expect"])))
             elif "probe" in item:
                 item = plan(self, item, expected)
+            result[name] = item
+        for name, item in plugin_routes(plugins, self.plugin_routes, NAME):
+            if name in result:
+                raise ValueError(f"Check {name} already exists. Set prefix= on g.plugin_checks")
+            if len(result) >= MAX_CHECKS:
+                raise ValueError(f"Use up to {MAX_CHECKS} checks including plugin routes")
             result[name] = item
         # Only a built-in exit defines an automatic victory condition.
         if any(target is None for _, target, _, _ in self.actors.doors) and not any(

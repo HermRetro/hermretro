@@ -24,7 +24,7 @@ GUIDES = {
     ),
     "api:checks": (
         "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
-        "g.check g.test scenario.expect scenario.then g.route g.goal g.idle g.measure g.response g.timing g.reboot g.covers g.debug",
+        "g.check g.test scenario.expect scenario.then g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.reboot g.covers g.debug",
     ),
     "api:art": (
         "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps.",
@@ -183,12 +183,15 @@ def manual(game):
 
 
 def describe(game, name):
+    from ..testing.plugin_routes import ROUTES
     from .package import load
 
     if name in GUIDES:
         return topic(game, name)
     package = load(name, game.requested.get(name, {}), game.target)
     info = {**package.meta, "prefix": package.prefix}
+    if (package.folder / ROUTES).is_file():
+        info["replay"] = f"g.plugin_checks('{name}')"
     if name in CALLS:
         info["guide"] = topic(game, name)
     return info

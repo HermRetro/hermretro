@@ -52,6 +52,19 @@ class PluginTools(unittest.TestCase):
         path.write_text(json.dumps({**data, **attributes}))
         return path
 
+    def test_the_personal_library_preserves_replay_recipes_beside_native_code(self):
+        manifest = self.new()
+        routes = manifest.with_name("play-routes.json")
+        routes.write_text(json.dumps({"tap": [["a:4", {"count": 1}]]}))
+        replay = "g.plugin_checks('local.wind')"
+        self.assertEqual(self.call("inspect", name="local.wind")["replay"], replay)
+        self.call("save", name="local.wind")
+        self.call("add", "two", names=["local.wind@1.0.0"])
+        self.assertEqual((self.two / routes.relative_to(self.one)).read_bytes(), routes.read_bytes())
+        batch = self.call("inspect", "two", names=["local.wind", "motion"])
+        self.assertEqual(batch["plugins"]["local.wind"]["replay"], replay)
+        self.assertNotIn("replay", batch["plugins"]["motion"])
+
     def test_migrated_converter_gets_compatible_helpers_not_unusable_plugin_packages(self):
         (self.one / "gbdk.json").write_text('{"hermretro":3,"converterVersion":2}')
         self.assertEqual(self.call("inspect", name="loop")["needs"], ["input"])

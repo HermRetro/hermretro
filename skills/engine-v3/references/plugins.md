@@ -9,6 +9,7 @@ Define small functions and tables before the game loop with `g.helper(code)`.
 For a larger file, put it under assets/art and use a path relative to that folder.
 
 ```python
+from hermretro import Game
 g = Game(stones=0)
 g.helper("#define STEP 5")
 g.helper(file="logic/board.c")
@@ -51,15 +52,28 @@ void HR(update)(void) BANKED {
 }
 ```
 
+To ship a reusable test, put these steps in `assets/plugins/local.pulse/play-routes.json`.
+Use the plugin's own state names. Each pair gives held buttons and 1–8 expected integers.
+
+```json
+{"tap":[["a:4",{"count":3}],["-:6 a:4",{"count":6}]]}
+```
+
 In `assets/art/make.py`
 
 ```python
 from hermretro import Game
 g = Game()
 g.use("local.pulse", step=3)
-g.check("tap", "a:4 -:4", hrp_local__pulse_count=3)
+g.plugin_checks("local.pulse")
 g.build()
 ```
+
+Import checks explicitly to test this configuration on the new game's ROM. Use
+`g.plugin_checks("local.pulse", "tap", prefix="demo_")` to select just `tap` and name it
+`demo_tap`. Use an index for buffers, e.g. `"trail[2]"`. Imported routes share the game's
+check and frame limits. For a check specific to the game, use
+`g.check("button", "a:4 -:4", hrp_local__pulse_count=3)`.
 
 Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_rom_build {}`. A change to a locked package needs review. To accept the reviewed source once, pass `"args":["accept","local.pulse"]` on that conversion. To change settings just edit the call. The lock keeps exact versions, configuration, dependencies and hashes.
 

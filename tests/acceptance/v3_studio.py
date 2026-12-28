@@ -26,6 +26,7 @@ g.room("dock", ["..@...*....*........"])
 g.player(at="@")
 g.pickup("shell", at="*")
 g.use("local.pulse", step=1)
+g.plugin_checks("local.pulse", "single")
 g.hud("{shell}/2")
 g.check("shore", "right:44 a:4 -:4", shell=2, hrp_local__pulse_count=1, late=0)
 g.build()
@@ -82,6 +83,9 @@ def author(check, studio):
     package.update(hooks=["update"], state={"count": "u8"}, settings={"step": step_size})
     metadata.write_text(json.dumps(package))
     (folder / "src/plugin.c").write_text("void HR(update)(void) BANKED { if (pressed & J_A) HR(count) += HR(step); }\n")
+    (folder / "play-routes.json").write_text(
+        json.dumps({"single": [["a:6", {"count": 1}]], "triple": [["a:6", {"count": 3}]]})
+    )
     (root / SCRIPT).write_text(SOURCE)
     convert(studio)
     built = build(studio)
@@ -124,7 +128,7 @@ def export(check, client, root, destination, built):
         raise ToolFailure("export", "V3_CONVERT", output[:1000])
     preserved = all(
         (copy / f).is_file() and (copy / f).read_bytes() == (root / f).read_bytes()
-        for f in [LOCK, SCRIPT, PLUGIN + "/plugin.json", PLUGIN + "/src/plugin.c"]
+        for f in [LOCK, SCRIPT, PLUGIN + "/plugin.json", PLUGIN + "/src/plugin.c", PLUGIN + "/play-routes.json"]
     )
     selected = call(client, "project_select", {"projectPath": str(copy / "gbdk.json")}, owner=READER)
     rebuilt = call(client, "rom_build", owner=READER)
@@ -152,7 +156,9 @@ def restore(check, studio, root, built):
     snapshot = history["builds"][0]["id"]
     lock = (root / LOCK).read_bytes()
     script = root / SCRIPT
-    script.write_text(SOURCE.replace("step=1", "step=3").replace("pulse_count=1", "pulse_count=3"))
+    script.write_text(
+        SOURCE.replace("step=1", "step=3").replace("pulse_count=1", "pulse_count=3").replace("single", "triple")
+    )
     convert(studio)
     changed = build(studio)
     changed_lock = (root / LOCK).read_bytes() != lock

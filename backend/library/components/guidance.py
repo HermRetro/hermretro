@@ -77,7 +77,7 @@ class Guidance:
         name = meta["id"]
         info = self.topic(name)
         if short:
-            result = {k: meta[k] for k in ("example", "cost", "requires", "exclusive") if meta.get(k)}
+            result = {k: meta[k] for k in ("example", "cost", "requires", "exclusive", "replay") if meta.get(k)}
             if not result.get("example"):
                 result["example"] = f"g.use('{name}')"
         else:
