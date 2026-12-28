@@ -4,6 +4,19 @@ from .fixture import PortableGame
 
 
 class Controllers(PortableGame):
+    def test_shooter_validates_camera_cadence_controls_and_projectile_settings(self):
+        for option, key in [
+            ("movement='freefall'", "movement"),
+            ("direction='reverse'", "direction"),
+            ("scroll=9", "scroll"),
+            ("every=0", "every"),
+            ("walls='burn'", "walls"),
+            ("fire='automatic'", "projectile options"),
+            ("fire={'button':'left'}", "button"),
+            ("fire={'velocity':3}", "unknown attack options"),
+        ]:
+            self.convert(f"g=Game(); g.shooter({option}); g.build()", fails=key)
+
     def test_hotspots_require_a_controller_usable_bounds_and_stable_controls(self):
         for call, error in [
             ("g.hotspot('lamp','',at=(0,0))", "need g.pointer"),

@@ -27,7 +27,7 @@ AI = (
     "boss",
     "seek",
 )
-CONTROLS = ("none", "topdown", "platformer", "grid", "swim", "fly", "vehicle", "climb", "gravity", "pointer")
+CONTROLS = ("none", "topdown", "platformer", "grid", "swim", "fly", "vehicle", "climb", "gravity", "pointer", "shooter")
 ALIASES = {"adventure": "topdown", "racing": "vehicle", "flying": "fly", "swimming": "swim"}
 # Characters are palette indices. Zero is transparent.
 SHAPES = {

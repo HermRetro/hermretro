@@ -181,9 +181,19 @@ void HR(before_movement)(void) BANKED {
     if (hero.condition == EFFECT_STUN || (hero.condition == EFFECT_SLOW && (updates & 1))) return;
 #endif
     if (HR_RECOILING(&hero)) {
+#ifdef HR_USE_shooter
+        if (mode == CONTROL_SHOOTER) return;
+#endif
         hr_move(&hero);
         return;
     }
+#ifdef HR_USE_shooter
+    if (mode == CONTROL_SHOOTER) {
+        hr_shooter_step();
+        pose();
+        return;
+    }
+#endif
     int8_t x = !!(held & J_RIGHT) - !!(held & J_LEFT);
     int8_t y = !!(held & J_DOWN) - !!(held & J_UP);
 #if HR_DIRECTIONS == 4

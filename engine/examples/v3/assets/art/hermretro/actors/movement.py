@@ -154,6 +154,9 @@ def tuning(actors, out, plan):
         raise ValueError("Use grid_delay and turn_buffer with a grid controller")
     extra_controls = 4 if buffered else 0
     plan.charge("motion", "wram", 48 + extra_controls)
+    if "shooter" in plan.packages:
+        out.remember(2, "scroll_x", "scroll_y")
+        out.remember(1, "scroll_wait", "scroll_end", "scroll_paused", "scroll_wall")
     values = dict(
         THROW_SPEED=number(abilities["throw"]["speed"], 1, 12, "throw speed"),
         THROW_DISTANCE=number(abilities["throw"]["distance"], 1, 192, "throw distance"),

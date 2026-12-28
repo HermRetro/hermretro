@@ -53,6 +53,13 @@ static int16_t approach(int16_t current, int16_t target, uint8_t dead) {
 
 static void aim(void) {
     if (!camera_locked) {
+#ifdef HR_USE_shooter
+        if (hr_mode[stage] == CONTROL_SHOOTER) {
+            focus_x = scroll_x + 80;
+            focus_y = scroll_y + 72;
+            return;
+        }
+#endif
         focus_x = actors[0].x + (actors[0].w >> 1) + (actors[0].dir < 0 ? -HR(lead) : HR(lead));
         focus_y = actors[0].y + (actors[0].h >> 1);
     }
@@ -73,6 +80,11 @@ void HR(camera)(void) BANKED {
         return;
     }
 #ifdef SMOOTH_FOLLOW
+#ifdef HR_USE_shooter
+    if (!camera_locked && hr_mode[stage] == CONTROL_SHOOTER)
+        center_on(scroll_x, scroll_y);
+    else
+#endif
     center_on(approach(hr_lens.base_x, focus_x - 80, HR(dead_x)),
               approach(hr_lens.base_y, focus_y - 72, HR(dead_y)));
 #else

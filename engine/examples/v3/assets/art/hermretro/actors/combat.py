@@ -1,6 +1,6 @@
 """Opt-in weapons, defenses and encounter rewards. One loadout per prefab."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import module
@@ -101,6 +101,8 @@ class Combat:
         self.shield_frames = self.shield_cooldown = 0
 
     def equip(self, actor, style, **options):
+        if unknown := options.keys() - {field.name for field in fields(Weapon) if field.name != "style"}:
+            raise ValueError(f"{actor.name}: unknown attack options {sorted(unknown)}. Inspect api:actor.attack.")
         self.game.use("combat")
         if actor.values.get("role") == "enemy":
             options = {"cooldown": 60, "telegraph": 8, **options}

@@ -39,6 +39,25 @@ class Gameplay:
     def hotspot(self, name, action, *, at=None, size=None, actor=None, room=None, priority=0, when="1", enter="", leave=""):
         return self.hotspots.add(name, action, at, size, actor, room, priority, when, enter, leave)
 
+    def shooter(
+        self, name="player", *, direction="right", scroll=1, every=1, movement="free",
+        walls="stop", damage=1, aim="forward", fire=True, **options,
+    ):
+        """Scroll through an existing room. Set fire=False to supply a custom weapon."""
+        self.use("shooter", direction=direction, scroll=scroll, every=every, movement=movement,
+                 walls=walls, damage=damage, aim=aim)
+        options.setdefault("health", 3)
+        options.setdefault("speed", 2)
+        player = self.player(name, controller="shooter", **options)
+        if fire is not False:
+            if not (fire is True or isinstance(fire, dict)):
+                raise ValueError("Use fire=True, False or a mapping of projectile options")
+            shot = dict(speed=8, cooldown=8, repeat=True)
+            if fire is not True:
+                shot.update(fire)
+            player.attack("shot", **shot)
+        return player
+
     def enemy(self, name, *, behavior="patrol", **options):
         enemy = self.actor(name, role="enemy", behavior=behavior, **options)
         if behavior == "turret":
