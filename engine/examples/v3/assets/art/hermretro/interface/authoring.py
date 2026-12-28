@@ -15,6 +15,8 @@ class Interface:
         self.diagrams = {}
         self.glyphs = {}
         self.translations = {}
+        self.locales = {}
+        self.frames = {}
         self.cursor = ">"
         self.rows = 0
         self.lines = 3
@@ -32,6 +34,26 @@ class Interface:
         """Supply replacements for the desired locale at build time."""
         self.translations.update(translations)
         return self
+
+    def locale(self, name, translations):
+        """Add a selectable language. Untranslated text falls back to the base language."""
+        if ident(name) in self.locales or name == "base":
+            raise ValueError(f"Duplicate or reserved locale {name}")
+        if not isinstance(translations, dict) or not all(
+            isinstance(key, str) and isinstance(text, str) for key, text in translations.items()
+        ):
+            raise ValueError("Use a mapping of original text to translated text")
+        self.locales[name] = dict(translations)
+        self.game.use("interface")
+        return f"hr_language(LANG_{name})"
+
+    def frame(self, name, source=None, *, color=3):
+        """Use a built-in border or the outer eight tiles of a 24×24 image."""
+        if ident(name) in self.frames:
+            raise ValueError(f"Duplicate dialogue frame {name}")
+        self.frames[name] = source, number(color, 1, 3, "frame ink")
+        self.game.use("interface")
+        return f"hr_set_frame(FRAME_{name})"
 
     def localize(self, text):
         return self.translations.get(text, text)
@@ -62,6 +84,9 @@ class Interface:
         *,
         speaker="",
         portrait=None,
+        frame=None,
+        modal=True,
+        duration=0,
         choices=None,
         speed=1,
         columns=1,
@@ -78,6 +103,11 @@ class Interface:
         if choices is not None and not isinstance(choices, dict):
             raise ValueError("Use a mapping of choice labels to actions, e.g. {'Yes':'ok=1','No':'ok=0'}")
         choices = choices or {}
+        number(duration, 0, 65534, "message duration")
+        if type(modal) is not bool or (modal and duration):
+            raise ValueError("Set modal=False for a timed message")
+        if not modal and (choices or stay or cancel):
+            raise ValueError("A nonmodal message cannot accept choices or cancel input")
         if not all(isinstance(label, str) and isinstance(code, str) for label, code in choices.items()):
             raise ValueError("Use strings for menu labels and actions")
         if marks is not None and (
@@ -101,6 +131,9 @@ class Interface:
             marks or {},
             marker,
             stay,
+            frame,
+            modal,
+            duration,
         )
         if button:
             button = button.upper()
@@ -116,6 +149,7 @@ class Interface:
         *,
         title="",
         result=None,
+        frame=None,
         button=None,
         columns=1,
         cancel=True,
@@ -140,6 +174,7 @@ class Interface:
             name,
             title,
             choices=options,
+            frame=frame,
             button=button,
             columns=columns,
             cancel=cancel,

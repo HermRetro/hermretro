@@ -17,8 +17,9 @@ class TaskProgram(Program):
 
     def say(self, name, after):
         return self.case(
-            f"if ({self.clock}==1) {{ hr_show(MSG_{name}); dialogue_task={self.handle}; return step; }} "
-            f"return {after};"
+            f"if ({self.clock}==1) {{ if (dialogue) return HR_TASK_BUSY; "
+            f"hr_show(MSG_{name}); dialogue_task={self.handle}; return step; }} "
+            f"return dialogue_task=={self.handle} ? step : {after};"
         )
 
     def action(self, step, after):

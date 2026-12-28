@@ -24,8 +24,9 @@ class Atlas:
             if "".join(self.rows).count(key) != 1:
                 raise ValueError(f"Place map marker {key!r} exactly once")
 
-    def draw(self, font, top):
-        number(top + len(self.rows), 1, 18, "map and heading rows")
+    def draw(self, font, top, edge=0):
+        number(top + len(self.rows), 1, 18 - edge, "map and heading rows")
+        number(max(map(len, self.rows)), 1, 20 - edge * 2, "map columns")
         here, unknown = font.letter(self.here), font.letter(self.unknown)
         start = (20 - max(map(len, self.rows))) // 2
         codes = []

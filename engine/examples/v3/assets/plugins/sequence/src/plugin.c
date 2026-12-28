@@ -11,6 +11,9 @@ uint8_t hr_scene(uint8_t id) BANKED {
     if (scene || hr_locks) return 0;
     hr_scene_cue = hr_scene_first_step(id, &hr_scene_skip_mask);
     if (!hr_scene_cue) return 0;
+#ifdef HR_NOTICES
+    if (message_left) hrp_interface_leave();
+#endif
     scene = id;
 #if HR_TASK_PANS
     /* A cutscene borrows the camera from a suspended task. */

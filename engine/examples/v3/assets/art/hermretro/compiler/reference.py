@@ -57,7 +57,7 @@ CALLS = {
     "ghost": "g.ghost",
     "illustration": "g.illustration",
     "infrared": "g.use",
-    "interface": "g.hud g.ui.hearts g.ui.meter g.dialogue g.menu g.ui.style g.ui.glyph g.ui.localize g.ui.translate g.ui.pause g.ui.settings",
+    "interface": "g.hud g.ui.hearts g.ui.meter g.dialogue g.menu g.ui.style g.ui.frame g.ui.glyph g.ui.localize g.ui.translate g.ui.locale g.ui.pause g.ui.settings",
     "inventory": "g.inventory.add g.inventory.recipe g.inventory.wallet g.inventory.menu g.pickup",
     "lighting": "g.lighting.tint g.lighting.cycle g.lighting.fade g.flash",
     "link": "g.use",

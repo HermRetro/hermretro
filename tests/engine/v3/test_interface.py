@@ -4,6 +4,35 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_translated_widths_report_the_language_message_position_font_and_field(self):
+        code = """g=Game(coins=2)
+g.ui.frame("thin")
+g.ui.locale("fr",{"Pay":"Payer le prix {coins:6}"})
+g.menu("shop",{"Pay":""})
+g.build()"""
+        self.convert(
+            code,
+            fails="fr message shop: 'Payer le prix {coins:6}' needs 20 columns. "
+            "Shorten it to 17 (fixed font, row 2, column 3, field widths coins=6)",
+        )
+
+    def test_bad_frames_languages_and_notices_fail_before_linking(self):
+        for body, reason in [
+            ('g.ui.frame("thin",["123"])', "24 by 24"),
+            ('g.ui.frame("thin",color=4)', "frame ink"),
+            ('g.dialogue("ask","Q",frame="absent")', "Unknown dialogue frame"),
+            ('g.ui.frame("x"); g.ui.frame("x")', "Duplicate dialogue frame"),
+            ('g.ui.locale("base",{})', "reserved locale"),
+            ('g.ui.locale("de",{"Hi":1})', "translated text"),
+            ('g.dialogue("say","Q",duration=4)', "modal=False"),
+            ('g.menu("shop",{"pay":""},frame=True)', "Unknown dialogue frame"),
+            ('g.dialogue("say","Q",modal=False,choices={"Ok":""})', "nonmodal message"),
+            ('g.dialogue("say",["A","B"],modal=False)', "one page"),
+            ('g.dialogue("say","Q",modal=False); g.sequence("cue",("say","say"))', "duration"),
+        ]:
+            with self.subTest(body):
+                self.convert("g=Game(); " + body + "; g.build()", fails=reason)
+
     def test_default_width_fits_initial_values_and_plain_counters_skip_clock_code(self):
         self.convert('g=Game(debt=-123); g.hud("{debt}"); g.build()')
         baked = self.index.parent

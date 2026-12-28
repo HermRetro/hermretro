@@ -6,6 +6,10 @@
   "example": "g.state(seeds=2); g.hud(\"SEEDS {seeds}/3\"); g.menu(\"gear\",{\"Plant\":\"--seeds\",\"Exit\":\"\"},button=\"start\")",
   "keywords": [
     "ui",
+    "frame",
+    "translation",
+    "language",
+    "nonmodal",
     "menu",
     "dialog",
     "dialogue",

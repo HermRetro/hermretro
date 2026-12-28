@@ -112,8 +112,12 @@ class Typesetter:
         tiles, dynamic = self.layout(text)
         space = columns - len(tiles)
         if space < 0:
+            font = "proportional" if self.proportional else "fixed"
+            fields = ", ".join(f"{name}={width}" for _, name, width, _ in dynamic)
             raise ValueError(
-                f"{text!r} needs {len(tiles)} columns. Shorten it to {columns} or use a proportional font."
+                f"{text!r} needs {len(tiles)} columns. Shorten it to {columns} "
+                f"({font} font, row {row + 1}, column {indent + 1}"
+                + (f", field widths {fields}" if fields else "") + ")."
             )
         x = indent + (space if align == "right" else space // 2 if align == "center" else 0)
         offset = number(row, 0, 17, "line") * 20 + x

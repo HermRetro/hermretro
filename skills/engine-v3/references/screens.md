@@ -41,3 +41,31 @@ While a menu owns input, A confirms, B cancels if enabled, and the D-pad changes
 In checks, use the message name and original choice label, even after translation.
 Page and choice numbers start at zero. Message IDs start at one. `dialogue=0`
 means closed. Inspect hr_options and hr_rows for layout.
+
+## Frames, languages and notices
+
+```python
+from hermretro import Game
+g=Game(taken=0)
+g.ui.frame("brass")
+blue=g.ui.frame("ice",color=1)
+es=g.ui.locale("es",{"Take?":"Tomar?","Yes":"Si"})
+g.menu("offer",{"Yes":"taken=1","No":""},title="Take?",button="a")
+found=g.dialogue("found","KEY",modal=False,duration=45)
+g.controls(start=blue,select=es,b=found)
+g.test("key","b:4 -:8").expect(dialogue="found",hr_locks=0).then(
+    "start:4 -:48 select:4 -:8 a:6 -:16",dialogue="offer",choice="Yes",hr_locale=1,dialogue_frame=2
+).then("a:4 -:12",taken=1)
+g.build()
+```
+
+The first frame is the default. Set `frame="ice"` or `frame=False` per message. For custom borders
+give `g.ui.frame` a 24×24 PNG or pixel grid. The center is reserved for text. Change all framed
+pages with `hr_set_frame(FRAME_ice)` or restore their defaults with `hr_set_frame(0)`.
+
+Switch between messages with `hr_language(LANG_es)` or `hr_language(LANG_base)`. It returns zero
+while a message is open. Omitted strings fall back to the base layout's text. Every language
+is checked and wrapped separately. Define any missing glyphs.
+
+`modal=False` shows one page without claiming controls. Give a duration in ticks or close
+explicitly with `hr_close_dialogue()`. Either runs `on_close`. Replacement or leaving cancels it.

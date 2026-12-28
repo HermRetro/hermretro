@@ -52,6 +52,9 @@ class Script(Program):
         self.lanes = 0
 
     def say(self, name, after):
+        message = self.game.ui.messages[name]
+        if not message.modal and not message.duration:
+            raise ValueError(f"{self.name}: give nonmodal dialogue {name} a duration before using it in a sequence")
         return self.case(f"if (scene_frame==1) {{ hr_show(MSG_{name}); return step; }} return {after};")
 
     def action(self, step, after):

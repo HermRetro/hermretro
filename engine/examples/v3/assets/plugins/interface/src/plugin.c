@@ -6,8 +6,13 @@ uint8_t hr_panel[20 * HR_UI_ROWS], hr_layout_rows;
    transient empty window while a panel is being assembled. */
 uint8_t hr_rows;
 static uint8_t prepared[20 * HR_UI_ROWS];
-static uint8_t timer, complete;
-static uint16_t shown;
+uint8_t hr_ui_timer, hr_ui_complete;
+uint16_t hr_ui_shown;
+#ifdef HR_NOTICES
+#include "game_notices.h"
+uint16_t message_left;
+uint8_t hr_notice_fresh;
+#endif
 
 void HR(init)(void) BANKED {
     LCDC_REG |= LCDCF_WIN9C00;
@@ -19,23 +24,37 @@ void HR(init)(void) BANKED {
 }
 
 static void rewind_text(void) {
-    shown = 1;
-    timer = complete = choice = 0;
+    hr_ui_shown = 1;
+    hr_ui_timer = hr_ui_complete = choice = 0;
 }
 
 void hr_show(uint8_t message) BANKED {
     if (!message || message > HR_MESSAGES) return;
+#ifdef HR_NOTICES
+    uint16_t lifetime = duration(message);
+    if (lifetime && (hr_locks & HR_LOCK_UI)) return;
+    message_left = lifetime;
+    hr_notice_fresh = 1;
+#endif
 #ifdef HR_USE_tasks
     dialogue_task = 0;
 #endif
-    hr_consume(0xff);
-    hr_locks |= HR_LOCK_UI;
+#ifdef HR_NOTICES
+    if (!lifetime)
+#endif
+    {
+        hr_consume(0xff);
+        hr_locks |= HR_LOCK_UI;
+    }
     dialogue = message;
     dialogue_page = 0;
     rewind_text();
 }
 
 void HR(leave)(void) BANKED {
+#ifdef HR_NOTICES
+    message_left = 0;
+#endif
 #ifdef HR_USE_tasks
     dialogue_task = 0;
 #endif
@@ -45,31 +64,59 @@ void HR(leave)(void) BANKED {
 
 static void close_page(uint8_t selected) {
     uint8_t message = dialogue;
-#ifdef HR_USE_tasks
-    dialogue_task = 0;
-#endif
-    dialogue = 0;
-    hr_locks &= ~HR_LOCK_UI;
+    HR(leave)();
     hr_response(message, selected);
 }
+
+#ifdef HR_NOTICES
+uint8_t hr_close_dialogue(void) BANKED {
+    if (!message_left) return 0;
+    close_page(255);
+    return 1;
+}
+
+/* Tick after the rewind snapshot and exactly once per displayed update,
+   including notices opened by a cutscene while gameplay is suspended. */
+static void tick_notice(void) {
+    if (!message_left || paused || (hr_locks & HR_LOCK_REWIND)) return;
+    if (hr_notice_fresh) {
+        hr_notice_fresh = 0;
+        return;
+    }
+    if (message_left != 65535u && !--message_left) {
+        close_page(255);
+        return;
+    }
+    if (!hr_ui_complete && ++hr_ui_timer >= hr_speed) {
+        hr_ui_timer = 0;
+        ++hr_ui_shown;
+    }
+}
+#endif
 
 void HR(input)(void) BANKED {
     if (!dialogue) {
         if (!paused && !hr_locks) hr_shortcuts();
         return;
     }
+#ifdef HR_NOTICES
+    if (message_left) {
+        if (!paused && !hr_locks) hr_shortcuts();
+        return;
+    }
+#endif
     uint8_t buttons = pressed;
     hr_consume(0xff);
     if ((buttons & J_B) && hr_cancel) {
         close_page(255);
         return;
     }
-    if (!complete) {
+    if (!hr_ui_complete) {
         if (buttons & (J_A | J_B))
-            shown = 360;
-        else if (++timer >= hr_speed) {
-            timer = 0;
-            ++shown;
+            hr_ui_shown = 360;
+        else if (++hr_ui_timer >= hr_speed) {
+            hr_ui_timer = 0;
+            ++hr_ui_shown;
         }
         return;
     }
@@ -89,16 +136,16 @@ void HR(input)(void) BANKED {
 }
 
 void hr_reveal(void) BANKED {
-    complete = 1;
-    if (!hr_speed || shown >= 360) return;
-    uint16_t left = shown;
+    hr_ui_complete = 1;
+    if (!hr_speed || hr_ui_shown >= 360) return;
+    uint16_t left = hr_ui_shown;
     for (uint16_t i = 0; i < 20u * hr_layout_rows; ++i) {
         if (!hr_panel[i]) continue;
         if (left)
             --left;
         else {
             hr_panel[i] = 0;
-            complete = 0;
+            hr_ui_complete = 0;
         }
     }
 }
@@ -143,9 +190,15 @@ void hr_present_panel(void) BANKED {
 }
 
 void HR(render)(void) BANKED {
+#ifdef HR_NOTICES
+    tick_notice();
+#endif
     memset(hr_panel, 0, sizeof(hr_panel));
     hr_layout_rows = 0;
     hr_layout();
+#if HR_FRAMES
+    if (!dialogue) dialogue_frame = 0;
+#endif
     if (hr_layout_rows > HR_UI_ROWS) {
         overflow |= 64;
         hr_layout_rows = HR_UI_ROWS;
