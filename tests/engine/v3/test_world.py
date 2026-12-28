@@ -4,6 +4,18 @@ from .fixture import PortableGame
 
 
 class World(PortableGame):
+    def test_a_second_room_suggests_the_existing_player_and_the_actual_destination(self):
+        prefix = """g=Game()
+g.room("dock")
+loft=g.room("loft")
+g.player("moth",room="dock",at=(16,32))
+"""
+        hint = "g.spawn('moth', room='loft', at=(x,y))"
+        for extra in ["", 'g.player("moth",room=loft)', 'g.player("pilot",room="loft")']:
+            with self.subTest(extra=extra):
+                self.convert(prefix + extra + "\ng.build()", fails=hint)
+        self.convert(prefix + "x,y=32,16\n" + hint + "\ng.build()")
+
     def test_level_diagnostics_and_tile_import(self):
         self.convert("g=Game(); g.room('outside',['a','bb']); g.build()", fails="rectangular")
         self.convert("g=Game(); g.room('outside',['.b']); g.build()", fails="at tile (1,0)")

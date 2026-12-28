@@ -12,7 +12,7 @@ g.route("finish",(r.inputs("@","k")+" -:4",{"key":1}),
 g.build()
 ```
 
-For a handmade level use `r=g.room("workshop", ["##########","#@.k...D.#","##########"])`. Keep row lengths equal. A dot is empty, # solid, = one-way, ^ harmful and ~ water. Each marker becomes empty when used for spawning. Limit spawns with `room=`. Give each playable room a player start.
+For a handmade level use `r=g.room("workshop", ["##########","#@.k...D.#","##########"])`. Keep row lengths equal. A dot is empty, # solid, = one-way, ^ harmful and ~ water. Each marker becomes empty when used for spawning. Limit spawns with `room=`. With a player, use the same marker once per room or add a start with `g.spawn("player",room="hill",at=(24,24))`.
 
 ## Tiles and doors
 

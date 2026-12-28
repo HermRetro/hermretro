@@ -31,6 +31,12 @@ OPTIONS = {
 }
 
 
+def _spawn_hint(name, room):
+    target = getattr(room, "name", room)
+    where = f", room={target!r}" if isinstance(target, str) else ""
+    return f"Use g.spawn({name!r}{where}, at=(x,y)) with pixel coordinates."
+
+
 class Actors:
     def __init__(self, game):
         self.game = game
@@ -49,7 +55,8 @@ class Actors:
 
     def prefab(self, name, **options):
         if ident(name) in self.types:
-            raise ValueError(f"{name} already exists. Use spawn for more instances.")
+            hint = _spawn_hint(name, options.get("room"))
+            raise ValueError(f"{name} already exists. {hint}")
         if "controller" in options:
             options.setdefault("role", "player")
         actor = Actor(self.game, name, options)
@@ -80,7 +87,8 @@ class Actors:
         role = options.get("role", "actor")
         if role == "player":
             if self.player and self.player is not actor:
-                raise ValueError("Use one player prefab with different spawns or room controllers")
+                hint = _spawn_hint(self.player.name, room)
+                raise ValueError(f"Use one player prefab with different spawns or room controllers. {hint}")
             self.player = actor
             self.game.use("motion").use("contact").use("camera")
         if options.get("behavior", "still") != "still":
@@ -162,9 +170,8 @@ class Actors:
                     instances.append(entry._replace(wave=self.waves.slots.get(item, 0)))
             instances.sort(key=lambda spawn: not spawn.player)
             if self.player and (not instances or not instances[0].player):
-                raise ValueError(
-                    f"{room.name} needs a player start. Use controller='none' for scripted scenes."
-                )
+                hint = _spawn_hint(self.player.name, room)
+                raise ValueError(f"{room.name} needs a player start. {hint}")
             self.records.append(instances)
         for i, (actor, target, data) in enumerate(self.spawns):
             if i not in seen:

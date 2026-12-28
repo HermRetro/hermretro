@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1115,
  "symlink_count": 0,
- "total_bytes": 40507156,
+ "total_bytes": 40507461,
  "suffix_counts": {
   ".js": 470,
   ".py": 160,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "29c6056e09a5278abc8f5388638e3e9fa6a0419c92eea60267d1c45cc83da9f3",
+ "aggregate_sha256": "c9b39261547c97f4705bc8f66cdad7761b487b93196aa08d551c107f5151f955",
  "entries": [
   {
    "path": "LICENSE",
@@ -815,9 +815,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/placements.py",
    "type": "file",
-   "size": 7298,
+   "size": 7603,
    "mode": "0o644",
-   "sha256": "4f58b40afe35f013e23e2510e39a2dd1ae1cae54a23ec473cf73d0515c5a66de"
+   "sha256": "ce40bb488b3c95893c43d4a731920c0f4bac4d930652920384290c512a561a2e"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/prefabs.py",
@@ -2567,7 +2567,7 @@
    "type": "file",
    "size": 56210,
    "mode": "0o644",
-   "sha256": "96f885a25d94862e231be072e73d373f052d5e27af8dde79b40821fcd9ae4dd9"
+   "sha256": "ab702f7252584d0ac0fc421065018ace18adf8fd5910f9c01d40ccc91d1435cd"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
