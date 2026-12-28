@@ -153,13 +153,17 @@ class Combat:
                 rewards.append(f"case KIND_{name}: {' '.join(lines)} break;")
         slots = plan.packages["combat"].values["slots"]
         plan.charge("combat", "wram", slots * 16 + actors.capacity * 5 + 16)
-        out.remember(1, "guarding", "parries", "combo", "charging", "shots_active", "hr_combo_time")
+        # Standalone combat routes read combo by its linked RAM symbol. Only a
+        # combined game needs a second name for the weapon chain.
+        chain = "attack_combo" if "scoring" in plan.packages else "combo"
+        out.remember(1, "guarding", "parries", chain, "charging", "shots_active", "hr_combo_time")
         out.remember(16 * slots, "hr_shots")
         out.header += f"""
 {defines("ELEMENT", ELEMENTS)}
 {defines("EFFECT", EFFECTS)}
 #define HR_BLOCK {self.block_button}
 #define HR_PARRY {self.parry}
+#define HR_ATTACK_COMBO {chain}
 #define HR_KINDS {len(records)}
 typedef struct {{
     uint8_t style, button, pose, damage, reach, speed, lifetime, cooldown;
@@ -173,7 +177,7 @@ typedef struct {{
     uint8_t speed, life, source, target, power, pose;
 }} hr_shot_t;
 extern hr_shot_t hr_shots[{slots}];
-extern uint8_t guarding, parries, combo, charging, shots_active, hr_combo_time;
+extern uint8_t guarding, parries, {chain}, charging, shots_active, hr_combo_time;
 void hr_reward(const hr_actor_t *other) BANKED;
 void hr_strike(hr_actor_t *target, uint8_t power, uint8_t element) BANKED;
 """

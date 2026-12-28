@@ -23,6 +23,7 @@ telegraph, charge, combo, repeat, hitstop, element, status and duration. For sho
 Use `direction="up"` for a fixed upward shot even while strafing. Other fixed directions are down, left
 and right. With auto, players fire in the facing direction and enemies aim at the player on launch.
 Use `.resist(fire=50)`. Elements include normal, fire, ice, electric, water. Statuses include poison, stun, slow, burn.
+Use `combo=3` for a three-attack damage chain. The step resets after 60 updates. Read `combo` in a combat-only game. With [scoring](scenes.md#independent-clocks-and-scoring), read `attack_combo` for damage and `combo` for the score multiplier. Use `HR_ATTACK_COMBO` in C for damage in either case.
 Guard with B to deflect a bolt during the parry window. `g.use("combat",slots=12)` sets the shared shot pool.
 A ranged enemy starts firing within its distance. Override just that range with
 `enemy.attack("shot", reach=144)` to keep a short patrol. Lifetime and speed still limit travel.

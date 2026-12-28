@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1115,
  "symlink_count": 0,
- "total_bytes": 40507461,
+ "total_bytes": 40507772,
  "suffix_counts": {
   ".js": 470,
   ".py": 160,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "c9b39261547c97f4705bc8f66cdad7761b487b93196aa08d551c107f5151f955",
+ "aggregate_sha256": "8f1e96d0408994e6ea9ada26d599e68336989fce5cf4fdbf07387623adf89acf",
  "entries": [
   {
    "path": "LICENSE",
@@ -759,9 +759,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/actors/combat.py",
    "type": "file",
-   "size": 7875,
+   "size": 8126,
    "mode": "0o644",
-   "sha256": "f8c3fc7d4672f6a0cd964c531774a2c6547a2006719f0ac32d4529821ac67f4f"
+   "sha256": "4c68b58ced9031db88a3527c57747328341b73d3a1e5f2bfb69c05acf0dc62c4"
   },
   {
    "path": "examples/v3/assets/art/hermretro/actors/controls.h",
@@ -1802,9 +1802,9 @@
   {
    "path": "examples/v3/assets/plugins/combat/src/plugin.c",
    "type": "file",
-   "size": 3132,
+   "size": 3192,
    "mode": "0o644",
-   "sha256": "85f7a260b92740d4cab363383c15c8390b5c93b40ec4ffa7189ee5671fb1d801"
+   "sha256": "9fb30b6d9ab8d50ed71b50b7a2cf61242e5b62e9f3d6bd1fb904e367c8cee85b"
   },
   {
    "path": "examples/v3/assets/plugins/combat/src/projectiles.c",
@@ -2567,7 +2567,7 @@
    "type": "file",
    "size": 56210,
    "mode": "0o644",
-   "sha256": "ab702f7252584d0ac0fc421065018ace18adf8fd5910f9c01d40ccc91d1435cd"
+   "sha256": "d8af5242221aaf4503d40d4954dafa1dfd24213606fef0e0e4f7fc5a43580083"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

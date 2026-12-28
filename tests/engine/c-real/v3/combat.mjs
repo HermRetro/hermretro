@@ -199,3 +199,21 @@ g.enemy("beetle",at="E",behavior="still").drop("gems",3).on_defeat(
 g.test("tally","a:24 -:24").expect(calls=2,paid=6,gems=6,last_x=72,overflow=0)
 g.build()`);
 });
+
+test("weapon chains and scoring streaks advance and expire independently", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.player(at=(24,48)).attack("shot",cooldown=3,combo=3,button="a")
+g.scoring(window=12,maximum=4)
+g.on("pressed & J_B","hr_award(10)")
+g.hud("HITS {attack_combo} X{combo} P{score:3}")
+g.test("separate","a+b:1 -:5 a+b:1",sync=True).expect(
+    attack_combo=2,combo=2,score=30).then(
+    "-:20",attack_combo=2,combo=0,score=30).then(
+    "b:1",attack_combo=2,combo=1,score=40).then(
+    "-:50",attack_combo=0,combo=0,score=40,overflow=0)
+g.build()`,
+  );
+});

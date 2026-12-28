@@ -1,10 +1,10 @@
 #include "combat.h"
 
-uint8_t guarding, parries, combo, charging;
+uint8_t guarding, parries, HR_ATTACK_COMBO, charging;
 uint8_t hr_combo_time;
 
 void HR(enter)(void) BANKED {
-    guarding = charging = combo = hr_combo_time = parries = 0;
+    guarding = charging = HR_ATTACK_COMBO = hr_combo_time = parries = 0;
     HR(clear_shots)();
     for (uint8_t i = 1; i < actor_count; ++i) {
         if (actors[i].role == ROLE_ENEMY) actors[i].cooldown = HR(grace);
@@ -19,7 +19,7 @@ void HR(update)(void) BANKED {
     } else
         guarding = 0;
 #endif
-    if (hr_combo_time && !--hr_combo_time) combo = 0;
+    if (hr_combo_time && !--hr_combo_time) HR_ATTACK_COMBO = 0;
     hr_actor_t *a = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || !a->awake || !a->duration) continue;
@@ -33,9 +33,9 @@ static void fire(hr_actor_t *a) {
     const hr_weapon_t *w = &hr_weapons[a->kind];
     uint16_t power = w->damage;
     if (a == &hero) {
-        if (++combo > w->combo) combo = 1;
+        if (++HR_ATTACK_COMBO > w->combo) HR_ATTACK_COMBO = 1;
         hr_combo_time = 60;
-        power += combo - 1;
+        power += HR_ATTACK_COMBO - 1;
 #if HR_EQUIP
         power += hr_bonus(0);
 #endif
