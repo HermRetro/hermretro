@@ -130,3 +130,11 @@ print(f"at frame {FRAME}: {START}")
 - **Then play the route** in one `chromatic_emulator_step` with `inputs` like `a:4 -:8 a:4 right+b:20`.
   Use lowercase and split at 64 holds or 3,600 frames. Each hold replaces all buttons. The final
   frame is sampled. Use the same holds in a capture after those that lead to the level.
+
+## `chromatic_event_examples`
+
+In a live Guided GB Studio project, look up one to five commands locally. Add `fields:true` for argument
+types. Use the example in a revision-checked edit. A GBVM script may reference a UTF-8 file in this
+project as `@art/puzzle.gbvm` or `@scratch/puzzle.gbvm` (64 KiB total per edit). The edit embeds the file.
+
+- **Example:** `chromatic_event_examples {"events":["SET_VALUE","GBVM_SCRIPT","switch scene"]}`

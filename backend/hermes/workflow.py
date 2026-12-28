@@ -150,7 +150,7 @@ def _live(stages, engine):
             guidance += f"Offer {', '.join(identity)} as each becomes relevant unless already specified. "
     if "playtest" in plan_stages.required(stages):
         guidance += "Stop for an automatic playtest. Otherwise present unfinished after testing and review level. "
-    if engine == engines.MODRETRO:
+    if "event_examples" in engines.of(engine).tools:
         guidance += "Get GB Studio syntax locally via chromatic_event_examples. "
     if engines.of(engine).native_chat:
         guidance += 'Keep holds in one chromatic_emulator_step inputs:"a:4 -:8 a:4". '
