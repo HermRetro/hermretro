@@ -49,6 +49,7 @@ def scenery(x, y):
 
 
 course.rows = ["".join(scenery(x, y) for x in range(48)) for y in range(34)]
+g.transition(fade=3, hold=1, reveal=3, retries=True)
 g.race.driver(speed=3, acceleration_frames=3, steering=3, grip=24)
 g.race.rival("blue", speed=2.35, lane=1)
 g.race.rival("cyan", speed=2.7, lane=-1)

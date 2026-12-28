@@ -60,6 +60,9 @@ static void finish(void) {
 }
 
 void HR(load)(void) BANKED {
+#if hrp_transition_retries && defined(HR_USE_contact)
+    hr_cancel_reset();
+#endif
     finish();
 }
 
@@ -71,6 +74,9 @@ void HR(input)(void) BANKED {
         if (frame < HR(fade)) return;
         /* Entry can open a dialogue or start a sequence. Keep its lock. */
         hr_locks &= ~HR_LOCK_TRANSITION;
+#if hrp_transition_retries && defined(HR_USE_contact)
+        hr_commit_reset();
+#endif
         hr_transition();
         hr_locks |= HR_LOCK_TRANSITION;
         frame = 0;

@@ -12,9 +12,23 @@ void hr_restart(void) BANKED {
     requested = RESTART;
 }
 
+#if hrp_transition_retries
+void hr_cancel_reset(void) BANKED {
+    requested = PLAYING;
+}
+#endif
+
 void hr_commit_reset(void) BANKED {
     uint8_t action = requested;
     if (action == PLAYING) return;
+#if hrp_transition_retries
+    /* Keep the old scene intact during the fade. The transition calls us
+       again at black, before entering the destination. */
+    if (!transition_phase && !hr_locks) {
+        hrp_transition_begin();
+        return;
+    }
+#endif
     requested = PLAYING;
     won = lost = 0;
     if (action == RESTART) {

@@ -93,9 +93,12 @@ void hr_transition(void) BANKED {
 }
 
 #ifdef HR_USE_transition
-/* Save recovery and same-room restarts commit immediately. Defer only a
-   normal room change, so its spawn coordinates and stack entry stay paired. */
+/* A reset fade takes precedence over a door reached on the same tick.
+   Save recovery calls hr_transition directly and never waits on a fade. */
 void hr_change_room(void) BANKED {
+#if hrp_transition_retries
+    if (transition_phase) return;
+#endif
     if (next_room == 255 || stage == next_room || hr_locks) {
         hr_transition();
         return;

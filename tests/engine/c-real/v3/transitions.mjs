@@ -58,3 +58,47 @@ g.check("load","a:5 -:40 select:8 -:16 b:6 -:40 start:8 -:12",px=80,hp=2,stage=1
 g.build()`,
   );
 });
+
+const retryScene = `from hermretro import Game
+g=Game(stars=0)
+g.terrain("r", ["1"*8]*8, colors="000000 ff0000")
+g.terrain("b", ["1"*8]*8, colors="000000 0000ff")
+g.room("bank", ["r"*20 + "b"*20]*18)
+hero=g.player(at=(8,72))
+g.room("inn")
+g.spawn(hero, at=(24,72), room="inn")
+g.transition(fade=6, hold=2, reveal=6, retries=True)
+g.on("pressed & J_B", "hero.x=288;stars=9")
+g.on("pressed & J_A", "hr_retry()")
+g.on("pressed & J_SELECT","hr_go(ROOM_inn,-1,-1)")
+g.test("again","b:5 -:25").expect(stars=9,hero={"x":288}).then(
+    "a:4 -:32",room="bank",retries=1,stars=9,hero={"x":8},transition_phase=0
+).then("b:5 -:32 start:4 -:32",room="bank",retries=0,stars=0,hero={"x":8},transition_phase=0)
+g.test("priority","b:1 -:2 start+select:1",sync=True).expect(
+    room="bank",transition_phase=1,stars=9,hero={"x":288}
+).then("-:6",room="bank",transition_phase=2,stars=0,hero={"x":8}).then(
+    "-:16",room="bank",transition_phase=0,overflow=0)
+g.build()`;
+
+test("a retry keeps the old scene until black and takes precedence over a simultaneous door", { skip }, async (t) => {
+  const { root } = await compose(t, retryScene);
+  await inspect(root, "retries");
+});
+
+test("loading during a deferred restart cancels the reset only when the save was restored", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(gems=0,armed=0)
+g.room("bank")
+g.player(at=(8,72))
+g.transition(fade=8,retries=True)
+g.save.enable(slots=1)
+g.on("pressed & J_B", "hero.x=96;gems=7;hr_store(0)")
+g.on("pressed & J_A", "hero.x=40;gems=3;armed=1")
+g.native("if(armed && transition_phase==1 && transition_light<=4){armed=0;hr_restore(0);}",phase="render")
+g.check("missing","a:5 -:8 start:4 -:65",hero={"x":8},gems=0,transition_phase=0,save_ok=0)
+g.check("saved","b:5 -:30 a:5 -:8 start:4 -:80",hero={"x":96},gems=7,transition_phase=0,save_ok=1)
+g.build()`,
+  );
+});

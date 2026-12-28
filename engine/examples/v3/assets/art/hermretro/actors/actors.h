@@ -49,6 +49,9 @@ void hr_take(hr_actor_t *a) BANKED;
 void hr_retry(void) BANKED;
 void hr_restart(void) BANKED;
 void hr_commit_reset(void) BANKED;
+#if hrp_transition_retries
+void hr_cancel_reset(void) BANKED;
+#endif
 void hr_hit(hr_actor_t *a, uint8_t damage) BANKED;
 void hr_follow(int16_t x, int16_t y) BANKED;
 void hr_shake(uint8_t frames, uint8_t amount) BANKED;

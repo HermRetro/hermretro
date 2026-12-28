@@ -36,7 +36,7 @@
   "inputs": {
     "assets/art/hermretro/__init__.py": "1dc97d5604b09a01a88524534255b596856eb7be021ff1125e2f38388403fc4d",
     "assets/art/hermretro/actors/__init__.py": "33a2af3ca00b4c4031c96e262905d4e4f20194f404dea536e4a09d7708fd6941",
-    "assets/art/hermretro/actors/actors.h": "8a4483db7b48a52c621f5c16799d81ea313210b9866142819efe5e9b1512c23a",
+    "assets/art/hermretro/actors/actors.h": "c33179f62d6d0e602bb60dfee01dc898253af7de6e7bdc2b1d3490c28a0c24eb",
     "assets/art/hermretro/actors/animation.py": "ed0004ee53d9039838be5ae43c90534d8ae629677d3ac96df62165c0b793e5db",
     "assets/art/hermretro/actors/authoring.py": "5ab65f5fca9601258858735d7b63915588a45c1e9b9a4008e5a34c4d7722cb3d",
     "assets/art/hermretro/actors/behavior.py": "1f2b8d01d411ba5bcbf3addbd263b835693f5ac84631ade93be055a94fa3d368",
@@ -88,7 +88,7 @@
     "assets/art/hermretro/compiler/reference.py": "2d44d5bf57cac6bc6690c7735fbbcc551dd5cd8f3e1d88b1efbc085f06e91153",
     "assets/art/hermretro/compiler/report.py": "7353363f8273684a7aa04799f8fb626a4388cabca911c7f616498040fc937942",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
-    "assets/art/hermretro/game.py": "3d32785bf8709810dc559756bdf1ee30008079f1b9a2cda20d3a022d18ee65ca",
+    "assets/art/hermretro/game.py": "205c542c6f35bd735cfb04ac3719b306174c90a159d5db03176894df72100dc5",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
     "assets/art/hermretro/graphics/art.py": "a38853b575241b33879da58d9243fddcb0b53ce70b4d88dce31dda03fed99ccb",
@@ -196,7 +196,7 @@
     "assets/plugins/combat/src/straight.h": "eff4177a91b14fa633a45af347f9943fc49f78f74d4d1cf5d9be755b37aa2c25",
     "assets/plugins/contact/plugin.json": "b44c50ab8dda5d0a95230a5863e8219fc3bf89c5a31cb6882f70da0e64051fe1",
     "assets/plugins/contact/src/geometry.c": "b0ee46169041df16f53ab4c2e7b0a23a1b11d919e32fd32466c4f64de1f07f96",
-    "assets/plugins/contact/src/plugin.c": "0f783f1514e0dda6d399044e2a848be7672f6282de7206aaf31b67a94a2c3545",
+    "assets/plugins/contact/src/plugin.c": "bed847c73e984f1040a64aaf1e7777dabab3a55802bb65a0bc840076a0723095",
     "assets/plugins/drift/plugin.json": "e52138c3fb6e4df0f528116379eadb3d315f55bccc13bb6c5a76c9c9327dd063",
     "assets/plugins/drift/src/plugin.c": "e1a13531cdfb8ab1ef0d102e9cc1b2234bb9da3704047b899f68ef3f977dcfce",
     "assets/plugins/encounters/plugin.json": "f0398426c7bfa284f4b5c89cbddd45deab8b2c0f5ce5d3ae0d0645048698c096",
@@ -276,9 +276,9 @@
     "assets/plugins/timers/src/plugin.c": "1a61fb8c01fece6075eaedcadc3ecadd1fa1cdbd1a0d054534795871f7353d51",
     "assets/plugins/town/plugin.json": "c8c5d93b27519f41ac9d5b7a35fccff55a3be282ff74cd0a08263462967282e2",
     "assets/plugins/town/src/plugin.c": "4dcba6c2491269e8a5eabc9fd714790226e1345eade15a4a8c16b0af91cd9764",
-    "assets/plugins/transition/plugin.json": "3b1ae880a132b1a5067e166eb463b7979da4687affffc1b14b0b22d305b9509f",
+    "assets/plugins/transition/plugin.json": "5032c3ac3be6b9f116106053c8df62d159b93b540bab6cf1cfba3141c1878b85",
     "assets/plugins/transition/src/api.h": "80340fb8b15060f6e987af1cd4e20cbe669e6bdbe0de5ac1e10217bb268647cb",
-    "assets/plugins/transition/src/plugin.c": "8d0c8c95df37d8ef0eb1507bfedb53d93fb54b7d013f5c6e4bae8e8b49fb1b09",
+    "assets/plugins/transition/src/plugin.c": "989d45d24592bae678f2e72d19c90099792dfb4fdba9d7bb75b533a45b283d9a",
     "assets/plugins/travel/plugin.json": "32d3c749e91398e4925b5f19db8fda1ab4c4982fc2fe68ef0e83c247b00d03ef",
     "assets/plugins/travel/src/plugin.c": "d962619633867898998f3bf059853ba4bf392e5e47f05a551a093724aa904a28",
     "assets/plugins/waves/plugin.json": "8434f1c78a44aa729038b339d93ab9746032c5994b06f06d4f8e9d48ffcc9e0f",
@@ -288,7 +288,7 @@
     "assets/plugins/world/plugin.json": "5144e3bff786804d8b1d6cde98a9af8bdd72653eff0d240ff0348bedf76a40e1",
     "assets/plugins/world/src/changes.h": "f30197f227dd03b7bcada12d234a77e4565d3b2caaeec7366f8c633f81cb28ee",
     "assets/plugins/world/src/direct.h": "ef67c1af61ee41080e560dd8bcc6f1cde08aadc945f7c83693af1fc84750bcbd",
-    "assets/plugins/world/src/plugin.c": "2a5cccfd50a2d136ac2943faf87e0e2353c9b2e54f8d23d1615038febd085f7c",
+    "assets/plugins/world/src/plugin.c": "e373880c90ce9da7f286b76a01a96526614443f292be8fd96819c5ba55fdf853",
     "assets/plugins/world/src/stream.h": "97a895238beae8615dd7454ef9e633b5a26dced3d4f7f1a3064ec40bacc3165c",
     "assets/plugins/world/src/terrain.h": "9e3cfb8182cb5e7fa3fe0812f22cbff128f85ef37fc186301aa1245e9436fcd3"
   },
@@ -898,7 +898,7 @@
       "calls": [
         "g.palette(name, colors)",
         "g.lighting.tint(name, color, *, strength=8, scope='both')",
-        "g.transition(*, fade=8, hold=4, reveal=None)"
+        "g.transition(*, fade=8, hold=4, reveal=None, retries=False)"
       ]
     },
     "particles": {
@@ -1025,7 +1025,7 @@
     },
     "transition": {
       "calls": [
-        "g.transition(*, fade=8, hold=4, reveal=None)",
+        "g.transition(*, fade=8, hold=4, reveal=None, retries=False)",
         "g.room(name, rows=None, *, controller=None, ending=False)",
         "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
       ]
