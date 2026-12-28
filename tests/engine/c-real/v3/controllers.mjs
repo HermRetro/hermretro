@@ -239,3 +239,19 @@ g.test("end",path,sync=True).expect(hero={"x":48,"y":24},late=0)
 g.build()`,
   );
 });
+
+test("a 16px grid route takes the reachable turn and never skips an intermediate wall", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+r=g.room("turn",["@.#..",".....","....D"])
+g.player(at="@",controller="grid",grid=16)
+g.door("exit",at="D")
+assert r.path("@","D")[:2]==["right","down"]
+path=r.inputs("@","D")
+assert path=="down:8 right:16",path
+g.check("exit",path,sync=True,won=1,overflow=0)
+g.build()`,
+  );
+});

@@ -24,10 +24,10 @@ Both conditions must hold if supplied together. Level review checks placed items
 Add `push=True` and a door with `to="return"` for a temporary visit. A player needs a start in each room.
 
 `r.path("@","D",blocked="#^")` finds a tile path. Use `r.inputs` after placing the player to get D-pad
-inputs from rest. Grid routes use the player's speed, step size and first repeat delay. Set speed
-explicitly to override it. A turn must land on a whole step. For a larger actor pass body=(16,12) in pixels to path, reachable or
-inputs. A static route ignores other actors, unlocks and scripted changes. Checks use the entire player
-body. A near_ledge hint flags a full jump up to three pixels short of a one-way landing. This advisory
+inputs from rest. It uses the placed player's size. For grid controls it also uses the speed,
+step size and first repeat delay. Turns must land on whole steps. Even a large step checks
+the tiles in between. Override with `speed=3` or `body=(16,12)` in pixels. Pass the body to
+path and reachable explicitly. Static routes ignore actors, ice, unlocks and scripted changes. A near_ledge hint flags a full jump up to three pixels short of a one-way landing. This advisory
 allows deliberate near misses in strict mode.
 Play it on the ROM. Review level warnings before delivery. `g.world.strict=True` makes warnings fail conversion.
 

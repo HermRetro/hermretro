@@ -190,6 +190,44 @@ g.build()"""
         self.convert(source.replace("turn_buffer=2", "turn_buffer=33"), fails="turn_buffer")
         self.convert('g=Game();g.player(grid_delay=5);g.build()', fails="with a grid controller")
 
+    def test_path_is_complete_if_the_goal_is_the_last_allowed_cell(self):
+        self.convert("""from hermretro.world.paths import flood
+rows=["..",".."]
+seen,complete=flood(rows,(0,0),"#",goal=(1,0),limit=2)
+assert complete and seen[1,0]==((0,0),"right")
+assert not flood(rows,(0,0),"#",goal=(1,1),limit=2)[1]
+assert not flood(rows,(0,0),"#",limit=2)[1]
+g=Game()
+g.build()""")
+
+    def test_off_tile_turns_sweep_the_entire_body_and_cannot_jump_walls(self):
+        source = """g=Game()
+r=g.room("turn",["@.#.","....","....","...D"])
+g.player(at="@",controller="grid",grid=12,speed=2)
+g.door("gate",at="D")
+assert r.inputs("@","D")=="down:6 right:12 down:6"
+g.build()"""
+        self.convert(source)
+        self.convert(source.replace('"....","...."', '"####","...."'), fails="no open path")
+        self.convert(
+            'g=Game();r=g.room("bank",["@#.D"]);g.player(at="@",controller="grid",grid=24);r.inputs("@","D")',
+            fails="no open path",
+        )
+
+    def test_inputs_use_the_body_of_the_player_placed_in_each_room(self):
+        code = """g=Game()
+a=g.room("canoe",["@....D","..#..."])
+b=g.room("walk",["@....D","..#..."])
+g.sprite("raft",["1"*8]*9)
+p=g.prefab("rider",controller="grid",sprite="raft")
+a.spawn(p,at="@")
+b.spawn(p,at="@",height=8)
+g.door("gate",at="D")
+assert a.inputs("@","D",body=(8,8))==b.inputs("@","D")=="right:20"
+g.build()"""
+        self.convert(code)
+        self.convert(code.replace("body=(8,8)", "body=None"), fails="canoe: no open path")
+
     def test_paths_and_advice_use_the_entire_player_body(self):
         source = """g=Game()
 r=g.room("ice",["...#...","@....D.","...#...","...#..."])

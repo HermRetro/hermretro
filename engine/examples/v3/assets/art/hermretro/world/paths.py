@@ -8,49 +8,60 @@ from ..compiler.contract import number
 DIRECTIONS = ((0, -1, "up"), (1, 0, "right"), (0, 1, "down"), (-1, 0, "left"))
 
 
-def footprint(body):
+def dimensions(body):
     if not isinstance(body, (tuple, list)) or len(body) != 2:
         raise ValueError("Give a body as (width, height) in pixels")
-    return tuple((number(size, 1, 128, "body size") + 7) // 8 for size in body)
+    return tuple(number(size, 1, 128, "body size") for size in body)
+
+
+def _search(start, goal, width, height, stride, clear, limit=65536):
+    queue = deque([start])
+    seen = {start: None}
+    if start == goal:
+        return seen, True
+    while queue:
+        current = queue.popleft()
+        x, y = current
+        for dx, dy, button in DIRECTIONS:
+            a, b = x + dx * stride, y + dy * stride
+            if (a, b) in seen or not (0 <= a < width and 0 <= b < height):
+                continue
+            if not clear(a, b, dx, dy):
+                continue
+            if len(seen) >= limit:
+                return seen, False
+            seen[a, b] = (current, button)
+            if (a, b) == goal:
+                return seen, True
+            queue.append((a, b))
+    return seen, True
 
 
 def flood(rows, start, blocked, *, goal=None, limit=65536, body=(8, 8)):
     """Nodes are aligned top-left corners. Moving one tile exposes only one new strip."""
-    w, h = footprint(body)
+    w, h = ((size + 7) // 8 for size in dimensions(body))
     width, height = len(rows[0]) - w + 1, len(rows) - h + 1
     x, y = start
     if not (0 <= x < width and 0 <= y < height):
         return {}, True
     if any(rows[j][i] in blocked for j in range(y, y + h) for i in range(x, x + w)):
         return {}, True
-    queue = deque([start])
-    seen = {start: None}
-    while queue:
-        current = queue.popleft()
-        if current == goal:
-            break
-        x, y = current
-        for dx, dy, button in DIRECTIONS:
-            a, b = x + dx, y + dy
-            if (a, b) in seen or not (0 <= a < width and 0 <= b < height):
-                continue
-            edge_x = a + (w - 1 if dx > 0 else 0)
-            edge_y = b + (h - 1 if dy > 0 else 0)
-            if rows[edge_y][edge_x] in blocked:
-                continue
-            if dx and h > 1 and any(rows[j][edge_x] in blocked for j in range(b + 1, b + h)):
-                continue
-            if dy and w > 1 and any(rows[edge_y][i] in blocked for i in range(a + 1, a + w)):
-                continue
-            if len(seen) >= limit:
-                return seen, False
-            seen[a, b] = (current, button)
-            queue.append((a, b))
-    return seen, True
+
+    def clear(a, b, dx, dy):
+        edge_x = a + (w - 1 if dx > 0 else 0)
+        edge_y = b + (h - 1 if dy > 0 else 0)
+        if rows[edge_y][edge_x] in blocked:
+            return False
+        if dx and h > 1:
+            return all(rows[j][edge_x] not in blocked for j in range(b + 1, b + h))
+        if dy and w > 1:
+            return all(rows[edge_y][i] not in blocked for i in range(a + 1, a + w))
+        return True
+
+    return _search(start, goal, width, height, 1, clear, limit)
 
 
-def route(rows, start, goal, blocked, *, body=(8, 8)):
-    seen, complete = flood(rows, start, blocked, goal=goal, body=body)
+def _moves(start, goal, seen, complete):
     if not complete:
         raise ValueError("The path search visited 65,536 cells. Choose a closer goal.")
     if goal not in seen:
@@ -62,14 +73,48 @@ def route(rows, start, goal, blocked, *, body=(8, 8)):
     return list(reversed(moves))
 
 
-def grid_inputs(moves, speed, grid, delay):
+def route(rows, start, goal, blocked, *, body=(8, 8)):
+    return _moves(start, goal, *flood(rows, start, blocked, goal=goal, body=body))
+
+
+def _grid_route(rows, start, goal, blocked, body, grid):
+    """Search in pixels when a grid step can pass a tile boundary without stopping there."""
+    w, h = dimensions(body)
+    width, height = len(rows[0]) * 8 - w + 1, len(rows) * 8 - h + 1
+    x, y = origin = (start[0] * 8, start[1] * 8)
+    target = (goal[0] * 8, goal[1] * 8)
+    if (target[0] - x) % grid or (target[1] - y) % grid:
+        raise ValueError(f"Cannot reach {goal} from {start} in whole {grid}-pixel steps")
+
+    def clear(a, b, dx, dy):
+        # Sweep the entire body from its previous position to the new one.
+        left, top = min(a, a - dx * grid), min(b, b - dy * grid)
+        right, bottom = max(a, a - dx * grid) + w, max(b, b - dy * grid) + h
+        for row in range(top // 8, (bottom + 7) // 8):
+            for column in range(left // 8, (right + 7) // 8):
+                if rows[row][column] in blocked:
+                    return False
+        return True
+
+    if not (0 <= x < width and 0 <= y < height and clear(x, y, 0, 0)):
+        return None
+    return _moves(origin, target, *_search(origin, target, width, height, grid, clear))
+
+
+def grid_inputs(rows, start, goal, blocked, body, speed, grid, delay):
+    # For steps that divide a tile, use the compact tile search on large maps.
+    if 8 % grid == 0:
+        moves = route(rows, start, goal, blocked, body=body)
+        steps_per_move = 8 // grid
+    else:
+        moves = _grid_route(rows, start, goal, blocked, body, grid)
+        steps_per_move = 1
+    if moves is None:
+        return None
     frames = (grid + speed - 1) // speed
     inputs = []
     for direction, segment in groupby(moves):
-        distance = 8 * sum(1 for _ in segment)
-        steps, remainder = divmod(distance, grid)
-        if remainder:
-            raise ValueError(f"Cannot go {direction} {distance} pixels in whole {grid}-pixel steps")
+        steps = steps_per_move * sum(1 for _ in segment)
         # Only the first repeat waits. New turns begin as soon as the cell is clear.
         wait = max(0, delay - frames) if steps > 1 else 0
         inputs.append(f"{direction}:{steps * frames + wait}")

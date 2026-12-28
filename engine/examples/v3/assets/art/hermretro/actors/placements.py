@@ -4,7 +4,7 @@ from collections import ChainMap
 
 from ..compiler.contract import ident, number
 from .prefabs import SHAPES, Actor
-from .records import record
+from .records import collision_size, record
 from .spawn import compile_actors
 from .waves import Waves
 
@@ -96,6 +96,26 @@ class Actors:
         self.spawns.append((actor, room, ChainMap(values, actor.values)))
         return actor
 
+    def _positions(self, room, target, data):
+        if target is not None and target != room.name:
+            return ()
+        at = data.get("at", (data.get("x", 0), data.get("y", 0)))
+        if isinstance(at, str):
+            return room.positions(at)
+        if target is None and room is not self.game.world.rooms[0]:
+            return ()
+        return (at,)
+
+    def player_body(self, room):
+        """Read placed dimensions without registering a default sprite during planning."""
+        for actor, target, data in self.spawns:
+            if actor is not self.player or data.get("role") != "player":
+                continue
+            if next(iter(self._positions(room, target, data)), None) is not None:
+                pose = data.get("sprite") or "default_player"
+                return collision_size(self.game.art, data, pose)
+        return 8, 8
+
     def _pose(self, data, role):
         art = self.game.art
         sprite = data.get("sprite")
@@ -126,16 +146,10 @@ class Actors:
                 x, y = dest
                 if x >= 8 * len(other.rows[0]) or y >= 8 * len(other.rows):
                     raise ValueError(f"Door {name} destination outside {target}")
-        for r, room in enumerate(game.world.rooms):
+        for room in game.world.rooms:
             instances = []
             for item, (actor, target, data) in enumerate(self.spawns):
-                if target is not None and target != room.name:
-                    continue
-                if target is None and r and not isinstance(data.get("at"), str):
-                    continue
-                at = data.get("at", (data.get("x", 0), data.get("y", 0)))
-                positions = room.positions(at) if isinstance(at, str) else [at]
-                for point in positions:
+                for point in self._positions(room, target, data):
                     if len(instances) >= 96:
                         raise ValueError(
                             f"{room.name}: over 96 actors at once. Split the room or use terrain for repeated {actor.name}."

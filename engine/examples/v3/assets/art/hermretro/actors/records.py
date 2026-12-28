@@ -29,12 +29,19 @@ class Spawn(NamedTuple):
         return ROLES[self.role] == "player"
 
 
+def collision_size(art, data, pose):
+    # The converter registers the 8x8 defaults after route planning.
+    width, height = art.pose_info.get(pose, (8, 8))[:2]
+    return (
+        number(data.get("width", width), 1, 128, "collision width"),
+        number(data.get("height", height), 1, 128, "collision height"),
+    )
+
+
 def record(actor, room, data, position, pose):
     game = actor.game
     role = data.get("role", "actor")
-    width, height = game.art.pose_info[pose][:2]
-    width = number(data.get("width", width), 1, 128, "collision width")
-    height = number(data.get("height", height), 1, 128, "collision height")
+    width, height = collision_size(game.art, data, pose)
     x, y = position
     x = number(x, -32768, 32767, actor.name + ".x") + number(data.get("dx", 0), -32768, 32767, "dx")
     y = number(y, -32768, 32767, actor.name + ".y") + number(data.get("dy", 0), -32768, 32767, "dy")

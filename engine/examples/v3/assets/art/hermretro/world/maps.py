@@ -88,11 +88,17 @@ class Room:
     def reachable(self, start, goal, *, blocked="#", body=(8, 8)):
         return self.path(start, goal, blocked=blocked, body=body) is not None
 
-    def inputs(self, start, goal, *, blocked="#", speed=None, body=(8, 8)):
-        moves = self.path(start, goal, blocked=blocked, body=body)
-        if moves is None:
-            raise ValueError(f"{self.name}: no open path from {start} to {goal}")
-        return grid_inputs(moves, *grid_timing(self.world.game.actors.player, self.controller, speed))
+    def inputs(self, start, goal, *, blocked="#", speed=None, body=None):
+        actors = self.world.game.actors
+        if body is None:
+            body = actors.player_body(self)
+        timing = grid_timing(actors.player, self.controller, speed)
+        inputs = grid_inputs(
+            self.overlay or self.rows, self.point(start), self.point(goal), blocked, body, *timing
+        )
+        if inputs is None:
+            raise ValueError(f"{self.name}: no open path from {start} to {goal} with {timing[1]}-pixel steps")
+        return inputs
 
 
 def progress_bytes(world):
