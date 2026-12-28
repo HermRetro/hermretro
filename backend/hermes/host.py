@@ -19,7 +19,7 @@ from pathlib import Path
 from .. import build, game, library, runs
 from ..system import engines, paths, profiles
 from ..toolchain import recorder
-from . import api as hermes_api, chat_state, contracts, results, workflow
+from . import api as hermes_api, build_options, chat_state, contracts, results, workflow
 
 # try_connect is used by the feature modules as host.try_connect, so a test's patch here reaches them.
 from ..broker import (
@@ -328,6 +328,7 @@ def make_tool_handler(ctx, tool: dict):
     name = contracts.hermes_name(original)
 
     def handler(args: dict, **kwargs) -> object:
+        options = build_options.BuildOptions()
         conversation_id = str(kwargs.get("conversation_id") or "")
         session_id = str(kwargs.get("session_id") or "")
         try:
@@ -342,22 +343,11 @@ def make_tool_handler(ctx, tool: dict):
                 # The broker reads an operations file only from the project or this profile's scratch folder.
                 scratch = hermes_api.scratch_dir()
                 policy["scratch_dir"] = str(scratch) if scratch else None
-            replay = False
-            if original == "rom_build" and "replayChecks" in args:
-                args = args.copy()
-                replay = args.pop("replayChecks")
-                if type(replay) is not bool or (replay and ("sourcePath" in args or "projectPath" in args)):
-                    return json.dumps(
-                        {
-                            "error": "Use boolean replayChecks only for the selected game.",
-                            "dispatched": False,
-                            "code": "INVALID_ARGUMENTS",
-                            "nextStep": "Omit sourcePath and projectPath for replay, or omit replayChecks.",
-                        }
-                    )
+            if original == "rom_build":
+                args, options = build_options.prepare(args, policy, conversation_id, session_id)
             response, context = engine_call(original, args, kwargs, policy)
             extra = _build_extra(response, args, conversation_id, session_id) if original == "rom_build" else None
-            if replay:
+            if options.replay:
                 from .playtesting import with_replay
 
                 extra = with_replay(response, kwargs, extra)
@@ -374,16 +364,22 @@ def make_tool_handler(ctx, tool: dict):
             if preview and response.get("nativeChat") and not is_child(session_id):
                 extra = {"desktopPreview": preview}
                 hermes_api.broadcast("preview", {})  # A wake-up only. Each window checks its own Build conversation.
+            if options.conversion is not None:
+                if not response.get("ok") or response.get("denied"):
+                    return options.failure(json.loads(_deliver(response, name, context)))
+                extra = {**(extra or {}), "conversion": options.conversion}
             return _deliver(response, name, context, extra)
+        except build_options.Refused as error:
+            return json.dumps(error.payload)
         except OtherCopyBusy as error:
-            return json.dumps(other_copy_busy(error, conversation_id, session_id))
+            return options.failure(other_copy_busy(error, conversation_id, session_id))
         except BrokerRestarting as error:
-            return json.dumps(broker_restarting(error))
+            return options.failure(broker_restarting(error))
         except BrokerUnavailable as error:
-            return json.dumps(broker_unavailable(error))
+            return options.failure(broker_unavailable(error))
         except Exception as error:  # a handler must never raise
             logger.exception("Chromatic tool %s failed in the host adapter", name)
-            return json.dumps(
+            return options.failure(
                 {
                     "error": f"hermretro adapter error: {type(error).__name__}: {error}",
                     "code": "ADAPTER_ERROR",

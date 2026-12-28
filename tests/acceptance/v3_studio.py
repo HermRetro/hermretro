@@ -55,8 +55,8 @@ def convert(studio):
         raise ToolFailure("component_validate", "MISSING_PLUGIN", checked)
 
 
-def build(studio):
-    built = studio.engine("chromatic_rom_build")
+def build(studio, *, convert_first=False):
+    built = studio.engine("chromatic_rom_build", {"convert": True} if convert_first else {})
     if not built.get("rom") or built.get("verification") != "passed":
         raise ToolFailure("rom_build", "V3_PLAY", built.get("routeChecks") or built.get("diagnostics"))
     return built["rom"]["sha256"]
@@ -159,8 +159,7 @@ def restore(check, studio, root, built):
     script.write_text(
         SOURCE.replace("step=1", "step=3").replace("pulse_count=1", "pulse_count=3").replace("single", "triple")
     )
-    convert(studio)
-    changed = build(studio)
+    changed = build(studio, convert_first=True)
     changed_lock = (root / LOCK).read_bytes() != lock
     restored = require("build_restore", studio.rpc("build_restore", {"game": game_id, "id": snapshot}))
     inspected = studio.engine("chromatic_project_inspect", {"summary": True})

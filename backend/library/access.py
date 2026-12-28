@@ -27,6 +27,11 @@ class Access:
     pending_id: str | None = None
 
     @property
+    def source_identity(self) -> list | None:
+        """Pin a conversion to this exact project folder through the next broker call."""
+        return [str(self.root), *self.root_stamp[:2]] if self.root and self.root_stamp else None
+
+    @property
     def native_chat(self):
         return self.mode == modes.BUILD and engines.of(self.engine).native_chat
 

@@ -283,12 +283,12 @@ def _user_text(content):
                 yield text
 
 
-def compact(messages: list, *, files=True, components=False, studio=False) -> list:
+def compact(messages: list, *, files=True, components=False, studio=False, composed=False) -> list:
     """Match calls to results in chat, Responses and native content-block formats. Never cache across requests."""
     intent = ""
     calls = {}
     seen = {}
-    source = source_context.SourceContext(hints=files, studio=studio)
+    source = source_context.SourceContext(hints=files, studio=studio, composed=composed)
 
     def remember(identifier, function):
         if isinstance(identifier, str) and identifier and isinstance(function, dict):

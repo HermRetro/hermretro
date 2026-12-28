@@ -213,7 +213,7 @@ def observe(state, tool, args, data, *, response=None):
                 )
             return (
                 "In assets/art/make.py use `from hermretro import Game`. "
-                "Add g.check before g.build(). Convert with chromatic_project_script."
+                'Add g.check before g.build(). Run chromatic_rom_build {"convert":true}.'
             )
         if chosen.game_checks:
             if args.get("foundation") == "bare":

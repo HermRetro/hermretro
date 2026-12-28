@@ -35,7 +35,7 @@ g.check("dock","right:45 right+a:30",lit=1,won=1,overflow=0,screen=True)
 g.build()
 ```
 
-Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_rom_build {}`. Keep src/baked generated. Check `verification`, actual frames and a contrasting input.
+Run `chromatic_rom_build {"convert":true}` to regenerate src/baked and test. For bare C use `{}`. Check `verification`, actual frames and a contrasting input.
 
 ## Common edits
 

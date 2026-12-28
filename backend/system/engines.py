@@ -353,6 +353,8 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
         and (not chosen.open_design or args["foundation"] not in ("runtime", "bare"))
     ):
         return False
+    if tool == "rom_build" and "convert" in args and (not chosen.game_plugins or type(args["convert"]) is not bool):
+        return False
     if tool == "emulator_run" and "verify" in args and (not chosen.game_checks or args.keys() != {"romPath", "verify"}):
         return False
     return tool in chosen.tools and not chosen.lacks(tool, args.keys()) and chosen.accepts(tool, args)

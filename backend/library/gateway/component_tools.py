@@ -17,7 +17,7 @@ from ..components.inventory import FOLDERS, inventory
 from ..components.discovery import from_plan, search
 from ..components.shipped import SHIPPED
 from ..components.project import Project, locked
-from . import file_guard
+from .. import write_guard
 
 PREFIX = "chromatic_component_"
 STRING = {"type": "string"}
@@ -106,7 +106,7 @@ def dispatch(action, args, session_id, conversation_id):
         targets = [(str(scope.root / p), action == "remove" or p in removed) for p in files]
         if not all(workspace.allowed(scope.root, scope.engine, p, write=True) for p, _ in targets):
             raise ValueError("Use editable source files in this game.")
-        if reason := file_guard.refusal(targets, registry, profile, ids):
+        if reason := write_guard.refusal(targets, registry, profile, ids):
             raise ValueError(reason)
 
     with locked(scope.root):

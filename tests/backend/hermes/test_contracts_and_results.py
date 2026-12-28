@@ -46,7 +46,7 @@ class ContractTests(unittest.TestCase):
             # engine's that hermretro fills itself.
             extra = {
                 "scene_apply": ["operationsPath"],
-                "rom_build": ["replayChecks"],
+                "rom_build": ["convert", "replayChecks"],
                 "emulator_step": ["routePath", "routeSteps"],
                 "emulator_run": ["verify"],
                 "project_create": ["foundation"],

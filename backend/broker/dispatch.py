@@ -282,6 +282,19 @@ class CallDispatcher:
         if kind in ("project-write", "runtime"):
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
         meta = None
+        if tool == "rom_build" and "converted_game" in policy:
+            if (
+                delegated
+                or not access
+                or not engines.of(access.engine).game_plugins
+                or not access.source_identity
+                or policy["converted_game"] != access.source_identity
+                or not lane.selected_root
+                or Path(lane.selected_root) != access.root
+            ):
+                raise Denied(
+                    "PROJECT_CHANGED", "The game changed after conversion. Inspect the selected game before rebuilding."
+                )
         if access:
             if tool == "project_discover" and "projectPath" in arguments:
                 # Workers with a project-only grant have no general discovery root.

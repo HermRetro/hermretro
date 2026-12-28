@@ -48,8 +48,9 @@ BUILD_GAP = "Substantial C edits since a confirmed build in view. Consider chrom
 
 
 class SourceContext:
-    def __init__(self, *, hints=True, studio=False):
+    def __init__(self, *, hints=True, studio=False, composed=False):
         self.studio = studio
+        self.composed = composed
         self.lines = {}
         self.offered = not hints
         self.reuse_offered = not hints
@@ -64,6 +65,8 @@ class SourceContext:
     def prototype(self):
         if not self.offered and not self.prototype_offered:
             self.prototype_offered = True
+            if self.composed:
+                return 'After editing assets/art/make.py use chromatic_rom_build {"convert":true}. Check verification.'
             if self.studio:
                 return "If using assets/art/make.py, run chromatic_project_script after edits. " + OBSERVE
             return PROTOTYPE

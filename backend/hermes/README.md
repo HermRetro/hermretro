@@ -109,7 +109,14 @@ File tools use the current project only, except that a Guided GB Studio chat may
 `chromatic_project_script` runs a Python helper from `scratch/` or `art/` on a temporary copy, offline, using
 bubblewrap at `/usr/bin/bwrap` with user namespaces on Linux or `/usr/bin/sandbox-exec` on macOS.
 A missing or unusable sandbox refuses the helper. After success, the gateway checks the binding, plan,
-file ownership and source contents again before publishing regular files. Deletions stay in the copy.
+file ownership and source contents again before publishing regular files. Only the game converter
+can retire obsolete, unchanged generated files. Other deletions stay in the copy.
+
+In a V3 parent chat, `chromatic_rom_build {"convert":true}` first runs the same offline
+`assets/art/make.py` with no arguments. `build_options.py` validates the request before conversion.
+The broker checks the converted folder's path and identity against the selected game before compiling.
+An unsuccessful conversion skips compilation. If compilation fails, the converted files remain.
+Use the separate project script tool for reviewed plugin upgrades or script arguments.
 
 ## What it adds
 

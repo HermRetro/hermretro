@@ -1,0 +1,148 @@
+"""The explicit V3 build shortcut has the same authority and failure modes as the two separate tools."""
+
+import json
+import shutil
+import subprocess
+import unittest
+from dataclasses import replace
+from unittest.mock import Mock, patch
+
+from backend.hermes import catalog, contracts, host, scope
+from backend.system import engines, paths, script_runner
+from tests.support import isolated_home, make_c_game
+
+
+class ConvertAndBuild(unittest.TestCase):
+    def setUp(self):
+        self.home = isolated_home(self)
+        self.root = self.game("owner", engines.HERMRETRO_V3)
+        self.art = self.root / "assets/art/make.py"
+        self.output = self.root / "src/baked/game_extra.c"
+        self.ctx = Mock()
+        self.ctx.get_config = lambda _key, default=None: default
+        self.tool = host.make_tool_handler(self.ctx, {"name": "rom_build"})
+        self.compile = self.enterContext(patch.object(host, "engine_call"))
+        self.compile.return_value = ({"ok": True, "result": {"structuredContent": {"success": True}}}, None)
+        self.script = self.enterContext(patch.object(script_runner, "run", side_effect=self.convert))
+
+    def game(self, chat, engine):
+        root = make_c_game(self.home.base, chat)
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        registry = host.registry()
+        row = registry.upsert(str(root), engine=engine)
+        registry.bind(row["id"], chat, host.profile_identity())
+        return root
+
+    def convert(self, work, script, args, prefer_art, runtime):
+        self.assertNotEqual(work, self.root)
+        self.assertEqual((script, args, runtime), ("assets/art/make.py", [], True))
+        self.assertEqual((work / script).read_bytes(), self.art.read_bytes())
+        (work / "src/baked/game_extra.c").write_text("int sky;")
+        return 0, "converted"
+
+    def invoke(self, args, chat="owner"):
+        return json.loads(self.tool(args, session_id=chat, conversation_id=chat))
+
+    def test_conversion_commits_before_a_normal_build_and_never_forwards_the_host_option(self):
+        def build(name, args, kwargs, policy):
+            self.assertEqual(self.output.read_text(), "int sky;")
+            self.assertEqual((name, args, kwargs["session_id"]), ("rom_build", {"detail": "full"}, "owner"))
+            self.assertEqual(policy["converted_game"], scope.current("owner").source_identity)
+            return {"ok": True, "result": {"structuredContent": {"success": True}}}, None
+
+        self.compile.side_effect = build
+        arguments = {"convert": True, "detail": "full"}
+        answer = self.invoke(arguments)
+        self.assertTrue(answer["structuredContent"]["success"])
+        self.assertTrue(answer["buildRef"])
+        self.assertEqual(
+            answer["conversion"], {"output": "converted", "changed": 1, "files": ["src/baked/game_extra.c"]}
+        )
+        self.assertEqual(arguments, {"convert": True, "detail": "full"})
+        self.script.assert_called_once()
+        self.compile.assert_called_once()
+
+    def test_default_false_and_known_preconverted_builds_never_start_a_script(self):
+        for args in ({}, {"convert": False}, {"detail": "full"}):
+            self.assertNotIn("conversion", self.invoke(args))
+            self.assertNotIn("convert", self.compile.call_args.args[1])
+            self.assertNotIn("converted_game", self.compile.call_args.args[3])
+        self.script.assert_not_called()
+
+    def test_only_parent_v3_can_discover_and_request_conversion(self):
+        self.game("other", engines.HERMRETRO_V2)
+        chosen = scope.current("owner")
+        tool = next(tool for tool in contracts.agent_tools() if tool["name"] == "rom_build")
+        schema = contracts.hermes_schema(tool)
+        for engine in engines.PROFILES:
+            for child in (True, False):
+                access = replace(chosen, engine=engine, child=child)
+                show = engine == engines.HERMRETRO_V3 and not child
+                offered = catalog._schema(schema["name"], schema, access)
+                self.assertEqual("convert" in offered["parameters"]["properties"], show, (engine, child))
+                self.assertEqual(scope.permitted(access, schema["name"], {"convert": True}), show)
+        for chat in ("unknown", "other"):
+            self.assertFalse(self.invoke({"convert": True}, chat)["dispatched"])
+        with patch.object(host, "is_child", return_value=True):
+            self.assertFalse(self.invoke({"convert": True})["dispatched"])
+        (self.root / "gbdk.json").write_text("{}")
+        self.assertEqual(self.invoke({"convert": True})["code"], "SCRIPT_REFUSED")
+        self.script.assert_not_called()
+        self.compile.assert_not_called()
+
+    def test_bad_build_options_do_not_publish_sources(self):
+        for bad in (
+            {"convert": 1},
+            {"convert": "true"},
+            {"convert": None},
+            {"detail": "bogus"},
+            {"projectPath": ".."},
+            {"sourcePath": "probe.c"},
+            {"outputPath": "build/probe.gbc"},
+            {"script": "scratch/test.py"},
+            {"args": ["accept", "local.custom"]},
+            {"quickCheck": {}},
+            {"replayChecks": "yes"},
+        ):
+            self.assertEqual(self.invoke({"convert": True, **bad})["code"], "INVALID_ARGUMENTS", bad)
+        self.script.assert_not_called()
+        self.compile.assert_not_called()
+
+    def test_staged_changes_are_discarded_when_the_source_changes_or_the_script_fails(self):
+        def edit(*args):
+            result = self.convert(*args)
+            self.art.write_text("# concurrent edit")
+            return result
+
+        for effect, code in (
+            (edit, "SCRIPT_REFUSED"),
+            (lambda *args: (1, "bad rules"), "SCRIPT_FAILED"),
+            (subprocess.TimeoutExpired("helper", 30), "SCRIPT_FAILED"),
+        ):
+            self.script.side_effect = effect
+            response = self.invoke({"convert": True})
+            self.assertEqual(response["code"], code)
+            self.assertFalse(response["dispatched"])
+            self.assertFalse(self.output.exists())
+        self.assertEqual(self.art.read_text(), "# concurrent edit")
+        self.compile.assert_not_called()
+
+    def test_held_review_blocks_the_combined_action_before_conversion(self):
+        entry = host.registry().game_for_root(str(self.root))
+        registry = host.registry()
+        with registry.locked():
+            data = registry.load()
+            stages = {"guided": True, "approved": ["brief", "style", "art"], "held": True, "shown": "level"}
+            data["games"][entry["id"]].update(stages=stages, mode="guided", initialPlan=True)
+            registry.save(data)
+        self.assertEqual(self.invoke({"convert": True})["code"], "REVIEW_REQUIRED")
+        self.script.assert_not_called()
+        self.compile.assert_not_called()
+
+    def test_a_broker_refusal_keeps_the_conversion_receipt(self):
+        self.compile.return_value = ({"denied": {"message": "Project changed.", "code": "PROJECT_CHANGED"}}, None)
+        response = self.invoke({"convert": True})
+        self.assertEqual(response["conversion"], {"output": "converted", "changed": 1})
+        self.assertIn("Conversion finished", response["nextStep"])
+        self.assertEqual(response["code"], "PROJECT_CHANGED")
+        self.assertEqual(self.output.read_text(), "int sky;")

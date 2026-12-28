@@ -49,7 +49,7 @@ Import checks explicitly to test this configuration on the new game's ROM. Use
 check and frame limits. For a check specific to the game, use
 `g.check("button", "a:4 -:4", hrp_local__pulse_count=3)`.
 
-Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_rom_build {}`. A change to a locked package needs review. To accept the reviewed source once, pass `"args":["accept","local.pulse"]` on that conversion. To change settings just edit the call. The lock keeps exact versions, configuration, dependencies and hashes.
+Run `chromatic_rom_build {"convert":true}`. A locked package change needs review. To accept reviewed source once, use `chromatic_project_script {"script":"assets/art/make.py","args":["accept","local.pulse"]}` then `chromatic_rom_build {}`. To change settings just edit the call. The lock keeps exact versions, configuration, dependencies and hashes.
 
 ## Reuse
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 from ... import runs
 from ...hermes import host, workflow
 from ...system import engines
-from .. import access, bindings
+from .. import access, bindings, write_guard
 from ...build import modes, plan_stages
 from . import file_guard, studio_commands
 
@@ -23,7 +23,7 @@ def guard_game_record(tool_name=None, args=None, conversation_id=None, session_i
         return None
     if not message and named:
         ids = [str(value) for value in (conversation_id, session_id) if value]
-        message = file_guard.refusal(named, host.registry(), host.profile_identity(), ids)
+        message = write_guard.refusal(named, host.registry(), host.profile_identity(), ids)
     return {"action": "block", "message": message} if message else None
 
 

@@ -1,7 +1,7 @@
 """The game library: its registry, the shelf and the Build binding. The Games page, the game tools, game workers and
 Delete are its Hermes side, gateway/."""
 
-from . import bindings, workspace
+from . import bindings, project_scripts, workspace
 from .access import Access, resolve as engine_access
 from .access import compatible as compatible_engine
 from .bindings import BindingError
@@ -18,6 +18,7 @@ __all__ = [
     "bindings",
     "brief_hint",
     "opening_hint",
+    "project_scripts",
     "workspace",
     "engine_access",
     "compatible_engine",

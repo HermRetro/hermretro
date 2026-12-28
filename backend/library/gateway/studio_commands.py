@@ -7,17 +7,14 @@ import os
 import re
 import shlex
 
-RESOURCE = "Use chromatic_* inspection and editing tools for .gbsproj and .gbsres files. Leave raw resources alone."
+from ..write_guard import RESOURCE, resource
+
 HELPER = "Save helper code in the game's scratch/ folder and run the script file. Keep drawing scripts in art/."
 _PYTHON = re.compile(r"python(?:[23](?:\.\d+)?)?")
 # Keep quoted operators and hashes inside words. Only a hash at a token boundary starts a comment.
 _TOKEN = re.compile(
     r"""[ \t\r]+|\#[^\n]*|[;&|()\n]+|<<-?|>>?|<|(?:[^ \t\r\n;&|()<>'"\\]|\\.|'[^']*'|"(?:[^"\\]|\\.)*")+""", re.S
 )
-
-
-def resource(path) -> bool:
-    return isinstance(path, str) and path.lower().endswith((".gbsres", ".gbsproj"))
 
 
 def read_refusal(args: dict) -> str | None:

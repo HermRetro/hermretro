@@ -287,6 +287,17 @@ class SourceFeedback(unittest.TestCase):
         read[1]["content"].append({"type": "image"})
         self.assertEqual(file_feedback.compact(read + read), read + read)
 
+    def test_the_v3_prototype_hint_follows_the_installed_converter(self):
+        script = self.write("g.build()")
+        path = "/game/assets/art/make.py"
+        script[0]["tool_calls"][0]["function"]["arguments"]["path"] = path
+        script[1]["content"] = json.dumps({"verified": True, "files_modified": [path]})
+        v2 = file_feedback.compact(script, studio=True)
+        v3 = file_feedback.compact(script, studio=True, composed=True)
+        self.assertIn("chromatic_project_script", v2[1]["content"])
+        self.assertNotIn("convert", v2[1]["content"])
+        self.assertIn('chromatic_rom_build {"convert":true}', json.loads(v3[1]["content"])["notice"])
+
     def test_prompt_before_bulk_scripts_and_after_generated_loop_only_once(self):
         script = self.write("print(1)")
         script[0]["tool_calls"][0]["function"]["arguments"]["path"] = "/game/art/gen.py"

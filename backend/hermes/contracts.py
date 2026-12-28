@@ -119,6 +119,10 @@ def hermes_schema(tool: dict) -> dict:
             },
         )
     if tool["name"] == "rom_build":
+        parameters["properties"]["convert"] = {
+            "type": "boolean",
+            "description": "V3 only. Run assets/art/make.py offline and publish its changes before this build. Only with detail or replayChecks.",
+        }
         parameters["properties"]["replayChecks"] = {
             "type": "boolean",
             "description": "After a successful build of this chat's game, replay bound checks on that ROM. Ends the headless emulator session. Default false. Read playtest separately from build success.",

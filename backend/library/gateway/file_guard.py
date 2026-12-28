@@ -5,14 +5,7 @@ whitespace, between ``*** Begin Patch`` and ``*** End Patch`` (from the top when
 
 from __future__ import annotations
 
-import os
 import re
-from pathlib import Path
-
-from ..registry_store import RegistryError
-from ... import runs
-from ...game import layout, ownership
-from . import studio_commands
 
 FILE_WRITE_TOOLS = frozenset({"write_file", "patch"})
 _BEGIN = re.compile(r"^\*\*\*\s*Begin\s+Patch\s*$")
@@ -49,90 +42,3 @@ def targets(args: dict) -> list[tuple[str, bool]]:
     if isinstance(args.get("patch"), str):
         found += patch_targets(args["patch"])
     return found
-
-
-def _places(named):
-    """``(entry, where)`` for each place a named file may resolve to. Both readings of ``..`` count, by spelling
-    first (as the engine and ``os.path.normpath`` read it) and through links first (as ``Path.resolve`` reads it):
-    either is refused when it lands somewhere this chat may not write."""
-    for path, entry in named:
-        readings = (
-            {ownership.entry_path(path), ownership.entry_path(path, spelling=False)}
-            if entry
-            else {
-                ownership.entry_path(path),  # Keep a managed name even when the file itself is a link.
-                ownership.engine_path(path),
-                Path(os.path.realpath(path)),
-            }
-        )
-        for where in sorted(readings):
-            yield entry, where
-
-
-def _project_refusal(where: Path, root: Path | None) -> str | None:
-    if studio_commands.resource(where.name):
-        return studio_commands.RESOURCE
-    # The owner was matched by directory identity. Its spelling can differ on macOS.
-    parts = where.parts[len(root.parts) :] if root else ()
-    if where.name.lower() == "first-build.md" and (
-        parts != ("docs", "game", "FIRST-BUILD.md") or not root or not ownership.editable(root)
-    ):
-        return "Keep legacy notes at <projectRoot>/docs/game/FIRST-BUILD.md using the returned absolute root."
-    if parts and parts[0].lower() in ("build", "license", "game.json"):
-        return "Leave build/, LICENSE and game.json to the studio. Use chromatic_game_info for card changes and chromatic_rom_build for builds."
-    return None
-
-
-def refusal(named: list[tuple[str, bool]], registry, profile: str, ids) -> str | None:
-    """Why this file-tool call may not run (the message for the agent), or None. One registry read serves the whole
-    call: the game folders, their records and this chat's binding."""
-    if any(path.startswith("~") or not os.path.isabs(path) for path, _entry in named):
-        return (
-            "In the hermretro studio, write_file and patch take absolute paths: a relative or ~ path could land in a "
-            "game's folder. Call it again with the full path. Nothing was changed."
-        )
-    try:
-        data = registry.load()
-    except RegistryError as error:
-        return (
-            f"hermretro's game library could not be read ({error}), so which game this file belongs to is unknown. "
-            "Tell the user; nothing was changed."
-        )
-    index = ownership.root_index(data["games"])
-    records = ownership.identities(ownership.record_dirs(index))
-    kind, bound = registry.binding_for(profile, ids, snapshot=data)
-    mine = bound.get("id") if kind == "game" and isinstance(bound, dict) else None
-    destination = runs.destination(ids) if not mine else None
-    run_index = ownership.identities([destination]) if destination else {}
-    for entry, where in _places(named):
-        if any(part.lower() == layout.STATE_DIR for part in where.parts) or ownership.owner_in(records, where):
-            return (
-                f"{layout.STATE_DIR}/ is hermretro's record of the game (its id and publish record); it cannot be "
-                "edited. Leave it as it is."
-            )
-        found = ownership.owner_in(index, where.parent if entry else where)
-        if found is None:
-            if reason := _project_refusal(where, ownership.owner_in(run_index, where)):
-                return reason
-            continue
-        identifier, game, root = found
-        title = game.get("title") or root.name
-        if not ownership.editable(root):
-            return f"\"{title}\" ({root}) was installed without its source, so its files are not edited. Nothing was changed."
-        if identifier == mine:
-            if reason := _project_refusal(where, root):
-                return reason
-            continue
-        again = f"To work on \"{title}\", tell the user to open it on the hermretro Build page and continue there."
-        if mine is not None:
-            own = bound.get("title") or Path(str(bound.get("projectRoot") or "")).name
-            return (
-                f"{where} is in the game \"{title}\" ({root}), and this conversation belongs to \"{own}\": each game's "
-                f"files are written only from its own conversation. Write this game's files only. {again} Nothing "
-                "was changed."
-            )
-        return (
-            f"{where} is in the hermretro game \"{title}\" ({root}), whose files are written only from its own "
-            f"conversation. {again} Nothing was changed."
-        )
-    return None

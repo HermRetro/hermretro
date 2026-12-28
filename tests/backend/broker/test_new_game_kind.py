@@ -181,6 +181,26 @@ class NewGameKind(BrokerCase):
                     self.assertEqual(worker.creation_meta if tool == "project_create" else worker.meta, meta, tool)
                 self.assertEqual(self.binding(chat)[1]["engine"], engine)
 
+    def test_converted_build_requires_the_same_v3_chat_and_directory(self):
+        chat = self.start(False, engine=engines.HERMRETRO_V3)
+        self.assertTrue(self.create(chat, CREATORS["gbdk"][0])["ok"])
+        selected = library.engine_access(self.broker.games, host.profile_identity(), [chat])
+        key = selected.source_identity
+        request = {
+            "conversation": chat,
+            "origin": {"studio": True},
+            "tool": "rom_build",
+            "arguments": {},
+        }
+        self.assertTrue(key)
+        for wrong in (None, ["/elsewhere", *key[1:]], [*key[:2], key[-1] + 1]):
+            with self.assertRaises(Denied) as refused:
+                self.broker.call({**request, "policy": {"converted_game": wrong}})
+            self.assertEqual(refused.exception.code, "PROJECT_CHANGED")
+        self.assertFalse(any(name == "rom_build" for name, _ in self.engines[-1].calls))
+        self.assertTrue(self.broker.call({**request, "policy": {"converted_game": key}})["ok"])
+        self.assertEqual(self.engines[-1].meta["hermretro/runtime"], 3)
+
     def test_foundation_is_taken_from_the_v2_request_only(self):
         chat = self.start(False, engine=engines.HERMRETRO_V2)
         folder = paths.games_dir(create=True) / chat

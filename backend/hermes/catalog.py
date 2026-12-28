@@ -127,6 +127,9 @@ def _schema(name, schema, policy):
     if name == "chromatic_project_create" and not engines.of(policy.engine).open_design:
         schema = deepcopy(schema)
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("foundation", None)
+    if name == "chromatic_rom_build" and (policy.child or not engines.of(policy.engine).game_plugins):
+        schema = deepcopy(schema)
+        schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("convert", None)
     if name == "chromatic_emulator_run" and not engines.of(policy.engine).game_checks:
         schema = deepcopy(schema)
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("verify", None)
@@ -239,6 +242,7 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                     file_feedback.compact,
                     files=chosen.shortens_files,
                     studio=engines.of(policy.engine).game_checks,
+                    composed=engines.of(policy.engine).game_plugins and not policy.child,
                     components=engines.of(policy.engine).suggest_components
                     and policy.components
                     and not policy.child

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1115,
  "symlink_count": 0,
- "total_bytes": 40511628,
+ "total_bytes": 40511771,
  "suffix_counts": {
   ".js": 470,
   ".py": 160,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "f305da3a61bd8e92123e0d5137aef53b68e9d52230c89d08e4cfd2dbebd12713",
+ "aggregate_sha256": "0020da14c292d17f86d7355dc80bc33b961f5077ca0cf3422696dac6a93c07d4",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 25487,
+   "size": 25630,
    "mode": "0o644",
-   "sha256": "1abf7ce4ff3e438752706127155f2cdc1cfa5213821c7054e034c31bb4ca63d7"
+   "sha256": "4b48208b756360422db4758975f2f14404c9005e46b3302f45465ca968ff5af1"
   },
   {
    "path": "assets/music/README.md",

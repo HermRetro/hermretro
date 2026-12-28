@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Any, ClassVar
 
 from hermes_sdk import ToolCall, ToolParams, hooks, middleware
-from pydantic import Field, create_model
+from pydantic import Field, StrictBool, create_model
 
 from ..system import fingerprint, paths, profiles
 from . import api, declare, dispatch
@@ -45,6 +45,9 @@ def _params(tool):
     definitions = {}
     for index, (name, spec) in enumerate(schema["properties"].items()):
         kind = _TYPES.get(spec.get("type"), Any)
+        # The converter runs a project helper. Never coerce a number or string into consent.
+        if tool.name == "chromatic_rom_build" and name == "convert":
+            kind = StrictBool
         default = ... if name in required else None
         if default is None and kind is not Any:
             kind = kind | None
