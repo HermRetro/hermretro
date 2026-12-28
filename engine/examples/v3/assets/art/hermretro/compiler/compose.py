@@ -1,6 +1,7 @@
 """Build order for the portable authoring API. Runtime order is the plugin plan."""
 
 import sys
+from copy import deepcopy
 
 from .data import compile_data
 from .emit import Output, generate
@@ -74,7 +75,10 @@ def compose(game, plan):
     return out
 
 
-def convert(game, upgrade=(), *, dry=False, own=()):
+def convert(recipe, upgrade=(), *, dry=False, own=()):
+    # Composition creates extra fields, messages and hooks. Keep them private
+    # to this attempt so edits and retries always start with the author's game.
+    game = deepcopy(recipe)
     plan = game.validate()
     scene = compose(game, plan)
     art = game.art.compile(plan)

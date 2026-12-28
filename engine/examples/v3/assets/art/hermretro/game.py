@@ -285,9 +285,7 @@ class Game(Checks, Gameplay):
 
     def inspect(self):
         """Check the full composition without writing outputs or changing this game."""
-        from copy import deepcopy
-
-        return convert(deepcopy(self), dry=True)
+        return convert(self, dry=True)
 
     def build(self, *, upgrade=(), own=()):
         return convert(self, upgrade, own=own)

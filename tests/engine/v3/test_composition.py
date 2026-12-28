@@ -91,6 +91,25 @@ class Composition(PortableGame):
                 self.convert(f"g={expr}; g.build()", fails=f"{name} is reserved")
         self.convert("Game(won=1,choice=0).build()")  # inactive systems reserve no fields
 
+    def test_a_build_does_not_feed_generated_state_back_into_the_next_conversion(self):
+        for plugin in ("battle", "rewind", "push_history"):
+            with self.subTest(plugin=plugin):
+                example = json.loads((self.game / "assets/plugins" / plugin / "plugin.json").read_text())["example"]
+                self.convert(f"""from pathlib import Path
+g=Game()
+{example}
+report=g.inspect()
+assert g.build()==report["profile"]
+index=Path("src/baked/index.json")
+before=index.read_bytes()
+assert g.inspect()==report
+assert g.build()==report["profile"]
+assert index.read_bytes()==before
+g.state(extra=7)
+g.build()
+assert "extra" in g.inspect()["game"]["fields"]
+""")
+
     def test_dry_conversion_breaks_down_costs_without_publishing_or_mutating_the_game(self):
         info = self.convert("""from pathlib import Path
 g=Game()

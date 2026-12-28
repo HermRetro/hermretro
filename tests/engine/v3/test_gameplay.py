@@ -44,6 +44,7 @@ g.wave("flock",bird,at=(40,40),live=2,every=20)
 bird.configure(speed=3,health=4).path([(32,0),(120,32)])
 g.build()
 from hermretro.actors.prefabs import AI
+g.actors.prepare()
 assert [(r.speed,r.health,AI[r.ai],r.wave) for r in g.actors.records[0]]==[
  (3,4,"path",0),(1,3,"still",0),(3,4,"path",1),(3,4,"path",1)]
 """)
