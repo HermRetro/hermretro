@@ -4,6 +4,7 @@ import { runScenario } from '../../../harness.mjs'
 
 await runScenario(async ({ act, answered, buildScenario, check, dom, mount, page, scenario, settle, typeInto }) => {
   buildScenario()
+  scenario.status.data.flags = ['guided']
   scenario.status.data.default_engine = 'gbstudio'
   scenario.games = answered({ games: [] })
   scenario.models = answered({ provider: 'test', model: 'script', providers: [{ slug: 'test', authenticated: true, models: ['script'] }] })

@@ -1,6 +1,7 @@
 import { jsx, jsxs, useState, useValue } from '#sdk'
 import { newGameDraft } from '#areas/models/index.js'
 import { stored } from '#shared/storage.js'
+import { useFlag } from '#core/feature-flags.js'
 import { Background } from '#core/background.js'
 import { formatBytes } from '#core/format.js'
 import cartridge from '#shared/art/setup-cartridge.png'
@@ -33,6 +34,7 @@ function Welcome({ manifest, blocker, begin, busy }) {
 
 // Use the New Game draft itself. No chat, upload or submit handler exists here.
 function SetupIdea({ ctx }) {
+  const guided = useFlag('guided')
   const draft = newGameDraft(ctx)
   const { idea, plan } = useValue(draft.value)
   return jsxs('div', { className: 'cs-fr-idea', children: [
@@ -41,7 +43,7 @@ function SetupIdea({ ctx }) {
       jsx('textarea', { value: idea, rows: 5, onChange: event => draft.edit({ idea: event.target.value }),
         onKeyDown: event => event.stopPropagation() })
     ] }),
-    jsx('div', { className: 'cs-fr-modes', role: 'group', 'aria-label': 'How to start',
+    guided && jsx('div', { className: 'cs-fr-modes', role: 'group', 'aria-label': 'How to start',
       children: ['Build it', 'Guided'].map((title, index) => jsx('button', {
         type: 'button', 'aria-pressed': plan === (index === 1), onClick: () => draft.edit({ plan: index === 1 }), children: title
       }, title)) })

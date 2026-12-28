@@ -20,6 +20,10 @@ and model against a new studio catalog before creating the session. Opening or r
 conversation also waits before resuming it, keeping its existing model. Attached chats and status checks
 skip the wait. This cannot prevent a manual reload or a new install that starts after the check.
 
+New games start in **Build it**. The private `guided` flag enables the mode picker in setup and on New Game,
+and the First step setting. When the flag is off, a remembered Guided preference or draft cannot start
+a Guided conversation. The draft text, preference and existing Guided conversations are preserved.
+
 In a fresh ModRetro **Build it** draft, `new-game/rom-picker.jsx` accepts one .gb or .gbc file up to 8 MiB.
 The selection stays in memory until the first message. After the studio reserves the conversation,
 `chat/rom.js` transfers the bytes through `game_inspect` in 192 KiB chunks. The model receives a
@@ -57,7 +61,7 @@ Its Publish tab follows the same Discover setting as Share on Games.
 (Tool-result helpers `toolResultObject` and `unwrapCalls` live in `#core/tool-results.js`.)
 
 **Starts with the plugin** (`register`): `watchBuildChats(ctx)`, the gateway listeners that keep a conversation
-streaming while the page is closed, and `registerDrafts(ctx)`, which restores the default Guided mode.
+streaming while the page is closed, and `registerDrafts(ctx)`, which restores the saved new game preference.
 Replacing the listeners preserves queued tokens, open-request checks and the retained profile connection.
 Final disposal cancels queued renders and prompt timers and releases each connection, including handles
 still being acquired. Replies from those checks cannot update the chat, apply held model choices or

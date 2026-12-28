@@ -9,7 +9,7 @@ await runScenarios([
     body: async ({ scenario, render, settle, holdTimers, check, click, button, dom, typeInto, hides, act }) => {
       const clock = holdTimers(100)
       const first = {
-        ok: true, state: 'installing', profile_state: 'missing', studio_route: false, installation: 'local',
+        ok: true, flags: ['guided'], state: 'installing', profile_state: 'missing', studio_route: false, installation: 'local',
         session: 'new', snapshot: 'missing', operation: 'run', prepare_tools: true, admitted: false, build_ready: false,
         provider_decision: 'pending', image_decision: 'skipped', completed: false
       }
@@ -193,6 +193,7 @@ await runScenarios([
       assert.ok(!field())
       await click('Setup HermRetro')
       await settle()
+      assert.equal(dom.window.document.querySelector('.cs-fr-modes'), null)
       await typeInto(field(), 'A quiet valley')
       await click('Pause')
       await clock.fire()
@@ -485,6 +486,7 @@ await runScenarios([
     name: 'page-first-run-draft',
     body: async ({ scenario, render, check, buildScenario, typeInto, key, click, dom, holdTimers, settle, shows, hides }) => {
       buildScenario({ selected: 'old' })
+      scenario.status.data.flags = ['guided']
       scenario.storage.page = 'games'
       scenario.storage.buildModel = { provider: 'example', model: 'Example 1', effort: 'high' }
       scenario.models = { data: { provider: 'example', model: 'Example 1',
@@ -506,7 +508,7 @@ await runScenarios([
           state = 'running'
         }
         if (params.action === 'verify') verified = true
-        return { ok: true, state: verified ? 'ready' : 'installing', studio_route: true, completed: verified,
+        return { ok: true, flags: ['guided'], state: verified ? 'ready' : 'installing', studio_route: true, completed: verified,
           profile_state: 'owned', session: 'fresh', operation, admitted: true, provider_decision: 'skipped',
           image_decision: 'skipped', installation: 'install', snapshot: 'snapshot' }
       }

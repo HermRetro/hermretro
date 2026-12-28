@@ -50,7 +50,8 @@ The public manifest and settings RPC expose no switches.
    cannot see it: add those when the flag ships.
 3. Use Settings → Dev with the private companion to enable a flag for that workspace. In the isolated
    sandbox only, `HERMRETRO_FLAGS=<name> python tools/dev studio up` seeds a test selection.
-   The gateway ignores this variable. Status lists enabled names in `flags`.
+   The sandbox includes `guided` by default for scripted choices. Use `HERMRETRO_FLAGS="" python tools/dev studio up`
+   to test the public New Game screen. The gateway ignores this variable. Status lists enabled names in `flags`.
 4. To ship, remove both entries and the feature's guards. `tests/page/app/registry.test.mjs` checks the two lists.
 
 A hidden page is out of the nav: the remembered page opens the first one instead (and stays remembered for its

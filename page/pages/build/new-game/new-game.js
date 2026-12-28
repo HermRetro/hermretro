@@ -1,4 +1,5 @@
 import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
+import { useFlag } from '#core/feature-flags.js'
 import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
 import { AttachmentChip } from '#pages/build/composer/attachment-chip.js'
 import { sameStudio } from '#pages/build/chat/rom.js'
@@ -17,7 +18,9 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const { value, attachment, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
   const idea = draft.idea
-  const mode = draft.plan ? 'plan' : 'build'
+  // A saved draft or default may predate the flag. Keep the preference, but only start a visible mode.
+  const guided = useFlag('guided')
+  const mode = guided && draft.plan ? 'plan' : 'build'
   const setIdea = value => edit({ idea: value })
   const setMode = value => edit({ plan: value === 'plan' })
   const busy = useValue(starting)
@@ -131,7 +134,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
       }),
       // Right under the box, where it is seen before sending (not under the cards, where the shelf can cover it).
       onStart && jsx(ProviderNotice, { options }, 'providers'),
-      jsx('div', {
+      guided && jsx('div', {
         'aria-label': 'How to start',
         className: 'cs-b-opts',
         role: 'radiogroup',

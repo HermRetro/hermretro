@@ -3,8 +3,9 @@
 ## Build: one game, one conversation
 
 The Build page drives an ordinary Hermes session itself instead of sending prompts to the chat:
-this game's conversation, where the game also plays, with the trimmed New Game screen (idea box and the
-**Build it** and **Guided** choices). There is no games rail (user picked mockup B to give the chat room beside
+this game's conversation, where the game also plays, with the New Game idea box. New games use **Build it**.
+The private `guided` flag enables the **Build it** and **Guided** choices. Existing Guided sessions stay accessible
+regardless of that flag. There is no games rail (user picked mockup B to give the chat room beside
 Hermes's own sidebar): the title in the header is the game switcher. Its menu (user picked mockups
 A1 + A2 + E) lists New game, Edit a game, then "Editing now": New Game conversations still being set
 up and the games that have a conversation (plus the game just picked, until its first message makes
