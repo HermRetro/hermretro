@@ -11,33 +11,41 @@ metadata:
 
 # HermRetro V3
 
-* **Resume** with `chromatic_project_inspect {"summary":true}`. Keep existing source, controls and tests intact unless changing them.
-* **New** — `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. For [plain C](references/play.md#bare-c) choose `"foundation":"bare"` and edit src/main.c.
+Build the defining interaction from this page first. Players, controls and endings are optional.
 
-Build the defining interaction from this page first. Players, input and endings are optional. Replace assets/art/make.py in a new runtime game.
+* Resume with `chromatic_project_inspect {"summary":true}`. Preserve existing work.
+* Create once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. For plain C choose `"foundation":"bare"` and edit src/main.c.
+
+## First ROM
+
+In a new runtime game adapt this in assets/art/make.py.
 
 ```python
 from hermretro import Game
-g = Game("Lanterns")
+g = Game("Lanterns", lit=0)
 g.room("park", ["."*20]*7 + ["..@...*....*...D...."] + ["."*20]*10)
+g.sprite("spark", ".2. 232 .2.", "181730 376182 f2ad42 fffab0")
 g.player(at="@")
-g.pickup("light", at="*")
-g.door("dock", at="D", requires={"light":2})
-g.hud("LIGHTS {light}/2")
-g.check("dock", "right:70", light=2, won=1, overflow=0, screen=True)
+g.pickup("light", at="*", sprite="spark")
+g.controls(a=("light==2", "lit=1"))
+g.door("dock", at="D", when="lit", block=True)
+g.hud("{light}/2   A IGNITE")
+g.check("dark","right:70",light=2,won=0)
+g.check("dock","right:45 right+a:30",lit=1,won=1,overflow=0,screen=True)
 g.build()
 ```
 
-* Use markers or pixels `at=(16,56)`. Tiles are 8×8, `#` solid. Default player speed is 2. Start resets with a player.
-* For a fresh press use `g.state(ink=2)`, `g.controls(a=("ink","--ink"))` and `g.check("use","a:8",ink=1)`. Pairs are C (condition, action).
+Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_rom_build {}`. Keep src/baked generated. Check `verification`, actual frames and a contrasting input.
 
-Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_rom_build {}`. Check `verification`, the 160×144 frame and a contrasting input or idle. Keep src/baked [generated](references/plugins.md#own-generated-c).
+## Common edits
 
-## Look up only what blocks the edit
+* **State** — `g.state(energy=3,turns=0,power=0)` declares counters. `g.controls(b=("energy","--energy"),after="++turns")` handles fresh presses with C condition and action. `g.on("held & J_B","++power")` runs while held.
+* **Movement** — Place by marker or pixel `at=(16,56)`. Player speed defaults to 2. Start resets with a player. Tiles are 8×8, `#` solid. Try `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
+* **Drawing** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` and `g.background("bay",c)` instead of a room. Sprite pixels 0 and . are transparent. `g.draw("spark",8,8,when="lit")` accepts C expressions. HUD rows take eight pixels at the bottom. Reserve digits with `{score:4}`.
+* **Testing** — `g.test("tap","right:45").expect(light=2).then("a:4",lit=1)` checks successive states. Use `sync=True` for exact ticks or `screen=True` to capture.
 
-Built-ins activate on use. Search `chromatic_component_search` by mechanic. Batch signatures with `chromatic_component_inspect {"names":["api:g.sprite","api:actor.pose","api:canvas.rect"]}`. For an example use `{"name":"motion"}` or offline `g.describe("motion")`.
+## When blocked
 
-* [Buttons](references/controls.md) · [Movement](references/movement.md) · [Enemies](references/actors.md) · [Maps](references/worlds.md)
-* [Pixels](references/art.md) · [HUD](references/interface.md) · [Cutscenes](references/scenes.md) · [Sound](references/sound.md)
-* [RPG](references/rpg.md) · [Tactics](references/strategy.md) · [Saves](references/saves.md) · [Devices](references/peripherals.md)
-* [C](references/native.md) · [Plugins](references/plugins.md) · [Checks](references/play.md) · [Debug](references/diagnostics.md)
+Built-ins activate on use. Search `chromatic_component_search` by mechanic. Get examples with `chromatic_component_inspect {"name":"motion"}` or batch signatures with `{"names":["api:g.enemy","api:actor.pose","api:canvas.palette"]}`. Offline use `g.describe("motion")`.
+
+For an unfamiliar mechanic open one [topic](references/topics.md). Add missing capabilities with [project plugins](references/plugins.md).
