@@ -8,6 +8,7 @@ from .audio.authoring import Audio
 from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number
 from .compiler.flow import Flow
+from .compiler.helpers import add_helper
 from .compiler.plan import Plan
 from .graphics.animation import Cycles
 from .graphics.art import Art
@@ -96,6 +97,7 @@ class Game(Checks, Gameplay):
         self.code = {phase: [] for phase in PHASES}
         self.headers = []
         self.functions = []
+        self.helper_files = {}
         self.state(**state)
 
     def room(self, name, rows=None, **options):
@@ -233,6 +235,11 @@ class Game(Checks, Gameplay):
 
     def replace(self, phase, code, *, system=None):
         self.flow.replace(phase, code, system)
+        return self
+
+    def helper(self, code=None, *, file=None):
+        """Add private C declarations before game events, inline or from assets/art."""
+        add_helper(self, code, file)
         return self
 
     def native(self, code, *, phase="update"):

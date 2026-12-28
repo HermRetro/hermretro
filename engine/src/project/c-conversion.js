@@ -79,6 +79,14 @@ const composition = z.object({
   }),
 });
 
+const helperPaths = z
+  .array(
+    z
+      .string()
+      .max(200)
+      .regex(/^assets\/art\/(?:[\w-]+\/)*[\w-]+\.[ch]$/),
+  )
+  .max(1024);
 const button = z.enum(EMULATOR_BUTTONS);
 const stateName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,38}$/);
 const labels = z.record(stateName, z.number().int().min(0).max(32767));
@@ -142,6 +150,11 @@ function addComposition(answer, data) {
   answer.estimates = profile.estimates;
   addCosts(answer, data.profile);
   addLogic(answer, data.game);
+  const helpers = helperPaths.safeParse(data.game.helpers);
+  if (helpers.success && helpers.data.length) {
+    answer.helpers = helpers.data.slice(0, 8);
+    if (helpers.data.length > 8) answer.helpersOmitted = helpers.data.length - 8;
+  }
   if (profile.warnings?.length) answer.warningCount = profile.warnings.length;
   if (profile.levels?.length) answer.levels = profile.levels.slice(0, 4);
   for (const key of ["plugins", "actors"]) {

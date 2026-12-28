@@ -20,7 +20,7 @@ from .contract import LIMITS, PHASES
 GUIDES = {
     "api:game": (
         "Start a game, name states, bind buttons, run native C, inspect costs and build.",
-        "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
+        "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.helper g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
     ),
     "api:checks": (
         "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",

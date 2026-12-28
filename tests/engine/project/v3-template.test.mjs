@@ -35,6 +35,7 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   data.game.actors = ["leaf", "drop"];
   data.game.pause = "start";
   data.game.states = { beat: Object.fromEntries(Array.from({ length: 24 }, (_, i) => ["step_" + i, i])) };
+  data.game.helpers = Array.from({ length: 11 }, (_, i) => "assets/art/board/piece-" + i + ".c");
   data.game.controls = Array.from({ length: 15 }, () => ({
     phase: "events",
     when: "beat=step_2",
@@ -61,6 +62,8 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   const first = await summary();
   assert.equal(first.settings.colorMode, "gbc");
   assert.equal(first.lastConversion.pause, "start");
+  assert.deepEqual(first.lastConversion.helpers, data.game.helpers.slice(0, 8));
+  assert.equal(first.lastConversion.helpersOmitted, 3);
   assert.equal(first.lastConversion.controls.length, 8);
   assert.equal(first.lastConversion.controlsOmitted, 7);
   assert.equal(first.lastConversion.controls[0].action, undefined);
@@ -79,11 +82,13 @@ test("V3 inspection stays compact and tolerates stale or invalid optional hints"
   data.game.controls[0].when = "private();";
   data.game.states.beat["../file"] = 5;
   data.game.pause = "private";
+  data.game.helpers[0] = "assets/art/../../secret.c";
   data.profile.pressure[0].owner = "../private";
   data.profile.rooms = { "../other": { linePeak: 30, spritePeak: 12 } };
   await write(file, JSON.stringify(data));
   const untrusted = await summary();
   assert.equal(untrusted.lastConversion.pause, undefined);
+  assert.equal(untrusted.lastConversion.helpers, undefined);
   assert.equal(untrusted.lastConversion.states, undefined);
   assert.equal(untrusted.lastConversion.controls, undefined);
   assert.equal(untrusted.lastConversion.pressure, undefined);

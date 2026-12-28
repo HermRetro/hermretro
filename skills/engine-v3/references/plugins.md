@@ -2,6 +2,31 @@
 
 Prefer an existing system when it fits. `chromatic_component_search {"query":"cursor"}` finds matching V3 packages. Use `chromatic_component_inspect {"name":"drift"}` for settings and examples. Built-ins already travel with the game. Only active packages enter the ROM.
 
+## Private game code
+
+Use `g.native("step_board();")` for a statement called each update.
+Define small functions and tables before the game loop with `g.helper(code)`.
+For a larger file, put it under assets/art and use a path relative to that folder.
+
+```python
+g = Game(stones=0)
+g.helper("#define STEP 5")
+g.helper(file="logic/board.c")
+g.controls(a="place()")
+g.check("place","a:6 -:4",stones=5)
+g.build()
+```
+
+In assets/art/logic/board.c
+
+```c
+static void place(void) { stones += STEP; }
+```
+
+Helpers share the bank of the game rules and see earlier declarations in order.
+Conversion tracks the file. Compiler errors point to its original lines.
+Use a plugin with separate banked functions to share code across games or split a large bank.
+
 ## Add a capability
 
 `chromatic_component_add {"names":["new:local.pulse"]}` scaffolds two editable files. You can also create both files directly. No host callbacks run. Put game-independent behavior in the plugin and keep game-specific rules in make.py.

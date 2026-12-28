@@ -108,6 +108,7 @@ for (;;) {{
     for phase in ("enter", "leave", "save", "load"):
         if scene.manages_entry or phases[phase] or ("save" in plan.packages and phase in ("save", "load")):
             events += function("hr_" + phase, phases[phase])
+    files.update(game.helper_files.values())
     files["art.c"] = module(
         "\n".join(definitions) + "\n" + "\n".join(game.functions) + "\n" + events + function("hr_run", loop)
     )

@@ -13,7 +13,7 @@ def outline(game, plan, checks):
         groups={"actors": game.actors.capacity} if game.actors.spawns else {},
         checks=list(checks),
         rules=sum(map(len, game.code.values())),
-        native=any(game.code.values()),
+        native=bool(game.functions) or any(game.code.values()),
         detached=False,
         loop="immediate",
         restart="button" if restart_button(game, plan) and pause != "start" else "manual",
@@ -24,6 +24,8 @@ def outline(game, plan, checks):
     )
     if pause:
         info["pause"] = pause
+    if game.helper_files:
+        info["helpers"] = list(game.helper_files)
     if game.state_sets:
         info["states"] = {key: group.values for key, group in game.state_sets.items()}
     if game.bindings:
