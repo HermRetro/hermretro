@@ -59,13 +59,15 @@ class TaskProgram(Program):
         if task.local:
             pointer = f"hr_local_{self.name}_t *local=&task_{self.name};"
             setup = " ".join(f"local->{name}={value};" for name, value in task.local.items())
+        cases = list(self.cases)
+        for entry, callback in ((254, task.finish), (255, task.cancel)):
+            if callback:
+                cases.append(f"case {entry}: {{ {callback}; break; }}")
         return f"""{self.signature} {{
     {pointer}
     switch (step) {{
         case 0: {{ {setup} return {first}; }}
-        {chr(10).join(self.cases)}
-        case 254: {{ {task.finish}; break; }}
-        case 255: {{ {task.cancel}; break; }}
+        {chr(10).join(cases)}
     }}
     return 0;
 }}

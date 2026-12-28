@@ -24,6 +24,8 @@ void hr_sgb_style(uint8_t style) BANKED {
         send_packet((uint8_t *)&style_data[(uint16_t)i << 4]);
         ++i;
     }
+#else
+    (void)style;
 #endif
 }
 

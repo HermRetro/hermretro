@@ -8,3 +8,4 @@ import "./v3/saves.mjs";
 import "./v3/rpg.mjs";
 import "./v3/sequences.mjs";
 import "./v3/tasks.mjs";
+import "./v3/gbvm.mjs";

@@ -44,6 +44,11 @@ GUIDES = {
         "g.sgb.detect g.sgb.style g.sgb.area g.sgb.border",
         'g=Game(target="compatible",color=0)\ng.sgb.style("sea","ffffff 55aaff 113366 000000")\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
     ),
+    "api:gbvm": (
+        "Translate GB Studio script events with stack, integer, input and wait operations to V3 tasks.",
+        "g.gbvm",
+        'g.state(score=0)\ng.gbvm("award","VM_SET_CONST VAR_REWARD, 7",variables={"VAR_REWARD":"score"})\ng.check("gift","-:5",score=7)',
+    ),
 }
 
 

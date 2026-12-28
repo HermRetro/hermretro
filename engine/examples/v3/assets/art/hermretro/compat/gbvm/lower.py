@@ -1,0 +1,178 @@
+"""Compile the live control-flow graph while proving a fixed stack layout at each join."""
+
+from collections import deque
+from dataclasses import dataclass
+
+from .assembly import NAME, STACK, integer, number, parse
+from .expression import COMPARISONS, expression
+
+
+@dataclass
+class Block:
+    command: str
+    code: str
+    successors: list[tuple[int, int]]
+
+
+class Frame:
+    """Static stack slots become named task locals. No RAM address comes from the source."""
+
+    def __init__(self, fields, variables, constants):
+        self.fields = fields
+        self.variables = variables
+        self.constants = constants
+        self.depth = 0
+        self.maximum = 0
+        self.wait = False
+        self.used = set()
+
+    def ref(self, cmd, name, base=None):
+        base = self.depth if base is None else base
+        if arg := STACK.fullmatch(name):
+            name = str(-1 - int(arg[1]))
+        if name.startswith("-"):
+            index = base + number(cmd, name, {}, -16, -1)
+            if not 0 <= index < base:
+                raise cmd.error(f"stack reference {name} exceeds depth {base}")
+            return f"hr_regs->s{index}"
+        key = self.variables.get(name, name)
+        if key not in self.fields or not NAME.fullmatch(key):
+            raise cmd.error(f"map {name} to a declared game field with variables=")
+        self.used.add(key)
+        return key
+
+    def push(self, cmd):
+        index = self.depth
+        self.depth += 1
+        if self.depth > 15:
+            raise cmd.error("stack exceeds 15 task slots")
+        self.maximum = max(self.maximum, self.depth)
+        return f"hr_regs->s{index}"
+
+    def top(self, cmd):
+        if not self.depth:
+            raise cmd.error("stack underflow")
+        return f"hr_regs->s{self.depth - 1}"
+
+    def pop(self, cmd):
+        slot = self.top(cmd)
+        self.depth -= 1
+        return slot
+
+    def drop(self, cmd, count):
+        n = number(cmd, count, self.constants, 0, 255)
+        if n > self.depth:
+            raise cmd.error(f"cannot pop {n} at depth {self.depth}")
+        self.depth -= n
+
+    def statement(self, cmd):
+        args = cmd.args
+        match cmd.op:
+            case "VM_SET_CONST" | "VM_SET":
+                dest, source = args
+                value = integer(cmd, source, self.constants) if cmd.op == "VM_SET_CONST" else self.ref(cmd, source)
+                return f"{self.ref(cmd, dest)} = {value};"
+            case "VM_PUSH_CONST" | "VM_PUSH_VALUE":
+                value = integer(cmd, args[0], self.constants) if cmd.op == "VM_PUSH_CONST" else self.ref(cmd, args[0])
+                return f"{self.push(cmd)} = {value};"
+            case "VM_POP":
+                self.drop(cmd, args[0])
+            case "VM_RESERVE":
+                size = number(cmd, args[0], self.constants, -128, 127)
+                if size < 0:
+                    self.drop(cmd, str(-size))
+                else:
+                    for _ in range(size):
+                        self.push(cmd)
+            case "VM_RPN":
+                return expression(cmd, self)
+            case "VM_INPUT_GET":
+                if args[1] not in ("0", ".JOY0"):
+                    raise cmd.error("only the first joypad is mapped")
+                return f"{self.ref(cmd, args[0])} = held;"
+            case "VM_INPUT_WAIT":
+                mask = number(cmd, args[0], self.constants, 1, 255)
+                return f"if (!(pressed | released) || !(held & {mask})) return 0;"
+            case "VM_INVOKE":
+                bank, fn, pop, ref = args
+                if (bank, fn) != ("b_wait_frames", "_wait_frames"):
+                    raise cmd.error("only b_wait_frames, _wait_frames is supported")
+                value = self.ref(cmd, ref)
+                self.drop(cmd, pop)
+                self.wait = True
+                return (
+                    f"if (!hr_regs->delay) hr_regs->delay = {value};\n"
+                    "else hr_regs->delay = (int16_t)((uint16_t)hr_regs->delay - 1u);\n"
+                    "if (hr_regs->delay) return 0;"
+                )
+            case "VM_IDLE":
+                pass
+            case _:
+                raise cmd.error("unsupported instruction")
+        return ""
+
+
+def lower(cmd, frame, index, labels):
+    def target(name):
+        if name not in labels:
+            raise cmd.error(f"unknown label {name}")
+        return labels[name]
+
+    def edge(dest):
+        return dest, frame.depth
+
+    after = index + 1
+    match cmd.op:
+        case "VM_STOP":
+            return Block(cmd.op, "return 1;", [])
+        case "VM_JUMP":
+            return Block(cmd.op, "", [edge(target(cmd.args[0]))])
+        case "VM_LOOP":
+            slot, name, count = cmd.args
+            counter = frame.ref(cmd, slot)
+            dest = target(name)
+            repeat = edge(dest)
+            frame.drop(cmd, count)
+            code = f"if ({counter}) {{ {counter} = (int16_t)((uint16_t){counter} - 1u); hr_regs->pc = {dest}; break; }}"
+            return Block(cmd.op, code, [edge(after), repeat])
+        case "VM_IF" | "VM_IF_CONST":
+            test, left, right, name, count = cmd.args
+            if test not in COMPARISONS:
+                raise cmd.error(f"unknown comparison {test}")
+            a = frame.ref(cmd, left)
+            b = frame.ref(cmd, right) if cmd.op == "VM_IF" else integer(cmd, right, frame.constants)
+            dest = target(name)
+            frame.drop(cmd, count)
+            code = f"if ({a} {COMPARISONS[test]} {b}) {{ hr_regs->pc = {dest}; break; }}"
+            return Block(cmd.op, code, [edge(after), edge(dest)])
+        case _:
+            code = frame.statement(cmd)
+            return Block(cmd.op, code, [edge(after)])
+
+
+def translate(source, fields, variables, constants):
+    instructions, labels = parse(source)
+    frame = Frame(fields, variables, constants)
+    blocks = {}
+    depth = {0: 0}
+    pending = deque([0])
+    while pending:
+        index = pending.popleft()
+        cmd = instructions[index]
+        frame.depth = depth[index]
+        block = lower(cmd, frame, index, labels)
+        blocks[index] = block
+        for dest, height in block.successors:
+            if dest == len(instructions):
+                continue
+            if dest not in depth:
+                depth[dest] = height
+                pending.append(dest)
+            elif depth[dest] != height:
+                raise cmd.error(f"stack depth at line {instructions[dest].line} differs: {height} vs {depth[dest]}")
+    for index, cmd in enumerate(instructions):
+        if index not in blocks and cmd.op != "VM_STOP":
+            raise cmd.error("unreachable instruction")
+    if frame.maximum + int(frame.wait) > 15:
+        raise ValueError("GBVM frame waits need one of 15 stack slots")
+    return frame, instructions, blocks

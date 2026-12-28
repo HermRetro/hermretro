@@ -68,11 +68,9 @@ uint8_t hr_task_stop(uint8_t id) BANKED {
     return 1;
 }
 
-#if HR_TASK_WALKS
 void HR(fail)(uint8_t id) BANKED {
     if (hr_task_active(id)) end(id, HR_TASK_FAILED);
 }
-#endif
 
 void HR(leave)(void) BANKED {
     leaving = 1;

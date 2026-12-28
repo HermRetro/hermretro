@@ -6,6 +6,7 @@ from .actors.combat import Combat
 from .actors.placements import Actors
 from .actors.pointer import Hotspots
 from .audio.authoring import Audio
+from .compat import gbvm
 from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number
 from .compiler.data import register_table
@@ -86,6 +87,7 @@ class Game(Checks, Gameplay):
         self.ui = Interface(self)
         self.sequences = Sequences(self)
         self.tasks = Tasks(self)
+        self.vm_scripts = {}
         self.save = Saves(self)
         self.inventory = Inventory(self)
         self.market = Market(self)
@@ -136,6 +138,12 @@ class Game(Checks, Gameplay):
     def task(self, name, *steps, room=None, start=True, loop=False, local=None, finish="", cancel=""):
         """Define a room-local script. The returned C action starts it manually."""
         return self.tasks.add(name, steps, room, start, loop, local, finish, cancel)
+
+    def gbvm(self, name, script, *, variables=None, constants=None, room=None, start=True, finish="", cancel=""):
+        """Run the supported GBVM event subset as a named V3 task."""
+        return gbvm.register(
+            self, name, script, variables, constants, room=room, start=start, finish=finish, cancel=cancel
+        )
 
     def quest(self, name, objectives, **options):
         return self.progress.quest(name, objectives, **options)

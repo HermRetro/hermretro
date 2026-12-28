@@ -160,6 +160,11 @@ def _expand(game, values, room):
                         expected = statuses.index(expected)
                     if prop in ("state", "step", "frame"):
                         field(f"hr_tasks[{names.index(name)}].{prop}", expected)
+                    elif prop == "line" and name in game.vm_scripts:
+                        lines = game.vm_scripts[name].lines
+                        if type(expected) is not int or expected not in lines:
+                            raise ValueError(f"{name}: no GBVM instruction at line {expected}")
+                        field(f"task_{name}.pc", lines.index(expected))
                     elif prop in game.tasks.items[name].local:
                         field(f"task_{name}.{prop}", expected)
                     else:

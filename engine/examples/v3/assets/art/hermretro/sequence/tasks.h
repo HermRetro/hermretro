@@ -21,8 +21,8 @@ uint8_t hr_task_start(uint8_t id) BANKED;
 uint8_t hr_task_stop(uint8_t id) BANKED;
 uint8_t hr_task_pause(uint8_t id) BANKED;
 uint8_t hr_task_resume(uint8_t id) BANKED;
-#if HR_TASK_WALKS
 void hrp_tasks_fail(uint8_t id) BANKED;
+#if HR_TASK_WALKS
 extern uint8_t hr_actor_task[HR_CAPACITY];
 #define HR_TASK_MOVED 8u
 #define HR_TASK_DRIVES(i) (hr_actor_task[i] || (actors[i].ignore & HR_TASK_MOVED))

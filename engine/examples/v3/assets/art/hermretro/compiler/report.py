@@ -24,6 +24,8 @@ def outline(game, plan, checks):
     )
     if game.tasks.items:
         info["tasks"] = list(game.tasks.items)
+    if game.vm_scripts:
+        info["gbvm"] = {key: dict(lines=item.lines, fields=item.fields) for key, item in game.vm_scripts.items()}
     if pause:
         info["pause"] = pause
     if game.helper_files:

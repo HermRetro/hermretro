@@ -8,7 +8,7 @@ from .. import source_files
 from .shipped import Component
 
 INDEX = "src/baked/index.json"
-GUIDES = ("api:game", "api:art", "api:checks", "api:maps", "api:device")
+GUIDES = ("api:game", "api:art", "api:checks", "api:maps", "api:device", "api:gbvm")
 DECLARATION = re.compile(r"\s*(\w+\s+\w+\s*\([^(){};]{0,240}\))\s*(?:BANKED|NONBANKED)?\s*;")
 
 
