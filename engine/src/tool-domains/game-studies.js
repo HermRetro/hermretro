@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
 import { runSynchronized } from "./synchronized-steps.js";
+import { milestoneFrames, runMilestones } from "./game-milestones.js";
 import { inputProbe } from "./play-feedback.js";
 import { planTrials, sequencePlan } from "./trial-plan.js";
 
@@ -39,6 +40,16 @@ const delays = z
   .refine((values) => values.every((n, i) => !i || n > values[i - 1]));
 
 export const studySchema = z.discriminatedUnion("probe", [
+  z
+    .object({
+      probe: z.literal("milestones"),
+      inputs: recipe,
+      setup,
+      events: z.array(z.object({ first: frameCount, last: frameCount, expect }).strict()).max(8),
+      presses: z.partialRecord(z.enum(EMULATOR_BUTTONS), z.number().int().min(0).max(3600)),
+      screen: z.boolean(),
+    })
+    .strict(),
   z
     .object({
       probe: z.literal("sync"),
@@ -87,6 +98,7 @@ export const studySchema = z.discriminatedUnion("probe", [
       expect,
       boot: frameCount,
       corrupt: z.number().int().min(0).max(131071).nullable(),
+      unchanged: z.boolean().default(false),
     })
     .strict(),
   z
@@ -131,6 +143,7 @@ function options(spec) {
 // Charge the exact expanded schedule, including neutral controls and tap offsets.
 // No emulator work begins until the entire game's frame budget is known.
 export function studyFrames(spec, frames, checkController) {
+  if (spec.probe === "milestones") return milestoneFrames(spec, frames);
   if (spec.probe === "sync") return spec.steps.reduce((sum, step) => sum + frames(step.inputs), 0);
   if (spec.probe === "response") {
     if (spec.hold > spec.within) throw new Error("within must cover hold");
@@ -239,8 +252,9 @@ function measured(spec, plan, row) {
   };
 }
 
-export async function runStudy(spec, boot, checkController) {
+export async function runStudy(spec, boot, checkController, images) {
   const { service, symbols } = await boot(spec.probe === "reboot" ? spec.inputs : undefined);
+  if (spec.probe === "milestones") return runMilestones(spec, service, symbols, checkController, images);
   if (spec.probe === "sync") return runSynchronized(service, symbols, spec.steps);
   if (spec.probe === "response") {
     const { button, variable, hold, within, offsets, value } = spec;
@@ -255,6 +269,7 @@ export async function runStudy(spec, boot, checkController) {
     };
   }
   const plan = planTrials(options(spec), symbols);
+  if (spec.probe === "reboot" && spec.unchanged) plan.request.compareRam = true;
   for (const item of plan.request.cases) {
     checkController(item.setup);
     checkController(item.inputs);
@@ -278,10 +293,16 @@ export async function runStudy(spec, boot, checkController) {
   if (source === "timing") return { source, ...timing(spec, plan, rows) };
   if (source === "measure") return { source, ...measured(spec, plan, row) };
   const failures = mismatches(plan.names, row, spec.expect);
+  const problems = [];
+  if (failures.length) problems.push("State after reboot differs");
+  if (spec.unchanged && row.cartridge.changed)
+    problems.push("Cartridge RAM changed after reboot at byte " + row.cartridge.first + ". Check autosave and reset.");
   return {
     source,
-    status: failures.length ? "failed" : "passed",
+    status: problems.length ? "failed" : "passed",
     boot: plan.request.boot,
-    ...(failures.length && { problem: "State after reboot differs", failures }),
+    ...(spec.unchanged && { cartridge: row.cartridge }),
+    ...(problems.length && { problem: problems.join(". ") }),
+    ...(failures.length && { failures }),
   };
 }

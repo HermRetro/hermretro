@@ -27,11 +27,13 @@ g.on("pressed & J_A", "++clues")
 g.on("pressed & J_SELECT", "hr_store(0)")
 g.on("pressed & J_START", "clues=0")
 g.on("pressed & J_B", "hr_peek(0,SAVED_clues,&preview)")
-g.reboot("resume","a:4 -:4 select:5 -:40 start:5 -:16",expect={"clues":1})
+g.reboot("resume","a:4 -:4 select:5 -:40 start:5 -:16",expect={"clues":1},unchanged=True)
 g.build()
 ```
 
 Use `hr_peek(slot,SAVED_clues,&preview)` for a stored game variable. The destination is a signed 16-bit field. A miss leaves it unchanged. Reading follows renamed keys without running migration actions. Error 6 means the field is missing. `hr_erase(slot)` invalidates both records, older first, and succeeds on an empty slot. It does not wipe bytes or cancel future autosaves. Both calls return 1 on success, update save_ok and save_error and leave save_slot unchanged.
+
+With `unchanged=True`, the entire cartridge RAM must match at the end of the cold boot and optional `after` inputs. A failure gives the first changed byte and total differences. This detects an accidental second save even when the visible progress looks right.
 
 To rename a field, increase version and specify the supported old version.
 

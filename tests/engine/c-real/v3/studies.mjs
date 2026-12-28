@@ -64,13 +64,14 @@ from hermretro import Game
 g=Game(score=0)
 g.save.enable(slots=1,autoload=True)
 g.on("pressed & J_A","score=99; hr_store(0); score=1")
-g.reboot("resume","a:30 -:40",expect={"score":99})
-g.reboot("broken","a:30 -:40",corrupt=0,expect={"score":0})
+g.reboot("resume","a:30 -:40",expect={"score":99},unchanged=True)
+g.reboot("broken","a:30 -:40",corrupt=0,expect={"score":0},unchanged=True)
 g.check("clean","-:15",score=0)
 g.build()`,
   );
   const byName = Object.fromEntries(build.routeChecks.results.map((row) => [row.name, row]));
   assert.equal(byName.resume.boot, "retained");
+  assert.deepEqual(byName.resume.cartridge, { bytes: 8192, changed: 0 });
   assert.equal(byName.broken.boot, "corrupt");
 });
 

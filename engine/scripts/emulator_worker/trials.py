@@ -4,10 +4,21 @@ from __future__ import annotations
 
 import io
 
-from . import explore, measurements, synchronized
+from . import explore, measurements, milestones, synchronized
 from .protocol import CARTRIDGE_RAM_KIB, MAX_FRAMES, RequestValidationError, SessionCancelled, bounded_integer
 from .quality import Sprites
 from .watch import StepWatch, create_pyboy
+
+
+def bank_bytes(memory, kib):
+    data = bytearray()
+    for bank in range(kib // 8):
+        # PyBoy rejects a slice ending at 0xc000. The final byte is still addressable.
+        data.extend(memory[bank, 0xa000:0xbfff])
+        data.append(memory[bank, 0xbfff])
+    if len(data) != kib * 1024:
+        raise RequestValidationError("Incomplete cartridge image")
+    return data
 
 
 def cartridge(worker, mode, damage):
@@ -16,14 +27,7 @@ def cartridge(worker, mode, damage):
     kib = CARTRIDGE_RAM_KIB.get(worker.rom_bytes[0x149])
     if kib not in (8, 32, 128):
         raise RequestValidationError("Use retained or corrupt with a game built with saveKiB 8, 32 or 128")
-    memory = worker.require_emulator().memory
-    data = bytearray()
-    for bank in range(kib // 8):
-        # PyBoy rejects a slice ending at 0xc000. The final byte is still addressable.
-        data.extend(memory[bank, 0xa000:0xbfff])
-        data.append(memory[bank, 0xbfff])
-    if len(data) != kib * 1024:
-        raise RequestValidationError("Incomplete cartridge image")
+    data = bank_bytes(worker.require_emulator().memory, kib)
     if mode == "corrupt":
         if damage is None:
             data = bytearray(value ^ 0xff for value in data)
@@ -32,8 +36,21 @@ def cartridge(worker, mode, damage):
     return bytes(data)
 
 
+def compare_ram(memory, initial):
+    """Compare full banks after play, including bytes outside the save format."""
+    current = bank_bytes(memory, len(initial) // 1024)
+    result = dict(bytes=len(initial), changed=0)
+    if initial != current:
+        for index, (before, after) in enumerate(zip(initial, current, strict=True)):
+            if before != after:
+                result.setdefault("first", index)
+                result["changed"] += 1
+    return result
+
+
 def prepare(worker, params):
-    if not isinstance(params, dict) or set(params) - {"measure"} != {"boot", "bootFrames", "corruptByte", "cases", "watch", "guard"}:
+    required = {"boot", "bootFrames", "corruptByte", "cases", "watch", "guard"}
+    if not isinstance(params, dict) or set(params) - {"measure", "milestones", "compareRam"} != required:
         raise RequestValidationError("Invalid trial fields")
     mode = params["boot"]
     if mode not in ("live", "fresh", "retained", "corrupt"):
@@ -54,6 +71,9 @@ def prepare(worker, params):
     cases = params["cases"]
     if not isinstance(cases, list) or not 1 <= len(cases) <= 32:
         raise RequestValidationError("Use 1 to 32 trials")
+    if "compareRam" in params and (params["compareRam"] is not True or mode not in ("retained", "corrupt")
+                                   or len(cases) != 1):
+        raise RequestValidationError("Compare cartridge RAM after one retained or corrupt boot")
     plans = []
     total = 0
     for case in cases:
@@ -82,6 +102,11 @@ def prepare(worker, params):
         plans.append((setup, inputs, changes))
     if total > 12000:
         raise RequestValidationError("Trials exceed 12000 frames including boot and setup")
+    if "milestones" in params:
+        if (not watch or watch.stops or mode != "live" or len(plans) != 1 or plans[0][2]
+                or "measure" in params or params["guard"] is not None):
+            raise RequestValidationError("Use milestones on one watched game without overrides or stops")
+        milestones.validate(params["milestones"], probes, sum(item["frames"] for item in plans[0][1]))
     return plans
 
 
@@ -136,6 +161,14 @@ def execute(worker, game, snapshot, params, plan):
         high = watch.values.copy()
         widest = [[value, frame] for value in watch.values]
     metrics = measurements.Measurements(params["measure"], watch.values, frame) if "measure" in params else None
+    timeline = None
+    if "milestones" in params:
+        duration = sum(item["frames"] for item in inputs)
+        baseline = None
+        if params["milestones"]["screen"]:
+            # Restoring PyBoy machine state does not restore its framebuffer.
+            baseline = game.screen.image.copy() if setup else worker.current_image().copy()
+        timeline = milestones.Milestones(params["milestones"], baseline, frame, duration)
     sprites = Sprites()
     for index in play(inputs):
         sprites.sample(game.memory, frame)
@@ -152,12 +185,14 @@ def execute(worker, game, snapshot, params, plan):
             high[i] = max(high[i], value)
         if guard is not None and watch.values[guard] < previous[guard] and "drop" not in result:
             result["drop"] = {"frame": frame, "before": previous[guard], "after": watch.values[guard]}
-        if stopped:
+        if stopped or (timeline and timeline.sample(game, previous, watch.values, frame)):
             break
     if watch:
         result.update(after=watch.values, min=low, max=high, widest=widest, **watch.result())
     if metrics:
         result["measure"] = metrics.finish(frame)
+    if timeline:
+        result["milestones"] = timeline.result(game, frame)
     return {**result, "frame": frame, "sprites": sprites.report()}
 
 
@@ -170,8 +205,8 @@ def run(worker, params):
         params = {key: value for key, value in params.items() if key != "explore"}
     try:
         plans = prepare(worker, params)
-        if searching and "measure" in params:
-            raise RequestValidationError("Choose measurement or exploration")
+        if searching and ("measure" in params or "milestones" in params):
+            raise RequestValidationError("Choose measurement, milestones or exploration")
         if searching:
             watch = explore.validate(options, params, plans, worker.cgb)
         ram = cartridge(worker, params["boot"], params["corruptByte"])
@@ -191,7 +226,10 @@ def run(worker, params):
         game = create_pyboy(worker.rom_bytes, worker.cgb, worker.runtime["soundEmulated"], ram=ram)
         try:
             game.set_emulation_speed(0)
-            rows.append(execute(worker, game, snapshot, params, plan))
+            row = execute(worker, game, snapshot, params, plan)
+            if "compareRam" in params:
+                row["cartridge"] = compare_ram(game.memory, ram)
+            rows.append(row)
         finally:
             game.stop(save=False)
     return {"rows": rows}

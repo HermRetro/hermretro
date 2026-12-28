@@ -208,7 +208,7 @@ export async function goalSteps(player, project, digest, name, file, receipts) {
 }
 
 export async function runGoal(name, spec, history, play, boot, runtime) {
-  if (spec.probe) return runStudy(spec, boot, checkController);
+  if (spec.probe) return runStudy(spec, boot, checkController, runtime.images);
   const { moves, depth, expect, screen, setup } = spec;
   const signature = JSON.stringify({ moves, depth, expect, setup });
   const images = runtime.images;

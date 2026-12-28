@@ -2,10 +2,13 @@
 
 from ..compiler.contract import ident, number
 from .assertions import actor_slot, asserted_room, resolve
+from .milestones import milestones
 
 
 def plan(game, item, name):
     result = dict(item)
+    if item["probe"] == "milestones":
+        return milestones(game, item, name)
     if item["probe"] == "measure":
         room = result.pop("room")
         values = item["expect"]
@@ -56,6 +59,14 @@ def signals(game, spec, room):
 
 
 class Studies:
+    def milestones(self, name, inputs, *events, setup=None, presses=None, screen=False):
+        """Require changes in order, each (first frame, last frame, expected fields)."""
+        return self._add(
+            name,
+            dict(probe="milestones", inputs=inputs, events=events, setup=setup,
+                 presses={} if presses is None else presses, screen=screen),
+        )
+
     def idle(self, field="won", *, name="idle", frames=300, value=1, policy="forbid", setup=None):
         if policy not in ("forbid", "allow", "require"):
             raise ValueError("Choose forbid, allow or require for idle success")
@@ -104,9 +115,12 @@ class Studies:
             ),
         )
 
-    def reboot(self, name, inputs, *, expect, after="-:12", corrupt=None, boot=120):
+    def reboot(self, name, inputs, *, expect, after="-:12", corrupt=None, boot=120, unchanged=False):
+        """Cold boot with cartridge RAM only. Optionally compare every save byte after play."""
         if not expect:
             raise ValueError("Specify what should survive a reboot")
+        if type(unchanged) is not bool:
+            raise ValueError("Set unchanged=True to check cartridge RAM after reboot and play")
         if corrupt is not None:
             number(corrupt, 0, 131071, "save byte to corrupt")
         return self._add(
@@ -117,6 +131,7 @@ class Studies:
                 after=after,
                 expect=expect,
                 corrupt=corrupt,
+                unchanged=unchanged,
                 boot=number(boot, 1, 3600, "boot frames"),
             ),
         )

@@ -4,6 +4,7 @@
 /* Keep the shadow list private until a whole frame is ready. Capture edges
    even when decompression or a tile upload spans more than one VBlank. */
 uint8_t held, pressed, released, hr_locks;
+uint8_t hr_game_taps[8];
 uint8_t (*hr_palette_commit)(void);
 uint16_t ticks, updates, late;
 uint8_t hr_stepping, hr_vblanks = 1;
@@ -143,6 +144,17 @@ uint8_t hr_step_allowed(void) {
     pressed |= queued_down;
     released |= queued_up;
     queued_down = queued_up = 0;
+    /* Count edges only when delivered, after modal and slow-motion handling.
+       A fast update can start before a video sampler saw the previous one. */
+    if (pressed) {
+        uint8_t keys = pressed;
+        uint8_t *count = hr_game_taps;
+        do {
+            if (keys & 1u) ++*count;
+            ++count;
+            keys >>= 1;
+        } while (keys);
+    }
     return 1;
 }
 

@@ -7,6 +7,8 @@
 
 /* The native interface uses screen pixels and GBDK button bits. */
 extern uint8_t held, pressed, released;
+/* Gameplay tap counters in joypad bit order, wrapping at 256. */
+extern uint8_t hr_game_taps[8];
 extern uint8_t hr_locks;
 #define HR_LOCK_UI 1u
 #define HR_LOCK_SCENE 2u
