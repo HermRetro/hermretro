@@ -62,6 +62,11 @@ Use `poses=g.art.sheet("run","assets/run.png",width=16,height=16,colors="coat")`
 uniform sprite sheet in reading order. Pass `frames=[2,5]` to load only `run_2` and `run_5`.
 Use the returned names in a clip. Repeat a name in the clip to reuse that pose.
 
+For a large sheet use `poses=g.art.sheet("run","assets/run.png",lazy=True)`.
+Only indices you read in Python become poses. Use `poses[2]`, `poses[-1]` or a
+slice like `poses[6:9]`. Repeated reads reuse the same pose. Native code can
+use `POSE_run_2` after the recipe reads `poses[2]`.
+
 ## Full-screen color stills
 
 ```python

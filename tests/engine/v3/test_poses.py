@@ -12,12 +12,48 @@ class SpriteData(PortableGame):
             ('g.art.sheet("a",im,frames=[])', "selected sheet frames"),
             ('g.art.sheet("a",im,frames="0")', "zero-based"),
             ('g.art.sheet("a",im.resize((160,160)))', "400 sheet frames"),
+            ('g.art.sheet("a",im,lazy=True,frames=[0])', "lazy=True"),
+            ('g.art.sheet("a",im,lazy=True)[True]', "integer frame"),
+            ('g.art.sheet("a",im,lazy=True)[-3]', "0 to 1"),
+            ('g.art.sheet("a",im,lazy=True)[2]', "0 to 1"),
+            ('g.art.sheet("a",im.resize((160,160)),lazy=True)[:]', "at most 255"),
         ):
             with self.subTest(code=code):
                 self.convert(
                     f'from PIL import Image\nim=Image.new("RGB",(16,8))\ng=Game()\n{code}\ng.build()',
                     fails=expected,
                 )
+
+    def test_large_lazy_sheet_packs_only_the_selected_frames_in_first_use_order(self):
+        source = """from PIL import Image
+g=Game()
+im=Image.new("RGBA",(512,512))
+im.putpixel((511,511),(255,255,255,255))
+im.putpixel((16,0),(255,255,255,255))
+im.putpixel((24,0),(255,255,255,255))
+g.palette("ink","000000 ffffff")
+"""
+        lazy = self.convert(
+            source
+            + """
+frames=g.art.sheet("sign",im,colors="ink",lazy=True)
+assert len(frames)==4096
+assert g.inspect()["game"]["poses"]==[]
+im.putpixel((511,511),(0,0,0,0))
+assert frames[-1]==frames[4095]=="sign_4095"
+assert frames[2:4]==["sign_2","sign_3"]
+assert frames[3:1:-1]==["sign_3","sign_2"]
+g.build()"""
+        )
+        eager = self.convert(
+            source
+            + """
+g.art.sheet("sign",im,colors="ink",frames=[4095,2,3])
+g.build()"""
+        )
+        self.assertEqual(lazy["game"]["poses"], ["sign_4095", "sign_2", "sign_3"])
+        self.assertEqual(lazy["outputs"], eager["outputs"])
+        self.assertEqual(lazy["profile"]["estimates"]["sprite_tiles"], 1)
 
     def test_choose_only_needed_poses_while_retaining_source_indices(self):
         info = self.convert("""from PIL import Image

@@ -9,6 +9,7 @@ from ..compiler.emit import Output, array, module
 from .cache import FitCache
 from .pixels import COLORS, block, palette, pixels, planar, word
 from .poses import emit_poses
+from .sheets import Sheet
 
 
 class Art:
@@ -102,34 +103,12 @@ class Art:
         self.pose_info[name] = (w, h, image, p)
         return name
 
-    def sheet(self, name, source, *, width=8, height=None, colors="default", frames=None):
-        """Select zero-based frames in reading order. Pose names keep the original frame number."""
-        number(width, 1, 64, "frame width")
-        height = number(height if height is not None else self.height, 1, 64, "frame height")
-        image = source if isinstance(source, Image.Image) else Image.open(source)
-        if image.width > 4096 or image.height > 4096:
-            raise ValueError(f"{name}: use a sprite sheet up to 4096 pixels per side")
-        if image.width % width or image.height % height:
-            raise ValueError(f"{name}: frame size {width}x{height} does not divide the sheet")
-        columns = image.width // width
-        total = columns * (image.height // height)
-        if frames is None:
-            if total > 255:
-                raise ValueError(f"{name} has {total} sheet frames. Pick up to 255 with frames=[0,2,...]")
-            frames = range(total)
-        if not isinstance(frames, (list, tuple, range)):
-            raise ValueError("Choose sheet frames with a list of zero-based frame numbers")
-        number(len(frames), 1, 255, "selected sheet frames")
-        for frame in frames:
-            number(frame, 0, total - 1, f"{name} sheet frame")
-        if len(set(frames)) < len(frames):
-            raise ValueError("Select each frame once and repeat the pose in your animation")
-        poses = []
-        for frame in frames:
-            x, y = frame % columns * width, frame // columns * height
-            piece = image.crop((x, y, x + width, y + height))
-            poses.append(self.sprite(f"{name}_{frame}", piece, colors))
-        return poses
+    def sheet(self, name, source, *, width=8, height=None, colors="default", frames=None, lazy=False):
+        """Use lazy=True to pack only frames indexed by the recipe. Names keep source indices."""
+        if type(lazy) is not bool or (lazy and frames is not None):
+            raise ValueError("Use lazy=True to index a sheet on demand or frames=[...] for a fixed list")
+        sheet = Sheet(self, name, source, width, height, colors)
+        return sheet if lazy else sheet.select(frames)
 
     def swap(self, name, pose, colors):
         """Reuse sprite tiles with another object palette."""

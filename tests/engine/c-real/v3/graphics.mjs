@@ -167,6 +167,17 @@ test(
   },
 );
 
+function litPixels(image) {
+  const screen = PNG.sync.read(image);
+  const lit = [];
+  for (let y = 0; y < screen.height; y++) {
+    for (let x = 0; x < screen.width; x++) {
+      if (screen.data[4 * (y * screen.width + x)] > 200) lit.push([x, y]);
+    }
+  }
+  return lit;
+}
+
 for (const height of [8, 16]) {
   test(`selected 8x${height} sheet frames share one pattern and draw all four flips`, { skip }, async (t) => {
     const { images } = await compose(
@@ -186,11 +197,7 @@ g.draw(b,64,24,"S_FLIPY")
 g.check("flips","-:30",screen=True,overflow=0)
 assert g.build()["estimates"]["sprite_tiles"]==${height / 8}`,
     );
-    const screen = PNG.sync.read(images[0]);
-    const lit = [];
-    for (let y = 0; y < 144; y++)
-      for (let x = 0; x < 160; x++) if (screen.data[4 * (y * 160 + x)] > 200) lit.push([x, y]);
-    assert.deepEqual(lit, [
+    assert.deepEqual(litPixels(images[0]), [
       [16, 24],
       [71, 24],
       [39, 23 + height],
@@ -198,6 +205,30 @@ assert g.build()["estimates"]["sprite_tiles"]==${height / 8}`,
     ]);
   });
 }
+
+test("a lazy sheet draws the original named frames after the PNG closes", { skip }, async (t) => {
+  const { images } = await compose(
+    t,
+    `from hermretro import Game
+from PIL import Image
+g=Game()
+sheet=Image.new("RGBA",(256,256))
+sheet.putpixel((255,255),(255,255,255,255))
+sheet.putpixel((8,0),(255,255,255,255))
+sheet.save("assets/art/lights.png")
+lights=g.art.sheet("light","assets/art/lights.png",colors="000000 ffffff",lazy=True)
+g.draw(lights[-1],8,16)
+g.draw(lights[1],32,24)
+g.draw(lights[-1],64,48)
+g.check("draw","-:20",screen=True,overflow=0)
+assert g.build()["estimates"]["sprite_tiles"]==1`,
+  );
+  assert.deepEqual(litPixels(images[0]), [
+    [15, 23],
+    [32, 24],
+    [71, 55],
+  ]);
+});
 
 test("fixed attachments mirror around the actor while unconditional tile animation runs", { skip }, async (t) => {
   const { images, build } = await compose(
