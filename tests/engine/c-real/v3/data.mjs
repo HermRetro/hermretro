@@ -72,9 +72,19 @@ if (pressed & J_B) {{
     for (uint8_t i=0;i<3;i++) {pose};
     atomic = !{pair} && uploads==3;
 }}
+if (pressed & J_RIGHT) {{
+    loaded = {pose} && {pose} && {pair} && uploads==4;
+}}
+if (pressed & J_LEFT) {{
+    for (uint8_t i=0;i<3;i++) {pose};
+    loaded = {pose} && uploads==4 && {clear};
+    atomic = !{pose} && uploads==4;
+}}
 """)
 g.check("readback","a:10",loaded=1,checked=7,restored=1,uploads=0,upload_peak=3,overflow=0)
 g.check("no_half","b:8",atomic=1,uploads=0,upload_peak=3,upload_rejected=1,overflow=1)
+g.check("exact","right:8",loaded=1,upload_peak=4,uploads=0,upload_rejected=0,overflow=0)
+g.check("last","left:8",loaded=1,atomic=1,upload_peak=4,uploads=0,upload_rejected=1,overflow=1)
 g.build()`,
   );
 });

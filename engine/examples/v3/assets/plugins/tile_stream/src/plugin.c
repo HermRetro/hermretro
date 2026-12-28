@@ -22,8 +22,12 @@ uint8_t hr_load_tiles(const hr_data_t *data, uint32_t offset, uint8_t first, uin
     if ((flags & HR_TILE_BANK1 && _cpu != CGB_TYPE) || !count || (uint16_t)first + count > 256 ||
         (start & 15) || offset >= data->size || bytes > data->size - offset)
         return hr_reject_upload();
-    uint8_t jobs = start + bytes > PAGE_SIZE ? 2 : 1;
-    if (!(flags & HR_TILE_NOW) && uploads + jobs > HR_UPLOAD_JOBS) return hr_reject_upload();
+    /* Test the last slot directly. SDCC in GBDK 4.6 can lose a temporary
+       job count computed with a conditional expression in this banked call. */
+    if (!(flags & HR_TILE_NOW)) {
+        if (uploads >= HR_UPLOAD_JOBS) return hr_reject_upload();
+        if (uploads == HR_UPLOAD_JOBS - 1 && bytes > PAGE_SIZE - start) return hr_reject_upload();
+    }
 
     uint8_t vram = VBK_REG;
     if (_cpu == CGB_TYPE) VBK_REG = (flags & HR_TILE_BANK1) ? 1 : 0;
