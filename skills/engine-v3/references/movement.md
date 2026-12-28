@@ -30,6 +30,11 @@ checkpoint and keeps earned progress. Both inputs are consumed until release. Ca
 | vehicle | A or Up accelerates, Down reverses, Left and Right steer, B brakes. Tune steering interval and grip |
 | none | Scripted movement only |
 
+For deliberate grid controls use `g.player(controller="grid",grid_delay=10,turn_buffer=3)`.
+The first step starts on press. Holding waits until update 10 after the press before repeating
+at full speed. A fresh press skips the delay. A turn tapped up to three updates before the next cell
+is remembered. A newer tap replaces it. Ice takes priority. Both settings default to zero.
+
 Abilities are opt-in. Use `p.ability("double_jump",unlocked=False)` then `abilities |= ABILITY_DOUBLE_JUMP`
 to grant one. Also available are dash (B), wall_jump, slide (down walls), ledge_grab (Up to climb, Down to drop),
 push, pull (hold B moving away), carry (B), throw (B and a direction while carrying), climb, float, dive, stomp,

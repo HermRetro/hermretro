@@ -1,6 +1,7 @@
 """Bounded structural analysis. Dynamic doors, moving objects and combat need cartridge tests."""
 
 from collections import deque
+from itertools import groupby
 
 from ..compiler.contract import number
 
@@ -61,14 +62,15 @@ def route(rows, start, goal, blocked, *, body=(8, 8)):
     return list(reversed(moves))
 
 
-def grid_inputs(moves, speed=2):
-    if not moves:
-        return "-:4"
-    frames = (8 + speed - 1) // speed
+def grid_inputs(moves, speed, grid, delay):
+    frames = (grid + speed - 1) // speed
     inputs = []
-    for step in moves:
-        if inputs and inputs[-1][0] == step:
-            inputs[-1][1] += frames
-        else:
-            inputs.append([step, frames])
-    return " ".join(f"{key}:{ticks}" for key, ticks in inputs)
+    for direction, segment in groupby(moves):
+        distance = 8 * sum(1 for _ in segment)
+        steps, remainder = divmod(distance, grid)
+        if remainder:
+            raise ValueError(f"Cannot go {direction} {distance} pixels in whole {grid}-pixel steps")
+        # Only the first repeat waits. New turns begin as soon as the cell is clear.
+        wait = max(0, delay - frames) if steps > 1 else 0
+        inputs.append(f"{direction}:{steps * frames + wait}")
+    return " ".join(inputs) or "-:4"

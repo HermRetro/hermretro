@@ -37,6 +37,8 @@ MOVEMENT = dict(
     terminal=6,
     friction=4,
     grid=8,
+    grid_delay=0,
+    turn_buffer=0,
     reverse=False,
     auto_retry=False,
     restart=True,
@@ -60,6 +62,8 @@ RANGES = (
     ("friction", 1, 128),
     ("gravity", 0, 64),
     ("grid", 1, 32),
+    ("grid_delay", 0, 60),
+    ("turn_buffer", 0, 32),
     ("steering", 1, 32),
     ("grip", 1, 128),
     ("fast_grip", 0, 128),
@@ -85,8 +89,7 @@ ABILITIES = dict(
 )
 
 
-def tuning(actors, out, plan):
-    actor = actors.player
+def settings(actor):
     options = {**MOVEMENT, "speed": actor.values.get("speed", 2)}
     if extra := actor.tuning.keys() - options.keys():
         raise ValueError(f"Unknown movement settings {sorted(extra)}. Choose from {sorted(options)}")
@@ -96,12 +99,34 @@ def tuning(actors, out, plan):
     if options["directions"] not in (4, 8):
         raise ValueError("Choose directions=4 or 8 for topdown movement")
     index(("up", "down", "left", "right"), options["gravity_direction"], "gravity direction")
+    return options
+
+
+def velocity(options):
+    if options["jump_distance"]:
+        return round(8 * options["jump_distance"] / options["time_to_apex"])
+    return 16 * options["speed"]
+
+
+def grid_timing(actor, controller, speed):
+    """Use the same pixel rounding as grid.h when planning controller input."""
+    options = MOVEMENT
+    if actor and (controller or actor.values.get("controller")) == "grid":
+        options = settings(actor)
+    if speed is None:
+        speed = (number(velocity(options), 1, 256, "speed in sixteenths") + 15) >> 4
+    return number(speed, 1, 16, "grid speed"), options["grid"], options["grid_delay"]
+
+
+def tuning(actors, out, plan):
+    actor = actors.player
+    options = settings(actor)
     modes = []
     for room in actors.game.world.rooms:
         mode = room.controller or actor.values.get("controller", "topdown")
         modes.append(index(CONTROLS, ALIASES.get(mode, mode), "controller"))
     apex = options["time_to_apex"]
-    speed = round(8 * options["jump_distance"] / apex) if options["jump_distance"] else 16 * options["speed"]
+    speed = velocity(options)
     jump, gravity = arc(options["jump_height"], apex)
     acceleration = max(1, round(speed / options["acceleration_frames"]))
     abilities = {key: value.copy() for key, value in ABILITIES.items()}
@@ -124,7 +149,11 @@ def tuning(actors, out, plan):
     frames = number(dash["frames"], 1, 60, "dash frames")
     if "throw" in actor.abilities and "carry" not in actor.abilities:
         raise ValueError("Add ability('carry') before throwing an object")
-    plan.charge("motion", "wram", 48)
+    buffered = options["grid_delay"] or options["turn_buffer"]
+    if buffered and CONTROLS.index("grid") not in modes:
+        raise ValueError("Use grid_delay and turn_buffer with a grid controller")
+    extra_controls = 4 if buffered else 0
+    plan.charge("motion", "wram", 48 + extra_controls)
     values = dict(
         THROW_SPEED=number(abilities["throw"]["speed"], 1, 12, "throw speed"),
         THROW_DISTANCE=number(abilities["throw"]["distance"], 1, 192, "throw distance"),
@@ -144,6 +173,8 @@ def tuning(actors, out, plan):
         AUTO_RETRY=int(bool(options["auto_retry"])),
         FRICTION=options["friction"],
         GRID=options["grid"],
+        GRID_DELAY=options["grid_delay"],
+        TURN_BUFFER=options["turn_buffer"],
         INVERTED=int(bool(options["reverse"])),
         ABILITIES=defaults,
         DASH=round(number(dash["distance"], 1, 128, "dash distance") * 16 / frames),
@@ -151,7 +182,7 @@ def tuning(actors, out, plan):
         DASH_WAIT=number(dash["cooldown"], 0, 255, "dash cooldown"),
     )
     constants.extend(f"#define HR_{key} {value}" for key, value in values.items())
-    out.remember(19, "hr_controls")
+    out.remember(19 + extra_controls, "hr_controls")
     out.remember(2, "abilities", "throttle")
     out.remember(
         1,

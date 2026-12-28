@@ -47,13 +47,28 @@ static uint8_t grid_step(int8_t dx, int8_t dy) {
 }
 #endif
 
+#if HR_GRID_DELAY || HR_TURN_BUFFER
+#include "grid_input.h"
+#endif
+
 static void grid(int8_t x, int8_t y) {
+#if HR_GRID_DELAY || HR_TURN_BUFFER
+    grid_capture();
+#endif
     if (!hr_controls.grid_left) {
         if (hr_controls.grid_dir && !hero.hits &&
             (hr_at(hero.x + (hero.w >> 1), hero.y + (hero.h >> 1)) & MAT_ICE)) {
             x = (hr_controls.grid_dir == J_RIGHT) - (hr_controls.grid_dir == J_LEFT);
             y = (hr_controls.grid_dir == J_DOWN) - (hr_controls.grid_dir == J_UP);
         }
+#if HR_GRID_DELAY || HR_TURN_BUFFER
+        else {
+            uint8_t key = grid_choose();
+            x = (key == J_RIGHT) - (key == J_LEFT);
+            y = (key == J_DOWN) - (key == J_UP);
+            if (x) hero.dir = x;
+        }
+#endif
         if (!x && !y) {
             hero.vx = hero.vy = 0;
             return;

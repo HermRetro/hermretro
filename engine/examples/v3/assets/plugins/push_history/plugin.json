@@ -1,7 +1,7 @@
 {
   "id": "push_history",
   "api": 1,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Undo grid pushes without spending history on walking or idle frames. Restore selected game fields too.",
   "example": "g.room(\"mill\",[\".@C....\"]); g.player(at=\"@\",controller=\"grid\").ability(\"push\"); g.crate(at=\"C\"); g.puzzle.undo()",
   "keywords": [

@@ -40,6 +40,9 @@ void HR(update)(void) BANKED {
     hr_restore_cell(&hero, prior->x, prior->y);
     hr_restore_cell(box, prior->box_x, prior->box_y);
     hr_controls.grid_left = hr_controls.grid_dir = 0;
+#if HR_GRID_DELAY || HR_TURN_BUFFER
+    memset(&hr_controls.grid_input, 0, sizeof(hr_controls.grid_input));
+#endif
 #if HR_PUSH_FIELDS
     for (uint8_t i = 0; i < HR_PUSH_FIELDS; ++i)
         *hr_push_fields[i] = prior->fields[i];

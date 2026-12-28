@@ -188,3 +188,54 @@ g.test("turn","up:1",sync=True).expect(hero={"x":256,"y":253,"vy":-48}).then(
 g.build()`,
   );
 });
+
+test("grid delay separates a tap from a held walk and the newest buffered turn wins", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.player(at=(24,24),controller="grid",speed=2,grid_delay=10,turn_buffer=2)
+for frames in (1,4,5,9,10):
+    g.check(f"tap{frames}",f"right:{frames} -:10",sync=True,hero={"x":32,"vx":0})
+g.test("walk","right:10",sync=True).expect(hero={"x":32}).then(
+    "right:1",hero={"x":34}).then("right:7",hero={"x":48},late=0)
+g.check("retap","right:4 -:1 right:2 -:6",sync=True,hero={"x":40})
+g.check("early","right:1 up:1 -:10",sync=True,hero={"x":32,"y":24})
+g.check("corner","right:2 up:1 -:9",sync=True,hero={"x":32,"y":16})
+g.check("replace","right:2 up:1 down:1 -:8",sync=True,hero={"x":32,"y":32})
+g.check("roll","right:4 right+down:8",sync=True,hero={"x":32,"y":32})
+g.build()`,
+  );
+});
+
+test("grid input history reverses with the player and a push undo discards pending turns", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.player(at=(16,24),controller="grid",speed=2,grid_delay=12,turn_buffer=5).ability("push")
+g.crate("box",at=(24,24))
+g.puzzle.undo(steps=2)
+g.rewind(steps=8,every=1)
+g.test("undo","right:1 down:1 b:2 -:10",sync=True).expect(
+    hero={"x":16,"y":24},actors={"box":{"x":24}},push_depth=0)
+g.test("back","right:2 down:1 -:5",sync=True).expect(hero={"x":24,"y":32}).then(
+    "select:5",hero={"x":22,"y":24}).then("-:5",hero={"x":24,"y":32},overflow=0)
+g.build()`,
+  );
+});
+
+test("planned grid routes use actual speed, step size and the first repeat delay", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.terrain("D","11111111 "*8)
+r=g.room("turn",["########","#@.....#","######.#","######D#","########"])
+g.player(at="@",controller="grid",speed=3,grid=4,grid_delay=9,turn_buffer=3)
+path=r.inputs("@","D")
+assert path=="right:27 down:15",path
+g.test("end",path,sync=True).expect(hero={"x":48,"y":24},late=0)
+g.build()`,
+  );
+});

@@ -42,11 +42,11 @@
     "assets/art/hermretro/actors/behavior.py": "1f2b8d01d411ba5bcbf3addbd263b835693f5ac84631ade93be055a94fa3d368",
     "assets/art/hermretro/actors/clips.py": "7dc88dc35a7f11aff74a3febbcf878e7ee5901e041615ac7de88748e5a48e235",
     "assets/art/hermretro/actors/combat.py": "f8c3fc7d4672f6a0cd964c531774a2c6547a2006719f0ac32d4529821ac67f4f",
-    "assets/art/hermretro/actors/controls.h": "a19e015fac05c9e7ec591246e4ea09ab91158d240d46f452d101f1e0f8b29eb4",
-    "assets/art/hermretro/actors/doors.h": "cbf45b36b9b9a2b6fe2c0d080b8035602aec1bb8abd152a9d5b54871bd8fdfa2",
+    "assets/art/hermretro/actors/controls.h": "65a4a676344181708f29327c0d6d94de03f0e77464041a7ab7a5facaecaad83a",
+    "assets/art/hermretro/actors/doors.h": "0e79a4cc4b0fecd1528319e6dc90dd50f9b523f5293840e70834c878f7e8e2cb",
     "assets/art/hermretro/actors/hitboxes.py": "b532e1993c22b07c67e4f483d2ef553f695d7f9a9b3902c0df51f00a9b2ca8bc",
     "assets/art/hermretro/actors/layers.py": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1",
-    "assets/art/hermretro/actors/movement.py": "5c75cf42bd839a66d2c8785c68f220423f77c473aaeeac8acdb8a892f472bb4b",
+    "assets/art/hermretro/actors/movement.py": "34471cab20317b69566bb5be884580ff1851479619fc53668e49df2a48a3789d",
     "assets/art/hermretro/actors/pickups.h": "d6ed853ea3c264a0e9cc666eaa313938de8055b56e8b931657bbe06a0db7b47d",
     "assets/art/hermretro/actors/place.h": "574b7a6027e47a5c321a214d025d9f828e2350b6a9067112934139946bed2e35",
     "assets/art/hermretro/actors/placements.py": "ddad36817a4052851614b2cef66d07ee78d309f8f8a6abf24b238a2e65355d73",
@@ -155,9 +155,9 @@
     "assets/art/hermretro/world/inspect.py": "c05f6d68d6f3c1d70b20fbbcecdab2f3c6e0c4f650c44d81af69f45f88f47d50",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "b6181928d0cd2627e93bcb3ab74fb45c37b8730eaf623035014bfd388253c282",
-    "assets/art/hermretro/world/maps.py": "99fdda55d378020f7b19342323dcdce2dd2b2dbf35c9d22fcd484968c6819222",
+    "assets/art/hermretro/world/maps.py": "9e477e50c43eee6b4a0766f45b505cb4930f12a8b639f6774c0a262d97234a40",
     "assets/art/hermretro/world/materials.py": "bc806739a8b1394b482677d6db932a1c21e2b28ff9d23ad26c4eac3e714d3b02",
-    "assets/art/hermretro/world/paths.py": "0a17fa5c2bdc220415f169821bdf5cc7e3cea28a5083a2470e1ef54214754ed7",
+    "assets/art/hermretro/world/paths.py": "2a8423f183f5944aa26dc3d107b391ac33ff05046ae9f46d02e459c2084ba17d",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
     "assets/art/hermretro/world/progress.h": "68148c50dc41a24d3583310b5df68a4c6514361a7ed8453d3cbb63a85dc35e96",
     "assets/art/hermretro/world/push_history.py": "881a6927ab322a6ae5c7996f9af48e4c469db5e7d7288d0323edacdd2bd2502f",
@@ -224,9 +224,10 @@
     "assets/plugins/materials/plugin.json": "43fefb91be9da9b70d333e76f0baba0135c862c090b3a11482f6f16ca9815534",
     "assets/plugins/materials/src/plugin.c": "71215c7d872bd6f9dfc5cd36aa76a54cf3fc8c37e6589112c3e40bdd5dd9a52d",
     "assets/plugins/materials/src/reactions.h": "fc7bdd58757bcaee9ea3c33665bfde629171e36f9e5ed2f692cd61a2bcdad746",
-    "assets/plugins/motion/plugin.json": "f4135f5b349b7283711b633783936ce5889d2670285e7f3a37a05ea79a9b88ea",
+    "assets/plugins/motion/plugin.json": "da5697afe529c9e6d1ce20093e3e2c1137300bbdd7ad07e5eb45bfca8284e14c",
     "assets/plugins/motion/src/controls.h": "3ef4b51e0a9d159761571069b128f89668ba49f9820175212e203248df1adece",
-    "assets/plugins/motion/src/grid.h": "eebad64bf861673d08ec1be1d3d51ad972bc107cdb15cf3bfde3f4cf2d7b5ff6",
+    "assets/plugins/motion/src/grid.h": "0d5354f00a8df5e2060ea22bd016c91183a6c63da6a910dd87321032f22f4279",
+    "assets/plugins/motion/src/grid_input.h": "ff9461650c65b33caf4919125cd2450ce7edd7a77d322a53fe90ebc687e33047",
     "assets/plugins/motion/src/objects.c": "42aa09c91cd7e1121cc585d31867293b930087f9deac1c956c43c7e3abe52871",
     "assets/plugins/motion/src/platform.c": "597f428d5bfa79e5f40af36e4feb12f5589bd567356d1aa404be16e1b3bfca99",
     "assets/plugins/motion/src/plugin.c": "1fec4bc140fbabf508ce224f2d2bace622c739cf977c843b4b980be776d0fd98",
@@ -243,8 +244,8 @@
     "assets/plugins/printer/src/plugin.c": "38cd06bd632f49a07cf67d54b873290d2d8c3d7bb3f733b50460f90c63d30784",
     "assets/plugins/progression/plugin.json": "7110c6eaad5ff43e27b0f82ce8ee0ed1df1293817cc165adf4fba69555fd24b2",
     "assets/plugins/progression/src/plugin.c": "fd2c3b7f06d552d6f7d211dcefe7e2caf8a0ccbc634c827e3afe99c74c735361",
-    "assets/plugins/push_history/plugin.json": "be8e7a738df743105b14c9143e1a38a9a2bb18ff3ccffd15a93945aaaf96ca1e",
-    "assets/plugins/push_history/src/plugin.c": "b57e862a1310347d75826b46d281b29867b607eef3450f149f54d4c6ddea83bc",
+    "assets/plugins/push_history/plugin.json": "c27d8098a06817c5a4a2d3f608ae5dbfbf71671ac9689b9f89fcc3a3f07a8f08",
+    "assets/plugins/push_history/src/plugin.c": "faeb3a0460dc74511bf63f4e5d016bc12a9ea73f42b3d13636a836c9c281087f",
     "assets/plugins/puzzle/plugin.json": "f3a25d646a6bdc1201ada9421f959df113a57c07bdb2fc12f132d11761bf7f05",
     "assets/plugins/puzzle/src/plugin.c": "d78cce13e0081c53112b7cd5fa4bd8e93cb5e108b0f9492a131c478d43b270a6",
     "assets/plugins/race/plugin.json": "a2c47c8468279199aec5be0e29f7346f65108f828e29a25f912a0f2722041944",
@@ -480,7 +481,7 @@
         "g.world.import_rooms(path)",
         "g.world.load(name, path, legend, *, layer_name=None, **opts)",
         "room.path(start, goal, *, blocked='#', body=(8, 8))",
-        "room.inputs(start, goal, *, blocked='#', speed=2, body=(8, 8))",
+        "room.inputs(start, goal, *, blocked='#', speed=None, body=(8, 8))",
         "room.reachable(start, goal, *, blocked='#', body=(8, 8))"
       ],
       "description": "Generate dungeons, connected terrain and paths or import levels."
@@ -800,6 +801,7 @@
         "gravity": 0,
         "gravity_direction": "down",
         "grid": 8,
+        "grid_delay": 0,
         "grip": 10,
         "jump_buffer": 5,
         "jump_distance": 0,
@@ -809,7 +811,8 @@
         "speed": 2,
         "steering": 4,
         "terminal": 6,
-        "time_to_apex": 14
+        "time_to_apex": 14,
+        "turn_buffer": 0
       },
       "directions": [
         4,
@@ -839,6 +842,10 @@
         "grid": [
           1,
           32
+        ],
+        "grid_delay": [
+          0,
+          60
         ],
         "grip": [
           1,
@@ -871,6 +878,10 @@
         "time_to_apex": [
           4,
           48
+        ],
+        "turn_buffer": [
+          0,
+          32
         ]
       }
     },

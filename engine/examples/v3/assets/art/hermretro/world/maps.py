@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..actors.movement import grid_timing
 from ..compiler.contract import ident, number
 from ..compiler.emit import array
 from .importers import layer, read_world
@@ -82,11 +83,11 @@ class Room:
     def reachable(self, start, goal, *, blocked="#", body=(8, 8)):
         return self.path(start, goal, blocked=blocked, body=body) is not None
 
-    def inputs(self, start, goal, *, blocked="#", speed=2, body=(8, 8)):
+    def inputs(self, start, goal, *, blocked="#", speed=None, body=(8, 8)):
         moves = self.path(start, goal, blocked=blocked, body=body)
         if moves is None:
             raise ValueError(f"{self.name}: no open path from {start} to {goal}")
-        return grid_inputs(moves, number(speed, 1, 8, "grid speed"))
+        return grid_inputs(moves, *grid_timing(self.world.game.actors.player, self.controller, speed))
 
 
 def progress_bytes(world):
@@ -240,7 +241,9 @@ class World:
     def _cell(self, room, x, y):
         rows = room.rows
         c = rows[y][x]
-        if c in self.markers and room.overlay is None:
+        # A painted room can keep its actor symbols in both layers. Preserve
+        # real terrain under a marker, but leave a bare spawn on empty floor.
+        if c in self.markers and (room.overlay is None or (c not in self.terrain and c not in DEFAULTS)):
             c = "."
         if c not in self.terrain:
             if c not in DEFAULTS:

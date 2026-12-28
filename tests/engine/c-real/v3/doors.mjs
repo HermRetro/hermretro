@@ -43,6 +43,22 @@ g.route("enter",("down:22 -:8",{"bumps":1,"py":56,"won":0}),
 g.build()`);
 });
 
+test("grid delay never pulses a closed door while holding against it", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(bumps=0)
+g.player(at=(24,48),controller="grid",grid_delay=10,turn_buffer=3)
+g.door("hatch",at=(24,56),requires={"key":1},block=True)
+g.pickup("key",at=(24,32))
+g.on("refused","++bumps",edge="rise")
+g.test("hold","down:4",sync=True).expect(refused=1,bumps=1,hero={"y":48}).then(
+    "down:20",refused=1,bumps=1,won=0).then("-:1",refused=0).then(
+    "down:1",refused=1,bumps=2).then("up:1 -:6",refused=0,hero={"y":40})
+g.build()`,
+  );
+});
+
 test("distinct pickups share a signed counter and refuse overflow without consuming the item", { skip }, async (t) => {
   await compose(
     t,

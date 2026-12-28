@@ -162,6 +162,34 @@ g.simulate(area=(4,2,5,4),sand="s")
             with self.subTest(code=code):
                 self.convert(start + code + '\ng.build()', fails=reason)
 
+    def test_overlay_keeps_painted_terrain_and_bare_spawns(self):
+        source = """g=Game()
+r=g.room("vault",["s..D"])
+r.overlay=["@..D"]
+g.terrain("s","11111111 "*8)
+g.player(at="@")
+g.door("gate",at="D")
+g.build()"""
+        self.assertEqual(self.convert(source)["profile"]["levels"], [])
+        locked = source.replace("g.build()", 'g.terrain("D","22222222 "*8,"solid");g.build()')
+        self.assertEqual(self.convert(locked)["profile"]["levels"][0]["code"], "blocked_goal")
+        self.convert(source.replace("s..D", "s..Z"), fails="at tile (3,0)")
+
+    def test_grid_routes_use_the_room_controller_and_validate_turns(self):
+        source = """g=Game()
+a=g.room("square",["@...D"],controller="grid")
+b=g.room("plain",["@...D"])
+g.player(at="@",speed=3,grid=16,grid_delay=10,turn_buffer=2)
+g.door("gate",at="D")
+assert a.inputs("@","D")=="right:16"
+assert a.inputs("@","D",speed=4)=="right:14"
+assert b.inputs("@","D",speed=4)=="right:8"
+g.build()"""
+        self.convert(source)
+        self.convert(source.replace("@...D", "@D"), fails="whole 16-pixel steps")
+        self.convert(source.replace("turn_buffer=2", "turn_buffer=33"), fails="turn_buffer")
+        self.convert('g=Game();g.player(grid_delay=5);g.build()', fails="with a grid controller")
+
     def test_paths_and_advice_use_the_entire_player_body(self):
         source = """g=Game()
 r=g.room("ice",["...#...","@....D.","...#...","...#..."])

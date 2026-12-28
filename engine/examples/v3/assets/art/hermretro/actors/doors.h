@@ -13,5 +13,9 @@ static void hr_stop_at_door(const hr_actor_t *door) {
         return;
 #ifdef HR_MODE_GRID
     hr_controls.grid_left = hr_controls.grid_dir = 0;
+#if HR_GRID_DELAY
+    /* No step took place. Keep a held direction in contact with the lock. */
+    hr_controls.grid_input.wait = 0;
+#endif
 #endif
 }
