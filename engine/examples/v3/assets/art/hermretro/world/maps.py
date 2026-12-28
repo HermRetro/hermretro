@@ -6,6 +6,7 @@ from pathlib import Path
 from ..actors.movement import grid_timing
 from ..compiler.contract import ident, number
 from ..compiler.emit import array
+from .buffers import RoomBuffers
 from .importers import layer, read_world
 from .inspect import Review
 from .layout import Layout, dungeon, symbol
@@ -69,6 +70,10 @@ class Room:
     def spawn(self, actor, **values):
         return self.world.game.spawn(actor, room=self.name, **values)
 
+    def buffer(self, name, count, kind="u8"):
+        """Return BUF_name, an array valid in this room and zeroed on each entry."""
+        return self.world.buffers.add(self.name, name, count, kind)
+
     def point(self, value):
         if not isinstance(value, str):
             return tuple(value)
@@ -106,6 +111,7 @@ class World:
         self.names = {".": "empty"}
         self.findings = []
         self.strict = False
+        self.buffers = RoomBuffers()
         self.screen_cache = 4096
         self.markers = set()
         self.size = 0
@@ -315,6 +321,7 @@ class World:
                 sizes["screenBytes"] = cost
                 sizes["mapBytes"] += cost
         screens.emit(out)
+        self.buffers.compile(out, plan, self.costs)
         self.findings = review.finish()
         number(len(slots), 1, 6000, "region index size")
         if not in_place:

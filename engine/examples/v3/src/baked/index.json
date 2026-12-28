@@ -85,7 +85,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "6c1f2bd071a6bf6710d9756199fedacfb501d94de75eedf41fff7299ccd964b6",
     "assets/art/hermretro/compiler/plugin_state.py": "8ccc6761eb596f97ee297d77024aa1cfd46c5959df4972b626706eaf93cf0fad",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "2a7053a3518718c2e1a60fd008d98bf499aacf6c9337624a0adc566dcc0145f7",
+    "assets/art/hermretro/compiler/reference.py": "a1fdc07426f194f725681527dde66d96ba1308815b817a9b19b24d5247bcb859",
     "assets/art/hermretro/compiler/report.py": "7353363f8273684a7aa04799f8fb626a4388cabca911c7f616498040fc937942",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
     "assets/art/hermretro/game.py": "c9fbb05e2f6692d6fe7f45a7ed33c1a8deb74c9ff62c60bcb31434cef380de00",
@@ -151,11 +151,12 @@
     "assets/art/hermretro/timeline/states.py": "dcc7d6e6a2a1ef5f97493f64254df4477d1fd1a477d157d4bfd0a0083c1a432f",
     "assets/art/hermretro/timeline/timers.py": "efb91458b05347911a7aec3e6d582d397c16e2cfe44e1c4c673f30bcb1b834eb",
     "assets/art/hermretro/world/__init__.py": "8064dc744c1b051f17544d68adb522d5ed10facf02456539dc052646dfaa5243",
+    "assets/art/hermretro/world/buffers.py": "2f3529d5ae453612921c5318adeb34fbb710a18c9dd5fa578e8a36dfccd1d691",
     "assets/art/hermretro/world/importers.py": "b2c0486d1c29496a4f63f706fde4712ebf4f80e6d0d8b033d87ff5a367bc34c5",
     "assets/art/hermretro/world/inspect.py": "c05f6d68d6f3c1d70b20fbbcecdab2f3c6e0c4f650c44d81af69f45f88f47d50",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "b6181928d0cd2627e93bcb3ab74fb45c37b8730eaf623035014bfd388253c282",
-    "assets/art/hermretro/world/maps.py": "9e477e50c43eee6b4a0766f45b505cb4930f12a8b639f6774c0a262d97234a40",
+    "assets/art/hermretro/world/maps.py": "361b164acb8d7dc6a42055bfbce6cb7b78cdb1fb3b08ff9ec3f7dceca2104001",
     "assets/art/hermretro/world/materials.py": "bc806739a8b1394b482677d6db932a1c21e2b28ff9d23ad26c4eac3e714d3b02",
     "assets/art/hermretro/world/paths.py": "2a8423f183f5944aa26dc3d107b391ac33ff05046ae9f46d02e459c2084ba17d",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
@@ -482,7 +483,8 @@
         "g.world.load(name, path, legend, *, layer_name=None, **opts)",
         "room.path(start, goal, *, blocked='#', body=(8, 8))",
         "room.inputs(start, goal, *, blocked='#', speed=None, body=(8, 8))",
-        "room.reachable(start, goal, *, blocked='#', body=(8, 8))"
+        "room.reachable(start, goal, *, blocked='#', body=(8, 8))",
+        "room.buffer(name, count, kind='u8')"
       ],
       "description": "Generate dungeons, connected terrain and paths or import levels."
     },
@@ -1050,6 +1052,7 @@
         "room.positions(mark)",
         "room.spawn(actor, **values)",
         "room.point(value)",
+        "room.buffer(name, count, kind='u8')",
         "g.door(name, *, to=None, requires=None, when=None, destination=(-1, -1), push=False, open_sprite=None, block=False, **options)"
       ],
       "material": [

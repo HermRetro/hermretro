@@ -32,7 +32,7 @@ GUIDES = {
     ),
     "api:maps": (
         "Generate dungeons, connected terrain and paths or import levels.",
-        "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.path room.inputs room.reachable",
+        "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.path room.inputs room.reachable room.buffer",
     ),
 }
 CALLS = {
@@ -79,7 +79,7 @@ CALLS = {
     "travel": "g.travel.add g.travel.map g.travel.menu g.door",
     "waves": "g.prefab actor.configure g.wave g.pool",
     "weather": "g.weather",
-    "world": "g.room g.terrain g.world.reference room.positions room.spawn room.point g.door",
+    "world": "g.room g.terrain g.world.reference room.positions room.spawn room.point room.buffer g.door",
 }
 
 # Public shortcuts forward keyword options unchanged. Show the underlying

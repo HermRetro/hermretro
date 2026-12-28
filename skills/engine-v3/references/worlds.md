@@ -106,3 +106,20 @@ Each named output is a game field. A gate uses solid # and empty . by default. S
 size=(width,height), closed and opened to customize it. Check puzzle_waiting for
 obstructions, puzzle_refused for a full change log. Include switches and latches
 in save fields to keep their state. Gate collision follows saved terrain.
+
+## Temporary room memory
+
+Use `room.buffer` for work arrays needed in one room. Give each a unique name.
+Use `u8` (default), `i8`, `u16`, `i16` or `bool`. The return value is the C name.
+
+```python
+dock = g.room("dock")
+loft = g.room("loft")
+dock.buffer("ripples", 240)
+loft.buffer("sparks", 96, "i16")
+g.on("stage == ROOM_dock && (pressed & J_A)", "BUF_ripples[0] = 32")
+```
+
+These share 240 bytes. Only access each array in its own room. It starts at zero
+on every entry, including loads. Rewind restores it. Use game fields or plugin state
+for values that should survive a visit to another room.
