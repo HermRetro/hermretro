@@ -68,6 +68,7 @@ def compose(game, plan):
     game.effects.compile(out, plan)
     game.lighting.compile(out, plan)
     game.sequences.compile(out, plan)
+    game.tasks.compile(out, plan)
     game.replay.compile(out, plan)
     # Persistence and history need the final field and actor layouts.
     game.save.compile(out, plan)

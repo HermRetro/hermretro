@@ -25,6 +25,9 @@ static void rewind_text(void) {
 
 void hr_show(uint8_t message) BANKED {
     if (!message || message > HR_MESSAGES) return;
+#ifdef HR_USE_tasks
+    dialogue_task = 0;
+#endif
     hr_consume(0xff);
     hr_locks |= HR_LOCK_UI;
     dialogue = message;
@@ -33,12 +36,18 @@ void hr_show(uint8_t message) BANKED {
 }
 
 void HR(leave)(void) BANKED {
+#ifdef HR_USE_tasks
+    dialogue_task = 0;
+#endif
     hr_locks &= ~HR_LOCK_UI;
     dialogue = 0;
 }
 
 static void close_page(uint8_t selected) {
     uint8_t message = dialogue;
+#ifdef HR_USE_tasks
+    dialogue_task = 0;
+#endif
     dialogue = 0;
     hr_locks &= ~HR_LOCK_UI;
     hr_response(message, selected);

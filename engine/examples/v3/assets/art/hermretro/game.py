@@ -33,6 +33,7 @@ from .rpg.town import Town
 from .rpg.travel import Travel
 from .saves.schema import Saves
 from .sequence.authoring import Sequences
+from .sequence.tasks import Tasks
 from .strategy.cards import Cards
 from .strategy.tactics import Tactics
 from .testing.checks import Checks
@@ -80,6 +81,7 @@ class Game(Checks, Gameplay):
         self.combat = Combat(self)
         self.ui = Interface(self)
         self.sequences = Sequences(self)
+        self.tasks = Tasks(self)
         self.save = Saves(self)
         self.inventory = Inventory(self)
         self.market = Market(self)
@@ -126,6 +128,10 @@ class Game(Checks, Gameplay):
 
     def sequence(self, name, *steps, **options):
         return self.sequences.add(name, steps, **options)
+
+    def task(self, name, *steps, room=None, start=True, loop=False, local=None, finish="", cancel=""):
+        """Define a room-local script. The returned C action starts it manually."""
+        return self.tasks.add(name, steps, room, start, loop, local, finish, cancel)
 
     def quest(self, name, objectives, **options):
         return self.progress.quest(name, objectives, **options)

@@ -76,6 +76,7 @@ CALLS = {
     "raster": "g.band",
     "rewind": "g.rewind g.history.include",
     "undo": "g.undo",
+    "tasks": "g.task g.sequence",
     "save": "g.save.enable g.save.menu g.save.migrate g.save.blob g.reboot",
     "scoring": "g.scoring",
     "timers": "g.timer g.tween",

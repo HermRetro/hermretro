@@ -15,6 +15,8 @@ class Sequences:
             raise ValueError(f"Duplicate sequence {name}")
         if not steps:
             raise ValueError(f"Give sequence {name} at least one step")
+        if not isinstance(finish, str) or not isinstance(cancel, str):
+            raise ValueError(f"{name}: finish and cancel must be C actions")
         if skip not in ("start", "select", "a", "b", None):
             raise ValueError("Use start, select, a, b or None for sequence skipping")
         self.game.use("sequence")
@@ -40,7 +42,10 @@ class Sequences:
                 f"case SEQ_{name}: if (result == SCENE_CANCEL) {{ {cancel}; }} else {{ {finish}; }} break;"
             )
             out.header += f"\n#define SEQ_{name} {index}\n{script.signature};"
-            out.files[f"game_cue_{name}.c"] = module(script.emit())
+            if self.game.functions:
+                out.callbacks.append(script.emit())
+            else:
+                out.files[f"game_cue_{name}.c"] = module(script.emit())
         plan.charge("sequence", "wram", lanes * 5)
         out.header += f"""
 #define HR_LANES {lanes}
@@ -51,6 +56,7 @@ extern uint8_t scene, scene_result;
 extern uint16_t scene_frame;
 uint8_t hr_scene(uint8_t id) BANKED;
 void hr_cancel_scene(void) BANKED;
+void hr_scene_completed(uint8_t id, uint8_t result) BANKED;
 void hr_walk(uint8_t lane, uint8_t kind, int16_t x, int16_t y, uint16_t duration) BANKED;
 void hr_pan(uint8_t lane, int16_t x, int16_t y, uint16_t duration) BANKED;
 """
@@ -67,10 +73,11 @@ static uint8_t hr_scene_next_step(uint8_t step) {{
         default: return 0;
     }}
 }}
-static void hr_scene_completed(uint8_t id, uint8_t result) {{
+"""
+        out.callbacks.append(f"""void hr_scene_completed(uint8_t id, uint8_t result) BANKED {{
     switch (id) {{
         {chr(10).join(end)}
         default: break;
     }}
 }}
-"""
+""")

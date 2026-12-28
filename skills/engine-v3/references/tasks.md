@@ -1,0 +1,30 @@
+# Concurrent scripts
+
+```python
+from hermretro import Game
+g=Game(laps=0)
+g.room("hall")
+g.actor("guard", at=(16,40))
+go=g.task("patrol", ("walk","guard",48,40,16), ("wait",5),
+    ("walk","guard",16,40,16), ("do","laps=++local->count"),
+    local={"count":0}, room="hall", start=False, loop=True)
+g.controls(a=go, b="hr_task_stop(TASK_patrol)", phase="input")
+g.test("round","a:1 -:37",sync=True).expect(laps=1,tasks={"patrol":{"count":1}}).then(
+    "b:3 -:40",laps=1,tasks={"patrol":"stopped"})
+g.build()
+```
+
+Each task runs one step per gameplay update, in declaration order. Start up to 16 named tasks.
+Auto-start on room entry unless `start=False`. Omit `room` for every room. A new start resets
+locals, a loop keeps them. Starting an active task returns zero. Tasks started by tasks wait one tick.
+
+Use `hr_task_start`, `hr_task_pause`, `hr_task_resume`, `hr_task_stop`, `hr_task_active` with `TASK_patrol`.
+Finish runs `finish=` once. Stop, room exit (even paused) or a failed walk runs `cancel=` once.
+Inspect `tasks={"patrol":"running"}` or a dict of `state`, `step`, `frame` and locals. States are
+idle, running, paused, done, stopped and failed. Rewind restores tasks. Loading reenters the room.
+
+Use [sequence steps](scenes.md) except parallel. Add `("join","patrol")` to wait while active or
+`("press","a")` to consume a press once. Avoid circular waits. A busy walk or pan waits its turn.
+Use `("track",)` to release the camera. Pause holds ownership. A dialogue suspends gameplay.
+A cutscene can borrow the camera, and cancels if its actor is already walking for a task.
+Read `camera_task`, `dialogue_task` and `input_task` (consumed this update). Zero means unowned.

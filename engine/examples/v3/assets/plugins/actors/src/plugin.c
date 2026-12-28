@@ -25,12 +25,18 @@ void HR(enter)(void) BANKED {
 }
 
 void hr_collisions(hr_actor_t *a, uint8_t world, uint8_t contacts) BANKED {
-    a->ignore = (a->ignore & HR_ARRIVING) | (world ? 0 : HR_IGNORE_WORLD) | (contacts ? 0 : HR_IGNORE_ACTORS);
+    a->ignore = (a->ignore & ~(HR_IGNORE_WORLD | HR_IGNORE_ACTORS)) |
+                (world ? 0 : HR_IGNORE_WORLD) | (contacts ? 0 : HR_IGNORE_ACTORS);
 }
 
 void hr_take(hr_actor_t *a) BANKED {
     if (a->persistent) collected[a->id >> 3] |= (uint8_t)(1u << (a->id & 7));
     a->enabled = 0;
+#if HR_TASK_WALKS
+    /* Release the slot before a spawn can reuse it for the same kind. */
+    uint8_t owner = hr_actor_task[a - actors];
+    if (owner) hrp_tasks_fail(owner);
+#endif
 }
 
 uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
@@ -81,6 +87,9 @@ void HR(update)(void) BANKED {
     hr_actor_t *a = actors;
     for (i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled) continue;
+#if HR_TASK_WALKS
+        a->ignore &= ~HR_TASK_MOVED;
+#endif
         a->awake = a->role == ROLE_PLAYER ||
                    ((uint16_t)(a->x - camera_x + 64) < 288u && (uint16_t)(a->y - camera_y + 64) < 272u);
         if (a->awake) {

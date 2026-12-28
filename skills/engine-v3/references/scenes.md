@@ -1,5 +1,7 @@
 # Sequences
 
+For independent guards, timers or input listeners during play, use [tasks](tasks.md).
+
 ```python
 from hermretro import Game
 g = Game(answer=0, gate=0, met=0)

@@ -22,6 +22,12 @@ void hr_walk(uint8_t lane, uint8_t kind, int16_t x, int16_t y, uint16_t duration
             hr_cancel_scene();
             return;
         }
+#if HR_TASK_WALKS
+        if (hr_actor_task[i]) {
+            hr_cancel_scene();
+            return;
+        }
+#endif
         start->index = i;
         start->x = actors[i].x;
         start->y = actors[i].y;

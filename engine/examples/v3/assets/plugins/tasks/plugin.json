@@ -1,0 +1,14 @@
+{
+  "id": "tasks",
+  "api": 1,
+  "version": "1.0.0",
+  "type": "scene",
+  "description": "Run independent room scripts with named handles, local state, waits and cancellation.",
+  "keywords": ["script", "thread", "start", "stop", "pause", "resume", "concurrent", "parallel", "coroutine", "wait", "listener", "join", "local", "actor update"],
+  "example": "g.state(count=0)\ng.task('bell',('wait',5),('do','++count'),loop=True)\ng.controls(b='hr_task_stop(TASK_bell)')",
+  "checks": [
+    "g.test('chime','-:7',sync=True).expect(count=1).then('b:2 -:25',count=1,tasks={'bell':'stopped'})"
+  ],
+  "hooks": ["enter", "leave", "update", "load", "restart"],
+  "order": -70
+}

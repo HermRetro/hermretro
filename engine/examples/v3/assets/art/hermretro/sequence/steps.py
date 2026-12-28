@@ -3,43 +3,65 @@
 from ..compiler.contract import number
 
 
-class Script:
+class Program:
+    """Compile shared control flow to a bounded program counter. Zero means completion."""
+
+    limit = 254
+
     def __init__(self, game, name):
         self.game = game
         self.name = name
-        self.signature = f"uint8_t hr_cue_{name}(uint8_t step) BANKED"
         self.cases = []
-        self.lanes = 0
 
     def case(self, code):
-        n = number(len(self.cases) + 1, 1, 254, f"{self.name} sequence steps")
+        n = number(len(self.cases) + 1, 1, self.limit, f"{self.name} sequence steps")
         self.cases.append(f"case {n}: {{ {code} }}")
         return n
 
-    def block(self, steps, after=0):
+    def block(self, steps, after=0, depth=0):
+        if depth > 32 or not isinstance(steps, (tuple, list)):
+            raise ValueError(f"{self.name}: use lists of steps nested at most 32 levels")
         for step in reversed(steps):
             match step:
-                case ("if", condition, yes, no):
-                    a = self.block(yes, after)
-                    b = self.block(no, after)
+                case ("if", str(condition), yes, no) if condition.strip():
+                    a = self.block(yes, after, depth + 1)
+                    b = self.block(no, after, depth + 1)
                     after = self.case(f"return ({condition}) ? {a} : {b};")
-                case ("say", name):
+                case ("do", str(action)) if action.strip():
+                    after = self.case(f"{action}; return {after};")
+                case ("until", str(condition)) if condition.strip():
+                    after = self.case(f"return ({condition}) ? {after} : step;")
+                case ("wait", duration):
+                    number(duration, 1, 65535, "duration")
+                    after = self.case(f"return {self.clock} >= {duration}u ? {after} : step;")
+                case ("say", str(name)):
                     if name not in self.game.ui.messages:
                         raise ValueError(f"{self.name}: define dialogue {name} before using say")
-                    after = self.case(
-                        f"if (scene_frame==1) {{ hr_show(MSG_{name}); return step; }} return {after};"
-                    )
-                case ("do", action):
-                    after = self.case(f"{action}; return {after};")
-                case ("until", condition):
-                    after = self.case(f"return ({condition}) ? {after} : step;")
-                case ("track",) if "camera" in self.game.requested:
-                    after = self.case(f"hr_track(); return {after};")
-                case ("parallel", *actions):
-                    after = self.together(actions, after)
+                    after = self.say(name, after)
                 case _:
-                    after = self.together([step], after)
+                    after = self.action(step, after)
         return after
+
+
+class Script(Program):
+    clock = "scene_frame"
+
+    def __init__(self, game, name):
+        super().__init__(game, name)
+        self.signature = f"uint8_t hr_cue_{name}(uint8_t step) BANKED"
+        self.lanes = 0
+
+    def say(self, name, after):
+        return self.case(f"if (scene_frame==1) {{ hr_show(MSG_{name}); return step; }} return {after};")
+
+    def action(self, step, after):
+        match step:
+            case ("track",) if "camera" in self.game.requested:
+                return self.case(f"hr_track(); return {after};")
+            case ("parallel", *actions):
+                return self.together(actions, after)
+            case _:
+                return self.together([step], after)
 
     def together(self, actions, after):
         number(len(actions), 1, 8, "parallel actions")

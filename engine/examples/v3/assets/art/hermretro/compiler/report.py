@@ -22,6 +22,8 @@ def outline(game, plan, checks):
         title=game.title,
         actors=list(game.actors.types),
     )
+    if game.tasks.items:
+        info["tasks"] = list(game.tasks.items)
     if pause:
         info["pause"] = pause
     if game.helper_files:

@@ -133,6 +133,27 @@ def _expand(game, values, room):
             if not game.actors.player:
                 raise ValueError("hero assertions need a player")
             actor(0, value)
+        elif key == "tasks" and isinstance(value, dict):
+            names = list(game.tasks.items)
+            statuses = ("idle", "running", "paused", "done", "stopped", "failed")
+            for name, attrs in value.items():
+                if name not in game.tasks.items:
+                    raise ValueError(f"Unknown task {name}")
+                if isinstance(attrs, str):
+                    attrs = {"state": attrs}
+                if not isinstance(attrs, dict) or not attrs:
+                    raise ValueError(f"Give a state or fields for task {name}")
+                for prop, expected in attrs.items():
+                    if prop == "state" and isinstance(expected, str):
+                        if expected not in statuses:
+                            raise ValueError(f"{name}: use a task state from {statuses}")
+                        expected = statuses.index(expected)
+                    if prop in ("state", "step", "frame"):
+                        field(f"hr_tasks[{names.index(name)}].{prop}", expected)
+                    elif prop in game.tasks.items[name].local:
+                        field(f"task_{name}.{prop}", expected)
+                    else:
+                        raise ValueError(f"{name}: unknown task field {prop}")
         elif key == "actors" and isinstance(value, dict):
             target = asserted_room(game, values, room)
             for name, attrs in value.items():

@@ -167,6 +167,9 @@ static uint8_t dash(uint8_t button) {
 
 void HR(before_movement)(void) BANKED {
     uint8_t mode = hr_mode[stage];
+#if HR_TASK_WALKS
+    if (HR_TASK_DRIVES(0)) return;
+#endif
     if (won || lost || !hero.enabled || mode == CONTROL_NONE) return;
 #ifdef HR_USE_combat
     if (hero.condition == EFFECT_STUN || (hero.condition == EFFECT_SLOW && (updates & 1))) return;

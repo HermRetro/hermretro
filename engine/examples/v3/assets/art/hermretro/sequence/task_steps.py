@@ -1,0 +1,71 @@
+"""Translate one named task into a resumable, allocation-free step function."""
+
+from ..compiler.contract import BUTTONS, number
+from .steps import Program
+
+
+class TaskProgram(Program):
+    # 254 and 255 are the finish and cancellation entry points.
+    limit = 253
+
+    def __init__(self, game, name):
+        super().__init__(game, name)
+        self.handle = "TASK_" + name
+        self.clock = f"hr_tasks[{self.handle}-1].frame"
+        self.signature = f"uint8_t hr_run_{name}(uint8_t step) BANKED"
+        self.walks = self.pans = False
+
+    def say(self, name, after):
+        return self.case(
+            f"if ({self.clock}==1) {{ hr_show(MSG_{name}); dialogue_task={self.handle}; return step; }} "
+            f"return {after};"
+        )
+
+    def action(self, step, after):
+        handle = self.handle
+        match step:
+            case ("press", str(button)) if button in BUTTONS:
+                key = "J_" + button.upper()
+                return self.case(
+                    f"if (!(pressed & {key})) return step; hr_consume({key}); input_task={handle}; return {after};"
+                )
+            case ("join", str(name)):
+                if name == self.name or name not in self.game.tasks.items:
+                    raise ValueError(f"{self.name}: join must name a different declared task, got {name}")
+                return self.case(f"return hr_task_active(TASK_{name}) ? step : {after};")
+            case ("track",):
+                self.pans = True
+                return self.case(f"hr_task_track({handle}); return {after};")
+            case ("pan", x, y, duration):
+                self.pans = True
+                method = f"hr_task_pan({handle}"
+            case ("walk", str(name), x, y, duration):
+                if name not in self.game.actors.types:
+                    raise ValueError(f"{self.name}: unknown actor {name}")
+                self.walks = True
+                method = f"hr_task_walk({handle},KIND_{name}"
+            case _:
+                raise ValueError(
+                    f"{self.name}: bad task step {step!r}. Use wait, press, do, if, until, join, walk, pan, track or say."
+                )
+        number(x, 0, 32767, "destination x")
+        number(y, 0, 32767, "destination y")
+        number(duration, 1, 65535, "task duration")
+        return self.case(f"return {method},{x},{y},{duration}u,{after});")
+
+    def emit(self, task, first):
+        setup = pointer = ""
+        if task.local:
+            pointer = f"hr_local_{self.name}_t *local=&task_{self.name};"
+            setup = " ".join(f"local->{name}={value};" for name, value in task.local.items())
+        return f"""{self.signature} {{
+    {pointer}
+    switch (step) {{
+        case 0: {{ {setup} return {first}; }}
+        {chr(10).join(self.cases)}
+        case 254: {{ {task.finish}; break; }}
+        case 255: {{ {task.cancel}; break; }}
+    }}
+    return 0;
+}}
+"""

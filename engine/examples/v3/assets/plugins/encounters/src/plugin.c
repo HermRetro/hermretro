@@ -269,6 +269,9 @@ void HR(update)(void) BANKED {
     for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || !a->awake) continue;
         if (a->alert) --a->alert;
+#if HR_TASK_WALKS
+        if (HR_TASK_DRIVES(i)) continue;
+#endif
         if (a->ai != AI_STILL) act(a);
 #ifdef HR_HEARING
         if (!a->alert) a->heard = 0;

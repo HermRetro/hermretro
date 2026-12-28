@@ -69,6 +69,7 @@ const composition = z.object({
     title: z.string().max(256).optional(),
     plugins: z.array(z.string().regex(/^[a-z][a-z0-9_.]{0,39}$/)).max(128),
     actors: nameList.optional(),
+    tasks: z.array(gameName).max(16).optional(),
   }),
   profile: z.object({
     estimates: z.partialRecord(z.enum(resources), usage),
@@ -158,7 +159,7 @@ function addComposition(answer, data) {
   }
   if (profile.warnings?.length) answer.warningCount = profile.warnings.length;
   if (profile.levels?.length) answer.levels = profile.levels.slice(0, 4);
-  for (const key of ["plugins", "actors"]) {
+  for (const key of ["plugins", "actors", "tasks"]) {
     if (!game[key]?.length) continue;
     answer[key] = game[key].slice(0, 16);
     if (game[key].length > 16) answer[key + "Omitted"] = game[key].length - 16;

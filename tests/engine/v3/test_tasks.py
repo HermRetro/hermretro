@@ -1,0 +1,46 @@
+from .fixture import PortableGame
+
+
+class TaskCompilation(PortableGame):
+    def test_invalid_task_programs_never_publish(self):
+        self.convert("g=Game()\ng.build()")
+        before = self.index.read_bytes()
+        for declaration, reason in [
+            ("g.task('door')", "at least one step"),
+            ("g.task('bell',('wait',0))", "duration"),
+            ("g.task('bell',('press','none'))", "bad task step"),
+            ("g.task('bell',('do',3))", "bad task step"),
+            ("g.task('bell',('if','',[],[]))", "bad task step"),
+            ("g.task('bell',('until','   '))", "bad task step"),
+            ("g.task('bell',('wait',5),start=2)", "booleans"),
+            ("g.task('bell',('wait',5),room='missing')", "unknown task room"),
+            ("g.task('bell',('join','bell'))", "different declared task"),
+            ("g.task('bell',('join','unknown'))", "different declared task"),
+            ("g.task('bell',('say','unknown'))", "define dialogue"),
+            ("g.task('bell',('walk','unknown',0,0,4))", "unknown actor"),
+            ("g.task('bell',('pan',44,44,3))", "need a camera"),
+            ("g.task('bell',('wait',1),local={'state':0})", "reserved task"),
+            ("g.task('bell',('wait',1),local={'laps':40000})", "task local"),
+            ("g.task('x',*[('wait',1)]*254)", "sequence steps"),
+            ("for i in range(2): g.task('t',('wait',1))", "Duplicate task"),
+            ("for i in range(17): g.task(f't{i}',('wait',1))", "task count"),
+            ("g.task('t',('wait',2)); g.check('check','a:1',tasks={'t':'missing'})", "task state"),
+        ]:
+            with self.subTest(declaration):
+                self.convert("g=Game()\n" + declaration + "\ng.build()", fails=reason)
+                self.assertEqual(self.index.read_bytes(), before)
+
+    def test_only_task_games_allocate_state_and_only_motion_needs_extra_storage(self):
+        info = self.convert("g=Game()\ng.build()")
+        self.assertNotIn("tasks", info["game"])
+        info = self.convert(
+            "g=Game()\ng.task('listen',('join','fire'))\n"
+            "g.task('fire',('press','a'),local={'ammo':5})\ng.rewind(steps=4)\ng.build()"
+        )
+        self.assertEqual(info["game"]["tasks"], ["listen", "fire"])
+        costs = info["profile"]["systems"]["tasks"]
+        self.assertEqual(costs["wram"], 16)
+        blocks = info["profile"]["rewind"]["blocks"]
+        self.assertEqual(blocks["hr_tasks"], 8)
+        self.assertEqual(blocks["task_fire"], 2)
+        self.assertNotIn("hr_actor_task", blocks)
