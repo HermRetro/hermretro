@@ -1,7 +1,7 @@
 # backend/library
 
 The studio's game library. Its root half, which the broker loads, is the registry of games (`games.py`, stored by
-`registry_store.py`), what the broker records of a game's calls and builds (`observe.py`, `build_record.py`), the
+`registry_store.py`), what the broker records of a game's calls and builds (`observe.py`, `build_record.py` and `guided.py` for live activity and playable offers), the
 shelf's entries (`shelf.py`) and the Build conversation's binding (`bindings.py`). The Games page, the game tools, jobs,
 game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [game](../game/README.md).
 
@@ -43,7 +43,8 @@ game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [
 The library owns game operations, RPCs, tools and the `library.*` events. `backend.library` exports the registry
 (`Registry`, and `reset_places`: the library's thumbnails, saves and update cache, for the factory
 reset), the component hints (`brief_hint`, `opening_hint`), the Build binding (`bindings`, with its own `__all__`,
-`BindingError`, `public_session`), engine access (`Access`, `engine_access`, `compatible_engine`, `workspace`) and the
+`BindingError`, `public_session`), engine access (`Access`, `engine_access`, `compatible_engine`, `workspace`),
+pinned file operations (`read_source`, `write_source`, `remove_source`) and the
 art toolkit's owned paths (`COMPONENT_ART_FILES`) for benchmark measurements.
 `backend.library.gateway` exports what the features above it use: the studio RPC helpers (`answered`,
 `answered_with_ctx`, `bad`, `broadcast`, `game_param`, `game_root`, `registered_root`, `request_id`, `started`), the
@@ -87,9 +88,9 @@ Read-only paths use `host.try_connect` to reach an already running broker. The t
   - `mode` (`build_it` or `guided`) follows the game across chat changes. Older records keep the
     `initialPlan` flag or the session's `plan`. A review ending never changes the mode. Only the run
     store can identify an unattended benchmark. Game files cannot select a mode.
-  - `stages`: a Guided session, `{profile, guided, delegated, audio, choices, approved, shown, review, held, closed, finishedAt,
-    questions, sheet, cards, picked, tasks}` (`backend/build/plan_stages.py`; the contract's "Guided session"), carried over from
-    the pending record. Absent for a game started without one.
+  - `stages` holds the [Guided session](../../.agents/skills/hermretro-dev-architecture/references/build-workflow.md).
+    It moves from the pending record to the game and keeps the current review, decisions, history and preferences
+    across delivery and changes of conversation. Absent for a game started without one.
   - `session`: the game's Build conversation, `{storedId, profile, createdAt, aliases, plan?, edit?}` (`aliases`:
     up to 16 later session ids of it, since compression rotates them (noted on each compaction and engine tool
     call), `plan`: true when it began with Guided,

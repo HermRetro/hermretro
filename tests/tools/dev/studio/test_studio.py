@@ -19,6 +19,15 @@ import studio
 BROWSER = "node tools/dev/studio/browser.mjs /x"
 
 
+class StudioFlagsTest(unittest.TestCase):
+    def test_scripted_guided_fixtures_can_opt_out_for_public_start_checks(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("HERMRETRO_FLAGS", None)
+            self.assertIn("guided", studio.flags().split(","))
+            os.environ["HERMRETRO_FLAGS"] = ""
+            self.assertNotIn("guided", studio.flags().split(","))
+
+
 class AliveTest(unittest.TestCase):
     def setUp(self):
         folder = Path(tempfile.mkdtemp())

@@ -1,4 +1,5 @@
 import { host, useEffect } from '#sdk'
+import { useFlag } from '#core/feature-flags.js'
 import { bindingCurrent } from '#core/binding.js'
 import { useProviderCatalog, useStudioSetup } from '#areas/setup/index.js'
 import { effortLabel, effortLevels, fixedEffort, modelTitle, useNewChatModel, useStartPlan } from '#areas/models/index.js'
@@ -70,6 +71,7 @@ function useProvidersRows() {
 const PROVIDERS_SCREEN = { title: 'Providers', useRows: useProvidersRows }
 
 function useBuildRows({ ctx, studio }) {
+  const guided = useFlag('guided')
   const [plan, setPlan] = useStartPlan()
   const model = useNewChatModel(ctx)
   const playable = useHermesSetting({ studio, setting: 'live_player', heading: 'After each successful build', label: 'Refresh playable copy' })
@@ -77,7 +79,7 @@ function useBuildRows({ ctx, studio }) {
 
   return {
     rows: [
-      choiceRow({ id: 'start', heading: 'New games', label: 'First step', choices: START, current: plan, choose: setPlan }),
+      guided && choiceRow({ id: 'start', heading: 'New games', label: 'First step', choices: START, current: plan, choose: setPlan }),
       screenRow({ id: 'model', heading: 'AI models', label: 'New chat model', value: model.pick.model ? modelTitle(model.pick.model) : 'Choose model', screen: MODEL_SCREEN }),
       model.effortOpen && !fixedEffort(model.caps) && choiceRow({ id: 'effort', label: 'Reasoning effort', choices: efforts(model.caps), current: effort, choose: next => model.change({ effort: next }) }),
       model.fastOffered && toggleRow({ id: 'fast', label: 'Fast mode', on: model.pick.fast === true, set: fast => model.change({ fast }) }),

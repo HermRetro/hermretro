@@ -179,11 +179,6 @@ Open **Build** and describe what the player does and how they win.
 > “Make a game called Frog Post. I’m a frog carrying a letter across a pond. Let me hop between lily pads to
 > reach the mailbox on the other side.”
 
-![Starting a game in HermRetro](.github/readme/build.png)
-
-- Choose **Build it** to build and refine your game directly in chat.
-- Choose **Guided** to answer a few questions and approve each part as Hermes makes it.
-
 Send your idea. When the game is ready, select **Play** to try it beside the chat. Tell Hermes what
 happened and what you want to change.
 

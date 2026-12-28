@@ -59,12 +59,12 @@ def notice(access, session, conversation, count, limit):
         return None
 
 
-def _annotate(item, field, tip):
+def annotate(item, field, tip, key="iterationNotice"):
     value = item.get(field)
     if isinstance(value, list):
         for index, block in enumerate(value):
             if isinstance(block, dict) and block.get("type") == "text":
-                updated = _annotate(block, "text", tip)
+                updated = annotate(block, "text", tip, key)
                 return {**item, field: [*value[:index], updated, *value[index + 1 :]]}
     if isinstance(value, str):
         try:
@@ -72,7 +72,7 @@ def _annotate(item, field, tip):
         except (ValueError, RecursionError):
             result = None
         if isinstance(result, dict):
-            result.setdefault("iterationNotice", tip)
+            result.setdefault(key, tip)
             return {**item, field: json.dumps(result, ensure_ascii=False, separators=(",", ":"))}
         return {**item, field: value + "\n[HermRetro] " + tip}
     return item
@@ -84,11 +84,11 @@ def attach(messages, tip):
         return messages
     last = messages[-1]
     if last.get("role") == "tool":
-        last = _annotate(last, "content", tip)
+        last = annotate(last, "content", tip)
     elif last.get("type") == "function_call_output":
-        last = _annotate(last, "output", tip)
+        last = annotate(last, "output", tip)
     elif last.get("role") == "user" and isinstance(last.get("content"), list):
         parts = last["content"]
         if parts and isinstance(parts[-1], dict) and parts[-1].get("type") == "tool_result":
-            last = {**last, "content": [*parts[:-1], _annotate(parts[-1], "content", tip)]}
+            last = {**last, "content": [*parts[:-1], annotate(parts[-1], "content", tip)]}
     return [*messages[:-1], last]

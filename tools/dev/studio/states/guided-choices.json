@@ -1,0 +1,106 @@
+{
+  "shows": "two routes built from a shared race course tile sheet",
+  "from": "new-game",
+  "steps": [
+    "click '[data-mode=\"plan\"]'",
+    "type Make a top-down bird race called Wingtip Cup --into '[aria-label=\"Your game idea\"]'",
+    "click Start Guided mode",
+    "wait Which circuit should we fly? --timeout 120",
+    "click Focus",
+    "click Twin islands",
+    "click Compare",
+    "wait Long reef"
+  ],
+  "scripts": [
+    {
+      "match": "Make a top-down bird race called Wingtip Cup",
+      "steps": [
+        {
+          "call": [
+            {
+              "tool": "chromatic_project_create",
+              "args": {
+                "name": "Wingtip Cup",
+                "destinationPath": "{GAMES}/Wingtip Cup",
+                "template": "starter",
+                "select": true
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_progress",
+              "args": {
+                "tasks": [
+                  {
+                    "name": "Course design",
+                    "state": "choose"
+                  }
+                ]
+              }
+            }
+          ],
+          "expectGuidance": "Course design"
+        },
+        {
+          "call": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "{PROJECT}/art/coast.py",
+                "content": "from PIL import Image, ImageDraw\nsheet = Image.new('RGB', (32,8), '#182642')\ndraw = ImageDraw.Draw(sheet)\ndraw.rectangle((8,0,15,7),'#25566b')\ndraw.line((9,5,13,5), '#56a6b8')\ndraw.rectangle((16,0,23,7),'#fa845f')\ndraw.ellipse((24,0,31,7),'#ffe1a7')\nsheet.save('art/coast.png')\n"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_project_script",
+              "args": {
+                "script": "art/coast.py"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_plan_ask",
+              "args": {
+                "topics": [
+                  "Course design"
+                ],
+                "questions": [
+                  "Which circuit should we fly?"
+                ],
+                "bases": [
+                  "tiles:8 art/coast.png"
+                ],
+                "choices": [
+                  [
+                    "Twin islands|Bank around two islands with a crossover in the middle.|0000000000000000/0033300000033300/0300030000300030/0302103003012030/0301200330021030/0300003003000030/0033330000333300/0000000000000000",
+                    "Long reef|Chase rivals down two straights with tight turns at both ends.|0000000000000000/0003333333333000/0030000000000300/0300122112210030/0300011221110030/0030000000000300/0003333333333000/0000000000000000"
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "say": "I’d take the twin islands for close passes at the crossover."
+        }
+      ]
+    },
+    {
+      "match": "My picks\n1. Twin islands",
+      "steps": [
+        {
+          "say": "I’ll put the crossover between the islands."
+        }
+      ]
+    }
+  ]
+}

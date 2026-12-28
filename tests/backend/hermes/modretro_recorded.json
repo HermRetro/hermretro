@@ -598,8 +598,10 @@
   "chromatic_emulator_step": {
    "a1d5a432af532e0a": [
     "build_it",
+    "unattended"
+   ],
+   "4878436350276736": [
     "guided",
-    "unattended",
     "first review",
     "reviews approved"
    ]
@@ -1130,7 +1132,7 @@
    "e149c014510ab6b0": [
     "build_it"
    ],
-   "fabfb0cd812d3bbd": [
+   "1e20dc8fdd875df9": [
     "guided",
     "first review",
     "reviews approved"
@@ -1185,20 +1187,20 @@
    ]
   },
   "chromatic_plan_ask": {
-   "f00b4b53cf2d6bfe": [
-    "first review",
+   "924c2c5b9d04eb7d": [
+    "first review"
+   ],
+   "39f55aafd1c3b396": [
     "reviews approved"
    ]
   },
   "chromatic_plan_review": {
-   "46efe29bfa0e21d7": [
-    "first review",
+   "eb0a7430b0a74f87": [
     "reviews approved"
    ]
   },
   "chromatic_plan_progress": {
-   "3ea9fc9c5980b96e": [
-    "first review",
+   "2fbf4dc228a22a3c": [
     "reviews approved"
    ]
   }

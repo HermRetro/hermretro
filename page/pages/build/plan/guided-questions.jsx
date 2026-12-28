@@ -1,8 +1,14 @@
 import { Codicon, useEffect, useRef, useState } from '#sdk'
 import { Card, Primary } from './review-card.jsx'
 import { answersMessage } from './question-form.js'
+import { illustratedQuestions } from './choice-reply.js'
+import { ChoiceDeck } from './examples/choice-deck.jsx'
 
-export function GuidedQuestions({ plan, send }) {
+export function GuidedQuestions(props) {
+  return illustratedQuestions(props.plan) ? <ChoiceDeck {...props} /> : <SimpleQuestions {...props} />
+}
+
+function SimpleQuestions({ plan, send, onAnswer }) {
   const [at, set] = useState(0)
   const [answers, save] = useState([])
   const [selected, select] = useState([])
@@ -24,8 +30,15 @@ export function GuidedQuestions({ plan, send }) {
     const all = answers.slice()
     all[at] = value
     save(all)
-    if (last) void send(answersMessage(plan.questions, all))
-    else set(at + 1)
+    if (!last) return set(at + 1)
+    const message = answersMessage(plan.questions, all)
+    if (!onAnswer) return void send(message)
+    const values = all.map((text, index) => {
+      if (!text.trim()) return null
+      const i = selected[index]
+      return plan.choices[index]?.[i] ? i : text.trim()
+    })
+    void onAnswer(values, message)
   }
   useEffect(() => {
     form.current?.querySelector('textarea, button')?.focus({ preventScroll: true })
@@ -73,7 +86,11 @@ export function GuidedQuestions({ plan, send }) {
               onClick={() => choose(i, i < custom ? option.name : pick === i ? answer : '')}
             >
               <kbd>{i + 1}</kbd>
-              {option.name}
+              <span className="cs-gd-answer">
+                {option.name}
+                {option.recommended && <b>Recommended</b>}
+                {option.note && <small>{option.note}</small>}
+              </span>
               {option.palette?.map((color, j) => (
                 <i key={j} style={{ background: color }} />
               ))}
@@ -84,6 +101,7 @@ export function GuidedQuestions({ plan, send }) {
           <textarea
             autoFocus
             aria-label="Your answer"
+            maxLength={600}
             value={answer}
             placeholder="Your answer…"
             onChange={e => choose(custom, e.target.value)}

@@ -3,7 +3,8 @@ import { useProjectAssets } from '#pages/build/composer/mentions.js'
 import { AssetImage } from '#pages/build/assets/images.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { Pin } from '#pages/build/player/pin-editor.jsx'
-import { isApproval, selectedOption, soundStage, STAGE_NAMES } from './plan-view.js'
+import { isApproval, savedCard, selectedOption, soundStage, STAGE_NAMES } from './plan-view.js'
+import { LiveTopics } from './topics.jsx'
 import { Palette } from './plan-cards.js'
 
 export const labels = {
@@ -55,11 +56,13 @@ function Cast({ game, limit = 4 }) {
   ) : null
 }
 
-export function GameDesign({ game, plan, close, edit, decisions }) {
-  const { brief, level, levels } = plan.cards
+export function GameDesign({ game, plan, close, edit, decisions, steer }) {
+  const brief = savedCard(plan, 'brief')
+  const level = savedCard(plan, 'level')
+  const levels = savedCard(plan, 'levels')
   const style = selectedOption(plan, 'style')
   const details = brief?.details ?? []
-  const sound = soundCount(plan)
+  const sound = !plan.continuous && soundCount(plan)
   const maps = levels?.options ?? []
   const [expanded, expand] = useState(null)
   const [showSounds, toggleSounds] = useState(false)
@@ -78,7 +81,7 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
       <div className="cs-gd-identity">
         {style?.image && <img src={style.image} alt={style.name} />}
         <div>
-          <strong>{brief?.title ?? game?.title}</strong>
+          <strong>{plan.gameName ?? brief?.title ?? game?.title}</strong>
           <p>
             {details
               .filter((d) => /^(genre|players)$/i.test(d.name))
@@ -88,6 +91,7 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
           {style?.image && <Palette image={style.image} />}
         </div>
       </div>
+      {steer && <LiveTopics plan={plan} save={steer} key={JSON.stringify([plan.openTopics, plan.finish])} />}
       {brief && (
         <section>
           <b>Goal</b>
@@ -100,7 +104,7 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
           <Cast game={game} />
         </section>
       )}
-      {brief && (
+      {(brief || (plan.live && Object.keys(game?.card?.controls ?? {}).length > 0)) && (
         <section>
           <b>Controls</b>
           <Controls game={game} plan={plan} />
@@ -108,13 +112,13 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
       )}
       {(level || maps.length > 0) && (
         <section>
-          <b>Levels</b>
+          <b>{plan.continuous ? 'Playtests and maps' : 'Levels'}</b>
           {[level, ...maps].map(
             (entry, i) =>
               entry && (
                 <div key={i}>
                   <button className="cs-gd-line" disabled={!entry.image} onClick={() => expand(expanded === i ? null : i)}>
-                    {entry.image ? <img src={entry.image} alt="" /> : String(i + 1).padStart(2, '0')} {entry.name || 'First level'}
+                    {entry.image ? <img src={entry.image} alt="" /> : String(i + 1).padStart(2, '0')} {entry.name || (plan.continuous ? 'Playtest' : 'First level')}
                     <span className="cs-grow" />
                     {entry.image ? (
                       <Codicon name={expanded === i ? 'chevron-down' : 'chevron-right'} />
@@ -140,6 +144,12 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
           {showSounds && <SoundList plan={plan} />}
         </section>
       )}
+      {plan.decisions?.filter(row => !['brief', 'level', 'levels'].includes(row.kind)).map(({ topic, value, by, kind, effect }, i) => (
+        <section key={'decision' + i}>
+          <b>{topic === kind ? labels[kind] : topic} · {by === 'agent' ? 'HermRetro' : 'You'}</b>
+          <p>{value}{effect && ' · ' + effect}</p>
+        </section>
+      ))}
       {plan.sheet.map(({ section, text }, i) => (
         <section key={i}>
           <b>{section}</b>
@@ -208,6 +218,20 @@ export function Decision({ plan, stage, game, children }) {
 }
 
 export function GuidedMessage({ plan, user, children }) {
+  if (plan.continuous && user.text?.startsWith('My picks\n1. ')) {
+    const picks = user.text.slice('My picks\n1. '.length).split(/\n[2-5]\. /)
+    return (
+      <details className="cs-gd-receipt">
+        <summary>
+          <Codicon name="check" size={16} />
+          <strong>My picks</strong>
+          <span className="cs-gd-picks">{picks.join(' · ')}</span>
+          <Codicon name="chevron-down" />
+        </summary>
+        {children}
+      </details>
+    )
+  }
   if (user.text?.startsWith('Playtest feedback · ')) return <FeedbackReceipt user={user}>{children}</FeedbackReceipt>
   return (
     <DecisionReceipt plan={plan} user={user}>
@@ -219,7 +243,7 @@ export function GuidedMessage({ plan, user, children }) {
 function DecisionReceipt({ plan, user, children }) {
   const text = user.text ?? ''
   if (!isApproval(text)) return children
-  const stage = plan.all.find(
+  const stage = text.startsWith('Approved: playtest') ? 'level' : plan.all.find(
     (k) =>
       text.startsWith('Approved: ' + STAGE_NAMES[k].toLowerCase() + '.') ||
       text.startsWith('Approved: ' + STAGE_NAMES[k].toLowerCase() + ' (')

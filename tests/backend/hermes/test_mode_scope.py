@@ -5,12 +5,13 @@ import unittest
 from unittest.mock import patch
 
 from backend.build import modes, plan_stages
-from backend.build.gateway import build_rpcs, stage_tools
+from backend.build.gateway import build_rpcs, stage_tools, plan_previews
 from backend.build.gateway.report_tools import BUILD_REPORT_TOOL
 from backend.hermes import catalog, contracts, guides, host, scope, workflow
 from backend.library import Access, bindings
 from backend.library.gateway import hooks
 from backend.system import engines, flags, paths
+from tests.backend.build.interview import complete_interview, saved_chat, saved_stages
 from tests.support import isolated_home, make_library_game, throwaway_deps
 
 PLAN = "hermretro:game-planning"
@@ -31,6 +32,8 @@ class ModeScope(unittest.TestCase):
         with patch.object(flags, "read", return_value=flags.Selection(engine=engine)):
             result = self.build({"action": "start", "stored": chat, "plan": guided, "engine": "ignored"})
         self.assertTrue(result["ok"], result)
+        if guided:
+            saved_chat(self.registry, chat)
         return chat
 
     def test_call_reminders_only_during_finite_guided_delivery(self):
@@ -84,10 +87,16 @@ class ModeScope(unittest.TestCase):
     def check_catalog(self, chat, engine, guided):
         names = [REVIEW, "chromatic_plan_progress", "chromatic_plan_ask", COMPONENT, SCENE, "chromatic_graphics_to_c"]
         expected = {SCENE} if engine == engines.MODRETRO else {"chromatic_graphics_to_c"}
+        current = scope.current(chat).stages
+        needs_brief = guided and "brief" not in current["approved"]
         if engine in (engines.HERMRETRO, engines.HERMRETRO_V2):
             expected.add(COMPONENT)
         if guided:
             expected.update(names[:3])
+            if needs_brief:
+                expected.remove("chromatic_plan_progress")
+                if plan_stages.interview_pending(current):
+                    expected.remove(REVIEW)
         system = "\n".join([PLAN, *(f"hermretro:{e.guide}" for e in engines.ENGINES.values())])
         raw = {"system": system, "tools": [{"name": name} for name in names]}
         filtered = catalog.request(raw, session_id=chat)["request"]
@@ -111,12 +120,14 @@ class ModeScope(unittest.TestCase):
                 ("tool_describe", {"names": [name]}),
                 ("tool_call", {"calls": [{"name": name}]}),
             ]:
-                self.assertEqual(scope.authorize(tool, args, chat, None) is None, name in expected, (chat, tool, name))
+                writing = name in (SCENE, COMPONENT, "chromatic_graphics_to_c") and tool != "tool_describe"
+                allowed = name in expected and not (needs_brief and writing)
+                self.assertEqual(scope.authorize(tool, args, chat, None) is None, allowed, (chat, tool, name))
         for page in ("SKILL.md", "references/review.md", "references/review-tools.md", "templates/GAME-BRIEF.md"):
             args = {"name": PLAN, "file_path": page}
             self.assertEqual(scope.authorize("skill_view", args, chat, None) is None, guided)
             result = catalog.discovery("skill_view", args, lambda _: '{"content":"allowed"}', session_id=chat)
-            if engine == engines.HERMRETRO_V2 and guided:
+            if engine == engines.HERMRETRO_V2 and guided and not page.startswith("references/"):
                 self.assertIn("defining details" if page.startswith("templates/") else "Guided creation", result)
             else:
                 self.assertEqual("allowed" in result, guided)
@@ -164,9 +175,187 @@ class ModeScope(unittest.TestCase):
                     self.assertEqual((entry["engine"], entry["mode"]), (engine, expected))
                     self.check_catalog(chat + "-reopened", engine, guided)
 
+    def test_a_fresh_chat_can_guide_changes_to_a_delivered_game_on_every_engine(self):
+        for engine in engines.ENGINES:
+            with self.subTest(engine=engine):
+                chat = self.start(engine, True)
+                find = bindings.plan_in("studio", ids=[chat])
+                complete_interview(chat, chat, "Race the tide")
+                plan_stages.show(
+                    self.registry,
+                    find,
+                    "brief",
+                    {"title": chat, "summary": "Race the tide", "plays": ["Run"], "controls": [], "details": []},
+                    None,
+                )
+                plan_stages.approve(
+                    self.registry,
+                    find,
+                    "brief",
+                    plan_stages.public(find(self.registry.load()))["review"],
+                    stored=chat,
+                    skip=["art"],
+                    rest=True,
+                )
+                game, root = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
+                self.registry.claim_pending(game, "studio", [chat])
+                self.registry.present(str(root))
+                self.registry.unbind(game, chat, "studio")
+                new = chat + "-edit"
+                self.registry.bind(game, new, "studio")
+                self.check_catalog(new, engine, True)
+                context = hooks.game_context(lambda _: "")(session_id=new, is_first_turn=True)["context"]
+                self.assertIn(workflow.GUIDED_EDIT, context)
+                self.assertIn("Race the tide", context)
+                self.assertNotIn("Finish this request", context)
+                self.assertIn("Decide without reviews for art", context)
+                self.assertEqual(scope.current(new).engine, engine)
+                args = {"stage": "proposal", "topic": "Tide", "summary": "Slow down the rising water."}
+                self.assertTrue(json.loads(stage_tools.plan_review_handler(args, session_id=new))["ok"])
+                plan = self.build({"action": "plan", "game": game})["plan"]
+                approve = {"action": "approve", "game": game, "stage": "proposal", "review": plan["review"]}
+                self.assertEqual(self.build({**approve, "stored": chat})["code"], "STALE")
+                self.assertTrue(self.build({**approve, "stored": new})["ok"])
+                restored = workflow.restored("game", self.registry.get(game), "studio")
+                self.assertIn("Tide=Slow down", restored)
+                self.assertNotIn("Build It", restored)
+
+    def test_guided_edits_keep_the_engine_and_restore_more_choices_only_when_needed(self):
+        for engine, chosen in engines.PROFILES.items():
+            with self.subTest(engine=engine):
+                _, root = make_library_game(self.home, engine, c=chosen.format == "gbdk")
+                brief = root / "docs/game/GAME-BRIEF.md"
+                brief.parent.mkdir(parents=True, exist_ok=True)
+                brief.write_text("Relaxed tide. Hop between pads.")
+                bound = {"engine": engine, "kind": chosen.format, "projectRoot": str(root), "lastDeliveredAt": 3}
+                bound["stages"] = saved_stages("studio")
+                bound["stages"].update(
+                    approved=["brief", "proposal"],
+                    required=["edit"],
+                    cards={"brief": {"summary": "Race the tide"}},
+                    decisions=[
+                        {"kind": "proposal", "topic": "Tide", "value": "Relaxed", "by": "user"},
+                        {"kind": "question", "topic": "Move?", "value": "Hop between pads", "by": "user"},
+                        {"kind": "note", "topic": "Map", "value": "One pond", "by": "agent"},
+                    ],
+                )
+                edit = workflow.context("game", bound, "studio")
+                for text in (
+                    f"Engine: {chosen.name}",
+                    f"hermretro:{chosen.guide}",
+                    "chromatic_rom_build",
+                    "Mode: Guided",
+                    "Apply clear requests",
+                    "major open design choices",
+                    "chromatic_plan_ask",
+                    "chromatic_plan_review",
+                    "docs/game/GAME-BRIEF.md",
+                    "Move?=Hop",
+                ):
+                    self.assertIn(text, edit)
+                for text in (
+                    "chromatic_project_create",
+                    "For a new game",
+                    "on creation",
+                    "Tide=Relaxed",
+                    "Map=One pond",
+                ):
+                    self.assertNotIn(text, edit)
+                restored = workflow.context("game", bound, "studio", resuming=True)
+                self.assertIn("Tide=Relaxed", restored)
+                self.assertIn("Map=One pond", restored)
+                bound["stages"].update(held=True, questions=["Why hop?"])
+                waiting = workflow.context("game", bound, "studio")
+                self.assertIn("Why hop?", waiting)
+                self.assertNotIn("chromatic_rom_build", waiting)
+                self.assertNotIn(workflow.GUIDED_EDIT, waiting)
+
+    def test_only_complete_closed_games_reopen_and_keep_their_engine(self):
+        stages = {"guided": True, "closed": True, "approved": ["brief", "level"], "finishedAt": 2}
+        bound = {"mode": modes.GUIDED, "stages": stages, "lastDeliveredAt": 3, **engines.snapshot(engines.SCRATCH)}
+        self.assertIsNone(modes.recorded(bound, "studio"))
+        stages["delegated"] = ["style", "art", "levels", "presentation"]
+        self.assertEqual(modes.recorded(bound, "studio"), modes.GUIDED)
+        self.assertTrue(plan_stages.public(bound)["continuous"])
+        self.assertEqual(plan_stages.public(bound)["delegated"], [])
+        self.assertIn(workflow.GUIDED_EDIT, workflow.context("game", bound, "studio"))
+        self.assertTrue(stages["closed"])
+        stages.update(held=True, shown="level")
+        self.assertIsNone(modes.recorded(bound, "studio"))
+
+    def test_new_guided_turns_load_only_the_choice_and_review_fields_they_can_use(self):
+        tools = [stage_tools.PLAN_ASK_TOOL, stage_tools.PLAN_REVIEW_TOOL]
+        original = json.dumps(tools)
+        for engine in engines.ENGINES:
+            with self.subTest(engine=engine):
+                chat = self.start(engine, True)
+
+                def listed(chat=chat):
+                    return catalog.request({"tools": tools}, session_id=chat)["request"]["tools"]
+
+                (ask,) = listed()
+                self.assertNotIn("required", ask["parameters"])
+                self.assertEqual(ask, catalog._schema(ask["name"], ask, scope.current(chat)))
+                self.assertIn("scene:", ask["description"])
+                self.assertEqual(complete_interview(chat)["interview"], [])
+                ready, review = listed()
+                self.assertEqual(ready, ask)
+                fields = ask["parameters"]["properties"]
+                self.assertEqual(set(fields), {"questions", "choices", "bases", "topics", "depends", "repair"})
+                self.assertEqual(fields["questions"]["maxItems"], 3)
+                self.assertEqual(fields["choices"]["items"]["items"]["type"], "string")
+                self.assertIn("Name|", ask["description"])
+                self.assertLess(len(json.dumps(ask)), len(json.dumps(tools[0])))
+                self.assertEqual(set(review["parameters"]["properties"]), {"stage", "brief"})
+                self.assertEqual(review["parameters"]["properties"]["stage"]["enum"], ["brief"])
+                self.assertLess(len(json.dumps(review)), len(json.dumps(tools[1])) * 0.35)
+                controls = review["parameters"]["properties"]["brief"]["properties"]["controls"]
+                self.assertIn("topics", review["parameters"]["properties"]["brief"]["required"])
+                self.assertEqual(catalog._schema(REVIEW, review, policy=scope.current(chat, None)), review)
+                self.assertEqual(controls.get("minItems", 0), 0 if engine == engines.HERMRETRO_V2 else 1)
+                if engine == engines.HERMRETRO_V2:
+                    self.assertIn("[]", controls["description"])
+                for original_tool, tool in zip(tools, (ask, review), strict=True):
+                    name = tool["name"]
+                    raw = json.dumps({"tools": {name: {k: v for k, v in original_tool.items() if k != "name"}}})
+                    details = catalog.discovery(
+                        "tool_describe", {"names": [name]}, lambda _, raw=raw: raw, session_id=chat
+                    )
+                    self.assertEqual(json.loads(details)["tools"][name]["parameters"], tool["parameters"])
+                find = bindings.plan_in("studio", ids=[chat])
+                plan_stages.show(self.registry, find, "brief", {"topics": ["Game feel"]}, None)
+                self.assertEqual(listed(), [ask, review])
+                plan_stages.approve(
+                    self.registry, find, "brief", plan_stages.public(find(self.registry.load()))["review"], stored=chat
+                )
+                later, available = listed()
+                self.assertNotIn("required", later["parameters"])
+                self.assertEqual(set(later["parameters"]["properties"]), set(fields) - {"depends"})
+                self.assertIn("tune:", later["description"])
+                self.assertNotIn("tune:", ask["description"])
+                fields = available["parameters"]["properties"]
+                self.assertEqual(set(fields), set(tools[1]["parameters"]["properties"]) - {"plan"})
+                self.assertIn("level", fields["stage"]["enum"])
+                plan_stages.show(self.registry, find, "brief", {"topics": []}, None)
+                revision = plan_stages.public(find(self.registry.load()))["review"]
+                plan_stages.approve(self.registry, find, "brief", revision, stored=chat, topics=[])
+                settled, _ = listed()
+                self.assertNotIn("required", settled["parameters"])
+                self.assertNotIn("topics", settled["parameters"]["properties"])
+                self.assertIn("tune:", settled["description"])
+        self.assertEqual(json.dumps(tools), original)
+
     def test_a_held_review_blocks_nested_edits_and_early_presentation(self):
         chat = self.start(engines.HERMRETRO, True)
-        asked = stage_tools.plan_ask_handler({"questions": ["What is the objective?"]}, session_id=chat)
+        asked = stage_tools.plan_ask_handler(
+            {
+                "questions": ["What is the objective?"],
+                "topics": ["play"],
+                "bases": ["lines"],
+                "choices": [["Race|Beat a rival|Win the cup!", "Deliver|Find a home|Find a nest!"]],
+            },
+            session_id=chat,
+        )
         self.assertTrue(json.loads(asked)["ok"])
         for name in (COMPONENT, "chromatic_present_game", "chromatic_project_create", "chromatic_build_report"):
             self.assertIsNotNone(scope.authorize("tool_call", {"calls": [{"name": name}]}, chat, None))
@@ -180,22 +369,55 @@ class ModeScope(unittest.TestCase):
         def listed():
             return catalog.request(raw, session_id=chat)["request"]["tools"]
 
+        self.assertNotIn(REVIEW, [tool["name"] for tool in listed()])
+        complete_interview(chat)
         before = listed()
         self.assertEqual([tool["name"] for tool in before], names)
         find = bindings.plan_in("studio", ids=[chat])
-        plan_stages.show(self.registry, find, "brief", {}, None)
+        plan_stages.show(self.registry, find, "brief", {"topics": ["Game feel"]}, None)
         self.assertEqual(listed(), before)
         for tool, args in ((SCENE, {}), ("tool_call", {"calls": [{"name": SCENE, "arguments": {}}]})):
             self.assertIn("has not answered", scope.authorize(tool, args, chat, None)["message"])
         self.assertIsNone(scope.authorize("tool_describe", {"names": [SCENE]}, chat, None))
-        plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
+        plan_stages.approve(
+            self.registry, find, "brief", plan_stages.public(find(self.registry.load()))["review"], stored=chat
+        )
         self.assertEqual(listed(), before)
+
+    def choose_pace(self, chat, find):
+        response = stage_tools.plan_ask_handler(
+            {
+                "questions": ["How fast?"],
+                "topics": ["Game feel"],
+                "bases": ["lines"],
+                "choices": [["Fast|Quick turns|Speed run", "Slow|Time to steer|Scenic tour"]],
+            },
+            session_id=chat,
+        )
+        self.assertTrue(json.loads(response)["ok"])
+        plan_stages.answer(
+            self.registry,
+            find,
+            plan_stages.public(find(self.registry.load()))["review"],
+            chat,
+            [0],
+            plan_previews.select,
+        )
 
     def test_a_level_being_played_leaves_only_drawings_to_write(self):
         chat = self.start(engines.HERMRETRO, True)
+        complete_interview(chat)
         find = bindings.plan_in("studio", ids=[chat])
-        plan_stages.show(self.registry, find, "brief", {}, None)
-        plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["style", "art"])
+        plan_stages.show(self.registry, find, "brief", {"topics": ["Game feel"]}, None)
+        plan_stages.approve(
+            self.registry,
+            find,
+            "brief",
+            plan_stages.public(find(self.registry.load()))["review"],
+            stored=chat,
+            skip=["style", "art"],
+        )
+        self.choose_pace(chat, find)
         game, root = make_library_game(self.home, chat, c=True)
         self.registry.claim_pending(game, "studio", [chat])
 
@@ -209,13 +431,14 @@ class ModeScope(unittest.TestCase):
         moved = f"Move File: {root}/art/map.png -> {root}/src/map.png"
         source = f"Update File: {root}/src/main.c"
         self.assertEqual([write("src/new.c"), patched(moved), patched(source)], [None] * 3)
-        plan_stages.show(self.registry, find, "level", {}, None)
+        self.registry.present(str(root), preview=True, unfinished={"request": "Try the first level."})
+        shown = plan_stages.show(self.registry, find, "level", {}, None)
         for name in ("art/map.py", "docs/maps.md", "scratch/map.py"):
             self.assertIsNone(write(name), name)
         self.assertIsNone(patched(f"Add File: {root}/art/map.py"))
         for refused in (write("src/new.c"), write("README.md"), patched(moved), patched(source)):
             self.assertEqual(refused["message"], plan_stages.KEPT)
-        plan_stages.approve(self.registry, find, "level", 2, stored=chat)
+        plan_stages.approve(self.registry, find, "level", shown["review"], stored=chat)
         self.assertEqual([write("src/new.c"), patched(moved), patched(source)], [None] * 3)
 
     def test_guided_reports_a_whole_run_only_when_asked_and_build_it_reads_as_before(self):
@@ -277,6 +500,7 @@ class ModeScope(unittest.TestCase):
         original = json.dumps(tool)
         for engine in engines.ENGINES:
             chat = self.start(engine, True)
+            complete_interview(chat)
             policy = Access(engine, mode=modes.GUIDED)
             schema = catalog._schema(REVIEW, tool, policy)
             brief = schema["parameters"]["properties"]["brief"]
@@ -291,7 +515,9 @@ class ModeScope(unittest.TestCase):
                     self.assertEqual(answer.get("ok", False), allowed and extra == {"controls": []}, answer)
             if allowed:
                 find = bindings.plan_in("studio", ids=[chat])
-                plan_stages.approve(self.registry, find, "brief", 1, stored=chat)
+                plan_stages.approve(
+                    self.registry, find, "brief", plan_stages.public(find(self.registry.load()))["review"], stored=chat
+                )
                 bound = self.registry.binding_for("studio", [chat])[1]
                 for resuming in (False, True):
                     note = workflow.context("pending", bound, "studio", resuming=resuming)
@@ -301,12 +527,11 @@ class ModeScope(unittest.TestCase):
 
     def test_v2_does_not_assume_a_specific_game_structure_at_review_or_delivery(self):
         engine = engines.HERMRETRO_V2
-        for stage in ("style", "art", "level", "levels", "presentation"):
-            text = workflow.stage_guidance(stage, engine, guided=True)
-            self.assertNotRegex(text.lower(), r"first level|to its exit|each remaining level|the ending returns")
-            self.assertIn("Only the user approves", text)
-        self.assertIn("options:[]", workflow.stage_guidance("levels", engine, guided=True))
-        self.assertIn("immediate start", workflow.stage_guidance("presentation", engine, guided=True))
+        text = workflow.guided_build(engine)
+        self.assertNotRegex(text.lower(), r"first level|to its exit|each remaining level|the ending returns")
+        self.assertIn("Only the user approves", text)
+        self.assertIn("immediate starts", text)
+        self.assertIn("Work in any order", text)
         self.assertIn("requested continuous run", workflow.guided_build(engine))
         self.assertIn("Use F1", workflow.guided_build(engine))
         self.assertNotIn("ending returns to play", workflow.guided_build(engine))
@@ -314,30 +539,44 @@ class ModeScope(unittest.TestCase):
     def test_a_guided_level_is_played_the_way_its_engine_answers_best(self):
         for engine in engines.ENGINES:
             chat = self.start(engine, True)
+            complete_interview(chat)
             find = bindings.plan_in("studio", ids=[chat])
-            plan_stages.show(self.registry, find, "brief", {}, None)
-            plan_stages.approve(self.registry, find, "brief", 1, stored=chat, skip=["style"])
+            plan_stages.show(self.registry, find, "brief", {"topics": ["Game feel"]}, None)
+            plan_stages.approve(
+                self.registry,
+                find,
+                "brief",
+                plan_stages.public(find(self.registry.load()))["review"],
+                stored=chat,
+                skip=["style"],
+            )
+            self.choose_pace(chat, find)
+            game, _ = make_library_game(self.home, chat, c=engine != engines.MODRETRO)
+            self.registry.claim_pending(game, "studio", [chat])
             while_waiting = json.loads(stage_tools.plan_review_handler({"stage": "art"}, session_id=chat))["nextStep"]
-            plan_stages.approve(self.registry, find, "art", 2, stored=chat)
-            level = workflow.context("pending", self.registry.binding_for("studio", [chat])[1], "studio")
-            for text in (while_waiting, level, workflow.guided_build(engine)):
+            shown = plan_stages.public(self.registry.get(game))
+            plan_stages.approve(self.registry, find, "art", shown["review"], stored=chat)
+            level = workflow.context("game", self.registry.get(game), "studio")
+            self.assertIn("independent", while_waiting)
+            self.assertNotIn("chromatic_emulator_step", while_waiting)
+            for text in (level, workflow.guided_build(engine)):
                 with self.subTest(engine=engine, text=text[:60]):
                     self.assertEqual("recording:{}" in text, engine != engines.MODRETRO)
                     self.assertEqual("startX and startY" in text, engine == engines.MODRETRO)
-                    self.assertEqual("up to ten chromatic_emulator_step entries" in text, engine == engines.MODRETRO)
+                    self.assertEqual("one chromatic_emulator_step inputs" in text, engine == engines.MODRETRO)
                     self.assertEqual("references/gb-studio-routes.md" in text, engine == engines.MODRETRO)
                     self.assertEqual("references/gb-studio-sound.md" in text, engine == engines.MODRETRO)
-                    self.assertIn("never start again from power-on", text)
+                    self.assertIn("power-on" if engine != engines.MODRETRO else "Restore the start", text)
                     self.assertNotRegex(text, r"\{(onward|sound)\}")
 
-    def test_the_system_rule_against_batches_allows_the_steps_guided_asks_for(self):
+    def test_guided_sequences_need_no_exception_to_the_one_call_rule(self):
         for engine in engines.ENGINES:
             for guided in (True, False):
-                chat, steps = self.start(engine, guided), guided and engine == engines.MODRETRO
+                chat = self.start(engine, guided)
                 asked = {"messages": [{"role": "system", "content": workflow.SYSTEM_PROMPT_SECTION}]}
                 rule = catalog.request(asked, session_id=chat)["request"]["messages"][0]["content"]
-                self.assertEqual(workflow.STEP_BATCH in rule, steps, (engine, guided))
-                self.assertEqual(workflow.NO_BATCH in rule, not steps, (engine, guided))
+                self.assertIn(workflow.NO_BATCH, rule, (engine, guided))
+                self.assertNotIn("except up to ten", rule)
 
     def test_only_a_guided_studio_game_reads_the_studios_own_c_and_never_writes_it(self):
         self.enterContext(throwaway_deps(self.home.base))
@@ -459,7 +698,7 @@ class ModeScope(unittest.TestCase):
                 shown = catalog.request(payload)["request"]
                 own = shown["tools"][0]["parameters"]
                 self.assertIn("sampleCount", own["properties"])
-                self.assertNotIn("inputs", own["properties"])
+                self.assertEqual("inputs" in own["properties"], mode == modes.GUIDED)
                 result = catalog.discovery("tool_call", call, lambda _: refusal)
                 self.assertEqual(shown["messages"][0]["content"], result)
                 error = json.loads(result)["error"]
@@ -516,7 +755,7 @@ class ModeScope(unittest.TestCase):
     def test_a_closed_review_is_still_guided(self):
         for engine in engines.ENGINES:
             bound = {**engines.snapshot(engine), "mode": modes.GUIDED, "initialPlan": True, "presented": {"t": 3}}
-            plan_stages.begin(bound, "studio")
+            bound["stages"] = saved_stages("studio")
             bound["stages"].update(approved=["brief"], delegated=list(plan_stages.GUIDED[1:]), finishedAt=2)
             for closed in (False, True):
                 bound["stages"]["closed"] = closed

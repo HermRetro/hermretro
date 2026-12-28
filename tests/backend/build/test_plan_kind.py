@@ -10,6 +10,7 @@ from backend.build import plan_stages
 from backend.build.gateway import stage_tools
 from backend.build.gateway import build_rpcs
 from backend.system import flags as experiments
+from tests.backend.build.interview import complete_interview, saved_chat
 from tests.support import isolated_home
 
 PROFILE = "/profiles/studio"
@@ -31,6 +32,7 @@ class PlanKind(unittest.TestCase):
         self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(engine="gbdk")))
         build = build_rpcs.rpc_build(mock.Mock())
         self.assertTrue(build({"action": "start", "stored": CHAT, "plan": True})["ok"])
+        saved_chat(hermes_host.registry(), CHAT)
         self.assertEqual(hermes_host.registry().binding_for(PROFILE, [CHAT])[1]["kind"], "gbdk")
 
     def blocked(self, tool):
@@ -38,6 +40,7 @@ class PlanKind(unittest.TestCase):
         return answer["message"] if answer else None
 
     def test_a_waiting_review_holds_a_c_games_writing_tools_as_it_holds_gb_studios(self):
+        complete_interview(CHAT, BRIEF["title"], BRIEF["plays"][0])
         stage_tools.plan_review_handler({"stage": "brief", "brief": BRIEF}, conversation_id=CHAT, session_id=CHAT)
         for tool in (*C_WRITING, *GB_STUDIO_WRITING):
             with self.subTest(tool):

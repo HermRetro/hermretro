@@ -18,8 +18,13 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   })
   let plan = session()
   const frog = frogPost({ session: { storedId: 'st-frog' }, stages: plan })
-  buildScenario({ selected: frog.id })
-  const shelf = fields => answered({ games: [{ ...frog, ...fields }], device: { hardwareEnabled: false, skipped: true } })
+  buildScenario({ selected: 'pending:st-frog' })
+  let created = false
+  const shelf = fields => answered({
+    games: created ? [{ ...frog, ...fields }] : [],
+    pending: created ? [] : [{ storedId: 'st-frog', name: frog.title, stages: plan }],
+    device: { hardwareEnabled: false, skipped: true }
+  })
   scenario.games = shelf()
   const log = []
   let refusal = null
@@ -30,9 +35,9 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   scenario.byMethod['session.steer'] = steer
   scenario.byMethod['plugin.hermretro.build'] = params => {
     if (params.action === 'plan') return { ok: true, plan }
-    if (params.action !== 'approve' && params.action !== 'withdraw') return { ok: true }
+    if (!['approve', 'withdraw', 'answer'].includes(params.action)) return { ok: true }
     if (refusal) return refusal
-    log.push([params.action, params.review])
+    log.push(params.action === 'answer' ? ['answer', params.review, params.answers] : [params.action, params.review])
     plan = session({ approved: plan.approved, cards: plan.cards })
     return { ok: true }
   }
@@ -56,6 +61,55 @@ await runScenario(async ({ act, answered, buildScenario, check, click, ctx, dom,
   const users = () => [...view.node.querySelectorAll('.cs-b-turn .cs-b-user')].map(row => row.textContent)
 
   await event('message.start', { turn_id: 'T1' })
+  await show({ continuous: true, building: true, openTopics: ['Pond design', 'Jump feel'] })
+  await press('Jump feel')
+  check('a reserved topic can steer the running turn without mutating a decision', () => {
+    assert.deepEqual(log, [['steer', 'Ask me about Jump feel now with examples from my game.']])
+    assert.match(find('.cs-gd-topics').textContent, /Pond designJump feel/)
+  })
+  log.length = 0
+  const routes = [
+    { name: 'Islands', note: 'Hop around two loops.', image: PIXEL, width: 96, height: 64 },
+    { name: 'Banks', note: 'Follow the river.', image: PIXEL, width: 96, height: 64 }
+  ]
+  const offerRoutes = async () => {
+    plan = session({
+      continuous: true, questions: ['Which route?'], choices: [routes],
+      openTopics: ['Route design', 'Jump feel'], subjects: ['Route design']
+    })
+    scenario.games = shelf({ stages: plan })
+    await tool('chromatic_plan_ask', { questions: plan.questions, topics: plan.subjects })
+    await settle(200)
+  }
+  await offerRoutes()
+  check('a new design question appears in the running turn without a request from the player', () => {
+    assert.match(find('.cs-gd-review').textContent, /Which route\?/)
+    assert.deepEqual(log, [])
+  })
+  await act(async () => find('.cs-gd-option:nth-child(2)').click())
+  await tool('write_file', { path: '/game/art/glow.py' })
+  await settle(200)
+  check('independent work preserves the selected route', () => assert.match(find('.cs-gd-option[aria-pressed=true]').textContent, /Banks/))
+  created = true
+  scenario.games = shelf({ stages: plan })
+  await view.rerender()
+  await settle(200)
+  check('the same decision keeps its pick when the project replaces its pending chat', () => {
+    assert.match(find('.cs-gd-option[aria-pressed=true]')?.textContent ?? '', /Banks/)
+  })
+  await offerRoutes()
+  check('a fresh review with the same labels starts without a pick', () => {
+    assert.ok(!find('.cs-gd-option[aria-pressed=true]'))
+    assert.ok(find('.cs-gd-questions .go').disabled)
+    assert.deepEqual(log, [])
+  })
+  await act(async () => find('.cs-gd-option:nth-child(2)').click())
+  await press('Send')
+  check('one pick reaches the active agent without copying the examples into chat', () => {
+    assert.deepEqual(log, [['answer', review - 1, [1]], ['steer', 'My picks\n1. Banks']])
+    assert.ok(!find('.cs-gd-review'))
+  })
+  log.length = 0
   await show({ shown: 'style', cards: { brief, style: { options } } })
   check('a card appears while the agent is still working', () => assert.match(find('.cs-gd-review').textContent, /Art style/))
   await act(async () => find('.cs-b-pm-shot:nth-child(2)').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })))

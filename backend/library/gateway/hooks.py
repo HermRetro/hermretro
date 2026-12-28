@@ -37,7 +37,7 @@ def guard_patch(tool_name=None, args=None, conversation_id=None, session_id=None
         named = file_guard.targets(args)
         if named and all(scope.writable(path, entry=entry) for path, entry in named):
             return None
-        if plan_stages.playing(scope.stages):
+        if plan_stages.draft_only(scope.stages):
             message = plan_stages.KEPT
     except Exception:
         host.logger.warning("Could not establish patch ownership", exc_info=True)
@@ -62,7 +62,12 @@ def game_context(source_guidance):
                 if mode != modes.GUIDED:
                     return unavailable
                 return {"context": plan_stages.recover(registry, find, retry)}
-            if kind and plan_stages.owned(bound, profile) and plan_stages.public(bound):
+            plan = plan_stages.own(bound, profile) if kind else None
+            if (
+                plan
+                and not plan["closed"]
+                and (not plan["guided"] or plan["retryTool"] or plan_stages.delivered(bound, plan))
+            ):
                 plan_stages.answered(registry, find)
                 kind, bound = registry.binding_for(profile, [session_id])
         except Exception:

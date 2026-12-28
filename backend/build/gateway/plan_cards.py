@@ -9,48 +9,114 @@ import stat
 from pathlib import Path
 
 from ... import game
-from .. import plan_stages
+from .. import plan_choices, plan_stages, plan_fields
 from ...system.safe_io import atomic_write_bytes, read_nofollow
+from . import plan_previews
 
 MAX_IMAGE_BYTES = 512 * 1024
 SCREEN = (160, 144)
-_COUNTS = {"style": (3, 3), "title": (3, 3), "cover": (3, 3), "levels": (0, 12)}
+_COUNTS = {**dict.fromkeys(plan_choices.PICKED, (1, 3)), "levels": (0, 12)}
 
 
 def card(stage, args: dict, root: Path | None, frames: Path, *, allow_passive=False) -> dict:
+    topic = plan_fields.text(args.get("topic"), 60)
+    if stage in ("proposal", "compare") and not topic:
+        raise plan_stages.StageError("INVALID", "Give this decision a short topic.")
+    if stage == "proposal":
+        summary = plan_fields.text(args.get("summary"), 400)
+        if not summary:
+            raise plan_stages.StageError("INVALID", "Describe the proposed change in up to 400 characters.")
+        return {"topic": topic, "summary": summary}
     if stage == "presentation":
         groups = {key: _options(key, args.get(key), root, frames) for key in ("title", "cover")}
-        return {key: _keep_options(options, root) for key, options in groups.items()}
+        card = {key: _keep_options(options, root) for key, options in groups.items()}
+        if topic:
+            card["topic"] = topic
+        return card
     if stage == "brief":
-        return plan_stages.brief_card(args.get("brief"), allow_passive=allow_passive)
+        brief = plan_fields.brief_card(args.get("brief"), allow_passive=allow_passive)
+        if "topics" in args["brief"]:
+            brief["topics"] = args["brief"]["topics"]
+        return brief
     if stage in _COUNTS:
-        return {"options": _keep_options(_options(stage, args.get("options"), root, frames), root)}
+        options = _keep_options(_options(stage, args.get("options"), root, frames), root)
+        return {"options": options, **({"topic": topic} if topic else {})}
     if stage == "level":
-        level = {"tuning": plan_stages.rows(args.get("tuning") or [], 8, {"name": 30, "value": 30}, "tuning")}
+        level = {"tuning": plan_fields.rows(args.get("tuning") or [], 8, {"name": 30, "value": 30}, "tuning")}
+        if topic:
+            level["topic"] = topic
         if "levelName" in args:
-            level["name"] = plan_stages.text(args["levelName"], 60)
+            level["name"] = plan_fields.text(args["levelName"], 60)
             if not level["name"]:
-                raise plan_stages.StageError("INVALID", "Give the first level a short name.")
+                raise plan_stages.StageError("INVALID", "Give the playable sample a short name.")
         if "playtest" in args:
             prompts = args["playtest"]
-            if not isinstance(prompts, list) or len(prompts) > 5 or not all(plan_stages.text(q, 160) for q in prompts):
+            if not isinstance(prompts, list) or len(prompts) > 5 or not all(plan_fields.text(q, 160) for q in prompts):
                 raise plan_stages.StageError("INVALID", "Give up to five playtest questions of 160 characters each.")
-            level["playtest"] = [plan_stages.text(q, 160) for q in prompts]
+            level["playtest"] = [plan_fields.text(q, 160) for q in prompts]
         return level
-    return {}
+    return {"topic": topic} if topic else {}
+
+
+def _recommendations(items, options):
+    for item, option in zip(items, options, strict=True):
+        if type(item.get("recommended", False)) is not bool:
+            raise plan_stages.StageError("INVALID", "Use true to mark a recommendation.")
+        if item.get("recommended"):
+            option["recommended"] = True
+        if "note" in item:
+            note = plan_fields.text(item["note"], 120)
+            if not note:
+                raise plan_stages.StageError("INVALID", "Give each note up to 120 characters.")
+            option["note"] = note
+    if sum(bool(o.get("recommended")) for o in options) > 1:
+        raise plan_stages.StageError("INVALID", "Recommend only one option per choice.")
+
+
+def _choice(item):
+    """The compact wire format and the original structured form share all validation."""
+    if not isinstance(item, str):
+        return item
+    fields = item.split("|", 2)
+    if len(fields) not in (2, 3):
+        raise plan_stages.StageError("INVALID", "Use Name|effect|candidate.")
+    return {"name": fields[0], "note": fields[1], **({"example": fields[2].strip()} if len(fields) == 3 else {})}
 
 
 def choices(args):
     raw = args.get("choices", [])
     questions = args.get("questions")
+    # One comparison is sometimes serialized as one singleton per option.
+    if (
+        isinstance(questions, list)
+        and len(questions) == 1
+        and isinstance(raw, list)
+        and 2 <= len(raw) <= 3
+        and all(isinstance(group, list) and len(group) == 1 for group in raw)
+    ):
+        args["choices"] = raw = [[group[0] for group in raw]]
     if not isinstance(raw, list) or not isinstance(questions, list) or len(raw) > len(questions):
         raise plan_stages.StageError("INVALID", "Supply choices in question order.")
     result = []
-    for group in raw:
+    bases = args.get("bases")
+    for i, group in enumerate(raw):
         if not isinstance(group, list) or len(group) > 5:
             raise plan_stages.StageError("INVALID", "Give up to five choices per question.")
-        options = plan_stages.rows(group, 5, {"name": 100}, "choices")
-        for item, option in zip(group, options, strict=True):
+        if isinstance(bases, list) and i < len(bases) and bases[i] == "given":
+            value = plan_fields.text(group[0], 300) if len(group) == 1 else None
+            if not value:
+                raise plan_stages.StageError("INVALID", "For given, quote just the player's direction as one string.")
+            result.append([{"name": value, "given": True}])
+            continue
+        items = [_choice(item) for item in group]
+        options = plan_fields.rows(items, 5, {"name": 100}, "choices")
+        _recommendations(items, options)
+        for item, option in zip(items, options, strict=True):
+            if "example" in item:
+                key = item["example"]
+                if not isinstance(key, str) or not 0 < len(key.strip()) <= 4096:
+                    raise plan_stages.StageError("INVALID", "Supply a game candidate of up to 4096 characters.")
+                option["example"] = key.strip()
             palette = item.get("palette", [])
             if (
                 not isinstance(palette, list)
@@ -58,7 +124,8 @@ def choices(args):
                 or not all(isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in palette)
             ):
                 raise plan_stages.StageError("INVALID", "Supply up to eight #RRGGBB colours.")
-            option["palette"] = palette
+            if palette:
+                option["palette"] = palette
         result.append(options)
     return result
 
@@ -75,7 +142,9 @@ def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:
     if value and root is None:
         raise plan_stages.StageError("INVALID", "Pictures are reviewed once the project exists.")
     found = [_option(stage, item, root, frames) for item in value]
-    if stage in plan_stages.PICKED and len({_look(option["data"]) for option in found}) < len(found):
+    _recommendations(value, found)
+    looks = {_look(option["data"]) for option in found}
+    if stage in plan_choices.PICKED and len(looks) < len(found):
         raise plan_stages.StageError(
             "INVALID", f"Each {stage} option needs its own picture: two of these look the same."
         )
@@ -83,12 +152,14 @@ def _options(stage: str, value, root: Path | None, frames: Path) -> list[dict]:
 
 
 def _keep_options(found, root):
-    return [{"name": o["name"], "note": o["note"], "image": _kept(o["data"], root)} for o in found]
+    for option in found:
+        option["image"] = _kept(option.pop("data"), root)
+    return found
 
 
 def _option(stage: str, item, root: Path, frames: Path) -> dict:
     item = item if isinstance(item, dict) else {}
-    name = plan_stages.text(item.get("name"), 40)
+    name = plan_fields.text(item.get("name"), 40)
     if not name:
         raise plan_stages.StageError("INVALID", "Each option needs a name of up to 40 characters.")
     source = _source(item.get("image"), root, frames)
@@ -97,14 +168,17 @@ def _option(stage: str, item, root: Path, frames: Path) -> dict:
     data = _read(source)
     if data is None:
         raise plan_stages.StageError("INVALID", f"{source} is not a PNG file of up to {MAX_IMAGE_BYTES // 1024} KB.")
-    return {"name": name, "note": plan_stages.text(item.get("note"), 120) or "", "data": data}
+    return {"name": name, "note": plan_fields.text(item.get("note"), 120) or "", "data": data}
 
 
-def _look(data: bytes) -> tuple[int | None, bytes]:
+def _look(data: bytes) -> tuple[int, bytes]:
     try:
-        return game.game_cover.sample_png(data, SCREEN)
-    except game.game_cover.PngError:
-        return None, data
+        width, pixels = game.game_cover.sample_png(data, SCREEN)
+    except game.game_cover.PngError as error:
+        raise plan_stages.StageError("INVALID", "Use a readable, non-interlaced game PNG.") from error
+    if not any(pixels[3::4]) or pixels == pixels[:4] * (len(pixels) // 4):
+        raise plan_stages.StageError("INVALID", "Show visible game artwork in each option.")
+    return width, hashlib.sha256(pixels).digest()
 
 
 def _cover(root: Path, source: Path) -> None:
@@ -162,19 +236,51 @@ def detail(bound) -> dict | None:
     if shown is None:
         return None
     plan = plan_stages.state(bound)
-    cards = {stage: _shown_card(found) for stage, found in plan["cards"].items() if isinstance(found, dict)}
+    cards = {}
+    for stage, found in plan["cards"].items():
+        if isinstance(found, dict):
+            cards[stage] = _saved_card(plan, stage, found) if plan["guided"] else _shown_card(found)
+    pending = plan["shown"]
+    saved = cards.get(pending)
+    if pending:
+        cards[pending] = _shown_card(plan["offer"])
     return {
         **shown,
         "sheet": plan["sheet"],
+        "decisions": [
+            {key: row[key] for key in ("kind", "topic", "value", "by", "subject", "effect") if key in row}
+            for row in plan["decisions"]
+        ],
+        **plan_previews.brief_cover(bound, plan),
+        "history": plan["history"],
         "audio": plan["audio"],
         "soundCapture": plan["guided"],
         "ahead": plan["guided"],
-        "choices": plan["choices"],
+        "choices": plan_previews.public(bound, plan["choices"]) if plan["guided"] else plan["choices"],
         "delivered": plan_stages.delivered(bound, plan),
         "cards": cards,
+        **({"committed": saved} if plan["guided"] and saved else {}),
         "picked": plan["picked"],
         "tasks": plan["tasks"],
     }
+
+
+def _saved_card(plan, stage, card):
+    """Inactive cards need just the chosen art for the design sheet and the finished game."""
+    picks = plan["picked"]
+    if stage == "presentation":
+        keep = picks.get(stage, {})
+    elif stage in plan_choices.PICKED:
+        keep = {"options": picks.get(stage)}
+    else:
+        keep = {}
+    saved = {k: v for k, v in card.items() if k not in ("previous", "sounds", "audioRom")}
+    for key, index in keep.items():
+        if isinstance(card.get(key), list):
+            saved[key] = [o if i == index else {"name": o["name"]} for i, o in enumerate(card[key])]
+    if stage == "presentation":
+        saved = {k: v for k, v in saved.items() if k in keep}
+    return _shown_card(saved)
 
 
 def _shown_card(found: dict) -> dict:

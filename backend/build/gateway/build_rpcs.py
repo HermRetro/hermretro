@@ -6,7 +6,7 @@ from ...broker import discard_rom
 from ... import library
 from ...library import bindings
 from .. import plan_stages
-from . import plan_audio, plan_cards, plan_documents
+from . import plan_audio, plan_cards, plan_documents, plan_previews
 
 logger = host.logger
 
@@ -22,10 +22,11 @@ def rpc_build(ctx):
       {action: "unbind", game, stored}            stop editing: the game lets go of its conversation
       {action: "plan", game | stored}             a Guided session, with its cards
       {action: "sound", game, stored, review, kind, index, mode, offset?}    stereo samples for one Guided preview
-      {action: "approve", game?, stored, stage, review, pick?, rest?, delegate?, skip?, audio?}   settle a review
-      {action: "preferences", game?, stored, review, skip}   save later review choices during the brief
+      {action: "approve", game?, stored, stage, review, pick?, rest?, delegate?, skip?, audio?, topics?}   settle a review
+      {action: "answer", game?, stored, review, answers}    save a batch of Guided answers
+      {action: "preferences", game?, stored, review, skip, topics?, finish?}   set review preferences for the game
       {action: "withdraw", game?, stored, review}   take back a card before answering it with a message
-      {action: "revisit", game?, stored, stage, review}   reopen an earlier Guided decision"""
+      {action: "revisit", game?, stored, stage, review, decision?, topics?}   reopen a decision or return to the draft brief"""
 
     def build(params, **_kwargs):
         params = params if isinstance(params, dict) else {}
@@ -58,7 +59,7 @@ def rpc_build(ctx):
                 return {"ok": True, "cancelled": cancelled}
             if action == "unbind":
                 return {"ok": True, "unbound": registry.unbind(str(params.get("game") or ""), stored, here)}
-            if action in ("plan", "sound", "approve", "revisit", "preferences", "withdraw"):
+            if action in ("plan", "sound", "answer", "approve", "revisit", "preferences", "withdraw"):
                 game = params.get("game")
                 find = bindings.plan_in(here, game=str(game)) if game else bindings.plan_in(here, ids=[str(stored)])
                 if action == "sound":
@@ -66,27 +67,53 @@ def rpc_build(ctx):
                 if action == "plan":
                     return {"ok": True, "plan": plan_cards.detail(find(registry.load()))}
                 if action == "preferences":
-                    stages = plan_stages.preferences(registry, find, params.get("review"), stored, params.get("skip"))
+                    stages = plan_stages.preferences(
+                        registry,
+                        find,
+                        params.get("review"),
+                        stored,
+                        params.get("skip"),
+                        topics=params.get("topics"),
+                        finish=params.get("finish"),
+                    )
+                    if stages.get("live"):
+                        plan_documents.write((find(registry.load()) or {}).get("projectRoot"), stages)
                     return {"ok": True, "stages": plan_stages.public({"stages": stages})}
                 if action == "withdraw":
                     stages = plan_stages.withdraw(registry, find, params.get("review"), stored)
                     return {"ok": True, "stages": plan_stages.public({"stages": stages})}
                 if action == "revisit":
-                    stages = plan_stages.revisit(registry, find, params.get("stage"), params.get("review"), stored)
+                    stages = plan_stages.revisit(
+                        registry,
+                        find,
+                        params.get("stage"),
+                        params.get("review"),
+                        stored,
+                        decision=params.get("decision"),
+                        topics=params.get("topics"),
+                    )
                     return {"ok": True, "stages": plan_stages.public({"stages": stages})}
-                stages = plan_stages.approve(
-                    registry,
-                    find,
-                    params.get("stage"),
-                    params.get("review"),
-                    stored=stored,
-                    skip=params.get("skip"),
-                    delegate=params.get("delegate") is True,
-                    audio=params.get("audio"),
-                    rest=params.get("rest") is True,
-                    pick=params.get("pick"),
-                )
+                if action == "answer":
+                    stages = plan_stages.answer(
+                        registry, find, params.get("review"), stored, params.get("answers"), plan_previews.select
+                    )
+                else:
+                    stages = plan_stages.approve(
+                        registry,
+                        find,
+                        params.get("stage"),
+                        params.get("review"),
+                        stored=stored,
+                        skip=params.get("skip"),
+                        topics=params.get("topics"),
+                        delegate=params.get("delegate") is True,
+                        audio=params.get("audio"),
+                        rest=params.get("rest") is True,
+                        pick=params.get("pick"),
+                    )
                 bound = find(registry.load()) or {}
+                if action == "answer":
+                    plan_documents.apply_identity(bound, stages)
                 plan_documents.write(bound.get("projectRoot"), stages)
                 return {"ok": True, "stages": plan_stages.public({"stages": stages})}
             return {"ok": False, "code": "INVALID", "error": "Unknown action."}

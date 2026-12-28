@@ -18,10 +18,12 @@ __all__ = [
     "MAX_COVER_BYTES",
     "PngError",
     "check_cover",
+    "check_cover_bytes",
     "copied_asset",
     "cover_image",
     "cover_path",
     "decode_png",
+    "png_size",
     "sample_png",
 ]
 
@@ -232,7 +234,7 @@ def _read_cover(path: Path, size: int) -> tuple[dict, bytes]:
         return _size_problem(size), b""
     with path.open("rb") as handle:
         data = handle.read(MAX_COVER_BYTES + 1)
-    return _check_cover_bytes(data), data
+    return check_cover_bytes(data), data
 
 
 def png_size(data: bytes) -> tuple[int, int] | None:
@@ -241,7 +243,7 @@ def png_size(data: bytes) -> tuple[int, int] | None:
     return struct.unpack(">II", data[16:24])
 
 
-def _check_cover_bytes(data: bytes) -> dict:
+def check_cover_bytes(data: bytes) -> dict:
     if len(data) > MAX_COVER_BYTES:
         return _size_problem(len(data))
     size = png_size(data)  # a damaged or foreign file is left to decode_png, which says what is wrong
@@ -330,7 +332,7 @@ def _cover(root: Path, strict: bool) -> dict | None:
 def _cached_cover_result(path: Path, revision: tuple) -> dict:
     if revision[-1] > MAX_COVER_BYTES:
         return _size_problem(revision[-1])
-    return _check_cover_bytes(_cover_bytes(path, revision))
+    return check_cover_bytes(_cover_bytes(path, revision))
 
 
 @lru_cache(maxsize=128)
@@ -352,7 +354,7 @@ def _cover_bytes(path: Path, revision: tuple) -> bytes:
 
 def cover_image(data: bytes) -> str | None:
     """These bytes as a data URL when they are a cover the shelf shows, for a caller that read the file itself."""
-    if not _check_cover_bytes(data)["ok"]:
+    if not check_cover_bytes(data)["ok"]:
         return None
     return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
 

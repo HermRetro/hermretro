@@ -9,6 +9,7 @@ import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { useProjectAssets } from '#pages/build/composer/mentions.js'
 import { Card, Primary } from './review-card.jsx'
 import { doing } from './build-progress.js'
+import { OpenTopics } from './topics.jsx'
 
 function Ready({ ctx, game, hardwareOn, onShowGames, onPlay, plan }) {
   const title = game.displayTitle || game.title
@@ -70,7 +71,7 @@ export function GuidedBuild(props) {
   const done = tasks.filter((task) => task.state === 'done').length
   const failed = game?.state === 'failed' || builds.at(-1)?.state === 'failed' || tasks.some((task) => task.state === 'failed')
   if (!busy && plan.delivered && game?.state === 'ready') return <Ready {...props} />
-  const title = busy ? 'Building ' + (game?.title ?? plan.cards.brief?.title ?? 'the game') : failed ? 'Build failed' : 'Build paused'
+  const title = busy ? 'Building ' + (plan.gameName ?? game?.title ?? plan.cards.brief?.title ?? 'the game') : failed ? 'Build failed' : 'Build paused'
   return (
     <Card
       label={tasks.length ? 'Build · ' + done + ' of ' + tasks.length : 'Build'}
@@ -91,15 +92,18 @@ export function GuidedBuild(props) {
       }
     >
       <Meter game={game} tasks={tasks} />
-      <ul className="cs-b-pm-jobs">
-        {tasks.map((task, i) => (
-          <li className={task.state} key={i}>
-            <div>{task.name}</div>
-            {task.state === 'done' && <Codicon name="check" size={14} />}
-            <em>{task.state === 'now' ? (busy ? doing(chat) : failed ? 'Failed' : 'Paused') : task.state}</em>
-          </li>
-        ))}
-      </ul>
+      <OpenTopics plan={plan} send={send} />
+      {tasks.length > 0 && (
+        <ul className="cs-b-pm-jobs">
+          {tasks.map((task, i) => (
+            <li className={task.state} key={i}>
+              <div>{task.name}</div>
+              {task.state === 'done' && <Codicon name="check" size={14} />}
+              <em>{task.state === 'now' ? (busy ? doing(chat) : failed ? 'Failed' : 'Paused') : task.state}</em>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   )
 }

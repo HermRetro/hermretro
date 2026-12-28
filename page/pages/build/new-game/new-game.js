@@ -1,4 +1,5 @@
 import { Codicon, jsx, jsxs, useLayoutEffect, useRef, useValue } from '#sdk'
+import { useFlag } from '#core/feature-flags.js'
 import { ProviderNotice } from '#pages/build/composer/provider-notice.js'
 import { AttachmentChip } from '#pages/build/composer/attachment-chip.js'
 import { sameStudio } from '#pages/build/chat/rom.js'
@@ -8,7 +9,7 @@ import { RomPicker } from './rom-picker.jsx'
 // The two ways to start, as the backend tells the agent (backend/library/gateway/hooks.py build context): keep the words in step.
 const NEW_GAME_MODES = [
   { id: 'build', title: 'Build it', text: 'Build and refine your game directly in chat.', ends: 'Ends with a game you can play' },
-  { id: 'plan', title: 'Guided', text: 'Answer a few questions, then approve each part as it is made.', ends: 'Ends with a game you can play' }
+  { id: 'plan', title: 'Guided', text: 'Shape your game with choices and playtests, even after it’s built.', ends: 'Ends with a game you can play' }
 ]
 
 /** No name field: the agent names the project when it creates it. `onStart` answers true once the conversation has
@@ -17,7 +18,9 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
   const { value, attachment, starting, edit, clear } = newGameDraft(ctx)
   const draft = useValue(value)
   const idea = draft.idea
-  const mode = draft.plan ? 'plan' : 'build'
+  // A saved draft or default may predate the flag. Keep the preference, but only start a visible mode.
+  const guided = useFlag('guided')
+  const mode = guided && draft.plan ? 'plan' : 'build'
   const setIdea = value => edit({ idea: value })
   const setMode = value => edit({ plan: value === 'plan' })
   const busy = useValue(starting)
@@ -131,7 +134,7 @@ export function BuildNewGame({ ctx, draftFocus, onStart, modelReady = false, opt
       }),
       // Right under the box, where it is seen before sending (not under the cards, where the shelf can cover it).
       onStart && jsx(ProviderNotice, { options }, 'providers'),
-      jsx('div', {
+      guided && jsx('div', {
         'aria-label': 'How to start',
         className: 'cs-b-opts',
         role: 'radiogroup',

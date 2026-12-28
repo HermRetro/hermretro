@@ -83,6 +83,141 @@ ARCHIVED = [
 
 
 class StageContext(unittest.TestCase):
+    def test_live_picks_trim_large_settled_recipes_only_after_a_reply(self):
+        rows = "/".join(["0212" * 6] * 20)
+        calls = turn(
+            "map",
+            "chromatic_plan_ask",
+            topics=["Flight"],
+            bases=["tiles:8 art/map.png"],
+            choices=[["Reef|Chase|" + rows, "Coast|Glide|" + rows[::-1]]],
+        )
+        calls[1]["content"] = '{"ok":true}'
+        plan = {**STAGES, "live": True, "approved": [], "decisions": [{"subject": "Flight"}]}
+        history = [*calls, {"role": "user", "content": "My picks\\n1. Coast"}]
+        self.assertEqual(stage_context.trim(calls, plan), calls)
+        self.assertEqual(stage_context.trim(history, {**plan, "subjects": ["Flight"]}), history)
+        self.assertEqual(stage_context.trim(history, {**plan, "decisions": []}), history)
+        sent = stage_context.trim(history, plan)
+        self.assertIn("Coast|Glide|[24×20 tiles archived]", sent[0]["tool_calls"][0]["function"]["arguments"])
+        self.assertEqual(sent[1:], history[1:])
+
+    def test_approved_brief_can_retire_the_opening_grids_as_soon_as_the_art_is_saved(self):
+        pixels = "/".join([".012" * 6] * 22)
+        calls = turn(
+            "design",
+            "chromatic_plan_ask",
+            questions=["Rival?"],
+            bases=["colors:123,456,abc"],
+            choices=[["Owl|Turns|" + pixels, "Jay|Sprints|" + pixels[::-1]]],
+        )
+        calls[1]["content"] = '{"ok":true}'
+        brief = turn("brief", "chromatic_plan_review", stage="brief", brief={"topics": ["Track"]})
+        brief[1]["content"] = '{"ok":true}'
+        history = [*calls, {"role": "user", "content": "Owl"}, *brief, {"role": "user", "content": "Approved: brief."}]
+        handoff = {**STAGES, "approved": ["brief"], "decisions": [{"asset": "art/guided/owl.png"}]}
+        self.assertEqual(stage_context.trim(history, STAGES), history)
+        self.assertEqual(stage_context.trim(history, {**handoff, "approved": []}), history)
+        self.assertEqual(stage_context.trim(history[:-1], handoff), history[:-1])
+        short = stage_context.trim(history, handoff)
+        self.assertIn("Owl|Turns|[24×22 pixels archived]", short[0]["tool_calls"][0]["function"]["arguments"])
+        self.assertEqual(short[1:], history[1:])
+        self.assertIn(pixels, history[0]["tool_calls"][0]["function"]["arguments"])
+
+    def test_settled_scenes_drop_shared_and_changed_pixels_but_keep_distinct_designs(self):
+        commands = "b 16 4 8 8 1;" * 20
+        calls = turn(
+            "screen",
+            "chromatic_plan_ask",
+            questions=["Cover?"],
+            topics=["cover"],
+            bases=["scene:113,ffe\n" + commands],
+            choices=[["Star|Alone|" + commands, "Suns|Together|" + commands + "o 25 50 10 1"]],
+        )
+        calls[1]["content"] = '{"ok":true}'
+        brief = turn("brief", "chromatic_plan_review", stage="brief", brief={"topics": []})
+        brief[1]["content"] = '{"ok":true}'
+        retry = turn("fixed", "chromatic_plan_ask", repair=["abc", "1.2=" + commands * 2])
+        retry[1]["content"] = '{"ok":true}'
+        history = [
+            *calls,
+            *retry,
+            {"role": "user", "content": "Star"},
+            *brief,
+            {"role": "user", "content": "Approved: brief."},
+        ]
+        handoff = {**STAGES, "approved": ["brief"], "decisions": [{"asset": "art/guided/star.png"}]}
+        short = stage_context.trim(history, handoff)
+        fields = json.loads(short[0]["tool_calls"][0]["function"]["arguments"])
+        self.assertEqual(fields["bases"], ["scene:113,ffe"])
+        self.assertEqual(fields["choices"], [["Star|Alone", "Suns|Together"]])
+        self.assertNotIn(commands, json.dumps(short[2]))
+        self.assertIn(commands, history[0]["tool_calls"][0]["function"]["arguments"])
+
+    def test_only_an_already_settled_review_can_compact_saved_pixel_grids(self):
+        pixels = "/".join([".012" * 32] * 90)
+        story = "An island off the coast. " * 5
+        args = {
+            "questions": ["Look?", "Flight?", "Tone?"],
+            "bases": ["ink:" + pixels, "colors:123,456,abc", "lines"],
+            "choices": [
+                ["Sun|Bright|123,456,def", "Moon|Muted|012,345,abc"],
+                ["Glide|Stay low|" + pixels, "Dive|Win speed|" + pixels[::-1]],
+                ["Calm|Slow start|" + story, "Adventure|Danger|Keep running!"],
+            ],
+        }
+        ask = {"name": "chromatic_plan_ask", "arguments": args}
+        for wrapped in (False, True):
+            with self.subTest(wrapped=wrapped):
+                query = turn("design", "tool_call", calls=[ask]) if wrapped else turn("design", ask["name"], **args)
+                query[1]["content"] = '{"ok":true,"asked":3}'
+                history = [*query, {"role": "user", "content": "My picks"}, *HISTORY[6:8], APPROVED]
+                original = json.dumps(history)
+                self.assertEqual(stage_context.trim(history[:-1], STAGES), history[:-1])
+                shorter = stage_context.trim(history, STAGES)
+                self.assertEqual(json.dumps(history), original)
+                fields = json.loads(shorter[0]["tool_calls"][0]["function"]["arguments"])
+                if wrapped:
+                    fields = fields["calls"][0]["arguments"]
+                self.assertEqual(fields["questions"], args["questions"])
+                self.assertEqual(fields["bases"], ["ink:[128×90 pixels archived]", *args["bases"][1:]])
+                self.assertEqual(fields["choices"][0], args["choices"][0])
+                self.assertEqual(fields["choices"][1][1], "Dive|Win speed|[128×90 pixels archived]")
+                self.assertEqual(fields["choices"][2], args["choices"][2])
+                self.assertEqual(shorter[1:], history[1:])
+
+    def test_a_settled_map_keeps_its_sheet_and_option_labels_without_resending_large_tile_rows(self):
+        rows = "/".join(["0123" * 10] * 24)
+        query = turn(
+            "maps",
+            "chromatic_plan_ask",
+            questions=["First map?"],
+            bases=["tiles:8 art/marsh.png"],
+            choices=[["Banks|Follow the shore|" + rows, "Isles|More jumps|" + rows[::-1]]],
+        )
+        query[1]["content"] = '{"ok":true,"asked":1}'
+        history = [*query, {"role": "user", "content": "My picks"}, *HISTORY[6:8], APPROVED]
+        # A large, still cached review costs more to resend than the rows save.
+        self.assertEqual(stage_context.trim(history, STAGES), history)
+        history[-2] = {**history[-2], "content": '{"ok":true,"stage":"style"}'}
+        self.assertEqual(stage_context.trim(history[:-1], STAGES), history[:-1])
+        shorter = stage_context.trim(history, STAGES)
+        fields = json.loads(shorter[0]["tool_calls"][0]["function"]["arguments"])
+        self.assertEqual(fields["bases"], ["tiles:8 art/marsh.png"])
+        self.assertEqual(fields["choices"][0][1], "Isles|More jumps|[40×24 tiles archived]")
+        self.assertIn(rows, history[0]["tool_calls"][0]["function"]["arguments"])
+
+    def test_requesting_advice_on_a_second_style_keeps_its_work_and_the_previous_cache(self):
+        settled = [*HISTORY, APPROVED]
+        work = [
+            *turn("revision", "write_file", content=LONG),
+            *turn("another", "chromatic_plan_review", stage="style"),
+            {"role": "user", "content": "Which one do you recommend?"},
+        ]
+        stages = {**STAGES, "shown": "style", "held": True}
+        self.assertEqual(stage_context.trim(settled + work, stages), stage_context.trim(settled, STAGES) + work)
+        self.assertEqual(stage_context.trim(work, stages), work)
+
     def test_an_approval_clears_the_work_before_its_card_and_keeps_everything_since(self):
         history = [*HISTORY, APPROVED, *turn("next", "read_file", path="/game/src/main.c")]
         before = json.dumps(history)

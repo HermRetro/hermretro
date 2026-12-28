@@ -250,7 +250,7 @@ await runScenarios([
       const doc = dom.window.document
       const sent = () => scenario.calls.filter(call => call[1] === 'session.create' || call[1] === 'prompt.submit' || call[0] === 'newChat' || call[0] === 'insert')
 
-      scenario.status = answered(status()); scenario.doctor = answered(doctor([])); scenario.install = installAnswer({ state: 'done', fraction: 1 })
+      scenario.status = answered(status({ flags: ['guided'] })); scenario.doctor = answered(doctor([])); scenario.install = installAnswer({ state: 'done', fraction: 1 })
       scenario.ambient = complete; scenario.routes = []; scenario.byProfile = {}
       scenario.games = answered({ games: [], device: { hardwareEnabled: false, skipped: true } })
       scenario.models = answered({ provider: 'openai-codex', model: 'gpt-x', providers: [{ slug: 'openai-codex', name: 'ChatGPT', authenticated: true, models: ['gpt-x'] }] })

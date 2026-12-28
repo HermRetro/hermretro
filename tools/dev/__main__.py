@@ -390,7 +390,7 @@ def cmd_bench_guided(args) -> int:
     prompt = Path(args.prompt).resolve() if args.prompt else bench.games([args.game])[0]
     ready_studio(root)
     with bench.no_pictures(hermes.STUDIO):
-        folder = guided.run(prompt, hermes.STUDIO, profile, TOP, args.think)
+        folder = guided.run(prompt, hermes.STUDIO, profile, TOP, args.think, edit=args.edit)
     print(guided.report(profile, folder))
     return 0
 
@@ -548,6 +548,7 @@ def parser() -> argparse.ArgumentParser:
     guided = verbs.add_parser("guided", description="Make one Guided game with a scripted user and time every card.")
     guided.add_argument("game", nargs="?", default="lantern", help="the benchmark game to make (default: lantern)")
     guided.add_argument("--prompt", help="make the game this text file asks for instead")
+    guided.add_argument("--edit", help="ask for this change after the game is delivered")
     guided.add_argument("--think", type=int, default=60, help="seconds the user takes over each card (default: 60)")
     guided.add_argument("--run", dest="folder", help="report this existing Guided run without a chat")
     guided.set_defaults(run=cmd_bench_guided)

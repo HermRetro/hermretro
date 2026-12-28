@@ -11,26 +11,19 @@ metadata:
 
 # Plan a game together
 
-Keep the selected engine. Never create projects for questions.
-Use hermretro:game-design for mechanics and progression throughout the game.
-Before proposing scope, identify mechanics that need custom code. Preserve the requested gameplay
-and plan within the selected engine.
-
 ## Guided session
 
-In Guided, open [review instructions](references/review.md) with
-`skill_view("hermretro:game-planning", file_path="references/review.md")`.
-See [tool examples](references/review-tools.md) when needed. Before brief approval, look up only the next Guided tool. Ask unresolved questions with
-`chromatic_plan_ask` or show the brief with `chromatic_plan_review`. Keep the plan panel current.
-Follow `nextStep` after each question set or review card. Only the user approves on the Build page.
+Start one small working piece in the selected engine. Build in any order. Let the player shape each
+major choice before extending the game in that direction. Ask one question when its examples are ready.
+Use `chromatic_plan_ask` with a topic and two or three real [alternatives](references/review-tools.md).
+Recommend one. Reuse the chosen material. Decide routine details and honor clear requests.
 
-Create nothing until brief approval. Then create one project and work on the current stage and any delegated
-stage before it. HermRetro keeps the approved brief and choices in `docs/game/GAME-BRIEF.md`. Preserve selected
-art and tuning. Use hermretro:pixel-art for artwork.
-Only the first level review presents an unfinished game. Never submit a report during review.
+Use the game's art, playable routes, sounds or actual writing. Let the player name the game, choose
+its cover and shape the opening as those decisions arise. Keep explicit choices, including direct entry.
+Use the exact label for a reserved topic. HermRetro keeps decisions in `docs/game/GAME-DESIGN.md`.
+Stop when a playtest opens. Otherwise, unless delegated, present the tested slice with `chromatic_present_game` and `unfinished`,
+then combine play with a question or use `chromatic_plan_review` at `level`.
+Use `chromatic_plan_progress` for optional tasks and changed details. Follow `nextStep`. Leave cards open for discussion.
 
-## Workflow
-
-Show each card as soon as its own work is ready, then do what `nextStep` allows while the user decides.
-After approvals or Finish for me, maintain `chromatic_plan_progress`, finish the entire brief and use
-hermretro:game-delivery.
+Continue [Guided decisions](references/review.md) on edits. Verify changes. Follow hermretro:game-delivery.
+In a saved session requesting a brief, finish its existing reviews before creating a project.

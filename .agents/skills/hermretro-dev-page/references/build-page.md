@@ -3,8 +3,9 @@
 ## Build: one game, one conversation
 
 The Build page drives an ordinary Hermes session itself instead of sending prompts to the chat:
-this game's conversation, where the game also plays, with the trimmed New Game screen (idea box and the
-**Build it** and **Guided** choices). There is no games rail (user picked mockup B to give the chat room beside
+this game's conversation, where the game also plays, with the New Game idea box. New games use **Build it**.
+The private `guided` flag enables the **Build it** and **Guided** choices. Existing Guided sessions stay accessible
+regardless of that flag. There is no games rail (user picked mockup B to give the chat room beside
 Hermes's own sidebar): the title in the header is the game switcher. Its menu (user picked mockups
 A1 + A2 + E) lists New game, Edit a game, then "Editing now": New Game conversations still being set
 up and the games that have a conversation (plus the game just picked, until its first message makes
@@ -76,7 +77,12 @@ on retry even if the installer has since exited. Resuming keeps the saved model 
 Params name the session `stored`, never `session_id` (the gateway would authorize it as live):
 `{action: "start", stored, name?, plan?}` → `{ok, pending}` (`plan: true` is Guided: the record gets a
 Guided session); `{action: "plan", game | stored}` → `{ok, plan}` (the session with its cards, or null) and
-`{action: "approve" | "revisit", game?, stored, stage, review, pick?, rest?, skip?, delegate?, audio?}` → `{ok, stages}` (the contract's "Guided session"; `STALE`, `NO_PICK`, `NO_PLAN`); `{action: "withdraw", game?, stored, review}` → `{ok, stages}` (a card answered with a message during a turn); `{action: "bind", game, stored,
+`{action: "approve" | "revisit", game?, stored, stage, review, decision?, pick?, rest?, skip?, delegate?, audio?, topics?}` → `{ok, stages}`.
+Brief approval sends the topics the user kept or added in `plan/topics.jsx`. During the build, choosing
+one of the remaining `openTopics` sends a single request to discuss it. It stays open until answered.
+For continuous Guided sessions, `answer` takes the same target and revision plus `answers`, `preferences` takes
+`skip` and, for `live` sessions, optional `topics` and `finish`. `withdraw` takes just the target and revision. See the [Guided session](../../hermretro-dev-architecture/references/build-workflow.md)
+for decision and approval checks. `{action: "bind", game, stored,
 replace?}` → `{ok, game, session}` (`replace` is the stored id of the conversation the page saw was
 removed, and the swap happens only while the game is still bound to exactly that one; omit it otherwise);
 `{action: "cancel", stored}` → `{ok, cancelled}`; `{action: "unbind", game, stored}` → `{ok, unbound}`
@@ -360,7 +366,20 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   quiet for N minutes, may be stuck" with Open full chat and Stop; "waiting for your answer";
   "Reconnecting…" after three failed polls. The game switcher shows a spinner, "Needs
   your answer" or a new-reply dot per game.
-- **Questions** are asked in the message box: while one is open the box is the question (the oldest
+- **Guided choices** appear in the transcript in `plan/examples/choice-deck.jsx`. Number keys, custom
+  answers and delegation update a single decision for a new `live` game. Game design lets the player
+  reserve topics, delegate them or skip the remaining choices with one preferences call. No chat
+  submission is needed. Older saved sessions can still receive a batch of questions. The page saves it before sending one short reply. The plan
+  RPC supplies the current options' exact lines, PNGs and positioned labels. Keep unsent answers when
+  switching Compare, Focus and Round. Verify that typing a name updates the cover, and that Back from
+  a brief pick restores the draft with its chosen topics. Check follow-up choices with `studio scenario guided-dialogue`.
+  Decode each strip once and play the frames
+  on one clock. Reduced motion starts paused. Never infer media from a name or request it from the
+  model on selection or replay. Check tile routes in `studio scenario guided-choices`.
+  Check the inline player on a choice card in `studio scenario guided-sample` and later decisions
+  in `studio scenario guided-edit`. The active game uses the host panel height.
+  Scroll the transcript on a short panel and verify that both headers and the composer stay visible.
+- **Hermes questions** take over the message box. While one is open the box is the question (the oldest
   first), its choices a numbered list (number keys pick), "(Recommended)" shown as a grey Suggested, an
   own-answer field, Send answer once every question has one, and Stop while the agent works. Answered,
   they become a step with the answers as chips. Approvals take the box the same way, with their choices.
@@ -369,8 +388,8 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   its place. An unconfirmed delivery waits for an explicit retry. Other replies go through
   `prompt.submit` in order when idle, including after reopening the conversation. Messages already
   held by Hermes (`pending` rows with status `queued`) wait for their own `message.start` as before.
-  An answer to an open Guided card is queued, takes the card back (`withdraw`) and goes into the turn at once. A refused
-  withdrawal removes it again. Playtest feedback goes the same way without the queue: the player keeps it until it lands.
+  Guided discussion leaves the current card open. An explicit revision request calls `withdraw` before sending
+  or steering. A refused withdrawal cancels the send. Playtest feedback stays with the player until it lands.
   Stop interrupts; a stopped reply says so and offers Carry on.
   A failed build offers "Ask HermRetro to fix it"; a failed send offers Try again.
 - **A lost turn** (the gateway restarted mid-turn; `pending` row with status `unknown`, from

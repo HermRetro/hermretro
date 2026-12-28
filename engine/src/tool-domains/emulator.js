@@ -2,7 +2,7 @@ import { spriteFrame, stepProbes, runGame, tryInput } from "./play-feedback.js";
 import { checkLayout } from "./screen-layout.js";
 import { verifyGame } from "./game-verification.js";
 import { savedSteps } from "./saved-routes.js";
-import { playStep, stepReport } from "./emulator-route.js";
+import { playStep, stepReport, attachStepEvidence } from "./emulator-route.js";
 import { z } from "zod";
 import { utf16Max } from "../zod-validation.js";
 import { displayPng, renderContactSheetPng } from "../graphics/contact-sheet.js";
@@ -470,7 +470,7 @@ export function registerEmulatorTools(server, context) {
             fileRoute = extra._meta?.["hermretro/runtime"] === 2;
             steps = await savedSteps(options, selectedProject, allowed, fileRoute, context);
           }
-          const { observation, liveState, watchResult } = await playStep(
+          const { observation, liveState, watchResult, pressed } = await playStep(
             emulator,
             steps,
             signal,
@@ -478,11 +478,13 @@ export function registerEmulatorTools(server, context) {
             { perStep: fileRoute },
           );
           const session = liveState?.error !== undefined && !emulator.active ? lostSession(observation) : undefined;
-          return observationResult(
+          const result = observationResult(
             observation,
             { includeImages, imageLayout, scale, colorCorrection, detail, liveState, session, watchResult, search },
             signal,
           );
+          if (extra._meta?.["hermretro/guided"]) attachStepEvidence(result, observation, pressed);
+          return result;
         }, extra.signal);
       } catch (error) {
         return errorResult(error);

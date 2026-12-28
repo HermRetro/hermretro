@@ -2,7 +2,9 @@
   "shows": "a Guided turn under way (ends with `studio release`)",
   "from": "plan",
   "steps": [
-    "say Make the dusk one warmer. --no-wait",
+    "click Something else",
+    "type Make the dusk one warmer. --into '[aria-label=\"Your answer\"]'",
+    "click Send",
     "wait Warming up the dusk look. --timeout 120"
   ],
   "scripts": [
@@ -23,25 +25,20 @@
         {
           "call": [
             {
-              "tool": "chromatic_plan_review",
+              "tool": "chromatic_plan_ask",
               "args": {
-                "stage": "style",
-                "options": [
-                  {
-                    "name": "Morning",
-                    "note": "Bright greens, clear water",
-                    "image": "art/plan-style-morning.png"
-                  },
-                  {
-                    "name": "Dusk",
-                    "note": "Warm sky, long shadows",
-                    "image": "art/plan-style-dusk.png"
-                  },
-                  {
-                    "name": "Night",
-                    "note": "Deep blues, glowing pads",
-                    "image": "art/plan-style-night.png"
-                  }
+                "topics": [
+                  "Pond lighting"
+                ],
+                "questions": [
+                  "Which lighting?"
+                ],
+                "choices": [
+                  [
+                    "Morning|Bright greens, clear water|art/plan-style-morning.png",
+                    "Dusk|Warm sky, long shadows|art/plan-style-dusk.png",
+                    "Night|Deep blues, glowing pads|art/plan-style-night.png"
+                  ]
                 ]
               }
             }

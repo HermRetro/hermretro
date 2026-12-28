@@ -12,7 +12,7 @@ export function recoveryFor(chat) {
 
 export function GuidedRecovery({ stored, plan, failure }) {
   const { kind, automatic, end } = failure
-  const stage = plan.all.find(key => !plan.approved.includes(key) && !plan.delegated.includes(key))
+  const stage = plan.live || (plan.continuous && plan.approved.includes('brief')) ? 'decision' : plan.all.find(key => !plan.approved.includes(key) && !plan.delegated.includes(key))
   const [manual, setManual] = useState(!automatic || attempted.has(end))
   function retry() {
     const text = `Retry Guided ${kind} (${stage}, revision ${plan.review}).`

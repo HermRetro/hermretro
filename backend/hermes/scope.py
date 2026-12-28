@@ -38,7 +38,7 @@ def _wrapped(args):
 
 def permitted(access, name: str, args: dict, session_id="") -> bool:
     engine = access.engine
-    if not access.visible(name) or access.refusal(name):
+    if not access.visible(name) or access.refusal(name, args):
         return False
     if name == "skill_view":
         return skill_allowed(engine, args, access.components, access.mode)
@@ -74,7 +74,7 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     if not name.startswith("chromatic_"):
         return True
     tool = name.removeprefix("chromatic_")
-    if not engines.permits(engine, tool, args):
+    if not access.permits(tool, args):
         return False
     if tool == "graphics_grid":
         if not access.root or "sourcePng" in args:
@@ -131,10 +131,14 @@ def _retry(access, name, args):
     """Explain a rejected argument without inspecting external paths or naming hidden tools."""
     if name == "tool_call":
         name, args = _wrapped(args)
+    if access.starting_guided and not access.visible(name):
+        return "New Guided game. Create the selected engine’s project with select:true first."
     if not access.visible(name):
         return engines.REFUSAL
-    if reason := access.refusal(name):
+    if reason := access.refusal(name, args):
         return reason
+    if name == "chromatic_emulator_step" and access.guided_inputs and "inputs" in args:
+        return 'Use inputs like "a:4 -:8 a:4" alone or with image options. Omit buttons, frames and sampleCount.'
     if name == "tool_describe":
         names = args.get("names")
         if isinstance(names, list):

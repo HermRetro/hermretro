@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import json
 
+from . import design_cues, iteration
+
 _CARD = "chromatic_plan_review"
-_KEPT = {"skill_view", "tool_describe", "tool_search", "chromatic_plan_ask", _CARD}
+_ASK = "chromatic_plan_ask"
+_KEPT = {"skill_view", "tool_describe", "tool_search", _ASK, _CARD}
 _CLEARED = "[Cleared: this stage is settled. Run it again if needed, or read the file with another limit.]"
 _LONG = 160
 _IMAGE = 9000
@@ -37,13 +40,18 @@ def _arguments(call):
     raw = call.get("arguments", call.get("input"))
     try:
         return json.loads(raw) if isinstance(raw, str) else raw
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
 def _target(call):
+    name = call.get("name")
+    # Only reviews and wrapped calls need parsing to identify settled cards.
+    return _inner(name, _arguments(call)) if name in (_CARD, "tool_call") else (name, None)
+
+
+def _inner(name, arguments):
     """A deferred tool arrives wrapped in tool_call."""
-    name, arguments = call.get("name"), _arguments(call)
     if name == "tool_call" and isinstance(arguments, dict):
         calls = arguments.get("calls")
         if isinstance(calls, list) and calls and isinstance(calls[0], dict):
@@ -56,16 +64,129 @@ def _said(item):
     return item.get("role") == "user" and (not parts or any(part.get("type") != "tool_result" for part in parts))
 
 
-def _answered(messages, settled):
-    """The last card of each settled stage and the reply it got, as positions in order."""
+def _work(call):
+    name = call.get("name")
+    if name == "tool_call":
+        args = _arguments(call)
+        calls = args.get("calls") if isinstance(args, dict) else None
+        if isinstance(calls, list):
+            for wrapped in calls:
+                if isinstance(wrapped, dict) and design_cues.relevant(wrapped.get("name")):
+                    return wrapped
+        return None
+    return call if design_cues.relevant(name) else None
+
+
+def _failed(result):
+    return result.get("error") or result.get("isError") or result.get("ok") is False or result.get("success") is False
+
+
+def _success(item, field):
+    value = item.get(field)
+    if item.get("is_error") or not value or value == _CLEARED:
+        return None
+    if isinstance(value, list):
+        value = next((v.get("text") for v in value if isinstance(v, dict) and v.get("type") == "text"), "")
+    if not isinstance(value, str) or not value or value.lstrip()[:6].lower().startswith(("error", "failed")):
+        return None
+    if not value.lstrip().startswith("{"):
+        return {}
+    # Resumed Hermes turns can keep one marker per image after the JSON.
+    if value.endswith("[screenshot]"):
+        content, *markers = value.split("\n[screenshot]")
+        if not any(markers):
+            value = content
+    try:
+        result = json.loads(value)
+    except (ValueError, RecursionError):
+        return None
+    if _failed(result):
+        return None
+    structured = result.get("structuredContent")
+    if isinstance(structured, dict):
+        return None if _failed(structured) else structured
+    return result
+
+
+def decision_cues(messages, stages):
+    """Anchor short advice to the work that inspired it. No timers or model calls.
+
+    Replaying the same results keeps the prefix stable within a turn. Only the outgoing
+    copy changes, and no game data or generated pictures are added to the request.
+    """
+    if (
+        stages.get("held")
+        or stages.get("finish")
+        or stages.get("closed")
+        or not (stages.get("live") or "brief" in stages.get("approved", ()))
+    ):
+        return messages
+    if not all(isinstance(item, dict) for item in messages):
+        return messages
+    cues = design_cues.DesignCues(stages)
+    start = next((i + 1 for i in reversed(range(len(messages))) if _said(messages[i])), 0)
+    calls = {}
+    sent = messages
+
+    def decorate(item, identifier, field):
+        call = calls.pop(item.get(identifier), None)
+        if not call or not cues.wants_result(call["name"]) or (result := _success(item, field)) is None:
+            return item
+        args = _arguments(call) if design_cues.needs_arguments(call["name"], result) else None
+        hint = cues.notice(call["name"], args if isinstance(args, dict) else {}, result)
+        return iteration.annotate(item, field, hint, "guided") if hint else item
+
+    for index in range(start, len(messages)):
+        item = messages[index]
+        for ident, call in _calls(item):
+            if ident and (work := _work(call)):
+                calls[ident] = work
+        if item.get("role") == "tool":
+            result = decorate(item, "tool_call_id", "content")
+        elif item.get("type") == "function_call_output":
+            result = decorate(item, "call_id", "output")
+        elif item.get("role") == "user" and isinstance(item.get("content"), list):
+            parts = item["content"]
+            updated = [
+                decorate(part, "tool_use_id", "content")
+                if isinstance(part, dict) and part.get("type") == "tool_result"
+                else part
+                for part in parts
+            ]
+            result = {**item, "content": updated} if updated != parts else item
+        else:
+            continue
+        if result is not item:
+            if sent is messages:
+                sent = messages.copy()
+            sent[index] = result
+    return sent
+
+
+def _answered(messages, settled, pending, picked):
+    """The last settled card of each kind. Advice on a repeat review is not an answer."""
     cards = {}
     for index, item in enumerate(messages):
         for _, call in _calls(item):
             name, arguments = _target(call)
             if name == _CARD and isinstance(arguments, dict) and arguments.get("stage") in settled:
-                cards[arguments["stage"]] = index
+                cards.setdefault(arguments["stage"], []).append(index)
+            elif name == _ASK and picked:
+                args = arguments or _arguments(call)
+                topics = args.get("topics") if isinstance(args, dict) else None
+                if (
+                    isinstance(topics, list)
+                    and len(topics) == 1
+                    and isinstance(topics[0], str)
+                    and topics[0].casefold() in picked
+                ):
+                    # Include the settled recipes in the compacted prefix. The next turn retains
+                    # the selected assets, the choice labels and the player's exact answer.
+                    cards.setdefault(_ASK, []).append(index + 1)
+    if pending in cards:
+        cards[pending].pop()
     replies = [index for index, item in enumerate(messages) if _said(item)]
-    for card in sorted(cards.values()):
+    for card in sorted(indices[-1] for indices in cards.values() if indices):
         reply = next((index for index in replies if index > card), None)
         if reply is not None:
             yield card, reply
@@ -95,13 +216,59 @@ def _short(value):
     return value
 
 
+def _past_drawings(arguments):
+    """At a settled review's cache check, omit drawings already kept by Guided."""
+    if isinstance(arguments.get("repair"), list):
+        return {"repair": "[previews archived]"}
+    bases, choices = arguments.get("bases"), arguments.get("choices")
+    if not isinstance(bases, list) or not isinstance(choices, list) or len(bases) != len(choices):
+        return arguments
+
+    def compact(text, marker, unit="pixels"):
+        if not isinstance(text, str):
+            return text
+        label, sep, pixels = text.rpartition(marker)
+        if not sep or len(pixels) < 64 or "/" not in pixels:
+            return text
+        return f"{label}{sep}[{pixels.index('/')}×{pixels.count('/') + 1} {unit} archived]"
+
+    specs, groups = bases.copy(), choices.copy()
+    for i, base in enumerate(bases):
+        if isinstance(base, str) and base.startswith("ink:"):
+            specs[i] = compact(base, ":")
+        if isinstance(base, str) and base.startswith(("colors:", "tiles:")) and isinstance(choices[i], list):
+            unit = "tiles" if base.startswith("tiles:") else "pixels"
+            groups[i] = [compact(value, "|", unit) for value in choices[i]]
+        if isinstance(base, str) and base.startswith("scene:") and isinstance(choices[i], list):
+            specs[i] = base.split(maxsplit=1)[0]
+            groups[i] = [
+                "|".join(value.split("|", 2)[:2]) if isinstance(value, str) and value.count("|") >= 2 else value
+                for value in choices[i]
+            ]
+    if specs == bases and groups == choices:
+        return arguments
+    return {**arguments, "bases": specs, "choices": groups}
+
+
 def _short_call(call):
     arguments = _arguments(call)
-    if _target(call)[0] in _KEPT or not isinstance(arguments, dict):
+    if not isinstance(arguments, dict):
         return call
+    name, fields = _inner(call.get("name"), arguments)
+    if name == _ASK and isinstance(fields, dict):
+        shorter = _past_drawings(fields)
+        if shorter is fields:
+            return call
+        if fields is not arguments:
+            first, *rest = arguments["calls"]
+            shorter = {**arguments, "calls": [{**first, "arguments": shorter}, *rest]}
+    elif name in _KEPT:
+        return call
+    else:
+        shorter = _short(arguments)
     if "input" in call:
-        return {**call, "input": _short(arguments)}
-    return {**call, "arguments": json.dumps(_short(arguments), ensure_ascii=False)}
+        return {**call, "input": shorter}
+    return {**call, "arguments": json.dumps(shorter, ensure_ascii=False)}
 
 
 def _shorten(item, kept):
@@ -148,7 +315,17 @@ def trim(messages: list, stages: dict, shorten=None) -> list:
         return _size((shorten(candidate[:reply]) if shorten else candidate[:reply])[start:])
 
     sent = messages
-    for card, reply in _answered(messages, {*stages["approved"], *stages["delegated"]} - {"brief"}):
+    pending = stages.get("shown") if stages.get("held") else None
+    settled = {*stages["approved"], *stages["delegated"]}
+    # A saved draft already lives in art/guided/. Retire large opening grids at the brief
+    # handoff when the tool catalog changes, even if there will be no later visual review.
+    if not any((row.get("asset") or "").endswith(".png") for row in stages.get("decisions", [])):
+        settled.discard("brief")
+    picked = set()
+    if stages.get("live"):
+        picked = {row["subject"].casefold() for row in stages.get("decisions", []) if row.get("subject")}
+        picked.difference_update(s.casefold() for s in stages.get("subjects", []))
+    for card, reply in _answered(messages, settled, pending, picked):
         shorter = _cleared(messages, card)
         resent = read(shorter, reply)
         if (read(sent, reply) - resent) * 2 >= resent:

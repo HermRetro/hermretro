@@ -7,10 +7,9 @@ from ..build import modes, pipeline, plan_stages, authoring as build_authoring
 from ..game import project
 from ..library import Access, bindings
 from ..system import engines
-from . import authoring
+from . import authoring, guided_tools
 
 NO_BATCH = "Never batch local tools in tool_call. "
-STEP_BATCH = "Never batch local tools in tool_call, except up to ten chromatic_emulator_step. "
 SYSTEM_PROMPT_SECTION = (
     f"Use chromatic_* for Game Boy, one project per chat. {NO_BATCH}"
     "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
@@ -54,32 +53,25 @@ def preview(text, engine):
 
 
 PLAN_START = (
-    "Mode: Guided. Stage: brief. Use hermretro:game-planning and its review guide. "
-    "Consult hermretro:game-design for mechanics. Defer authoring until approval. Ask unresolved questions with chromatic_plan_ask "
-    "or show the brief with chromatic_plan_review and stop. Create no project until they approve the brief on the Build page."
+    "Mode: Guided. Ask core choices via chromatic_plan_ask with tiny original drafts. "
+    "For larger previews show the brief with chromatic_plan_review first. Create no project until they approve the brief. "
+    "See hermretro:game-design and hermretro:game-planning as needed."
 )
+PLAN_BRIEF = "Mode: Guided. Keep picks. Show scope via chromatic_plan_review. Reserve open topics. Wait for approval."
 PLAN_PROJECT = "Create the project and write the approved brief, backlog and test plan before authoring. "
 PLAN_BUILD = (
     "Mode: Guided. The user completed the reviews. Follow hermretro:game-planning. Keep chromatic_plan_progress current, "
     "finish the whole brief, bind observed checks as you play and replay on the final ROM before delivery."
 )
 GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
-_ONWARD = (
-    "Hermes drops a call identical to another in the same response, so give a repeated hold a different sampleCount. "
-    "Note every problem on the way and fix them in one rebuild. After a fix, retry only what it changed. "
-)
-_GUIDED_BUILD = (
-    "Mode: Guided. The user completed the reviews. Keep chromatic_plan_progress current and finish the whole brief, "
-    "with the chosen title and the chosen cover set by chromatic_game_info. {sound}Play each remaining level to its exit once in a temporary build that starts there. "
-    "{onward}Then restore the real start, build, confirm the levels connect and the ending returns to play, and deliver. "
-    "This is enough when the user asked you to test the game to its finish: replay no level that passed or that they approved. "
-    "F1 and its continuous final-ROM run are only for a TEST-PLAN.md or a user who asks for one run from start to end. "
-    "Report the levels you played in tested and any gap in untested."
-)
 GUIDED_EDIT = (
-    "Mode: Guided. Initial reviews complete. Preserve the approved brief, choices and test plan. "
-    "Discuss only decisions affected by the request. Confirm changes to approved choices with the user. "
-    "Keep checks current and verify the revision."
+    "Mode: Guided. Change only what was requested. Apply clear requests, fixes and picks without reconfirming. "
+    "For major open design choices use chromatic_plan_ask or chromatic_plan_review as examples become ready. Verify ROM."
+)
+_GUIDE = (
+    "Mode: Guided. Work in any order. Ask major choices via chromatic_plan_ask or chromatic_plan_review "
+    "as real alternatives become ready, before expanding. "
+    "Only the user approves. Handle details. Verify ROM."
 )
 
 _UNATTENDED = (
@@ -100,101 +92,153 @@ def unattended(engine):
     return ON_ITS_OWN
 
 
-_GUIDED_STAGES = {
-    "style": "Draw three 160x144 PNG mockups of one gameplay screen in distinct styles, within the hardware's tile and palette limits. Change no scenes, code or ROM for them.",
-    "art": "Make the art the first level needs in the approved style, and check it in the game. Leave later levels' art, music and effects for their stages.",
-    "level": "Finish the first level with its music and effects. {sound}Play it to its exit once. {onward}Then present that ROM as unfinished for the user to play. Pass levelName, short yes/no playtest questions, and a capture of each music track and effect.",
-    "levels": "Draw one PNG map per remaining level. Build none of them yet.",
-    "presentation": "Draw three title screens and three covers. Build only the chosen title.",
-}
-_MEANWHILE = {
-    "style": "set up the first level's controls, movement and rules with placeholder art",
-    "art": "build the first level's gameplay, music and effects",
-    "level": "draw the remaining level maps, title screens and covers with scripts that write only in art/, docs/ or scratch/, and leave the rest of the project and the ROM as they are",
-    "levels": "draw the title screens and covers",
-    "presentation": "build the remaining levels",
-}
-
-
-# The review IDs belong to existing Guided sessions. They need not describe
-# the structure of the game. A working sample can be a system observed at rest.
-_OPEN_STAGES = {
-    "style": "Draw three 160x144 PNG studies of the requested experience within hardware limits. Change no game files or ROM for them.",
-    "art": "Check the art or procedural rendering the experience needs in the approved style.",
-    "level": "Build a representative experience. {sound}{onward}Present the tested ROM as unfinished. Give levelName, short yes/no observations and any audio captures. No exit is required.",
-    "levels": "Draw maps only for remaining planned layouts. Otherwise submit options:[] and follow nextStep.",
-    "presentation": "Draw three title treatments and three covers. Respect the intended opening, including an immediate start with no title screen.",
-}
-_OPEN_MEANWHILE = {
-    "style": "prepare the agreed behavior independently of the style choice",
-    "art": "develop the agreed behavior without changing the work under review",
-    "level": "prepare any remaining maps, title treatments and covers only in art/, docs/ or scratch/. Keep the reviewed game and ROM unchanged",
-    "levels": "prepare title treatments and covers",
-    "presentation": "finish the remaining approved features",
-}
-_OPEN_BUILD = (
-    "Mode: Guided. Reviews complete. Keep chromatic_plan_progress current. Finish the approved experience, "
-    "honor the presentation choices and set the selected cover with chromatic_game_info. "
-    "Preserve omissions and any immediate start. {sound}{onward}Verify the final ROM from its real start. "
-    "Check requested behavior over time or across choices. Report evidence and gaps. Use F1 for a planned or "
-    "requested continuous run. No invented exit, ending or restart."
-)
-
-
-def _played(text, engine):
-    chosen = authoring.of(engine)
-    return text.format(sound=chosen.sound, onward=f"{chosen.playing} {_ONWARD}")
-
-
 def guided_build(engine: str | None) -> str:
-    return _played(_OPEN_BUILD if engines.of(engine).open_design else _GUIDED_BUILD, engine)
+    chosen = authoring.of(engine)
+    scope = (
+        "Preserve omissions and immediate starts. Use F1 for a planned or requested continuous run."
+        if engines.of(engine).open_design
+        else "Verify from the real start. Use F1 for a planned or requested continuous run."
+    )
+    return f"{_GUIDE} {scope} {chosen.sound}{chosen.playing}"
 
 
 def meanwhile(stages: dict, engine: str | None) -> str | None:
-    """What to do while a card waits, and what follows an approval that arrives mid-turn without a new context."""
-    if stages["shown"] not in _MEANWHILE or not stages["guided"] or stages.get("retryTool"):
+    if not plan_stages.can_work_ahead(stages):
         return None
-    following = plan_stages.upcoming(stages)
-    tasks = _OPEN_MEANWHILE if engines.of(engine).open_design else _MEANWHILE
-    return (
-        f"The user is reviewing this card. Meanwhile {tasks[stages['shown']]}, then end your turn. "
-        "Show nothing else until they answer. Their approval may arrive as a message while you work. "
-        "Then: " + (stage_guidance(following, engine, guided=True) if following else guided_build(engine))
+    work = (
+        "Only independent drafts in art/, docs/ or scratch/."
+        if plan_stages.draft_only(stages)
+        else "Work only on independent pieces that any answer keeps."
     )
+    return f"{work} Wait for the user before another card or delivery."
 
 
-def stage_guidance(stage: str, engine: str | None = None, *, guided: bool = False) -> str:
-    stages = _OPEN_STAGES if engines.of(engine).open_design else _GUIDED_STAGES
-    if guided and stage in stages:
-        return (
-            f"Mode: Guided. Stage: {stage}. {_played(stages[stage], engine)} Follow hermretro:game-planning references/review.md "
-            "for this stage only. Show the card with chromatic_plan_review as soon as its work is ready and follow nextStep. "
-            "No build report. Only the user approves a stage, on the Build page."
-        )
+def stage_guidance(stage: str, engine: str | None = None) -> str:
+    """Keep pre-Guided sessions on their original review track until delivery."""
     art = " Use hermretro:pixel-art." if stage in {"art", "style", "cover", "title", "presentation"} else ""
     if stage == "level":
-        if engines.of(engine).open_design:
-            art += " Present a working sample as unfinished. Supply levelName and short yes/no observations. Apply feedback and rebuild for review."
-        else:
-            art += " Present the playable test build as unfinished. Supply levelName and short yes/no playtest questions. Apply feedback, rebuild and offer the level again before continuing."
+        art += " Present a tested sample as unfinished. Supply levelName and short yes/no playtest questions."
     return (
         f"Mode: Guided. Stage: {stage}. Follow hermretro:game-planning references/review.md for this stage only.{art} "
         "Call chromatic_plan_review and follow nextStep. Stop for a card with no build report. Only the user approves a stage, on the Build page."
     )
 
 
-def _waiting(stages, engine):
-    return (
-        meanwhile(stages, engine)
-        or f"Mode: Guided. Stage: {plan_stages.open_stage(stages)}. End your turn and wait for the user to respond."
+def _live(stages, engine):
+    if stages.get("finish"):
+        return "Mode: Guided. Finish this request using the player's choices. Verify the ROM."
+    if stages.get("previewDue"):
+        return "Mode: Guided. Ask about this playable sample now with chromatic_plan_ask or review level."
+    edit = stages.get("editing")
+    if edit:
+        guidance = "Mode: Guided. Apply precise edits directly. Ask only about new major forks. "
+    elif "direction" in stages["required"]:
+        guidance = (
+            "Mode: Guided. Start small. First make two reusable alternatives for ONE open choice. Ask immediately. "
+        )
+    else:
+        guidance = "Mode: Guided. Build on the player's picks. "
+    guidance += (
+        "Work in any order. At each major fork use chromatic_plan_ask BEFORE expanding, one decision at a time. "
+        "Reuse picked files directly. Handle details yourself. Avoid upfront research or whole-game plans. "
     )
+    if not edit:
+        settled = {row.get("subject", "").casefold() for row in stages["decisions"]}
+        settled.update(topic.casefold() for topic in stages.get("delegatedTopics", []))
+        identity = [key for key in ("name", "cover", "start") if key not in settled]
+        if identity:
+            guidance += f"Offer {', '.join(identity)} as each becomes relevant unless already specified. "
+    if "playtest" in plan_stages.required(stages):
+        guidance += "Stop for an automatic playtest. Otherwise present unfinished after testing and review level. "
+    if "event_examples" in engines.of(engine).tools:
+        guidance += "Get GB Studio syntax locally via chromatic_event_examples. "
+    if engines.of(engine).native_chat:
+        guidance += 'Keep holds in one chromatic_emulator_step inputs:"a:4 -:8 a:4". '
+    return guidance + "Verify ROM."
 
 
 def _stage_or_build(stages, engine):
-    current, guided = plan_stages.open_stage(stages), stages["guided"]
-    if current:
-        return stage_guidance(current, engine, guided=guided)
-    return guided_build(engine) if guided else PLAN_BUILD
+    if stages.get("live"):
+        return _live(stages, engine)
+    current = plan_stages.open_stage(stages)
+    if current == "brief" and "interview" in stages:
+        return guided_tools.opening(stages)
+    if stages["guided"] and not current:
+        guidance = guided_build(engine)
+        need = plan_stages.required(stages)
+        if "topics" in need:
+            guidance += " Ask at each topic. Group only related, ready choices. Test feel in play."
+        elif "direction" in need:
+            guidance += " Offer one major creative choice before delivery."
+        if "playtest" in need:
+            follow = "ask to combine" if need & {"topics", "direction"} else "review level"
+            guidance += f" Present unfinished for early play, then {follow}."
+        return guidance
+    return stage_guidance(current, engine) if current else PLAN_BUILD
+
+
+def _guided_choices(stages, root, latest_only):
+    prefix = []
+    if stages.get("finish"):
+        if not stages.get("live"):
+            prefix.append("Finish this request without further reviews.")
+    else:
+        if subject := stages.get("refreshSubject"):
+            prefix.append(f"Refresh {json.dumps(subject, ensure_ascii=False)} via chromatic_plan_ask.")
+        if stages.get("openTopics"):
+            prefix.append(
+                "Ask me (topics): " + json.dumps(stages["openTopics"], ensure_ascii=False, separators=(",", ":"))
+            )
+        delegated = [*stages["delegated"], *stages.get("delegatedTopics", [])]
+        if delegated:
+            prefix.append("Decide without reviews for " + ", ".join(delegated) + ".")
+    brief = stages["cards"].get("brief")
+    live = stages.get("live")
+    document = "GAME-DESIGN.md" if live else "GAME-BRIEF.md"
+    on_disk = root and Path(root, "docs", "game", document).is_file()
+    if live and on_disk:
+        prefix.append("Choices: docs/game/GAME-DESIGN.md.")
+    latest_only = latest_only and on_disk
+    assets = any(row.get("asset") for row in stages["decisions"])
+    if brief and "brief" in stages["approved"]:
+        if on_disk:
+            prefix.append("Use art/guided/ per docs/game/GAME-BRIEF.md." if assets else "See docs/game/GAME-BRIEF.md.")
+        else:
+            scope = {k: v for k, v in brief.items() if k != "topics"}
+            prefix.append("Approved brief " + json.dumps(scope, ensure_ascii=False, separators=(",", ":")))
+            if assets:
+                prefix.append("Use chosen files in art/guided/.")
+    # Most turns need only the recent decisions. Keep the first project handoff lossless.
+    recent = []
+    left = 560 if live else 1200
+    # Keep a user's choices in reach even if the agent just recorded a long batch of notes.
+    rows = sorted(reversed(stages["decisions"]), key=lambda row: row["kind"] == "note")
+    for row in rows:
+        if row["kind"] == "brief":
+            continue
+        who = "agent " if row["by"] == "agent" else ""
+        topic = row.get("subject") if live or "interview" in stages else None
+        line = who + (topic or row["topic"]) + "=" + row["value"]
+        if topic and (not on_disk or live and not recent) and row.get("effect"):
+            line += " (" + row["effect"] + ")"
+        if live and row.get("asset"):
+            line += " " + row["asset"]
+            if row.get("layoutFile"):
+                line += " Use exact layout " + row["layoutFile"]
+        if (on_disk or live) and len(line) > left:
+            if left >= 100:
+                recent.append(line[:left] + "…")
+            break
+        recent.append(line)
+        if latest_only:
+            break
+        left -= len(line) + 2
+    if recent:
+        label = "Latest choice " if latest_only else "Decisions "
+        prefix.append(label + " | ".join(reversed(recent)))
+    if stages["decisions"] and stages["decisions"][-1].get("tuned"):
+        prefix.append("Settings applied. Rebuild to verify.")
+    return " " + " ".join(prefix) if prefix else ""
 
 
 def _cue(option):
@@ -219,10 +263,12 @@ def _selection(groups, picks, keys, *, sound=False):
     return result
 
 
-def choices(stages: dict | None, root: str | None = None) -> str:
+def choices(stages: dict | None, root: str | None = None, *, latest_only=False) -> str:
     """Restore approved decisions, including revisions newer than the project documents."""
     if not stages or stages["closed"]:
         return ""
+    if stages["guided"]:
+        return _guided_choices(stages, root, latest_only)
     approved = []
     delegated = stages.get("delegated", [])
     prefix = (
@@ -232,16 +278,12 @@ def choices(stages: dict | None, root: str | None = None) -> str:
         if delegated
         else ""
     )
-    if stages.get("guided"):
-        prefix += " Guided order: brief, style, art, level, levels, presentation. Reconcile revised decisions with existing documents and game files."
     for stage in stages["approved"]:
         card = stages["cards"].get(stage)
         card = card if isinstance(card, dict) else {}
         decision = stage
         if stage == "brief" and isinstance(card.get("summary"), str):
-            if stages.get("guided"):
-                decision += "=" + json.dumps(card, ensure_ascii=False, separators=(",", ":"))
-            elif not root or not Path(root, "docs", "game", "GAME-BRIEF.md").is_file():
+            if not root or not Path(root, "docs", "game", "GAME-BRIEF.md").is_file():
                 decision += "=" + json.dumps(card["summary"][:600], ensure_ascii=False)
         elif stage == "presentation":
             decision += "=" + json.dumps(_selection(card, stages["picked"].get(stage), ("title", "cover")))
@@ -302,16 +344,25 @@ def standalone(workspace: Path) -> str:
     )
 
 
+def _project_instructions(engine, stages, held):
+    if not stages or not stages["guided"]:
+        return _after_engine_label(engine, rules(engine))
+    guide = f"Use hermretro:{engines.of(engine).guide}."
+    if held:
+        return guide
+    return f"{guide} {authoring.of(engine).guided_project} Build with chromatic_rom_build {{}}."
+
+
 def context(
     kind: str, bound: dict, profile: str, first: bool = False, *, resuming: bool = False, workspace: Path | None = None
 ) -> str:
-    """A normal turn answers the previous hold. A mid-turn restore must preserve it."""
+    """Restore the game, engine, outstanding decision and compact design on each turn."""
     mode = modes.recorded(bound, profile)
     if not mode:
         return "[hermretro] " + modes.INVALID
     stages = plan_stages.own(bound, profile)
     current = plan_stages.open_stage(stages)
-    held = resuming and stages and stages["held"] and current
+    held = stages and (resuming or stages["guided"]) and stages["held"] and current
     if kind == "pending":
         engine = engines.recorded(bound)
         if not engine:
@@ -321,9 +372,24 @@ def context(
         intro = f"[hermretro] New game{called}. Engine: {engines.of(engine).name}. "
         if stages:
             if held:
-                return intro + _waiting(stages, engine) + choices(stages)
+                return intro + guided_tools.waiting(stages) + choices(stages)
+            if stages.get("live"):
+                return (
+                    intro + f"Create one project now ({engines.of(engine).new_project}, select:true). "
+                    "Use a working title. Clarify only blocking ambiguity. "
+                    + _project_instructions(engine, stages, False)
+                    + " "
+                    + _live(stages, engine)
+                    + choices(stages)
+                )
             if current == "brief":
-                return intro + _after_engine_label(engine, authoring.of(engine).development) + " " + PLAN_START
+                if "interview" in stages:
+                    guidance = guided_tools.opening(stages)
+                else:
+                    asked = any(row["kind"] == "question" for row in stages["decisions"])
+                    guidance = PLAN_BRIEF if asked else PLAN_START
+                development = _after_engine_label(engine, authoring.of(engine).development)
+                return f"{intro}{development} {guidance}" + choices(stages)
             start = (GUIDED_PROJECT if stages["guided"] else PLAN_PROJECT) + _stage_or_build(stages, engine)
         else:
             start = preview(BUILD_START, engine)
@@ -341,10 +407,17 @@ def context(
     engine = engines.recorded({**bound, "kind": kind_on_disk})
     if engine is None:
         return "[hermretro] Engine and project disagree. Stop authoring and check the project."
-    if stages and not current and (stages["closed"] or plan_stages.delivered(bound, stages)):
-        guidance = GUIDED_EDIT
-    elif stages:
-        guidance = (_waiting if held else _stage_or_build)(stages, engine) + choices(stages, root)
+    if stages:
+        editing = stages["guided"] and project.last_delivery(bound) is not None
+        if held:
+            guidance = guided_tools.waiting(stages)
+        elif stages.get("live"):
+            guidance = _live({**stages, "editing": editing}, engine)
+        elif editing:
+            guidance = GUIDED_EDIT
+        else:
+            guidance = _stage_or_build(stages, engine)
+        guidance += choices(stages, root, latest_only=editing and not resuming)
     else:
         pending = bindings.initial_plan(bound) is False and not bindings.first_build_delivered(bound)
         guidance = preview(BUILD_BOUND if pending else EDIT_GAME, engine)
@@ -354,7 +427,5 @@ def context(
         guidance += " Guided tasks: " + json.dumps(stages["tasks"][:12], ensure_ascii=False, separators=(",", ":"))
     return (
         f'[hermretro] Selected game: "{title}" ({root}). Engine: {engines.of(engine).name}. Do not create or open another project. '
-        + _after_engine_label(engine, rules(engine))
-        + " "
-        + guidance
+        f"{_project_instructions(engine, stages, held)} {guidance}"
     )

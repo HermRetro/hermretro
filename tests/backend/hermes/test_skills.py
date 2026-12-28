@@ -304,6 +304,7 @@ class ToolGuideTest(unittest.TestCase):
         studio = sorted((self.GUIDE / "references" / "tools").glob("*.md"))
         for page in [
             *studio,
+            SKILLS / "game-planning/references/gb-studio-routes.md",
             SKILLS / "game-planning/references/review-tools.md",
             SKILLS / "pixel-art/references/c-graphics.md",
             SKILLS / "c-game-development/references/components.md",

@@ -5,6 +5,44 @@ import { runScenarios } from '../../harness.mjs'
 
 await runScenarios([
   {
+    name: 'page-build-guided-flag',
+    body: async ({ act, answered, buildScenario, check, dom, render, scenario, settle }) => {
+      buildScenario({ selected: 'new' })
+      const idea = 'A game about restoring lighthouses'
+      scenario.storage.buildStartWith = 'plan'
+      scenario.storage.buildNewGame = { idea, plan: true }
+      scenario.games = answered({ games: [] })
+      scenario.models = answered({ provider: 'test', model: 'script', providers: [{ slug: 'test', models: ['script'], authenticated: true }] })
+      const starts = []
+      const prompts = []
+      scenario.byMethod['session.create'] = info => ({ info, session_id: 'rt', stored_session_id: 'st', messages: [] })
+      scenario.byMethod['plugin.hermretro.build'] = params => { if (params.action === 'start') starts.push(params); return { ok: true } }
+      scenario.byMethod['prompt.submit'] = params => { prompts.push(params.text); return { ok: true } }
+      const form = () => dom.window.document.querySelector('.cs-b-new')
+      const status = scenario.status.data
+      scenario.status = answered({ ...status, flags: ['guided'], private_experiments: false })
+      await render()
+      await settle()
+      check('a public gateway cannot expose Guided through an old flag or draft', () => {
+        assert.ok(!form().querySelector('.cs-b-opts'))
+        assert.equal(form().querySelector('textarea').value, idea)
+        assert.equal(form().querySelector('.cs-b-send').getAttribute('aria-label'), 'Start building')
+      })
+      scenario.status = answered({ ...status, flags: ['guided'] })
+      await render()
+      assert.equal(form().querySelector('[data-mode="plan"]').getAttribute('aria-checked'), 'true')
+      scenario.status = answered({ ...status, flags: [] })
+      await render()
+      await act(async () => { form().querySelector('.cs-b-send').click() })
+      await settle()
+      check('turning Guided off starts a saved Guided draft directly with the original idea', () => {
+        assert.deepEqual(starts, [{ action: 'start', stored: 'st', name: null, plan: false }])
+        assert.deepEqual(prompts, [idea])
+        assert.equal(scenario.storage.buildStartWith, 'plan')
+      })
+    }
+  },
+  {
     name: 'page-build',
     body: async ({ buildScenario, act, dom, emit, scenario, page, click, tab, settle, holdTimers, button, typeInto, key, mount, check, answered, installAnswer, complete }) => {
       scenario.player = answered({ url: 'http://127.0.0.1:4567/tok/aaa111aaa111/index.html', romSha256: 'sha-two', title: 'Comet Drift' })
@@ -38,6 +76,7 @@ await runScenarios([
         await settle()
       }
       buildScenario()
+      scenario.status.data.flags = ['guided']
       const lib14 = [frogPost()]
       scenario.games = answered({ games: lib14, device: { hardwareEnabled: false, skipped: true } })
       const submits = []
@@ -68,7 +107,7 @@ await runScenarios([
         assert.deepEqual(opts.map(o => o.querySelector('b').textContent), ['Build it', 'Guided'])
         assert.deepEqual(opts.map(o => o.getAttribute('aria-checked')), ['true', 'false'], 'Build it is the default')
         assert.match(opts[0].textContent, /Build and refine your game directly in chat/)
-        assert.match(opts[1].textContent, /Answer a few questions, then approve each part as it is made/)
+        assert.match(opts[1].textContent, /Shape your game with choices and playtests/)
         assert.ok(!/Game Boy\b(?! Color)/.test(page.textContent.replace('Game Boy Color', '')), 'no hardware choice')
         assert.equal(build14.node.querySelector('.cs-b-sw h2').textContent, 'New game')
       })
