@@ -1,7 +1,11 @@
 """Resolve author-friendly assertions against actual room slots, never shadow state."""
 
+import re
+
 from ..actors.prefabs import AI
 from ..compiler.contract import ident
+
+SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
 
 
 def room_id(game, name):
@@ -51,7 +55,40 @@ def choice_id(game, message, label):
     return options.index(label), len(options)
 
 
-def resolve(game, values):
+def resolve(game, values, where, *, room=None, optional=False):
+    """Check the number and type of ROM reads after expanding the author's shorthands."""
+    try:
+        fields = _expand(game, values, room)
+    except ValueError as exc:
+        raise ValueError(f"{where}: {exc}") from None
+    if not fields and not optional:
+        raise ValueError(f"{where}: add an expectation such as overflow=0, even for a screenshot.")
+    if len(fields) > 8:
+        raise ValueError(
+            f"{where}: {len(fields)} globals after expansion, maximum 8. "
+            "Each actor property counts separately. Check fewer fields or replay in a second check."
+        )
+    for key, value in fields.items():
+        if (
+            not isinstance(key, str)
+            or len(key) > 80
+            or not SELECTOR.fullmatch(key)
+            or type(value) is not int
+            or not -32768 <= value <= 65535
+        ):
+            raise ValueError(f"{where}: expect a compiled field and a 16-bit integer, got {key}={value!r}")
+    return fields
+
+
+def asserted_room(game, values, fallback=None):
+    """A numeric field or named state called room is an ordinary user variable."""
+    value = values.get("room")
+    if value is None or isinstance(value, int) or (isinstance(value, str) and "room" in game.state_sets):
+        return fallback
+    return value
+
+
+def _expand(game, values, room):
     if not isinstance(values, dict):
         raise ValueError("Give a mapping of fields to expected values")
     fields = {}
@@ -97,10 +134,16 @@ def resolve(game, values):
                 raise ValueError("hero assertions need a player")
             actor(0, value)
         elif key == "actors" and isinstance(value, dict):
+            target = asserted_room(game, values, room)
             for name, attrs in value.items():
-                actor(actor_slot(game, name, values.get("room")), attrs)
+                actor(actor_slot(game, name, target), attrs)
         else:
             field(key, value)
+    if room is not None:
+        stage = room_id(game, room)
+        if fields.get("stage", stage) != stage:
+            raise ValueError("Use the same room for observations and assertions")
+        fields["stage"] = stage
     return fields
 
 
@@ -133,10 +176,13 @@ class Scenario:
         self.pending = inputs
         return self.expect(**values) if values else self
 
-    def compile(self, game, expected):
+    def compile(self, game):
         if self.pending is not None or not self.steps:
             raise ValueError(f"{self.name}: finish the route with .expect")
-        steps = [dict(inputs=i, expect=expected(resolve(game, fields))) for i, fields in self.steps]
+        steps = [
+            dict(inputs=inputs, expect=resolve(game, values, f"{self.name} step {i}"))
+            for i, (inputs, values) in enumerate(self.steps, 1)
+        ]
         if self.sync:
             return dict(probe="sync", steps=steps)
         return dict(steps=steps, screen=self.screen)

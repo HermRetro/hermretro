@@ -15,7 +15,7 @@ g.build()
 ```
 
 * **Input** — `right+a:4 -:8` holds both buttons for four video frames then releases for eight. Use `sync=True` for exact ticks after the first draw, e.g. `g.test("step","right:1",sync=True).expect(hero={"x":18})`. Ticks include pauses, `updates` counts simulation. Use a separate `screen=True` check in video frames for screenshots.
-* **Expectations** — Use counters, unique actors, `inventory={"cell":1}`, `room="dock"`, `dialogue="shop"` or `choice="Buy"` (original label). Use explicit RAM selectors like `{"actors[2].enabled":0}` in a route for duplicate actors. Up to 32 checks share 14,400 frames.
+* **Expectations** — Use counters, unique actors, `inventory={"cell":1}`, `room="dock"`, `dialogue="shop"` or `choice="Buy"` (original label). Use explicit RAM selectors like `{"actors[2].enabled":0}` in a route for duplicate actors. Each step reads 1–8 globals. Count each actor property separately. Up to 32 checks share 14,400 frames.
 * **Idle** — A winning door adds a 300-frame no-win check. Set `g.idle("won",frames=600,policy="require")` for a passive win, `"allow"` for either outcome or `"forbid"` to reject even a single win frame.
 * **Replay** — `routeChecks.fixedPassed` groups passing fixed routes in chat. Other rows stay in `results`. Use `detail:"full"` for all inputs. Pass the built `romPath` and `verify:"leave"` to `chromatic_emulator_run` for a fresh replay. Use `savedRoute` on `chromatic_emulator_step` from the current state.
 

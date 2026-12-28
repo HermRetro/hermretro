@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1115,
  "symlink_count": 0,
- "total_bytes": 40507864,
+ "total_bytes": 40508958,
  "suffix_counts": {
   ".js": 470,
   ".py": 160,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "507eca5e61eb12a18c70d5c2555d4a0dfa364bcc6e7bf415de64a137502d0544",
+ "aggregate_sha256": "69b0f971c13d1daaa2b71e8dcb4c0009a8231357208f08c6ac511a5808f73e14",
  "entries": [
   {
    "path": "LICENSE",
@@ -1445,16 +1445,16 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/assertions.py",
    "type": "file",
-   "size": 5967,
+   "size": 7769,
    "mode": "0o644",
-   "sha256": "aab67807c9bbb2df10d3fc4c173c5f73ca2e6f0dcb72f2b96cb5ce9b61a768c4"
+   "sha256": "8a81027bbd617745382af157b8ec210b3520e20b18783f59f11d84815ba9020f"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/checks.py",
    "type": "file",
-   "size": 5951,
+   "size": 5326,
    "mode": "0o644",
-   "sha256": "9e87bf9d980d6f14d7edd6f2efa68edf401a492b22187b44afdd9f9b0baf991a"
+   "sha256": "ac895abc2821d4d7ea4cd9cfc2c278d7b3ab458497d630ff8eca851a7dde4fe3"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/inputs.py",
@@ -1473,9 +1473,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/studies.py",
    "type": "file",
-   "size": 5704,
+   "size": 5621,
    "mode": "0o644",
-   "sha256": "2e4a06ef4e603f854e56ed049db19567285554c7f2a2bad8b7b08bd88de2f170"
+   "sha256": "879daf76a0e8dcd9136333137feed12fcb2533ed236ce4cfd758c897515ce556"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/views.py",
@@ -2567,7 +2567,7 @@
    "type": "file",
    "size": 56210,
    "mode": "0o644",
-   "sha256": "0ba374a5bec9113d6a6d86277af595f347e0f0f1a90820a9a531317c4ac2d6ee"
+   "sha256": "261c167199a29be789ba9023d4fd5654fd23e16689d56f728d4ea0616ff3bd20"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

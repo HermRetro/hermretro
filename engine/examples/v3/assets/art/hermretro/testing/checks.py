@@ -3,7 +3,7 @@
 import re
 
 from ..compiler.contract import key as plugin_key
-from .assertions import Scenario, resolve
+from .assertions import SELECTOR, Scenario, resolve
 from .inputs import validate
 from .plugin_routes import plugin_routes
 from .studies import Studies, plan
@@ -11,22 +11,6 @@ from .views import view
 
 MAX_CHECKS = 32
 NAME = re.compile(r"[A-Za-z]\w{0,31}", re.ASCII)
-SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
-
-
-def expected(fields):
-    if not isinstance(fields, dict) or not 1 <= len(fields) <= 8:
-        raise ValueError("Check 1 to 8 globals at each step.")
-    for key, value in fields.items():
-        if (
-            not isinstance(key, str)
-            or len(key) > 80
-            or not SELECTOR.fullmatch(key)
-            or type(value) is not int
-            or not -32768 <= value <= 65535
-        ):
-            raise ValueError(f"Expect a compiled field and a 16-bit integer, got {key}={value!r}")
-    return fields
 
 
 class Checks(Studies):
@@ -64,11 +48,11 @@ class Checks(Studies):
         result = {}
         for name, item in self.checks.items():
             if isinstance(item, Scenario):
-                item = item.compile(self, expected)
+                item = item.compile(self)
             elif "moves" in item:
-                item = dict(item, expect=expected(resolve(self, item["expect"])))
+                item = dict(item, expect=resolve(self, item["expect"], name))
             elif "probe" in item:
-                item = plan(self, item, expected)
+                item = plan(self, item, name)
             result[name] = item
         for name, item in plugin_routes(plugins, self.plugin_routes, NAME):
             if name in result:

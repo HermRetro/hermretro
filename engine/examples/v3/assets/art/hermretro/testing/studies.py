@@ -1,23 +1,26 @@
 """Bounded emulator experiments. Only input recipes and selectors go in the project."""
 
 from ..compiler.contract import ident, number
-from .assertions import actor_slot, resolve, room_id
+from .assertions import actor_slot, asserted_room, resolve
 
 
-def plan(game, item, expected):
+def plan(game, item, name):
     result = dict(item)
-    if "expect" in item:
-        result["expect"] = dict(item["expect"])
-    if result.get("expect"):
-        result["expect"] = expected(resolve(game, result["expect"]))
-    if result.get("probe") == "measure":
-        result["signals"] = signals(game, result)
+    if item["probe"] == "measure":
+        room = result.pop("room")
+        values = item["expect"]
+        result["expect"] = resolve(game, values, name, room=room, optional=True)
+        try:
+            result["signals"] = signals(game, result, asserted_room(game, values, room))
+        except ValueError as exc:
+            raise ValueError(f"{name}: {exc}") from None
+    elif "expect" in item:
+        result["expect"] = resolve(game, item["expect"], name)
     return result
 
 
-def signals(game, spec):
+def signals(game, spec, room):
     keys = {"late": "late", "overflow": "overflow"}
-    room = spec.pop("room")
     enemy = spec.pop("enemy")
     if game.actors.player:
         keys.update(
@@ -29,11 +32,6 @@ def signals(game, spec):
             ground="grounded",
             checkpoint="checkpoint",
         )
-    if room is not None:
-        stage = room_id(game, room)
-        if spec["expect"].get("stage", stage) != stage:
-            raise ValueError("Use the same room for observations and assertions")
-        spec["expect"]["stage"] = stage
     if enemy is not None:
         keys["alert"] = f"actors[{actor_slot(game, enemy, room)}].alert"
     for role, field in spec.pop("observe").items():
@@ -50,7 +48,7 @@ def signals(game, spec):
     for key, role in (("maxGap", "event"), ("maxDamage", "health")):
         if key in spec and role not in keys:
             raise ValueError(f"Set observe={{'{role}': 'field'}} for {key}")
-    if len(set(keys.values()) | spec["expect"].keys()) > 12 or len(spec["expect"]) > 8:
+    if len(set(keys.values()) | spec["expect"].keys()) > 12:
         raise ValueError(
             "Use up to 12 unique globals including measurements. Disable unused roles with observe={'checkpoint':None}."
         )

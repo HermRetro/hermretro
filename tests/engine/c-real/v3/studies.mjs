@@ -5,6 +5,23 @@ import { compose, meta, paths, skip } from "./fixture.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
+test("a measurement uses the same room for observed and expected actors", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.room("inn")
+g.room("pier")
+g.enemy("watch",at=(64,56),behavior="still",room="pier")
+g.on("pressed & J_A","hr_go(ROOM_pier,-1,-1)")
+g.measure("enter","-:6",setup="a:4 -:30",enemy="watch",room="pier",
+          expect={"actors":{"watch":{"x":64}}})
+g.measure("remain","-:6",setup="a:4 -:30",enemy="watch",
+          expect={"room":"pier","actors":{"watch":{"y":56}}})
+g.build()`,
+  );
+});
+
 test(
   "studies resolve named actors, inventory, timing alternatives and neutral input from a fresh ROM",
   { skip },

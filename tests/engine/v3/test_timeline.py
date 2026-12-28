@@ -62,6 +62,38 @@ for i in range({count}):
         self.convert(suite(32, 451) + "g.build()", fails="14400")
         self.convert(suite(32, 5) + 'g.player(); g.door("gate", at=(112,80)); g.build()', fails="idle test")
 
+    def test_expectations_report_the_check_and_expanded_step_without_publishing(self):
+        before = self.index.read_bytes()
+        for code, reason in [
+            ('g.check("view","-:6",screen=True)', "view step 1: add an expectation such as overflow=0"),
+            (
+                'g.test("jump","a:4").expect(coins=0).then("-:1",'
+                'coins=0,won=0,lost=0,overflow=0,hero={"x":0,"y":0,"health":1,"vx":0,"vy":0})',
+                "jump step 2: 9 globals after expansion, maximum 8",
+            ),
+            ('g.goal("find",["a:4"],{"coins":65536})', "find: expect a compiled field"),
+            ('g.measure("door","a:4",room="inn",expect={"stage":1})', "door: Use the same room"),
+            ('g.check("hunt","-:4",actors={"fish":{"x":1}})', "hunt step 1: Unknown actor"),
+            ('g.measure("scan","a:4",enemy="fish")', "scan: Unknown actor"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(f'g=Game(coins=0)\ng.room("inn")\ng.player(at=(8,8))\n{code}\ng.build()', fails=reason)
+                self.assertEqual(self.index.read_bytes(), before)
+
+    def test_measurements_keep_room_variables_distinct_from_named_rooms(self):
+        checks = self.convert("""g=Game()
+g.states("room", ["empty","full"])
+g.room("inn")
+g.room("pier")
+g.enemy("watch",at=(64,56),behavior="still",room="pier")
+for i,value in enumerate(["full",1]):
+    g.measure("visit"+str(i),"-:4",room="pier",enemy="watch",
+              expect={"room":value,"actors":{"watch":{"x":64}}})
+g.build()""")["checks"]
+        for check in checks.values():
+            self.assertEqual(check["expect"], {"room": 1, "stage": 1, "actors[0].x": 64})
+            self.assertEqual(check["signals"]["alert"], "actors[0].alert")
+
     def test_malformed_input_reports_its_check_step_and_token_before_compiling(self):
         before = self.index.read_bytes()
         for code, reason in [
