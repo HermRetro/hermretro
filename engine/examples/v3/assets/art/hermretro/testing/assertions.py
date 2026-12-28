@@ -4,6 +4,7 @@ import re
 
 from ..actors.prefabs import AI
 from ..compiler.contract import ident
+from .proofs import Proofs
 
 SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
 
@@ -177,7 +178,7 @@ def _expand(game, values, room):
     return fields
 
 
-class Scenario:
+class Scenario(Proofs):
     """A route whose actor and room names are translated after placement."""
 
     def __init__(self, name, inputs, screen, sync):
@@ -197,6 +198,7 @@ class Scenario:
         self.name = name
         self.screen = screen
         self.steps = []
+        self.proofs = {}
         self.pending = inputs
 
     def expect(self, **values):
@@ -223,4 +225,5 @@ class Scenario:
         ]
         if self.sync:
             return dict(probe="sync", steps=steps)
+        self.apply_proofs(steps)
         return dict(steps=steps, screen=self.screen)

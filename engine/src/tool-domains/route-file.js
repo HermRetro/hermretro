@@ -4,7 +4,7 @@ import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
 import { gameCheckLimit, MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { emulatorSchemas } from "./emulator-schemas.js";
-import { checkScreens, fileGoal, fileVariables, goalFrames, screenSteps } from "./game-goals.js";
+import { checkScreens, fileGoal, fileVariables, fixedGoal, goalFrames, screenSteps } from "./game-goals.js";
 import { expandInputs } from "./input-sequence.js";
 import { identifier } from "./schemas.js";
 
@@ -22,6 +22,23 @@ const routeRequest = z
 // V3 shorthand has the same expectations and controller validation as
 // a full step. Keep screenshots opt-in for these small repeatable checks.
 const pair = z.tuple([z.string().min(1).max(4096), fileVariables]);
+
+// A third shorthand item requests a proof. Only fully fixed steps can be
+// compared on repeatable frame boundaries. Use the shared V3 validator.
+function comparison(name, request) {
+  const options = Array.isArray(request) ? { steps: request } : request;
+  if (!Array.isArray(options?.steps) || !options.steps.some((row) => Array.isArray(row) && row.length === 3)) return;
+  if (Object.keys(options).some((key) => key !== "steps" && key !== "screens"))
+    throw new Error(name + ": use steps and optional screens with comparisons.");
+  const steps = options.steps.map((row, index) => {
+    if (!Array.isArray(row) || ![2, 3].includes(row.length))
+      throw new Error(name + ": use [inputs, expected, optional comparison] in every step.");
+    if (row.length === 3 && (!row[2] || typeof row[2] !== "object" || Array.isArray(row[2])))
+      throw new Error(name + " at steps." + index + ": give inputs, 1–8 globals and an optional comparison object.");
+    return { inputs: row[0], expect: row[1], ...(row.length === 3 && { proof: row[2] }) };
+  });
+  return fixedGoal(name, { steps, screen: options.screens ?? false });
+}
 
 function routeOptions(name, request, runtimeVersion) {
   const options = Array.isArray(request) ? { steps: request } : request;
@@ -56,11 +73,16 @@ export async function loadRoutes(project, runtimeVersion, evidence) {
     if (!emulatorSchemas.emulatorStep.shape.savedRoute.safeParse(name).success)
       throw new Error("Start each route name with a letter. Use 1–32 letters, digits, _ or -.");
     if (!runtimeVersion && !Array.isArray(request)) throw new Error(`${name}: use an array of route steps.`);
-    if (runtimeVersion && request && Object.hasOwn(request, "moves")) {
-      const goal = fileGoal(name, request);
+    const paired = runtimeVersion === 3 ? comparison(name, request) : undefined;
+    if (paired || (runtimeVersion && request && Object.hasOwn(request, "moves"))) {
+      const goal = paired ?? fileGoal(name, request);
       frames += goalFrames(goal);
       if (frames > MAX_FILE_FRAMES)
-        throw new Error(`${name}: reserve 3600 frames plus setup per goal within ${MAX_FILE_FRAMES}.`);
+        throw new Error(
+          paired
+            ? `${name}: include comparison replays within ${MAX_FILE_FRAMES} frames.`
+            : `${name}: reserve 3600 frames plus setup per goal within ${MAX_FILE_FRAMES}.`,
+        );
       entries.set(name, { goal });
       continue;
     }

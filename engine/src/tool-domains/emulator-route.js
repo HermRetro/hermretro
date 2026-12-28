@@ -52,7 +52,7 @@ function mismatch(expect, state, sceneId, names) {
   }
 }
 
-export async function playRoute(emulator, route, signal, probes, { perStep = false } = {}) {
+export async function playRoute(emulator, route, signal, probes, { perStep = false, audioSteps } = {}) {
   // V2 files share a total frame budget at load time. Preflight every step
   // and resolve all selectors before committing even the first live input.
   if (perStep) {
@@ -75,7 +75,8 @@ export async function playRoute(emulator, route, signal, probes, { perStep = fal
   for (const [index, { inputs, until, expect }] of route.entries()) {
     const { plan, names, sceneId } = plans[index];
     try {
-      last = await emulator.service.playStep({ inputs }, signal, plan?.plan, probes);
+      const observe = audioSteps?.has(index) ? { ...probes, audioProof: true } : probes;
+      last = await emulator.service.playStep({ inputs }, signal, plan?.plan, observe);
       if (last.monitor) {
         monitor.push(last.monitor);
         last = { ...last, monitor };
@@ -116,6 +117,7 @@ export async function playRoute(emulator, route, signal, probes, { perStep = fal
       };
     } else span = undefined;
     const step = { index, startFrame, frame, ...(span && { toActionIndex: span.toActionIndex }) };
+    if (last.audioProof) step.audioProof = last.audioProof;
     steps.push(step);
     const sample = last.samples.at(-1);
     samples.push({ ...sample, inputIndex: offset + sample.inputIndex });

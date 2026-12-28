@@ -9,6 +9,7 @@ import { stepInputs } from "../emulator/emulator-validation.js";
 import { expandInputs } from "./input-sequence.js";
 import { runStudy, selector, studyFrames, studySchema } from "./game-studies.js";
 import { planTrials } from "./trial-plan.js";
+import { proofFrames, proofSchema, ProofRun } from "./game-proofs.js";
 
 const inputs = z.string().min(1).max(1500);
 const expected = (key, maximum) =>
@@ -70,7 +71,19 @@ export function fileGoal(name, entry) {
 }
 
 export function goalFrames(goal) {
+  if (goal.steps) return proofFrames("fixed check", goal.steps, frames);
   return MAX_EMULATOR_FRAMES + (goal.setup ? frames(goal.setup) : 0);
+}
+
+export function fixedGoal(name, input) {
+  const result = fixedCheck.safeParse(input);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    throw new Error(name + " at " + issue.path.join(".") + ": " + issue.message);
+  }
+  if (Array.isArray(result.data.screen)) checkScreens(name, result.data.steps, result.data.screen);
+  proofFrames(name, result.data.steps, frames);
+  return result.data;
 }
 
 const coverage = z
@@ -82,19 +95,16 @@ const coverage = z
   )
   .min(1)
   .max(16);
-const composedCheck = z.union([
-  studySchema,
-  z
-    .object({
-      steps: z
-        .array(step.extend({ expect: fileVariables }))
-        .min(1)
-        .max(8),
-      screen: z.union([z.boolean(), screenSteps.min(1)]).default(false),
-    })
-    .strict(),
-  fileSearch.extend({ inputs: inputs.optional() }),
-]);
+const fixedCheck = z
+  .object({
+    steps: z
+      .array(step.extend({ expect: fileVariables, proof: proofSchema.optional() }))
+      .min(1)
+      .max(8),
+    screen: z.union([z.boolean(), screenSteps.min(1)]).default(false),
+  })
+  .strict();
+const composedCheck = z.union([studySchema, fixedCheck, fileSearch.extend({ inputs: inputs.optional() })]);
 
 export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
   const goals = new Map();
@@ -145,7 +155,7 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
     if (spec.probe) total += studyFrames(spec, frames, checkController);
     else if (spec.steps) {
       if (Array.isArray(spec.screen)) checkScreens(name, spec.steps, spec.screen);
-      for (const step of spec.steps) total += frames(step.inputs);
+      total += proofFrames(name, spec.steps, frames);
     } else {
       if (spec.inputs) frames(spec.inputs);
       checkMoves(name, spec.moves);
@@ -177,14 +187,14 @@ export function startGoals(player, project, digest, routes, checks) {
       const old = last?.root === root ? last.recipes.get(name) : undefined;
       return old?.signature === signature ? old.steps.at(-1).inputs : undefined;
     },
-    remember(name, steps, signature) {
+    remember(name, steps, signature, receipts) {
       const route = routes?.get(name);
-      recipes.set(name, { signature, steps, file: route?.goal ?? route?.steps, generated: checks?.[name] });
+      recipes.set(name, { signature, steps, receipts, file: route?.goal ?? route?.steps, generated: checks?.[name] });
     },
   };
 }
 
-export async function goalSteps(player, project, digest, name, file) {
+export async function goalSteps(player, project, digest, name, file, receipts) {
   const recent = player && sessions.get(player);
   if (recent?.root !== project.projectRoot) return;
   const recipe = recent?.recipes.get(name);
@@ -193,6 +203,7 @@ export async function goalSteps(player, project, digest, name, file) {
   const current = file ?? (await currentCheck(project.projectRoot, name));
   if (!current || !isDeepStrictEqual(current, recipe.file ?? recipe.generated))
     throw new Error("Route changed. Build again before verifying.");
+  if (recipe.receipts) receipts?.push(...recipe.receipts);
   return recipe.steps;
 }
 
@@ -205,13 +216,15 @@ export async function runGoal(name, spec, history, play, boot, runtime) {
   let failed;
   async function replay(steps, source) {
     if (images) images.length = first;
+    const proof = spec.steps?.some((step) => step.proof) ? new ProofRun(spec.steps) : undefined;
     const result = await play({
       steps,
+      proof,
       ...(spec.debug && { debug: spec.debug }),
       screens: Array.isArray(screen) ? screen : screen ? [steps.length - 1] : [],
     });
     if (result.status === "passed") {
-      history.remember(name, steps, signature);
+      history.remember(name, steps, signature, proof?.receipts);
       if (runtime.detail === "full") result.steps = steps;
       if (failed) result.repaired = failed.problem;
     } else {

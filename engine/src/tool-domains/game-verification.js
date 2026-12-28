@@ -2,6 +2,7 @@
 import { cChecks } from "../debug/c-checks.js";
 import { playStep } from "./emulator-route.js";
 import { verifiedSteps } from "./saved-routes.js";
+import { verifyPresentation } from "./game-proofs.js";
 
 async function record({ emulator, routePlayer, selectedProject }, { romPath, ...rest }, signal, meta, images) {
   const name = meta["hermretro/verify"];
@@ -12,7 +13,8 @@ async function record({ emulator, routePlayer, selectedProject }, { romPath, ...
   emulator.authorizedRoot();
   const service = emulator.service;
   const digest = service.romSha256(romPath);
-  const route = await verifiedSteps(routePlayer, project, digest, name, meta["hermretro/runtime"]);
+  const receipts = [];
+  const route = await verifiedSteps(routePlayer, project, digest, name, meta["hermretro/runtime"], receipts);
   // Preflight before replacing any current session. Read symbols again through
   // the live session after boot. A changed ROM or missing span cannot pass.
   const checks = await cChecks(project, digest);
@@ -27,7 +29,8 @@ async function record({ emulator, routePlayer, selectedProject }, { romPath, ...
   let result;
   try {
     if (opened.romSha256 !== digest) throw new Error("ROM changed during boot.");
-    const { observation, watchResult } = await playStep(emulator, { route }, signal, {}, { perStep: true });
+    const audioSteps = new Set(receipts.filter((item) => item.pcm).map((item) => item.index));
+    const { observation, watchResult } = await playStep(emulator, { route }, signal, {}, { perStep: true, audioSteps });
     const { steps, status } = watchResult.route;
     const { frame, recordingSpan: span, samples } = observation;
     if (
@@ -45,9 +48,11 @@ async function record({ emulator, routePlayer, selectedProject }, { romPath, ...
       ...(observed && { values: Object.fromEntries(observed.variables.map(({ name, value }) => [name, value])) }),
       ...(problem && { problem }),
     }));
-    if (status !== "completed") images.push({ type: "image", mimeType: "image/png", data: samples.at(-1).pngBase64 });
-    result = { frame, verification: { name, steps: evidence } };
-    outcome = status === "completed" ? "passed" : "failed";
+    const mismatch = status === "completed" && verifyPresentation(receipts, steps, samples);
+    if (status !== "completed" || mismatch)
+      images.push({ type: "image", mimeType: "image/png", data: samples.at(-1).pngBase64 });
+    result = { frame, verification: { name, steps: evidence, ...(mismatch && { problem: mismatch }) } };
+    outcome = status === "completed" && !mismatch ? "passed" : "failed";
   } catch (error) {
     result = { verification: { name, problem: String(error.message ?? error).slice(0, 240) } };
   }

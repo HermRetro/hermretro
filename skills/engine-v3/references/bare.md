@@ -18,3 +18,7 @@ Write play-routes.json in the game root. Build directly. Each step pairs held in
 Use up to eight sequential steps and two screens by step index. A search such as `{"solve":{"moves":["a:4 -:8","b:4 -:8"],"expect":{"knots":2}}}` reserves 3,600 frames plus setup. File and generated checks share the limits.
 
 [Interpret the result or replay](replay.md)
+
+For a [paired check](replay.md#prove-an-interaction), add a third item to a fixed step.
+Use `["a:4 -:8",{"lit":1},{"without":"a","region":[32,56,8,8],"audio":true}]`.
+To match the opening fields and picture repeat those expectations and use `{"sameAs":0}`.

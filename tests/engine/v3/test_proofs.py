@@ -1,0 +1,39 @@
+"""Authoring checks for button-removal controls and restart comparisons."""
+
+from .fixture import PortableGame
+
+
+class Proofs(PortableGame):
+    def test_restart_reuses_the_opening_fields_and_honors_exclusions(self):
+        result = self.convert("""g=Game(life=3,bag=0)
+g.test("retry","-:1").expect(life=3,bag=0).then("a:3",bag=1).prove("a",region=(1,1,5,5)).then(
+    "start:3",life=3).same_as(ignore=[(0,8,32,32)],tolerance=10)
+g.build()""")
+        steps = result["checks"]["retry"]["steps"]
+        self.assertEqual(steps[1]["proof"], {"without": "a", "region": [1, 1, 5, 5], "minimum": 1})
+        self.assertEqual(steps[2]["expect"], steps[0]["expect"])
+        self.assertEqual(steps[2]["proof"]["ignore"], [[0, 8, 32, 32]])
+
+    def test_incomplete_or_vacuous_proofs_fail_conversion(self):
+        base = 's=g.test("tap","a:4").expect(lit=1)'
+        for expr, hint in [
+            ('s.prove("a",minimum=3)', "region"),
+            ('s.prove("a",region=(159,0,2,6))', "width"),
+            ('s.prove("a",region=(0,0,2,2),minimum=5)', "minimum"),
+            ('s.prove("a",field="other")', "field"),
+            ('s.prove("b")', "does not press"),
+            ('s.prove("a").prove("a")', "one comparison"),
+            ('s.same_as()', "earlier step"),
+            ('s.then("-:4",lit=0).same_as()', "differs"),
+            ('s.then("-:4",lit=1).same_as(ignore=[(0,0,160,144)])', "unmasked"),
+            ('s.then("-:4",lit=1).same_as(region=(4,5,4,5),tolerance=20)', "differences"),
+            ('g.test("tick","a:4",sync=True).expect(lit=1).prove("a")', "sync"),
+        ]:
+            with self.subTest(expr=expr):
+                self.convert(f"g=Game(lit=0)\n{base}\n{expr}\ng.build()", fails=hint)
+
+    def test_replays_charge_the_prefix_including_prior_steps(self):
+        base = """g=Game(lit=0)
+s=g.test("tap","-:3600").expect(lit=0).then("a:3600",lit=1).prove("a")"""
+        self.convert(base + "\ng.build()")
+        self.convert(base + '\ns.then("-:1",lit=1)\ng.build()', fails="14401 frames")

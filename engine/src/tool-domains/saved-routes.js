@@ -16,11 +16,11 @@ function checkDirections(steps) {
 
 // Live savedRoute always reads the latest file. A delivery recording may
 // only use the same steps and assertions that passed on this build.
-export async function verifiedSteps(player, project, digest, name, runtimeVersion) {
-  const generated = await goalSteps(player, project, digest, name);
+export async function verifiedSteps(player, project, digest, name, runtimeVersion, receipts) {
+  const generated = await goalSteps(player, project, digest, name, undefined, receipts);
   if (generated) return generated;
   const current = (await loadRoutes(project, runtimeVersion))?.get(name);
-  const steps = current && (await goalSteps(player, project, digest, name, current.goal ?? current.steps));
+  const steps = current && (await goalSteps(player, project, digest, name, current.goal ?? current.steps, receipts));
   if (!steps) throw new Error("Rebuild and pass that check with a final variable expectation first. Nothing advanced.");
   checkDirections(steps);
   return steps;
@@ -136,7 +136,7 @@ async function fresh(service, project, digest, signal) {
   return { service, symbols: await cChecks(project, boot.romSha256) };
 }
 
-async function check({ service, symbols }, { steps: route, quick, screens, inspect, debug }, signal, runtime) {
+async function check({ service, symbols }, { steps: route, quick, screens, inspect, debug, proof }, signal, runtime) {
   const images = runtime?.images;
   if (quick) {
     const probe = inputProbe(symbols, quick);
@@ -175,13 +175,26 @@ async function check({ service, symbols }, { steps: route, quick, screens, inspe
     { route },
     signal,
     { monitor: runtime ? "spriteRows" : {} },
-    { perStep: Boolean(runtime) },
+    { perStep: Boolean(runtime), audioSteps: proof?.audioSteps },
   );
   const warning = pressure(
     observation.monitor?.map((sample) => sample.sprites),
     runtime,
   );
   const last = watchResult.route.steps.at(-1);
+  if (proof) {
+    const comparison = proof.compare(watchResult.route.steps, observation.samples);
+    warning.comparisons = comparison.comparisons;
+    if (comparison.problem) {
+      const { step, problem, reference } = comparison;
+      if (images)
+        warning.screens = [
+          { control: true, ...picture(images, reference) },
+          { step: step.index, ...picture(images, observation.samples[step.index]) },
+        ];
+      return { ...warning, status: "failed", step: step.index, frame: step.frame, observed: step.observed, problem };
+    }
+  }
   if (debug) {
     try {
       warning.debug = await debugView(service, symbols, images, observation.samples[last.index], debug);
@@ -274,7 +287,10 @@ async function runChecks(service, project, digest, signal, routes, quick, report
     if (setup) await service.playStep(expandInputs({ inputs: setup }), signal);
     return copy;
   };
-  const play = async (options) => check(await boot(), options, signal, runtime);
+  const play = async (options) => {
+    await options.proof?.prepare(boot, signal);
+    return check(await boot(), options, signal, runtime);
+  };
   const run = async (action) => {
     if (signal?.aborted) throw new Error("Route checks cancelled.");
     try {

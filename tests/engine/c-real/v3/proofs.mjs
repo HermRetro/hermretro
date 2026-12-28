@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import test from "node:test";
+import { cStudio } from "../../c-game-fixture.mjs";
+import { compose, meta, paths, skip } from "./fixture.mjs";
+
+const lamp = `from hermretro import Game
+g=Game(lit=0)
+g.sprite("signal",["33333333"]*8,"000000 11aaee 0055dd ffea44")
+g.draw("signal",32,56,when="lit")
+click=g.sfx("switch_on","12>3 8 v8-1")
+g.controls(a="lit=1;"+click, b="lit=0")
+`;
+
+test(
+  "bare C proof recipes recheck the same ROM and reject a revised expectation before recording",
+  { skip },
+  async (t) => {
+    const { call, write, attempt } = await cStudio(t, "Ticks", { ...meta, "hermretro/foundation": "bare" });
+    await write(
+      "src/main.c",
+      `#include <gb/gb.h>
+int16_t pick;
+void main(void) {
+  for (;;) { pick=!!(joypad()&J_A); vsync(); }
+}`,
+    );
+    const route = [
+      ["-:10", { pick: 0 }],
+      ["a:8", { pick: 1 }, { without: "a" }],
+      ["-:10", { pick: 0 }, { sameAs: 0 }],
+    ];
+    await write("play-routes.json", JSON.stringify({ press: route }));
+    const build = await call("rom_build");
+    assert.equal(build.verification, "passed", JSON.stringify(build.routeChecks));
+    const verify = () => attempt("emulator_run", { romPath: build.rom.path }, { ...meta, "hermretro/verify": "press" });
+    const first = await verify();
+    assert.equal(first.structuredContent?.recording.outcome, "passed", JSON.stringify(first.content));
+    route[2][2].tolerance = 1;
+    await write("play-routes.json", JSON.stringify({ press: route }));
+    const stale = await verify();
+    assert.equal(stale.isError, true);
+    assert.match(stale.content[0].text, /changed/i);
+  },
+);
+
+test("a refusal must show a dialogue and return control after the line closes", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(talks=0)
+g.player(at=(16,40))
+line=g.dialogue("refusal","NOT TODAY",speed=0)
+g.controls(a="++talks;"+line)
+g.test("speak","-:10").expect(talks=0,dialogue=0).then(
+    "a:4 -:14",talks=1,dialogue="refusal").prove("a",field="dialogue",region=(0,80,160,64),minimum=40).then(
+    "a:4 -:8 right:10 -:4",dialogue=0,hero={"x":36},talks=1,overflow=0)
+g.build()`,
+  );
+});
+
+test(
+  "an action must change the requested variable, its own screen pixels and the audible mix on this ROM",
+  { skip },
+  async (t) => {
+    const { build, attempt } = await compose(
+      t,
+      lamp +
+        `
+g.test("click","-:12").expect(lit=0).then("a:3 -:15",lit=1).prove(
+    "a",field="lit",region=(32,56,8,8),minimum=64,audio=True).then(
+    "b:4 -:8",lit=0).same_as(0)
+g.build()`,
+    );
+    const row = build.routeChecks.results[0];
+    const [lit, reset] = row.comparisons;
+    assert.equal(lit.pixels, 64);
+    assert.ok(lit.signalFrames > 0);
+    assert.equal(lit.controlSignalFrames, 0);
+    assert.equal(reset.pixels, 0);
+    assert.equal(row.screens, undefined);
+    const result = await attempt("emulator_run", { romPath: build.rom.path }, { ...meta, "hermretro/verify": "click" });
+    assert.equal(
+      result.structuredContent?.recording?.outcome,
+      "passed",
+      JSON.stringify(result.structuredContent || result.content),
+    );
+  },
+);
+
+test(
+  "passing variables cannot hide an absent press, invisible reward, muted channel or incomplete reset",
+  { skip },
+  async (t) => {
+    const { write, root, attempt } = await cStudio(t, "LostLamp", meta);
+    await write(
+      "assets/art/make.py",
+      lamp +
+        `
+g.test("idle","b:6 -:10").expect(lit=0).prove("b")
+g.test("hidden","a:5 -:8").expect(lit=1).prove("a",region=(24,56,8,8))
+g.test("silent","a:6 -:6").expect(lit=1).then("b:3 -:24",lit=0).prove("b",audio=True)
+g.test("dirty","-:8").expect(overflow=0).then("a:6 -:7",overflow=0).same_as()
+g.test("mask","-:8").expect(overflow=0).then("a:6 -:7",overflow=0).same_as(ignore=[(32,56,8,8)])
+g.build()`,
+    );
+    await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: root });
+    const response = await attempt("rom_build");
+    const build = response.structuredContent;
+    assert.equal(build.verification, "failed", JSON.stringify(build.routeChecks));
+    const { idle, hidden, silent, dirty, mask } = Object.fromEntries(
+      build.routeChecks.results.map((row) => [row.name, row]),
+    );
+    assert.match(idle.problem, /without b/);
+    assert.match(hidden.problem, /0 pixels/);
+    assert.match(silent.problem, /audio samples/);
+    assert.match(dirty.problem, /64 pixels/);
+    assert.equal(mask.status, "passed");
+    for (const row of [idle, hidden, silent, dirty]) {
+      assert.equal(row.status, "failed");
+      assert.equal(row.screens.length, 2);
+      assert.ok(row.screens[0].control);
+      assert.equal(row.screens[1].frame, row.frame);
+    }
+    const result = await attempt(
+      "emulator_run",
+      { romPath: build.rom.path },
+      { ...meta, "hermretro/verify": "hidden" },
+    );
+    assert.equal(result.isError, true);
+  },
+);

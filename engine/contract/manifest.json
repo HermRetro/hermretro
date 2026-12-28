@@ -2,12 +2,12 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1147,
+ "file_count": 1149,
  "symlink_count": 0,
- "total_bytes": 40656353,
+ "total_bytes": 40680205,
  "suffix_counts": {
-  ".js": 474,
-  ".py": 169,
+  ".js": 475,
+  ".py": 170,
   ".c": 138,
   ".h": 108,
   ".json": 103,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "11ee07a7d7ca693cb89d5cfe24e16ae77211e110c7d7b6ba8712d78364775de7",
+ "aggregate_sha256": "efcaa45d61ef59ff38587f00709bfb424030ec0bc6852c2631e1f7fd8c543685",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 27400,
+   "size": 27586,
    "mode": "0o644",
-   "sha256": "1b81efb17aba509e06edbc03f0b265e1c179847b4060c4c5f464b0ddaf619278"
+   "sha256": "3920f8687043410fd6e695e570eda7d9a99a67aaf9a45c3bebb9e92141acb0f9"
   },
   {
    "path": "assets/music/README.md",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2030664,
+   "size": 2037088,
    "mode": "0o644",
-   "sha256": "dff4132adb83a65d1fafa37c90802d0965c89b8af4471b54e69a47168ace9513"
+   "sha256": "66f99f0cae2311a4c77506ea617dd3950e347bd25470c9cb823d38f3cf96ac69"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1095,9 +1095,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 11823,
+   "size": 11855,
    "mode": "0o644",
-   "sha256": "aec05680d6a232cf23c52738121e98d85ea14ae2862c55788ff91fb5987ace50"
+   "sha256": "d14a87e9a22cfccead6f79fd9ad819bec048930f279dcad52fe89265e5768bad"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -1508,9 +1508,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/assertions.py",
    "type": "file",
-   "size": 10230,
+   "size": 10323,
    "mode": "0o644",
-   "sha256": "4fb92b933ec9715a3a2a0208cbc804878261064c005e88e8b62d159b1e784c11"
+   "sha256": "8fb7936f346fd1e7b78b1445aa741b0de40348293f23c97056fd409dd85fa448"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/checks.py",
@@ -1522,9 +1522,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/inputs.py",
    "type": "file",
-   "size": 4138,
+   "size": 4307,
    "mode": "0o644",
-   "sha256": "71cf231fac704261c211c8f65f4509011f279ccc18564cf5cdc511497b04348d"
+   "sha256": "2cf0396ca53c961887060d174e4d167a513734a0d752005d953a0c689c5690ab"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/plugin_routes.py",
@@ -1532,6 +1532,13 @@
    "size": 3204,
    "mode": "0o644",
    "sha256": "ed36fbbe3358ffa5c595c64728250f44ae000f35ae69d85fe711154713a5bc9f"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/testing/proofs.py",
+   "type": "file",
+   "size": 3959,
+   "mode": "0o644",
+   "sha256": "3c031d5f138d782d5df41d3f2d4b0ef279555845e8b2dd90992ef5b07fc08b91"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/studies.py",
@@ -2754,9 +2761,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 70212,
+   "size": 70501,
    "mode": "0o644",
-   "sha256": "f6ca4c94c1f17c5c3131d350d142c1d4d5604b82e9221239ca2f955680510dbd"
+   "sha256": "8878cf030a3b99253536e57f0d9e180c65e8d5a89c7ee7cec0788e009a641421"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -3041,9 +3048,9 @@
   {
    "path": "scripts/emulator_worker/replay_audio.py",
    "type": "file",
-   "size": 1539,
+   "size": 2468,
    "mode": "0o644",
-   "sha256": "c019bb3ca25a0e9a76ec165301a119c9b427f27ccd086d0b54c1756d9f154738"
+   "sha256": "927bc28e0509797c0c1fd1cde69e2e56b21cb14ea9f7ad68932fe8feb968b915"
   },
   {
    "path": "scripts/emulator_worker/synchronized.py",
@@ -3069,9 +3076,9 @@
   {
    "path": "scripts/emulator_worker/worker.py",
    "type": "file",
-   "size": 64998,
+   "size": 65513,
    "mode": "0o644",
-   "sha256": "5cad03af5b0bb21c76f03161121c15814bda363c95cd047bacc65dd946570ac7"
+   "sha256": "579a7d20d8afb37e0e247d7f928dddedd07ac5e8208a56308ff4e8f96fdd654c"
   },
   {
    "path": "scripts/emulator_worker.py",
@@ -4805,9 +4812,9 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 8661,
+   "size": 8823,
    "mode": "0o644",
-   "sha256": "cc14d5592b48ab041af7f1bdc6c84486ee5c98c6e199fdc1db5c7e356cec1f35"
+   "sha256": "24e88f358a22cca876cd894967db835d7b7c38c3b5cd3631070002f4e68d0d75"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
@@ -4833,9 +4840,16 @@
   {
    "path": "src/tool-domains/game-goals.js",
    "type": "file",
-   "size": 9791,
+   "size": 10588,
    "mode": "0o644",
-   "sha256": "dc0e680f7885c56ffa5b809415dc4cf74379ed2cc17d4d7862da9f366fcdf6e7"
+   "sha256": "6358852519cd786cda3b4ecc3c93aa3f64e9336293f1e88f25f9623b64efdfab"
+  },
+  {
+   "path": "src/tool-domains/game-proofs.js",
+   "type": "file",
+   "size": 7858,
+   "mode": "0o644",
+   "sha256": "6010636f36aef69159b0161cc9ffdab58fc0744115d4af05ca2440928ad440c6"
   },
   {
    "path": "src/tool-domains/game-studies.js",
@@ -4847,9 +4861,9 @@
   {
    "path": "src/tool-domains/game-verification.js",
    "type": "file",
-   "size": 3482,
+   "size": 3841,
    "mode": "0o644",
-   "sha256": "dd47bdcd6355be4ce60b88c924757d5d5116bb4a3eff4c6f05a1efb2b1cee3ba"
+   "sha256": "73aeba7347dbe023158c0ea3149f4cfcd12994c22fbb5ce2f622717b67c331d7"
   },
   {
    "path": "src/tool-domains/game-views.js",
@@ -4931,16 +4945,16 @@
   {
    "path": "src/tool-domains/route-file.js",
    "type": "file",
-   "size": 4533,
+   "size": 5904,
    "mode": "0o644",
-   "sha256": "047825f16f753cd9f9d3d507412d6d9ae6a12a02534ef5bf19bab6c744acbd55"
+   "sha256": "ef45910c4375a979774e1c90147d3c83d2ef30cf7f8d086b46a0e4256947aabd"
   },
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 12460,
+   "size": 13169,
    "mode": "0o644",
-   "sha256": "951b8771dbbe6b3c4588fdb5670b0a673f5bca8eaeb12f4816aef15ef68fb58f"
+   "sha256": "bbe44f9b77ec1e18ba06d8082125ec52a477125729c9814cd602cd0763fed172"
   },
   {
    "path": "src/tool-domains/schemas.js",

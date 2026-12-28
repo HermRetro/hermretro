@@ -1,3 +1,4 @@
 import "./v3/studies.mjs";
 import "./v3/views.mjs";
+import "./v3/proofs.mjs";
 import "./v3/history.mjs";

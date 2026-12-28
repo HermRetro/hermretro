@@ -65,7 +65,12 @@ def sweep(name, item):
 
 def budget(name, item):
     if "steps" in item:
-        return sum(frames(f"{name} step {n}", step["inputs"]) for n, step in enumerate(item["steps"], 1))
+        prefix = comparisons = 0
+        for n, step in enumerate(item["steps"], 1):
+            prefix += frames(f"{name} step {n}", step["inputs"])
+            if "without" in step.get("proof", {}):
+                comparisons += prefix
+        return prefix + comparisons
     if "vary" in item:
         return sweep(name, item)
     setup = frames(name + " setup", item["setup"]) if item.get("setup") is not None else 0

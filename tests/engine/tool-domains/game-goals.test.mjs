@@ -15,6 +15,22 @@ const search = { moves: ["left:1", "right:2 -:1"], expect: { x: 3 }, depth: 4 };
 const fixed = { steps: [{ inputs: "start:2 -:3", expect: { stage: 0, wind: -1 } }] };
 const read = (entries, routes = new Map()) => gameGoals(entries, routes, 4, 14400);
 
+test("paired comparisons revalidate whole routes including the omitted-button path", () => {
+  const enter = {inputs:"-:6",expect:{lamp:0}};
+  const tap = {inputs:"a+b:2 -:4",expect:{lamp:1},proof:{without:"a",field:"lamp",region:[0,0,8,8],minimum:1}};
+  const reset = {inputs:"start:6",expect:{lamp:0},proof:{sameAs:0}};
+  const run = (steps,max=30)=>gameGoals({light:{steps}},new Map(),32,max,3);
+  assert.equal(run([enter,tap,reset]).size,1);
+  assert.throws(()=>run([enter,tap,reset],29),/29 frames/);
+  assert.throws(()=>read({light:{steps:[enter,tap,reset]}}));
+  for (const proof of [
+    {without:"select"},{without:"a",field:"other"},{without:"a",minimum:1},
+    {without:"a",region:[2,3,2,2],minimum:6},{without:"a",region:[150,1,16,8]},
+    {without:"a",audio:"yes"},{without:"a",observed:1},{sameAs:0},
+    {sameAs:1},{sameAs:0,ignore:[[0,0,160,144]]},
+  ]) assert.throws(()=>run([enter,{...tap,proof}]));
+});
+
 test("generated checks are bounded inputs, never memory writes, presets or verdicts", () => {
   const goals = read({ smoke: fixed, door: search });
   assert.deepEqual(goals.get("door"), { ...search, screen: false });

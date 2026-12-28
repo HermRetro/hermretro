@@ -26,7 +26,7 @@ GUIDES = {
     ),
     "api:checks": (
         "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
-        "g.check g.test scenario.expect scenario.then g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.reboot g.covers g.debug",
+        "g.check g.test scenario.expect scenario.then scenario.prove scenario.same_as g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.reboot g.covers g.debug",
         'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
     "api:art": (
