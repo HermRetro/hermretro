@@ -20,6 +20,23 @@ def tool(identifier, name, content='{"ok":true}', **args):
 
 
 class DecisionCues(unittest.TestCase):
+    def test_live_suggestions_follow_the_work_without_an_interview_or_named_genre(self):
+        plan = {**PLAN, "approved": [], "live": True, "openTopics": []}
+        for name, path, term in [
+            ("chromatic_tilemap_create", "", "layouts"),
+            ("chromatic_dialogue_update", "", "in-game lines"),
+            ("write_file", "art/cover.png", "cover"),
+            ("write_file", "src/scoring.c", "inputs"),
+            ("chromatic_music_compose", "", "ROM excerpts"),
+        ]:
+            messages = tool("first", name, path=path) + tool("again", name, path=path)
+            sent = stage_context.decision_cues(messages, plan)
+            self.assertIn(term, sent[1]["content"])
+            self.assertEqual(sent[2:], messages[2:])
+            self.assertIs(stage_context.decision_cues(messages, {**plan, "finish": True}), messages)
+        watching = tool("sky", "chromatic_emulator_observe", '{"frame":120,"genuineEmulatorFrames":true}')
+        self.assertIn("unfinished", stage_context.decision_cues(watching, plan)[1]["content"])
+
     def test_layout_then_handling_as_real_examples_become_available(self):
         results = [
             *tool("draft", "vision_analyze", "Two tracks drawn"),

@@ -73,6 +73,42 @@ def _interview(result, fields):
         )
 
 
+def _live(name, result, params, fields):
+    if name == "chromatic_plan_ask":
+        params.pop("required", None)
+        fields.pop("plan", None)
+        for key in ("questions", "choices", "topics", "bases", "depends"):
+            if key in fields:
+                fields[key]["maxItems"] = 1
+        if "choices" in fields:
+            fields["choices"].update(
+                minItems=1,
+                items={"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string", "maxLength": 4320}},
+            )
+        if "topics" in fields:
+            fields["topics"]["description"] = (
+                "One major game decision. Use name, cover (160×144 opaque PNG, 3–32 colors), start for identity."
+            )
+        if "description" in result:
+            result["description"] = (
+                "One question now: questions, topics, choices [[Name|effect|candidate,...]], best first. "
+                "Use actual files. Omit bases for PNG paths or name (Name|effect). "
+                "bases:[one]: PNG → RGBs or =, tiles:8 sheet.png → rows, strip:frames:fps → PNG, "
+                "lines → exact dialogue, play:start:frames → boot holds (-:30 A:5), "
+                "tune:start:frames src/file.h NAME holds → integer #define."
+            )
+    elif name == "chromatic_plan_review":
+        keep = {"stage", "topic", "levelName", "playtest", "tuning", "music", "effects"}
+        params["properties"] = {k: v for k, v in fields.items() if k in keep}
+        if "stage" in fields:
+            fields["stage"]["enum"] = ["level", "sound"]
+        if "description" in result:
+            result["description"] = (
+                "level: playtest a presented unfinished build. sound: actual ROM cues from boot (-:90 Start:4)."
+            )
+    return result
+
+
 def schema(name, advertised, policy):
     active = policy.stages and policy.stages.get("guided")
     if not active and name != "chromatic_plan_review":
@@ -80,6 +116,8 @@ def schema(name, advertised, policy):
     result = deepcopy(advertised)
     params = result.get("parameters", result.get("input_schema", {}))
     fields = params.get("properties", {})
+    if active and policy.stages.get("live"):
+        return _live(name, result, params, fields)
     if name == "chromatic_plan_ask":
         if "choices" in fields and "questions" in fields:
             fields.pop("plan", None)

@@ -71,7 +71,7 @@ export function GuidedBuild(props) {
   const done = tasks.filter((task) => task.state === 'done').length
   const failed = game?.state === 'failed' || builds.at(-1)?.state === 'failed' || tasks.some((task) => task.state === 'failed')
   if (!busy && plan.delivered && game?.state === 'ready') return <Ready {...props} />
-  const title = busy ? 'Building ' + (game?.title ?? plan.cards.brief?.title ?? 'the game') : failed ? 'Build failed' : 'Build paused'
+  const title = busy ? 'Building ' + (plan.gameName ?? game?.title ?? plan.cards.brief?.title ?? 'the game') : failed ? 'Build failed' : 'Build paused'
   return (
     <Card
       label={tasks.length ? 'Build · ' + done + ' of ' + tasks.length : 'Build'}

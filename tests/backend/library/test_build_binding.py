@@ -14,7 +14,7 @@ from backend.contributions import hooks as contributions_hooks
 from backend.library.gateway import rpcs as library_rpcs
 from backend.build.gateway import build_rpcs
 from backend.system import engines
-from tests.backend.build.interview import complete_interview
+from tests.backend.build.interview import complete_interview, saved_chat
 from tests.support import isolated_home, make_c_game, make_project
 
 PROFILE = "/profiles/studio"
@@ -90,9 +90,9 @@ class Binding(unittest.TestCase):
         for chat in ("st-plan", "st-live"):
             access = library.engine_access(self.registry, PROFILE, [chat])
             self.assertEqual((access.engine, access.mode, access.native_chat), (engines.MODRETRO_C, "guided", False))
-            self.assertEqual(plan_stages.open_stage(access.stages), "brief")
+            self.assertIsNone(plan_stages.open_stage(access.stages))
             self.assertTrue(access.visible("chromatic_plan_ask"))
-            self.assertFalse(access.visible("chromatic_plan_review"))
+            self.assertTrue(access.visible("chromatic_plan_review"))
 
     def test_build_it_without_a_delivery_flag_uses_the_last_presentation(self):
         edit = workflow.preview(workflow.EDIT_GAME, "gbstudio")
@@ -148,8 +148,9 @@ class Binding(unittest.TestCase):
         self.assertEqual(entry["lastDeliveredAt"], 1)
         self.assertIn("unfinished", entry["presented"])
 
-    def test_guided_keeps_the_explicit_approval_gate_after_the_project_claims_the_chat(self):
+    def test_saved_interview_keeps_the_explicit_approval_gate_after_the_project_claims_the_chat(self):
         self.registry.build_start("st-plan", PROFILE, "Lamplight", plan=True)
+        saved_chat(self.registry, "st-plan")
         self.registry.note_alias(PROFILE, "st-plan", "st-live")
         with (
             mock.patch.object(hermes_host, "registry", return_value=self.registry),
@@ -410,7 +411,7 @@ class RpcAndContext(unittest.TestCase):
         self.assertNotIn("their message is the idea", contributions_hooks.build_context(session_id="st-new")["context"])
         self.rpc({"action": "start", "stored": "st-plan", "plan": True})
         self.assertIn(
-            "hermretro:game-planning",
+            "select:true",
             contributions_hooks.build_context(session_id="st-plan", is_first_turn=True)["context"],
         )
         self.assertIsNone(contributions_hooks.build_context(session_id="plain-chat"))

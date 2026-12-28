@@ -63,14 +63,41 @@ class Access:
             and re.fullmatch(r"[0-9a-f]{32}\.gbc?", value[len(prefix) :])
         )
 
+    @property
+    def starting_guided(self):
+        return self.root is None and self.mode == modes.GUIDED and bool(self.stages and self.stages.get("live"))
+
     def visible(self, name):
         if not engines.visible(self.engine, name):
+            return False
+        if self.starting_guided:
+            if name == "chromatic_component_search":
+                return self.components and not self.child
+            return name in {
+                "chromatic_project_create",
+                "chromatic_project_create_blank",
+                "chromatic_toolchain_doctor",
+                "chromatic_toolchain_prepare",
+                "tool_call",
+                "tool_search",
+                "tool_describe",
+                "skill_view",
+                "skills_list",
+                "clarify",
+            }
+        if (
+            self.stages
+            and self.stages.get("live")
+            and name in ("chromatic_project_create", "chromatic_project_create_blank")
+        ):
             return False
         if self.native_chat and name in ("chromatic_playtest", "chromatic_build_report"):
             return False
         if name.startswith("chromatic_plan_"):
             if self.mode != modes.GUIDED or self.child or not self.stages or self.stages["closed"]:
                 return False
+            if self.stages.get("live"):
+                return not self.stages.get("finish") or name == "chromatic_plan_progress"
             if name == "chromatic_plan_review" and plan_stages.interview_pending(self.stages):
                 return False
             # Progress cannot be saved before the brief. Keep the catalog stable across later reviews.

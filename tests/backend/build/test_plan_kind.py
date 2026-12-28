@@ -10,7 +10,7 @@ from backend.build import plan_stages
 from backend.build.gateway import stage_tools
 from backend.build.gateway import build_rpcs
 from backend.system import flags as experiments
-from tests.backend.build.interview import complete_interview
+from tests.backend.build.interview import complete_interview, saved_chat
 from tests.support import isolated_home
 
 PROFILE = "/profiles/studio"
@@ -32,6 +32,7 @@ class PlanKind(unittest.TestCase):
         self.enterContext(mock.patch.object(experiments, "read", return_value=experiments.Selection(engine="gbdk")))
         build = build_rpcs.rpc_build(mock.Mock())
         self.assertTrue(build({"action": "start", "stored": CHAT, "plan": True})["ok"])
+        saved_chat(hermes_host.registry(), CHAT)
         self.assertEqual(hermes_host.registry().binding_for(PROFILE, [CHAT])[1]["kind"], "gbdk")
 
     def blocked(self, tool):

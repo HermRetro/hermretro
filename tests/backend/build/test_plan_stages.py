@@ -16,6 +16,7 @@ from backend.build.gateway import plan_audio, plan_documents, stage_tools
 from backend.library.gateway import rpcs as library_rpcs
 from backend.library.gateway import tools as library_tools
 from backend.build.gateway import build_rpcs
+from tests.backend.build.interview import saved_chat
 from tests.support import encode_png, isolated_home, make_project, make_rom, record_build
 
 PROFILE = "/profiles/studio"
@@ -45,6 +46,7 @@ def shade(name):
 class PlanFixture:
     # Exercise existing sessions saved before opening interviews became mandatory.
     # TestPlanInterview uses the live start flow, including its initial gate.
+    live = False
     legacy = True
 
     def setUp(self):
@@ -56,6 +58,8 @@ class PlanFixture:
         self.build = build_rpcs.rpc_build(mock.Mock(get_config=lambda _key, default: default))
         started = self.build({"action": "start", "stored": CHAT, "plan": True})
         self.assertTrue(started["ok"], started)
+        if not self.live:
+            saved_chat(self.registry, CHAT)
         if self.legacy:
             with self.registry.locked():
                 data = self.registry.load()

@@ -11,7 +11,6 @@ from tests.acceptance.fixture import BrokerClient, structured
 from tests.acceptance.art import coin
 from tests.acceptance.audio import wav
 from tests.acceptance.studio import Stopped, ToolFailure, step, studio_chat
-from tests.backend.build.interview import interview
 from tests.support import encode_png
 
 CHAT = {"conversation_id": "golden-chat", "session_id": "golden-session", "task_id": "golden-task"}
@@ -87,8 +86,7 @@ def exercise_game(suite, studio, root):
 
 @step(
     "GP1",
-    "Golden path, create: the approved Guided brief carries into a new project selected in the library, "
-    "with the chat linked",
+    "Golden path, create: the player chooses a real sprite in the selected project, with the chat linked",
 )
 def create(check, studio, root):
     def build(action, **params):
@@ -99,25 +97,6 @@ def create(check, studio, root):
 
     build("start", plan=True)
     studio.first_turn("gbstudio")
-    brief = {
-        "title": CARD["title"],
-        "summary": CARD["summary"],
-        "plays": ["Walk through the door to reach the goal."],
-        "controls": [{"action": "Move", "button": "D-pad"}],
-    }
-    interview(
-        studio.call,
-        lambda args: studio.rpc("build", args),
-        CHAT["session_id"],
-        title=brief["title"],
-        play=brief["plays"][0],
-    )
-    shown = studio.call("chromatic_plan_review", {"stage": "brief", "brief": brief})
-    plan = build("plan").get("plan") or {}
-    if shown.get("stage") != "brief" or plan.get("shown") != "brief" or not plan.get("review"):
-        raise ToolFailure("chromatic_plan_review", "NO_BRIEF", shown)
-    # The scripted player approves this exact review and delegates the remaining choices.
-    build("approve", stage="brief", review=plan["review"], rest=True)
     made = studio.engine(
         "chromatic_project_create_blank",
         {
@@ -128,6 +107,24 @@ def create(check, studio, root):
             "select": True,
         },
     )
+    if made.get("isError") or not root.is_dir():
+        raise ToolFailure("chromatic_project_create_blank", "NO_PROJECT", made)
+    (root / "art").mkdir(exist_ok=True)
+    (root / "art" / "door.png").write_bytes(encode_png(16, 16, coin))
+    asked = studio.call(
+        "chromatic_plan_ask",
+        {
+            "topics": ["Art direction"],
+            "questions": ["Which style marks the exit?"],
+            "bases": ["art/door.png"],
+            "choices": [["Forest|Green glass|=", "Dusk|Amber glow|310,b52,fea"]],
+        },
+    )
+    plan = build("plan")["plan"]
+    if not asked.get("ok") or not plan["live"] or not plan["choices"][0][0].get("image"):
+        raise ToolFailure("chromatic_plan_ask", "NO_ART", asked)
+    picked = build("answer", review=plan["review"], answers=[0])
+    build("preferences", review=picked["stages"]["review"], skip=[], finish=True)
     (root / plan_checks.PLAN_FILE).parent.mkdir(parents=True, exist_ok=True)
     (root / plan_checks.PLAN_FILE).write_text(PLAN)  # the agent's own file write, as game-planning has it
     entry = host.registry().get(game.game_id(root)) or {}
@@ -138,11 +135,11 @@ def create(check, studio, root):
         and studio.engine("chromatic_session_status").get("projectRoot") == str(root)
         and layout_check.check(root)["ok"]
         and entry.get("mode") == "guided"
-        and stages.get("approved") == ["brief"]
-        and len(list((root / "art/guided").glob("*.png"))) == 3
+        and stages.get("approved") == []
+        and len(list((root / "art/guided").glob("*.png"))) == 1
         and stages.get("finish") is True
         and not stages.get("delegated")
-        and stages.get("cards", {}).get("brief", {}).get("title") == brief["title"]
+        and "Forest" in (root / "docs/game/GAME-DESIGN.md").read_text()
         and (entry.get("chat") or {}).get("conversationId") == CHAT["conversation_id"]
         and plan is not None
         and plan.checks == ["T1", "F1"],
@@ -155,13 +152,13 @@ def create(check, studio, root):
 
 @step("GP2", "Golden path, art: a drawn sprite imports with its default palette slot")
 def import_art(check, studio, root):
-    (root / "art" / "door.png").write_bytes(encode_png(16, 16, coin))
+    sprite = next((root / "art/guided").glob("*.png"))
     imported = studio.engine(
         "chromatic_asset_import",
         {
             "assetPath": "assets/sprites/door.png",
             "kind": "sprite",
-            "sourcePath": "art/door.png",
+            "sourcePath": str(sprite.relative_to(root)),
             "sprite": {"profile": "static"},
         },
     )

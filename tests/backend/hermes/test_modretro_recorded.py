@@ -16,6 +16,7 @@ from backend.hermes import catalog, chat_state, declare, guides, results, workfl
 from backend.library import Access
 from backend.system import engines
 from tests.support import isolated_home
+from tests.backend.build.interview import saved_stages
 
 RECORDED = Path(__file__).with_name("modretro_recorded.json")
 SKILLS = Path(__file__).resolve().parents[3] / "skills"
@@ -45,7 +46,7 @@ def chats():
         yield mode, Access(engines.MODRETRO, mode=mode)
     for name, approved in (("first review", ()), ("reviews approved", plan_stages.GUIDED)):
         record = {}
-        plan_stages.begin(record, None)
+        record["stages"] = saved_stages(None)
         record["stages"]["approved"] = list(approved)
         yield name, Access(engines.MODRETRO, mode=modes.GUIDED, stages=plan_stages.own(record, None))
 

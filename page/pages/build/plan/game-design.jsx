@@ -4,6 +4,7 @@ import { AssetImage } from '#pages/build/assets/images.js'
 import { projectPiece } from '#pages/build/viewer/pieces.js'
 import { Pin } from '#pages/build/player/pin-editor.jsx'
 import { isApproval, savedCard, selectedOption, soundStage, STAGE_NAMES } from './plan-view.js'
+import { LiveTopics } from './topics.jsx'
 import { Palette } from './plan-cards.js'
 
 export const labels = {
@@ -55,7 +56,7 @@ function Cast({ game, limit = 4 }) {
   ) : null
 }
 
-export function GameDesign({ game, plan, close, edit, decisions }) {
+export function GameDesign({ game, plan, close, edit, decisions, steer }) {
   const brief = savedCard(plan, 'brief')
   const level = savedCard(plan, 'level')
   const levels = savedCard(plan, 'levels')
@@ -80,7 +81,7 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
       <div className="cs-gd-identity">
         {style?.image && <img src={style.image} alt={style.name} />}
         <div>
-          <strong>{brief?.title ?? game?.title}</strong>
+          <strong>{plan.gameName ?? brief?.title ?? game?.title}</strong>
           <p>
             {details
               .filter((d) => /^(genre|players)$/i.test(d.name))
@@ -90,6 +91,7 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
           {style?.image && <Palette image={style.image} />}
         </div>
       </div>
+      {steer && <LiveTopics plan={plan} save={steer} key={JSON.stringify([plan.openTopics, plan.finish])} />}
       {brief && (
         <section>
           <b>Goal</b>
@@ -102,7 +104,7 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
           <Cast game={game} />
         </section>
       )}
-      {brief && (
+      {(brief || (plan.live && Object.keys(game?.card?.controls ?? {}).length > 0)) && (
         <section>
           <b>Controls</b>
           <Controls game={game} plan={plan} />
@@ -142,10 +144,10 @@ export function GameDesign({ game, plan, close, edit, decisions }) {
           {showSounds && <SoundList plan={plan} />}
         </section>
       )}
-      {plan.decisions?.filter((row) => !['brief', 'level', 'levels'].includes(row.kind)).map(({topic, value, by, kind}, i) => (
+      {plan.decisions?.filter(row => !['brief', 'level', 'levels'].includes(row.kind)).map(({ topic, value, by, kind, effect }, i) => (
         <section key={'decision' + i}>
           <b>{topic === kind ? labels[kind] : topic} · {by === 'agent' ? 'HermRetro' : 'You'}</b>
-          <p>{value}</p>
+          <p>{value}{effect && ' · ' + effect}</p>
         </section>
       ))}
       {plan.sheet.map(({ section, text }, i) => (

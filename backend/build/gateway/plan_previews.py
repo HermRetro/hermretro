@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ... import game, library
 from ...system import engines
-from .. import plan_interview
+from .. import plan_interview, plan_live
 from ..plan_fields import StageError
 from . import draft_art, draft_scene, game_clips, preview_repairs
 
@@ -160,6 +160,9 @@ def prepare(root, engine, bases, groups, bound, topics=None):
         or any(not isinstance(base, str) or len(base) > 4096 for base in bases)
     ):
         raise draft_art.invalid("Use one base per question. Use an empty string for separate game PNGs.")
+    live = bound.get("stages", {}).get("live")
+    if live:
+        plan_live.choose_preview(root, topics, bases)
     snapshots = {}
     cache = {}
     settings = set()
@@ -187,7 +190,12 @@ def prepare(root, engine, bases, groups, bound, topics=None):
                 with problems.at(question, option):
                     if not value:
                         raise draft_art.invalid("Supply a real game candidate in Name|effect|candidate.")
-                    _attach(group, option, render(value, item))
+                    preview = render(value, item)
+                    if live and topic.strip().casefold() == "cover":
+                        checked = game.game_cover.check_cover_bytes(snapshots[preview["digest"]])
+                        if not checked["ok"]:
+                            raise draft_art.invalid(checked["problem"])
+                    _attach(group, option, preview)
     problems.check()
     for question, group, capture, proof in captures:
         with problems.at(question):

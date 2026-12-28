@@ -349,7 +349,7 @@ def _review(registry, find, args, root, engine) -> dict:
     ):
         stage = "compare"
     if root is None and stage in ("art", "level", "sound"):
-        raise plan_stages.StageError("INVALID", "Create the approved game before reviewing its assets or build.")
+        raise plan_stages.StageError("INVALID", "Create the game before reviewing its assets or build.")
     card = plan_cards.card(stage, args, root, host.data_dir() / "frames", allow_passive=engines.of(engine).open_design)
     if stage in ("level", "sound") and snapshot["guided"]:
         card.update(plan_audio.card(args, root, snapshot["capture"] or snapshot["cards"].get(stage, {})))

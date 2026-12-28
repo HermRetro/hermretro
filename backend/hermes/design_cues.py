@@ -144,7 +144,8 @@ class DesignCues:
             settled.update(label.casefold() for label in plan.get("resolvedTopics", ()))
         self.topics = [name for name in plan.get("openTopics", ()) if name.casefold() not in settled]
         self.sample = "playtest" in plan.get("required", ()) and "level" not in plan.get("delegated", ())
-        self.passive = plan.get("cards", {}).get("brief", {}).get("controls") == []
+        self.live = plan.get("live")
+        self.passive = self.live or plan.get("cards", {}).get("brief", {}).get("controls") == []
         self.reserved = {}
         for name in self.topics:
             if area := _area(name):
@@ -213,6 +214,9 @@ class DesignCues:
                 if topic not in self.suggested and _area(topic) not in ("play", "sound"):
                     self.suggested.add(topic)
                     return f"If drafts show {topic}, compare them now via chromatic_plan_ask."
+            if self.live and not self.edit and self.incidental == 0:
+                self.incidental += 1
+                return "At the first meaningful visual fork, compare real project alternatives with chromatic_plan_ask."
             return None
         if name == _PROGRESS and result.get("nextStep"):
             return None
@@ -228,4 +232,6 @@ class DesignCues:
         if area in self.skip or self.incidental >= 2:
             return None
         self.incidental += 1
+        if self.live:
+            return f"Before expanding, ask about unresolved {area} decisions now. {_HINTS[area]}"
         return f"Major choice still open? Ask before committing. {_HINTS[area]}"

@@ -1,7 +1,8 @@
 """Track the user's outstanding decisions independently of the agent's build order."""
 
 from ..game import project
-from . import plan_choices, plan_topics
+from . import plan_choices, plan_live, plan_topics
+from .plan_fields import StageError
 
 
 _AUTHORING = (
@@ -74,6 +75,15 @@ def required(plan: dict | None) -> set[str]:
 
 def delivery_refusal(plan):
     need = required(plan)
+    if plan and plan.get("live"):
+        if plan.get("previewDue"):
+            return plan_live.PLAY_NOW
+        if "topics" in need:
+            return "Ask one at a time with chromatic_plan_ask. Still open: " + ", ".join(plan_topics.pending(plan))
+        if "direction" in need:
+            return "Offer one major choice via chromatic_plan_ask using real game alternatives." + (
+                " Present unfinished first to include play." if "playtest" in need else ""
+            )
     if "topics" in need:
         names = ", ".join(plan_topics.pending(plan))
         extra = " Present unfinished to include the playtest." if "playtest" in need else ""
@@ -106,16 +116,25 @@ def sample_time(bound):
 def settle(plan, bound, *, delegate=False):
     """Only a Desktop answer or approval can satisfy a requirement."""
     done = set()
+    if plan.get("live"):
+        if plan["sample"] and sample_time(bound) != plan["sample"]:
+            raise StageError("STALE", "That playtest changed. Request current examples.")
+        if plan_live.live_decision(plan):
+            done.add("direction")
+        if plan["sample"]:
+            plan["reviewedSample"] = plan["sample"]
+            plan.pop("previewDue", None)
     plan["editing"] = False
     plan_topics.settle(plan, delegate=delegate)
     if plan["questions"]:
         # Only sessions saved before topic selection had a single direction requirement.
-        done.add("direction")
+        if not plan.get("live"):
+            done.add("direction")
         if plan["sample"] and sample_time(bound) == plan["sample"]:
             done.add("playtest")
     else:
         if plan["shown"] == "level":
             done.add("playtest")
-        if plan_choices.alternatives(plan["shown"], plan["offer"]):
+        if not plan.get("live") and plan_choices.alternatives(plan["shown"], plan["offer"]):
             done.add("direction")
     plan["required"] = [key for key in plan["required"] if key not in done]

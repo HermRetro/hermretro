@@ -83,6 +83,25 @@ ARCHIVED = [
 
 
 class StageContext(unittest.TestCase):
+    def test_live_picks_trim_large_settled_recipes_only_after_a_reply(self):
+        rows = "/".join(["0212" * 6] * 20)
+        calls = turn(
+            "map",
+            "chromatic_plan_ask",
+            topics=["Flight"],
+            bases=["tiles:8 art/map.png"],
+            choices=[["Reef|Chase|" + rows, "Coast|Glide|" + rows[::-1]]],
+        )
+        calls[1]["content"] = '{"ok":true}'
+        plan = {**STAGES, "live": True, "approved": [], "decisions": [{"subject": "Flight"}]}
+        history = [*calls, {"role": "user", "content": "My picks\\n1. Coast"}]
+        self.assertEqual(stage_context.trim(calls, plan), calls)
+        self.assertEqual(stage_context.trim(history, {**plan, "subjects": ["Flight"]}), history)
+        self.assertEqual(stage_context.trim(history, {**plan, "decisions": []}), history)
+        sent = stage_context.trim(history, plan)
+        self.assertIn("Coast|Glide|[24×20 tiles archived]", sent[0]["tool_calls"][0]["function"]["arguments"])
+        self.assertEqual(sent[1:], history[1:])
+
     def test_approved_brief_can_retire_the_opening_grids_as_soon_as_the_art_is_saved(self):
         pixels = "/".join([".012" * 6] * 22)
         calls = turn(

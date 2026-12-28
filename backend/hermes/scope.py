@@ -131,6 +131,8 @@ def _retry(access, name, args):
     """Explain a rejected argument without inspecting external paths or naming hidden tools."""
     if name == "tool_call":
         name, args = _wrapped(args)
+    if access.starting_guided and not access.visible(name):
+        return "New Guided game. Create the selected engine’s project with select:true first."
     if not access.visible(name):
         return engines.REFUSAL
     if reason := access.refusal(name, args):

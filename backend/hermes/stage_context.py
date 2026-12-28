@@ -114,7 +114,12 @@ def decision_cues(messages, stages):
     Replaying the same results keeps the prefix stable within a turn. Only the outgoing
     copy changes, and no game data or generated pictures are added to the request.
     """
-    if stages.get("held") or stages.get("finish") or stages.get("closed") or "brief" not in stages.get("approved", ()):
+    if (
+        stages.get("held")
+        or stages.get("finish")
+        or stages.get("closed")
+        or not (stages.get("live") or "brief" in stages.get("approved", ()))
+    ):
         return messages
     if not all(isinstance(item, dict) for item in messages):
         return messages
@@ -158,7 +163,7 @@ def decision_cues(messages, stages):
     return sent
 
 
-def _answered(messages, settled, pending):
+def _answered(messages, settled, pending, picked):
     """The last settled card of each kind. Advice on a repeat review is not an answer."""
     cards = {}
     for index, item in enumerate(messages):
@@ -166,6 +171,18 @@ def _answered(messages, settled, pending):
             name, arguments = _target(call)
             if name == _CARD and isinstance(arguments, dict) and arguments.get("stage") in settled:
                 cards.setdefault(arguments["stage"], []).append(index)
+            elif name == _ASK and picked:
+                args = arguments or _arguments(call)
+                topics = args.get("topics") if isinstance(args, dict) else None
+                if (
+                    isinstance(topics, list)
+                    and len(topics) == 1
+                    and isinstance(topics[0], str)
+                    and topics[0].casefold() in picked
+                ):
+                    # Include the settled recipes in the compacted prefix. The next turn retains
+                    # the selected assets, the choice labels and the player's exact answer.
+                    cards.setdefault(_ASK, []).append(index + 1)
     if pending in cards:
         cards[pending].pop()
     replies = [index for index, item in enumerate(messages) if _said(item)]
@@ -304,7 +321,11 @@ def trim(messages: list, stages: dict, shorten=None) -> list:
     # handoff when the tool catalog changes, even if there will be no later visual review.
     if not any((row.get("asset") or "").endswith(".png") for row in stages.get("decisions", [])):
         settled.discard("brief")
-    for card, reply in _answered(messages, settled, pending):
+    picked = set()
+    if stages.get("live"):
+        picked = {row["subject"].casefold() for row in stages.get("decisions", []) if row.get("subject")}
+        picked.difference_update(s.casefold() for s in stages.get("subjects", []))
+    for card, reply in _answered(messages, settled, pending, picked):
         shorter = _cleared(messages, card)
         resent = read(shorter, reply)
         if (read(sent, reply) - resent) * 2 >= resent:

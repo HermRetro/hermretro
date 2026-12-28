@@ -62,13 +62,17 @@ export const GUIDED_CSS = `
 .cs-gd-compare button:hover { border-color: var(--p); color: var(--fg); }
 .cs-gd-meter { gap: 4px; }
 .cs-gd-topics { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cs-gd-steer > b { width: 100%; }
+.cs-gd-design .cs-gd-steer > button { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.cs-gd-steer .cs-gd-add-topic { display: flex; align-items: center; flex: 1 1 140px; min-width: 0; }
+.cs-gd-steer .cs-gd-add-topic input { width: 100%; min-width: 0; }
 .cs-gd-topics .cs-gd-meta { width: 100%; margin-bottom: 2px; }
-.cs-gd-review .cs-gd-topics > button, .cs-gd-add-topic { max-width: 100%; min-height: 34px; padding: 7px 11px; border: 1px solid var(--line); background: var(--bg); text-align: left; }
+.cs-gd-steer > button, .cs-gd-review .cs-gd-topics > button, .cs-gd-add-topic { max-width: 100%; min-height: 34px; padding: 7px 11px; border: 1px solid var(--line); background: var(--bg); text-align: left; }
 .cs-gd-review .cs-gd-topics > button { font-size: 13px; font-weight: 600; color: var(--fg); }
 .cs-gd-review .cs-gd-topics > button[aria-pressed=false] { color: var(--sub); }
 .cs-gd-review .cs-gd-topics > button[aria-pressed=true]:not(.cs-b-pm-shot) { border-color: var(--p); color: var(--fg); box-shadow: none; }
 .cs-gd-topics .codicon { flex: none; color: var(--p); }
-.cs-gd-review .cs-gd-topics > button:hover, .cs-gd-add-topic:focus-within { border-color: var(--p); }
+.cs-gd-steer > button:hover, .cs-gd-review .cs-gd-topics > button:hover, .cs-gd-add-topic:focus-within { border-color: var(--p); }
 .cs-gd-add-topic { display: flex; padding: 0; border-style: dashed; }
 .cs-gd-add-topic input { padding: 0 0 0 10px; background: transparent; color: var(--fg); border: 0; outline: 0; font: inherit; font-size: 13px; width: 112px; min-width: 0; }
 .cs-gd-review .cs-gd-add-topic button { padding: 0 8px; }

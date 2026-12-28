@@ -79,3 +79,51 @@ export function OpenTopics({ plan, send }) {
     </div>
   )
 }
+
+// Explicit player requests survive task changes. No message or model call for a preference.
+export function LiveTopics({ plan, save }) {
+  const [draft, edit] = useState('')
+  const [busy, setBusy] = useState(false)
+  const open = plan.openTopics ?? []
+  const topic = draft.trim().replace(/\s+/g, ' ')
+  const add = topic && open.length < 6 && !open.some(s => s.toLowerCase() === topic.toLowerCase())
+  const update = async (topics, finish) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await save(topics, finish)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="cs-gd-topics cs-gd-steer" aria-label="Ask me about">
+      <b>Ask me about</b>
+      {!plan.finish && open.map(item => (
+        <button key={item} type="button" aria-label={'Delegate ' + item} disabled={busy}
+          onClick={() => update(open.filter(s => s !== item), false)}>
+          {item} <Codicon name="close" size={13} />
+        </button>
+      ))}
+      {!plan.finish && open.length < 6 && (
+        <div className="cs-gd-add-topic">
+          <input aria-label="New topic" placeholder="Add topic" value={draft} maxLength={48}
+            onChange={e => edit(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                e.stopPropagation()
+                if (add) void update([...open, topic], false)
+              }
+            }} />
+          <button type="button" aria-label="Add topic" disabled={!add || busy} onClick={() => update([...open, topic], false)}>
+            <Codicon name="add" size={16} />
+          </button>
+        </div>
+      )}
+      {!plan.delivered && <button type="button" disabled={busy} onClick={() => update(undefined, !plan.finish)}>
+        {plan.finish ? 'Resume choices' : 'Finish for me'}
+      </button>}
+    </section>
+  )
+}

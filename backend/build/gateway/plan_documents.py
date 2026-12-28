@@ -1,10 +1,12 @@
-"""Keep the approved Guided brief and choices with the game. The agent writes no planning documents."""
+"""Persist the living design alongside the game. Older chats keep their approved brief."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from ...game import game_card
 from ...hermes import host
+from .. import plan_interview, plan_topics
 from ...system.safe_io import atomic_write_bytes, read_nofollow
 
 _FILE = Path("docs", "game", "GAME-BRIEF.md")
@@ -43,6 +45,20 @@ def _decisions(plan, by):
     ]
 
 
+def _design(plan):
+    return "\n".join(
+        [
+            "# " + (plan_interview.title(plan) or "Game design"),
+            _OURS,
+            *_bullets("Ask me", plan_topics.pending(plan)),
+            *_bullets("Delegated", plan.get("delegatedTopics")),
+            *_bullets("Player choices", _decisions(plan, "user")),
+            *_bullets("Development", _decisions(plan, "agent")),
+            "",
+        ]
+    )
+
+
 def _brief(plan):
     brief = plan["cards"]["brief"]
     return "\n".join(
@@ -70,12 +86,39 @@ def _writable(root, path):
     return not path.exists() or _OURS.encode() in read_nofollow(path, max_bytes=1 << 20)[0]
 
 
+def apply_identity(bound, plan):
+    """Mirror a committed Desktop pick on the game card without a second agent turn."""
+    if not plan.get("live") or not bound.get("projectRoot") or bound.get("stages", {}).get("review") != plan["review"]:
+        return
+    row = plan["decisions"][-1]
+    if row["by"] != "user":
+        return
+    subject = row.get("subject")
+    fields = {"title": row["value"]} if subject == "name" else {}
+    cover = row.get("asset") if subject == "cover" else None
+    if not fields and not cover:
+        return
+    try:
+        result = game_card.update(
+            Path(bound["projectRoot"]),
+            fields,
+            cover_source=cover,
+            build_sha=(bound.get("lastBuild") or {}).get("sha256"),
+        )
+        if not result["ok"]:
+            host.logger.warning("Guided %s saved in the design only: %s", subject, result["problems"])
+    except (OSError, ValueError):
+        host.logger.warning("Could not apply Guided %s to the game card", subject, exc_info=True)
+
+
 def write(root, plan):
-    if not root or not plan["guided"] or "brief" not in plan["approved"]:
+    if not root or not plan["guided"] or not (plan.get("live") or "brief" in plan["approved"]):
         return
     path = Path(root) / _FILE
+    if plan.get("live"):
+        path = path.with_name("GAME-DESIGN.md")
     try:
         if _writable(Path(root), path):
-            atomic_write_bytes(path, _brief(plan).encode())
+            atomic_write_bytes(path, (_design(plan) if plan.get("live") else _brief(plan)).encode())
     except (OSError, KeyError, TypeError, IndexError):
-        host.logger.warning("Could not save the approved brief", exc_info=True)
+        host.logger.warning("Could not save the game design", exc_info=True)

@@ -56,7 +56,7 @@ class PrivateBuild(unittest.TestCase):
         }
         plan_stages.begin(self.entry, "p")
         self.plan = self.entry["stages"]
-        self.plan.update(approved=["brief"], review=2)
+        self.plan.update(review=2)
         self.request = {
             "op": "guided_variants",
             "profile": "p",
@@ -136,7 +136,13 @@ class PrivateBuild(unittest.TestCase):
         ]:
             with self.subTest(change=change), self.assertRaises(Denied):
                 self.broker.control({**self.request, **change})
-        for change in [{"held": True}, {"approved": []}, {"finish": True}, {"closed": True}, {"guided": False}]:
+        for change in [
+            {"held": True},
+            {"live": False, "approved": []},
+            {"finish": True},
+            {"closed": True},
+            {"guided": False},
+        ]:
             with self.subTest(change=change), mock.patch.dict(self.plan, change), self.assertRaises(Denied):
                 self.broker.control(self.request)
         with mock.patch.object(install_build, "allowed", return_value=False), self.assertRaises(Denied):

@@ -11,7 +11,7 @@ from backend.hermes import catalog, contracts, guides, host, scope, workflow
 from backend.library import Access, bindings
 from backend.library.gateway import hooks
 from backend.system import engines, flags, paths
-from tests.backend.build.interview import complete_interview
+from tests.backend.build.interview import complete_interview, saved_chat, saved_stages
 from tests.support import isolated_home, make_library_game, throwaway_deps
 
 PLAN = "hermretro:game-planning"
@@ -32,6 +32,8 @@ class ModeScope(unittest.TestCase):
         with patch.object(flags, "read", return_value=flags.Selection(engine=engine)):
             result = self.build({"action": "start", "stored": chat, "plan": guided, "engine": "ignored"})
         self.assertTrue(result["ok"], result)
+        if guided:
+            saved_chat(self.registry, chat)
         return chat
 
     def test_call_reminders_only_during_finite_guided_delivery(self):
@@ -226,7 +228,7 @@ class ModeScope(unittest.TestCase):
                 brief.parent.mkdir(parents=True, exist_ok=True)
                 brief.write_text("Relaxed tide. Hop between pads.")
                 bound = {"engine": engine, "kind": chosen.format, "projectRoot": str(root), "lastDeliveredAt": 3}
-                plan_stages.begin(bound, "studio")
+                bound["stages"] = saved_stages("studio")
                 bound["stages"].update(
                     approved=["brief", "proposal"],
                     required=["edit"],
@@ -753,7 +755,7 @@ class ModeScope(unittest.TestCase):
     def test_a_closed_review_is_still_guided(self):
         for engine in engines.ENGINES:
             bound = {**engines.snapshot(engine), "mode": modes.GUIDED, "initialPlan": True, "presented": {"t": 3}}
-            plan_stages.begin(bound, "studio")
+            bound["stages"] = saved_stages("studio")
             bound["stages"].update(approved=["brief"], delegated=list(plan_stages.GUIDED[1:]), finishedAt=2)
             for closed in (False, True):
                 bound["stages"]["closed"] = closed

@@ -52,7 +52,7 @@ def _reserve(plan, opened, value):
         if any(key == item.casefold() for item in settled):
             raise StageError("SETTLED", "The user already decided this.")
     # A revision of the brief must still fit every open and delegated topic.
-    if len(opened) + len(delegated) >= LIMIT:
+    if len(opened) + (0 if plan.get("live") else len(delegated)) >= LIMIT:
         raise StageError("INVALID", "Ask an existing topic first or ask the new question directly.")
     opened[key] = name
     plan["openTopics"] = list(opened.values())

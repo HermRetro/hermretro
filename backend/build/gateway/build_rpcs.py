@@ -24,7 +24,7 @@ def rpc_build(ctx):
       {action: "sound", game, stored, review, kind, index, mode, offset?}    stereo samples for one Guided preview
       {action: "approve", game?, stored, stage, review, pick?, rest?, delegate?, skip?, audio?, topics?}   settle a review
       {action: "answer", game?, stored, review, answers}    save a batch of Guided answers
-      {action: "preferences", game?, stored, review, skip}   set review preferences for the game
+      {action: "preferences", game?, stored, review, skip, topics?, finish?}   set review preferences for the game
       {action: "withdraw", game?, stored, review}   take back a card before answering it with a message
       {action: "revisit", game?, stored, stage, review, decision?, topics?}   reopen a decision or return to the draft brief"""
 
@@ -67,7 +67,17 @@ def rpc_build(ctx):
                 if action == "plan":
                     return {"ok": True, "plan": plan_cards.detail(find(registry.load()))}
                 if action == "preferences":
-                    stages = plan_stages.preferences(registry, find, params.get("review"), stored, params.get("skip"))
+                    stages = plan_stages.preferences(
+                        registry,
+                        find,
+                        params.get("review"),
+                        stored,
+                        params.get("skip"),
+                        topics=params.get("topics"),
+                        finish=params.get("finish"),
+                    )
+                    if stages.get("live"):
+                        plan_documents.write((find(registry.load()) or {}).get("projectRoot"), stages)
                     return {"ok": True, "stages": plan_stages.public({"stages": stages})}
                 if action == "withdraw":
                     stages = plan_stages.withdraw(registry, find, params.get("review"), stored)
@@ -102,6 +112,8 @@ def rpc_build(ctx):
                         pick=params.get("pick"),
                     )
                 bound = find(registry.load()) or {}
+                if action == "answer":
+                    plan_documents.apply_identity(bound, stages)
                 plan_documents.write(bound.get("projectRoot"), stages)
                 return {"ok": True, "stages": plan_stages.public({"stages": stages})}
             return {"ok": False, "code": "INVALID", "error": "Unknown action."}

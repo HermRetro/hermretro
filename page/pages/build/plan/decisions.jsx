@@ -11,11 +11,12 @@ export function Decisions(props) {
   const [editing, edit] = useState(false)
   const [history, show] = useState(false)
   if (!plan.continuous) return <PreviousDecisions {...props} />
-  if (editing) return <Preferences later={plan.all.slice(1)} skip={plan.delegated} save={onSave} back={() => edit(false)} />
+  if (plan.live && !plan.decisions.length) return <Preferences later={plan.all} skip={plan.delegated} save={onSave} back={back} />
+  if (editing) return <Preferences later={plan.live ? plan.all : plan.all.slice(1)} skip={plan.delegated} save={onSave} back={() => edit(false)} />
   const entries = history ? plan.history : plan.decisions
   return (
     <Card
-      label={game?.title ?? plan.cards.brief?.title}
+      label={plan.gameName ?? game?.title ?? plan.cards.brief?.title}
       title={history ? 'Earlier choices' : 'Your decisions'}
       actions={
         <>
@@ -105,7 +106,7 @@ function PreviousDecisions({ plan, game, change, back, onRevisit }) {
   const later = decisions.slice(decisions.indexOf(stage))
   return (
     <Card
-      label={game?.title ?? plan.cards.brief?.title}
+      label={plan.gameName ?? game?.title ?? plan.cards.brief?.title}
       title={confirm ? 'Revisit ' + labels[confirm].toLowerCase() + '?' : 'Your decisions'}
       actions={
         <>

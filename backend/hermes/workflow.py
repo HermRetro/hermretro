@@ -124,7 +124,37 @@ def stage_guidance(stage: str, engine: str | None = None) -> str:
     )
 
 
+def _live(stages, engine):
+    if stages.get("finish"):
+        return "Mode: Guided. Finish this request using the player's choices. Verify the ROM."
+    if stages.get("previewDue"):
+        return "Mode: Guided. Ask about this playable sample now with chromatic_plan_ask or review level."
+    edit = stages.get("editing")
+    guidance = (
+        "Mode: Guided. Apply precise edits directly. Ask only about new major forks. "
+        if edit
+        else "Mode: Guided. Make a small working slice. Let the player shape it throughout. "
+    )
+    guidance += (
+        "Work in any order. At each major fork use chromatic_plan_ask BEFORE expanding, one decision at a time. "
+        "Show real alternatives from this project. Use the pick. Handle details yourself. "
+    )
+    if not edit:
+        settled = {row.get("subject", "").casefold() for row in stages["decisions"]}
+        settled.update(topic.casefold() for topic in stages.get("delegatedTopics", []))
+        identity = [key for key in ("name", "cover", "start") if key not in settled]
+        if identity:
+            guidance += f"Offer {', '.join(identity)} as each becomes relevant unless already specified. "
+    if "playtest" in plan_stages.required(stages):
+        guidance += "After testing, present unfinished early and ask alongside play or review level. "
+    if engines.of(engine).native_chat:
+        guidance += 'Keep holds in one chromatic_emulator_step inputs:"a:4 -:8 a:4". '
+    return guidance + "Verify ROM."
+
+
 def _stage_or_build(stages, engine):
+    if stages.get("live"):
+        return _live(stages, engine)
     current = plan_stages.open_stage(stages)
     if current == "brief" and "interview" in stages:
         return guided_tools.opening(stages)
@@ -145,7 +175,8 @@ def _stage_or_build(stages, engine):
 def _guided_choices(stages, root, latest_only):
     prefix = []
     if stages.get("finish"):
-        prefix.append("Finish this request without further reviews.")
+        if not stages.get("live"):
+            prefix.append("Finish this request without further reviews.")
     else:
         if stages.get("openTopics"):
             prefix.append(
@@ -155,7 +186,11 @@ def _guided_choices(stages, root, latest_only):
         if delegated:
             prefix.append("Decide without reviews for " + ", ".join(delegated) + ".")
     brief = stages["cards"].get("brief")
-    on_disk = root and Path(root, "docs", "game", "GAME-BRIEF.md").is_file()
+    live = stages.get("live")
+    document = "GAME-DESIGN.md" if live else "GAME-BRIEF.md"
+    on_disk = root and Path(root, "docs", "game", document).is_file()
+    if live and on_disk:
+        prefix.append("Choices: docs/game/GAME-DESIGN.md.")
     latest_only = latest_only and on_disk
     assets = any(row.get("asset") for row in stages["decisions"])
     if brief and "brief" in stages["approved"]:
@@ -168,18 +203,20 @@ def _guided_choices(stages, root, latest_only):
                 prefix.append("Use chosen files in art/guided/.")
     # Most turns need only the recent decisions. Keep the first project handoff lossless.
     recent = []
-    left = 1200
+    left = 560 if live else 1200
     # Keep a user's choices in reach even if the agent just recorded a long batch of notes.
     rows = sorted(reversed(stages["decisions"]), key=lambda row: row["kind"] == "note")
     for row in rows:
         if row["kind"] == "brief":
             continue
         who = "agent " if row["by"] == "agent" else ""
-        topic = row.get("subject") if "interview" in stages else None
+        topic = row.get("subject") if live or "interview" in stages else None
         line = who + (topic or row["topic"]) + "=" + row["value"]
-        if topic and not on_disk and row.get("effect"):
+        if topic and (not on_disk or live and not recent) and row.get("effect"):
             line += " (" + row["effect"] + ")"
-        if on_disk and len(line) > left:
+        if live and row.get("asset"):
+            line += " " + row["asset"]
+        if (on_disk or live) and len(line) > left:
             if left >= 100:
                 recent.append(line[:left] + "…")
             break
@@ -327,6 +364,15 @@ def context(
         if stages:
             if held:
                 return intro + guided_tools.waiting(stages) + choices(stages)
+            if stages.get("live"):
+                return (
+                    intro + f"Create one project now ({engines.of(engine).new_project}, select:true). "
+                    "Use a working title. Clarify only blocking ambiguity. "
+                    + _project_instructions(engine, stages, False)
+                    + " "
+                    + _live(stages, engine)
+                    + choices(stages)
+                )
             if current == "brief":
                 if "interview" in stages:
                     guidance = guided_tools.opening(stages)
@@ -356,6 +402,8 @@ def context(
         editing = stages["guided"] and project.last_delivery(bound) is not None
         if held:
             guidance = guided_tools.waiting(stages)
+        elif stages.get("live"):
+            guidance = _live({**stages, "editing": editing}, engine)
         elif editing:
             guidance = GUIDED_EDIT
         else:

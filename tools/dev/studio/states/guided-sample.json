@@ -2,8 +2,8 @@
   "shows": "two routes captured from the current Frog Post ROM and its inline playtest",
   "from": "plan",
   "steps": [
-    "click Request changes",
-    "type Let me try the pond and choose the route style. --into '[aria-label=\"Requested changes\"]'",
+    "click Something else",
+    "type Let me try the pond and choose the route style. --into '[aria-label=\"Your answer\"]'",
     "click Send",
     "wait How should deliveries play? --timeout 300",
     "wait Play Test --timeout 30",
@@ -64,7 +64,9 @@
                 "questions": [
                   "How should deliveries play?"
                 ],
-                "topics": [""],
+                "topics": [
+                  "Routes"
+                ],
                 "bases": [
                   "play:44:86 -:44"
                 ],

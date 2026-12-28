@@ -14,9 +14,24 @@ The Build RPC starts a Guided game with `plan: true`. Its `stages` move from `pe
 `games[id]` when the project is created. The game keeps its engine, Guided mode, profile and choices through
 delivery, Stop editing and a new conversation. Build It games have no Guided session.
 
-### One open decision
+### Project-first Guided
 
-`backend/build/plan_stages.py` owns the session. A new Guided game requires a design interview before the
+New sessions have `live: true`. `plan_state.py` restores the record and `plan_live.py` defines its rules.
+Until a project is created, `Access.visible` restricts the catalog to creation, discovery and setup.
+The selected engine and session survive binding. `workflow._live` and `design_cues` bring the next
+major choice to the player as real material becomes available. The agent controls the build order.
+There is no interview or brief. Each question compares one topic. `guided_tools` scopes the schema,
+and the handler accepts real project PNGs, palettes and tile sheets, words, typeset names or ROM
+examples. Reviews offer play and sound. The first delivery needs player direction and play unless
+delegated. A current unfinished presentation reserves that build until a choice or play review.
+One card can satisfy both requirements. Only Desktop can answer, change preferences or delegate.
+Active reservations block task completion and delivery. Preferences can change during work.
+A change reopens dependent choices only. HermRetro writes `docs/game/GAME-DESIGN.md` locally.
+Clear edits after delivery need no new approval. New major decisions can still use the same tools.
+
+### Earlier saved sessions
+
+A saved game with an `interview` key requires a design interview before the
 brief and approval before creation. `plan_interview.py` tracks play, look, name, cover and start alongside
 the game's own topics in any order. A Desktop answer or delegation settles each subject. The stored
 `interview` list tracks extra subjects reopened by a change. The page receives all outstanding subjects

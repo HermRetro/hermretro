@@ -1,8 +1,28 @@
-"""Script a player through the opening using the real card tools and Desktop answers."""
+"""Exercise saved interview sessions from before project-first Guided."""
 
 import json
 
 from backend.build.gateway import build_rpcs, stage_tools
+
+
+def saved_stages(profile):
+    return {
+        "profile": profile,
+        "guided": True,
+        "approved": [],
+        "openTopics": [],
+        "required": ["playtest"],
+        "interview": [],
+    }
+
+
+def saved_chat(registry, chat):
+    """Load the stored shape that older Desktop sessions actually used."""
+    with registry.locked():
+        data = registry.load()
+        record = data["pending"][chat]
+        record["stages"] = saved_stages(record["profile"])
+        registry.save(data)
 
 
 def interview(call, build, chat, *, title, play):

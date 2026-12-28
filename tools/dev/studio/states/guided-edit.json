@@ -2,19 +2,56 @@
   "shows": "a finished Guided game, a cover choice, a direct edit and a gameplay decision",
   "from": "plan",
   "steps": [
+    "wait Dusk",
     "click Dusk",
-    "click Finish for me",
-    "click Approve and build",
+    "click Send",
+    "wait Play Test --timeout 300",
+    "click Play Test",
+    "wait Close the game",
+    "click Close the game",
+    "click Sound studio",
+    "wait Keep all music",
+    "click Loop",
+    "click Play preview",
+    "wait '.cs-gd-wave i.heard' --timeout 12",
+    "click Stop preview",
+    "wait Play preview",
+    "click Keep all music",
+    "wait Solo",
+    "click Solo",
+    "click Loop",
+    "click Play preview",
+    "wait '.cs-gd-wave i.heard' --timeout 12",
+    "click Stop preview",
+    "wait Play preview",
+    "click In game",
+    "click Play preview",
+    "wait '.cs-gd-wave i.heard' --timeout 12",
+    "click Stop preview",
+    "wait Play preview",
+    "click Keep all sounds",
+    "wait Approve build",
+    "click Approve build",
+    "wait The reeds --timeout 120",
+    "click The reeds",
+    "click Send",
+    "wait Ripples",
+    "click Ripples",
+    "click Send",
+    "wait Frog mid-hop",
+    "click Frog mid-hop",
+    "click Send",
     "wait Ready to play --timeout 300",
+    "wait Play Frog Post",
     "resize 390 874",
     "click Decisions",
     "wait Revisit --timeout 15",
     "click Decisions",
     "resize 1400 872",
     "say Give the cover a calmer mood. --no-wait",
-    "wait The letter --timeout 120",
+    "wait Quiet letter --timeout 120",
     "click A quiet moment before delivery",
-    "click Use The letter",
+    "click Send",
     "wait The cover now shows a sealed letter. --timeout 120",
     "wait Ready to play --timeout 120",
     "say Set the tagline to Hop across the pond with the evening mail. --no-wait",
@@ -32,50 +69,73 @@
         {
           "call": [
             {
-              "tool": "chromatic_plan_review",
+              "tool": "chromatic_plan_ask",
               "args": {
-                "stage": "cover",
-                "options": [
-                  {
-                    "name": "The pond",
-                    "note": "See the whole route from above.",
-                    "image": "art/plan-cover-round.png"
-                  },
-                  {
-                    "name": "The letter",
-                    "note": "A quiet moment before delivery.",
-                    "recommended": true,
-                    "image": "art/plan-cover-letter.png"
-                  }
+                "topics": [
+                  "cover"
+                ],
+                "questions": [
+                  "Which cover feels right?"
+                ],
+                "choices": [
+                  [
+                    "Quiet letter|A quiet moment before delivery.|art/plan-cover-letter.png",
+                    "The pond|See the whole route from above.|art/plan-cover-round.png"
+                  ]
                 ]
               }
             }
           ]
         },
-        {"say": "Which cover feels right?"}
+        {
+          "say": "Which cover feels right?"
+        }
       ]
     },
     {
-      "match": "Approved: cover (The letter).",
+      "match": "My picks\n1. Quiet letter",
       "steps": [
         {
           "call": [
-            {"tool": "chromatic_game_info", "args": {"cover": "art/plan-cover-letter.png"}}
+            {
+              "tool": "chromatic_game_info",
+              "args": {
+                "cover": "art/plan-cover-letter.png"
+              }
+            }
           ]
         },
         {
           "call": [
-            {"tool": "chromatic_present_game", "args": {"note": "New cover."}}
+            {
+              "tool": "chromatic_present_game",
+              "args": {
+                "note": "New cover."
+              }
+            }
           ]
         },
-        {"say": "The cover now shows a sealed letter."}
+        {
+          "say": "The cover now shows a sealed letter."
+        }
       ]
     },
     {
       "match": "Set the tagline to Hop across the pond with the evening mail.",
       "steps": [
-        {"call": [{"tool": "chromatic_game_info", "args": {"tagline": "Hop across the pond with the evening mail."}}]},
-        {"say": "Tagline updated."}
+        {
+          "call": [
+            {
+              "tool": "chromatic_game_info",
+              "args": {
+                "tagline": "Hop across the pond with the evening mail."
+              }
+            }
+          ]
+        },
+        {
+          "say": "Tagline updated."
+        }
       ]
     },
     {
@@ -86,22 +146,36 @@
             {
               "tool": "chromatic_plan_ask",
               "args": {
-                "questions": ["What would help your frog most?"],
-                "bases": ["colors:0a3137,187c67,69d669,ebffb3"],
+                "questions": [
+                  "What would help your frog most?"
+                ],
+                "bases": [
+                  "lines"
+                ],
                 "choices": [
-                  ["Extra time|Keep the same jumps and allow ten more seconds.|......0000....../......0330....../...0000110000.../..022223332220../.02322232222210./.03222303222210./.02222303222210./.02222303332210./.03222200022210./.02222222222210./..012223222210../...0011111100.../.....000000...../................/................/................", "Wider pads|Make tricky landings easier.|................/...000000000..../..023333333200../.02332222222210./0233222222111100/02222222110000../022222211000000./0122222111111110/.01122222111110./..001111111100../....00000000..../................"]
+                  [
+                    "Extra time|Keep the same jumps and allow ten more seconds.|Bonus: +10 seconds!",
+                    "Wider pads|Make tricky landings easier.|Wide pads ahead!"
+                  ]
+                ],
+                "topics": [
+                  "Delivery rules"
                 ]
               }
             }
           ]
         },
-        {"say":"Your call."}
+        {
+          "say": "Your call."
+        }
       ]
     },
     {
       "match": "My picks\n1. Extra time",
       "steps": [
-        {"say": "I'll add ten seconds per delivery and keep the same jumps."}
+        {
+          "say": "I'll add ten seconds per delivery and keep the same jumps."
+        }
       ]
     }
   ]

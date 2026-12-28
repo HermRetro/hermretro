@@ -1,4 +1,4 @@
-"""New Guided chats collect player decisions before a brief. No genre or build order is implied."""
+"""Decision dependencies and compatibility with games that started with an interview."""
 
 from __future__ import annotations
 
@@ -15,10 +15,11 @@ def active(plan):
 
 def restore(plan, record):
     # A missing key means an earlier session, including an interview already in progress on upgrade.
-    if "interview" not in record or not plan["guided"]:
-        return
-    extra = record["interview"]
-    plan["interview"] = [s for s in extra if text(s, TOPIC_LENGTH)] if isinstance(extra, list) else []
+    if not plan.get("live"):
+        if "interview" not in record or not plan["guided"]:
+            return
+        extra = record["interview"]
+        plan["interview"] = [s for s in extra if text(s, TOPIC_LENGTH)] if isinstance(extra, list) else []
     needs = record.get("depends")
     if plan["held"] and isinstance(needs, list) and len(needs) == len(plan["questions"]):
         plan["depends"] = needs
@@ -66,14 +67,16 @@ def dependencies(plan, keys, depends):
     """Only point backwards to real answers, never speculative branches in this batch."""
     if depends is None:
         return []
-    if not active(plan) or not isinstance(depends, list) or len(depends) != len(keys):
-        raise StageError("INVALID", "Before the brief, give one list of earlier topics per question in depends.")
+    if not (active(plan) or plan.get("live")) or not isinstance(depends, list) or len(depends) != len(keys):
+        raise StageError("INVALID", "Give one list of earlier topics per question in depends.")
     known = decisions(plan)
     result = []
     for items in depends:
         if not isinstance(items, list) or len(items) > 8:
             raise StageError("INVALID", "Use up to eight earlier topics, or [] for an independent choice.")
         matches = [known.get((text(item, TOPIC_LENGTH) or "").casefold()) for item in items]
+        if plan.get("live") and any(item and item["subject"].casefold() == keys[0].casefold() for item in matches):
+            raise StageError("INVALID", "A decision cannot depend on itself.")
         if not all(matches):
             raise StageError("INVALID", "Depend only on answered topics. Ask dependent questions next round.")
         result.append(list(dict.fromkeys(item["subject"] for item in matches)))
@@ -100,7 +103,7 @@ def returning(plan):
 def answer(plan, bound, values):
     before = decisions(plan)
     plan_choices.answers(plan, values)
-    if "interview" not in plan:
+    if "interview" not in plan and not plan.get("live"):
         return
     _changed(plan, before)
     # A title typed in New Game is only a starting point. Keep both the switcher and
@@ -149,6 +152,14 @@ def _changed(plan, before):
 
 
 def public(plan):
+    if plan.get("live"):
+        return {
+            "live": True,
+            "gameName": title(plan),
+            "revisiting": bool(
+                plan["questions"] and any(row["topic"] == plan["questions"][0] for row in decisions(plan).values())
+            ),
+        }
     if "interview" not in plan:
         return {}
     return {"interview": remaining(plan), "gameName": title(plan), **({"backToBrief": True} if returning(plan) else {})}

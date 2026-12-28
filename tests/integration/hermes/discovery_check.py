@@ -390,6 +390,55 @@ class Discovery(unittest.TestCase):
             answer = submit()
         self.assertEqual(answer.get("stage"), "brief", answer)
 
+    def live(self, engine):
+        from tools.schemas import get_tool_definitions
+
+        session = f"live-{engine}"
+        self.assertTrue(build("start", stored=session, plan=True)["ok"])
+        raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True, skip_tool_search_assembly=True)
+
+        def visible():
+            return {t["function"]["name"]: t["function"] for t in self.request(session, {"tools": raw})["tools"]}
+
+        initial = visible()
+        self.assertIn("chromatic_project_create", initial)
+        self.assertEqual(
+            "foundation" in initial["chromatic_project_create"]["parameters"]["properties"], engine == "hermretro_v2"
+        )
+        self.assertFalse({ASK, REVIEW, "chromatic_project_discover"} & initial.keys())
+        bridged = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True)
+
+        def size(session):
+            return len(json.dumps(self.request(session, {"tools": bridged})["tools"], separators=(",", ":")).encode())
+
+        opening = size(session)
+        self.bind_fixture(session, "starter" if engine == "gbstudio" else "c")
+        after = visible()
+        self.assertNotIn("chromatic_project_create", after)
+        self.assertEqual(after[ASK]["parameters"]["properties"]["questions"]["maxItems"], 1)
+        self.assertNotIn("brief", after[REVIEW]["parameters"]["properties"])
+        self.exact(ASK, session)
+        call = {
+            "name": ASK,
+            "arguments": {
+                "questions": ["Who narrates the lighthouse?"],
+                "topics": ["Narrator"],
+                "bases": ["lines"],
+                "choices": [
+                    ["Keeper|A warning|Stay away from the rocks.", "Ghost|A memory|I used to tend this light."]
+                ],
+            },
+        }
+        reply = bridge("tool_call", {"calls": [call]}, session)
+        self.assertEqual(reply.get("asked"), 1, reply)
+        plan = build("plan", stored=session)["plan"]
+        self.assertTrue(plan["live"])
+        self.assertEqual(plan["choices"][0][1]["line"], "I used to tend this light.")
+        self.assertTrue(build("answer", stored=session, review=plan["review"], answers=[1])["ok"])
+        print(engine, "deferred catalog bytes at opening and after creation", opening, size(session))
+        self.assertLess(len(json.dumps(initial)), len(json.dumps(after)))
+        return opening
+
     def test_studio(self):
         phase = os.environ["HERMRETRO_DISCOVERY_PHASE"]
         from hermes_cli.plugins import discover_plugins
@@ -407,12 +456,28 @@ class Discovery(unittest.TestCase):
             (private.parent / "plugins/hermretro-dev").mkdir(parents=True, exist_ok=True)
             private.mkdir(exist_ok=True)
             (private / "config.json").write_text(json.dumps({"repository": str(ROOT)}))
-            for engine in ("gbdk", "hermretro", "gbstudio"):
+            live_sizes = {}
+            for engine in ("gbdk", "hermretro", "hermretro_v2", "gbstudio"):
                 (private / "dev.json").write_text(json.dumps({"engine": engine, "flags": []}))
+                live_sizes[engine] = self.live(engine)
+                if engine == "hermretro_v2":
+                    continue
                 if engine != "gbstudio":
                     self.assertTrue(build("start", stored=f"guided-{engine}", plan=True)["ok"])
                 self.assertTrue(build("start", stored="direct" if engine == "gbstudio" else engine, plan=False)["ok"])
+            home = Path(os.environ["HERMES_HOME"])
+            with patch.object(sys, "path", [str(home / "plugins/hermretro"), *sys.path]):
+                from backend.library import Registry
+                from tests.backend.build.interview import saved_chat
             for session in (CHAT, "guided-gbdk", "guided-hermretro"):
+                saved_chat(Registry(home.parents[1] / "hermretro/library"), session)
+                from tools.schemas import get_tool_definitions
+
+                raw = get_tool_definitions(enabled_toolsets=["chromatic"], quiet_mode=True)
+                old = len(json.dumps(self.request(session, {"tools": raw})["tools"], separators=(",", ":")).encode())
+                engine = "gbstudio" if session == CHAT else session.removeprefix("guided-")
+                self.assertLess(live_sizes[engine], old)
+                print(session, "saved interview catalog bytes", old)
                 self.opening(session)
             self.catalog()
             self.concurrent()
@@ -438,6 +503,10 @@ class Discovery(unittest.TestCase):
         self.assertEqual(plan["cards"]["brief"]["title"], BRIEF["title"])
         self.assertEqual(plan["cards"]["brief"]["topics"], BRIEF["topics"])
         if phase == "resume":
+            for engine in ("gbdk", "hermretro", "gbstudio", "hermretro_v2"):
+                resumed = build("plan", stored="live-" + engine)["plan"]
+                self.assertEqual(resumed["decisions"][0]["value"], "Ghost")
+                self.assertTrue(resumed["building"])
             self.delivery_budget(plan["review"])
             self.topic_tools()
 

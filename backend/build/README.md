@@ -2,8 +2,9 @@
 
 The Build page's work on a game: its Guided session, its playtests and its build reports. Its root half, which the
 broker loads, keeps a Guided session across builds and edits. `plan_stages.py` handles the active decision,
-preferences, tasks and tool restrictions. `plan_interview.py` checks the opening choices before a brief
-and reopens dependent questions when an answer changes. `plan_requirements.py` checks outstanding decisions and sample
+preferences, tasks and tool restrictions. `plan_state.py` reads stored sessions. `plan_live.py` starts new games
+with creation and enforces player reservations and real previews. `plan_interview.py` reopens dependent
+questions when an answer changes and preserves older interview sessions. `plan_requirements.py` checks outstanding decisions and sample
 freshness. `plan_fields.py` validates the inputs and `plan_choices.py` keeps
 approved choices, prior decisions and agent notes. The same feature owns the test
 plan's checks (`plan_checks.py`), their bindings to recorded attempts and the last run's results (`playtest.py`,

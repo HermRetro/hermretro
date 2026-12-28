@@ -73,7 +73,7 @@ export function GuidedReview({
   const [tab, setTab] = useState(presentation ? 'title' : stage === 'sound' ? sounds[0] : stage)
   const [draft, edit] = useState('')
   const back = () => setPanel('')
-  const later = plan.all.slice(plan.continuous ? 1 : plan.all.indexOf(stage) + 1)
+  const later = plan.live ? plan.all : plan.all.slice(plan.continuous ? 1 : plan.all.indexOf(stage) + 1)
   const remaining = later.filter((k) => !skip.includes(k))
   const brief = stage === 'brief'
   const opening = brief && Array.isArray(plan.interview) && !plan.approved.includes('brief')

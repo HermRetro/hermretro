@@ -80,7 +80,7 @@ Guided session); `{action: "plan", game | stored}` → `{ok, plan}` (the session
 Brief approval sends the topics the user kept or added in `plan/topics.jsx`. During the build, choosing
 one of the remaining `openTopics` sends a single request to discuss it. It stays open until answered.
 For continuous Guided sessions, `answer` takes the same target and revision plus `answers`, `preferences` takes
-`skip` and `withdraw` takes just the target and revision. See the [Guided session](../../hermretro-dev-architecture/references/build-workflow.md)
+`skip` and, for `live` sessions, optional `topics` and `finish`. `withdraw` takes just the target and revision. See the [Guided session](../../hermretro-dev-architecture/references/build-workflow.md)
 for decision and approval checks. `{action: "bind", game, stored,
 replace?}` → `{ok, game, session}` (`replace` is the stored id of the conversation the page saw was
 removed, and the swap happens only while the game is still bound to exactly that one; omit it otherwise);
@@ -366,13 +366,15 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   "Reconnecting…" after three failed polls. The game switcher shows a spinner, "Needs
   your answer" or a new-reply dot per game.
 - **Guided choices** appear in the transcript in `plan/examples/choice-deck.jsx`. Number keys, custom
-  answers and delegation update one batch. The page saves it before sending one short reply. The plan
+  answers and delegation update a single decision for a new `live` game. Game design lets the player
+  reserve topics, delegate them or skip the remaining choices with one preferences call. No chat
+  submission is needed. Older saved sessions can still receive a batch of questions. The page saves it before sending one short reply. The plan
   RPC supplies the current options' exact lines, PNGs and positioned labels. Keep unsent answers when
   switching Compare, Focus and Round. Verify that typing a name updates the cover, and that Back from
-  a brief pick restores the draft with its chosen topics. Check a third round with `studio scenario guided-dialogue`.
+  a brief pick restores the draft with its chosen topics. Check follow-up choices with `studio scenario guided-dialogue`.
   Decode each strip once and play the frames
   on one clock. Reduced motion starts paused. Never infer media from a name or request it from the
-  model on selection or replay. Check palettes and Back in `studio scenario guided-choices`.
+  model on selection or replay. Check tile routes in `studio scenario guided-choices`.
   Check the inline player on a choice card in `studio scenario guided-sample` and later decisions
   in `studio scenario guided-edit`. The active game uses the host panel height.
   Scroll the transcript on a short panel and verify that both headers and the composer stay visible.

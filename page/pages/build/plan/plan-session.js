@@ -150,7 +150,7 @@ export function usePlanSession({
 
   // A card shown mid-turn needs the project, art and build made since the turn began.
   useEffect(() => {
-    const firstQuestion = !game && found?.approved?.includes('brief') && found.questions.length
+    const firstQuestion = !game && (found?.live || found?.approved?.includes('brief')) && found.questions.length
     if (busy && (shown || found?.trySample || firstQuestion)) onLibraryChanged()
   }, [revision])
 
@@ -222,7 +222,7 @@ export function usePlanSession({
   const onSave = (skip) => void mutate('preferences', { skip })
   const onRevisit = (stage, decision, topics) => void mutate('revisit', { stage, decision, ...(topics ? { topics } : {}) })
   const onAnswer = plan.continuous ? (answers, message) => void mutate('answer', { answers }, message) : null
-  const hasDecisions = plan.approved.length || plan.decisions?.length
+  const hasDecisions = plan.live || plan.approved.length || plan.decisions?.length
   const showBuild = plan.building && (!plan.continuous || plan.delivered || busy || plan.openTopics?.length || plan.tasks.length || game?.state === 'failed')
   if (guided && decisions && !reviewing && !busy) {
     tail = jsx(Decisions, { plan, game, change: plan.continuous, back: () => setDecisions(false), onSave, onRevisit, send: requestChanges })
@@ -296,6 +296,9 @@ export function usePlanSession({
           plan,
           game,
           close: () => setSheet(false),
+          steer: plan.live && !plan.shown && !plan.questions.length
+            ? (topics, finish) => mutate('preferences', { skip: plan.delegated, topics, finish })
+            : null,
           edit: () => {
             setSheet(false)
             injectBuildDraft(stored, 'Change the game design: ')

@@ -13,27 +13,17 @@ metadata:
 
 ## Guided session
 
-Keep the selected engine. Before a new brief, let the player design this particular game.
-Use `chromatic_plan_ask` with 1–3 independent questions per round. Adapt to each reply.
-Cover the open topics and the game's own big decisions. For open ideas aim for 4–6 design
-choices including play and look, plus name, cover and start. Use fewer for a specific request.
-Offer 2–3 real
-[`Name|effect|candidate` choices](references/review-tools.md) each, best first.
-Use original art, screens or exact game text. Handle details and routine fixes yourself.
-Follow `nextStep`. Discuss questions without editing or dismissing a card.
+Start one small working piece in the selected engine. Build in any order. Let the player shape each
+major choice before extending the game in that direction. Ask one question when its examples are ready.
+Use `chromatic_plan_ask` with a topic and two or three real [alternatives](references/review-tools.md).
+Recommend one. Reuse the chosen material. Decide routine details and honor clear requests.
 
-## Workflow
+Use the game's art, playable routes, sounds or actual writing. Let the player name the game, choose
+its cover and shape the opening as those decisions arise. Keep explicit choices, including direct entry.
+Use the exact label for a reserved topic. HermRetro keeps decisions in `docs/game/GAME-DESIGN.md`.
+Offer early play unless delegated. Present the tested slice with `chromatic_present_game` and `unfinished`,
+then combine play with a question or use `chromatic_plan_review` at `level`.
+Use `chromatic_plan_progress` for optional tasks and changed details. Follow `nextStep`. Leave cards open for discussion.
 
-Keep the brief to concept and scope. Reserve only major decisions needing a build in `brief.topics`.
-Use `[]` if fully specified. Create one project only after the user approves `chromatic_plan_review`.
-Build in any order. As you start a major open design, show alternatives before building it out.
-Ask each reserved topic and new major choice when its examples are ready. Group only related choices
-ready together. Compare level layouts before expanding, handling once you can show real play.
-Pass its exact label in `topics` per question or `topic` on a comparison. Reuse `art/guided/` from `docs/game/GAME-BRIEF.md`.
-Offer an early tested sample unless delegated. Use `chromatic_present_game` with `unfinished` then
-`chromatic_plan_ask` to combine play and a choice, or review `level` separately.
-Only the user approves. Follow `nextStep`. For longer jobs, `chromatic_plan_progress` tracks tasks
-and changed details. See [tool examples](references/review-tools.md) as needed.
-
-On edits, keep prior picks. Apply precise requests directly. Offer [choices](references/review.md)
-only when the change leaves a major decision open. Verify the result and follow hermretro:game-delivery.
+Continue [Guided decisions](references/review.md) on edits. Verify changes. Follow hermretro:game-delivery.
+In a saved session requesting a brief, finish its existing reviews before creating a project.

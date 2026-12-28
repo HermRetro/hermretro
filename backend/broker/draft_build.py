@@ -32,7 +32,7 @@ def _bound(broker, request):
         or plan["finish"]
         or type(request.get("review")) is not int
         or plan["review"] != request.get("review")
-        or "brief" not in plan["approved"]
+        or not (plan.get("live") or "brief" in plan["approved"])
         or not bound.get("projectRoot")
         or (bound.get("session") or {}).get("storedId") != stored
     ):

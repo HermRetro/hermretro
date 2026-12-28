@@ -239,7 +239,7 @@ def detail(bound) -> dict | None:
         **shown,
         "sheet": plan["sheet"],
         "decisions": [
-            {key: row[key] for key in ("kind", "topic", "value", "by", "subject") if key in row}
+            {key: row[key] for key in ("kind", "topic", "value", "by", "subject", "effect") if key in row}
             for row in plan["decisions"]
         ],
         **plan_previews.brief_cover(bound, plan),

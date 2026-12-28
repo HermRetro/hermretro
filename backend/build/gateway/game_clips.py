@@ -31,7 +31,7 @@ def _hash(data):
 
 def _current(root, bound):
     if not root:
-        raise invalid("Play needs a built game. Offer the brief or an original draft first.")
+        raise invalid("Build the game before comparing play.")
     build = bound.get("lastBuild")
     if not isinstance(build, dict) or not build.get("sources"):
         raise invalid("Build the current sources before capturing play.")

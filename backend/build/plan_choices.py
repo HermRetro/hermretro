@@ -19,13 +19,16 @@ def validate(plan, questions, groups, subjects, *, opening):
     for i, (question, group) in enumerate(zip(questions, groups, strict=True)):
         if question.casefold() in settled and not plan["editing"]:
             raise StageError("SETTLED", "This question was already answered. Use its saved answer.")
-        if opening and subjects[i] == "name" and any(not text(item["name"], 60) for item in group):
+        naming = (opening or plan.get("live")) and subjects[i] == "name"
+        if naming and any(not text(item["name"], 60) for item in group):
             raise StageError("INVALID", "A game name needs 1–60 characters.")
         if opening and len(group) == 1 and group[0].get("given"):
             continue
         if not 2 <= len(group) <= 3:
             raise StageError("INVALID", "Give each question two or three Name|effect|candidate choices.")
-        if opening and subjects[i] == "name" and all("example" not in item for item in group):
+        if plan.get("live") and naming and any("example" in item for item in group):
+            raise StageError("INVALID", "For name use Name|effect only.")
+        if naming and all("example" not in item for item in group):
             for item in group:
                 item["wordmark"] = True
         for field in ("name", "note"):
@@ -57,7 +60,10 @@ def archive(plan, row):
 def _save(plan, kind, topic, value, *, by="user", **extra):
     records = plan["decisions"]
     record = {"kind": kind, "topic": topic, "value": value, "by": by}
-    old = next((r for r in records if r["kind"] == kind and r["topic"].casefold() == topic.casefold()), None)
+    subject = extra.get("subject")
+    key = "subject" if subject and plan.get("live") else "topic"
+    match = (subject if key == "subject" else topic).casefold()
+    old = next((r for r in records if r["kind"] == kind and r.get(key, "").casefold() == match), None)
     if old:
         if old["value"] != value or old["by"] != by or old.get("effect") != extra.get("effect"):
             archive(plan, old)
@@ -76,17 +82,22 @@ def answers(plan, values):
         if value is None:
             answer = "Decide for me"
         elif isinstance(value, str):
-            answer = text(value, 60 if subject == "name" and "interview" in plan else 600)
+            answer = text(value, 60 if subject == "name" and ("interview" in plan or plan.get("live")) else 600)
             if not answer:
                 raise StageError("INVALID", "Give a short answer or choose Decide for me.")
         else:
             selected = options[pick_index(options, value)]
             answer, effect = selected["name"], selected.get("note")
         _save(
-            plan, "question", question, answer, by="agent" if value is None else "user", options=options, effect=effect
+            plan,
+            "question",
+            question,
+            answer,
+            by="agent" if value is None else "user",
+            options=options,
+            effect=effect,
+            **({"subject": subject} if subject else {}),
         )
-        if subject:
-            plan["decisions"][-1]["subject"] = subject
         if plan.get("depends") and plan["depends"][i]:
             plan["decisions"][-1]["depends"] = plan["depends"][i]
 

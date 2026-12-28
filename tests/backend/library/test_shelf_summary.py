@@ -108,7 +108,7 @@ class ShelfSummary(unittest.TestCase):
             _, root = make_library_game(self.home, f"Game {number}")
             game_card.set_fields(root, {"license": "MIT"})
             layout.ensure(root)
-        with patch.object(game_cover, "_check_cover_bytes", wraps=game_cover._check_cover_bytes) as decode:
+        with patch.object(game_cover, "check_cover_bytes", wraps=game_cover.check_cover_bytes) as decode:
             cold = self.summary()
             self.assertEqual(len(cold), 150)
             self.assertTrue(all(row["imageVersion"] and "thumb" not in row for row in cold))
@@ -134,7 +134,7 @@ class ShelfSummary(unittest.TestCase):
             self.assertEqual(self.image(request), image)
             self.assertEqual(decode.call_count, 1)
 
-        with patch.object(game_cover, "_check_cover_bytes", return_value={"ok": True}) as decode:
+        with patch.object(game_cover, "check_cover_bytes", return_value={"ok": True}) as decode:
             full = self.games({})
             self.assertTrue(all(row["thumb"] and row["cover"] for row in full["games"]))
             self.assertEqual(self.games({}), full)

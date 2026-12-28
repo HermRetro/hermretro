@@ -201,6 +201,18 @@ def present_game_handler(args: dict, **kwargs) -> str:
                 + (", marked unfinished (the Build card says what is not verified)." if shown_unfinished else "."),
                 **({"unfinished": shown_unfinished} if shown_unfinished else {}),
                 **advice,
+                **(
+                    {
+                        "nextStep": "Ask now via chromatic_plan_ask, or chromatic_plan_review stage level. Wait for the player."
+                    }
+                    if unfinished
+                    and fresh
+                    and stages
+                    and stages.get("live")
+                    and not stages.get("finish")
+                    and "level" not in stages["delegated"]
+                    else {}
+                ),
                 **({"organization": organization_warnings} if organization_warnings else {}),
             }
         )

@@ -4,8 +4,8 @@ import re
 import time
 from contextlib import nullcontext
 
-from ..game import project
-from . import pipeline, plan_choices, plan_interview, plan_topics
+from .plan_state import GUIDED, STAGES as STAGES, delivered, open_stage, order, public, state
+from . import pipeline, plan_choices, plan_interview, plan_live, plan_topics
 from .plan_interview import remaining as interview_pending
 from .plan_requirements import SOURCES, delivery_refusal, required, sample_time, settle, waits_for
 from .plan_fields import StageError, TASK_STATES, rows, sheet_rows, strings
@@ -31,24 +31,13 @@ __all__ = [
     "sound_stage",
 ]
 
-STAGES = ("brief", "style", "art", "title", "cover", "level", "levels")
-_OLD_GUIDED = ("brief", "style", "art", "level", "levels", "presentation")
-GUIDED = (*_OLD_GUIDED, "title", "cover", "proposal", "compare", "sound")
-
 DRAWINGS = ("art", "docs", "scratch")
 KEPT = "The user is reviewing this build. Until they answer, write only in art/, docs/ or scratch/."
 WAITS_FOR = waits_for(GUIDED)
 
 
 def begin(record: dict, profile: str | None) -> None:
-    record["stages"] = {
-        "approved": [],
-        "profile": profile,
-        "guided": True,
-        "required": ["playtest"],
-        "openTopics": [],
-        "interview": [],
-    }
+    record["stages"] = plan_live.start(profile)
 
 
 def own(bound, profile: str | None) -> dict | None:
@@ -61,111 +50,25 @@ def carry(entry: dict, record: dict) -> None:
         entry["stages"] = record["stages"]
 
 
-def state(bound) -> dict | None:
-    record = bound.get("stages") if isinstance(bound, dict) else None
-    if not isinstance(record, dict) or not isinstance(record.get("approved"), list):
-        return None
-    finished = record.get("finishedAt")
-    guided = record.get("guided") is True
-    delegated = record.get("delegated")
-    delegated = delegated if isinstance(delegated, list) else []
-    closed = record.get("closed") is True
-    # Formerly the first message after delivery closed Guided. Reopen only complete
-    # sessions, never turn an inconsistent record into permission to build.
-    if (
-        closed
-        and not record.get("held")
-        and all(s in record["approved"] or s in delegated and s != "brief" for s in (_OLD_GUIDED if guided else STAGES))
-    ):
-        closed, guided = False, True
-    sequence = GUIDED if guided else STAGES
-    need = record["required"] if guided and isinstance(record.get("required"), list) else []
-    plan = {
-        "guided": guided,
-        # Older sessions held all edits and asked for another choice after brief approval.
-        "required": [key for key in ("direction", "playtest") if key in need],
-        "editing": record.get("editing") is True or "edit" in need,
-        "delegated": [s for s in sequence[1:] if s in delegated],
-        "finish": record.get("finish") is True,
-        "profile": record.get("profile") if isinstance(record.get("profile"), str) else None,
-        "approved": list(dict.fromkeys(s for s in record["approved"] if s in sequence)),
-        "shown": record.get("shown") if record.get("shown") in sequence else None,
-        "review": record.get("review") if type(record.get("review")) is int else 0,
-        "held": record.get("held") is True,
-        "sample": record.get("sample") if record.get("held") else None,
-        "retryTool": record.get("retryTool"),
-        "closed": closed,
-        "finishedAt": finished if type(finished) in (int, float) else None,
-        "questions": strings(record.get("questions"), 5, 300),
-    }
-    for key in ("choices", "sheet", "tasks", "decisions", "history"):
-        plan[key] = record[key] if isinstance(record.get(key), list) else []
-    for key in ("cards", "picked", "audio", "offer", "capture"):
-        plan[key] = record[key] if isinstance(record.get(key), dict) else {}
-    plan_topics.restore(plan, record)
-    plan_interview.restore(plan, record)
-    if "direction" in need and any(row.get("kind") == "question" for row in plan["decisions"]):
-        plan["required"].remove("direction")
-    if plan["held"] and plan["shown"] and "offer" not in record:
-        plan["offer"] = plan["cards"].get(plan["shown"], {})
-    if guided and "decisions" not in record:
-        # Old "finish for me" saved every remaining review as skipped for that build.
-        if record.get("closed") or delivered(bound, plan):
-            plan["delegated"] = []
-        plan_choices.migrate(plan)
-    return plan
-
-
-def order(plan: dict) -> tuple[str, ...]:
-    return GUIDED if plan.get("guided") is True else STAGES
-
-
-def open_stage(plan: dict | None) -> str | None:
-    """The current card, independent of the work still needed before delivery."""
-    if not plan:
-        return None
-    if plan.get("guided"):
-        if "brief" not in plan["approved"]:
-            return "brief"
-        return (plan.get("shown") or "questions") if plan.get("held") else None
-    return next((s for s in STAGES if s not in plan["approved"] and s not in plan.get("delegated", [])), None)
-
-
-def public(bound) -> dict | None:
-    plan = state(bound)
-    if plan is None or plan["closed"]:
-        return None
-    return {
-        "all": list(order(plan)),
-        "guided": plan["guided"],
-        "continuous": plan["guided"],
-        "finish": plan["finish"],
-        "delegated": plan["delegated"],
-        "approved": plan["approved"],
-        "shown": plan["shown"],
-        "review": plan["review"],
-        "questions": plan["questions"],
-        "openTopics": plan_topics.pending(plan),
-        "delegatedTopics": plan.get("delegatedTopics", []),
-        "subjects": plan.get("subjects", []),
-        **plan_interview.public(plan),
-        "trySample": bool(plan["questions"] and plan["sample"] and sample_time(bound) == plan["sample"]),
-        "building": open_stage(plan) is None,
-    }
-
-
 def draft_only(plan: dict | None) -> bool:
     """Preserve the build and source while comparing real drafts or playing a sample."""
     return bool(
         plan
         and plan["guided"]
-        and plan["held"]
-        and (plan.get("questions") or plan["shown"] in ("compare", "level", "sound"))
+        and (
+            plan.get("previewDue")
+            or (plan["held"] and (plan.get("questions") or plan["shown"] in ("compare", "level", "sound")))
+        )
     )
 
 
 def _design_question(plan):
-    if not plan["questions"] or not plan["choices"] or "brief" not in plan["approved"] or plan["sample"]:
+    if (
+        not plan["questions"]
+        or not plan["choices"]
+        or plan["sample"]
+        or not (plan.get("live") or "brief" in plan["approved"])
+    ):
         return False
     previews = [option.get("preview") for group in plan["choices"] for option in group]
     return bool(previews) and all(
@@ -194,6 +97,13 @@ def refusal(plan: dict | None, tool: str, args=None) -> str | None:
         return None
     current = open_stage(plan)
     if current is None:
+        if (
+            plan
+            and plan.get("previewDue")
+            and tool not in ("chromatic_present_game", "chromatic_build_report")
+            and tool not in SOURCES
+        ):
+            return plan_live.PLAY_NOW
         if tool == "chromatic_build_report":
             if isinstance(args, dict) and pipeline.override(args.get(pipeline.OVERRIDE))[0]:
                 return None
@@ -211,13 +121,6 @@ def refusal(plan: dict | None, tool: str, args=None) -> str | None:
         f"{tool} waits for the user's approval of the {current} review, so it changed nothing. Finish that stage, "
         "show it with chromatic_plan_review and end your turn."
     )
-
-
-def delivered(bound, plan: dict | None) -> bool:
-    if not plan or plan.get("held") or plan["finishedAt"] is None or not isinstance(bound, dict):
-        return False
-    delivery = project.last_delivery(bound)
-    return delivery is not None and delivery >= plan["finishedAt"]
 
 
 def _change(registry, find, change, *, bound: bool = False) -> dict:
@@ -255,7 +158,7 @@ def ask(registry, find, questions, sheet, choices, prepare, *, topics=None, depe
     initial = find(registry.load())
     snapshot = state(initial)
     check(snapshot)
-    subjects = plan_topics.questions(snapshot, topics, len(asked))
+    subjects = (plan_live.subject if snapshot.get("live") else plan_topics.questions)(snapshot, topics, len(asked))
     needs = plan_interview.dependencies(snapshot, subjects, depends)
     if snapshot["guided"]:
         plan_choices.validate(snapshot, asked, choices, subjects, opening=plan_interview.active(snapshot))
@@ -269,7 +172,11 @@ def ask(registry, find, questions, sheet, choices, prepare, *, topics=None, depe
             or any(bound.get(key) != initial.get(key) for key in ("projectRoot", "engine", "kind", "lastBuild"))
         ):
             raise StageError("WRONG_STAGE", "The decision changed while preparing the previews.")
-        sample = sample_time(bound) if "playtest" in required(plan) else None
+        sample = (
+            sample_time(bound)
+            if (plan.get("previewDue") if plan.get("live") else "playtest" in required(plan))
+            else None
+        )
         plan.update(
             questions=asked,
             **({"depends": needs} if needs else {}),
@@ -296,6 +203,8 @@ def _available(plan: dict, stage=None) -> None:
 def _current(plan: dict, stage) -> None:
     current = open_stage(plan)
     _available(plan, stage)
+    if plan.get("live") and stage not in plan_live.REVIEWS:
+        raise StageError("WRONG_STAGE", "Use chromatic_plan_ask for real alternatives or review level or sound.")
     if stage == "brief":
         plan_interview.check(plan)
     if stage not in order(plan):
@@ -342,7 +251,9 @@ def show(registry, find, stage, card: dict, noted, *, revision=None) -> dict:
         if stage == "brief":
             plan_interview.brief(plan, card)
             plan_topics.propose(plan, card)
-        if stage == "level" and "playtest" in required(plan):
+        if plan.get("live"):
+            plan_live.review(plan, bound, stage, card, sample_time(bound))
+        elif stage == "level" and "playtest" in required(plan):
             plan["sample"] = sample_time(bound)
             if not plan["sample"]:
                 raise StageError(
@@ -382,6 +293,8 @@ def withdraw(registry, find, review, stored):
         _guard(plan, review, stored, bound)
         if not plan["held"]:
             raise StageError("STALE", "That decision is no longer open.")
+        if plan.get("live") and plan["sample"]:
+            plan["reviewedSample"] = plan["sample"]
         if plan["offer"].get("audioRom"):
             plan["capture"] = plan["offer"]
         _release(plan)
@@ -418,6 +331,8 @@ def answered(registry, find) -> None:
             plan_choices.migrate(plan)
         plan["retryTool"] = None
         if delivered(bound, plan):
+            if plan.get("live") and plan["finish"]:
+                plan["openTopics"] = []
             plan.update(
                 tasks=[], finish=False, required=[], editing=True, finishedAt=time.time(), review=plan["review"] + 1
             )
@@ -471,16 +386,25 @@ def _guard(plan, review, stored, bound):
 
 
 def _delegate(plan, skip):
-    if not plan["guided"] or not isinstance(skip, list) or any(k not in GUIDED[1:] for k in skip):
+    if (
+        not plan["guided"]
+        or not isinstance(skip, list)
+        or any(k not in (plan_live.REVIEWS if plan.get("live") else GUIDED[1:]) for k in skip)
+    ):
         raise StageError("INVALID", "Choose only optional reviews.")
     plan["delegated"] = [k for k in GUIDED[1:] if k in skip]
 
 
-def preferences(registry, find, review, stored, skip):
+def preferences(registry, find, review, stored, skip, *, topics=None, finish=None):
     def change(plan, bound):
         _guard(plan, review, stored, bound)
         _delegate(plan, skip)
-        plan["finish"] = False
+        if plan.get("live"):
+            plan_live.preferences(plan, topics, finish)
+            if plan["finish"]:
+                _finish(plan)
+        else:
+            plan["finish"] = False
         plan["review"] += 1
 
     return _change(registry, find, change, bound=True)
@@ -572,11 +496,13 @@ def progress(registry, find, tasks, changes=None) -> tuple[dict, str | None, boo
 
     topic, added = None, False
 
-    def change(plan):
+    def change(plan, bound):
         nonlocal topic, added
         if open_stage(plan) is not None or plan["retryTool"]:
             raise StageError("NOT_BUILDING", "Resolve the waiting decision first.")
         if listed is not None:
+            if plan.get("live"):
+                plan_live.check_focus(plan, listed, bound)
             topic, added = plan_topics.focus(plan, listed)
             plan["tasks"] = listed
         if notes:
@@ -584,7 +510,7 @@ def progress(registry, find, tasks, changes=None) -> tuple[dict, str | None, boo
         if notes or added:
             plan["review"] += 1
 
-    plan = _change(registry, find, change)
+    plan = _change(registry, find, change, bound=True)
     return plan, topic, bool(notes or added)
 
 

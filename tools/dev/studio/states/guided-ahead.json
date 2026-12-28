@@ -2,37 +2,32 @@
   "shows": "a Guided card open while the agent works ahead (ends with `studio release`)",
   "from": "plan",
   "steps": [
-    "click New options",
+    "click Something else",
+    "type Show me the next pond route. --into '[aria-label=\"Your answer\"]'",
+    "click Send",
     "wait Working… --timeout 120",
-    "wait Night --timeout 120"
+    "wait The reeds --timeout 120"
   ],
   "scripts": [
     {
-      "match": "Show new Pond atmosphere options for this review.",
+      "match": "Show me the next pond route.",
       "steps": [
         {
           "call": [
             {
-              "tool": "chromatic_plan_review",
+              "tool": "chromatic_plan_ask",
               "args": {
-                "stage": "style",
-                "topic": "Pond atmosphere",
-                "options": [
-                  {
-                    "name": "Morning",
-                    "note": "Bright greens, clear water",
-                    "image": "art/plan-style-morning.png"
-                  },
-                  {
-                    "name": "Dusk",
-                    "note": "Warm sky, long shadows",
-                    "image": "art/plan-style-dusk.png"
-                  },
-                  {
-                    "name": "Night",
-                    "note": "Deep blues, glowing pads",
-                    "image": "art/plan-style-night.png"
-                  }
+                "topics": [
+                  "Delivery route"
+                ],
+                "questions": [
+                  "Which route?"
+                ],
+                "choices": [
+                  [
+                    "Round 2|The reeds|art/plan-level-reeds.png",
+                    "Round 3|The far bank|art/plan-level-bank.png"
+                  ]
                 ]
               }
             }

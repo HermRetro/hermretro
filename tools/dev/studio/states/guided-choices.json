@@ -1,130 +1,19 @@
 {
-  "shows": "a bird race with boost and plumage drafts, then a choice of circuits as work starts",
+  "shows": "two routes built from a shared race course tile sheet",
   "from": "new-game",
   "steps": [
     "click '[data-mode=\"plan\"]'",
     "type Make a top-down bird race called Wingtip Cup --into '[aria-label=\"Your game idea\"]'",
     "click Start Guided mode",
-    "wait How should racers earn a boost? --timeout 120",
+    "wait Which circuit should we fly? --timeout 120",
+    "click Focus",
+    "click Twin islands",
     "click Compare",
-    "click Slipstream",
-    "click Next",
-    "wait Moonlit reef --timeout 30",
-    "click Sunset bay",
-    "click Back",
-    "wait Feather trails --timeout 30"
+    "wait Long reef"
   ],
   "scripts": [
     {
       "match": "Make a top-down bird race called Wingtip Cup",
-      "steps": [
-        {
-          "call": [
-            {
-              "tool": "chromatic_plan_ask",
-              "args": {
-                "topics": ["play", "look"],
-                "questions": [
-                  "How should racers earn a boost?",
-                  "Which palette fits the race?"
-                ],
-                "choices": [
-                  [
-                    "Storm bolt|Get a full boost from a single rare bolt.|....000./...0320./..0320../.0320000/0233320./000320../..020.../.010....",
-                    "Feather trails|Collect three feathers along a racing line.|....0000/...03320/..033220/.033210./.032100./.0210.../010...../0.......",
-                    "Slipstream|Fly through two chevrons left by a rival.|...00.../..0330../.032230./02100120/..0330../.032230./02100120/00....00"
-                  ],
-                  [
-                    "Clear lagoon|A turquoise swift with bright wingtips.|152439,12688e,36d9dc,fff8c9",
-                    "Sunset bay|Coral plumage with a warm cream chest.|361d43,af345b,ff7b41,ffe2a5",
-                    "Moonlit reef|Violet wings with an icy blue edge.|211c46,5a49b3,b598ff,befbff"
-                  ]
-                ],
-                "bases": [
-                  "colors:172035,a04929,ffae3b,fff7ba",
-                  "ink:.000............/.03200........../..03220..0000.../..032120022230../...03211230330../....012223333200/00..011122333200/03001222233300../.01222333330..../..011112220...../.000000100....../.......00......."
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "say": "I’d start with storm bolts and a turquoise swift."
-        }
-      ]
-    },
-    {
-      "match": "My picks\n1. Slipstream\n2. Sunset bay",
-      "steps": [
-        {
-          "call": [
-            {
-              "tool": "chromatic_plan_ask",
-              "args": {
-                "topics": ["name", "cover", "start"],
-                "questions": [
-                  "Keep this title?",
-                  "Which cover would you pick up?",
-                  "How should the cup open?"
-                ],
-                "bases": [
-                  "given",
-                  "scene:242044,523c75,f58260,ffebbb b 0 102 160 42 1;t 80 24 18 3 @name",
-                  "scene:242044,523c75,f58260,ffebbb o 80 74 42 2;b 0 92 160 52 1;p 56 52 3 @look;t 80 26 17 3 @name"
-                ],
-                "choices": [
-                  ["Wingtip Cup"],
-                  ["Hero close-up|Lead with your swift.|o 80 80 47 2;p 24 37 7 @look", "Race poster|Chase two rivals over the bay.|o 121 62 24 2;p 98 44 2 @look;p 111 75 2 @look;p 6 52 5 @look;l 0 126 123 126 2", "Scenic flight|Cross the water at sunset.|o 81 99 46 2;b 0 103 160 41 1;l 34 108 112 108 3;l 50 114 100 114 2;p 53 45 3 @look"],
-                  ["Take off|Fly straight into practice.|t 80 115 10 3 FLY", "Cup menu|Choose practice or the cup.|t 80 109 10 3 CUP;t 80 125 10 3 PRACTICE"]
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "say": "Over to you."
-        }
-      ]
-    },
-    {
-      "match": "My picks\n1. Wingtip Cup",
-      "steps": [
-        {
-          "call": [
-            {
-              "tool": "chromatic_plan_review",
-              "args": {
-                "stage": "brief",
-                "brief": {
-                  "title": "Wingtip Cup",
-                  "topics": ["Course design", "Flight feel", "Rivals"],
-                  "summary": "Race three birds around a bay at sunset.",
-                  "plays": [
-                    "Steer through the gates.",
-                    "Fly through pairs of chevrons in a rival’s slipstream to charge a boost."
-                  ],
-                  "controls": [
-                    {
-                      "button": "D-pad",
-                      "action": "Steer"
-                    },
-                    {
-                      "button": "A",
-                      "action": "Boost"
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        {
-          "say": "I’ve kept the slipstream and the sunset."
-        }
-      ]
-    },
-    {
-      "match": "Approved: brief (ask me about Course design",
       "steps": [
         {
           "call": [
@@ -145,8 +34,10 @@
               "tool": "chromatic_plan_progress",
               "args": {
                 "tasks": [
-                  {"name": "Swift and slipstream markers", "state": "done"},
-                  {"name": "Sunset bay circuit", "state": "now"}
+                  {
+                    "name": "Course design",
+                    "state": "choose"
+                  }
                 ]
               }
             }
@@ -156,11 +47,38 @@
         {
           "call": [
             {
+              "tool": "write_file",
+              "args": {
+                "path": "{PROJECT}/art/coast.py",
+                "content": "from PIL import Image, ImageDraw\nsheet = Image.new('RGB', (32,8), '#182642')\ndraw = ImageDraw.Draw(sheet)\ndraw.rectangle((8,0,15,7),'#25566b')\ndraw.line((9,5,13,5), '#56a6b8')\ndraw.rectangle((16,0,23,7),'#fa845f')\ndraw.ellipse((24,0,31,7),'#ffe1a7')\nsheet.save('art/coast.png')\n"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
+              "tool": "chromatic_project_script",
+              "args": {
+                "script": "art/coast.py"
+              }
+            }
+          ]
+        },
+        {
+          "call": [
+            {
               "tool": "chromatic_plan_ask",
               "args": {
-                "topics": ["Course design"],
-                "questions": ["Which circuit should we fly?"],
-                "bases": ["colors:182642,25566b,fa845f,ffe1a7"],
+                "topics": [
+                  "Course design"
+                ],
+                "questions": [
+                  "Which circuit should we fly?"
+                ],
+                "bases": [
+                  "tiles:8 art/coast.png"
+                ],
                 "choices": [
                   [
                     "Twin islands|Bank around two islands with a crossover in the middle.|0000000000000000/0033300000033300/0300030000300030/0302103003012030/0301200330021030/0300003003000030/0033330000333300/0000000000000000",
@@ -179,7 +97,9 @@
     {
       "match": "My picks\n1. Twin islands",
       "steps": [
-        {"say": "I’ll put the crossover between the islands."}
+        {
+          "say": "I’ll put the crossover between the islands."
+        }
       ]
     }
   ]

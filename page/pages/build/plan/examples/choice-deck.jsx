@@ -15,8 +15,8 @@ function Progress({ plan, at, count, topic, round, folded, toggle }) {
       </svg>
       <span className="cs-gd-subject">{topic}</span>
       <span className="cs-grow" />
-      <span>{round ? count + ' of ' + n + ' picked' : 'Question ' + (at + 1) + ' of ' + n}</span>
-      <span className="cs-gd-steps" aria-hidden="true">
+      {!plan.live && <span>{round ? count + ' of ' + n + ' picked' : 'Question ' + (at + 1) + ' of ' + n}</span>}
+      <span className="cs-gd-steps" hidden={plan.live} aria-hidden="true">
         {plan.questions.map((_, i) => <i key={i} className={(round ? i < count : i <= at) ? 'on' : ''} />)}
       </span>
       <button type="button" aria-expanded={!folded} aria-label={folded ? 'Expand choices' : 'Collapse choices'} onClick={toggle}>
@@ -37,7 +37,7 @@ function Switch({ title, items, value, change }) {
 }
 
 function previous(plan) {
-  if (!plan.backToBrief) return undefined
+  if (!plan.backToBrief && !plan.revisiting) return undefined
   const saved = plan.decisions.find(row => row.kind === 'question' && row.topic === plan.questions[0])
   if (!saved) return undefined
   if (saved.by === 'agent') return null
@@ -47,7 +47,7 @@ function previous(plan) {
 
 export function ChoiceDeck({ plan, game, refresh, stale, tryGame, send, onAnswer, back }) {
   const { questions, choices, subjects = [] } = plan
-  const modern = Array.isArray(plan.interview)
+  const modern = plan.live || Array.isArray(plan.interview)
   const batch = questions.length > 1
   const [at, set] = useState(0)
   const [mode, view] = useState(() => {
