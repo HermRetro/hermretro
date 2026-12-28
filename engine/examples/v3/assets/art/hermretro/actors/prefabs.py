@@ -63,6 +63,7 @@ class Actor:
     reactions: list = field(default_factory=list)
     defeat_actions: list = field(default_factory=list)
     rules: dict = field(default_factory=dict)
+    collision_action: str = ""
 
     boxes: tuple = ()
     inset: int | None = None
@@ -118,6 +119,18 @@ class Actor:
     def on(self, when, action, *, phase="events"):
         """Run a rule for each awake instance of this prefab, available as other."""
         add_rule(self, when, action, phase)
+        return self
+
+    def collisions(self, *, world=True, actors=True):
+        """Evaluate both switches before any actor moves, independently of visibility."""
+        def flag(value):
+            if isinstance(value, bool):
+                return str(int(value))
+            if isinstance(value, str) and value.strip():
+                return f"!!({value})"
+            raise ValueError(f"{self.name}: collision switches need a boolean or C condition")
+
+        self.collision_action = f"hr_collisions(other,{flag(world)},{flag(actors)});"
         return self
 
     def on_defeat(self, *actions):

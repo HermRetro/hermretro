@@ -1,6 +1,47 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("reading and erasing a slot never restores the game or changes the active slot", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g=Game(coins=0,preview=17,ok=0,exists=0)
+g.save.enable(slots=2,fields=["coins"])
+g.on("pressed & J_A","coins=-300; hr_store(0); coins=11")
+g.on("pressed & J_B","coins=987; hr_store(1); coins=22")
+g.on("pressed & J_LEFT","ok=hr_peek(0,SAVED_coins,&preview)")
+g.on("pressed & J_RIGHT","ok=hr_peek(1,SAVED_coins,&preview)")
+g.on("pressed & J_UP","ok=hr_erase(0); exists=hr_exists(0)")
+g.on("pressed & J_DOWN","ok=hr_peek(1,192,&preview)")
+g.on("pressed & J_SELECT","ok=hr_erase(2)")
+g.on("pressed & J_START","ok=hr_restore(1)")
+both="a:5 -:50 b:5 -:50 "
+erase=both+"up:5 -:40 "
+g.route("slots",("left:5 -:20",dict(ok=0,preview=17,save_error=1)),
+    (both+"left:5 -:20",dict(ok=1,coins=22,preview=-300,save_slot=1,save_error=0)),
+    ("down:5 -:20",dict(ok=0,coins=22,preview=-300,save_error=6)),
+    ("select:5 -:20",dict(ok=0,save_error=5,save_slot=1)),
+    ("right:5 -:20",dict(ok=1,coins=22,preview=987)),
+    ("up:5 -:30",dict(ok=1,save_slot=1,exists=0,coins=22)),
+    ("left:5 -:20",dict(ok=0,save_error=1,preview=987)),
+    ("start:5 -:30",dict(ok=1,save_slot=1,coins=987)))
+g.reboot("absent",erase,after="left:5 -:40",expect=dict(ok=0,save_error=1,preview=17,coins=0))
+g.reboot("other",erase,after="right:5 -:40",expect=dict(ok=1,preview=987,coins=0,save_slot=0))
+g.build()`);
+});
+
+test("erase menu needs confirmation and dismissing it preserves progress", { skip }, async (t) => {
+  await compose(t, `from hermretro import Game
+g=Game(gold=21,stored=0)
+g.save.enable(slots=2,fields=["gold"])
+g.save.menu("remove",action="erase",button="b")
+g.on("pressed & J_SELECT","hr_store(1)")
+g.on("pressed & J_START","stored=hr_exists(1)")
+choose="b:5 -:6 down:5 -:6 a:5 -:6 "
+g.route("confirm",("select:8 -:48 "+choose,dict(requested_slot=2,dialogue=1)),
+    ("b:5 -:6 start:5 -:20",dict(stored=1,dialogue=0)),
+    (choose+"a:5 -:30 start:5 -:24",dict(stored=0,dialogue=0,save_ok=1,save_slot=1)))
+g.build()`);
+});
+
 test("three slots restore independently, reject an absent slot and preserve a large payload", { skip }, async (t) => {
   await compose(
     t,

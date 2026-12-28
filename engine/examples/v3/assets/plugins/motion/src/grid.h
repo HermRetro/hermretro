@@ -15,11 +15,12 @@ static uint8_t grid_step(int8_t dx, int8_t dy) {
     if (hero.w != HR_GRID || hero.h != HR_GRID) return 0;
     hr_actor_t *lead = &hero;
 #ifdef HR_HAS_CRATE
-    if (abilities & ABILITY_PUSH) {
+    if (HR_CONTACT_BODY(&hero) && (abilities & ABILITY_PUSH)) {
         int16_t x = hero.x + grid_delta(dx, HR_GRID), y = hero.y + grid_delta(dy, HR_GRID);
         hr_actor_t *box = actors + 1;
         for (uint8_t i = 1; i < actor_count; ++i, ++box) {
-            if (!box->enabled || box->role != ROLE_CRATE || box->x != x || box->y != y || i == carrying)
+            if (!box->enabled || box->role != ROLE_CRATE || !HR_CONTACT_BODY(box) || box->x != x ||
+                box->y != y || i == carrying)
                 continue;
             if (box->w != HR_GRID || box->h != HR_GRID || i == thrown) return 0;
             lead = box;
@@ -56,7 +57,7 @@ static void grid(int8_t x, int8_t y) {
     grid_capture();
 #endif
     if (!hr_controls.grid_left) {
-        if (hr_controls.grid_dir && !hero.hits &&
+        if (hr_controls.grid_dir && !hero.hits && HR_WORLD_BODY(&hero) &&
             (hr_at(hero.x + (hero.w >> 1), hero.y + (hero.h >> 1)) & MAT_ICE)) {
             x = (hr_controls.grid_dir == J_RIGHT) - (hr_controls.grid_dir == J_LEFT);
             y = (hr_controls.grid_dir == J_DOWN) - (hr_controls.grid_dir == J_UP);

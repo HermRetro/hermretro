@@ -19,4 +19,6 @@ Noise alerts for 90 awake updates within the radius on both axes. Investigation 
 
 Also try vertical, chase, follow, orbit, wander, turret, formation, boss, still, seek or `watch.path([(48,32),(88,32)])`.
 
+Use `watch.collisions(world=True,actors="!ghost")` to pass through other actors while ghost is set. Each switch accepts a boolean or C condition checked every update. World controls terrain and hazards. Actors controls contacts, hits, plates, crates and rides. Both preserve movement, drawing and room limits. For one instance call `hr_collisions(&actors[i],1,0)` instead.
+
 [Reactions, prefabs and waves](prefabs.md) · [Poses](animation.md) · [Combat](combat.md)

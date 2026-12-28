@@ -163,24 +163,62 @@ static void hr_save_restore(hr_save_record_t from) {
     hr_save_migrated(version);
 }
 
-static uint8_t hr_save_transaction(uint8_t slot, uint8_t op) {
-    uint8_t error = hr_save_layout(op == STORE);
+/* Read the tagged value without invoking migration callbacks, restoring the
+   world or touching the destination on a miss. Game fields come first. */
+static uint8_t hr_save_peek(hr_save_record_t from, SaveQuery *query) {
+#if HR_SAVE_VALUES
+    if (query->field >= HR_SAVE_VALUES || !query->result) return SAVE_FIELD;
+    uint32_t wanted = hr_save_fields[query->field].key;
+    uint16_t end = hr_save_word(from + SIZE);
+    for (uint16_t pos = PAYLOAD; pos < end;) {
+        uint32_t key = hr_save_migrate_key(from[VERSION], hr_save_key_at(from + pos));
+        uint16_t size = hr_save_word(from + pos + 4);
+        pos += 6;
+        if (key == wanted && size == sizeof(int16_t)) {
+            *query->result = (int16_t)hr_save_word(from + pos);
+            return 0;
+        }
+        pos += size;
+    }
+#else
+    (void)from;
+    (void)query;
+#endif
+    return SAVE_FIELD;
+}
+
+static uint8_t hr_save_forget(hr_save_record_t record) {
+    if (hr_save_marker(record) != COMMITTED) return 0;
+    record[MARK] = 0;
+    return hr_save_marker(record) == 0 ? 0 : SAVE_INVALID;
+}
+
+static uint8_t hr_save_transaction(uint8_t slot, uint8_t op, SaveQuery *query) {
+    uint8_t error = hr_save_layout(op == HR_JOURNAL_STORE);
+    if (op == HR_JOURNAL_ERASE && error == SAVE_EMPTY) return 0;
     if (error) return error;
     hr_save_record_t a = BANK_ZERO + HR_SAVE_DIRECTORY + (uint16_t)slot * (2u * HR_SAVE_CAPACITY);
     hr_save_record_t b = a + HR_SAVE_CAPACITY;
     hr_save_record_t last = hr_save_current(a, b);
     if (last && !hr_save_supported(last[VERSION])) return SAVE_VERSION;
-    if (op == STORE) return hr_save_store(last == a ? b : a, last);
+    if (op == HR_JOURNAL_STORE) return hr_save_store(last == a ? b : a, last);
+    if (op == HR_JOURNAL_ERASE) {
+        /* Retire the backup first. If interrupted, the most recent valid
+           progress is still readable or the deletion has completed. */
+        if (hr_save_forget(last == a ? b : a)) return SAVE_INVALID;
+        return hr_save_forget(last == a ? a : b);
+    }
     if (!last) return (a[MARK] == COMMITTED || b[MARK] == COMMITTED) ? SAVE_INVALID : SAVE_EMPTY;
-    if (op == RESTORE) hr_save_restore(last);
+    if (op == HR_JOURNAL_PEEK) return hr_save_peek(last, query);
+    if (op == HR_JOURNAL_RESTORE) hr_save_restore(last);
     return 0;
 }
 
-uint8_t HR(journal)(uint8_t slot, uint8_t op) BANKED {
+uint8_t HR(journal)(uint8_t slot, uint8_t op, SaveQuery *query) BANKED {
     if (slot >= HR_SAVE_SLOTS || !*(const uint8_t *)0x149) return SAVE_UNAVAILABLE;
     ENABLE_RAM;
     SWITCH_RAM(0);
-    uint8_t result = hr_save_transaction(slot, op);
+    uint8_t result = hr_save_transaction(slot, op, query);
     DISABLE_RAM;
     return result;
 }

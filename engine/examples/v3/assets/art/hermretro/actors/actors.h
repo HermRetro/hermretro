@@ -32,7 +32,17 @@ typedef struct {
 #ifdef HR_USE_combat
     uint8_t condition, duration, windup, active, power;
 #endif
+    uint8_t ignore;
 } hr_actor_t;
+
+/* Zero-initialized slots participate in both kinds of collision. The arrival
+   latch is independent of script-controlled collision filters. */
+#define HR_IGNORE_WORLD 1
+#define HR_IGNORE_ACTORS 2
+#define HR_ARRIVING 4
+#define HR_WORLD_BODY(a) (!((a)->ignore & HR_IGNORE_WORLD))
+#define HR_CONTACT_BODY(a) (!((a)->ignore & HR_IGNORE_ACTORS))
+void hr_collisions(hr_actor_t *a, uint8_t world, uint8_t contacts) BANKED;
 
 extern hr_actor_t actors[HR_CAPACITY];
 extern uint8_t actor_count;

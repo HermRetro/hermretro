@@ -10,6 +10,9 @@ a=g.actor("moth")
             ('a.on("1", "++other->state", phase="init")', "actor phase"),
             ('a.on("", "other->state=1")', "condition and action"),
             ('a.on("1", None)', "condition and action"),
+            ('a.collisions(world="")', "boolean or C condition"),
+            ('a.collisions(actors=1)', "boolean or C condition"),
+            ('g.door("bad",to="shop",pop_all=True)', "needs to='return'"),
         ]:
             self.convert(code + call, fails=reason)
         self.convert(code + "g.build()")
@@ -143,7 +146,7 @@ g.build()"""
         plain = self.convert(code.format("still"))["profile"]
         hearing = self.convert(code.format("investigate"))["profile"]
         self.assertEqual(hearing["estimates"]["wram"] - plain["estimates"]["wram"], 10 * 5)
-        self.assertEqual(hearing["rewind"]["blocks"]["actors"], 2 * 58)
+        self.assertEqual(hearing["rewind"]["blocks"]["actors"], 2 * 59)
         self.assertEqual(hearing["systems"]["encounters"]["wram"], 2 * 6)
 
     def test_door_feedback_rejects_missing_art_or_lock_and_costs_only_selected_events(self):

@@ -70,6 +70,7 @@ class Gameplay:
         when=None,
         destination=(-1, -1),
         push=False,
+        pop_all=False,
         open_sprite=None,
         block=False,
         **options,
@@ -86,10 +87,12 @@ class Gameplay:
         x, y = destination
         number(x, -1, 32767, "destination x")
         number(y, -1, 32767, "destination y")
+        if pop_all and to != "return":
+            raise ValueError(f"Door {name} needs to='return' for pop_all")
         if to is None:
             action = "won = 1;"
         elif to == "return":
-            action = "hr_pop();"
+            action = "hr_pop_all();" if pop_all else "hr_pop();"
         else:
             action = f"{'hr_push' if push else 'hr_go'}(ROOM_{ident(to)}, {x}, {y});"
         if (block or open_sprite is not None) and not conditions:

@@ -32,6 +32,7 @@ void HR(connect)(hr_actor_t *target, uint8_t weapon, uint8_t power) BANKED {
 }
 
 void HR(melee)(hr_actor_t *a, uint8_t power) BANKED {
+    if (!HR_CONTACT_BODY(a)) return;
     const hr_weapon_t *w = &hr_weapons[a->kind];
     uint8_t dir = a == &hero ? facing : (hero.x < a->x ? J_LEFT : J_RIGHT);
     int16_t left = a->x, top = a->y, right = left + a->w, bottom = top + a->h;
@@ -45,7 +46,8 @@ void HR(melee)(hr_actor_t *a, uint8_t power) BANKED {
         bottom += w->reach;
     hr_actor_t *b = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++b) {
-        if (!b->enabled || !b->awake || b->role != (a == &hero ? ROLE_ENEMY : ROLE_PLAYER)) continue;
+        if (!b->enabled || !b->awake || !HR_CONTACT_BODY(b) || b->role != (a == &hero ? ROLE_ENEMY : ROLE_PLAYER))
+            continue;
         if (left >= b->x + b->w || right <= b->x || top >= b->y + b->h || bottom <= b->y) continue;
 #ifdef HR_CUSTOM_HITS
         if (!hr_intersects(b, left, top, right - left, bottom - top)) continue;

@@ -18,10 +18,11 @@ def compile_actors(actors, out, plan):
     count = sum(map(len, actors.records))
     number(count, 1, 4096, "placed actors")
     flags = (count + 7) // 8
-    plan.charge("actors", "wram", actors.capacity * 48 + flags)
+    base_size = 49
+    plan.charge("actors", "wram", actors.capacity * base_size + flags)
     # Match hr_spawn_t. The optional wave id is one byte per placement.
     plan.charge("actors", "rom", count * (18 if "waves" in plan.packages else 17))
-    stride = 48 + (4 if "contact" in plan.packages else 0) + (5 if "combat" in plan.packages else 0)
+    stride = base_size + (4 if "contact" in plan.packages else 0) + (5 if "combat" in plan.packages else 0)
     if "waves" in plan.packages:
         actors.waves.compile(out, plan, actors.capacity)
         stride += 1
@@ -61,6 +62,9 @@ def compile_actors(actors, out, plan):
     ]
     if actors.player:
         header += ["#define HR_PLAYER 1", "#define hero actors[0]"]
+        travel = [f"(a)->kind == KIND_{name}" for name, target, _, _ in actors.doors if target]
+        if travel:
+            header.append(f"#define HR_TRAVEL_DOOR(a) ({' || '.join(travel)})")
     _placements(actors, out, header, "waves" in plan.packages)
     if "encounters" in plan.packages:
         header += behavior(actors, out, plan, modes)

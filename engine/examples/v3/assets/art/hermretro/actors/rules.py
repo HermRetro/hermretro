@@ -13,24 +13,32 @@ def add_rule(actor, when, action, phase):
 
 
 def compile_rules(actors, out):
+    # Moving platforms run in the encounters update. Apply the switches first,
+    # including for actors waking this tick, before any system can carry a rider.
+    filters = {a.name: a.collision_action for a in actors.types.values() if a.collision_action}
+    if filters:
+        out.before["update"] = _dispatch(filters, awake=False) + out.before.get("update", "")
     for phase in SIMULATION:
-        cases = []
+        cases = {}
         for actor in actors.types.values():
             if rules := actor.rules.get(phase):
-                body = "\n        if (!other->enabled) break;\n        ".join(rules)
-                cases.append(f"case KIND_{actor.name}:\n        {body}\n        break;")
-        if not cases:
-            continue
-        # The phase sees a fixed number of slots, even when an action appends a new actor.
-        dispatch = "\n    ".join(cases)
-        out.after[phase] = f"""{{
+                cases[actor.name] = "\n        if (!other->enabled) break;\n        ".join(rules)
+        if cases:
+            out.after[phase] = _dispatch(cases, awake=True) + out.after.get(phase, "")
+
+
+def _dispatch(cases, *, awake):
+    # The phase sees a fixed number of slots, even when an action appends a new actor.
+    dispatch = "\n    ".join(f"case KIND_{name}:\n        {code}\n        break;" for name, code in cases.items())
+    skip = "!other->enabled || !other->awake" if awake else "!other->enabled"
+    return f"""{{
     hr_actor_t *other = actors;
     const uint8_t hr_count = actor_count;
     for (uint8_t hr_i = 0; hr_i < hr_count; ++hr_i, ++other) {{
-        if (!other->enabled || !other->awake) continue;
+        if ({skip}) continue;
         switch (other->kind) {{
         {dispatch}
         }}
     }}
 }}
-""" + out.after.get(phase, "")
+"""

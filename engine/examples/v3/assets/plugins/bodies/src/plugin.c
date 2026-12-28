@@ -5,6 +5,7 @@
 #define OPEN_FLOOR
 #else
 static uint8_t wall(hr_actor_t *a, int16_t x) {
+    if (!HR_WORLD_BODY(a)) return (uint16_t)x >= world_width;
     int16_t y = a->y, bottom = y + a->h - 1;
     for (;;) {
         if (hr_at(x, y) & MAT_SOLID) return 1;
@@ -14,6 +15,7 @@ static uint8_t wall(hr_actor_t *a, int16_t x) {
 }
 
 static uint8_t floor_at(hr_actor_t *a, int16_t y, int8_t dir) {
+    if (!HR_WORLD_BODY(a)) return y < 0;
     int16_t x = a->x, end = x + a->w - 1;
     for (;;) {
         uint16_t m = hr_at(x, y);
@@ -29,6 +31,7 @@ static uint8_t floor_at(hr_actor_t *a, int16_t y, int8_t dir) {
 #ifdef HR_SLOPES
 /* The foot at the horizontal midpoint chooses the ramp height. */
 static void ramp(hr_actor_t *a, int8_t step) {
+    if (!HR_WORLD_BODY(a)) return;
     int16_t mid = a->x + (a->w >> 1), base = a->y + a->h;
     uint16_t m = hr_at(mid, base - 1);
     int16_t y = base - 1;
@@ -49,9 +52,10 @@ static void ramp(hr_actor_t *a, int8_t step) {
 
 #ifdef HR_HAS_CRATE
 static uint8_t crates_clear(hr_actor_t *a, int16_t x, int16_t y) {
+    if (!HR_CONTACT_BODY(a)) return 1;
     hr_actor_t *other = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++other) {
-        if (a == other || !other->enabled || other->role != ROLE_CRATE) continue;
+        if (a == other || !other->enabled || other->role != ROLE_CRATE || !HR_CONTACT_BODY(other)) continue;
 #ifdef HR_PLAYER
         if (i == carrying) continue;
 #endif
@@ -64,7 +68,11 @@ static uint8_t crates_clear(hr_actor_t *a, int16_t x, int16_t y) {
 
 /* Test the entire proposed footprint, including the interior of large bodies. */
 uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
-    if (!hr_terrain_clear(x, y, a->w, a->h)) return 0;
+    if (HR_WORLD_BODY(a)) {
+        if (!hr_terrain_clear(x, y, a->w, a->h)) return 0;
+    } else if (x < 0 || y < 0 || x > world_width - a->w || y > world_height - a->h) {
+        return 0;
+    }
 #ifdef HR_HAS_CRATE
     return crates_clear(a, x, y);
 #else
@@ -98,10 +106,10 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
 #else
     (void)dx;
 #endif
-    if (a->role != ROLE_PLAYER) return 0;
+    if (a->role != ROLE_PLAYER || !HR_CONTACT_BODY(a)) return 0;
     hr_actor_t *b = actors + 1;
     for (uint8_t i = 1; i < actor_count; ++i, ++b) {
-        if (!b->enabled || !b->awake) continue;
+        if (!b->enabled || !b->awake || !HR_CONTACT_BODY(b)) continue;
         if (b->role == ROLE_PLATFORM) {
             if (dy <= 0 || a->y + a->h != b->y || (held & J_DOWN)) continue;
             if (a->x < b->x + b->w && a->x + a->w > b->x) return 1;

@@ -25,6 +25,21 @@ if (ticks==3) {{
         hrp_drift_x={field}+20;
         hr_store(0);
     }}
+    if (held & J_RIGHT) {{
+        {field}=75;
+        hr_store(1);
+    }}
+    if (held & J_LEFT) {{
+        int16_t preview=-1;
+        reply[7]=hr_peek(0,SAVED_{field},&preview);
+        reply[8]=preview;
+        reply[9]={field};
+    }}
+    if (held & J_DOWN) {{
+        reply[7]=hr_restore(1);
+        reply[8]={field};
+    }}
+    if (held & J_SELECT) reply[7]=hr_erase(0);
     reply[5]=save_error;
     reply[6]=0x5a;
 }}

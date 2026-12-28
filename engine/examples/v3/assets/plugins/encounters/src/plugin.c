@@ -229,7 +229,8 @@ static void act(hr_actor_t *a) {
     if (a->y + dy + a->h > world_height) dy = world_height - a->h - a->y;
 #ifdef HR_PLAYER
     int16_t x = a->x, y = a->y;
-    uint8_t ride = a->role == ROLE_PLATFORM && hero.y + hero.h == y && hero.x < x + a->w &&
+    uint8_t ride = a->role == ROLE_PLATFORM && HR_CONTACT_BODY(a) && HR_CONTACT_BODY(&hero) &&
+                   hero.y + hero.h == y && hero.x < x + a->w &&
                    hero.x + hero.w > x && !(held & J_DOWN);
 #endif
     a->hits = hr_slide(a, dx, dy);

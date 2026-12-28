@@ -19,6 +19,12 @@ void HR(enter)(void) BANKED {
 #ifdef HR_MODE_VEHICLE
     HR(reset_steering)();
 #endif
+    if (hr_arrival_face) {
+        facing = hr_arrival_face & 15;
+        heading = hr_arrival_face >> 4;
+        if (facing == J_LEFT || facing == J_RIGHT) hero.dir = facing == J_LEFT ? -1 : 1;
+        hr_arrival_face = 0;
+    }
 }
 #ifdef HR_MODE_GRID
 #include "grid.h"
@@ -133,10 +139,10 @@ static void free_move(uint8_t mode, int8_t x, int8_t y) {
        starts with them. Plain floors only need the body collision queries. */
     uint16_t terrain = 0, under = 0;
 #if HR_TERRAIN_MASK & (MAT_WATER | MAT_ICE | MAT_LEFT | MAT_RIGHT | MAT_MUD | MAT_ROPE | MAT_LADDER)
-    terrain = hr_at(mid, hero.y + (hero.h >> 1));
+    if (HR_WORLD_BODY(&hero)) terrain = hr_at(mid, hero.y + (hero.h >> 1));
 #endif
 #if HR_TERRAIN_MASK & (MAT_ICE | MAT_LEFT | MAT_RIGHT | MAT_BOUNCE)
-    under = hr_at(mid, inverted ? hero.y - 1 : hero.y + hero.h);
+    if (HR_WORLD_BODY(&hero)) under = hr_at(mid, inverted ? hero.y - 1 : hero.y + hero.h);
 #endif
     (void)mid;
     steer(mode, x, y, terrain, under);

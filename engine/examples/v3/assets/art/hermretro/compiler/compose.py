@@ -24,6 +24,8 @@ def compose(game, plan):
         slots = 1 << (2 * world["changes"] - 1).bit_length() if world["changes"] >= 32 else 0
         out.header += f"\n#define HR_INDEX_SIZE {slots}\n"
         plan.charge("world", "wram", world["changes"] * 4 + world["stack"] * 5 + slots)
+        if "motion" in used:
+            plan.charge("world", "wram", world["stack"] + 1)
         if not game.world.rooms:
             game.room("start")
     compile_data(game, plan, out)

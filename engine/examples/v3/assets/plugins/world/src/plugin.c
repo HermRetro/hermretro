@@ -3,6 +3,9 @@ hr_progress_t hr_progress;
 uint16_t hr_terrain_revision;
 #endif
 static uint8_t next_room = 255;
+#ifdef HR_USE_motion
+uint8_t hr_arrival_face, hr_return_faces[HR(stack)];
+#endif
 static int16_t next_x, next_y;
 static uint16_t row_width, start;
 static int16_t shown_x, shown_y;
@@ -20,13 +23,20 @@ void hr_go(uint8_t room, int16_t x, int16_t y) BANKED {
     next_room = room;
     next_x = x;
     next_y = y;
+#ifdef HR_USE_motion
+    hr_arrival_face = 0;
+#endif
 }
+
 void hr_push(uint8_t room, int16_t x, int16_t y) BANKED {
     hr_return_t *back;
-    if (hr_progress.depth == HR(stack) || room >= HR_ROOMS || next_room != 255) {
+    if (hr_progress.depth >= HR(stack) || room >= HR_ROOMS || next_room != 255) {
         overflow |= 8;
         return;
     }
+#ifdef HR_USE_motion
+    hr_return_faces[hr_progress.depth] = facing | (heading << 4);
+#endif
     back = &hr_progress.stack[hr_progress.depth++];
     back->stage = stage;
 #ifdef HR_PLAYER
@@ -38,14 +48,41 @@ void hr_push(uint8_t room, int16_t x, int16_t y) BANKED {
 #endif
     hr_go(room, x, y);
 }
-void hr_pop(void) BANKED {
-    hr_return_t *back;
-    if (!hr_progress.depth || next_room != 255) {
+
+/* Keep the stack intact if another transition owns this frame. */
+static void return_to(uint8_t index) {
+    if (index >= hr_progress.depth || index >= HR(stack) || next_room != 255) {
         overflow |= 8;
         return;
     }
-    back = &hr_progress.stack[--hr_progress.depth];
+    hr_return_t *back = &hr_progress.stack[index];
+    if (back->stage >= HR_ROOMS) {
+        overflow |= 8;
+        return;
+    }
+    hr_progress.depth = index;
     hr_go(back->stage, back->x, back->y);
+#ifdef HR_USE_motion
+    hr_arrival_face = hr_return_faces[index];
+#endif
+}
+
+void hr_pop(void) BANKED {
+    return_to(hr_progress.depth - 1);
+}
+
+void hr_pop_all(void) BANKED {
+    return_to(0);
+}
+
+void hr_clear_returns(void) BANKED {
+    hr_progress.depth = 0;
+}
+
+uint8_t hr_drop_return(void) BANKED {
+    if (!hr_progress.depth) return 0;
+    --hr_progress.depth;
+    return 1;
 }
 
 /* Region tags are local to this room. Keep decoded terrain on a retry

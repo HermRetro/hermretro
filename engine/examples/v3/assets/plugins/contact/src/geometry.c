@@ -55,6 +55,7 @@ static uint8_t crossing(int16_t x, int16_t y, int16_t end_x, int16_t end_y, cons
 }
 
 uint8_t hr_contact(hr_actor_t *a, hr_actor_t *b) BANKED {
+    if (!HR_CONTACT_BODY(a) || !HR_CONTACT_BODY(b)) return 0;
     int16_t x = a->x - b->x, y = a->y - b->y;
     int16_t old_x = a->old_x - b->old_x, old_y = a->old_y - b->old_y;
     Box body_a = {0, 0, a->w, a->h}, body_b = {0, 0, b->w, b->h};

@@ -27,6 +27,7 @@ class Screens(PortableGame):
             ('g.save.enable(slots=2).menu(labels=["A","A"])', "distinct label"),
             ('g.save.enable(slots=2).menu(); g.save.enable(slots=1)', "final slot count"),
             ('g.save.enable().menu(action="store",confirm=("OK","OK"))', "two distinct"),
+            ('g.save.enable().menu(action="erase",confirm=None)', "erase menu needs a confirmation"),
             ('g.inventory.add("tea"); g.inventory.menu(action="equip",items=["tea"])', "equipment slot"),
         ]:
             with self.subTest(body=body):

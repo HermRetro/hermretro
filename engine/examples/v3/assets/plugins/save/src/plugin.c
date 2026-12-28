@@ -11,7 +11,21 @@ static int16_t last_x, last_y;
 #endif
 
 uint8_t hr_exists(uint8_t slot) BANKED {
-    return !busy && !HR(journal)(slot, CHECK);
+    return !busy && !HR(journal)(slot, HR_JOURNAL_CHECK, NULL);
+}
+
+/* Both operations leave the active slot and all live game fields alone. */
+uint8_t hr_peek(uint8_t slot, uint8_t field, int16_t *result) BANKED {
+    SaveQuery query = {field, result};
+    if (busy) return 0;
+    save_error = HR(journal)(slot, HR_JOURNAL_PEEK, &query);
+    return save_ok = !save_error;
+}
+
+uint8_t hr_erase(uint8_t slot) BANKED {
+    if (busy) return 0;
+    save_error = HR(journal)(slot, HR_JOURNAL_ERASE, NULL);
+    return save_ok = !save_error;
 }
 
 uint8_t hr_store(uint8_t slot) BANKED {
@@ -30,7 +44,7 @@ uint8_t hr_store(uint8_t slot) BANKED {
     hr_resume.y = camera_y;
 #endif
 #endif
-    save_error = HR(journal)(slot, STORE);
+    save_error = HR(journal)(slot, HR_JOURNAL_STORE, NULL);
     if (!save_error) save_slot = slot;
     busy = 0;
     return save_ok = !save_error;
@@ -66,7 +80,7 @@ static void resume(void) {
 uint8_t hr_restore(uint8_t slot) BANKED {
     if (busy) return 0;
     busy = 1;
-    save_error = HR(journal)(slot, RESTORE);
+    save_error = HR(journal)(slot, HR_JOURNAL_RESTORE, NULL);
     if (!save_error) {
         save_slot = slot;
 #ifdef HR_USE_world

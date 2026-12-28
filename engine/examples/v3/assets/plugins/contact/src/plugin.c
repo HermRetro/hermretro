@@ -85,7 +85,8 @@ void HR(after_collision)(void) BANKED {
     }
     if (hero.y >= world_height) lost = 1;
 #ifdef HR_TERRAIN_HURT
-    if (hr_at(hero.x + (hero.w >> 1), hero.y + hero.h - 1) & MAT_HURT) hr_hit(&hero, 1);
+    if (HR_WORLD_BODY(&hero) && (hr_at(hero.x + (hero.w >> 1), hero.y + hero.h - 1) & MAT_HURT))
+        hr_hit(&hero, 1);
 #endif
 #if HR_CAPACITY > 1
     uint8_t i;
@@ -95,6 +96,12 @@ void HR(after_collision)(void) BANKED {
     int16_t left = hero.x < hero.old_x ? hero.x : hero.old_x;
     int16_t right = (hero.x > hero.old_x ? hero.x : hero.old_x) + hero.w;
     for (i = 1; i < actor_count && !lost && !won; ++i, ++a) {
+#ifdef HR_TRAVEL_DOOR
+        if (a->ignore & HR_ARRIVING) {
+            if (!HR_OVERLAP(&hero, a)) a->ignore &= ~HR_ARRIVING;
+            continue;
+        }
+#endif
         if (!a->enabled || a->hidden || !a->awake) continue;
         /* Avoid a bank switch for every distant object. Consider both ends of its sweep. */
         if ((a->y >= bottom && a->old_y >= bottom) || (a->y + a->h <= top && a->old_y + a->h <= top))

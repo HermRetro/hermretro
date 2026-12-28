@@ -35,7 +35,7 @@ static uint8_t straight(hr_shot_t *s, uint8_t vertical) {
     hr_actor_t *a = actors;
     uint8_t count = s->target == ROLE_PLAYER ? 1 : actor_count;
     for (uint8_t i = 0; i < count; ++i, ++a) {
-        if (a->role != s->target || !a->enabled || !a->awake) continue;
+        if (a->role != s->target || !a->enabled || !a->awake || !HR_CONTACT_BODY(a)) continue;
         if (vertical ? (uint16_t)(s->x - a->x) >= a->w : (uint16_t)(s->y - a->y) >= a->h) continue;
         int16_t distance = (vertical ? a->y : a->x) - origin;
         int16_t size = vertical ? a->h : a->w;

@@ -36,7 +36,8 @@ uint8_t hr_weight(int16_t x, int16_t y, uint16_t roles) BANKED {
     uint8_t count = 0;
     const hr_actor_t *a = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++a) {
-        if (!a->enabled || a->hidden || a->role >= 16 || !(roles & (1u << a->role))) continue;
+        if (!a->enabled || a->hidden || !HR_CONTACT_BODY(a) ||
+            a->role >= 16 || !(roles & (1u << a->role))) continue;
 #ifdef HR_PLAYER
         if (i == carrying || i == thrown) continue;
 #endif
@@ -50,7 +51,7 @@ uint8_t hr_weight(int16_t x, int16_t y, uint16_t roles) BANKED {
 uint8_t hr_near_switch(int16_t x, int16_t y, uint8_t reach) BANKED {
     int16_t dx = hero.x + (hero.w >> 1) - x;
     int16_t dy = hero.y + (hero.h >> 1) - y;
-    return hero.enabled && !hero.hidden &&
+    return hero.enabled && !hero.hidden && HR_CONTACT_BODY(&hero) &&
            (uint16_t)(dx < 0 ? -dx : dx) + (uint16_t)(dy < 0 ? -dy : dy) <= reach;
 }
 #endif
@@ -60,7 +61,8 @@ uint8_t hr_obstructed(int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED {
 #ifdef HR_USE_actors
     const hr_actor_t *a = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++a) {
-        if (!a->enabled || a->hidden || a->role == ROLE_TRIGGER || a->role == ROLE_DOOR ||
+        if (!a->enabled || a->hidden || !HR_WORLD_BODY(a) ||
+            a->role == ROLE_TRIGGER || a->role == ROLE_DOOR ||
             a->role == ROLE_PICKUP || a->role == ROLE_CHECKPOINT)
             continue;
         if (a->x < x + w && a->y < y + h && a->x + a->w > x && a->y + a->h > y) return 1;

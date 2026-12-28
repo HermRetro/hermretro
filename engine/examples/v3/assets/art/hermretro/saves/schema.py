@@ -34,12 +34,16 @@ class Saves:
         return self
 
     def menu(
-        self, name="files", *, action="restore", button=None, title="", labels=None, confirm=("Save", "Back")
+        self, name="files", *, action="restore", button=None, title="", labels=None, confirm=True
     ):
         if not self.slots:
             raise ValueError("Call g.save.enable before creating a slot menu")
-        if action not in ("store", "restore"):
-            raise ValueError("Choose store or restore for the slot menu")
+        if action not in ("store", "restore", "erase"):
+            raise ValueError("Choose store, restore or erase for the slot menu")
+        if confirm is True:
+            confirm = ("Erase" if action == "erase" else "Save", "Back")
+        if action == "erase" and confirm is None:
+            raise ValueError("An erase menu needs a confirmation")
         if labels is None:
             labels = [str(i + 1) for i in range(self.slots)]
         if (
@@ -51,7 +55,7 @@ class Saves:
             raise ValueError("Give each save slot a distinct label")
         self.menu_slots = self.slots
         names = {label: f"hr_{action}({i})" for i, label in enumerate(labels)}
-        if action == "store" and confirm is not None:
+        if action in ("store", "erase") and confirm is not None:
             if (
                 not isinstance(confirm, (list, tuple))
                 or len(confirm) != 2
@@ -63,7 +67,7 @@ class Saves:
             ask = self.game.menu(
                 "confirm_" + ident(name),
                 {
-                    confirm[0]: "hr_store(requested_slot - 1)",
+                    confirm[0]: f"hr_{action}(requested_slot - 1)",
                     confirm[1]: f"hr_show(MSG_{name}); choice=requested_slot - 1",
                 },
                 title="{requested_slot}",
@@ -122,6 +126,7 @@ static void hr_save_migrated(uint8_t version) {{
             out.header += "\nextern uint8_t requested_slot;\n"
             out.files["game_slot.c"] = '#include "art.h"\nuint8_t requested_slot;\n'
         data = records(self, plan)
+        values = [f.symbol for f in data if f.key.startswith("field:")]
         capacity = (8192 - DIRECTORY) // (2 * slots)
         required = HEADER + sum(FIELD_HEADER + f.size for f in data)
         if required > capacity:
@@ -140,6 +145,7 @@ static void hr_save_migrated(uint8_t version) {{
 #define HR_SAVE_CAPACITY {capacity}
 #define HR_SAVE_RECORD {required}
 #define HR_SAVE_FIELDS {len(data)}
+#define HR_SAVE_VALUES {len(values)}
 #define HR_SAVE_DIRECTORY {DIRECTORY}
 #define HR_SAVE_NAMESPACE {tag(self.namespace)}ul
 #define SAVE_EMPTY 1
@@ -147,13 +153,18 @@ static void hr_save_migrated(uint8_t version) {{
 #define SAVE_VERSION 3
 #define SAVE_LAYOUT 4
 #define SAVE_UNAVAILABLE 5
+#define SAVE_FIELD 6
 extern uint8_t save_ok, save_error, save_slot;
 uint8_t hr_store(uint8_t slot) BANKED;
 uint8_t hr_restore(uint8_t slot) BANKED;
 uint8_t hr_exists(uint8_t slot) BANKED;
+uint8_t hr_peek(uint8_t slot, uint8_t field, int16_t *result) BANKED;
+uint8_t hr_erase(uint8_t slot) BANKED;
 void hr_save(void) BANKED;
 void hr_load(void) BANKED;
 """
+        for index, name in enumerate(values):
+            out.header += f"#define SAVED_{name} {index}\n"
         if self.autosave == "room" and "world" in plan.packages:
             out.header += "\n#define HR_SAVE_ROOM 1"
         elif self.autosave == "checkpoint" and "actors" in plan.packages:

@@ -60,6 +60,9 @@ def fields(saves, plan):
         world_size = progress_bytes(world)
         world_schema = tag(repr((world, game.world.records, [room.rows for room in game.world.rooms])))
         yield Field(f"{key}:state:{world_schema}", "hr_progress", world_size)
+        if "motion" in plan.packages:
+            # Separate tag so older records keep their stack and terrain.
+            yield Field(f"{key}:faces:{world_schema}", "hr_return_faces", world["stack"])
 
 
 def placement_key(game, spawn):

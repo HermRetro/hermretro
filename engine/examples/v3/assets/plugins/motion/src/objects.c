@@ -34,14 +34,14 @@ static void release(void) {
 uint8_t HR(interact)(int8_t x, int8_t y) BANKED {
     hr_controls.pulling = 255;
     if (thrown != 255) flight();
-    if (!(held & J_B)) return 0;
+    if (!(held & J_B) || !HR_CONTACT_BODY(&hero)) return 0;
     if (carrying != 255) {
         if (pressed & J_B) release();
         return 1;
     }
     for (uint8_t i = 1; i < actor_count; ++i) {
         hr_actor_t *a = &actors[i];
-        if (i == thrown || !a->enabled || a->role != ROLE_CRATE) continue;
+        if (i == thrown || !a->enabled || a->role != ROLE_CRATE || !HR_CONTACT_BODY(a)) continue;
         if (a->x + a->w + 2 < hero.x || hero.x + hero.w + 2 < a->x || a->y + a->h + 2 < hero.y ||
             hero.y + hero.h + 2 < a->y)
             continue;

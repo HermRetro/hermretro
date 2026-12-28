@@ -5,3 +5,5 @@ import "./v3/racing.mjs";
 import "./v3/cards.mjs";
 import "./v3/market.mjs";
 import "./v3/buffers.mjs";
+import "./v3/returns.mjs";
+import "./v3/collisions.mjs";

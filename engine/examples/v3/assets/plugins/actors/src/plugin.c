@@ -11,7 +11,21 @@ void HR(enter)(void) BANKED {
 #ifdef HR_PLAYER
     if (spawn_x >= 0) hero.x = spawn_x;
     if (spawn_y >= 0) hero.y = spawn_y;
+#ifdef HR_TRAVEL_DOOR
+    /* A return can put the hero on the door that pushed this room. Require
+       the player to step off it before it can start another trip. */
+    if (ticks || spawn_x >= 0 || spawn_y >= 0) {
+        for (uint8_t i = 1; i < actor_count; ++i) {
+            hr_actor_t *door = actors + i;
+            if (HR_TRAVEL_DOOR(door) && HR_OVERLAP(&hero, door)) door->ignore |= HR_ARRIVING;
+        }
+    }
 #endif
+#endif
+}
+
+void hr_collisions(hr_actor_t *a, uint8_t world, uint8_t contacts) BANKED {
+    a->ignore = (a->ignore & HR_ARRIVING) | (world ? 0 : HR_IGNORE_WORLD) | (contacts ? 0 : HR_IGNORE_ACTORS);
 }
 
 void hr_take(hr_actor_t *a) BANKED {

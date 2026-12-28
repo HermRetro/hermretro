@@ -47,6 +47,8 @@ class History:
                 raise ValueError("Rewinding terrain needs a room")
             world = plan.packages["world"].values
             self.include("hr_progress", progress_bytes(world))
+            if "motion" in plan.packages:
+                self.include("hr_return_faces", world["stack"])
 
     def compile(self, out, plan):
         if "rewind" not in plan.packages:

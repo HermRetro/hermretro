@@ -53,7 +53,7 @@ static uint8_t hit(hr_shot_t *s, uint16_t length) {
     hr_actor_t *a = actors;
     uint8_t count = s->target == ROLE_PLAYER ? 1 : actor_count;
     for (uint8_t i = 0; i < count; ++i, ++a) {
-        if (a->role != s->target || !a->enabled || !a->awake) continue;
+        if (a->role != s->target || !a->enabled || !a->awake || !HR_CONTACT_BODY(a)) continue;
         if ((uint16_t)(s->x - a->x) >= a->w || (uint16_t)(s->y - a->y) >= a->h) continue;
 #ifdef HR_CUSTOM_HITS
         if (!hr_intersects(a, s->x, s->y, 1, 1)) continue;

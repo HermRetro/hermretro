@@ -15,6 +15,24 @@ Omit fields to store all game variables. Plugin state, the current room, player 
 
 Autosave accepts "checkpoint", "room" or a positive update interval. The default is manual. Autoload tries slot zero after initialization. The writer checks the original data against SRAM before committing. A failed write leaves the previous record available for retry. Avoid frequent writes during action. Capture longer evidence around large saves. Verify a restart and a load from an empty slot.
 
+## Bookmark
+
+Keep live progress separate from the last explicit save. Start can clear the current puzzle without replacing the bookmark.
+
+```python
+from hermretro import Game
+g=Game(clues=0, preview=0)
+g.save.enable(slots=1, fields=["clues"], autoload=True)
+g.on("pressed & J_A", "++clues")
+g.on("pressed & J_SELECT", "hr_store(0)")
+g.on("pressed & J_START", "clues=0")
+g.on("pressed & J_B", "hr_peek(0,SAVED_clues,&preview)")
+g.reboot("resume","a:4 -:4 select:5 -:40 start:5 -:16",expect={"clues":1})
+g.build()
+```
+
+Use `hr_peek(slot,SAVED_clues,&preview)` for a stored game variable. The destination is a signed 16-bit field. A miss leaves it unchanged. Reading follows renamed keys without running migration actions. Error 6 means the field is missing. `hr_erase(slot)` invalidates both records, older first, and succeeds on an empty slot. It does not wipe bytes or cancel future autosaves. Both calls return 1 on success, update save_ok and save_error and leave save_slot unchanged.
+
 To rename a field, increase version and specify the supported old version.
 
 ```python
@@ -31,6 +49,7 @@ Use `g.save.menu("read",button="select")` to load. Both return calls usable insi
 menu. Pass distinct labels for all slots, and change the confirmation labels with
 `confirm=("Store","Return")`. The display counts from one. Native save_slot counts from zero
 and changes only on success. Check save_ok and save_error before awarding progress.
+`g.save.menu("delete",action="erase",button="b")` always asks for confirmation.
 
 ## Cold boots
 

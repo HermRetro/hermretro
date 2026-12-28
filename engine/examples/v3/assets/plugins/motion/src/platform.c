@@ -6,6 +6,10 @@ void HR(reset_jump)(void) BANKED {
 }
 
 static uint8_t ledge(int8_t y) {
+    if (!HR_WORLD_BODY(&hero)) {
+        hanging = 0;
+        return 0;
+    }
     /* A catch needs a free pocket above a solid, vertical edge. */
     if (hanging) {
         if (y > 0 || hero.hurt) {

@@ -9,7 +9,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import Probe, Run
+from core import Probe, Run, controller
 from regressions import ROOT, require
 
 
@@ -123,6 +123,40 @@ def full_slot(probe: Probe, rom: Path) -> None:
     print("V3 filled both 4,090-byte records and recovered the missing commit and final byte on both blank patterns.")
 
 
+def slot_operations(probe: Probe, rom: Path, upgrade: Path, unsupported: Path, initial: bytes) -> None:
+    """Test read-only migration, then cut or withhold each marker write of a two-copy erase."""
+
+    def press(binary: Path, button: str, image: bytes, drop: int = 0) -> Run:
+        result = probe.run(binary, controller(f"{button}:90"), image, drop_write=drop)
+        result.check()
+        require(result.ram[0xC06] == 0x5A, f"{button} did not finish")
+        return result
+
+    for old in (initial, end_of_sequence(initial, (8192 - 12) // 6)):
+        saved = press(rom, "right", old).battery
+        latest = press(rom, "-", saved).ram[0xC02]
+        preview = press(upgrade, "left", saved)
+        require(not preview.writes and preview.battery == saved, "Reading a save field wrote SRAM")
+        require(preview.ram[0xC07:0xC0A] == bytes([1, latest, latest + 10]), "Preview ran a migration or changed play")
+        refused = press(unsupported, "select", saved)
+        require(not refused.writes and refused.ram[0xC05] == 3, "Erased an incompatible save")
+        erased = press(rom, "select", saved)
+        require(erased.stats["sramWrites"] == 2 and erased.ram[0xC07] == 1, "Expected both markers retired")
+        for cut, image in enumerate(erased.cuts(saved)):
+            cold = press(rom, "down", image)
+            expected = latest if cut < 2 else 0
+            require(not cold.writes and cold.ram[0xC02] == expected, f"Stale slot at erase cut {cut}")
+            require(cold.ram[0xC07:0xC09] == bytes([1, 75]), "Erasing the first slot affected a neighbor")
+        for drop in (1, 2):
+            failed = press(rom, "select", saved, drop)
+            require(failed.ram[0xC05:0xC08] == bytes([2, 0x5A, 0]), f"Missed erase {drop} undetected")
+            retry = press(rom, "select", failed.battery)
+            require(retry.ram[0xC02] == latest and retry.battery == erased.battery, "Erase retry lost progress")
+        empty = press(rom, "select", erased.battery)
+        require(not empty.writes and empty.ram[0xC07] == 1, "Erasing twice changed an empty slot")
+    print("V3 verified previews and both erase orders across power cuts, missed writes and retries.")
+
+
 def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None:
     recipes = [("journal", str(i)) for i in (1, 2, 3)]
     rom, upgrade, unsupported, maximum = cartridges(work, toolchain, [*recipes, ("full_slot", "")])
@@ -170,6 +204,7 @@ def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None
             corruptions.append((offset, bytes(broken), 3))
         sum(pool.map(verify, corruptions))
 
+    slot_operations(probe, rom, upgrade, unsupported, battery)
     migrated = probe.run(upgrade, bytes(40), battery)
     migrated.check()
     require(migrated.battery == battery and not migrated.writes, "Migration must wait for the next save")
