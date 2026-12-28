@@ -7,7 +7,7 @@ The page places type separately so changing the name does not require new drawin
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import draft_art
 
@@ -82,7 +82,7 @@ def _draw(pixels, commands, palette, picked, budget):
             raise draft_art.invalid(_USAGE)
         x, y = map(_number, args[:2])
         if kind == "b" and len(args) == 5:
-            _fill(pixels, x, y, _number(args[2], 1), _number(args[3], 1), _color(palette, args[4]))
+            _fill(pixels, x, y, _number(args[2], 0), _number(args[3], 0), _color(palette, args[4]))
         elif kind == "o" and len(args) == 4:
             radius, color = _number(args[2], 1, 160), _color(palette, args[3])
             for h in range(-radius, radius + 1):
@@ -100,14 +100,15 @@ def _draw(pixels, commands, palette, picked, budget):
             _stamp(pixels, x, y, scale, sprite)
         elif kind == "t" and len(args) == 5:
             label = " ".join(args[4].split())
-            if not (0 < x < W and 0 < y < H and 0 < len(label) <= 60 and len(labels) < 5):
-                raise draft_art.invalid("Center up to five short labels inside the screen.")
+            if not (0 < x < W and 0 < y < H and 0 < len(label) <= 60 and len(labels) < 8):
+                raise draft_art.invalid("Center up to eight short labels inside the screen.")
             labels.append(
                 {
                     "text": label,
                     "x": x,
                     "y": y,
-                    "size": _number(args[2], 6, 36),
+                    # Small integer scales refer to the native 8px type. Keep explicit pixel sizes exact.
+                    "size": int(args[2]) * 8 if args[2] in ("1", "2", "3", "4") else _number(args[2], 6, 36),
                     "color": "#" + _color(palette, args[3])[:3].hex(),
                 }
             )
@@ -116,26 +117,33 @@ def _draw(pixels, commands, palette, picked, budget):
     return labels
 
 
-def draw(base, candidate, picked):
+def renderer(base, picked):
     parts = base[6:].split(maxsplit=1)
     if not parts:
         raise draft_art.invalid(_USAGE)
     colors, shared = parts[0], parts[1] if len(parts) > 1 else ""
     palette = draft_art.colors(colors)
-    layers = candidate.split("~")
-    if len(layers) > 8:
-        raise draft_art.invalid("Use at most eight frames in a scene.")
-    budget = _Budget()
+    shared_budget = _Budget()
     background = bytearray(palette[0] * (W * H))
-    labels = _draw(background, shared, palette, picked, budget)
-    frames = []
-    for layer in layers:
-        frame = background.copy()
-        extra = _draw(frame, layer, palette, picked, budget)
-        if extra and len(layers) > 1:
-            raise draft_art.invalid("Keep animated screen labels in the shared drawing.")
-        labels.extend(extra)
-        frames.append(frame)
-    if len(labels) > 5:
-        raise draft_art.invalid("Keep up to five labels on a screen.")
-    return draft_art.Picture(W, H, b"".join(frames), len(frames), 5 if len(frames) > 1 else 0), labels
+    common = _draw(background, shared, palette, picked, shared_budget)
+
+    def draw(candidate):
+        budget = replace(shared_budget)
+        layers = candidate.split("~")
+        if len(layers) > 8:
+            raise draft_art.invalid("Use at most eight frames in a scene.")
+        labels = common.copy()
+        frames = []
+        for index, layer in enumerate(layers):
+            frame = background.copy()
+            extra = _draw(frame, layer, palette, picked, budget)
+            if len(common) + len(extra) > 8:
+                raise draft_art.invalid("Keep up to eight labels per frame including shared labels.")
+            if len(layers) > 1:
+                for label in extra:
+                    label["frame"] = index
+            labels.extend(extra)
+            frames.append(frame)
+        return draft_art.Picture(W, H, b"".join(frames), len(frames), 5 if len(frames) > 1 else 0), labels
+
+    return draw

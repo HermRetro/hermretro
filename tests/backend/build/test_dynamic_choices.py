@@ -59,6 +59,7 @@ class DynamicChoices(PlanFixture, unittest.TestCase):
         self.assertTrue(self.answer(1)["ok"])
         start = self.plan()["review"]
         reply = self.progress(("Radio host", "done"), ("Signal ending", "choose"))
+        self.assertIn("real alternatives are ready", reply["nextStep"])
         self.assertIn('topics=["Signal ending"]', reply["nextStep"])
         self.assertEqual(self.plan()["review"], start + 1)
         self.assertEqual(self.plan()["openTopics"], ["Signal ending"])

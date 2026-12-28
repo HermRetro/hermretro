@@ -98,7 +98,7 @@ class Discovery(unittest.TestCase):
             if guided:
                 fields = {t["function"]["name"]: t["function"]["parameters"] for t in payload["tools"]}
                 self.assertIn("topics", fields[REVIEW]["properties"]["brief"]["required"])
-                self.assertIn("topics", fields[ASK]["required"])
+                self.assertTrue({"topics", "repair"} <= fields[ASK]["properties"].keys())
             planning = bridge(
                 "skill_view", {"name": "hermretro:game-planning", "file_path": "references/review.md"}, session
             )
@@ -131,7 +131,12 @@ class Discovery(unittest.TestCase):
                 self.assertEqual(mixed["unavailable"], [hidden])
                 deferred = self.lookup("tool_describe", {"names": [step]}, session)["tools"][step]
                 self.assertEqual(live["parameters"], deferred["parameters"])
-                self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
+                if guided:
+                    self.assertEqual(live["parameters"]["properties"]["inputs"]["type"], "string")
+                    self.assertFalse(live["parameters"].get("required"))
+                else:
+                    self.assertEqual(set(live["parameters"]["required"]), {"buttons", "frames"})
+                    self.assertNotIn("inputs", live["parameters"]["properties"])
                 self.assertNotIn("route", live["parameters"]["properties"])
             tools = self.request(session, {"tools": bridged})["tools"]
             listing = next(t["function"] for t in tools if t["function"]["name"] == "tool_search")["description"]
@@ -314,6 +319,12 @@ class Discovery(unittest.TestCase):
             ),
         ):
             args = {"topics": topics, "questions": [key + "?" for key in topics], "bases": bases, "choices": choices}
+            if "cover" in topics:
+                choices[1][0] = "One|Single star|o 80 70 10 f"
+                bad = bridge("tool_call", {"calls": [{"name": ASK, "arguments": args}]}, session)
+                self.assertIn("2.1", bad["error"])
+                token = re.search(r'"repair":\["([a-f0-9]+)"', bad["nextStep"])[1]
+                args = {"repair": [token, "2.1=o 80 70 10 1"]}
             sent = bridge("tool_call", {"calls": [{"name": ASK, "arguments": args}]}, session)
             self.assertEqual(sent.get("asked"), len(topics), sent)
             held = build("plan", stored=session)["plan"]
@@ -441,7 +452,7 @@ class Discovery(unittest.TestCase):
         self.assertEqual(result["stages"]["delegatedTopics"], ["Night sky"])
         self.exact(PROGRESS, session)
         described = self.lookup("tool_describe", {"names": [ASK]}, session)
-        self.assertIn("topics", described["tools"][ASK]["parameters"]["required"])
+        self.assertTrue({"topics", "repair"} <= described["tools"][ASK]["parameters"]["properties"].keys())
         self.mid_build_decisions(session)
 
     def mid_build_decisions(self, session):

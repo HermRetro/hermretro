@@ -56,8 +56,7 @@ def waiting(stages):
     )
 
 
-def _interview(result, fields, params):
-    params["required"].append("topics")
+def _interview(result, fields):
     if "topics" in fields:
         fields["topics"]["description"] = (
             "One per question: play (core experience), look, name, cover, start (incl. direct play) or your own topic."
@@ -65,11 +64,11 @@ def _interview(result, fields, params):
     fields["choices"]["items"]["minItems"] = 1
     if "description" in result:
         result["description"] = (
-            "2–3 Name|effect|candidate, best first. One base per question: '' for name (omit |candidate), "
+            "Send questions, topics and choices (2–3 Name|effect|candidate, best first). Bases: '' for name (omit |candidate), "
             "given → one exact player-specified answer only, lines → game text, ink:rows → RGBs, "
             "colors:123,6ac,ffe → rows (0-f, . clear, / separates). Art for look/cover. "
             "scene:123,6ac,ffe [shared commands] → 160×144. Separate commands with ; and frames with ~. "
-            "b x y w h i, l x y X Y i, o x y radius i, t x y size i text (@name for title), i=color index. "
+            "b x y w h i, l x y X Y i, o x y radius i, t x y size i text (6–36px, ≤8/frame, @name for title), i=color index. "
             "p x y scale rows (or @topic for a prior still). Wait."
         )
 
@@ -84,7 +83,8 @@ def schema(name, advertised, policy):
     if name == "chromatic_plan_ask":
         if "choices" in fields and "questions" in fields:
             fields.pop("plan", None)
-            params["required"] = ["questions", "choices"]
+            # Enforce complete questions or a standalone repair in the handler. Keep one stable schema.
+            params.pop("required", None)
             fields["questions"]["maxItems"] = 3
             fields["choices"].update(
                 minItems=1,
@@ -92,13 +92,11 @@ def schema(name, advertised, policy):
                 items={"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "string", "maxLength": 4320}},
             )
             if "interview" in policy.stages and "brief" not in policy.stages.get("approved", ()):
-                _interview(result, fields, params)
+                _interview(result, fields)
                 return result
             fields.pop("depends", None)
             if not policy.stages.get("openTopics"):
                 fields.pop("topics", None)
-            elif "topics" in fields:
-                params["required"].append("topics")
             if "brief" not in policy.stages.get("approved", ()) and "description" in result:
                 result["description"] = (
                     "Name|effect|candidate, best first. Share 8×8 drafts. Bases: ink:rows → RGBs, "

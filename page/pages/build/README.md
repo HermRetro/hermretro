@@ -178,7 +178,7 @@ and Round. Short panels open on a single question. `illustration.jsx` displays g
 exact text or a typeset name. Title labels follow the player's input locally. `brief-choices.jsx` links
 each answer back to its saved options. Back restores the proposed brief without sending a prompt.
 `plan/examples/playback.js` decodes each sheet once. A single local clock
-advances every clip. Reduced motion starts paused. Folding stops playback. A damaged snapshot offers
+advances every clip and its frame labels together. Reduced motion starts paused. Folding stops playback. A damaged snapshot offers
 Refresh choices. Custom answers, navigation and replay stay local. `plan/choice-reply.js` sends the picks in order.
 The original form remains available for questions saved without choices.
 When `trySample` is set, the same card opens the inline player. The user's picks stay with the card.

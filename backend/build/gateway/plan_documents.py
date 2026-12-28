@@ -16,10 +16,14 @@ def _bullets(title, lines):
 
 
 def _labels(plan, row):
-    parts = []
+    positions = {}
     for label in row.get("labels", []):
         text = plan["cards"]["brief"]["title"] if label["text"] == "@name" else label["text"]
-        parts.append(f"“{text}” centered {label['x']},{label['y']} {label['size']}px {label['color']}")
+        description = f"“{text}” centered {label['x']},{label['y']} {label['size']}px {label['color']}"
+        frames = positions.setdefault(description, [])
+        if "frame" in label:
+            frames.append(str(label["frame"] + 1))
+    parts = [label + (" frames " + ",".join(frames) if frames else "") for label, frames in positions.items()]
     return " + " + ", ".join(parts) if parts else ""
 
 

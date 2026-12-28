@@ -45,7 +45,9 @@ Existing sessions get no new requirement during a build already in progress.
   After delivery, `workflow.GUIDED_EDIT` focuses each turn on the requested change.
   `stage_context.decision_cues` attaches reminders to successful results in the parent's outgoing request.
   `design_cues` checks active tasks, authoring tools and filenames. It hints once per area per turn,
-  with up to two suggestions outside reserved topics. No extra model or engine call is made.
+  with up to two suggestions outside reserved topics. Draft comparisons stay separate from handling.
+  The first successful emulator advance can prompt a comparison of real play or an early playtest.
+  An observed frame also works for a passive game. No extra model or engine call is made.
   Only an explicit choice can reserve or settle a topic. Inferred areas never block work.
   A held card restores the pending question or draft separately from approved decisions. Only the main
   conversation can use planning tools. They use the bound session after compaction through `note_alias`.
@@ -79,7 +81,10 @@ Tools return `PARENT_ONLY` in a helper session, `NO_PLAN` without a session, `IN
   the page typesets, or `given` with a single player-supplied fact to confirm. Optional `depends` lists
   prior subjects per question. Changing one reopens its dependents, including uses of a selected still.
   `scene:` draws original 160×144 frames locally. Text labels stay separate from the PNG so `@name`
-  follows the player's title. The brief records the final text and its placement.
+  follows the player's title. The brief records the final text, placement and frame numbers.
+  `preview_repairs` collects errors by question and option before expensive captures. Under the same
+  chat, review and build, a short-lived `repair` can replace a base, candidate or unique fragment.
+  Revalidate the entire card. An expired draft requires fresh input.
   Only Desktop answers a batch. The first choice is recommended by default. The handler also reads
   structured choices and old sheets. `plan_previews.prepare` validates actual media outside the registry
   lock. Recheck the review and game before display. The agent receives only a count and next action.
@@ -142,8 +147,10 @@ the `build` RPC with `game?`, `stored` and `review`.
   interleaved unsigned stereo at 48 kHz. Approval keeps all cues by default or accepts distinct indices,
   one index, `off` or `auto` per group. Older note alternatives take one index or `off`.
 - How a level is played is the engine's own (`Authoring.playing`). A ModRetro reply is long while a recording runs, so
-  a Guided ModRetro game plays without one, up to ten holds in a `tool_call` (Hermes splits a batch of two to ten, and
-  `catalog.py` makes that one exception to the system rule against batches), and checks a fix in a temporary build that
+  a Guided GB Studio game plays without one. Guided ModRetro chats can send ordered holds in one
+  `emulator_step` with string `inputs`. The worker validates the entire sequence before advancing.
+  The single-hold sample count stays off sequences. This keeps repeated presses together when Hermes
+  removes duplicate tool calls. A GB Studio game can check a fix in a temporary build that
   starts beside it. `game-planning/references/gb-studio-routes.md` has a script that finds the holds from the game's own
   movement code. This page and the sound page are for Guided alone, not for unattended games. The C engines record and return to checkpoints.
 - `Authoring.sound` names the page a level's music and effects are written from. ModRetro's is

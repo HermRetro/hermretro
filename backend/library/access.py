@@ -31,6 +31,22 @@ class Access:
         return self.mode == modes.BUILD and engines.of(self.engine).native_chat
 
     @property
+    def guided_inputs(self):
+        return self.mode == modes.GUIDED and engines.of(self.engine).native_chat
+
+    def permits(self, tool, args):
+        """A single Guided call can carry ordered holds. Keep the published engine contract intact."""
+        if tool == "emulator_step" and "inputs" in args and self.guided_inputs:
+            holds = args["inputs"]
+            if not isinstance(holds, str) or not 1 <= len(holds) <= 4096 or not holds.strip():
+                return False
+            if args.keys() - {"inputs", "includeImages", "imageLayout"}:
+                return False
+            # The same worker parser as the C tools checks every button and duration before advancing.
+            args = {key: value for key, value in args.items() if key != "inputs"}
+        return engines.permits(self.engine, tool, args)
+
+    @property
     def attachment_prefix(self) -> str | None:
         """The reservation survives session rotation and disappears when this chat gets a project."""
         if not self.pending_id or self.child or not self.workspace or self.root:

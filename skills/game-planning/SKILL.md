@@ -27,7 +27,8 @@ Follow `nextStep`. Discuss questions without editing or dismissing a card.
 Keep the brief to concept and scope. Reserve only major decisions needing a build in `brief.topics`.
 Use `[]` if fully specified. Create one project only after the user approves `chromatic_plan_review`.
 Build in any order. As you start a major open design, show alternatives before building it out.
-Ask each reserved topic and any new major choices as they arise. For levels, compare layouts before expanding.
+Ask each reserved topic and new major choice when its examples are ready. Group only related choices
+ready together. Compare level layouts before expanding, handling once you can show real play.
 Pass its exact label in `topics` per question or `topic` on a comparison. Reuse `art/guided/` from `docs/game/GAME-BRIEF.md`.
 Offer an early tested sample unless delegated. Use `chromatic_present_game` with `unfinished` then
 `chromatic_plan_ask` to combine play and a choice, or review `level` separately.

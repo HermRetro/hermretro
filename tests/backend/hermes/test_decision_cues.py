@@ -20,6 +20,91 @@ def tool(identifier, name, content='{"ok":true}', **args):
 
 
 class DecisionCues(unittest.TestCase):
+    def test_layout_then_handling_as_real_examples_become_available(self):
+        results = [
+            *tool("draft", "vision_analyze", "Two tracks drawn"),
+            *tool("early", "write_file", path="src/physics.c"),
+            *tool("build", "chromatic_rom_build"),
+            *tool("boot", "chromatic_emulator_run", '{"frame":120}'),
+            *tool("still", "chromatic_emulator_observe", '{"frame":120,"genuineEmulatorFrames":true}'),
+            *tool("failed", "chromatic_emulator_step", '{"success":false,"advancedFrames":12}'),
+            *tool("stopped", "chromatic_emulator_step", '{"advancedFrames":0}'),
+        ]
+        first = stage_context.decision_cues(results, PLAN)
+        self.assertIn("Course design", first[1]["content"])
+        self.assertNotIn("Flight feel", first[1]["content"])
+        self.assertIn("when playable", first[3]["content"])
+        self.assertNotIn("ask now", first[3]["content"])
+        self.assertEqual(results[6:], first[6:])
+        step = tool(
+            "game",
+            "tool_call",
+            '{"structuredContent":{"advancedFrames":36,"genuineEmulatorFrames":true}}',
+            calls=[{"name": "chromatic_emulator_step", "arguments": {"inputs": "a:4 -:32"}}],
+        )
+        results += step
+        later = tool("again", "chromatic_emulator_step", '{"advancedFrames":20}')
+        with patch.object(stage_context, "_success", wraps=stage_context._success) as read:
+            sent = stage_context.decision_cues(results + later, PLAN)
+        self.assertEqual(sent[:-4], first)
+        self.assertEqual(sent[-2:], later)
+        self.assertNotIn(later[1], [call.args[0] for call in read.call_args_list])
+        hint = json.loads(sent[-3]["content"])["guided"]
+        for term in ("Flight feel", "unfinished", "chromatic_plan_ask", "play:", "tune:"):
+            self.assertIn(term, hint)
+        self.assertLess(len(hint), 150)
+        self.assertNotIn("guided", step[-1]["content"])
+
+    def test_draft_and_layout_signals_share_one_prompt_even_with_earlier_look_picks(self):
+        draft = tool("picture", "vision_analyze", "Two maps")
+        layout = tool("map", "chromatic_tilemap_create")
+        plan = {**PLAN, "decisions": [{"kind": "question", "subject": "look"}]}
+        for messages in (draft + layout, layout + draft):
+            sent = stage_context.decision_cues(messages + tool("color", "chromatic_palette_create"), plan)
+            hints = [item for item in sent[1::2] if "guided" in item["content"] or "[HermRetro]" in item["content"]]
+            self.assertEqual(len(hints), 1)
+            self.assertIn("Course design", hints[0]["content"])
+
+    def test_observing_passive_games_and_testing_edits_respect_delegation_and_settled_choices(self):
+        still = tool("still", "chromatic_emulator_observe", '{"frame":44,"genuineEmulatorFrames":true}')
+        step = tool("step", "chromatic_emulator_step", '{"advancedFrames":11}')
+        plan = {**PLAN, "openTopics": [], "cards": {"brief": {"controls": []}}}
+        interactive = {**plan, "cards": {"brief": {"controls": [{"button": "A", "action": "Jump"}]}}}
+        self.assertIs(stage_context.decision_cues(still, interactive), still)
+        for engine in engines.ENGINES:
+            with self.subTest(engine=engine):
+                access = Access(engine, mode=modes.GUIDED, stages=plan)
+                with patch.object(catalog, "_policy", return_value=access):
+                    sent = catalog.request({"messages": still + step}, session_id="s")["request"]["messages"]
+                self.assertIn("unfinished", sent[1]["content"])
+                self.assertIn("major open choice", sent[1]["content"])
+                self.assertEqual(sent[-1], step[-1])
+        edit = {**plan, "editing": True, "required": []}
+        self.assertIs(stage_context.decision_cues(step, edit), step)
+        self.assertIs(stage_context.decision_cues(still, {**plan, "delegated": ["level"]}), still)
+        edit["openTopics"] = ["Glide feel"]
+        sent = stage_context.decision_cues(step, edit)
+        self.assertIn("Glide feel", sent[-1]["content"])
+        self.assertNotIn("unfinished", sent[-1]["content"])
+        self.assertIs(stage_context.decision_cues(step, {**edit, "delegatedTopics": ["glide feel"]}), step)
+        # An explicit reservation in an edit may reopen a choice made in the original game.
+        reopened = {**edit, "resolvedTopics": ["glide feel"]}
+        self.assertEqual(stage_context.decision_cues(step, reopened), sent)
+        self.assertIs(stage_context.decision_cues(step, {**reopened, "editing": False}), step)
+
+    def test_screenshot_markers_and_matched_replays_preserve_the_first_valid_play_signal(self):
+        markers = "\n[screenshot]" * 3
+        failed = tool("failed", "chromatic_emulator_step", '{"ok":false,"advancedFrames":5}' + markers)
+        moved = tool("step", "chromatic_emulator_step", '{"structuredContent":{"advancedFrames":5}}' + markers)
+        replay = '{"replay":{"status":"matched","replayedActions":4}}'
+        missed = tool("missed", "chromatic_emulator_replay", replay.replace("matched", "diverged"))
+        matched = tool("tested", "chromatic_emulator_replay", replay)
+        for last in (moved, matched):
+            sent = stage_context.decision_cues(failed + missed + last, PLAN)
+            self.assertEqual(sent[:4], failed + missed)
+            self.assertIn("Flight feel", sent[-1]["content"])
+        self.assertIn(markers, stage_context.decision_cues(moved, PLAN)[-1]["content"])
+
     def test_work_drives_the_next_choice_in_different_games_and_orders(self):
         # The same request middleware sees engine tools, native edits and helper output.
         cases = (

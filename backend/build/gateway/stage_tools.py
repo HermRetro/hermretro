@@ -8,7 +8,7 @@ from ...hermes.declare import Tool
 from ...library import bindings
 from ...system import engines
 from .. import plan_stages, plan_fields, plan_topics
-from . import plan_audio, plan_cards, plan_documents, plan_previews
+from . import plan_audio, plan_cards, plan_documents, plan_previews, preview_repairs
 from ...hermes.tool_args import tool_error
 
 logger = host.logger
@@ -84,8 +84,8 @@ PLAN_ASK_TOOL = {
                 "description": "Per question: earlier topics whose changes require new options. [] if independent.",
             },
             "plan": _PLAN,
+            "repair": preview_repairs.FIELD,
         },
-        "required": ["questions"],
         "additionalProperties": False,
     },
 }
@@ -298,6 +298,8 @@ def _handler(name: str, act):
             try:
                 engine = engines.recorded(bound or {})
                 return json.dumps({"ok": True, **act(registry, bindings.plan_in(profile, ids=ids), args, root, engine)})
+            except preview_repairs.InvalidPreviews as refused:
+                return tool_error(str(refused), refused.code, refused.next_step or NEXT_STEPS[refused.code])
             except plan_stages.StageError as refused:
                 return tool_error(str(refused), refused.code, NEXT_STEPS[refused.code])
         except Exception as error:
@@ -308,10 +310,16 @@ def _handler(name: str, act):
 
 
 def _ask(registry, find, args, root, engine) -> dict:
+    if "repair" in args:
+        args, find = preview_repairs.restore(registry, find, args)
     options = plan_cards.choices(args)
 
     def prepare(bound):
-        plan_previews.prepare(root, engine, args.get("bases"), options, bound, args.get("topics"))
+        try:
+            plan_previews.prepare(root, engine, args.get("bases"), options, bound, args.get("topics"))
+        except preview_repairs.InvalidPreviews as error:
+            error.remember(registry, bound, args)
+            raise
 
     plan = plan_stages.ask(
         registry,
@@ -363,7 +371,7 @@ def _progress(registry, find, args, root, _engine) -> dict:
     if topic:
         labels = json.dumps([topic], ensure_ascii=False)
         result["nextStep"] = (
-            f"Compare real alternatives now via chromatic_plan_ask topics={labels} or chromatic_plan_review."
+            f"As soon as real alternatives are ready use chromatic_plan_ask topics={labels} or chromatic_plan_review."
         )
     return result
 

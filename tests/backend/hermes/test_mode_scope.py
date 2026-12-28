@@ -292,14 +292,14 @@ class ModeScope(unittest.TestCase):
                     return catalog.request({"tools": tools}, session_id=chat)["request"]["tools"]
 
                 (ask,) = listed()
-                self.assertEqual(ask["parameters"]["required"], ["questions", "choices", "topics"])
+                self.assertNotIn("required", ask["parameters"])
                 self.assertEqual(ask, catalog._schema(ask["name"], ask, scope.current(chat)))
                 self.assertIn("scene:", ask["description"])
                 self.assertEqual(complete_interview(chat)["interview"], [])
                 ready, review = listed()
                 self.assertEqual(ready, ask)
                 fields = ask["parameters"]["properties"]
-                self.assertEqual(set(fields), {"questions", "choices", "bases", "topics", "depends"})
+                self.assertEqual(set(fields), {"questions", "choices", "bases", "topics", "depends", "repair"})
                 self.assertEqual(fields["questions"]["maxItems"], 3)
                 self.assertEqual(fields["choices"]["items"]["items"]["type"], "string")
                 self.assertIn("Name|", ask["description"])
@@ -327,7 +327,7 @@ class ModeScope(unittest.TestCase):
                     self.registry, find, "brief", plan_stages.public(find(self.registry.load()))["review"], stored=chat
                 )
                 later, available = listed()
-                self.assertEqual(later["parameters"]["required"], ["questions", "choices", "topics"])
+                self.assertNotIn("required", later["parameters"])
                 self.assertEqual(set(later["parameters"]["properties"]), set(fields) - {"depends"})
                 self.assertIn("tune:", later["description"])
                 self.assertNotIn("tune:", ask["description"])
@@ -338,7 +338,7 @@ class ModeScope(unittest.TestCase):
                 revision = plan_stages.public(find(self.registry.load()))["review"]
                 plan_stages.approve(self.registry, find, "brief", revision, stored=chat, topics=[])
                 settled, _ = listed()
-                self.assertEqual(settled["parameters"]["required"], ["questions", "choices"])
+                self.assertNotIn("required", settled["parameters"])
                 self.assertNotIn("topics", settled["parameters"]["properties"])
                 self.assertIn("tune:", settled["description"])
         self.assertEqual(json.dumps(tools), original)
@@ -561,20 +561,20 @@ class ModeScope(unittest.TestCase):
                 with self.subTest(engine=engine, text=text[:60]):
                     self.assertEqual("recording:{}" in text, engine != engines.MODRETRO)
                     self.assertEqual("startX and startY" in text, engine == engines.MODRETRO)
-                    self.assertEqual("up to ten chromatic_emulator_step entries" in text, engine == engines.MODRETRO)
+                    self.assertEqual("one chromatic_emulator_step inputs" in text, engine == engines.MODRETRO)
                     self.assertEqual("references/gb-studio-routes.md" in text, engine == engines.MODRETRO)
                     self.assertEqual("references/gb-studio-sound.md" in text, engine == engines.MODRETRO)
                     self.assertIn("power-on" if engine != engines.MODRETRO else "Restore the start", text)
                     self.assertNotRegex(text, r"\{(onward|sound)\}")
 
-    def test_the_system_rule_against_batches_allows_the_steps_guided_asks_for(self):
+    def test_guided_sequences_need_no_exception_to_the_one_call_rule(self):
         for engine in engines.ENGINES:
             for guided in (True, False):
-                chat, steps = self.start(engine, guided), guided and engine == engines.MODRETRO
+                chat = self.start(engine, guided)
                 asked = {"messages": [{"role": "system", "content": workflow.SYSTEM_PROMPT_SECTION}]}
                 rule = catalog.request(asked, session_id=chat)["request"]["messages"][0]["content"]
-                self.assertEqual(workflow.STEP_BATCH in rule, steps, (engine, guided))
-                self.assertEqual(workflow.NO_BATCH in rule, not steps, (engine, guided))
+                self.assertIn(workflow.NO_BATCH, rule, (engine, guided))
+                self.assertNotIn("except up to ten", rule)
 
     def test_only_a_guided_studio_game_reads_the_studios_own_c_and_never_writes_it(self):
         self.enterContext(throwaway_deps(self.home.base))
@@ -696,7 +696,7 @@ class ModeScope(unittest.TestCase):
                 shown = catalog.request(payload)["request"]
                 own = shown["tools"][0]["parameters"]
                 self.assertIn("sampleCount", own["properties"])
-                self.assertNotIn("inputs", own["properties"])
+                self.assertEqual("inputs" in own["properties"], mode == modes.GUIDED)
                 result = catalog.discovery("tool_call", call, lambda _: refusal)
                 self.assertEqual(shown["messages"][0]["content"], result)
                 error = json.loads(result)["error"]

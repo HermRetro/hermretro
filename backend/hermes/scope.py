@@ -74,7 +74,7 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
     if not name.startswith("chromatic_"):
         return True
     tool = name.removeprefix("chromatic_")
-    if not engines.permits(engine, tool, args):
+    if not access.permits(tool, args):
         return False
     if tool == "graphics_grid":
         if not access.root or "sourcePng" in args:
@@ -135,6 +135,8 @@ def _retry(access, name, args):
         return engines.REFUSAL
     if reason := access.refusal(name, args):
         return reason
+    if name == "chromatic_emulator_step" and access.guided_inputs and "inputs" in args:
+        return 'Use inputs like "a:4 -:8 a:4" alone or with image options. Omit buttons, frames and sampleCount.'
     if name == "tool_describe":
         names = args.get("names")
         if isinstance(names, list):

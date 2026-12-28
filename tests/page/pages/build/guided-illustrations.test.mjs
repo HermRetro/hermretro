@@ -35,6 +35,22 @@ test('a strip is decoded once and cropped to the exact frame on the game clock',
   await assert.rejects(loadClip(canvas, { ...sprite, frames: 5 }, Sheet), /Changed preview/)
 })
 
+test('frame instructions follow the pixels on initial paint, skipped frames and replay', async () => {
+  const labels = [0, 1, 3].map(frame => ({ dataset: { frame: String(frame) } }))
+  const canvas = {
+    parentElement: { querySelectorAll: selector => selector === '[data-frame]' ? labels : [] },
+    getContext: () => ({ clearRect() {}, drawImage() {} })
+  }
+  class Sheet {
+    async decode() { this.naturalWidth = 8; this.naturalHeight = 64 }
+  }
+  const paint = await loadClip(canvas, { ...sprite, labels }, Sheet)
+  for (const [ms, visible] of [[0, 0], [280, -1], [400, 2], [0, 0]]) {
+    paint(ms)
+    assert.deepEqual(labels.map(label => label.hidden), labels.map((_, i) => i !== visible))
+  }
+})
+
 test('one clock updates each option, ends at the longest clip and cancels on close', () => {
   let current, finished = false, count = 0
   const clock = {

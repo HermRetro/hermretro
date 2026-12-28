@@ -18,6 +18,11 @@ const choices = [
   [{ name: 'Race day', note: 'Festival crowds.', line: 'Win the carnival cup!' }, { name: 'Last post', note: 'One last race home.', line: 'Meet me at the lighthouse.' }]
 ]
 const questions = ['How do you boost?', 'Which palette?', 'What is at stake?']
+choices[0][0].labels = [
+  { text: 'Race', x: 80, y: 10, color: '#fff', size: 8 },
+  { text: 'Hold A', x: 80, y: 80, color: '#fff', size: 8, frame: 0 },
+  { text: 'Release', x: 80, y: 80, color: '#fff', size: 8, frame: 3 }
+]
 
 await runScenario(async ({ act, answered, buildScenario, check, click, dom, holdTimers, mount, page, scenario, settle, typeInto }) => {
   holdTimers()
@@ -83,6 +88,18 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     assert.deepEqual(decoded, ['clip-0', 'clip-1', 'clip-2'])
   })
   try {
+    const visibleLabels = () => [...options()[0].querySelectorAll('.cs-gd-screen span:not([hidden])')].map(el => el.textContent)
+    const tick = now => {
+      const [[id, render]] = frames
+      frames.delete(id)
+      render(now)
+    }
+    check('changing instructions follow the sampled frame while shared labels stay visible', () => {
+      assert.deepEqual(visibleLabels(), ['Race', 'Hold A'])
+      tick(0)
+      tick(250)
+      assert.deepEqual(visibleLabels(), ['Race', 'Release'])
+    })
     await pick(1)
     await pick(2)
     check('choosing keeps the comparison in sync and costs no additional decodes', () => {
@@ -94,6 +111,8 @@ await runScenario(async ({ act, answered, buildScenario, check, click, dom, hold
     check('pause cancels playback locally', () => assert.equal(frames.size, 0))
     await press('Replay')
     check('replay uses the saved frames', () => {
+      tick(500)
+      assert.deepEqual(visibleLabels(), ['Race', 'Hold A'])
       assert.equal(frames.size, 1)
       assert.equal(decoded.length, 3)
       assert.deepEqual(log, [])

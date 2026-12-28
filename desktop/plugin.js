@@ -6,8 +6,8 @@
  * provider logo belongs to its company, is used only to name its provider and is not covered by the MIT licence
  * (source: page/shared/art/providers/index.js).
  * build: esbuild 0.28.2
- * sources: sha256 05950c39002d0d66d1d543132bbf1d97ec1311cfd14ea7fd272e1c8a723d5a6c
- * body: sha256 e9f6ca7b2be189855a3cfa72d26bcaa31d7218d438475a3cd642cced0e4d038d
+ * sources: sha256 a8e6028b7e3da72f9ce1153cfed3edd94df67a7b8d0fad50b00abaa6177ab573
+ * body: sha256 0fae8a0b1b807791d0de71119facf66b147466654addeea03aed0a41cf4e87b8
  */
 import{atom as Se,Button as H,Codicon as P,CopyButton as Ec,Dialog as vt,DialogContent as wt,DialogFooter as Ut,DialogHeader as pt,DialogTitle as mt,host as L,Input as Cc,ListRow as rb,MessageTextContent as Ia,
 PALETTE_AREA as ob,randomUuid as fr,ROUTES_AREA as _f,SandboxedFrame as sb,ScrollArea as NO,SegmentedControl as ib,SIDEBAR_NAV_AREA as ab,Tip as Pt,ToolsetConfigPanel as lb,useQuery as Ie,useQueryClient as We,
@@ -510,7 +510,7 @@ ot save update progress."}}if(l&&l!==ge())return{kind:"partial",error:"The activ
 offer??c?.offer,S=C.length>0,T=v.external??tm(B,E.sha??c?.sha,c?c.expected:s);return b({result:"updated",restart:S,gateways:C,processes:k,at:Date.now(),...T}),{kind:"updated",restart:S}}async function kl({
 install:e,studio:t,root:n,busy:r=async()=>[],confirmInstallIdle:o,loadedNow:s=()=>{},onWaiting:a,waitMs:l,checkTries:c}){let u;try{u=await r()}catch(m){return{kind:"failed",error:`Could not check whet\
 her a game is being built (${String(m?.message??m)})`}}if(u.length)return{kind:"busy",chats:u};let d=await Qv({install:e,studio:t,root:n,busy:r,confirmInstallIdle:o,onWaiting:a,waitMs:l,checkTries:c});
-return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??De,process:d.process}:{kind:"failed",error:d.error}}var sm="0.28.2:05950c39002d0d66d1d543132bbf1d97ec1311cfd14ea7fd272e1c8a723d5a6c";async function Jv(e,t,n){let r=ge(),o=await js(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
+return d.ok?d.reloaded?(s(),{kind:"reloaded"}):{kind:"restart",gateway:t.profile??De,process:d.process}:{kind:"failed",error:d.error}}var sm="0.28.2:a8e6028b7e3da72f9ce1153cfed3edd94df67a7b8d0fad50b00abaa6177ab573";async function Jv(e,t,n){let r=ge(),o=await js(e,r);if(!o||(r.connectionId??"local")!==e.connectionId)throw new Error("Installation unavailable.");let s=n&&e.profile!==
 De?await js({profile:De},r):null;if(n&&e.profile!==De&&!s)throw new Error("Studio unavailable.");let a=t.source||t.sha||t.expected,[l,c,u]=await Promise.all([fu(o),s&&fu(s),a&&wl(o)]);if(r!==ge())throw new Error(
 "The Hermes profile changed.");let d=[[l,e.profile]];if(s&&d.push([c,De]),a){if(!u)return{restartFor:"manager"};if(nm(t,u)){let h=Yv(t,u);return h?{replacement:h}:{restartFor:"manager"}}if(u.catalog_name&&
 !u.installed_sha||u.pinned_sha&&!u.catalog_name&&!t.replaced)return{restartFor:"manager"}}let m=t.gateways??(t.restart?[t.gateway??e.profile]:[]),p={...t.processes};for(let[h,g]of d){let b=h?.plugin;if(!h?.
@@ -2286,17 +2286,17 @@ nge"},E),i(Rx,{hints:[rt?["↑ ↓","Pieces"]:null,Pe?["← →","Frames"]:rt?["
 _t?"Note":"Change"]:null,["Esc","Close"]].filter(Boolean)})]})]})]})})}var Ix=e=>e.continuous&&e.questions.every((t,n)=>{let r=e.choices?.[n];return r?.length===1&&r[0].given?!0:r?.length>=2&&r.length<=3&&r.every(o=>o.note&&o.name)}),Dx=e=>`My picks
 `+e.map((t,n)=>n+1+". "+(t.trim()||"You decide.")).join(`
 `),Tx={play:"Gameplay",look:"Art direction",name:"Game name",cover:"Cover art",start:"Start screen"},Od=e=>Object.hasOwn(Tx,e)?Tx[e]:e,Gd=e=>["name","cover","start"].includes(e);var Jh=new WeakMap;async function QP({image:e,width:t,height:n,frames:r},o){let s=new o;if(s.src=e,await s.decode(),s.naturalWidth!==t||s.naturalHeight!==r*n)throw new Error("Changed preview");return s}
-async function Ox(e,t,n){let{width:r,height:o,frames:s,fps:a}=t;Jh.has(t)||Jh.set(t,QP(t,n));let l=await Jh.get(t),c=e.getContext("2d"),u=-1;return d=>{let m=Math.min(s-1,Math.floor(d*a/1e3));return u!==
-m&&(u=m,c.clearRect(0,0,r,o),c.drawImage(l,0,m*o,r,o,0,0,r,o)),m<s-1}}function Gx(e,t,n){let r,o;function s(a){r??=a;let l=!1;for(let c of t)c(a-r)&&(l=!0);l?o=e.requestAnimationFrame(s):n()}return o=
-e.requestAnimationFrame(s),()=>e.cancelAnimationFrame(o)}function JP({label:e,name:t}){let n=e.text==="@name"?t:e.text;if(!n)return null;let r=2*Math.min(e.x,160-e.x),o=Math.min(e.size,r*1.65/[...n].length);return i("span",{dir:"auto",style:{left:e.x/1.6+"%",
-top:e.y/1.44+"%",color:e.color,fontSize:o/1.6+"cqi"},children:n})}function nc({option:e,index:t,failed:n,name:r,cartridge:o}){let{line:s,image:a,width:l,height:c,frames:u}=e;if(e.wordmark)return i("sp\
-an",{className:"cs-gd-wordmark",dir:"auto",children:e.name});if(s)return i("span",{className:"cs-gd-quote",dir:"auto",children:s});if(!a)return null;let d=u>1?i("canvas",{"data-option":t,width:l,height:c}):
-i("img",{src:a,alt:"",width:l,height:c,onError:n}),m=e.labels?.length?f("span",{className:"cs-gd-screen",children:[d,e.labels.map((h,g)=>i(JP,{label:h,name:r},g))]}):d,p=o?" cart":Math.max(l,c)<=64?" \
-sprite":"";return i("span",{className:"cs-gd-art"+p,"aria-hidden":"true",children:o?i("span",{className:"cs-cart",children:i("span",{className:"slot",children:m})}):m})}function Lx({deck:e,options:t,failed:n,
-opening:r}){let o=O([]),s=O(null),[a,l]=K("loading");function c(){if(s.current){s.current(),s.current=null,l("ready");return}l("playing"),s.current=Gx(window,o.current,()=>{s.current=null,l("ready")})}
-I(()=>{let d=!1,m=[...e.current.querySelectorAll("canvas[data-option]")];return Promise.all(m.map(p=>Ox(p,t[p.dataset.option],window.Image))).then(p=>{if(!d){o.current=p;for(let h of p)h(0);r||window.
-matchMedia?.("(prefers-reduced-motion: reduce)").matches?l("ready"):c()}}).catch(()=>{d||n()}),()=>{d=!0,s.current?.(),s.current=null}},[e,t,n,r]);let u=a==="playing";return f("button",{type:"button",
-disabled:a==="loading",onClick:c,children:[i(P,{name:u?"debug-pause":"refresh",size:14}),u?"Pause":r?"Try opening":"Replay"]})}function Fx({cover:e,title:t}){let[n,r]=K(!1);return n||!e?t:f("span",{className:"cs-gd-brief-title",children:[i(nc,{option:e,name:t,cartridge:!0,failed:()=>r(!0)}),t]})}function Ux({plan:e,onRevisit:t}){
+async function Ox(e,t,n){let{width:r,height:o,frames:s,fps:a}=t;Jh.has(t)||Jh.set(t,QP(t,n));let l=await Jh.get(t),c=e.getContext("2d"),u=t.labels?.length?e.parentElement.querySelectorAll("[data-frame\
+]"):[],d=-1;return m=>{let p=Math.min(s-1,Math.floor(m*a/1e3));if(d!==p){d=p,c.clearRect(0,0,r,o),c.drawImage(l,0,p*o,r,o,0,0,r,o);for(let h of u)h.hidden=Number(h.dataset.frame)!==p}return p<s-1}}function Gx(e,t,n){
+let r,o;function s(a){r??=a;let l=!1;for(let c of t)c(a-r)&&(l=!0);l?o=e.requestAnimationFrame(s):n()}return o=e.requestAnimationFrame(s),()=>e.cancelAnimationFrame(o)}function JP({label:e,name:t}){let n=e.text==="@name"?t:e.text;if(!n)return null;let r=2*Math.min(e.x,160-e.x),o=Math.min(e.size,r*1.65/[...n].length);return i("span",{dir:"auto","data-frame":e.frame,hidden:e.
+frame>0,style:{left:e.x/1.6+"%",top:e.y/1.44+"%",color:e.color,fontSize:o/1.6+"cqi"},children:n})}function nc({option:e,index:t,failed:n,name:r,cartridge:o}){let{line:s,image:a,width:l,height:c,frames:u}=e;
+if(e.wordmark)return i("span",{className:"cs-gd-wordmark",dir:"auto",children:e.name});if(s)return i("span",{className:"cs-gd-quote",dir:"auto",children:s});if(!a)return null;let d=u>1?i("canvas",{"da\
+ta-option":t,width:l,height:c}):i("img",{src:a,alt:"",width:l,height:c,onError:n}),m=e.labels?.length?f("span",{className:"cs-gd-screen",children:[d,e.labels.map((h,g)=>i(JP,{label:h,name:r},g))]}):d,
+p=o?" cart":Math.max(l,c)<=64?" sprite":"";return i("span",{className:"cs-gd-art"+p,"aria-hidden":"true",children:o?i("span",{className:"cs-cart",children:i("span",{className:"slot",children:m})}):m})}
+function Lx({deck:e,options:t,failed:n,opening:r}){let o=O([]),s=O(null),[a,l]=K("loading");function c(){if(s.current){s.current(),s.current=null,l("ready");return}l("playing"),s.current=Gx(window,o.current,
+()=>{s.current=null,l("ready")})}I(()=>{let d=!1,m=[...e.current.querySelectorAll("canvas[data-option]")];return Promise.all(m.map(p=>Ox(p,t[p.dataset.option],window.Image))).then(p=>{if(!d){o.current=
+p;for(let h of p)h(0);r||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?l("ready"):c()}}).catch(()=>{d||n()}),()=>{d=!0,s.current?.(),s.current=null}},[e,t,n,r]);let u=a==="playing";return f(
+"button",{type:"button",disabled:a==="loading",onClick:c,children:[i(P,{name:u?"debug-pause":"refresh",size:14}),u?"Pause":r?"Try opening":"Replay"]})}function Fx({cover:e,title:t}){let[n,r]=K(!1);return n||!e?t:f("span",{className:"cs-gd-brief-title",children:[i(nc,{option:e,name:t,cartridge:!0,failed:()=>r(!0)}),t]})}function Ux({plan:e,onRevisit:t}){
 let n=e.decisions.map((r,o)=>({...r,index:o})).filter(r=>r.kind==="question"&&r.subject);return i("div",{className:"cs-gd-brief-picks",children:["Game design","Name & art"].map((r,o)=>{let s=n.filter(
 a=>Gd(a.subject)===!!o);return s.length?f("div",{children:[i("div",{className:"cs-gd-meta",children:r}),s.map(({index:a,subject:l,topic:c,value:u,by:d})=>f("button",{type:"button",title:c,onClick:()=>t(
 "question",a),children:[i("span",{children:Od(l)}),i("strong",{dir:"auto",children:d==="agent"?"HermRetro":u}),i(P,{name:"edit",size:13})]},a))]},r):null})})}var rc=e=>e==="level"?"Playtest":Xt[e],$x={music:"Music",effects:"Sound effects"};function ZP({options:e,first:t}){let[n,r]=K(null);return i("div",{className:"cs-gd-levels"+(n==null?"":" zoom"),children:e.

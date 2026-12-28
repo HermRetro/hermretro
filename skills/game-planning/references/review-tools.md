@@ -37,10 +37,14 @@ Draw original scenes at 160×144 with color 0 behind them. Put common commands a
 base. Separate commands with `;` and up to eight motion frames with `~`. Use hex color indices.
 Draw a box `b x y w h color`, disk `o x y radius color`, line `l x y x2 y2 color` or stamp
 `p x y scale rows`. Replace rows with `@topic` to reuse a still the user picked in a previous round.
-Center text with `t x y size color text`. Use `@name` for the player's title. Keep motion labels in
-the shared layer. For example, with `scene:113,f83,fea t 80 24 16 2 @name`, two covers for a sunrise
+Center text with `t x y size color text` (6–36 pixels, or scales 1–4 of 8px). Use `@name` for the
+player's title. Each frame can show eight labels including shared text. Put changing labels in their
+frames. With `scene:113,f83,fea t 80 24 16 2 @name`, two covers for a sunrise
 could be `o 80 91 40 1;b 0 90 160 54 0` and `o 80 74 25 2;l 10 130 149 90 1`.
 Show real designs for look and cover. Use lines only for actual writing.
+
+On a preview error send only the returned `repair` ID and corrections together. `2.1=…` replaces
+the first candidate of question two, `2.0=…` its base, `2.1:old=new` one unique fragment.
 
 Compare layouts from one real sheet. Change 8 to the tile size or use `tiles:16:3,9,22 art/land.png`
 to map digits 0, 1, 2 to tiles 3, 9, 22. The brief keeps the chosen rows and PNG.

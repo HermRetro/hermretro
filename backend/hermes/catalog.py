@@ -25,7 +25,6 @@ from . import (
     results,
     scope,
     stage_context,
-    workflow,
 )
 
 
@@ -50,8 +49,6 @@ def _system_text(text, policy):
                 line.replace(label, description) if f"hermretro:{name}" in line else line
                 for line in text.splitlines(keepends=True)
             )
-    if policy.mode == modes.GUIDED and authoring.of(policy.engine).batches_steps:
-        text = text.replace(workflow.NO_BATCH, workflow.STEP_BATCH)
     return text
 
 

@@ -10,7 +10,6 @@ from ..system import engines
 from . import authoring, guided_tools
 
 NO_BATCH = "Never batch local tools in tool_call. "
-STEP_BATCH = "Never batch local tools in tool_call, except up to ten chromatic_emulator_step. "
 SYSTEM_PROMPT_SECTION = (
     f"Use chromatic_* for Game Boy, one project per chat. {NO_BATCH}"
     "Follow the selected engine. Keep that kind even when blocked. Inspect or clarify if unknown. "
@@ -67,11 +66,11 @@ PLAN_BUILD = (
 GUIDED_PROJECT = "Create the project. HermRetro keeps docs/game/GAME-BRIEF.md. Write no other planning documents. "
 GUIDED_EDIT = (
     "Mode: Guided. Change only what was requested. Apply clear requests, fixes and picks without reconfirming. "
-    "As major open design choices arise use chromatic_plan_ask or chromatic_plan_review with real examples. Verify ROM."
+    "For major open design choices use chromatic_plan_ask or chromatic_plan_review as examples become ready. Verify ROM."
 )
 _GUIDE = (
-    "Mode: Guided. Work in any order. As major choices arise beyond the brief, ask first via "
-    "chromatic_plan_ask or chromatic_plan_review with real alternatives. "
+    "Mode: Guided. Work in any order. Ask major choices via chromatic_plan_ask or chromatic_plan_review "
+    "as real alternatives become ready, before expanding. "
     "Only the user approves. Handle details. Verify ROM."
 )
 
@@ -133,7 +132,7 @@ def _stage_or_build(stages, engine):
         guidance = guided_build(engine)
         need = plan_stages.required(stages)
         if "topics" in need:
-            guidance += " Ask at each topic. Group related choices."
+            guidance += " Ask at each topic. Group only related, ready choices. Test feel in play."
         elif "direction" in need:
             guidance += " Offer one major creative choice before delivery."
         if "playtest" in need:

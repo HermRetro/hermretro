@@ -55,6 +55,14 @@ def schema(name, advertised, policy):
                 "Only a separate C sourcePath build may choose another path inside this project."
             )
             description += " Omit paths to build this game. A sourcePath builds a separate ROM inside this project."
+    elif name == "chromatic_emulator_step" and policy and policy.guided_inputs:
+        parameters.pop("required", None)
+        fields["inputs"] = {"type": "string", "minLength": 1, "maxLength": 4096}
+        description = (
+            'Play all holds in ONE call, e.g. inputs:"a:4 -:8 a:4 right+b:20". Each replaces all buttons, - releases. '
+            "64 holds, 3600 frames total. Samples last frame. Never repeat to recover images. "
+            "Or use buttons with frames for one hold and optional sampleCount (default 4)."
+        )
     elif name == "chromatic_emulator_step":
         description += " Hermes drops a call identical to another in the same response, so give a repeated hold a different sampleCount."
     elif name in ("chromatic_web_preview", "chromatic_device_capture"):

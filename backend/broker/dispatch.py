@@ -90,6 +90,9 @@ def worker_options(access, contracts, tool, arguments):
     meta = {"hermretro/withheld": engines.withheld(access.engine, contracts)}
     if chosen.native_chat:
         meta["hermretro/modretro"] = True
+        if tool == "emulator_step" and access.guided_inputs and "inputs" in arguments:
+            # The four-sample default belongs to single holds. A sequence samples its final frame.
+            arguments.pop("sampleCount", None)
         if tool == "emulator_run" and access.visible("chromatic_playtest"):
             meta["hermretro/audio"] = True
     if chosen.runtime_version is not None and tool in (
@@ -285,7 +288,7 @@ class CallDispatcher:
             )
             if not library.workspace.project_paths(access.root, access.engine, tool, arguments):
                 raise Denied("PROJECT_PATH", "Use this game's own project, source and ROM paths.")
-            if not replay and not engines.permits(access.engine, tool, arguments):
+            if not replay and not access.permits(tool, arguments):
                 raise Denied("ENGINE_MISMATCH", engines.REFUSAL)
             if access.workspace and (tool == "rom_inspect" or "romPath" in arguments):
                 if tool != "rom_inspect" or delegated or lane.selected_root or lane.rom_workspace:

@@ -27,6 +27,7 @@ _TOOLS = {
     "vision_analyze": "draft",
 }
 _FILES = {"chromatic_project_script", "write_file", "patch"}
+_PLAY = {"chromatic_emulator_step", "chromatic_emulator_replay", "chromatic_emulator_observe"}
 _PROGRESS = "chromatic_plan_progress"
 _SIGNALS = {
     "presentation": "cover title titlescreen menu",
@@ -75,6 +76,8 @@ def _area(text):
 def _decided_area(subject):
     # A course theme does not settle routes. A broad word anywhere in a label is
     # useful for a hint, but only a specific subject should silence later hints.
+    if subject == "look":
+        return "look"
     words = _WORD.findall(subject or "")
     return _AREAS.get(words[-1].lower()) if words else None
 
@@ -121,7 +124,7 @@ def _signal(name, args, result, reserved):
 
 
 def relevant(name):
-    return isinstance(name, str) and (name in _TOOLS or name in _FILES or name == _PROGRESS)
+    return isinstance(name, str) and (name in _TOOLS or name in _FILES or name in _PLAY or name == _PROGRESS)
 
 
 def needs_arguments(name, result):
@@ -135,14 +138,18 @@ class DesignCues:
     """One hint per distinct part of the game per turn. Keep unrelated changes quiet."""
 
     def __init__(self, plan):
-        self.topics = plan.get("openTopics", [])
+        self.edit = plan.get("editing")
+        settled = {label.casefold() for label in plan.get("delegatedTopics", ())}
+        if not self.edit:
+            settled.update(label.casefold() for label in plan.get("resolvedTopics", ()))
+        self.topics = [name for name in plan.get("openTopics", ()) if name.casefold() not in settled]
         self.sample = "playtest" in plan.get("required", ()) and "level" not in plan.get("delegated", ())
+        self.passive = plan.get("cards", {}).get("brief", {}).get("controls") == []
         self.reserved = {}
         for name in self.topics:
             if area := _area(name):
                 self.reserved.setdefault(area, name)
         self.skip = {_REVIEWS.get(stage) for stage in plan.get("delegated", ())}
-        self.edit = plan.get("editing")
         self.skip.update(_decided_area(name) for name in plan.get("delegatedTopics", []))
         if not self.edit:
             self.skip.update(_decided_area(name) for name in plan.get("resolvedTopics", []))
@@ -152,9 +159,44 @@ class DesignCues:
                 else:
                     self.skip.add(_REVIEWS.get(row.get("kind")))
         self.seen = set()
+        self.suggested = set()
         self.incidental = 0
 
+    def wants_result(self, name):
+        # The rest of a long emulator run may include hundreds of large image results.
+        if name in _PLAY:
+            return "tested" not in self.seen and bool(self.topics or self.sample)
+        return True
+
+    def _tested(self, name, result):
+        if result.get("genuineEmulatorFrames") is False or result.get("diverged"):
+            return None
+        advanced = result.get("advancedFrames")
+        if name == "chromatic_emulator_observe":
+            # A passive scene can be ready without input. A handling choice needs actual play.
+            if not self.passive or "play" in self.reserved or not result.get("genuineEmulatorFrames"):
+                return None
+        elif name == "chromatic_emulator_replay":
+            replay = result.get("replay")
+            if not isinstance(replay, dict) or replay.get("status") != "matched" or not replay.get("replayedActions"):
+                return None
+        elif type(advanced) is not int or advanced <= 0:
+            return None
+        self.seen.add("tested")
+        topic = self.reserved.get("play")
+        if topic:
+            sample = "present unfinished then " if self.sample else ""
+            return f"If playable, {sample}use chromatic_plan_ask now for {topic}. Compare real play: or tune: clips."
+        if self.sample:
+            return (
+                "Once playable, present unfinished now. Pair a major open choice with real examples via "
+                "chromatic_plan_ask, else review level."
+            )
+        return "If play reveals an open decision, compare real alternatives now via chromatic_plan_ask."
+
     def notice(self, name, args, result):
+        if name in _PLAY:
+            return self._tested(name, result)
         if self.edit and not self.topics and name in ("patch", "chromatic_dialogue_update", "chromatic_sprite_edit"):
             return None
         area = _signal(name, args, result, self.reserved)
@@ -162,19 +204,28 @@ class DesignCues:
             return None
         self.seen.add(area)
         if area == "build":
-            prompt = "Show open choices in play before polishing." if self.topics else ""
+            prompt = "Test open choices in play." if self.topics else ""
             if self.sample:
-                prompt += " Verify, present unfinished and invite the user to play early."
+                prompt += " Verify before presenting unfinished."
             return prompt.strip() or None
         if area == "draft":
-            return "Use ready drafts to ask an open topic now." if self.topics else None
+            for topic in self.topics:
+                if topic not in self.suggested and _area(topic) not in ("play", "sound"):
+                    self.suggested.add(topic)
+                    return f"If drafts show {topic}, compare them now via chromatic_plan_ask."
+            return None
         if name == _PROGRESS and result.get("nextStep"):
             return None
         if area in self.reserved:
+            if self.reserved[area] in self.suggested:
+                return None
+            self.suggested.add(self.reserved[area])
+            if area == "play":
+                return f"Save {self.reserved[area]} for tested inputs. Use chromatic_plan_ask when playable."
             if area == "sound":
                 return f"Ask about {self.reserved[area]} now. {_HINTS[area]}"
             return f"Use chromatic_plan_ask now for {self.reserved[area]}. {_HINTS[area]}"
         if area in self.skip or self.incidental >= 2:
             return None
         self.incidental += 1
-        return f"Major choice open? Ask now. {_HINTS[area]}"
+        return f"Major choice still open? Ask before committing. {_HINTS[area]}"

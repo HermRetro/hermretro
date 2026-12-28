@@ -131,30 +131,47 @@ def _capture(root, frames, base, values, bound, state, proofs, inputs):
     return pictures
 
 
-def render(root, engine, base, values, bound):
+def prepare(root, engine, base, values, bound, problems, question):
+    """Check every recipe before running any emulator or building variants."""
     state = _current(root, bound)
     proofs = [{"rom": state["sha256"], "sources": bound["lastBuild"]["sources"]} for _ in values]
+    inputs = []
     try:
         spec, *args = base.split()
         start, frames = _window(spec)
-        if spec.startswith("tune:"):
+        tune = spec.startswith("tune:")
+        if tune:
             if len(args) < 2:
                 raise ValueError("Use tune:start:frames src/file.h NAME,NAME buttons, and one value list per option.")
             name, names, *route = args
             _, data = _source(root, engine, name)
-            for value, proof in zip(values, proofs, strict=True):
-                settings = tuning.settings(names, value)
-                result = tuning.adjust(data, settings)
-                proof.update(file=name, original=_hash(data), settings=settings, result=_hash(result))
             inputs = [_route(start, route, "")] * len(values)
-        else:
-            inputs = [_route(start, args, value) for value in values]
-        pictures = _capture(root, frames, base, values, bound, state, proofs, inputs)
-    except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+        for index, (value, proof) in enumerate(zip(values, proofs, strict=True), 1):
+            with problems.at(question, index):
+                if not value:
+                    raise invalid("Supply a real game candidate in Name|effect|candidate.")
+                try:
+                    if tune:
+                        settings = tuning.settings(names, value)
+                        result = tuning.adjust(data, settings)
+                        proof.update(file=name, original=_hash(data), settings=settings, result=_hash(result))
+                    else:
+                        inputs.append(_route(start, args, value))
+                except ValueError as error:
+                    raise invalid(str(error)) from error
+    except (ValueError, OSError) as error:
         raise invalid(f"Cannot compare these settings. {error}") from error
-    if _current(root, bound) != state:
-        raise invalid("The game changed while recording. Capture its current build.")
-    return pictures, proofs
+
+    def capture():
+        try:
+            pictures = _capture(root, frames, base, values, bound, state, proofs, inputs)
+        except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+            raise invalid(f"Cannot compare these settings. {error}") from error
+        if _current(root, bound) != state:
+            raise invalid("The game changed while recording. Capture its current build.")
+        return pictures
+
+    return capture, proofs
 
 
 @contextmanager

@@ -118,12 +118,21 @@ class StageContext(unittest.TestCase):
         calls[1]["content"] = '{"ok":true}'
         brief = turn("brief", "chromatic_plan_review", stage="brief", brief={"topics": []})
         brief[1]["content"] = '{"ok":true}'
-        history = [*calls, {"role": "user", "content": "Star"}, *brief, {"role": "user", "content": "Approved: brief."}]
+        retry = turn("fixed", "chromatic_plan_ask", repair=["abc", "1.2=" + commands * 2])
+        retry[1]["content"] = '{"ok":true}'
+        history = [
+            *calls,
+            *retry,
+            {"role": "user", "content": "Star"},
+            *brief,
+            {"role": "user", "content": "Approved: brief."},
+        ]
         handoff = {**STAGES, "approved": ["brief"], "decisions": [{"asset": "art/guided/star.png"}]}
         short = stage_context.trim(history, handoff)
         fields = json.loads(short[0]["tool_calls"][0]["function"]["arguments"])
         self.assertEqual(fields["bases"], ["scene:113,ffe"])
         self.assertEqual(fields["choices"], [["Star|Alone", "Suns|Together"]])
+        self.assertNotIn(commands, json.dumps(short[2]))
         self.assertIn(commands, history[0]["tool_calls"][0]["function"]["arguments"])
 
     def test_only_an_already_settled_review_can_compact_saved_pixel_grids(self):

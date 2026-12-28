@@ -12,7 +12,7 @@ from ... import game, library
 from ...system import engines
 from .. import plan_interview
 from ..plan_fields import StageError
-from . import draft_art, draft_scene, game_clips
+from . import draft_art, draft_scene, game_clips, preview_repairs
 
 _ABSENT = "This example changed. Request fresh choices."
 
@@ -84,7 +84,7 @@ def _line(value, item):
     return {"line": line, "digest": _hash(line.encode())}
 
 
-def _scene(root, base, value, snapshots, bound, cache):
+def _scene(root, base, snapshots, bound, cache):
     used = []
 
     def picked(topic):
@@ -107,13 +107,46 @@ def _scene(root, base, value, snapshots, bound, cache):
             used.append(name)
         return sprite
 
-    picture, labels = draft_scene.draw(base, value, picked)
-    preview = _keep(root, picture, snapshots)
-    if used:
-        preview["uses"] = used
-    if labels:
-        preview["labels"] = labels
-    return preview
+    draw = draft_scene.renderer(base, picked)
+    shared = used.copy()
+
+    def render(value, item):
+        used[:] = shared
+        picture, labels = draw(value)
+        preview = _keep(root, picture, snapshots)
+        if used:
+            preview["uses"] = used.copy()
+        if labels:
+            preview["labels"] = labels
+        return preview
+
+    return render
+
+
+def _renderer(root, engine, base, bound, topic, snapshots, cache):
+    if base == "lines":
+        if plan_interview.active(bound.get("stages")) and topic.strip().casefold() in ("cover", "look"):
+            raise draft_art.invalid("Show original art for look and cover. Use scene:, ink: or colors:.")
+        return _line
+    if base.startswith("scene:"):
+        return _scene(root, base, snapshots, bound, cache)
+    draw = draft_art.renderer(root, engine, base)
+
+    def render(value, item):
+        preview = _keep(root, draw(value), snapshots)
+        if base.startswith("tiles:"):
+            preview["tiles"] = f"{base} | {value}"
+        return preview
+
+    return render
+
+
+def _attach(group, option, preview):
+    for previous in group[: option - 1]:
+        other = previous.get("preview")
+        if other and preview["digest"] == other["digest"] and preview.get("labels") == other.get("labels"):
+            raise draft_art.invalid("Identical to another example. Change the candidate or capture window.")
+    group[option - 1]["preview"] = preview
 
 
 def prepare(root, engine, bases, groups, bound, topics=None):
@@ -130,48 +163,38 @@ def prepare(root, engine, bases, groups, bound, topics=None):
     snapshots = {}
     cache = {}
     settings = set()
-    for i, (base, group) in enumerate(zip(bases, groups, strict=True)):
+    problems = preview_repairs.Problems()
+    captures = []
+    for question, (base, group) in enumerate(zip(bases, groups, strict=True), 1):
         if group[0].get("given") or group[0].get("wordmark"):
             continue
         values = [item.pop("example", "") for item in group]
-        if not all(values):
-            raise draft_art.invalid(
-                "Use Name|effect|candidate for every option. Supply actual game art, lines or play. "
-                "Before creation use original pixels, screens or lines."
-            )
-        if base == "lines":
-            if plan_interview.active(bound.get("stages")) and topics[i].strip().casefold() in ("cover", "look"):
-                raise draft_art.invalid("Show original art for look and cover. Use scene:, ink: or colors:.")
-            previews = [_line(value, item) for value, item in zip(values, group, strict=True)]
-        elif base.startswith("scene:"):
-            previews = [_scene(root, base, value, snapshots, bound, cache) for value in values]
-        elif base.startswith("tiles:"):
-            pictures = draft_art.layouts(root, engine, base, values)
-            previews = [
-                {**_keep(root, picture, snapshots), "tiles": f"{base} | {value}"}
-                for picture, value in zip(pictures, values, strict=True)
-            ]
-        elif base.startswith(("play:", "tune:")):
-            pictures, proof = game_clips.render(root, engine, base, values, bound)
-            if "settings" in proof[0]:
-                keys = {(proof[0]["file"], name) for name in proof[0]["settings"]}
-                if keys & settings:
-                    raise draft_art.invalid("Offer each setting once. Related settings can share one tune question.")
-                settings.update(keys)
-            previews = [
-                {**_keep(root, picture, snapshots), "play": evidence}
-                for picture, evidence in zip(pictures, proof, strict=True)
-            ]
-        else:
-            previews = [_keep(root, picture, snapshots) for picture in draft_art.pictures(root, engine, base, values)]
-        if any(
-            a["digest"] == b["digest"] and a.get("labels") == b.get("labels")
-            for i, a in enumerate(previews)
-            for b in previews[:i]
-        ):
-            raise draft_art.invalid("The examples look identical. Change the candidates or the capture window.")
-        for item, preview in zip(group, previews, strict=True):
-            item["preview"] = preview
+        with problems.at(question):
+            if base.startswith(("play:", "tune:")):
+                capture, proof = game_clips.prepare(root, engine, base, values, bound, problems, question)
+                if "settings" in proof[0]:
+                    keys = {(proof[0]["file"], name) for name in proof[0]["settings"]}
+                    if keys & settings:
+                        raise draft_art.invalid(
+                            "Offer each setting once. Related settings can share one tune question."
+                        )
+                    settings.update(keys)
+                captures.append((question, group, capture, proof))
+                continue
+            topic = topics[question - 1] if topics else ""
+            render = _renderer(root, engine, base, bound, topic, snapshots, cache)
+            for option, (value, item) in enumerate(zip(values, group, strict=True), 1):
+                with problems.at(question, option):
+                    if not value:
+                        raise draft_art.invalid("Supply a real game candidate in Name|effect|candidate.")
+                    _attach(group, option, render(value, item))
+    problems.check()
+    for question, group, capture, proof in captures:
+        with problems.at(question):
+            for option, (picture, evidence) in enumerate(zip(capture(), proof, strict=True), 1):
+                with problems.at(question, option):
+                    _attach(group, option, {**_keep(root, picture, snapshots), "play": evidence})
+    problems.check()
     for key, data in snapshots.items():
         _snapshot(root, key, data)
 

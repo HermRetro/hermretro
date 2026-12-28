@@ -91,6 +91,11 @@ def _success(item, field):
         return None
     if not value.lstrip().startswith("{"):
         return {}
+    # Resumed Hermes turns can keep one marker per image after the JSON.
+    if value.endswith("[screenshot]"):
+        content, *markers = value.split("\n[screenshot]")
+        if not any(markers):
+            value = content
     try:
         result = json.loads(value)
     except (ValueError, RecursionError):
@@ -120,7 +125,7 @@ def decision_cues(messages, stages):
 
     def decorate(item, identifier, field):
         call = calls.pop(item.get(identifier), None)
-        if not call or (result := _success(item, field)) is None:
+        if not call or not cues.wants_result(call["name"]) or (result := _success(item, field)) is None:
             return item
         args = _arguments(call) if design_cues.needs_arguments(call["name"], result) else None
         hint = cues.notice(call["name"], args if isinstance(args, dict) else {}, result)
@@ -196,6 +201,8 @@ def _short(value):
 
 def _past_drawings(arguments):
     """At a settled review's cache check, omit drawings already kept by Guided."""
+    if isinstance(arguments.get("repair"), list):
+        return {"repair": "[previews archived]"}
     bases, choices = arguments.get("bases"), arguments.get("choices")
     if not isinstance(bases, list) or not isinstance(choices, list) or len(bases) != len(choices):
         return arguments

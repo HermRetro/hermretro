@@ -42,8 +42,6 @@ class Authoring:
     )
     # Where a Guided game reads how to write its music and effects.
     sound: str = ""
-    # Whether it sends several emulator steps in one tool_call.
-    batches_steps: bool = False
     # Tips drawn from builds and play, and what a repeated result in one model request is shortened to.
     quality_tips: bool = False
     shortens_results: bool = False
@@ -161,9 +159,8 @@ AUTHORING = {
         schema=chromatic.schema,
         reply=chromatic.reply,
         inspect="Use chromatic_project_inspect for current project information.",
-        batches_steps=True,
         playing="See hermretro:game-planning references/gb-studio-routes.md for timed jumps. "
-        "Play without recording, up to ten chromatic_emulator_step entries per tool_call. "
+        'Play without recording. Keep each sequence in one chromatic_emulator_step inputs:"a:4 -:8 a:4". '
         "For fixes use a temporary startSceneId, startX and startY. Restore the start before delivery.",
         sound="See references/gb-studio-sound.md for audio. ",
     ),

@@ -25,7 +25,9 @@ in `gateway/`.
   game's questions, current review and tasks. `gateway/plan_cards.py`
   checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures ROM excerpts for sound and playtest reviews through the pinned Desktop player in
   `gateway/sound_capture.cjs` and serves its stereo samples through the `build` RPC's `sound` action).
-- `gateway/plan_previews.py` prepares original game materials and saves approved files. `gateway/draft_art.py`
+- `gateway/plan_previews.py` prepares original game materials and saves approved files.
+  `gateway/preview_repairs.py` groups errors and keeps failed drafts briefly in memory for that same
+  chat and review. A correction passes the full validation again. `gateway/draft_art.py`
   handles PNGs, palettes, pixel rows and layouts from a project tile sheet. `gateway/draft_scene.py`
   draws screens and short animations from shared layers and chosen art. `gateway/game_clips.py` uses the same player for gameplay frames
   and the broker's private builds for variations on integer settings in `tuning.py`.

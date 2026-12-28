@@ -276,6 +276,10 @@ class TestPlanInterview(PlanFixture, unittest.TestCase):
         self.assertTrue(self.ask("Which new ending?")["ok"])
 
 
+def draw(base, candidate, picked):
+    return draft_scene.renderer(base, picked)(candidate)
+
+
 class Scene(unittest.TestCase):
     def test_script_data_is_bounded_and_never_needs_a_project(self):
         for value in (
@@ -288,14 +292,27 @@ class Scene(unittest.TestCase):
             "t 1 1 63 1 Long",
             "o 1 1 1 1;" * 97,
             "o 1 1 1 1~" * 8,
-            "t 12 12 10 1 Hi~o 4 4 4 1",
-            "t 2 3 8 1 X;" * 6,
+            "t 12 12 5 1 Hi~o 4 4 4 1",
+            "t 2 3 8 1 X;" * 9,
         ):
             with self.subTest(value=value), self.assertRaises(plan_stages.StageError):
-                draft_scene.draw("scene:000,fff", value, None)
+                draw("scene:000,fff", value, None)
+
+    def test_animated_instructions_keep_their_own_frame_and_native_type_scale(self):
+        scene = "scene:000,fff t 80 10 12 1 @name"
+        dive = "o 80 40 3 1;t 80 80 1 1 Hold A"
+        soar = "o 80 20 3 1;t 80 80 2 1 Let go"
+        picture, labels = draw(scene, dive + "~" + soar, None)
+        picture.check()
+        self.assertEqual(
+            [(label["text"], label["size"], label.get("frame")) for label in labels],
+            [("@name", 12, None), ("Hold A", 8, 0), ("Let go", 16, 1)],
+        )
+        with self.assertRaisesRegex(plan_stages.StageError, "eight labels"):
+            draw(scene, dive + "~" + "t 2 3 8 1 X;" * 8, None)
 
     def test_shared_layers_and_transparency_are_exact(self):
-        screen, labels = draft_scene.draw(
+        screen, labels = draw(
             "scene:000,fff,00f\n b 0 0 160 20 2 ; t 40 10 10 1 Departures",
             "p -2 -2 3 .1/1. ; o 80 100 2 1 ; l 0 40 159 40 2 ",
             None,
@@ -309,9 +326,9 @@ class Scene(unittest.TestCase):
 
     def test_a_reused_screen_keeps_its_pixels_and_counts_towards_the_stamp_limit(self):
         scene = "scene:000,fff"
-        screen, _ = draft_scene.draw(scene, "o 30 70 10 1", None)
+        screen, _ = draw(scene, "o 30 70 10 1", None)
         stamp = "p 0 0 1 @look;"
-        repeated, _ = draft_scene.draw(scene, stamp * 4, lambda key: screen)
+        repeated, _ = draw(scene, stamp * 4, lambda key: screen)
         self.assertEqual(repeated.pixels, screen.pixels)
         with self.assertRaises(plan_stages.StageError):
-            draft_scene.draw(scene, stamp * 5, lambda key: screen)
+            draw(scene, stamp * 5, lambda key: screen)

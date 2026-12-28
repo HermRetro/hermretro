@@ -45,6 +45,21 @@ class Gameplay(PlanFixture, unittest.TestCase):
             )
         )
 
+    def test_collect_invalid_routes_and_art_before_spending_a_build_or_emulator_call(self):
+        result = self.ask(
+            "Speed?",
+            "Route?",
+            "Look?",
+            bases=[TUNE, "play:10:20", "colors:000,fff"],
+            choices=[VALUES, ["Left|Hide|@2000", "Right|Dash|Z:5"], ["Ink|Bold|00/00", "Night|Quiet|00/10"]],
+        )
+        self.assertEqual(result["code"], "INVALID")
+        for position in ("2.1", "2.2", "3.1"):
+            self.assertIn(position, result["error"])
+        self.capture.assert_not_called()
+        self.variants.assert_not_called()
+        self.assertFalse(self.plan()["questions"])
+
     def test_two_routes_in_one_emulator_call_cache_and_restore_independently_of_chat(self):
         self.sample()
         for attempt in range(2):

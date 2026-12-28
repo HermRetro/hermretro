@@ -9,6 +9,8 @@ function ScreenText({ label, name }) {
   return (
     <span
       dir="auto"
+      data-frame={label.frame}
+      hidden={label.frame > 0}
       style={{ left: label.x / 1.6 + '%', top: label.y / 1.44 + '%', color: label.color, fontSize: size / 1.6 + 'cqi' }}
     >{text}</span>
   )

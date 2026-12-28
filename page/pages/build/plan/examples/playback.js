@@ -14,6 +14,7 @@ export async function loadClip(canvas, option, Image) {
   if (!sheets.has(option)) sheets.set(option, decode(option, Image))
   const sheet = await sheets.get(option)
   const context = canvas.getContext('2d')
+  const labels = option.labels?.length ? canvas.parentElement.querySelectorAll('[data-frame]') : []
   let last = -1
   return elapsed => {
     const frame = Math.min(frames - 1, Math.floor(elapsed * fps / 1000))
@@ -21,6 +22,7 @@ export async function loadClip(canvas, option, Image) {
       last = frame
       context.clearRect(0, 0, width, height)
       context.drawImage(sheet, 0, frame * height, width, height, 0, 0, width, height)
+      for (const label of labels) label.hidden = Number(label.dataset.frame) !== frame
     }
     return frame < frames - 1
   }

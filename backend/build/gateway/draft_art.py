@@ -70,7 +70,7 @@ def indexed(rows: str, palette: list[bytes]) -> Picture:
     try:
         return Picture(width, height, b"".join(table[c] for line in lines for c in line))
     except KeyError as error:
-        raise invalid("Use colour indices from 0, or . for transparent pixels.") from error
+        raise invalid(f"Unknown pixel {error.args[0]!r}. Use 0–{len(palette) - 1:x} or . for clear.") from error
 
 
 def project_picture(root: Path | None, engine: str, name: str) -> Picture:
@@ -123,7 +123,7 @@ def _strip(picture, spec):
     return Picture(picture.width // count, picture.height, pixels, count, fps)
 
 
-def layouts(root, engine, base, values):
+def _layout(root, engine, base):
     """One real project sheet, shared by all candidates. Keep the exact recipe for the selected map."""
     spec, _, path = base.partition(" ")
     match = re.fullmatch(r"tiles:(\d{1,2})(?::(\d{1,5}(?:,\d{1,5}){0,15}))?", spec)
@@ -146,7 +146,8 @@ def layouts(root, engine, base, values):
         return [sheet.pixels[pos : pos + side * 4] for pos in range(start, start + side * stride, stride)]
 
     tiles = {f"{i:x}": tile(index) for i, index in enumerate(ids)}
-    for value in values:
+
+    def draw(value):
         rows = value.lower().split("/")
         width, height = len(rows[0]) * side, len(rows) * side
         if (
@@ -160,22 +161,27 @@ def layouts(root, engine, base, values):
             pixels = b"".join(tiles[key][y] for row in rows for y in range(side) for key in row)
         except KeyError as error:
             raise invalid("Use 0–f to index the selected tiles.") from error
-        yield Picture(width, height, pixels)
+        return Picture(width, height, pixels)
+
+    return draw
 
 
-def pictures(root, engine, base, values):
+def renderer(root, engine, base):
+    """Decode the common source once. Each candidate can then fail independently."""
+    if base.startswith("tiles:"):
+        return _layout(root, engine, base)
     if base.startswith("ink:"):
-        return [indexed(base[4:], colors(value)) for value in values]
+        return lambda value: indexed(base[4:], colors(value))
     if base.startswith("colors:"):
         palette = colors(base[7:])
-        return [indexed(value, palette) for value in values]
+        return lambda value: indexed(value, palette)
     if base.lower().endswith(".png"):
         original = project_picture(root, engine, base)
-        return [original if value == "=" else _recolor(original, value) for value in values]
+        return lambda value: original if value == "=" else _recolor(original, value)
     if base.startswith("strip:"):
-        return [_strip(project_picture(root, engine, name), base) for name in values]
+        return lambda name: _strip(project_picture(root, engine, name), base)
     if not base:
-        return [project_picture(root, engine, name) for name in values]
+        return lambda name: project_picture(root, engine, name)
     raise invalid(
         "Use a project PNG, tiles:8 sheet.png, ink:rows, colors:palette, scene:palette, lines, strip, play or tune."
     )
