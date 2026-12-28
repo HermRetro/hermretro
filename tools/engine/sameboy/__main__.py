@@ -25,7 +25,11 @@ def main() -> None:
     route = parser.add_mutually_exclusive_group()
     route.add_argument("--frames", type=int, help="neutral frames after boot (default 600)")
     route.add_argument("--inputs", help="buttons and frame counts, e.g. --inputs='-:120 right+a:60'")
-    parser.add_argument("--all-cuts", action="store_true", help="reboot after every SRAM byte in four saves")
+    parser.add_argument(
+        "--all-cuts",
+        action="store_true",
+        help="reboot after every SRAM byte in four saves and retry each missed V3 write",
+    )
     parser.add_argument(
         "--v3",
         action="store_true",

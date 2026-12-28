@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1115,
  "symlink_count": 0,
- "total_bytes": 40499136,
+ "total_bytes": 40500789,
  "suffix_counts": {
   ".js": 470,
   ".py": 160,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "32f9b3b0e90361266832a1c063740a31210b775dd444dc1bfb4a0f655b31017f",
+ "aggregate_sha256": "35b172a71dd621c9874b9213710bf2106d2d0c2c0554100c8c03f9d55ddb87c7",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 23753,
+   "size": 24140,
    "mode": "0o644",
-   "sha256": "47001e93c3146351cd4536dff5ce6246cd4cc58d8d856475739c08bf8055bc22"
+   "sha256": "ba8fb975600a6ac030ed0d0a0b171cc2d18b16fe0dc8f846ee758c6631beb71a"
   },
   {
    "path": "assets/music/README.md",
@@ -2264,9 +2264,9 @@
   {
    "path": "examples/v3/assets/plugins/save/src/journal.c",
    "type": "file",
-   "size": 6147,
+   "size": 7413,
    "mode": "0o644",
-   "sha256": "c50eac6d98c42bfa6400f1ea0ed5db84964b42b26e06ef1be04646d9b8cfede0"
+   "sha256": "2233152c9b85024068b3e20aa1656e528f8a4d274accb03d4bf9069c9e7f6351"
   },
   {
    "path": "examples/v3/assets/plugins/save/src/journal.h",
@@ -2567,7 +2567,7 @@
    "type": "file",
    "size": 55533,
    "mode": "0o644",
-   "sha256": "1120360bd62f7286744d5ce526bc48661dcc8c72b4f05c44ae4182a64e2539cc"
+   "sha256": "50814f02585d85cf947206093cd3e1d77b85b9545637c1f05be6aafd4d57f7c4"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

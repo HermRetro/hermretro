@@ -38,6 +38,10 @@ class HardwareAudit(unittest.TestCase):
                 run.check()
             stats[field] = prior
 
+    def test_fault_positions_include_repeated_addresses_only_when_the_byte_changes(self):
+        run = Run({"sramWrites": 4}, b"", b"", b"", b"ac", b"\x00\x00a\x01\x00b\x01\x00b\x01\x00c")
+        self.assertEqual(run.changing_writes(b"ax"), [2, 4])
+
     def test_each_cut_is_an_exact_snapshot_and_the_last_matches_the_battery(self):
         run = Run({"sramWrites": 2}, b"", b"", b"", b"ac", b"\x01\x00b\x01\x00c")
         self.assertEqual(list(run.cuts(b"ax")), [b"ax", b"ab", b"ac"])

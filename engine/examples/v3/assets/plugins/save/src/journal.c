@@ -32,42 +32,51 @@ static void hr_save_put_key(hr_save_record_t p, uint32_t key) {
     hr_save_put_word(p + 2, key >> 16);
 }
 
-/* CRC-16/CCITT-FALSE, four input bits per table lookup. */
-static const uint16_t hr_save_table[] = {0,      0x1021, 0x2042, 0x3063, 0x4084, 0x50a5, 0x60c6, 0x70e7,
-                                         0x8108, 0x9129, 0xa14a, 0xb16b, 0xc18c, 0xd1ad, 0xe1ce, 0xf1ef};
-static uint16_t hr_save_checksum(hr_save_record_t p, uint16_t count) {
-    uint16_t crc = 0xffff;
-    for (uint16_t i = VERSION; i < count; ++i) {
-        if (i == CRC || i == CRC + 1) continue;
-        crc ^= (uint16_t)p[i] << 8;
-        crc = (crc << 4) ^ hr_save_table[crc >> 12];
-        crc = (crc << 4) ^ hr_save_table[crc >> 12];
+/* CRC-16/CCITT-FALSE. Split the header from the payload so the
+   inner loop can walk a contiguous byte range without skipping the CRC. */
+static uint16_t hr_save_crc(uint16_t crc, const volatile uint8_t *p, uint16_t n) {
+    while (n--) {
+        uint8_t mix = (crc >> 8) ^ *p++;
+        mix ^= mix >> 4;
+        crc = (crc << 8) ^ ((uint16_t)mix << 12) ^ ((uint16_t)mix << 5) ^ mix;
     }
     return crc;
 }
 
+static uint16_t hr_save_checksum(hr_save_record_t p, uint16_t count) {
+    uint16_t crc = hr_save_crc(0xffff, p + VERSION, CRC - VERSION);
+    return hr_save_crc(crc, p + PAYLOAD, count - PAYLOAD);
+}
+
+/* Keep the bus read in its own function. SDCC 4.5 can reuse the byte
+   just written in a direct volatile comparison, masking a failed write. */
+static uint8_t hr_save_marker(hr_save_record_t p) {
+    return p[MARK];
+}
+
+static uint8_t hr_save_matches(hr_save_record_t bank) {
+    return bank[1] == HR_SAVE_SLOTS && hr_save_word(bank + 2) == HR_SAVE_CAPACITY &&
+           hr_save_key_at(bank + 4) == HR_SAVE_NAMESPACE && hr_save_key_at(bank + 8) == ~HR_SAVE_NAMESPACE;
+}
+
 static uint8_t hr_save_layout(uint8_t writing) {
     hr_save_record_t bank = BANK_ZERO;
-    if (bank[0] == DIRECTORY) {
-        if (bank[1] != HR_SAVE_SLOTS || hr_save_word(bank + 2) != HR_SAVE_CAPACITY ||
-            hr_save_key_at(bank + 4) != HR_SAVE_NAMESPACE || hr_save_key_at(bank + 8) != ~HR_SAVE_NAMESPACE)
-            return SAVE_LAYOUT;
-        return 0;
-    }
+    if (bank[0] == DIRECTORY) return hr_save_matches(bank) ? 0 : SAVE_LAYOUT;
     if (bank[0] != 0 && bank[0] != 255) return SAVE_LAYOUT;
     if (!writing) return SAVE_EMPTY;
     /* A partly initialized directory is safe to retry. Never reinterpret a
        different partitioning, a foreign save or a damaged directory. */
     uint8_t blank = bank[HR_SAVE_DIRECTORY];
     if (blank != 0 && blank != 255) return SAVE_LAYOUT;
-    for (uint16_t i = HR_SAVE_DIRECTORY; i < 8192u; ++i)
-        if (bank[i] != blank) return SAVE_LAYOUT;
+    for (hr_save_record_t p = bank + HR_SAVE_DIRECTORY; p != bank + 8192u; ++p)
+        if (*p != blank) return SAVE_LAYOUT;
     bank[1] = HR_SAVE_SLOTS;
     hr_save_put_word(bank + 2, HR_SAVE_CAPACITY);
     hr_save_put_key(bank + 4, HR_SAVE_NAMESPACE);
     hr_save_put_key(bank + 8, ~HR_SAVE_NAMESPACE);
+    if (!hr_save_matches(bank)) return SAVE_INVALID;
     bank[0] = DIRECTORY;
-    return 0;
+    return hr_save_marker(bank) == DIRECTORY ? 0 : SAVE_INVALID;
 }
 
 static uint8_t hr_save_valid(hr_save_record_t p) {
@@ -88,29 +97,45 @@ static uint8_t hr_save_valid(hr_save_record_t p) {
 }
 
 static hr_save_record_t hr_save_current(hr_save_record_t a, hr_save_record_t b) {
-    if (!hr_save_valid(a)) return hr_save_valid(b) ? b : 0;
-    if (!hr_save_valid(b)) return a;
-    return (uint8_t)(a[SEQUENCE] - b[SEQUENCE]) < 128 ? a : b;
+    /* Inspect the newer candidate first. A bad marker, length or checksum
+       falls through to the other copy even across sequence wraparound. */
+    hr_save_record_t newest = (uint8_t)(a[SEQUENCE] - b[SEQUENCE]) < 128 ? a : b;
+    hr_save_record_t other = newest == a ? b : a;
+    if (hr_save_valid(newest)) return newest;
+    return hr_save_valid(other) ? other : 0;
+}
+
+/* Compute the expected checksum from the original bytes. A checksum
+   taken only from SRAM could accept a missing write as valid data. */
+static uint16_t hr_save_write(hr_save_record_t to, const uint8_t *data, uint16_t size, uint16_t crc) {
+    crc = hr_save_crc(crc, data, size);
+    while (size--) *to++ = *data++;
+    return crc;
 }
 
 static uint8_t hr_save_store(hr_save_record_t to, hr_save_record_t last) {
+    uint8_t header[CRC], field[6];
     to[MARK] = 0;
-    to[VERSION] = HR_SAVE_VERSION;
-    to[SEQUENCE] = last ? last[SEQUENCE] + 1 : 0;
-    hr_save_put_word(to + SIZE, HR_SAVE_RECORD);
+    if (hr_save_marker(to)) return SAVE_INVALID;
+    header[VERSION] = HR_SAVE_VERSION;
+    header[SEQUENCE] = last ? last[SEQUENCE] + 1 : 0;
+    hr_save_put_word(header + SIZE, HR_SAVE_RECORD);
+    uint16_t crc = hr_save_write(to + VERSION, header + VERSION, CRC - VERSION, 0xffff);
     uint16_t pos = PAYLOAD;
     for (uint8_t i = 0; i < HR_SAVE_FIELDS; ++i) {
         const hr_save_field_t *f = &hr_save_fields[i];
-        hr_save_put_key(to + pos, f->key);
-        hr_save_put_word(to + pos + 4, f->size);
-        pos += 6;
-        for (uint16_t j = 0; j < f->size; ++j)
-            to[pos++] = f->data[j];
+        hr_save_put_key(field, f->key);
+        hr_save_put_word(field + 4, f->size);
+        crc = hr_save_write(to + pos, field, sizeof field, crc);
+        pos += sizeof field;
+        crc = hr_save_write(to + pos, f->data, f->size, crc);
+        pos += f->size;
     }
-    if (pos != HR_SAVE_RECORD) return SAVE_INVALID;
-    hr_save_put_word(to + CRC, hr_save_checksum(to, pos));
+    if (pos != HR_SAVE_RECORD || hr_save_checksum(to, pos) != crc) return SAVE_INVALID;
+    hr_save_put_word(to + CRC, crc);
+    if (hr_save_word(to + CRC) != crc) return SAVE_INVALID;
     to[MARK] = COMMITTED;
-    return hr_save_valid(to) ? 0 : SAVE_INVALID;
+    return hr_save_marker(to) == COMMITTED ? 0 : SAVE_INVALID;
 }
 
 static void hr_save_restore(hr_save_record_t from) {

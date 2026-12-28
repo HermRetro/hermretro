@@ -7,6 +7,7 @@ import re
 import struct
 import subprocess
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 EXCLUDED = {"cheat_search", "cheats", "debugger", "rewind", "sm83_disassembler", "symbol_hash"}
@@ -63,6 +64,10 @@ class Run:
         if image != self.battery:
             raise ValueError("Save journal does not match the resulting SRAM.")
 
+    def changing_writes(self, initial: bytes) -> list[int]:
+        """One-based bus positions at which dropping a byte would change the image."""
+        return [i for i, (before, after) in enumerate(pairwise(self.cuts(initial)), 1) if before != after]
+
 
 class Probe:
     def __init__(self, source: Path, work: Path):
@@ -105,9 +110,21 @@ class Probe:
         *,
         render: bool = False,
         bounce: bool = True,
+        drop_write: int = 0,
     ) -> Run:
+        if not 0 <= drop_write <= 4096:
+            raise ValueError("Choose a recorded SRAM write or zero for a normal boot")
         done = subprocess.run(
-            [self.command, self.boot, rom, str(len(keys)), str(fill), str(int(render)), str(int(bounce))],
+            [
+                self.command,
+                self.boot,
+                rom,
+                str(len(keys)),
+                str(fill),
+                str(int(render)),
+                str(int(bounce)),
+                str(drop_write),
+            ],
             input=keys + battery,
             capture_output=True,
             timeout=90,

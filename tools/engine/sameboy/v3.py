@@ -1,4 +1,4 @@
-"""Reboot real V3 cartridges with each prefix of a save write observed by SameBoy."""
+"""Check V3 SRAM recovery after interrupted, missing and damaged writes on SameBoy."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import Probe
+from core import Probe, Run
 from regressions import ROOT, require
 
 
@@ -64,6 +64,30 @@ def end_of_sequence(battery: bytes, capacity: int) -> bytes:
     return bytes(result)
 
 
+def missed_writes(
+    probe: Probe, rom: Path, pool: ThreadPoolExecutor, initial: bytes, good: Run, exhaustive: bool
+) -> int:
+    """Withhold one changing write, let the game finish, then retry from a cold boot."""
+    positions = good.changing_writes(initial)
+    require(bool(positions), "The reference save changed no bytes")
+    if not exhaustive:
+        positions = sorted({positions[0], positions[len(positions) // 2], positions[-1]})
+
+    def check(position: int) -> None:
+        keys = bytes([16]) * 80
+        failed = probe.run(rom, keys, initial, drop_write=position)
+        failed.check()
+        require(failed.ram[0xC05:0xC07] == bytes([2, 0x5A]), f"Missed write {position} went undetected")
+        retry = probe.run(rom, keys, failed.battery)
+        retry.check()
+        # The fixture records the restored fields before attempting the next write.
+        require(retry.ram[0xC00:0xC07] == good.ram[0xC00:0xC07], f"Missed write {position} lost prior state")
+        require(retry.battery == good.battery, f"Retry after missed write {position} changed the result")
+
+    list(pool.map(check, positions))
+    return len(positions)
+
+
 def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None:
     rom, upgrade, unsupported = cartridges(work, toolchain, [("journal", str(i)) for i in (1, 2, 3)])
     index = json.loads((rom.parents[1] / "src/baked/index.json").read_text())
@@ -80,7 +104,7 @@ def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None
         require(result[:5] == target and result[6] == 0x5A, f"Cut {cut}, expected {list(target)}, got {list(result)}")
         return 1
 
-    total = 0
+    total = missed = 0
     battery = bytes([255]) * 8192
     verify((0, bytes(8192), 0))
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -99,6 +123,7 @@ def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None
                 if exhaustive or cut in (0, 1, 2, 6, 11, 12, 13, count // 2, count - 1, count)
             )
             total += sum(pool.map(verify, cases))
+            missed += missed_writes(probe, rom, pool, battery, written, exhaustive)
             battery = written.battery
         require(battery[12 + capacity + 2] == 0, "Generation did not wrap")
         corruptions = []
@@ -124,5 +149,6 @@ def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None
         blocked.ram[0xC05] == 3 and not blocked.writes and battery == blocked.battery, "Unsupported upgrade wrote SRAM"
     )
     print(
-        f"V3 passed {total} interrupted reboots, {size} corruptions, sequence wrap, migration and downgrade protection."
+        f"V3 passed {total} interrupted reboots, {missed} missed writes and retries, "
+        f"{size} corruptions, sequence wrap, migration and downgrade protection."
     )

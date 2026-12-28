@@ -11,9 +11,9 @@ g.on("pressed & J_B", "hr_restore(1)")
 
 Omit fields to store all game variables. Plugin state, the current room, player location, health, unlocked abilities, collected items, checkpoint and terrain changes are included when present. For a raw WRAM buffer use `g.save.blob("flags", 128)`. The converter reports record size and capacity. Reduce fields or slots if full.
 
-`hr_store(slot)`, `hr_restore(slot)` and `hr_exists(slot)` return 1 on success. The first two update save_ok and save_error. save_slot selects the active slot. Error codes are 1 empty, 2 damaged, 3 incompatible version, 4 different layout, 5 invalid slot or missing cartridge RAM. A failed restore leaves game fields intact.
+`hr_store(slot)`, `hr_restore(slot)` and `hr_exists(slot)` return 1 on success. The first two update save_ok and save_error. save_slot selects the active slot. Error codes are 1 empty, 2 damaged record or failed write verification, 3 incompatible version, 4 different layout, 5 invalid slot or missing cartridge RAM. A failed restore leaves game fields intact.
 
-Autosave accepts "checkpoint", "room" or a positive update interval. The default is manual. Autoload tries slot zero after initialization. Avoid frequent writes during action. Capture longer evidence around large saves. Verify a restart and a load from an empty slot.
+Autosave accepts "checkpoint", "room" or a positive update interval. The default is manual. Autoload tries slot zero after initialization. The writer checks the original data against SRAM before committing. A failed write leaves the previous record available for retry. Avoid frequent writes during action. Capture longer evidence around large saves. Verify a restart and a load from an empty slot.
 
 To rename a field, increase version and specify the supported old version.
 

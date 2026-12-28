@@ -9,6 +9,7 @@
 enum { VRAM, OAM, PALETTE, DMA, LCD_OFF, SRAM_OFF, COUNT };
 static unsigned faults[COUNT], frames, writes, transfers, first_pc, pc, first_frame;
 static unsigned min_sp = 0xE000;
+static unsigned drop_write;
 static uint8_t *keys;
 static unsigned length;
 static bool latched;
@@ -48,6 +49,8 @@ static bool writing(GB_gameboy_t *gb, uint16_t a, uint8_t value) {
         transfers++;
     } else if (a >= 0xA000 && a < 0xC000) {
         if (!gb->mbc_ram_enable) fault(SRAM_OFF);
+        /* A missed write leaves the CPU running. Log only writes reaching SRAM. */
+        if (drop_write && !--drop_write) return false;
         if (writes < sizeof journal / sizeof *journal) {
             journal[writes][0] = a & 255;
             journal[writes][1] = (a >> 8) - 0xA0;
@@ -86,7 +89,8 @@ int ports(const char *mode, const char *boot, const char *rom, unsigned length);
 int main(int argc, char **argv) {
     if (argc == 6 && !strcmp(argv[1], "--ports"))
         return ports(argv[2], argv[3], argv[4], strtoul(argv[5], NULL, 10));
-    if (argc != 7) return 2;
+    if (argc != 8) return 2;
+    drop_write = strtoul(argv[7], NULL, 10);
     bool render = atoi(argv[5]) != 0;
     length = strtoul(argv[3], NULL, 10);
     if (!length || length > 36000) return 2;
@@ -121,6 +125,7 @@ int main(int argc, char **argv) {
         if (cycles > remaining) return 6;
         remaining -= cycles;
     }
+    if (drop_write) return 7; /* Never reached the requested fault. */
     printf("{\"frames\":%u,\"minSP\":%u,\"transfers\":%u,\"sramWrites\":%u,\"sramBytes\":%u,"
            "\"pc\":%u,\"firstFrame\":%u,\"vram\":%u,\"oam\":%u,\"palette\":%u,"
            "\"dma\":%u,\"lcdOff\":%u,\"sramOff\":%u}\n",
