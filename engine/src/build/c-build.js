@@ -19,6 +19,7 @@ import { outsideGameDiagnostic } from "./c-dependencies.js";
 import { cOutputDiagnostics } from "./c-diagnostics.js";
 import { compilerAdvice } from "./c-advice.js";
 import { stagedSystems } from "./c-impact.js";
+import { objectFootprint } from "./c-footprint.js";
 import { checkArtwork } from "./c-art.js";
 import { compilationCache } from "./c-cache.js";
 import { typeTable } from "./c-types.js";
@@ -146,11 +147,14 @@ export function buildCGame(project, options) {
 
 export async function checkCGame(project, { files, ...options }) {
   if (project.format !== "c") throw new GameStudioProjectError("NOT_C_GAME", "Select a C project first.");
-  const { success, budget, diagnostics, diagnosticsTruncated } = await runCCompiler(project, options, { files });
+  const { success, budget, objectBytes, diagnostics, diagnosticsTruncated } = await runCCompiler(project, options, {
+    files,
+  });
   return {
     success,
     checked: files ? "compile" : "link",
     ...(budget && { budget }),
+    ...(objectBytes && { objectBytes }),
     ...(diagnostics.length && { diagnostics: diagnostics.slice(0, 4) }),
     ...(diagnosticsTruncated || diagnostics.length > 4 ? { diagnosticsTruncated: true } : {}),
   };
@@ -270,6 +274,11 @@ async function runCCompiler(project, options, check) {
         ...(success && settings.runtimeVersion ? await compilerAdvice(staging, sources, objects) : []),
       ],
     });
+    // A failed link can still identify the units to split. Only inspect
+    // successful, dependency-checked compilations. Routine builds pay no cost.
+    const measure = settings.runtimeVersion === 3 && (check || options.measureObjects || !success);
+    if (measure && !cancelled && !timedOut && !compiled.outside && sources.every((_, i) => compiled.outcomes[i]?.ok))
+      report.objectBytes = await objectFootprint(staging, sources, objects);
     if (check) return { success, budget: memory?.budget, ...report };
     const debugInfo =
       success && settings.runtimeVersion

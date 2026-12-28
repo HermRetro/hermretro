@@ -44,6 +44,12 @@ These describe initial placements. Check live effects, layers and shots on a ROM
 `linePeak` estimates the most sprite pieces on a single world line in a 160-pixel view at the initial
 placements. Later movement, attachment layers, custom drawing and weather need a live check.
 
+The converter estimates declared resources. For custom C or a crowded bank, use `chromatic_c_check {}`.
+Read `budget` for linked headroom and `objectBytes.largestFiles` for what to split.
+To measure just one source, pass `{"files":["src/atlas.c"]}`. A full build also includes object sizes.
+These counts cover compiled game code and data. Libraries, explicit memory addresses, gaps and stack
+use need separate checks. Treat `unmeasured` files or `unclassified` bytes as gaps.
+
 ## Name the outcome
 
 ```python

@@ -79,3 +79,33 @@ void main(void) {
   assert.equal(miss.observed.variables[0].value, 0);
   assert.equal(miss.screens.length, 1);
 });
+
+test("V3 object sizes survive caching, identify failed links and stay out of routine receipts", { skip }, async (t) => {
+  const { call, write } = await cStudio(t, "Sizes", { ...meta, "hermretro/foundation": "bare" });
+  await write("src/main.c", "#include <gb/gb.h>\nvoid main(void) { for (;;) vsync(); }\n");
+  const cost = (bytes) => write("src/tiles.c", `#pragma bank 255
+#include <stdint.h>
+uint8_t scratch[37];
+const uint8_t leaves[${bytes}] = { 7 };
+`);
+  await cost(192);
+  const full = await call("rom_build", { detail: "full" });
+  assert.equal(full.success, true, JSON.stringify(full.diagnostics));
+  const row = { source: "src/tiles.c", rom: 192, wram: 37 };
+  assert.ok(full.objectBytes.rom > 192);
+  assert.deepEqual(full.objectBytes.largestFiles[0], row);
+  const cached = await call("rom_build", { detail: "full" });
+  assert.equal(cached.incremental.compiled, 0);
+  assert.deepEqual(cached.objectBytes, full.objectBytes);
+  const compact = await call("rom_build");
+  assert.equal(compact.objectBytes, undefined);
+  assert.equal(compact.rom.sha256, full.rom.sha256);
+  const link = await call("c_check");
+  assert.deepEqual(link.objectBytes, full.objectBytes);
+  const selected = await call("c_check", { files: ["src/tiles.c"] });
+  assert.deepEqual(selected.objectBytes, { measured: 1, rom: 192, wram: 37, largestFiles: [row] });
+  await cost(16500);
+  const failed = await call("rom_build");
+  assert.equal(failed.success, false);
+  assert.deepEqual(failed.objectBytes?.largestFiles[0], { ...row, rom: 16500 }, JSON.stringify(failed.diagnostics));
+});

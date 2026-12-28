@@ -82,7 +82,7 @@ export function registerBuildTools(server, context) {
         spritePoses,
         checks,
         systems,
-      } = await buildCGame(project, input);
+      } = await buildCGame(project, { ...input, measureObjects: detail === "full" });
       const result = editableRuntime(runtimeVersion) && detail !== "full" ? compactRuntimeBuild(build) : build;
       if (result.success) {
         meta["hermretro/build-sources"] = sourcesDigest;

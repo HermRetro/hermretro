@@ -2,11 +2,11 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1101,
+ "file_count": 1102,
  "symlink_count": 0,
- "total_bytes": 40456459,
+ "total_bytes": 40462786,
  "suffix_counts": {
-  ".js": 469,
+  ".js": 470,
   ".py": 155,
   ".c": 129,
   ".json": 97,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "deda793d563a43f3b9316c33d9c76a7476c0210d696b902df043aca395ef06b9",
+ "aggregate_sha256": "2c9c2b35a3ecde11070f5f03c34e01e7d0a420e72ed82efa2b48a5812bb17eb4",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 22134,
+   "size": 22715,
    "mode": "0o644",
-   "sha256": "461b001bc37f711e6c4408bff793165a92952be37fd70e54801c4acf71dfb468"
+   "sha256": "837a37dc0170283a4e0fb0a159267d219d73b1fac6ec7b666975df1d820e0fc9"
   },
   {
    "path": "assets/music/README.md",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2021673,
+   "size": 2023429,
    "mode": "0o644",
-   "sha256": "58f73f44ad21cf2b5a47ad2082c017a9e20cae5a14b9f2702097eb7cfef0c4e5"
+   "sha256": "5113037146e34d0ea03e2e666c7da3f65748a10ca694169faa15cc6c065209a1"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -3174,9 +3174,9 @@
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 13474,
+   "size": 14035,
    "mode": "0o644",
-   "sha256": "5bcff4c4b499b8668c11df429e07033c98723a75abb3cd0ad203522177ffca16"
+   "sha256": "a4732f1a5cf32f37106909afb5705b04b32df10829d61c6898fc5892fe17088f"
   },
   {
    "path": "src/build/c-cache.js",
@@ -3214,6 +3214,13 @@
    "sha256": "cd3df5b8b19ba06275265757d4d1e82e2256984859bd72786de9d21baf67642d"
   },
   {
+   "path": "src/build/c-footprint.js",
+   "type": "file",
+   "size": 3327,
+   "mode": "0o644",
+   "sha256": "98421247d77d40acba28146120dd56462967e7743d6a0be6b560d930eb785af4"
+  },
+  {
    "path": "src/build/c-game-settings.js",
    "type": "file",
    "size": 6843,
@@ -3223,9 +3230,9 @@
   {
    "path": "src/build/c-impact.js",
    "type": "file",
-   "size": 1696,
+   "size": 1719,
    "mode": "0o644",
-   "sha256": "3cef79f7156519a836a3f26801b647c64a9f4ae03468ed48035f88df51551aa8"
+   "sha256": "fe79ccd13c05715c1e443e5e9fc4a764408d89fd3f0c2081f88120f635e71bee"
   },
   {
    "path": "src/build/c-memory.js",
@@ -4196,9 +4203,9 @@
   {
    "path": "src/project/c-conversion.js",
    "type": "file",
-   "size": 7276,
+   "size": 7313,
    "mode": "0o644",
-   "sha256": "06dedddca9f04bcb5c5718fc0973d516603676cb26863616a8749c00e581628f"
+   "sha256": "ea09ce8d745e36534f056a85347cf9d7d867872b770bb8bba09bc450850a1538"
   },
   {
    "path": "src/project/inventory.js",
@@ -4455,9 +4462,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 15653,
+   "size": 15695,
    "mode": "0o644",
-   "sha256": "b5c61e185a81558e802a9021accfbab01a2f0938881fada9652601cf3baf17cf"
+   "sha256": "ebf4a90572a6b2f0cac1b2280019ca7d10b2931471eca408b159702bf7b24654"
   },
   {
    "path": "src/tool-domains/chromatic.js",

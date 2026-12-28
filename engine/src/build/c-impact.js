@@ -18,7 +18,7 @@ const areas = [
   ["sequences", /^game_cue/],
 ];
 
-function area(path) {
+export function sourceSystem(path) {
   if (path === "gbdk.json") return "cartridge";
   if (!path.startsWith("src/") || path === "src/baked/index.json") return;
   if (!path.startsWith("src/baked/")) return "native";
@@ -32,7 +32,7 @@ function area(path) {
 export function stagedSystems(files) {
   const hashes = new Map();
   for (const file of files) {
-    const name = area(file.path);
+    const name = sourceSystem(file.path);
     if (!name) continue;
     if (!hashes.has(name)) hashes.set(name, createHash("sha256"));
     hashes.get(name).update(file.path).update("\0").update(file.sha256).update("\0");

@@ -148,6 +148,7 @@ function addComposition(answer, data) {
   answer.target = profile.target;
   if (profile.mapBytes) answer.mapBytes = profile.mapBytes;
   answer.estimates = profile.estimates;
+  answer.estimateScope = "declared";
   addCosts(answer, data.profile);
   addLogic(answer, data.game);
   const helpers = helperPaths.safeParse(data.game.helpers);
