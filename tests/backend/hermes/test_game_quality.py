@@ -42,7 +42,23 @@ class GameQuality(unittest.TestCase):
     def step(self, *buttons):
         return self.call("emulator_step", {"frame": 20}, {"buttons": list(buttons), "frames": 3}).get("notice")
 
-    def test_only_v2_opens_with_game_rules_and_checks(self):
+    def test_v3_opens_with_the_selected_authoring_path(self):
+        for foundation in ("runtime", "bare"):
+            with self.subTest(foundation=foundation):
+                created = self.call(
+                    "project_create",
+                    {"format": "c"},
+                    {"template": "c", "select": True, "foundation": foundation},
+                    engine=engines.HERMRETRO_V3,
+                )
+                notice = created["notice"]
+                self.assertNotIn("studio.Game", notice)
+                for tip in ("from hermretro import Game", "g.check", "g.build()", "assets/art/make.py"):
+                    self.assertEqual(tip in notice, foundation == "runtime", notice)
+                for tip in ("src/main.c", "play-routes.json", '["-:60",{"ready":1}]'):
+                    self.assertEqual(tip in notice, foundation == "bare", notice)
+
+    def test_only_v2_opens_with_legacy_studio_game(self):
         for engine in (engines.HERMRETRO_V2, engines.HERMRETRO, engines.SCRATCH):
             with self.subTest(engine=engine):
                 created = self.call("project_create", {"format": "c"}, {"template": "c", "select": True}, engine=engine)

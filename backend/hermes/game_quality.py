@@ -206,6 +206,15 @@ def observe(state, tool, args, data, *, response=None):
     chosen = engines.of(state.get("engine"))
     if tool == "project_create" and args.get("template") == "c" and args.get("select"):
         state["firstPlay"] = True
+        if chosen.game_plugins:
+            if args.get("foundation") == "bare":
+                return (
+                    'Edit src/main.c. Check your C globals in play-routes.json, e.g. {"idle":[["-:60",{"ready":1}]]}.'
+                )
+            return (
+                "In assets/art/make.py use `from hermretro import Game`. "
+                "Add g.check before g.build(). Convert with chromatic_project_script."
+            )
         if chosen.game_checks:
             if args.get("foundation") == "bare":
                 return "Write your own src/main.c. Check the requested behavior with play-routes.json or live play."
