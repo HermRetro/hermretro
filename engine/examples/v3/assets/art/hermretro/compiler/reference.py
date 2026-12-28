@@ -36,7 +36,7 @@ GUIDES = {
         'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
     "api:maps": (
-        "Generate maps, paths and dungeons. Layer art, collision and markers. Import Tiled and LDtk.",
+        "Generate room layouts, dungeons, paths and connected terrain. Layer foreground tiles, collision and markers. Import LDtk maps.",
         "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.layer room.material room.path room.inputs room.reachable room.buffer",
         'r=g.world.layout(20,18).stamp(2,4,["@..k"])\ng.room("pier",r)\ng.player(at="@")\ng.pickup("key",at="k")\ng.check("get","right:16",key=1)',
     ),

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1165,
  "symlink_count": 0,
- "total_bytes": 40751859,
+ "total_bytes": 40751905,
  "suffix_counts": {
   ".js": 476,
   ".py": 184,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "a3b2c2f5725217ea9919b6f0a9b9463e2b6142850784604da7bbf521afd6f81b",
+ "aggregate_sha256": "daceae9a06ca5d3ebc51f4c8653fcde1dc6b6a7892b070129576d9dc7226c85e",
  "entries": [
   {
    "path": "LICENSE",
@@ -1130,9 +1130,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 12573,
+   "size": 12608,
    "mode": "0o644",
-   "sha256": "0db14e4ee7f444de8d77c1dcbf7df1a0d776550a892fe05344de4936c2390005"
+   "sha256": "781ac701b0c2690e3d6750cd1c1e86da12ec5906d6bfba9621bf2b9281d7766d"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -1403,9 +1403,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/racing/track.py",
    "type": "file",
-   "size": 4297,
+   "size": 4273,
    "mode": "0o644",
-   "sha256": "846c9586e40255b1f43df0aedea2f8cd11bb679800923688ae04672a2e8fecb6"
+   "sha256": "dedcd46f0dae801649e8960414ffd07ebdfe86eec86f2d1234948bbd544587e4"
   },
   {
    "path": "examples/v3/assets/art/hermretro/rpg/__init__.py",
@@ -2859,9 +2859,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 73420,
+   "size": 73455,
    "mode": "0o644",
-   "sha256": "84bc341c40bf59c71c717eb6c3402e12b0f541b6254bd9e410262aa7a3b51044"
+   "sha256": "f380b60e53d692e02a5deb14c4407d63657b73d791abab613ab77190fc43702a"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

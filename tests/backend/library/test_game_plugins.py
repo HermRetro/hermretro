@@ -300,6 +300,19 @@ class PluginTools(unittest.TestCase):
             self.assertEqual(next(iter(self.call("search", query=query)["matches"])), name)
         self.assertEqual(self.call("search", query="scrolling shooter")["inspect"], ["recipe:shooter"])
 
+    def test_map_layers_and_moving_machines_have_distinct_lookup_results(self):
+        for query in (
+            "room layout generator",
+            "Tiled import",
+            "LDtk named layer",
+            "collision layer",
+            "foreground tiles",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(next(iter(self.call("search", query=query)["matches"])), "api:maps")
+        query = "mechanical arm on a large tiled body"
+        self.assertEqual(next(iter(self.call("search", query=query)["matches"])), "machine")
+
     def test_short_search_pages_cover_the_same_unique_components_as_names_only(self):
         query = "player attack shield moves camera enemies platformer"
         all_names = self.call("search", query=query, namesOnly=True)["names"]

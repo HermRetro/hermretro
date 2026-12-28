@@ -107,7 +107,6 @@ def validate_line(room, a, b, w, h, name, duration):
         y = a[1] + (abs(dy) * tick // duration) * (1 if dy >= 0 else -1)
         for j in range(y // 8, (y + h - 1) // 8 + 1):
             for i in range(x // 8, (x + w - 1) // 8 + 1):
-                if 0 <= j < len(room.rows) and 0 <= i < len(room.rows[0]):
-                    if not room.material(i, j) & 1:
-                        continue
+                if 0 <= j < len(room.rows) and 0 <= i < len(room.rows[0]) and not room.material(i, j) & 1:
+                    continue
                 raise ValueError(f"{name}: lane crosses a barrier at ({i},{j}). Move or widen the road.")

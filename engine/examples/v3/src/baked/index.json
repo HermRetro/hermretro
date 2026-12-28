@@ -533,7 +533,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "80ba8d87835852cebc5b514b9cd193305083cd76ec1ea59f72b7efb67c5d9f48",
     "assets/art/hermretro/compiler/plugin_state.py": "8ccc6761eb596f97ee297d77024aa1cfd46c5959df4972b626706eaf93cf0fad",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "0db14e4ee7f444de8d77c1dcbf7df1a0d776550a892fe05344de4936c2390005",
+    "assets/art/hermretro/compiler/reference.py": "781ac701b0c2690e3d6750cd1c1e86da12ec5906d6bfba9621bf2b9281d7766d",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/game.py": "49eb4d1926f6d547b5c809c9bf32c897fa4533b97af91f75cb1f3830d6e39616",
@@ -572,7 +572,7 @@
     "assets/art/hermretro/racing/__init__.py": "0bf2dcfd8aa7a59e578948d85d224731152ee3ea4caca0bb51ab269e72a7a005",
     "assets/art/hermretro/racing/cars.py": "d9c82a9484087716e6cf91bb2e9e8340f6429801c50ec0df9fbe361b5f96965c",
     "assets/art/hermretro/racing/race.py": "b02912da1b8e90bd335f74f4aafa796833a04da275dfac21bf03f93b68e63b92",
-    "assets/art/hermretro/racing/track.py": "846c9586e40255b1f43df0aedea2f8cd11bb679800923688ae04672a2e8fecb6",
+    "assets/art/hermretro/racing/track.py": "dedcd46f0dae801649e8960414ffd07ebdfe86eec86f2d1234948bbd544587e4",
     "assets/art/hermretro/rpg/__init__.py": "f7612c9d2b462e1f54de19ec83473441a4ff6fb01b8e3f61f4c7b2c8d14ef754",
     "assets/art/hermretro/rpg/battle.py": "b1488c1ed550fd12ba5a4634630d82e1633b2e03ea545110e55bda8b8e4bfb0b",
     "assets/art/hermretro/rpg/inventory.py": "eee3969fa9c30e7df003ea6df6601b7b7ff6594eecbc37136692abef88f23cd7",
@@ -999,7 +999,7 @@
         "room.reachable(start, goal, *, blocked=None, body=(8, 8))",
         "room.buffer(name, count, kind='u8')"
       ],
-      "description": "Generate maps, paths and dungeons. Layer art, collision and markers. Import Tiled and LDtk.",
+      "description": "Generate room layouts, dungeons, paths and connected terrain. Layer foreground tiles, collision and markers. Import LDtk maps.",
       "example": "r=g.world.layout(20,18).stamp(2,4,[\"@..k\"])\ng.room(\"pier\",r)\ng.player(at=\"@\")\ng.pickup(\"key\",at=\"k\")\ng.check(\"get\",\"right:16\",key=1)"
     },
     "audio": {
