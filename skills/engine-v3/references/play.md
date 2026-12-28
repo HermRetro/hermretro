@@ -14,7 +14,7 @@ g.build()
 
 * `right+a:4 -:8` holds both for four video frames then releases for eight. `screen=True` captures the end. Choose up to two steps from zero. A failure includes its frame.
 * For exact ticks from the first draw use `sync=True` without screenshots. Ticks include pauses. `updates` counts simulation.
-* Use 1–8 fields per step, counting each actor property. `room="dock"` scopes named actors. Duplicates need selectors like `{"actors[2].enabled":0}`. Up to 32 checks share 14,400 frames.
+* Use 1–8 fields per step, counting each actor property. `room="dock"` scopes named actors. Duplicates need selectors like `{"actors[2].enabled":0}`. Up to 32 checks share 14,400 frames. Name each with a distinct ASCII identifier like `first_run` (letter first, 32 characters max).
 * Each check boots afresh. `success` covers compilation. Check `verification` for gameplay and replay the first failure. Winning doors add a 300-frame idle check.
 
 [Goals, idle rules and replay](replay.md) · [Vary the wait before a jump or distraction](timing.md) · [Hitboxes and limits](diagnostics.md) · [Bare C](bare.md)
