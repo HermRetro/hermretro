@@ -72,6 +72,8 @@ def compile_data(game, plan, out):
         )
         index.append(f"const hr_data_t {symbol} = {{{len(values)}UL, {{\n" + ",\n".join(chunks) + "\n}};")
     if not index:
+        if "tile_stream" in plan.packages:
+            raise ValueError("tile_stream needs g.data or a plugin with data tables")
         return
     out.header += f"\n#define HR_PAGE_BITS {PAGE_BITS}\n"
     out.public("game_data.h", Path(__file__).with_suffix(".h").read_text())

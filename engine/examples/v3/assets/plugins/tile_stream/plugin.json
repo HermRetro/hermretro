@@ -1,0 +1,28 @@
+{
+  "id": "tile_stream",
+  "api": 1,
+  "version": "1.0.0",
+  "description": "Upload banked tiles to background or sprite VRAM and draw window or map rectangles.",
+  "example": "g.data(\"stripe\", bytes([85,170])*8); g.on(\"pressed & J_A\",g.upload(\"stripe\",first=1))",
+  "keywords": [
+    "vram",
+    "tile",
+    "stream",
+    "banking",
+    "graphics",
+    "animation",
+    "pattern",
+    "background",
+    "sprites",
+    "data",
+    "transfer",
+    "upload"
+  ],
+  "hooks": [],
+  "requires": [],
+  "type": "graphics",
+  "exports": "api.h",
+  "checks": [
+    "g.check(\"load\",\"a:5\",upload_peak=1,uploads=0,overflow=0)"
+  ]
+}

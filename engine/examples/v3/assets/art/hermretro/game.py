@@ -21,6 +21,7 @@ from .graphics.particles import Particles
 from .graphics.pixels import palette
 from .graphics.printer import Printer
 from .graphics.raster import Raster
+from .graphics.transfers import upload, upload_map
 from .graphics.weather import Weather
 from .interface.authoring import Interface
 from .racing.race import Race
@@ -186,6 +187,14 @@ class Game(Checks, Gameplay):
 
     def weather(self, kind, **options):
         return self.sky.add(kind, **options)
+
+    def upload(self, table, first, count=1, *, offset=0, sprites=False, immediate=False, bank=0):
+        """Return a C action for uploading a range of whole 2bpp tiles."""
+        return upload(self, table, first, count, offset, sprites, immediate, bank)
+
+    def upload_map(self, table, x, y, width, height, *, offset=0, window=False, attributes=False):
+        """Return a C action that draws a rectangle of tile IDs or attributes immediately."""
+        return upload_map(self, table, x, y, width, height, offset, window, attributes)
 
     def animated_tile(self, name, frames, colors="default", *, speed=8, when="1"):
         return self.cycles.add(name, frames, colors, speed=speed, when=when)

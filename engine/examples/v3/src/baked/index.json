@@ -74,7 +74,7 @@
     "assets/art/hermretro/compiler/contract.py": "4a2eea72edae47f772828664bb13712ab4472c548aa4edcb7205ed778aaddff2",
     "assets/art/hermretro/compiler/data.c": "098693e9016633bf5fe2bcae8fe60f809de9b72dc4369ed97fba00032391d97b",
     "assets/art/hermretro/compiler/data.h": "8484c356367baaf811cd865c99588872f0d4ac3d7c20723293aebc9fb6b832f7",
-    "assets/art/hermretro/compiler/data.py": "ee10143e8663db3bc41c48cda3266a22a9a019d4828a5afaf4b192a52706fb99",
+    "assets/art/hermretro/compiler/data.py": "ab9ff96e8780d2da80539cc3ef44ffb2386aa1e8f97e580c1fc2176499761bcc",
     "assets/art/hermretro/compiler/emit.py": "e799ea55e06f5910019204434189bbee43f6cf74c180d2f9808a8381f85ec124",
     "assets/art/hermretro/compiler/flow.py": "b356abe6dbbc7e9c4ba6d2e46d94c7b77b9a4bb43ff61093f2c0bfac0ad04cb3",
     "assets/art/hermretro/compiler/helpers.py": "f67e9effca814aa3f2e7496cb1e351b9653af5b8191538baffe5453055b170a2",
@@ -85,10 +85,10 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "6c1f2bd071a6bf6710d9756199fedacfb501d94de75eedf41fff7299ccd964b6",
     "assets/art/hermretro/compiler/plugin_state.py": "8ccc6761eb596f97ee297d77024aa1cfd46c5959df4972b626706eaf93cf0fad",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "716428ae088ec1f574e79a877feb489393b85c0aea2af3f2e77cba6ac36ede4a",
+    "assets/art/hermretro/compiler/reference.py": "2a7053a3518718c2e1a60fd008d98bf499aacf6c9337624a0adc566dcc0145f7",
     "assets/art/hermretro/compiler/report.py": "7353363f8273684a7aa04799f8fb626a4388cabca911c7f616498040fc937942",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
-    "assets/art/hermretro/game.py": "661096adc55877245a04792f06fff5f429d0c867ac7322d456d634b9ef32d5b8",
+    "assets/art/hermretro/game.py": "c9fbb05e2f6692d6fe7f45a7ed33c1a8deb74c9ff62c60bcb31434cef380de00",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "54721719f5b40cbeab1b94415ac9f6970f5a3d1b2831bc9e67605c56d775b10b",
     "assets/art/hermretro/graphics/art.py": "387ff266d513d812a590caffdc1d74c0e91798c24aff88e259d34c7ed85ddc16",
@@ -104,6 +104,7 @@
     "assets/art/hermretro/graphics/printer.py": "2b232e0382c2907f6c466f2627ec57f1345a3cc0890945d9ea5c9a0e4308cf25",
     "assets/art/hermretro/graphics/quantize.py": "a887f903b23a66f6a6a3366eccb108b1056458fde022ddc460bc32c0c4aeb38f",
     "assets/art/hermretro/graphics/raster.py": "4bb1935d62e95986b62d9b48ad96d0e9054f2ae3a13b626d8e7ed08cffdf6b0e",
+    "assets/art/hermretro/graphics/transfers.py": "7b0e7c9939ca32cceac870fd4eb3b3134ef607256f3473705db53442dacc6e9c",
     "assets/art/hermretro/graphics/weather.py": "27c402ad0579d8ddede4bd32b6ec28f465ca49fedf757b32b5b29d24691f3ba6",
     "assets/art/hermretro/interface/__init__.py": "476e6fd84c96a0e73975a4db5b4b882da1d1ab6c72cac8fe5b91ccc4ad1917ef",
     "assets/art/hermretro/interface/atlas.py": "e72d73f38304fce3c34d750c3e281555d1bfbaca3d8b7e421b1234fce048bff1",
@@ -264,6 +265,10 @@
     "assets/plugins/sequence/src/plugin.c": "9b5478b6dd63043746831e1e5cfcaf79ca8bb13b7bfa80f42a8e2a83032416b5",
     "assets/plugins/tactics/plugin.json": "01c081920bf690a6832cb40181a8728c6001423eb5f784857fd1429a0e13f288",
     "assets/plugins/tactics/src/plugin.c": "46b97214c1831ec9f4320a6ae8d8e51088badeeba88eb01a84def946ea717a7c",
+    "assets/plugins/tile_stream/plugin.json": "1490706d481081240d1603491f34adfa393119c1e26565408b147867fe5fe55c",
+    "assets/plugins/tile_stream/src/api.h": "6862d15f19790df0114699fc8d6688177a7f1d41a279bd6adc7afbae99ecb7c8",
+    "assets/plugins/tile_stream/src/map.c": "94bbacc9153c6e02b19714931eaaaeae194ab1e6cc6c41263f6ec7bf13ecd82c",
+    "assets/plugins/tile_stream/src/plugin.c": "e5e4e53fd55e8ad17de955ca9cc32313879a3891064439ef751ecde47da7d020",
     "assets/plugins/timers/plugin.json": "4643c6292c2f9b8562048b2c0eace0a8b3b916c864e0b8570039431cb06aa5d6",
     "assets/plugins/timers/src/plugin.c": "1a61fb8c01fece6075eaedcadc3ecadd1fa1cdbd1a0d054534795871f7353d51",
     "assets/plugins/town/plugin.json": "0692d32eebb6548c00a298e49614327e57749ed0f761dbc136cb15e90414f79e",
@@ -964,6 +969,13 @@
         "g.tactics.board(*, room=None, area=None, costs=None, obstacles='actor enemy npc crate player')",
         "g.tactics.path(start, goal, *, budget=65535)",
         "g.tactics.reach(start, budget)"
+      ]
+    },
+    "tile_stream": {
+      "calls": [
+        "g.data(name, values)",
+        "g.upload(table, first, count=1, *, offset=0, sprites=False, immediate=False, bank=0)",
+        "g.upload_map(table, x, y, width, height, *, offset=0, window=False, attributes=False)"
       ]
     },
     "timers": {

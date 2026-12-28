@@ -56,3 +56,20 @@ g.build()"""
         self.plugin("local.b", state={"tile_id": "u8"})
         self.plugin("local.b_tile", data={"id": [1]})
         self.convert('Game().use("local.b").use("local.b_tile").build()', fails="namespace collision")
+
+    def test_reject_invalid_vram_transfers_in_the_recipe(self):
+        prefix = 'g=Game(target="compatible")\ng.data("tiles",bytes(32))\n'
+        for code, reason in [
+            ('g.upload("absent",1)', "with g.data"),
+            ('g.upload("tiles",255,2)', "first tile"),
+            ('g.upload("tiles",0,3)', "at least 48"),
+            ('g.upload("tiles",0,offset=17)', "byte offset"),
+            ('g.upload("tiles",0,offset=1)', "multiple of 16"),
+            ('g.upload("tiles",0,bank=1)', "VRAM bank"),
+            ('g.upload_map("tiles",31,2,2,1)', "map x"),
+            ('g.upload_map("tiles",4,31,1,2)', "map y"),
+            ('g.upload_map("tiles",4,8,1,2,attributes=True)', "color cartridge"),
+        ]:
+            with self.subTest(code=code):
+                self.convert(prefix + code + "\ng.build()", fails=reason)
+        self.convert('Game().use("tile_stream").build()', fails="needs g.data")
