@@ -1,6 +1,6 @@
 ---
 name: engine-v3
-description: "Build or edit a HermRetro V3 game, verify a ROM or extend gameplay with plugins."
+description: "Build V3 games, test ROMs and write native game plugins."
 version: 1.0.0
 license: MIT
 metadata:

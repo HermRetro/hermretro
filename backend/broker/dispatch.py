@@ -83,6 +83,22 @@ def _same_path(root: Path, asked, wanted: Path) -> bool:
     return first == second or (sys.platform == "darwin" and first.lower() == second.lower())
 
 
+def _guard_conversion(lane: Lane, access, delegated: bool, expected) -> None:
+    """Only the parent can compile the same folder its converter just published to."""
+    if (
+        delegated
+        or not access
+        or not engines.of(access.engine).game_plugins
+        or not access.source_identity
+        or expected != access.source_identity
+        or not lane.selected_root
+        or Path(lane.selected_root) != access.root
+    ):
+        raise Denied(
+            "PROJECT_CHANGED", "The game changed after conversion. Inspect the selected game before rebuilding."
+        )
+
+
 class CallDispatcher:
     """Admits and executes one tool call through the Broker's lane, selection, hold, and device guards."""
 
@@ -283,18 +299,7 @@ class CallDispatcher:
             broker.selection.guard_ownership(lane, arguments)  # only a game's own conversation changes it or runs it
         meta = None
         if tool == "rom_build" and "converted_game" in policy:
-            if (
-                delegated
-                or not access
-                or not engines.of(access.engine).game_plugins
-                or not access.source_identity
-                or policy["converted_game"] != access.source_identity
-                or not lane.selected_root
-                or Path(lane.selected_root) != access.root
-            ):
-                raise Denied(
-                    "PROJECT_CHANGED", "The game changed after conversion. Inspect the selected game before rebuilding."
-                )
+            _guard_conversion(lane, access, delegated, policy["converted_game"])
         if access:
             if tool == "project_discover" and "projectPath" in arguments:
                 # Workers with a project-only grant have no general discovery root.
