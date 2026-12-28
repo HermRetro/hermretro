@@ -1,6 +1,6 @@
 # Sprites and tiles
 
-A color screen is 160×144 pixels or 20×18 tiles. Use `Game(target="compatible")` to support monochrome too. Give each tile or sprite four colors. In sprites index 0 and dots are transparent.
+A color screen is 160×144 pixels or 20×18 tiles. Use `Game(target="compatible")` to support monochrome too. Use four colors per tile or sprite. The default, scenery and HUD share eight background palettes. Sprites have eight more. In sprites index 0 and dots are transparent.
 
 ```python
 from hermretro import Game

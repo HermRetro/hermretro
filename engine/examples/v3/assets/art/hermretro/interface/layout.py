@@ -42,7 +42,7 @@ def emit_interface(ui, out, plan):
         plan.charge("interface", "rom", 16)
     ui.rows = rows
     plan.charge("interface", "wram", 40 * rows + 20)
-    palette = ui.game.art.color(ui.colors)
+    palette = ui.game.art.color(ui.colors, owner="HUD")
     out.header += (
         "\n"
         + "\n".join(header)

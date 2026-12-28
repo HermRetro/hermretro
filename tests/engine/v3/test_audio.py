@@ -24,6 +24,38 @@ g.build()""")["profile"]
         self.assertEqual(info["estimates"]["audio_channels"], 3)
         self.assertIn("reserved channels", info["warnings"][0])
 
+    def test_wave_names_and_variation_settings_stay_separate_from_volume_and_base_effects(self):
+        self.convert("""from hermretro.audio.effects import effect
+fx={}
+effect(fx,"bell w !7 = e4 4 vox v9-2 d25 ~20/4, . 2")
+effect(fx,"bright = bell +1 *0.5 v-1 d12")
+base=fx["bell"][1][0]
+channel,steps,priority=fx["bright"]
+assert channel=="w" and priority==7 and steps[0]["wave"]=="vox"
+assert base["env"]==(9,-2) and base["duty"]==25 and base["n"]==4
+assert steps[0]["env"]==(8,-2) and steps[0]["duty"]==12 and steps[0]["n"]==2
+assert steps[0]["vib"]==(20,4,0) and steps[1]["vib"] is None
+assert steps[0]["a"]==base["a"]+1 and steps[1]["rest"]
+g=Game()
+g.sfx("bell","e4 4 vox v9-2 d25 ~20/4, . 2",channel="w")
+g.build()""")
+
+    def test_effect_syntax_errors_show_the_maker_a_valid_setting(self):
+        for step, correction in [
+            ("", "sfx NAME"),
+            ("a4", "PITCH[>PITCH] FRAMES"),
+            ("a4 2,", "PITCH[>PITCH] FRAMES"),
+            ("a4 2 duty2", "Use d12, d25, d50 or d75"),
+            ("base duty2", "Use d12, d25, d50 or d75"),
+            ("base *-2", "length with *0.8"),
+            ("a4 2 v", "v12-3"),
+            ("a4 2 ~20/0", "~50/6"),
+            ("a4 2 ~-1/-3", "~50/6"),
+            ("12>a4 2", "12>3 8"),
+        ]:
+            with self.subTest(step=step):
+                self.convert(f'g=Game()\ng.sfx("base","e4 3")\ng.sfx("tap",{step!r})\ng.build()', fails=correction)
+
     def test_only_footsteps_charge_their_cadence_counter(self):
         prefix = 'g=Game()\ng.player(at=(24,24))\ng.sfx("tap","6>2 3 v4")\n'
         base = self.convert(prefix + "g.build()")["profile"]["estimates"]

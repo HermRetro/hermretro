@@ -4,91 +4,127 @@ import re
 
 from .instruments import PARTS, WAVES, SongError, note_number
 
+EFFECT = "Use sfx NAME [p1|p2|n|w] [!priority] = PATTERN"
+STEP = "Use PITCH[>PITCH] FRAMES [v12-3] [d25] [~50/6] for each effect step"
+
+
+def _duty(word):
+    if word not in ("d12", "d25", "d50", "d75"):
+        raise SongError(f"Unknown duty '{word}'. Use d12, d25, d50 or d75.")
+    return int(word[1:])
+
+
+def _vary(base, words):
+    segments = [dict(step) for step in base]
+    for word in words:
+        if word.startswith("d"):
+            duty = _duty(word)
+            for step in segments:
+                step["duty"] = duty
+        elif re.fullmatch(r"v[+-]?\d{1,3}", word):
+            change = int(word[1:])
+            for step in segments:
+                start, pace = step["env"]
+                step["env"] = (max(0, min(15, start + change)), pace)
+        elif re.fullmatch(r"[+*-](?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", word):
+            if word.startswith("*"):
+                factor = float(word[1:])
+                if not 0 < factor <= 3600:
+                    raise SongError("Use a positive length multiplier for at most 3600 frames")
+                for step in segments:
+                    step["n"] = max(1, round(step["n"] * factor))
+            else:
+                offset = float(word)
+                for step in segments:
+                    step["a"] += offset
+                    step["b"] += offset
+        else:
+            raise SongError(f"'{word}': vary pitch with +2 or -3, length with *0.8, volume with v-2 or duty with d12")
+    return segments
+
+
+def _pitch(word):
+    start, sweep, end = word.partition(">")
+    if not start or (sweep and not end):
+        raise SongError(STEP)
+    if start == ".":
+        if sweep:
+            raise SongError("Use a pitch at both ends of a sweep, or . FRAMES to rest")
+        return dict(noise=False, a=0.0, b=0.0, rest=True)
+    if start[0].isdigit():
+        metal = start.endswith("m") or end.endswith("m")
+        try:
+            a = float(start.removesuffix("m"))
+            b = float((end or start).removesuffix("m"))
+        except ValueError:
+            raise SongError("Use numbers for noise, as in 12>3 8") from None
+        return dict(noise=True, a=a, b=b, metal=metal)
+    return dict(noise=False, a=float(note_number(start)), b=float(note_number(end or start)))
+
+
+def _steps(body):
+    duty, env, wave = 50, (12, 0), "square"
+    for segment in body.split(","):
+        words = segment.split()
+        if len(words) < 2:
+            raise SongError(STEP)
+        if not re.fullmatch(r"\d{1,4}", words[1]) or int(words[1]) < 1:
+            raise SongError("Use a positive duration in whole frames after each pitch, up to 3600")
+        step = _pitch(words[0])
+        vibrato = None
+        for word in words[2:]:
+            if word in WAVES:
+                wave = word
+            elif word.startswith("v"):
+                match = re.fullmatch(r"v(\d{1,2})(?:([-+])(\d))?", word)
+                if not match or int(match[1]) > 15 or int(match[3] or 0) > 7:
+                    raise SongError(f"'{word}': use volume 0–15 and envelope speed 0–7, as in v12-3")
+                env = (int(match[1]), int(match[3] or 0) * (1 if match[2] == "+" else -1))
+            elif word.startswith("d"):
+                duty = _duty(word)
+            elif word.startswith("~"):
+                match = re.fullmatch(r"~([+-]?\d{1,4})(?:/(\d{1,4}))?", word)
+                if not match or not int(match[2] or 6):
+                    raise SongError(f"'{word}': vibrato needs cents and a positive period, as in ~50/6")
+                vibrato = (int(match[1]), int(match[2] or 6), 0)
+            else:
+                raise SongError(f"'{word}': {STEP}")
+        yield dict(step, n=int(words[1]), ch=None, vib=vibrato, duty=duty, env=env, wave=wave)
+
 
 def effect(effects, text):
-    head, body = [x.strip() for x in text.split("=", 1)]
-    f = head.split()
-    name = f[0]
-    parts = [x for x in f[1:] if x in PARTS]
-    ranks = [x[1:] for x in f[1:] if x.startswith("!")]
-    if len(parts) > 1 or len(ranks) > 1 or len(f) != 1 + len(parts) + len(ranks):
-        raise SongError("Use sfx NAME [p1|p2|n|w] [!priority] = PATTERN")
-    chan = parts[0] if parts else None
+    head, _, body = text.partition("=")
+    fields, words = head.split(), body.split()
+    if not fields or not words:
+        raise SongError(EFFECT)
+    name = fields[0]
+    parts = [x for x in fields[1:] if x in PARTS]
+    ranks = [x[1:] for x in fields[1:] if x.startswith("!")]
+    if len(parts) > 1 or len(ranks) > 1 or len(fields) != 1 + len(parts) + len(ranks):
+        raise SongError(EFFECT)
     if name in effects or not re.fullmatch(r"[a-zA-Z_]\w{0,47}", name, re.ASCII):
         raise SongError("Choose a distinct C name for each effect")
-    rank = int(ranks[0]) if ranks else 1
-    first = body.split()[0]
-    if first in effects and first != name:
-        base_channel, segs, base_rank = effects[first]
-        chan = chan or base_channel
-        rank = rank if ranks else base_rank
-        segs = [dict(s) for s in segs]
-        for w in body.split()[1:]:
-            if w[0] in "+-":
-                for s in segs:
-                    s["a"] += float(w)
-                    s["b"] += float(w)
-            elif w[0] == "*":
-                for s in segs:
-                    s["n"] = max(1, round(s["n"] * float(w[1:])))
-            elif w[0] == "v":
-                for s in segs:
-                    s["env"] = (max(0, min(15, s["env"][0] + int(w[1:]))), s["env"][1])
-            elif w[0] == "d":
-                for s in segs:
-                    s["duty"] = int(w[1:])
-            else:
-                raise SongError(
-                    f"'{w}': vary an effect with +2 or -3 (pitch), *0.8 (length), v-2 (volume), d12 (duty)"
-                )
+    if ranks and (not re.fullmatch(r"\d{1,3}", ranks[0]) or int(ranks[0]) > 255):
+        raise SongError("Use an effect priority from !0 to !255")
+    if words[0] in effects:
+        channel, base, rank = effects[words[0]]
+        segments = _vary(base, words[1:])
     else:
-        segs = []
-        duty = 50
-        env = (12, 0)
-        wave = "square"
-        for s in body.split(","):
-            w = s.split()
-            g = {"ch": None, "vib": None}
-            a, _, b = w[0].partition(">")
-            metal = a.endswith("m") or b.endswith("m")
-            if re.match(r"\d", a):
-                g.update(noise=True, a=float(a.rstrip("m")), b=float((b or a).rstrip("m")), metal=metal)
-            elif a == ".":
-                g.update(noise=False, a=0.0, b=0.0, rest=True)
-            else:
-                g.update(noise=False, a=float(note_number(a)), b=float(note_number(b or a)))
-            g["n"] = int(w[1])
-            for x in w[2:]:
-                if x[0] == "v":
-                    m = re.fullmatch(r"v(\d+)(?:([-+])(\d))?", x)
-                    env = (int(m[1]), int(m[3] or 0) * (1 if m[2] == "+" else -1))
-                elif x[0] == "d":
-                    duty = int(x[1:])
-                elif x[0] == "~":
-                    c, _, p = x[1:].partition("/")
-                    g["vib"] = (int(c), int(p or 6), 0)
-                elif x in WAVES:
-                    wave = x
-                else:
-                    raise SongError(f"'{x}': an effect step is PITCH[>PITCH] FRAMES [v12-3] [d25] [~50/6]")
-            g.update(duty=duty, env=env, wave=wave)
-            segs.append(g)
-        if not chan:
-            chan = "n" if segs[0].get("noise") else "p2"
-    if not 0 <= rank <= 255 or sum(s["n"] for s in segs) > 3600:
-        raise SongError("Effects have rank 0–255 and up to 3600 frames")
-    for segment in segs:
-        if not all(-128 <= segment[key] <= 256 for key in ("a", "b")):
+        segments = list(_steps(body))
+        channel = "n" if segments[0]["noise"] else "p2"
+        rank = 1
+    if parts:
+        channel = parts[0]
+    if ranks:
+        rank = int(ranks[0])
+    if sum(step["n"] for step in segments) > 3600:
+        raise SongError("Effects last up to 3600 frames")
+    for step in segments:
+        if not all(-128 <= step[key] <= 256 for key in ("a", "b")):
             raise SongError("Effect pitch outside the supported octave range")
-        if segment["n"] < 1 or segment["duty"] not in (12, 25, 50, 75):
-            raise SongError("Use a positive duration and duty 12, 25, 50 or 75")
-        if not 0 <= segment["env"][0] <= 15 or abs(segment["env"][1]) > 7:
-            raise SongError("Use volume 0–15 and envelope speed 0–7")
-        if segment.get("vib") and not segment["vib"][1]:
-            raise SongError("Vibrato needs a positive period")
-        if not segment.get("rest") and not segment["noise"] and chan == "n":
+        if not step.get("rest") and not step["noise"] and channel == "n":
             raise SongError("The noise channel takes a number instead of a note")
-    effects[name] = (chan, segs, rank)
+    effects[name] = (channel, segments, rank)
 
 
 def render(chan, segs):

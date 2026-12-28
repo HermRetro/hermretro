@@ -2,6 +2,34 @@ from .fixture import PortableGame
 
 
 class Graphics(PortableGame):
+    def test_palette_limit_names_the_consumer_and_offers_an_existing_palette(self):
+        prefix = """g=Game()
+for i in range(7):
+    g.tile("stone"+str(i),["12312312"]*8,f"{(i+1)*24:02x}0000 223344 445566 ffddaa")
+g.hud("HARBOR")
+"""
+        self.convert(
+            prefix + 'g.ui.style(palette="ff0000 111111 222222 333333")\ng.build()',
+            fails='palettes at HUD. The HUD shares the background bank. Try g.ui.style(palette="default")',
+        )
+        self.convert(
+            prefix + 'g.tile("gate", ["1"*8]*8, "ff0000")\ng.build()',
+            fails="palettes at tile gate. Reuse a palette such as default",
+        )
+        profile = self.convert(prefix + 'g.ui.style(palette="default")\ng.build()')["profile"]
+        self.assertEqual(profile["estimates"]["palettes"], 8)
+
+    def test_sprite_palette_errors_identify_the_new_pose(self):
+        self.convert(
+            """g=Game()
+for i in range(9):
+    name="sky"+str(i)
+    g.palette(name,f"{(i+1)*23:02x}0000 223344 445566 ffddaa")
+    g.sprite("kite"+str(i),"123",name)
+g.build()""",
+            fails="More than eight sprite palettes at sprite kite8. Reuse a palette such as sky0",
+        )
+
     def test_picture_fit_keeps_protected_colors_and_reports_lost_detail(self):
         info = self.convert("""from PIL import Image
 from hermretro.graphics.quantize import convert

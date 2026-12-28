@@ -48,7 +48,7 @@ class Cycles:
             raise ValueError(f"Tile {name} already exists")
         number(speed, 1, 255, "ticks per tile frame")
         number(len(frames), 2, 255, "tile animation frames")
-        palette = art.color(colors)
+        palette = art.color(colors, owner=f"animated tile {name}")
         patterns = []
         for source in frames:
             image = pixels(source, art.bg[palette])

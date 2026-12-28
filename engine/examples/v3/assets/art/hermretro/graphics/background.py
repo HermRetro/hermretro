@@ -30,7 +30,7 @@ def tiles(game, image, colors, material):
             raise ValueError("Set colors on the canvas before slicing it into tiles")
         data = image.picture()
         width = data.image.width // 8
-        banks = [game.art.color(bank) for bank in data.palettes]
+        banks = [game.art.color(bank, owner="picture tiles") for bank in data.palettes]
         cells = [
             _cell(game, rows, banks[group], flags)
             for rows, group in zip(data.patterns, data.indices, strict=True)
@@ -40,7 +40,7 @@ def tiles(game, image, colors, material):
     width, height = len(rows[0]), len(rows)
     if width % 8 or height % 8 or width * height > 512 * 512:
         raise ValueError("Use 8-pixel multiples up to 262144 pixels per map stamp")
-    bank = game.art.color(colors)
+    bank = game.art.color(colors, owner="picture tiles")
     return [
         "".join(_cell(game, block(rows, x, y), bank, flags) for x in range(0, width, 8))
         for y in range(0, height, 8)
@@ -109,7 +109,7 @@ def background(
         raise ValueError(
             f"{name} uses {len(used)} palette groups. The limit is {exact_limit}. Share canvas colors."
         )
-    palettes = {i: art.color(result.palettes[i]) for i in sorted(used)}
+    palettes = {i: art.color(result.palettes[i], owner=f"background {name}") for i in sorted(used)}
     symbols = []
     for i, cell in enumerate(result.patterns):
         mark = markers[i // width][i % width] if markers else "."

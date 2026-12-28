@@ -36,14 +36,19 @@ class Art:
             return self.palettes[values]
         return palette(values)
 
-    def color(self, values, sprite=False):
+    def color(self, values, sprite=False, *, owner="art"):
         bank = self.obj if sprite else self.bg
         colors = self.colors(values)
         if colors not in bank:
             if len(bank) == 8:
-                raise ValueError(
-                    f"More than eight {'sprite' if sprite else 'background'} palettes. Share colors."
-                )
+                kind = "sprite" if sprite else "background"
+                names = [name for name, inks in self.palettes.items() if inks in bank]
+                hint = "Reuse an existing set of four colors."
+                if names:
+                    hint = f"Reuse a palette such as {', '.join(names[:3])}."
+                if owner == "HUD" and names:
+                    hint = f'The HUD shares the background bank. Try g.ui.style(palette="{names[0]}").'
+                raise ValueError(f"More than eight {kind} palettes at {owner}. {hint}")
             bank.append(colors)
         return bank.index(colors)
 
@@ -61,7 +66,7 @@ class Art:
 
     def tile(self, name, rows, colors="default"):
         ident(name)
-        index = self.color(colors)
+        index = self.color(colors, owner=f"tile {name}")
         image = pixels(rows, self.bg[index])
         if len(image) != 8 or len(image[0]) != 8:
             raise ValueError(f"{name}: a terrain tile is 8 by 8")
@@ -72,7 +77,7 @@ class Art:
     def sprite(self, name, rows, colors="default"):
         if ident(name) in self.poses:
             raise ValueError(f"Sprite {name} already exists. Choose another pose name.")
-        p = self.color(colors, True)
+        p = self.color(colors, True, owner=f"sprite {name}")
         image = pixels(rows, self.obj[p], True)
         w, h = len(image[0]), len(image)
         if w > 64 or h > 64:
@@ -114,7 +119,7 @@ class Art:
         """Reuse sprite tiles with another object palette."""
         if ident(name) in self.poses or pose not in self.poses:
             raise ValueError(f"Use a new name and an existing source pose for {name}")
-        palette = self.color(colors, True)
+        palette = self.color(colors, True, owner=f"swap {name}")
         self.poses[name] = [(x, y, t, (flags & ~7) | palette) for x, y, t, flags in self.poses[pose]]
         w, h, pixels, _ = self.pose_info[pose]
         self.pose_info[name] = (w, h, pixels, palette)

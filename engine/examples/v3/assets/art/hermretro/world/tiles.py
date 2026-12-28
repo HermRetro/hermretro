@@ -7,7 +7,7 @@ from ..graphics.pixels import pixels
 def connected(world, mark, pattern, material="", colors="default", *, edge=3):
     number(edge, 0, 3, "outline color")
     art = world.game.art
-    template = pixels(pattern, art.bg[art.color(colors)])
+    template = pixels(pattern, art.bg[art.color(colors, owner=f"connected terrain {mark}")])
     if len(template) != 8 or len(template[0]) != 8:
         raise ValueError("Use an 8 by 8 tile as the base for connected terrain")
     variants = {}
