@@ -131,6 +131,11 @@ static uint16_t duration(uint8_t id) {{
 }}
 """
     ui.rows = rows
+    if "overlay" in plan.packages:
+        owner = plan.claims.setdefault("lcd.stat", "overlay")
+        if owner not in ("overlay", "raster"):
+            raise ValueError(f"overlay and {owner} both need lcd.stat. Use an ordinary bottom HUD.")
+        out.remember(9, "hr_overlay_state")
     # Publish before even a gated or replaced input hook can delay the window.
     out.before["input"] = "hr_present_panel();"
     plan.charge("interface", "wram", 40 * rows + 20)

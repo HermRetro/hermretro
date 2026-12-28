@@ -4,6 +4,17 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_overlay_shares_the_raster_interrupt_and_refuses_a_second_owner(self):
+        code = 'g=Game(); g.hud("HUD"); g.ui.overlay(x=8,y=4,cutoff=10); '
+        plain = self.convert(code + "g.build()")
+        self.assertEqual(plain["profile"]["claims"]["lcd.stat"], "overlay")
+        combined = self.convert(code + 'g.room("sky"); g.band(8,["."]); g.build()')
+        self.assertEqual(combined["profile"]["claims"]["lcd.stat"], "raster")
+        self.plugin("local.other", exclusive=["lcd.stat"])
+        self.convert(code + 'g.use("local.other"); g.build()', fails="both need lcd.stat")
+        for key, value in (("x", 161), ("y", -1), ("cutoff", 145)):
+            self.convert(f"g=Game(); g.ui.overlay({key}={value}); g.build()", fails=key)
+
     def test_translated_widths_report_the_language_message_position_font_and_field(self):
         code = """g=Game(coins=2)
 g.ui.frame("thin")

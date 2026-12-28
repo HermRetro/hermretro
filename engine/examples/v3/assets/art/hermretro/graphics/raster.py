@@ -91,6 +91,8 @@ class Raster:
             stripes.append(f"    {{{owner}, {offset}, {wave}, {until}}}")
         tiles, attrs = zip(*cells, strict=True)
         plan.charge("raster", "wram", 8 * len(schedule) + 3 * len(bands) + 6)
+        if "overlay" in plan.packages:
+            plan.charge("raster", "wram", 12)
         plan.charge("raster", "rom", 2 * len(cells) + 4 * len(schedule) + 2 * len(bands))
         out.header += f"""
 #define HR_BAND_COUNT {len(bands)}

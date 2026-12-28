@@ -169,12 +169,14 @@ static void prepare_panel(void) {
 void hr_present_panel(void) BANKED {
     if (painted != hr_rows) {
         painted = hr_rows;
+#ifndef HR_USE_overlay
         if (!painted) {
             HIDE_WIN;
             return;
         }
         move_win(7, hr_window_top);
         SHOW_WIN;
+#endif
     }
     if (height) {
         uint8_t *source = &prepared[first * 20u];
@@ -203,7 +205,11 @@ void HR(render)(void) BANKED {
         overflow |= 64;
         hr_layout_rows = HR_UI_ROWS;
     }
+#ifdef HR_USE_overlay
+    hr_overlay_layout();
+#else
     hr_window_top = 144 - hr_layout_rows * 8;
+#endif
     hr_rows = hr_layout_rows;
     prepare_panel();
     if (!(LCDC_REG & LCDCF_ON)) hr_present_panel();

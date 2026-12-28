@@ -69,3 +69,12 @@ is checked and wrapped separately. Define any missing glyphs.
 
 `modal=False` shows one page without claiming controls. Give a duration in ticks or close
 explicitly with `hr_close_dialogue()`. Either runs `on_close`. Replacement or leaving cancels it.
+
+## Window placement
+
+Add `g.ui.overlay(x=8,y=0,cutoff=16)` to move the HUD. Coordinates are screen pixels.
+It extends to the right edge and stops before the cutoff or after the last row, whichever comes first.
+Use `hr_overlay(x,y)`, `hr_overlay_slide(x,y,frames)` and `hr_overlay_cutoff(line)` in actions.
+Cutoff 0 hides it, 144 restores all rows. Dialogues use the bottom unless `messages=True`.
+Scrolling bands share the same interrupt. A separate LCD interrupt owner requires a standard HUD.
+Check `hr_window_left`, `hr_window_top`, `hr_window_bottom` and an image. Hidden top is 144.

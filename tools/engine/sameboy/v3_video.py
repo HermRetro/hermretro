@@ -7,7 +7,24 @@ from regressions import expect, require
 from v3 import cartridges
 
 
+def overlays(probe: Probe, work: Path, toolchain: Path) -> None:
+    games = cartridges(work, toolchain, [("overlay", "plain"), ("overlay", "bands")])
+    for bands, game in enumerate(games):
+        for button, stop in [("-", 21), ("a", 24), ("b", 37), ("select", 6), ("start", 0)]:
+            view = probe.run(game, controller(f"-:120 {button}:8 -:40"), render=True)
+            view.check()
+            left = top = 0 if button == "select" else 16
+            for y in range(144):
+                bg = 0x0000FF if bands and (y < 24 or 32 <= y < 56) else 0x00FF00
+                ink = 0xFF0000 if top <= y < stop else bg
+                row = (bg,) * left + (ink,) * (160 - left)
+                actual = view.pixels[160 * y : 160 * (y + 1)]
+                require(row == actual, f"{game.parent.parent.name} cutoff {stop}, line {y}: {set(actual)}")
+    print("V3 clipped ten window frames at exact scanlines with and without scrolling bands.")
+
+
 def video(probe: Probe, work: Path, toolchain: Path) -> None:
+    overlays(probe, work, toolchain)
     still, waves, fade = cartridges(work, toolchain, [("illustration", ""), ("raster", ""), ("fade", "")])
     picture = probe.run(still, controller("-:120 select:10 -:72"), render=True)
     picture.check()

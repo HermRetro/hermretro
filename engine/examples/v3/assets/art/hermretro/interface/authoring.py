@@ -69,6 +69,11 @@ class Interface:
         self.labels.append(Label(text, row, when, align))
         return self
 
+    def overlay(self, *, x=0, y=0, cutoff=144, messages=False):
+        """Position and clip the hardware window in screen pixels. Keep dialogues at the bottom by default."""
+        self.game.use("overlay", x=x, y=y, cutoff=cutoff, messages=messages)
+        return self
+
     def meter(self, field, maximum, *, row=0, x=0, width=8, full="|", empty=".", when="1"):
         self.game.use("interface")
         self.labels.append(Meter(field, maximum, row, when, width, x, full, empty))

@@ -451,7 +451,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "6c1f2bd071a6bf6710d9756199fedacfb501d94de75eedf41fff7299ccd964b6",
     "assets/art/hermretro/compiler/plugin_state.py": "8ccc6761eb596f97ee297d77024aa1cfd46c5959df4972b626706eaf93cf0fad",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "074e813d7d264deb2d03fa113446d5b4f6589b9b788c98464bdc8cf3e4930e31",
+    "assets/art/hermretro/compiler/reference.py": "2e166c144a84230d7ba1f1823bae04041ca10498614c7da783ffa4c8f62fa414",
     "assets/art/hermretro/compiler/report.py": "b09e3024403a8f8357c326bdad7b67e839b128628b6ba7ed38e31567b876deac",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
     "assets/art/hermretro/game.py": "e4f3c2f809445080658c4185fb8754a03e01530d7b3e3aceef8754efd5cc413a",
@@ -466,20 +466,20 @@
     "assets/art/hermretro/graphics/lighting.py": "19f4d0c374a3fb9b4011cb5c75f4c934fe1c2f4d4b9dabc09ebf4f856df989d4",
     "assets/art/hermretro/graphics/particles.py": "c1a0cb6caa886b378d0e1230991cc7a7a0f548246c82988e802e655f5e7300cf",
     "assets/art/hermretro/graphics/pixels.py": "759db9c5eee01b91ab295f7a7b44b0ac9edf1e93773b7479d8b33b4fa00e8558",
-    "assets/art/hermretro/graphics/poses.py": "b0e11a49394eaabac5e8b9b6fc97cc55c98c7375764a2de9e8f16aba6c1a6e51",
+    "assets/art/hermretro/graphics/poses.py": "fe470f6fb919c2ee0207a1feb1d84bc32eb49d19145b8d256c8ab59566ff2727",
     "assets/art/hermretro/graphics/printer.py": "938222288b9e686125e6fb93a72787b4461e4b3ddfb89b22fff6f420e4a801fc",
     "assets/art/hermretro/graphics/quantize.py": "a887f903b23a66f6a6a3366eccb108b1056458fde022ddc460bc32c0c4aeb38f",
-    "assets/art/hermretro/graphics/raster.py": "02f0ffff2cc8e26401d789892505df9335a1573c4f32220fdecda8d23ec38d3c",
+    "assets/art/hermretro/graphics/raster.py": "a19393cdc6438f1915c4a299fc81c886d52659a1468c3570f745a5cd3c22d4e0",
     "assets/art/hermretro/graphics/sheets.py": "8790d685022c213f151a739df836fb4df752c41bb9960d4501bd9d376fd53373",
     "assets/art/hermretro/graphics/transfers.py": "7b0e7c9939ca32cceac870fd4eb3b3134ef607256f3473705db53442dacc6e9c",
     "assets/art/hermretro/graphics/weather.py": "27c402ad0579d8ddede4bd32b6ec28f465ca49fedf757b32b5b29d24691f3ba6",
     "assets/art/hermretro/interface/__init__.py": "476e6fd84c96a0e73975a4db5b4b882da1d1ab6c72cac8fe5b91ccc4ad1917ef",
     "assets/art/hermretro/interface/atlas.py": "ebc39ce471395c9757720414e931b3753d512a1023a28f3870bfded89b41b3a2",
-    "assets/art/hermretro/interface/authoring.py": "f4737d1136ed30b058c56b91580fdc382b75666ceb75c4b008200d21bf5ab882",
+    "assets/art/hermretro/interface/authoring.py": "f6d0bb11468e7016a1dca9859f34bd28d8b9bcd55d51815a6ef29eb19c29bb66",
     "assets/art/hermretro/interface/dialogue.py": "71dc3592d926f49bb58e32aabc730ef00335ec7d5ad87900787cc90e23a85330",
     "assets/art/hermretro/interface/font.py": "dca7e1f3d80c1fcf83a7f65a6c35f6cc569b36b218a585305cc380eafa8c54ef",
     "assets/art/hermretro/interface/frames.py": "120a97ae1b8b49cf26d2af9b4c7203ecf58bd235eb59971b416098f53bf4471d",
-    "assets/art/hermretro/interface/layout.py": "07fd27304d7f41d0881389d6122e1bfc5de98d5d2c40b669212c8cedcc8d5e87",
+    "assets/art/hermretro/interface/layout.py": "5b08412d2552aaa1770926acdcadd92c65a5a0690ec181dfe08cc8883866cc90",
     "assets/art/hermretro/interface/text.py": "7fb687a991fb99ce771bbfd4973cffbc3a58fa94762ddc38fcbd79eba68adb37",
     "assets/art/hermretro/interface/widgets.py": "44c6027548b45e4878de9394d9f97f4fb66024ef887f8433ac7f9162742bd2ed",
     "assets/art/hermretro/racing/__init__.py": "0bf2dcfd8aa7a59e578948d85d224731152ee3ea4caca0bb51ab269e72a7a005",
@@ -581,7 +581,7 @@
     "assets/plugins/infrared/src/api.h": "880b8300c4c1aabc54bbb4f70b71a6eaa578634a6fec08ddbd272e7fb3e8accd",
     "assets/plugins/infrared/src/plugin.c": "0f68829690387c57f0919de000bab25c9102bec1a53cd5fcb6ab770e363a50f0",
     "assets/plugins/interface/plugin.json": "100d8f70e49346e8d72f421ca8927ab2157c15cd239231c12c4dc22438d46357",
-    "assets/plugins/interface/src/plugin.c": "215a6d327a09bf356046786f111145603347647c59013d893505a5446a6e0f2d",
+    "assets/plugins/interface/src/plugin.c": "e4789ea440c77bcd22f1e72398dd6c7be9f037d279f2d84512e7c6cdcb7f9ee4",
     "assets/plugins/interface/src/widgets.c": "737fa2ee860ed698ef8ed4034c17b2b56aa673e24854060d15333298bb7b0d7f",
     "assets/plugins/inventory/plugin.json": "126f0824d1fe0595c952e4568e6f48490d8c2ce6090c7a08b4623ff441b19156",
     "assets/plugins/inventory/src/plugin.c": "058f34385f92bfe09c64e2d15222826c6310154b974a8c6924dab5a83b683a80",
@@ -605,6 +605,9 @@
     "assets/plugins/motion/src/platform.c": "e23ba4eba94af0d5624f11ab1d47fec8b60c51d1fce806ec989926c4999d5f56",
     "assets/plugins/motion/src/plugin.c": "4ad799b57dc0c3db916a2aeb5d5b61b0759ae00f2d72e4a5877f782c951b2bbf",
     "assets/plugins/motion/src/steering.c": "b1213a9d801b91b2cd2ed4a6e8f1cb5de8c6984b70c388b55f4539efa8823caa",
+    "assets/plugins/overlay/plugin.json": "4c5fb0d2bda533afbda64a6daf2834760c5fdfc25df51ff2a37d4fe30c3ae6a1",
+    "assets/plugins/overlay/src/api.h": "1b5a55c4d359829d689c5e3f5bb186b5ed1d6303b6608b3af12cf47cedc2ff80",
+    "assets/plugins/overlay/src/plugin.c": "c566d463ad3290b276220f9605bb781a6977e0cb84c94d3502a4fbbaa7296cd6",
     "assets/plugins/palettes/plugin.json": "c0c8dd455d80f1011d9628adb6ca12ccf3da383c779f2329c7a4d67e001211b3",
     "assets/plugins/palettes/src/api.h": "44288130cfe611d939dbb15d18363745aec855a35fd1cf4de4f267195a395375",
     "assets/plugins/palettes/src/plugin.c": "c3233d8098a0af02184782e28927c4bbf1122476f24f48c93c9de933de703b46",
@@ -624,7 +627,7 @@
     "assets/plugins/race/plugin.json": "31eb2776419c34be7c352e5b77b24e6f822f63360d42f176f9b010a35117da3c",
     "assets/plugins/race/src/plugin.c": "df1655f05965e077be4b0626bf92808f7e540bf6728a9faf6c07e9390dc7ae54",
     "assets/plugins/raster/plugin.json": "d94f45fc6df7d2d90507f2e7da0da3f1bf2747a61dca3c8f0d51119bbed28b50",
-    "assets/plugins/raster/src/plugin.c": "e699a273a8726ce56c1e1950357090e6835b3b2e9905d61f70ca4e5eee85bdb6",
+    "assets/plugins/raster/src/plugin.c": "9e186890f00c4e0ab8286a2083eaf4aa29136b1072fdece59a7354d5e7fb6992",
     "assets/plugins/rewind/plugin.json": "093cf4366e9b41ee5ae0317f326581bb9c6198d0b2da9b123eb07148d53ef22a",
     "assets/plugins/rewind/src/plugin.c": "dac8b12fc8fca1744201b95bc0d8cb017f732e9fcab782ce39b14e17eb42631c",
     "assets/plugins/save/plugin.json": "40675981abe67cae72d0d0b0eb0224fd5d2442b6c80c3a5901af36b92a959b96",
@@ -1274,6 +1277,11 @@
           32
         ]
       }
+    },
+    "overlay": {
+      "calls": [
+        "g.ui.overlay(*, x=0, y=0, cutoff=144, messages=False)"
+      ]
     },
     "palettes": {
       "calls": [

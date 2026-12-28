@@ -74,6 +74,7 @@ CALLS = {
     "puzzle": "g.puzzle.undo g.puzzle.plate g.puzzle.switch g.puzzle.connect g.puzzle.signal g.puzzle.gate",
     "race": "g.race.track g.race.course g.race.driver g.race.rival",
     "raster": "g.band",
+    "overlay": "g.ui.overlay",
     "rewind": "g.rewind g.history.include",
     "undo": "g.undo",
     "tasks": "g.task g.sequence",

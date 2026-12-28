@@ -66,7 +66,8 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {{
     /* A fully visible, unflipped group needs one bounds and capacity check.
        Round the last piece up so a short pose never spills over the HUD. */
     uint8_t high = (h + {height - 1}) & {256 - height};
-    if (!flip && (uint16_t)x <= 160u - w && (uint16_t)y <= 144u - high && y + high <= hr_window_top) {{
+    if (!flip && (uint16_t)x <= 160u - w && (uint16_t)y <= 144u - high &&
+        (y + high <= hr_window_top || y >= hr_window_bottom || x + w <= hr_window_left)) {{
         OAM_item_t *piece = hr_reserve_sprites(n);
         if (piece) {{
             uint8_t left = x + 8, top = y + 16;

@@ -13,6 +13,7 @@ int16_t camera_x, camera_y;
 /* Stable origin of the last submitted sprite list, even during the next update. */
 volatile int16_t hr_display_x, hr_display_y;
 uint8_t sprite_height, hr_window_top = 144;
+uint8_t hr_window_left, hr_window_bottom = 144;
 static volatile uint8_t buttons, down, up, consumed, pending, elapsed;
 static uint8_t used, last;
 uint16_t hr_random_state;
@@ -109,7 +110,8 @@ uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags) {
     if (x <= -8 || y <= -(int16_t)sprite_height || x >= 160 || y >= 144) return 1;
     /* The window can have background color zero, which never occludes
        sprites on the CGB. Keep whole OAM pieces away from text. */
-    if (hr_window_top < 144 && y + sprite_height > hr_window_top) return 1;
+    if (hr_window_top < 144 && y + sprite_height > hr_window_top &&
+        y < hr_window_bottom && x + 8 > hr_window_left) return 1;
     if (used >= 40) {
         if (dropped != 255) ++dropped;
         overflow |= 2;
