@@ -103,3 +103,32 @@ g.build()`);
   const {debug} = build.routeChecks.results.find((r)=>r.name==="margin");
   assert.deepEqual(debug.actors[0].boxes,[[3,2,2,4]]);
 });
+
+test("two route frames match separate replays and a failure replaces an unreachable frame", { skip }, async (t) => {
+  const source = `from hermretro import Game
+g=Game()
+g.player(at=(16,56))
+g.test("walk","-:8",screen=[0,2]).expect(overflow=0).then("right:20",overflow=0).then("-:8",overflow=0)
+g.check("before","-:8",overflow=0,screen=True)
+g.check("after","-:8 right:20 -:8",overflow=0,screen=True)
+g.build()`;
+  const { root, build, write, call, images } = await compose(t, source);
+  const results = Object.fromEntries(build.routeChecks.results.map((r) => [r.name, r]));
+  const frames = results.walk.screens;
+  const bytes = ({ image }) => images[image - 1];
+  assert.equal(images.length, 4);
+  assert.deepEqual(frames.map((f) => f.step), [0, 2]);
+  assert.equal(frames[1].frame - frames[0].frame, 28);
+  assert.notDeepEqual(bytes(frames[0]), bytes(frames[1]));
+  assert.deepEqual(bytes(frames[0]), bytes(results.before.screens[0]));
+  assert.deepEqual(bytes(frames[1]), bytes(results.after.screens[0]));
+
+  await write("assets/art/make.py", source.replace('"right:20",overflow=0', '"right:20",overflow=1'));
+  await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: root, timeout: 30000 });
+  const changed = await call("rom_build");
+  const failed = changed.routeChecks.results.find((r) => r.name === "walk");
+  assert.equal(changed.rom.sha256, build.rom.sha256);
+  assert.equal(failed.status, "failed");
+  assert.deepEqual(failed.screens.map((f) => f.step), [0, 1]);
+  assert.equal(failed.screens[1].frame, failed.frame);
+});

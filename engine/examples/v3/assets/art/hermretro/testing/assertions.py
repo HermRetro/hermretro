@@ -153,13 +153,19 @@ class Scenario:
     def __init__(self, name, inputs, screen, sync):
         if type(sync) is not bool:
             raise ValueError(f"{name}: use sync=True to count game ticks from the first draw")
+        if type(screen) is not bool:
+            if not isinstance(screen, (list, tuple)) or not 1 <= len(screen) <= 2:
+                raise ValueError(f"{name}: use screen=True for the final step or one or two step indices")
+            if any(type(i) is not int or i < 0 for i in screen) or len(set(screen)) != len(screen):
+                raise ValueError(f"{name}: use distinct screen indices starting at zero")
+            screen = list(screen)
         if sync and screen:
             raise ValueError(
                 f"{name}: sync checks read completed game ticks. Use a separate screen=True route for video."
             )
         self.sync = sync
         self.name = name
-        self.screen = bool(screen)
+        self.screen = screen
         self.steps = []
         self.pending = inputs
 
@@ -179,6 +185,8 @@ class Scenario:
     def compile(self, game):
         if self.pending is not None or not self.steps:
             raise ValueError(f"{self.name}: finish the route with .expect")
+        if isinstance(self.screen, list) and max(self.screen) >= len(self.steps):
+            raise ValueError(f"{self.name}: choose screen indices from 0 to {len(self.steps) - 1}")
         steps = [
             dict(inputs=inputs, expect=resolve(game, values, f"{self.name} step {i}"))
             for i, (inputs, values) in enumerate(self.steps, 1)

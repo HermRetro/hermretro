@@ -30,6 +30,13 @@ const search = z
 // Hand-written C also has unsigned fields and indexed objects. The
 // current ROM's symbols must resolve every selector and verify its width.
 export const fileVariables = expected(selector, 65535);
+export const screenSteps = z.array(z.number().int().min(0).max(7)).max(2);
+
+export function checkScreens(name, steps, screens) {
+  if (screens.some((i) => i >= steps.length) || new Set(screens).size !== screens.length)
+    throw new Error(`${name}: choose up to two distinct step indices, starting at 0.`);
+}
+
 const fileSearch = search.extend({ expect: fileVariables });
 const check = z.union([
   z.object({ steps: z.array(step).min(1).max(8), screen }).strict(),
@@ -83,7 +90,7 @@ const composedCheck = z.union([
         .array(step.extend({ expect: fileVariables }))
         .min(1)
         .max(8),
-      screen,
+      screen: z.union([z.boolean(), screenSteps.min(1)]).default(false),
     })
     .strict(),
   fileSearch.extend({ inputs: inputs.optional() }),
@@ -137,6 +144,7 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
     if (debug) spec.debug = debug;
     if (spec.probe) total += studyFrames(spec, frames, checkController);
     else if (spec.steps) {
+      if (Array.isArray(spec.screen)) checkScreens(name, spec.steps, spec.screen);
       for (const step of spec.steps) total += frames(step.inputs);
     } else {
       if (spec.inputs) frames(spec.inputs);
@@ -200,7 +208,7 @@ export async function runGoal(name, spec, history, play, boot, runtime) {
     const result = await play({
       steps,
       ...(spec.debug && { debug: spec.debug }),
-      screens: screen ? [steps.length - 1] : [],
+      screens: Array.isArray(screen) ? screen : screen ? [steps.length - 1] : [],
     });
     if (result.status === "passed") {
       history.remember(name, steps, signature);

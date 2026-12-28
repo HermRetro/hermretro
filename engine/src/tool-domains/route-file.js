@@ -4,7 +4,7 @@ import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
 import { gameCheckLimit, MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { emulatorSchemas } from "./emulator-schemas.js";
-import { fileGoal, fileVariables, goalFrames } from "./game-goals.js";
+import { checkScreens, fileGoal, fileVariables, goalFrames, screenSteps } from "./game-goals.js";
 import { expandInputs } from "./input-sequence.js";
 import { identifier } from "./schemas.js";
 
@@ -15,7 +15,7 @@ const routeRequest = z
   .object({
     steps: emulatorSchemas.emulatorStep.shape.route.unwrap(),
     inspect: z.array(identifier).max(8).optional(),
-    screens: z.array(z.number().int().min(0).max(7)).max(2).optional(),
+    screens: screenSteps.optional(),
   })
   .strict();
 
@@ -72,8 +72,7 @@ export async function loadRoutes(project, runtimeVersion, evidence) {
     const { steps, screens, inspect } = parsed.data;
     if (steps.some(({ until, expect }) => (until && !until.variable) || expect?.scene !== undefined))
       throw new Error(`${name}: use C globals for until and expect.variables.`);
-    if (screens?.some((i) => i >= steps.length) || new Set(screens).size !== (screens?.length ?? 0))
-      throw new Error(`${name}: choose up to two distinct step indices, starting at 0.`);
+    if (screens) checkScreens(name, steps, screens);
     if (inspect && new Set(inspect).size !== inspect.length) throw new Error(`${name}: name each variable once.`);
     if (runtimeVersion) {
       // A long ending can use the allowance of several short routes. Bound

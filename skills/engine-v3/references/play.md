@@ -8,13 +8,13 @@ g = Game()
 g.player(at=(16,56))
 g.pickup("key",at=(48,56))
 g.door("gate",at=(88,56),requires={"key":1})
-g.test("leave","right:20").expect(key=1,actors={"key":{"alive":False}}).then(
+g.test("leave","right:20",screen=[0,1]).expect(key=1,actors={"key":{"alive":False}}).then(
     "right:35",won=1,lost=0,overflow=0)
 g.check("wait","-:90",key=0,won=0,screen=True)
 g.build()
 ```
 
-* **Input** — `right+a:4 -:8` holds both buttons for four video frames then releases for eight. Use `sync=True` for exact ticks after the first draw, e.g. `g.test("step","right:1",sync=True).expect(hero={"x":18})`. Ticks include pauses, `updates` counts simulation. Use a separate `screen=True` check in video frames for screenshots.
+* **Input** — `right+a:4 -:8` holds both buttons for four video frames then releases for eight. Use `sync=True` for exact ticks after the first draw, e.g. `g.test("step","right:1",sync=True).expect(hero={"x":18})`. Ticks include pauses, `updates` counts simulation. Video checks capture the end with `screen=True` or up to two steps with `screen=[0,2]` (first and third). A failure includes its own frame.
 * **Expectations** — Use counters, unique actors, `inventory={"cell":1}`, `room="dock"`, `dialogue="shop"` or `choice="Buy"` (original label). Use explicit RAM selectors like `{"actors[2].enabled":0}` in a route for duplicate actors. Each step reads 1–8 globals. Count each actor property separately. Up to 32 checks share 14,400 frames.
 * **Idle** — A winning door adds a 300-frame no-win check. Set `g.idle("won",frames=600,policy="require")` for a passive win, `"allow"` for either outcome or `"forbid"` to reject even a single win frame.
 * **Replay** — `routeChecks.fixedPassed` groups passing fixed routes in chat. Other rows stay in `results`. Use `detail:"full"` for all inputs. Pass the built `romPath` and `verify:"leave"` to `chromatic_emulator_run` for a fresh replay. Use `savedRoute` on `chromatic_emulator_step` from the current state.

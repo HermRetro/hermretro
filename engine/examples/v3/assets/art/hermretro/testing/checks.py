@@ -107,7 +107,9 @@ class Checks(Studies):
     def goal(self, name, moves, expect, *, setup=None, depth=12, screen=False):
         if not 1 <= len(moves) <= 12 or not 1 <= depth <= 32:
             raise ValueError(f"{name}: use 1 to 12 move choices and a depth of 1 to 32")
-        result = dict(moves=list(moves), expect=expect, depth=depth, screen=bool(screen))
+        if type(screen) is not bool:
+            raise ValueError(f"{name}: use screen=True for a goal. Choose step indices on a fixed route.")
+        result = dict(moves=list(moves), expect=expect, depth=depth, screen=screen)
         if setup is not None:
             result["setup"] = setup
         return self._add(name, result)

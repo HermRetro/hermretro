@@ -94,6 +94,25 @@ g.build()""")["checks"]
             self.assertEqual(check["expect"], {"room": 1, "stage": 1, "actors[0].x": 64})
             self.assertEqual(check["signals"]["alert"], "actors[0].alert")
 
+    def test_video_checks_select_one_or_two_real_steps(self):
+        checks = self.convert("""g=Game(coins=0)
+g.test("walk","a:4",screen=(0,1)).expect(coins=0).then("b:3",coins=1)
+g.route("step",("-:4",{"coins":0}),screen=[0])
+g.build()""")["checks"]
+        self.assertEqual(checks["walk"]["screen"], [0, 1])
+        self.assertEqual(checks["step"]["screen"], [0])
+        for value, reason in [
+            ("[0,1,2]", "one or two step indices"),
+            ("[0,0]", "distinct screen indices"),
+            ("[True]", "distinct screen indices"),
+            ("[-1]", "distinct screen indices"),
+            ("[1]", "screen indices from 0 to 0"),
+            ("'false'", "screen=True"),
+        ]:
+            with self.subTest(value=value):
+                self.convert(f'g=Game()\ng.check("tap","a:1",screen={value},won=0)\ng.build()', fails=reason)
+        self.convert('g=Game()\ng.goal("win",["a:2"],{"won":1},screen=[0])\ng.build()', fails="screen=True for a goal")
+
     def test_malformed_input_reports_its_check_step_and_token_before_compiling(self):
         before = self.index.read_bytes()
         for code, reason in [

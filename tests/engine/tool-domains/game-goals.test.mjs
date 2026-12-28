@@ -146,3 +146,15 @@ test("a broken fixed route stops, reports its exact expectation and never invoke
   assert.equal(result.step, 0);
   assert.equal(await goalSteps(worker, project, "rom", "turn"), undefined);
 });
+
+test("V3 fixed checks may sample two distinct existing steps, while search and V2 stay boolean", () => {
+  const select = (screen) => ({ steps: [...fixed.steps, ...fixed.steps], screen });
+  const v3 = (capture) => gameGoals({ pan: capture }, new Map(), 32, 14400, 3).get("pan");
+  assert.deepEqual(v3(select([0, 1])).screen, [0, 1]);
+  assert.deepEqual(v3(select([0])).screen, [0]);
+  assert.equal(v3(select(true)).screen, true);
+  for (const bad of [[], [2], [-1], [0, 0], [true], [0, 1, 2], [1.5], ["0"]])
+    assert.throws(() => v3(select(bad)), /pan/);
+  assert.throws(() => v3({ ...search, screen: [0] }), /pan/);
+  assert.throws(() => read({ pan: select([0, 1]) }), /pan/);
+});
