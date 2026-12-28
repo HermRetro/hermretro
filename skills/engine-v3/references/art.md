@@ -6,6 +6,9 @@
 
 Call `g.paint("stone",3,4)` to display a previously defined tile at map cell (3,4).
 It uses `hr_cell(3,4,TILE_stone,PAL_stone)`. Prefer terrain for whole rooms or collision changes.
+For custom overlays use `g.native("draw_garden();", phase="render")` after the world draws.
+An update-phase drawing can disappear under the room's first frame. Keep simulation in update
+so a paused display can redraw without advancing the game.
 `g.art.swap("blue","moth","091427 4967b1 83b3e8 dbffff")` shares sprite patterns across colors.
 
 ## Draw exact pixels and reuse scenery

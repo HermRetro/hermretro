@@ -24,6 +24,10 @@ In assets/art/logic/board.c
 static void place(void) { stones += STEP; }
 ```
 
+Keep simulation in update. For custom drawing after the room and camera, use
+`g.native("draw_board();",phase="render")`. Render also runs during a pause.
+A render hook in a plugin that draws over the world should list `"world"` in requires.
+
 Helpers share the bank of the game rules and see earlier declarations in order.
 Conversion tracks the file. Compiler errors point to its original lines.
 Use a plugin with separate banked functions to share code across games or split a large bank.
