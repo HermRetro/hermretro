@@ -42,6 +42,8 @@ DEFAULTS = {
 
 
 def mask(kinds):
+    if not isinstance(kinds, str):
+        raise ValueError("Give material names as text, e.g. 'solid ice' or 'ledge'")
     value = 0
     for kind in kinds.replace("|", " ").split():
         if kind not in MATERIALS:

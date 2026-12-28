@@ -1,5 +1,7 @@
 """Import a tiled picture as a regular room with a separate symbol layer for gameplay."""
 
+from collections.abc import Mapping
+
 from ..compiler.contract import number
 from ..world.layout import symbol
 from ..world.maps import mask
@@ -77,6 +79,12 @@ def background(
     proof=None,
     controller=None,
 ):
+    if isinstance(markers, Mapping) or (materials is not None and not isinstance(materials, Mapping)):
+        raise ValueError(
+            f"{name}: pass tile rows to markers and assign collision flags by symbol, "
+            "e.g. markers=rows, materials={'#':'solid', '=':'ledge'}"
+        )
+    rules = {symbol(mark): mask(flags) for mark, flags in (materials or {}).items()}
     art = game.art
     available = 8 - len(art.bg) if game.target == "gbc" else 1
     exact_limit = 1 if game.target == "compatible" else slots
@@ -97,7 +105,6 @@ def background(
         markers = list(markers)
         if len(markers) != height or any(not isinstance(row, str) or len(row) != width for row in markers):
             raise ValueError(f"{name} needs one marker per tile, {width} columns and {height} rows")
-    rules = {mark: mask(flags) for mark, flags in (materials or {}).items()}
     replace = replacements(name, markers, terrain, rules)
     base = len(art.tiles)
     used = {

@@ -40,12 +40,12 @@ Run `chromatic_rom_build {"convert":true}` after runtime edits or `{}` for bare 
 ## Common edits
 
 * **Input** — `g.state(energy=3,turns=0)` declares counters. `g.controls(b=("energy","--energy"),after="++turns")` pairs a C guard and action. `g.on("held & J_B","++turns")` runs while held. Use `edge="rise"` to fire once.
-* **Actors** — Use markers or pixels. Tiles are 8×8, `#` solid. Players default to speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
-* **Art** — `c=g.canvas()` is 160×144. Use `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Sprites fit 64×64. Zero and dots are transparent. `g.draw("spark",8,8,when="lit")` accepts C expressions. HUD rows fit 20 cells and cover eight pixels. Reserve digits with `{score:4}`.
+* **Actors** — Use markers or pixels. Tiles are 8×8. `g.room` treats `#` as solid. Player defaults include speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
+* **Art** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Painted walls need [materials](references/art.md). Sprites fit 64×64. Zero and dots are transparent. `g.draw("spark",8,8,when="lit")` accepts C expressions. HUD rows fit 20 cells and cover eight pixels. Reserve digits with `{score:4}`.
 * **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` captures both steps. Use IDs like `first_run`, 1–8 fields per step and `sync=True` without screens for exact ticks.
 
 ## When stuck
 
-Look up only what blocks this edit. Combine an example and signatures in `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. Ask `{"name":"api:g.player"}` for forwarded options. For more, open one [topic](references/topics.md). Offline use `g.describe("motion")`.
+Look up only missing details. Combine an example and signatures in `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. Ask `{"name":"api:g.player"}` for forwarded options. For more, open one [topic](references/topics.md). Offline use `g.describe("motion")`.
 
 Built-ins activate on use. Search `chromatic_component_search` by mechanic. Extend with [project plugins](references/plugins.md).

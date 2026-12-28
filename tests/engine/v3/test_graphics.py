@@ -124,6 +124,10 @@ g.build()""")
         image = "from PIL import Image\nim=Image.new('RGB',(16,8))\n"
         for code, error in [
             ("Game().background('room',im,markers=['@'])", "one marker"),
+            ("Game().background('bay',im,materials=['@#'])", "markers=rows, materials={'#':'solid'"),
+            ("Game().background('bay',im,markers={'#':'solid'})", "pass tile rows to markers"),
+            ("Game().background('bay',im,materials={'floor':'solid'})", "one map symbol"),
+            ("Game().background('bay',im,materials={'#':['solid']})", "material names as text"),
             ("Game().background('yard', im, terrain='~')", "supply markers"),
             ("Game().background('yard', im, markers=['@.'], terrain='~')", "missing from the overlay"),
             ("Game().background('a', im, markers=['@~'], terrain='~',materials={'~':'water'})", "on g.terrain"),
