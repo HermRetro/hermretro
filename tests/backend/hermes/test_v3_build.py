@@ -3,8 +3,10 @@
 import json
 import shutil
 import subprocess
+import sys
 import unittest
 from dataclasses import replace
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from backend.hermes import catalog, contracts, host, scope
@@ -23,6 +25,7 @@ class ConvertAndBuild(unittest.TestCase):
         self.tool = host.make_tool_handler(self.ctx, {"name": "rom_build"})
         self.compile = self.enterContext(patch.object(host, "engine_call"))
         self.compile.return_value = ({"ok": True, "result": {"structuredContent": {"success": True}}}, None)
+        self.runner = script_runner.run
         self.script = self.enterContext(patch.object(script_runner, "run", side_effect=self.convert))
 
     def game(self, chat, engine):
@@ -33,7 +36,7 @@ class ConvertAndBuild(unittest.TestCase):
         registry.bind(row["id"], chat, host.profile_identity())
         return root
 
-    def convert(self, work, script, args, prefer_art, runtime):
+    def convert(self, work, script, args, prefer_art, runtime, compact_errors):
         self.assertNotEqual(work, self.root)
         self.assertEqual((script, args, runtime), ("assets/art/make.py", [], True))
         self.assertEqual((work / script).read_bytes(), self.art.read_bytes())
@@ -61,6 +64,31 @@ class ConvertAndBuild(unittest.TestCase):
         self.assertEqual(arguments, {"convert": True, "detail": "full"})
         self.script.assert_called_once()
         self.compile.assert_called_once()
+
+    def test_compact_error_locates_the_recipe_and_full_detail_preserves_the_traceback(self):
+        if sys.platform.startswith("linux") and not Path("/usr/bin/bwrap").is_file():
+            self.skipTest("bubblewrap unavailable")
+        self.script.side_effect = self.runner
+        self.art.write_text("def paint():\n    raise ValueError('missing ink')\npaint()\n")
+        result = self.invoke({"convert": True})
+        if "bwrap:" in result.get("error", "") and "permitted" in result["error"]:
+            self.skipTest("host disabled user namespaces")
+        self.assertEqual(result["code"], "SCRIPT_FAILED")
+        self.assertEqual(result["error"].strip(), "assets/art/make.py:2: ValueError: missing ink")
+        self.assertFalse(result["dispatched"])
+        self.assertIn('detail="full"', result["nextStep"])
+        full = self.invoke({"convert": True, "detail": "full"})
+        self.assertIn("Traceback", full["error"])
+        self.assertIn("ValueError: missing ink", full["error"])
+        self.art.write_text("print('a' * 20000)\nraise TypeError('bad brush')\n")
+        noisy = self.invoke({"convert": True})
+        self.assertLess(len(noisy["error"]), 2100)
+        self.assertIn("assets/art/make.py:2: TypeError: bad brush", noisy["error"])
+        self.art.write_text("raise RuntimeError('internal error')\n")
+        unexpected = self.invoke({"convert": True})
+        self.assertIn("Traceback", unexpected["error"])
+        self.assertIn("RuntimeError: internal error", unexpected["error"])
+        self.compile.assert_not_called()
 
     def test_default_false_and_known_preconverted_builds_never_start_a_script(self):
         for args in ({}, {"convert": False}, {"detail": "full"}):

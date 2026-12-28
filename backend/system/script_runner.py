@@ -11,6 +11,7 @@ from pathlib import Path
 from . import host_os
 
 OUTPUT_LIMIT = 16 * 1024
+ERROR_TAIL = 2048
 # Set hard limits in the child, never preexec_fn in the threaded gateway.
 _BOOT = """
 import os, resource, runpy, sys
@@ -30,12 +31,29 @@ if pillow:
 elif packages:
     sys.path.append(packages)
 prefer_art = sys.argv.pop(1) == "1"
+compact_errors = sys.argv.pop(1) == "1"
 sys.argv = sys.argv[1:]
 sys.path.insert(0, os.getcwd())
 if prefer_art:
     import art
 sys.path.insert(0, os.path.dirname(os.path.abspath(sys.argv[0])))
-runpy.run_path(sys.argv[0], run_name="__main__")
+script = sys.argv[0]
+try:
+    runpy.run_path(script, run_name="__main__")
+except (TypeError, ValueError) as error:
+    if not compact_errors:
+        raise
+    # Use the innermost call in the editable script, skipping library plumbing.
+    frame = error.__traceback__
+    line = None
+    while frame:
+        if frame.tb_frame.f_code.co_filename == script:
+            line = frame.tb_lineno
+        frame = frame.tb_next
+    if line is None:
+        raise
+    sys.stdout.flush()
+    raise SystemExit(f"{script}:{line}: {type(error).__name__}: {error}") from None
 """
 
 
@@ -85,7 +103,12 @@ def _mac(work: Path, python: Path, runtime: list[Path]) -> list[str]:
 
 
 def run(
-    work: Path, script: str, args: list[str], prefer_art: bool = False, preload_pillow: bool = False
+    work: Path,
+    script: str,
+    args: list[str],
+    prefer_art: bool = False,
+    preload_pillow: bool = False,
+    compact_errors: bool = False,
 ) -> tuple[int, str]:
     work = work.resolve(strict=True)
     python = Path(sys.executable).resolve(strict=True)
@@ -111,7 +134,8 @@ def run(
         command = _mac(work, python, runtime)
     else:
         raise OSError("Unsupported script sandbox.")
-    command.extend([str(python), "-ISB", "-c", _BOOT, packages, pillow, "1" if prefer_art else "0", script, *args])
+    flags = [str(int(prefer_art)), str(int(compact_errors))]
+    command.extend([str(python), "-ISB", "-c", _BOOT, packages, pillow, *flags, script, *args])
     with tempfile.TemporaryFile() as output:
         result = subprocess.run(
             command,
@@ -123,5 +147,9 @@ def run(
             timeout=30,
             close_fds=True,
         )
+        # Retain the final diagnosis even if the converter logged a long progress report.
+        if compact_errors and result.returncode and output.tell() > ERROR_TAIL:
+            output.seek(-ERROR_TAIL, 2)
+            return result.returncode, "… " + output.read(ERROR_TAIL).decode("utf-8", errors="replace")
         output.seek(0)
         return result.returncode, output.read(OUTPUT_LIMIT).decode("utf-8", errors="replace")

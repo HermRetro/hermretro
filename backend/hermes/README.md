@@ -115,7 +115,8 @@ can retire obsolete, unchanged generated files. Other deletions stay in the copy
 In a V3 parent chat, `chromatic_rom_build {"convert":true}` first runs the same offline
 [project converter](../../engine/examples/v3/assets/art/make.py) with no arguments. `build_options.py` validates the request before conversion.
 The broker checks the converted folder's path and identity against the selected game before compiling.
-An unsuccessful conversion skips compilation. If compilation fails, the converted files remain.
+For a type or value error, the compact reply points to the call in the script.
+Use `"detail":"full"` for the traceback. An unsuccessful conversion skips compilation. If compilation fails, the converted files remain.
 Use the separate project script tool for reviewed plugin upgrades or script arguments.
 
 ## What it adds

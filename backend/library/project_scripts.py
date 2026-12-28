@@ -183,7 +183,9 @@ def _failure(code, output, engine):
     return ScriptError(message, "SCRIPT_FAILED", hint)
 
 
-def run(scope, registry, profile, ids, script: Path, params: list[str]) -> tuple[str, list[str]]:
+def run(
+    scope, registry, profile, ids, script: Path, params: list[str], *, compact_errors=False
+) -> tuple[str, list[str]]:
     """Run one offline helper. Publish only after checking the same binding and source again."""
     try:
         if scope.child:
@@ -214,7 +216,7 @@ def run(scope, registry, profile, ids, script: Path, params: list[str]) -> tuple
                 and any(Path(name) in before for name in ART_FILES)
             )
             try:
-                code, output = script_runner.run(work, str(script), params, prefer_art, runtime)
+                code, output = script_runner.run(work, str(script), params, prefer_art, runtime, compact_errors)
             except subprocess.TimeoutExpired as error:
                 if not engines.of(scope.engine).authoring_helpers:
                     raise
