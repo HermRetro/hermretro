@@ -31,5 +31,30 @@ g.build()"""
         self.assertIn("time_to_apex", manual["motion"]["ranges"])
         self.assertLess(len(json.dumps(manual)), 24576)
 
+    def test_exact_lookups_name_forwarded_parameters_without_overriding_fixed_arguments(self):
+        result = self.convert("""g=Game()
+p=g.player(at=(8,32),jump_height=26)
+g.enemy("bat",at=(96,32),distance=16)
+p.attack("shot",speed=4)
+assert "jump_height" in g.describe("api:g.player")["keywords"]
+assert "damage" in g.describe("api:actor.attack")["keywords"]
+assert "at" not in g.describe("api:actor.configure")["keywords"]
+g.build()""")
+        keys = result["callOptions"]
+        calls = {s.split("(")[0]: s for topic in result["manual"].values() for s in topic["calls"]}
+        for method, names in keys.items():
+            with self.subTest(method=method):
+                self.assertIn("**", calls[method])
+                self.assertEqual(names, sorted(set(names)))
+                self.assertTrue(all(name.isidentifier() for name in names))
+        self.assertEqual(set(keys["g.controls"]), set(["a", "b", "left", "right", "up", "down", "start", "select"]))
+        self.assertIn("distance", keys["g.enemy"])
+        self.assertNotIn("behavior", keys["g.boss"])
+        self.assertNotIn("health", keys["g.boss"])
+        self.assertNotIn("persistent", keys["g.trigger"])
+        self.assertNotIn("role", keys["g.pickup"])
+        self.assertNotIn("style", keys["actor.attack"])
+        self.assertNotIn("room", keys["room.spawn"])
+
     def test_only_published_methods_are_available_individually(self):
         self.convert('g=Game()\ng.describe("api:g.__init__")', fails="Unknown call")

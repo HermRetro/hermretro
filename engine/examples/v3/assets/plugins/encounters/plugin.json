@@ -2,7 +2,7 @@
   "id": "encounters",
   "api": 1,
   "version": "1.0.0",
-  "description": "Guard, hear noises, investigate, chase the player or attack.",
+  "description": "Patrol, guard, hear noises, investigate, chase the player or attack.",
   "example": "g.room(\"store\", [\"############\",\"#..........#\",\"#..#.......#\",\"#@.#.E.....#\",\"#..#.......#\",\"#..........#\",\"############\"])\ng.player(at=\"@\").attack(\"shot\",speed=6)\nbat=g.enemy(\"bat\",at=\"E\",behavior=\"seek\",distance=96,speed=2,health=2)\nbat.react(\"flee\",health=1).react(\"still\",near=12,seen=True)",
   "keywords": [
     "ai",

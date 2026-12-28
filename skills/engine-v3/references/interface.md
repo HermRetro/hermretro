@@ -11,7 +11,7 @@ g.test("mute","start:8 -:6").expect(dialogue="options",choice="On").then("down:4
 g.build()
 ```
 
-* Each bottom row hides eight pixels of play. Switch labels with `when="won"`. Use `g.ui.meter("fuel",100,row=1,width=12)` for bars.
+* A HUD row fits 20 cells and hides eight pixels of play. Switch labels with `when="won"`. Use `g.ui.meter("fuel",100,row=1,width=12)` for bars.
 * `{score:4}` reserves four columns including sign. Default width matches the initial value or one digit. An oversized value shows `#` and sets overflow bit 64. Use `{ticks:timer}` for minutes and seconds or `{ticks:clock}` for hundredths too.
 * A confirms. B cancels when enabled. Check original labels even after translation.
 

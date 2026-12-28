@@ -17,4 +17,4 @@ g.build()
 * Use 1–8 fields per step, counting each actor property. `room="dock"` scopes named actors. Duplicates need selectors like `{"actors[2].enabled":0}`. Up to 32 checks share 14,400 frames.
 * Each check boots afresh. `success` covers compilation. Check `verification` for gameplay and replay the first failure. Winning doors add a 300-frame idle check.
 
-[Goals, idle rules and replay](replay.md) · [Timing](timing.md) · [Hitboxes and limits](diagnostics.md) · [Bare C](bare.md)
+[Goals, idle rules and replay](replay.md) · [Vary the wait before a jump or distraction](timing.md) · [Hitboxes and limits](diagnostics.md) · [Bare C](bare.md)

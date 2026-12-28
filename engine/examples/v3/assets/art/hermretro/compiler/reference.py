@@ -6,7 +6,7 @@ from inspect import signature
 from ..actors.combat import DIRECTIONS, EFFECTS, ELEMENTS, Weapon
 from ..actors.movement import ABILITIES, MOVEMENT, RANGES
 from ..actors.placements import OPTIONS
-from ..actors.prefabs import AI, CONTROLS, ROLES, Actor
+from ..actors.prefabs import AI, CONTROLS, RETUNABLE, ROLES, Actor
 from ..graphics.background import background
 from ..graphics.canvas import Canvas
 from ..testing.assertions import Scenario
@@ -14,7 +14,7 @@ from ..timeline.states import States
 from ..world.layout import Layout
 from ..world.machinery import Machine
 from ..world.maps import MATERIALS, Room
-from .contract import LIMITS, PHASES
+from .contract import BUTTONS, LIMITS, PHASES
 
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
@@ -192,8 +192,31 @@ def topic(game, name):
     return {**info, "calls": [call(game, method) for method in methods(name)], **options(name)}
 
 
-def manual(game):
-    return {name: topic(game, name) for name in (*GUIDES, *CALLS)}
+def call_options():
+    """Explain forwarded keywords on a single lookup. Batches keep the short signatures."""
+    placement = OPTIONS | {"room"}
+    fixed_role = placement - {"role", "controller"}
+    return {
+        "g.actor": sorted(placement),
+        "g.prefab": sorted(placement),
+        "g.spawn": sorted(OPTIONS),
+        "room.spawn": sorted(OPTIONS),
+        "actor.configure": sorted(RETUNABLE),
+        "g.player": sorted((fixed_role - {"behavior"}) | MOVEMENT.keys()),
+        "g.enemy": sorted(fixed_role - {"behavior"}),
+        "g.boss": sorted(fixed_role - {"behavior", "health"}),
+        "g.platform": sorted(fixed_role - {"behavior"}),
+        "g.trigger": sorted(fixed_role - {"persistent"}),
+        **{name: sorted(fixed_role) for name in ("g.crate", "g.door", "g.pickup", "g.npc", "g.checkpoint")},
+        "actor.movement": sorted(MOVEMENT),
+        "actor.attack": sorted(asdict(Weapon()).keys() - {"style"}),
+        "g.controls": sorted(BUTTONS),
+    }
+
+
+def reference(game):
+    topics = {name: topic(game, name) for name in (*GUIDES, *CALLS)}
+    return dict(manual=topics, callOptions=call_options())
 
 
 def describe(game, name):
@@ -205,7 +228,10 @@ def describe(game, name):
     if name.startswith("api:"):
         method = name[4:]
         if any(method in methods(key) for key in (*GUIDES, *CALLS)):
-            return {"calls": [call(game, method)]}
+            result = {"calls": [call(game, method)]}
+            if names := call_options().get(method):
+                result["keywords"] = names
+            return result
         raise ValueError(f"Unknown call or topic {name}. Choose from {', '.join(GUIDES)}.")
     package = load(name, game.requested.get(name, {}), game.target)
     info = {**package.meta, "prefix": package.prefix}

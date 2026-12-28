@@ -267,6 +267,7 @@ class PluginTools(unittest.TestCase):
         for query, expected in [
             ("springboard", "motion"),
             ("stomp", "motion"),
+            ("patrol", "encounters"),
             ("guard hears the player and investigates", "encounters"),
             ("trade between consoles", "link"),
             ("turn based JRPG", "battle"),
@@ -317,6 +318,28 @@ class PluginTools(unittest.TestCase):
         self.assertEqual(self.call("inspect", "two", name="api:game")["source"], "template")
         self.call("add", ok=False, names=["api:art"])
         self.call("inspect", ok=False, name="api:nonsense")
+
+    def test_exact_method_includes_only_the_selected_games_forwarded_keywords(self):
+        method = "api:g.player"
+        player = self.call("inspect", name=method)["guide"]
+        self.assertIn("jump_height", player["keywords"])
+        self.assertIn("at", player["keywords"])
+        self.assertLess(len(json.dumps(player)), 720)
+        batch = self.call("inspect", names=[method, "api:g.enemy"])
+        self.assertNotIn("keywords", json.dumps(batch))
+        self.assertLess(len(json.dumps(batch)), 220)
+
+        index = self.one / "src/baked/index.json"
+        index.parent.mkdir(exist_ok=True)
+        record = {"version": 3, "manual": {"motion": {"calls": ["g.player(**options)"]}}}
+        for names in (None, ["thrust"], ["read a file"], ["x"] * 65, [7], {"bad": []}):
+            with self.subTest(names=names):
+                record["callOptions"] = {"g.player": names}
+                index.write_text(json.dumps(record))
+                info = self.call("inspect", name=method)
+                self.assertEqual(info["source"], "conversion")
+                self.assertEqual(info["guide"]["calls"], ["g.player(**options)"])
+                self.assertEqual(info["guide"].get("keywords"), names if names == ["thrust"] else None)
 
     def test_api_lookup_stays_with_the_selected_converter_and_never_executes_examples(self):
         result = self.call("inspect", names=["api:g.controls", "api:actor.react", "api:game"])

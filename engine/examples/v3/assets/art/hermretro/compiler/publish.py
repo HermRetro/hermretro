@@ -63,7 +63,7 @@ def validate_lock(plan, upgrade, expected):
     return current
 
 
-def publish(files, art, plan, game, checks, profile, upgrade, manual, own):
+def publish(files, art, plan, game, checks, profile, upgrade, reference, own):
     if BAKED.is_symlink() or INDEX.is_symlink() or LOCK.is_symlink():
         raise ValueError("Keep the conversion index and plugin lock in ordinary files")
     index = json.loads(INDEX.read_text()) if INDEX.is_file() else {"outputs": {}, "inputs": {}}
@@ -87,8 +87,8 @@ def publish(files, art, plan, game, checks, profile, upgrade, manual, own):
         game=game,
         checks=checks,
         profile=profile,
-        manual=manual,
         version=3,
+        **reference,
     )
     if units.baselines:
         index["nativeUnits"] = units.baselines

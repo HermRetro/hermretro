@@ -14,6 +14,6 @@ g.check("fly","up:12",overflow=0,screen=True)
 g.build()
 ```
 
-Use rows, space-separated pixels or an [RGBA PNG](images.md). Set `sprite_height=8` or 16 per game. `g.draw("moth","x","y")` takes screen pixels or C expressions. Check the silhouette against scenery on the ROM. `Game(target="compatible")` also supports monochrome.
+Use rows, space-separated pixels or an [RGBA PNG](images.md). A sprite fits 64×64 pixels. Put larger scenery on the background. Set `sprite_height=8` or 16 per game. `g.draw("moth","x","y")` takes screen pixels or C expressions. Check the silhouette against scenery on the ROM. `Game(target="compatible")` also supports monochrome.
 
 [Stamps, tile collisions and palettes](canvas.md) · [Poses](animation.md) · [Effects](effects.md) · [Limits](diagnostics.md)

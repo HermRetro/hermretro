@@ -6,7 +6,7 @@ from copy import deepcopy
 from .data import compile_data
 from .emit import Output, generate
 from .publish import publish
-from .reference import manual
+from .reference import reference
 from .report import outline, resources
 
 
@@ -90,7 +90,7 @@ def convert(recipe, upgrade=(), *, dry=False, own=()):
         return {"game": info, "profile": profile, "outputs": sorted(files)}
     if sys.argv[1:2] == ["accept"]:
         upgrade = sys.argv[2:]
-    publish(files, game.art, plan, info, checks, profile, upgrade, manual(game), own)
+    publish(files, game.art, plan, info, checks, profile, upgrade, reference(game), own)
     print("Ready:", len(plan.packages), "plugins,", len(checks), "ROM checks.", plan.used)
     for warning in profile["warnings"][:6]:
         print(warning)

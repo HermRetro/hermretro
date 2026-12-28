@@ -7,6 +7,7 @@ from .clips import clip
 from .reactions import Reaction
 from .rules import add_rule
 
+RETUNABLE = frozenset(["sprite", "behavior", "width", "height", "health", "damage", "speed", "distance", "delay", "direction"])
 ROLES = ("actor", "player", "enemy", "pickup", "door", "checkpoint", "platform", "crate", "trigger", "npc")
 AI = (
     "still",
@@ -138,18 +139,7 @@ class Actor:
 
     def configure(self, **defaults):
         """Retune all current and future placements except their explicit overrides."""
-        if unknown := defaults.keys() - {
-            "sprite",
-            "behavior",
-            "width",
-            "height",
-            "health",
-            "damage",
-            "speed",
-            "distance",
-            "delay",
-            "direction",
-        }:
+        if unknown := defaults.keys() - RETUNABLE:
             raise ValueError(
                 f"Choose placement, controller and role when spawning. Cannot retune {sorted(unknown)}"
             )

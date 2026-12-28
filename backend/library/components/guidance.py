@@ -53,6 +53,8 @@ class Guidance:
         if not self.project:
             data = _read(template)
         self.manual = data.get("manual", {})
+        options = data.get("callOptions")
+        self.call_options = options if isinstance(options, dict) else {}
         profile = data.get("profile")
         costs = profile.get("systems") if isinstance(profile, dict) else None
         self.costs = costs if self.project and isinstance(costs, dict) else {}
@@ -120,6 +122,15 @@ class Guidance:
             if name not in self.signatures:
                 raise self._unknown(name)
             info = {"calls": [self.signatures[name]]}
+            # Older games have no forwarded-argument index. Honor the selected
+            # project's exact API and never fill gaps from a newer template.
+            keys = self.call_options.get(name.removeprefix("api:"))
+            if (
+                isinstance(keys, list)
+                and 0 < len(keys) <= 64
+                and all(isinstance(key, str) and len(key) <= 64 and key.isidentifier() for key in keys)
+            ):
+                info["keywords"] = keys
         if short:
             compact = {"calls": info["calls"][:3]}
             if example := info.get("example"):
