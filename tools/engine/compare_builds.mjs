@@ -1,7 +1,7 @@
 // Replay edits through the production builder, without touching the input projects.
 // One JSON line per pair. Source copies and the warm-up are outside the edit timings.
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,7 +89,9 @@ const samples = [
   { id: "dash", ordinary: true, before: starter, after: starter, edit: ["boost = 8;", "boost = 10;"] },
   { id: "turn", ordinary: true, before: starter, after: starter, edit: ["y -= 2;", "y -= 3;"] },
 ];
-const work = await mkdtemp(path.join(os.tmpdir(), "runtime-"));
+// macOS commonly supplies a temporary path through /var. Stage projects
+// under their real directory so the builder can reject links inside a game.
+const work = await realpath(await mkdtemp(path.join(os.tmpdir(), "runtime-")));
 try {
   const pairs =
     file === "--v3" ? await v3Edits(work, toolchainRoot) : file ? JSON.parse(await readFile(file, "utf8")) : samples;

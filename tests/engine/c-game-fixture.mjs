@@ -29,7 +29,7 @@ export const MARK = (name) => `// Made by hermretro's graphics_to_c as ${name}.c
 const shellWord = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-async function temporaryFolder(t, prefix) {
+export async function temporaryFolder(t, prefix) {
   const folder = await realpath(await mkdtemp(path.join(tmpdir(), prefix)));
   t.after(() => rm(folder, { recursive: true, force: true }));
   return folder;
