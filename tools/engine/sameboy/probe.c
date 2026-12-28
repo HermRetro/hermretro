@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "models.h"
 
 enum { VRAM, OAM, PALETTE, DMA, LCD_OFF, SRAM_OFF, COUNT };
 static unsigned faults[COUNT], frames, writes, transfers, first_pc, pc, first_frame;
@@ -13,7 +14,8 @@ static unsigned drop_write;
 static uint8_t *keys;
 static unsigned length;
 static bool latched;
-static uint32_t pixels[160 * 144];
+static bool lcd_written;
+static uint32_t pixels[256 * 224];
 static uint8_t journal[HR_MAX_WRITES][3];
 
 static void fault(unsigned kind) {
@@ -27,12 +29,20 @@ static void fault(unsigned kind) {
 static void instruction(GB_gameboy_t *gb, uint16_t address, uint8_t op) {
     if (!gb->boot_rom_finished) return;
     pc = address;
+    lcd_written = false;
     uint16_t sp = gb->registers[GB_REGISTER_SP];
     if (sp >= 0xC000 && sp < min_sp) min_sp = sp;
 }
 
 static bool writing(GB_gameboy_t *gb, uint16_t a, uint8_t value) {
     if (!gb->boot_rom_finished) return true;
+    if (a == 0xFF00) joypad_write(gb, value, frames);
+    /* SameBoy 1.0.5's GB_CONFLICT_SGB_LCDC emits new, old, new for one
+       CPU store. The second falling edge sees an already reset scanline. */
+    if (a == 0xFF40 && GB_is_sgb(gb)) {
+        if (lcd_written) return true;
+        lcd_written = true;
+    }
     if (a >= 0x8000 && a < 0xA000) {
         GB_display_sync(gb);
         if (gb->vram_write_blocked) fault(VRAM);
@@ -89,14 +99,16 @@ int ports(const char *mode, const char *boot, const char *rom, unsigned length);
 int main(int argc, char **argv) {
     if (argc == 6 && !strcmp(argv[1], "--ports"))
         return ports(argv[2], argv[3], argv[4], strtoul(argv[5], NULL, 10));
-    if (argc != 8) return 2;
+    GB_model_t model = GB_MODEL_CGB_E;
+    if (argc != 8 && (argc != 9 || !choose_model(argv[8], &model))) return 2;
     drop_write = strtoul(argv[7], NULL, 10);
     bool render = atoi(argv[5]) != 0;
     length = strtoul(argv[3], NULL, 10);
     if (!length || length > 36000) return 2;
     int fill = atoi(argv[4]);
     GB_random_seed(1);
-    GB_gameboy_t *gb = GB_init(GB_alloc(), GB_MODEL_CGB_E);
+    GB_gameboy_t *gb = GB_init(GB_alloc(), model);
+    GB_set_border_mode(gb, GB_BORDER_SGB);
     /* Frame-exact input replays need settled contacts. Keep physical switch
        chatter enabled for raw audits and an independent stress pass. */
     GB_set_emulate_joypad_bouncing(gb, atoi(argv[6]) != 0);
@@ -128,15 +140,17 @@ int main(int argc, char **argv) {
     if (drop_write) return 7; /* Never reached the requested fault. */
     printf("{\"frames\":%u,\"minSP\":%u,\"transfers\":%u,\"sramWrites\":%u,\"sramBytes\":%u,"
            "\"pc\":%u,\"firstFrame\":%u,\"vram\":%u,\"oam\":%u,\"palette\":%u,"
-           "\"dma\":%u,\"lcdOff\":%u,\"sramOff\":%u}\n",
+           "\"dma\":%u,\"lcdOff\":%u,\"sramOff\":%u",
            frames, min_sp, transfers, writes, gb->mbc_ram_size, first_pc, first_frame,
            faults[VRAM], faults[OAM], faults[PALETTE], faults[DMA], faults[LCD_OFF], faults[SRAM_OFF]);
-    fwrite(gb->ram, 1, 0x8000, stdout);
-    fwrite(gb->vram, 1, 0x4000, stdout);
+    sgb_report(gb);
+    printf("}\n");
+    padded(gb->ram, gb->ram_size, 0x8000);
+    padded(gb->vram, gb->vram_size, 0x4000);
     fwrite(gb->oam, 1, 160, stdout);
     if (gb->mbc_ram_size) fwrite(gb->mbc_ram, 1, gb->mbc_ram_size, stdout);
     fwrite(journal, sizeof *journal, writes < HR_MAX_WRITES ? writes : HR_MAX_WRITES, stdout);
-    if (render) fwrite(pixels, 1, sizeof pixels, stdout);
+    if (render) fwrite(pixels, sizeof *pixels, GB_get_screen_width(gb) * GB_get_screen_height(gb), stdout);
     free(keys);
     GB_free(gb);
     GB_dealloc(gb);

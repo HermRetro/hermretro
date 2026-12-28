@@ -1,6 +1,6 @@
 // A comparison belongs to a single fixed route. Both copies start at boot.
 // Only the positive route can be recorded for delivery.
-import { createHash } from "node:crypto";
+import { sha256Hex } from "../shared/bytes.js";
 import { PNG } from "pngjs";
 import { z } from "zod";
 import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
@@ -77,10 +77,6 @@ function pixels(sample, area) {
   return bytes.subarray(0, offset);
 }
 
-function digest(bytes) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
 function compareAudio(step, other, summary) {
   const a = step.audioProof,
     b = other.audioProof;
@@ -136,7 +132,7 @@ function compareStep(proof, step, sample, other, receipt, summary) {
       return different + " pixels differ from step " + proof.sameAs + ". Check reset logic or mask moving decoration.";
     receipt.region = proof.region;
     receipt.ignore = proof.ignore;
-    receipt.image = digest(actual);
+    receipt.image = sha256Hex(actual);
   }
   if (proof.audio) {
     const problem = compareAudio(step, other, summary);
@@ -185,7 +181,7 @@ export function verifyPresentation(receipts, steps, samples) {
     const i = receipt.index;
     const message = "Delivery step " + i + " differs from the passing build. Check ";
     if (receipt.frame !== steps[i]?.frame) return message + "input timing.";
-    if (receipt.image && receipt.image !== digest(pixels(samples[i], receipt)))
+    if (receipt.image && receipt.image !== sha256Hex(pixels(samples[i], receipt)))
       return message + "the displayed pixels.";
     if (receipt.pcm && receipt.pcm !== steps[i].audioProof?.pcmSha256) return message + "the mixer output.";
   }

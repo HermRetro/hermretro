@@ -1,0 +1,24 @@
+# Color models and Super Game Boy
+
+Use `HR_CGB` for color hardware and `HR_GBA` for a Game Boy Advance running the cartridge. Both are true on Advance. Use `Game(target="compatible")` for monochrome support. Let each scene work in grayscale.
+
+```python
+from hermretro import Game
+g=Game(target="compatible",system=0,lit=0)
+sky="ffffff 77bbff 3355aa 111122"
+light="ffffff ffd544 884422 111122"
+g.background("dock",g.canvas(160,144,sky).rect(0,0,160,144,1))
+g.sgb.style("dock",sky,light,areas=[(0,0,20,2,1)])
+mark=g.sgb.area(8,8,4,2,1)
+g.sgb.border(["1"*256]*224,palettes="233355")
+g.on("1","system=hr_sgb ? 4 : HR_GBA ? 3 : HR_CGB ? 2 : 1",phase="init")
+g.controls(a=mark+"; lit=1")
+g.check("tap","a:4 -:12",lit=1,system=2)
+g.build()
+```
+
+* Any `g.sgb` call enables detection. Use `g.sgb.detect()` alone for the condition `hr_sgb`. Other models skip SGB transfers. The ordinary playtest runs in Color mode.
+* A style supplies 1–4 palettes in shade order. Share color zero. Areas use (x, y, width, height, palette) in 8-pixel cells, zero-based. Later rectangles win. The first style loads at boot. Use a returned style action to replace the palettes and reset all areas. Transfers take several frames on SGB. Use them at transitions.
+* One 256×224 border PNG can use three banks of 15 visible colors. The center 160×144 is cut out. Transparent pixels and the center use index zero. An indexed drawing uses one palette and digits 1–f, with dots for empty pixels. Reuse shapes to stay within 256 tiles including the blank. Flipped tiles share storage.
+
+[Link, infrared and printer](peripherals.md)

@@ -191,6 +191,7 @@ additional account is involved.
 python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT"
 python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --all-cuts
 python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --v3 --all-cuts
+python -B tools/engine/sameboy --source "$SAMEBOY" --toolchain "$GB_STUDIO_TOOLCHAIN_ROOT" --models
 python -B tools/engine/sameboy --source "$SAMEBOY" --rom "$ROM" --inputs='-:120 right+a:24 -:30'
 ```
 
@@ -198,6 +199,9 @@ The V3 command builds the six games under `tests/engine/fixtures/v3/showcases/`.
 It replays a winning route or simulation checkpoint in each with settled controller contacts,
 then repeats the bus, stack and capacity checks with SameBoy button bounce enabled.
 The V3 command also checks rendered pixels for illustration palettes, parallax, reflection and water effects.
+The separate `--models` run needs SameBoy's `bootroms` target. It checks one cartridge on DMG,
+MGB, CGB, AGB, NTSC and PAL SGB, and SGB2. It checks the packet intervals, palette assignments,
+color regions, border pixels and an intentionally mistimed display shutdown.
 It also builds three versions of a game with a saved buffer, a game variable and plugin state.
 It checks interrupted transactions, sequence wrap, rollback after corruption of each byte in the newest
 record, a renamed field and refusal of an unsupported schema.

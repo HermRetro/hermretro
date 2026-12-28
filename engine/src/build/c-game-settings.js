@@ -91,11 +91,12 @@ export function readCGameSettings(bytes, runtimeVersion) {
 }
 
 /** A V3 conversion chooses the header by default. Bare C keeps descriptor settings. */
-export function settingsForTarget(settings, target) {
-  if (settings.runtimeVersion !== 3 || settings.colorMode !== "auto") return settings;
+export function settingsForTarget(settings, target, sgb = false) {
+  if (settings.runtimeVersion !== 3) return settings;
   return {
     ...settings,
-    colorMode: target === "compatible" ? "gbc" : "gbc-only",
+    ...(settings.colorMode === "auto" && { colorMode: target === "compatible" ? "gbc" : "gbc-only" }),
+    ...(sgb && target === "compatible" && { sgb: true }),
   };
 }
 
@@ -146,6 +147,7 @@ export function linkArguments(settings, objects, rom) {
     "-Wl-j",
     "-Wm-yS",
     settings.colorMode === "gbc" ? "-Wm-yc" : "-Wm-yC",
+    ...(settings.sgb ? ["-Wm-ys"] : []),
     "-Wm-yoA",
     ...(settings.saveKiB === 0 ? ["-Wm-yt0x19"] : ["-Wm-yt0x1B", RAM_BANK_FLAGS[settings.saveKiB]]),
     ...(settings.title ? [`-Wm-yn${settings.title}`] : []),
@@ -164,6 +166,7 @@ export function expectedCartridge(settings) {
   return {
     cartridgeType: settings.saveKiB === 0 ? 0x19 : 0x1b,
     ramSizeCode: RAM_SIZE_CODES[settings.saveKiB],
+    ...(settings.sgb && { sgb: true }),
     colorFlag: settings.colorMode === "gbc" ? 0x80 : 0xc0,
   };
 }

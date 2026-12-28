@@ -12,6 +12,7 @@ from pathlib import Path
 from core import MAX_FRAMES, Probe, controller
 from regressions import camera, crowd, display, fixtures, play, require, saves
 from v3 import journal
+from v3_models import models
 from v3_ports import ports
 from v3_showcases import showcases
 from v3_video import video
@@ -35,7 +36,10 @@ def main() -> None:
         action="store_true",
         help="test V3 games, peripherals, video timing, save recovery, migrations and plugin state",
     )
+    parser.add_argument("--models", action="store_true", help="exercise the V3 dual-mode cartridge on seven models")
     args = parser.parse_args()
+    if args.models and (args.v3 or args.rom or args.all_cuts):
+        parser.error("Run --models separately with all SameBoy boot ROMs built")
     if args.rom and args.v3:
         parser.error("Use --v3 for the V3 fixtures or --rom for a supplied ROM")
     if not args.rom and (args.inputs is not None or args.frames is not None):
@@ -57,6 +61,9 @@ def main() -> None:
             run = probe.run(args.rom.resolve(), keys)
             print(json.dumps(run.stats))
             run.check()
+            return
+        if args.models:
+            models(probe, work, args.toolchain.resolve())
             return
         if args.v3:
             showcases(probe, work, args.toolchain.resolve())

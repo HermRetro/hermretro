@@ -74,6 +74,7 @@ const composition = z.object({
   profile: z.object({
     estimates: z.partialRecord(z.enum(resources), usage),
     target: z.enum(["gbc", "compatible"]),
+    sgb: z.boolean().optional(),
     mapBytes: usage,
     warnings: z.array(z.string()).optional(),
     levels: z.array(z.object({ room: gameName, code: gameName })).optional(),
@@ -147,6 +148,7 @@ function addComposition(answer, data) {
   }
   if (game.title) answer.title = utf16Prefix(game.title, 80);
   answer.target = profile.target;
+  if (profile.sgb) answer.sgb = true;
   if (profile.mapBytes) answer.mapBytes = profile.mapBytes;
   answer.estimates = profile.estimates;
   answer.estimateScope = "declared";

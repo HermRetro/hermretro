@@ -39,6 +39,7 @@ def resources(game, plan):
     rooms, warnings = placement_costs(game)
     return dict(
         target=game.target,
+        **({"sgb": True} if game.sgb.enabled else {}),
         saveBytes=plan.used.get("sram", 0),
         save=game.save.layout,
         rewind=game.history.report,

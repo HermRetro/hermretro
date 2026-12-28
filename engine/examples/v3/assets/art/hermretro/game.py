@@ -21,6 +21,7 @@ from .graphics.lighting import Lighting
 from .graphics.particles import Particles
 from .graphics.pixels import palette
 from .graphics.printer import Printer
+from .graphics.supergb import SuperGameBoy
 from .graphics.raster import Raster
 from .graphics.transfers import upload, upload_map
 from .graphics.weather import Weather
@@ -74,6 +75,7 @@ class Game(Checks, Gameplay):
         self.lighting = Lighting(self)
         self.illustrations = Illustrations(self)
         self.printer = Printer(self)
+        self.sgb = SuperGameBoy(self)
         self.world = World(self)
         self.machinery = Machinery(self)
         self.materials = Materials(self)

@@ -137,6 +137,6 @@ def conflicts(game, plan):
     if pause:
         reserved[pause] = "pause"
     for name, policy in game.actors.interactions.items():
-        if key := policy.button:
-            if key in reserved:
-                yield f"{name}: {reserved[key]} consumes {key.upper()} before interaction. Pick another button or guard the binding."
+        key = policy.button
+        if key in reserved:
+            yield f"{name}: {reserved[key]} consumes {key.upper()} before interaction. Pick another button or guard the binding."

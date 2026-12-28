@@ -106,7 +106,7 @@ export async function cSummary({ projectRoot, projectPath }, runtimeVersion) {
     projectRoot,
     projectPath,
     format: "c",
-    settings: settingsForTarget(settings, converted?.target),
+    settings: settingsForTarget(settings, converted?.target, converted?.sgb),
     counts: { sources: sources.length, assets: files.length - sources.length },
     ...(converted && {
       lastConversion: converted,

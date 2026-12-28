@@ -11,5 +11,5 @@ For a signature and available keywords use `chromatic_component_inspect {"name":
 | Artwork | [Tiles and sprites](art.md) · [Drawing](canvas.md) · [PNG and sheets](images.md) · [Weather and light](effects.md) · [VRAM](streaming.md) |
 | Presentation | [HUD and dialogue](interface.md) · [Options](screens.md) · [Sequences and scoring](scenes.md) · [Concurrent scripts](tasks.md) · [Sound](sound.md) |
 | Game systems | [RPG](rpg.md) · [Tactics and cards](strategy.md) · [Racing and rewind](racing.md) · [Saves](saves.md) |
-| Code | [Native C](native.md) · [Extensions](plugins.md) · [Peripherals](peripherals.md) |
+| Code | [Native C](native.md) · [Extensions](plugins.md) · [Devices and SGB](devices.md) · [Peripherals](peripherals.md) |
 | Proof | [ROM checks](play.md) · [Plain C routes](bare.md) · [Replay](replay.md) · [Timing](timing.md) · [Diagnostics](diagnostics.md) |

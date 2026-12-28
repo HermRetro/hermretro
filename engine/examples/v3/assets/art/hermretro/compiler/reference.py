@@ -39,6 +39,11 @@ GUIDES = {
         "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.path room.inputs room.reachable room.buffer",
         'r=g.world.layout(20,18).stamp(2,4,["@..k"])\ng.room("pier",r)\ng.player(at="@")\ng.pickup("key",at="k")\ng.check("get","right:16",key=1)',
     ),
+    "api:device": (
+        "Detect Game Boy Color or Advance and Super Game Boy. Send SGB palettes, color regions and a border.",
+        "g.sgb.detect g.sgb.style g.sgb.area g.sgb.border",
+        'g=Game(target="compatible",color=0)\ng.sgb.style("sea","ffffff 55aaff 113366 000000")\ng.on("HR_CGB","color=1")\ng.check("boot","-:8",color=1,hr_sgb=0)',
+    ),
 }
 
 

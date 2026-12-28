@@ -23,6 +23,8 @@ export async function cartridgeProblems(romPath, expected) {
   const problems = [];
   if (!rom.nintendoLogoValid) problems.push("The Nintendo logo in its header is wrong.");
   if (!rom.headerChecksumValid) problems.push("Its header checksum does not match its header.");
+  if (expected.sgb && (bytes[0x146] !== 3 || bytes[0x14b] !== 0x33))
+    problems.push("Its header does not enable Super Game Boy commands.");
   if (globalChecksum(bytes) !== bytes.readUInt16BE(0x14e))
     problems.push("Its global checksum does not match its bytes.");
   if (rom.sizeBytes !== rom.declaredRomSizeBytes) {

@@ -93,6 +93,11 @@ export async function checkArtwork(staging, files, settings = {}) {
     if (index.version !== 3 || !expected.has("assets/plugins.lock.json") || !isObject(index.profile)) stale(INDEX);
     const { target } = index.profile;
     if (!["gbc", "compatible"].includes(target)) stale(INDEX);
+    if (
+      index.profile.sgb !== undefined &&
+      (typeof index.profile.sgb !== "boolean" || (index.profile.sgb && target !== "compatible"))
+    )
+      stale(INDEX);
     if (settings.colorMode !== "auto" && settings.colorMode !== (target === "gbc" ? "gbc-only" : "gbc")) {
       throw new GameStudioProjectError(
         "INVALID_C_SETTINGS",
@@ -112,6 +117,7 @@ export async function checkArtwork(staging, files, settings = {}) {
   // Optional hints stay local to this build. Earlier games have no pose index.
   return {
     ...(composed && { target: index.profile.target }),
+    ...(composed && index.profile.sgb && { sgb: true }),
     spritePoses: isObject(index.spritePoses) ? index.spritePoses : undefined,
     checks: index.checks,
   };

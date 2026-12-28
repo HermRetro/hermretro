@@ -114,19 +114,26 @@ class Probe:
         render: bool = False,
         bounce: bool = True,
         drop_write: int = 0,
+        model: str = "cgb",
     ) -> Run:
+        if model not in ("dmg", "mgb", "cgb", "agb", "sgb", "sgb2", "pal"):
+            raise ValueError(f"Unknown Game Boy model {model}")
+        boot = self.boot.with_name(("sgb" if model == "pal" else model) + "_boot.bin")
+        if not boot.is_file():
+            raise ValueError(f"Build SameBoy's bootroms target first ({boot})")
         if not 0 <= drop_write <= MAX_WRITES:
             raise ValueError("Choose a recorded SRAM write or zero for a normal boot")
         done = subprocess.run(
             [
                 self.command,
-                self.boot,
+                boot,
                 rom,
                 str(len(keys)),
                 str(fill),
                 str(int(render)),
                 str(int(bounce)),
                 str(drop_write),
+                model,
             ],
             input=keys + battery,
             capture_output=True,
@@ -138,9 +145,10 @@ class Probe:
         stats = json.loads(header)
         end = 0xC0A0 + stats["sramBytes"]
         screen = end + min(stats["sramWrites"], MAX_WRITES) * 3
-        if len(data) != screen + (160 * 144 * 4 if render else 0):
+        count = 256 * 224 if model in ("sgb", "sgb2", "pal") else 160 * 144
+        if len(data) != screen + (count * 4 if render else 0):
             raise ValueError("Incomplete SameBoy result")
-        pixels = struct.unpack_from("=23040I", data, screen) if render else ()
+        pixels = struct.unpack_from(f"={count}I", data, screen) if render else ()
         return Run(
             stats, data[:0x8000], data[0x8000:0xC000], data[0xC000:0xC0A0], data[0xC0A0:end], data[end:screen], pixels
         )

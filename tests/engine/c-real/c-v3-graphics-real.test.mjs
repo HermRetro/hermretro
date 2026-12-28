@@ -1,5 +1,6 @@
 import "./v3/streaming.mjs";
 import "./v3/graphics.mjs";
+import "./v3/supergb.mjs";
 import "./v3/transitions.mjs";
 import "./v3/effects.mjs";
 import "./v3/machinery.mjs";

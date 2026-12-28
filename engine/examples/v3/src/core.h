@@ -5,6 +5,10 @@
 #include <stdint.h>
 #include "coordinates.h"
 
+/* A Game Boy Advance reports the color CPU as well. */
+#define HR_CGB (_cpu == CGB_TYPE)
+#define HR_GBA (HR_CGB && _is_GBA == GBA_DETECTED)
+
 /* The native interface uses screen pixels and GBDK button bits. */
 extern uint8_t held, pressed, released;
 /* Gameplay tap counters in joypad bit order, wrapping at 256. */

@@ -182,7 +182,7 @@ async function runCCompiler(project, options, check) {
     const artwork = descriptorSettings.runtimeVersion
       ? await checkArtwork(staging, files, descriptorSettings)
       : undefined;
-    const settings = settingsForTarget(descriptorSettings, artwork?.target);
+    const settings = settingsForTarget(descriptorSettings, artwork?.target, artwork?.sgb);
     const standalone = Boolean(settings.standaloneSource);
     const extension = settings.colorMode === "dmg" ? ".gb" : ".gbc";
     const output = check ? undefined : await outputWithinGame(root, outputPath, extension);

@@ -1,0 +1,58 @@
+"""SGB palette, rectangular region and SNES border packing contracts."""
+
+from .fixture import PortableGame
+
+
+class SuperGameBoy(PortableGame):
+    def test_index_transparency_mirrors_and_high_planes(self):
+        game = self.convert("""from hermretro.graphics.sgb_border import border
+g=Game(target="compatible")
+a="40000000"
+rows=[a+a[::-1]+"."*240]+["."*256]*223
+tiles,picture=border(rows,"ff0000 00ff00 0000ff ffff00")
+assert len(tiles)==64 and tiles[48:50]==bytes([128,0])
+assert picture[:4]==bytes([1,16,1,80])
+assert picture[0x808:0x80a]==bytes([255,3])
+g.sgb.border(rows,palettes="ff0000 00ff00 0000ff ffff00")
+g.build()""")
+        self.assertTrue(game["profile"]["sgb"])
+        self.assertIn("game_sgb.c", game["outputs"])
+        self.assertEqual(game["profile"]["systems"]["sgb"]["wram"], 1)
+
+    def test_png_autopacking_keeps_the_playfield_free_and_transparent(self):
+        self.convert("""from PIL import Image, ImageDraw
+from hermretro.graphics.sgb_border import border
+g=Game(target="compatible")
+im=Image.new("RGBA",(256,224))
+draw=ImageDraw.Draw(im)
+draw.rectangle((48,40,207,183),fill="#0000ff")
+for i in range(30):
+    draw.point((i,0),fill=(i*8,0,0,255))
+im.save("assets/art/edge.png")
+tiles,table=border("assets/art/edge.png",())
+assert len(tiles)>32 and table[5*64+12:5*64+14]==bytes([0,16])
+assert table[1]>>2==4 and table[3]>>2==5
+g.sgb.border("assets/art/edge.png")
+g.build()""")
+
+    def test_invalid_inputs_fail_before_baking(self):
+        for setup, problem in (
+            ("g=Game();g.sgb.detect()", "compatible"),
+            ('g.sgb.style("a")', "1–4"),
+            ('g.sgb.style("dock","000000","ffffff")', "share their first"),
+            ('g.sgb.style("dock","000000",areas=[(0,0,1,1,1)])', "SGB palette"),
+            ('g.sgb.style("dock","000000",areas=[None])', "SGB area"),
+            ("g.sgb.area(19,10,2,1,1)", "width"),
+            ('g.sgb.border(["1"*256]*224,palettes="ff0000 ff0001")', "distinct"),
+            ('g.sgb.border(["f"*256]*224,palettes="ff0000")', "Border pixel"),
+            ('g.sgb.border(["0"*255]*224,palettes="ff0000")', "224 rows"),
+            ('g.sgb.border(["1"*256]*224,palettes="ff0000");g.sgb.border([])', "one SGB border"),
+        ):
+            with self.subTest(setup=setup):
+                self.convert(f'g=Game(target="compatible")\n{setup}\ng.build()', fails=problem)
+
+    def test_default_games_pay_no_transfer_cost(self):
+        game = self.convert("g=Game()\ng.build()")
+        self.assertNotIn("sgb", game["profile"])
+        self.assertNotIn("game_sgb.c", game["outputs"])
+        self.assertNotIn("hr_sgb", (self.game / "src/baked/art.c").read_text())

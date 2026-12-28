@@ -20,7 +20,7 @@ import {
   cleanupCreatedEntries,
   assertCompleteCreation,
   copyTrustedTemplate,
-  starterOverrides,
+  creationTemplate,
   GARDEN_TEMPLATE,
 } from "./project-creation.js";
 export const BLANK_PROJECT_GAME_TYPES = ["TOPDOWN", "PLATFORM", "ADVENTURE", "SHMUP", "POINTNCLICK"];
@@ -28,16 +28,6 @@ export const BLANK_PROJECT_COLOR_MODES = ["mono", "mixed", "color"];
 export const PROJECT_TEMPLATES = ["starter", "c"];
 const BUNDLED_PROJECTS = [...PROJECT_TEMPLATES, "v2", "v2-bare", "v3"];
 const BUNDLED_TEMPLATES = [...BUNDLED_PROJECTS, GARDEN_TEMPLATE];
-const EMPTY_GAME = `#pragma bank 255
-#include "core.h"
-
-#ifndef HR_STUDIO
-void game(void) BANKED {
-    fade(4);
-    for (;;) frame();
-}
-#endif
-`;
 
 export class ProjectSession {
   runtimeRoot;
@@ -195,36 +185,11 @@ export class ProjectSession {
       if (foundation !== undefined && (!runtime || !["bare", "runtime"].includes(foundation))) {
         throw new GameStudioProjectError("INVALID_INPUT", "Use bare or runtime for an editable C project.");
       }
-      // Bare projects share the same minimal loop. V3 also exposes its coordinate types.
-      const folder = runtime ? (foundation === "bare" ? "v2-bare" : `v${runtimeVersion}`) : input.template;
-      const template = path.join(this.runtimeRoot, "examples", folder);
-      let templateDetails;
-      try {
-        templateDetails = await lstat(template);
-      } catch (error) {
-        if (isMissing(error)) {
-          throw new GameStudioProjectError(
-            "PROJECT_NOT_FOUND",
-            `The trusted ${input.template} template does not exist: ${template}`,
-            template,
-          );
-        }
-        throw error;
-      }
-      if (
-        templateDetails.isSymbolicLink() ||
-        !templateDetails.isDirectory() ||
-        (await realpath(template)) !== template
-      ) {
-        throw new GameStudioProjectError(
-          "UNSAFE_SYMLINK",
-          `The trusted ${input.template} template must be a real directory: ${template}`,
-          template,
-        );
-      }
-      const overrides = input.template === "starter" ? await starterOverrides(template, blank) : new Map();
-      if (foundation === "runtime" && runtimeVersion === 2)
-        overrides.set(path.join(template, "src", "main.c"), { bytes: Buffer.from(EMPTY_GAME) });
+      const { template, overrides } = await creationTemplate(this.runtimeRoot, input.template, {
+        blank,
+        version: runtime ? runtimeVersion : undefined,
+        foundation,
+      });
       const destination = await this.#resolveNewDestination(input.destinationPath);
       const templateProject = await this.#discoverBounded(template, template);
       const descriptor = {

@@ -88,6 +88,8 @@ def generate(game, plan, scene, art):
 
     phases = {phase: run(phase) for phase in PHASES}
     init = f"hr_begin({game.seed}u, {game.sprite_height});\n" + phases["init"]
+    if game.sgb.enabled:
+        init = "hr_sgb_boot();\n" + init
     if not scene.manages_entry:
         init += "\n" + phases["enter"]
     logic = "\n".join(phases[phase] for phase in SIMULATION)
