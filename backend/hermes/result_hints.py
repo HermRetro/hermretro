@@ -108,24 +108,91 @@ def studio_build(data, seen):
     ):
         reply["budget"] = "Unchanged from the previous build here."
     checks = result.get("routeChecks")
-    old = previous.get("routeChecks")
-    if isinstance(checks, dict) and isinstance(old, dict) and isinstance(checks.get("results"), list):
-        same, changed = [], []
-        for row in checks["results"]:
-            # Never shorten diagnostics, sprite warnings, failure state, user
-            # routes or any result with an image attached.
-            if (
-                isinstance(row, dict)
-                and set(row) == {"name", "status", "frame", "source"}
-                and row["status"] == "passed"
-                and row in old.get("results", [])
-            ):
-                same.append(row["name"])
-            else:
-                changed.append(row)
-        if same:
-            reply["routeChecks"] = {**checks, "passedAgain": same, "results": changed}
+    if isinstance(checks, dict) and isinstance(checks.get("results"), list):
+        if "verification" in result:
+            _checked_build(reply, checks)
+        else:
+            reply["routeChecks"] = _repeated(checks, previous.get("routeChecks"))
     return {**data, "structuredContent": reply}
+
+
+def _repeated(checks, old):
+    """Earlier runtimes only omit identical, plain successes visible in the same request."""
+    prior = old.get("results") if isinstance(old, dict) else None
+    if not isinstance(prior, list):
+        return checks
+    same, changed = [], []
+    for row in checks["results"]:
+        if (
+            isinstance(row, dict)
+            and set(row) == {"name", "status", "frame", "source"}
+            and row["status"] == "passed"
+            and row in prior
+        ):
+            same.append(row["name"])
+        else:
+            changed.append(row)
+    return {**checks, "passedAgain": same, "results": changed} if same else checks
+
+
+def _fixed_pass(row):
+    """A fixed run's one final screenshot repeats the same frame number."""
+    if (
+        row.get("source") != "fixed"
+        or row.get("status") != "passed"
+        or type(row.get("frame")) is not int
+        or row["frame"] < 0
+        or row.keys() - {"name", "source", "status", "frame", "screens"}
+    ):
+        return None
+    if "screens" not in row:
+        return {"frame": row["frame"]}
+    screens = row["screens"]
+    if not isinstance(screens, list) or len(screens) != 1:
+        return None
+    image = screens[0]
+    if (
+        isinstance(image, dict)
+        and image.keys() == {"frame", "step", "image"}
+        and all(type(n) is int and n >= 0 for n in image.values())
+        and image["frame"] == row["frame"]
+    ):
+        return image
+    return None
+
+
+def _checked_build(reply, checks):
+    """Group plain V3 passes for this ROM. Preserve every image, warning and failure in full."""
+    rom = reply.get("rom")
+    digest = checks.get("romSha256")
+    if (
+        not isinstance(rom, dict)
+        or not isinstance(digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        or digest != rom.get("sha256")
+        or reply["verification"] not in ("passed", "failed", "inconclusive")
+        or {"fixedPassed", "forBuiltRom"} & checks.keys()
+    ):
+        return
+    seen, passed, details = set(), {}, []
+    for row in checks["results"]:
+        name = row.get("name") if isinstance(row, dict) else None
+        if not isinstance(name, str) or not name or name in seen:
+            return
+        seen.add(name)
+        if evidence := _fixed_pass(row):
+            passed[name] = evidence
+        else:
+            details.append(row)
+    if not passed:
+        return
+    # The model still has the exact path and digest. Neither the original tool
+    # result nor the copy saved for subsequent comparisons is changed.
+    if rom.get("path") == reply["outputPath"]:
+        reply["rom"] = {key: value for key, value in rom.items() if key != "path"}
+    report = {key: value for key, value in checks.items() if key != "romSha256"}
+    report.update(forBuiltRom=True, fixedPassed=passed, results=details)
+    reply["routeChecks"] = report
 
 
 _SCENE = re.compile(r"\w+: \d+x\d+ blocks, \d+ tiles of \d+, \d+ different blocks of \d+, \d+ palettes")
