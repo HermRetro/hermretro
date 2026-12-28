@@ -164,7 +164,6 @@ await runScenarios([
       check('a saved Off shows for a model that can turn reasoning off', () => assert.ok(rows().includes('Reasoning effort: Off')))
 
       await press('ArrowDown')
-      await press('ArrowDown')
       await press('Enter')
       await press('ArrowUp')
       await press('ArrowUp')
@@ -178,7 +177,7 @@ await runScenarios([
       const seen = []
       for (let i = 0; i < 8; i++) {
         await press('ArrowRight')
-        seen.push(rows()[2])
+        seen.push(rows()[1])
       }
       check('its Effort never offers Off', () => assert.ok(!seen.includes('Reasoning effort: Off'), seen.join(', ')))
 
@@ -221,7 +220,6 @@ await runScenarios([
       const tab = [...doc.querySelectorAll('.cs-opt-tabs button')].find(button => button.textContent === 'Build')
       tab.focus()
       await clickOn(tab)
-      await press('ArrowDown')
       await press('ArrowDown')
       await press('Enter')
       check('after a click on a tab, the arrows bring the focus back so Enter opens the row', () => assert.equal(title(), 'Model'))
@@ -272,7 +270,6 @@ await runScenarios([
       await act(async () => { doc.querySelector('.cs-b-new .cs-b-mp-chip').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
 
       await act(async () => { doc.querySelector('.cs-opt-gear').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })) })
-      await press('ArrowDown')
       await press('ArrowDown')
       await press('ArrowDown')
       await press('ArrowRight')
