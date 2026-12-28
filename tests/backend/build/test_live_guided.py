@@ -144,6 +144,28 @@ class LiveGuided(PlanFixture, unittest.TestCase):
         self.assertEqual(self.plan()["decisions"][-1]["value"], "Alarm")
         self.assertEqual(self.voice()["code"], "SETTLED")
 
+    def test_direct_answer_settles_only_the_matching_refresh(self):
+        self.create_project()
+        self.assertTrue(self.voice()["ok"])
+        self.assertTrue(self.answer(0)["ok"])
+
+        def revisit_voice():
+            choices = self.plan()["decisions"]
+            index = next(i for i, row in enumerate(choices) if row["subject"] == "Voice")
+            self.assertTrue(self.change("revisit", stage="question", decision=index)["ok"])
+
+        for value in ("The harbour master", None):
+            revisit_voice()
+            self.withdraw()
+            if value is not None:
+                self.assertTrue(self.ask("What happens?", topics=["Ending"])["ok"])
+                self.assertTrue(self.answer(1)["ok"])
+            self.assertIn('Refresh "Voice"', self.turn())
+            revisit_voice()
+            self.assertTrue(self.answer(value)["ok"])
+            self.assertNotIn('Refresh "Voice"', self.turn())
+            self.assertEqual(self.voice()["code"], "SETTLED")
+
     def test_refresh_inherits_dependencies_until_explicitly_removed(self):
         self.create_project()
         self.assertTrue(self.voice()["ok"])
@@ -201,6 +223,25 @@ class LiveGuided(PlanFixture, unittest.TestCase):
             self.assertTrue(self.review("sound", topic="Sound effects")["ok"])
         self.assertTrue(self.approve("sound", audio={"music": [0], "effects": "auto"})["ok"])
         self.assertEqual(self.plan()["openTopics"], ["Music", "Ending"])
+
+    def test_comparison_and_delegated_sound_settle_both_reservations(self):
+        self.create_project()
+        self.assertTrue(self.change(topics=["Music", "Sound effects", "Ending"])["ok"])
+        sounds = {"music": [{"name": "Theme"}, {"name": "Remix"}], "effects": [{"name": "Leap"}]}
+        with mock.patch.object(plan_audio, "card", return_value={"sounds": sounds}):
+            self.assertTrue(self.review("sound", topic="Music")["ok"])
+        self.assertTrue(self.approve("sound", audio={"music": [1], "effects": "auto"})["ok"])
+        self.assertEqual(self.plan()["openTopics"], ["Ending"])
+
+    def test_playtest_sound_delegation_does_not_settle_the_level_topic(self):
+        self.create_project()
+        self.assertTrue(self.change(topics=["Sound effects", "Level design"])["ok"])
+        self.sample()
+        sounds = {"effects": [{"name": "Leap"}]}
+        with mock.patch.object(plan_audio, "card", return_value={"sounds": sounds}):
+            self.assertTrue(self.review("level", topic="Level design")["ok"])
+        self.assertTrue(self.approve("level", audio={"effects": "auto"})["ok"])
+        self.assertEqual(self.plan()["openTopics"], ["Level design"])
 
     def test_player_reservations_progress_and_delegation_are_enforced(self):
         self.create_project()

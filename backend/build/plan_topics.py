@@ -143,25 +143,30 @@ def questions(plan, values, count):
     return result
 
 
+def _review_subjects(plan, delegate):
+    stage, card = plan["shown"], plan["offer"]
+    topic = card.get("topic", "")
+    if delegate:
+        return [topic]
+    # Sound studio can delegate groups independently, including inside a playtest.
+    groups = card.get("sounds", {})
+    subjects = [kind for kind in groups if plan["audio"].get(kind) == "auto"]
+    all_delegated = stage == "sound" and bool(groups) and len(subjects) == len(groups)
+    if "effects" in subjects:
+        subjects.append("Sound effects")
+    if all_delegated or plan_choices.alternatives(stage, card):
+        subjects.append(topic)
+    return subjects
+
+
 def settle(plan, *, delegate=False):
     if plan["questions"]:
         subjects = plan.get("subjects", [])
+        # A player can answer the saved decision directly while waiting for fresh examples.
+        if plan.get("refreshSubject") in subjects:
+            plan.pop("refreshSubject", None)
     else:
-        stage, card = plan["shown"], plan["offer"]
-        subjects = [card.get("topic", "")]
-        if not (delegate or plan_choices.alternatives(stage, card)):
-            if stage != "sound":
-                return
-            groups = card.get("sounds", {})
-            delegated = [kind for kind in groups if plan["audio"].get(kind) == "auto"]
-            if not delegated:
-                return
-            # A single cue can be delegated without counting as a creative comparison.
-            if len(delegated) != len(groups):
-                subjects = []
-            subjects.extend(delegated)
-            if "effects" in delegated:
-                subjects.append("Sound effects")
+        subjects = _review_subjects(plan, delegate)
     key = decision_key if plan.get("live") else str.casefold
     decided = {key(name) for name in subjects if name}
     resolved = [s for s in pending(plan) if key(s) in decided]
