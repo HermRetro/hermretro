@@ -1,0 +1,55 @@
+/* One latch per actor, including during rewind. Only mutually exclusive inputs
+   need temporary slots, cleared before every collision pass. */
+#define HR_INSIDE 16u
+enum { HR_STAY = 1, HR_ENTER, HR_LEAVE };
+typedef struct {
+    uint8_t edge, key, group, priority, reach, directional, guarded;
+} hr_interaction_t;
+
+#include "game_interactions.h"
+
+#if HR_CHOICE_GROUPS
+static uint8_t selected[HR_CHOICE_GROUPS];
+
+static void deliver(void) {
+    for (uint8_t i = 0; i != HR_CHOICE_GROUPS && !won && !lost; ++i) {
+        if (!selected[i]) continue;
+        hr_actor_t *other = &actors[selected[i]];
+        uint8_t key = hr_interactions[other->kind].key;
+        if (!other->enabled || other->hidden || (key && !(pressed & key))) continue;
+        hr_touch(other);
+        if (key) hr_consume(key);
+    }
+}
+#endif
+
+static void sense(hr_actor_t *a, uint8_t slot) {
+    const hr_interaction_t *rule = &hr_interactions[a->kind];
+    uint8_t was = a->ignore & HR_INSIDE;
+    a->ignore &= ~HR_INSIDE;
+    if (!a->enabled || a->hidden || !a->awake || !HR_CONTACT_BODY(a) || !HR_CONTACT_BODY(&hero)) return;
+    if (rule->edge == HR_STAY && rule->key && !(pressed & rule->key)) return;
+    uint8_t inside;
+#ifdef HR_REACH
+    if (rule->reach || rule->directional)
+        inside = hr_near(a, rule->reach, rule->directional ? facing : 0);
+    else
+#endif
+        inside = hr_contact(&hero, a);
+    if (inside && rule->edge != HR_STAY) a->ignore |= HR_INSIDE;
+    if (rule->edge == HR_LEAVE) {
+        if (!was || inside) return;
+    } else if (!inside || (was && rule->edge == HR_ENTER)) return;
+    if (rule->key && !(pressed & rule->key)) return;
+#ifdef HR_INTERACTION_GUARD
+    if (rule->guarded && !hr_allowed(a)) return;
+#endif
+#if HR_CHOICE_GROUPS
+    if (rule->group) {
+        uint8_t *winner = &selected[rule->group - 1];
+        if (!*winner || hr_interactions[actors[*winner].kind].priority < rule->priority) *winner = slot;
+        return;
+    }
+#endif
+    hr_touch(a);
+}

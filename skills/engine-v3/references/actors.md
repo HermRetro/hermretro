@@ -22,3 +22,18 @@ Also try vertical, chase, follow, orbit, wander, turret, formation, boss, still,
 Use `watch.collisions(world=True,actors="!ghost")` to pass through other actors while ghost is set. Each switch accepts a boolean or C condition checked every update. World controls terrain and hazards. Actors controls contacts, hits, plates, crates and rides. Both preserve movement, drawing and room limits. For one instance call `hr_collisions(&actors[i],1,0)` instead.
 
 [Reactions, prefabs and waves](prefabs.md) · [Poses](animation.md) · [Combat](combat.md)
+
+## Interactions
+
+Use `g.npc("ada","WAIT",at=(28,40),button="b",reach=8,facing=True)` to talk from nearby.
+For a switch use `g.trigger("bell","++rings",button="a",at=(24,40),priority=2,when="ready")`.
+Declare fields first. The action can read `other` or call a game helper.
+
+* A button picks one eligible target per press. Higher priority wins, then first placement.
+  A listener with `consume=False` runs before selection finishes and shares the press.
+  Earlier input bindings, pause or restart may already own it.
+* Without a button a trigger runs on each touch. Use `edge="enter"` or `edge="leave"` for one
+  update per crossing, `once=True` to collect it permanently. Set `consume=True` or a
+  positive priority to select a single automatic interaction. An NPC defaults to A.
+* Zero reach uses swept contact. Positive reach extends current hitboxes in pixels on all
+  sides or only forward with `facing=True`. It does not test intervening terrain.

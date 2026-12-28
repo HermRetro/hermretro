@@ -22,6 +22,32 @@ uint8_t hr_intersects(hr_actor_t *a, int16_t x, int16_t y, uint16_t w, uint16_t 
     return 0;
 }
 
+#ifdef HR_REACH
+/* A reach check is about the current pose, unlike a swept collision. Extend
+   each authored hitbox in the selected direction without moving the actor. */
+uint8_t hr_near(hr_actor_t *other, uint8_t reach, uint8_t direction) BANKED {
+    int16_t cx = other->x + (other->w >> 1) - hero.x - (hero.w >> 1);
+    int16_t cy = other->y + (other->h >> 1) - hero.y - (hero.h >> 1);
+    if ((direction == J_RIGHT && cx < 0) || (direction == J_LEFT && cx > 0) ||
+        (direction == J_DOWN && cy < 0) || (direction == J_UP && cy > 0)) return 0;
+    Box body = {0, 0, hero.w, hero.h};
+    const Box *shape = &body;
+    uint8_t count = 1;
+#ifdef HR_CUSTOM_HITS
+    count = shapes(&hero, &shape);
+#endif
+    uint8_t left = !direction || direction == J_LEFT ? reach : 0;
+    uint8_t right = !direction || direction == J_RIGHT ? reach : 0;
+    uint8_t up = !direction || direction == J_UP ? reach : 0;
+    uint8_t down = !direction || direction == J_DOWN ? reach : 0;
+    for (; count; --count, ++shape) {
+        if (hr_intersects(other, hero.x + shape->x - left, hero.y + shape->y - up,
+                          shape->w + left + right, shape->h + up + down)) return 1;
+    }
+    return 0;
+}
+#endif
+
 /* Work in the target's frame of reference. Most pairs separate on one axis.
    Only a crossing needs the extra steps. A teleport isn't a 32K-pixel dash. */
 static uint8_t crossing(int16_t x, int16_t y, int16_t end_x, int16_t end_y, const Box *a, const Box *b) {

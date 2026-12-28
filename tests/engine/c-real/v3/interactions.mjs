@@ -1,0 +1,84 @@
+import test from "node:test";
+import { compose, skip } from "./fixture.mjs";
+
+test("pickup and enemy callbacks can call the game's private functions", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(order=0)
+g.room("hall",["#@..E.....#"])
+g.player(at="@").attack("shot",speed=6)
+g.pickup("key",at="@",effect="tally(1)")
+g.enemy("bat",at="E",behavior="still").on_defeat("tally(2)")
+g.helper(file="score.c")
+g.test("clear","-:1 a:15",sync=True).expect(key=1,order=12,overflow=0)
+g.build()`,
+    { "assets/art/score.c": "static void tally(uint8_t n) { order=order*10+n; }" },
+  );
+});
+
+test("local choices claim one press in priority order and let guarded misses fall through", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(winner=0,listens=0,unused=0,open_now=0)
+g.player(at=(40,32))
+g.trigger("sign","note(1)",at=(40,32),button="a")
+g.trigger("bell","note(2)",at=(40,32),button="a",priority=2,when="allowed()",once=True)
+g.trigger("ear","++listens",at=(40,32),button="a",consume=False)
+g.trigger("switcher","open_now=1",at=(40,32),button="b")
+g.controls(a="++unused")
+g.helper(file="rules.c")
+g.test("owners","a:4 -:2",sync=True).expect(winner=1,listens=1,unused=0).then(
+    "b:1 -:1 a:4",winner=12,listens=2,unused=0).then("-:2 a:1",winner=121,listens=3).then(
+    "right:12 -:1 a:2",winner=121,listens=3,unused=1,overflow=0)
+g.build()`,
+    {
+      "assets/art/rules.c": `static void note(uint8_t value) { winner=10*winner+value; }
+static uint8_t allowed(void) { return open_now != 0; }`,
+    },
+  );
+});
+
+test("facing and reach use both live hitboxes in all directions", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(mark=0)
+g.player(at=(48,48),speed=1).hitboxes((2,2,4,4))
+for dx,dy,points,key in [(12,0,1,'right'),(-12,0,2,'left'),(0,12,3,'down'),(0,-12,4,'up')]:
+    g.trigger("post_"+key,f"mark={points}",at=(48+dx,48+dy),button="b",reach=8,facing=True).hitboxes((2,2,4,4))
+    g.test(key,"b:1 -:1",sync=True).expect(mark=0).then(key+"+b:1",mark=points,overflow=0)
+g.build()`,
+  );
+});
+
+test("entry and exit edges latch per actor and continuous triggers retain the old behavior", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(entries=0,inside=0,exits=0,top=0)
+g.player(at=(8,56))
+g.trigger("line","++entries",edge="enter",at=(24,56))
+g.trigger("clear","++exits",edge="leave",at=(24,56))
+g.trigger("count","++inside",at=(24,56))
+g.trigger("first","top=1",priority=4,at=(24,56))
+g.trigger("second","top=2",priority=4,at=(24,56))
+g.test("through","right:6 -:4",sync=True).expect(entries=1,inside=6,exits=0,top=1).then(
+    "right:8",entries=1,inside=11,exits=1).then("left:5 -:4",entries=2,exits=1,top=1,overflow=0)
+g.build()`,
+  );
+});
+
+test("a nearby NPC uses its mapped button and releases dialogue cleanly", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.player(at=(16,40))
+g.npc("ada","WAIT",button="b",at=(28,40),reach=8,facing=True)
+g.test("talk","a:4 -:4").expect(dialogue=0).then("b:4 -:10",dialogue="ada").then(
+    "a:4 -:7 left:4 -:2 b:3",dialogue=0,overflow=0)
+g.build()`,
+  );
+});

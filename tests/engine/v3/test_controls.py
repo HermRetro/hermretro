@@ -2,6 +2,36 @@ from .fixture import PortableGame
 
 
 class Controls(PortableGame):
+    def test_interaction_warnings_name_competing_actors_and_consumed_inputs(self):
+        info = self.convert("""g=Game()
+g.room("shop")
+g.player()
+g.trigger("gate","won=1",button="a",at=(40,48),reach=8)
+g.npc("keeper","HI",at=(52,48))
+g.trigger("key","won=1",button="a",at=(48,48),priority=2)
+g.trigger("door","won=1",button="b",at=(48,48))
+g.controls(b="lost=1",phase="input")
+g.controls("won",a="lost=1",phase="input")
+g.build()""")
+        warnings = info["profile"]["warnings"]
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("door: a binding in input consumes B", warnings[0])
+        self.assertIn("shop: gate and keeper overlap on A", warnings[1])
+
+    def test_contact_policy_errors_stop_before_c_compilation(self):
+        for option, label in [
+            ("button='activate'", "button"),
+            ("edge='inside'", "edge"),
+            ("priority=256", "priority"),
+            ("priority=1,consume=False", "consume"),
+            ("reach=-1", "reach"),
+            ("facing=1", "facing"),
+            ("when=''", "when"),
+            ("once=1", "once"),
+        ]:
+            with self.subTest(option=option):
+                self.convert(f"g=Game();g.player();g.trigger('pad','won=1',{option});g.build()", fails=label)
+
     def test_named_values_are_normal_game_fields_in_saves_tests_and_the_public_header(self):
         data = self.convert("""g=Game()
 phase=g.states("round_state", {"pick":42,"battle":2},initial="battle")

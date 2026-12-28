@@ -29,6 +29,12 @@
     "respawn",
     "retry",
     "interaction",
+    "facing",
+    "reach",
+    "overlap",
+    "priority",
+    "enter",
+    "leave",
     "damage"
   ],
   "hooks": [

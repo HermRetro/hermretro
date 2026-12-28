@@ -7,6 +7,7 @@ from ..compiler.emit import module
 from .animation import compile_clips
 from .behavior import behavior, modes_for
 from .hitboxes import hitboxes
+from .interactions import compile_interactions
 from .movement import tuning
 from .prefabs import AI, CONTROLS, ROLES, defines
 from .rules import compile_rules
@@ -77,6 +78,7 @@ def compile_actors(actors, out, plan):
         tuning(actors, out, plan)
     if "contact" in plan.packages:
         hitboxes(actors, out, plan)
+        compile_interactions(actors, out, plan)
         _contact(actors, out)
         plan.charge("contact", "wram", 1)
         out.after["events"] = "hr_commit_reset();\n" + out.after["events"]
@@ -184,7 +186,7 @@ def _contact(actors, out):
         if not actors.player:
             raise ValueError("A blocking door requires a player")
         helpers += Path(__file__).with_name("doors.h").read_text()
-    out.files["game_contacts.c"] = module(
+    out.actions(actors.game, "game_contacts.c",
         helpers
         + """
 void hr_touch(hr_actor_t *other) BANKED {{

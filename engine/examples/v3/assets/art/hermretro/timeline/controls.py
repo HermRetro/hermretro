@@ -122,3 +122,21 @@ def conflicts(game, plan):
             yield f"{phase}: {pause} is consumed by pause. Pick another action button or change g.pause."
         if restart and "start" in buttons and PER_FRAME.index(phase) >= PER_FRAME.index("after_collision"):
             yield f"{phase}: Start is consumed by restart. Use g.player(restart=False) for a custom Start action."
+    if not active(game, plan, "contact", "after_collision"):
+        return
+    reserved = {}
+    for binding in game.bindings:
+        if PER_FRAME.index(binding["phase"]) >= PER_FRAME.index("after_collision"):
+            continue
+        if binding.get("consume") and "when" not in binding:
+            for key in binding["priority"]:
+                if key not in binding.get("guarded", []):
+                    reserved.setdefault(key, "a binding in " + binding["phase"])
+    if restart:
+        reserved.setdefault("start", "restart")
+    if pause:
+        reserved[pause] = "pause"
+    for name, policy in game.actors.interactions.items():
+        if key := policy.button:
+            if key in reserved:
+                yield f"{name}: {reserved[key]} consumes {key.upper()} before interaction. Pick another button or guard the binding."

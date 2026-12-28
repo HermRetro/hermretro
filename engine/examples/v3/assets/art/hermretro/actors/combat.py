@@ -3,7 +3,6 @@
 from dataclasses import dataclass, fields
 
 from ..compiler.contract import ident, number
-from ..compiler.emit import module
 from .prefabs import defines, index
 
 ELEMENTS = ("normal", "fire", "ice", "electric", "water")
@@ -212,7 +211,7 @@ void hr_strike(hr_actor_t *target, uint8_t power, uint8_t element) BANKED;
             + "\n};\n"
         )
         cases = "\n        ".join(rewards)
-        out.files["game_rewards.c"] = module(f"""
+        out.actions(self.game, "game_rewards.c", f"""
 void hr_reward(const hr_actor_t *other) BANKED {{
     switch (other->kind) {{
         {cases}

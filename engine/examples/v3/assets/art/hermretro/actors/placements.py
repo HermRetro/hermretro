@@ -49,6 +49,7 @@ class Actors:
         self.capacity = 0
         self.records = []
         self.on_contact = {}
+        self.interactions = {}
         self.pickups = {}
         self.doors = []
         self.blocking_doors = False

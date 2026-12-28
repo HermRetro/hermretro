@@ -1,6 +1,9 @@
 """Conveniences over the same public plugins an author can replace."""
 
 from ..compiler.contract import ident, number
+from ..timeline.controls import code
+from . import interactions
+from .handling import switch
 from .movement import MOVEMENT
 
 
@@ -82,20 +85,33 @@ class Gameplay:
         self.actors.pickups[name] = (field, amount, effect)
         return self.actor(name, role="pickup", **options)
 
-    def npc(self, name, text, *, speaker="", choices=None, schedule=None, reactions=None, **options):
+    def npc(
+        self, name, text, *, speaker="", choices=None, schedule=None, reactions=None, button="a",
+        reach=0, facing=False, priority=0, consume=None, when=None, **options
+    ):
         talk = self.dialogue(name, text, speaker=speaker, choices=choices)
-        for i, (when, line) in enumerate(reversed(list((reactions or {}).items()))):
+        for i, (condition, line) in enumerate(reversed(list((reactions or {}).items()))):
             reply = self.dialogue(f"{name}_alt{i}", line, speaker=speaker)
-            talk = f"if ({when}) {{ {reply}; }} else {{ {talk}; }}"
-        self.actors.on_contact[name] = f"if (pressed & J_A) {{ {talk}; }}"
+            talk = f"if ({condition}) {{ {reply}; }} else {{ {talk}; }}"
+        interactions.register(
+            self.actors, name, talk + ";", button=button, reach=reach, facing=facing,
+            priority=priority, consume=consume, edge="enter" if button is None else "stay", when=when
+        )
         actor = self.actor(name, role="npc", **options)
         if schedule:
             self.town.schedule(name, schedule)
         return actor
 
-    def trigger(self, name, action, *, once=False, button=None, **options):
-        when = "1" if not button else f"pressed & J_{ident(button).upper()}"
-        self.actors.on_contact[name] = f"if ({when}) {{ {action}; {'hr_take(other);' if once else ''} }}"
+    def trigger(
+        self, name, action, *, once=False, button=None, reach=0, facing=False, priority=0,
+        consume=None, edge="stay", when=None, **options
+    ):
+        switch(once, f"{name} once")
+        action = code(action, name) + ("; hr_take(other);" if once else ";")
+        interactions.register(
+            self.actors, name, action, button=button, reach=reach, facing=facing,
+            priority=priority, consume=consume, edge=edge, when=when
+        )
         return self.actor(name, role="trigger", persistent=once, **options)
 
     def door(

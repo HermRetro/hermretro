@@ -149,6 +149,13 @@ class Output:
         """Opt in gameplay data to rewind. No extra storage unless a game selects it."""
         self.snapshots.append((size, symbols))
 
+    def actions(self, game, filename, code):
+        """Keep handlers near any private helpers, otherwise let the linker place them independently."""
+        if game.functions:
+            self.callbacks.append(code)
+        else:
+            self.files[filename] = module(code)
+
     def public(self, name, code):
         self.header += f'\n#include "{name}"\n'
         self.files[name] = code + "\n"

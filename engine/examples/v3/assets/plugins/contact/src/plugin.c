@@ -77,6 +77,10 @@ void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
     }
 }
 
+#ifdef HR_INTERACTIONS
+#include "interactions.h"
+#endif
+
 void HR(after_collision)(void) BANKED {
 #ifdef HR_PLAYER
     refused = 0;
@@ -106,10 +110,19 @@ void HR(after_collision)(void) BANKED {
     int16_t bottom = (hero.y > hero.old_y ? hero.y : hero.old_y) + hero.h;
     int16_t left = hero.x < hero.old_x ? hero.x : hero.old_x;
     int16_t right = (hero.x > hero.old_x ? hero.x : hero.old_x) + hero.w;
+#if HR_CHOICE_GROUPS
+    memset(selected, 0, sizeof(selected));
+#endif
     for (i = 1; i < actor_count && !lost && !won; ++i, ++a) {
 #ifdef HR_TRAVEL_DOOR
         if (a->ignore & HR_ARRIVING) {
             if (!HR_OVERLAP(&hero, a)) a->ignore &= ~HR_ARRIVING;
+            continue;
+        }
+#endif
+#ifdef HR_INTERACTIONS
+        if (hr_interactions[a->kind].edge) {
+            sense(a, i);
             continue;
         }
 #endif
@@ -140,6 +153,9 @@ void HR(after_collision)(void) BANKED {
         }
         hr_touch(a);
     }
+#if HR_CHOICE_GROUPS
+    deliver();
+#endif
 #endif
 #if HR_AUTO_RETRY
     if (lost) hr_retry();

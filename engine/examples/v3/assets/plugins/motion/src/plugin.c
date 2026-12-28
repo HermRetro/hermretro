@@ -121,11 +121,16 @@ static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t u
         return;
     }
 #endif
-    int16_t speed = hr_controls.running && HR_RUN_TOP ? HR_RUN_TOP : HR_SPEED;
+    int16_t speed = HR_SPEED;
+#if HR_RUN_TOP
+    if (hr_controls.running) speed = HR_RUN_TOP;
+#endif
     int16_t accel = HR_ACCEL;
     uint8_t air = (mode == CONTROL_PLATFORMER || mode == CONTROL_CLIMB) && !grounded;
     if ((in_water && mode != CONTROL_SWIM) || (terrain & MAT_MUD)) speed = (speed + 1) >> 1;
-    if (hr_controls.running && !HR_RUN_TOP) speed += speed >> 1;
+#if !HR_RUN_TOP
+    if (hr_controls.running) speed += speed >> 1;
+#endif
     if (((terrain | under) & MAT_ICE) || mode == CONTROL_SWIM || mode == CONTROL_FLY) accel = HR_FRICTION;
     hero.vx = accelerate(hero.vx, x, speed, accel, air);
     if ((under | terrain) & MAT_LEFT) hero.vx -= 16;

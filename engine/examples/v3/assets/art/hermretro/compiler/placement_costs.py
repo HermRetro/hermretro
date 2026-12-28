@@ -1,6 +1,9 @@
 """Initial actor load in any camera position. Dynamic effects need a real playtest."""
 
 from collections import Counter
+from itertools import islice
+
+from ..actors.interactions import overlaps
 
 
 def busiest(pieces, height):
@@ -33,6 +36,7 @@ def placement_costs(game):
     names = list(game.actors.types)
     poses = list(game.art.poses.values())
     for room, actors in zip(game.world.rooms, game.actors.records, strict=True):
+        warnings.extend(islice(overlaps(actors, game.actors, room.name), 4))
         pieces = [
             (actor.x + left, actor.y + top, names[actor.kind])
             for actor in actors
