@@ -94,6 +94,18 @@ g.build()""")["checks"]
             self.assertEqual(check["expect"], {"room": 1, "stage": 1, "actors[0].x": 64})
             self.assertEqual(check["signals"]["alert"], "actors[0].alert")
 
+    def test_check_names_explain_invalid_characters_and_collisions_separately(self):
+        for name in ("first tray", "2fast", "café", "a" * 33, None):
+            with self.subTest(name=name):
+                self.convert(f"Game().test({name!r})", fails="ASCII letters, digits or underscores")
+        self.convert(
+            'g=Game(); g.test("tray"); g.check("tray", "b:4", buns=0)',
+            fails="Check tray already exists",
+        )
+        name = "A" + "_72" * 10 + "z"
+        checks = self.convert(f'g=Game(buns=0); g.check("{name}", "b:4", buns=0); g.build()')["checks"]
+        self.assertIn(name, checks)
+
     def test_video_checks_select_one_or_two_real_steps(self):
         checks = self.convert("""g=Game(coins=0)
 g.test("walk","a:4",screen=(0,1)).expect(coins=0).then("b:3",coins=1)

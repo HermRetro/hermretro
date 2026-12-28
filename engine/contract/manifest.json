@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1115,
  "symlink_count": 0,
- "total_bytes": 40519876,
+ "total_bytes": 40520295,
  "suffix_counts": {
   ".js": 470,
   ".py": 160,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "0615e12c20ddc8e447038cb2549a8e513b414bfd8728b857bc25999f51b1ea87",
+ "aggregate_sha256": "0985707287814defad6699beec26b45aeb77aab9540c0bdde0634829ea3bbab0",
  "entries": [
   {
    "path": "LICENSE",
@@ -1004,9 +1004,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/flow.py",
    "type": "file",
-   "size": 3802,
+   "size": 3945,
    "mode": "0o644",
-   "sha256": "0b2dd20519096fc9afbcb24e5f3347866bf7a54d48ccc55b3a77fcafc2966439"
+   "sha256": "49075e3d3b3b82e6127fa09715e9477bae05a11853aea5463cac1b3785750955"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/helpers.py",
@@ -1452,9 +1452,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/testing/checks.py",
    "type": "file",
-   "size": 5464,
+   "size": 5740,
    "mode": "0o644",
-   "sha256": "b5dcefb72ac71659aeda5aa295e04d4829eee6320da0d69385940cadacbf729a"
+   "sha256": "f067df530a53dbf7e9cc8ffb75e19314b15deb083f716198a6c79f782534ca4c"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/inputs.py",
@@ -2567,7 +2567,7 @@
    "type": "file",
    "size": 61860,
    "mode": "0o644",
-   "sha256": "8692b31e8c8fed3af5b33e3102461c1cf34704eae75da1b2153d02de194ef068"
+   "sha256": "0ec42703bcc661bf79425eefb316723899adb2f597c4aebfdb65d77fd3e89341"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

@@ -159,7 +159,7 @@ g.build()"""
         self.assertEqual(profile["rewind"]["blocks"]["hr_edges"], 2)
         self.convert(game.replace('block=True', 'open_sprite="lit"'), fails="unknown conditional sprite")
         self.convert(game.replace('requires={"keys":1},', ''), fails="needs requires")
-        self.convert(game.replace('edge="rise"', 'edge="maybe"'), fails="edge='rise'")
+        self.convert(game.replace('edge="rise"', 'edge="rising"'), fails="Invalid edge 'rising'. Use edge='rise'")
         self.convert(game.replace('edge="rise"', 'phase="init",edge="rise"'), fails="per-frame")
 
     def test_fitting_contact_geometry_requires_an_unambiguous_visible_rectangle(self):

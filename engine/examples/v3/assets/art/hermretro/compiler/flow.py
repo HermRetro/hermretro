@@ -16,8 +16,10 @@ class Flow:
         action = action.rstrip().rstrip(";") + ";"
         if edge is None:
             return f"if ({when}) {{ {action} }}"
-        if edge not in ("rise", "fall") or phase not in PER_FRAME:
-            raise ValueError("Use edge='rise' or 'fall' in a per-frame phase")
+        if edge not in ("rise", "fall"):
+            raise ValueError(f"Invalid edge {edge!r}. Use edge='rise' or 'fall', or omit it for every match")
+        if phase not in PER_FRAME:
+            raise ValueError(f"Edges cannot run in {phase!r}. Use a per-frame phase such as 'events'")
         # Each handler samples its own condition once in declaration order.
         slot = number(self.edge_count, 0, 254, "previous edge handlers")
         self.edge_count += 1

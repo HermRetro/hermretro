@@ -82,13 +82,15 @@ class Checks(Studies):
         return result
 
     def _add(self, name, result):
-        if (
-            not isinstance(name, str)
-            or not NAME.fullmatch(name)
-            or name in self.checks
-            or len(self.checks) >= MAX_CHECKS
-        ):
-            raise ValueError(f"{name}: use up to {MAX_CHECKS} distinct short check names")
+        if not isinstance(name, str) or not NAME.fullmatch(name):
+            raise ValueError(
+                f"Invalid check name {name!r}. Start with a letter and use up to 32 ASCII letters, "
+                "digits or underscores, e.g. first_run"
+            )
+        if name in self.checks:
+            raise ValueError(f"Check {name} already exists. Use another name or add a step with .then()")
+        if len(self.checks) >= MAX_CHECKS:
+            raise ValueError(f"Cannot add {name}. Combine steps to fit {MAX_CHECKS} distinct checks")
         self.checks[name] = result
         return self
 
