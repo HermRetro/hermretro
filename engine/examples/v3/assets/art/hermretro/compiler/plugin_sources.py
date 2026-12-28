@@ -57,10 +57,13 @@ def public_api(exports, files, declarations):
     """Expose opted-in header declarations to games and dependent packages."""
     owners = {}
     sources = []
+    generated = dict(public_names("\n".join(declarations)))
     for package, api in exports:
         # Match the HR macro when checking the names of public functions.
         header = re.sub(r"\bHR\(\s*(\w+)\s*\)", package.prefix + r"\1", files[api])
-        for name, _ in public_names(header):
+        for name, kind in public_names(header):
+            if kind == generated.get(name) == "macro":
+                raise ValueError(f"{package.name} redefines generated macro {name}. Use a distinct public name.")
             if owners.setdefault(name, package.name) != package.name:
                 raise ValueError(
                     f"{owners[name]} and {package.name} both export {name}. Use HR(name) for package names."

@@ -21,6 +21,24 @@ class Gameplay:
         tuning = {key: options.pop(key) for key in list(options) if key in MOVEMENT and key != "speed"}
         return self.actor(name, controller=controller, **options).movement(**tuning)
 
+    def pointer(self, name="player", *, confirm="a", cancel="b", cycle="select", on_cancel="", hover=None, **options):
+        """Create a cursor player. The upper left pixel selects the highest priority hotspot."""
+        self.hotspots.bind(confirm, cancel, cycle, on_cancel)
+        if "sprite" not in options:
+            self.sprite("hrPointer", "3....... 33...... 323..... 3223.... 32223... 333333.. 3..3.... ...33...")
+            options["sprite"] = "hrPointer"
+            if hover is None:
+                self.sprite("hrPointerHot", "2....... 22...... 232..... 2332.... 23332... 222222.. 2..2.... ...22...")
+                hover = "hrPointerHot"
+        options.setdefault("restart", False)
+        player = self.player(name, controller="pointer", **options)
+        if hover:
+            player.pose(hover, when="pointer_focus")
+        return player
+
+    def hotspot(self, name, action, *, at=None, size=None, actor=None, room=None, priority=0, when="1", enter="", leave=""):
+        return self.hotspots.add(name, action, at, size, actor, room, priority, when, enter, leave)
+
     def enemy(self, name, *, behavior="patrol", **options):
         enemy = self.actor(name, role="enemy", behavior=behavior, **options)
         if behavior == "turret":

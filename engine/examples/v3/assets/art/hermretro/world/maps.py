@@ -204,6 +204,8 @@ class World:
         room = Room(self, ident(name), rows, controller, ending=ending)
         self.rooms.append(room)
         self.game.use("world")
+        if controller == "pointer":
+            self.game.use("pointer")
         return room
 
     def load(self, name, path, legend, *, layer_name=None, **opts):

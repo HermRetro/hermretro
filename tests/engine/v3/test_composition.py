@@ -159,3 +159,13 @@ assert report["profile"]==g.build()""")
         self.convert(script, fails="both export spark")
         self.plugin("three", exports="../api.h")
         self.convert('Game().use("three").build()', fails="exports must name")
+
+    def test_exported_macros_cannot_change_generated_controller_constants(self):
+        self.plugin("other", exports="api.h")
+        folder = self.game / "assets/plugins/other/src"
+        folder.mkdir()
+        (folder / "api.h").write_text("#define HR_POINT_KEY_CANCEL 4\n")
+        self.convert(
+            'g=Game().use("other"); g.pointer(); g.hotspot("a","",at=(0,0)); g.build()',
+            fails="other redefines generated macro HR_POINT_KEY_CANCEL",
+        )

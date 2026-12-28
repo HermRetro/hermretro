@@ -75,6 +75,7 @@ CALLS = {
     "race": "g.race.track g.race.course g.race.driver g.race.rival",
     "raster": "g.band",
     "overlay": "g.ui.overlay",
+    "pointer": "g.pointer g.hotspot",
     "rewind": "g.rewind g.history.include",
     "undo": "g.undo",
     "tasks": "g.task g.sequence",

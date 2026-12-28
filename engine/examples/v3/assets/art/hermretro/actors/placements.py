@@ -91,6 +91,8 @@ class Actors:
                 raise ValueError(f"Use one player prefab with different spawns or room controllers. {hint}")
             self.player = actor
             self.game.use("motion").use("contact").use("camera")
+            if options.get("controller") == "pointer":
+                self.game.use("pointer")
         if options.get("behavior", "still") != "still":
             self.game.use("encounters")
         if role not in ("actor", "player"):

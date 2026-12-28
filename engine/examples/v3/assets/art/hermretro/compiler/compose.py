@@ -14,6 +14,8 @@ def compose(game, plan):
     out = Output()
     used = plan.packages
     if "motion" in used and not game.actors.player:
+        if "pointer" in used:
+            raise ValueError("Pointer rooms need g.pointer() or a player")
         if "race" in used:
             raise ValueError("Add g.race.driver() or your own player")
         raise ValueError("Movement needs a player. Call g.player or set controller on a prefab.")
@@ -50,6 +52,7 @@ def compose(game, plan):
     game.machinery.compile(out, plan)
     game.materials.compile(out, plan)
     game.actors.compile(out, plan)
+    game.hotspots.compile(out, plan)
     game.puzzle.compile(out, plan)
     game.tactics.compile(out, plan)
     game.combat.compile(out, plan)

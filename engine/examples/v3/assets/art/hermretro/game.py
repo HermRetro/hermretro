@@ -3,6 +3,7 @@
 from .actors.authoring import Gameplay
 from .actors.combat import Combat
 from .actors.movement import Camera
+from .actors.pointer import Hotspots
 from .actors.placements import Actors
 from .audio.authoring import Audio
 from .compiler.compose import convert
@@ -78,6 +79,7 @@ class Game(Checks, Gameplay):
         self.materials = Materials(self)
         self.puzzle = Puzzle(self)
         self.actors = Actors(self)
+        self.hotspots = Hotspots(self)
         self.combat = Combat(self)
         self.ui = Interface(self)
         self.sequences = Sequences(self)
