@@ -160,6 +160,8 @@ def settle(plan, *, delegate=False):
             if len(delegated) != len(groups):
                 subjects = []
             subjects.extend(delegated)
+            if "effects" in delegated:
+                subjects.append("Sound effects")
     key = decision_key if plan.get("live") else str.casefold
     decided = {key(name) for name in subjects if name}
     resolved = [s for s in pending(plan) if key(s) in decided]

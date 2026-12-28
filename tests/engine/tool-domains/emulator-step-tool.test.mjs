@@ -121,7 +121,17 @@ test("Guided step evidence stays private and leaves compact observations unchang
   const proof = guided._meta["hermretro/guided"];
   assert.equal(proof.romSha256, "c".repeat(64));
   assert.equal(proof.genuineEmulatorFrames, true);
+  assert.equal(proof.inputPressed, true);
   assert.deepEqual(proof.samples, [115, 130].map((frame) => ({ sha256: sample(frame).sha256 })));
+});
+
+test("private input accounts for an early stop and a press followed by release", async () => {
+  const step = stepTool(SPAN, { "hermretro/guided": true });
+  const stopped = await step({ inputs: "-:30 a:1", includeImages: false });
+  assert.equal(stopped._meta["hermretro/guided"].inputPressed, false);
+  const full = await step({ inputs: "a:2 -:28", detail: "full", includeImages: false });
+  assert.deepEqual(full._meta["hermretro/guided"], { inputPressed: true });
+  assert.equal(full.structuredContent.inputPressed, undefined);
 });
 
 test("ModRetro returns the full sample evidence without the studio's input batch indices", async () => {

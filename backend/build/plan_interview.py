@@ -66,6 +66,10 @@ def subjects(plan, labels, count):
 def dependencies(plan, keys, depends):
     """Only point backwards to real answers, never speculative branches in this batch."""
     if depends is None:
+        if (subject := plan.get("refreshSubject")) and keys == [subject]:
+            saved = decisions(plan).get(subject.casefold())
+            if saved and saved.get("depends"):
+                return [saved["depends"]]
         return []
     if not (active(plan) or plan.get("live")) or not isinstance(depends, list) or len(depends) != len(keys):
         raise StageError("INVALID", "Give one list of earlier topics per question in depends.")

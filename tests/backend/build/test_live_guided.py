@@ -133,11 +133,39 @@ class LiveGuided(PlanFixture, unittest.TestCase):
         self.withdraw()
         self.assertEqual(self.ask("How does it end?", topics=["Ending"])["code"], "SETTLED")
         self.assertEqual(self.ask("Who greets you?", topics=["Story"])["code"], "SETTLED")
+        self.assertIn('Refresh "Voice"', self.turn())
+        self.assertTrue(self.ask("Where next?", topics=["Story"])["ok"])
+        self.assertTrue(self.answer(1)["ok"])
+        self.assertIn('Refresh "Voice"', self.turn())
         self.assertTrue(self.voice()["ok"])
+        self.assertNotIn('Refresh "Voice"', self.turn())
         self.assertEqual(self.plan()["decisions"][0]["value"], "Welcome")
         self.assertTrue(self.answer(1)["ok"])
         self.assertEqual(self.plan()["decisions"][-1]["value"], "Alarm")
         self.assertEqual(self.voice()["code"], "SETTLED")
+
+    def test_refresh_inherits_dependencies_until_explicitly_removed(self):
+        self.create_project()
+        self.assertTrue(self.voice()["ok"])
+        self.answer(0)
+        self.assertTrue(self.ask("How does it end?", topics=["Ending"], depends=[["Voice"]])["ok"])
+        self.answer(1)
+        self.assertTrue(self.change("revisit", stage="question", decision=1)["ok"])
+        self.withdraw()
+        self.assertTrue(self.ask("How does it end?", topics=["Final scene"])["ok"])
+        self.answer(1)
+        self.assertTrue(self.change("revisit", stage="question", decision=0)["ok"])
+        self.answer(1)
+        self.assertEqual(self.plan()["openTopics"], ["Ending"])
+        self.assertTrue(self.ask("How does it end?", topics=["Ending"], depends=[["Voice"]])["ok"])
+        self.answer(0)
+        self.assertTrue(self.change("revisit", stage="question", decision=1)["ok"])
+        self.withdraw()
+        self.assertTrue(self.ask("How does it end?", topics=["Ending"], depends=[[]])["ok"])
+        self.answer(0)
+        self.assertTrue(self.change("revisit", stage="question", decision=0)["ok"])
+        self.answer(0)
+        self.assertEqual(self.plan()["openTopics"], [])
 
     def test_only_a_changed_example_reopens_dependent_decisions(self):
         self.create_project()
@@ -164,6 +192,15 @@ class LiveGuided(PlanFixture, unittest.TestCase):
         self.assertEqual(self.plan()["openTopics"], ["Ending"])
         self.assertTrue(self.change(topics=[])["ok"])
         self.assertIn("major", self.blocked("chromatic_build_report"))
+
+    def test_delegated_effects_on_a_mixed_card_settle_the_named_group_only(self):
+        self.create_project()
+        self.assertTrue(self.change(topics=["Sound effects", "Music", "Ending"])["ok"])
+        sounds = {"music": [{"name": "Theme"}], "effects": [{"name": "Leap"}]}
+        with mock.patch.object(plan_audio, "card", return_value={"sounds": sounds}):
+            self.assertTrue(self.review("sound", topic="Sound effects")["ok"])
+        self.assertTrue(self.approve("sound", audio={"music": [0], "effects": "auto"})["ok"])
+        self.assertEqual(self.plan()["openTopics"], ["Music", "Ending"])
 
     def test_player_reservations_progress_and_delegation_are_enforced(self):
         self.create_project()

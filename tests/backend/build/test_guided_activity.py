@@ -139,7 +139,12 @@ class GuidedActivity(PlanFixture, unittest.TestCase):
         return self.observe(
             "emulator_step",
             dict(
-                romSha256=rom, advancedFrames=4, genuineEmulatorFrames=True, samples=[{"sha256": frame * 64}], **fields
+                romSha256=rom,
+                advancedFrames=4,
+                genuineEmulatorFrames=True,
+                samples=[{"sha256": frame * 64}],
+                inputPressed=not buttons.startswith("-"),
+                **fields,
             ),
             {"inputs": buttons},
         )
@@ -167,6 +172,21 @@ class GuidedActivity(PlanFixture, unittest.TestCase):
         self.assertIn("major", self.blocked("chromatic_build_report"))
         self.assertIsNone(self.step(rom, "c"))
         self.assertFalse(self.plan()["shown"])
+
+    def test_requested_buttons_never_override_actual_route_input(self):
+        (self.root / "project/scene.gbsres").write_text('{"name":"Intro"}')
+        result = dict(
+            romSha256=self.build_rom(),
+            advancedFrames=6,
+            genuineEmulatorFrames=True,
+            samples=[{"sha256": "a" * 64}, {"sha256": "b" * 64}],
+        )
+        route = {"route": [{"inputs": "-:6"}, {"inputs": "start:2"}]}
+        self.assertIsNone(self.observe("emulator_step", {**result, "inputPressed": False}, route))
+        self.assertFalse(self.plan()["shown"])
+        pressed = {**result, "inputPressed": True, "appliedButtons": []}
+        self.assertTrue(self.observe("emulator_step", pressed, {"savedRoute": "intro"}))
+        self.assertEqual(self.plan()["shown"], "level")
 
     def test_edits_require_current_rom_and_player_can_delegate(self):
         (self.root / "project/scene.gbsres").write_text('{"name":"Forest"}')
@@ -203,9 +223,11 @@ class GuidedActivity(PlanFixture, unittest.TestCase):
         rom = self.build_rom()
         engine, call = self.broker()
 
-        def step(tool, args, **_):
+        def step(tool, args, meta, **_):
+            self.assertTrue(meta["hermretro/guided"])
             return {
                 "content": [],
+                "_meta": {"hermretro/guided": {"inputPressed": True}},
                 "structuredContent": {
                     "genuineEmulatorFrames": True,
                     "romSha256": rom,
@@ -257,6 +279,7 @@ class GuidedActivity(PlanFixture, unittest.TestCase):
                     "hermretro/guided": {
                         "genuineEmulatorFrames": True,
                         "romSha256": rom,
+                        "inputPressed": bool(args["buttons"]),
                         "samples": [{"sha256": ("b" if args["buttons"] else "a") * 64}],
                     }
                 }

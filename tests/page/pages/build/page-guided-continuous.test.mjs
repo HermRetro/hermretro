@@ -154,6 +154,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
     assert.match(log.at(-1).text, /Jump targets · Big pads/)
   })
   await reply({
+    live: true, subjects: ['Travel'],
     questions: ['How should the frog travel?'],
     choices: [[
       { name: 'By water', note: 'Swim freely.', line: 'Swim between the banks.' },
@@ -173,7 +174,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   await press('Refresh choices', find('.cs-gd-questions'))
   check('only an explicit refresh withdraws a stale question and requests fresh examples', () => {
     assert.equal(log.at(-2).action, 'withdraw')
-    assert.equal(log.at(-1).text, 'Refresh these choices with current examples from my game.')
+    assert.equal(log.at(-1).text, 'Refresh "Travel" with current examples from my game.')
   })
   await reply({ shown: 'level', cards: { brief, level: { name: 'Night route', tuning: [{ name: 'Clock', value: '65 s' }] } } })
   check('a playable sample exposes tuning', () => assert.match(find('.cs-gd-invite').textContent, /Clock · 65 s/))

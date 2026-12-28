@@ -90,7 +90,7 @@ def observe_call(
     if not failed and lane_root and conversation_id:
         ids = [conversation_id, *sessions_seen]
         if tool == "emulator_step":
-            return guided.observe_input(registry, profile, ids, lane_root, arguments, structured, chat)
+            return guided.observe_input(registry, profile, ids, lane_root, structured, chat)
         if tool not in ("rom_build", "web_preview"):
             guided.record(registry, profile, ids, lane_root, tool)
             return None

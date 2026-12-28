@@ -183,6 +183,8 @@ def _guided_choices(stages, root, latest_only):
         if not stages.get("live"):
             prefix.append("Finish this request without further reviews.")
     else:
+        if subject := stages.get("refreshSubject"):
+            prefix.append(f"Refresh {json.dumps(subject, ensure_ascii=False)} via chromatic_plan_ask.")
         if stages.get("openTopics"):
             prefix.append(
                 "Ask me (topics): " + json.dumps(stages["openTopics"], ensure_ascii=False, separators=(",", ":"))

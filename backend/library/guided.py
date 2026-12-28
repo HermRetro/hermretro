@@ -47,14 +47,7 @@ def _eligible(plan):
     )
 
 
-def _input(hold):
-    return isinstance(hold, dict) and (
-        hold.get("buttons")
-        or re.search(r"\b(?:a|b|start|select|left|right|up|down)\b", str(hold.get("inputs", "")), re.I)
-    )
-
-
-def observe_input(registry, profile, ids, root, args, result, chat):
+def observe_input(registry, profile, ids, root, result, chat):
     """A changing display after controller input is evidence for a playtest, never approval."""
     if (
         result.get("genuineEmulatorFrames") is not True
@@ -86,7 +79,7 @@ def observe_input(registry, profile, ids, root, args, result, chat):
     first = work.get("frame", {})
     if first.get("rom") != build["sha256"]:
         first = {}
-    pressed = bool(result.get("appliedButtons") or _input(args) or any(_input(step) for step in args.get("route", ())))
+    pressed = result.get("inputPressed", bool(result.get("appliedButtons")))
     # Compare with the most recent idle display, not an old boot screen. A
     # single sampled hold without a previous frame cannot demonstrate change.
     if not pressed or not any(f != first.get("image", frames[0]) for f in frames):

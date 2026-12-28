@@ -179,7 +179,8 @@ def ask(registry, find, questions, sheet, choices, prepare, *, topics=None, depe
             if (plan.get("previewDue") if plan.get("live") else "playtest" in required(plan))
             else None
         )
-        plan.pop("refreshSubject", None)
+        if subjects == [plan.get("refreshSubject")]:
+            plan.pop("refreshSubject", None)
         plan.update(
             questions=asked,
             **({"depends": needs} if needs else {}),

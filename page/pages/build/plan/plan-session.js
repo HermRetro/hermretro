@@ -246,7 +246,8 @@ export function usePlanSession({
       onWork: () => setWork(!work)
     })
   } else if (plan && guided && asking) {
-    const refresh = () => requestChanges('Refresh these choices with current examples from my game.')
+    const subject = plan.live && plan.subjects?.[0]
+    const refresh = () => requestChanges(`Refresh ${subject ? JSON.stringify(subject) : 'these choices'} with current examples from my game.`)
     const tryGame = plan.trySample && canPlayInBuild(game) ? onPlay : null
     const back = plan.backToBrief ? () => onRevisit('brief') : null
     tail = jsx(GuidedQuestions, { plan, game, refresh, stale: stale === revision, tryGame, send: answer, onAnswer, back }, revision)
