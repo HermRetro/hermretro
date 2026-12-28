@@ -598,8 +598,10 @@
   "chromatic_emulator_step": {
    "a1d5a432af532e0a": [
     "build_it",
+    "unattended"
+   ],
+   "4878436350276736": [
     "guided",
-    "unattended",
     "first review",
     "reviews approved"
    ]
@@ -1185,10 +1187,10 @@
    ]
   },
   "chromatic_plan_ask": {
-   "357ad744af942d47": [
+   "924c2c5b9d04eb7d": [
     "first review"
    ],
-   "9effc09550a96d3f": [
+   "39f55aafd1c3b396": [
     "reviews approved"
    ]
   },
