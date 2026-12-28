@@ -101,7 +101,7 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   plan = {
     ...plan, review: plan.review + 1, building: false, shown: 'level', cards: { level: { tuning: [] } }
   }
-  await step('t3', '{"guidedPlaytest":true}')
+  await step('t3', JSON.stringify({ _multimodal: true, text_summary: '{"guidedPlaytest":true}' }))
   check('a verified sample opens the playtest invitation during the turn', () => {
     assert.match(find('.cs-gd-invite').textContent, /Playable build/)
     assert.equal(planReads, beforeStep + 1)

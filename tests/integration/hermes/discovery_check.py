@@ -163,7 +163,10 @@ class Discovery(unittest.TestCase):
                 )
             self.check_guides(session, guide)
         # Progress is only available after approval. Check its real lookup on the resumed chat.
-        self.assertEqual(visible, expected - {"chromatic_event_describe", "chromatic_music_compose", PROGRESS})
+        self.assertEqual(
+            visible,
+            expected - {"chromatic_event_describe", "chromatic_music_compose", "chromatic_event_examples", PROGRESS},
+        )
         print(
             f"ok: searched and described {len(visible)} visible studio tools across all six mode and engine pairs",
             flush=True,
@@ -422,6 +425,10 @@ class Discovery(unittest.TestCase):
         self.bind_fixture(session, "starter" if engine == "gbstudio" else "c")
         after = visible()
         self.assertNotIn("chromatic_project_create", after)
+        self.assertNotIn("chromatic_event_examples", initial)
+        self.assertEqual("chromatic_event_examples" in after, engine == "gbstudio")
+        if engine == "gbstudio":
+            self.exact("chromatic_event_examples", session)
         self.assertEqual(after[ASK]["parameters"]["properties"]["questions"]["maxItems"], 1)
         self.assertNotIn("brief", after[REVIEW]["parameters"]["properties"])
         self.exact(ASK, session)

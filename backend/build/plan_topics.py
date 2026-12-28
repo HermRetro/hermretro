@@ -148,9 +148,18 @@ def settle(plan, *, delegate=False):
         subjects = plan.get("subjects", [])
     else:
         stage, card = plan["shown"], plan["offer"]
-        if not (delegate or plan_choices.alternatives(stage, card)):
-            return
         subjects = [card.get("topic", "")]
+        if not (delegate or plan_choices.alternatives(stage, card)):
+            if stage != "sound":
+                return
+            groups = card.get("sounds", {})
+            delegated = [kind for kind in groups if plan["audio"].get(kind) == "auto"]
+            if not delegated:
+                return
+            # A single cue can be delegated without counting as a creative comparison.
+            if len(delegated) != len(groups):
+                subjects = []
+            subjects.extend(delegated)
     key = decision_key if plan.get("live") else str.casefold
     decided = {key(name) for name in subjects if name}
     resolved = [s for s in pending(plan) if key(s) in decided]

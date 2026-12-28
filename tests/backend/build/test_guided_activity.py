@@ -8,11 +8,11 @@ from backend.broker.lane import Denied, Lane
 from backend.build.gateway import event_examples
 from backend.build.gateway.hooks import guard_plan_stage
 from tests.backend.broker.bare import EngineStub, bare_broker
-from backend.library import guided
+from backend.system import engines
 from backend.hermes import contracts, results
 from tests.backend.build.test_plan_previews import LINES, image
 from tests.backend.build.test_plan_stages import CHAT, PROFILE, PlanFixture, png
-from tests.support import make_rom, record_build, write_web_manifest
+from tests.support import make_c_game, make_rom, record_build, write_web_manifest
 
 
 class GuidedActivity(PlanFixture, unittest.TestCase):
@@ -89,34 +89,20 @@ class GuidedActivity(PlanFixture, unittest.TestCase):
         self.change(topics=[])
         self.assertIsNone(adding("Course 2"))
 
-    def test_related_assets_do_not_trigger_repeated_decisions(self):
-        guided.record(
-            self.registry,
-            PROFILE,
-            [CHAT],
-            str(self.root),
-            "project_script",
-            ["art/hero_left.png", "art/hero_right.png", "art/level_1.png", "art/level_2.png", "art/hero_tiles.png"],
-        )
-        self.assertIsNone(self.blocked("chromatic_rom_build"))
-
-    def test_later_art_candidates_reopen_only_their_decision(self):
+    def test_filenames_cannot_block_a_build_or_delivery_even_with_saved_hints(self):
         self.assertTrue(self.ask("First words?", topics=["Voice"])["ok"])
         self.answer(0)
-        guided.record(
-            self.registry,
-            PROFILE,
-            [CHAT],
-            str(self.root),
-            "project_script",
-            ["art/cover_night.png", "art/cover_day.png"],
-        )
-        self.assertIn("cover", self.blocked("chromatic_rom_build"))
-        self.assertIn("cover", self.blocked("chromatic_build_report"))
-        self.assertTrue(self.change(topics=["Cover art"])["ok"])
-        self.assertTrue(self.change(topics=[])["ok"])
+        self.assertTrue(self.change(skip=["level"])["ok"])
+        # Older records may already contain false alternatives such as hero_head and hero_body.
+        with self.registry.locked():
+            data = self.registry.load()
+            data["games"][self.game]["stages"]["activity"]["ready"] = ["cast", "cover"]
+            self.registry.save(data)
         self.assertIsNone(self.blocked("chromatic_rom_build"))
-        self.assertTrue(self.change(finish=True)["ok"])
+        self.assertIsNone(self.blocked("chromatic_build_report"))
+        self.assertTrue(self.change(topics=["Cover art"])["ok"])
+        self.assertIn("Cover art", self.blocked("chromatic_build_report"))
+        self.assertTrue(self.change(topics=[], skip=["level"])["ok"])
         self.assertIsNone(self.blocked("chromatic_build_report"))
 
     def test_course_uses_the_picked_coordinates_without_a_second_generation(self):
@@ -193,10 +179,10 @@ class GuidedActivity(PlanFixture, unittest.TestCase):
         self.assertIsNone(self.step(rom, "d"))
         self.assertFalse(self.plan()["shown"])
 
-    def broker(self):
+    def broker(self, chat=CHAT):
         engine = EngineStub(self.root)
         engine.pid = 0
-        lane = Lane((PROFILE, CHAT))
+        lane = Lane((PROFILE, chat))
         lane.selected_root, lane.engine = str(self.root), engine
         broker = bare_broker(
             games=self.registry, tools={tool["name"]: tool for tool in contracts.pinned_tools()}, read_only=frozenset()
@@ -234,6 +220,59 @@ class GuidedActivity(PlanFixture, unittest.TestCase):
         self.assertTrue(payload["guidedPlaytest"])
         self.assertIn("wait", payload["nextStep"])
         self.assertEqual(self.plan()["shown"], "level")
+
+    def test_default_c_steps_use_private_evidence_until_the_first_playtest(self):
+        for profile in (engines.HERMRETRO, engines.HERMRETRO_V2, engines.SCRATCH):
+            with self.subTest(engine=profile):
+                self.check_compact_step(profile)
+
+    def check_compact_step(self, profile):
+        chat = f"compact-{profile}"
+        self.assertTrue(self.build({"action": "start", "stored": chat, "plan": True})["ok"])
+        with self.registry.locked():
+            data = self.registry.load()
+            data["pending"][chat].update(engines.snapshot(profile))
+            self.registry.save(data)
+        self.root = make_c_game(self.home.base, profile)
+        self.registry.observe(
+            "project_create",
+            {"select": True, "template": "c"},
+            {"projectRoot": str(self.root)},
+            False,
+            lane_root=None,
+            conversation_id=chat,
+            profile=PROFILE,
+        )
+        (self.root / "src/main.c").write_text("void main(void) { for (;;) {} }")
+        rom = record_build(self.root)["lastBuild"]["sha256"]
+        engine, call = self.broker(chat)
+        requests = []
+
+        def step(tool, args, meta, **_):
+            self.assertNotIn("detail", args)
+            requests.append(meta.get("hermretro/guided"))
+            result = {"content": [], "structuredContent": {"samples": [{"frame": 4}], "advancedFrames": 4}}
+            if requests[-1]:
+                result["_meta"] = {
+                    "hermretro/guided": {
+                        "genuineEmulatorFrames": True,
+                        "romSha256": rom,
+                        "samples": [{"sha256": ("b" if args["buttons"] else "a") * 64}],
+                    }
+                }
+            return result
+
+        engine.call_tool = step
+        idle = call("emulator_step", buttons=[], frames=4)
+        self.assertNotIn("guidedPlaytest", str(idle))
+        reply = call("emulator_step", buttons=["a"], frames=4)
+        self.assertEqual(requests, [True, True])
+        self.assertNotIn("hermretro/guided", str(reply))
+        payload = results.encode(reply, "chromatic_emulator_step", None, False)
+        self.assertNotIn(rom, payload)
+        self.assertNotIn("b" * 64, payload)
+        self.assertTrue(json.loads(payload)["guidedPlaytest"])
+        self.assertEqual(self.build({"action": "plan", "stored": chat})["plan"]["shown"], "level")
 
     def test_resource_patch_is_checked_before_worker_dispatch(self):
         engine, call = self.broker()

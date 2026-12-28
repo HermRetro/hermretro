@@ -47,7 +47,7 @@ def observes(plan, tool):
 
 
 def drafts(paths):
-    """A single output batch of distinct PNG alternatives can prompt a comparison."""
+    """Identify the subject of an actual comparison, never infer a choice from unrelated file writes."""
     groups = {}
     for path in paths:
         if not isinstance(path, str) or not path.lower().endswith(".png"):
@@ -63,7 +63,7 @@ def drafts(paths):
     return [_WORDS[head] for (_, head), files in groups.items() if len(files) >= 2]
 
 
-def record(plan, tool, changed):
+def record(plan, tool):
     """Return updated activity only when a new milestone needs to survive the turn."""
     if not plan or not plan.get("live") or plan.get("held") or plan.get("finish"):
         return None
@@ -71,10 +71,6 @@ def record(plan, tool, changed):
     work = old.copy()
     if tool in _CREATE:
         work["scene"] = True
-    elif tool == "project_script":
-        ready = list(dict.fromkeys([*work.get("ready", []), *drafts(changed)]))
-        if ready:
-            work["ready"] = ready
     elif tool in _AUTHOR:
         work["authored"] = True
     if work != old:
@@ -90,16 +86,6 @@ def _settled(plan):
         if row["kind"] == "question":
             answered.update(row.get("areas", ()))
     return answered
-
-
-def opportunity(plan):
-    if not plan or not plan.get("live") or plan.get("finish"):
-        return None
-    ready = plan.get("activity", {}).get("ready", [])
-    if not ready:
-        return None
-    settled = _settled(plan)
-    return next((area for area in ready if area not in settled), None)
 
 
 def boundary(plan, tool, args):
@@ -120,9 +106,6 @@ def boundary(plan, tool, args):
     pending = next((s for s in plan.get("openTopics", []) if _area(s) in areas), None)
     if pending:
         return f"Reserved by the player. Use chromatic_plan_ask for {pending} before committing it."
-    ready = opportunity(plan)
-    if ready and (name == "rom_build" or ready in areas or (name in _EXPAND and not areas)):
-        return f"Compare the {ready} alternatives now with chromatic_plan_ask. Use the project files."
     if name in _EXPAND and "direction" in plan["required"] and (plan.get("prototype") or work.get("scene")):
         return "Before expanding, ask one major choice via chromatic_plan_ask. Use real project alternatives."
     if (

@@ -36,10 +36,9 @@ const events = [
   ['message.start', {}],
   ['tool.start', { tool_id: 'first', name: 'chromatic_present_game' }],
   ['tool.complete', { tool_id: 'first', result: '{"ok":false}' }],
-  ['tool.start', { tool_id: 'next', name: 'chromatic_web_preview' }],
-  ['tool.complete', { tool_id: 'next', result: { ok: true } }],
-  ['tool.start', { tool_id: 'a', name: 'tool_call', args: { calls: [{ name: 'chromatic_plan_ask' }] } }],
-  ['tool.complete', { tool_id: 'a', name: 'tool_call' }],
+  ['tool.start', { tool_id: 'status', name: 'chromatic_web_preview', args: { action: 'status' } }],
+  ['tool.complete', { tool_id: 'status', result: { ok: true } }],
+  // presentation events
 ]
 const plan = {
   continuous: true, questions: ['Which hill?', 'Which season?'], review: 1,
@@ -157,8 +156,25 @@ class GuidedTest(Fixture):
 
     @unittest.skipUnless(shutil.which("node"), "needs Node")
     def test_a_card_sent_through_tool_call_is_seen_while_the_agent_works(self):
+        self.check_card("""
+  ['tool.start', { tool_id: 'next', name: 'chromatic_web_preview' }],
+  ['tool.complete', { tool_id: 'next', result: { ok: true } }],
+  ['tool.start', { tool_id: 'a', name: 'tool_call', args: { calls: [{ name: 'chromatic_plan_ask' }] } }],
+  ['tool.complete', { tool_id: 'a', name: 'tool_call' }],
+""")
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node")
+    def test_first_automatic_playable_answers_during_the_turn(self):
+        automatic = """
+  ['tool.start', { tool_id: 'step', name: 'chromatic_emulator_step' }],
+  ['tool.complete', { tool_id: 'step', result: JSON.stringify({ _multimodal: true,
+    text_summary: '{"guidedPlaytest":true}' }) }],
+"""
+        self.check_card(automatic)
+
+    def check_card(self, events):
         gateway = self.folder / "gateway.mjs"
-        gateway.write_text(GATEWAY, encoding="utf-8")
+        gateway.write_text(GATEWAY.replace("// presentation events", events), encoding="utf-8")
         hermes = self.folder / "hermes"
         hermes.write_text('#!/bin/sh\necho \'{"url": "ws://studio", "protocols": []}\'\n', encoding="utf-8")
         hermes.chmod(0o755)

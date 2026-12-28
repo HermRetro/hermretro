@@ -69,9 +69,10 @@ function sample(frame, inputIndex) {
 }
 
 /** The step tool, its stand-in step ending at frame 130 with samples at 115 and 130 and the recording span `span`. */
-function stepTool(span = SPAN) {
+function stepTool(span = SPAN, meta) {
   const handlers = new Map();
   const observation = {
+    romSha256: "c".repeat(64),
     frame: 130,
     startFrame: 100,
     advancedFrames: 30,
@@ -92,7 +93,7 @@ function stepTool(span = SPAN) {
   return (input) =>
     handlers.get("emulator_step")(
       { inputs: [{ buttons: ["right"], frames: 30, sample: true }], ...input },
-      { signal: new AbortController().signal },
+      { signal: new AbortController().signal, _meta: meta },
     );
 }
 
@@ -109,6 +110,18 @@ test("a compact step names each sample's frame and the recorded actions by sessi
     fromActionIndex: 4,
     toActionIndex: 8,
   });
+});
+
+test("Guided step evidence stays private and leaves compact observations unchanged", async () => {
+  const regular = await stepTool()({ includeImages: false });
+  const guided = await stepTool(SPAN, { "hermretro/guided": true })({ includeImages: false });
+  assert.deepEqual(guided.structuredContent, regular.structuredContent);
+  assert.deepEqual(guided.content, regular.content);
+  assert.equal(regular._meta?.["hermretro/guided"], undefined);
+  const proof = guided._meta["hermretro/guided"];
+  assert.equal(proof.romSha256, "c".repeat(64));
+  assert.equal(proof.genuineEmulatorFrames, true);
+  assert.deepEqual(proof.samples, [115, 130].map((frame) => ({ sha256: sample(frame).sha256 })));
 });
 
 test("ModRetro returns the full sample evidence without the studio's input batch indices", async () => {

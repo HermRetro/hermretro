@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 829,
  "symlink_count": 0,
- "total_bytes": 39612132,
+ "total_bytes": 39613019,
  "suffix_counts": {
   ".js": 458,
   ".c": 67,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "41509361508bbe2367a933bafa1a16fe92302128bd93e394ab179cfe24874f81",
+ "aggregate_sha256": "5bacece85bdd30fa326bed6610f9e15bcab7af0df3f1223082a5186ae5a70389",
  "entries": [
   {
    "path": "LICENSE",
@@ -87,9 +87,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 1999418,
+   "size": 1999719,
    "mode": "0o644",
-   "sha256": "6d15f6724bcf193f56da83e4016b226515549bdb48d23df2a2f9cb86cefa837d"
+   "sha256": "699ef1885acaf6e410f5ab73a83ff86396a29b1689caf3ae285a9dc9ad414468"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -2614,9 +2614,9 @@
   {
    "path": "src/tool-domains/emulator-route.js",
    "type": "file",
-   "size": 8661,
+   "size": 9085,
    "mode": "0o644",
-   "sha256": "cc14d5592b48ab041af7f1bdc6c84486ee5c98c6e199fdc1db5c7e356cec1f35"
+   "sha256": "b3856bb2e9d171a7e48951f904ee17a70ed99b37bc47ffc0128301ebd1f24240"
   },
   {
    "path": "src/tool-domains/emulator-schemas.js",
@@ -2635,9 +2635,9 @@
   {
    "path": "src/tool-domains/emulator.js",
    "type": "file",
-   "size": 27748,
+   "size": 27910,
    "mode": "0o644",
-   "sha256": "7f3c60ebc7f5bff42cbe24d8995cbe0cb559d45970a68d689a75ca2275e81fe7"
+   "sha256": "4d41ee50a320361529d7f795e78fa041512b37db019adbf6d45dd73f65203411"
   },
   {
    "path": "src/tool-domains/game-goals.js",

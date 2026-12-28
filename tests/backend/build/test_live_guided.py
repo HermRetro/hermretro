@@ -123,6 +123,48 @@ class LiveGuided(PlanFixture, unittest.TestCase):
         self.assertNotIn("Ships", design.read_text())
         self.assertIn("cover", self.blocked("chromatic_build_report"))
 
+    def test_refresh_keeps_the_old_answer_and_only_reopens_the_requested_subject(self):
+        self.create_project()
+        self.assertTrue(self.voice()["ok"])
+        self.answer(0)
+        self.assertTrue(self.ask("How does it end?", topics=["Ending"])["ok"])
+        self.answer(1)
+        self.assertTrue(self.change("revisit", stage="question", decision=0)["ok"])
+        self.withdraw()
+        self.assertEqual(self.ask("How does it end?", topics=["Ending"])["code"], "SETTLED")
+        self.assertEqual(self.ask("Who greets you?", topics=["Story"])["code"], "SETTLED")
+        self.assertTrue(self.voice()["ok"])
+        self.assertEqual(self.plan()["decisions"][0]["value"], "Welcome")
+        self.assertTrue(self.answer(1)["ok"])
+        self.assertEqual(self.plan()["decisions"][-1]["value"], "Alarm")
+        self.assertEqual(self.voice()["code"], "SETTLED")
+
+    def test_only_a_changed_example_reopens_dependent_decisions(self):
+        self.create_project()
+        self.assertTrue(self.voice()["ok"])
+        self.answer(0)
+        self.assertTrue(self.ask("How does it end?", topics=["Ending"], depends=[["Voice"]])["ok"])
+        self.answer(1)
+        for i, line in enumerate([LINES[0], "Welcome|A friendly greeting|Come aboard!"]):
+            self.assertTrue(self.change("revisit", stage="question", decision=i)["ok"])
+            self.withdraw()
+            self.assertTrue(
+                self.ask("Who greets you?", topics=["Voice"], choices=[[line, LINES[1]]], bases=["lines"])["ok"]
+            )
+            self.assertTrue(self.answer(0)["ok"])
+            self.assertEqual(self.plan()["openTopics"], ["Ending"] if i else [])
+            self.assertEqual(len(self.plan()["history"]), 2 if i else 0)
+
+    def test_delegating_one_music_cue_settles_only_music_without_creative_credit(self):
+        self.create_project()
+        self.assertTrue(self.change(topics=["Music", "Ending"])["ok"])
+        with mock.patch.object(plan_audio, "card", return_value={"sounds": {"music": [{"name": "Intro"}]}}):
+            self.assertTrue(self.review("sound", topic="Music")["ok"])
+        self.assertTrue(self.approve("sound", audio={"music": "auto"})["ok"])
+        self.assertEqual(self.plan()["openTopics"], ["Ending"])
+        self.assertTrue(self.change(topics=[])["ok"])
+        self.assertIn("major", self.blocked("chromatic_build_report"))
+
     def test_player_reservations_progress_and_delegation_are_enforced(self):
         self.create_project()
         self.assertTrue(self.change(topics=["Voice", "Lighting"])["ok"])

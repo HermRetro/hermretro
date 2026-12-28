@@ -11,7 +11,6 @@ import tempfile
 from pathlib import Path
 
 from ...build import plan_stages
-from .. import guided
 from ...hermes import host
 from ...hermes.tool_args import tool_error
 from ...system import engines, script_runner
@@ -224,8 +223,6 @@ def handle(args, session_id=None, conversation_id=None, **_kwargs):
             if code:
                 return _failure(code, output, scope.engine)
             changed = _publish(scope, work, before, registry, profile, ids, artwork=artwork)
-            if scope.stages and scope.stages.get("live"):
-                guided.record(registry, profile, ids, str(scope.root), "project_script", changed)
             return json.dumps({"ok": True, "output": output, "changed": changed})
     except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as error:
         return tool_error(str(error), "SCRIPT_REFUSED")

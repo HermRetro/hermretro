@@ -26,6 +26,8 @@ PLAY_NOW = "The player has a fresh sample. Ask with chromatic_plan_ask or review
 
 def restore(plan, record, sample):
     plan["live"] = True
+    if subject := text(record.get("refreshSubject"), TOPIC_LENGTH):
+        plan["refreshSubject"] = subject
     reviewed = record.get("reviewedSample")
     if reviewed:
         plan["reviewedSample"] = reviewed
@@ -40,7 +42,7 @@ def subject(plan, topics, count):
     if key in {decision_key(s) for s in plan.get("delegatedTopics", [])}:
         raise StageError("DELEGATED", "The player left this decision to you.")
     saved = {decision_key(row["subject"]): row["subject"] for row in plan_interview.decisions(plan).values()}
-    if key in saved and not plan["editing"]:
+    if key in saved and not plan["editing"] and saved[key] != plan.get("refreshSubject"):
         raise StageError("SETTLED", "Use the player's existing choice.")
     match = next((s for s in plan_topics.pending(plan) if decision_key(s) == key), name)
     return [key if key in IDENTITY else saved.get(key, match)]

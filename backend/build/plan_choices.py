@@ -15,9 +15,11 @@ def validate(plan, questions, groups, subjects, *, opening):
         raise StageError("INVALID", "Keep Guided batches to one to three questions.")
     if len(questions) != len(groups):
         raise StageError("INVALID", "Give each question two or three Name|effect|candidate choices.")
-    settled = {r["topic"].casefold() for r in plan["decisions"] if r["kind"] == "question"}
+    settled = {r["topic"].casefold(): r.get("subject") for r in plan["decisions"] if r["kind"] == "question"}
     for i, (question, group) in enumerate(zip(questions, groups, strict=True)):
-        if question.casefold() in settled and not plan["editing"]:
+        previous = settled.get(question.casefold())
+        refreshing = previous and previous == plan.get("refreshSubject") and previous == subjects[i]
+        if question.casefold() in settled and not plan["editing"] and not refreshing:
             raise StageError("SETTLED", "This question was already answered. Use its saved answer.")
         naming = (opening or plan.get("live")) and subjects[i] == "name"
         if naming and any(not text(item["name"], 60) for item in group):
@@ -57,18 +59,36 @@ def archive(plan, row):
     plan["history"] = [*plan["history"], previous][-_HISTORY:]
 
 
+def _example(row):
+    # The selected preview already exists before files are published. Ignore snapshot paths
+    # and build revisions, which may change even when the chosen content stays identical.
+    for option in row.get("options", ()):
+        if option["name"] == row["value"] and option.get("note") == row.get("effect"):
+            preview = option.get("preview")
+            if not preview:
+                return None
+            play = preview.get("play", {})
+            fields = ("digest", "labels", "geometry", "tiles", "frames", "fps")
+            return tuple(preview.get(k) for k in fields), play.get("file"), play.get("settings")
+    return None
+
+
+def changed(old, new):
+    return any(old.get(key) != new.get(key) for key in ("value", "by", "effect")) or _example(old) != _example(new)
+
+
 def _save(plan, kind, topic, value, *, by="user", **extra):
     records = plan["decisions"]
-    record = {"kind": kind, "topic": topic, "value": value, "by": by}
+    record = {"kind": kind, "topic": topic, "value": value, "by": by, **extra}
     subject = extra.get("subject")
     key = "subject" if subject and plan.get("live") else "topic"
     match = (subject if key == "subject" else topic).casefold()
     old = next((r for r in records if r["kind"] == kind and r.get(key, "").casefold() == match), None)
     if old:
-        if old["value"] != value or old["by"] != by or old.get("effect") != extra.get("effect"):
+        if changed(old, record):
             archive(plan, old)
         records.remove(old)
-    records.append({**record, **extra})
+    records.append(record)
 
 
 def answers(plan, values):

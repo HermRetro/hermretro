@@ -10,16 +10,14 @@ from ..game import direct_play, freshness, play
 from . import bindings
 
 
-def record(registry, profile, ids, root, tool, changed=()):
-    if tool == "project_script" and not any(name.lower().endswith(".png") for name in changed):
-        return
+def record(registry, profile, ids, root, tool):
     find = bindings.plan_in(profile, ids=ids)
     with registry.locked():
         data = registry.load()
         bound = find(data)
         if not bound or bound.get("projectRoot") != root:
             return
-        work = plan_activity.record(plan_stages.own(bound, profile), tool, changed)
+        work = plan_activity.record(plan_stages.own(bound, profile), tool)
         if work is not None:
             bound["stages"]["activity"] = work
             registry.save(data)

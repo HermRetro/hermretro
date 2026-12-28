@@ -179,6 +179,7 @@ def ask(registry, find, questions, sheet, choices, prepare, *, topics=None, depe
             if (plan.get("previewDue") if plan.get("live") else "playtest" in required(plan))
             else None
         )
+        plan.pop("refreshSubject", None)
         plan.update(
             questions=asked,
             **({"depends": needs} if needs else {}),
@@ -299,6 +300,11 @@ def withdraw(registry, find, review, stored):
             plan["reviewedSample"] = plan["sample"]
         if plan["offer"].get("audioRom"):
             plan["capture"] = plan["offer"]
+        if plan.get("live") and plan["questions"] and plan.get("subjects"):
+            # Only a player reopening a saved choice can request replacements before delivery.
+            subject = plan["subjects"][0]
+            if subject.casefold() in plan_interview.decisions(plan):
+                plan["refreshSubject"] = subject
         _release(plan)
         _finish(plan)
 

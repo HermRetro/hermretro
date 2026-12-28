@@ -327,6 +327,13 @@ class CallDispatcher:
                     raise Denied("PROJECT_PATH", "Select this game before inspecting its project.")
                 arguments = {}
             arguments, meta = worker_options(access, broker.tools, tool, arguments)
+            if (
+                tool == "emulator_step"
+                and not delegated
+                and arguments.get("detail") != "full"
+                and plan_activity.observes(access.stages, tool)
+            ):
+                meta["hermretro/guided"] = True
         if tool == "emulator_step":
             from .route_file import step_arguments
 
@@ -465,6 +472,11 @@ class CallDispatcher:
             and (result.get("structuredContent") or {}).get("success") is not False
         )
         direct_receipt, build_sources = take_build_meta(result) if tool == "rom_build" else (None, None)
+        evidence = {}
+        if tool == "emulator_step" and isinstance(result.get("_meta"), dict):
+            evidence = result["_meta"].pop("hermretro/guided", {})
+            if not result["_meta"]:
+                del result["_meta"]
         try:
             lane.remember(
                 tool,
@@ -488,7 +500,7 @@ class CallDispatcher:
                     observed = broker.games.observe(
                         tool,
                         arguments,
-                        payload,
+                        {**payload, **evidence} if evidence else payload,
                         False,
                         lane_root=lane.selected_root,
                         profile=lane.owner[0],

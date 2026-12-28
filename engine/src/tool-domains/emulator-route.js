@@ -169,6 +169,21 @@ function combined(last, steps, samples, span, liveState) {
   };
 }
 
+// Keep the broker's evidence out of the compact reply and the model's context.
+export function stepEvidence(observation) {
+  const { romSha256, appliedButtons, diverged, execution, samples } = observation;
+  return {
+    "hermretro/guided": {
+      genuineEmulatorFrames: true,
+      romSha256,
+      appliedButtons,
+      diverged,
+      execution,
+      samples: samples.map(({ sha256 }) => ({ sha256 })),
+    },
+  };
+}
+
 // On success the order gives the index and previous endpoint. Keep each replay binding point.
 // Stopped routes always carry their original expectations, observations and failure.
 export function stepReport(result, detail) {

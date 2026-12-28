@@ -116,11 +116,7 @@ def answer(plan, bound, values):
 def _changed(plan, before):
     """An explicit change only reopens downstream questions, including transitive dependencies."""
     after = decisions(plan)
-    changed_keys = {
-        key
-        for key, row in before.items()
-        if key in after and any(row.get(k) != after[key].get(k) for k in ("value", "by", "effect"))
-    }
+    changed_keys = {key for key, row in before.items() if key in after and plan_choices.changed(row, after[key])}
     if "name" in changed_keys and "brief" in plan["cards"] and (name := title(plan)):
         plan["cards"]["brief"]["title"] = name
     if not changed_keys:

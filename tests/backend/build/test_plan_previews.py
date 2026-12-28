@@ -28,6 +28,14 @@ def art(root):
 
 
 class Examples(PlanFixture, unittest.TestCase):
+    def test_pending_legacy_options_retain_their_palette(self):
+        group = [{"name": "Dawn", "palette": ["#fff", "#abc"]}, {"name": "Dusk", "palette": ["#123", "#456"]}]
+        with self.registry.locked():
+            data = self.registry.load()
+            data["pending"][CHAT]["stages"].update(questions=["Sky?"], choices=[group], held=True)
+            self.registry.save(data)
+        self.assertEqual(self.plan()["choices"], [group])
+
     def test_chat_to_approved_game_preserves_only_selected_content_and_keeps_revisits_private(self):
         result = self.ask("Lantern?", "First words?", bases=[ROWS, "lines"], choices=[PICKS, LINES])
         self.assertTrue(result["ok"], result)

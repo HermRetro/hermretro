@@ -223,7 +223,7 @@ def prepare(root, engine, bases, groups, bound, topics=None, media=None):
 
 
 def _option(root, item, last):
-    result = {key: item[key] for key in ("name", "note", "recommended", "given", "wordmark") if key in item}
+    result = {key: item[key] for key in ("name", "note", "recommended", "given", "wordmark", "palette") if key in item}
     preview = item.get("preview")
     if not preview:  # An open question from an older Desktop stays answerable, without stock art.
         return result

@@ -1,21 +1,8 @@
 /** A finished tool's result as an object (the gateway parses JSON results; a multimodal one keeps
  *  its text). */
 export function toolResultObject(value) {
-  if (value && typeof value === 'object') {
-    return value._multimodal ? toolResultObject(value.text_summary ?? value.content?.[0]?.text) : value
-  }
-
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value)
-
-      return parsed && typeof parsed === 'object' ? parsed : null
-    } catch {
-      return null
-    }
-  }
-
-  return null
+  const result = callArgs(value)
+  return result?._multimodal ? callArgs(result.text_summary ?? result.content?.[0]?.text) : result
 }
 
 export function toolFailed(payload) {

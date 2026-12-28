@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { toolFailed, unwrapCalls } from '../../../page/core/tool-results.js'
+import { toolFailed, toolResultObject, unwrapCalls } from '../../../page/core/tool-results.js'
 import { illustratedQuestions, picksReply } from '../../../page/pages/build/plan/choice-reply.js'
 
 const [profile, prompt, log, seconds, cwd, edit] = process.argv.slice(2)
@@ -126,12 +126,21 @@ socket.onmessage = ({ data }) => {
   generation = turn ?? payload?.execution_generation ?? generation
   if (type === 'message.start') busy = true
   if (type === 'tool.start') {
-    const [{ name }] = unwrapCalls(payload.tool_id, payload.name, payload.args)
+    const [{ name, args }] = unwrapCalls(payload.tool_id, payload.name, payload.args)
     if (CARD_TOOLS.has(name)) cards.add(payload.tool_id)
-    if (name === 'chromatic_present_game' || name === 'chromatic_web_preview') previews.add(payload.tool_id)
+    const opened = name === 'chromatic_web_preview' && ['open', 'recover'].includes(args?.action ?? 'open')
+    if (name === 'chromatic_present_game' || opened) previews.add(payload.tool_id)
   }
-  if (type === 'tool.complete' && previews.delete(payload.tool_id) && !toolFailed(payload)) record('playable', { editing })
-  if (type === 'tool.complete' && cards.delete(payload.tool_id) && !toolFailed(payload)) void next(false)
+  if (type === 'tool.complete') {
+    const preview = previews.delete(payload.tool_id)
+    const card = cards.delete(payload.tool_id)
+    const result = toolResultObject(payload.result)
+    const automatic = result?.guidedPlaytest === true
+    if ((preview || card || automatic) && !toolFailed({ ...payload, result })) {
+      if (preview || automatic) record('playable', { editing })
+      if (card || automatic) void next(false)
+    }
+  }
   if (type === 'message.complete') {
     busy = false
     record('turn', { status: payload.status })
