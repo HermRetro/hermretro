@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { nativeAudit } from "./c-native.js";
 import { lstat, mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
@@ -77,7 +78,7 @@ async function stageAll(items, operation) {
 
 /** Copies what the build reads into `staging`, hashing each file as it is copied: their paths with / and SHA-256.
  * `descriptor` is the project file's name in the game's folder, which the copy keeps. */
-export async function stageCSources(root, staging, descriptor, runtimeVersion) {
+export async function stageCSources(root, staging, descriptor, runtimeVersion, selected) {
   const listed = await cSourcePaths(root, [descriptor, "src", "assets"]);
   let estimatedTotal = 0;
   const directories = new Set();
@@ -107,6 +108,7 @@ export async function stageCSources(root, staging, descriptor, runtimeVersion) {
   // Read the descriptor once. The same bytes choose the recipe, land in the staged copy and enter the digest.
   const project = await readRegularBytes(path.join(root, descriptor), C_SOURCE_LIMITS.fileBytes, descriptor);
   const settings = readCGameSettings(project, runtimeVersion);
+  const audit = settings.runtimeVersion === 3 ? nativeAudit(listed, selected) : undefined;
   await stageAll([...directories], (dir) => mkdir(dir, { recursive: true }));
   const files = new Array(listed.length);
   let total = 0;
@@ -124,9 +126,10 @@ export async function stageCSources(root, staging, descriptor, runtimeVersion) {
       );
     }
     await writeFile(path.join(staging, relative), bytes, { flag: "wx" });
+    audit?.stage(name, bytes);
     files[index] = { path: name, sha256: createHash("sha256").update(bytes).digest("hex") };
   });
-  return { files: files.sort((left, right) => byUtf8(left.path, right.path)), settings };
+  return { files: files.sort((left, right) => byUtf8(left.path, right.path)), settings, advice: audit?.report() ?? [] };
 }
 
 /** The digest of a game's sources, as hermretro's library computes it (`freshness.digest_from`). */

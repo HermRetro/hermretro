@@ -3,6 +3,7 @@
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <stdint.h>
+#include "coordinates.h"
 
 /* The native interface uses screen pixels and GBDK button bits. */
 extern uint8_t held, pressed, released;

@@ -7,6 +7,20 @@ overflow bit 1. `uploaded` counts tiles sent in the last frame.
 
 ## Stream native artwork
 
+Import `encode_tiles`, `decode_tiles`, `encode_palette` and `preview_tiles` from `hermretro`.
+Give indexed rows or an image with `colors=`. Pieces are 8×8, left to right then down.
+Use `height=16` for paired sprite tiles. `decode_tiles(data,columns=2)` gives digit rows.
+`preview_tiles(data,colors,columns=2,sprite=True)` returns a native-size image with transparent
+color zero. `encode_palette(colors)` gives eight cartridge bytes.
+
+```python
+from hermretro import encode_tiles
+rows=["01233210"]*8
+g.data("ribbon", encode_tiles(rows), check_tiles=rows)
+```
+
+For custom packers `check_tiles` names the first mismatch. Omit it for raw tables.
+
 For custom frames or large tilesets, put packed bytes in a [banked table](plugin-api.md#banked-tables).
 The `tile_stream` plugin activates on use. No staging buffer is needed.
 

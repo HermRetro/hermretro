@@ -1,5 +1,10 @@
 # Bare C checks
 
+Include `"coordinates.h"` in new V3 games. `hr_coord_t x=HR_Q4(159);` stores signed
+sixteenths from −2048 to just under 2048 pixels. Use `HR_PX4(x)` for drawing.
+For a large map use `hr_world_t x=HR_Q8(5000);` and `HR_PX8(x)`.
+Keep the scale consistent when adding velocity. Check 127, 128, 159 and both offscreen edges.
+
 Write play-routes.json in the game root. Build directly. Each step pairs held inputs with 1–8 integer expectations on visible globals.
 
 ```json

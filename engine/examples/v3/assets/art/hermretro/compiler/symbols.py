@@ -111,6 +111,7 @@ def public_names(source):
 def check_symbols(header, fields):
     # The native core is shipped in the project. Read it alongside the selected plugin API.
     core = Path("src/core.h").read_text(encoding="utf8")
+    core += "\n" + Path("src/coordinates.h").read_text(encoding="utf8")
     runtime = dict(public_names(core))
     known = runtime.copy()
     for name, kind in public_names(header):

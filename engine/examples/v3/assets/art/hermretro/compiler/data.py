@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from ..graphics.codec import verify_tiles
 from .contract import SPEC, ident
 from .emit import array
 
@@ -32,11 +33,16 @@ def entries(game, plan):
             yield package.name, package.prefix + name, table(name, source)
 
 
-def register_table(game, name, values):
+def register_table(game, name, values, check_tiles, tile_height):
     symbol = "DATA_" + ident(name)
     if symbol in game.tables:
         raise ValueError(f"Table {name} is already defined")
-    game.tables[symbol] = table(name, values)
+    data = table(name, values)
+    if check_tiles is not None:
+        verify_tiles(name, data, check_tiles, tile_height)
+    elif tile_height != 8:
+        raise ValueError(f"{name}: give check_tiles with tile_height or omit both for raw data")
+    game.tables[symbol] = data
     return symbol
 
 

@@ -20,6 +20,7 @@ test("the saved profile and descriptor have to agree to use runtime services", a
     assert.equal(info.settings.runtimeVersion, 3);
     assert.equal(info.sources.includes("src/core.c"), foundation !== "bare");
     assert.ok(info.sources.includes("src/main.c"));
+    assert.match(await readFile(path.join(root, "src/coordinates.h"), "utf8"), /HR_Q8/);
   }
   for (const version of [undefined, 1, 2, "3"]) {
     assert.throws(() => readCGameSettings(Buffer.from(JSON.stringify({ hermretro: version })), 3), /hermretro/);

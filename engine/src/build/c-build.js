@@ -174,12 +174,11 @@ async function runCCompiler(project, options, check) {
   const staging = await realpath(await mkdtemp(path.join(build, ".c-build-")));
   try {
     const descriptor = await onDiskName(project.projectPath);
-    const { files, settings: descriptorSettings } = await stageCSources(
-      root,
-      staging,
-      descriptor,
-      options.runtimeVersion,
-    );
+    const {
+      files,
+      settings: descriptorSettings,
+      advice,
+    } = await stageCSources(root, staging, descriptor, options.runtimeVersion, check?.files);
     const artwork = descriptorSettings.runtimeVersion
       ? await checkArtwork(staging, files, descriptorSettings)
       : undefined;
@@ -278,6 +277,7 @@ async function runCCompiler(project, options, check) {
           onDisk: (name) => exists(path.join(staging, name)),
         })),
         ...(success && settings.runtimeVersion ? await compilerAdvice(staging, sources, objects) : []),
+        ...advice,
       ],
     });
     // A failed link can still identify the units to split. Only inspect

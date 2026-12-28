@@ -56,7 +56,7 @@ g.checkpoint("dock",at=(32,24))`, "g.state(gold=1)"],
   screens: ["g.state(hints=1,sound=0)", "g.state(gems=2)"],
   sound: ["g.player(at=(8,24))"],
   strategy: ["", ""],
-  streaming: [""],
+  streaming: ["", ""],
   terrain: [""],
 };
 

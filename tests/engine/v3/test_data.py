@@ -4,6 +4,40 @@ from .fixture import PortableGame
 
 
 class CartridgeData(PortableGame):
+    def test_codec_reverses_every_pair_of_native_plane_bytes_and_both_sprite_heights(self):
+        self.convert("""from hermretro import encode_tiles,decode_tiles,encode_palette,preview_tiles
+g=Game()
+rows=["01233210"]*8
+data=encode_tiles(rows)
+assert data == bytes([90,60])*8
+assert decode_tiles(data)==rows
+for size in [8,16]:
+    for i in range(0,65536,2048):
+        table=b''.join(n.to_bytes(2,"little") for n in range(i,i+2048))
+        assert encode_tiles(decode_tiles(table,columns=8,height=size),height=size)==table
+colors="000000 ff0000 00ff00 0000ff"
+assert encode_palette(colors)==bytes.fromhex("00001f00e003007c")
+picture=preview_tiles(data,colors,sprite=True)
+assert picture.mode=="RGBA" and picture.size==(8,8)
+assert picture.getpixel((0,2))[3]==0 and picture.getpixel((3,2))==(0,0,255,255)
+assert encode_tiles(picture,sprite=True,colors=colors)==data
+g.data("ribbon",data,check_tiles=rows)
+g.build()""")
+
+    def test_checked_tables_explain_plane_order_but_allow_intentional_raw_data(self):
+        game = """from hermretro import encode_tiles
+g=Game()
+rows=["01233210"]*8
+packed=encode_tiles(rows)
+raw=packed[::2]+packed[1::2]
+g.data("raw",raw)
+"""
+        self.convert(game + "g.build()")
+        self.convert(game + 'g.data("test",raw,check_tiles=rows)', fails="tile 0, row 0, byte 1")
+        self.convert(game + 'g.data("test",raw,check_tiles=rows)', fails="Interleave low")
+        self.convert(game + 'g.data("test",raw[:-1],check_tiles=rows)', fails="15 tile bytes")
+        self.convert(game + 'encode_tiles(["123"])', fails="complete 8 by 8")
+
     def test_unused_packages_cost_nothing_and_shared_pages_pay_once(self):
         self.plugin("local.palette", data={"sea": "assets/swatch.bin", "keys": [8, 6]})
         file = self.game / "assets/plugins/local.palette/assets/swatch.bin"

@@ -9,6 +9,7 @@ from ..actors.placements import OPTIONS
 from ..actors.prefabs import AI, CONTROLS, RETUNABLE, ROLES, Actor
 from ..graphics.background import background
 from ..graphics.canvas import Canvas
+from ..graphics.codec import decode_tiles, encode_palette, encode_tiles, preview_tiles
 from ..testing.assertions import Scenario
 from ..timeline.states import States
 from ..world.layout import Layout
@@ -30,7 +31,7 @@ GUIDES = {
     ),
     "api:art": (
         "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps.",
-        "g.palette g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.sheet g.art.swap",
+        "g.palette g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.sheet g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
         'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
     "api:maps": (
@@ -130,6 +131,10 @@ def call(game, name):
         scenario=Scenario,
         states=States,
         background=background,
+        encode_tiles=encode_tiles,
+        decode_tiles=decode_tiles,
+        encode_palette=encode_palette,
+        preview_tiles=preview_tiles,
     )
     target = "background" if name == "g.background" else FORWARD.get(name, name)
     first, *path = target.split(".")

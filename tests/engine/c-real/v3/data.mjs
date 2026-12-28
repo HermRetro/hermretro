@@ -1,5 +1,31 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
+
+test("the public tile and palette encoders match cartridge bytes and banked runtime reads", { skip }, async (t) => {
+  const { build } = await compose(
+    t,
+    `from hermretro import Game, encode_tiles, encode_palette
+g=Game(low=0,high=0,green=0)
+rows=["01233210"]*8
+g.data("ribbon",encode_tiles(rows),check_tiles=rows)
+g.data("ink",encode_palette("ff0000 00ff00 0000ff ffffff"))
+g.native("low=hr_read(&DATA_ribbon,0); high=hr_read(&DATA_ribbon,1); green=hr_read(&DATA_ink,2);")
+g.check("decode","-:12",low=90,high=60,green=224,overflow=0)
+g.build()`,
+  );
+  const symbols = await readFile(build.rom.path + ".debug/game.sym", "utf8");
+  const rom = await readFile(build.rom.path);
+  function bytes(index, length) {
+    const match = symbols.match(new RegExp("^([0-9a-f]+):([0-9a-f]+) _hr_page_" + index + "$", "im"));
+    assert.ok(match, "missing table " + index);
+    const offset = parseInt(match[1], 16) * 16384 + (parseInt(match[2], 16) % 16384);
+    return Array.from(rom.subarray(offset, offset + length));
+  }
+  assert.deepEqual(bytes(0, 16), Array(8).fill([0x5a, 0x3c]).flat());
+  assert.deepEqual(bytes(1, 8), [31, 0, 224, 3, 0, 124, 255, 127]);
+});
 
 test("banked cartridge tables read above 64 KiB, cross pages and restore the caller's bank", { skip }, async (t) => {
   await compose(

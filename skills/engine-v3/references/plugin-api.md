@@ -12,7 +12,8 @@ Keep the header to declarations. List the provider in a consuming plugin's requi
 
 Hooks in execution order are init, enter, input, update, before_movement, after_collision, events, animate, camera, audio and render. Scene changes also call leave, and persistence uses save and load. The restart hook runs after game fields reset and before entering the first room. Call hr_restart_fields() to reset fields and run these hooks without a player. Define `void HR(update)(void) BANKED` with the selected hook name. Dependencies run first. Use `requires` with IDs like `drift@^1.0.0` or exact versions. Order peers with integer `order` from -128 to 127. Ties use the ID. List incompatible IDs in `conflicts` and exclusive resource names in `exclusive`. Use `cost` for additional wram, sram, rom, sprites, scanline, palettes, sprite_palettes, tiles, sprite_tiles, transfers and audio_channels. The linker and emulator check actual placement and play separately.
 
-Read `src/core.h` for hardware helpers. Use held, pressed, released with J_A, J_B, J_LEFT and other GBDK bits. ticks counts displayed frames. Give plugin assets, example data, licenses and tests paths within the package. Host scripts belong to the explicit game converter only.
+Read `src/core.h` for hardware helpers, [coordinates](bare.md) for signed positions and
+[streaming](streaming.md#stream-native-artwork) for tile encoding. Use held, pressed, released with J_A, J_B, J_LEFT and other GBDK bits. ticks counts displayed frames. Give plugin assets, example data, licenses and tests paths within the package. Host scripts belong to the explicit game converter only.
 
 ## Banked tables
 

@@ -1,4 +1,5 @@
 import "./v3/projects.mjs";
+import "./v3/coordinates.mjs";
 import "./v3/migration.mjs";
 import "./v3/ownership.mjs";
 import "./v3/extensions.mjs";

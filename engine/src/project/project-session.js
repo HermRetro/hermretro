@@ -6,6 +6,7 @@ import { discoverProject } from "./project.js";
 import { ProjectWorldIndex } from "../world/project-world-index.js";
 import { assertSafePlatformPath } from "../platform.js";
 import { ENGINE_ROOT } from "../engine-root.js";
+import { readRegularBytes } from "../build/build-paths.js";
 import { GameStudioProjectError } from "./project-error.js";
 import { descriptorsIn, isDescriptor } from "./project-descriptor.js";
 import {
@@ -194,7 +195,7 @@ export class ProjectSession {
       if (foundation !== undefined && (!runtime || !["bare", "runtime"].includes(foundation))) {
         throw new GameStudioProjectError("INVALID_INPUT", "Use bare or runtime for an editable C project.");
       }
-      // Bare projects share the same minimal GBDK loop. Only their descriptor differs.
+      // Bare projects share the same minimal loop. V3 also exposes its coordinate types.
       const folder = runtime ? (foundation === "bare" ? "v2-bare" : `v${runtimeVersion}`) : input.template;
       const template = path.join(this.runtimeRoot, "examples", folder);
       let templateDetails;
@@ -247,6 +248,14 @@ export class ProjectSession {
       }
       await rememberCreatedDirectory(destination, createdEntries);
       await copyTrustedTemplate(template, destination, templateProject.projectPath, createdEntries, overrides);
+      if (runtimeVersion === 3 && foundation === "bare") {
+        const header = path.join(this.runtimeRoot, "examples", "v3", "src", "coordinates.h");
+        await writeCreatedFile(
+          path.join(destination, "src", "coordinates.h"),
+          await readRegularBytes(header, 8192, "coordinates.h"),
+          createdEntries,
+        );
+      }
       await writeCreatedFile(
         path.join(destination, path.basename(templateProject.projectPath)),
         `${JSON.stringify(descriptor, null, 2)}\n`,

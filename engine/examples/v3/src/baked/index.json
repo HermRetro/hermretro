@@ -473,7 +473,7 @@
     "title": "Drift"
   },
   "inputs": {
-    "assets/art/hermretro/__init__.py": "1dc97d5604b09a01a88524534255b596856eb7be021ff1125e2f38388403fc4d",
+    "assets/art/hermretro/__init__.py": "00b77aa413a342c5cec6eb236125752d3f57eeed8f7c9dd9916ab43150e15c8a",
     "assets/art/hermretro/actors/__init__.py": "33a2af3ca00b4c4031c96e262905d4e4f20194f404dea536e4a09d7708fd6941",
     "assets/art/hermretro/actors/actors.h": "c4b8ace57936f6dd0b5d61e694d56a1bf8971336c96f9b26e56d4e5afd91584b",
     "assets/art/hermretro/actors/animation.py": "ed0004ee53d9039838be5ae43c90534d8ae629677d3ac96df62165c0b793e5db",
@@ -517,7 +517,7 @@
     "assets/art/hermretro/compiler/contract.py": "4a2eea72edae47f772828664bb13712ab4472c548aa4edcb7205ed778aaddff2",
     "assets/art/hermretro/compiler/data.c": "098693e9016633bf5fe2bcae8fe60f809de9b72dc4369ed97fba00032391d97b",
     "assets/art/hermretro/compiler/data.h": "8484c356367baaf811cd865c99588872f0d4ac3d7c20723293aebc9fb6b832f7",
-    "assets/art/hermretro/compiler/data.py": "ab9ff96e8780d2da80539cc3ef44ffb2386aa1e8f97e580c1fc2176499761bcc",
+    "assets/art/hermretro/compiler/data.py": "0a5d77051f05cb8b93bfb17db572ebaac7a555262baf752a194798facce185f1",
     "assets/art/hermretro/compiler/emit.py": "9455f50d01c416b4132f4f57a66b34a62b0fcdaa4b098cd5d693cc7bb620dd96",
     "assets/art/hermretro/compiler/flow.py": "49075e3d3b3b82e6127fa09715e9477bae05a11853aea5463cac1b3785750955",
     "assets/art/hermretro/compiler/helpers.py": "f67e9effca814aa3f2e7496cb1e351b9653af5b8191538baffe5453055b170a2",
@@ -528,16 +528,17 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "80ba8d87835852cebc5b514b9cd193305083cd76ec1ea59f72b7efb67c5d9f48",
     "assets/art/hermretro/compiler/plugin_state.py": "8ccc6761eb596f97ee297d77024aa1cfd46c5959df4972b626706eaf93cf0fad",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "3ad9f04e645b0d3637c9b2c405478439b0e2a46600b0195c91463177ead64fb0",
+    "assets/art/hermretro/compiler/reference.py": "aec05680d6a232cf23c52738121e98d85ea14ae2862c55788ff91fb5987ace50",
     "assets/art/hermretro/compiler/report.py": "b09e3024403a8f8357c326bdad7b67e839b128628b6ba7ed38e31567b876deac",
-    "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
-    "assets/art/hermretro/game.py": "ba04a794b34fc8fa8a604e5ceb161d1c8dad99b3e1d54d924875e8ce2cf69a7d",
+    "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
+    "assets/art/hermretro/game.py": "3cc57ab359a97c4fbc76f0b9f79af8dcfa2f0ef658c8fe2f8cd64f89d6b8d3f5",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
     "assets/art/hermretro/graphics/art.py": "a38853b575241b33879da58d9243fddcb0b53ce70b4d88dce31dda03fed99ccb",
     "assets/art/hermretro/graphics/background.py": "417f24da8d501057e870598e1d7675c4e2b8895560c0115add077a6957ecc07d",
     "assets/art/hermretro/graphics/cache.py": "2938f1dfbcd7233be473ec6d28d7823d12fe550c41416f522e3777c59778e2e5",
     "assets/art/hermretro/graphics/canvas.py": "b95b953b554ee0a14b00ff4a4cd24a95f2d40b7d5f46ba5520ef9c70d06d661f",
+    "assets/art/hermretro/graphics/codec.py": "867b91c92ad2d45e897a7910d1174d07433b59dbb805b119130e98631b03557c",
     "assets/art/hermretro/graphics/illustrations.py": "6da92770b7c6cd407c17d80967428d485ed34a6222b1edbc96671d9e4cc94466",
     "assets/art/hermretro/graphics/indexed.py": "e253595397d469565f65364b52776378bc65248933a20d0267d331da730af724",
     "assets/art/hermretro/graphics/lighting.py": "19f4d0c374a3fb9b4011cb5c75f4c934fe1c2f4d4b9dabc09ebf4f856df989d4",
@@ -852,7 +853,11 @@
         "g.sprite(name, pixels, colors='default')",
         "g.draw(pose, x, y, flip=0, *, when='1')",
         "g.art.sheet(name, source, *, width=8, height=None, colors='default', frames=None, lazy=False)",
-        "g.art.swap(name, pose, colors)"
+        "g.art.swap(name, pose, colors)",
+        "encode_tiles(rows, *, height=8, colors='10182e 346483 79ccad ffe7aa', sprite=False)",
+        "decode_tiles(data, *, columns=1, height=8)",
+        "encode_palette(colors)",
+        "preview_tiles(data, colors='10182e 346483 79ccad ffe7aa', *, columns=1, height=8, sprite=False)"
       ],
       "description": "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps.",
       "example": "g.sprite(\"dot\",\"..11.. .1221. ..11..\")\ng.draw(\"dot\",72,64)\ng.check(\"lit\",\"-:8\",peak=1,screen=True)"
@@ -890,7 +895,7 @@
         "g.on(when, action, *, phase='events', edge=None)",
         "g.native(code, *, phase='update')",
         "g.helper(code=None, *, file=None)",
-        "g.data(name, values)",
+        "g.data(name, values, *, check_tiles=None, tile_height=8)",
         "g.pause(button='start', *, step='none', music=True)",
         "g.freeze(system, *, when, phases=None)",
         "g.replace(phase, code, *, system=None)",
@@ -1587,7 +1592,7 @@
     },
     "tile_stream": {
       "calls": [
-        "g.data(name, values)",
+        "g.data(name, values, *, check_tiles=None, tile_height=8)",
         "g.upload(table, first, count=1, *, offset=0, sprites=False, immediate=False, bank=0)",
         "g.upload_map(table, x, y, width, height, *, offset=0, window=False, attributes=False)"
       ]

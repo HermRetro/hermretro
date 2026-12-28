@@ -265,9 +265,9 @@ class Game(Checks, Gameplay):
         self.flow.replace(phase, code, system)
         return self
 
-    def data(self, name, values):
+    def data(self, name, values, *, check_tiles=None, tile_height=8):
         """Pack bytes into ROM and return the C table name for hr_read and hr_copy."""
-        return register_table(self, name, values)
+        return register_table(self, name, values, check_tiles, tile_height)
 
     def helper(self, code=None, *, file=None):
         """Add private C declarations before game events, inline or from assets/art."""
