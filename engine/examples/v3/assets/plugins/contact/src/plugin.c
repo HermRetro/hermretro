@@ -46,13 +46,24 @@ void hr_commit_reset(void) BANKED {
         hr_go(stage, -1, -1);
 }
 
+#ifdef HR_CUSTOM_RECOVERY
+#include "game_recovery.h"
+#endif
+
 void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
     if (a->hurt || !damage || !a->enabled) return;
+#ifdef HR_CUSTOM_RECOVERY
+    a->hurt = hr_recovery[a->kind].frames;
+    a->recoil_at = hr_recovery[a->kind].recoil_at;
+#else
     a->hurt = 36;
+#endif
     if (a->health > damage) {
         a->health -= damage;
-        a->vx = a->dir < 0 ? 28 : -28;
-        a->vy = -30;
+        if (HR_RECOILING(a)) {
+            a->vx = a->dir < 0 ? 28 : -28;
+            a->vy = -30;
+        }
     } else {
         a->health = 0;
         if (a->role == ROLE_PLAYER) {

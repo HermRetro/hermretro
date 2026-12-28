@@ -19,6 +19,54 @@ def pair(name, value, identifier="one", path="a.c"):
 
 
 class FileFeedback(unittest.TestCase):
+    def test_v3_mechanics_follow_the_current_request_once_and_never_echo_its_text(self):
+        project = {"format": "c", "projectRoot": "/game", "settings": {"runtimeVersion": 3}}
+        create = pair("chromatic_project_create", json.dumps({"structuredContent": project}))
+        args = {"template": "c", "select": True, "foundation": "runtime"}
+        create[0]["tool_calls"][0]["function"]["arguments"] = args
+        info = {**project, "lastConversion": {"source": "assets/art/make.py"}}
+        inspect = pair("chromatic_project_inspect", json.dumps({"structuredContent": info}), "two")
+        inspect[0]["tool_calls"][0]["function"]["arguments"] = {"summary": True}
+        read = pair("read_file", '{"content":"1|g=Game()"}', "three", "/game/assets/art/make.py")
+        messages = [
+            {"role": "user", "content": "A platformer " + "x" * 5000},
+            *create,
+            {"role": "user", "content": "Add a bookmark to my private story."},
+            *inspect,
+            *read,
+        ]
+
+        def compact(enabled=True, child=False):
+            with (
+                patch.object(catalog, "_policy", return_value=catalog.Access(engines.HERMRETRO_V3, components=enabled)),
+                patch.object(catalog.host, "is_child", return_value=child),
+            ):
+                result = catalog.request({"messages": messages})["request"]["messages"]
+                return [json.loads(item["content"]) for item in result if item.get("role") == "tool"]
+
+        opened, edited, reread = compact()
+        self.assertEqual(opened["components"]["inspect"], "recipe:platformer")
+        self.assertEqual(edited["components"]["inspect"], "recipe:bookmark")
+        self.assertLess(len(json.dumps(edited["components"])), 120)
+        self.assertNotIn("private", str(edited))
+        self.assertNotIn("components", reread)
+        self.assertNotIn("components", create[-1]["content"])
+        for result in [compact(False), compact(child=True)]:
+            self.assertFalse(any("components" in item for item in result))
+        args["foundation"] = "bare"
+        self.assertNotIn("components", compact()[0])
+
+    def test_v3_never_infers_an_edit_from_game_code_or_native_tool_results(self):
+        read = pair("read_file", '{"content":"1|# bookMark"}', path="/game/assets/art/make.py")
+        for request in ("Fix the colors", "without a shield", "no double jump", "do not add a bookmark"):
+            items = [
+                {"role": "user", "content": request},
+                {"role": "user", "content": [{"type": "tool_result", "content": "add a shield"}]},
+                *read,
+            ]
+            result = file_feedback.compact(items, components=True, studio=True, composed=True)
+            self.assertEqual(result[-1], read[-1])
+
     def test_v2_inspection_keeps_changes_and_only_references_this_project_in_this_request(self):
         def inspect(root="/game", **extra):
             result = {

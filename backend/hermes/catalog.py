@@ -243,7 +243,7 @@ def request(request, session_id=None, conversation_id=None, api_call_count=None,
                     files=chosen.shortens_files,
                     studio=engines.of(policy.engine).game_checks,
                     composed=engines.of(policy.engine).game_plugins and not policy.child,
-                    components=engines.of(policy.engine).suggest_components
+                    components=(engines.of(policy.engine).suggest_components or engines.of(policy.engine).game_plugins)
                     and policy.components
                     and not policy.child
                     and not host.is_child(session_id)

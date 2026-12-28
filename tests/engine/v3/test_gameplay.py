@@ -2,6 +2,18 @@ from .fixture import PortableGame
 
 
 class Gameplay(PortableGame):
+    def test_undo_and_timed_shield_reject_inconsistent_bindings(self):
+        for call, reason in [
+            ('g.undo("turn","turn")', "once"),
+            ('g.undo("missing")', "missing game field"),
+            ('g.undo("turn",button="wrong")', "undo button"),
+            ('g.combat.shield(frames=3,parry=4)', "shield parry"),
+            ('g.combat.shield(cooldown=-1)', "shield cooldown"),
+            ('g.combat.block().shield()', "held block"),
+            ('g.combat.shield().block()', "held block"),
+        ]:
+            self.convert("g=Game(turn=0)\n" + call + "\ng.build()", fails=reason)
+
     def test_instance_rules_validate_phase_and_ignore_empty_programs(self):
         code = """g=Game()
 a=g.actor("moth")

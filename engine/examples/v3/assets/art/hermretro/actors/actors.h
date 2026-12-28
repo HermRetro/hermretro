@@ -33,7 +33,16 @@ typedef struct {
     uint8_t condition, duration, windup, active, power;
 #endif
     uint8_t ignore;
+#ifdef HR_CUSTOM_RECOVERY
+    uint8_t recoil_at;
+#endif
 } hr_actor_t;
+
+#ifdef HR_CUSTOM_RECOVERY
+#define HR_RECOILING(a) ((a)->recoil_at && (a)->hurt >= (a)->recoil_at)
+#else
+#define HR_RECOILING(a) ((a)->hurt >= 30)
+#endif
 
 /* Zero-initialized slots participate in both kinds of collision. The arrival
    latch is independent of script-controlled collision filters. */

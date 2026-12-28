@@ -18,7 +18,10 @@ def compile_actors(actors, out, plan):
     count = sum(map(len, actors.records))
     number(count, 1, 4096, "placed actors")
     flags = (count + 7) // 8
-    base_size = 49
+    custom_recovery = any(actor.hit_recovery for actor in actors.types.values())
+    base_size = 49 + int(custom_recovery)
+    if custom_recovery:
+        _recovery(actors, out, plan)
     plan.charge("actors", "wram", actors.capacity * base_size + flags)
     # Match hr_spawn_t. The optional wave id is one byte per placement.
     plan.charge("actors", "rom", count * (18 if "waves" in plan.packages else 17))
@@ -78,6 +81,19 @@ def compile_actors(actors, out, plan):
         plan.charge("contact", "wram", 1)
         out.after["events"] = "hr_commit_reset();\n" + out.after["events"]
     compile_rules(actors, out)
+
+
+def _recovery(actors, out, plan):
+    # Keep the table in the contact bank. Only games with custom timings
+    # need to remember a per-hit recoil threshold across movement systems.
+    rows = [a.hit_recovery or (36, 30) for a in actors.types.values()]
+    plan.charge("contact", "rom", 2 * len(rows))
+    out.header += "\n#define HR_CUSTOM_RECOVERY 1\n"
+    out.files["game_recovery.h"] = (
+        "static const struct { uint8_t frames, recoil_at; } hr_recovery[] = {\n"
+        + ",\n".join(f"    {{{frames}, {end}}}" for frames, end in rows)
+        + "\n};\n"
+    )
 
 
 def _placements(actors, out, header, waves):

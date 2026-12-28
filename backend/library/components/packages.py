@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ...system import capture_staging, paths
 from .. import source_files
+from . import recipes
 from .guidance import Guidance, declarations
 from .plugin_contract import check_metadata, check_native, contract
 from .shipped import Component
@@ -255,9 +256,15 @@ class Packages:
         return {**meta, "source": source, "files": sorted(files), "versions": self.versions.get(name, [])}
 
     def describe(self, spec, *, short=False):
+        if isinstance(spec, str) and spec.startswith("recipe:"):
+            return recipes.describe(spec, self.guidance)
         if isinstance(spec, str) and spec.startswith("api:"):
             return self.guidance.inspect(spec, short=short)
         return self.guidance.detail(self.inspect(spec), short=short)
+
+    def suggestions(self, text):
+        """Only advertise recipes that match the selected project's last conversion."""
+        return [tip for tip in recipes.suggestions(text) if tip.available(self.guidance)]
 
     def installed_metadata(self, name):
         return metadata(name, source_files.read(self.root / ROOT / plugin_id(name) / "plugin.json", 32768))
@@ -284,6 +291,7 @@ class Packages:
                         meta.get("example", ""),
                         "",
                         keywords=self.guidance.keywords(meta),
+                        topics=" ".join(meta.get("keywords", [])),
                     ),
                 )
             except (OSError, ValueError, TypeError, RecursionError):

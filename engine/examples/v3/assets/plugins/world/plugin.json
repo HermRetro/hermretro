@@ -6,6 +6,7 @@
   "example": "g.room(\"town\"); g.room(\"pier\"); g.on(\"pressed & J_B\",\"hr_go(ROOM_pier,-1,-1)\")",
   "keywords": [
     "maps",
+    "seed",
     "scenes",
     "stack",
     "pop",

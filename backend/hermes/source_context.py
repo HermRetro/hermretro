@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from .. import library
+
 _LOOP = re.compile(r"\b(?:main|game_loop|vsync|wait_vbl_done)\s*\(")
 _NUMBERED = re.compile(r"([1-9][0-9]{0,8})\|(.*)")
 EARLY_BUILD = (
@@ -45,6 +47,39 @@ _HARDWARE = (
     ),
 )
 BUILD_GAP = "Substantial C edits since a confirmed build in view. Consider chromatic_rom_build {} before more changes."
+
+
+def mechanic(name, options, data, intent, seen):
+    """Offer one built-in lookup on a runtime project, before a maker starts writing."""
+    if not intent or "components" in data:
+        return None
+    if name == "read_file":
+        if not (options["path"].endswith("/assets/art/make.py") and isinstance(data.get("content"), str)):
+            return None
+        if data.get("not_found") or data.get("is_binary") or data.get("is_image"):
+            return None
+    else:
+        project = data.get("structuredContent")
+        if not isinstance(project, dict) or not project.get("projectRoot") or project.get("format") != "c":
+            return None
+        if name == "chromatic_project_create":
+            if options.get("foundation") != "runtime" or options.get("select") is not True:
+                return None
+        elif name == "chromatic_project_inspect":
+            settings = project.get("settings")
+            if (
+                not isinstance(settings, dict)
+                or settings.get("converterVersion") == 2
+                or not project.get("lastConversion")
+            ):
+                return None
+        else:
+            return None
+    suggestion = library.mechanic_hint(intent)
+    if suggestion and (key := ("mechanic", suggestion["inspect"])) not in seen:
+        seen[key] = True
+        return suggestion
+    return None
 
 
 class SourceContext:

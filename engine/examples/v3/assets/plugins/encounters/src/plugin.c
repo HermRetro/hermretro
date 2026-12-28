@@ -98,7 +98,7 @@ static void act(hr_actor_t *a) {
 #ifdef HR_USE_combat
     if (a->condition == EFFECT_STUN || (a->condition == EFFECT_SLOW && (updates & 1))) return;
 #endif
-    if (a->hurt >= 30) {
+    if (HR_RECOILING(a)) {
         hr_move(a);
         return;
     }

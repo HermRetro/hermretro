@@ -1,6 +1,25 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("turn history wraps, ignores failed moves, and drops stale branches and saves", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(lamps=-4,turns=0,cursor=0)
+mark=g.undo("lamps","turns",steps=2)
+g.controls("!undone",a=("turns<3",f"{mark}; lamps+=2; ++turns"),right="++cursor")
+g.save.enable(slots=1)
+g.controls(start="hr_store(0)",select="hr_restore(0)")
+g.test("ring","a:2 -:2 a:2 -:2 a:2 -:2 a:2 -:2 right:4 -:60",sync=True).expect(
+    lamps=2,turns=3,undo_depth=2,cursor=1).then("b:15 -:4",lamps=0,turns=2,undo_depth=1,cursor=1).then(
+    "b:3 -:3 b:3 -:2",lamps=-2,turns=1,undo_depth=0).then(
+    "a:2 -:3 b+a:1",lamps=-2,turns=1,undo_depth=0,undone=1,overflow=0)
+g.test("load","a:3 -:3 start:3 -:40 a:4 -:4").expect(turns=2,undo_depth=2).then(
+    "select:4 -:40 b:4",turns=1,undo_depth=0,save_ok=1)
+g.build()`,
+  );
+});
+
 test("a crate, switch and timed logic operate one patch after movement", { skip }, async (t) => {
   await compose(
     t,

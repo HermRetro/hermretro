@@ -1,5 +1,7 @@
 # Plates, gates and undo
 
+For turns use `mark=g.undo("lamps","moves",steps=1)` then `g.controls(a=f"{mark}; lamps^=5; ++moves")`. Run the mark only on a valid move. B restores the named fields. Waiting costs nothing. Read `undo_depth` and `undone`. Set `button=None` for manual `hr_undo()`. Call `hr_clear_undo()` on custom resets. Entry, load and restart clear this history.
+
 
 ```python
 from hermretro import Game

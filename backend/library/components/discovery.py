@@ -5,6 +5,7 @@ import re
 from ...system import engines
 from .. import source_files, workspace
 from .catalog import Catalog
+from .packages import Packages
 from .shipped import SHIPPED
 
 # Common words in short requests and call examples carry no gameplay intent.
@@ -51,10 +52,11 @@ BOILERPLATE = frozenset(
 )
 
 
-def ranked(catalog, query, brief=""):
+def ranked(catalog, query, brief="", suggestions=()):
     explicit = terms(query)
     words = explicit | (terms(brief) - BOILERPLATE)
     candidates = []
+    wanted = {tip.package for tip in suggestions}
     for name, meta in catalog.summaries():
         direct = terms(name.removeprefix("kit:")) & words
         description = terms(meta.description) & words
@@ -62,11 +64,25 @@ def ranked(catalog, query, brief=""):
         usage = meta.use if name in SHIPPED else ""
         matched = direct | description | tags | (terms(usage) & explicit)
         # Keep partial lookups such as "invuln" and C function fragments useful.
-        if not matched and name != query:
+        if not matched and name != query and name not in wanted:
             text = f"{name} {meta.description} {meta.keywords} {usage}"
             if len(query) < 3 or query not in text.casefold():
                 continue
-        score = (name == query, len(matched & explicit), len(matched), len(direct), len(description), len(tags))
+        # A declared mechanic (dash) is stronger than an incidental argument
+        # in a signature (gap) when the two match the same number of words.
+        topics = terms(meta.topics) & words
+        declared = len(topics | description) if isinstance(catalog, Packages) else 0
+        score = (
+            name == query,
+            name in wanted,
+            len(matched & explicit),
+            len(matched),
+            len(direct),
+            declared,
+            len(description),
+            len(topics),
+            len(tags),
+        )
         candidates.append((score, matched, name, meta))
 
     # Cover distinct mechanics before repeating suggestions for the same need.
@@ -74,7 +90,7 @@ def ranked(catalog, query, brief=""):
     alternatives = []
     covered = set()
     for _, matched, name, meta in sorted(candidates, key=lambda item: item[0], reverse=True):
-        if name == query or matched - covered:
+        if name == query or name in wanted or matched - covered:
             covered.update(matched)
             yield name, meta
         else:
@@ -92,8 +108,12 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False):
     if type(namesOnly) is not bool:
         raise ValueError("namesOnly must be true or false.")
     query = query.strip().casefold()
-    matches = ranked(catalog, query, brief) if query or brief else catalog.summaries()
-    end = offset + (64 if namesOnly else 6 if query or brief else 16)
+    suggestions = catalog.suggestions(query or brief) if isinstance(catalog, Packages) else ()
+    matches = ranked(catalog, query, brief, suggestions) if query or brief else catalog.summaries()
+    size = 6 if query or brief else 16
+    if isinstance(catalog, Packages) and query and not brief:
+        size = 3
+    end = offset + (64 if namesOnly else size)
     page = {}
     result = {}
     for index, (name, meta) in enumerate(matches):
@@ -102,7 +122,13 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False):
             break
         if index >= offset:
             page[name] = meta.description
-    return {"names": list(page), **result} if namesOnly else {"matches": page, **result}
+    if namesOnly:
+        return {"names": list(page), **result}
+    if not offset:
+        inspect = [tip.name for tip in suggestions if tip.package in page]
+        if inspect:
+            result["inspect"] = inspect[:3]
+    return {"matches": page, **result}
 
 
 BRIEFS = ("GAME-BRIEF.md", "FIRST-BUILD.md")

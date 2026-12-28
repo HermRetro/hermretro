@@ -10,6 +10,7 @@ class Component:
     cost: str
     dependencies: tuple[str, ...] = ()
     keywords: str = ""
+    topics: str = ""
 
 
 SHIPPED = {

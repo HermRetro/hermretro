@@ -2,9 +2,34 @@
 
 uint8_t guarding, parries, HR_ATTACK_COMBO, charging;
 uint8_t hr_combo_time;
+#if HR_SHIELD_FRAMES
+uint8_t shield_wait;
+
+/* The same counter gates damage, parries and the game's visible effect.
+   Count the press as update one and the first exposed update as cooldown. */
+static void shield(void) {
+    if (guarding && guarding < HR_SHIELD_FRAMES) {
+        ++guarding;
+        return;
+    }
+    if (guarding) {
+        guarding = 0;
+        shield_wait = HR_SHIELD_COOLDOWN;
+    } else if (shield_wait) {
+        --shield_wait;
+    }
+    if (!shield_wait && (pressed & HR_BLOCK)) {
+        guarding = 1;
+        hr_consume(HR_BLOCK);
+    }
+}
+#endif
 
 void HR(enter)(void) BANKED {
     guarding = charging = HR_ATTACK_COMBO = hr_combo_time = parries = 0;
+#if HR_SHIELD_FRAMES
+    shield_wait = 0;
+#endif
     HR(clear_shots)();
     for (uint8_t i = 1; i < actor_count; ++i) {
         if (actors[i].role == ROLE_ENEMY) actors[i].cooldown = HR(grace);
@@ -13,7 +38,9 @@ void HR(enter)(void) BANKED {
 
 void HR(update)(void) BANKED {
     if (won || lost) return;
-#if HR_BLOCK
+#if HR_SHIELD_FRAMES
+    shield();
+#elif HR_BLOCK
     if (held & HR_BLOCK) {
         if (guarding < 255) ++guarding;
     } else

@@ -1,6 +1,24 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("a timed shield protects through the last lit tick and needs a fresh press", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(armed=0)
+g.player(at=(40,40),health=3)
+g.enemy("spark",at=(40,40),behavior="still").collisions(actors="armed")
+g.controls(a="armed=1",phase="input")
+g.combat.shield(frames=4,cooldown=3)
+g.test("edge","a+b:4",sync=True).expect(guarding=4,shield_wait=0,hero={"health":3}).then(
+    "b:1",guarding=0,shield_wait=3,hero={"health":2}).then(
+    "b:5",guarding=0,shield_wait=0).then("-:1 b:1",guarding=1,shield_wait=0,overflow=0)
+g.test("cool","b:1 -:3 b:1",sync=True).expect(guarding=0,shield_wait=3).then(
+    "-:1 b:1",guarding=0,shield_wait=1).then("-:1 b:1",guarding=1,shield_wait=0)
+g.build()`,
+  );
+});
+
 test(
   "charged bolts hit a thin target, honor resistance and award loot once",
   { skip },

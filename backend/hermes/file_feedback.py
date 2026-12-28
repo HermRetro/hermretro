@@ -177,6 +177,8 @@ def _shorter(call, raw, seen, source, intent, files):
             if not source.studio or options != {"summary": True}:
                 return raw
             short = result_hints.studio_project(data, seen)
+        elif name == "chromatic_project_create" and source.composed:
+            short = None
         elif name == "chromatic_project_create":
             project = data.get("structuredContent")
             if (
@@ -218,6 +220,8 @@ def _shorter(call, raw, seen, source, intent, files):
         else:
             seen.pop(options["path"], None)
             short = _edit(name, options, data, source)
+        if source.composed and files and (tip := source_context.mechanic(name, options, data, intent, seen)):
+            return json.dumps({**(short or data), "components": tip}, separators=(",", ":"))
         if short:
             compact = json.dumps(short, ensure_ascii=False, separators=(",", ":"))
             if len(compact) < len(raw) or "notice" in short and "notice" not in data:
@@ -328,8 +332,13 @@ def compact(messages: list, *, files=True, components=False, studio=False, compo
         nonlocal intent
         if not isinstance(item, dict):
             return item
-        if components and item.get("role") == "user" and len(intent) < 4096:
-            for text in _user_text(item.get("content")):
+        if components and item.get("role") == "user":
+            # Tool-result-only user blocks do not replace the request. An edit
+            # in a later turn should have its own suggestion even after a long brief.
+            parts = list(_user_text(item.get("content")))
+            if composed and parts:
+                intent = ""
+            for text in parts:
                 intent = (intent + " " + text[:4096])[:4096]
                 if len(intent) == 4096:
                     break

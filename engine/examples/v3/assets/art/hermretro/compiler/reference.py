@@ -19,7 +19,7 @@ from .contract import BUTTONS, LIMITS, PHASES
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
     "api:game": (
-        "Start a game, name states, bind buttons, run native C, bank data, inspect costs and build.",
+        "Start a game, name states, bind controls, run native C, bank data, inspect costs and build.",
         "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
         'g.state(ink=2)\ng.controls(a=("ink","--ink"))\ng.check("use","a:8",ink=1)',
     ),
@@ -50,8 +50,8 @@ CALLS = {
     "bodies": "g.player g.crate g.platform actor.hitboxes actor.fit_hitbox g.terrain",
     "camera": "g.camera.follow",
     "cards": "g.cards.add g.cards.deck",
-    "combat": "actor.attack actor.resist actor.drop actor.on_defeat g.combat.block",
-    "contact": "g.pickup g.door g.checkpoint g.trigger g.npc g.platform g.crate actor.hitboxes actor.fit_hitbox",
+    "combat": "actor.attack actor.resist actor.drop actor.on_defeat g.combat.block g.combat.shield",
+    "contact": "g.pickup g.door g.checkpoint g.trigger g.npc g.platform g.crate actor.hitboxes actor.fit_hitbox actor.recovery",
     "drift": "g.use g.sprite g.draw",
     "encounters": "g.enemy g.boss actor.react actor.path actor.attack actor.drop",
     "ghost": "g.ghost",
@@ -75,6 +75,7 @@ CALLS = {
     "race": "g.race.track g.race.course g.race.driver g.race.rival",
     "raster": "g.band",
     "rewind": "g.rewind g.history.include",
+    "undo": "g.undo",
     "save": "g.save.enable g.save.menu g.save.migrate g.save.blob g.reboot",
     "scoring": "g.scoring",
     "timers": "g.timer g.tween",

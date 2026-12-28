@@ -257,6 +257,53 @@ class PluginTools(unittest.TestCase):
         self.assertEqual(second.read_text(), "player edit")
         self.assertFalse(third.exists())
 
+    def test_mechanics_rank_by_intent_and_keep_recipes_in_the_selected_api(self):
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        for query, first, name in [
+            ("one-step undo", "undo", "recipe:undo"),
+            ("undo the last crate push", "push_history", "api:g.puzzle.undo"),
+            ("second jump midair", "motion", "recipe:platformer"),
+            ("top-down shooter", "combat", "recipe:shooter"),
+            ("battery-backed bookmark", "save", "recipe:bookmark"),
+            ("resume", "save", "recipe:bookmark"),
+            ("a short shield", "combat", "api:g.combat.shield"),
+        ]:
+            with self.subTest(query=query):
+                result = self.call("search", query=query)
+                self.assertEqual(next(iter(result["matches"])), first)
+                self.assertEqual(result["inspect"][0], name)
+                self.assertNotIn("inspect", self.call("search", query=query, namesOnly=True))
+                detail = self.call("inspect", name=name)
+                if name.startswith("recipe:"):
+                    self.assertIn("g.build()", detail["example"])
+                    self.assertIn("from hermretro import Game", detail["example"])
+                    self.assertTrue(detail["calls"] and detail["uses"] and detail["reference"])
+                    self.assertLess(len(json.dumps(detail)), 1700)
+        result = self.call("inspect", names=["recipe:bookmark", "api:g.reboot", "api:g.reboot"])
+        self.assertEqual(len(result["calls"]), 1)
+        self.assertIn("hr_store", result["plugins"]["recipe:bookmark"]["example"])
+        self.call("inspect", name="recipe:../controls", ok=False)
+        index = self.one / "src/baked/index.json"
+        data = json.loads(index.read_text())
+        del data["manual"]["undo"]
+        index.write_text(json.dumps(data))
+        self.assertNotIn("inspect", self.call("search", query="one step undo"))
+        self.call("inspect", name="recipe:undo", ok=False)
+
+    def test_short_search_pages_cover_the_same_unique_components_as_names_only(self):
+        query = "player attack shield moves camera enemies platformer"
+        all_names = self.call("search", query=query, namesOnly=True)["names"]
+        self.assertGreater(len(all_names), 3)
+        found = []
+        while len(found) < len(all_names):
+            current = self.call("search", query=query, offset=len(found))
+            self.assertTrue(1 <= len(current["matches"]) <= 3)
+            if found:
+                self.assertNotIn("inspect", current)
+            found.extend(current["matches"])
+            self.assertEqual(current.get("next"), len(found) if len(found) < len(all_names) else None)
+        self.assertEqual(found, all_names)
+
     def test_search_reads_the_selected_games_supported_settings_and_moves(self):
         root = self.one
         shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)

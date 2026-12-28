@@ -11,14 +11,14 @@ metadata:
 
 # HermRetro V3
 
-Build and test one interaction first, using this page. Player, controls and endings are optional.
+Prove one interaction early. Player, controls and endings are optional.
 
-* Resume with `chromatic_project_inspect {"summary":true}`. Preserve existing work.
-* Create with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. For plain C use `"foundation":"bare"` and edit `src/main.c`.
+* Resume with `chromatic_project_inspect {"summary":true}`. Patch only what changed.
+* Start with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}` for built-ins and native plugins. Choose `"foundation":"bare"` for your own C loop in `src/main.c`.
 
 ## First ROM
 
-For runtime, edit `assets/art/make.py`.
+Edit `assets/art/make.py`. For other tested starts use `chromatic_component_inspect {"name":"recipe:platformer"}` or recipe:shooter, recipe:bookmark, recipe:undo.
 
 ```python
 from hermretro import Game
@@ -35,17 +35,15 @@ g.check("dock","right:45 right+a:30",lit=1,won=1,overflow=0,screen=True)
 g.build()
 ```
 
-Run `chromatic_rom_build {"convert":true}` after runtime edits or `{}` for bare C. Check `verification`. Test a negative case. Inspect frames for readability and feedback.
+Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verification`, a negative case and the visible result.
 
 ## Common edits
 
-* **Input** — `g.state(energy=3,turns=0)` declares counters. `g.controls(b=("energy","--energy"),after="++turns")` pairs a C guard and action. `g.on("held & J_B","++turns")` runs while held. Use `edge="rise"` to fire once.
-* **Actors** — Use markers or pixels. Tiles are 8×8. `g.room` treats `#` as solid. Player defaults include speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
-* **Art** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Painted walls need [materials](references/art.md). Sprites fit 64×64. Zero and dots are transparent. `g.draw("spark",8,8,when="lit")` accepts C expressions. HUD rows fit 20 cells and cover eight pixels. Reserve digits with `{score:4}`.
-* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` captures both steps. Use IDs like `first_run`, 1–8 fields per step and `sync=True` without screens for exact ticks.
+* **Input** — `g.state(energy=3,turns=0)` declares counters. `g.controls(b=("energy","--energy"))` pairs a C guard and action. `g.on("held & J_B","++turns")` runs while held.
+* **Actors** — Use pixels or markers on 8×8 tiles. `#` is solid. Player defaults include speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
+* **Art** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Painted walls need [materials](references/art.md). Sprites fit 64×64. Dots are transparent. HUD rows fit 20 cells.
+* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` captures both steps. Use 1–8 fields per step. For exact ticks use `sync=True` without screens.
 
-## When stuck
+## Lookups
 
-Look up only missing details. Combine an example and signatures in `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. Ask `{"name":"api:g.player"}` for forwarded options. For more, open one [topic](references/topics.md). Offline use `g.describe("motion")`.
-
-Built-ins activate on use. Search `chromatic_component_search` by mechanic. Extend with [project plugins](references/plugins.md).
+Search by mechanic with `chromatic_component_search`. Built-ins activate on use. Batch examples and signatures in `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. Ask for one name to see options. Open one [topic](references/topics.md) or [write a plugin](references/plugins.md).

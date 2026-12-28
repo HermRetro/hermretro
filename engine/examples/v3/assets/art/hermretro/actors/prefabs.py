@@ -64,6 +64,7 @@ class Actor:
     defeat_actions: list = field(default_factory=list)
     rules: dict = field(default_factory=dict)
     collision_action: str = ""
+    hit_recovery: tuple | None = None
 
     boxes: tuple = ()
     inset: int | None = None
@@ -141,6 +142,15 @@ class Actor:
             raise ValueError(f"{self.name}: add an effect or action to on_defeat")
         self.game.use("combat")
         self.defeat_actions.extend(a.rstrip().rstrip(";") + ";" for a in actions)
+        return self
+
+    def recovery(self, frames=36, *, knockback=None):
+        """Count the impact update in immunity. Recoil starts on the following update."""
+        frames = number(frames, 0, 255, "damage recovery")
+        limit = max(0, frames - 1)
+        recoil = min(6, limit) if knockback is None else number(knockback, 0, limit, "knockback")
+        self.hit_recovery = (frames, frames - recoil if recoil else 0)
+        self.game.use("contact")
         return self
 
     def react(self, behavior, *, health=None, near=None, seen=None, alerted=None, when=None):

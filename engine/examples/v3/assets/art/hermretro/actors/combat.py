@@ -98,6 +98,7 @@ class Combat:
         self.rewards = {}
         self.block_button = "0"
         self.parry = 0
+        self.shield_frames = self.shield_cooldown = 0
 
     def equip(self, actor, style, **options):
         self.game.use("combat")
@@ -106,10 +107,22 @@ class Combat:
         self.weapons[actor.name] = Weapon(style, **options)
 
     def block(self, button="b", *, parry=5):
+        if self.shield_frames:
+            raise ValueError("Choose held block or a timed shield")
         self.game.use("combat")
         index(BUTTONS, button, "block button")
         self.block_button = "J_" + button.upper()
         self.parry = number(parry, 0, 60, "parry window")
+        return self
+
+    def shield(self, button="b", *, frames=20, cooldown=60, parry=0):
+        """A tap guards for exactly frames updates. A new press is required after cooldown."""
+        if self.block_button != "0":
+            raise ValueError("Choose held block or a timed shield")
+        frames = number(frames, 1, 255, "shield frames")
+        cooldown = number(cooldown, 0, 255, "shield cooldown")
+        self.block(button, parry=number(parry, 0, min(60, frames), "shield parry"))
+        self.shield_frames, self.shield_cooldown = frames, cooldown
         return self
 
     def resist(self, actor, defenses):
@@ -158,11 +171,17 @@ class Combat:
         chain = "attack_combo" if "scoring" in plan.packages else "combo"
         out.remember(1, "guarding", "parries", chain, "charging", "shots_active", "hr_combo_time")
         out.remember(16 * slots, "hr_shots")
+        if self.shield_frames:
+            plan.charge("combat", "wram", 1)
+            out.remember(1, "shield_wait")
+            out.header += "\nextern uint8_t shield_wait;\n"
         out.header += f"""
 {defines("ELEMENT", ELEMENTS)}
 {defines("EFFECT", EFFECTS)}
 #define HR_BLOCK {self.block_button}
 #define HR_PARRY {self.parry}
+#define HR_SHIELD_FRAMES {self.shield_frames}
+#define HR_SHIELD_COOLDOWN {self.shield_cooldown}
 #define HR_ATTACK_COMBO {chain}
 #define HR_KINDS {len(records)}
 typedef struct {{

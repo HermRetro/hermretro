@@ -4,6 +4,7 @@ For a signature and available keywords use `chromatic_component_inspect {"name":
 
 | When working on | Open |
 |---|---|
+| First playable | [Platformer](platformer.md) · [Shooter](shooter.md) · [Undo](turns.md) · [Bookmark](saves.md#bookmark) |
 | Input and state | [Press, hold and guard](controls.md) · [Movement and cameras](movement.md) |
 | Enemies | [Behaviors](actors.md) · [Waves](prefabs.md) · [Weapons](combat.md) · [Machines](machines.md) · [Animation and hitboxes](animation.md) |
 | Maps | [Rooms and paths](worlds.md) · [Imports](terrain.md) · [Materials](materials.md) · [Gates and undo](puzzles.md) |

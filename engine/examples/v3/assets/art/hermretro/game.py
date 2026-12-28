@@ -41,6 +41,7 @@ from .timeline.ghost import Ghost
 from .timeline.rewind import History
 from .timeline.states import States
 from .timeline.timers import Timers
+from .timeline.undo import Moves
 from .world.machinery import Machinery
 from .world.maps import World
 from .world.materials import Materials
@@ -60,6 +61,7 @@ class Game(Checks, Gameplay):
         self.flow = Flow()
         self.timers = Timers(self)
         self.history = History(self)
+        self.moves = Moves(self)
         self.replay = Ghost(self)
         self.art = Art(sprite_height)
         self.audio = Audio(self)
@@ -237,6 +239,10 @@ class Game(Checks, Gameplay):
 
     def rewind(self, **options):
         return self.history.enable(**options)
+
+    def undo(self, *fields, steps=1, button="b"):
+        """Return the action to run immediately before committing a move."""
+        return self.moves.enable(fields, steps, button)
 
     def pause(self, button="start", *, step="none", music=True):
         if step == button:
