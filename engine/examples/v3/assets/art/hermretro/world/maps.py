@@ -1,106 +1,21 @@
 """Scene definitions, marker positions and the shared terrain catalog."""
 
-from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 
-from ..actors.movement import grid_timing
 from ..compiler.contract import ident, number
 from ..compiler.emit import array
 from .buffers import RoomBuffers
-from .importers import layer, read_world
+from .importers import read_world
 from .inspect import Review
+from .layers import Painter
 from .layout import Layout, dungeon, symbol
-from .paths import grid_inputs, route
+from .map_files import load_layers
 from .regions import direct, pack, regions
+from .room import Room
 from .screens import ScreenCache
+from .terrain import DEFAULTS, MATERIALS, mask
 from .tiles import connected
-
-MATERIALS = (
-    "solid",
-    "ledge",
-    "hurt",
-    "water",
-    "ice",
-    "ladder",
-    "breakable",
-    "left",
-    "right",
-    "rise",
-    "fall",
-    "bounce",
-    "mud",
-    "metal",
-    "rope",
-    "trigger",
-)
-DEFAULTS = {
-    "#": ("solid", "33333333 32222221 22212222 11111111 12111121 11121111 11111111 11111111"),
-    "=": ("ledge", "33333333 22222222 11111111 ........ ........ ........ ........ ........"),
-    "^": ("hurt", "........ ........ ...3.... ...3...3 ..232.23 ..232.23 .1232123 11222122"),
-    "~": ("water", "........ 22...22. ..222..2 11111111 11111111 11211111 11111111 11111121"),
-}
-
-
-def mask(kinds):
-    if not isinstance(kinds, str):
-        raise ValueError("Give material names as text, e.g. 'solid ice' or 'ledge'")
-    value = 0
-    for kind in kinds.replace("|", " ").split():
-        if kind not in MATERIALS:
-            raise ValueError(f"Unknown material {kind}. Choose from {', '.join(MATERIALS)}.")
-        value |= 1 << MATERIALS.index(kind)
-    return value
-
-
-@dataclass
-class Room:
-    world: object
-    name: str
-    rows: list
-    controller: str | None
-    overlay: list | None = None
-    ending: bool = False
-
-    def positions(self, mark):
-        """Resolve only requested actor markers, without storing every empty or terrain tile."""
-        for y, row in enumerate(self.overlay or self.rows):
-            at = row.find(mark)
-            while at != -1:
-                yield at * 8, y * 8
-                at = row.find(mark, at + 1)
-
-    def spawn(self, actor, **values):
-        return self.world.game.spawn(actor, room=self.name, **values)
-
-    def buffer(self, name, count, kind="u8"):
-        """Return BUF_name, an array valid in this room and zeroed on each entry."""
-        return self.world.buffers.add(self.name, name, count, kind)
-
-    def point(self, value):
-        if not isinstance(value, str):
-            return tuple(value)
-        places = list(self.positions(value))
-        if len(places) != 1:
-            raise ValueError(f"{self.name} needs exactly one {value!r} goal marker")
-        return places[0][0] // 8, places[0][1] // 8
-
-    def path(self, start, goal, *, blocked="#", body=(8, 8)):
-        return route(self.overlay or self.rows, self.point(start), self.point(goal), blocked, body=body)
-
-    def reachable(self, start, goal, *, blocked="#", body=(8, 8)):
-        return self.path(start, goal, blocked=blocked, body=body) is not None
-
-    def inputs(self, start, goal, *, blocked="#", speed=None, body=None):
-        actors = self.world.game.actors
-        if body is None:
-            body = actors.player_body(self)
-        timing = grid_timing(actors.player, self.controller, speed)
-        inputs = grid_inputs(
-            self.overlay or self.rows, self.point(start), self.point(goal), blocked, body, *timing
-        )
-        if inputs is None:
-            raise ValueError(f"{self.name}: no open path from {start} to {goal} with {timing[1]}-pixel steps")
-        return inputs
 
 
 def progress_bytes(world):
@@ -115,6 +30,9 @@ class World:
         self._pictures = {}
         self.variants = {}
         self.records = [(0, 0, 0)]
+        self._ids = {(self.records[0], None): 0}
+        self.logical = [0]
+        self.separate_art = False
         self.indices = {}
         self.names = {".": "empty"}
         self.findings = []
@@ -124,6 +42,7 @@ class World:
         self.markers = set()
         self.size = 0
         self.costs = {}
+        self.layouts = {}
 
     def reserve_edits(self, requested):
         """Every simulated tile and gate may need one persistent record."""
@@ -183,6 +102,9 @@ class World:
         raise ValueError(f"Choose a room from this game: {[r.name for r in self.rooms]}")
 
     def add(self, name, rows=None, *, controller=None, ending=False):
+        return self._add(name, rows, controller=controller, ending=ending)
+
+    def _add(self, name, rows, *, controller=None, ending=False, layers=(), transforms=None):
         if type(ending) is not bool:
             raise ValueError(f"{name}: ending must be True or False")
         if name in [r.name for r in self.rooms]:
@@ -202,14 +124,20 @@ class World:
         regions_needed = ((len(rows[0]) + 15) // 16) * ((len(rows) + 15) // 16)
         number(regions_needed, 1, 6000, f"{name} region count")
         room = Room(self, ident(name), rows, controller, ending=ending)
+        room.transforms = transforms or {}
+        for label, data, options in layers:
+            room.layer(label, data, **options)
         self.rooms.append(room)
         self.game.use("world")
         if controller in ("pointer", "shooter"):
             self.game.use(controller)
         return room
 
-    def load(self, name, path, legend, *, layer_name=None, **opts):
-        return self.add(name, layer(path, legend, layer_name), **opts)
+    def load(self, name, path, legend, *, layer_name=None, level=None, layers=None, controller=None, ending=False):
+        base, extra = load_layers(path, legend, layer_name, level, layers)
+        return self._add(
+            name, base.rows, controller=controller, ending=ending, layers=extra, transforms=base.transforms
+        )
 
     def picture_tile(self, tile, attributes, flags):
         """Share only generated symbols. An author's own marker may use the very same art."""
@@ -243,27 +171,30 @@ class World:
                 tile = art.tile(f"{key}_{index}", pattern, colors)
                 self.variants[mark, index] = (*art.tile_names[tile], mask(material))
 
-    def _index(self, record):
-        if record not in self.records:
+    def index(self, record, logical=None):
+        key = record, logical
+        if key not in self._ids:
             if len(self.records) >= 255:
                 raise ValueError(
                     "More than 255 terrain definitions. Each pattern, palette, flip and material "
                     "combination counts. Reuse tiles or replace covered picture cells with "
                     "g.background(markers=..., terrain=...)."
                 )
+            index = len(self.records)
+            self._ids[key] = index
             self.records.append(record)
-        return self.records.index(record)
+            self.logical.append(index if logical is None else logical)
+            if logical is not None:
+                self.separate_art = True
+        return self._ids[key]
 
-    def _cell(self, room, x, y):
-        rows = room.rows
-        c = rows[y][x]
-        # A painted room can keep its actor symbols in both layers. Preserve
-        # real terrain under a marker, but leave a bare spawn on empty floor.
-        if c in self.markers and (room.overlay is None or (c not in self.terrain and c not in DEFAULTS)):
-            c = "."
+    def terrain_id(self, record):
+        return self._ids.get((record, None))
+
+    def record(self, rows, x, y, c):
         if c not in self.terrain:
             if c not in DEFAULTS:
-                raise ValueError(f"{room.name} at tile ({x},{y}): declare terrain or spawn for {c!r}")
+                raise ValueError(f"declare terrain or spawn for {c!r}")
             material, pixels = DEFAULTS[c]
             self.define(c, pixels, material)
         record = self.terrain[c]
@@ -275,7 +206,7 @@ class World:
                 if 0 <= b < len(rows) and 0 <= a < len(rows[0]) and rows[b][a] == c
             )
             record = self.variants.get((c, edges), record)
-        return self._index(record)
+        return record
 
     def _preview(self, x, y, cell):
         tile, pal, _ = self.records[cell]
@@ -300,7 +231,11 @@ class World:
         review = Review(self, solid=mask("solid"), hurt=mask("hurt"), ledge=mask("ledge"))
         for i, room in enumerate(self.rooms):
             w, h = len(room.rows[0]), len(room.rows)
-            cells = [bytes(self._cell(room, x, y) for x in range(w)) for y in range(h)]
+            cells = Painter(room).rows()
+            if room.layers or room.transforms:
+                # Saved mutations address final cells. A collision-only edit can
+                # move a wall between two cells without changing the tile set.
+                self.layouts[room.name] = sha256(b"".join(cells)).hexdigest()
             ids = set().union(*(set(row) for row in cells))
             self.costs[room.name] = dict(
                 width=w,
@@ -308,6 +243,8 @@ class World:
                 patterns=len({self.records[i][0] for i in ids}),
                 palettes=len({self.records[i][1] & 7 for i in ids}),
             )
+            if room.layers:
+                self.costs[room.name]["layers"] = {key: layer.role for key, layer in room.layers.items()}
             review.room(i, room, cells)
             if i == 0:
                 for y in range(min(18, h)):
@@ -338,8 +275,11 @@ class World:
             pack(out, unique, slots)
         self.size = sum(row["mapBytes"] for row in self.costs.values())
         for mark, record in self.terrain.items():
-            self.indices[mark] = self._index(record)
+            self.indices[mark] = self.index(record)
         header = [f"#define MAT_{name.upper()} {1 << i}u" for i, name in enumerate(MATERIALS)]
+        if self.separate_art:
+            header.extend(["#define HR_LAYERED_ART 1", "extern const uint8_t hr_logical[];"])
+            plan.charge("world", "rom", len(self.logical))
         if all(len(room.rows) <= 32 and len(room.rows[0]) <= 32 for room in self.rooms):
             header.append("#define HR_RESIDENT_MAPS 1")
         materials = 0
@@ -390,4 +330,5 @@ class World:
             + array("hr_tiles", [t[0] for t in self.records])
             + array("hr_colors", [t[1] for t in self.records])
             + array("hr_kinds", [t[2] for t in self.records], "uint16_t")
+            + (array("hr_logical", self.logical) if self.separate_art else "")
         )

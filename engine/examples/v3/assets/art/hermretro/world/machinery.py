@@ -2,7 +2,7 @@
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import module
-from .maps import DEFAULTS
+from .terrain import DEFAULTS
 
 
 def rectangle(rows):

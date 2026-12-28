@@ -46,7 +46,12 @@ static const uint8_t *hr_tile_ptr(uint16_t x, uint16_t y) {
 
 uint8_t hr_get(int16_t x, int16_t y) BANKED {
     if ((uint16_t)x >= world_width || (uint16_t)y >= world_height) return 0;
-    return *hr_tile_ptr((uint16_t)x >> 3, (uint16_t)y >> 3);
+    uint8_t id = *hr_tile_ptr((uint16_t)x >> 3, (uint16_t)y >> 3);
+#ifdef HR_LAYERED_ART
+    return hr_logical[id];
+#else
+    return id;
+#endif
 }
 uint16_t hr_at(int16_t x, int16_t y) BANKED {
     if ((uint16_t)x >= world_width || y < 0) return MAT_SOLID;

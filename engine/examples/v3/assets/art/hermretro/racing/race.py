@@ -121,8 +121,7 @@ class Race:
         n = len(lanes)
         points = ", ".join(f"{{{8 * x + 4},{8 * y + 4}}}" for x, y in self.points)
         for x, y in self.points:
-            mark = self.room.rows[y][x]
-            if mark not in self.game.world.markers and self.game.world.terrain[mark][2] & 1:
+            if self.room.material(x, y) & 1:
                 raise ValueError(f"Checkpoint ({x},{y}) is inside a wall")
         out.header += "\n" + self.finish
         out.header += f"""

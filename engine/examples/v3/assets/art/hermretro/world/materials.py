@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from ..compiler.contract import number
 from .layout import symbol
-from .maps import DEFAULTS
+from .terrain import DEFAULTS
 
 # Callers can supply their own terrain for any token. Defaults use two
 # palettes for all seven materials, and distinguish them by value on DMG.

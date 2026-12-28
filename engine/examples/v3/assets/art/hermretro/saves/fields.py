@@ -58,7 +58,10 @@ def fields(saves, plan):
             yield Field(key + ":cy", "checkpoint_y", 2)
         world = plan.packages["world"].values
         world_size = progress_bytes(world)
-        world_schema = tag(repr((world, game.world.records, [room.rows for room in game.world.rooms])))
+        layouts = [game.world.layouts.get(room.name, room.rows) for room in game.world.rooms]
+        if game.world.separate_art:
+            layouts.append(game.world.logical)
+        world_schema = tag(repr((world, game.world.records, layouts)))
         yield Field(f"{key}:state:{world_schema}", "hr_progress", world_size)
         if "motion" in plan.packages:
             # Separate tag so older records keep their stack and terrain.

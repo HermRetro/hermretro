@@ -4,19 +4,11 @@ from collections.abc import Mapping
 
 from ..compiler.contract import number
 from ..world.layout import symbol
-from ..world.maps import mask
+from ..world.terrain import mask
 from .canvas import Canvas
-from .pixels import block, pixels, planar
+from .composite import pattern
+from .pixels import block, pixels
 from .quantize import convert
-
-
-def pattern(art, pixels, mirror):
-    for flags in (0, 32, 64, 96) if mirror else (0,):
-        rows = pixels[::-1] if flags & 64 else pixels
-        encoded = planar([line[::-1] for line in rows] if flags & 32 else rows)
-        if encoded in art.static:
-            return art.static[encoded], flags
-    return art.allocate(planar(pixels)), 0
 
 
 def _cell(game, rows, palette, material):

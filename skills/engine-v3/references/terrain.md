@@ -24,4 +24,4 @@ Tiled JSON layer or an embedded LDtk IntGrid. For a marker PNG use RGB tuples as
 `g.world.import_rooms("assets/rooms.json")` reads a rooms array. Each object has name and rows and can set
 controller, actors (existing prefab type plus spawn arguments), and doors (name, to and door arguments).
 
-[Simulate terrain](materials.md)
+[Layers, collision and foregrounds](layers.md) · [Simulate terrain](materials.md)

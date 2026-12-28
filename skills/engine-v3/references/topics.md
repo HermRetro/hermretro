@@ -7,7 +7,7 @@ For a signature and available keywords use `chromatic_component_inspect {"name":
 | First playable | [Platformer](platformer.md) · [Shooter](shooter.md) · [Undo](turns.md) · [Bookmark](saves.md#bookmark) |
 | Input and state | [Press, hold and guard](controls.md) · [Interactions](actors.md#interactions) · [Movement and cameras](movement.md) · [Point and click](pointer.md) |
 | Enemies | [Behaviors](actors.md) · [Waves](prefabs.md) · [Weapons](combat.md) · [Machines](machines.md) · [Animation and hitboxes](animation.md) |
-| Maps | [Rooms and paths](worlds.md) · [Imports](terrain.md) · [Materials](materials.md) · [Gates and undo](puzzles.md) |
+| Maps | [Rooms and paths](worlds.md) · [Imports](terrain.md) · [Layers](layers.md) · [Materials](materials.md) · [Gates and undo](puzzles.md) |
 | Artwork | [Tiles and sprites](art.md) · [Drawing](canvas.md) · [PNG and sheets](images.md) · [Weather and light](effects.md) · [VRAM](streaming.md) |
 | Presentation | [HUD and dialogue](interface.md) · [Options](screens.md) · [Sequences and scoring](scenes.md) · [Concurrent scripts](tasks.md) · [Sound](sound.md) |
 | Game systems | [RPG](rpg.md) · [Tactics and cards](strategy.md) · [Racing and rewind](racing.md) · [Saves](saves.md) |

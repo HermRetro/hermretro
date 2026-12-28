@@ -58,8 +58,8 @@ class Tactics:
                 raise ValueError(f"Define tactical terrain {mark!r} first")
             ids = {world.indices[mark]}
             for (key, _), record in world.variants.items():
-                if key == mark and record in world.records:
-                    ids.add(world.records.index(record))
+                if key == mark and (index := world.terrain_id(record)) is not None:
+                    ids.add(index)
             for index in ids:
                 if index in assigned and assigned[index] != cost:
                     raise ValueError(f"Give {mark!r} distinct terrain to distinguish movement costs")

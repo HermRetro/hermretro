@@ -2,12 +2,12 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1160,
+ "file_count": 1165,
  "symlink_count": 0,
- "total_bytes": 40733306,
+ "total_bytes": 40751859,
  "suffix_counts": {
   ".js": 476,
-  ".py": 179,
+  ".py": 184,
   ".c": 138,
   ".h": 109,
   ".json": 103,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "de1ebea7a9930fce60afc7b4d37a08cc872862074831c7d39cd1f65cf7459b2f",
+ "aggregate_sha256": "a3b2c2f5725217ea9919b6f0a9b9463e2b6142850784604da7bbf521afd6f81b",
  "entries": [
   {
    "path": "LICENSE",
@@ -906,9 +906,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/audio/authoring.py",
    "type": "file",
-   "size": 7685,
+   "size": 7688,
    "mode": "0o644",
-   "sha256": "036c223d2d663ef238e154db4fb77d15e1a5e58df7f52990080f296cfb465f7a"
+   "sha256": "8c796f72586b217c0c6c38707a215506f144c54929d69d33ba7da855a5ee57c8"
   },
   {
    "path": "examples/v3/assets/art/hermretro/audio/banks.py",
@@ -1130,9 +1130,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 12515,
+   "size": 12573,
    "mode": "0o644",
-   "sha256": "9f9e734b04cad712d86b5905f740cb9888dcd7e9ab015865a73ec3256dcaa771"
+   "sha256": "0db14e4ee7f444de8d77c1dcbf7df1a0d776550a892fe05344de4936c2390005"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -1179,9 +1179,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/background.py",
    "type": "file",
-   "size": 5867,
+   "size": 5546,
    "mode": "0o644",
-   "sha256": "417f24da8d501057e870598e1d7675c4e2b8895560c0115add077a6957ecc07d"
+   "sha256": "d831ed7bcb48bbcb37f9f2703dc54e8b4f1eaedd841911ffddf4e18d058a2741"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/cache.py",
@@ -1203,6 +1203,13 @@
    "size": 3410,
    "mode": "0o644",
    "sha256": "867b91c92ad2d45e897a7910d1174d07433b59dbb805b119130e98631b03557c"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/graphics/composite.py",
+   "type": "file",
+   "size": 2807,
+   "mode": "0o644",
+   "sha256": "ab2b773073ce5dd583e34bf1e43857171f8aac6298e70e9d98ab72543a03f9a7"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/illustrations.py",
@@ -1389,16 +1396,16 @@
   {
    "path": "examples/v3/assets/art/hermretro/racing/race.py",
    "type": "file",
-   "size": 6676,
+   "size": 6588,
    "mode": "0o644",
-   "sha256": "db543d1658c5a252025bf17e3306777de50bc6a4783ee341a2568f5ad5e73584"
+   "sha256": "b02912da1b8e90bd335f74f4aafa796833a04da275dfac21bf03f93b68e63b92"
   },
   {
    "path": "examples/v3/assets/art/hermretro/racing/track.py",
    "type": "file",
-   "size": 4378,
+   "size": 4297,
    "mode": "0o644",
-   "sha256": "0759560472300e7ca795717e4e983975751121fbaadffc02aa7a9240ff044aca"
+   "sha256": "846c9586e40255b1f43df0aedea2f8cd11bb679800923688ae04672a2e8fecb6"
   },
   {
    "path": "examples/v3/assets/art/hermretro/rpg/__init__.py",
@@ -1473,9 +1480,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/saves/fields.py",
    "type": "file",
-   "size": 3456,
+   "size": 3600,
    "mode": "0o644",
-   "sha256": "314214a7b2e2d26ab9cb6c8ae6735ef56fbc03b0fbd415fb2d0ddabe8007f352"
+   "sha256": "22467aac1061aa1b02222589a1027caba83da530fc5ae6a8cb3b4337f1e1e793"
   },
   {
    "path": "examples/v3/assets/art/hermretro/saves/schema.py",
@@ -1550,9 +1557,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/strategy/tactics.py",
    "type": "file",
-   "size": 4513,
+   "size": 4515,
    "mode": "0o644",
-   "sha256": "3f98e7237edee2464407a6a05e55e90a11801b6c997d02857e0e79e1f3afd9d4"
+   "sha256": "600e31754ce9b40501f0f5d5910d68d7231c421e6671aafc08403299fbd137ae"
   },
   {
    "path": "examples/v3/assets/art/hermretro/testing/__init__.py",
@@ -1683,9 +1690,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/world/importers.py",
    "type": "file",
-   "size": 3252,
+   "size": 1971,
    "mode": "0o644",
-   "sha256": "b2c0486d1c29496a4f63f706fde4712ebf4f80e6d0d8b033d87ff5a367bc34c5"
+   "sha256": "31d78c0bfdd0efc1c0c088cb6a5bea8d813791474f7fb896ebe287cf7ae178df"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/inspect.py",
@@ -1693,6 +1700,13 @@
    "size": 8614,
    "mode": "0o644",
    "sha256": "c05f6d68d6f3c1d70b20fbbcecdab2f3c6e0c4f650c44d81af69f45f88f47d50"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/layers.py",
+   "type": "file",
+   "size": 5547,
+   "mode": "0o644",
+   "sha256": "08a5429d7f870cb77c738563b831a75e81a48bcc6844af3868dc69c935e7dea0"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/layout.py",
@@ -1704,23 +1718,30 @@
   {
    "path": "examples/v3/assets/art/hermretro/world/machinery.py",
    "type": "file",
-   "size": 5781,
+   "size": 5784,
    "mode": "0o644",
-   "sha256": "49bf23c6f3f3d0931c0dc4fafd9f9a5e2ccb93624b2f13a676bdbe4aecad868e"
+   "sha256": "5bd679bcba9a0d36db3f9f90fbb40ddf8802f7e486e08b2c9bef0e5ed9c0ebca"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/map_files.py",
+   "type": "file",
+   "size": 6446,
+   "mode": "0o644",
+   "sha256": "c77a42f2af23f370a22871e0fbf5038ab681c09e25ded0db3c6d4779f125810b"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/maps.py",
    "type": "file",
-   "size": 16797,
+   "size": 15083,
    "mode": "0o644",
-   "sha256": "5ad1453b2159b8e46b9671d03aabf12c0ad9028eebbbb5ff7475e4402c6dad96"
+   "sha256": "796fa0569c3b23feb780cf84e090b8b996ad34e77731fc29f37a16edafc569fb"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/materials.py",
    "type": "file",
-   "size": 5840,
+   "size": 5843,
    "mode": "0o644",
-   "sha256": "bc806739a8b1394b482677d6db932a1c21e2b28ff9d23ad26c4eac3e714d3b02"
+   "sha256": "78638742a1d954308e37dfb089c4b5ef6bbb4c3476f4a47aa201488f31f4d987"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/paths.py",
@@ -1765,6 +1786,13 @@
    "sha256": "cabb4e89790cd4a57a5812453ad3055dae1a19a72b69c8c958bcb0dd61041d55"
   },
   {
+   "path": "examples/v3/assets/art/hermretro/world/room.py",
+   "type": "file",
+   "size": 5094,
+   "mode": "0o644",
+   "sha256": "4af2d01a9671b19167c40f1191208d30ce08fdcdce351c2eb73d92be6a22c31f"
+  },
+  {
    "path": "examples/v3/assets/art/hermretro/world/screens.py",
    "type": "file",
    "size": 2746,
@@ -1777,6 +1805,13 @@
    "size": 1774,
    "mode": "0o644",
    "sha256": "eac98acbe0e9348ed05b16b631e209de8f8af2b10d1ac463db376f97193be1a7"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/world/terrain.py",
+   "type": "file",
+   "size": 1090,
+   "mode": "0o644",
+   "sha256": "6ff5125685c7d76ddb6b58a78a0316ac2658732c5a426311eda008f54e8ef47b"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/tiles.py",
@@ -2754,9 +2789,9 @@
   {
    "path": "examples/v3/assets/plugins/world/src/terrain.h",
    "type": "file",
-   "size": 3430,
+   "size": 3513,
    "mode": "0o644",
-   "sha256": "9e3cfb8182cb5e7fa3fe0812f22cbff128f85ef37fc186301aa1245e9436fcd3"
+   "sha256": "e86edb5e235e340a07d7624b3881cc3c9ce97164a9d90ea66a2f58f6146adbd5"
   },
   {
    "path": "examples/v3/assets/plugins.lock.json",
@@ -2824,9 +2859,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 72662,
+   "size": 73420,
    "mode": "0o644",
-   "sha256": "efe659df4bb9db956eb47029309a84b83928e073b78592fb22969f0fc7c29da0"
+   "sha256": "84bc341c40bf59c71c717eb6c3402e12b0f541b6254bd9e410262aa7a3b51044"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

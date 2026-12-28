@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import function, module
-from ..world.maps import mask
+from ..world.terrain import mask
 from .banks import Banks
 from .instruments import PARTS, SongError
 from .samples import read_samples
