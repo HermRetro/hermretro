@@ -34,13 +34,17 @@ A full stack delays a bundled reward. `g.achievement("rich",{"gold":50})` sets a
 Levels grant one point each by default. The save system includes game fields unless filtered.
 
 ```python
+g.room("ford")
+g.room("hill")
+g.player(at=(16,56),room="ford")
+g.spawn("player",at=(24,24),room="hill")
 g.town.clock(hour=7,ticks=1800).relationship("trust",maximum=5)
 g.npc("ivy", "Good morning.", at=(40,56), schedule={6:(40,56),18:None},
       choices={"Wave":"hr_adjust_trust(1)"}, reactions={"trust >= 3":"Welcome back!"})
 g.travel.add("ford").add("hill",at=(24,24)).menu(button="start")
 ```
 
-Define the named rooms and give the player a start in each. Visited destinations unlock automatically.
+Each room needs a player start. Visited destinations unlock automatically.
 Advance time with `hr_advance(6)`. A hidden NPC cannot be contacted.
 
 ```python
