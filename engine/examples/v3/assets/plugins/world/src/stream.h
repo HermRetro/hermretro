@@ -1,3 +1,20 @@
+static void write_strip(uint8_t x, uint8_t y, uint8_t column, const uint8_t *data) {
+    if (column) {
+        set_tiles(x, y, 1, HR_VIEW_ROWS, (uint8_t *)0x9800, data);
+        return;
+    }
+    /* A row is contiguous except at the right edge of the hardware map.
+       Keep the same wrap as set_tiles without doing a map lookup per byte. */
+    uint8_t *row = (uint8_t *)0x9800 + y * 32u;
+    uint8_t n = 32 - x;
+    if (n >= HR_VIEW_COLUMNS) {
+        set_data(row + x, data, HR_VIEW_COLUMNS);
+    } else {
+        set_data(row + x, data, n);
+        set_data(row, data + n, HR_VIEW_COLUMNS - n);
+    }
+}
+
 /* Fetch up to 16 adjacent cells per cache lookup. Batched map writes also
    avoid a VRAM bank change for every palette in the newly visible edge. */
 static void strip(uint16_t x, uint16_t y, uint8_t column) {
@@ -6,7 +23,6 @@ static void strip(uint16_t x, uint16_t y, uint8_t column) {
     static uint8_t colors[HR_VIEW_COLUMNS];
 #endif
     uint8_t count = column ? HR_VIEW_ROWS : HR_VIEW_COLUMNS;
-    uint8_t w = column ? 1 : HR_VIEW_COLUMNS, h = column ? HR_VIEW_ROWS : 1;
     uint8_t left = x & 31, top = y & 31;
     uint16_t width = (uint16_t)world_width >> 3, height = (uint16_t)world_height >> 3;
     uint8_t i = 0;
@@ -43,11 +59,11 @@ static void strip(uint16_t x, uint16_t y, uint8_t column) {
 #ifdef HR_MAP_COLORS
     if (_cpu == CGB_TYPE) {
         VBK_REG = VBK_ATTRIBUTES;
-        set_tiles(left, top, w, h, (uint8_t *)0x9800, colors);
+        write_strip(left, top, column, colors);
         VBK_REG = VBK_TILES;
     }
 #endif
-    set_tiles(left, top, w, h, (uint8_t *)0x9800, tiles);
+    write_strip(left, top, column, tiles);
 }
 
 /* The camera needs columns view..view+20. Keep one spare on each side

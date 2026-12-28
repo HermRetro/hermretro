@@ -167,23 +167,30 @@ test(
       t,
       `from hermretro import Game
 g=Game()
-for mark,color in zip("RGB",["ff0000","00ff00","0000ff"]):
-    g.terrain(mark,["11111111"]*8,colors=f"000000 {color}")
+# Vary both the tile pattern and its palette so a fault in either bank shows.
+colors=["ff0000","00ff00","0000ff"]
+for i,mark in enumerate("RGB"):
+    stripe="1"*i+"2"+"1"*(7-i)
+    g.terrain(mark,[stripe]*8,colors=f"000000 {colors[i]} {colors[(i+1)%3]}")
 g.room("sea",["".join("RGB"[(x+2*y)%3] for x in range(96)) for y in range(80)])
 g.hud("NORTH",when="camera_x & 8")
 g.on("held & J_RIGHT","camera_x+=2;camera_y+=2")
 g.on("held & J_LEFT","camera_x-=2;camera_y-=2")
+g.check("wrap","right:73 -:6",screen=True,camera_x=146,camera_y=146,late=0)
 g.check("out","right:133 -:6",screen=True,camera_x=266,camera_y=266,late=0)
 g.check("back","right:175 left:44 -:6",screen=True,camera_x=262,camera_y=262,late=0)
 g.build()`,
     );
     for (const row of build.routeChecks.results) {
-      const scroll = row.name === "back" ? 262 : 266;
+      const scroll = { wrap: 146, out: 266, back: 262 }[row.name];
       assertMap(
         images[row.screens[0].image - 1],
         row.name,
-        (x, y) => (((x + scroll) >> 3) + 2 * ((y + scroll) >> 3)) % 3,
-        row.name === "back" ? 144 : 136,
+        (x, y) => {
+          const color = (((x + scroll) >> 3) + 2 * ((y + scroll) >> 3)) % 3;
+          return ((x + scroll) & 7) === color ? (color + 1) % 3 : color;
+        },
+        scroll & 8 ? 136 : 144,
       );
     }
   },

@@ -210,7 +210,7 @@
     "assets/plugins/infrared/src/api.h": "880b8300c4c1aabc54bbb4f70b71a6eaa578634a6fec08ddbd272e7fb3e8accd",
     "assets/plugins/infrared/src/plugin.c": "0f68829690387c57f0919de000bab25c9102bec1a53cd5fcb6ab770e363a50f0",
     "assets/plugins/interface/plugin.json": "f186e16c088b91f818181d0193ef6719ea9bc8990840f57446023e9b5569ce81",
-    "assets/plugins/interface/src/plugin.c": "0ef86f18e7331de78865190c22ff31c8ddd0c3648419af136f501d030f6dece6",
+    "assets/plugins/interface/src/plugin.c": "e88f75b3b282481c9990607c49a158755df140ee6cc13f1a2dfb966c97e32646",
     "assets/plugins/interface/src/widgets.c": "737fa2ee860ed698ef8ed4034c17b2b56aa673e24854060d15333298bb7b0d7f",
     "assets/plugins/inventory/plugin.json": "126f0824d1fe0595c952e4568e6f48490d8c2ce6090c7a08b4623ff441b19156",
     "assets/plugins/inventory/src/plugin.c": "058f34385f92bfe09c64e2d15222826c6310154b974a8c6924dab5a83b683a80",
@@ -289,7 +289,7 @@
     "assets/plugins/world/src/changes.h": "f30197f227dd03b7bcada12d234a77e4565d3b2caaeec7366f8c633f81cb28ee",
     "assets/plugins/world/src/direct.h": "ef67c1af61ee41080e560dd8bcc6f1cde08aadc945f7c83693af1fc84750bcbd",
     "assets/plugins/world/src/plugin.c": "e373880c90ce9da7f286b76a01a96526614443f292be8fd96819c5ba55fdf853",
-    "assets/plugins/world/src/stream.h": "97a895238beae8615dd7454ef9e633b5a26dced3d4f7f1a3064ec40bacc3165c",
+    "assets/plugins/world/src/stream.h": "54a1efa6044531f2b8f1ad42fb28daeff445ad9ec622eb6f3181b17d43fb7b72",
     "assets/plugins/world/src/terrain.h": "9e3cfb8182cb5e7fa3fe0812f22cbff128f85ef37fc186301aa1245e9436fcd3"
   },
   "manual": {

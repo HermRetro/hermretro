@@ -96,7 +96,7 @@ void hr_reveal(void) BANKED {
 
 /* Layout and comparisons belong to the simulation. Publish one contiguous
    span at the start of the next frame, ahead of the window scanlines. */
-static uint8_t painted, first, left, width, height;
+static uint8_t painted, first, height;
 
 static void prepare_panel(void) {
     height = 0;
@@ -104,20 +104,7 @@ static void prepare_panel(void) {
         uint16_t start = row * 20u;
         uint8_t *next = &hr_panel[start], *old = &prepared[start];
         if (row < painted && !memcmp(old, next, 20)) continue;
-        if (!height) {
-            first = row;
-            left = 0;
-            width = 20;
-            /* A timer usually needs just one digit. */
-            if (row < painted) {
-                while (old[left] == next[left]) ++left;
-                while (old[width - 1] == next[width - 1]) --width;
-                width -= left;
-            }
-        } else {
-            left = 0;
-            width = 20;
-        }
+        if (!height) first = row;
         height = row + 1 - first;
         memcpy(old, next, 20);
     }
@@ -137,9 +124,9 @@ void hr_present_panel(void) BANKED {
         uint8_t *source = &prepared[first * 20u];
         /* With no horizontal wrap, a direct 20-byte row copy also keeps
            up with a full-height window on a single-speed Game Boy. */
-        uint8_t *dest = (uint8_t *)0x9c00 + first * 32u + left;
+        uint8_t *dest = (uint8_t *)0x9c00 + first * 32u;
         do {
-            set_data(dest, source + left, width);
+            set_data(dest, source, 20);
             dest += 32;
             source += 20;
         } while (--height);
