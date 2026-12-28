@@ -4,8 +4,7 @@ import json
 import shutil
 
 from backend.system import paths
-
-from .plugin_fixture import ComponentCase
+from tests.backend.library.plugin_fixture import ComponentCase
 
 
 class ResourceIndex(ComponentCase):
