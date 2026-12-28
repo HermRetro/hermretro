@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1115,
  "symlink_count": 0,
- "total_bytes": 40503099,
+ "total_bytes": 40504755,
  "suffix_counts": {
   ".js": 470,
   ".py": 160,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "45bc335e679c47b189a99c77de6dd603b31f631208a852881fad3c87fe1fdfff",
+ "aggregate_sha256": "837ad9ff7ec43963f2a3a8b256c7ef15bb54613d3049defabdd1f878e94d0afd",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 24465,
+   "size": 24744,
    "mode": "0o644",
-   "sha256": "147b2c28055d9b93c01d452082515d139a6f3e1e165549e35d591a5a135e2e66"
+   "sha256": "0de2ca4071dfb8dc0d0e3cb12f42da6c20a9af234822c2c49c93d2f245b6ee1f"
   },
   {
    "path": "assets/music/README.md",
@@ -1067,9 +1067,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 9041,
+   "size": 9875,
    "mode": "0o644",
-   "sha256": "31d547cfab0663f4c179c7a1d6eb6505fdf98e7d026a6e9b22027bc9c8737eb2"
+   "sha256": "78ea6212ce0bfc62e73ae10c928f3e2b2a37b2629431eb3b6d07e66ab7376835"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -2565,9 +2565,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 55630,
+   "size": 56173,
    "mode": "0o644",
-   "sha256": "ed920cd7c72fc55d85b014ee1fb9d59df9afdcdce3bacbe25d5d0b184edfa58d"
+   "sha256": "3b9dc33232f8854e903042041423ef3237caa49413e57c6d74f198ad0c2ff4fb"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

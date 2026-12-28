@@ -24,7 +24,7 @@ _ADAPTED = frozenset(
 def composed_schema(name, advertised, policy):
     descriptions = {
         "search": "Find V3 mechanics or API guides by query or plan:true. namesOnly for a short list.",
-        "inspect": "Use name for calls, settings, examples and checks. names for compact usage and costs. Guides include api:checks and api:art.",
+        "inspect": "Use name for details, names for short examples. Try motion, api:art or api:g.sprite for just its signature.",
         "list": "List active and available game plugins, or search files by inventory.",
         "add": "Install a personal plugin by id@version with dependencies, or scaffold new:local.wind.",
         "validate": "Preview named plugin installs or check active dependencies. Convert for hardware budgets.",

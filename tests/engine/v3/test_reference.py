@@ -13,6 +13,9 @@ assert "g.player" in sheet["example"]
 sheet["guide"]["ability"]["dash"]["frames"]=999
 assert g.describe("motion")["guide"]["ability"]["dash"]["frames"] == 6
 assert "g.check(" in g.describe("api:checks")["calls"][0]
+assert g.describe("api:checks")["example"]
+assert g.describe("api:g.check") == {"calls": g.describe("api:checks")["calls"][:1]}
+assert "alerted=None" in g.describe("api:actor.react")["calls"][0]
 g.player().ability("dash")
 g.build()"""
         manual = self.convert(source)["manual"]
@@ -27,3 +30,6 @@ g.build()"""
         self.assertIn("speed=1", manual["interface"]["calls"][3])
         self.assertIn("time_to_apex", manual["motion"]["ranges"])
         self.assertLess(len(json.dumps(manual)), 24576)
+
+    def test_only_published_methods_are_available_individually(self):
+        self.convert('g=Game()\ng.describe("api:g.__init__")', fails="Unknown call")

@@ -16,25 +16,31 @@ from ..world.machinery import Machine
 from ..world.maps import MATERIALS, Room
 from .contract import LIMITS, PHASES
 
-# These topics are API entry points. They never name loadable plugin packages.
+# These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
     "api:game": (
         "Start a game, name states, bind buttons, run native C, bank data, inspect costs and build.",
         "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
+        'g.state(ink=2)\ng.controls(a=("ink","--ink"))\ng.check("use","a:8",ink=1)',
     ),
     "api:checks": (
         "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
         "g.check g.test scenario.expect scenario.then g.route g.plugin_checks g.goal g.idle g.measure g.response g.timing g.reboot g.covers g.debug",
+        'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
     "api:art": (
         "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps.",
         "g.palette g.background g.canvas canvas.rect canvas.stamp canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.sheet g.art.swap",
+        'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
     "api:maps": (
         "Generate seeded room layouts, dungeons, paths and connected terrain or import levels.",
         "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.path room.inputs room.reachable room.buffer",
+        'r=g.world.layout(20,18).stamp(2,4,["@..k"])\ng.room("pier",r)\ng.player(at="@")\ng.pickup("key",at="k")\ng.check("get","right:16",key=1)',
     ),
 }
+
+
 CALLS = {
     "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.animation actor.layer actor.pose actor.hitboxes actor.fit_hitbox",
     "tile_stream": "g.data g.upload g.upload_map",
@@ -174,13 +180,16 @@ def options(name):
     return {}
 
 
+def methods(name):
+    return (GUIDES[name][1] if name in GUIDES else CALLS[name]).split()
+
+
 def topic(game, name):
+    info = {}
     if name in GUIDES:
-        description, methods = GUIDES[name]
-        info = {"description": description}
-    else:
-        info, methods = {}, CALLS[name]
-    return {**info, "calls": [call(game, method) for method in methods.split()], **options(name)}
+        description, _, example = GUIDES[name]
+        info.update(description=description, example=example)
+    return {**info, "calls": [call(game, method) for method in methods(name)], **options(name)}
 
 
 def manual(game):
@@ -193,6 +202,11 @@ def describe(game, name):
 
     if name in GUIDES:
         return topic(game, name)
+    if name.startswith("api:"):
+        method = name[4:]
+        if any(method in methods(key) for key in (*GUIDES, *CALLS)):
+            return {"calls": [call(game, method)]}
+        raise ValueError(f"Unknown call or topic {name}. Choose from {', '.join(GUIDES)}.")
     package = load(name, game.requested.get(name, {}), game.target)
     info = {**package.meta, "prefix": package.prefix}
     if info.get("data"):

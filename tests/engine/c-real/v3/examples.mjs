@@ -19,8 +19,15 @@ for (const id of Object.keys(manual).filter((name) => !name.startsWith("api:")))
   });
 }
 
+for (const [name, guide] of Object.entries(manual).filter(([id]) => id.startsWith("api:"))) {
+  test(`V3 guide ${name} has a working compact example`, { skip }, async (t) => {
+    assert.ok(guide.example);
+    await compose(t, ["from hermretro import Game", "g=Game()", guide.example, "g.build()"].join("\n"));
+  });
+}
+
 const skill = new URL("../../../../skills/engine-v3/", import.meta.url);
-const guides = ["actors", "art", "controls", "interface", "movement", "rpg", "scenes", "worlds"];
+const guides = ["actors", "art", "combat", "controls", "interface", "movement", "play", "rpg", "scenes", "worlds"];
 function example(guide, language, number = 1) {
   const block = guide.split("```" + language + "\n")[number];
   assert.ok(block, "Missing " + language + " example");
@@ -34,10 +41,12 @@ for (const file of ["SKILL.md", ...guides.map((name) => "references/" + name + "
   });
 }
 
-const pluginGuide = await readFile(new URL("references/plugins.md", skill), "utf8");
-const sections = pluginGuide.split(/^## /m);
+const pages = ["native", "plugins", "plugin-api"];
+const sections = (
+  await Promise.all(pages.map((name) => readFile(new URL(`references/${name}.md`, skill), "utf8")))
+).flatMap((guide) => guide.split(/^## /m));
 
-test("V3 guide references/plugins.md compiles the private helper in its own game", { skip }, async (t) => {
+test("V3 guide references/native.md compiles the private helper in its own game", { skip }, async (t) => {
   const section = sections.find((text) => text.startsWith("Private game code"));
   await compose(t, example(section, "python"), { "assets/art/logic/board.c": example(section, "c") });
 });
@@ -51,7 +60,7 @@ test("V3 guide references/plugins.md builds and replays the reusable plugin", { 
   });
 });
 
-test("V3 guide references/plugins.md reads an automatically banked data table", { skip }, async (t) => {
+test("V3 guide references/plugin-api.md reads an automatically banked data table", { skip }, async (t) => {
   const section = sections.find((text) => text.startsWith("Banked tables"));
   await compose(t, example(section, "python"));
 });

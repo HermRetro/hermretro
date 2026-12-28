@@ -78,14 +78,23 @@ class Guidance:
         words.append(_search_terms(self.topic(meta["id"])))
         return " ".join(words)
 
+    def _method(self, name):
+        # Resolve only declarations the selected project actually exported.
+        method = name.removeprefix("api:")
+        for key in self.manual:
+            for signature in self.topic(key).get("calls", []):
+                if signature.partition("(")[0] == method:
+                    return {"calls": [signature]}
+        raise ValueError(f"Unknown call or guide {name}. Choose from {', '.join(GUIDES)}.")
+
     def inspect(self, name, *, short):
-        info = self.topic(name)
-        if not info:
-            raise ValueError(f"Unknown guide {name}. Choose from {', '.join(GUIDES)}.")
-        return {
-            "source": "conversion" if self.project else "template",
-            "guide": {"calls": info["calls"][:3]} if short else info,
-        }
+        info = self.topic(name) or self._method(name)
+        if short:
+            compact = {"calls": info["calls"][:3]}
+            if example := info.get("example"):
+                compact["example"] = example
+            info = compact
+        return {"source": "conversion" if self.project else "template", "guide": info}
 
     def detail(self, meta, *, short):
         name = meta["id"]

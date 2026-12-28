@@ -318,6 +318,24 @@ class PluginTools(unittest.TestCase):
         self.call("add", ok=False, names=["api:art"])
         self.call("inspect", ok=False, name="api:nonsense")
 
+    def test_api_lookup_stays_with_the_selected_converter_and_never_executes_examples(self):
+        result = self.call("inspect", names=["api:g.controls", "api:actor.react", "api:game"])["plugins"]
+        self.assertIn("g.controls(", result["api:g.controls"]["guide"]["calls"][0])
+        self.assertIn("alerted=None", result["api:actor.react"]["guide"]["calls"][0])
+        self.assertIn("g.check(", result["api:game"]["guide"]["example"])
+        self.assertLess(len(json.dumps(result)), 600)
+        self.call("inspect", name="api:g.__init__", ok=False)
+        # Projects authored before compact examples keep their own signatures.
+        index = self.one / "src/baked/index.json"
+        index.parent.mkdir(exist_ok=True)
+        calls = ["g.old()", "g.one()", "g.two()", "g.three()"]
+        manual = {"api:game": {"calls": calls}}
+        index.write_text(json.dumps({"version": 3, "manual": manual}))
+        old = self.call("inspect", names=["api:game", "api:g.old"])["plugins"]
+        self.assertEqual(old["api:game"]["guide"]["calls"], calls[:3])
+        self.assertEqual(old["api:g.old"], {"source": "conversion", "guide": {"calls": calls[:1]}})
+        self.call("inspect", name="api:g.controls", ok=False)
+
     def test_plan_search_finds_v3_names_and_single_inspection_expands_the_exported_api(self):
         brief = self.one / "docs/game/GAME-BRIEF.md"
         brief.parent.mkdir(parents=True, exist_ok=True)

@@ -85,7 +85,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "6c1f2bd071a6bf6710d9756199fedacfb501d94de75eedf41fff7299ccd964b6",
     "assets/art/hermretro/compiler/plugin_state.py": "8ccc6761eb596f97ee297d77024aa1cfd46c5959df4972b626706eaf93cf0fad",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "31d547cfab0663f4c179c7a1d6eb6505fdf98e7d026a6e9b22027bc9c8737eb2",
+    "assets/art/hermretro/compiler/reference.py": "78ea6212ce0bfc62e73ae10c928f3e2b2a37b2629431eb3b6d07e66ab7376835",
     "assets/art/hermretro/compiler/report.py": "7353363f8273684a7aa04799f8fb626a4388cabca911c7f616498040fc937942",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
     "assets/art/hermretro/game.py": "3d32785bf8709810dc559756bdf1ee30008079f1b9a2cda20d3a022d18ee65ca",
@@ -387,7 +387,8 @@
         "g.art.sheet(name, source, *, width=8, height=None, colors='default', frames=None, lazy=False)",
         "g.art.swap(name, pose, colors)"
       ],
-      "description": "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps."
+      "description": "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps.",
+      "example": "g.sprite(\"dot\",\"..11.. .1221. ..11..\")\ng.draw(\"dot\",72,64)\ng.check(\"lit\",\"-:8\",peak=1,screen=True)"
     },
     "api:checks": {
       "calls": [
@@ -406,7 +407,8 @@
         "g.covers(name, *systems)",
         "g.debug(name, *, actors=None, room=None, tiles=(), terrain=True, read=())"
       ],
-      "description": "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route."
+      "description": "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
+      "example": "g.player(at=(8,8))\ng.test(\"walk\",\"right:4\",sync=True).expect(hero={\"x\":16}).then(\"-:1 left:4\",hero={\"x\":8})"
     },
     "api:game": {
       "calls": [
@@ -431,6 +433,7 @@
         "g.build(*, upgrade=(), own=())"
       ],
       "description": "Start a game, name states, bind buttons, run native C, bank data, inspect costs and build.",
+      "example": "g.state(ink=2)\ng.controls(a=(\"ink\",\"--ink\"))\ng.check(\"use\",\"a:8\",ink=1)",
       "limits": {
         "audio_channels": 4,
         "palettes": 8,
@@ -487,7 +490,8 @@
         "room.reachable(start, goal, *, blocked='#', body=(8, 8))",
         "room.buffer(name, count, kind='u8')"
       ],
-      "description": "Generate seeded room layouts, dungeons, paths and connected terrain or import levels."
+      "description": "Generate seeded room layouts, dungeons, paths and connected terrain or import levels.",
+      "example": "r=g.world.layout(20,18).stamp(2,4,[\"@..k\"])\ng.room(\"pier\",r)\ng.player(at=\"@\")\ng.pickup(\"key\",at=\"k\")\ng.check(\"get\",\"right:16\",key=1)"
     },
     "audio": {
       "calls": [

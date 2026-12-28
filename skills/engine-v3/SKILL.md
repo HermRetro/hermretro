@@ -1,6 +1,6 @@
 ---
 name: engine-v3
-description: "Create editable games and reusable native game plugins."
+description: "Build or change a HermRetro V3 game. Compose gameplay, test a ROM or add native plugins."
 version: 1.0.0
 license: MIT
 metadata:
@@ -11,29 +11,30 @@ metadata:
 
 # HermRetro V3
 
-Start with the requested experience and exclusions. A self-running scene can have no player, buttons, text, score or ending.
+* **Resume** with `chromatic_project_inspect {"summary":true}` for source, controls and checks. Preserve existing work.
+* **Create** once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. For [plain C](references/play.md#bare-c) choose `"foundation":"bare"` and edit src/main.c.
 
-Create once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`.
-For plain GBDK and your own loop choose `"foundation":"bare"` and edit src/main.c. [Check bare C](references/play.md#bare-c) with play-routes.json.
-On return use `chromatic_project_inspect {"summary":true}`. Preserve the existing game.
-
-For the runtime replace assets/art/make.py. Include only the systems you need.
+In a new runtime game replace assets/art/make.py. Build the defining moment first. Players, controls and endings are optional.
 
 ```python
 from hermretro import Game
 g = Game("Lanterns")
-g.room("park", ["."*20]*7 + ["..@...*....*........"] + ["."*20]*10)
+g.room("park", ["."*20]*7 + ["..@...*....*...D...."] + ["."*20]*10)
 g.player(at="@")
 g.pickup("light", at="*")
+g.door("dock", at="D", requires={"light":2})
 g.hud("LIGHTS {light}/2")
-g.check("both", "right:44", light=2, overflow=0)
+g.check("dock", "right:70", light=2, won=1, overflow=0, screen=True)
 g.build()
 ```
 
-* Convert edits with `chromatic_project_script {"script":"assets/art/make.py"}`. Keep hand edits outside src/baked unless you [own the unit](references/plugins.md#own-generated-c).
-* Build with `chromatic_rom_build {}`. Check verification, inspect failures and replay the finished ROM. Check idle when it matters.
-* Search `chromatic_component_search` by mechanic. Inspect `{"name":"motion"}` with `chromatic_component_inspect` for calls, defaults and a tested example. Use names for a short batch. Topics include api:game, api:art, api:maps and api:checks. Offline use `g.describe("motion")`.
-* Built-ins activate on use. Use `g.state(score=0)` and `g.controls(a="++score")` for button actions. Use `g.native(code, phase="update")` for per-tick C and `g.helper(file="board.c")` for functions in assets/art. Reusable extensions live in assets/plugins.
-* Color is the default. Use `Game(target="compatible")` for both monochrome and color.
+After edits run `chromatic_project_script {"script":"assets/art/make.py"}`, then `chromatic_rom_build {}`. Check `verification`, the 160×144 result and a contrasting input or idle. Keep src/baked generated unless you [take ownership](references/plugins.md#own-generated-c).
 
-[States and controls](references/controls.md) · [Movement and racing](references/movement.md) · [Actors and combat](references/actors.md) · [Worlds and puzzles](references/worlds.md) · [Art and effects](references/art.md) · [HUD and dialogue](references/interface.md) · [Sequences](references/scenes.md) · [RPG](references/rpg.md) · [Cards and tactics](references/strategy.md) · [Sound](references/sound.md) · [Saves](references/saves.md) · [Plugins](references/plugins.md) · [Checks and debugging](references/play.md) · [Experimental peripherals](references/peripherals.md)
+## Look up just the missing piece
+
+Built-ins activate on use. Search `chromatic_component_search` by mechanic. Try `chromatic_component_inspect {"names":["motion","api:art","api:g.controls"]}` for short examples or an exact signature. Use `{"name":"motion"}` for details. Offline use `g.describe("motion")`.
+
+* [Controls](references/controls.md) · [Movement](references/movement.md) · [Actors](references/actors.md) · [Combat](references/combat.md) · [Levels](references/worlds.md)
+* [Art](references/art.md) · [HUD and dialogue](references/interface.md) · [Scenes](references/scenes.md) · [Sound](references/sound.md)
+* [RPG](references/rpg.md) · [Tactics](references/strategy.md) · [Saves](references/saves.md) · [Peripherals](references/peripherals.md)
+* [Native C](references/native.md) · [Plugins](references/plugins.md) · [ROM checks](references/play.md) · [Debug](references/diagnostics.md)
