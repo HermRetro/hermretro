@@ -26,4 +26,4 @@ For a handmade level use `r=g.room("workshop", ["##########","#@.k...D.#","#####
 
 `g.world.strict=True` makes warnings fail conversion. A near_ledge hint flags a jump short by up to three pixels. The 20×18 room cache uses up to 4096 ROM bytes. Set `g.world.screen_cache` to 0–12000.
 
-[Changing terrain](terrain.md#simulate-terrain) · [Puzzles](terrain.md#puzzles) · [Room memory](terrain.md#temporary-room-memory)
+[Changing terrain](terrain.md#simulate-terrain) · [Puzzles](puzzles.md) · [Room memory](native.md#temporary-room-memory)

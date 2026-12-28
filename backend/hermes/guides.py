@@ -105,8 +105,8 @@ def filter_view(guide, args, engine, components, mode=None):
     if isinstance(links := guide.get("linked_files"), dict):
         visible = {}
         for group, files in links.items():
-            if group == "templates" and skill == "c-game-development":
-                continue  # indexed by the quick reference, still readable individually
+            if (skill, group) in {("c-game-development", "templates"), ("engine-v3", "references")}:
+                continue  # The entry page routes to individual files. Avoid a second directory listing.
             pages = [p for p in files if allowed(engine, {**args, "file_path": p}, components, mode)]
             if pages:
                 visible[group] = pages

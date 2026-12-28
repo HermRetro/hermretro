@@ -27,7 +27,7 @@ for (const [name, guide] of Object.entries(manual).filter(([id]) => id.startsWit
 }
 
 const skill = new URL("../../../../skills/engine-v3/", import.meta.url);
-const guides = ["actors", "art", "combat", "controls", "interface", "movement", "play", "rpg", "scenes", "worlds"];
+const guides = ["actors", "animation", "art", "combat", "controls", "interface", "movement", "play", "puzzles", "timing", "rpg", "scenes", "worlds"];
 function example(guide, language, number = 1) {
   const block = guide.split("```" + language + "\n")[number];
   assert.ok(block, "Missing " + language + " example");

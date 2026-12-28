@@ -30,4 +30,4 @@ Unlock later with `p.ability("double_jump",unlocked=False)` then `abilities |= A
 
 Start resets unless `restart=False`. A after defeat retries from the checkpoint with earned progress. Both consume presses until release. `hr_restart()` takes priority over `hr_retry()` after events, before room entry. Check `hero={"x":32,"y":40}`, grounded, facing, hanging, carrying (255 empty), dashing, heading, lost or won.
 
-[Hitboxes](combat.md#hitboxes) · [Racing](racing.md#racing) · [Ghosts and rewind](racing.md#ghost-recording-and-rewind)
+[Hitboxes](animation.md#hitboxes) · [Racing](racing.md#racing) · [Ghosts and rewind](racing.md#ghost-recording-and-rewind)

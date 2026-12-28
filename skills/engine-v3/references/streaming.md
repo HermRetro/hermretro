@@ -1,0 +1,29 @@
+# Stream artwork into VRAM
+
+Native code can queue `hr_transfer(first,count,data,sprites)` with banked constant data. Keep data valid until
+`uploads` reaches zero. Four jobs fit at once, four tiles per frame. `upload_peak`, `upload_wait` and
+`upload_rejected` count peak jobs, frames with unfinished jobs and refusals. A refusal returns 0 and sets
+overflow bit 1. `uploaded` counts tiles sent in the last frame.
+
+## Stream native artwork
+
+For custom frames or large tilesets, put packed bytes in a [banked table](plugin-api.md#banked-tables).
+The `tile_stream` plugin activates on use. No staging buffer is needed.
+
+```python
+g.data("foil",bytes([85,170])*16)
+g.on("pressed & J_A",g.upload("foil",first=32,count=2))
+g.data("patch",[32,33,33,32])
+g.on("pressed & J_B",g.upload_map("patch",4,6,2,2))
+```
+
+* `g.upload` enqueues whole 16-byte Game Boy tiles. Choose VRAM slots outside active artwork.
+  Use `sprites=True` for sprite patterns, `bank=1` for the second color bank or `immediate=True`
+  to load synchronously. Crossing a page takes two queue slots or the entire request fails.
+  For deferred uploads wait for `uploads == 0` before showing the new tiles.
+* `g.upload_map` immediately writes a rectangle of tile IDs, row by row. Use `window=True` for the
+  window or `attributes=True` for color attributes. The rectangle must fit a 32×32 hardware map.
+  A streamed room may repaint it. Use terrain for persistent room edits.
+* Both accept a byte `offset` or a C expression like `"frame*256UL"`. Native plugins can require
+  `tile_stream` and call `hr_load_tiles` or `hr_load_map`. Invalid requests set overflow bit 1.
+  Check `late` for large immediate writes.

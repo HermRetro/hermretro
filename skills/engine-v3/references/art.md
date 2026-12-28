@@ -24,4 +24,4 @@ g.build()
 
 Check pose and background contrast on actual ROM frames. Watch a transition for missing pieces.
 
-[Import a picture](images.md) · [Animate a sprite](combat.md#damage-and-animation) · [Animate scenery, light or weather](effects.md) · [Sprite limits](diagnostics.md#sprite-and-bank-budgets)
+[Import a picture](images.md) · [Animate a sprite](animation.md) · [Animate scenery, light or weather](effects.md) · [Sprite limits](diagnostics.md#sprite-and-bank-budgets)

@@ -34,4 +34,4 @@ g.wave("flock",bird,at=(120,28),live=3,every=45,count=8)
 
 `bird.on` runs after global rules per awake, enabled instance. Use `other` for that instance, `g.on` for one global action. Rules run in events by default. Other phases are update, before_movement, after_collision and animate. A wave reserves `live` slots, retries when full and counts launches in `flock`. Omit count for an endless wave. `bird.configure(speed=2)` updates inherited values, preserving spawn overrides. Use `g.pool(4)` to reserve four native `hr_spawn` slots.
 
-[Doors and pickups](worlds.md) · [Combat, poses, bosses and hitboxes](combat.md) · [Player movement](movement.md)
+[Doors and pickups](worlds.md) · [Poses and hitboxes](animation.md) · [Weapons and bosses](combat.md) · [Player movement](movement.md)

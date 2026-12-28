@@ -1,6 +1,6 @@
 ---
 name: engine-v3
-description: "Build or change a HermRetro V3 game. Compose gameplay, test a ROM or add native plugins."
+description: "Build or edit a HermRetro V3 game, verify a ROM or extend gameplay with plugins."
 version: 1.0.0
 license: MIT
 metadata:
@@ -11,10 +11,10 @@ metadata:
 
 # HermRetro V3
 
-* **Resume** with `chromatic_project_inspect {"summary":true}` for source, controls and checks. Preserve existing work.
-* **Create** once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. For [plain C](references/play.md#bare-c) choose `"foundation":"bare"` and edit src/main.c.
+* **Resume** with `chromatic_project_inspect {"summary":true}`. Keep existing source, controls and tests intact unless changing them.
+* **New** — `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. For [plain C](references/play.md#bare-c) choose `"foundation":"bare"` and edit src/main.c.
 
-In a new runtime game replace assets/art/make.py. Build the defining moment first. Players, controls and endings are optional.
+Build the defining interaction from this page first. Players, input and endings are optional. Replace assets/art/make.py in a new runtime game.
 
 ```python
 from hermretro import Game
@@ -28,13 +28,16 @@ g.check("dock", "right:70", light=2, won=1, overflow=0, screen=True)
 g.build()
 ```
 
-After edits run `chromatic_project_script {"script":"assets/art/make.py"}`, then `chromatic_rom_build {}`. Check `verification`, the 160×144 result and a contrasting input or idle. Keep src/baked generated unless you [take ownership](references/plugins.md#own-generated-c).
+* Use markers or pixels `at=(16,56)`. Tiles are 8×8, `#` solid. Default player speed is 2. Start resets with a player.
+* For a fresh press use `g.state(ink=2)`, `g.controls(a=("ink","--ink"))` and `g.check("use","a:8",ink=1)`. Pairs are C (condition, action).
 
-## Look up just the missing piece
+Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_rom_build {}`. Check `verification`, the 160×144 frame and a contrasting input or idle. Keep src/baked [generated](references/plugins.md#own-generated-c).
 
-Built-ins activate on use. Search `chromatic_component_search` by mechanic. Try `chromatic_component_inspect {"names":["motion","api:art","api:g.controls"]}` for short examples or an exact signature. Use `{"name":"motion"}` for details. Offline use `g.describe("motion")`.
+## Look up only what blocks the edit
 
-* [Controls](references/controls.md) · [Movement](references/movement.md) · [Actors](references/actors.md) · [Combat](references/combat.md) · [Levels](references/worlds.md)
-* [Art](references/art.md) · [HUD and dialogue](references/interface.md) · [Scenes](references/scenes.md) · [Sound](references/sound.md)
-* [RPG](references/rpg.md) · [Tactics](references/strategy.md) · [Saves](references/saves.md) · [Peripherals](references/peripherals.md)
-* [Native C](references/native.md) · [Plugins](references/plugins.md) · [ROM checks](references/play.md) · [Debug](references/diagnostics.md)
+Built-ins activate on use. Search `chromatic_component_search` by mechanic. Batch signatures with `chromatic_component_inspect {"names":["api:g.sprite","api:actor.pose","api:canvas.rect"]}`. For an example use `{"name":"motion"}` or offline `g.describe("motion")`.
+
+* [Buttons](references/controls.md) · [Movement](references/movement.md) · [Enemies](references/actors.md) · [Maps](references/worlds.md)
+* [Pixels](references/art.md) · [HUD](references/interface.md) · [Cutscenes](references/scenes.md) · [Sound](references/sound.md)
+* [RPG](references/rpg.md) · [Tactics](references/strategy.md) · [Saves](references/saves.md) · [Devices](references/peripherals.md)
+* [C](references/native.md) · [Plugins](references/plugins.md) · [Checks](references/play.md) · [Debug](references/diagnostics.md)

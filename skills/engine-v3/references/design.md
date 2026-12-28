@@ -1,17 +1,11 @@
-# Design from the request
+# Decide what the player notices
 
-Imagine a few seconds of the finished experience before choosing an implementation. What changes on the screen or in sound? Why does it change? What matters over a longer stretch? Identify explicit constraints, omissions and the details that would make the user recognize their idea. When the brief leaves something open, bring your own judgment and surprise.
+Start with one moment that makes this game recognizable. Keep the user's constraints, including silence, stillness or endless play. When choices are open, make a specific one and see it on the ROM.
 
-A character, movement, objectives, opponents, points, rooms, levels, menus, endings and even controls are independent choices. Keep the ones that belong. Preserve unusual combinations. If the user specifies silence, a still viewpoint or a world without victory, test for that too.
+* **Read the scene.** At 160×144, make the key shape distinct from the scenery. Let a silhouette, pose, trail or shadow show what can change. Check the busiest frame.
+* **Show cause and effect.** Telegraph danger before contact. On a successful action, change shape, motion or sound promptly. Let the result linger long enough to read. Check that a missed action looks different.
+* **Give choices consequences.** Try two paths or histories. What would make a player try the second? For an ambient piece, look for an interesting change over time instead. Avoid adding unrelated mechanics.
 
-## Choose the means
+Use the smallest experiment that could disprove the idea. For example, check a jump just before and after the ledge. Compare what the player saw to the collision result. Change the timing or geometry if they disagree.
 
-Sketch the smallest experiment that could disprove your design. Compare held and released input, two histories that reach the same place, or just the state at different times. Look at real frames at handheld size. An incrementing variable alone cannot establish what the player perceives. Check that differences are legible, causal and worth exploring.
-
-Use any mix of original code, images, procedural data and optional helpers. Change algorithms, camera, controls, representation and rendering as the concept requires. If the constraints of a helper get in the way, replace it. Efficiency is useful only when the intended quality and freedom survive it. Saving tokens, build time or work on art never justifies replacing the central idea.
-
-## Check the full brief
-
-Follow the consequences of choices, including quiet or unlikely ones. Look for accidental limits and repetitive behavior. For generated worlds, vary history, revisit a place and cross storage boundaries. For a challenge, check the intended solution, exploits and fair recovery. For an open-ended experience, check long runs and the absence of unwanted stops. Listen and watch for changes that should be meaningful. Use the checks that fit this game.
-
-When a real hardware or safety limit intervenes, establish which limit and try other representations before reducing scope. Preserve the effect that matters. Surface any unavoidable change, its cause and what remained unverified. Never silently switch games or claim a compromise satisfies the original request.
+Choose built-ins when they fit, custom code or a project plugin when they don't. If a hardware limit intervenes, try another representation before reducing scope. Explain any remaining compromise.

@@ -13,6 +13,31 @@ from tests.backend.hermes.test_skills import SKILLS
 
 
 class GuideAccess(unittest.TestCase):
+    def test_v3_entry_reaches_every_reference_without_a_second_directory_listing(self):
+        engine = engines.HERMRETRO_V3
+        root = SKILLS / "engine-v3"
+        pages = {str(path.relative_to(root)) for path in (root / "references").glob("*.md")}
+        args = {"name": "hermretro:engine-v3"}
+        entry = (root / "SKILL.md").read_text()
+        guide = self.view(engine, args, {"content": entry, "linked_files": {"references": sorted(pages)}})
+        self.assertFalse(guide.get("linked_files"))
+        self.assertIn("chromatic_project_create", guide["content"])
+        # Shared jobs such as planning have their own entry points and mode restrictions.
+        local = set(authoring.of(engine, True).local_pages.values())
+        queue = [root / "SKILL.md"]
+        visited = set()
+        while queue:
+            page = queue.pop()
+            if page in visited:
+                continue
+            visited.add(page)
+            for link in re.findall(r"\]\(([^#)]+\.md)(?:#[^)]+)?\)", page.read_text()):
+                target = page.parent / link
+                path = target.relative_to(root).as_posix()
+                self.assertTrue(guides.allowed(engine, {**args, "file_path": path}, True, modes.BUILD), path)
+                queue.append(target)
+        self.assertEqual(pages - local, {str(p.relative_to(root)) for p in visited if p.name != "SKILL.md"})
+
     def test_chromatic_index_and_skill_list_show_the_same_scoped_descriptions(self):
         labels = prompt.SKILL_DESCRIPTIONS
         unrelated = f"Other plugin: {labels['game-development']}\n"

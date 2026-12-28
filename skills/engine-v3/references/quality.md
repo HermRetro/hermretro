@@ -1,9 +1,10 @@
-# Test the actual experience
+# Check the experience on the final ROM
 
-Use the request and approved decisions to pick real observations on the final ROM. Test what should happen and what must stay absent. Record the build, starting conditions, inputs including idle time, frame numbers and results. Follow any existing plan. A successful compile and a predicted Python state alone establish little about what reaches the screen.
+Pick checks that could expose a broken promise in the request. Include exclusions and the existing plan. Keep the ROM version, starting conditions, inputs, frame numbers and actual results.
 
-* Observe the real opening without input. If the world should evolve by itself, watch more than one cycle. Check what should persist and whether a button introduces an unwanted reset or menu. Check long runs, counter rollover, seams and resource saturation.
-* For actual controls, compare taps, holds, releases, chords, reversals and missed timing. Check whether feedback and consequences match. Try different histories with the same later input. For generated content, retrace choices, revisit landmarks and cross a generation boundary.
-* Where applicable test extreme conditions, the intended solution, an alternate path, failure, recovery, exits, transitions and any save after a cold restart. Try one case just short of an important condition. Preserve the intended challenge and difficulty.
-* Check representative 160×144 frames and adjacent busy frames in motion. Look for unintended clipping, seams, palette jumps, sprite loss, ambiguous cues and inconsistent composition. Compare custom art against the approved direction. Explicitly test any unusual visual, tactile or audio constraint. Silent and textless work can be deliberate. Images alone cannot establish sound quality or physical behavior.
-* Reproduce each defect from a known state. Fix the cause, rebuild and replay the same sequence plus a nearby case. Recheck affected routes and approved outcomes. For a planned or requested continuous run, honor the recording requirements in hermretro:rom-debugging references/finish.md. Report unverified areas without inventing an ending or another obligation.
+* **Opening** — Wait through a cycle. Look for unwanted wins, resets, menus or stops. For long runs check rollover, seams and crowded scenes.
+* **Controls** — Try taps, holds, releases, chords and one near miss. Check whether the feedback explains the outcome. Follow a loss through recovery.
+* **Progress** — Try another route or history, revisit a landmark and cross a storage boundary. Where saves matter, power on again and check what stayed.
+* **Readability** — Look at adjacent 160×144 frames around contact and transitions. Check for missing sprites, clipping, palette jumps and unclear cues. An image alone cannot establish sound or physical behavior.
+
+Reproduce a defect from a known state. Fix it, rebuild and replay that case plus a nearby one. Recheck affected outcomes. For a planned or requested continuous run follow hermretro:rom-debugging references/finish.md. Report gaps honestly.

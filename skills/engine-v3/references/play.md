@@ -19,7 +19,7 @@ g.build()
 * **Idle** — A winning door adds a 300-frame no-win check. Set `g.idle("won",frames=600,policy="require")` for a passive win, `"allow"` for either outcome or `"forbid"` to reject even a single win frame.
 * **Replay** — `routeChecks.fixedPassed` groups passing fixed routes in chat. Other rows stay in `results`. Use `detail:"full"` for all inputs. Pass the built `romPath` and `verify:"leave"` to `chromatic_emulator_run` for a fresh replay. Use `savedRoute` on `chromatic_emulator_step` from the current state.
 
-[Search and measure](diagnostics.md#measure-the-cartridge) · [Sprite and bank limits](diagnostics.md#sprite-and-bank-budgets) · [Inspect a paused frame](diagnostics.md#inspect-a-paused-frame)
+[Timing and damage](timing.md) · [Sprite and bank limits](diagnostics.md#sprite-and-bank-budgets) · [Inspect a paused frame](diagnostics.md#inspect-a-paused-frame)
 
 ## Bare C
 
