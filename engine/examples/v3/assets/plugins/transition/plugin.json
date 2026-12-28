@@ -2,7 +2,7 @@
   "id": "transition",
   "api": 1,
   "version": "1.0.0",
-  "description": "Fade to black, change rooms under cover, then restore the active palettes. Holds gameplay through the reveal.",
+  "description": "Fade to black, change rooms and restore palettes.",
   "example": "g.room(\"town\"); g.room(\"pier\"); g.transition(fade=8, hold=3); g.on(\"pressed & J_A\", \"hr_go(ROOM_pier,-1,-1)\")",
   "keywords": [
     "scene",

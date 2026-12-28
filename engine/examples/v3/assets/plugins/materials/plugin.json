@@ -2,7 +2,7 @@
   "id": "materials",
   "api": 1,
   "version": "1.0.0",
-  "description": "Move water and sand, burn fuel and power connected wires on scrolling terrain.",
+  "description": "Simulate water, sand, fire and connected wires.",
   "example": "g.room(\"pit\",[\".s.\",\"...\",\"###\"]); g.simulate(sand=\"s\"); g.state(fell=0); g.native(\"if(material_changes) fell=1;\")",
   "keywords": [
     "simulation",
@@ -18,7 +18,10 @@
     "spread",
     "cellular",
     "automata",
-    "circuit"
+    "circuit",
+    "burn",
+    "power",
+    "terrain"
   ],
   "hooks": [
     "enter",

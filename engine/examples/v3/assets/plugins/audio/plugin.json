@@ -2,7 +2,7 @@
   "id": "audio",
   "api": 1,
   "version": "1.0.0",
-  "description": "Banked hardware sound, priority effects and samples, adaptive layers and frame-synchronous beat actions.",
+  "description": "Adaptive music, priority sound effects, samples and beat cues.",
   "example": "g.on(\"pressed & J_A\",g.sfx(\"click\",\"12>4 5 v8-1\"))",
   "keywords": [
     "sound",
@@ -20,7 +20,12 @@
     "score",
     "rhythm",
     "channel",
-    "cue"
+    "cue",
+    "terrain",
+    "theme",
+    "action",
+    "changes",
+    "control"
   ],
   "hooks": [
     "init",

@@ -2,7 +2,7 @@
   "id": "tactics",
   "api": 1,
   "version": "1.0.0",
-  "description": "Plan weighted paths and movement ranges around actors and mutable terrain over multiple updates.",
+  "description": "Find weighted paths and movement ranges around obstacles.",
   "example": "g.room(\"ford\",[\".....\",\".~~~.\"]); g.tactics.board(costs={\"~\":4}); g.on(\"pressed & J_A\",g.tactics.path((0,1),(4,1)))",
   "keywords": [
     "turns",
@@ -15,7 +15,10 @@
     "path",
     "grid",
     "movement",
-    "dijkstra"
+    "dijkstra",
+    "actor",
+    "mutable",
+    "terrain"
   ],
   "hooks": [
     "enter",

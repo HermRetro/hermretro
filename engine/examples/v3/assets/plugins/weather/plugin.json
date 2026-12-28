@@ -2,7 +2,7 @@
   "id": "weather",
   "api": 1,
   "version": "1.0.0",
-  "description": "Layer wind, rain, snow, dust, ash or moving clouds over any scene, with a separate visual seed.",
+  "description": "Layer wind, rain, snow, dust, ash or clouds.",
   "example": "g.weather(\"rain\",count=8,wind=-1)",
   "keywords": [
     "atmosphere",
@@ -14,7 +14,8 @@
     "wind",
     "cloud",
     "particles",
-    "skies"
+    "skies",
+    "seed"
   ],
   "hooks": [
     "enter",

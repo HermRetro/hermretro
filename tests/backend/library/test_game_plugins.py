@@ -257,6 +257,40 @@ class PluginTools(unittest.TestCase):
         self.assertEqual(second.read_text(), "player edit")
         self.assertFalse(third.exists())
 
+    def test_search_reads_the_selected_games_supported_settings_and_moves(self):
+        root = self.one
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
+        index = root / "src/baked/index.json"
+        data = json.loads(index.read_text())
+        data["manual"]["motion"]["ability"]["springboard"] = {}
+        index.write_text(json.dumps(data))
+        for query, expected in [
+            ("springboard", "motion"),
+            ("stomp", "motion"),
+            ("guard hears the player and investigates", "encounters"),
+            ("trade between consoles", "link"),
+            ("turn based JRPG", "battle"),
+            ("pause menu with load slots", "interface"),
+        ]:
+            with self.subTest(query=query):
+                result = self.call("search", query=query)
+                self.assertIn(expected, result["matches"])
+                self.assertLessEqual(len(result["matches"]), 6)
+        self.assertNotIn("motion", self.call("search", "two", query="springboard")["matches"])
+
+    def test_project_and_personal_search_find_capabilities_and_enum_options(self):
+        self.new(
+            provides=["airflow"],
+            settings={"gust": {"type": "enum", "values": ["breeze", "tempest"], "default": "breeze"}},
+        )
+        self.call("save", name="local.wind")
+        for chat in ("one", "two"):
+            for query in ("airflow", "gust", "tempest"):
+                with self.subTest(chat=chat, query=query):
+                    matches = self.call("search", chat, query=query)["matches"]
+                    self.assertIn("local.wind", matches)
+                    self.assertNotIn("enum", json.dumps(matches))
+
     def test_discovery_uses_the_project_api_without_loading_game_code_or_private_assets(self):
         root = self.one
         shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", root, dirs_exist_ok=True)
@@ -272,7 +306,8 @@ class PluginTools(unittest.TestCase):
         self.assertIn("platformer", motion["guide"]["controller"])
         self.assertEqual(motion["guide"]["ranges"]["jump_height"], [1, 96])
         self.assertIn("g.test", motion["checks"][0])
-        self.assertLess(len(json.dumps(motion)), 2500)
+        self.assertNotIn("keywords", motion)
+        self.assertLess(len(json.dumps(motion)), 2200)
         batch = self.call("inspect", names=["motion", "encounters", "api:checks"])["plugins"]
         self.assertNotIn("files", batch["motion"])
         self.assertIn("example", batch["encounters"])

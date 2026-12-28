@@ -2,7 +2,7 @@
   "id": "raster",
   "api": 1,
   "version": "1.0.0",
-  "description": "Use spare window map rows for fixed, slow or drifting layers with water ripples, reflection and heat effects.",
+  "description": "Scroll parallax layers, reflect water and distort scanlines.",
   "example": "g.room(\"shore\"); g.terrain(\"c\",[[1,2]*4]*8); g.band(0, [\"c...\"]*3, parallax=4, drift=1, every=8)",
   "keywords": [
     "parallax",
@@ -14,7 +14,9 @@
     "ripple",
     "reflection",
     "scrolling",
-    "layers"
+    "layers",
+    "drift",
+    "window"
   ],
   "hooks": [
     "init",

@@ -2,7 +2,7 @@
   "id": "save",
   "api": 1,
   "version": "1.0.0",
-  "description": "Journal named game values, plugin state, world edits and checkpoint progress in battery RAM.",
+  "description": "Journal game, plugin and world state in battery RAM.",
   "example": "g.state(stars=0); g.save.enable(slots=3,version=1,autoload=True); g.on(\"pressed & J_A\",\"++stars; hr_store(0)\")",
   "keywords": [
     "saves",
@@ -17,7 +17,13 @@
     "battery",
     "highscore",
     "selection",
-    "confirmation"
+    "confirmation",
+    "autosave",
+    "backup",
+    "power",
+    "data",
+    "restore",
+    "progress"
   ],
   "hooks": [
     "events"

@@ -2,7 +2,7 @@
   "id": "world",
   "api": 1,
   "version": "1.0.0",
-  "description": "Stream compressed terrain, remember block changes, travel between rooms and return from subscenes.",
+  "description": "Scroll large levels, connect rooms and remember block changes.",
   "example": "g.room(\"town\"); g.room(\"pier\"); g.on(\"pressed & J_B\",\"hr_go(ROOM_pier,-1,-1)\")",
   "keywords": [
     "maps",
@@ -19,7 +19,17 @@
     "water",
     "doors",
     "regions",
-    "rooms"
+    "rooms",
+    "connect",
+    "dungeon",
+    "layout",
+    "procedural",
+    "seeded",
+    "compressed",
+    "stream",
+    "terrain",
+    "subscene",
+    "travel"
   ],
   "hooks": [
     "enter",

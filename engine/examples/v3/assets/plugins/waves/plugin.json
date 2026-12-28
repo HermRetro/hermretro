@@ -2,7 +2,7 @@
   "id": "waves",
   "api": 1,
   "version": "1.0.0",
-  "description": "Schedule limited or endless groups from a prefab, retry at capacity and reset on room entry.",
+  "description": "Spawn limited or endless groups and retry at capacity.",
   "example": "bird=g.prefab(\"bird\",behavior=\"patrol\",health=3)\ng.wave(\"flock\",bird,at=(42,40),every=10,live=2,count=6)\ng.on(\"pressed & J_A\",\"hr_take(&actors[0])\")",
   "keywords": [
     "enemies",
@@ -19,7 +19,10 @@
     "replenish",
     "reinforcements",
     "capacity",
-    "hazards"
+    "hazards",
+    "prefab",
+    "reset",
+    "schedule"
   ],
   "hooks": [
     "enter"

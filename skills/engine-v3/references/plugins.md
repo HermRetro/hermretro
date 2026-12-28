@@ -168,7 +168,9 @@ are merged across skipped updates. Modal locks and pause consume pending edges. 
 
 ## Make a plugin easy to discover
 
-Add keywords, a short description and an example usable after `g=Game()`.
+Describe the mechanic and include an example usable after `g=Game()`. Search already matches
+plugin IDs, descriptions, provided capabilities, setting names and enum choices. Add
+`keywords` for other names a game designer might use.
 Use a `checks` list of short Python calls such as `g.check("tap","a:5",hrp_local__pulse_count=1)`
 for the matching default settings. These are examples for the author. Include the desired checks
 in make.py before building. Inspecting a plugin reads data and the public function declarations.

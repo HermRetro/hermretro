@@ -2,16 +2,19 @@
   "id": "camera",
   "api": 1,
   "version": "1.0.0",
-  "description": "Follow a subject with smoothing, dead zones, look-ahead, locks and shake.",
+  "description": "Follow or lock a target with smoothing, look-ahead and shake.",
   "example": "g.room(\"road\",[\".\"*40]*18); p=g.player(at=(144,40)); g.camera.follow(p)",
   "keywords": [
     "track",
     "view",
     "framing",
+    "arena",
     "cinematic",
     "pan",
     "camera",
-    "shake"
+    "shake",
+    "dead",
+    "zones"
   ],
   "hooks": [
     "enter",

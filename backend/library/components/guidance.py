@@ -36,6 +36,15 @@ def declarations(name, files, meta):
     return [match[1] for line in lines if (match := DECLARATION.fullmatch(line))][:12]
 
 
+def _search_terms(topic):
+    """Match calls, named settings and enum choices without indexing explanatory prose."""
+    words = []
+    for group in topic.values():
+        if isinstance(group, (list, dict)):
+            words.extend(word for word in group if isinstance(word, str))
+    return " ".join(words)
+
+
 class Guidance:
     def __init__(self, project, template):
         data = _read(project) if project else {}
@@ -58,11 +67,16 @@ class Guidance:
         for key in GUIDES:
             info = self.topic(key)
             if isinstance(label := info.get("description"), str):
-                yield key, Component(label[:128], "", "", keywords=" ".join(info["calls"]))
+                yield key, Component(label[:128], "", "", keywords=_search_terms(info))
 
-    def keywords(self, name):
-        info = self.topic(name)
-        return " ".join(info.get("calls", []))
+    def keywords(self, meta):
+        settings = meta.get("settings", {})
+        words = [*meta.get("keywords", []), *meta.get("provides", []), *settings]
+        for setting in settings.values():
+            if setting.get("type") == "enum":
+                words.extend(setting["values"])
+        words.append(_search_terms(self.topic(meta["id"])))
+        return " ".join(words)
 
     def inspect(self, name, *, short):
         info = self.topic(name)
@@ -81,7 +95,8 @@ class Guidance:
             if not result.get("example"):
                 result["example"] = f"g.use('{name}')"
         else:
-            result = dict(meta)
+            # Aliases improve ranking but add no instructions for the chosen mechanic.
+            result = {key: value for key, value in meta.items() if key != "keywords"}
             if info:
                 result["guide"] = info
         if cost := _small(self.costs.get(name)):

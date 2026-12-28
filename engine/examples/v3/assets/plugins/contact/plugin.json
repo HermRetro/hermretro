@@ -2,7 +2,7 @@
   "id": "contact",
   "api": 1,
   "version": "1.0.0",
-  "description": "Handle collectibles, exits, checkpoints, damage, retry and actor interactions.",
+  "description": "Handle pickups, exits, damage, checkpoints and retry.",
   "example": "g.player(); g.pickup(\"key\",at=(24,0)); g.door(\"gate\",at=(56,0),requires={\"key\":1})",
   "keywords": [
     "item",
@@ -22,7 +22,14 @@
     "collectable",
     "collectibles",
     "finish",
-    "exit"
+    "exit",
+    "hazard",
+    "hurt",
+    "zone",
+    "respawn",
+    "retry",
+    "interaction",
+    "damage"
   ],
   "hooks": [
     "after_collision"

@@ -2,7 +2,7 @@
   "id": "scoring",
   "api": 1,
   "version": "1.0.0",
-  "description": "Cap the score, build a combo multiplier and let missed beats break a streak.",
+  "description": "Cap scores, multiply combos and break streaks.",
   "example": "g.scoring(window=40,maximum=4)\ng.on(\"pressed & J_A\",\"hr_award(10)\")\ng.hud(\"PTS {score:5} X{combo:3}\")",
   "keywords": [
     "score",
@@ -17,7 +17,8 @@
     "limit",
     "hit",
     "clock",
-    "window"
+    "window",
+    "beat"
   ],
   "hooks": [
     "update"

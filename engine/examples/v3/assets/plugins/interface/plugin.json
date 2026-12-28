@@ -2,7 +2,7 @@
   "id": "interface",
   "api": 1,
   "version": "1.0.0",
-  "description": "Display HUD values, meters, portraits, dialogue, inventory grids and branching menus.",
+  "description": "Show HUD meters, portraits, dialogue, inventory grids and menus.",
   "example": "g.state(seeds=2); g.hud(\"SEEDS {seeds}/3\"); g.menu(\"gear\",{\"Plant\":\"--seeds\",\"Exit\":\"\"},button=\"start\")",
   "keywords": [
     "ui",
@@ -25,7 +25,15 @@
     "status",
     "toolbar",
     "switches",
-    "settings"
+    "settings",
+    "bar",
+    "healthbar",
+    "speech",
+    "typewriter",
+    "screen",
+    "load",
+    "slots",
+    "branching"
   ],
   "hooks": [
     "init",

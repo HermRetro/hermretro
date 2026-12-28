@@ -2,7 +2,7 @@
   "id": "machine",
   "api": 1,
   "version": "1.0.0",
-  "description": "Stamp large tile bodies, attach moving components or weak points and change only the affected cells atomically.",
+  "description": "Build giant tile bosses with moving parts and weak points.",
   "example": "m=g.machine(\"mill\",[\"###\",\"###\"],at=(8,3)); m.variant(\"open\",[\"###\",\"#.#\"]); g.on(\"pressed & J_A\", m.show(\"open\"))",
   "keywords": [
     "boss",
@@ -15,7 +15,10 @@
     "factory",
     "background",
     "large",
-    "puzzle"
+    "puzzle",
+    "oversized",
+    "sprite limit",
+    "attach"
   ],
   "hooks": [],
   "requires": [

@@ -283,7 +283,7 @@ class Packages:
                         meta.get("description", name)[:128],
                         meta.get("example", ""),
                         "",
-                        keywords=" ".join([*meta.get("keywords", []), self.guidance.keywords(name)]),
+                        keywords=self.guidance.keywords(meta),
                     ),
                 )
             except (OSError, ValueError, TypeError, RecursionError):

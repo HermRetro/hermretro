@@ -2,7 +2,7 @@
   "id": "cards",
   "api": 1,
   "version": "1.0.0",
-  "description": "Draw from a seeded deck, collect cards, check energy and play conditions, discard, reshuffle and exhaust.",
+  "description": "Draw, play, discard and reshuffle a seeded deck.",
   "example": "g.state(score=0); g.cards.add(\"spark\",copies=5,cost=1,play=\"++score\"); g.cards.deck(hand=3,energy=2); g.on(\"pressed & J_A\",\"hr_play_card(0)\")",
   "keywords": [
     "deck",
@@ -16,7 +16,10 @@
     "hand",
     "discard",
     "turn",
-    "energy"
+    "energy",
+    "collect",
+    "condition",
+    "exhaust"
   ],
   "hooks": [
     "init",

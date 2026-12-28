@@ -2,7 +2,7 @@
   "id": "race",
   "api": 1,
   "version": "1.0.0",
-  "description": "Generate a track or use existing terrain, add AI drivers, and time laps through ordered checkpoints.",
+  "description": "Generate tracks, race AI drivers and time laps at checkpoints.",
   "example": "g.race.track(\"circuit\",laps=2); g.race.driver(); g.race.rival(\"ace\",speed=1.5)",
   "keywords": [
     "racing",
@@ -16,7 +16,9 @@
     "laps",
     "rivals",
     "steering",
-    "checkpoint"
+    "checkpoint",
+    "terrain",
+    "ordered"
   ],
   "hooks": [
     "enter",

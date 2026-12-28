@@ -2,7 +2,7 @@
   "id": "bodies",
   "api": 1,
   "version": "1.0.0",
-  "description": "Sweep bodies against terrain and moving platforms in pixels or sixteenths.",
+  "description": "Test swept collisions with terrain and moving platforms.",
   "example": "g.room(\"ice\",[\"...#\"]); g.player(speed=2)",
   "keywords": [
     "solids",
@@ -12,7 +12,14 @@
     "crates",
     "swept",
     "physics",
-    "gravity"
+    "gravity",
+    "moving",
+    "conveyor",
+    "platform",
+    "detection",
+    "pixel",
+    "subpixel",
+    "sweep"
   ],
   "hooks": [],
   "requires": [

@@ -2,7 +2,7 @@
   "id": "actors",
   "api": 1,
   "version": "1.0.0",
-  "description": "Spawn reusable prefabs, animate independent poses, sleep distant actors and remember pickups.",
+  "description": "Spawn prefabs, animate poses and sleep distant actors.",
   "example": "bat=g.prefab(\"bat\"); g.spawn(bat, at=(24,40)); g.spawn(bat, at=(64,56))",
   "keywords": [
     "pool",
@@ -15,7 +15,15 @@
     "movement",
     "animation",
     "actors",
-    "npc"
+    "npc",
+    "pose",
+    "facing",
+    "face",
+    "flip",
+    "direction",
+    "trigger",
+    "independent",
+    "reusable"
   ],
   "hooks": [
     "enter",

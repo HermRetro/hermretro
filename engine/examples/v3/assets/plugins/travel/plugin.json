@@ -2,7 +2,7 @@
   "id": "travel",
   "api": 1,
   "version": "1.0.0",
-  "description": "Discover destinations on arrival and fast travel to unlocked rooms.",
+  "description": "Discover destinations and fast travel to unlocked rooms.",
   "example": "g.room('camp'); g.travel.add('camp'); g.travel.menu()",
   "keywords": [
     "travel",

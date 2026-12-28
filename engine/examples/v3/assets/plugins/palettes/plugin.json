@@ -2,7 +2,7 @@
   "id": "palettes",
   "api": 1,
   "version": "1.0.0",
-  "description": "Queue complete color rows for VBlank. Lighting and transitions add this automatically.",
+  "description": "Queue background and sprite colors for VBlank.",
   "example": "g.use(\"palettes\"); g.sprite(\"sun\", [\"1\"*8]*8); g.draw(\"sun\",40,48)",
   "keywords": [
     "palette",
@@ -10,7 +10,11 @@
     "CGB",
     "VBlank",
     "colors",
-    "buffer"
+    "buffer",
+    "swap",
+    "runtime",
+    "lighting",
+    "transition"
   ],
   "hooks": [
     "init"

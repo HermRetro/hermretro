@@ -2,7 +2,7 @@
   "id": "ghost",
   "api": 1,
   "version": "1.0.0",
-  "description": "Record positions and poses, then replay a non-colliding ghost on demand.",
+  "description": "Record a route and watch a ghost replay it.",
   "example": "g.player(); g.ghost(samples=9,every=3)",
   "keywords": [
     "ghost",
@@ -13,7 +13,13 @@
     "race",
     "recording",
     "clone",
-    "time"
+    "time",
+    "lap",
+    "path",
+    "movement",
+    "positions",
+    "poses",
+    "previous"
   ],
   "hooks": [
     "enter",

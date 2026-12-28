@@ -2,7 +2,7 @@
   "id": "illustration",
   "api": 1,
   "version": "1.0.0",
-  "description": "Dedicated color stills with four fresh palettes for each 8-pixel row. A, B or Start returns to play.",
+  "description": "Show color stills with four palettes per 8-pixel row.",
   "example": "from PIL import Image\ncover=g.illustration(\"cover\", Image.new(\"RGB\",(160,144),\"indigo\")); g.on(\"pressed & J_SELECT\",cover)",
   "keywords": [
     "picture",
@@ -14,7 +14,8 @@
     "title",
     "illustration",
     "scanline",
-    "gallery"
+    "gallery",
+    "return"
   ],
   "hooks": [],
   "requires": [],

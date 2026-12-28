@@ -2,7 +2,7 @@
   "id": "combat",
   "api": 1,
   "version": "1.0.0",
-  "description": "Equip melee and ranged weapons, charged attacks, combos, parries, status effects and loot.",
+  "description": "Melee and ranged weapons, combos, parries, status effects and loot.",
   "example": "g.player().attack(\"shot\",damage=2,speed=4); g.combat.block(parry=6)",
   "keywords": [
     "melee",
@@ -20,7 +20,15 @@
     "resistance",
     "boss",
     "hit",
-    "telegraph"
+    "telegraph",
+    "damage over time",
+    "invincibility",
+    "invulnerability",
+    "knockback",
+    "stun",
+    "attack",
+    "charged",
+    "equip"
   ],
   "hooks": [
     "enter",

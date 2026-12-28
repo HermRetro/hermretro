@@ -31,7 +31,7 @@ GUIDES = {
         "g.palette g.background g.canvas canvas.rect canvas.stamp canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.sheet g.art.swap",
     ),
     "api:maps": (
-        "Generate dungeons, connected terrain and paths or import levels.",
+        "Generate seeded room layouts, dungeons, paths and connected terrain or import levels.",
         "g.world.layout layout.rect layout.stamp layout.scatter layout.road g.world.dungeon g.world.biome g.world.connected g.world.import_rooms g.world.load room.path room.inputs room.reachable room.buffer",
     ),
 }

@@ -2,7 +2,7 @@
   "id": "sequence",
   "api": 1,
   "version": "1.0.0",
-  "description": "Script parallel walks, camera pans, dialogue, waits, branches and resumable controls.",
+  "description": "Script parallel walks, camera pans, waits and branching dialogue.",
   "example": "g.state(gate=0); cue=g.sequence(\"open\", (\"wait\",15), (\"do\",\"gate=1\")); g.on(\"pressed & J_A\",cue)",
   "keywords": [
     "sequence",
@@ -19,7 +19,10 @@
     "branch",
     "skip",
     "interrupt",
-    "timeline"
+    "timeline",
+    "scripted",
+    "story",
+    "resumable"
   ],
   "hooks": [
     "input",

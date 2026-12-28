@@ -2,7 +2,7 @@
   "id": "pause",
   "api": 1,
   "version": "1.0.0",
-  "description": "Pause gameplay with one button and optionally advance one simulation tick at a time.",
+  "description": "Pause with a button, stop music or step one frame.",
   "example": "g.pause(\"start\",step=\"select\")",
   "keywords": [
     "pause",
@@ -11,7 +11,10 @@
     "frame",
     "slow",
     "freeze",
-    "clock"
+    "clock",
+    "stop",
+    "resume",
+    "menu"
   ],
   "hooks": [
     "input"

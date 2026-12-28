@@ -2,7 +2,7 @@
   "id": "infrared",
   "api": 1,
   "version": "1.0.0",
-  "description": "Experimental color infrared pulse and signal detection using the cartridge runtime.",
+  "description": "Send and detect infrared pulses on color hardware. Experimental.",
   "example": "g.use(\"infrared\"); g.on(\"pressed & J_B\",\"hr_ir_listen(1)\")",
   "keywords": [
     "experimental",
@@ -13,7 +13,9 @@
     "light",
     "pulse",
     "beacon",
-    "accessory"
+    "accessory",
+    "detection",
+    "signal"
   ],
   "hooks": [
     "init",
