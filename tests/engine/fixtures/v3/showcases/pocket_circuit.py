@@ -94,4 +94,12 @@ g.test("delayed", f"a:2 -:150 {race}").expect(
     race_best_lap=0,
     lost=0,
 )
+# A retry just past the first camera tile should reuse the road for the next crossing.
+g.measure(
+    "reenter",
+    "right+start:6 down+right+start:21 start:2 right:10",
+    setup="a+right:10",
+    max_late=0,
+    expect={"race_started": 1, "overflow": 0},
+)
 g.build()

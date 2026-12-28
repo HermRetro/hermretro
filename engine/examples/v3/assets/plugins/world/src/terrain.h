@@ -11,8 +11,7 @@ static uint16_t cached[4];
 #endif
 
 static uint8_t *region(uint16_t x, uint16_t y) {
-    /* Tags are local region coordinates. Enter and restore invalidate the
-       cache, so only a miss needs a multiply and the global change-log id. */
+    /* Local tags avoid a multiply and a change-log lookup on a hit. */
     uint8_t rx = x >> 4, ry = y >> 4;
     uint8_t slot = (rx & 1) | ((ry & 1) << 1);
     uint16_t tag = ((uint16_t)ry << 8) | rx;
@@ -38,8 +37,7 @@ static const uint8_t *hr_tile_ptr(uint16_t x, uint16_t y) {
     if (!hr_progress.changed) return hr_map_data + y * HR_DIRECT_WIDTH + x;
 #endif
 #ifdef HR_RESIDENT_MAPS
-    /* A 2x2 region room fits without eviction. Restores and room changes
-       invalidate all four slots before the first lookup. */
+    /* A 2x2 region room fits without eviction. Any valid slot is a hit. */
     uint8_t slot = ((uint8_t)x >> 4) | (((uint8_t)y & 16) >> 3);
     if (cached[slot] != 0xffffu) return cache[slot] + offset(x, y);
 #endif

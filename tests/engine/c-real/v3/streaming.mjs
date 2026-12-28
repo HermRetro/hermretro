@@ -105,6 +105,8 @@ g.room("south", ["#"*16+"."*16]*16+["^"*16+"~"*16]*16)
 g.on("pressed & J_A","dirty=hr_put(255,255,TERRAIN_u35)")
 g.on("pressed & J_DOWN","hr_go(ROOM_south,0,0)")
 g.on("pressed & J_UP","hr_go(ROOM_north,0,0)")
+g.on("pressed & J_B","hr_go(stage,0,0)")
+g.on("pressed & J_START","hr_reset_world()")
 g.native("""
     probes = !!(hr_at(120,127) & MAT_SOLID)
            + 2 * !!(hr_at(128,127) & MAT_SOLID)
@@ -113,7 +115,9 @@ g.native("""
            + 16 * !!(hr_at(255,255) & MAT_SOLID);
 """,phase="events")
 g.route("probe",("-:20",{"probes":14}),("a:6 -:12",{"dirty":1,"probes":22}),
-        ("down:4 -:40",{"stage":1,"probes":1}),("up:4 -:40",{"stage":0,"probes":22,"overflow":0}))
+        ("b:4 -:10",{"stage":0,"probes":22}),
+        ("down:4 -:40",{"stage":1,"probes":1}),("up:4 -:40",{"stage":0,"probes":22}),
+        ("start:4 -:40",{"stage":0,"probes":14,"overflow":0}))
 g.build()`,
   );
 });

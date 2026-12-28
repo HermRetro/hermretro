@@ -48,9 +48,16 @@ void hr_pop(void) BANKED {
     hr_go(back->stage, back->x, back->y);
 }
 
+/* Region tags are local to this room. Keep decoded terrain on a retry
+   unless changing rooms or replacing the map's edit history. */
+static void invalidate_map(void) {
+    memset(cached, 255, sizeof(cached));
+    shown_x = shown_y = -32;
+}
+
 void hr_reset_world(void) BANKED {
 #if hrp_world_changes
-    if (hr_progress.changed) shown_x = shown_y = -32;
+    if (hr_progress.changed) invalidate_map();
     hr_progress.changed = 0;
     reindex();
 #endif
@@ -62,8 +69,7 @@ void hr_restore_world(void) BANKED {
 #if defined(HR_USE_materials) || defined(HR_USE_tactics)
     ++hr_terrain_revision;
 #endif
-    memset(cached, 255, sizeof(cached));
-    shown_x = shown_y = -32;
+    invalidate_map();
     if (hr_progress.depth > HR(stack)) hr_progress.depth = 0;
 #if hrp_world_changes
     if (hr_progress.changed > HR(changes)) hr_progress.changed = 0;
@@ -101,7 +107,7 @@ void hr_change_room(void) BANKED {
 
 void HR(enter)(void) BANKED {
     const hr_area_t *r = &hr_rooms[stage];
-    if (!world_width || stage != previous_stage) shown_x = shown_y = -32;
+    if (!world_width || stage != previous_stage) invalidate_map();
     world_width = r->width;
     world_height = r->height;
     row_width = r->columns;
@@ -111,7 +117,6 @@ void HR(enter)(void) BANKED {
     if (spawn_x >= 0) camera_x = spawn_x;
     if (spawn_y >= 0) camera_y = spawn_y;
 #endif
-    memset(cached, 255, sizeof(cached));
     room_changed = 1;
 }
 

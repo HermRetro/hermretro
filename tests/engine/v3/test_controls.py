@@ -20,6 +20,18 @@ g.build()""")
         self.assertIn("int16_t round_state = 2;", (self.index.parent / "art.c").read_text())
         self.assertTrue(any(text.startswith("g.controls(") for text in data["manual"]["api:game"]["calls"]))
 
+    def test_restart_clears_the_shared_edge_table_once_before_game_code(self):
+        self.convert("""g=Game(count=0)
+g.player()
+g.on("held & J_A","++count",edge="rise")
+g.on("held & J_B","--count",edge="fall")
+g.native("count = 7;",phase="restart")
+g.build()""")
+        source = (self.index.parent / "art.c").read_text()
+        self.assertIn("uint8_t hr_edges[2];", source)
+        self.assertEqual(source.count("memset(hr_edges,"), 1)
+        self.assertLess(source.index("memset(hr_edges,"), source.index("count = 7;"))
+
     def test_only_reachable_defaults_are_reported_and_conflicts_suggest_a_fix(self):
         info = self.convert("""g=Game()
 g.player()

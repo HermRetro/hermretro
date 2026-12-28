@@ -41,6 +41,7 @@ test("Pocket Circuit times two scrolling laps, rivals, a missed start and a retr
   const { late, event } = runs.pace.metrics;
   assert.equal(event.count, 2);
   assert.equal(late, 0);
+  assert.equal(runs.reenter.metrics.late, 0);
   // Compare the playfield independently of the ticking lap counter.
   const field = (route) => screen(route).subarray(0, 160 * 136 * 4);
   assert.ok(!field("grid").equals(field("bay")));

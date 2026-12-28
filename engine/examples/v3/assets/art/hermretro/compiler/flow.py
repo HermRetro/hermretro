@@ -53,8 +53,6 @@ class Flow:
 
     def compile(self, plan):
         lines = {phase: [] for phase in PHASES}
-        if self.edge_count:
-            lines["restart"].append("memset(hr_edges, 0, sizeof(hr_edges));")
         gates = {}
         for system, when, phases in self.gates:
             if system not in plan.packages:
