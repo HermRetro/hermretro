@@ -98,13 +98,13 @@ class Machine:
         fn = f"uint8_t hr_machine_{self.name}(uint8_t frame) BANKED"
         out.header += f"\n{fn};"
         out.files[f"game_machine_{self.name}.c"] = module(f"""
-static const hr_cell_point_t points[]={{{positions}}};
-static const uint8_t states[][{len(cells)}]={{
+static const hr_cell_point_t hr_patch_points[]={{{positions}}};
+static const uint8_t hr_patch_states[][{len(cells)}]={{
 {("," + chr(10)).join(states)}
 }};
 {fn} {{
     if(stage!=ROOM_{self.room.name} || frame>={len(states)}) return 0;
-    return hr_patch(points, states[frame], {len(cells)});
+    return hr_patch(hr_patch_points, hr_patch_states[frame], {len(cells)});
 }}
 """)
 

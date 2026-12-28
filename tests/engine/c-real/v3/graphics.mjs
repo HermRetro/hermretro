@@ -288,3 +288,36 @@ g.build()`,
     assert.deepEqual(lit, y >= 16 && y < 25 ? [0, 16, 24, 47, 55] : y >= 48 && y < 56 ? [16, 24] : [], "row " + y);
   }
 });
+
+test("a cover and a printer ticket have independent pictures and private tables", { skip }, async (t) => {
+  await compose(
+    t,
+    `from PIL import Image
+from hermretro import Game
+g=Game(dots=2,bitmap=3,attrs=4,inks=5)
+cover=g.illustration("cover",Image.new("RGB",(160,144),"indigo"))
+ticket=g.printer.image("ticket",[[0,1,2,3]*40]*16)
+g.controls(select=cover,a=ticket)
+g.check("cover","select:18",picture=1,print_state=0,bitmap=3,attrs=4,inks=5)
+g.check("print","a:100",picture=0,print_state=5,dots=2)
+g.build()`,
+  );
+});
+
+test("tile and band conditions read the game's frame, wait and mask fields", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(frame=0,frames=4,wait=0,colors=7,mask=0,visible=0)
+g.animated_tile("ripple", [["1"*8]*8,["2"*8]*8],speed=2,when="wait && frame")
+g.terrain("r","ripple")
+g.room("pond",["r."*10]*18)
+g.band(0, ["r..."], drift=1,when="mask")
+g.lighting.tint("dusk","321850",strength=5)
+g.controls(a="frame = wait = mask = 1")
+g.on("1","visible=hr_band_mask()")
+g.check("idle","-:16",upload_peak=0,visible=0)
+g.check("active","a:16",upload_peak=1,visible=1,colors=7,frames=4)
+g.build()`,
+  );
+});

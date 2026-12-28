@@ -21,16 +21,16 @@ class Cycle:
         out.header += f"\n{fn};"
         gate = "" if self.when == "1" else f"if (!({self.when})) return;"
         out.files[f"game_cycle_{name}.c"] = module(
-            array("frames", b"".join(self.frames), private=True)
+            array("hr_tile_frames", b"".join(self.frames), private=True)
             + f"""
 {fn} {{
-    static uint8_t frame, wait = {self.speed};
+    static uint8_t hr_tile_phase, hr_tile_delay = {self.speed};
     {gate}
-    if (wait && --wait) return;
+    if (hr_tile_delay && --hr_tile_delay) return;
     if (uploads == HR_UPLOAD_JOBS) return;
-    if (++frame == {len(self.frames)}) frame=0;
-    hr_transfer(TILE_{name}, 1, frames + ((uint16_t)frame << 4), 0);
-    wait={self.speed};
+    if (++hr_tile_phase == {len(self.frames)}) hr_tile_phase=0;
+    hr_transfer(TILE_{name}, 1, hr_tile_frames + ((uint16_t)hr_tile_phase << 4), 0);
+    hr_tile_delay={self.speed};
 }}
 """
         )

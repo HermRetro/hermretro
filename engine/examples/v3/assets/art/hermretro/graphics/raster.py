@@ -77,7 +77,7 @@ class Raster:
             cells.extend(b.cells(self.game.world))
             x = f"camera_x >> {b.parallax.bit_length() - 1}" if b.parallax else "0"
             positions.append(f"    x[{index}]=(uint8_t)({x})+drift[{index}];")
-            controls.append(f"    if({b.when}) mask|={1 << index};")
+            controls.append(f"    if({b.when}) hr_visible_bands|={1 << index};")
             for y in range(b.y, b.end, 4 if b.wave else 144):
                 schedule[y] = (index, offset & 255, b.wave)
             if b.end < 144:
@@ -99,9 +99,9 @@ class Raster:
 uint8_t hr_band_mask(void) BANKED;
 """
         out.files["game_bands.c"] = module(
-            "uint8_t hr_band_mask(void) BANKED {\n    uint8_t mask=0;\n"
+            "uint8_t hr_band_mask(void) BANKED {\n    uint8_t hr_visible_bands=0;\n"
             + "\n".join(controls)
-            + "\n    return mask;\n}"
+            + "\n    return hr_visible_bands;\n}"
         )
         out.files["game_backdrop.h"] = (
             array("backdrop", tiles, private=True)

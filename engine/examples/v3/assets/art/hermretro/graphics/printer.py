@@ -38,10 +38,10 @@ class Printer:
                 sources[data] = fn
                 out.header += f"uint8_t {fn}(uint16_t at) BANKED;\n"
                 out.files[f"game_paper_{i}.c"] = module(
-                    array("dots", data, private=True)
+                    array("hr_print_dots", data, private=True)
                     + f"""
 uint8_t {fn}(uint16_t at) BANKED {{
-    return at<sizeof(dots) ? dots[at] : 0;
+    return at<sizeof(hr_print_dots) ? hr_print_dots[at] : 0;
 }}
 """
                 )

@@ -5,7 +5,7 @@
 enum { INITIALIZE = 1, START_PRINT = 2, DATA = 4, STATUS = 15 };
 static const uint8_t settings[] = {1, 0x13, 0xe4, 0x40};
 static uint16_t length, offset, checksum, polls;
-static uint8_t picture, command, printing;
+static uint8_t HR(picture), command, printing;
 uint8_t print_state, print_status, print_strips;
 
 static void packet(uint8_t cmd, uint16_t bytes) {
@@ -21,7 +21,7 @@ static void stop(uint8_t result) {
 
 uint8_t hr_print(uint8_t id) BANKED {
     if (print_state == PRINT_BUSY || id >= sizeof(strips)) return 0;
-    picture = id;
+    HR(picture) = id;
     print_state = PRINT_BUSY;
     print_status = print_strips = printing = 0;
     polls = 0;
@@ -47,7 +47,7 @@ static void next_packet(void) {
         packet(DATA, 640);
     else if (command == DATA && length) {
         ++print_strips;
-        packet(DATA, print_strips < strips[picture] ? 640 : 0);
+        packet(DATA, print_strips < strips[HR(picture)] ? 640 : 0);
     } else if (command == DATA)
         packet(START_PRINT, 4);
     else if (command == STATUS && printing && !(print_status & 2))
@@ -75,7 +75,7 @@ static uint8_t outgoing(void) {
     }
     uint16_t i = offset - 6;
     if (i < length) {
-        if (command == DATA) return read_dot(picture, print_strips * 640u + i);
+        if (command == DATA) return read_dot(HR(picture), print_strips * 640u + i);
         return settings[i];
     }
     if (i == length) return checksum;

@@ -39,16 +39,16 @@ class Illustrations:
             data = b"".join(planar(tile) for tile in frame.patterns)
             inks = [word(c) for colors in frame.palettes for c in colors]
             out.files[f"game_picture_{name}.c"] = module(
-                array("bitmap", data, private=True)
-                + array("attrs", attrs, private=True)
-                + array("inks", inks, "uint16_t", private=True)
+                array("hr_image_tiles", data, private=True)
+                + array("hr_image_attrs", attrs, private=True)
+                + array("hr_image_inks", inks, "uint16_t", private=True)
                 + f"""
 {fn} {{
-    memcpy(hr_inks,inks,sizeof(inks));
-    set_bkg_data(0,0,bitmap);
+    memcpy(hr_inks,hr_image_inks,sizeof(hr_image_inks));
+    set_bkg_data(0,0,hr_image_tiles);
     VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_data(0,104,bitmap+4096);
-    set_bkg_tiles(0,0,20,18,attrs);
+    set_bkg_data(0,104,hr_image_tiles+4096);
+    set_bkg_tiles(0,0,20,18,hr_image_attrs);
     VBK_REG=VBK_TILES;
 }}
 """

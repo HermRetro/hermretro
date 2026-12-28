@@ -71,10 +71,10 @@ class Lighting:
             plan.charge("lighting", "rom", 2 * len(values))
             sprites = f"hr_apply_palette(8,{len(art.obj)},row+{len(art.bg) * 4});" if art.obj else ""
             out.files[f"game_ramp_{name}.c"] = module(
-                array("colors", values, "uint16_t", private=True)
+                array("hr_ramp_data", values, "uint16_t", private=True)
                 + f"""
 {fn} {{
-    const uint16_t *row=colors+(uint16_t)step*{stride};
+    const uint16_t *row=hr_ramp_data+(uint16_t)step*{stride};
     hr_apply_palette(0,{len(art.bg)},row);
     {sprites}
 }}

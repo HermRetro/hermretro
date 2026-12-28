@@ -90,3 +90,23 @@ g.test("storage","start:8 -:90 right:3 -:12").expect(push_depth=1,moves=1).then(
     "a:8 -:90",push_depth=0,overflow=0)
 g.build()`);
 });
+
+test("a gate and a moving machine leave the player's progression points intact", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(states=4)
+g.room("workshop",["..X................."]+["."*20]*17)
+g.player()
+g.puzzle.signal("power","held & J_B")
+g.puzzle.gate("shutter","power",at="X")
+mill=g.machine("mill",["###","###"],at=(8,3))
+mill.variant("open",["###","#.#"])
+g.on("pressed & J_A",mill.show("open"))
+g.progress.levels([10,30])
+g.on("pressed & J_A","xp+=10")
+g.test("change","a+b:8").expect(level=2,points=1,states=4,shutter=1,machine_refused=0).then(
+    "-:8",shutter=0,level=2,points=1,states=4)
+g.build()`,
+  );
+});
