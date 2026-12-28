@@ -11,7 +11,7 @@ metadata:
 
 # HermRetro V3
 
-Build one playable interaction first. Stay on this page until a specific edit needs a lookup. Players, controls and endings are optional.
+Build one interaction from this page. Look up only the rule you need next. Players, controls and endings are optional.
 
 * Resume with `chromatic_project_inspect {"summary":true}`. Preserve existing work.
 * Create once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. For plain C choose `"foundation":"bare"` and edit src/main.c.
@@ -42,7 +42,7 @@ Run `chromatic_project_script {"script":"assets/art/make.py"}` then `chromatic_r
 * **State** — `g.state(energy=3,turns=0,power=0)` declares counters. `g.controls(b=("energy","--energy"),after="++turns")` handles fresh presses with C condition and action. `g.on("held & J_B","++power")` runs while held.
 * **Movement** — Place by marker or pixel `at=(16,56)`. Player speed defaults to 2. Start resets with a player. Tiles are 8×8, `#` solid. Try `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
 * **Drawing** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` and `g.background("bay",c)` instead of a room. Sprite pixels 0 and . are transparent. `g.draw("spark",8,8,when="lit")` accepts C expressions. HUD rows take eight pixels at the bottom. Reserve digits with `{score:4}`.
-* **Testing** — `g.test("tap","right:45").expect(light=2).then("a:4",lit=1)` checks 1–8 fields per step. Use `sync=True` for exact ticks or `screen=True` to capture.
+* **Testing** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` checks 1–8 fields per step and captures both. Use `sync=True` without screens for exact ticks.
 
 ## When blocked
 

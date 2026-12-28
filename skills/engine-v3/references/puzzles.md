@@ -36,3 +36,11 @@ Each named output is a game field. A gate uses solid # and empty . by default. S
 size=(width,height), closed and opened to customize it. Check puzzle_waiting for
 obstructions, puzzle_refused for a full change log. Include switches and latches
 in save fields to keep their state. Gate collision follows saved terrain.
+
+## Doors and visits
+
+Use `push=True` on a door into a temporary room and `to="return"` on the way back. Place one start per room with the same marker or `g.spawn("player",room="hill",at=(24,24))`. For a scripted finale set `ending=True` on the room.
+
+On a locked door use `open_sprite="lit"` for its unlocked pose and `g.on("refused",knock,edge="rise")` for a single knock. Use `edge="fall"` for release.
+
+Check both lock states. Override path inputs with `speed=3` or `body=(16,12)`. `g.world.strict=True` rejects warnings. A near_ledge warning flags a jump up to three pixels short. The 20×18 room cache defaults to 4,096 ROM bytes. Set `g.world.screen_cache` from 0 to 12,000.

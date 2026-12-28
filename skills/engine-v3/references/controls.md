@@ -1,20 +1,17 @@
-# States and button actions
+# Buttons and named states
 
 ```python
 from hermretro import Game
-g = Game("Dew", dew=0, charge=1, turns=0)
-battle = g.states("round_state", "pick grow bloom")
-g.controls(battle.is_("pick"), a=battle.set("grow"))
-g.controls(battle.is_("grow"), b="++dew", a="dew+=2",
-           select=("charge", "charge=0;dew+=3"), after="++turns")
-g.on("dew>=4", battle.set("bloom"))
-g.check("start", "a:10", round_state="grow", turns=0)
-g.check("priority", "a:4 -:4 b+a:6", dew=1, turns=1)
-g.check("flower", "a:4 -:4 select:6 -:4 b:6", round_state="bloom", turns=2)
+g=Game(ink=2,marks=0)
+page=g.states("page", "shut open")
+g.controls(page.is_("shut"),a=page.set("open"))
+g.controls(page.is_("open"),b=("ink","--ink"),a="++ink",after="++marks")
+g.check("open","a:6",page="open",marks=0)
+g.check("priority","a:4 -:4 b+a:6",ink=1,marks=1)
 g.build()
 ```
 
-* `g.controls` tests fresh presses in events. The first eligible button wins. A pair means (condition, action). Only a valid action runs `after` and consumes the group's presses until release. State transitions consume all new presses. Use separate groups for simultaneous actions, `consume=False` to pass input on, or `phase="update"` before movement.
-* Buttons are a, b, start, select, left, right, up, down. For continuous input use `g.on("held & J_A","++power")`. Use `released` for release. Pause and menus act first. With a player, Start resets unless `restart=False`.
-* `g.states` assigns integers from zero. Choose `initial="grow"` or keep save IDs with `{"pick":0,"grow":1,"bloom":3}`. Check by label or number. Use `battle.value("grow")` in Python and `HR_STATE_round_state_grow` in C.
-* The project summary lists controls, priority and guards from the last conversion. Read source for custom C or overlapping `g.on` handlers. Check conversion warnings for conflicts.
+* First eligible press wins. A pair means (C condition, action). Only valid actions run `after`. A state change consumes new presses. Menus and pause act first.
+* Bind a, b, start, select or directions. Use separate groups for simultaneous actions. `consume=False` passes presses on. `phase="update"` runs before movement instead of in events.
+* For continuous input use `g.on("held & J_B","++marks")`. Use `released` for release. With a player, Start resets unless `restart=False`.
+* States count from zero. Use `initial="open"`, fix IDs with `{"shut":0,"open":3}`, read `page.value("open")` or `HR_STATE_page_open`. Inspect the project summary for bindings and conflicts.

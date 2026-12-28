@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
+import { guides } from "./guides.mjs";
 
 // Run only the repository's shipped examples in this test. Inspection in the
 // studio is data-only, even if an installed package supplies a recipe.
@@ -26,41 +27,27 @@ for (const [name, guide] of Object.entries(manual).filter(([id]) => id.startsWit
   });
 }
 
-const skill = new URL("../../../../skills/engine-v3/", import.meta.url);
-const guides = ["actors", "animation", "art", "combat", "controls", "interface", "movement", "play", "puzzles", "timing", "rpg", "scenes", "worlds"];
 function example(guide, language, number = 1) {
   const block = guide.split("```" + language + "\n")[number];
   assert.ok(block, "Missing " + language + " example");
   return block.split("```")[0];
 }
 
-for (const file of ["SKILL.md", ...guides.map((name) => "references/" + name + ".md")]) {
-  test("V3 guide " + file + " starts a playable game from just the documented files", { skip }, async (t) => {
-    const guide = await readFile(new URL(file, skill), "utf8");
-    await compose(t, example(guide, "python"));
-  });
+// Each complete Python game runs as written. Two pages need companion source files.
+const helpers = {
+  "references/native.md": (text) => ({ "assets/art/logic/board.c": example(text, "c") }),
+  "references/plugins.md": (text) => ({
+    "assets/plugins/local.pulse/plugin.json": example(text, "json"),
+    "assets/plugins/local.pulse/src/plugin.c": example(text, "c"),
+    "assets/plugins/local.pulse/play-routes.json": example(text, "json", 2),
+  }),
+};
+for (const { file, text, games } of guides) {
+  if (file === "SKILL.md" || helpers[file]) assert.equal(games.length, 1, file);
+  for (const [index, game] of games.entries()) {
+    const label = games.length === 1 ? file : `${file} #${index + 1}`;
+    test(`V3 guide ${label} starts a playable game from just the documented files`, { skip }, async (t) => {
+      await compose(t, game, helpers[file]?.(text));
+    });
+  }
 }
-
-const pages = ["native", "plugins", "plugin-api"];
-const sections = (
-  await Promise.all(pages.map((name) => readFile(new URL(`references/${name}.md`, skill), "utf8")))
-).flatMap((guide) => guide.split(/^## /m));
-
-test("V3 guide references/native.md compiles the private helper in its own game", { skip }, async (t) => {
-  const section = sections.find((text) => text.startsWith("Private game code"));
-  await compose(t, example(section, "python"), { "assets/art/logic/board.c": example(section, "c") });
-});
-
-test("V3 guide references/plugins.md builds and replays the reusable plugin", { skip }, async (t) => {
-  const section = sections.find((text) => text.startsWith("Add a capability"));
-  await compose(t, example(section, "python"), {
-    "assets/plugins/local.pulse/plugin.json": example(section, "json"),
-    "assets/plugins/local.pulse/src/plugin.c": example(section, "c"),
-    "assets/plugins/local.pulse/play-routes.json": example(section, "json", 2),
-  });
-});
-
-test("V3 guide references/plugin-api.md reads an automatically banked data table", { skip }, async (t) => {
-  const section = sections.find((text) => text.startsWith("Banked tables"));
-  await compose(t, example(section, "python"));
-});

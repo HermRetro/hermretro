@@ -23,6 +23,15 @@ the individual glyphs as needed. Pass the same room names to `g.travel.menu` thr
 
 ## Dialogue options
 
+```python
+g.ui.style(proportional=True,lines=2)
+talk=g.dialogue("offer",["Welcome.","Light the path?"],speaker="Ivy",speed=2,
+                choices={"Yes":"--gems","No":""})
+g.on("gems && (pressed & J_B)",talk)
+```
+
+Pass one string or a list of pages. Choices map labels to C actions. Set `button="b"` for direct binding. Test `dialogue=0` for closed.
+
 Set `speed=0` to show the full page or set the frames per nonblank tile.
 A or B reveals the rest of a page. B cancels first if enabled.
 Pass `portrait="ivy"` for a defined sprite. Its four ink indices use the window

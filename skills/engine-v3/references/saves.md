@@ -31,3 +31,7 @@ Use `g.save.menu("read",button="select")` to load. Both return calls usable insi
 menu. Pass distinct labels for all slots, and change the confirmation labels with
 `confirm=("Store","Return")`. The display counts from one. Native save_slot counts from zero
 and changes only on success. Check save_ok and save_error before awarding progress.
+
+## Cold boots
+
+`g.reboot("remember","a:30 -:40",expect={"score":99})` plays the save path, copies RAM and powers on from scratch. Set `after="start:10 -:40"` for manual load or `corrupt=0` to invert a byte on the copy.
