@@ -8,6 +8,33 @@ Call `g.paint("stone",3,4)` to display a previously defined tile at map cell (3,
 It uses `hr_cell(3,4,TILE_stone,PAL_stone)`. Prefer terrain for whole rooms or collision changes.
 `g.art.swap("blue","moth","091427 4967b1 83b3e8 dbffff")` shares sprite patterns across colors.
 
+## Draw exact pixels and reuse scenery
+
+```python
+from hermretro import Game
+g = Game("Harbor")
+sign = g.canvas(48,16,"171830 374875 ec8d56 ffefad")
+sign.rect(0,0,48,16,2,outline=True).text(24,4,"PIER",align="center",shadow=1)
+wall = g.tiles(sign,material="solid")
+coast = g.world.layout(20,18).stamp(7,4,wall).stamp(7,12,wall)
+g.room("dock",coast)
+g.player(at=(64,64))
+g.check("sign","up:25",hero={"y":48},screen=True)
+g.build()
+```
+
+Canvas coordinates are pixels. Draw with `rect(x,y,w,h,index)`, `line(x,y,x2,y2,index)`,
+or `stamp(x,y,".33. 3223")`. The dot leaves the old pixel alone. Zero paints index zero.
+Use `flip_x=True` or `flip_y=True` to mirror stamps. Text uses the game font and custom
+glyphs. For a full scene use `c=g.canvas()`, set palette bands with
+`c.palette("sky",y=0,height=48)`, then `g.background("bay",c,markers=rows)`.
+Palettes start and end on tile boundaries. An indexed canvas keeps its exact pixel indices.
+For sprites give `g.sprite` the canvas's `rows` and a sprite palette.
+
+Map coordinates are tiles. `g.tiles(pixel_rows,colors,material)` also accepts index rows
+such as `["12333321"]*8`. The result fits `layout.stamp` or `g.room`. Repeated patterns
+share tile memory, including mirrors on color-only cartridges. Use multiples of 8 for maps.
+
 ## Import a picture
 
 ```python

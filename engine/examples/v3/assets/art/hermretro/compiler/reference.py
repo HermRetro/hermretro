@@ -8,6 +8,7 @@ from ..actors.movement import ABILITIES, MOVEMENT, RANGES
 from ..actors.placements import OPTIONS
 from ..actors.prefabs import AI, CONTROLS, ROLES, Actor
 from ..graphics.background import background
+from ..graphics.canvas import Canvas
 from ..testing.assertions import Scenario
 from ..timeline.states import States
 from ..world.layout import Layout
@@ -26,8 +27,8 @@ GUIDES = {
         "g.check g.test scenario.expect scenario.then g.route g.goal g.idle g.measure g.response g.timing g.reboot g.covers g.debug",
     ),
     "api:art": (
-        "Create pixel art, sprite sheets, backgrounds, palettes and tiles.",
-        "g.palette g.background g.tile g.paint g.sprite g.draw g.art.sheet g.art.swap",
+        "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps.",
+        "g.palette g.background g.canvas canvas.rect canvas.stamp canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.sheet g.art.swap",
     ),
     "api:maps": (
         "Generate dungeons, connected terrain and paths or import levels.",
@@ -110,6 +111,7 @@ def call(game, name):
         g=game,
         Game=type(game),
         actor=Actor,
+        canvas=Canvas,
         room=Room,
         layout=Layout,
         machine=Machine,

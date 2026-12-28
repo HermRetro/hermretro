@@ -30,11 +30,14 @@ class Art:
         self.reports = {}
         self.cache = FitCache()
 
+    def colors(self, values):
+        if isinstance(values, str) and values in self.palettes:
+            return self.palettes[values]
+        return palette(values)
+
     def color(self, values, sprite=False):
         bank = self.obj if sprite else self.bg
-        colors = (
-            self.palettes[values] if isinstance(values, str) and values in self.palettes else palette(values)
-        )
+        colors = self.colors(values)
         if colors not in bank:
             if len(bank) == 8:
                 raise ValueError(

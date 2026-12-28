@@ -79,15 +79,16 @@
     "assets/art/hermretro/compiler/plan.py": "faad246fca9ed1355ddeeefae760a40b7b35ff62a497c2a7f6f68394766052f2",
     "assets/art/hermretro/compiler/plugin_sources.py": "ef5be425322e120be83fec47d02baacee9bcaf8ca6b16c44d45999bd4b6adf7b",
     "assets/art/hermretro/compiler/publish.py": "8861f2c4908ce03cc266c9ee62fccd89c82d327e08c11f06f89bb704d668372b",
-    "assets/art/hermretro/compiler/reference.py": "a5e37d2a951a89288a943a57c36bc71acc308344875054f770c380b5ff8fa7b3",
+    "assets/art/hermretro/compiler/reference.py": "8804e70ddf911122f5950d7ce6e677e3b2fa1e17a1465ad2c52bc4467dc311c3",
     "assets/art/hermretro/compiler/report.py": "f5b30d66b7e6242f5a59e87241de52c0f0147bbdcba7c3ba157cd7d5dce4c05f",
     "assets/art/hermretro/compiler/symbols.py": "5ceecfbd651b388e8ae416d8d7049892dccaf3aa5958edacb9b1d9325e0e8498",
-    "assets/art/hermretro/game.py": "a2c60969f93ae7de15fffdb6a4eb19068e7b07792523e0d2d21c331b54aa0a57",
+    "assets/art/hermretro/game.py": "8acfbf301191d251bdf52732d4119d22c739f1288678bd46950aaa7b680c7ba7",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "54721719f5b40cbeab1b94415ac9f6970f5a3d1b2831bc9e67605c56d775b10b",
-    "assets/art/hermretro/graphics/art.py": "5eccfc48ad8ce35cbd649ad28fbfb8558f1c9e12a613987ccfc0225b5e3d440e",
-    "assets/art/hermretro/graphics/background.py": "9fbb389fa917fd32d7c1866922cab2e0e81273a2e86b0584038c777766f5ffd3",
+    "assets/art/hermretro/graphics/art.py": "387ff266d513d812a590caffdc1d74c0e91798c24aff88e259d34c7ed85ddc16",
+    "assets/art/hermretro/graphics/background.py": "4c49d7667f74d57ac5c5b6752c3ae5dc78ee8c904b788b84c02ed5b1bcf5f4f5",
     "assets/art/hermretro/graphics/cache.py": "2938f1dfbcd7233be473ec6d28d7823d12fe550c41416f522e3777c59778e2e5",
+    "assets/art/hermretro/graphics/canvas.py": "07d39e1729512d6fef5e4786677a91d2bcc4a2d778e10a0fe7e6797b38f1c53f",
     "assets/art/hermretro/graphics/illustrations.py": "56efdb1259fe86a7c142e772450de4102c483a9564ab0937907c06777d7da3dd",
     "assets/art/hermretro/graphics/indexed.py": "e253595397d469565f65364b52776378bc65248933a20d0267d331da730af724",
     "assets/art/hermretro/graphics/lighting.py": "c529e03974df900e4dcbbf5e95ef05ebef72f38709a380d76228a69de1b7c610",
@@ -146,7 +147,7 @@
     "assets/art/hermretro/world/inspect.py": "c05f6d68d6f3c1d70b20fbbcecdab2f3c6e0c4f650c44d81af69f45f88f47d50",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "b6181928d0cd2627e93bcb3ab74fb45c37b8730eaf623035014bfd388253c282",
-    "assets/art/hermretro/world/maps.py": "8762853e227c769babf19ac66b7ad925c20e9dec4b419b5af5bfe77837ab38fa",
+    "assets/art/hermretro/world/maps.py": "99fdda55d378020f7b19342323dcdce2dd2b2dbf35c9d22fcd484968c6819222",
     "assets/art/hermretro/world/materials.py": "bc806739a8b1394b482677d6db932a1c21e2b28ff9d23ad26c4eac3e714d3b02",
     "assets/art/hermretro/world/paths.py": "0a17fa5c2bdc220415f169821bdf5cc7e3cea28a5083a2470e1ef54214754ed7",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
@@ -357,6 +358,13 @@
       "calls": [
         "g.palette(name, colors)",
         "g.background(name, image, *, markers=None, materials=None, terrain='', slots=None, protect=(), dither=False, proof=None, controller=None)",
+        "g.canvas(width=160, height=144, colors='default')",
+        "canvas.rect(x, y, width, height, color, *, outline=False)",
+        "canvas.stamp(x, y, rows, *, flip_x=False, flip_y=False)",
+        "canvas.line(x, y, end_x, end_y, color)",
+        "canvas.text(x, y, text, color=3, *, scale=1, spacing=1, align='left', shadow=None)",
+        "canvas.palette(colors, *, x=0, y=0, width=None, height=None)",
+        "g.tiles(image, colors='default', material='')",
         "g.tile(name, pixels, colors='default')",
         "g.paint(name, x, y, *, phase='render', when='1')",
         "g.sprite(name, pixels, colors='default')",
@@ -364,7 +372,7 @@
         "g.art.sheet(name, source, *, width=8, height=None, colors='default', frames=None)",
         "g.art.swap(name, pose, colors)"
       ],
-      "description": "Create pixel art, sprite sheets, backgrounds, palettes and tiles."
+      "description": "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps."
     },
     "api:checks": {
       "calls": [

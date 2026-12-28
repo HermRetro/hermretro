@@ -3,7 +3,8 @@
 from ..compiler.contract import number
 from ..world.layout import symbol
 from ..world.maps import mask
-from .pixels import planar
+from .canvas import Canvas
+from .pixels import block, pixels, planar
 from .quantize import convert
 
 
@@ -14,6 +15,36 @@ def pattern(art, pixels, mirror):
         if encoded in art.static:
             return art.static[encoded], flags
     return art.allocate(planar(pixels)), 0
+
+
+def _cell(game, rows, palette, material):
+    tile, flip = pattern(game.art, rows, game.target == "gbc")
+    return game.world.picture_tile(tile, palette | flip, material)
+
+
+def tiles(game, image, colors, material):
+    """Slice an exact indexed picture into reusable map rows for layout.stamp."""
+    flags = mask(material)
+    if isinstance(image, Canvas):
+        if colors != "default":
+            raise ValueError("Set colors on the canvas before slicing it into tiles")
+        data = image.picture()
+        width = data.image.width // 8
+        banks = [game.art.color(bank) for bank in data.palettes]
+        cells = [
+            _cell(game, rows, banks[group], flags)
+            for rows, group in zip(data.patterns, data.indices, strict=True)
+        ]
+        return ["".join(cells[i : i + width]) for i in range(0, len(cells), width)]
+    rows = pixels(image, game.art.colors(colors))
+    width, height = len(rows[0]), len(rows)
+    if width % 8 or height % 8 or width * height > 512 * 512:
+        raise ValueError("Use 8-pixel multiples up to 262144 pixels per map stamp")
+    bank = game.art.color(colors)
+    return [
+        "".join(_cell(game, block(rows, x, y), bank, flags) for x in range(0, width, 8))
+        for y in range(0, height, 8)
+    ]
 
 
 def replacements(name, markers, terrain, rules):
@@ -48,10 +79,19 @@ def background(
 ):
     art = game.art
     available = 8 - len(art.bg) if game.target == "gbc" else 1
+    exact_limit = 1 if game.target == "compatible" else slots
     if slots is None:
         slots = max(1, available)
     number(slots, 1, 8 if game.target == "gbc" else 1, "background palette groups")
-    result = convert(image, cache=art.cache, slots=slots, protect=protect, dither=dither, proof=proof)
+    if isinstance(image, Canvas):
+        if protect or dither:
+            raise ValueError("Canvas indices are exact. Use protect and dither for RGB images.")
+        result = image.picture()
+        if proof:
+            result.image = result.preview
+            result.proof(proof)
+    else:
+        result = convert(image, cache=art.cache, slots=slots, protect=protect, dither=dither, proof=proof)
     width, height = result.image.width // 8, result.image.height // 8
     if markers is not None:
         markers = list(markers)
@@ -65,23 +105,18 @@ def background(
         for i, group in enumerate(result.indices)
         if not replace or markers[i // width][i % width] not in replace
     }
+    if isinstance(image, Canvas) and exact_limit is not None and len(used) > exact_limit:
+        raise ValueError(
+            f"{name} uses {len(used)} palette groups. The limit is {exact_limit}. Share canvas colors."
+        )
     palettes = {i: art.color(result.palettes[i]) for i in sorted(used)}
-    forms = {record: mark for mark, record in game.world.terrain.items() if ord(mark) >= 0xE000}
     symbols = []
-    for i, pixels in enumerate(result.patterns):
+    for i, cell in enumerate(result.patterns):
         mark = markers[i // width][i % width] if markers else "."
         if mark in replace:
             symbols.append(mark)
             continue
-        tile, flip = pattern(art, pixels, game.target == "gbc")
-        record = (tile, palettes[result.indices[i]] | flip, rules.get(mark, 0))
-        if record not in forms:
-            key = chr(0xE000 + len(forms))
-            if key in game.world.terrain:
-                raise ValueError("Private-use map symbols are reserved for picture tiles")
-            forms[record] = key
-            game.world.terrain[key] = record
-        symbols.append(forms[record])
+        symbols.append(_cell(game, cell, palettes[result.indices[i]], rules.get(mark, 0)))
     rows = ["".join(symbols[i : i + width]) for i in range(0, len(symbols), width)]
     room = game.room(name, rows, controller=controller)
     room.overlay = markers

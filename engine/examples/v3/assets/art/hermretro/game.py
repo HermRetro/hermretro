@@ -11,7 +11,8 @@ from .compiler.flow import Flow
 from .compiler.plan import Plan
 from .graphics.animation import Cycles
 from .graphics.art import Art
-from .graphics.background import background
+from .graphics.background import background, tiles
+from .graphics.canvas import Canvas
 from .graphics.illustrations import Illustrations
 from .graphics.lighting import Lighting
 from .graphics.particles import Particles
@@ -147,6 +148,12 @@ class Game(Checks, Gameplay):
     def palette(self, name, colors):
         self.art.palettes[ident(name)] = palette(colors)
         return name
+
+    def canvas(self, width=160, height=144, colors="default"):
+        return Canvas(self, width, height, colors)
+
+    def tiles(self, image, colors="default", material=""):
+        return tiles(self, image, colors, material)
 
     def background(self, name, image, **options):
         return background(self, name, image, **options)

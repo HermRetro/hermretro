@@ -48,6 +48,41 @@ assert g.build()["artwork"]["base"]["newTiles"]==1`,
   },
 );
 
+test(
+  "indexed canvas stamps retain palette bands, mirror orientation and blocking tiles on the ROM",
+  { skip },
+  async (t) => {
+    const { images } = await compose(
+      t,
+      `from hermretro import Game
+g=Game()
+art=g.canvas(16,16,"000000 880000 cc0000 ff0000")
+art.palette("000000 008800 00cc00 00ff00",y=8)
+art.line(0,0,0,15,3).line(15,0,15,15,3)
+wall=g.tiles(art,material="solid")
+map=g.world.layout(20,18).rect(1,5,1,1,"@").stamp(4,5,wall).stamp(10,9,wall)
+g.room("harbor",map)
+g.player(at="@")
+g.check("blocked","right:36 -:10",hero={"x":24,"y":40},overflow=0,screen=True)
+g.build()`,
+    );
+    const screen = PNG.sync.read(images[0]);
+    for (const [x, y] of [
+      [32, 40],
+      [80, 72],
+    ]) {
+      for (let i = 0; i < 16; i++) {
+        for (let j = 0; j < 16; j++) {
+          const pixel = ((y + j) * 160 + x + i) * 4;
+          const edge = i === 0 || i === 15;
+          assert.equal(screen.data[pixel] > 180, edge && j < 8);
+          assert.equal(screen.data[pixel + 1] > 180, edge && j >= 8);
+        }
+      }
+    }
+  },
+);
+
 test("animated terrain shares its moving pattern without changing identical static tiles", { skip }, async (t) => {
   const { images, build } = await compose(
     t,
@@ -165,7 +200,9 @@ assert g.build()["estimates"]["sprite_tiles"]==${height / 8}`,
 }
 
 test("fixed attachments mirror around the actor while unconditional tile animation runs", { skip }, async (t) => {
-  const { images, build } = await compose(t, `from hermretro import Game
+  const { images, build } = await compose(
+    t,
+    `from hermretro import Game
 g=Game(badge=0)
 g.sprite("light", "3333 3333 3333 3333", "000000 110099 5511EE FFAA33")
 g.animated_tile("bubble", [["1"*8]*8,["2"*8]*8],speed=15)
@@ -178,7 +215,8 @@ g.check("before","-:6",screen=True,badge=0)
 g.check("collect","a:5 -:1",screen=True,badge=1)
 g.check("mirror","a:5 left:10 -:4",screen=True,badge=1,late=0)
 g.build()
-`);
+`,
+  );
   assert.ok(!build.diagnostics?.some((d) => d.code === "COMPILER_WARNING"), JSON.stringify(build.diagnostics));
   const [before, collect, mirror] = images.map((image) => PNG.sync.read(image));
   const pixel = (img, x, y) => img.data.readUInt32BE((x + 160 * y) * 4);
@@ -188,13 +226,10 @@ g.build()
   assert.notEqual(pixel(before, 0, 0), pixel(mirror, 0, 0));
 });
 
-test(
-  "multipart sprites retain clipping, mirror order and the last OAM slot",
-  { skip },
-  async (t) => {
-    const { images } = await compose(
-      t,
-      `from hermretro import Game
+test("multipart sprites retain clipping, mirror order and the last OAM slot", { skip }, async (t) => {
+  const { images } = await compose(
+    t,
+    `from hermretro import Game
 g=Game(sprite_height=8,last_piece=0)
 g.sprite("banner",["1.......1......."]*9,colors="000000 ffffff")
 g.native("""
@@ -214,21 +249,11 @@ if(pressed & J_A) {
 g.check("clip","-:12",screen=True,peak=12,dropped=0,overflow=0)
 g.check("full","a:4 -:8",peak=40,dropped=3,overflow=2,last_piece=88)
 g.build()`,
-    );
-    const screen = PNG.sync.read(images[0]);
-    for (let y = 0; y < 144; y++) {
-      const lit = [];
-      for (let x = 0; x < 160; x++)
-        if (screen.data[4 * (y * 160 + x)] > 200) lit.push(x);
-      assert.deepEqual(
-        lit,
-        y >= 16 && y < 25
-          ? [0, 16, 24, 47, 55]
-          : y >= 48 && y < 56
-            ? [16, 24]
-            : [],
-        "row " + y,
-      );
-    }
-  },
-);
+  );
+  const screen = PNG.sync.read(images[0]);
+  for (let y = 0; y < 144; y++) {
+    const lit = [];
+    for (let x = 0; x < 160; x++) if (screen.data[4 * (y * 160 + x)] > 200) lit.push(x);
+    assert.deepEqual(lit, y >= 16 && y < 25 ? [0, 16, 24, 47, 55] : y >= 48 && y < 56 ? [16, 24] : [], "row " + y);
+  }
+});

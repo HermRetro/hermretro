@@ -98,6 +98,7 @@ class World:
         self.game = game
         self.rooms = []
         self.terrain = {".": (0, 0, 0), " ": (0, 0, 0)}
+        self._pictures = {}
         self.variants = {}
         self.records = [(0, 0, 0)]
         self.indices = {}
@@ -193,8 +194,21 @@ class World:
     def load(self, name, path, legend, *, layer_name=None, **opts):
         return self.add(name, layer(path, legend, layer_name), **opts)
 
+    def picture_tile(self, tile, attributes, flags):
+        """Share only generated symbols. An author's own marker may use the very same art."""
+        record = (tile, attributes, flags)
+        if record not in self._pictures:
+            key = chr(0xE000 + len(self._pictures))
+            if key in self.terrain or ord(key) > 0xF8FF:
+                raise ValueError("Private-use map symbols are reserved for picture tiles")
+            self._pictures[record] = key
+            self.terrain[key] = record
+        return self._pictures[record]
+
     def define(self, mark, pixels, material="", colors="default", *, variants=None, name=None):
         symbol(mark)
+        if mark in self._pictures.values():
+            raise ValueError("This symbol already belongs to a picture tile. Choose another terrain marker.")
         if name is not None:
             if ident(name) in self.names.values():
                 raise ValueError(f"Duplicate terrain name {name}")
