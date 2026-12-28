@@ -1,9 +1,8 @@
 import path from "node:path";
 import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
-import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
-import { nativeUnits } from "../shared/c-units.js";
-import { MAX_V3_CHECKS } from "../shared/runtime.js";
+import { EMULATOR_BUTTONS, MAX_V3_CHECKS } from "../emulator/emulator-limits.js";
+import { nativeUnits } from "../build/c-units.js";
 import { utf16Prefix } from "../shared/values.js";
 
 // Descriptive hints from the last conversion only. No script evaluation and

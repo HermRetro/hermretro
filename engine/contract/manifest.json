@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1097,
  "symlink_count": 0,
- "total_bytes": 40439026,
+ "total_bytes": 40438946,
  "suffix_counts": {
   ".js": 468,
   ".py": 152,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "3d988a79e6300feed96124e07322f6df4c0c76fc1302196d94195e7f8e88b33d",
+ "aggregate_sha256": "4669c4fbc0fd680bba2b76b581bf95fd0e20ad673311b33dcea34ac5b2264a57",
  "entries": [
   {
    "path": "LICENSE",
@@ -96,7 +96,7 @@
    "type": "file",
    "size": 2020915,
    "mode": "0o644",
-   "sha256": "9202c37af1191a1e42c22243dc49cd8b00c86498c4debb925f08e8b8e3fe876a"
+   "sha256": "a4a07d7a1db701f9f2571d4901c184f590437c5615b8269033b246102b6ff67b"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -3146,9 +3146,9 @@
   {
    "path": "src/build/c-art.js",
    "type": "file",
-   "size": 4791,
+   "size": 4783,
    "mode": "0o644",
-   "sha256": "79d282ac1909852a3d7440fab669cd8660d80abba6b199b5cb4cfc36df2d5606"
+   "sha256": "2c9cc51ea77d86bf622a8b76a3d0631246d18b20fb824ee477cc2f35fcb6e84e"
   },
   {
    "path": "src/build/c-build.js",
@@ -3233,6 +3233,13 @@
    "size": 3224,
    "mode": "0o644",
    "sha256": "b62bdb319da1f53fc3cdd928d6f60b36917aacc766f80583f1efa22707c2c2e0"
+  },
+  {
+   "path": "src/build/c-units.js",
+   "type": "file",
+   "size": 778,
+   "mode": "0o644",
+   "sha256": "c534f79ad5a76162a5bd7e3534a0c0a84f4d3d33400b7701d4b560737d452a27"
   },
   {
    "path": "src/build/c-wram.js",
@@ -3769,9 +3776,9 @@
   {
    "path": "src/emulator/emulator-limits.js",
    "type": "file",
-   "size": 1333,
+   "size": 1516,
    "mode": "0o644",
-   "sha256": "db5d8f1feca5d93090ec811750908cf2bf675d88ab967edb9e2f24295a17934b"
+   "sha256": "b52e396d7cb25308b219bcb91006f0940faaf1fbadc89f27a6e4f9faa1a1dcb3"
   },
   {
    "path": "src/emulator/emulator-paths.js",
@@ -4168,9 +4175,9 @@
   {
    "path": "src/project/c-conversion.js",
    "type": "file",
-   "size": 6929,
+   "size": 6889,
    "mode": "0o644",
-   "sha256": "c3387ce5a205be943aa180e5d6f8e4537e49307eb7f9e51a69b6083ea88c6bf0"
+   "sha256": "11f2238ccbf287789e5b0c11f57ac1046f19cc5a0cc2b1b0d56e63d3785c0361"
   },
   {
    "path": "src/project/inventory.js",
@@ -4341,13 +4348,6 @@
    "sha256": "5c276cec17a2dd00225c883e53a1fe5127203a330f8977832224e8bb1afc79df"
   },
   {
-   "path": "src/shared/c-units.js",
-   "type": "file",
-   "size": 770,
-   "mode": "0o644",
-   "sha256": "20e3d5af8b517bfdaa6d87e394fba5a6c28c3e7c32d16ce7b9dc01c7acf853d2"
-  },
-  {
    "path": "src/shared/files.js",
    "type": "file",
    "size": 918,
@@ -4364,9 +4364,9 @@
   {
    "path": "src/shared/runtime.js",
    "type": "file",
-   "size": 340,
+   "size": 156,
    "mode": "0o644",
-   "sha256": "67854fcf56ec7cae856b1df136d88ea23a94f6f3133fa24c67d62b8bb72e6249"
+   "sha256": "db136a19c594b58e1edb4dd5ae85b38c16c3315309911a73a0e84422e101e0cb"
   },
   {
    "path": "src/shared/values.js",
@@ -4588,9 +4588,9 @@
   {
    "path": "src/tool-domains/saved-routes.js",
    "type": "file",
-   "size": 15638,
+   "size": 15599,
    "mode": "0o644",
-   "sha256": "c3f3bb72bbe2b529ebe4a36e14e3e54e61ba14151af248a48362b0c4f97e6b21"
+   "sha256": "bb9a6842b3f7b9c82ef13976f78628cf0036d21f2bb8dc20157ecd55cf51dd78"
   },
   {
    "path": "src/tool-domains/schemas.js",

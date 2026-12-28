@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { GameStudioProjectError } from "../project/project-error.js";
 import { isObject } from "../shared/values.js";
-import { generatedUnit, nativeUnits } from "../shared/c-units.js";
+import { generatedUnit, nativeUnits } from "./c-units.js";
 import { readRegularBytes } from "./build-paths.js";
 import { C_SOURCE_LIMITS } from "./c-sources.js";
 

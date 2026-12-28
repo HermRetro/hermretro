@@ -1,4 +1,4 @@
-import { isObject } from "./values.js";
+import { isObject } from "../shared/values.js";
 
 export const generatedUnit = /^(?:art|music|game|plugin)(?:_\w+)?\.[ch]$/;
 
