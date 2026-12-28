@@ -22,6 +22,10 @@ typedef struct {
 #ifdef HR_REACTIONS
     uint8_t base_ai;
 #endif
+#ifdef HR_HEARING
+    int16_t heard_x, heard_y;
+    uint8_t heard;
+#endif
 #ifdef HR_USE_waves
     uint8_t wave;
 #endif

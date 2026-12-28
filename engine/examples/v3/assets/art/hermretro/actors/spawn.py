@@ -30,6 +30,11 @@ def compile_actors(actors, out, plan):
     if reactive:
         plan.charge("encounters", "wram", actors.capacity)
         stride += 1
+    hears_targets = bool(modes & {"investigate", "guard", "ambush"})
+    if hears_targets:
+        # Hearing is independent of the current path or reaction target.
+        plan.charge("encounters", "wram", 5 * actors.capacity)
+        stride += 5
     out.remember(stride * actors.capacity, "actors")
     out.remember(flags, "collected")
     out.remember(1, "actor_count", "won", "lost", "retries", "checkpoint", "refused")
@@ -50,6 +55,7 @@ def compile_actors(actors, out, plan):
         ),
         *(f"#define HR_AI_{name.upper()} 1" for name in AI if name in modes),
         *(["#define HR_REACTIONS 1"] if reactive else []),
+        *(["#define HR_HEARING 1"] if hears_targets else []),
         *(f"#define KIND_{name} {i}" for i, name in enumerate(actors.types)),
         (Path(__file__).with_name("actors.h")).read_text(),
     ]

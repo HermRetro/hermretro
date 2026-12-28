@@ -34,9 +34,18 @@ void hr_noise(int16_t x, int16_t y, uint8_t radius) BANKED {
     for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || a->role != ROLE_ENEMY) continue;
         if (distance(a->x - x) <= radius && distance(a->y - y) <= radius) {
+#ifdef HR_HEARING
+            a->heard_x = x;
+            a->heard_y = y;
+            a->heard = 1;
+#endif
+            a->alert = HR(noise_ticks);
+#if defined(HR_AI_SEEK) || defined(HR_AI_PATH) || defined(HR_AI_WANDER)
+            /* A path owns its waypoint until a reaction takes over. */
+            if (a->ai == AI_SEEK || a->ai == AI_PATH || a->ai == AI_WANDER) continue;
+#endif
             a->target_x = x;
             a->target_y = y;
-            a->alert = 90;
         }
     }
 }
@@ -59,6 +68,30 @@ static int16_t offset(uint8_t time, uint8_t scale) {
 }
 #endif
 
+#ifdef HR_HEARING
+/* Investigation follows the sound for its full duration. Guards and ambushers
+   can still interrupt a diversion when they see the player. */
+static void listen(hr_actor_t *a) {
+    if (a->heard) {
+        a->target_x = a->heard_x;
+        a->target_y = a->heard_y;
+        if (a->ai == AI_INVESTIGATE) return;
+    }
+    if (hr_sees(a, hero.x, hero.y)) {
+        a->target_x = hero.x;
+        a->target_y = hero.y;
+        a->alert = 90;
+        a->heard = 0;
+    }
+    if (a->ai == AI_AMBUSH) a->hidden = !a->alert;
+    if (!a->alert || (a->ai == AI_GUARD && (distance(a->target_x - a->start_x) > a->distance ||
+                                            distance(a->target_y - a->start_y) > a->distance))) {
+        a->target_x = a->start_x;
+        a->target_y = a->start_y;
+    }
+}
+#endif
+
 static void act(hr_actor_t *a) {
     int16_t dx = 0, dy = 0;
     int16_t speed = a->speed;
@@ -75,6 +108,15 @@ static void act(hr_actor_t *a) {
     case AI_PATROL:
     case AI_VERTICAL: {
         uint8_t vertical = a->ai == AI_VERTICAL;
+#ifdef HR_REACTIONS
+        /* A detour can end off the original patrol line. Rejoin it before
+           resuming the normal turns, including through a narrow opening. */
+        if (vertical ? a->x != a->start_x : a->y != a->start_y) {
+            dx = a->start_x - a->x;
+            dy = a->start_y - a->y;
+            break;
+        }
+#endif
         int16_t position = vertical ? a->y - a->start_y : a->x - a->start_x;
         if (a->hits || (a->dir > 0 ? position >= a->distance : position <= -(int16_t)a->distance))
             a->dir = -a->dir;
@@ -161,21 +203,11 @@ static void act(hr_actor_t *a) {
         }
         break;
 #endif
-#if defined(HR_AI_AMBUSH) || defined(HR_AI_GUARD) || defined(HR_AI_INVESTIGATE)
+#ifdef HR_HEARING
     case AI_AMBUSH:
     case AI_GUARD:
     case AI_INVESTIGATE:
-        if (hr_sees(a, hero.x, hero.y)) {
-            a->target_x = hero.x;
-            a->target_y = hero.y;
-            a->alert = 90;
-        }
-        if (a->ai == AI_AMBUSH) a->hidden = !a->alert;
-        if (!a->alert || (a->ai == AI_GUARD && (distance(a->target_x - a->start_x) > a->distance ||
-                                                distance(a->target_y - a->start_y) > a->distance))) {
-            a->target_x = a->start_x;
-            a->target_y = a->start_y;
-        }
+        listen(a);
         dx = a->target_x - a->x;
         dy = a->target_y - a->y;
         break;
@@ -237,5 +269,8 @@ void HR(update)(void) BANKED {
         if (!a->enabled || !a->awake) continue;
         if (a->alert) --a->alert;
         if (a->ai != AI_STILL) act(a);
+#ifdef HR_HEARING
+        if (!a->alert) a->heard = 0;
+#endif
     }
 }

@@ -36,6 +36,9 @@
     "turret",
     "ambush",
     "hearing",
+    "lure",
+    "distraction",
+    "noise",
     "line of sight",
     "distance"
   ],
@@ -51,6 +54,12 @@
     "g.test(\"hurt\",\"-:200\").expect(actors={\"bat\":{\"behavior\":\"still\"}}).then(\"up+a:1 -:80\",actors={\"bat\":{\"behavior\":\"flee\",\"health\":1}})"
   ],
   "settings": {
+    "noise_ticks": {
+      "type": "integer",
+      "default": 90,
+      "minimum": 1,
+      "maximum": 255
+    },
     "expansions": {
       "type": "integer",
       "default": 2,

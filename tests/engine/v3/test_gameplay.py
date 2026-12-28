@@ -134,6 +134,18 @@ assert [(r.speed,r.health,AI[r.ai],r.wave) for r in g.actors.records[0]]==[
         self.assertIn("#define HR_AI_ORBIT 1", header)
         self.assertNotIn("#define HR_AI_SEEK", header)
 
+    def test_sound_memory_costs_only_listener_games_and_rewinds_with_each_slot(self):
+        code = """g=Game()
+g.player()
+g.enemy("fox",at=(80,24)).react("{}",alerted=True)
+g.rewind(steps=4)
+g.build()"""
+        plain = self.convert(code.format("still"))["profile"]
+        hearing = self.convert(code.format("investigate"))["profile"]
+        self.assertEqual(hearing["estimates"]["wram"] - plain["estimates"]["wram"], 10 * 5)
+        self.assertEqual(hearing["rewind"]["blocks"]["actors"], 2 * 58)
+        self.assertEqual(hearing["systems"]["encounters"]["wram"], 2 * 6)
+
     def test_door_feedback_rejects_missing_art_or_lock_and_costs_only_selected_events(self):
         game = """g=Game(keys=0)
 g.player(at=(16,32))

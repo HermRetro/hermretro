@@ -57,3 +57,41 @@ g.route("active",("a:8",{"count":2,"removed":0}),("b:4",{"count":0,"removed":2})
 g.build()`,
   );
 });
+
+test("a bell redirects a patrol, takes priority over sight, and releases it back to its lane", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.player(at=(16,56))
+watch=g.enemy("watch",at=(72,56),behavior="patrol",speed=1,distance=16)
+watch.react("investigate",alerted=True)
+g.use("encounters",noise_ticks=96)
+g.rewind(steps=6,every=1)
+g.controls(b="hr_noise(72,24,96)",a="hr_noise(32,48,96)")
+g.test("lure","b:1 -:45",sync=True).expect(actors={"watch":{"behavior":"investigate","x":72,"y":24}})
+g.test("redirect","b:1 -:45 a:1 -:65",sync=True).expect(
+    actors={"watch":{"behavior":"investigate","x":32,"y":48}}, lost=0)
+g.test("restore","b:1 -:45 a:1 -:2 select:5 -:8",sync=True).expect(
+    actors={"watch":{"behavior":"investigate","x":72,"y":24}})
+g.test("wait","b:1 -:92",sync=True).expect(actors={"watch":{"behavior":"investigate","y":24}})
+g.test("return","b:1 -:146",sync=True).expect(actors={"watch":{"behavior":"patrol","y":56}},lost=0)
+g.build()`,
+  );
+});
+
+test("a vertical patrol remembers an alert through a pause and ignores distant noise", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.player(at=(8,8))
+bat=g.enemy("bat",at=(96,64),behavior="vertical",distance=12)
+bat.react("still",when="updates<18").react("investigate",alerted=True)
+g.controls(b="hr_noise(64,64,32)",a="hr_noise(32,32,16)")
+g.test("wait","b:1 -:10",sync=True).expect(actors={"bat":{"behavior":"still"}}).then(
+    "-:48",actors={"bat":{"behavior":"investigate","x":64,"y":64}}
+).then("a:1 -:75",actors={"bat":{"behavior":"vertical","x":96}},lost=0)
+g.build()`,
+  );
+});

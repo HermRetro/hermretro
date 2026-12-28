@@ -152,7 +152,11 @@ def options(name):
     if name == "actors":
         return dict(options=sorted(OPTIONS | {"room"}), role=ROLES, behavior=AI)
     if name == "encounters":
-        return dict(behavior=AI, options=sorted(OPTIONS | {"room"}))
+        return dict(
+            behavior=AI,
+            options=sorted(OPTIONS | {"room"}),
+            lure='guard.react("investigate",alerted=True); g.controls(b="hr_noise(64,24,96)")',
+        )
     if name == "timers":
         from ..timeline.timers import CURVES
 

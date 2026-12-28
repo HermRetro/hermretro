@@ -17,7 +17,18 @@ Use `room.spawn("beetle",at="E",health=4)` or `g.spawn("beetle",at=(32,40))`. Ea
 Actors sleep beyond the view margin. `g.pool(4)` reserves four extra slots for native `hr_spawn`.
 Choose patrol, vertical, chase, flee, follow, orbit, wander, guard, ambush, turret, formation, investigate,
 boss or seek. For a route use `g.enemy("bat",at="F").path([(48,32),(88,32)])`.
-`hr_noise(x,y,radius)` alerts listeners. `hr_sees(a,x,y)` tests sight.
+`hr_sees(a,x,y)` tests sight. To distract a patrol, give it a sound to follow.
+
+```python
+watch = g.enemy("watch", at=(72,56), distance=16)
+watch.react("investigate", alerted=True)
+g.controls(b="hr_noise(72,24,96)")
+```
+
+Noise reaches enemies within the radius on both axes. An investigator follows the most
+recent sound even in sight of the player, then rejoins its patrol. Guards and ambushers
+prioritize sight. The timer counts 90 awake updates. Tune it with
+`g.use("encounters",noise_ticks=120)`. Trigger sound effects separately.
 
 Use `enemy.on_defeat(g.burst("sparks","other->x","other->y"), g.sfx("pop","7>3 5 v6-1"))`
 to run effects once on the instance that fell, after drops and before removal. Multiple
