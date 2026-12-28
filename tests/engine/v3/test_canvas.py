@@ -47,6 +47,16 @@ g.build()""")
                 self.assertEqual(data["profile"]["artwork"]["bay"]["newTiles"], 0)
                 self.assertEqual(data["profile"]["estimates"]["tiles"], 2 if target == "gbc" else 3)
 
+    def test_pixel_uses_exact_ink_and_clips_at_each_edge(self):
+        self.convert("""g=Game()
+c=g.canvas(8,8)
+c.pixel(7,7,1).pixel(1,1,2).pixel(0,0,3).pixel(1,1,0)
+for x,y in [(-1,7),(7,-1),(0,8),(8,0)]:
+    c.pixel(x,y,2)
+assert b"".join(c.rows)==bytes([3]+[0]*62+[1])
+g.background("edge",c)
+g.build()""")
+
     def test_same_art_never_turns_an_explicit_marker_into_an_automatic_picture_symbol(self):
         self.convert("""g=Game()
 g.terrain("🌾", ["3"*8]*8)
@@ -69,6 +79,8 @@ g.build()""",
             ('g.canvas().palette("default",y=3)', "8x8"),
             ('g.canvas().stamp(0,0,"31q2")', "0 through 3"),
             ('g.canvas().rect(0,0,1,1,4)', "pixel index"),
+            ('g.canvas().pixel(1,2,-1)', "pixel index"),
+            ('g.canvas().pixel(0.5,2,1)', "pixel x"),
             ('g.canvas().text(0,0,"YES",scale=0)', "text scale"),
             ('g.tiles(["003"]*8)', "8-pixel multiples"),
             ('g.background("art",g.canvas(13,8))', "8-pixel multiples"),

@@ -2,6 +2,7 @@
 
 import json
 import re
+from functools import cached_property
 
 from .. import source_files
 from .shipped import Component
@@ -78,23 +79,53 @@ class Guidance:
         words.append(_search_terms(self.topic(meta["id"])))
         return " ".join(words)
 
-    def _method(self, name):
-        # Resolve only declarations the selected project actually exported.
-        method = name.removeprefix("api:")
+    @cached_property
+    def signatures(self):
+        """Index the exported calls once per request, including those from an older conversion."""
+        signatures = {}
         for key in self.manual:
             for signature in self.topic(key).get("calls", []):
-                if signature.partition("(")[0] == method:
-                    return {"calls": [signature]}
-        raise ValueError(f"Unknown call or guide {name}. Choose from {', '.join(GUIDES)}.")
+                name, opening, _ = signature.partition("(")
+                if opening and name:
+                    signatures.setdefault("api:" + name, signature)
+        return signatures
+
+    @property
+    def source(self):
+        return "conversion" if self.project else "template"
+
+    def _hint(self, name):
+        method = name.removeprefix("api:").split("(")[0].split(".")[-1]
+        if method.isidentifier():
+            matches = [key for key in self.signatures if key.endswith("." + method)]
+            if matches:
+                return "Try " + " or ".join(matches[:3]) + "."
+        return f"Choose from {', '.join(GUIDES)}."
+
+    def _unknown(self, name):
+        return ValueError(f"Unknown call or guide {name}. {self._hint(name)}")
+
+    def methods(self, names, *, required):
+        result = {"source": self.source, "calls": [self.signatures[key] for key in names if key in self.signatures]}
+        if required and not result["calls"]:
+            raise self._unknown(names[0])
+        missing = {key: self._hint(key) for key in names if key not in self.signatures}
+        if missing:
+            result["not_found"] = missing
+        return result
 
     def inspect(self, name, *, short):
-        info = self.topic(name) or self._method(name)
+        info = self.topic(name)
+        if not info:
+            if name not in self.signatures:
+                raise self._unknown(name)
+            info = {"calls": [self.signatures[name]]}
         if short:
             compact = {"calls": info["calls"][:3]}
             if example := info.get("example"):
                 compact["example"] = example
             info = compact
-        return {"source": "conversion" if self.project else "template", "guide": info}
+        return {"source": self.source, "guide": info}
 
     def detail(self, meta, *, short):
         name = meta["id"]

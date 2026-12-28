@@ -319,10 +319,10 @@ class PluginTools(unittest.TestCase):
         self.call("inspect", ok=False, name="api:nonsense")
 
     def test_api_lookup_stays_with_the_selected_converter_and_never_executes_examples(self):
-        result = self.call("inspect", names=["api:g.controls", "api:actor.react", "api:game"])["plugins"]
-        self.assertIn("g.controls(", result["api:g.controls"]["guide"]["calls"][0])
-        self.assertIn("alerted=None", result["api:actor.react"]["guide"]["calls"][0])
-        self.assertIn("g.check(", result["api:game"]["guide"]["example"])
+        result = self.call("inspect", names=["api:g.controls", "api:actor.react", "api:game"])
+        self.assertIn("g.controls(", result["calls"][0])
+        self.assertIn("alerted=None", result["calls"][1])
+        self.assertIn("g.check(", result["plugins"]["api:game"]["guide"]["example"])
         self.assertLess(len(json.dumps(result)), 600)
         self.call("inspect", name="api:g.__init__", ok=False)
         # Projects authored before compact examples keep their own signatures.
@@ -331,10 +331,29 @@ class PluginTools(unittest.TestCase):
         calls = ["g.old()", "g.one()", "g.two()", "g.three()"]
         manual = {"api:game": {"calls": calls}}
         index.write_text(json.dumps({"version": 3, "manual": manual}))
-        old = self.call("inspect", names=["api:game", "api:g.old"])["plugins"]
-        self.assertEqual(old["api:game"]["guide"]["calls"], calls[:3])
-        self.assertEqual(old["api:g.old"], {"source": "conversion", "guide": {"calls": calls[:1]}})
+        old = self.call("inspect", names=["api:game", "api:g.old", "api:g.pose"])
+        self.assertEqual(old["plugins"]["api:game"]["guide"]["calls"], calls[:3])
+        self.assertEqual(old["source"], "conversion")
+        self.assertEqual(old["calls"], calls[:1])
+        self.assertNotIn("actor.pose", old["not_found"]["api:g.pose"])
         self.call("inspect", name="api:g.controls", ok=False)
+
+    def test_an_unknown_method_keeps_the_rest_of_a_batch_and_suggests_the_right_owner(self):
+        result = self.call(
+            "inspect", names=["api:g.pose", "api:canvas.pixel", "api:c.palette", "api:canvas.pixel", "api:g.player"]
+        )
+        self.assertEqual(result["not_found"]["api:g.pose"], "Try api:actor.pose.")
+        self.assertIn("api:canvas.palette", result["not_found"]["api:c.palette"])
+        self.assertEqual([call.split("(")[0] for call in result["calls"]], ["canvas.pixel", "g.player"])
+        self.assertNotIn("plugins", result)
+        self.assertEqual(result["source"], "template")
+        self.assertLess(len(json.dumps(result)), 480)
+        mixed = self.call("inspect", names=["motion", "api:g.pose"])
+        self.assertIn("motion", mixed["plugins"])
+        self.assertIn("api:g.pose", mixed["not_found"])
+        bad = self.call("inspect", names=["api:g.pose"], ok=False)
+        self.assertIn("api:actor.pose", bad["error"])
+        self.call("inspect", names=["missingpackage", "api:g.player"], ok=False)
 
     def test_plan_search_finds_v3_names_and_single_inspection_expands_the_exported_api(self):
         brief = self.one / "docs/game/GAME-BRIEF.md"

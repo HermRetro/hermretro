@@ -61,6 +61,10 @@ class Canvas:
             self._brush.rectangle(box, fill=ink(color))
         return self
 
+    def pixel(self, x, y, color):
+        self._brush.point(point(x, y), fill=ink(color))
+        return self
+
     def line(self, x, y, end_x, end_y, color):
         self._brush.line((point(x, y), point(end_x, end_y)), fill=ink(color))
         return self

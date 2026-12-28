@@ -105,7 +105,17 @@ def inspect_plugins(catalog, args):
     if "names" in args:
         if "name" in args:
             raise ValueError("Choose name or names.")
-        return {"plugins": {key: catalog.describe(key, short=True) for key in _names(args["names"])}}
+        plugins = {}
+        methods = []
+        for key in _names(args["names"]):
+            if key.startswith("api:") and not catalog.guidance.topic(key):
+                methods.append(key)
+            else:
+                plugins[key] = catalog.describe(key, short=True)
+        result = catalog.guidance.methods(methods, required=not plugins) if methods else {}
+        if plugins:
+            result["plugins"] = plugins
+        return result
     return catalog.describe(args["name"])
 
 

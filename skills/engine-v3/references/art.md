@@ -18,7 +18,7 @@ g.build()
 ```
 
 * **Sprites** — Pass space-separated rows, an array of rows, a canvas's `rows` or an RGBA PNG path. Set `sprite_height=8` or 16 once per game. Reuse ink with `g.palette(name,colors)`. `g.art.swap("blue","moth","091427 4967b1 83b3e8 dbffff")` reuses the same patterns.
-* **Pixels** — `c=g.canvas()` fills a screen. Use `c.line(x,y,x2,y2,index)` or `c.stamp(x,y,".33. 3223",flip_x=True)`. In stamps a dot preserves the old pixel, zero paints 0. Set bands on tile boundaries with `c.palette("sky",y=0,height=48)`. Use `g.background("bay",c,markers=rows)`.
+* **Pixels** — `c=g.canvas()` fills a screen. Use `c.pixel(x,y,index)`, `c.line(x,y,x2,y2,index)` or `c.stamp(x,y,".33. 3223",flip_x=True)`. In stamps a dot preserves the old pixel, zero paints 0. Set bands on tile boundaries with `c.palette("sky",y=0,height=48)`. Use `g.background("bay",c,markers=rows)`.
 * **Tiles** — `g.tile(name,rows,colors)` defines an 8×8 tile. `g.paint(name,3,4)` draws at map cell (3,4). `g.tiles` accepts indexed rows in multiples of eight. For collision use [terrain](worlds.md).
 * **Overlays** — `g.draw("moth","x","y")` takes screen pixels or C expressions and an optional flip such as `"S_FLIPX"`. Draw native overlays in `phase="render"` with `hr_draw(POSE_moth,x,y,0)`. A paused game can redraw, so change state in update.
 
