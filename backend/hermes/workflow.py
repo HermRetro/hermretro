@@ -130,14 +130,17 @@ def _live(stages, engine):
     if stages.get("previewDue"):
         return "Mode: Guided. Ask about this playable sample now with chromatic_plan_ask or review level."
     edit = stages.get("editing")
-    guidance = (
-        "Mode: Guided. Apply precise edits directly. Ask only about new major forks. "
-        if edit
-        else "Mode: Guided. Make a small working slice. Let the player shape it throughout. "
-    )
+    if edit:
+        guidance = "Mode: Guided. Apply precise edits directly. Ask only about new major forks. "
+    elif "direction" in stages["required"]:
+        guidance = (
+            "Mode: Guided. Start small. First make two reusable alternatives for ONE open choice. Ask immediately. "
+        )
+    else:
+        guidance = "Mode: Guided. Build on the player's picks. "
     guidance += (
         "Work in any order. At each major fork use chromatic_plan_ask BEFORE expanding, one decision at a time. "
-        "Show real alternatives from this project. Use the pick. Handle details yourself. "
+        "Reuse picked files directly. Handle details yourself. Avoid upfront research or whole-game plans. "
     )
     if not edit:
         settled = {row.get("subject", "").casefold() for row in stages["decisions"]}
@@ -146,7 +149,9 @@ def _live(stages, engine):
         if identity:
             guidance += f"Offer {', '.join(identity)} as each becomes relevant unless already specified. "
     if "playtest" in plan_stages.required(stages):
-        guidance += "After testing, present unfinished early and ask alongside play or review level. "
+        guidance += "Stop for an automatic playtest. Otherwise present unfinished after testing and review level. "
+    if engine == engines.MODRETRO:
+        guidance += "Get GB Studio syntax locally via chromatic_event_examples. "
     if engines.of(engine).native_chat:
         guidance += 'Keep holds in one chromatic_emulator_step inputs:"a:4 -:8 a:4". '
     return guidance + "Verify ROM."
@@ -216,6 +221,8 @@ def _guided_choices(stages, root, latest_only):
             line += " (" + row["effect"] + ")"
         if live and row.get("asset"):
             line += " " + row["asset"]
+            if row.get("layoutFile"):
+                line += " Use exact layout " + row["layoutFile"]
         if (on_disk or live) and len(line) > left:
             if left >= 100:
                 recent.append(line[:left] + "…")

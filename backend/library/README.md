@@ -1,7 +1,7 @@
 # backend/library
 
 The studio's game library. Its root half, which the broker loads, is the registry of games (`games.py`, stored by
-`registry_store.py`), what the broker records of a game's calls and builds (`observe.py`, `build_record.py`), the
+`registry_store.py`), what the broker records of a game's calls and builds (`observe.py`, `build_record.py` and `guided.py` for live activity and playable offers), the
 shelf's entries (`shelf.py`) and the Build conversation's binding (`bindings.py`). The Games page, the game tools, jobs,
 game workers and Delete need Hermes and sit in `gateway/`. One game on disk is [game](../game/README.md).
 

@@ -7,7 +7,7 @@ from ...hermes import host, workflow
 from ...hermes.declare import Tool
 from ...library import bindings
 from ...system import engines
-from .. import plan_stages, plan_fields, plan_topics
+from .. import decision_types, plan_stages, plan_fields, plan_topics
 from . import plan_audio, plan_cards, plan_documents, plan_previews, preview_repairs
 from ...hermes.tool_args import tool_error
 
@@ -77,6 +77,7 @@ PLAN_ASK_TOOL = {
                 "items": _TOPIC,
                 "description": "One open label per question, '' for unrelated.",
             },
+            "kind": {"type": "string", "enum": list(decision_types.KINDS)},
             "depends": {
                 "type": "array",
                 "maxItems": 3,
@@ -316,7 +317,7 @@ def _ask(registry, find, args, root, engine) -> dict:
 
     def prepare(bound):
         try:
-            plan_previews.prepare(root, engine, args.get("bases"), options, bound, args.get("topics"))
+            plan_previews.prepare(root, engine, args.get("bases"), options, bound, args.get("topics"), args.get("kind"))
         except preview_repairs.InvalidPreviews as error:
             error.remember(registry, bound, args)
             raise

@@ -18,6 +18,7 @@ Use one base. Reuse the game's own material. Omit bases for names or separate PN
 | Empty for `name` | Use `Name\|effect` for each title. The page typesets it. |
 | `lines` | Exact in-game words, up to 180 characters. Reserve for actual writing. |
 | `tiles:8 art/land.png` | Tile rows like `000/010/020`. Each digit 0–f places an 8×8 tile from the sheet in row order. |
+| `path:art/map.png` | Real map positions like `8,20 60,36 88,8`. Use 2–64 pixel coordinates per path. |
 | Empty | Game-relative PNG path. |
 | Game PNG path | Replacement RGBs from darkest to lightest, or `=` to keep it. |
 | `strip:4:8` | Game PNG with four horizontal frames, played at eight fps. |
@@ -27,6 +28,8 @@ Use one base. Reuse the game's own material. Omit bases for names or separate PN
 On a preview error send only the returned `repair` ID and corrections together. `1.1=…` replaces
 the first candidate of question one, `1.0=…` its base, `1.1:old=new` one unique fragment.
 
+For custom topics set `kind` to `visual`, `text` or `play`. Show motion or timing with 10–150 frames of real play.
+Use the picked JSON file directly for route points or tile rows. Keep the original coordinate system.
 Compare layouts from one real sheet. Change 8 to the tile size or use `tiles:16:3,9,22 art/land.png`
 to map digits 0, 1, 2 to tiles 3, 9, 22. The design record keeps the chosen rows and PNG.
 Prefer a current ROM, shared inputs after `play:start:frames`, and only the differing holds per option.

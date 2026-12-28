@@ -56,6 +56,15 @@ def state(bound) -> dict | None:
     plan_topics.restore(plan, record)
     if guided and record.get("live") is True:
         plan_live.restore(plan, record, sample_time(bound))
+        plan["activity"] = record["activity"].copy() if isinstance(record.get("activity"), dict) else {}
+        last = bound.get("lastBuild") or {}
+        if (
+            last.get("ok")
+            and last.get("sha256")
+            and last.get("sources")
+            and (not plan["activity"].get("starter") or last.get("sources") != plan["activity"]["starter"])
+        ):
+            plan["prototype"] = True
     plan_interview.restore(plan, record)
     if not plan.get("live") and "direction" in need and any(row.get("kind") == "question" for row in plan["decisions"]):
         plan["required"].remove("direction")

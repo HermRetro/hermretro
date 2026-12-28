@@ -38,6 +38,11 @@ def _decisions(plan, by):
         + (" — " + row["effect"] if row.get("effect") else "")
         + (" (" + row["asset"] + ")" if row.get("asset") else "")
         + (" — " + row["layout"] if row.get("layout") else "")
+        + (
+            " (" + row["layoutFile"] + ")"
+            if row.get("layoutFile") and row.get("layoutFile") != row.get("layout")
+            else ""
+        )
         + _labels(plan, row)
         + (" (" + row["tuned"] + ")" if row.get("tuned") else "")
         for row in plan["decisions"]

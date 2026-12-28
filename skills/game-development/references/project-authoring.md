@@ -157,6 +157,14 @@ diagnostics and may return no relationships when both streams cannot fit
 together. Advance each cursor independently. An empty page may still have
 more results in the other stream.
 
+## `chromatic_event_examples`
+
+In a live Guided GB Studio project, look up one to five commands locally. Add `fields:true` for argument
+types. Use the example in a revision-checked edit. A GBVM script may reference a UTF-8 file in this
+project as `@art/puzzle.gbvm` or `@scratch/puzzle.gbvm` (64 KiB total per edit). The edit embeds the file.
+
+- **Example:** `chromatic_event_examples {"events":["SET_VALUE","GBVM_SCRIPT","switch scene"]}`
+
 ## Author native project resources
 
 Create an RPG-style scene and then use its returned ID in the following calls.

@@ -35,7 +35,7 @@ function planStepsCount(items) {
     }
     if (item.kind !== 'tools') continue
     for (const tool of item.tools) {
-      if (tool.state !== 'running' && PLAN_TOOLS.has(shortTool(tool.name))) count += 1
+      if (tool.state !== 'running' && (tool.info?.guidedPlaytest || PLAN_TOOLS.has(shortTool(tool.name)))) count += 1
     }
   }
   return count

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from . import plan_choices, plan_interview
+from .decision_types import key as decision_key
 from .plan_fields import TOPIC_LENGTH, StageError, text
 
 LIMIT = 6
@@ -38,18 +39,19 @@ def _reserve(plan, opened, value):
     name = text(value, TOPIC_LENGTH)
     if not name:
         raise StageError("INVALID", f"Keep the decision name within {TOPIC_LENGTH} characters.")
-    key = name.casefold()
+    normalize = decision_key if plan.get("live") else str.casefold
+    key = normalize(name)
     if key in opened:
         return False
     delegated = plan.get("delegatedTopics", [])
-    if any(key == item.casefold() for item in delegated):
+    if any(key == normalize(item) for item in delegated):
         raise StageError("DELEGATED", "The user delegated this decision.")
     if not plan.get("editing"):
         settled = [*plan.get("resolvedTopics", [])]
         settled.extend(
             row.get("subject") or row["topic"] for row in plan["decisions"] if row["kind"] in ("compare", "question")
         )
-        if any(key == item.casefold() for item in settled):
+        if any(key == normalize(item) for item in settled):
             raise StageError("SETTLED", "The user already decided this.")
     # A revision of the brief must still fit every open and delegated topic.
     if len(opened) + (0 if plan.get("live") else len(delegated)) >= LIMIT:
@@ -68,11 +70,12 @@ def focus(plan, tasks):
         return None, False
     if len(choosing) > 1:
         raise StageError("INVALID", "Mark just the current decision choose.")
-    opened = {name.casefold(): name for name in pending(plan)}
+    normalize = decision_key if plan.get("live") else str.casefold
+    opened = {normalize(name): name for name in pending(plan)}
     added = bool(choosing) and _reserve(plan, opened, choosing[0]["name"])
     active = None
     for task in tasks:
-        name = opened.get(task["name"].casefold())
+        name = opened.get(normalize(task["name"]))
         if name and task["state"] == "done":
             raise StageError("DECISION_REQUIRED", f"Ask {name} before marking it done.")
         if name and task["state"] == "now" and (not active or task in choosing):
@@ -148,8 +151,9 @@ def settle(plan, *, delegate=False):
         if not (delegate or plan_choices.alternatives(stage, card)):
             return
         subjects = [card.get("topic", "")]
-    decided = {name.casefold() for name in subjects if name}
-    resolved = [s for s in pending(plan) if s.casefold() in decided]
+    key = decision_key if plan.get("live") else str.casefold
+    decided = {key(name) for name in subjects if name}
+    resolved = [s for s in pending(plan) if key(s) in decided]
     if resolved:
         plan["openTopics"] = [s for s in pending(plan) if s not in resolved]
         # Keep this independent of later edits replacing a style, sound or other saved review.

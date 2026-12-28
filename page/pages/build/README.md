@@ -163,7 +163,7 @@ It focuses the dialog on open and returns focus to the opening button on close w
 A Guided game (a game or a pending conversation whose row has `stages`) is drawn as a Guided session by
 `plan/plan-session.js` `usePlanSession`, which `build-page.js` calls once; every other game gets `null` from it and
 the usual chat. It reads the session with the `build` RPC's `plan` action (again whenever the turn starts, ends or
-gains a step). New `live` sessions begin with project creation and take one decision at a time.
+gains a step, including emulator input that can open a playtest). New `live` sessions begin with project creation and take one decision at a time.
 Game design can reserve or delegate topics while the agent works, or pause decisions for the request.
 Earlier `continuous` sessions retain their initial brief and reviews. Both support edits on finished games. The page saves one batch of answers with `answer` or settles a review with `approve`,
 then sends one chat reply. Asking for advice leaves the card open. Request changes calls `withdraw` before sending.

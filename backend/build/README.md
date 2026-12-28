@@ -3,7 +3,9 @@
 The Build page's work on a game: its Guided session, its playtests and its build reports. Its root half, which the
 broker loads, keeps a Guided session across builds and edits. `plan_stages.py` handles the active decision,
 preferences, tasks and tool restrictions. `plan_state.py` reads stored sessions. `plan_live.py` starts new games
-with creation and enforces player reservations and real previews. `plan_interview.py` reopens dependent
+with creation and enforces player reservations and real previews. `decision_types.py` keeps equivalent labels
+together and checks the medium. `plan_activity.py` recognizes new work and reserves a playtest.
+`gateway/route_preview.py` draws a route from the same points saved for the game. `plan_interview.py` reopens dependent
 questions when an answer changes and preserves older interview sessions. `plan_requirements.py` checks outstanding decisions and sample
 freshness. `plan_fields.py` validates the inputs and `plan_choices.py` keeps
 approved choices, prior decisions and agent notes. The same feature owns the test
@@ -22,6 +24,7 @@ in `gateway/`.
   and replays them through the engine, `playtest_run.py`), `chromatic_build_report` (`gateway/report_tools.py`,
   held to the game's test plan and the last playtest run by `gateway/report_plan.py` and
   `backend/build/plan_checks.py`, its finishable run's recording read by `backend/build/finish_run.py`),
+  `chromatic_event_examples` (`gateway/event_examples.py` reads the local GB Studio catalog),
   `chromatic_plan_ask`, `chromatic_plan_review` and `chromatic_plan_progress` (`gateway/stage_tools.py`: a Guided
   game's questions, current review and tasks. `gateway/plan_cards.py`
   checks the visual cards and `gateway/plan_documents.py` keeps the game's brief. `gateway/plan_audio.py` captures ROM excerpts for sound and playtest reviews through the pinned Desktop player in
@@ -45,7 +48,7 @@ in `gateway/`.
 
 `backend.build` exports `pipeline` (`state` and `after_build` give presentation, Build and Benchmark the same verdict
 and outstanding checks), `authoring` (HermRetro parent only, optional iteration advice, safety copies and replay repair),
-`plan_stages`, `tuning` and `recordings`, each with its own `__all__`, and `replay_build` for optional replay after a successful build. `backend.build.gateway` exports nothing.
+`plan_activity`, `plan_stages`, `tuning` and `recordings`, each with its own `__all__`, and `replay_build` for optional replay after a successful build. `backend.build.gateway` exports nothing.
 
 ## Tests
 

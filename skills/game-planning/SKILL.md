@@ -21,7 +21,7 @@ Recommend one. Reuse the chosen material. Decide routine details and honor clear
 Use the game's art, playable routes, sounds or actual writing. Let the player name the game, choose
 its cover and shape the opening as those decisions arise. Keep explicit choices, including direct entry.
 Use the exact label for a reserved topic. HermRetro keeps decisions in `docs/game/GAME-DESIGN.md`.
-Offer early play unless delegated. Present the tested slice with `chromatic_present_game` and `unfinished`,
+Stop when a playtest opens. Otherwise, unless delegated, present the tested slice with `chromatic_present_game` and `unfinished`,
 then combine play with a question or use `chromatic_plan_review` at `level`.
 Use `chromatic_plan_progress` for optional tasks and changed details. Follow `nextStep`. Leave cards open for discussion.
 

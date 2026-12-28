@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import plan_choices
+from . import decision_types, plan_choices
 from .plan_fields import TOPIC_LENGTH, StageError, text
 
 # The other subjects belong to the game. Only the player can settle one, including a supplied direction.
@@ -69,13 +69,14 @@ def dependencies(plan, keys, depends):
         return []
     if not (active(plan) or plan.get("live")) or not isinstance(depends, list) or len(depends) != len(keys):
         raise StageError("INVALID", "Give one list of earlier topics per question in depends.")
-    known = decisions(plan)
+    normalize = decision_types.key if plan.get("live") else str.casefold
+    known = {normalize(k): v for k, v in decisions(plan).items()}
     result = []
     for items in depends:
         if not isinstance(items, list) or len(items) > 8:
             raise StageError("INVALID", "Use up to eight earlier topics, or [] for an independent choice.")
-        matches = [known.get((text(item, TOPIC_LENGTH) or "").casefold()) for item in items]
-        if plan.get("live") and any(item and item["subject"].casefold() == keys[0].casefold() for item in matches):
+        matches = [known.get(normalize(text(item, TOPIC_LENGTH) or "")) for item in items]
+        if plan.get("live") and any(item and normalize(item["subject"]) == normalize(keys[0]) for item in matches):
             raise StageError("INVALID", "A decision cannot depend on itself.")
         if not all(matches):
             raise StageError("INVALID", "Depend only on answered topics. Ask dependent questions next round.")

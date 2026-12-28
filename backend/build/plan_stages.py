@@ -5,7 +5,7 @@ import time
 from contextlib import nullcontext
 
 from .plan_state import GUIDED, STAGES as STAGES, delivered, open_stage, order, public, state
-from . import pipeline, plan_choices, plan_interview, plan_live, plan_topics
+from . import pipeline, plan_activity, plan_choices, plan_interview, plan_live, plan_topics
 from .plan_interview import remaining as interview_pending
 from .plan_requirements import SOURCES, delivery_refusal, required, sample_time, settle, waits_for
 from .plan_fields import StageError, TASK_STATES, rows, sheet_rows, strings
@@ -104,6 +104,8 @@ def refusal(plan: dict | None, tool: str, args=None) -> str | None:
             and tool not in SOURCES
         ):
             return plan_live.PLAY_NOW
+        if reason := plan_activity.boundary(plan, tool, args):
+            return reason
         if tool == "chromatic_build_report":
             if isinstance(args, dict) and pipeline.override(args.get(pipeline.OVERRIDE))[0]:
                 return None
@@ -331,8 +333,10 @@ def answered(registry, find) -> None:
             plan_choices.migrate(plan)
         plan["retryTool"] = None
         if delivered(bound, plan):
-            if plan.get("live") and plan["finish"]:
-                plan["openTopics"] = []
+            if plan.get("live"):
+                plan["activity"] = {}
+                if plan["finish"]:
+                    plan["openTopics"] = []
             plan.update(
                 tasks=[], finish=False, required=[], editing=True, finishedAt=time.time(), review=plan["review"] + 1
             )

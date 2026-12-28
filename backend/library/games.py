@@ -266,6 +266,7 @@ class Registry:
         note: str | None = None,
         unfinished: dict | None = None,
         preview: bool = False,
+        reserve_sample=None,
     ) -> dict | None:
         real = Path(os.path.realpath(root))
         if not real.is_dir() or self._holding(real) is not self:
@@ -276,6 +277,8 @@ class Registry:
         with self.locked():
             data = self.load()
             entry = self._entry_at(data["games"].get(identifier), real, now)
+            if reserve_sample and not reserve_sample(entry, now):
+                return None
             self._update_project(entry, real, now)
             bindings.record_chat(entry, chat)
             # Preserve an older game's delivery before a preview replaces its only record.

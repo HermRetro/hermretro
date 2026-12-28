@@ -70,6 +70,8 @@ class Access:
     def visible(self, name):
         if not engines.visible(self.engine, name):
             return False
+        if name == "chromatic_event_examples":
+            return bool(self.guided_inputs and self.root and self.stages and self.stages.get("live"))
         if self.starting_guided:
             if name == "chromatic_component_search":
                 return self.components and not self.child

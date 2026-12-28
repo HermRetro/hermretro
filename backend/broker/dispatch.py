@@ -247,6 +247,7 @@ class CallDispatcher:
     ) -> dict:
         """Keep the worker reserved through selection, the call, and any automatic player refresh."""
         from .. import game
+        from ..build import plan_activity
 
         broker = self.broker
         session_id = origin.get("session_id")
@@ -275,7 +276,7 @@ class CallDispatcher:
 
             profile, conversation = lane.owner
             access = library.engine_access(broker.games, profile, [conversation, *lane.sessions_seen])
-            if reason := access.refusal("chromatic_" + tool):
+            if reason := access.refusal("chromatic_" + tool, arguments):
                 raise Denied("REVIEW_REQUIRED", reason)
             if access.workspace and source_build:
                 access, arguments = self._start_standalone(lane, access, arguments, delegated)
@@ -337,6 +338,14 @@ class CallDispatcher:
             arguments = scene_apply_arguments(
                 lane.selected_root, arguments, scratch if isinstance(scratch, str) else None
             )
+        if (
+            tool in ("script_edit", "scene_apply", "project_resource")
+            and access
+            and access.visible("chromatic_event_examples")
+        ):
+            from . import script_inputs
+
+            script_inputs.prepare(access, arguments)
         writes = kind == "project-write"
         if writes:
             broker.lanes.acquire_writer(lane)
@@ -467,6 +476,27 @@ class CallDispatcher:
                 direct_receipt if live_player else None,
                 build_sources,
             )
+            if (
+                not delegated
+                and access
+                and not arguments.get("dryRun")
+                and not result.get("isError")
+                and plan_activity.observes(access.stages, tool)
+            ):
+                payload = result.get("structuredContent") or {}
+                if payload.get("success") is not False:
+                    observed = broker.games.observe(
+                        tool,
+                        arguments,
+                        payload,
+                        False,
+                        lane_root=lane.selected_root,
+                        profile=lane.owner[0],
+                        conversation_id=lane.owner[1],
+                        sessions_seen=lane.sessions_seen,
+                    )
+                    if observed and tool == "emulator_step":
+                        payload["guidedPlaytest"] = True
         except Exception as error:  # display bookkeeping must never fail a call
             broker.trace(event="activity_record_failed", error=str(error)[:200])
         if selection_succeeded:

@@ -86,6 +86,15 @@ def _choice(item):
 def choices(args):
     raw = args.get("choices", [])
     questions = args.get("questions")
+    # One comparison is sometimes serialized as one singleton per option.
+    if (
+        isinstance(questions, list)
+        and len(questions) == 1
+        and isinstance(raw, list)
+        and 2 <= len(raw) <= 3
+        and all(isinstance(group, list) and len(group) == 1 for group in raw)
+    ):
+        args["choices"] = raw = [[group[0] for group in raw]]
     if not isinstance(raw, list) or not isinstance(questions, list) or len(raw) > len(questions):
         raise plan_stages.StageError("INVALID", "Supply choices in question order.")
     result = []

@@ -1,7 +1,7 @@
 """Track the user's outstanding decisions independently of the agent's build order."""
 
 from ..game import project
-from . import plan_choices, plan_live, plan_topics
+from . import plan_activity, plan_choices, plan_live, plan_topics
 from .plan_fields import StageError
 
 
@@ -78,6 +78,8 @@ def delivery_refusal(plan):
     if plan and plan.get("live"):
         if plan.get("previewDue"):
             return plan_live.PLAY_NOW
+        if ready := plan_activity.opportunity(plan):
+            return f"Use chromatic_plan_ask for the {ready} alternatives before delivery."
         if "topics" in need:
             return "Ask one at a time with chromatic_plan_ask. Still open: " + ", ".join(plan_topics.pending(plan))
         if "direction" in need:

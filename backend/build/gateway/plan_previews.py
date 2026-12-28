@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import re
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 from ... import game, library
 from ...system import engines
-from .. import plan_interview, plan_live
+from .. import decision_types, plan_activity, plan_interview, plan_live
 from ..plan_fields import StageError
-from . import draft_art, draft_scene, game_clips, preview_repairs
+from . import draft_art, draft_scene, game_clips, preview_repairs, route_preview
 
 _ABSENT = "This example changed. Request fresh choices."
 
@@ -128,6 +129,14 @@ def _renderer(root, engine, base, bound, topic, snapshots, cache):
         if plan_interview.active(bound.get("stages")) and topic.strip().casefold() in ("cover", "look"):
             raise draft_art.invalid("Show original art for look and cover. Use scene:, ink: or colors:.")
         return _line
+    if base.startswith("path:"):
+        renderer = route_preview.renderer(root, engine, base[5:])
+
+        def route(value, item):
+            picture, geometry = renderer(value)
+            return {**_keep(root, picture, snapshots), "geometry": geometry}
+
+        return route
     if base.startswith("scene:"):
         return _scene(root, base, snapshots, bound, cache)
     draw = draft_art.renderer(root, engine, base)
@@ -149,7 +158,7 @@ def _attach(group, option, preview):
     group[option - 1]["preview"] = preview
 
 
-def prepare(root, engine, bases, groups, bound, topics=None):
+def prepare(root, engine, bases, groups, bound, topics=None, media=None):
     if bound.get("projectRoot") != (str(root) if root else None) or engines.recorded(bound) != engine:
         raise StageError("WRONG_STAGE", "The game changed. Reopen its current decision.")
     if bases is None:
@@ -162,7 +171,7 @@ def prepare(root, engine, bases, groups, bound, topics=None):
         raise draft_art.invalid("Use one base per question. Use an empty string for separate game PNGs.")
     live = bound.get("stages", {}).get("live")
     if live:
-        plan_live.choose_preview(root, topics, bases)
+        plan_live.choose_preview(root, topics, bases, media)
     snapshots = {}
     cache = {}
     settings = set()
@@ -186,12 +195,18 @@ def prepare(root, engine, bases, groups, bound, topics=None):
                 continue
             topic = topics[question - 1] if topics else ""
             render = _renderer(root, engine, base, bound, topic, snapshots, cache)
+            if live and not base:
+                # Bind an actual comparison to its source artwork even for a custom topic.
+                if areas := plan_activity.drafts(values):
+                    group[0]["areas"] = areas
+            elif live and base.startswith(("path:", "tiles:")):
+                group[0]["areas"] = ["layout"]
             for option, (value, item) in enumerate(zip(values, group, strict=True), 1):
                 with problems.at(question, option):
                     if not value:
                         raise draft_art.invalid("Supply a real game candidate in Name|effect|candidate.")
                     preview = render(value, item)
-                    if live and topic.strip().casefold() == "cover":
+                    if live and decision_types.key(topic) == "cover":
                         checked = game.game_cover.check_cover_bytes(snapshots[preview["digest"]])
                         if not checked["ok"]:
                             raise draft_art.invalid(checked["problem"])
@@ -255,8 +270,11 @@ def brief_cover(bound, plan):
 
 
 def _publish(root, engine, preview):
-    data = _bytes(root, preview)
-    target = root / _asset(preview)
+    return _write(root, engine, _asset(preview), _bytes(root, preview))
+
+
+def _write(root, engine, asset, data):
+    target = root / asset
     if not library.workspace.allowed(root, engine, str(target), write=True):
         raise StageError("STALE", "The chosen artwork needs an editable game folder.")
     try:
@@ -295,6 +313,7 @@ def select(bound, plan, answers):
     records = plan["decisions"][-len(answers) :]
     plays = []
     assets = []
+    layouts = []
     for record, index in zip(records, answers, strict=True):
         if type(index) is not int:
             continue
@@ -316,6 +335,12 @@ def select(bound, plan, answers):
             record["uses"] = preview["uses"]
         if "tiles" in preview:
             record["layout"] = preview["tiles"]
+        if "geometry" in preview or ("tiles" in preview and plan.get("live")):
+            recipe = preview.get("geometry") or {"tiles": preview["tiles"]}
+            data = json.dumps(recipe, separators=(",", ":")).encode()
+            record["layoutFile"] = "art/guided/" + _hash(data)[:16] + ".json"
+            layouts.append((record["layoutFile"], data))
+            record["layout"] = preview.get("tiles") or record["layoutFile"]
         elif "frames" in preview:
             record["layout"] = (
                 f"{preview['frames']} vertical frames, {preview['width']}×{preview['height']} at {preview['fps']} fps"
@@ -325,6 +350,9 @@ def select(bound, plan, answers):
         try:
             for preview in assets:
                 if root and (new := _publish(root, engine, preview)):
+                    created.append(new)
+            for asset, data in layouts:
+                if root and (new := _write(root, engine, asset, data)):
                     created.append(new)
             yield
         except Exception:

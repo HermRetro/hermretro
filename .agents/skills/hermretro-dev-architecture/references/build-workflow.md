@@ -29,6 +29,17 @@ Active reservations block task completion and delivery. Preferences can change d
 A change reopens dependent choices only. HermRetro writes `docs/game/GAME-DESIGN.md` locally.
 Clear edits after delivery need no new approval. New major decisions can still use the same tools.
 
+A task list is optional. `plan_activity` observes successful authoring, compares groups of candidate
+PNGs and checks for a player decision before expansion. A reserved topic stays open until the player
+answers or delegates it. `decision_types` maps equivalent labels and validates the medium. The path
+renderer writes the selected points beside the PNG. Movement choices use captures from the game.
+In a live ModRetro game `chromatic_event_examples` reads local typed event examples on demand.
+
+The library records the source digest at creation. A later build with different sources, a matching
+ROM, controller input and a changed display can open one early playtest. It checks source freshness
+and playable output before reserving the same build and review in a single library update. This is
+a prompt to try the game. Only the player's response counts as a review.
+
 ### Earlier saved sessions
 
 A saved game with an `interview` key requires a design interview before the

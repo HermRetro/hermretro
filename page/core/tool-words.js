@@ -8,6 +8,10 @@ export const TOOL_WORDS = {
   "component_save": null,
   "component_search": null,
   "component_validate": null,
+  "event_examples": [
+    "Checking game events",
+    "Checked game events"
+  ],
   "game_contribute": [
     "Checking contributions",
     "Checked contributions"

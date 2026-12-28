@@ -98,6 +98,8 @@ def answers(plan, values):
             effect=effect,
             **({"subject": subject} if subject else {}),
         )
+        if plan.get("live") and options and options[0].get("areas"):
+            plan["decisions"][-1]["areas"] = options[0]["areas"]
         if plan.get("depends") and plan["depends"][i]:
             plan["decisions"][-1]["depends"] = plan["depends"][i]
 

@@ -14,11 +14,15 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   buildScenario({ selected: game.id })
   scenario.games = answered({ games: [game], device: { hardwareEnabled: false, skipped: true } })
   const log = []
+  let planReads = 0
   const resume = resumeConversation(() => [{ role: 'user', content: 'Deliver letters in a storm', timestamp: 1000 }])
   scenario.byMethod['session.resume'] = params => ({ ...resume(params), running: true })
   scenario.byMethod['session.steer'] = ({ text }) => { log.push(text); return { status: 'queued' } }
   scenario.byMethod['plugin.hermretro.build'] = params => {
-    if (params.action === 'plan') return { ok: true, plan }
+    if (params.action === 'plan') {
+      planReads += 1
+      return { ok: true, plan }
+    }
     if (params.action === 'preferences') {
       log.push(['preferences', params.topics, params.finish])
       plan = { ...plan, openTopics: params.topics ?? plan.openTopics, finish: params.finish, review: plan.review + 1 }
@@ -80,5 +84,26 @@ await runScenario(async ({ act, answered, buildScenario, check, click, emit, hol
   await settle(40)
   check('one answer is persisted and steered back as one short reply', () => {
     assert.deepEqual(log.slice(4), [['answer', [1]], 'My picks\n1. Surprise'])
+  })
+  const step = async (toolId, result) => {
+    for (const type of ['tool.start', 'tool.complete']) {
+      await act(async () => emit({ type, session_id: 'rt-of-st-frog', payload: {
+        turn_id: 'T1', tool_id: toolId, name: 'chromatic_emulator_step', args: {}, result
+      } }))
+    }
+    await settle(200)
+  }
+  // The first activity after a player reply always refreshes the turn.
+  await step('resume', '{"structuredContent":{"advancedFrames":10}}')
+  const beforeStep = planReads
+  await step('t2', '{"structuredContent":{"advancedFrames":40}}')
+  check('ordinary emulator input adds no plan requests', () => assert.equal(planReads, beforeStep))
+  plan = {
+    ...plan, review: plan.review + 1, building: false, shown: 'level', cards: { level: { tuning: [] } }
+  }
+  await step('t3', '{"guidedPlaytest":true}')
+  check('a verified sample opens the playtest invitation during the turn', () => {
+    assert.match(find('.cs-gd-invite').textContent, /Playable build/)
+    assert.equal(planReads, beforeStep + 1)
   })
 })

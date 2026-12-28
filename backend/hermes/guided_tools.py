@@ -87,14 +87,14 @@ def _live(name, result, params, fields):
             )
         if "topics" in fields:
             fields["topics"]["description"] = (
-                "One major game decision. Use name, cover (160×144 opaque PNG, 3–32 colors), start for identity."
+                "Use reserved label or custom topic. Use name, cover (160×144 opaque PNG, 3–32 colors), start for identity."
             )
         if "description" in result:
             result["description"] = (
                 "One question now: questions, topics, choices [[Name|effect|candidate,...]], best first. "
-                "Use actual files. Omit bases for PNG paths or name (Name|effect). "
-                "bases:[one]: PNG → RGBs or =, tiles:8 sheet.png → rows, strip:frames:fps → PNG, "
-                "lines → exact dialogue, play:start:frames → boot holds (-:30 A:5), "
+                "Omit bases for PNGs or name (Name|effect). "
+                "bases:[one]: PNG → RGBs or =, tiles:8 sheet.png → rows, path:map.png → x,y x,y …, strip:frames:fps → PNG, "
+                "lines → actual text only. Mechanics need play:start:frames → boot holds (-:30 A:5) or "
                 "tune:start:frames src/file.h NAME holds → integer #define."
             )
     elif name == "chromatic_plan_review":
@@ -119,6 +119,7 @@ def schema(name, advertised, policy):
     if active and policy.stages.get("live"):
         return _live(name, result, params, fields)
     if name == "chromatic_plan_ask":
+        fields.pop("kind", None)
         if "choices" in fields and "questions" in fields:
             fields.pop("plan", None)
             # Enforce complete questions or a standalone repair in the handler. Keep one stable schema.
