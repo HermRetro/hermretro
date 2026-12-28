@@ -27,3 +27,7 @@ export const MAX_EMULATOR_WATCH_EVENTS = 32;
 export const MAX_EMULATOR_SAMPLE_BYTES = 128 * 1024;
 export const MAX_EMULATOR_REPLAY_MS = 600_000;
 export const EMULATOR_BUTTONS = ["a", "b", "up", "down", "left", "right", "start", "select"];
+
+export function gameCheckLimit(runtimeVersion) {
+  return runtimeVersion === 3 ? MAX_V3_CHECKS : 4;
+}

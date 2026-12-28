@@ -1,85 +1,14 @@
-import path from "node:path";
-import { createHash } from "node:crypto";
 import { debugView } from "./game-views.js";
 import { compareChecks } from "./regression.js";
-import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
 import { cChecks } from "../debug/c-checks.js";
 import { RoutePlayer } from "../emulator/route-player.js";
-import { MAX_EMULATOR_FRAMES, MAX_V3_CHECKS } from "../emulator/emulator-limits.js";
+import { gameCheckLimit } from "../emulator/emulator-limits.js";
 import { expandInputs } from "./input-sequence.js";
-import { emulatorSchemas } from "./emulator-schemas.js";
-import { checkController, fileGoal, gameGoals, goalFrames, goalSteps, runGoal, startGoals } from "./game-goals.js";
+import { checkController, gameGoals, goalSteps, runGoal, startGoals } from "./game-goals.js";
 import { inputProbe } from "./play-feedback.js";
 import { playStep } from "./emulator-route.js";
-import { identifier } from "./schemas.js";
-
-// Editable project inputs only. Never deserialize an emulator, addresses or a previous verdict.
-const FILE = "play-routes.json";
-const MAX_ROUTES = 4;
-const MAX_FILE_FRAMES = MAX_ROUTES * MAX_EMULATOR_FRAMES;
-const routeRequest = z
-  .object({
-    steps: emulatorSchemas.emulatorStep.shape.route.unwrap(),
-    inspect: z.array(identifier).max(8).optional(),
-    screens: z.array(z.number().int().min(0).max(7)).max(2).optional(),
-  })
-  .strict();
-
-async function load(project, v2, evidence) {
-  let bytes;
-  try {
-    bytes = await readRegularBytes(path.join(project.projectRoot, FILE), 32768, FILE, { singleLink: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return;
-    throw error;
-  }
-  if (evidence) evidence.routesSha256 = createHash("sha256").update(bytes).digest("hex");
-  const routes = JSON.parse(bytes.toString("utf8"));
-  if (!routes || Array.isArray(routes) || typeof routes !== "object" || Object.keys(routes).length > MAX_ROUTES)
-    throw new Error(`Use an object with up to ${MAX_ROUTES} named routes.`);
-  const entries = new Map();
-  let frames = 0;
-  for (const [name, request] of Object.entries(routes)) {
-    if (!emulatorSchemas.emulatorStep.shape.savedRoute.safeParse(name).success)
-      throw new Error("Start each route name with a letter. Use 1–32 letters, digits, _ or -.");
-    if (!v2 && !Array.isArray(request)) throw new Error(`${name}: use an array of route steps.`);
-    if (v2 && request && Object.hasOwn(request, "moves")) {
-      const goal = fileGoal(name, request);
-      frames += goalFrames(goal);
-      if (frames > MAX_FILE_FRAMES)
-        throw new Error(`${name}: reserve 3600 frames plus setup per goal within ${MAX_FILE_FRAMES}.`);
-      entries.set(name, { goal });
-      continue;
-    }
-    const parsed = routeRequest.safeParse(Array.isArray(request) ? { steps: request } : request);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      throw new Error(`${name} at ${issue.path.join(".") || "route"}: ${issue.message}`);
-    }
-    const { steps, screens, inspect } = parsed.data;
-    if (steps.some(({ until, expect }) => (until && !until.variable) || expect?.scene !== undefined))
-      throw new Error(`${name}: use C globals for until and expect.variables.`);
-    if (screens?.some((i) => i >= steps.length) || new Set(screens).size !== (screens?.length ?? 0))
-      throw new Error(`${name}: choose up to two distinct step indices, starting at 0.`);
-    if (inspect && new Set(inspect).size !== inspect.length) throw new Error(`${name}: name each variable once.`);
-    if (v2) {
-      // A long ending can use the allowance of several short routes. Bound
-      // the entire file, even when early stops usually skip most frames.
-      for (const [index, step] of steps.entries()) {
-        try {
-          step.inputs = expandInputs(step).inputs;
-        } catch (cause) {
-          throw new Error(`${name} at steps.${index}.inputs: ${cause.message}`, { cause });
-        }
-        for (const input of step.inputs) frames += input.frames;
-      }
-      if (frames > MAX_FILE_FRAMES) throw new Error(`${name}: use up to ${MAX_FILE_FRAMES} frames across ${FILE}.`);
-    }
-    entries.set(name, parsed.data);
-  }
-  return entries;
-}
+import { ROUTE_FILE, loadRoutes, MAX_FILE_FRAMES } from "./route-file.js";
 
 function checkDirections(steps) {
   for (const step of steps) checkController(expandInputs(step).inputs);
@@ -87,22 +16,22 @@ function checkDirections(steps) {
 
 // Live savedRoute always reads the latest file. A delivery recording may
 // only use the same steps and assertions that passed on this build.
-export async function verifiedSteps(player, project, digest, name) {
+export async function verifiedSteps(player, project, digest, name, runtimeVersion) {
   const generated = await goalSteps(player, project, digest, name);
   if (generated) return generated;
-  const current = (await load(project, true))?.get(name);
+  const current = (await loadRoutes(project, runtimeVersion))?.get(name);
   const steps = current && (await goalSteps(player, project, digest, name, current.goal ?? current.steps));
   if (!steps) throw new Error("Rebuild and pass that check with a final variable expectation first. Nothing advanced.");
   checkDirections(steps);
   return steps;
 }
 
-export async function savedSteps(options, selectedProject, allowed, v2, context) {
+export async function savedSteps(options, selectedProject, allowed, runtimeVersion, context) {
   if (!allowed) throw new Error("Saved routes require a HermRetro chat.");
   if (Object.keys(options).length !== 1) throw new Error("Use savedRoute alone with image options or detail.");
   const project = await selectedProject();
   if (project.format !== "c") throw new Error("Select a HermRetro game.");
-  if (v2) {
+  if (runtimeVersion) {
     const steps = await goalSteps(
       context?.routePlayer,
       project,
@@ -111,10 +40,10 @@ export async function savedSteps(options, selectedProject, allowed, v2, context)
     );
     if (steps) return { route: steps };
   }
-  const routes = await load(project, v2);
+  const routes = await loadRoutes(project, runtimeVersion);
   const route = routes?.get(options.savedRoute);
   if (!route)
-    throw new Error(`Unknown route in ${FILE}. Available: ${[...(routes?.keys() ?? [])].join(", ") || "none"}`);
+    throw new Error(`Unknown route in ${ROUTE_FILE}. Available: ${[...(routes?.keys() ?? [])].join(", ") || "none"}`);
   if (route.goal) {
     const steps = await goalSteps(
       context?.routePlayer,
@@ -126,7 +55,7 @@ export async function savedSteps(options, selectedProject, allowed, v2, context)
     if (!steps) throw new Error("Build and pass this goal first.");
     return { route: steps };
   }
-  if (v2) checkDirections(route.steps);
+  if (runtimeVersion) checkDirections(route.steps);
   return { route: route.steps };
 }
 
@@ -162,12 +91,13 @@ function rowLoss(samples, labels) {
   return totals;
 }
 
-function pressure(samples, v2) {
+function pressure(samples, runtime) {
   const worst = samples?.filter(Boolean).sort((a, b) => b.peak - a.peak)[0];
-  if (!worst || worst.peak <= 10) return v2 && samples?.some((s) => s?.partial) ? { sprites: { partial: true } } : {};
+  if (!worst || worst.peak <= 10)
+    return runtime && samples?.some((s) => s?.partial) ? { sprites: { partial: true } } : {};
   const { peak, frame, line, overLineSlots, atRisk, hiddenBlockers } = worst;
-  if (v2) {
-    const counts = rowLoss(samples, v2.spritePoses);
+  if (runtime) {
+    const counts = rowLoss(samples, runtime.spritePoses);
     return {
       sprites: {
         peak,
@@ -206,13 +136,22 @@ async function fresh(service, project, digest, signal) {
   return { service, symbols: await cChecks(project, boot.romSha256) };
 }
 
-async function check({ service, symbols }, { steps: route, quick, screens, inspect, debug }, signal, v2) {
-  const images = v2?.images;
+async function check({ service, symbols }, { steps: route, quick, screens, inspect, debug }, signal, runtime) {
+  const images = runtime?.images;
   if (quick) {
     const probe = inputProbe(symbols, quick);
-    const { sprites, ...response } = await service.inputTest({ ...probe, monitorSprites: v2 ? "spriteRows" : true });
+    const { sprites, ...response } = await service.inputTest({
+      ...probe,
+      monitorSprites: runtime ? "spriteRows" : true,
+    });
     const status = response.passed ? "passed" : response.inconclusiveOffsets ? "inconclusive" : "failed";
-    const result = { status, button: quick.button, variable: quick.variable, ...response, ...pressure([sprites], v2) };
+    const result = {
+      status,
+      button: quick.button,
+      variable: quick.variable,
+      ...response,
+      ...pressure([sprites], runtime),
+    };
     if (images) {
       // inputTest compares two temporary copies. Play the same tap on the
       // untouched route instance, allowing a frame to present its result.
@@ -235,12 +174,12 @@ async function check({ service, symbols }, { steps: route, quick, screens, inspe
     copy,
     { route },
     signal,
-    { monitor: v2 ? "spriteRows" : {} },
-    { perStep: Boolean(v2) },
+    { monitor: runtime ? "spriteRows" : {} },
+    { perStep: Boolean(runtime) },
   );
   const warning = pressure(
     observation.monitor?.map((sample) => sample.sprites),
-    v2,
+    runtime,
   );
   const last = watchResult.route.steps.at(-1);
   if (debug) {
@@ -289,44 +228,39 @@ function problem(error) {
 }
 
 // Each route starts on clean RAM. The live service, recording and delivery checks stay untouched.
-export async function checkRoutes(project, build, toolchainRoot, signal, quick, v2) {
-  const composed = v2?.runtimeVersion === 3;
-  const report = composed ? { romSha256: build.rom?.sha256 } : {};
+export async function checkRoutes(project, build, toolchainRoot, signal, quick, runtime) {
+  const version = runtime && (runtime.runtimeVersion ?? 2);
+  const isV3 = version === 3;
+  const report = isV3 ? { romSha256: build.rom?.sha256 } : {};
   let routes, goals;
   try {
-    routes = await load(project, Boolean(v2), composed ? report : undefined);
+    routes = await loadRoutes(project, version, isV3 ? report : undefined);
   } catch (error) {
-    Object.assign(report, { file: FILE, ...problem(error) });
+    Object.assign(report, { file: ROUTE_FILE, ...problem(error) });
   }
-  const history = v2 && startGoals(v2.routePlayer, project, build.rom?.sha256, routes, v2.checks);
-  if (!report.file && v2) {
+  const history = runtime && startGoals(runtime.routePlayer, project, build.rom?.sha256, routes, runtime.checks);
+  if (!report.file && runtime) {
     try {
-      goals = gameGoals(
-        v2.checks,
-        routes ?? new Map(),
-        composed ? MAX_V3_CHECKS : MAX_ROUTES,
-        MAX_FILE_FRAMES,
-        v2.runtimeVersion,
-      );
+      goals = gameGoals(runtime.checks, routes ?? new Map(), gameCheckLimit(version), MAX_FILE_FRAMES, version);
     } catch (error) {
       Object.assign(report, { file: "src/baked/index.json", ...problem(error) });
     }
   }
-  if (composed && !report.file) {
-    const regression = compareChecks(v2.routePlayer, project.projectRoot, v2.systems, routes, goals);
+  if (isV3 && !report.file) {
+    const regression = compareChecks(runtime.routePlayer, project.projectRoot, runtime.systems, routes, goals);
     if (regression) report.regression = regression;
   }
   if (!quick && !routes?.size && !goals?.size) return report.file || report.regression ? report : undefined;
   try {
     // A worker takes an exclusive recording lease on its workspace, even with recording off.
     const bytes = await readRegularBytes(build.outputPath, 8 * 1024 * 1024, "ROM", { singleLink: true });
-    const player = v2?.routePlayer ?? new RoutePlayer(toolchainRoot);
+    const player = runtime?.routePlayer ?? new RoutePlayer(toolchainRoot);
     try {
       await player.play(bytes, (service) =>
-        runChecks(service, project, build.rom?.sha256, signal, routes, quick, report, v2, goals, history),
+        runChecks(service, project, build.rom?.sha256, signal, routes, quick, report, runtime, goals, history),
       );
     } finally {
-      if (!v2?.routePlayer) await player.close();
+      if (!runtime?.routePlayer) await player.close();
     }
   } catch (error) {
     return { ...report, ...problem(error) };
@@ -334,13 +268,13 @@ export async function checkRoutes(project, build, toolchainRoot, signal, quick, 
   return report;
 }
 
-async function runChecks(service, project, digest, signal, routes, quick, report, v2, goals, history) {
+async function runChecks(service, project, digest, signal, routes, quick, report, runtime, goals, history) {
   const boot = async (setup) => {
     const copy = await fresh(service, project, digest, signal);
     if (setup) await service.playStep(expandInputs({ inputs: setup }), signal);
     return copy;
   };
-  const play = async (options) => check(await boot(), options, signal, v2);
+  const play = async (options) => check(await boot(), options, signal, runtime);
   const run = async (action) => {
     if (signal?.aborted) throw new Error("Route checks cancelled.");
     try {
@@ -355,18 +289,18 @@ async function runChecks(service, project, digest, signal, routes, quick, report
     for (const [name, route] of routes ?? []) {
       const { goal, steps } = route;
       const row = await run(() => {
-        if (goal) return runGoal(name, goal, history, play, boot, v2);
-        if (v2) checkDirections(steps);
+        if (goal) return runGoal(name, goal, history, play, boot, runtime);
+        if (runtime) checkDirections(steps);
         return play(route);
       });
-      if (v2 && steps) {
+      if (runtime && steps) {
         if (row.status === "passed" && steps.at(-1).expect?.variables) history.remember(name, steps);
         if (row.status === "failed" && steps[row.step]?.expect) row.expected = steps[row.step].expect.variables;
       }
       report.results.push({ name, ...row });
     }
     for (const [name, spec] of goals ?? []) {
-      const row = await run(() => runGoal(name, spec, history, play, boot, v2));
+      const row = await run(() => runGoal(name, spec, history, play, boot, runtime));
       report.results.push({ name, ...row });
     }
   }

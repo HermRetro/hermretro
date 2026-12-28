@@ -1,4 +1,5 @@
 import path from "node:path";
+import { gameCheckLimit } from "../emulator/emulator-limits.js";
 import { lastConversion } from "./c-conversion.js";
 import { cSourcePaths, C_SOURCE_LIMITS } from "../build/c-sources.js";
 import { readRegularBytes } from "../build/build-paths.js";
@@ -68,14 +69,18 @@ export async function projectSummary(access) {
 
 // Names help a returning author locate their tests. Only a build can
 // validate the inputs and establish which ones passed.
-async function routeNames(root) {
+async function routeNames(root, runtimeVersion) {
   const file = "play-routes.json";
   try {
     const bytes = await readRegularBytes(path.join(root, file), 32768, file, { singleLink: true });
     const data = JSON.parse(bytes.toString("utf8"));
     if (!data || typeof data !== "object" || Array.isArray(data)) return;
     const keys = Object.keys(data);
-    if (keys.length && keys.length <= 4 && keys.every((name) => /^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(name)))
+    if (
+      keys.length &&
+      keys.length <= gameCheckLimit(runtimeVersion) &&
+      keys.every((name) => /^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(name))
+    )
       return keys;
   } catch {
     // A missing, malformed or oversized route file does not hide the C sources.
@@ -92,7 +97,7 @@ export async function cSummary({ projectRoot, projectPath }, runtimeVersion) {
   const converted = settings.runtimeVersion
     ? await lastConversion(projectRoot, sources, settings.runtimeVersion)
     : undefined;
-  const routes = settings.runtimeVersion ? await routeNames(projectRoot) : undefined;
+  const routes = settings.runtimeVersion ? await routeNames(projectRoot, settings.runtimeVersion) : undefined;
   const editable = new Set((converted?.editableUnits ?? []).map((name) => "src/baked/" + name));
   const shown = converted
     ? sources.filter((file) => !file.name.startsWith("src/baked/") || editable.has(file.name))

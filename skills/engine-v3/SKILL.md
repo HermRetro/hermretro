@@ -14,7 +14,7 @@ metadata:
 Start with the requested experience and exclusions. A self-running scene can have no player, buttons, text, score or ending.
 
 Create once with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`.
-For plain GBDK and your own loop choose `"foundation":"bare"` and edit src/main.c.
+For plain GBDK and your own loop choose `"foundation":"bare"` and edit src/main.c. [Check bare C](references/play.md#bare-c) with play-routes.json.
 On return use `chromatic_project_inspect {"summary":true}`. Preserve the existing game.
 
 For the runtime replace assets/art/make.py. Include only the systems you need.

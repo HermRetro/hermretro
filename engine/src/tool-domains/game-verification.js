@@ -1,9 +1,10 @@
-// Explicit V2 final play. Search and preview never touch the delivery recording.
+// Explicit final play. Search and preview never touch the delivery recording.
 import { cChecks } from "../debug/c-checks.js";
 import { playStep } from "./emulator-route.js";
 import { verifiedSteps } from "./saved-routes.js";
 
-async function record({ emulator, routePlayer, selectedProject }, { romPath, ...rest }, signal, name, images) {
+async function record({ emulator, routePlayer, selectedProject }, { romPath, ...rest }, signal, meta, images) {
+  const name = meta["hermretro/verify"];
   if (typeof name !== "string" || !romPath || Object.keys(rest).length)
     throw new Error("Use verify with only romPath and the name of a passing game check.");
   const project = await selectedProject();
@@ -11,7 +12,7 @@ async function record({ emulator, routePlayer, selectedProject }, { romPath, ...
   emulator.authorizedRoot();
   const service = emulator.service;
   const digest = service.romSha256(romPath);
-  const route = await verifiedSteps(routePlayer, project, digest, name);
+  const route = await verifiedSteps(routePlayer, project, digest, name, meta["hermretro/runtime"]);
   // Preflight before replacing any current session. Read symbols again through
   // the live session after boot. A changed ROM or missing span cannot pass.
   const checks = await cChecks(project, digest);
@@ -65,10 +66,7 @@ async function record({ emulator, routePlayer, selectedProject }, { romPath, ...
 export async function verifyGame(context, input, extra) {
   const images = [];
   const result = await context.safely(() =>
-    context.emulator.perform(
-      (signal) => record(context, input, signal, extra._meta["hermretro/verify"], images),
-      extra.signal,
-    ),
+    context.emulator.perform((signal) => record(context, input, signal, extra._meta, images), extra.signal),
   );
   if (!result.isError) result.content.push(...images);
   return result;

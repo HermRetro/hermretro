@@ -18,7 +18,21 @@ Use the same names in a check, a route step or a goal. For example,
 `g.check("offer","b:8",dialogue="shop",choice="Buy")` checks both the
 message and a visible option. Use the original choice label before translation.
 
-Convert and run `chromatic_rom_build {}`. Inspect verification for the test verdict. success covers compilation. Read routeChecks for per-check results. In chat `fixedPassed` groups successful fixed routes by name with the final frame and any matching screenshot. `results` keeps the other rows. A miss gives the first failed expectation. Change the game if broken, or correct the timing after observing the ROM. Retest. `detail:"full"` includes passing inputs. For a passing check use `chromatic_emulator_run` with just romPath and verify set to the check name to replay and record it freshly. Use `chromatic_emulator_step` with savedRoute to try one from the current state. Also inspect the visual result and compare with idle or other inputs. Keep additional named routes in play-routes.json (up to four file routes within the combined limit of 32).
+Convert and run `chromatic_rom_build {}`. Inspect verification for the test verdict. success covers compilation. Read routeChecks for per-check results. In chat `fixedPassed` groups successful fixed routes by name with the final frame and any matching screenshot. `results` keeps the other rows. A miss gives the first failed expectation. Change the game if broken, or correct the timing after observing the ROM. Retest. `detail:"full"` includes passing inputs. For a passing check use `chromatic_emulator_run` with just romPath and verify set to the check name to replay and record it freshly. Use `chromatic_emulator_step` with savedRoute to try one from the current state. Also inspect the visual result and compare with idle or other inputs.
+
+## Bare C
+
+Save checks in play-routes.json at the project root. Run `chromatic_rom_build {}` directly. Read non-static C globals by name. Each step pairs held inputs with 1–8 expected integers.
+
+```json
+{
+  "idle": [["-:60", {"knots":0}]],
+  "stitch": [["a:4 -:8", {"knots":1}], ["a:4 -:8", {"knots":2}]],
+  "hold": {"steps":[["a:60", {"knots":1}]], "screens":[0]}
+}
+```
+
+Use up to eight steps per route. Steps run in sequence. Each named route starts fresh. Ask for up to two screens by step index. A failure includes the missed step. For input search use `{"solve":{"moves":["a:4 -:8","b:4 -:8"],"expect":{"knots":2}}}`. Reserve 3,600 frames plus setup per search. File and generated checks share the count and frame limits above.
 
 peak is the high water mark of submitted hardware sprites. dropped counts rejected pieces. overflow records exhausted queues. late counts extra VBlanks. A sprite scanline may still overflow at fewer than 40 total pieces. Inspect crowded poses during movement, skipped frames and the close edges of collision. Check the final cartridge again after changes.
 

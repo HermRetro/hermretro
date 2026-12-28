@@ -29,7 +29,8 @@ const search = z
   .strict();
 // Hand-written C also has unsigned fields and indexed objects. The
 // current ROM's symbols must resolve every selector and verify its width.
-const fileSearch = search.extend({ expect: expected(selector, 65535) });
+export const fileVariables = expected(selector, 65535);
+const fileSearch = search.extend({ expect: fileVariables });
 const check = z.union([
   z.object({ steps: z.array(step).min(1).max(8), screen }).strict(),
   search.extend({ inputs: inputs.optional() }),
@@ -79,7 +80,7 @@ const composedCheck = z.union([
   z
     .object({
       steps: z
-        .array(step.extend({ expect: expected(selector, 65535) }))
+        .array(step.extend({ expect: fileVariables }))
         .min(1)
         .max(8),
       screen,
@@ -187,11 +188,11 @@ export async function goalSteps(player, project, digest, name, file) {
   return recipe.steps;
 }
 
-export async function runGoal(name, spec, history, play, boot, v2) {
+export async function runGoal(name, spec, history, play, boot, runtime) {
   if (spec.probe) return runStudy(spec, boot, checkController);
   const { moves, depth, expect, screen, setup } = spec;
   const signature = JSON.stringify({ moves, depth, expect, setup });
-  const images = v2.images;
+  const images = runtime.images;
   const first = images?.length;
   let failed;
   async function replay(steps, source) {
@@ -203,7 +204,7 @@ export async function runGoal(name, spec, history, play, boot, v2) {
     });
     if (result.status === "passed") {
       history.remember(name, steps, signature);
-      if (v2.detail === "full") result.steps = steps;
+      if (runtime.detail === "full") result.steps = steps;
       if (failed) result.repaired = failed.problem;
     } else {
       result.expected = steps[result.step]?.expect?.variables;

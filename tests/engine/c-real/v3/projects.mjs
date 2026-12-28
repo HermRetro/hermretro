@@ -37,3 +37,45 @@ test("V3 runtime compiles and reuses the unchanged core", { skip }, async (t) =>
   assert.equal(next.incremental.compiled, 0);
   assert.ok(next.incremental.reused >= 2);
 });
+
+test("V3 compact bare checks inspect, replay and invalidate with the file", { skip }, async (t) => {
+  const { write, call, attempt } = await cStudio(t, "Bloom", { ...meta, "hermretro/foundation": "bare" });
+  await write("src/main.c", `#include <gb/gb.h>
+uint8_t open;
+void main(void) {
+  for (;;) { open = (joypad() & J_A) != 0; vsync(); }
+}`);
+  const routes = {
+    rest: [["-:8", { open: 0 }]],
+    tap: [["a:8", { open: 1 }], ["-:8", { open: 0 }]],
+    bloom: { steps: [["a:6", { open: 1 }]], screens: [0] },
+    hold: [["a:32", { open: 1 }]],
+    delay: [{ inputs: "-:15" }, ["a:8", { open: 1 }]],
+  };
+  const save = () => write("play-routes.json", JSON.stringify(routes));
+  await save();
+  assert.deepEqual((await call("project_inspect", { summary: true })).routeNames, Object.keys(routes));
+  const build = await attempt("rom_build");
+  const { rom, verification, routeChecks } = build.structuredContent;
+  assert.equal(verification, "passed", JSON.stringify(routeChecks));
+  assert.equal(routeChecks.results.length, 5);
+  assert.equal(build.content.filter((item) => item.type === "image").length, 1);
+  const romPath = rom.path;
+  const verify = () => attempt("emulator_run", { romPath }, { ...meta, "hermretro/verify": "tap" });
+  const recording = await verify();
+  assert.equal(recording.structuredContent?.recording?.outcome, "passed", JSON.stringify(recording.content[0]));
+  await call("emulator_run", { romPath, restart: true });
+  const replay = await call("emulator_step", { savedRoute: "tap", includeImages: false });
+  assert.equal(replay.route.status, "completed");
+  routes.tap[1][1].open = 1;
+  await save();
+  assert.match((await verify()).content[0].text, /Route changed/);
+  const next = await call("rom_build");
+  assert.equal(next.rom.sha256, rom.sha256);
+  assert.equal(next.verification, "failed");
+  const miss = next.routeChecks.results[1];
+  assert.equal(miss.step, 1);
+  assert.deepEqual(miss.expected, { open: 1 });
+  assert.equal(miss.observed.variables[0].value, 0);
+  assert.equal(miss.screens.length, 1);
+});
