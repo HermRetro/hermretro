@@ -14,7 +14,8 @@ import {
 import { sourcesDigest, stageCSources } from "./c-sources.js";
 import { settingsForTarget, expectedCartridge, linkArguments, standaloneArguments } from "./c-game-settings.js";
 import { cartridgeProblems } from "./c-cartridge.js";
-import { combined, compileAndLink } from "./c-commands.js";
+import { combined, compileAndLink, C_OUTPUT_BUDGET_BYTES } from "./c-commands.js";
+import { checkCallBanks } from "./c-banks.js";
 import { outsideGameDiagnostic } from "./c-dependencies.js";
 import { cOutputDiagnostics } from "./c-diagnostics.js";
 import { compilerAdvice } from "./c-advice.js";
@@ -236,12 +237,17 @@ async function runCCompiler(project, options, check) {
       : undefined;
     const memory =
       linked && !standalone ? await mapReport(path.join(staging, STAGED_MAP), compiled.placed, settings) : undefined;
+    const calls =
+      linked && settings.runtimeVersion === 3
+        ? await checkCallBanks(path.join(staging, "build/game.noi"), sources, compiled.analysis, C_OUTPUT_BUDGET_BYTES)
+        : [];
     const cancelled = stop?.cancelled === true || signal?.aborted === true;
     const timedOut = stop?.timedOut === true || (ok && performance.now() > deadline);
     const ended = [
       ...stopDiagnostics({ cancelled, timedOut, outputLimit: stop?.outputLimit, cProject: true }),
       ...(compiled.outside ? [outsideGameDiagnostic(compiled.outside)] : []),
       ...(memory?.diagnostics ?? []),
+      ...calls,
       ...(checked?.problems.length
         ? [
             {

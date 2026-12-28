@@ -3,6 +3,7 @@ import path from "node:path";
 import { isMissing } from "../project/project-creation.js";
 import { debugArguments } from "./c-game-settings.js";
 import { definedGlobals, variableTypes } from "./c-types.js";
+import { directCalls } from "./c-banks.js";
 
 const EQUATE = /^_\w+\s*=\s*0x[0-9a-f]+\s*$/im;
 const DEBUG_EQUATE = /^(\S+)\s*==\s*0x([0-9a-f]+)\s*$/gim;
@@ -37,8 +38,9 @@ export async function measurePlaced(staging, sources, objects, run, cache) {
     if (!source.endsWith(".c")) return {};
     const stem = objects[index].replace(/\.o$/, "");
     const original = await listing(path.join(staging, `${stem}.asm`));
+    const calls = directCalls(original, source);
     const globals = cache && definedGlobals(original);
-    if (!EQUATE.test(original) && !globals?.size) return {};
+    if (!EQUATE.test(original) && !globals?.size) return calls.length ? { calls } : {};
     const output = `${stem}.sizes.asm`;
     let outcome = await run(debugArguments(source, output, Boolean(cache)));
     if (cache && !outcome.ok && !outcome.cancelled && !outcome.timedOut && !outcome.outputLimit) {
@@ -50,9 +52,9 @@ export async function measurePlaced(staging, sources, objects, run, cache) {
       ["asm", "adb"].map((extension) => readFile(path.join(staging, `${stem}.sizes.${extension}`), "utf8")),
     );
     const placed = placedVariables(assembly, information).map((variable) => ({ ...variable, resourcePath: source }));
-    if (!globals) return { placed };
+    if (!globals) return { placed, calls };
     for (const { name } of placed) globals.add(name);
-    return { placed, types: variableTypes(information, globals, original, source) };
+    return { placed, calls, types: variableTypes(information, globals, original, source) };
   }
   const analysis = [];
   const parallel = cache ? 4 : 1;

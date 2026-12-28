@@ -110,21 +110,9 @@ def emit_message(ui, message, out):
             break;""")
     switch = "\n        ".join(cases)
     top = "\n    ".join(headings)
-    actions = "\n        ".join(
-        f"if (selection == {i}) {{ {action}; }}" for i, action in enumerate(choices.values()) if action
-    )
     name = message.name
-    if message.stay:
-        actions += f"""
-    if (selection < {len(choices)} && !dialogue) {{
-        hr_show(MSG_{name});
-        dialogue_page = {len(pages) - 1};
-        choice = selection;
-        return;
-    }}"""
     render = f"void hr_page_{name}(void) BANKED"
-    response = f"void hr_choose_{name}(uint8_t selection) BANKED"
-    out.header += f"\n{render};\n{response};"
+    out.header += f"\n{render};"
     out.files[f"game_page_{name}.c"] = module(
         font.tables()
         + f"""
@@ -137,11 +125,28 @@ def emit_message(ui, message, out):
     hr_reveal();
     {top}
 }}
-{response} {{
-    (void)selection;
-    {actions}
-    {message.on_close};
-}}
 """
     )
-    return max_rows, font
+    return max_rows, font, _response(message, len(pages) - 1)
+
+
+def _response(message, last):
+    """Leave rendering banked per page. Only selection and close actions use game helpers."""
+    actions = [
+        f"if (selection == {i}) {{ {action}; }}"
+        for i, action in enumerate(message.choices.values())
+        if action
+    ]
+    if message.stay:
+        actions.append(f"""if (selection < {len(message.choices)} && !dialogue) {{
+            hr_show(MSG_{message.name});
+            dialogue_page = {last};
+            choice = selection;
+            return;
+        }}""")
+    if message.on_close:
+        actions.append(message.on_close + ";")
+    if not actions:
+        return ""
+    body = "\n        ".join(actions)
+    return f"case MSG_{message.name}: {{\n        {body}\n        break;\n    }}"

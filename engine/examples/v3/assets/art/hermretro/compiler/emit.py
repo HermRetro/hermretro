@@ -118,8 +118,18 @@ for (;;) {{
         if scene.manages_entry or phases[phase] or ("save" in plan.packages and phase in ("save", "load")):
             events += function("hr_" + phase, phases[phase])
     files.update(game.helper_files.values())
+    helpers = [*game.functions]
+    if scene.callbacks:
+        # A normal C call into a private helper must execute in its own ROM
+        # bank. Keep callbacks with those helpers and leave the page data out.
+        callbacks = "\n".join(scene.callbacks)
+        if helpers:
+            files["game_callbacks.h"] = callbacks
+            helpers.append('#include "game_callbacks.h"')
+        else:
+            files["game_callbacks.c"] = module(callbacks)
     files["art.c"] = module(
-        "\n".join(definitions) + "\n" + "\n".join(game.functions) + "\n" + events + function("hr_run", loop)
+        "\n".join(definitions) + "\n" + "\n".join(helpers) + "\n" + events + function("hr_run", loop)
     )
     return files
 
@@ -133,6 +143,7 @@ class Output:
         self.manages_entry = False
         self.public_headers = []
         self.snapshots = []
+        self.callbacks = []
 
     def remember(self, size, *symbols):
         """Opt in gameplay data to rewind. No extra storage unless a game selects it."""

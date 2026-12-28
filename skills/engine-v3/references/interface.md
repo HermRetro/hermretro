@@ -14,5 +14,6 @@ g.build()
 * A HUD row fits 20 cells and hides eight pixels of play. Switch labels with `when="won"`. Use `g.ui.meter("fuel",100,row=1,width=12)` for bars.
 * `{score:4}` reserves four columns including sign. Default width matches the initial value or one digit. An oversized value shows `#` and sets overflow bit 64. Use `{ticks:timer}` for minutes and seconds or `{ticks:clock}` for hundredths too.
 * A confirms. B cancels when enabled. Check original labels even after translation.
+* `g.menu("route",["Dock","Tower"],result="picked",button="b")` sets picked to 1 or 2 and clears it on cancel. Handle it once with `g.on("picked","visit(picked); picked=0")`. Choice actions and `on_close` can also call private [helpers](native.md) directly.
 
 [Dialogue and settings](screens.md#dialogue-options)

@@ -45,4 +45,6 @@ are merged across skipped updates. Modal locks and pause consume pending edges. 
 
 [Take ownership of a generated unit](plugins.md#own-generated-c) · [Publish a game plugin](plugins.md#add-a-capability)
 
+Menu actions and `on_close` can call private helpers directly. For a function in a different switchable bank, mark both declaration and definition `BANKED`. `CROSS_BANK_CALL` reports direct C jumps between known banks after linking. Indirect calls and hand-switched banks need separate testing.
+
 [Temporary room memory](buffers.md)

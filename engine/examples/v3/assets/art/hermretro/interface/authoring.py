@@ -115,6 +115,7 @@ class Interface:
         options,
         *,
         title="",
+        result=None,
         button=None,
         columns=1,
         cancel=True,
@@ -123,6 +124,18 @@ class Interface:
         marker="*",
         stay=False,
     ):
+        if result is not None:
+            if not (
+                isinstance(options, (tuple, list))
+                and options
+                and all(isinstance(label, str) and label.strip() for label in options)
+                and len(set(options)) == len(options)
+            ):
+                raise ValueError("A result menu needs a list of distinct labels")
+            if ident(result) not in self.game.fields:
+                self.game.state(**{result: 0})
+            options = {label: f"{result}={i}" for i, label in enumerate(options, 1)}
+            on_close = f"if (selection == 255) {result}=0; {on_close}"
         return self.dialogue(
             name,
             title,

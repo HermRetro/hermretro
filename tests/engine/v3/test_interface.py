@@ -18,6 +18,8 @@ class Screens(PortableGame):
             ('g.pause(); g.ui.pause({"OK":""})', "both use START"),
             ('g.pause(step="a"); g.menu("a",{"one":""},button="A")', "both use A"),
             ('g.menu("setup",{"Yes":""},marks={"No":"1"})', "existing option"),
+            ('g.menu("gear",["Same","Same"],result="picked")', "distinct labels"),
+            ('g.menu("gear",{"OK":"yes=1"},result="picked")', "distinct labels"),
             ('g.menu("setup",{"Yes":""},marker="ok")', "one character"),
             ('g.ui.settings("setup",{"Yes":"lives"})', "from 0 to 1"),
             ('g.travel.map("map",["P--P"],{"P":"port"})', "exactly once"),

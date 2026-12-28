@@ -1,7 +1,49 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { cStudio } from "../../c-game-fixture.mjs";
 import { meta, skip } from "./fixture.mjs";
+
+test("a relink rechecks cached callers before replacing a working ROM", { skip }, async (t) => {
+  const { call, write } = await cStudio(t, "Relay", { ...meta, "hermretro/foundation": "bare" });
+  await write(
+    "src/main.c",
+    `#include <gb/gb.h>
+uint8_t launch(uint8_t n) BANKED;
+uint8_t result;
+void main(void) { result=launch(3); for(;;) vsync(); }`,
+  );
+  const caller = `#pragma bank 1
+#include <gb/gb.h>
+uint8_t guess(uint8_t n);
+uint8_t launch(uint8_t n) BANKED { return guess(n); }`;
+  const target = `#pragma bank 1
+#include <gb/gb.h>
+uint8_t guess(uint8_t n) { return n+2; }`;
+  await write("src/choose.c", caller);
+  await write("src/answer.c", target);
+  await write("play-routes.json", JSON.stringify({ selected: { moves: ["-:10"], expect: { result: 5 } } }));
+  const good = await call("rom_build");
+  assert.equal(good.verification, "passed", JSON.stringify(good.diagnostics));
+  const before = await readFile(good.rom.path);
+  const moved = target.replace("bank 1", "bank 2");
+  await write("src/answer.c", moved);
+  const unsafe = await call("rom_build");
+  assert.equal(unsafe.success, false, JSON.stringify(unsafe.diagnostics));
+  const problem = unsafe.diagnostics.find((d) => d.code === "CROSS_BANK_CALL");
+  assert.equal(problem?.resourcePath, "src/choose.c", JSON.stringify(unsafe.diagnostics));
+  assert.match(problem.message, /launch.*bank 1.*guess.*bank 2/);
+  assert.match(problem.suggestedAction, /BANKED/);
+  assert.deepEqual(await readFile(good.rom.path), before);
+  for (const [name, code] of [
+    ["choose", caller],
+    ["answer", moved],
+  ]) {
+    await write("src/" + name + ".c", code.replace("guess(uint8_t n)", "guess(uint8_t n) BANKED"));
+  }
+  const fixed = await call("rom_build");
+  assert.equal(fixed.verification, "passed", JSON.stringify(fixed.diagnostics));
+});
 
 test("V3 bare C keeps typed checks, incremental builds and a recorded route", { skip }, async (t) => {
   const { call, write, attempt } = await cStudio(t, "Tides", { ...meta, "hermretro/foundation": "bare" });
@@ -40,14 +82,20 @@ test("V3 runtime compiles and reuses the unchanged core", { skip }, async (t) =>
 
 test("V3 compact bare checks inspect, replay and invalidate with the file", { skip }, async (t) => {
   const { write, call, attempt } = await cStudio(t, "Bloom", { ...meta, "hermretro/foundation": "bare" });
-  await write("src/main.c", `#include <gb/gb.h>
+  await write(
+    "src/main.c",
+    `#include <gb/gb.h>
 uint8_t open;
 void main(void) {
   for (;;) { open = (joypad() & J_A) != 0; vsync(); }
-}`);
+}`,
+  );
   const routes = {
     rest: [["-:8", { open: 0 }]],
-    tap: [["a:8", { open: 1 }], ["-:8", { open: 0 }]],
+    tap: [
+      ["a:8", { open: 1 }],
+      ["-:8", { open: 0 }],
+    ],
     bloom: { steps: [["a:6", { open: 1 }]], screens: [0] },
     hold: [["a:32", { open: 1 }]],
     delay: [{ inputs: "-:15" }, ["a:8", { open: 1 }]],
@@ -83,11 +131,15 @@ void main(void) {
 test("V3 object sizes survive caching, identify failed links and stay out of routine receipts", { skip }, async (t) => {
   const { call, write } = await cStudio(t, "Sizes", { ...meta, "hermretro/foundation": "bare" });
   await write("src/main.c", "#include <gb/gb.h>\nvoid main(void) { for (;;) vsync(); }\n");
-  const cost = (bytes) => write("src/tiles.c", `#pragma bank 255
+  const cost = (bytes) =>
+    write(
+      "src/tiles.c",
+      `#pragma bank 255
 #include <stdint.h>
 uint8_t scratch[37];
 const uint8_t leaves[${bytes}] = { 7 };
-`);
+`,
+    );
   await cost(192);
   const full = await call("rom_build", { detail: "full" });
   assert.equal(full.success, true, JSON.stringify(full.diagnostics));

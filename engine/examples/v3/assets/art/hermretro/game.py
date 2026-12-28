@@ -222,8 +222,8 @@ class Game(Checks, Gameplay):
     def dialogue(self, name, text, **options):
         return self.ui.dialogue(name, text, **options)
 
-    def menu(self, name, options, **settings):
-        return self.ui.menu(name, options, **settings)
+    def menu(self, name, options, *, result=None, **settings):
+        return self.ui.menu(name, options, result=result, **settings)
 
     def timer(self, name, frames, then, **options):
         return self.timers.add(name, frames, then, **options)

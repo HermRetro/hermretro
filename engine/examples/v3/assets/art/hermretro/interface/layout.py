@@ -28,12 +28,13 @@ def emit_interface(ui, out, plan):
     number(len(ui.messages), 0, 250, "messages")
     for i, (name, message) in enumerate(ui.messages.items(), 1):
         header.append(f"#define MSG_{name} {i}")
-        height, page = emit_message(ui, message, out)
+        height, page, response = emit_message(ui, message, out)
         rows = max(height, rows)
         digits = digits or page.digits
         clocks = clocks or page.clocks
         render.append(f"case MSG_{name}: hr_page_{name}(); return;")
-        choose.append(f"case MSG_{name}: hr_choose_{name}(selection); break;")
+        if response:
+            choose.append(response)
     for button, name in ui.shortcuts.items():
         shortcuts.append(f"if(pressed & J_{button}) {{ hr_show(MSG_{name}); return; }}")
     if clocks:
@@ -66,7 +67,16 @@ void hr_response(uint8_t message, uint8_t selection) BANKED;
 """
     )
     out.files["game_digits.c"] = '#include "art.h"\n' + array("hr_digits", digits or [0] * 12)
-    select = "\n        ".join(choose) if choose else ""
+    select = "\n    ".join(choose)
+    out.callbacks.append(f"""
+void hr_response(uint8_t message, uint8_t selection) BANKED {{
+    (void)selection;
+    switch (message) {{
+    {select}
+    default: break;
+    }}
+}}
+""")
     display = "\n        ".join(render)
     keys = "\n    ".join(shortcuts)
     out.files["game_interface.c"] = module(
@@ -74,13 +84,6 @@ void hr_response(uint8_t message, uint8_t selection) BANKED;
         + f"""
 void hr_shortcuts(void) BANKED {{
     {keys}
-}}
-void hr_response(uint8_t message, uint8_t selection) BANKED {{
-    (void)selection;
-    switch (message) {{
-        {select}
-        default: break;
-    }}
 }}
 void hr_layout(void) BANKED {{
     switch (dialogue) {{
