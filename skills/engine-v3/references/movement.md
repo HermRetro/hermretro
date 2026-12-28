@@ -12,6 +12,12 @@ g.check("collect","right:80",cell=1,lost=0,overflow=0)
 g.build()
 ```
 
+Use `g.camera.bounds("roof",x=(0,96),y=0)` to allow only horizontal scrolling in a wide room.
+Coordinates are the upper left of the 160×144 view, in pixels. Omit an axis for the full range.
+Use `advance="right"` to prevent backward scrolling. With bounds enabled,
+`hr_limit_camera(left,top,right,bottom)` returns zero for invalid limits or an excluded ship.
+`hr_reset_camera_bounds()` restores the room settings. Shaking and camera pans respect the limits.
+
 * Default `topdown` moves 2 pixels per update. Try `directions=4,acceleration_frames=4`. Rooms can override controller.
 * `grid` taps one cell. Set grid, grid_delay and turn_buffer. Ice keeps direction.
 * `platformer` uses A to jump and Down to drop. Tune jump_distance, jump_buffer and coyote_frames. `climb` adds ladders and ropes.

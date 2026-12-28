@@ -4,14 +4,23 @@ hr_camera_t hr_lens = {0, 0, 0, 0, 137};
 
 /* Keep the smoothing origin in the room. The streamer also clamps
    arbitrary positions from games with their own camera code. */
-static int16_t clamp_axis(int16_t position, int16_t extent) {
-    if (position < 0 || extent < 0) return 0;
-    return position > extent ? extent : position;
+static int16_t clamp_axis(int16_t position, int16_t low, int16_t high) {
+    if (position < low || high < low) return low;
+    return position > high ? high : position;
 }
 
+#ifdef HR_VIEW_LIMITS
+#include "view.h"
+#define VIEW_X(x) clamp_axis((x), hr_view.left, hr_view.right)
+#define VIEW_Y(y) clamp_axis((y), hr_view.top, hr_view.bottom)
+#else
+#define VIEW_X(x) clamp_axis((x), 0, world_width - 160)
+#define VIEW_Y(y) clamp_axis((y), 0, world_height - 144)
+#endif
+
 static void center_on(int16_t x, int16_t y) {
-    hr_lens.base_x = camera_x = clamp_axis(x, world_width - 160);
-    hr_lens.base_y = camera_y = clamp_axis(y, world_height - 144);
+    hr_lens.base_x = camera_x = VIEW_X(x);
+    hr_lens.base_y = camera_y = VIEW_Y(y);
 }
 
 /* Cosmetic noise must never consume a gameplay random number. */
@@ -60,13 +69,21 @@ static void aim(void) {
             return;
         }
 #endif
-        focus_x = actors[0].x + (actors[0].w >> 1) + (actors[0].dir < 0 ? -HR(lead) : HR(lead));
+        focus_x = actors[0].x + (actors[0].w >> 1);
+#if HR(lead)
+        if (actors[0].dir < 0) focus_x -= HR(lead);
+        else if (focus_x > 32767 - HR(lead)) focus_x = 32767;
+        else focus_x += HR(lead);
+#endif
         focus_y = actors[0].y + (actors[0].h >> 1);
     }
 }
 
 void HR(enter)(void) BANKED {
     camera_locked = hr_lens.shake_time = 0;
+#ifdef HR_VIEW_LIMITS
+    hr_reset_camera_bounds();
+#endif
     aim();
     center_on(focus_x - 80, focus_y - 72);
 }
@@ -90,9 +107,12 @@ void HR(camera)(void) BANKED {
 #else
     center_on(focus_x - 80, focus_y - 72);
 #endif
+#ifdef HR_VIEW_LIMITS
+    if (!camera_locked) advance_bounds();
+#endif
     if (hr_lens.shake_time) {
         --hr_lens.shake_time;
-        camera_x = clamp_axis(hr_lens.base_x + jitter(), world_width - 160);
-        camera_y = clamp_axis(hr_lens.base_y + jitter(), world_height - 144);
+        camera_x = VIEW_X(hr_lens.base_x + jitter());
+        camera_y = VIEW_Y(hr_lens.base_y + jitter());
     }
 }

@@ -1,10 +1,10 @@
 """HermRetro V3. Compose ordinary Python data and compile only the selected game."""
 
 from .actors.authoring import Gameplay
+from .actors.camera import Camera
 from .actors.combat import Combat
-from .actors.movement import Camera
-from .actors.pointer import Hotspots
 from .actors.placements import Actors
+from .actors.pointer import Hotspots
 from .audio.authoring import Audio
 from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number

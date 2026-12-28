@@ -4,6 +4,24 @@ from .fixture import PortableGame
 
 
 class Controllers(PortableGame):
+    def test_camera_ranges_are_view_origins_inside_each_room(self):
+        self.convert(
+            'g=Game();g.room("lake",["."*30]*18);g.shooter(at=(0,8));g.camera.bounds("lake",x=40);g.build()',
+            fails="spawn the ship",
+        )
+        for option, label in [
+            ("'lake',x=17", "lake camera x"),
+            ("'lake',x=(5,4)", "lake camera x"),
+            ("'lake',y=1", "lake camera y"),
+            ("'lake',advance='north'", "advance"),
+            ("'absent'", "unknown rooms"),
+        ]:
+            with self.subTest(option=option):
+                self.convert(
+                    f'g=Game();g.room("lake",["."*22]*18);g.player();g.camera.bounds({option});g.build()',
+                    fails=label,
+                )
+
     def test_tuned_abilities_reject_silent_clamping_or_unused_controls(self):
         for call, key in [
             ("movement(turn_frames=61)", "turn_frames"),

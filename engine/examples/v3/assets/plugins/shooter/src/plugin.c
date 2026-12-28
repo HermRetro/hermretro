@@ -28,15 +28,15 @@ void HR(enter)(void) BANKED {
 #endif
 }
 
-static int16_t advance(int16_t at, int16_t limit) {
-    if (limit <= 0) return 0;
+static int16_t advance(int16_t at, int16_t start, int16_t limit) {
+    if (limit <= start) return start;
     if (scroll_paused || camera_locked) return at;
     if (scroll_wait) {
         --scroll_wait;
         return at;
     }
     scroll_wait = HR(every) - 1;
-    return clamp(at + (REVERSE ? -HR(scroll) : HR(scroll)), 0, limit);
+    return clamp(at + (REVERSE ? -HR(scroll) : HR(scroll)), start, limit);
 }
 
 /* Clamp input in screen space before collision. No screen edge can
@@ -50,9 +50,15 @@ static int16_t delta(int16_t at, int16_t camera, int16_t view, int16_t extent,
 void hr_shooter_step(void) BANKED {
     int8_t x = !!(held & J_RIGHT) - !!(held & J_LEFT);
     int8_t y = !!(held & J_DOWN) - !!(held & J_UP);
+#ifdef HR_VIEW_LIMITS
+    int16_t start = VERTICAL ? hr_view.top : hr_view.left;
+    int16_t limit = VERTICAL ? hr_view.bottom : hr_view.right;
+#else
+    int16_t start = 0;
     int16_t limit = VERTICAL ? world_height - 144 : world_width - 160;
-    int16_t next_x = VERTICAL ? scroll_x : advance(scroll_x, limit);
-    int16_t next_y = VERTICAL ? advance(scroll_y, limit) : scroll_y;
+#endif
+    int16_t next_x = VERTICAL ? scroll_x : advance(scroll_x, start, limit);
+    int16_t next_y = VERTICAL ? advance(scroll_y, start, limit) : scroll_y;
 #if hrp_shooter_movement
     if (VERTICAL) y = 0;
     else x = 0;
@@ -72,7 +78,7 @@ void hr_shooter_step(void) BANKED {
     scroll_x = clamp(next_x, hero.x + hero.w - 160, hero.x);
     scroll_y = clamp(next_y, hero.y + hero.h - 144, hero.y);
     int16_t offset = VERTICAL ? scroll_y : scroll_x;
-    scroll_end = limit <= 0 || offset == (REVERSE ? 0 : limit);
+    scroll_end = limit <= start || offset == (REVERSE ? start : limit);
 #if hrp_shooter_walls == 1
     if (scroll_wall) hr_hit(&hero, HR(damage));
 #endif

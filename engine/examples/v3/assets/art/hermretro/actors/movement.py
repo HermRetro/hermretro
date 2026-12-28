@@ -8,17 +8,6 @@ from . import handling
 from .prefabs import ALIASES, CONTROLS, index
 
 
-class Camera:
-    def __init__(self, game):
-        self.game = game
-
-    def follow(self, actor=None, *, lookahead=0, smooth=1, dead_x=0, dead_y=0):
-        if actor is not None and actor is not self.game.actors.player:
-            raise ValueError("Pass the player to follow or call hr_follow(x,y) to frame another point.")
-        self.game.use("camera", lead=lookahead, smooth=smooth, dead_x=dead_x, dead_y=dead_y)
-        return self
-
-
 def arc(height, apex):
     """Match an ascent under discrete gravity. First frame subtracts the full impulse."""
     speed = round(32 * height / (apex + 1))

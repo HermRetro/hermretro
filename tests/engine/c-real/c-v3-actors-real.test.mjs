@@ -3,6 +3,7 @@ import "./v3/reactions.mjs";
 import "./v3/controllers.mjs";
 import "./v3/handling.mjs";
 import "./v3/interactions.mjs";
+import "./v3/camera.mjs";
 import "./v3/shooter.mjs";
 import "./v3/combat.mjs";
 import "./v3/waves.mjs";
