@@ -51,7 +51,13 @@ def generate(game, plan, scene, art):
     for part in (scene, art):
         declarations.append(part.header)
         files.update(part.files)
-    restart = "contact" in plan.packages or plan.hooks["restart"] or game.code["restart"]
+    plugin_resets = [
+        state.reset(package.prefix + name)
+        for package in plan.packages.values()
+        for name, state in package.state.items()
+        if state.restart
+    ]
+    restart = "contact" in plan.packages or plan.hooks["restart"] or game.code["restart"] or plugin_resets
     if restart:
         declarations.append("void hr_restart_fields(void) BANKED;")
     exposed = public_api(exports, files, declarations)
@@ -103,6 +109,9 @@ for (;;) {{
         reset = [f"{name} = {start};" for name, start in game.fields.items()]
         if game.actors.player:
             reset.append("abilities = HR_ABILITIES;")
+        if game.flow.edge_count:
+            reset.append("memset(hr_edges, 0, sizeof(hr_edges));")
+        reset.extend(plugin_resets)
         reset.append(phases["restart"])
         events += function("hr_restart_fields", "\n".join(reset))
     for phase in ("enter", "leave", "save", "load"):

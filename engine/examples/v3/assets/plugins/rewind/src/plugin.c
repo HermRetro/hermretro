@@ -17,6 +17,9 @@ void hr_forget(void) BANKED {
 void HR(enter)(void) BANKED {
     hr_forget();
 }
+void HR(restart)(void) BANKED {
+    hr_forget();
+}
 void HR(save)(void) BANKED {
     hr_forget();
 }

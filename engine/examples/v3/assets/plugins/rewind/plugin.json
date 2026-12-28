@@ -19,6 +19,7 @@
     "input",
     "update",
     "render",
+    "restart",
     "save",
     "load"
   ],

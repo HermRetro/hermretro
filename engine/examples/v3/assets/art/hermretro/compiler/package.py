@@ -13,7 +13,6 @@ from .contract import (
     PACKAGES,
     PHASES,
     SPEC,
-    TYPES,
     VERSION,
     dependency,
     ident,
@@ -22,6 +21,7 @@ from .contract import (
     setting,
     string_list,
 )
+from .plugin_state import State, parse_state
 
 
 def tree_hash(folder):
@@ -59,6 +59,7 @@ class Package:
     values: dict
     digest: str
     folder: Path
+    state: dict[str, State]
 
     @property
     def prefix(self):
@@ -68,16 +69,12 @@ class Package:
     def hooks(self):
         return self.meta.get("hooks", [])
 
-    @property
-    def state(self):
-        return self.meta.get("state", {})
-
     def declaration(self):
         lines = [f"#define HR_USE_{self.name.replace('.', '__')} 1"]
         for name, value in self.values.items():
             lines.append(f"#define {self.prefix}{name} ({value})")
-        for name, kind in self.state.items():
-            lines.append(f"extern {TYPES[kind]} {self.prefix}{name};")
+        for name, state in self.state.items():
+            lines.append(state.declaration(self.prefix + name, extern=True))
         for hook in self.hooks:
             lines.append(f"void {self.prefix}{hook}(void) BANKED;")
         return "\n".join(lines)
@@ -140,9 +137,11 @@ def load(name, options, target):
             raise ValueError(f"{name}.{label} needs a typed default")
         setting(name + "." + label, spec, spec["default"])
         values[label] = setting(name + "." + label, spec, options.get(label, spec.get("default")))
-    for label, kind in meta.get("state", {}).items():
-        if ident(label) in values or label in hooks or not isinstance(kind, str) or kind not in TYPES:
-            raise ValueError(f"{name}.{label}: use a distinct state name and one of {list(TYPES)}")
+    state = {}
+    for label, spec in meta.get("state", {}).items():
+        if ident(label) in values or label in hooks:
+            raise ValueError(f"{name}.{label}: use a distinct state name")
+        state[label] = parse_state(name + "." + label, spec, settings, values)
     if set(hooks) & values.keys():
         raise ValueError(f"{name}: a setting shadows a hook")
-    return Package(name, meta, values, tree_hash(folder), folder)
+    return Package(name, meta, values, tree_hash(folder), folder, state)

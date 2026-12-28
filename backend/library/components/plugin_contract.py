@@ -61,6 +61,35 @@ def _setting(label, spec, compiled=None):
         _number(compiled, low, high, label)
 
 
+def state_bytes(meta, compiled=None):
+    """Check lifetimes and count the game's concrete plugin buffers, including configured lengths."""
+    rules = contract()
+    flags = rules["stateFlags"]
+    options = {"type", "initial", "count", *flags}
+    total = 0
+    for field, raw in meta.get("state", {}).items():
+        label = meta["id"] + "." + field
+        spec = {"type": raw} if isinstance(raw, str) else raw
+        if not isinstance(spec, dict) or spec.keys() - options:
+            raise ValueError(f"{label} needs a state type or an object with {sorted(options)}.")
+        kind = spec.get("type")
+        if not isinstance(kind, str) or kind not in rules["types"]:
+            raise ValueError(f"{label} must be one of {list(rules['types'])}.")
+        if any(type(spec[key]) is not bool for key in flags if key in spec):
+            raise ValueError(f"{label} needs true or false for {', '.join(flags)}.")
+        initial = _number(spec.get("initial", 0), *rules["stateRange"][kind], label + ".initial")
+        if "count" in spec and initial:
+            raise ValueError(f"{label} arrays start at zero. Use the init hook.")
+        count = spec.get("count", 1)
+        if isinstance(count, str):
+            setting = meta.get("settings", {}).get(count)
+            if not setting or setting.get("type", "integer") != "integer":
+                raise ValueError(f"{label}.count needs an integer setting.")
+            count = setting["default"] if compiled is None else compiled[count]
+        total += rules["width"][kind] * _number(count, 1, rules["limits"]["wram"], label + ".count")
+    return total
+
+
 def check_metadata(meta):
     rules = contract()
     name = meta["id"]
@@ -84,8 +113,7 @@ def check_metadata(meta):
             symbols.add(label)
             if field == "settings":
                 _setting(name + "." + label, value)
-            elif not isinstance(value, str) or value not in rules["types"]:
-                raise ValueError(f"{name}.{label} must be one of {list(rules['types'])}.")
+    state_bytes(meta)
     for resource, value in meta.get("cost", {}).items():
         if resource not in rules["limits"]:
             raise ValueError(f"{name} has unknown resource {resource}.")

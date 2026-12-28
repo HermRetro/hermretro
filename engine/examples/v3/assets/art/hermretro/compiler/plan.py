@@ -1,7 +1,7 @@
 """Resolve just the requested features, dependencies and hardware claims."""
 
 from .budgets import excess
-from .contract import API, LIMITS, PHASES, WIDTH, dependency, number, satisfies
+from .contract import API, LIMITS, PHASES, dependency, number, satisfies
 from .package import load
 
 
@@ -70,7 +70,7 @@ class Plan:
             for resource, value in package.meta.get("cost", {}).items():
                 self.charge(name, resource, value)
             if package.state:
-                self.charge(name, "wram", sum(WIDTH[kind] for kind in package.state.values()))
+                self.charge(name, "wram", sum(field.size for field in package.state.values()))
 
     def charge(self, name, resource, value):
         if resource not in self.limit:

@@ -22,7 +22,10 @@ g.build()`;
   await convert();
   const bad = await attempt("rom_build");
   const failure = bad.structuredContent ?? JSON.parse(bad.content[0].text);
-  assert.ok(failure.diagnostics?.some((d) => d.resourcePath === file && d.line === 3), JSON.stringify(failure));
+  assert.ok(
+    failure.diagnostics?.some((d) => d.resourcePath === file && d.line === 3),
+    JSON.stringify(failure),
+  );
   await write(file, source.replace("STEP", "STEP + 1"));
   await convert();
   const edited = await call("rom_build");

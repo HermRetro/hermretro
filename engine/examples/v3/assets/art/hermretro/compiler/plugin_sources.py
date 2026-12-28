@@ -2,7 +2,7 @@
 
 import re
 
-from .contract import HOOK, TYPES, ident
+from .contract import HOOK, ident
 from .symbols import public_names
 
 INCLUDE = re.compile(r'^(\s*#\s*include\s+)"([A-Za-z0-9_]+\.h)"', re.MULTILINE)
@@ -40,8 +40,8 @@ def compile_sources(package):
                 f"#define HR(name) {package.prefix}##name",
             ]
         if name == "plugin.c":
-            for field, kind in package.state.items():
-                lines.append(f"{TYPES[kind]} {package.prefix}{field};")
+            for field, state in package.state.items():
+                lines.append(state.declaration(package.prefix + field))
         lines.append(f'#line 1 "{folder.as_posix()}/{name}"')
         lines.append(INCLUDE.sub(local_header, code.rstrip()))
         outputs[paths[name]] = "\n".join(lines) + "\n"

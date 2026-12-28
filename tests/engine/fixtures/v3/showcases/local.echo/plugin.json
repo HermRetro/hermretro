@@ -1,6 +1,6 @@
 {
   "id": "local.echo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "api": 1,
   "type": "controller",
   "description": "Replay the D-pad after a fixed delay. Each room starts with an empty history.",
@@ -25,9 +25,21 @@
     }
   },
   "state": {
-    "pad": "u8"
-  },
-  "cost": {
-    "wram": 256
+    "pad": {
+      "type": "u8",
+      "save": false,
+      "restart": true
+    },
+    "cursor": {
+      "type": "u8",
+      "save": false,
+      "restart": true
+    },
+    "history": {
+      "type": "u8",
+      "count": "delay",
+      "save": false,
+      "restart": true
+    }
   }
 }

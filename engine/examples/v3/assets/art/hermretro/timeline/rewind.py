@@ -1,6 +1,6 @@
 """Describe exactly which gameplay bytes a room-local rewind can restore."""
 
-from ..compiler.contract import WIDTH, ident, number
+from ..compiler.contract import ident, number
 from ..world.maps import progress_bytes
 
 
@@ -13,11 +13,13 @@ class History:
 
     def include(self, symbol, size):
         """Register a fixed WRAM object. A native size mismatch must fail the build."""
-        ident(symbol)
+        self._block(ident(symbol), size)
+        return self
+
+    def _block(self, symbol, size):
         if symbol in self.blocks:
             raise ValueError(f"Duplicate rewind state {symbol}")
         self.blocks[symbol] = number(size, 1, 7168, symbol + " bytes")
-        return self
 
     def enable(self, *, steps=16, every=3, button="select", fields=None, terrain=False):
         if fields is not None and not isinstance(fields, (tuple, list)):
@@ -34,8 +36,9 @@ class History:
                 raise ValueError(f"Cannot rewind missing field {name}")
             self.include(name, 2)
         for package in plan.packages.values():
-            for label, kind in package.state.items():
-                self.include(package.prefix + label, WIDTH[kind])
+            for label, state in package.state.items():
+                if state.rewind:
+                    self._block(package.prefix + label, state.size)
         for size, names in out.snapshots:
             for name in names:
                 self.include(name, size)

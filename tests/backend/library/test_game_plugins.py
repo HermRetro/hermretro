@@ -290,6 +290,36 @@ class PluginTools(unittest.TestCase):
         self.assertIn("missing", self.call("validate", ok=False)["error"])
         self.assertFalse(package.exists())
 
+    def test_buffer_preview_counts_defaults_and_validation_counts_converted_settings(self):
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        self.new(
+            settings={"span": {"default": 3, "minimum": 1, "maximum": 100}},
+            state={"count": "u8", "trace": {"type": "i16", "count": "span", "save": False, "restart": True}},
+        )
+        self.assertEqual(self.call("validate", names=["local.wind"])["declared"], {"wram": 7})
+        make = self.one / "assets/art/make.py"
+        make.write_text('from hermretro import Game\nGame().use("local.wind",span=11).build()\n')
+        result = self.convert()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.call("validate")["declared"], {"wram": 23})
+
+    def test_bad_buffers_cannot_be_promoted_to_the_personal_library(self):
+        source = self.new()
+        meta = json.loads(source.read_text())
+        for spec in [
+            {"type": "u8", "count": 0},
+            {"type": "i8", "initial": 128},
+            {"type": "u8", "count": "missing"},
+            {"type": "bool", "initial": 2},
+            {"type": "u8", "restart": 1},
+            {"type": "i16", "count": 2, "initial": 1},
+            {"type": "u8", "lifetime": "always"},
+        ]:
+            with self.subTest(spec=spec):
+                source.write_text(json.dumps({**meta, "state": {"count": spec}}))
+                result = self.call("save", name="local.wind", ok=False)
+                self.assertIn("local.wind.count", result["error"])
+
     def test_preview_catches_unsupported_hooks_typed_defaults_and_resource_conflicts(self):
         path = self.new()
         valid = json.loads(path.read_text())

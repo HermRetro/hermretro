@@ -6,7 +6,7 @@ import { compose, fixture, skip } from "./fixture.mjs";
 
 // Each game owns its routes. Check the actual build response and rendered frames here.
 async function play(t, name, files) {
-  const { build, images } = await compose(t, await fixture(`showcases/${name}`), files);
+  const { root, build, images } = await compose(t, await fixture(`showcases/${name}`), files);
   assert.equal(build.verification, "passed");
   assert.deepEqual(build.diagnostics ?? [], []);
   const runs = Object.fromEntries(build.routeChecks.results.map((row) => [row.name, row]));
@@ -17,7 +17,7 @@ async function play(t, name, files) {
     assert.equal(png.height, 144);
     return png.data;
   }
-  return { runs, screen };
+  return { root, runs, screen };
 }
 
 test("Starwake clears a formation under fire without losing a frame", { skip }, async (t) => {
@@ -70,7 +70,9 @@ test(
       const url = new URL(`../../fixtures/v3/showcases/local.echo/${file}`, import.meta.url);
       files[`assets/plugins/local.echo/${file}`] = await readFile(url, "utf8");
     }
-    const { screen } = await play(t, "glasshouse", files);
+    const { root, screen } = await play(t, "glasshouse", files);
+    const { profile } = JSON.parse(await readFile(root + "/src/baked/index.json", "utf8"));
+    assert.equal(profile.systems["local.echo"].wram, 48 + 2);
     const rail = (route) => screen(route).subarray(4 * 160 * 32, 4 * 160 * 40);
     assert.notDeepEqual(rail("dome"), rail("pair"));
     assert.notDeepEqual(rail("pair"), rail("open"));

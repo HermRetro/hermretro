@@ -1,7 +1,7 @@
 """Plan a game-owned dependency graph, without changing the game or the personal library."""
 
 from .packages import MAX_PACKAGES, ROOT, compatible, plugin_id, selector, starter, validate
-from .plugin_contract import check_locked, contract
+from .plugin_contract import check_locked, contract, state_bytes
 
 
 def unmodified(catalog, name, files):
@@ -49,7 +49,7 @@ class PluginPlan:
             check_locked(meta, files, locked[name])
             return meta
 
-        return self._resolve(locked, local)
+        return self._resolve(locked, local, locked=locked)
 
     def prepare(self, names):
         choices = requests(names)
@@ -97,7 +97,7 @@ class PluginPlan:
         if not compatible(self._selected[name]["version"], wanted):
             raise ValueError(f"{name} needs {wanted}. Preview a matching explicit version.")
 
-    def _resolve(self, names, get):
+    def _resolve(self, names, get, *, locked=None):
         for name in names:
             self._visit(get, name)
         claims, symbols, cost = {}, {}, {}
@@ -119,8 +119,9 @@ class PluginPlan:
                 raise ValueError(f"{name} leaves no compatible hardware target.")
             for resource, size in meta.get("cost", {}).items():
                 cost[resource] = cost.get(resource, 0) + size
-            if state := meta.get("state"):
-                cost["wram"] = cost.get("wram", 0) + sum(rules["width"][kind] for kind in state.values())
+            if meta.get("state"):
+                compiled = locked[name]["settings"] if locked is not None else None
+                cost["wram"] = cost.get("wram", 0) + state_bytes(meta, compiled)
         for resource, total in cost.items():
             if total > rules["limits"][resource]:
                 raise ValueError(f"Declared {resource} cost {total} exceeds {rules['limits'][resource]}.")

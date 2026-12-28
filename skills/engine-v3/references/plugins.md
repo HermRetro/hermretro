@@ -77,6 +77,30 @@ Hooks in execution order are init, enter, input, update, before_movement, after_
 
 Read `src/core.h` for hardware helpers. Use held, pressed, released with J_A, J_B, J_LEFT and other GBDK bits. ticks counts displayed frames. Give plugin assets, example data, licenses and tests paths within the package. Host scripts belong to the explicit game converter only.
 
+## Counters and buffers
+
+A short state entry like `"count":"u8"` starts at zero and participates in saves and rewind.
+Use an object to give a scalar an initial value, allocate a fixed array, or change those policies.
+For a delay controlled by an integer setting named delay, declare these fields in plugin.json.
+
+```json
+"state": {
+  "lives": {"type":"u8", "initial":3, "restart":true},
+  "samples": {"type":"u8", "count":"delay", "save":false, "restart":true},
+  "attempts": {"type":"u16", "rewind":false}
+}
+```
+
+Read the buffer as `HR(samples)[i]` for `i < HR(delay)`. Count can also be a positive integer.
+The converter allocates the array and charges its actual bytes. Leave them out of cost.wram.
+Arrays start at zero. Use an init hook for more complex values. A scalar initial value must fit
+its type. Use 0 or 1 for bool.
+
+Set restart to true to restore initial values before restart hooks. By default HR(restart)
+can still read the previous values. Save and rewind each default to true. A changed type or
+array length starts that field fresh on load. Increase save_version to reset a group of related
+fields together, for example an array and its index. Keep it unchanged for a compatible update.
+
 ## Reuse
 
 `chromatic_component_save {"name":"local.pulse"}` saves this version locally. Save custom dependencies too. In another game preview with `chromatic_component_validate {"names":["local.pulse@1.0.0"]}`, then install with `chromatic_component_add` and the same names. Use another explicit version to upgrade or roll back. Edits must be saved under a new version before replacement. Remove the use from make.py and convert before `chromatic_component_remove {"name":"local.pulse"}`. Existing builds stay available until a replacement succeeds.

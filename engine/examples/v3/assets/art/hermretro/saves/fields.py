@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from zlib import crc32
 
-from ..compiler.contract import WIDTH, ident, number
+from ..compiler.contract import ident, number
 from ..world.maps import progress_bytes
 
 
@@ -33,9 +33,10 @@ def fields(saves, plan):
         yield Field(f"blob:{name}:{size}", name, size)
     for package in plan.packages.values():
         version = package.meta.get("save_version", 1)
-        for label, kind in package.state.items():
-            name = f"plugin:{package.name}:{version}:{label}:{kind}"
-            yield Field(name, package.prefix + label, WIDTH[kind])
+        for label, state in package.state.items():
+            if state.save:
+                name = f"plugin:{package.name}:{version}:{label}:{state.kind}{state.suffix}"
+                yield Field(name, package.prefix + label, state.size, state.initial)
     if "actors" in plan.packages:
         if game.actors.player:
             yield Field("actor:abilities", "abilities", 2, game.actors.initial_abilities)

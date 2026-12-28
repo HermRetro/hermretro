@@ -22,7 +22,7 @@ g.save.enable(slots=3, version=2)
 g.save.migrate(1, rename={"coins":"gold"}, after="if (gold < 0) gold = 0")
 ```
 
-Each migration goes directly to the current version. Old fields with no match are ignored. Added fields take their initial value. A plugin state field matches by ID, save_version, name and type. Changing save_version starts fresh state for that plugin. Changing placements or terrain layout can invalidate their positional data. Preserve a backup before changing a shipped game.
+Each migration goes directly to the current version. Old fields with no match are ignored. Added fields take their initial value. A [plugin state field](plugins.md#counters-and-buffers) matches by ID, save_version, name, type and array length. Fields with save set to false stay in memory only. Changing save_version starts fresh state for that plugin. Changing placements or terrain layout can invalidate their positional data. Preserve a backup before changing a shipped game.
 
 ## Slot selection
 
