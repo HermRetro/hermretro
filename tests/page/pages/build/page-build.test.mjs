@@ -24,7 +24,7 @@ await runScenarios([
       await render()
       await settle()
       check('a public gateway cannot expose Guided through an old flag or draft', () => {
-        assert.equal(form().querySelector('.cs-b-opts'), null)
+        assert.ok(!form().querySelector('.cs-b-opts'))
         assert.equal(form().querySelector('textarea').value, idea)
         assert.equal(form().querySelector('.cs-b-send').getAttribute('aria-label'), 'Start building')
       })

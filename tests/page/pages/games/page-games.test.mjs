@@ -47,7 +47,7 @@ await runScenarios([
           assert.equal(scenario.storage.buildSelected, 'new')
           const form = dom.window.document.querySelector('.cs-b-new')
           assert.ok(form?.querySelector('textarea[aria-label="Your game idea"]'), 'the new idea box is shown')
-          assert.equal(form.querySelector('[aria-label="How to start"]'), null)
+          assert.ok(!form.querySelector('[aria-label="How to start"]'))
           assert.equal(form.querySelector('.cs-b-send').getAttribute('aria-label'), 'Start building')
           assert.ok(!scenario.calls.flat().some(value => ['newChat', 'session.create', 'session.load', 'prompt.submit'].includes(value)))
           assert.equal(scenario.inserted.length, 0)

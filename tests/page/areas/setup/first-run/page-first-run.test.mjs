@@ -193,7 +193,7 @@ await runScenarios([
       assert.ok(!field())
       await click('Setup HermRetro')
       await settle()
-      assert.equal(dom.window.document.querySelector('.cs-fr-modes'), null)
+      assert.ok(!dom.window.document.querySelector('.cs-fr-modes'))
       await typeInto(field(), 'A quiet valley')
       await click('Pause')
       await clock.fire()
