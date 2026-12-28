@@ -62,6 +62,8 @@ static void grid(int8_t x, int8_t y) {
         facing = hr_controls.grid_dir;
         if ((!x && y > 0 && hero.y + hero.h > world_height - HR_GRID) || (!x && y < 0 && hero.y < HR_GRID)) {
             hr_controls.grid_dir = 0;
+            hero.vx = hero.vy = 0;
+            hero.hits = y > 0 ? HR_FLOOR : HR_CEILING;
             return;
         }
         hr_controls.grid_left = HR_GRID;

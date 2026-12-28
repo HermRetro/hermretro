@@ -9,6 +9,10 @@ g.audio.vary("impact", "step", pitch=2, volume=-3, length=0.5)
 g.audio.footsteps({"metal":"impact", "default":"step"}, interval=12)
 ```
 
+Footsteps start on the first pixel moved, then repeat every `interval` simulation updates.
+They sample the floor, wall or ceiling under gravity, or the tile at the player's center in overhead rooms.
+Use `when="held & J_B"` to supply your own condition, including for stationary effects.
+
 A segment is pitch or sweep, frames and optional envelope, pulse duty or vibrato. Separate segments with commas.
 Use 0–15 for noise, a note with octave for pitch, a dot for silence. A lower priority loses.
 Channels are `p1`, `p2`, `w`, `n` for two pulses, wave and noise. The default is p2 for notes and n for noise.

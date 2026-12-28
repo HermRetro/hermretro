@@ -24,9 +24,19 @@ g.build()""")["profile"]
         self.assertEqual(info["estimates"]["audio_channels"], 3)
         self.assertIn("reserved channels", info["warnings"][0])
 
+    def test_only_footsteps_charge_their_cadence_counter(self):
+        prefix = 'g=Game()\ng.player(at=(24,24))\ng.sfx("tap","6>2 3 v4")\n'
+        base = self.convert(prefix + "g.build()")["profile"]["estimates"]
+        steps = self.convert(prefix + 'g.audio.footsteps({"default":"tap"})\ng.build()')["profile"]["estimates"]
+        self.assertEqual(steps["wram"], base["wram"] + 1)
+
     def test_audio_rejects_invalid_voices_and_missing_cues_during_conversion(self):
         for code, reason in [
             ('g.audio.play("intro")', "Define tracks"),
+            ('g.audio.footsteps({"default":"tap"})', "Footsteps need a player"),
+            ('g.audio.footsteps({"default":"tap"},interval=0)', "step interval"),
+            ('g.audio.footsteps({"default":"tap"},when="")', "C condition"),
+            ('g.audio.footsteps("tap")', "mapping of surface"),
             ('g.sfx("hit")', "Define effects"),
             ('g.audio.score("sfx buzz x = 3 5")', "priority"),
             ('g.sfx("hit", "a4 15", channel="n")', "noise channel"),

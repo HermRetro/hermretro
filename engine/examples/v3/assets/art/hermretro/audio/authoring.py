@@ -74,10 +74,12 @@ class Audio:
         self.game.on(when, f"hr_ambient(&sfx_{name})", phase="audio")
         return self
 
-    def footsteps(self, sounds, *, interval=12, when="hero.vx || hero.vy"):
+    def footsteps(self, sounds, *, interval=12, when=None):
         """Choose an effect by surface, with an optional 'default' fallback."""
-        if not sounds or self.steps:
+        if not isinstance(sounds, dict) or not sounds or self.steps:
             raise SongError("Supply one nonempty mapping of surface to effect")
+        if when is not None and (not isinstance(when, str) or not when.strip()):
+            raise SongError("Give footsteps a C condition such as when='held & J_B'")
         self.steps = True
         number(interval, 1, 255, "step interval")
         code = []
@@ -85,11 +87,18 @@ class Audio:
             if surface != "default":
                 code.append(f"if (floor_type & {mask(surface)}u) {{ {self.effect(sound)}; }} else ")
         code.append(f"{{ {self.effect(sounds['default'])}; }}" if "default" in sounds else "{}")
+        self.game.helper(Path(__file__).with_name("footsteps.h").read_text())
+        self.game.native("hr_step_wait = 0;", phase="enter")
+        active = "hr_walking()" if when is None else when
+        moved = "hero.x != hero.old_x || hero.y != hero.old_y" if when is None else "1"
+        surface = "uint16_t floor_type = hr_step_surface();" if len(code) > 1 else ""
         self.game.native(
             f"""
-        if (({when}) && !(ticks % {interval})) {{
-            int16_t foot = grounded ? (inverted ? hero.y-1 : hero.y+hero.h) : hero.y+(hero.h>>1);
-            uint16_t floor_type = hr_at(hero.x+(hero.w>>1), foot);
+        if (!({active})) hr_step_wait = 0;
+        else if (hr_step_wait) --hr_step_wait;
+        else if ({moved}) {{
+            {surface}
+            hr_step_wait = {interval - 1};
             {"".join(code)}
         }}
         """,
@@ -140,8 +149,12 @@ class Audio:
     def compile(self, out, plan):
         if "audio" not in plan.packages:
             return
-        if self.steps and not self.game.actors.player:
-            raise SongError("Footsteps need a player")
+        if self.steps:
+            if not self.game.actors.player:
+                raise SongError("Footsteps need a player")
+            plan.charge("audio", "wram", 1)
+            out.remember(1, "hr_step_wait")
+            out.header += "\nextern uint8_t hr_step_wait;\n"
         if missing := self.regions - {room.name for room in self.game.world.rooms}:
             raise SongError(f"Unknown rooms for audio {sorted(missing)}")
         book = Book("\n".join(self.source))

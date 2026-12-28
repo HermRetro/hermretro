@@ -2,15 +2,15 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1103,
+ "file_count": 1104,
  "symlink_count": 0,
- "total_bytes": 40467456,
+ "total_bytes": 40469523,
  "suffix_counts": {
   ".js": 470,
   ".py": 156,
   ".c": 129,
+  ".h": 97,
   ".json": 97,
-  ".h": 96,
   ".gbsres": 29,
   ".md": 24,
   ".png": 22,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "44fb69a1c04c6cdc3c780e520863d797170c3da9e5e8d3a64146bf9b3f931a20",
+ "aggregate_sha256": "d95637fa4a8d6a6f30b20c62ad8646b6fc4edbba0260477b4d55c8d42e446040",
  "entries": [
   {
    "path": "LICENSE",
@@ -878,9 +878,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/audio/authoring.py",
    "type": "file",
-   "size": 6997,
+   "size": 7685,
    "mode": "0o644",
-   "sha256": "4ff6ff6c61922136beacf84e2af1332610f03d35b1326fbd10f47fae1f84d7ac"
+   "sha256": "036c223d2d663ef238e154db4fb77d15e1a5e58df7f52990080f296cfb465f7a"
   },
   {
    "path": "examples/v3/assets/art/hermretro/audio/banks.py",
@@ -902,6 +902,13 @@
    "size": 4192,
    "mode": "0o644",
    "sha256": "5ad02878ed5c139a5e87e4e28a979c58740d41c61f8774032d3aad97ec8348b8"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/audio/footsteps.h",
+   "type": "file",
+   "size": 1191,
+   "mode": "0o644",
+   "sha256": "5995141724e4375be27e3e17eb7566825927f435e607928629561fead342118c"
   },
   {
    "path": "examples/v3/assets/art/hermretro/audio/instruments.py",
@@ -2000,7 +2007,7 @@
    "type": "file",
    "size": 897,
    "mode": "0o644",
-   "sha256": "4d5c9633dd0a536e03cfbfe1e4b575dc98f9c8c7ac4a9d8c7217acda5399ed9a"
+   "sha256": "f4135f5b349b7283711b633783936ce5889d2670285e7f3a37a05ea79a9b88ea"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/controls.h",
@@ -2012,9 +2019,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/grid.h",
    "type": "file",
-   "size": 3164,
+   "size": 3254,
    "mode": "0o644",
-   "sha256": "56956c482ec68eee7c7d50632183f0cd9f7a2e754987b68f5cee14e8bc1247df"
+   "sha256": "eebad64bf861673d08ec1be1d3d51ad972bc107cdb15cf3bfde3f4cf2d7b5ff6"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/objects.c",
@@ -2481,9 +2488,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 53547,
+   "size": 53645,
    "mode": "0o644",
-   "sha256": "de3c9a4754fcbcf4e2d8f5a3dc1c406881e072061099ede1fec78805961bcd59"
+   "sha256": "fecb46c1d56aa96c3a5a7e407aab6241a77a09ec3ae5c7d51063838502d67412"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

@@ -131,3 +131,54 @@ g.build()
     );
   },
 );
+
+test("footsteps catch short grid taps and stop against a boundary", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(steps=0,py=0,speed_y=0)
+g.player(at=(24,8),controller="grid",speed=2)
+g.sfx("tap","6>2 3 v4")
+g.audio.footsteps({"default":"tap"},interval=120)
+g.native("if(last_sound) { ++steps; last_sound=0; } py=hero.y; speed_y=hero.vy;", phase="events")
+g.route("edge",("-:8 up:12",{"steps":1,"py":0,"speed_y":0}),("up:16",{"steps":1}),
+ ("-:8 down:2 -:12",{"py":8,"steps":2,"speed_y":0,"late":0}))
+g.build()`,
+  );
+});
+
+test("footsteps wait for ground, count movement updates and use wall materials", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(steps=0,surface=0)
+g.terrain("m","11111111 "*8,"solid metal")
+g.room("spire",["m"+"."*19]*18)
+g.player(at=(48,56),controller="gravity",gravity_direction="left",speed=1)
+g.sfx("floor","6>2 3 v4")
+g.sfx("clank","12>8 3 v5")
+g.audio.footsteps({"metal":"clank","default":"floor"},interval=8)
+g.native("if(last_sound) { ++steps; surface=last_sound; last_sound=0; }", phase="events")
+g.route("wall",("-:40",{"grounded":1,"steps":0}), ("down:20",{"steps":3,"surface":2}),
+ ("a+down:8",{"grounded":0,"steps":3}))
+g.build()`,
+  );
+});
+
+test("stationary footsteps can follow an explicit condition, pause and rewind", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(steps=0)
+g.player(at=(24,8))
+g.sfx("tap","6>2 3 v4")
+g.audio.footsteps({"default":"tap"},when="held & J_B",interval=10)
+g.native("if(last_sound) { ++steps; last_sound=0; }", phase="events")
+g.pause()
+g.rewind(steps=10,every=1)
+g.route("hold",("right:8 b:5",{"steps":1}),("b+start:5 b:18",{"paused":1,"steps":1}),
+ ("b+start:4 b:5",{"paused":0,"steps":2}),("select:16",{"steps":1,"rewinding":1}),
+ ("b:8",{"steps":2,"late":0}))
+g.build()`,
+  );
+});

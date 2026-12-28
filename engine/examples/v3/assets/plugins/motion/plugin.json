@@ -1,7 +1,7 @@
 {
   "id": "motion",
   "api": 1,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Subpixel movement with solid, one-way, ice, slope, ladder and conveyor terrain.",
   "example": "g.room(\"ledge\",[\".\"*20]*16+[\"#\"*20]*2); g.player(at=(16,120),controller=\"platformer\",jump_height=32).ability(\"double_jump\")",
   "keywords": [
