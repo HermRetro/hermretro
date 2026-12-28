@@ -264,6 +264,9 @@ class PluginTools(unittest.TestCase):
             ("undo the last crate push", "push_history", "api:g.puzzle.undo"),
             ("second jump midair", "motion", "recipe:platformer"),
             ("top-down shooter", "combat", "recipe:shooter"),
+            ("scrolling shooter", "shooter", "recipe:shooter"),
+            ("point and click adventure", "pointer", "recipe:pointer"),
+            ("concurrent scripts", "tasks", "recipe:tasks"),
             ("battery-backed bookmark", "save", "recipe:bookmark"),
             ("resume", "save", "recipe:bookmark"),
             ("a short shield", "combat", "api:g.combat.shield"),
@@ -285,10 +288,17 @@ class PluginTools(unittest.TestCase):
         self.call("inspect", name="recipe:../controls", ok=False)
         index = self.one / "src/baked/index.json"
         data = json.loads(index.read_text())
-        del data["manual"]["undo"]
+        del data["manual"]["undo"], data["manual"]["shooter"]
         index.write_text(json.dumps(data))
         self.assertNotIn("inspect", self.call("search", query="one step undo"))
         self.call("inspect", name="recipe:undo", ok=False)
+        self.assertNotIn("inspect", self.call("search", query="shooter"))
+        self.call("inspect", name="recipe:shooter", ok=False)
+
+    def test_controller_options_do_not_outweigh_explicit_guides(self):
+        for query, name in [("player controls by state", "api:game"), ("pause with Start", "pause")]:
+            self.assertEqual(next(iter(self.call("search", query=query)["matches"])), name)
+        self.assertEqual(self.call("search", query="scrolling shooter")["inspect"], ["recipe:shooter"])
 
     def test_short_search_pages_cover_the_same_unique_components_as_names_only(self):
         query = "player attack shield moves camera enemies platformer"
@@ -372,6 +382,10 @@ class PluginTools(unittest.TestCase):
         self.assertIn("jump_height", player["keywords"])
         self.assertIn("at", player["keywords"])
         self.assertLess(len(json.dumps(player)), 720)
+        self.assertEqual(player["also"], "api:actor.movement")
+        movement = self.call("inspect", name=player["also"])["guide"]
+        self.assertEqual(movement["defaults"]["jump_cut"], 50)
+        self.assertEqual(self.call("inspect", name="api:actor.ability")["guide"]["ability"]["dash"]["frames"], 6)
         batch = self.call("inspect", names=[method, "api:g.enemy"])
         self.assertNotIn("keywords", json.dumps(batch))
         self.assertLess(len(json.dumps(batch)), 220)

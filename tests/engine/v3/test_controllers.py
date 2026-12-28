@@ -4,6 +4,25 @@ from .fixture import PortableGame
 
 
 class Controllers(PortableGame):
+    def test_tuned_abilities_reject_silent_clamping_or_unused_controls(self):
+        for call, key in [
+            ("movement(turn_frames=61)", "turn_frames"),
+            ("movement(air_control=1)", "air_control"),
+            ("movement(start_speed=3)", "start_speed"),
+            ("movement(drop_jump=True,drop_button=None)", "drop_jump"),
+            ("movement(jump_button='fire')", "jump_button"),
+            ("movement(hold_gravity=3)", "jump_hold"),
+            ("ability('run',style='rapid')", "run style"),
+            ("ability('run',speed=1)", "run speed"),
+            ("ability('dash',frames=3,jump_after=4)", "dash jump_after"),
+            ("ability('dash',from_state='none')", "dash from_state"),
+            ("ability('double_jump',extra=0)", "extra jumps"),
+            ("ability('slide',speed=-1)", "slide speed"),
+            ("ability('climb',walk_off=0)", "walk_off"),
+        ]:
+            with self.subTest(call):
+                self.convert(f"g=Game(); g.player(controller='platformer').{call}; g.build()", fails=key)
+
     def test_shooter_validates_camera_cadence_controls_and_projectile_settings(self):
         for option, key in [
             ("movement='freefall'", "movement"),

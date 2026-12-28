@@ -68,17 +68,18 @@ def ranked(catalog, query, brief="", suggestions=()):
             text = f"{name} {meta.description} {meta.keywords} {usage}"
             if len(query) < 3 or query not in text.casefold():
                 continue
-        # A declared mechanic (dash) is stronger than an incidental argument
-        # in a signature (gap) when the two match the same number of words.
+        # Multiple declared mechanics beat incidental argument names.
+        # A single common keyword should not swamp more specific requests.
         topics = terms(meta.topics) & words
-        declared = len(topics | description) if isinstance(catalog, Packages) else 0
+        declared = (topics | description) if isinstance(catalog, Packages) else set()
         score = (
             name == query,
             name in wanted,
+            len(declared & explicit) >= 2 or bool(direct & declared & explicit),
             len(matched & explicit),
             len(matched),
             len(direct),
-            declared,
+            len(declared),
             len(description),
             len(topics),
             len(tags),

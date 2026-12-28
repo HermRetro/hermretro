@@ -137,6 +137,11 @@ def _expand(game, values, room):
             if not game.actors.player:
                 raise ValueError("hero assertions need a player")
             actor(0, value)
+        elif key == "motion" and isinstance(value, dict):
+            if not game.actors.player or not value:
+                raise ValueError("Motion assertions need a player and at least one controller reading")
+            for prop, expected in value.items():
+                field(f"hr_controls.{ident(prop)}", expected)
         elif key == "tasks" and isinstance(value, dict):
             names = list(game.tasks.items)
             statuses = ("idle", "running", "paused", "done", "stopped", "failed")

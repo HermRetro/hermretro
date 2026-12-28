@@ -231,7 +231,7 @@ static void act(hr_actor_t *a) {
     int16_t x = a->x, y = a->y;
     uint8_t ride = a->role == ROLE_PLATFORM && HR_CONTACT_BODY(a) && HR_CONTACT_BODY(&hero) &&
                    hero.y + hero.h == y && hero.x < x + a->w &&
-                   hero.x + hero.w > x && !(held & J_DOWN);
+                   hero.x + hero.w > x && !HR_DROP_ACTIVE;
 #endif
     a->hits = hr_slide(a, dx, dy);
 #ifdef HR_PLAYER

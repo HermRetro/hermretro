@@ -13,8 +13,17 @@ typedef struct {
     int16_t old_x, old_y;
     uint8_t pulling, distance_left;
     int8_t flight_x, flight_y;
+    uint8_t running, floating, wall_jumps, hold_left, dropping, on_platform;
+#if HR_PUSH_DELAY
+    uint8_t push_target, push_dir, push_wait, push_held;
+#endif
 #if HR_GRID_DELAY || HR_TURN_BUFFER
     hr_grid_input_t grid_input;
 #endif
 } hr_controls_t;
 extern hr_controls_t hr_controls;
+#if HR_DROP_JUMP
+#define HR_DROP_ACTIVE ((held & HR_DROP_BUTTON) && (pressed & HR_JUMP_BUTTON))
+#else
+#define HR_DROP_ACTIVE (held & HR_DROP_BUTTON)
+#endif

@@ -1,5 +1,8 @@
 /* Probe the leading edge, including the two corners and every intervening
    tile. The first step checks the starting tile even for scripted teleports. */
+#ifndef HR_PLAYER
+#define HR_DROP_ACTIVE 0
+#endif
 #if !defined(HR_TERRAIN_SOLID) && !defined(HR_TERRAIN_LEDGE) && !defined(HR_SLOPES) &&                       \
     !defined(HR_HAS_PLATFORM) && !defined(HR_HAS_CRATE)
 #define OPEN_FLOOR
@@ -20,7 +23,7 @@ static uint8_t floor_at(hr_actor_t *a, int16_t y, int8_t dir) {
     for (;;) {
         uint16_t m = hr_at(x, y);
         if (m & MAT_SOLID) return 1;
-        if (dir > 0 && !(y & 7) && (m & MAT_LEDGE) && !(a->role == ROLE_PLAYER && (held & J_DOWN))) return 1;
+        if (dir > 0 && !(y & 7) && (m & MAT_LEDGE) && !(a->role == ROLE_PLAYER && HR_DROP_ACTIVE)) return 1;
         x = (x | 7) + 1;
         if (x > end) return 0;
     }
@@ -85,6 +88,21 @@ uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
    new solid tile. Teleports and drops still need hr_clear's full scan. */
 static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
     if (!(abilities & ABILITY_PUSH)) return 0;
+#if HR_PUSH_DELAY
+    uint8_t id = box - actors;
+    uint8_t dir = dx < 0 ? J_LEFT : dx > 0 ? J_RIGHT : dy < 0 ? J_UP : J_DOWN;
+    if (hr_controls.push_target != id || hr_controls.push_dir != dir) {
+        hr_controls.push_target = id;
+        hr_controls.push_dir = dir;
+        hr_controls.push_wait = HR_PUSH_DELAY;
+    }
+    if (hr_controls.push_wait) {
+        if (!hr_controls.push_held) --hr_controls.push_wait;
+        hr_controls.push_held = 1;
+        return 0;
+    }
+    hr_controls.push_held = 1;
+#endif
     if (dx) {
         if (wall(box, dx > 0 ? box->x + box->w : box->x - 1)) return 0;
     } else {
@@ -111,8 +129,13 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
     for (uint8_t i = 1; i < actor_count; ++i, ++b) {
         if (!b->enabled || !b->awake || !HR_CONTACT_BODY(b)) continue;
         if (b->role == ROLE_PLATFORM) {
-            if (dy <= 0 || a->y + a->h != b->y || (held & J_DOWN)) continue;
-            if (a->x < b->x + b->w && a->x + a->w > b->x) return 1;
+            if (dy <= 0 || a->y + a->h != b->y || HR_DROP_ACTIVE) continue;
+            if (a->x < b->x + b->w && a->x + a->w > b->x) {
+#ifdef HR_PLAYER
+                hr_controls.on_platform = i;
+#endif
+                return 1;
+            }
         }
 #if defined(HR_HAS_CRATE) && defined(HR_PLAYER)
         else if (b->role == ROLE_CRATE) {

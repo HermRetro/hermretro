@@ -18,8 +18,10 @@ class Recipe:
 RECIPES = {
     "recipe:platformer": Recipe("platformer", ("g.player", "actor.ability", "g.door"), "1 room, 4 actors"),
     "recipe:shooter": Recipe(
-        "shooter", ("actor.attack", "actor.recovery", "g.combat.shield", "g.wave"), "2 actors, shot pool"
+        "shooter", ("g.shooter", "actor.attack", "actor.recovery", "g.combat.shield", "g.wave"), "2 actors, shot pool"
     ),
+    "recipe:pointer": Recipe("pointer", ("g.pointer", "g.hotspot"), "1 cursor, 2 hotspots"),
+    "recipe:tasks": Recipe("tasks", ("g.task", "g.controls"), "1 actor, 1 task, 1 local"),
     "recipe:bookmark": Recipe("saves", ("g.save.enable", "g.reboot"), "1 slot, cartridge RAM"),
     "recipe:undo": Recipe("turns", ("g.undo", "g.controls"), "7 bytes of history"),
 }
@@ -55,8 +57,20 @@ _INTENTS = (
         Suggestion("motion", "recipe:platformer", 'g.player(controller="platformer")'),
     ),
     (
-        r"shooters?|shoot em up|shmup|bullet hell|fire rate",
+        r"(?:scrolling|rail|horizontal|vertical|side) shooters?|shoot em up|shmup",
+        Suggestion("shooter", "recipe:shooter", "g.shooter(at=(16,64))"),
+    ),
+    (
+        r"shooters?|bullet hell|fire rate",
         Suggestion("combat", "recipe:shooter", 'player.attack("shot",cooldown=8,repeat=True)'),
+    ),
+    (
+        r"point (?:and |n )?click|hot ?spots?|clickable (?:objects?|targets?)",
+        Suggestion("pointer", "recipe:pointer", "g.pointer(at=(16,40)) + g.hotspot"),
+    ),
+    (
+        r"(?:parallel|concurrent|independent|background) (?:scripts?|tasks?)|coroutines?|script threads?",
+        Suggestion("tasks", "recipe:tasks", 'g.task("guard",("wait",30),("do","++turn"),loop=True)'),
     ),
 )
 _PATTERNS = [(re.compile(r"\b(?:" + words + r")\b"), suggestion) for words, suggestion in _INTENTS]
@@ -66,13 +80,15 @@ _EXCLUDE = re.compile(r"\b(?:no|never|without|avoid|not|don t|remove|disable)\b(
 def suggestions(text):
     clean = re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()
     specific_undo = False
+    seen = set()
     for pattern, tip in _PATTERNS:
-        if specific_undo and tip.package == "undo":
+        if tip.name in seen or (specific_undo and tip.package == "undo"):
             continue
         match = pattern.search(clean)
         if match and not _EXCLUDE.search(clean[max(0, match.start() - 64) : match.start()]):
             if tip.package == "push_history":
                 specific_undo = True
+            seen.add(tip.name)
             yield tip
 
 

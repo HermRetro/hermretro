@@ -34,9 +34,9 @@ static void release(void) {
 uint8_t HR(interact)(int8_t x, int8_t y) BANKED {
     hr_controls.pulling = 255;
     if (thrown != 255) flight();
-    if (!(held & J_B) || !HR_CONTACT_BODY(&hero)) return 0;
+    if (!(held & HR_OBJECT_BUTTON) || !HR_CONTACT_BODY(&hero)) return 0;
     if (carrying != 255) {
-        if (pressed & J_B) release();
+        if (pressed & HR_OBJECT_BUTTON) release();
         return 1;
     }
     for (uint8_t i = 1; i < actor_count; ++i) {
@@ -53,7 +53,7 @@ uint8_t HR(interact)(int8_t x, int8_t y) BANKED {
             hr_controls.old_y = hero.y;
             return 1;
         }
-        if ((abilities & ABILITY_CARRY) && (pressed & J_B)) {
+        if ((abilities & ABILITY_CARRY) && (pressed & HR_OBJECT_BUTTON)) {
             carrying = i;
             return 1;
         }

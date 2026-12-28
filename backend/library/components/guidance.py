@@ -116,6 +116,37 @@ class Guidance:
             result["not_found"] = missing
         return result
 
+    def _movement(self, name, info):
+        """Keep the controller overview small. Exact calls expose every tuning value."""
+        motion = self.topic("motion")
+        if not motion or not all(key in self.signatures for key in ("api:actor.movement", "api:actor.ability")):
+            return info
+        defaults = motion.get("defaults")
+        abilities = motion.get("ability")
+        ranges = motion.get("ranges")
+        if not all(isinstance(value, dict) for value in (defaults, abilities, ranges)):
+            return info
+        if name == "motion":
+            return {
+                **info,
+                "defaults": {k: v for k, v in defaults.items() if k not in ranges},
+                "ability": list(abilities),
+                "inspect": ["api:actor.movement", "api:actor.ability"],
+            }
+        if name == "api:actor.ability":
+            return {**info, "ability": abilities}
+        keys = info.get("keywords", [])
+        if name == "api:actor.movement" and keys and set(keys) == defaults.keys():
+            return {"calls": info["calls"], "defaults": defaults}
+        if name == "api:g.player" and len(keys) > 40 and defaults.keys() <= set(keys):
+            common = {"speed", "jump_height", "time_to_apex", "coyote_frames", "jump_buffer", "gravity", "directions"}
+            return {
+                **info,
+                "keywords": [key for key in keys if key not in defaults or key in common],
+                "also": "api:actor.movement",
+            }
+        return info
+
     def inspect(self, name, *, short):
         info = self.topic(name)
         if not info:
@@ -136,6 +167,8 @@ class Guidance:
             if example := info.get("example"):
                 compact["example"] = example
             info = compact
+        elif name in ("api:g.player", "api:actor.movement", "api:actor.ability"):
+            info = self._movement(name, info)
         return {"source": self.source, "guide": info}
 
     def detail(self, meta, *, short):
@@ -149,7 +182,7 @@ class Guidance:
             # Aliases improve ranking but add no instructions for the chosen mechanic.
             result = {key: value for key, value in meta.items() if key != "keywords"}
             if info:
-                result["guide"] = info
+                result["guide"] = self._movement(name, info) if name == "motion" else info
         if cost := _small(self.costs.get(name)):
             result["lastEstimate"] = cost
         return result

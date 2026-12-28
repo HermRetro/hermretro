@@ -18,7 +18,7 @@ Prove one interaction early. Player, controls and endings are optional.
 
 ## First ROM
 
-Edit `assets/art/make.py`. For other tested starts use `chromatic_component_inspect {"name":"recipe:platformer"}` or recipe:shooter, recipe:bookmark, recipe:undo.
+Edit `assets/art/make.py`. For tested starts use `chromatic_component_inspect {"name":"recipe:platformer"}` or recipe:shooter, recipe:bookmark, recipe:undo, recipe:pointer, recipe:tasks.
 
 ```python
 from hermretro import Game

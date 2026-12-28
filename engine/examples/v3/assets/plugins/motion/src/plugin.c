@@ -1,4 +1,5 @@
 #include "controls.h"
+#include "handling.h"
 
 uint16_t abilities = HR_ABILITIES;
 uint8_t grounded, facing, jumps, inverted, carrying, dashing, on_ladder, in_water;
@@ -50,6 +51,18 @@ static void pose(void) {
 #ifdef HR_CLIP_HANG
     if (hanging) {
         HR_CLIP(&hero, HR_CLIP_HANG);
+        return;
+    }
+#endif
+#ifdef HR_CLIP_FLOAT
+    if (hr_controls.floating) {
+        HR_CLIP(&hero, HR_CLIP_FLOAT);
+        return;
+    }
+#endif
+#if HR_PUSH_DELAY && defined(HR_CLIP_PUSH)
+    if (hr_controls.push_held) {
+        HR_CLIP(&hero, HR_CLIP_PUSH);
         return;
     }
 #endif
@@ -108,11 +121,13 @@ static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t u
         return;
     }
 #endif
-    int16_t speed = HR_SPEED, accel = HR_ACCEL;
+    int16_t speed = hr_controls.running && HR_RUN_TOP ? HR_RUN_TOP : HR_SPEED;
+    int16_t accel = HR_ACCEL;
+    uint8_t air = (mode == CONTROL_PLATFORMER || mode == CONTROL_CLIMB) && !grounded;
     if ((in_water && mode != CONTROL_SWIM) || (terrain & MAT_MUD)) speed = (speed + 1) >> 1;
-    if ((abilities & ABILITY_RUN) && (held & J_B)) speed += speed >> 1;
+    if (hr_controls.running && !HR_RUN_TOP) speed += speed >> 1;
     if (((terrain | under) & MAT_ICE) || mode == CONTROL_SWIM || mode == CONTROL_FLY) accel = HR_FRICTION;
-    hero.vx = approach(hero.vx, x * speed, accel);
+    hero.vx = accelerate(hero.vx, x, speed, accel, air);
     if ((under | terrain) & MAT_LEFT) hero.vx -= 16;
     if ((under | terrain) & MAT_RIGHT) hero.vx += 16;
 #if defined(HR_MODE_PLATFORMER) || defined(HR_MODE_CLIMB)
@@ -121,10 +136,10 @@ static void steer(uint8_t mode, int8_t x, int8_t y, uint16_t terrain, uint16_t u
         return;
     }
 #endif
-    hero.vy = approach(hero.vy, y * speed, accel);
+    hero.vy = accelerate(hero.vy, y, speed, accel, 0);
 #ifdef HR_MODE_SWIM
     if (mode == CONTROL_SWIM) {
-        diving = (abilities & ABILITY_DIVE) && (held & J_A);
+        diving = (abilities & ABILITY_DIVE) && (held & HR_DIVE_BUTTON);
         if (diving)
             hero.vy = speed + (speed >> 1);
         else if (!y)
@@ -141,28 +156,11 @@ static void free_move(uint8_t mode, int8_t x, int8_t y) {
 #if HR_TERRAIN_MASK & (MAT_WATER | MAT_ICE | MAT_LEFT | MAT_RIGHT | MAT_MUD | MAT_ROPE | MAT_LADDER)
     if (HR_WORLD_BODY(&hero)) terrain = hr_at(mid, hero.y + (hero.h >> 1));
 #endif
-#if HR_TERRAIN_MASK & (MAT_ICE | MAT_LEFT | MAT_RIGHT | MAT_BOUNCE)
+#if HR_TERRAIN_MASK & (MAT_ICE | MAT_LEFT | MAT_RIGHT | MAT_BOUNCE | MAT_LEDGE)
     if (HR_WORLD_BODY(&hero)) under = hr_at(mid, inverted ? hero.y - 1 : hero.y + hero.h);
 #endif
     (void)mid;
     steer(mode, x, y, terrain, under);
-}
-
-static uint8_t dash(uint8_t button) {
-    if (hr_controls.wait_dash) --hr_controls.wait_dash;
-    if (button && !hr_controls.wait_dash && !dashing && (abilities & ABILITY_DASH)) {
-        dashing = HR_DASH_TIME;
-        hr_controls.wait_dash = HR_DASH_WAIT;
-        hr_controls.dash_dir = facing;
-#if defined(HR_MODE_PLATFORMER) || defined(HR_MODE_CLIMB)
-        HR(reset_jump)();
-#endif
-    }
-    if (!dashing) return 0;
-    --dashing;
-    hero.vx = hr_controls.dash_dir == J_LEFT ? -HR_DASH : (hr_controls.dash_dir == J_RIGHT ? HR_DASH : 0);
-    hero.vy = hr_controls.dash_dir == J_UP ? -HR_DASH : (hr_controls.dash_dir == J_DOWN ? HR_DASH : 0);
-    return 1;
 }
 
 void HR(before_movement)(void) BANKED {
@@ -171,6 +169,7 @@ void HR(before_movement)(void) BANKED {
     if (HR_TASK_DRIVES(0)) return;
 #endif
     if (won || lost || !hero.enabled || mode == CONTROL_NONE) return;
+    motion_buttons();
 #ifdef HR_USE_pointer
     if (mode == CONTROL_POINTER) {
         hr_pointer_step();
@@ -199,14 +198,14 @@ void HR(before_movement)(void) BANKED {
 #if HR_DIRECTIONS == 4
     if (x && mode == CONTROL_TOPDOWN) y = 0;
 #endif
-    if (x) {
+    if (x && HR_FACING_POLICY != 2) {
         facing = x < 0 ? J_LEFT : J_RIGHT;
         hero.dir = x;
-    } else if (y)
+    } else if (y && !HR_FACING_POLICY)
         facing = y < 0 ? J_UP : J_DOWN;
-    uint8_t button = pressed & J_B;
+    uint8_t button = pressed & HR_DASH_BUTTON;
 #ifdef HR_HAS_CRATE
-    if (HR(interact)(x, y)) button = 0;
+    if (HR(interact)(x, y) && HR_OBJECT_BUTTON == HR_DASH_BUTTON) button = 0;
 #endif
 #ifdef HR_MODE_GRID
     if (mode == CONTROL_GRID)
@@ -216,6 +215,7 @@ void HR(before_movement)(void) BANKED {
     {
         uint8_t dash_step = dash(button);
         if (!dash_step) free_move(mode, x, y);
+        hr_controls.on_platform = 0;
         hr_move(&hero);
         if (dash_step && !dashing) hero.vx = hero.vy = hero.xs = hero.ys = 0;
         if (mode != CONTROL_PLATFORMER && mode != CONTROL_CLIMB && hero.y > world_height - hero.h) {

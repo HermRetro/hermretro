@@ -2,6 +2,7 @@
 #if defined(HR_MODE_PLATFORMER) || defined(HR_MODE_CLIMB)
 
 void HR(reset_jump)(void) BANKED {
+    hr_controls.hold_left = 0;
     hr_controls.grace = hr_controls.buffer = hr_controls.rising = hr_controls.kick = hanging = sliding = 0;
 }
 
@@ -16,7 +17,7 @@ static uint8_t ledge(int8_t y) {
             hanging = 0;
             return 0;
         }
-        if (y < 0 || (pressed & J_A)) {
+        if (y < 0 || (pressed & HR_JUMP_BUTTON)) {
             int16_t x = hero.x + hr_controls.lip * hero.w;
             if (hr_clear(&hero, x, hero.y - hero.h)) {
                 hero.x = x;
@@ -43,74 +44,118 @@ static uint8_t ledge(int8_t y) {
     return 1;
 }
 
-void HR(platform)(int8_t y, uint16_t terrain, uint16_t under) BANKED {
-    int8_t sign;
-    uint8_t wall = hero.hits & (HR_LEFT | HR_RIGHT);
-    if ((abilities & ABILITY_INVERT) && (pressed & J_SELECT)) {
-        inverted ^= 1;
-        grounded = hr_controls.grace = 0;
-    }
-    sign = inverted ? -1 : 1;
-    if ((abilities & ABILITY_LEDGE_GRAB) && ledge(y)) return;
-    if (hr_controls.kick) {
-        --hr_controls.kick;
-        hero.vx = hr_controls.launch * HR_SPEED;
-    }
-    sliding = (abilities & ABILITY_SLIDE) && !grounded && wall && hero.vy * sign > 0;
-    if (hero.hits & (HR_CEILING | HR_FLOOR) || (released & J_A) || in_water || hero.hurt)
-        hr_controls.rising = 0;
-    if (pressed & J_A) hr_controls.buffer = HR_BUFFER + 1;
-    if (grounded) {
-        hr_controls.grace = HR_COYOTE + 1;
-        jumps = 0;
-    }
-    if (!(terrain & (MAT_ROPE | MAT_LADDER)))
+static uint8_t ladder(int8_t y, uint16_t terrain, int8_t sign) {
+    if (!(terrain & (MAT_ROPE | MAT_LADDER))) {
+#if HR_CLIMB_HOP
+        if (on_ladder && y < 0) {
+            on_ladder = 0;
+            hero.vy = -sign * HR_CLIMB_HOP;
+            return 1;
+        }
+#endif
         on_ladder = 0;
-    else if (y && ((abilities & ABILITY_CLIMB) || hr_mode[stage] == CONTROL_CLIMB))
+    } else if (y && ((abilities & ABILITY_CLIMB) || hr_mode[stage] == CONTROL_CLIMB))
         on_ladder = 1;
-    if (on_ladder && !hr_controls.buffer) {
-        hero.vy = y * HR_SPEED;
-        grounded = 0;
-        return;
+    if (!on_ladder) return 0;
+    if (HR_CLIMB_DROP && y > 0 && (held & HR_JUMP_BUTTON)) {
+        on_ladder = hr_controls.grace = hr_controls.buffer = 0;
+        hero.vy = sign * 16;
+        return 1;
     }
-    if (grounded && (under & MAT_BOUNCE)) {
-        hero.vy = -(HR_JUMP + (HR_JUMP >> 1)) * sign;
-        grounded = hr_controls.grace = 0;
-    } else if (hr_controls.buffer &&
-               (hr_controls.grace || on_ladder || in_water || (wall && (abilities & ABILITY_WALL_JUMP)) ||
-                (jumps < 2 && (abilities & ABILITY_DOUBLE_JUMP)))) {
-        if (wall && !hr_controls.grace && (abilities & ABILITY_WALL_JUMP)) {
-            hr_controls.launch = hero.dir = (wall & HR_LEFT) ? 1 : -1;
-            hero.vx = hero.dir * HR_SPEED;
-            hr_controls.kick = 4;
-            sliding = 0;
-        }
-        if (!hr_controls.grace && !jumps) jumps = 1;
-        if (jumps < 2) ++jumps;
-        hr_controls.buffer = hr_controls.grace = grounded = on_ladder = 0;
-        hero.vy = -(in_water ? HR_JUMP / 2 : HR_JUMP) * sign;
+    if (HR_CLIMB_JUMP && hr_controls.buffer) return 0;
+    if (!HR_CLIMB_WALK) hero.vx = hero.xs = 0;
+    hero.vy = y * (HR_CLIMB_SPEED ? HR_CLIMB_SPEED : HR_SPEED);
+    grounded = hr_controls.rising = hr_controls.hold_left = hr_controls.buffer = 0;
+    return 1;
+}
+
+static uint8_t launch(uint8_t wall, int8_t sign) {
+    if (!hr_controls.buffer) return 0;
+    uint8_t kick = wall && !hr_controls.grace && (abilities & ABILITY_WALL_JUMP) &&
+                   (!HR_WALL_LIMIT || hr_controls.wall_jumps < HR_WALL_LIMIT);
+    uint8_t extra = !hr_controls.grace && !on_ladder && !in_water && !kick;
+    if (extra && (!(abilities & ABILITY_DOUBLE_JUMP) || jumps > HR_EXTRA_JUMPS)) return 0;
+    if (kick) {
+        hr_controls.launch = hero.dir = (wall & HR_LEFT) ? 1 : -1;
+        hero.vx = hero.dir * (HR_WALL_KICK ? HR_WALL_KICK : HR_SPEED);
+        hr_controls.kick = HR_WALL_FRAMES;
+        if (hr_controls.wall_jumps < 255) ++hr_controls.wall_jumps;
+        sliding = 0;
+    }
+    if (!hr_controls.grace && !jumps) jumps = 1;
+    if (jumps <= HR_EXTRA_JUMPS) ++jumps;
+    hr_controls.buffer = hr_controls.grace = grounded = on_ladder = 0;
+    hr_controls.rising = 0;
+    hr_controls.hold_left = HR_JUMP_HOLD;
+    int16_t power = extra ? HR_EXTRA_IMPULSE : HR_JUMP;
+    if (hr_controls.running) power += HR_RUN_BOOST;
+    hero.vy = -(in_water ? HR_JUMP / 2 : power) * sign;
 #ifdef HR_APEX
-        if (!in_water) {
-            hr_controls.rising = 1;
-            hero.vy = -hr_ascent[0] * sign;
-        }
-    } else if (hr_controls.rising) {
+    if (!in_water && !HR_JUMP_HOLD && power == HR_JUMP) {
+        hr_controls.rising = 1;
+        hero.vy = -hr_ascent[0] * sign;
+    }
+#endif
+    return 1;
+}
+
+static void fall(int8_t sign) {
+#ifdef HR_APEX
+    if (hr_controls.rising) {
         if (hr_controls.rising < HR_APEX)
             hero.vy = -hr_ascent[hr_controls.rising++] * sign;
         else {
             hr_controls.rising = 0;
             hero.vy = 0;
         }
-#endif
-    } else {
-        int16_t terminal = (in_water || sliding) ? 16 : HR_TERMINAL;
-        if ((abilities & ABILITY_FLOAT) && (held & J_A)) terminal = 12;
-        if ((released & J_A) && hero.vy * sign < -(HR_JUMP / 2)) hero.vy = -(HR_JUMP / 2) * sign;
-        if (grounded)
-            hero.vy = sign * 16;
-        else
-            hero.vy = approach(hero.vy, sign * terminal, HR_GRAVITY);
+        return;
     }
+#endif
+    int16_t terminal = sliding ? HR_SLIDE_SPEED : (in_water ? 16 : HR_TERMINAL);
+    hr_controls.floating = !!((abilities & ABILITY_FLOAT) && (held & HR_FLOAT_BUTTON) && !grounded);
+    if (hr_controls.floating) terminal = HR_FLOAT_SPEED;
+#if HR_JUMP_HOLD
+    if (hr_controls.hold_left && (held & HR_JUMP_BUTTON) && hero.vy * sign < 0) {
+        --hr_controls.hold_left;
+        if (HR_HOLD_SPEED) hero.vy = -HR_HOLD_SPEED * sign;
+        else hero.vy = approach(hero.vy, sign * terminal, HR_HOLD_GRAVITY);
+        return;
+    }
+#endif
+    if ((released & HR_JUMP_BUTTON) && hero.vy * sign < -HR_JUMP_RELEASE)
+        hero.vy = -HR_JUMP_RELEASE * sign;
+    if (grounded) hero.vy = sign * 16;
+    else hero.vy = approach(hero.vy, sign * terminal, HR_GRAVITY);
+}
+
+void HR(platform)(int8_t y, uint16_t terrain, uint16_t under) BANKED {
+    uint8_t wall = hero.hits & (HR_LEFT | HR_RIGHT);
+    if ((abilities & ABILITY_INVERT) && (pressed & HR_INVERT_BUTTON)) {
+        inverted ^= 1;
+        grounded = hr_controls.grace = 0;
+    }
+    int8_t sign = inverted ? -1 : 1;
+    if ((abilities & ABILITY_LEDGE_GRAB) && ledge(y)) return;
+    if (hr_controls.kick) {
+        --hr_controls.kick;
+        hero.vx = hr_controls.launch * (HR_WALL_KICK ? HR_WALL_KICK : HR_SPEED);
+    }
+    sliding = (abilities & ABILITY_SLIDE) && !grounded && wall && hero.vy * sign > 0;
+    if (hero.hits & (HR_CEILING | HR_FLOOR) || (released & HR_JUMP_BUTTON) || in_water || hero.hurt)
+        hr_controls.rising = hr_controls.hold_left = 0;
+    if (pressed & HR_JUMP_BUTTON) hr_controls.buffer = HR_BUFFER + 1;
+    if (grounded) {
+        hr_controls.grace = HR_COYOTE + 1;
+        jumps = hr_controls.wall_jumps = 0;
+        if (HR_DROP_JUMP && hr_controls.dropping && ((under & MAT_LEDGE) || hr_controls.on_platform))
+            hr_controls.grace = hr_controls.buffer = 0;
+    }
+    if (ladder(y, terrain, sign)) return;
+    if (grounded && (under & MAT_BOUNCE)) {
+        hero.vy = -(HR_JUMP + (HR_JUMP >> 1)) * sign;
+        grounded = hr_controls.grace = 0;
+    } else if (!launch(wall, sign))
+        fall(sign);
     if (hr_controls.grace) --hr_controls.grace;
     if (hr_controls.buffer) --hr_controls.buffer;
 }

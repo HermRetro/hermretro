@@ -38,7 +38,7 @@ void HR(steer)(int8_t x, uint16_t terrain) BANKED {
 
 #ifdef HR_MODE_GRAVITY
 void HR(attract)(int8_t x, int8_t y) BANKED {
-    if ((abilities & ABILITY_INVERT) && (pressed & J_SELECT)) {
+    if ((abilities & ABILITY_INVERT) && (pressed & HR_INVERT_BUTTON)) {
         gravity_dir = gravity_dir == J_DOWN   ? J_LEFT
                       : gravity_dir == J_LEFT ? J_UP
                       : gravity_dir == J_UP   ? J_RIGHT
@@ -48,7 +48,7 @@ void HR(attract)(int8_t x, int8_t y) BANKED {
     uint8_t horizontal = gravity_dir == J_LEFT || gravity_dir == J_RIGHT;
     int8_t sign = gravity_dir == J_LEFT || gravity_dir == J_UP ? -1 : 1;
     int16_t normal = horizontal ? hero.vx : hero.vy;
-    if (grounded && (pressed & J_A))
+    if (grounded && (pressed & HR_JUMP_BUTTON))
         normal = -sign * HR_JUMP;
     else if (grounded)
         normal = sign * 16;

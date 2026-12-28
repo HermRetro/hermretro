@@ -33,9 +33,17 @@
     ],
     "actor.movement": [
       "acceleration_frames",
+      "air_acceleration_frames",
+      "air_control",
+      "air_stop_frames",
+      "air_turn",
+      "air_turn_frames",
       "auto_retry",
       "coyote_frames",
       "directions",
+      "drop_button",
+      "drop_jump",
+      "face",
       "fast_grip",
       "friction",
       "gravity",
@@ -43,16 +51,26 @@
       "grid",
       "grid_delay",
       "grip",
+      "hold_gravity",
+      "hold_speed",
       "jump_buffer",
+      "jump_button",
+      "jump_cut",
       "jump_distance",
       "jump_height",
+      "jump_hold",
+      "object_button",
       "restart",
       "reverse",
+      "run_boost",
       "speed",
+      "start_speed",
       "steering",
+      "stop_frames",
       "terminal",
       "time_to_apex",
-      "turn_buffer"
+      "turn_buffer",
+      "turn_frames"
     ],
     "g.actor": [
       "at",
@@ -244,6 +262,11 @@
     ],
     "g.player": [
       "acceleration_frames",
+      "air_acceleration_frames",
+      "air_control",
+      "air_stop_frames",
+      "air_turn",
+      "air_turn_frames",
       "at",
       "auto_retry",
       "coyote_frames",
@@ -252,8 +275,11 @@
       "direction",
       "directions",
       "distance",
+      "drop_button",
+      "drop_jump",
       "dx",
       "dy",
+      "face",
       "fast_grip",
       "friction",
       "gravity",
@@ -263,20 +289,30 @@
       "grip",
       "health",
       "height",
+      "hold_gravity",
+      "hold_speed",
       "jump_buffer",
+      "jump_button",
+      "jump_cut",
       "jump_distance",
       "jump_height",
+      "jump_hold",
+      "object_button",
       "path",
       "persistent",
       "restart",
       "reverse",
       "room",
+      "run_boost",
       "speed",
       "sprite",
+      "start_speed",
       "steering",
+      "stop_frames",
       "terminal",
       "time_to_apex",
       "turn_buffer",
+      "turn_frames",
       "width",
       "x",
       "y"
@@ -445,11 +481,12 @@
     "assets/art/hermretro/actors/behavior.py": "1f2b8d01d411ba5bcbf3addbd263b835693f5ac84631ade93be055a94fa3d368",
     "assets/art/hermretro/actors/clips.py": "7dc88dc35a7f11aff74a3febbcf878e7ee5901e041615ac7de88748e5a48e235",
     "assets/art/hermretro/actors/combat.py": "a34faab9ba313d242a0f89ca65e0ba716f7e9208fe10842476ed11385399808c",
-    "assets/art/hermretro/actors/controls.h": "65a4a676344181708f29327c0d6d94de03f0e77464041a7ab7a5facaecaad83a",
+    "assets/art/hermretro/actors/controls.h": "08235eb1221290d618df430b585c7f081c6e48415dc5e6274bb0fdef0e9b5389",
     "assets/art/hermretro/actors/doors.h": "0e79a4cc4b0fecd1528319e6dc90dd50f9b523f5293840e70834c878f7e8e2cb",
+    "assets/art/hermretro/actors/handling.py": "b7d81f036f1e5072728215566bf8a0afec22e59559b35f958ad9cdf813fd5177",
     "assets/art/hermretro/actors/hitboxes.py": "b532e1993c22b07c67e4f483d2ef553f695d7f9a9b3902c0df51f00a9b2ca8bc",
     "assets/art/hermretro/actors/layers.py": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1",
-    "assets/art/hermretro/actors/movement.py": "81ba6eb2e382db9909333a4cb06d9cae6c721f07886fb845be1d46bec52e9d8d",
+    "assets/art/hermretro/actors/movement.py": "665a4c845e2928abd5cfaf86919142d5a3735a8909438a21c12eef1e239ee40b",
     "assets/art/hermretro/actors/pickups.h": "d6ed853ea3c264a0e9cc666eaa313938de8055b56e8b931657bbe06a0db7b47d",
     "assets/art/hermretro/actors/place.h": "574b7a6027e47a5c321a214d025d9f828e2350b6a9067112934139946bed2e35",
     "assets/art/hermretro/actors/placements.py": "b8cde5ba15b5710ca3ac16e92a8e15d5ec242753c352ddbd1059ec7fa30e5803",
@@ -547,7 +584,7 @@
     "assets/art/hermretro/strategy/cards.py": "e1b16e9c9b7eb0a2699f6cd7c891e42b55895b97f557efcc57a6cc215d0cd322",
     "assets/art/hermretro/strategy/tactics.py": "3f98e7237edee2464407a6a05e55e90a11801b6c997d02857e0e79e1f3afd9d4",
     "assets/art/hermretro/testing/__init__.py": "0bb9128a0e752285105d60d9f0a8ffa9f2f2bf9e4284008ab742a05af42ef0c2",
-    "assets/art/hermretro/testing/assertions.py": "f041c2894306efa2dcfac5398a4ca0547c1975c00d2155b97fd9e089e4085658",
+    "assets/art/hermretro/testing/assertions.py": "4fb92b933ec9715a3a2a0208cbc804878261064c005e88e8b62d159b1e784c11",
     "assets/art/hermretro/testing/checks.py": "f067df530a53dbf7e9cc8ffb75e19314b15deb083f716198a6c79f782534ca4c",
     "assets/art/hermretro/testing/inputs.py": "71cf231fac704261c211c8f65f4509011f279ccc18564cf5cdc511497b04348d",
     "assets/art/hermretro/testing/plugin_routes.py": "ed36fbbe3358ffa5c595c64728250f44ae000f35ae69d85fe711154713a5bc9f",
@@ -592,7 +629,7 @@
     "assets/plugins/battle/plugin.json": "e9993f2e5f58bf3061aa6f7f492d6dbb992f4770b19da2cad2285162d773c5b5",
     "assets/plugins/battle/src/plugin.c": "8da35b82d2609f4e75298dbec01878b0325df0f856e05557bfea42906f1dfdc9",
     "assets/plugins/bodies/plugin.json": "70b51492162a4a3d93d21126d1cc90ed237ad2c299387d919442cc6acce21cef",
-    "assets/plugins/bodies/src/plugin.c": "be38959f890d6cd5ec9c1795fb11e9b80d01815042e0e6f6647a76c77424e360",
+    "assets/plugins/bodies/src/plugin.c": "0a783652019d020d79eade871d60d91fbffd5c0ba582f501375eafb0b59d775e",
     "assets/plugins/camera/plugin.json": "d1542923845bffc961ca7d1d6dc7c0063de19d0fadeedd701d23fad227f312eb",
     "assets/plugins/camera/src/plugin.c": "77b62d6de36ba618875f99a2cae305120b36f5051279a53040f80c1e96ffed81",
     "assets/plugins/cards/plugin.json": "21767a71a46e0c4fded3fcdc00f2968b06584ac1d06bba964dcad4a89754099c",
@@ -610,7 +647,7 @@
     "assets/plugins/drift/src/plugin.c": "e1a13531cdfb8ab1ef0d102e9cc1b2234bb9da3704047b899f68ef3f977dcfce",
     "assets/plugins/encounters/plugin.json": "25e27080e37c78925f393a26887b96aa39ecfb751d0a07a70831e39669ddc2ef",
     "assets/plugins/encounters/src/navigation.h": "6978bacf13b2dc06de2703cef6f90c876ec1c5cd80c1a3b0b0053452efe448c2",
-    "assets/plugins/encounters/src/plugin.c": "fa36190b23a5be84e2864ebd465177b0ea19787434a8e0f0220b793432652cb3",
+    "assets/plugins/encounters/src/plugin.c": "6576518d9ebe67f22c6a9f963b32ef7fd1f941b47119acc1ad5d3b8c8f186223",
     "assets/plugins/ghost/plugin.json": "cf35aa674366bca8957b9aac47d762ec9374ea861ce38cae1b6128c3c403676f",
     "assets/plugins/ghost/src/plugin.c": "2660a9894cc628fe0e54dee4363630affc3101f93220e17aa757a977e1806fda",
     "assets/plugins/illustration/plugin.json": "11ff6d893aeb5b3b52a310fabf08d9b9825227c18fa3be8fe931e251d92bcc5a",
@@ -639,10 +676,11 @@
     "assets/plugins/motion/src/controls.h": "3ef4b51e0a9d159761571069b128f89668ba49f9820175212e203248df1adece",
     "assets/plugins/motion/src/grid.h": "44c7104bd01ee7332d6e514e5d12f53fe50fe2f66f759beff717b9551f45d1af",
     "assets/plugins/motion/src/grid_input.h": "ff9461650c65b33caf4919125cd2450ce7edd7a77d322a53fe90ebc687e33047",
-    "assets/plugins/motion/src/objects.c": "fe2d653bd9ba16323e90c3d95f1201753f36bfcc5cb80fffdd930a378b08ed8a",
-    "assets/plugins/motion/src/platform.c": "e23ba4eba94af0d5624f11ab1d47fec8b60c51d1fce806ec989926c4999d5f56",
-    "assets/plugins/motion/src/plugin.c": "5873bd96cc83e568e5afd223efd429ede3919102719365e33a80177ed1b16b48",
-    "assets/plugins/motion/src/steering.c": "b1213a9d801b91b2cd2ed4a6e8f1cb5de8c6984b70c388b55f4539efa8823caa",
+    "assets/plugins/motion/src/handling.h": "3524d655e46fe4a5c5c066c52d5166574c28fcdbf448deba84ee092d053a9d19",
+    "assets/plugins/motion/src/objects.c": "fa67874d19920ad2ea5c8e2e6b796c5a2b93ddf2cb0b4d0864789f678a71a4a7",
+    "assets/plugins/motion/src/platform.c": "1bca1ccdf822fff5d5368f14989b72e4fc2385c082952dc304531d33519a7b4e",
+    "assets/plugins/motion/src/plugin.c": "0cba292aca20653bd909fbaa6bfc4de43ba3adfe9a7c438f278d3e1289072036",
+    "assets/plugins/motion/src/steering.c": "40046457c79bee769a8097f868e0c1ec1ea2820743f74ce92a4a120823434858",
     "assets/plugins/overlay/plugin.json": "4c5fb0d2bda533afbda64a6daf2834760c5fdfc25df51ff2a37d4fe30c3ae6a1",
     "assets/plugins/overlay/src/api.h": "1b5a55c4d359829d689c5e3f5bb186b5ed1d6303b6608b3af12cf47cedc2ff80",
     "assets/plugins/overlay/src/plugin.c": "c566d463ad3290b276220f9605bb781a6977e0cb84c94d3502a4fbbaa7296cd6",
@@ -1190,27 +1228,62 @@
     "motion": {
       "ability": {
         "carry": {},
-        "climb": {},
+        "climb": {
+          "drop": false,
+          "hop": 0,
+          "jump": true,
+          "speed": 0,
+          "walk_off": true
+        },
         "dash": {
+          "axis": "free",
+          "button": "b",
           "cooldown": 24,
           "distance": 24,
-          "frames": 6
+          "frames": 6,
+          "from_state": "any",
+          "gravity": false,
+          "jump_after": 0,
+          "require_input": false
         },
-        "dive": {},
-        "double_jump": {},
-        "float": {},
-        "invert": {},
+        "dive": {
+          "button": "a"
+        },
+        "double_jump": {
+          "extra": 1,
+          "strength": 100
+        },
+        "float": {
+          "button": "a",
+          "terminal": 12
+        },
+        "invert": {
+          "button": "select"
+        },
         "ledge_grab": {},
         "pull": {},
-        "push": {},
-        "run": {},
-        "slide": {},
+        "push": {
+          "delay": 0
+        },
+        "run": {
+          "acceleration_frames": 0,
+          "button": "b",
+          "speed": 0,
+          "style": "hold"
+        },
+        "slide": {
+          "speed": 1
+        },
         "stomp": {},
         "throw": {
           "distance": 32,
           "speed": 4
         },
-        "wall_jump": {}
+        "wall_jump": {
+          "frames": 4,
+          "kick": 0,
+          "limit": 0
+        }
       },
       "calls": [
         "g.player(name='player', *, controller='topdown', **options)",
@@ -1232,9 +1305,17 @@
       ],
       "defaults": {
         "acceleration_frames": 1,
+        "air_acceleration_frames": 0,
+        "air_control": true,
+        "air_stop_frames": 0,
+        "air_turn": true,
+        "air_turn_frames": 0,
         "auto_retry": false,
         "coyote_frames": 5,
         "directions": 8,
+        "drop_button": "down",
+        "drop_jump": false,
+        "face": "move",
         "fast_grip": 0,
         "friction": 4,
         "gravity": 0,
@@ -1242,16 +1323,26 @@
         "grid": 8,
         "grid_delay": 0,
         "grip": 10,
+        "hold_gravity": 0,
+        "hold_speed": 0,
         "jump_buffer": 5,
+        "jump_button": "a",
+        "jump_cut": 50,
         "jump_distance": 0,
         "jump_height": 28,
+        "jump_hold": 0,
+        "object_button": "b",
         "restart": true,
         "reverse": false,
+        "run_boost": 0,
         "speed": 2,
+        "start_speed": 0,
         "steering": 4,
+        "stop_frames": 0,
         "terminal": 6,
         "time_to_apex": 14,
-        "turn_buffer": 0
+        "turn_buffer": 0,
+        "turn_frames": 0
       },
       "directions": [
         4,
@@ -1260,6 +1351,18 @@
       "ranges": {
         "acceleration_frames": [
           1,
+          60
+        ],
+        "air_acceleration_frames": [
+          0,
+          60
+        ],
+        "air_stop_frames": [
+          0,
+          60
+        ],
+        "air_turn_frames": [
+          0,
           60
         ],
         "coyote_frames": [
@@ -1290,9 +1393,21 @@
           1,
           128
         ],
+        "hold_gravity": [
+          0,
+          64
+        ],
+        "hold_speed": [
+          0,
+          24
+        ],
         "jump_buffer": [
           0,
           60
+        ],
+        "jump_cut": [
+          0,
+          100
         ],
         "jump_distance": [
           0,
@@ -1302,13 +1417,29 @@
           1,
           96
         ],
+        "jump_hold": [
+          0,
+          60
+        ],
+        "run_boost": [
+          0,
+          12
+        ],
         "speed": [
           1,
+          12
+        ],
+        "start_speed": [
+          0,
           12
         ],
         "steering": [
           1,
           32
+        ],
+        "stop_frames": [
+          0,
+          60
         ],
         "terminal": [
           1,
@@ -1321,6 +1452,10 @@
         "turn_buffer": [
           0,
           32
+        ],
+        "turn_frames": [
+          0,
+          60
         ]
       }
     },

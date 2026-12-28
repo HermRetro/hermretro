@@ -4,6 +4,7 @@ from pathlib import Path
 
 from ..compiler.contract import number
 from ..compiler.emit import array
+from . import handling
 from .prefabs import ALIASES, CONTROLS, index
 
 
@@ -47,10 +48,12 @@ MOVEMENT = dict(
     grip=10,
     fast_grip=0,
     gravity_direction="down",
+    **handling.STEERING,
 )
 
 
 RANGES = (
+    *handling.RANGES,
     ("speed", 1, 12),
     ("jump_height", 1, 96),
     ("time_to_apex", 4, 48),
@@ -71,21 +74,22 @@ RANGES = (
 
 
 ABILITIES = dict(
-    dash={"distance": 24, "frames": 6, "cooldown": 24},
-    double_jump={},
-    wall_jump={},
-    push={},
+    dash=dict(distance=24, frames=6, cooldown=24, button="b", from_state="any", axis="free",
+              require_input=False, gravity=False, jump_after=0),
+    double_jump=dict(extra=1, strength=100),
+    wall_jump=dict(limit=0, kick=0, frames=4),
+    push=dict(delay=0),
     carry={},
-    float={},
-    climb={},
+    float=dict(button="a", terminal=12),
+    climb=dict(speed=0, jump=True, walk_off=True, drop=False, hop=0),
     stomp={},
-    invert={},
-    run={},
+    invert=dict(button="select"),
+    run=dict(button="b", speed=0, acceleration_frames=0, style="hold"),
     ledge_grab={},
-    slide={},
+    slide=dict(speed=1),
     pull={},
     throw={"speed": 4, "distance": 32},
-    dive={},
+    dive=dict(button="a"),
 )
 
 
@@ -152,7 +156,7 @@ def tuning(actors, out, plan):
     buffered = options["grid_delay"] or options["turn_buffer"]
     if buffered and CONTROLS.index("grid") not in modes:
         raise ValueError("Use grid_delay and turn_buffer with a grid controller")
-    extra_controls = 4 if buffered else 0
+    extra_controls = 6 + (4 if buffered else 0) + (4 if abilities["push"]["delay"] else 0)
     plan.charge("motion", "wram", 48 + extra_controls)
     if "shooter" in plan.packages:
         out.remember(2, "scroll_x", "scroll_y")
@@ -183,6 +187,9 @@ def tuning(actors, out, plan):
         DASH=round(number(dash["distance"], 1, 128, "dash distance") * 16 / frames),
         DASH_TIME=frames,
         DASH_WAIT=number(dash["cooldown"], 0, 255, "dash cooldown"),
+        **handling.steering(options, abilities, speed, acceleration),
+        **handling.dash_policy(dash, frames),
+        **handling.jumping(options, abilities, jump),
     )
     constants.extend(f"#define HR_{key} {value}" for key, value in values.items())
     out.remember(19 + extra_controls, "hr_controls")
@@ -214,7 +221,7 @@ def tuning(actors, out, plan):
         "extern int16_t throttle;",
         "extern uint8_t thrown;",
     ]
-    for name in ("idle", "run", "jump", "hurt", "fall", "dash", "attack", "hang", "slide", "swim", "climb"):
+    for name in ("idle", "run", "jump", "hurt", "fall", "dash", "attack", "hang", "slide", "swim", "climb", "push", "float"):
         variants = [d for d in ("left", "right", "up", "down") if f"{name}_{d}" in actor.clips]
         if name in actor.clips or variants:
             default = name if name in actor.clips else f"{name}_{variants[0]}"
