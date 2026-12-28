@@ -16,6 +16,8 @@ FAULTS = ("vram", "oam", "palette", "dma", "lcdOff", "sramOff")
 
 BUTTONS = {name: 1 << bit for bit, name in enumerate(["right", "left", "up", "down", "a", "b", "select", "start"])}
 MAX_FRAMES = 36000
+# A new single-slot bank can need 4,103 bus writes, including the directory and markers.
+MAX_WRITES = 8192
 
 
 def controller(inputs: str) -> bytes:
@@ -83,6 +85,7 @@ class Probe:
                 "-std=gnu11",
                 "-D_GNU_SOURCE",
                 "-DGB_INTERNAL",
+                f"-DHR_MAX_WRITES={MAX_WRITES}",
                 '-DGB_VERSION="1.0.5"',
                 '-DGB_COPYRIGHT_YEAR="2026"',
                 "-DNDEBUG",
@@ -112,7 +115,7 @@ class Probe:
         bounce: bool = True,
         drop_write: int = 0,
     ) -> Run:
-        if not 0 <= drop_write <= 4096:
+        if not 0 <= drop_write <= MAX_WRITES:
             raise ValueError("Choose a recorded SRAM write or zero for a normal boot")
         done = subprocess.run(
             [
@@ -134,7 +137,7 @@ class Probe:
         header, data = done.stdout.split(b"\n", 1)
         stats = json.loads(header)
         end = 0xC0A0 + stats["sramBytes"]
-        screen = end + min(stats["sramWrites"], 4096) * 3
+        screen = end + min(stats["sramWrites"], MAX_WRITES) * 3
         if len(data) != screen + (160 * 144 * 4 if render else 0):
             raise ValueError("Incomplete SameBoy result")
         pixels = struct.unpack_from("=23040I", data, screen) if render else ()

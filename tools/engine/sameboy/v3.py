@@ -88,8 +88,45 @@ def missed_writes(
     return len(positions)
 
 
+def full_slot(probe: Probe, rom: Path) -> None:
+    """Exercise the last commit of a full first write and the final byte of a full second copy."""
+    keys = bytes(480)
+    directory, capacity = 12, 4090
+    first_end = directory + capacity
+    # Invalidate the target marker before writing the complete record.
+    first_writes = first_end + 1
+    for blank in (0, 255):
+        empty = bytes([blank]) * 8192
+        first = probe.run(rom, keys, empty)
+        first.check()
+        require(first.stats["sramWrites"] == first_writes, "Expected a 4,090-byte record plus markers and directory")
+        # Reconstruct the complete bus trace, including the final commit.
+        last = first.changing_writes(empty)[-1]
+        require(last == first_writes and first.battery[first_end - 1] == 1, "Incomplete first record")
+        partial = probe.run(rom, keys, empty, drop_write=last)
+        partial.check()
+        retry = probe.run(rom, keys, partial.battery)
+        retry.check()
+        require(retry.battery == first.battery, "Missed commit changed the first record on retry")
+
+        second = probe.run(rom, keys, first.battery)
+        second.check()
+        require(second.battery[-1] == 3, "Last SRAM byte did not carry the restored counter")
+        third = probe.run(rom, keys, second.battery)
+        third.check()
+        require(third.battery[first_end - 1] == 6, "Last SRAM byte did not survive a cold boot")
+        damaged = bytearray(second.battery)
+        damaged[-1] ^= 1
+        repaired = probe.run(rom, keys, bytes(damaged))
+        repaired.check()
+        require(repaired.battery == second.battery, "Damage at the end of the bank escaped recovery")
+    print("V3 filled both 4,090-byte records and recovered the missing commit and final byte on both blank patterns.")
+
+
 def journal(probe: Probe, work: Path, toolchain: Path, exhaustive: bool) -> None:
-    rom, upgrade, unsupported = cartridges(work, toolchain, [("journal", str(i)) for i in (1, 2, 3)])
+    recipes = [("journal", str(i)) for i in (1, 2, 3)]
+    rom, upgrade, unsupported, maximum = cartridges(work, toolchain, [*recipes, ("full_slot", "")])
+    full_slot(probe, maximum)
     index = json.loads((rom.parents[1] / "src/baked/index.json").read_text())
     layout = index["profile"]["save"]
     size, capacity = layout["recordBytes"], layout["capacity"]

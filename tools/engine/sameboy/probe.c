@@ -14,7 +14,7 @@ static uint8_t *keys;
 static unsigned length;
 static bool latched;
 static uint32_t pixels[160 * 144];
-static uint8_t journal[4096][3];
+static uint8_t journal[HR_MAX_WRITES][3];
 
 static void fault(unsigned kind) {
     if (!first_pc) {
@@ -51,7 +51,7 @@ static bool writing(GB_gameboy_t *gb, uint16_t a, uint8_t value) {
         if (!gb->mbc_ram_enable) fault(SRAM_OFF);
         /* A missed write leaves the CPU running. Log only writes reaching SRAM. */
         if (drop_write && !--drop_write) return false;
-        if (writes < sizeof journal / sizeof *journal) {
+        if (writes < HR_MAX_WRITES) {
             journal[writes][0] = a & 255;
             journal[writes][1] = (a >> 8) - 0xA0;
             journal[writes][2] = value;
@@ -135,7 +135,7 @@ int main(int argc, char **argv) {
     fwrite(gb->vram, 1, 0x4000, stdout);
     fwrite(gb->oam, 1, 160, stdout);
     if (gb->mbc_ram_size) fwrite(gb->mbc_ram, 1, gb->mbc_ram_size, stdout);
-    fwrite(journal, 1, writes < 4096 ? writes * 3 : sizeof journal, stdout);
+    fwrite(journal, sizeof *journal, writes < HR_MAX_WRITES ? writes : HR_MAX_WRITES, stdout);
     if (render) fwrite(pixels, 1, sizeof pixels, stdout);
     free(keys);
     GB_free(gb);
