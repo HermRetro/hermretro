@@ -283,6 +283,19 @@ def _user_text(content):
                 yield text
 
 
+def _build_with_images(call, blocks):
+    """Hermes can attach a sequence of screenshots after the build's JSON text."""
+    return (
+        call
+        and call[0] == "chromatic_rom_build"
+        and blocks[0].get("type") in ("text", "input_text")
+        and all(
+            isinstance(block, dict) and block.get("type") in ("image", "input_image", "image_url")
+            for block in blocks[1:]
+        )
+    )
+
+
 def compact(messages: list, *, files=True, components=False, studio=False, composed=False) -> list:
     """Match calls to results in chat, Responses and native content-block formats. Never cache across requests."""
     intent = ""
@@ -301,10 +314,13 @@ def compact(messages: list, *, files=True, components=False, studio=False, compo
         if call and call[0] == "chromatic_rom_build":
             source.offered = True
         raw = item.get(field)
-        if isinstance(raw, list) and len(raw) == 1 and isinstance(raw[0], dict) and raw[0].get("type") == "text":
+        if isinstance(raw, list) and raw and isinstance(raw[0], dict):
             block = raw[0]
+            single = len(raw) == 1 and block.get("type") == "text"
+            if not single and not (files and studio and _build_with_images(call, raw)):
+                return item
             text = _shorter(call, block.get("text"), seen, source, intent, files)
-            return item if text is block.get("text") else {**item, field: [{**block, "text": text}]}
+            return item if text is block.get("text") else {**item, field: [{**block, "text": text}, *raw[1:]]}
         result = _shorter(call, raw, seen, source, intent, files)
         return item if result is raw else {**item, field: result}
 

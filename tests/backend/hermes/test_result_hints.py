@@ -101,3 +101,63 @@ class CheckedBuildHints(unittest.TestCase):
         self.assertEqual(result(short[1])["routeChecks"]["fixedPassed"]["route31"], {"frame": 131})
         self.assertEqual(result(short[3])["routeChecks"]["fixedPassed"], {"next": {"frame": 74}})
         self.assertEqual(result(short[3])["rom"]["path"], "copy.gbc")
+
+    def test_two_shots_keep_both_steps_and_the_later_stop_even_on_a_partial_failure(self):
+        screens = [{"step": 0, "image": 1, "frame": 12}, {"step": 2, "image": 2, "frame": 60}]
+        failure = run("miss", status="failed", expected={"hp": 1}, observed={"hp": 0})
+        value = build([run("climb", screens=screens), failure], verification="failed")
+        raw = messages(value, convert=True)
+        original = copy.deepcopy(raw)
+        answer = result(file_feedback.compact(raw, studio=True)[1])
+        checks = answer["routeChecks"]
+        self.assertEqual(answer["verification"], "failed")
+        self.assertEqual(checks["fixedPassed"], {"climb": {"frame": 74, "screens": screens}})
+        self.assertEqual(checks["results"], [failure])
+        self.assertEqual(raw, original)
+
+    def test_unrecognized_screen_details_are_never_grouped(self):
+        first = {"step": 1, "image": 1, "frame": 12}
+        last = {"step": 3, "image": 2, "frame": 74}
+        for screens in [
+            [],
+            [None],
+            [first, last, last],
+            [first, None],
+            [first, {**last, "extra": 0}],
+            [{**first, "step": False}, last],
+            [{**first, "image": 0}, last],
+            [first, {**last, "image": 1}],
+            [first, {**last, "step": 1}],
+            [first, {**last, "step": 0}],
+            [first, {**last, "frame": 75}],
+            [first, {**last, "frame": 2}],
+            [{**first, "frame": -1}, last],
+        ]:
+            with self.subTest(screens=screens):
+                raw = messages(build([run("climb", screens=screens)]))
+                self.assertEqual(file_feedback.compact(raw, studio=True), raw)
+
+    def test_studio_image_blocks_survive_in_order_with_their_build(self):
+        screens = [{"step": 0, "image": 1, "frame": 12}, {"step": 3, "image": 2, "frame": 74}]
+        for text_type, image_type in (("text", "image_url"), ("text", "image"), ("input_text", "input_image")):
+            with self.subTest(kind=image_type):
+                raw = messages(build([run("jump", screens=screens)]))
+                blocks = [{"type": text_type, "text": raw[1]["content"]}]
+                blocks.extend({"type": image_type, "id": i} for i in (1, 2))
+                raw[1]["content"] = blocks
+                original = copy.deepcopy(raw)
+                compact = file_feedback.compact(raw, studio=True)
+                parts = compact[1]["content"]
+                checks = json.loads(parts[0]["text"])["structuredContent"]["routeChecks"]
+                self.assertEqual(checks["fixedPassed"]["jump"]["screens"], screens)
+                self.assertEqual(parts[0]["type"], text_type)
+                self.assertEqual(parts[1:], blocks[1:])
+                self.assertEqual(raw, original)
+                self.assertEqual(file_feedback.compact(raw), original)
+                blocks.append({"type": "text", "text": "other output"})
+                self.assertEqual(file_feedback.compact(raw, studio=True), raw)
+
+    def test_build_with_images_preserves_explicit_full_detail(self):
+        raw = messages(build([run("jump", screens=[SCREEN])]), detail="full")
+        raw[1]["content"] = [{"type": "text", "text": raw[1]["content"]}, {"type": "image"}]
+        self.assertEqual(file_feedback.compact(raw, studio=True), raw)

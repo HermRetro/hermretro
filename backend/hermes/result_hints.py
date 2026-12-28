@@ -135,8 +135,17 @@ def _repeated(checks, old):
     return {**checks, "passedAgain": same, "results": changed} if same else checks
 
 
+def _screen_reference(value):
+    return (
+        isinstance(value, dict)
+        and value.keys() == {"frame", "step", "image"}
+        and all(type(n) is int and n >= 0 for n in value.values())
+        and value["image"] > 0
+    )
+
+
 def _fixed_pass(row):
-    """A fixed run's one final screenshot repeats the same frame number."""
+    """Keep each image reference. Only a final screenshot can stand in for the run's end frame."""
     if (
         row.get("source") != "fixed"
         or row.get("status") != "passed"
@@ -148,16 +157,17 @@ def _fixed_pass(row):
     if "screens" not in row:
         return {"frame": row["frame"]}
     screens = row["screens"]
-    if not isinstance(screens, list) or len(screens) != 1:
+    if not isinstance(screens, list) or len(screens) not in (1, 2) or not all(map(_screen_reference, screens)):
         return None
-    image = screens[0]
+    if len(screens) == 1:
+        return screens[0] if screens[0]["frame"] == row["frame"] else None
+    first, last = screens
     if (
-        isinstance(image, dict)
-        and image.keys() == {"frame", "step", "image"}
-        and all(type(n) is int and n >= 0 for n in image.values())
-        and image["frame"] == row["frame"]
+        first["step"] < last["step"]
+        and first["image"] < last["image"]
+        and first["frame"] <= last["frame"] <= row["frame"]
     ):
-        return image
+        return {"frame": row["frame"], "screens": screens}
     return None
 
 
