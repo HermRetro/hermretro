@@ -5,7 +5,7 @@ uint8_t hr_panel[20 * HR_UI_ROWS], hr_layout_rows;
 /* Publish the row count after layout. An observer must not see a
    transient empty window while a panel is being assembled. */
 uint8_t hr_rows;
-static uint8_t visible[20 * HR_UI_ROWS];
+static uint8_t prepared[20 * HR_UI_ROWS];
 static uint8_t timer, complete;
 static uint16_t shown;
 
@@ -94,6 +94,58 @@ void hr_reveal(void) BANKED {
     }
 }
 
+/* Layout and comparisons belong to the simulation. Publish one contiguous
+   span at the start of the next frame, ahead of the window scanlines. */
+static uint8_t painted, first, left, width, height;
+
+static void prepare_panel(void) {
+    height = 0;
+    for (uint8_t row = 0; row < hr_rows; ++row) {
+        uint16_t start = row * 20u;
+        uint8_t *next = &hr_panel[start], *old = &prepared[start];
+        if (row < painted && !memcmp(old, next, 20)) continue;
+        if (!height) {
+            first = row;
+            left = 0;
+            width = 20;
+            /* A timer usually needs just one digit. */
+            if (row < painted) {
+                while (old[left] == next[left]) ++left;
+                while (old[width - 1] == next[width - 1]) --width;
+                width -= left;
+            }
+        } else {
+            left = 0;
+            width = 20;
+        }
+        height = row + 1 - first;
+        memcpy(old, next, 20);
+    }
+}
+
+void hr_present_panel(void) BANKED {
+    if (painted != hr_rows) {
+        painted = hr_rows;
+        if (!painted) {
+            HIDE_WIN;
+            return;
+        }
+        move_win(7, hr_window_top);
+        SHOW_WIN;
+    }
+    if (height) {
+        uint8_t *source = &prepared[first * 20u];
+        /* With no horizontal wrap, a direct 20-byte row copy also keeps
+           up with a full-height window on a single-speed Game Boy. */
+        uint8_t *dest = (uint8_t *)0x9c00 + first * 32u + left;
+        do {
+            set_data(dest, source + left, width);
+            dest += 32;
+            source += 20;
+        } while (--height);
+    }
+}
+
 void HR(render)(void) BANKED {
     memset(hr_panel, 0, sizeof(hr_panel));
     hr_layout_rows = 0;
@@ -102,29 +154,8 @@ void HR(render)(void) BANKED {
         overflow |= 64;
         hr_layout_rows = HR_UI_ROWS;
     }
-    for (uint8_t row = 0; row < hr_layout_rows; ++row) {
-        uint16_t start = row * 20u;
-        uint8_t *next = &hr_panel[start], *old = &visible[start];
-        /* Most frames change a single digit. Keep a restored or newly
-           exposed row complete, but send only the dirty span otherwise. */
-        uint8_t left = 0, end = 20;
-        if (row < hr_rows) {
-            if (!memcmp(old, next, 20)) continue;
-            while (old[left] == next[left])
-                ++left;
-            while (old[end - 1] == next[end - 1])
-                --end;
-        }
-        memcpy(old + left, next + left, end - left);
-        set_win_tiles(left, row, end - left, 1, next + left);
-    }
     hr_window_top = 144 - hr_layout_rows * 8;
-    if (hr_rows == hr_layout_rows) return;
     hr_rows = hr_layout_rows;
-    if (!hr_layout_rows) {
-        HIDE_WIN;
-        return;
-    }
-    move_win(7, hr_window_top);
-    SHOW_WIN;
+    prepare_panel();
+    if (!(LCDC_REG & LCDCF_ON)) hr_present_panel();
 }

@@ -1,5 +1,8 @@
+import { execFile } from "node:child_process";
 import test from "node:test";
-import { compose, skip } from "./fixture.mjs";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { compose, paths, skip } from "./fixture.mjs";
 
 test("the HUD changes by game state and the menu consumes its own input", { skip }, async (t) => {
   await compose(
@@ -108,4 +111,28 @@ g.dialogue("result","Time to finish {elapsed:clock}",button="a",speed=0)
 g.test("open","a:4 -:8").expect(dialogue="result",hr_rows=2,overflow=0).then("a:4 -:8",dialogue=0,hr_rows=0)
 g.build()`,
   );
+});
+
+test("one-row and full-screen panels stay intact across late updates", { skip }, async (t) => {
+  const { root } = await compose(
+    t,
+    `from hermretro import Game
+g=Game(target="compatible",stripe=0)
+g.replace("input","",system="interface")
+for row in range(18):
+    active="held & J_SELECT" if row else "1"
+    g.hud("H"*20,row=row,when=f"({active}) && !stripe")
+    g.hud("X"*20,row=row,when=f"({active}) && stripe")
+g.native("""
+if (held & J_A) {
+    uint8_t line = 100u + updates % 44u;
+    while (LY_REG >= 144u || LY_REG < line) {}
+    stripe ^= 1;
+} else stripe = !!(held & J_B);
+""")
+g.check("toggle","b:8",stripe=1,hr_rows=1,overflow=0)
+g.build()`,
+  );
+  const driver = fileURLToPath(new URL("hud-frames.py", import.meta.url));
+  await promisify(execFile)(paths.emulatorPython, ["-B", driver], { cwd: root, timeout: 30000 });
 });

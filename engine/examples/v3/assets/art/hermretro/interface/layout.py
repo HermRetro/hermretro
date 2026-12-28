@@ -41,6 +41,8 @@ def emit_interface(ui, out, plan):
         header.append("void hr_timecode(uint16_t offset, uint16_t ticks60, uint8_t width) BANKED;")
         plan.charge("interface", "rom", 16)
     ui.rows = rows
+    # Publish before even a gated or replaced input hook can delay the window.
+    out.before["input"] = "hr_present_panel();"
     plan.charge("interface", "wram", 40 * rows + 20)
     palette = ui.game.art.color(ui.colors, owner="HUD")
     out.header += (
@@ -59,6 +61,7 @@ void hr_reveal(void) BANKED;
 void hr_show(uint8_t message) BANKED;
 void hr_shortcuts(void) BANKED;
 void hr_layout(void) BANKED;
+void hr_present_panel(void) BANKED;
 void hr_response(uint8_t message, uint8_t selection) BANKED;
 """
     )
