@@ -71,14 +71,14 @@ def prepare(args, policy, conversation_id, session_id):
         return args, options
     if reason := access.refusal("chromatic_rom_build"):
         raise Refused(reason, reason, "REVIEW_REQUIRED")
-    full = args.get("detail") == "full"
+    detail = args.get("detail", "compact")
     try:
         output, changed = project_scripts.run(
-            access, registry, profile, ids, project_scripts.ART_SCRIPT, [], compact_errors=not full
+            access, registry, profile, ids, project_scripts.ART_SCRIPT, [], error_detail=detail
         )
     except project_scripts.ScriptError as error:
         hint = error.hint
-        if not full and not hint and error.code == "SCRIPT_FAILED":
+        if detail == "compact" and not hint and error.code == "SCRIPT_FAILED":
             hint = 'Fix the script, or request detail="full" for the trace.'
         raise Refused(str(error), hint, error.code) from error
     # The broker rechecks the chat and directory identity before using the engine.
@@ -86,6 +86,6 @@ def prepare(args, policy, conversation_id, session_id):
     options.conversion = {"changed": len(changed)}
     if output:
         options.conversion["output"] = output
-    if full:
+    if detail == "full":
         options.conversion["files"] = changed
     return args, options

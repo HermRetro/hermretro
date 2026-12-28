@@ -36,7 +36,7 @@ class ConvertAndBuild(unittest.TestCase):
         registry.bind(row["id"], chat, host.profile_identity())
         return root
 
-    def convert(self, work, script, args, prefer_art, runtime, compact_errors):
+    def convert(self, work, script, args, prefer_art, runtime, error_detail):
         self.assertNotEqual(work, self.root)
         self.assertEqual((script, args, runtime), ("assets/art/make.py", [], True))
         self.assertEqual((work / script).read_bytes(), self.art.read_bytes())
@@ -84,6 +84,9 @@ class ConvertAndBuild(unittest.TestCase):
         noisy = self.invoke({"convert": True})
         self.assertLess(len(noisy["error"]), 2100)
         self.assertIn("assets/art/make.py:2: TypeError: bad brush", noisy["error"])
+        detailed = self.invoke({"convert": True, "detail": "full"})
+        self.assertIn("Traceback", detailed["error"])
+        self.assertIn("TypeError: bad brush", detailed["error"])
         self.art.write_text("raise RuntimeError('internal error')\n")
         unexpected = self.invoke({"convert": True})
         self.assertIn("Traceback", unexpected["error"])

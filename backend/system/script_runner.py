@@ -41,6 +41,7 @@ script = sys.argv[0]
 try:
     runpy.run_path(script, run_name="__main__")
 except (TypeError, ValueError) as error:
+    sys.stdout.flush()
     if not compact_errors:
         raise
     # Use the innermost call in the editable script, skipping library plumbing.
@@ -52,7 +53,6 @@ except (TypeError, ValueError) as error:
         frame = frame.tb_next
     if line is None:
         raise
-    sys.stdout.flush()
     raise SystemExit(f"{script}:{line}: {type(error).__name__}: {error}") from None
 """
 
@@ -108,7 +108,7 @@ def run(
     args: list[str],
     prefer_art: bool = False,
     preload_pillow: bool = False,
-    compact_errors: bool = False,
+    error_detail: str | None = None,
 ) -> tuple[int, str]:
     work = work.resolve(strict=True)
     python = Path(sys.executable).resolve(strict=True)
@@ -134,7 +134,7 @@ def run(
         command = _mac(work, python, runtime)
     else:
         raise OSError("Unsupported script sandbox.")
-    flags = [str(int(prefer_art)), str(int(compact_errors))]
+    flags = [str(int(prefer_art)), str(int(error_detail == "compact"))]
     command.extend([str(python), "-ISB", "-c", _BOOT, packages, pillow, *flags, script, *args])
     with tempfile.TemporaryFile() as output:
         result = subprocess.run(
@@ -148,8 +148,9 @@ def run(
             close_fds=True,
         )
         # Retain the final diagnosis even if the converter logged a long progress report.
-        if compact_errors and result.returncode and output.tell() > ERROR_TAIL:
-            output.seek(-ERROR_TAIL, 2)
-            return result.returncode, "… " + output.read(ERROR_TAIL).decode("utf-8", errors="replace")
+        limit = ERROR_TAIL if error_detail == "compact" else OUTPUT_LIMIT
+        if error_detail and result.returncode and output.seek(0, 2) > limit:
+            output.seek(-limit, 2)
+            return result.returncode, "… " + output.read(limit).decode("utf-8", errors="replace")
         output.seek(0)
         return result.returncode, output.read(OUTPUT_LIMIT).decode("utf-8", errors="replace")
