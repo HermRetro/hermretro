@@ -1,7 +1,7 @@
 """Explain common authoring mistakes without imposing goals on an open-ended game."""
 
 from ..actors.prefabs import ALIASES, ROLES
-from .paths import flood
+from .paths import flood, touches
 from .platforms import jumps
 
 
@@ -103,11 +103,7 @@ class Review:
             return
         for i in targets:
             a = actors[i]
-            if not any(
-                (x, y) in seen
-                for x in range((a.x - hero.width) // 8 + 1, (a.x + a.width - 1) // 8 + 1)
-                for y in range((a.y - hero.height) // 8 + 1, (a.y + a.height - 1) // 8 + 1)
-            ):
+            if not touches(seen, a, hero.width, hero.height):
                 self.report(
                     room,
                     "blocked_goal",

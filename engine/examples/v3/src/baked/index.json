@@ -518,7 +518,7 @@
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
     "assets/art/hermretro/compiler/api.json": "95787eb7b417f0d86f584d1c2dc6231262cda32e9398ace6ef383e6518aeffd4",
     "assets/art/hermretro/compiler/budgets.py": "510a01a76cfc9a7f00c2aafa5e02b82a71a381cb07c1836aa35791d373ea7d24",
-    "assets/art/hermretro/compiler/compose.py": "75e66c514652baa02b9a2202de216ba1787364c2e5a9d36e12fc1722a162c555",
+    "assets/art/hermretro/compiler/compose.py": "82c3f74dc9032523ab04c4eec6faf32c8e6d32b4294613e959e793a4d4bdaeaa",
     "assets/art/hermretro/compiler/contract.py": "4a2eea72edae47f772828664bb13712ab4472c548aa4edcb7205ed778aaddff2",
     "assets/art/hermretro/compiler/data.c": "098693e9016633bf5fe2bcae8fe60f809de9b72dc4369ed97fba00032391d97b",
     "assets/art/hermretro/compiler/data.h": "8484c356367baaf811cd865c99588872f0d4ac3d7c20723293aebc9fb6b832f7",
@@ -533,13 +533,13 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "80ba8d87835852cebc5b514b9cd193305083cd76ec1ea59f72b7efb67c5d9f48",
     "assets/art/hermretro/compiler/plugin_state.py": "8ccc6761eb596f97ee297d77024aa1cfd46c5959df4972b626706eaf93cf0fad",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "781ac701b0c2690e3d6750cd1c1e86da12ec5906d6bfba9621bf2b9281d7766d",
+    "assets/art/hermretro/compiler/reference.py": "7761dc100f25bbd84681494c0a406020bebaa5aa22f02105fc10e96d92ae6752",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
-    "assets/art/hermretro/game.py": "49eb4d1926f6d547b5c809c9bf32c897fa4533b97af91f75cb1f3830d6e39616",
+    "assets/art/hermretro/game.py": "bf13d026af443937cdcfe87a211330d6a46e353636712f22c25082e54e076fea",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
-    "assets/art/hermretro/graphics/art.py": "a38853b575241b33879da58d9243fddcb0b53ce70b4d88dce31dda03fed99ccb",
+    "assets/art/hermretro/graphics/art.py": "5635bb4db623a534671b56bc0594a88904f07aa4e0e4f29566658bebe01c4db8",
     "assets/art/hermretro/graphics/background.py": "d831ed7bcb48bbcb37f9f2703dc54e8b4f1eaedd841911ffddf4e18d058a2741",
     "assets/art/hermretro/graphics/cache.py": "2938f1dfbcd7233be473ec6d28d7823d12fe550c41416f522e3777c59778e2e5",
     "assets/art/hermretro/graphics/canvas.py": "b95b953b554ee0a14b00ff4a4cd24a95f2d40b7d5f46ba5520ef9c70d06d661f",
@@ -573,6 +573,13 @@
     "assets/art/hermretro/racing/cars.py": "d9c82a9484087716e6cf91bb2e9e8340f6429801c50ec0df9fbe361b5f96965c",
     "assets/art/hermretro/racing/race.py": "b02912da1b8e90bd335f74f4aafa796833a04da275dfac21bf03f93b68e63b92",
     "assets/art/hermretro/racing/track.py": "dedcd46f0dae801649e8960414ffd07ebdfe86eec86f2d1234948bbd544587e4",
+    "assets/art/hermretro/resources/__init__.py": "608773a27281e78c42854fa1b9122e699976c66b4be4d159791c27878d112a3a",
+    "assets/art/hermretro/resources/catalog.py": "eb684e85d58fa2819f346442bc0e33659055909378b788fb843d9d299a727a01",
+    "assets/art/hermretro/resources/edits.py": "cb8ec7aad17be7fbb0df87e32723fbe58b65ae2b0626894c26e758ee91132577",
+    "assets/art/hermretro/resources/image_edits.py": "e09430ac0d7e2c0f2d7038689af09529a7e33ac30d79bff0514d6f0750ed2112",
+    "assets/art/hermretro/resources/impact.py": "09bcd25ea7bac2628925cbb2aee8623240bdc17d4907ee67cc2547dd9041da64",
+    "assets/art/hermretro/resources/references.py": "3471b148f97b33fc3a7792c0bfc94c2371b3380d058a806fa9738b04733019bd",
+    "assets/art/hermretro/resources/review.py": "c1a33b6b88b4b2cb6645dd8dee4e30f7c61c22a5f756fb79cd2578560075e0b2",
     "assets/art/hermretro/rpg/__init__.py": "f7612c9d2b462e1f54de19ec83473441a4ff6fb01b8e3f61f4c7b2c8d14ef754",
     "assets/art/hermretro/rpg/battle.py": "b1488c1ed550fd12ba5a4634630d82e1633b2e03ea545110e55bda8b8e4bfb0b",
     "assets/art/hermretro/rpg/inventory.py": "eee3969fa9c30e7df003ea6df6601b7b7ff6594eecbc37136692abef88f23cd7",
@@ -614,14 +621,14 @@
     "assets/art/hermretro/world/__init__.py": "8064dc744c1b051f17544d68adb522d5ed10facf02456539dc052646dfaa5243",
     "assets/art/hermretro/world/buffers.py": "2f3529d5ae453612921c5318adeb34fbb710a18c9dd5fa578e8a36dfccd1d691",
     "assets/art/hermretro/world/importers.py": "31d78c0bfdd0efc1c0c088cb6a5bea8d813791474f7fb896ebe287cf7ae178df",
-    "assets/art/hermretro/world/inspect.py": "c05f6d68d6f3c1d70b20fbbcecdab2f3c6e0c4f650c44d81af69f45f88f47d50",
-    "assets/art/hermretro/world/layers.py": "08a5429d7f870cb77c738563b831a75e81a48bcc6844af3868dc69c935e7dea0",
+    "assets/art/hermretro/world/inspect.py": "7df7b08691059c0cc877aa46d56076ccc1c09421490cb6e738cf4d5b8e13736a",
+    "assets/art/hermretro/world/layers.py": "cf5af2a560fb04f2d7d8c341423c34b39027b3496d90abc2d897a5cab6a22c17",
     "assets/art/hermretro/world/layout.py": "3e6ccd9736cc247097ea7ac49dd495f5b8bee4bfc53617d8e425ccd5acc915e1",
     "assets/art/hermretro/world/machinery.py": "5bd679bcba9a0d36db3f9f90fbb40ddf8802f7e486e08b2c9bef0e5ed9c0ebca",
     "assets/art/hermretro/world/map_files.py": "c77a42f2af23f370a22871e0fbf5038ab681c09e25ded0db3c6d4779f125810b",
-    "assets/art/hermretro/world/maps.py": "796fa0569c3b23feb780cf84e090b8b996ad34e77731fc29f37a16edafc569fb",
+    "assets/art/hermretro/world/maps.py": "b8b0bd27e3769b7eb63d00aa4dd94040ec1f276951912c86d3581e7ef19d5d25",
     "assets/art/hermretro/world/materials.py": "78638742a1d954308e37dfb089c4b5ef6bbb4c3476f4a47aa201488f31f4d987",
-    "assets/art/hermretro/world/paths.py": "80bb3a74b2da637fadcc5937cb277f75556cc4722d1227aa498105915b8435c0",
+    "assets/art/hermretro/world/paths.py": "28963bf9932d69f68209e16f2a2affb89c495b2bb7c2d1aa045981329bbadddd",
     "assets/art/hermretro/world/platforms.py": "218f5c8b995eaebf558cc1e6ee80cccd064bc0504e77949a1eaaedbd586f6d06",
     "assets/art/hermretro/world/progress.h": "9bf40af4155109969f97921b9400c27420c10c621f529719ab9df052d97d8928",
     "assets/art/hermretro/world/push_history.py": "881a6927ab322a6ae5c7996f9af48e4c469db5e7d7288d0323edacdd2bd2502f",
@@ -930,9 +937,11 @@
         "g.describe(name)",
         "g.validate()",
         "g.inspect()",
+        "g.review(key='', *, start=None, region=None)",
+        "g.revise(changes, *, revision=None, preview=False)",
         "g.build(*, upgrade=(), own=())"
       ],
-      "description": "Start a game, name states, bind controls, run native C, bank data, inspect costs and build.",
+      "description": "Start a game, name states, bind controls, run native C, bank data, inspect costs and references, bulk edit assets and build.",
       "example": "g.state(ink=2)\ng.controls(a=(\"ink\",\"--ink\"))\ng.check(\"use\",\"a:8\",ink=1)",
       "limits": {
         "audio_channels": 4,
@@ -1770,6 +1779,31 @@
     },
     "target": "gbc",
     "warnings": []
+  },
+  "resources": {
+    "items": {
+      "check:left_edge": {},
+      "palette:default": {},
+      "phase:render": {
+        "mentions": [
+          "sprite:moth"
+        ]
+      },
+      "plugin:drift": {
+        "version": "1.0.0"
+      },
+      "sprite:moth": {
+        "pieces": 1,
+        "size": [
+          8,
+          8
+        ],
+        "uses": [
+          "palette:default"
+        ]
+      }
+    },
+    "revision": "ee656ce640b335a2"
   },
   "spritePoses": {
     "81005a997edb3cff3c5a3c185a181800": "moth"

@@ -14,6 +14,7 @@ from ..components.game_plugins import inspect_plugins, project_action
 from ..components.packages import Packages
 from ..components.catalog import Catalog, key, names
 from ..components.inventory import FOLDERS, inventory
+from ..components.resource_index import lookup
 from ..components.discovery import from_plan, search
 from ..components.shipped import SHIPPED
 from ..components.project import Project, locked
@@ -74,7 +75,11 @@ def dispatch(action, args, session_id, conversation_id):
     if "component_search" not in engines.of(scope.engine).tools or not scope.components:
         raise ValueError(engines.REFUSAL)
     local = None if runs.destination(ids) else host.data_dir() / "components"
-    plugins = engines.of(scope.engine).game_plugins and not (action == "list" and "inventory" in args)
+    listing = action == "list" and "inventory" in args
+    if listing and not isinstance(args["inventory"], dict):
+        raise ValueError("Use inventory with a query or folder.")
+    resources = listing and args["inventory"].get("folder") == "game"
+    plugins = engines.of(scope.engine).game_plugins and (not listing or resources)
     if plugins and scope.root:
         descriptor = json.loads(source_files.read(scope.root / "gbdk.json", 65536))
         if not isinstance(descriptor, dict) or descriptor.get("hermretro") != engines.of(scope.engine).runtime_version:
@@ -110,6 +115,10 @@ def dispatch(action, args, session_id, conversation_id):
             raise ValueError(reason)
 
     with locked(scope.root):
+        if resources:
+            if not plugins:
+                raise ValueError("Select a composed V3 game for its resource index.")
+            return lookup(scope.root, **args["inventory"])
         if plugins and action != "search":
             return project_action(catalog, action, args, authorize)
         game = Project(scope.root, catalog, authorize)

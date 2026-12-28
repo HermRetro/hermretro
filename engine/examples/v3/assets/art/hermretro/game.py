@@ -313,5 +313,17 @@ class Game(Checks, Gameplay):
         """Check the full composition without writing outputs or changing this game."""
         return convert(self, dry=True)
 
+    def review(self, key="", *, start=None, region=None):
+        """Find resource consumers or review a room from a tile or marker without writing a build."""
+        from .resources.review import review
+
+        return review(self, key, start=start, region=region)
+
+    def revise(self, changes, *, revision=None, preview=False):
+        """Check a batch on an independent copy. Return the revised Game or a dry impact report."""
+        from .resources.edits import revise
+
+        return revise(self, changes, revision=revision, preview=preview)
+
     def build(self, *, upgrade=(), own=()):
         return convert(self, upgrade, own=own)

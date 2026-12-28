@@ -58,7 +58,7 @@ class Layer:
 
 
 def attach(room, name, rows, *, role, empty, ink, priority, materials):
-    if not isinstance(name, str) or not name.strip() or len(name) > 64 or name in room.layers:
+    if not isinstance(name, str) or not name.strip() or not name.isprintable() or len(name) > 64 or name in room.layers:
         raise ValueError(f"{room.name}: choose a distinct layer name up to 64 characters, got {name!r}")
     label = f"{room.name}/{name}"
     number(len(room.layers), 0, 15, f"{room.name}: extra layers before adding")

@@ -8,6 +8,15 @@ from ..compiler.contract import number
 DIRECTIONS = ((0, -1, "up"), (1, 0, "right"), (0, 1, "down"), (-1, 0, "left"))
 
 
+def touches(seen, actor, width, height):
+    """Whether a reachable top-left corner overlaps the target's initial rectangle."""
+    return any(
+        (x, y) in seen
+        for x in range((actor.x - width) // 8 + 1, (actor.x + actor.width - 1) // 8 + 1)
+        for y in range((actor.y - height) // 8 + 1, (actor.y + actor.height - 1) // 8 + 1)
+    )
+
+
 def dimensions(body):
     if not isinstance(body, (tuple, list)) or len(body) != 2:
         raise ValueError("Give a body as (width, height) in pixels")

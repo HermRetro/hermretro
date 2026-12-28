@@ -2,6 +2,9 @@
 
 import sys
 from copy import deepcopy
+from dataclasses import dataclass
+
+from ..resources.catalog import export_catalog
 
 from .data import compile_data
 from .emit import Output, generate
@@ -86,10 +89,22 @@ def compose(game, plan):
     return out
 
 
-def convert(recipe, upgrade=(), *, dry=False, own=()):
+@dataclass
+class Prepared:
+    game: object
+    plan: object
+    files: dict
+    checks: dict
+    info: dict
+    profile: dict
+
+
+def prepare(recipe, *, capture=False):
     # Composition creates extra fields, messages and hooks. Keep them private
     # to this attempt so edits and retries always start with the author's game.
     game = deepcopy(recipe)
+    if capture:
+        game.world.snapshot = {}
     plan = game.validate()
     scene = compose(game, plan)
     art = game.art.compile(plan)
@@ -97,11 +112,19 @@ def convert(recipe, upgrade=(), *, dry=False, own=()):
     checks = game.compile_checks(plan)
     info = outline(game, plan, checks)
     profile = resources(game, plan)
+    return Prepared(game, plan, files, checks, info, profile)
+
+
+def convert(recipe, upgrade=(), *, dry=False, own=()):
+    result = prepare(recipe)
+    game, plan, files = result.game, result.plan, result.files
+    checks, info, profile = result.checks, result.info, result.profile
     if dry:
         return {"game": info, "profile": profile, "outputs": sorted(files)}
     if sys.argv[1:2] == ["accept"]:
         upgrade = sys.argv[2:]
-    publish(files, game.art, plan, info, checks, profile, upgrade, reference(game), own)
+    index = {**reference(game), "resources": export_catalog(result)}
+    publish(files, game.art, plan, info, checks, profile, upgrade, index, own)
     print("Ready:", len(plan.packages), "plugins,", len(checks), "ROM checks.", plan.used)
     for warning in profile["warnings"][:6]:
         print(warning)

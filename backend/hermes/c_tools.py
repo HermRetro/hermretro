@@ -25,7 +25,7 @@ def composed_schema(name, advertised, policy):
     descriptions = {
         "search": "Find V3 mechanics by query or plan:true. Inspect suggested names. Use next as offset, namesOnly for IDs.",
         "inspect": "Use name or batch names. Try motion, api:g.sprite, or recipe:platformer, recipe:shooter, recipe:bookmark, recipe:undo for playable code.",
-        "list": "List active and available game plugins, or search files by inventory.",
+        "list": "List plugins, or search files by inventory. For V3 resources use inventory:{folder:'game',query:'room:yard',references:true}.",
         "add": "Install a personal plugin by id@version with dependencies, or scaffold new:local.wind.",
         "validate": "Preview named plugin installs or check active dependencies. Convert for hardware budgets.",
         "save": "Save a project plugin by name to the local library at its declared version.",
@@ -43,8 +43,12 @@ def composed_schema(name, advertised, policy):
         return runtime_schema(name, advertised, policy)
     result = deepcopy(advertised)
     result["description"] = descriptions[action]
+    params = result.get("parameters", result.get("input_schema", {}))
+    if action == "list":
+        inventory = params.get("properties", {}).get("inventory")
+        if inventory:
+            inventory["properties"]["folder"]["enum"].append("game")
     if action == "save":
-        params = result.get("parameters", result.get("input_schema", {}))
         params["properties"] = {"name": {"type": "string"}}
         params["required"] = ["name"]
     return result

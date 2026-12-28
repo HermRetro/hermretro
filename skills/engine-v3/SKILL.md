@@ -13,7 +13,7 @@ metadata:
 
 Prove one interaction early. Player, controls and endings are optional.
 
-* Resume with `chromatic_project_inspect {"summary":true}`. Patch only what changed.
+* Resume with `chromatic_project_inspect {"summary":true}`. [Check uses](references/resources.md) before bulk edits.
 * Start with `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}` for built-ins and native plugins. Choose `"foundation":"bare"` for your own C loop in `src/main.c`.
 
 ## First ROM

@@ -28,6 +28,8 @@ class World:
         self.rooms = []
         self.terrain = {".": (0, 0, 0), " ": (0, 0, 0)}
         self._pictures = {}
+        self.sources = {}
+        self.variant_sources = {}
         self.variants = {}
         self.records = [(0, 0, 0)]
         self._ids = {(self.records[0], None): 0}
@@ -43,6 +45,7 @@ class World:
         self.size = 0
         self.costs = {}
         self.layouts = {}
+        self.snapshot = None
 
     def reserve_edits(self, requested):
         """Every simulated tile and gate may need one persistent record."""
@@ -150,6 +153,15 @@ class World:
             self.terrain[key] = record
         return self._pictures[record]
 
+    def uses_picture_tile(self, slot):
+        return any(tile == slot for tile, _, _ in self._pictures)
+
+    def replace_tile(self, name, tile, bank):
+        for entries, names in ((self.terrain, self.sources), (self.variants, self.variant_sources)):
+            for key, label in names.items():
+                if label == name:
+                    entries[key] = (tile, bank, entries[key][2])
+
     def define(self, mark, pixels, material="", colors="default", *, variants=None, name=None):
         symbol(mark)
         if mark in self._pictures.values():
@@ -164,12 +176,14 @@ class World:
             key = pixels
         else:
             art.tile(key, pixels, colors)
+        self.sources[mark] = key
         self.terrain[mark] = (*art.tile_names[key], mask(material))
         if variants:
             for neighbors, pattern in variants.items():
                 index = number(neighbors, 0, 15, "neighbor mask")
                 tile = art.tile(f"{key}_{index}", pattern, colors)
                 self.variants[mark, index] = (*art.tile_names[tile], mask(material))
+                self.variant_sources[mark, index] = tile
 
     def index(self, record, logical=None):
         key = record, logical
@@ -232,6 +246,8 @@ class World:
         for i, room in enumerate(self.rooms):
             w, h = len(room.rows[0]), len(room.rows)
             cells = Painter(room).rows()
+            if self.snapshot is not None:
+                self.snapshot[room.name] = cells
             if room.layers or room.transforms:
                 # Saved mutations address final cells. A collision-only edit can
                 # move a wall between two cells without changing the tile set.

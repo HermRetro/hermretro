@@ -1,50 +1,17 @@
 """Exercise the V3 catalog through the same game and profile guards as the studio."""
 
-import importlib.util
 import json
 import shutil
-import sys
-import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-from backend.hermes import host
 from backend.library import source_files
 from backend.library.gateway import component_tools, project_script
-from backend.system import engines, paths, script_runner
-from tests.support import isolated_home, make_c_game
+from backend.system import paths, script_runner
+
+from .plugin_fixture import ComponentCase
 
 
-class PluginTools(unittest.TestCase):
-    def setUp(self):
-        self.home = isolated_home(self)
-        self.games = host.registry()
-        self.one = self.create("one")
-        self.two = self.create("two")
-
-    def create(self, chat):
-        root = make_c_game(self.home.base, chat)
-        (root / "gbdk.json").write_text('{"hermretro":3,"saveKiB":8}')
-        record = self.games.upsert(str(root), engine=engines.HERMRETRO_V3)
-        self.games.bind(record["id"], chat, host.profile_identity())
-        return root
-
-    def call(self, action, chat="one", ok=True, **args):
-        result = json.loads(component_tools.handle(action, args, session_id=chat))
-        self.assertEqual(result.get("ok"), ok, result)
-        return result
-
-    def convert(self):
-        if not importlib.util.find_spec("PIL"):
-            self.skipTest("Pillow unavailable")
-        if sys.platform.startswith("linux") and not Path("/usr/bin/bwrap").is_file():
-            self.skipTest("bubblewrap unavailable")
-        result = json.loads(project_script.handle({"script": "assets/art/make.py"}, session_id="one"))
-        error = result.get("error", "")
-        if "bwrap:" in error and "permitted" in error:
-            self.skipTest("host disabled user namespaces")
-        return result
-
+class PluginTools(ComponentCase):
     def new(self, name="local.wind", **attributes):
         self.call("add", names=["new:" + name])
         path = self.one / "assets/plugins" / name / "plugin.json"

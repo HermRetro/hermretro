@@ -23,6 +23,7 @@ class Art:
         self.patterns = []
         self.poses = {}
         self.pose_info = {}
+        self.swaps = {}
         self.draws = set()
         self.tile_names = {}
         self.clips = {}
@@ -123,6 +124,7 @@ class Art:
         self.poses[name] = [(x, y, t, (flags & ~7) | palette) for x, y, t, flags in self.poses[pose]]
         w, h, pixels, _ = self.pose_info[pose]
         self.pose_info[name] = (w, h, pixels, palette)
+        self.swaps[name] = pose
         return name
 
     def stamp(self, name, x, y):
