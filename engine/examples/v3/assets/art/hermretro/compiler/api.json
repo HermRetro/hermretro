@@ -49,6 +49,7 @@
     "checks",
     "conflicts",
     "cost",
+    "data",
     "defaults",
     "description",
     "example",
@@ -90,6 +91,7 @@
   },
   "files": {
     "name": "[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}",
+    "binary": "assets/(?:[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}/){0,3}[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}[.]bin",
     "suffixes": [
       ".c",
       ".h",

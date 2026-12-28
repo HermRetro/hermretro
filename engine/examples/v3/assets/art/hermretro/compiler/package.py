@@ -119,7 +119,7 @@ def load(name, options, target):
         or not all(isinstance(s, str) and len(s) <= 512 for s in checks)
     ):
         raise ValueError(f"Use short example checks in {name}.")
-    for field in ("cost", "settings", "state", "defaults"):
+    for field in ("cost", "settings", "state", "defaults", "data"):
         if not isinstance(meta.get(field, {}), dict):
             raise ValueError(f"{name}.{field} needs an object")
     number(meta.get("order", 0), -128, 127, name + ".order")
@@ -144,4 +144,17 @@ def load(name, options, target):
         state[label] = parse_state(name + "." + label, spec, settings, values)
     if set(hooks) & values.keys():
         raise ValueError(f"{name}: a setting shadows a hook")
-    return Package(name, meta, values, tree_hash(folder), folder, state)
+    digest = tree_hash(folder)
+    for label, source in meta.get("data", {}).items():
+        if ident(label) in values or label in state or label in hooks:
+            raise ValueError(f"{name}.{label}: use a distinct data name")
+        if isinstance(source, str) and re.fullmatch(SPEC["files"]["binary"], source):
+            file = folder / source
+            if not file.is_file() or not file.stat().st_size:
+                raise ValueError(f"{name}.{label}: include nonempty {source} in the plugin")
+        elif not isinstance(source, list) or not source:
+            raise ValueError(f"{name}.{label}: use a byte list or a file like assets/tiles.bin")
+        else:
+            for byte in source:
+                number(byte, 0, 255, f"{name}.{label} byte")
+    return Package(name, meta, values, digest, folder, state)

@@ -243,6 +243,11 @@ class Packages:
             files = self.published(name, version)
             source = "built-in" if name in self.stock else "personal"
         meta = validate(name, files)
+        if meta.get("data"):
+            meta["data"] = {
+                label: len(files[source]) if isinstance(source, str) else len(source)
+                for label, source in meta["data"].items()
+            }
         if "play-routes.json" in files:
             meta["replay"] = f"g.plugin_checks('{name}')"
         if native := declarations(name, files, meta):

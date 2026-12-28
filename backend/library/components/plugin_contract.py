@@ -100,19 +100,25 @@ def check_metadata(meta):
             raise ValueError(f"{name} has unknown {field} {sorted(unknown)}.")
     _number(meta.get("order", 0), -128, 127, name + ".order")
     _number(meta.get("save_version", 1), 1, 255, name + ".save_version")
-    for field in ("cost", "state", "settings"):
+    for field in ("cost", "state", "settings", "data"):
         if not isinstance(meta.get(field, {}), dict):
             raise ValueError(f"{name}.{field} must be an object.")
     if not isinstance(meta.get("defaults", {}), dict):
         raise ValueError(f"{name}.defaults must be an object.")
     symbols = set(meta.get("hooks", []))
-    for field in ("state", "settings"):
+    for field in ("state", "settings", "data"):
         for label, value in meta.get(field, {}).items():
             if not C_NAME.fullmatch(label) or label in symbols:
                 raise ValueError(f"Choose a distinct short C name for {name}.{label}.")
             symbols.add(label)
             if field == "settings":
                 _setting(name + "." + label, value)
+            elif field == "data":
+                if isinstance(value, list) and value:
+                    for byte in value:
+                        _number(byte, 0, 255, f"{name}.{label} byte")
+                elif not isinstance(value, str) or not re.fullmatch(rules["files"]["binary"], value):
+                    raise ValueError(f"{name}.{label}: use a byte list or a file like assets/tiles.bin.")
     state_bytes(meta)
     for resource, value in meta.get("cost", {}).items():
         if resource not in rules["limits"]:
@@ -121,6 +127,9 @@ def check_metadata(meta):
 
 
 def check_native(meta, files):
+    for label, source in meta.get("data", {}).items():
+        if isinstance(source, str) and not files.get(source):
+            raise ValueError(f"{meta['id']}.{label}: include nonempty {source} in the plugin.")
     for path in files:
         if path.startswith("src/") and not re.fullmatch(r"src/[A-Za-z][A-Za-z0-9_]{0,38}\.[ch]", path):
             raise ValueError(f"{path} needs a flat C or header file name.")

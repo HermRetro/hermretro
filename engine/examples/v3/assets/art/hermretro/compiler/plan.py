@@ -9,6 +9,7 @@ class Plan:
     def __init__(self, requested, *, target="gbc", limits=None):
         self.packages = {}
         self.claims = {}
+        self.data = {}
         self.used = {}
         self.costs = {}
         self.limit = {**LIMITS, **(limits or {})}
@@ -56,11 +57,13 @@ class Plan:
             self.hooks[phase].append(item.name)
 
     def _validate(self):
-        symbols = set()
+        symbols = {}
         for name, package in self.packages.items():
-            if package.prefix in symbols:
-                raise ValueError(f"{name}: plugin C namespace collision")
-            symbols.add(package.prefix)
+            for label in ("", *package.hooks, *package.values, *package.state, *package.meta.get("data", {})):
+                symbol = package.prefix + label
+                if other := symbols.get(symbol):
+                    raise ValueError(f"{other} and {name}: plugin C namespace collision at {symbol}")
+                symbols[symbol] = name
             if both := set(package.meta.get("conflicts", [])) & self.packages.keys():
                 raise ValueError(f"{name} conflicts with {sorted(both)}")
             for claim in package.meta.get("exclusive", []):

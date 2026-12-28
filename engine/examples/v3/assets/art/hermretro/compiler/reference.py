@@ -19,8 +19,8 @@ from .contract import LIMITS, PHASES
 # These topics are API entry points. They never name loadable plugin packages.
 GUIDES = {
     "api:game": (
-        "Start a game, name states, bind buttons, run native C, inspect costs and build.",
-        "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.helper g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
+        "Start a game, name states, bind buttons, run native C, bank data, inspect costs and build.",
+        "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.build",
     ),
     "api:checks": (
         "Test buttons, rooms, saves and actor state in the emulator. Measure timing and debug a failing route.",
@@ -190,6 +190,11 @@ def describe(game, name):
         return topic(game, name)
     package = load(name, game.requested.get(name, {}), game.target)
     info = {**package.meta, "prefix": package.prefix}
+    if info.get("data"):
+        info["data"] = {
+            label: (package.folder / source).stat().st_size if isinstance(source, str) else len(source)
+            for label, source in info["data"].items()
+        }
     if (package.folder / ROUTES).is_file():
         info["replay"] = f"g.plugin_checks('{name}')"
     if name in CALLS:

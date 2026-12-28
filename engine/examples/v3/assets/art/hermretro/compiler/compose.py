@@ -2,6 +2,7 @@
 
 import sys
 
+from .data import compile_data
 from .emit import Output, generate
 from .publish import publish
 from .reference import manual
@@ -24,6 +25,7 @@ def compose(game, plan):
         plan.charge("world", "wram", world["changes"] * 4 + world["stack"] * 5 + slots)
         if not game.world.rooms:
             game.room("start")
+    compile_data(game, plan, out)
     # Inventory and progression can declare fields referenced by contacts.
     if "scoring" in used:
         for key in ("score", "combo", "combo_left"):

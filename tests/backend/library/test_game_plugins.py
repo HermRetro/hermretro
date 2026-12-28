@@ -52,6 +52,26 @@ class PluginTools(unittest.TestCase):
         path.write_text(json.dumps({**data, **attributes}))
         return path
 
+    def test_personal_plugin_tables_travel_with_the_package_and_inspect_by_size(self):
+        manifest = self.new(data={"turns": [2, 1], "points": "assets/points.bin"})
+        table = manifest.parent / "assets/points.bin"
+        table.parent.mkdir()
+        self.call("save", name="local.wind", ok=False)
+        table.write_bytes(bytes(range(256)))
+        self.call("save", name="local.wind")
+        self.call("add", "two", names=["local.wind@1.0.0"])
+        self.assertEqual((self.two / table.relative_to(self.one)).read_bytes(), table.read_bytes())
+        self.assertEqual((self.two / manifest.relative_to(self.one)).read_bytes(), manifest.read_bytes())
+        self.assertEqual(self.call("inspect", "two", name="local.wind")["data"], {"points": 256, "turns": 2})
+
+    def test_plugin_table_validation_matches_the_converter(self):
+        manifest = self.new()
+        original = json.loads(manifest.read_text())
+        for data in [{"a": []}, {"a": [True]}, {"a": [256]}, {"a": "assets/../x.bin"}, {"count": [0]}]:
+            with self.subTest(data=data):
+                manifest.write_text(json.dumps({**original, "data": data}))
+                self.call("inspect", name="local.wind", ok=False)
+
     def test_the_personal_library_preserves_replay_recipes_beside_native_code(self):
         manifest = self.new()
         routes = manifest.with_name("play-routes.json")

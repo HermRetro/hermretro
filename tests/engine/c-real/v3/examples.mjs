@@ -50,3 +50,8 @@ test("V3 guide references/plugins.md builds and replays the reusable plugin", { 
     "assets/plugins/local.pulse/play-routes.json": example(section, "json", 2),
   });
 });
+
+test("V3 guide references/plugins.md reads an automatically banked data table", { skip }, async (t) => {
+  const section = sections.find((text) => text.startsWith("Banked tables"));
+  await compose(t, example(section, "python"));
+});

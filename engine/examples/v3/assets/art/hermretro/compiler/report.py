@@ -49,6 +49,7 @@ def resources(game, plan):
         levels=game.world.findings,
         artwork=game.art.reports,
         audio=game.audio.report,
+        data=plan.data,
         warnings=list(dict.fromkeys(conflicts(game, plan)))
         + game.art.warnings
         + game.audio.warn

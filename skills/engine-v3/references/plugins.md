@@ -95,6 +95,32 @@ Hooks in execution order are init, enter, input, update, before_movement, after_
 
 Read `src/core.h` for hardware helpers. Use held, pressed, released with J_A, J_B, J_LEFT and other GBDK bits. ticks counts displayed frames. Give plugin assets, example data, licenses and tests paths within the package. Host scripts belong to the explicit game converter only.
 
+## Banked tables
+
+Use `g.data` for read-only bytes, such as generated frames or a movement path.
+The converter splits large tables across ROM banks and shares identical 8 KiB pages.
+
+```python
+from hermretro import Game
+g = Game(height=0)
+g.data("rise", [2,5,7,8])
+g.controls(a="height = hr_read(&DATA_rise, 2)")
+g.check("third", "a:5", height=7)
+g.build()
+```
+
+Pass a list of byte values, bytes or a bytearray. Use `DATA_rise.size` for its length.
+For a plugin declare `"data":{"rise":[2,5,7,8],"tiles":"assets/tiles.bin"}`
+in plugin.json. Include the binary inside that package. Read it with
+`hr_read(&HR(tiles), offset)`. Inspection reports byte counts under data.
+
+Offsets start at zero. For offsets above 65535, use a 32-bit expression such as
+`8192UL * frame`. An invalid read returns zero. `hr_copy(&DATA_rise, offset, buf, count)`
+copies to a RAM buffer you allocate and returns 1. An invalid source range returns 0
+without changing the buffer. Both calls restore the previous ROM bank.
+Check `g.inspect()["profile"]["data"]` for page counts and shared bytes.
+Leave these bytes out of a plugin's cost.rom.
+
 ## Counters and buffers
 
 A short state entry like `"count":"u8"` starts at zero and participates in saves and rewind.

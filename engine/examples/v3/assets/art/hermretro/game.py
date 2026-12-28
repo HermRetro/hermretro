@@ -7,6 +7,7 @@ from .actors.placements import Actors
 from .audio.authoring import Audio
 from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number
+from .compiler.data import register_table
 from .compiler.flow import Flow
 from .compiler.helpers import add_helper
 from .compiler.plan import Plan
@@ -88,6 +89,7 @@ class Game(Checks, Gameplay):
         self.tactics = Tactics(self)
         self.camera = Camera(self)
         self.fields = {}
+        self.tables = {}
         self.state_sets = {}
         self.bindings = []
         self.requested = {}
@@ -237,6 +239,10 @@ class Game(Checks, Gameplay):
     def replace(self, phase, code, *, system=None):
         self.flow.replace(phase, code, system)
         return self
+
+    def data(self, name, values):
+        """Pack bytes into ROM and return the C table name for hr_read and hr_copy."""
+        return register_table(self, name, values)
 
     def helper(self, code=None, *, file=None):
         """Add private C declarations before game events, inline or from assets/art."""

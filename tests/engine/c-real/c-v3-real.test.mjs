@@ -2,6 +2,7 @@ import "./v3/projects.mjs";
 import "./v3/migration.mjs";
 import "./v3/ownership.mjs";
 import "./v3/extensions.mjs";
+import "./v3/data.mjs";
 import "./v3/helpers.mjs";
 import "./v3/plugin-state.mjs";
 import "./v3/peripherals.mjs";
