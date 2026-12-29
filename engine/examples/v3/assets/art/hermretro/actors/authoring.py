@@ -80,6 +80,8 @@ class Gameplay:
         every=1,
         movement="free",
         walls="stop",
+        wall_group=0,
+        follow_arrival=False,
         damage=1,
         aim="forward",
         fire=True,
@@ -93,6 +95,8 @@ class Gameplay:
             every=every,
             movement=movement,
             walls=walls,
+            wall_group=wall_group,
+            follow_arrival=follow_arrival,
             damage=damage,
             aim=aim,
         )

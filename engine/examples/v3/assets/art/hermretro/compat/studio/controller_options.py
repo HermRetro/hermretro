@@ -42,6 +42,21 @@ def defaults(fields, style):
             fields.live.override(DIRECT[key], value, MODES[prefix])
 
 
+def shooter(fields, direction, speed):
+    options = fields.configured
+    group = options["SHOOTER_WALL_COLLISION_GROUP"]
+    fields.live.expressions["STUDIO_SHIP_SPEED"] = speed
+    fields.game.use(
+        "shooter",
+        direction=direction,
+        aim="strafe",
+        follow_arrival=True,
+        movement="free" if options["SHOOTER_MOVEMENT_TYPE"] == "MOVEMENT_TYPE_FREE" else "rail",
+        wall_group=0 if group == "COLLISION_GROUP_NONE" else int(group[-1]),
+        scroll=SETTINGS["shooter_scroll_speed"] // 32,
+    )
+
+
 def interact(options, style):
     return options.get(f"INPUT_{style}_INTERACT", "INPUT_A").removeprefix("INPUT_").lower()
 

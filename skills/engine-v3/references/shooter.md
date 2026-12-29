@@ -18,10 +18,13 @@ g.build()
 ```
 
 Set `direction` to right, left, down or up. Start near the opposite edge for reverse travel.
+With `follow_arrival=True`, a room entry direction sets the scroll axis until the next room.
 Scroll advances in pixels every `every` updates. Set `scroll_paused=1` for a boss or check
 `scroll_end` when the view reaches the last screen. Use `movement="rail"` for cross-axis movement,
 `aim="move"` to turn, `walls="hurt"` for damage or `walls="pass"` to ignore terrain.
+With `aim="strafe"`, releasing a side direction returns aim to the scroll heading.
 Adjust `fire={"cooldown":6}` or use `fire=False` and equip a different attack.
 Check `guarding`, `shield_wait` and `scroll_wall` for contact bits.
+To handle wall hits yourself, set `wall_group=2` and use `g.shots.target("player",0,hits={2:"++scrapes"})`.
 
 [Weapons](combat.md) · [Waves](prefabs.md)

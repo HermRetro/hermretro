@@ -1,10 +1,6 @@
-import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
-import { compose, paths, skip } from "./fixture.mjs";
-import { archive, modify, nativeBuild, starter } from "./native-project.mjs";
+import { compose, skip } from "./fixture.mjs";
+import { archive, compareInputs, modify, starter } from "./native-project.mjs";
 
 async function controller(t, style, values, setup) {
   const project = await starter(t);
@@ -21,21 +17,6 @@ async function controller(t, style, values, setup) {
 
 async function source(...args) {
   return archive(await controller(...args));
-}
-
-async function compareInputs(project, build, mode) {
-  const { rom, defs } = await nativeBuild(project);
-  const fields = mode.startsWith("adventure") ? ["_adv_vel_x", "_adv_vel_y"] : ["_plat_vel_x", "_plat_run_stage"];
-  const addresses = fields.map((field) => {
-    const value = defs.get(field);
-    assert.ok(value >= 0xc000 && value < 0xe000, field);
-    return String(value);
-  });
-  const probe = fileURLToPath(new URL("./studio_steering.py", import.meta.url));
-  const input = ["_input_update", "_frame_joy"].map((field) => String(defs.get(field)));
-  await promisify(execFile)(paths.emulatorPython, ["-B", probe, mode, rom, build.rom.path, ...addresses, ...input], {
-    timeout: 30000,
-  });
 }
 
 test("adventure defaults match Studio without allocating writable rate fields", { skip }, async (t) => {

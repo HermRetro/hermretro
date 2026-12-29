@@ -35,6 +35,9 @@ void HR(enter)(void) BANKED {
         if (facing == J_LEFT || facing == J_RIGHT) hero.dir = facing == J_LEFT ? -1 : 1;
         hr_arrival_face = 0;
     }
+#if defined(HR_USE_shooter) && hrp_shooter_follow_arrival
+    else if (hr_mode[stage] == CONTROL_SHOOTER) facing = HR_SCROLL_FACING;
+#endif
 }
 #ifdef HR_MODE_GRID
 #include "grid.h"

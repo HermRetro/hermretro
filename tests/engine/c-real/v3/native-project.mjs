@@ -51,6 +51,33 @@ export async function nativeBuild(project) {
   return { rom: native.outputPath, defs };
 }
 
+/** Sample completed input updates on both builds, independently of vblank timing. */
+export async function compareInputs(project, build, mode) {
+  const { rom, defs } = await nativeBuild(project);
+  function ram(field) {
+    const value = defs.get(field);
+    assert.ok(value >= 0xc000 && value < 0xe000, field);
+    return value;
+  }
+  // In Studio 4.3.2 the player is actors[0]. Its flags byte precedes pos.x and pos.y.
+  const position = mode === "shooter";
+  const addresses = position
+    ? [ram("_actors") + 1, ram("_actors") + 3]
+    : mode.startsWith("adventure")
+      ? [ram("_adv_vel_x"), ram("_adv_vel_y")]
+      : [ram("_plat_vel_x"), ram("_plat_run_stage")];
+  const probe = fileURLToPath(new URL("./studio_steering.py", import.meta.url));
+  const entry = defs.get("_input_update");
+  assert.ok(entry > 0 && entry < 0x4000);
+  await promisify(execFile)(
+    paths.emulatorPython,
+    ["-B", probe, mode, rom, build.rom.path, ...[...addresses, entry, ram("_frame_joy")].map(String)],
+    {
+      timeout: 30000,
+    },
+  );
+}
+
 export async function compare(project, build, ...fields) {
   const { rom, defs } = await nativeBuild(project);
   const address = defs.get("_script_memory");

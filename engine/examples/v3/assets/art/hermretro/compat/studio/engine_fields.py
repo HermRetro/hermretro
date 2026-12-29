@@ -120,5 +120,7 @@ class EngineFields:
                 "(" + (" || ".join(f"(k)==KIND_{name}" for name in self.regions) or "0") + ")"
             )
         self.live.expressions["STUDIO_FADE"] = "gs_fade_style" if "fade_style" in self.needed else 0
-        if self.needed:
-            self.catalog.diag.note("Script fields keep Studio units. V3 rounds movement to sixteenths of a pixel.")
+        if any(key.startswith(("adv_", "plat_")) for key in self.needed):
+            self.catalog.diag.note(
+                "Scripts keep Studio units. Platform and adventure rates round to sixteenths of a pixel."
+            )

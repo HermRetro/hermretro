@@ -4,7 +4,7 @@ from ...compiler.contract import number
 from .looks import player_tracks
 from .projectiles import ACTOR_HITS, PLAYER_HITS, hits
 from .catalog import items, string, symbol
-from .controller_options import interact
+from .controller_options import interact, shooter
 from .maps import Backgrounds, CONTROLLERS
 from .palettes import Palettes
 from .scripts import Scripts
@@ -134,7 +134,7 @@ class Scenes:
         self.scripts.players[uid] = (sprite, body, floor)
         if first:
             speed = literal(options.get("startMoveSpeed", 1), fraction=True)
-            if speed != int(speed):
+            if speed != int(speed) and self.scripts.fields.scenes - {"SHMUP"}:
                 self.diag.note("Fractional player speed rounds to whole pixels per update.")
             speed = number(max(1, int(speed + 0.5)), 1, 12, "movement speed")
             x, y = coordinate(options.get("startX", 0)), coordinate(options.get("startY", 0))
@@ -159,8 +159,9 @@ class Scenes:
             self.player.origin(*body.offset, room=room)
         self.outfits.append((room.name, body.pose, clips))
         if style == "SHMUP":
-            self.game.use("shooter")
-            self.diag.note("Shooters start with V3 scrolling defaults.")
+            speed = literal(options.get("startMoveSpeed", 1), fraction=True)
+            rate = number(int(speed * 32), 0, 255, "ship speed in 32nds")
+            shooter(self.scripts.fields, facing, rate)
         if style == "POINTNCLICK":
             self.game.use("pointer")
 

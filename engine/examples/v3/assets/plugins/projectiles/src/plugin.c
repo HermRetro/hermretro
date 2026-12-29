@@ -12,6 +12,13 @@ uint8_t hr_contact_grace;
 static void touch(void) {
     if (hr_contact_grace) { --hr_contact_grace; return; }
     if (!hero.enabled || !HR_CONTACT_BODY(&hero)) return;
+#if defined(HR_USE_shooter) && hrp_shooter_wall_group
+    if (hr_mode[stage] == CONTROL_SHOOTER && scroll_wall) {
+        hr_contact_grace = HR(grace);
+        hr_impact(&hero, hrp_shooter_wall_group);
+        return;
+    }
+#endif
     hr_actor_t *a = actors + 1;
     for (uint8_t i = 1; i < actor_count; ++i, ++a) {
         uint8_t group = hr_groups[a->kind];

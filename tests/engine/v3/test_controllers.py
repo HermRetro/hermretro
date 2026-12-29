@@ -53,6 +53,8 @@ class Controllers(PortableGame):
             ("scroll=9", "scroll"),
             ("every=0", "every"),
             ("walls='burn'", "walls"),
+            ("wall_group=8", "wall_group"),
+            ("follow_arrival=2", "follow_arrival"),
             ("fire='automatic'", "projectile options"),
             ("fire={'button':'left'}", "button"),
             ("fire={'velocity':3}", "unknown attack options"),

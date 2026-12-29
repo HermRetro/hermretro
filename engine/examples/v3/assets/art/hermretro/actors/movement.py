@@ -165,6 +165,13 @@ def tuning(actors, out, plan):
     if "shooter" in plan.packages:
         out.remember(2, "scroll_x", "scroll_y")
         out.remember(1, "scroll_wait", "scroll_end", "scroll_paused", "scroll_wall")
+        if plan.packages["shooter"].values["follow_arrival"]:
+            out.remember(1, "scroll_heading")
+            plan.charge("shooter", "wram", 1)
+        if "STUDIO_SHIP_SPEED" in live.expressions:
+            out.header += "\nextern uint8_t scroll_half_x, scroll_half_y;\n"
+            out.remember(1, "scroll_half_x", "scroll_half_y")
+            plan.charge("shooter", "wram", 2)
     values = dict(
         THROW_SPEED=number(abilities["throw"]["speed"], 1, 12, "throw speed"),
         THROW_DISTANCE=number(abilities["throw"]["distance"], 1, 192, "throw distance"),
