@@ -40,8 +40,6 @@ def unpack(data, size):
             raise ValueError(f"Invalid tile run at offset {position} for {size} cells")
         raw.extend(bytes([int(run[1], 16)]) * count)
         position = run.end()
-    if len(raw) != size:
-        raise ValueError(f"Expected {size} cells, got {len(raw)}")
     return bytes(raw)
 
 
@@ -78,6 +76,14 @@ class Backgrounds:
         self.game = game
         self.remaining = 262144
         self.floors = {}
+
+    def plane(self, kind, resource, field, size):
+        data = unpack(resource.get(field, ""), size)
+        if len(data) < size:
+            path = self.catalog.paths[kind, resource["id"]]
+            self.catalog.diag.note(f"{path}: filled {size - len(data)} trailing {field} cells with zero as in Studio.")
+            return data.ljust(size, b"\0")
+        return data
 
     def missing(self, scene, width, height):
         """Suggest one existing same-size image. Never choose between alternatives."""
@@ -117,12 +123,12 @@ class Backgrounds:
             raise ValueError(f"Expected {width * 8}x{height * 8} background, got {picture.size}")
         if bg.get("autoColor"):
             raise ValueError("Supply an indexed four-shade background for automatic color art")
-        collisions = unpack(scene.get("collisions", ""), total)
+        collisions = self.plane("scene", scene, "collisions", total)
         stationary = all(cell == 15 for cell in collisions) and catalog.repairs.apply(
             "stationary", catalog.paths["scene", uid]
         )
         self.floors[uid] = Floor(width, height, collisions, stationary)
-        attrs = unpack(bg.get("tileColors", ""), total)
+        attrs = self.plane("background", bg, "tileColors", total)
         if unknown := sorted(set(collisions) - MATERIALS.keys()):
             raise ValueError(f"Unsupported collision bytes {unknown[:8]}")
         if any(a & 0x78 for a in attrs):

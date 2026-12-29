@@ -32,7 +32,13 @@ test(
   { skip, timeout: 120000 },
   async (t) => {
     const project = await starter(t);
-    await modify(project, "project/scenes/start/scene.gbsres", story);
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      story(scene);
+      scene.collisions = "0f!0013+";
+    });
+    await modify(project, "assets/backgrounds/blank.png.gbsres", (bg) => {
+      bg.tileColors = "00!";
+    });
     await modify(project, "project/variables.gbsres", (source) => {
       source.variables = [{ id: "0", name: "Pears", symbol: "var_pears" }];
     });
@@ -45,6 +51,7 @@ test(
       `from hermretro import StudioProject
 project=StudioProject("assets/source.zip")
 assert project.report()["ready"],project.report()
+assert any("340 trailing collisions" in msg for msg in project.report()["changes"])
 g=project.game()
 pears=project.name("variable","0")
 g.check("story","-:35",hero={"x":75,"y":72},**{pears:24})

@@ -49,6 +49,7 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
   including behavior outside the event such as engine hooks. The source code stays inactive.
 
 Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
+Short compressed collision and color maps fill missing trailing cells with zero. Check `p.report()["changes"]`.
 Sprites retain [layer order](images.md#layered-sprites), per-piece palettes and priority.
 State events select the Studio **name**. Check the held final frame and the next direction.
 Animation speed 255 pauses. Frame offsets wrap within the current track. See [playback](animation.md#playback).

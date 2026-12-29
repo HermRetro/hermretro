@@ -250,10 +250,25 @@ fixed.game().build()"""
                 self.pack(extra={"Voyage/project/extra.gbsres": data})
                 self.convert(IMPORT + 'StudioProject("assets/source.zip").game()', fails=reason)
 
+    def test_short_compressed_planes_keep_the_prefix_and_fill_trailing_cells(self):
+        self.change(SCENE, collisions="0f!00153+")
+        self.change("assets/backgrounds/blank.png.gbsres", tileColors="01!")
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+r=p.report()
+assert r["ready"] and any("20 trailing collisions" in v for v in r["changes"]),r
+assert any("359 trailing tileColors" in v for v in r["changes"]),r
+blocked=StudioProject("source",overrides={"settings":{"startX":0,"startY":0}})
+assert "overlaps a wall" in str(blocked.report()["unsupported"]),blocked.report()
+p.game().build()"""
+        )
+
     def test_rejects_malformed_geometry_unbound_destinations_and_code_like_values(self):
         for fields, reason in [
             (dict(collisions="00169+"), "Invalid tile run"),
-            (dict(collisions="00!"), "Expected 360 cells"),
+            (dict(collisions="00!0f"), "Malformed tile data"),
+            (dict(collisions="00!0f0+"), "Invalid tile run"),
             (dict(collisions="05168+"), "Unsupported collision"),
             (dict(type=[]), "Unsupported scene type"),
             (dict(backgroundId="missing"), "Missing background"),
