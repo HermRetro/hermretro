@@ -121,7 +121,7 @@ def grid_timing(actor, controller, speed):
     return number(speed, 1, 16, "grid speed"), options["grid"], options["grid_delay"]
 
 
-def tuning(actors, out, plan):
+def tuning(actors, out, plan, *, solid=False):
     actor = actors.player
     options = settings(actor)
     modes = []
@@ -161,6 +161,9 @@ def tuning(actors, out, plan):
     tap = dash["button"] == "double_tap" or "DASH_TAP" in live.overrides
     extra_controls = 6 + (2 if tap else 0) + int(dash_sample) + (4 if buffered else 0) + (4 if push_wait else 0)
     extra_controls += int(options["axis_priority"] != "horizontal")
+    if solid and "STUDIO_ADVENTURE" in live.expressions:
+        constants.append("#define HR_STUDIO_SOLID_CONTACT 1")
+        extra_controls += 4
     plan.charge("motion", "wram", 48 + extra_controls)
     if "shooter" in plan.packages:
         out.remember(2, "scroll_x", "scroll_y")

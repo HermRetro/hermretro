@@ -40,11 +40,26 @@ static void studio_move(uint8_t mode, uint8_t dash_step) {
     gs_half_y = dy & 1;
     hero.vx = dx >> 1;
     hero.vy = dy >> 1;
+#ifdef HR_STUDIO_SOLID_CONTACT
+    hr_controls.touch_slot = hr_controls.touch_side = 0;
+#endif
     hr_move(&hero);
     if (hero.hits & (HR_LEFT | HR_RIGHT)) gs_half_x = 0;
     else hero.vx = vx;
     if (hero.hits & (HR_FLOOR | HR_CEILING)) gs_half_y = 0;
     else hero.vy = vy;
+#ifdef HR_STUDIO_ADVENTURE
+    if (mode == CONTROL_TOPDOWN) {
+        uint8_t blocked = hero.hits;
+#ifdef HR_STUDIO_SOLID_CONTACT
+        if (hr_controls.touch_side & (HR_LEFT | HR_RIGHT)) hero.vx = vx;
+        if (hr_controls.touch_side & (HR_FLOOR | HR_CEILING)) hero.vy = vy;
+        blocked &= ~hr_controls.touch_side;
+#endif
+        if (blocked & (HR_LEFT | HR_RIGHT)) gs_adv_vel_x = 0;
+        if (blocked & (HR_FLOOR | HR_CEILING)) gs_adv_vel_y = 0;
+    }
+#endif
 #ifdef HR_STUDIO_PLATFORM
     if (mode == CONTROL_PLATFORMER) {
         if (hero.hits & (HR_LEFT | HR_RIGHT)) gs_plat_vel_x = 0;

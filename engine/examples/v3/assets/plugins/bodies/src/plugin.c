@@ -165,7 +165,13 @@ void hr_carry_rider(hr_actor_t *a, int16_t x, int16_t y) BANKED {
 #endif
 
 #if defined(HR_HAS_PLATFORM) || defined(HR_HAS_CRATE)
+#ifdef HR_STUDIO_SOLID_CONTACT
+#define BLOCKED(x, y) contact(a, x, y, 0)
+static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy, uint8_t solid_only) {
+#else
+#define BLOCKED(x, y) contact(a, x, y)
 static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
+#endif
 #if defined(HR_HAS_CRATE) && defined(HR_PLAYER)
     hr_actor_t *box = NULL;
 #else
@@ -178,21 +184,31 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
     hr_actor_t *b = actors + 1;
     for (uint8_t i = 1; i < actor_count; ++i, ++b) {
         if (!b->enabled || !b->awake || !HR_CONTACT_BODY(b)) continue;
+#ifdef HR_STUDIO_SOLID_CONTACT
+        if (solid_only && !HR_SOLID_ACTOR(b)) continue;
+#endif
         if (HR_PLATFORM_ACTOR(b)) {
 #ifdef HR_HAS_SOLID_ACTORS
-            /* A solid actor can be left from an existing overlap. Only
-               stop movement that would introduce a new intersection. */
-            if (HR_SOLID_ACTOR(b) && dy <= 0 && !HR_OVERLAP(a, b) &&
-                a->x + dx < b->x + b->w && a->x + a->w + dx > b->x &&
-                a->y + dy < b->y + b->h && a->y + a->h + dy > b->y) return 1;
+            /* Allow leaving an existing overlap. Only stop movement
+               that would introduce a new intersection. */
+            if (HR_SOLID_ACTOR(b)) {
+                if (HR_OVERLAP(a, b) || a->x + dx >= b->x + b->w || a->x + a->w + dx <= b->x ||
+                    a->y + dy >= b->y + b->h || a->y + a->h + dy <= b->y) continue;
+#ifdef HR_STUDIO_SOLID_CONTACT
+                if (hr_mode[stage] == CONTROL_TOPDOWN) {
+                    hr_controls.touch_slot = i;
+                    hr_controls.touch_side = dx < 0 ? HR_LEFT : dx > 0 ? HR_RIGHT : dy < 0 ? HR_CEILING : HR_FLOOR;
+                    hr_controls.touch_at = dx ? b->x : b->y;
+                }
 #endif
-            if (dy <= 0 || a->y + a->h != b->y || (!HR_SOLID_ACTOR(b) && HR_DROP_ACTIVE)) continue;
-            if (a->x < b->x + b->w && a->x + a->w > b->x) {
+            } else
+#endif
+            if (dy <= 0 || a->y + a->h != b->y || HR_DROP_ACTIVE ||
+                a->x >= b->x + b->w || a->x + a->w <= b->x) continue;
 #ifdef HR_PLAYER
-                hr_controls.on_platform = i;
+            if (dy > 0) hr_controls.on_platform = i;
 #endif
-                return 1;
-            }
+            return 1;
         }
 #if defined(HR_HAS_CRATE) && defined(HR_PLAYER)
         else if (b->role == ROLE_CRATE) {
@@ -211,7 +227,6 @@ static uint8_t contact(hr_actor_t *a, int8_t dx, int8_t dy) {
 #endif
     return 0;
 }
-#define BLOCKED(x, y) contact(a, x, y)
 #else
 #define BLOCKED(x, y) 0
 #endif
@@ -306,6 +321,14 @@ void hr_move(hr_actor_t *a) BANKED {
         if (a->vx > 0 && (a->xs || gs_half_x || hr_mode[stage] == CONTROL_PLATFORMER) && wall(a, a->x + a->w))
             a->hits |= HR_RIGHT;
         if (a->vy > 0 && (a->ys || gs_half_y) && floor_at(a, a->y + a->h, 1)) a->hits |= HR_FLOOR;
+#ifdef HR_STUDIO_SOLID_CONTACT
+        if (hr_mode[stage] == CONTROL_TOPDOWN) {
+            if (a->vx > 0 && (a->xs || gs_half_x) && !(a->hits & HR_RIGHT) && contact(a, 1, 0, 1))
+                a->hits |= HR_RIGHT;
+            if (a->vy > 0 && (a->ys || gs_half_y) && !(a->hits & HR_FLOOR) && contact(a, 0, 1, 1))
+                a->hits |= HR_FLOOR;
+        }
+#endif
 #ifdef HR_SLOPES
         /* The sweep can finish without a whole vertical pixel. Recheck
            support at the new midpoint before discarding fractional speed. */

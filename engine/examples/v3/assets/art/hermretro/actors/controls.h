@@ -23,6 +23,10 @@ typedef struct {
 #if HR_AXIS_PRIORITY
     uint8_t horizontal;
 #endif
+#ifdef HR_STUDIO_SOLID_CONTACT
+    uint8_t touch_slot, touch_side;
+    int16_t touch_at;
+#endif
 #if HR_HAS_PUSH_DELAY
     uint8_t push_target, push_dir, push_wait, push_held;
 #endif

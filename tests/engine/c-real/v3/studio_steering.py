@@ -29,6 +29,8 @@ def trace(game, mode, entry, pad, read):
         route = [("a", 12), ("", 39), ("right a", 2), ("right", 18), ("", 8)]
     elif mode.endswith("-dash"):
         route = [("b", 1), ("", 6), ("b", 1), ("", 4), ("left", 5), ("", 5), ("b", 1), ("", 9)]
+    elif mode == "adventure-contact":
+        route = [("up", 24), ("down", 44), ("up", 16), ("", 5), ("left", 24), ("right", 44), ("", 4)]
     elif mode == "adventure-fast":
         route = [("right", 2), ("right up", 3), ("up", 3), ("right up", 3)]
     elif mode == "platform-default":

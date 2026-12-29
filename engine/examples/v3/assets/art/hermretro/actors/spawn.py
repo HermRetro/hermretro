@@ -103,7 +103,7 @@ def compile_actors(actors, out, plan):
     out.header += "\n" + "\n".join(header)
     trackmap.choose(actors, out, plan)
     if actors.player:
-        tuning(actors, out, plan)
+        tuning(actors, out, plan, solid=bool(surfaces & SURFACES["solid"]))
     if "contact" in plan.packages:
         hitboxes(actors, out, plan)
         compile_interactions(actors, out, plan)

@@ -1,6 +1,6 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
-import { archive, compareInputs, controller, modify, samplePosition } from "./native-project.mjs";
+import { add, archive, compareInputs, controller, modify, samplePosition } from "./native-project.mjs";
 
 async function source(...args) {
   return archive(await controller(...args));
@@ -20,6 +20,71 @@ g.build()`,
     await archive(project),
   );
   await compareInputs(project, build, "adventure");
+});
+
+test("adventure solid contacts stop the next push on all four sides and allow leaving", { skip }, async (t) => {
+  const project = await controller(t, "ADVENTURE", {});
+  let spriteSheetId;
+  await modify(project, "assets/sprites/marker.png.gbsres", (row) => {
+    spriteSheetId = row.id;
+  });
+  for (const [i, [x, y]] of [[9, 5], [9, 13], [5, 9], [13, 9]].entries()) {
+    const id = "post" + i;
+    await add(project, "project/scenes/start/actors/" + id + ".gbsres", {
+      _resourceType: "actor",
+      _index: i,
+      id,
+      name: id,
+      symbol: "actor_" + id,
+      spriteSheetId,
+      x,
+      y,
+      direction: "down",
+      moveSpeed: 1,
+      animSpeed: 15,
+      collisionGroup: "",
+      collisionExtraFlags: ["solid"],
+    });
+  }
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+${samplePosition}
+g.native("""
+if (hr_controls.touch_slot) {
+    hr_actor_t *post=actors+hr_controls.touch_slot;
+    if (pressed & J_B) post->y++;
+    if (pressed & J_SELECT) post->enabled=0;
+}
+""", phase="input")
+g.test("push","-:20 up:18",sync=True).expect(hero={"y":48,"vy":-16}).then(
+    "up:1",hero={"y":48,"vy":0}).then("up:1",hero={"y":48,"vy":-4})
+g.test("moving","-:20 up:18 up+b:1",sync=True).expect(hero={"y":50,"vy":32})
+g.test("removed","-:20 up:18 up+select:1",sync=True).expect(hero={"y":47,"vy":-16})
+g.build()`,
+    await archive(project),
+  );
+  await compareInputs(project, build, "adventure-contact");
+});
+
+test("adventure terrain clears the impact velocity immediately on each axis", { skip }, async (t) => {
+  const project = await controller(t, "ADVENTURE", {}, (scene) => {
+    scene.collisions = Array.from({ length: 360 }, (_, i) => {
+      const row = Math.floor(i / 20), column = i % 20;
+      return row === 5 || row === 12 || column === 6 || column === 13 ? "0f!" : "00!";
+    }).join("");
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+${samplePosition}
+g.test("stop","-:20 up:18",sync=True).expect(hero={"y":48,"vy":0},gs_adv_vel_y=0)
+g.build()`,
+    await archive(project),
+  );
+  await compareInputs(project, build, "adventure-contact");
 });
 
 test("adventure running uses the remapped button and the previous update's run state", { skip }, async (t) => {
