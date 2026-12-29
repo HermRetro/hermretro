@@ -6,6 +6,9 @@
   "example": "g.use(\"numbers\")\ng.state(bearing=0,root=0)\ng.on(\"pressed & J_A\",\"bearing=hr_heading(5,5);root=hr_root16(225)\")",
   "keywords": [
     "math",
+    "data table",
+    "lookup",
+    "rows",
     "divide",
     "remainder",
     "modulo",

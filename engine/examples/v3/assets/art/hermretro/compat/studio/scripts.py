@@ -18,6 +18,9 @@ ASSIGNMENTS = {
     "EVENT_INC_VALUE",
     "EVENT_DEC_VALUE",
     "EVENT_VARIABLE_MATH",
+    "EVENT_VARIABLE_MATH_EVALUATE",
+    "EVENT_RESET_VARIABLES",
+    "EVENT_RNG_SEED",
 }
 CONDITIONS = ACTOR_CONDITIONS | {
     "EVENT_IF",
@@ -27,6 +30,8 @@ CONDITIONS = ACTOR_CONDITIONS | {
     "EVENT_IF_VALUE_COMPARE",
     "EVENT_IF_CURRENT_SCENE_IS",
     "EVENT_IF_COLOR_SUPPORTED",
+    "EVENT_IF_DEVICE_GBA",
+    "EVENT_IF_DEVICE_SGB",
     "EVENT_IF_INPUT",
     "EVENT_IF_FLAGS_COMPARE",
 }
@@ -126,6 +131,8 @@ class Scripts:
             return self.camera.action(site, cmd, args, self.players)
         if cmd in presentation.COMMANDS:
             return self.presentation.action(site, cmd, args)
+        if cmd == "EVENT_DATA_TABLE":
+            return variables.table(args,site)
         if cmd in ASSIGNMENTS:
             return [("write", variables.assignment(cmd, args, site))]
         if cmd in FLAGS:

@@ -4,6 +4,19 @@ from .fixture import PortableGame
 
 
 class CartridgeData(PortableGame):
+    def test_lookup_columns_and_signed_rows_are_checked_before_c(self):
+        for fields, rows, reason in [
+            ([], [[1]], "1 to 32 field names"),
+            (["a", "a"], [[1, 2]], "distinct destination"),
+            (["missing"], [[1]], "declare field"),
+            (["a"], [], "1 to 32768 rows"),
+            (["a", "b"], [[1, 2], [1]], "row 1 needs 2 values"),
+            (["a"], [[-32769]], "row 0 column a"),
+            (["a"], [[True]], "row 0 column a"),
+        ]:
+            with self.subTest(reason=reason):
+                self.convert(f'g=Game(a=1,b=2); g.lookup("stats","a",{fields!r},{rows!r}); g.build()', fails=reason)
+
     def test_codec_reverses_every_pair_of_native_plane_bytes_and_both_sprite_heights(self):
         self.convert("""from hermretro import encode_tiles,decode_tiles,encode_palette,preview_tiles
 g=Game()

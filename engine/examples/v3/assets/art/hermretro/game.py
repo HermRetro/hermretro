@@ -9,7 +9,7 @@ from .audio.authoring import Audio
 from .compat import gbvm
 from .compiler.compose import convert
 from .compiler.contract import PHASES, ident, number
-from .compiler.data import register_table
+from .compiler.data import register_lookup, register_table
 from .compiler.flow import Flow
 from .events.authoring import Events
 from .compiler.helpers import add_helper
@@ -104,6 +104,7 @@ class Game(Checks, Gameplay):
         self.fields = {}
         self.studio_ids = {}
         self.tables = {}
+        self.lookups = {}
         self.state_sets = {}
         self.bindings = []
         self.requested = {}
@@ -298,6 +299,10 @@ class Game(Checks, Gameplay):
     def data(self, name, values, *, check_tiles=None, tile_height=8):
         """Pack bytes into ROM and return the C table name for hr_read and hr_copy."""
         return register_table(self, name, values, check_tiles, tile_height)
+
+    def lookup(self, name, index, fields, rows):
+        """Read one zero-based ROM row into signed fields. A missing row leaves them unchanged."""
+        return register_lookup(self, name, index, fields, rows)
 
     def helper(self, code=None, *, file=None):
         """Add private C declarations before game events, inline or from assets/art."""

@@ -5,6 +5,7 @@ from copy import deepcopy
 from ...game import Game
 from .catalog import Catalog, Diagnostics, string
 from .files import read_project
+from .maps import image
 from .scenes import Scenes
 from .values import Variables
 
@@ -45,12 +46,21 @@ class StudioProject:
             if mode not in ("mono", "mixed", "color"):
                 raise ValueError(f"Unsupported project color mode {mode!r}")
             game = Game(catalog.title, target="gbc" if mode == "color" else "compatible")
+            if catalog.options.get("sgbEnabled"):
+                if game.target == "compatible":
+                    game.sgb.detect()
+                    frame = catalog.files.get("assets/sgb/border.png")
+                    if frame is not None:
+                        game.sgb.border(image(catalog, "sgb", "border", source=frame))
+                else:
+                    self._diag.note("SGB functions are inactive on color-only cartridges.")
             variables = Variables(catalog, game)
             self._diag.note(
                 "V3 uses its own physics, interaction distances, camera, font, frame timing and scene cuts."
             )
             self._diag.note("Engine tuning, editor metadata and unused resources stay in the source project.")
             Scenes(catalog, game, variables, bindings(extensions)).convert()
+            variables.finish()
             if not self._diag.blockers:
                 game.studio_ids = {
                     f"{RESOURCES[kind]}:{name}": f"{kind}:{uid}"

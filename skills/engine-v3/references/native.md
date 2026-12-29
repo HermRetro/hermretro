@@ -35,6 +35,10 @@ Use `g.use("numbers")` for `hr_min16`, `hr_max16`, `hr_abs16`, `hr_root16` (unsi
 A zero divisor or limit gives zero. `hr_heading(dy,dx)` returns a clockwise angle from up (0)
 in 256 steps, with Studio tile deltas clamped to ±17 vertically and ±19 horizontally.
 
+Use `read=g.lookup("shop","item",["cost","power"],[[4,1],[9,3]])`, then `g.controls(a=read)`.
+Declare all three fields first. Row zero sets cost to 4 and power to 1. Each signed row
+is copied from banked ROM. An invalid index returns zero and leaves every field unchanged.
+
 ## Change the frame loop
 
 `ticks` counts presented frames. `updates` counts completed gameplay updates. Set `slow=3` for one

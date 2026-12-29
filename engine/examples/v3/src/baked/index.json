@@ -518,12 +518,13 @@
     "assets/art/hermretro/compat/gbvm/assembly.py": "8f3292648e57d3c8a4d9048a28565b3f35031345f0fe4821b58fd29e613b45f4",
     "assets/art/hermretro/compat/gbvm/expression.py": "9e119e1c0b3aaae6e12945e65f03415de2bbd7ab7998ba830fb464338fe18ad0",
     "assets/art/hermretro/compat/gbvm/lower.py": "d50ba9220793ad3d607233253bc662d9050ed896da1c890b341446788a5add40",
-    "assets/art/hermretro/compat/studio/__init__.py": "c73d4ae77bf6f4880945bec03f03c41c44ef9d2f7cb655b87737c4c0a0f7344b",
+    "assets/art/hermretro/compat/studio/__init__.py": "b5fb80cb655405cec39614dc51a0a2f222c3b72c7981fff4bcef15c5fc82cd8d",
     "assets/art/hermretro/compat/studio/actor_events.py": "f8544f6c78347ef7278f90b60d80493332e884d92598e3b6fc7ad553b439c392",
     "assets/art/hermretro/compat/studio/arithmetic.py": "2446f7150db16c76df7336fb6cfbb93537d7ad76a3e2913bdcdb9a38d47c4a5b",
     "assets/art/hermretro/compat/studio/camera.py": "a35ba8e87f476d97e7e23c85e9a701ac6bca235c56e179602fc2862bf03809a4",
     "assets/art/hermretro/compat/studio/catalog.py": "ef12de95e044b6356d39acb8f00f0d77333647297e7eb9b6d403ef5e74f18de7",
     "assets/art/hermretro/compat/studio/dialogue.py": "d7d12a86af4b3918a9003694c68756f63af90542e2c0046cd90cda7421bccd4b",
+    "assets/art/hermretro/compat/studio/expressions.py": "262cbb2dfc20ebc3914a70999c6ed4dd8521ca0de540732e8c42f5b3afd34c57",
     "assets/art/hermretro/compat/studio/files.py": "16d03ad35e0c8a53310bccefac25cea533cba2c91379541e8e0d2ef1b57445c8",
     "assets/art/hermretro/compat/studio/flow.py": "47bb5c56351799a7f09ad9c8cf34e963b0374b32190214ccbdb5ca5a25b497b7",
     "assets/art/hermretro/compat/studio/listeners.py": "ee0908b1cd07fb33e0277913306037475cad2f414d7ead99593cd523e88a816d",
@@ -531,12 +532,12 @@
     "assets/art/hermretro/compat/studio/paths.py": "6ab88e56b7a9f4ac0a8a264c3490d5a743dfc86aad6e750c567cc42b66dc1965",
     "assets/art/hermretro/compat/studio/presentation.py": "4c9fab552f4bf879a8f83753d83d0b615b6cdc1f865372c5901fc2b8a7cf68f4",
     "assets/art/hermretro/compat/studio/scenes.py": "90f0c7067d507a953823f15edd93930dedfe1fe1c9afebfb0e17bf4395d30383",
-    "assets/art/hermretro/compat/studio/scripts.py": "f4ca9931d03c6e5a452737ed910f5b38ccb740eb27efb13e15753285f31240aa",
+    "assets/art/hermretro/compat/studio/scripts.py": "41e724f1a056a82b084ddb5b0e115869d19acc3cabf7cd708e88a25c9894602b",
     "assets/art/hermretro/compat/studio/sound.py": "33d16f98eead05871667eead006ebe8183928d759e865a4a5cbef784036875bc",
     "assets/art/hermretro/compat/studio/sprites.py": "4797b4dc6c58f5a2e5378152d6804101242c8cb921f2b84d5b591b0d4fe490e3",
-    "assets/art/hermretro/compat/studio/support.py": "324912caeae59b55a1fbe8aa1905b390d28bf06118468d6c538951be31745a63",
+    "assets/art/hermretro/compat/studio/support.py": "e4fa389a7884030721889aee3d94baac639f447c1005a1afa7b11b55cd17e2c4",
     "assets/art/hermretro/compat/studio/targets.py": "5feddc68b347f020349375913d124eb14c39911199fbbc26d55b8edd736f1bf7",
-    "assets/art/hermretro/compat/studio/values.py": "22451923b5ce8207844e8e75447c4cc3211305d3bb73bcbbf5e260552a377d6f",
+    "assets/art/hermretro/compat/studio/values.py": "1b3d2a912741116c36ce0c31baf01018db82ffdb43ab050f660664c3d7abf554",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
     "assets/art/hermretro/compiler/api.json": "879fae76f8ef8972ffeb8e9b9516a91acd2df1f50b3e9b1bbeae53b3cf61217a",
     "assets/art/hermretro/compiler/budgets.py": "510a01a76cfc9a7f00c2aafa5e02b82a71a381cb07c1836aa35791d373ea7d24",
@@ -544,7 +545,7 @@
     "assets/art/hermretro/compiler/contract.py": "4a2eea72edae47f772828664bb13712ab4472c548aa4edcb7205ed778aaddff2",
     "assets/art/hermretro/compiler/data.c": "098693e9016633bf5fe2bcae8fe60f809de9b72dc4369ed97fba00032391d97b",
     "assets/art/hermretro/compiler/data.h": "8484c356367baaf811cd865c99588872f0d4ac3d7c20723293aebc9fb6b832f7",
-    "assets/art/hermretro/compiler/data.py": "b2299ddf4186cfd6bc7869b5ba01b7cd5c81cf89323b7c0c1b9dadc7870061d0",
+    "assets/art/hermretro/compiler/data.py": "866ada66764ae5cdc1c789bc9832bd768eea4637488302e1634a72691066dbce",
     "assets/art/hermretro/compiler/emit.py": "bc09d552c355ac28dcfcaa3536e5d8403a1a104bacb242e7462338215d1ae0a3",
     "assets/art/hermretro/compiler/flow.py": "49075e3d3b3b82e6127fa09715e9477bae05a11853aea5463cac1b3785750955",
     "assets/art/hermretro/compiler/helpers.py": "f67e9effca814aa3f2e7496cb1e351b9653af5b8191538baffe5453055b170a2",
@@ -555,7 +556,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "f0f8937d453db52928df84e177d9aae145fed27d272f70600cf6ca790888a322",
+    "assets/art/hermretro/compiler/reference.py": "95a852ae26d3e224f7362e8d6328ce4324a6e80a405f82e894ae489cba8576db",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/events/__init__.py": "c89b55bf5e5a33bd3d13e53d51f446941eed3a5cd108896f37dbe0f70f4065bd",
@@ -563,7 +564,7 @@
     "assets/art/hermretro/events/authoring.py": "76907cc1a351102a14ec8589f6cf8546eca2d11e4376a84e056598ec19ce432c",
     "assets/art/hermretro/events/program.py": "a90aea3d0a9803b99c855ff9f7c0a663fe53a43e8562115626808ba3daadf447",
     "assets/art/hermretro/events/signature.py": "3d5cc365993f48c65f1c80f4ae2c7519092d03c902b01846ce098eda301c1277",
-    "assets/art/hermretro/game.py": "b20fd7424b5cfa3275f5bec4d64cabd165cfb42920053ecadb880d7dcc4a82ac",
+    "assets/art/hermretro/game.py": "3ae2b460069a292d48f38328d155838316ed4e94590d094a0ace8e16441d93f0",
     "assets/art/hermretro/graphics/__init__.py": "7ad23d68ae7ebd2987228083e7a1aa17c59c7b45bbc65a188eef6eeb32df80c7",
     "assets/art/hermretro/graphics/animation.py": "d9b9536c7516fc0e7090657a30c87d579565f8d3edede7f34ec49796591efddb",
     "assets/art/hermretro/graphics/art.py": "ade7a668bea471b4a826d3345412fd5512cc9cb9961dba3d6163be5ce61fe5db",
@@ -743,7 +744,7 @@
     "assets/plugins/motion/src/platform.c": "dcc4a909bee297c5bb1e2db1b0c5b14af7598a0c2f6aab7bd1f695adb6574970",
     "assets/plugins/motion/src/plugin.c": "8636586ecf4cc50fdc46de2c1432a244fc4ce1eee2bca2231c3402ff6c8e2248",
     "assets/plugins/motion/src/steering.c": "40046457c79bee769a8097f868e0c1ec1ea2820743f74ce92a4a120823434858",
-    "assets/plugins/numbers/plugin.json": "76cc91198333c77ad28334ffe8339e35db35c46a417569a8415e159e82f23ad8",
+    "assets/plugins/numbers/plugin.json": "34f80a2e06fa44cfdac736f383d57c1914ebdf5a145b5126b83a6b26f355a965",
     "assets/plugins/numbers/src/api.h": "18ea27122b804f729e314f1baed6f5eae16039cd9b29efb2d9e73910f07af412",
     "assets/plugins/numbers/src/plugin.c": "37969f8d406266a9691ffa348cc34ed4cf0d3705163883160566bb701f22cbc7",
     "assets/plugins/overlay/plugin.json": "ba13e85798f77aba2c3c6a35bb7930747b654292487d88274c08e9869ed85ddd",
@@ -1568,6 +1569,7 @@
     },
     "numbers": {
       "calls": [
+        "g.lookup(name, index, fields, rows)",
         "g.use(plugin, **settings)"
       ]
     },
@@ -1942,11 +1944,21 @@
     },
     {
       "commands": [
+        "EVENT_IF_COLOR_SUPPORTED",
+        "EVENT_IF_DEVICE_GBA",
+        "EVENT_IF_DEVICE_SGB"
+      ],
+      "inspect": "api:device",
+      "route": "import",
+      "verify": "Check both branches on the selected hardware profiles."
+    },
+    {
+      "commands": [
         "EVENT_ADD_FLAGS",
         "EVENT_CLEAR_FLAGS",
+        "EVENT_DATA_TABLE",
         "EVENT_DEC_VALUE",
         "EVENT_IF",
-        "EVENT_IF_COLOR_SUPPORTED",
         "EVENT_IF_CURRENT_SCENE_IS",
         "EVENT_IF_FALSE",
         "EVENT_IF_FLAGS_COMPARE",
@@ -1955,11 +1967,14 @@
         "EVENT_IF_VALUE",
         "EVENT_IF_VALUE_COMPARE",
         "EVENT_INC_VALUE",
+        "EVENT_RESET_VARIABLES",
+        "EVENT_RNG_SEED",
         "EVENT_SET_FALSE",
         "EVENT_SET_FLAGS",
         "EVENT_SET_TRUE",
         "EVENT_SET_VALUE",
-        "EVENT_VARIABLE_MATH"
+        "EVENT_VARIABLE_MATH",
+        "EVENT_VARIABLE_MATH_EVALUATE"
       ],
       "inspect": "numbers",
       "route": "import",
@@ -2101,8 +2116,6 @@
     },
     {
       "commands": [
-        "EVENT_IF_DEVICE_GBA",
-        "EVENT_IF_DEVICE_SGB",
         "EVENT_PALETTE_SET_SGB",
         "EVENT_SET_SGB_COLOR_AREA"
       ],
@@ -2123,17 +2136,6 @@
       "inspect": "motion",
       "route": "port",
       "verify": "Check the controller change during play and after reentry."
-    },
-    {
-      "commands": [
-        "EVENT_DATA_TABLE",
-        "EVENT_RESET_VARIABLES",
-        "EVENT_RNG_SEED",
-        "EVENT_VARIABLE_MATH_EVALUATE"
-      ],
-      "inspect": "numbers",
-      "route": "port",
-      "verify": "Check signed results and variable order."
     },
     {
       "commands": [

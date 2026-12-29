@@ -71,6 +71,30 @@ p.game()""",
             fails="GB Studio import blocked",
         )
 
+    def test_invalid_numeric_expressions_and_tables_stay_out_of_generated_code(self):
+        cases = ["1; harm()", "not_a_field", "min(2)", "8++4", "1+(", "abs(2,3)", "3**4", "(1)" * 200, "$0$)"]
+        events = [
+            dict(command="EVENT_VARIABLE_MATH_EVALUATE", args=dict(variable="0", expression=source)) for source in cases
+        ]
+        events.append(
+            dict(
+                command="EVENT_DATA_TABLE",
+                args=dict(
+                    indexVariable="0",
+                    data=dict(variables=["1"], rows=[dict(values=[dict(type="variable", value="1")])]),
+                ),
+            )
+        )
+        self.change(SCENE, script=events)
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=p.report()["unsupported"]
+assert [row["at"].split(".script")[-1] for row in bad]==[f"[{i}]" for i in range(10)],bad
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_sound_events_resolve_local_files_and_only_compile_each_variant_once(self):
         for name, data in (("splash.sav", hammer()), ("gate.vgm", vgm(TRIGGER + bytes([0x62, 0x66])))):
             self.change(f"assets/sounds/{name}.gbsres", _resourceType="sound", id=name, name=name)

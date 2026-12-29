@@ -33,6 +33,8 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
 Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
 Actor events resolve IDs, `$self$` and script arguments per scene. Player sprite swaps preserve
 the original collision box. Position events read `x` and `y` to move, `vectorX` and `vectorY` to measure.
+Math accepts Studio operators and references like `$0$`. A data table reads a zero-based
+row into signed variables. Missing rows leave variables unchanged. Test the first and last rows.
 Loops and switches become [tasks](tasks.md). Input and timer scripts attach when reached, even inside branches.
 Actor moves use the V3 collision box. Check diagonal corners, pushing, fractional speeds and camera bounds in play.
 For [text and menus](screens.md#dialogue-options) check avatar, wrapping, confirmation and B.

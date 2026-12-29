@@ -31,8 +31,10 @@ def groups():
         "overlay",
         "Check hr_window_left, hr_window_top and hr_window_bottom in pixels.",
     )
+    devices = {"EVENT_IF_DEVICE_GBA", "EVENT_IF_DEVICE_SGB", "EVENT_IF_COLOR_SUPPORTED"}
+    yield group(devices, "api:device", "Check both branches on the selected hardware profiles.")
     yield group(
-        ASSIGNMENTS | FLAGS.keys() | (CONDITIONS - ACTOR_CONDITIONS),
+        ASSIGNMENTS | FLAGS.keys() | (CONDITIONS - ACTOR_CONDITIONS - devices) | {"EVENT_DATA_TABLE"},
         "numbers",
         "Check the destination field with p.name('variable',id) on both branches.",
     )
@@ -46,7 +48,9 @@ def groups():
     yield group(listeners.COMMANDS, "api:g.listen", "Check repeat input, cancellation and room entry.")
     yield group({"EVENT_CALL_CUSTOM_EVENT"}, "api:events", "Check caller variables and actor parameters.")
     yield group({"EVENT_GBVM_SCRIPT"}, "api:gbvm", "Preflight supported opcodes and test the final variables.")
-    yield group(dialogue.COMMANDS, "interface", "Check window position, selected label, closing button and result field.")
+    yield group(
+        dialogue.COMMANDS, "interface", "Check window position, selected label, closing button and result field."
+    )
     yield group({"EVENT_SOUND_PLAY_EFFECT"}, "audio", "Check effect ownership, routing and audible response.")
 
     yield port("ACTOR_SET_COLLISION_BOX", "bodies", "Check the resized box at a wall and a doorway.")
@@ -66,7 +70,7 @@ def groups():
         "Inspect the selected palette on the final ROM.",
     )
     yield port(
-        "IF_DEVICE_SGB IF_DEVICE_GBA SET_SGB_COLOR_AREA PALETTE_SET_SGB",
+        "SET_SGB_COLOR_AREA PALETTE_SET_SGB",
         "api:device",
         "Check the hardware branch and fallback on a second model.",
     )
@@ -74,11 +78,6 @@ def groups():
         "ADVENTURE_STATE_SET PLATFORMER_STATE_SET PLAYER_BOUNCE REMOVE_ADVENTURE_CALLBACK_SCRIPT REMOVE_PLATFORMER_CALLBACK_SCRIPT SET_ADVENTURE_CALLBACK_SCRIPT SET_PLATFORMER_CALLBACK_SCRIPT",
         "motion",
         "Check the controller change during play and after reentry.",
-    )
-    yield port(
-        "DATA_TABLE RESET_VARIABLES VARIABLE_MATH_EVALUATE RNG_SEED",
-        "numbers",
-        "Check signed results and variable order.",
     )
     yield port("ENGINE_FIELD_SET ENGINE_FIELD_STORE", "api:game", "Map the setting to the matching V3 system.")
     yield port("LINK_CLOSE LINK_HOST LINK_JOIN LINK_TRANSFER", "link", "Test both endpoints and disconnection.")

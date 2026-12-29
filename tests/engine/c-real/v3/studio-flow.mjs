@@ -1,5 +1,6 @@
 import test from "node:test";
-import { starter, modify, archive, compare } from "./native-project.mjs";
+import { PNG } from "pngjs";
+import { add, starter, modify, archive, compare } from "./native-project.mjs";
 import { compose, skip } from "./fixture.mjs";
 
 const number = (value) => ({ type: "number", value });
@@ -62,8 +63,88 @@ g.build()`,
   );
 });
 
-async function script(t, expected, make) {
+test(
+  "Studio resets, data-table rows and string math give the same signed words on both engines",
+  {
+    skip,
+    timeout: 120000,
+  },
+  async (t) => {
+    await script(
+      t,
+      { row: 1, amount: -43, days: 9, price: 16, flags: 42, rounded: -2, cleared: 0, trial: 1 },
+      (event) => {
+        const set = (variable, value) => event("SET_VALUE", { variable: String(variable), value: number(value) });
+        const calculate = (variable, expression) =>
+          event("VARIABLE_MATH_EVALUATE", { variable: String(variable), expression });
+        const rows = [
+          [12, 4, 3],
+          [-43, 9, 16],
+        ].map((row, i) => ({ id: "row" + i, label: "Row" + i, values: row.map(number) }));
+        return [
+          set(6, 99),
+          event("RESET_VARIABLES"),
+          event("RNG_SEED"),
+          set(0, 1),
+          event("DATA_TABLE", { indexVariable: "0", data: { label: "items", variables: ["1", "2", "3"], rows } }),
+          calculate(4, "max(abs($1$),2) - ($2$ >> 3)"),
+          calculate(5, "-7 / 3"),
+          calculate(7, "(isqrt($3$) * 3 + 1 == 13) && !($2$ < 1)"),
+        ];
+      },
+    );
+  },
+);
+
+test(
+  "signed lookup rows across an 8 KiB boundary snapshot their own index and reject missing rows",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(index=1365,cost=0,heat=0,ok=0)
+rows=[[0,0,0]]*10924
+rows[1365]=[10923,-32768,32767]
+rows[10923]=[-1,29,-400]
+read=g.lookup("stock","index",["index","cost","heat"],rows)
+g.controls(a="ok="+read,b="index=10924; ok="+read)
+g.test("cross","a:4 -:8").expect(index=10923,cost=-32768,heat=32767,ok=1).then(
+   "a:4 -:8",index=-1,cost=29,heat=-400,ok=1
+).then("a:4 -:8",index=-1,cost=29,heat=-400,ok=0).then(
+   "b:4 -:8",index=10924,cost=29,heat=-400,ok=0,overflow=0
+)
+g.build()`,
+    );
+  },
+);
+
+test(
+  "imported device branches read the running hardware even with SGB enabled",
+  { skip, timeout: 120000 },
+  async (t) => {
+    await script(
+      t,
+      { color: 1, advance: 2, adapter: 2 },
+      (event) =>
+        ["IF_COLOR_SUPPORTED", "IF_DEVICE_GBA", "IF_DEVICE_SGB"].map((command, i) => {
+          const set = (value) => event("SET_VALUE", { variable: String(i), value: number(value) });
+          return event(command, {}, { true: [set(1)], false: [set(2)] });
+        }),
+      { colorMode: "mixed", sgbEnabled: true },
+    );
+  },
+);
+
+async function script(t, expected, make, settings) {
   const project = await starter(t);
+  if (settings) await modify(project, "project/settings.gbsres", (row) => Object.assign(row, settings));
+  if (settings?.sgbEnabled) {
+    const frame = new PNG({ width: 256, height: 224 });
+    frame.data.fill(255);
+    for (let i = 0; i < frame.data.length; i += 32) frame.data[i + 1] = 0;
+    await add(project, "assets/sgb/border.png", PNG.sync.write(frame));
+  }
   const fields = Object.keys(expected);
   await modify(project, "project/variables.gbsres", (source) => {
     source.variables = fields.map((name, id) => ({ id: String(id), name, symbol: "var_" + name }));
@@ -79,6 +160,8 @@ async function script(t, expected, make) {
 p=StudioProject("assets/source.zip")
 assert p.report()["ready"],p.report()
 g=p.game()
+if ${settings?.sgbEnabled ? "True" : "False"}:
+    assert g.sgb.enabled and g.sgb.frame
 values=${JSON.stringify(Object.values(expected))}
 for start in range(0,len(values),8):
     expected={p.name("variable",str(i)):values[i] for i in range(start,min(start+8,len(values)))}

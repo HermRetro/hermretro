@@ -4,8 +4,8 @@ from itertools import chain
 from pathlib import Path
 
 from ..graphics.codec import verify_tiles
-from .contract import SPEC, ident
-from .emit import array
+from .contract import SPEC, ident, number
+from .emit import array, module
 
 PAGE_BITS = 13
 PAGE_SIZE = 1 << PAGE_BITS
@@ -47,6 +47,46 @@ def register_table(game, name, values, check_tiles, tile_height):
     return symbol
 
 
+def register_lookup(game, name, index, fields, rows):
+    name = ident(name)
+    if not isinstance(fields, (list, tuple)) or not 1 <= len(fields) <= 32:
+        raise ValueError(f"{name}: give 1 to 32 field names for the columns")
+    for key in (index, *fields):
+        if ident(key) not in game.fields:
+            raise ValueError(f"{name}: declare field {key} before the lookup")
+    if len(set(fields)) != len(fields):
+        raise ValueError(f"{name}: use distinct destination fields")
+    if not isinstance(rows, (list, tuple)) or not 1 <= len(rows) <= 32768:
+        raise ValueError(f"{name}: give 1 to 32768 rows")
+    data = bytearray()
+    for i, row in enumerate(rows):
+        if not isinstance(row, (list, tuple)) or len(row) != len(fields):
+            raise ValueError(f"{name}: row {i} needs {len(fields)} values")
+        for key, value in zip(fields, row):
+            number(value, -32768, 32767, f"{name} row {i} column {key}")
+            data.extend(value.to_bytes(2, "little", signed=True))
+    symbol = register_table(game, name, data, None, 8)
+    game.lookups[name] = symbol, tuple(fields), len(rows)
+    return f"hr_lookup_{name}({index})"
+
+
+def lookup_readers(game, out):
+    # Capture the index before any destination changes. A row can span two banks.
+    for name, (symbol, fields, count) in game.lookups.items():
+        signature = f"uint8_t hr_lookup_{name}(uint16_t hr_index) BANKED"
+        out.header += signature + ";\n"
+        assign = "\n    ".join(f"{key} = hr_row[{i}];" for i, key in enumerate(fields))
+        out.files[f"game_lookup_{name}.c"] = module(f"""
+{signature} {{
+    int16_t hr_row[{len(fields)}];
+    if (hr_index >= {count}u) return 0;
+    if (!hr_copy(&{symbol}, (uint32_t)hr_index * {2 * len(fields)}u, hr_row, sizeof(hr_row))) return 0;
+    {assign}
+    return 1;
+}}
+""")
+
+
 def compile_data(game, plan, out, internal=()):
     pages = {}
     index = []
@@ -84,3 +124,4 @@ def compile_data(game, plan, out, internal=()):
     out.header += "".join(f"extern const hr_data_t {symbol};\n" for symbol in plan.data)
     out.files["game_data_index.c"] = '#include "game_runtime.h"\n' + "\n".join(index) + "\n"
     out.files["game_data_reader.c"] = Path(__file__).with_suffix(".c").read_text()
+    lookup_readers(game, out)

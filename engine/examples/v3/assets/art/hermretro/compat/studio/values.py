@@ -4,7 +4,8 @@ import re
 
 from ...compiler.contract import BUTTONS, number
 from .arithmetic import BINARY, COMPARE, UNARY, binary, signed, unary
-from .catalog import items, string
+from .catalog import items, string, symbol
+from .expressions import Expression
 from .targets import DIRECTIONS
 
 
@@ -41,6 +42,7 @@ class Variables:
         self.game = game
         self.refs = {}
         self.constants = {}
+        self.reset_used = False
         group = catalog.singles.get("variables", {})
         for row in items(group.get("variables", []), "variables", limit=512):
             self.declare(row)
@@ -156,7 +158,11 @@ class Variables:
         if command == "EVENT_IF_INPUT":
             return "held & " + mask(args.get("input"))
         if command == "EVENT_IF_COLOR_SUPPORTED":
-            return "_cpu==CGB_TYPE"
+            return "HR_CGB"
+        if command == "EVENT_IF_DEVICE_GBA":
+            return "HR_GBA"
+        if command == "EVENT_IF_DEVICE_SGB":
+            return self.game.sgb.detect() if self.game.sgb.enabled else "0"
         if command == "EVENT_IF_CURRENT_SCENE_IS":
             return "stage==ROOM_" + self.catalog.name("scene", args.get("sceneId"))
         if command == "EVENT_IF_VALUE_COMPARE":
@@ -178,11 +184,53 @@ class Variables:
             raise ValueError(f"Use a comparison operator, got {operation!r}")
         return f"({left} {operation} {right})"
 
+    def table(self, args, site):
+        table = args.get("data")
+        if not isinstance(table, dict) or not isinstance(table.get("variables"), list):
+            raise ValueError("Use a data table with variables and rows")
+        columns = table["variables"]
+        rows = items(table.get("rows"), "table rows", limit=32768)
+        if not columns or not rows:
+            return []
+        index = self.field(args.get("indexVariable"), site)
+        fields = [self.field(key, site) for key in columns]
+        resolved = []
+        for i, row in enumerate(rows):
+            values = row.get("values")
+            if not isinstance(values, list) or len(values) > len(fields):
+                raise ValueError(f"Give up to {len(fields)} values for table row {i}")
+            data = []
+            for value in values:
+                if value is None:
+                    data.append(0)
+                elif isinstance(value, dict) and value.get("type") in ("constant", "number"):
+                    data.append(int(self.value(value, site)))
+                else:
+                    raise ValueError(f"Use numbers or constants in table row {i}")
+            resolved.append(data + [0] * (len(fields) - len(data)))
+        self.catalog.diag.note("Table indices start at zero. A missing row leaves all destinations unchanged.")
+        call = self.game.lookup(symbol("table", site.path, "table"), index, fields, resolved)
+        return [("write", call)]
+
+    def finish(self):
+        if self.reset_used:
+            # Later scenes can introduce globals. Keep engine and plugin fields out of the reset.
+            writes = " ".join(f"{field}=0;" for field in sorted(set(self.refs.values())))
+            self.game.headers.append("#define GS_RESET_VARIABLES() do { " + writes + " } while (0)")
+
     def assignment(self, command, args, site):
+        if command == "EVENT_RESET_VARIABLES":
+            self.reset_used = True
+            return "GS_RESET_VARIABLES()"
+        if command == "EVENT_RNG_SEED":
+            self.random_note()
+            return "hr_seed(((uint16_t)DIV_REG << 8) ^ ticks)"
         if command == "EVENT_VARIABLE_MATH":
             return self.math(args, site)
         field = self.field(args.get("variable"), site)
-        if command == "EVENT_SET_VALUE":
+        if command == "EVENT_VARIABLE_MATH_EVALUATE":
+            value = Expression(self, site, args.get("expression", "0")).evaluate()
+        elif command == "EVENT_SET_VALUE":
             value = self.value(args.get("value"), site)
         elif command in ("EVENT_INC_VALUE", "EVENT_DEC_VALUE"):
             value = binary(self.game, "add" if command == "EVENT_INC_VALUE" else "sub", field, "1")

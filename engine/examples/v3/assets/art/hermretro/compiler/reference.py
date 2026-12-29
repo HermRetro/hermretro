@@ -87,7 +87,7 @@ CALLS = {
     "market": "g.market.stall g.market.producer g.inventory.wallet",
     "materials": "g.simulate g.terrain",
     "motion": "g.player actor.movement actor.ability",
-    "numbers": "g.use",
+    "numbers": "g.lookup g.use",
     "palettes": "g.palette",
     "particles": "g.burst g.trail",
     "pause": "g.pause g.freeze",
