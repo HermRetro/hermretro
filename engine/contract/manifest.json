@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1296,
  "symlink_count": 0,
- "total_bytes": 41389001,
+ "total_bytes": 41390344,
  "suffix_counts": {
   ".js": 480,
   ".py": 277,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "f23299849124127d05f5b5b15fc8660335d142359b3f72ab9f9314d4b11cefc1",
+ "aggregate_sha256": "7e3f7b00f0c54be6df1d1d14e0fabc7116eddd9a6971de38c0cc2d1e199b70ce",
  "entries": [
   {
    "path": "LICENSE",
@@ -1102,9 +1102,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/gbvm/__init__.py",
    "type": "file",
-   "size": 4115,
+   "size": 5499,
    "mode": "0o644",
-   "sha256": "604b8319891cf3d4629f2bb3546069d032d8c0b9bc23b57280518fef426911bb"
+   "sha256": "7a78d8bfe5f6f4a6df0409e72270a0ef7f553290ccabfe597f127e815704af32"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/gbvm/assembly.py",
@@ -1368,9 +1368,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/scripts.py",
    "type": "file",
-   "size": 13981,
+   "size": 13908,
    "mode": "0o644",
-   "sha256": "39c2145ec8ffc128d5fca4096e14bcf9bc688020125063c97a5212811453773d"
+   "sha256": "c5539c9654c5bae878092d14766c4b3e37ad5ec609a4ffc0f978f0051b9d09c1"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/sound.py",
@@ -2201,9 +2201,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/sequence/tasks.py",
    "type": "file",
-   "size": 5629,
+   "size": 5661,
    "mode": "0o644",
-   "sha256": "f1df6df57142abe68c3c25d9746c4d3ccd883b8f1e081fac7af113985233e39b"
+   "sha256": "845a1b28fdb292675471d4fa1edb29a853fe981f3529544d8e3ad1f9403ca8f6"
   },
   {
    "path": "examples/v3/assets/art/hermretro/sequence/visuals.py",
@@ -3736,7 +3736,7 @@
    "type": "file",
    "size": 100750,
    "mode": "0o644",
-   "sha256": "4547840c1b17bfb5e37ea2508719093853d1a9ffbe87ab8e4359449b167a5cf6"
+   "sha256": "71bfce2b418543fee962f79c2bd40d730edb548be18980c38716751946e93a34"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

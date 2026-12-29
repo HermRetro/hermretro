@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ...compiler.contract import number
+from .. import gbvm
 from . import (
     camera,
     dialogue,
@@ -302,7 +303,4 @@ class Scripts:
             raise ValueError("Bind GBVM asset references explicitly")
         name = symbol("gbvm", site.path, "vm")
         variables = {**self.variables.refs, **site.bindings}
-        action = self.game.gbvm(
-            name, args.get("script"), variables=variables, room=self.catalog.name("scene", site.scene), start=False
-        )
-        return [("do", action), ("join", name)]
+        return gbvm.event(self.game, name, args.get("script"), variables, self.catalog.name("scene", site.scene))

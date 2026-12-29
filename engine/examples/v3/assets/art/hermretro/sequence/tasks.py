@@ -31,7 +31,7 @@ class Tasks:
         self.listeners = Listeners(self)
 
     def add(self, name, steps, room, start, loop, local, finish, cancel, handle=None, locked=False):
-        if ident(name) in self.items:
+        if ident(name) in self.items or name in self.game.vm_scripts:
             raise ValueError(f"Duplicate task {name}")
         if not steps:
             raise ValueError(f"{name}: give the task at least one step")

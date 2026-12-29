@@ -2,6 +2,32 @@ import test from "node:test";
 import { starter, modify, archive, add, compare } from "./native-project.mjs";
 import { compose, skip } from "./fixture.mjs";
 
+test("immediate GBVM writes, reads and test markers share the surrounding Studio task", { skip }, async (t) => {
+  const project = await starter(t);
+  const fields = ["score", "copy", "button"];
+  await modify(project, "project/variables.gbsres", (source) => {
+    source.variables = fields.map((name, id) => ({ id: String(id), name, symbol: "var_" + name }));
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      { id: "reset", command: "EVENT_SET_FALSE", args: { variable: "0" } },
+      {
+        id: "award", command: "EVENT_GBVM_SCRIPT",
+        args: { script: "VM_SET_CONST 0, 12\nVM_SET 1, 0\nVM_INPUT_GET 2, .JOY0\nVM_TEST_TERMINATE .TEST_WAIT_VBL" },
+      },
+      { id: "extra", command: "EVENT_INC_VALUE", args: { variable: "0" } },
+    ];
+  });
+  const { build } = await compose(t, `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+g=p.game()
+info=g.inspect()["game"]
+assert len(info["tasks"])==1 and len(info["gbvm"])==1,info
+g.check("award","-:12",**{p.name("variable",str(i)):n for i,n in enumerate([13,12,0])})
+g.build()`, await archive(project));
+  await compare(project, build, ...fields);
+});
+
 function story(scene) {
   scene.script = [
     { id: "initial", command: "EVENT_SET_VALUE", args: { variable: "0", value: { type: "number", value: 7 } } },

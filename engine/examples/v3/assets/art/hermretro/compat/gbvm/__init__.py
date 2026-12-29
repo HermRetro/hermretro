@@ -31,13 +31,18 @@ def bindings(values, fields):
 @dataclass
 class Script:
     name: str
-    code: str
+    code: str | None
     lines: list[int]
     fields: list[str]
     gates: bool
     saves: SaveAccess
+    breakpoint: bool = False
 
     def compile(self, out):
+        if self.code is None:
+            if self.breakpoint:
+                out.header += "\n#include <gbdk/emu_debug.h>\n"
+            return
         out.header += f"\nuint8_t hr_gbvm_{self.name}(void) BANKED;\n"
         out.files[f"game_gbvm_{self.name}.c"] = module(self.code)
 
@@ -94,8 +99,9 @@ uint8_t hr_gbvm_{name}(void) BANKED {{
 """
 
 
-def register(game, name, source, variables, constants, **options):
-    ident(name)
+def prepare(game, name, source, variables, constants):
+    if ident(name) in game.vm_scripts or name in game.tasks.items:
+        raise ValueError(f"Duplicate task {name}")
     values = {} if constants is None else constants
     if not isinstance(values, dict) or any(
         not isinstance(key, str) or not NAME.fullmatch(key) or type(value) is not int for key, value in values.items()
@@ -106,14 +112,18 @@ def register(game, name, source, variables, constants, **options):
         frame, instructions, blocks = translate(name, source, game.fields, refs, values)
     except ValueError as exc:
         raise ValueError(f"{name}: {exc}") from None
-    local = {"pc": 0, **{f"s{i}": 0 for i in range(frame.maximum)}}
-    if frame.wait:
-        local["delay"] = 0
-    code = program(name, instructions, blocks, frame)
     if frame.players > 1:
         game.sgb.pad(frame.players)
     if frame.numbers:
         game.use("numbers")
+    return frame, instructions, blocks
+
+
+def schedule(game, name, frame, instructions, blocks, **options):
+    local = {"pc": 0, **{f"s{i}": 0 for i in range(frame.maximum)}}
+    if frame.wait:
+        local["delay"] = 0
+    code = program(name, instructions, blocks, frame)
     action = game.task(name, ("until", f"hr_gbvm_{name}()"), local=local, **options)
     if frame.saves.requests:
         game.use("save")
@@ -121,3 +131,24 @@ def register(game, name, source, variables, constants, **options):
         name, code, [cmd.line for cmd in instructions], sorted(frame.used), frame.gates, frame.saves
     )
     return action
+
+
+def register(game, name, source, variables, constants, **options):
+    compiled = prepare(game, name, source, variables, constants)
+    return schedule(game, name, *compiled, **options)
+
+
+# Only unconditional, stack-free operations can share the surrounding
+# event's task. New instructions keep their own scheduler by default.
+IMMEDIATE = {"VM_SET", "VM_SET_CONST", "VM_INPUT_GET", "VM_RAND", "VM_TEST_TERMINATE"}
+
+
+def event(game, name, source, variables, room):
+    frame, instructions, blocks = prepare(game, name, source, variables, None)
+    if len(instructions) <= 16 and all(cmd.op in IMMEDIATE for cmd in instructions):
+        game.vm_scripts[name] = Script(
+            name, None, [cmd.line for cmd in instructions], sorted(frame.used), False, frame.saves, frame.breakpoint
+        )
+        return [("write", blocks[i].code) for i in range(len(instructions))]
+    action = schedule(game, name, frame, instructions, blocks, room=room, start=False)
+    return [("do", action), ("join", name)]

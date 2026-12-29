@@ -19,6 +19,8 @@ g.test("collect","-:8").expect(score=0).then("a:4 -:8",score=12,tasks={"reward":
 g.build()
 ```
 
+`g.gbvm` always creates a task. On import, up to 16 consecutive VM_SET, VM_SET_CONST, VM_INPUT_GET, VM_RAND or VM_TEST_TERMINATE instructions can run inside the calling event. These keep a source line map without adding a task.
+
 Map names or numeric slots to declared fields. A field name works directly. Labels use `name:` or `1$:`. Supply event text without assembler headers.
 
 * Use VM_SET, VM_SET_CONST, VM_PUSH_CONST, VM_PUSH_VALUE, VM_POP, VM_RESERVE, VM_IF, VM_IF_CONST, VM_JUMP, VM_LOOP, VM_STOP, VM_IDLE, VM_INPUT_WAIT, VM_INPUT_GET (`.JOY0`–`.JOY3`, extra [SGB pads](devices.md) need `target="compatible"`), or VM_INVOKE for b_wait_frames, _wait_frames.

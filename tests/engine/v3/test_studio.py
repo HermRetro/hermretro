@@ -9,6 +9,35 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioProjects(StudioFixture):
+    def test_short_vm_events_use_the_parent_task_and_keep_their_line_map(self):
+        self.change("project/variables.gbsres", variables=[dict(id="0", name="points", symbol="var_points")])
+        assigned = "VM_SET_CONST 0, 1"
+        bodies = [
+            "\n".join([assigned] * 16),
+            "\n".join([assigned] * 17),
+            "VM_INPUT_WAIT 16",
+            "VM_IDLE",
+            "VM_PUSH_CONST 8\nVM_SET 0, .ARG0\nVM_POP 1",
+        ]
+        self.change(SCENE, script=[dict(command="EVENT_GBVM_SCRIPT", args=dict(script=body)) for body in bodies])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+g=p.game()
+scripts=g.inspect()["game"]
+inline=set(scripts["gbvm"])-set(scripts["tasks"])
+assert len(inline)==1 and len(scripts["gbvm"])==5,scripts
+name=inline.pop()
+assert scripts["gbvm"][name]==dict(lines=list(range(1,17)),fields=[p.name("variable","0")])
+try:
+    g.task(name,("wait",1))
+except ValueError as exc:
+    assert "Duplicate task" in str(exc)
+else:
+    raise AssertionError("A new task could hide the inline script's line map")
+g.build()"""
+        )
+
     def test_studio_fallbacks_resolve_source_ids_without_repairing_explicit_references(self):
         self.change("project/settings.gbsres", startSceneId="gone", defaultFontId="absent")
         self.change("project/user_settings.gbsres", _resourceType="settings", zoom=75)
