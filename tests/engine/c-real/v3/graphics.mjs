@@ -202,6 +202,63 @@ function litPixels(image) {
 }
 
 for (const height of [8, 16]) {
+  test(`8x${height} layered pieces preserve negative offsets and clip partial cells at the window`, { skip }, async (t) => {
+    await compose(t, `from hermretro import Game
+h=${height}
+g=Game(sprite_height=h,ordered=0,mirrored=0,clear=0)
+g.art.metasprite("stack",(24,2*h),[
+    dict(x=16,y=h,pixels=["1"*8]*h,behind=True,dmg=1),
+    dict(pixels=["2"*8]*h),
+    dict(x=8,y=4,pixels=["3"*8]*h),
+])
+g.art.metasprite("dot",(8,h),[dict(x=7,y=h-1,pixels="1")])
+g.native("""
+hr_draw(POSE_stack,8,16,0);
+hr_draw(POSE_stack,40,32,S_FLIPX|S_FLIPY);
+hr_window_left=40; hr_window_top=64; hr_window_bottom=104;
+hr_draw(POSE_dot,32,64-sprite_height,0);
+hr_draw(POSE_dot,20,64-sprite_height,0);
+hr_window_top=hr_window_bottom=144; hr_window_left=0;
+ordered=shadow_OAM[0].x==32 && shadow_OAM[0].y==32+sprite_height && (shadow_OAM[0].prop&0x90)==0x90 &&
+    shadow_OAM[1].x==16 && shadow_OAM[1].y==32 && shadow_OAM[2].x==24 && shadow_OAM[2].y==36;
+mirrored=shadow_OAM[3].x==48 && shadow_OAM[3].y==48 && shadow_OAM[4].x==64 &&
+    shadow_OAM[4].y==48+sprite_height && shadow_OAM[5].x==56 && shadow_OAM[5].y==44+sprite_height &&
+    shadow_OAM[3].tile==shadow_OAM[0].tile && shadow_OAM[3].prop==(shadow_OAM[0].prop^(S_FLIPX|S_FLIPY));
+clear=shadow_OAM[6].x==35 && shadow_OAM[6].y==79;
+""",phase="render")
+g.check("layers","-:6",ordered=1,mirrored=1,clear=1,peak=7,dropped=0,overflow=0)
+g.build()`);
+  });
+
+  test(`adjacent 8x${height} pieces keep order, flips and the last free sprite slot`, { skip }, async (t) => {
+    await compose(t, `from hermretro import Game
+g=Game(sprite_height=${height},order=0,mirrored=0,clipped=0,last_piece=0)
+left=dict(pixels=["1"*8]*${height})
+right=dict(x=8,pixels=["2"*8]*${height},behind=True,dmg=1)
+g.art.metasprite("row",(16,${height}),[left,right])
+g.art.metasprite("back",(16,${height}),[right,left])
+g.native("""
+hr_draw(POSE_row,144,144-sprite_height,0);
+hr_draw(POSE_back,10,40,S_FLIPX|S_FLIPY);
+hr_draw(POSE_back,-8,10,0);
+hr_window_left=32; hr_window_top=64; hr_window_bottom=88;
+hr_draw(POSE_row,24,64,0);
+hr_window_top=hr_window_bottom=144; hr_window_left=0;
+hr_draw(2,0,0,0);
+order=shadow_OAM[0].x==152 && shadow_OAM[1].x==160 && shadow_OAM[1].y==160-sprite_height;
+mirrored=shadow_OAM[2].x==18 && shadow_OAM[3].x==26 && shadow_OAM[2].tile==shadow_OAM[1].tile &&
+    shadow_OAM[2].prop==(shadow_OAM[1].prop^(S_FLIPX|S_FLIPY)) && (shadow_OAM[2].prop & 0x90)==0x90;
+clipped=shadow_OAM[4].x==8 && shadow_OAM[5].x==32 && shadow_OAM[5].tile==shadow_OAM[0].tile;
+if ((pressed & J_A) && hr_reserve_sprites(33)) {
+    hr_draw(POSE_back,0,0,0);
+    last_piece=shadow_OAM[39].x==16 && shadow_OAM[39].tile==shadow_OAM[1].tile;
+}
+""",phase="render")
+g.test("pair","-:6",sync=True).expect(order=1,mirrored=1,clipped=1,peak=6,dropped=0,overflow=0).then(
+    "a:4",peak=40,dropped=1,overflow=2,last_piece=1)
+g.build()`);
+  });
+
   test(`8x${height} sprites clip against window edges after negative and far screen coordinates`, { skip }, async (t) => {
     await compose(t, `from hermretro import Game
 g=Game(sprite_height=${height},edges=0)

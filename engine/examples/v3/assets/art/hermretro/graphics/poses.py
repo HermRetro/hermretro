@@ -3,6 +3,17 @@
 from ..compiler.emit import array
 
 
+def relative_pieces(parts):
+    """GBDK metasprites store signed deltas from the last piece, in drawing order."""
+    # All origins fit the 64px pose canvas. No delta can be -128,
+    # which GBDK reserves for the end of the list.
+    x = y = 0
+    for left, top, tile, flags in parts:
+        yield from ((top - y) & 255, (left - x) & 255, tile, flags)
+        x, y = left, top
+    yield 128  # metasprite_end
+
+
 def emit_poses(art, out, header, definitions, plan):
     if not art.poses:
         return
@@ -23,6 +34,7 @@ def emit_poses(art, out, header, definitions, plan):
             "extern const uint8_t hr_single[][2];",
         ]
         entries = ", ".join(f"{{{parts[0][2]}, {parts[0][3]}}}" for parts in art.poses.values())
+        plan.charge("art", "rom", count * 2)
         # Actor rendering reads this table directly across banks.
         out.files["art_single.c"] = '#include "art.h"\nconst uint8_t hr_single[][2] = {' + entries + "};\n"
         definitions.append("""
@@ -52,44 +64,48 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
     refs = []
     for name, parts in art.poses.items():
         width, height = art.pose_info[name][:2]
-        record = (len(parts), width, height, *(n for part in parts for n in part))
+        # A partly filled tile still covers a full OAM cell. Its edge
+        # can extend past the canvas, especially on offset layers.
+        right = max((p[0] + 8 for p in parts), default=0)
+        bottom = max((p[1] + art.height for p in parts), default=0)
+        record = (len(parts), width, height, right, bottom, *relative_pieces(parts))
         if record not in tables:
             tables[record] = f"parts_{name}"
             definitions.append(array(tables[record], record, private=True))
         refs.append(tables[record])
     definitions.append("static const uint8_t *const hr_poses[] = { " + ", ".join(refs) + " };")
+    plan.charge("art", "rom", 2 * count + sum(map(len, tables)))
     definitions.append(draw_many(count, art.height))
 
 
 def draw_many(count, height):
     return f"""
+#include <gb/metasprites.h>
 void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {{
     const uint8_t *p;
-    uint8_t n, w, h;
+    uint8_t n, w, h, right, bottom;
     if (pose >= {count}) return;
     p = hr_poses[pose];
     n = *p++; w = *p++; h = *p++;
-    /* A fully visible, unflipped group needs one bounds and capacity check.
-       Round the last piece up so a short pose never spills over the HUD. */
-    uint8_t high = (h + {height - 1}) & {256 - height};
-    if (!flip && (uint16_t)x <= 160u - w && (uint16_t)y <= 144u - high &&
-        (y + high <= hr_window_top || y >= hr_window_bottom || x + w <= hr_window_left)) {{
-        OAM_item_t *piece = hr_reserve_sprites(n);
-        if (piece) {{
-            uint8_t left = x + 8, top = y + 16;
-            while (n--) {{
-                piece->x = left + *p++;
-                piece->y = top + *p++;
-                piece->tile = *p++;
-                piece->prop = *p++;
-                ++piece;
-            }}
+    if (!n) return;
+    right = *p++; bottom = *p++;
+    /* One capacity check for a visible group. Fall back to individual
+       pieces at the screen, window or OAM limit to preserve priority. */
+    if (!flip && (uint16_t)x <= 160u - right && (uint16_t)y <= 144u - bottom &&
+        ((uint8_t)(y + bottom) <= hr_window_top || (uint8_t)y >= hr_window_bottom ||
+         (uint8_t)(x + right) <= hr_window_left)) {{
+        uint8_t slot = hr_claim_sprites(n);
+        if (slot != 255) {{
+            move_metasprite_ex((const metasprite_t *)p, 0, 0, slot, x + 8, y + 16);
             return;
         }}
     }}
+    int8_t left = 0, top = 0;
     for (; n; --n, p += 4) {{
-        int16_t dx = (flip & S_FLIPX) ? (int16_t)w - 8 - p[0] : p[0];
-        int16_t dy = (flip & S_FLIPY) ? (int16_t)h - {height} - p[1] : p[1];
+        top += (int8_t)p[0];
+        left += (int8_t)p[1];
+        int16_t dx = (flip & S_FLIPX) ? (int16_t)w - 8 - left : left;
+        int16_t dy = (flip & S_FLIPY) ? (int16_t)h - {height} - top : top;
         hr_sprite(x + dx, y + dy, p[2], p[3] ^ flip);
     }}
 }}

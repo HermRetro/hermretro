@@ -691,7 +691,7 @@
     "assets/art/hermretro/graphics/metasprites.py": "1e888de58994853ae05f5a24a991428a95f0ad34e74965aa3808957ac2e15ca8",
     "assets/art/hermretro/graphics/particles.py": "c1a0cb6caa886b378d0e1230991cc7a7a0f548246c82988e802e655f5e7300cf",
     "assets/art/hermretro/graphics/pixels.py": "759db9c5eee01b91ab295f7a7b44b0ac9edf1e93773b7479d8b33b4fa00e8558",
-    "assets/art/hermretro/graphics/poses.py": "0ea4cbfee232c56324f0ab8856cd2600cd83e76262ef5b097dd7670d6826eb5f",
+    "assets/art/hermretro/graphics/poses.py": "0372f54bc3fa47c4bd49bb6112d7c88bca1ea631fac384efd6cdd732d8c2d17d",
     "assets/art/hermretro/graphics/printer.py": "b6651e14f30369297abf45f770e9d61970a52e2dadb1f4fb88eb5b43b4201d21",
     "assets/art/hermretro/graphics/quantize.py": "a887f903b23a66f6a6a3366eccb108b1056458fde022ddc460bc32c0c4aeb38f",
     "assets/art/hermretro/graphics/raster.py": "a19393cdc6438f1915c4a299fc81c886d52659a1468c3570f745a5cd3c22d4e0",
@@ -2026,7 +2026,7 @@
     "data": {},
     "estimates": {
       "palettes": 1,
-      "rom": 48,
+      "rom": 50,
       "sprite_palettes": 1,
       "sprite_tiles": 1,
       "tiles": 1,
@@ -2042,7 +2042,7 @@
     "systems": {
       "art": {
         "palettes": 1,
-        "rom": 48,
+        "rom": 50,
         "sprite_palettes": 1,
         "sprite_tiles": 1,
         "tiles": 1

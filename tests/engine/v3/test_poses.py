@@ -172,6 +172,18 @@ g.build()
         self.assertLess(mirror.index("CLIP_mirror_frame7"), mirror.index("CLIP_mirror_frame0"))
         self.assertIn("set>=2", (directory / "game_tracks_4.c").read_text())
 
+    def test_pose_budget_counts_only_one_copy_of_a_shared_record(self):
+        def cost(sprites):
+            source = "\n".join(f'g.sprite("{name}",["1"*{width}]*8)' for name, width in sprites)
+            return self.convert(f"g=Game()\n{source}\ng.build()")["profile"]["systems"]["art"]["rom"]
+
+        single = cost([("still", 8)])
+        wide = cost([("run", 16)])
+        # Same tile, two single-pose bytes versus a two-byte reference,
+        # five bounds/count bytes, two pieces and a one-byte terminator.
+        self.assertEqual(wide, single + 14)
+        self.assertEqual(cost([("run", 16), ("rest", 16)]), wide + 2)
+
     def test_repeated_multipart_records_and_sequences_share_data(self):
         self.convert("""g=Game()
 for name in ("jump", "fly"):

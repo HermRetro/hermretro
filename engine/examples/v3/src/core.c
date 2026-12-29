@@ -107,11 +107,16 @@ void hr_palette(uint8_t first, uint8_t count, const uint16_t *values) {
         set_sprite_palette(first - 8, count, values);
 }
 
-OAM_item_t *hr_reserve_sprites(uint8_t count) {
-    if (count > 40 - used) return NULL;
-    OAM_item_t *first = &shadow_OAM[used];
+uint8_t hr_claim_sprites(uint8_t count) {
+    if (count > 40 - used) return 255;
+    uint8_t first = used;
     used += count;
     return first;
+}
+
+OAM_item_t *hr_reserve_sprites(uint8_t count) {
+    uint8_t slot = hr_claim_sprites(count);
+    return slot == 255 ? NULL : &shadow_OAM[slot];
 }
 
 uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags) {

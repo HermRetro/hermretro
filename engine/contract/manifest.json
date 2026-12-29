@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1308,
  "symlink_count": 0,
- "total_bytes": 41446531,
+ "total_bytes": 41447539,
  "suffix_counts": {
   ".js": 480,
   ".py": 286,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "48d2fabd225129eeff5fe8bca64cdd041b048a1482b5f1a5b106f01d617fd613",
+ "aggregate_sha256": "c21751359cc5c5559f8b3d56118cc16ee25b746d0606f14d5cb13bb6584692c3",
  "entries": [
   {
    "path": "LICENSE",
@@ -1795,9 +1795,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/poses.py",
    "type": "file",
-   "size": 4053,
+   "size": 4828,
    "mode": "0o644",
-   "sha256": "0ea4cbfee232c56324f0ab8856cd2600cd83e76262ef5b097dd7670d6826eb5f"
+   "sha256": "0372f54bc3fa47c4bd49bb6112d7c88bca1ea631fac384efd6cdd732d8c2d17d"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/printer.py",
@@ -3820,7 +3820,7 @@
    "type": "file",
    "size": 103094,
    "mode": "0o644",
-   "sha256": "b1beaea3078770f6335696c485bd7d30c3cf0e8ad1389c9166bdaf97e98ba59b"
+   "sha256": "e1eb0e6aa8cdc1db430b059f145e0b04a2c5d0f18048cd3ffadf34f7c9409690"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -3839,16 +3839,16 @@
   {
    "path": "examples/v3/src/core.c",
    "type": "file",
-   "size": 6869,
+   "size": 6991,
    "mode": "0o644",
-   "sha256": "a5f88171f1544250ab57ab40727b9c8d1db862fa33ab9c84c876cc90a998cc4b"
+   "sha256": "9c5a54c8aba589d34cfe4c8dafc979db18f34751cbb6e4233c3860cccfad07c7"
   },
   {
    "path": "examples/v3/src/core.h",
    "type": "file",
-   "size": 2371,
+   "size": 2482,
    "mode": "0o644",
-   "sha256": "762cb5602e8ce0b539d02543d41a203a254a5df8c02e36beebd7758838f7798b"
+   "sha256": "7362d945843501218ad1034fdbac12e8480be0bb66e2a41bf3741abdf2050622"
   },
   {
    "path": "examples/v3/src/joypads.h",
