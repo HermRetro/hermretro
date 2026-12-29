@@ -6,6 +6,7 @@ from ...compiler.contract import BUTTONS, number
 from . import fonts, text_controls
 from .arithmetic import BINARY, COMPARE, UNARY, binary, signed, unary
 from .catalog import items, string, symbol
+from .engine_fields import EngineFields
 from .expressions import Expression
 from .targets import DIRECTIONS
 
@@ -41,6 +42,7 @@ class Variables:
     def __init__(self, catalog, game):
         self.catalog = catalog
         self.game = game
+        self.engine_fields = EngineFields(catalog, game)
         self.refs = {}
         self.referenced = set()
         self.constants = {}
@@ -104,6 +106,10 @@ class Variables:
         if not isinstance(raw, dict) or raw.get("type") == "number":
             return str(literal(raw))
         kind = string(raw.get("type"), "expression type")
+        if kind == "expression":
+            return Expression(self, site, raw.get("value"), fold=True).evaluate()
+        if kind == "engineField":
+            return self.engine_fields.read(raw.get("value"))
         if kind == "property":
             return site.actor(raw.get("target")).read(raw.get("property"))
         if kind == "direction":

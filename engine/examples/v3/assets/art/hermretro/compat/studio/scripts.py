@@ -74,7 +74,7 @@ class Scripts:
         self.game = game
         self.variables = variables
         self.actors = ActorEvents(catalog, game, variables, sprites)
-        self.fields = engine_fields.EngineFields(catalog, game, variables)
+        self.fields = variables.engine_fields
         self.tiles = tiles.Tiles(catalog, game, variables)
         self.effects = effects.Effects(self.actors)
         self.launchers = projectiles.Launchers(catalog, game, variables, sprites)
@@ -190,7 +190,7 @@ class Scripts:
         if cmd in motion.COMMANDS:
             return motion.lower(self.game, self.catalog, site, cmd, args, branch)
         if cmd in engine_fields.COMMANDS:
-            return self.fields.action(site, cmd, args)
+            return self.fields.action(variables, site, cmd, args)
         if cmd in palettes.COMMANDS:
             return self.catalog.palettes.action(site, cmd, args)
         if cmd in tiles.COMMANDS:

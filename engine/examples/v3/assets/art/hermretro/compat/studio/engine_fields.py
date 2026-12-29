@@ -10,10 +10,9 @@ COMMANDS = {"EVENT_ENGINE_FIELD_SET", "EVENT_ENGINE_FIELD_STORE"}
 
 
 class EngineFields:
-    def __init__(self, catalog, game, variables):
+    def __init__(self, catalog, game):
         self.catalog = catalog
         self.game = game
-        self.variables = variables
         self.configured = {**DEFAULTS, **catalog.revision.defaults()}
         self.sources = {}
         self.needed = set()
@@ -51,28 +50,38 @@ class EngineFields:
         self.needed.add(key)
         return "gs_" + key
 
-    def action(self, site, cmd, args):
-        key = string(args.get("engineFieldKey"), "engine field key")
-        write = cmd == "EVENT_ENGINE_FIELD_SET"
-        raw = args.get("value")
-        value = None
-        if write:
-            value = str(SETTINGS.get(key, 0)) if raw is None else self.variables.value(raw, site)
-        if key in REGISTERS:
-            # A remaining-jumps register is calculated from the active limit.
-            if key == "plat_wall_jump_counter":
-                self.setting("plat_wall_jump_max")
-            elif key == "plat_extra_jumps_counter":
-                self.setting("plat_extra_jumps")
-            expr = register(self.game, key, value)
-        else:
+    def access(self, key, value=None):
+        if key not in REGISTERS:
             target = self.setting(key)
-            expr = f"{target}=({shape(key)})({value})" if write else target
-        if not write:
-            # VM_GET_INT8 sign extends even fields stored as UBYTE.
-            if shape(key) != "int16_t":
-                expr = f"(int8_t)({expr})"
-            expr = f"{self.variables.field(raw, site)}=({expr})"
+            return target if value is None else f"{target}=({shape(key)})({value})"
+        # A remaining-jumps register is calculated from the active limit.
+        if key == "plat_wall_jump_counter":
+            self.setting("plat_wall_jump_max")
+        elif key == "plat_extra_jumps_counter":
+            self.setting("plat_extra_jumps")
+        return register(self.game, key, value)
+
+    def read(self, key, *, store=False):
+        key = string(key, "engine field key")
+        if not store and key not in SETTINGS and key not in REGISTERS and key not in DEFAULTS:
+            self.catalog.diag.note(f"Missing engine field {key} reads as zero in a Studio script value.")
+            return "0"
+        value = self.access(key)
+        # Script-value fetches keep UBYTE unsigned. The separate legacy
+        # store event uses VM_GET_INT8 and sign-extends every byte.
+        cast = shape(key)
+        if store and cast == "uint8_t":
+            cast = "int8_t"
+        return f"({cast})({value})"
+
+    def action(self, variables, site, cmd, args):
+        key = string(args.get("engineFieldKey"), "engine field key")
+        raw = args.get("value")
+        if cmd == "EVENT_ENGINE_FIELD_SET":
+            value = str(SETTINGS.get(key, 0)) if raw is None else variables.value(raw, site)
+            expr = self.access(key, value)
+        else:
+            expr = f"{variables.field(raw, site)}={self.read(key, store=True)}"
         return [("do", expr)]
 
     def bind(self, key, name):

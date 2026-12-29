@@ -37,6 +37,8 @@ Missing explicit references still block import.
 * The first overlapping [zone](actors.md#interactions) wins. Platforms can repeat on a fresh
   press and shooters can test camera entry. Point-and-click [hotspots](pointer.md) use A.
   Inspect `zone:<name>` or `hotspot:<name>` with the name from `p.name("trigger",id)`.
+* An engine field used in math keeps its declared sign. The older Store event reads
+  every byte as signed. Embedded math folds constants before running.
 * Check diagonal corners, pushing and camera bounds with the V3 body. Engine fields use Studio
   units. Platform and adventure keep signed rates and 1/32-pixel positions. Dashes cap at
   32 pixels per update. Check the landing when the mask allows crossing walls.

@@ -3,6 +3,35 @@ import { compareScript } from "./studio-script.mjs";
 import { compose, skip } from "./fixture.mjs";
 import { add, starter, modify, archive } from "./native-project.mjs";
 
+test("embedded math and engine field operands preserve Studio's byte and word rules", { skip }, async (t) => {
+  await compareScript(
+    t,
+    { mask: 239, stored: -17, zone: -13, inertia: -757, total: 235, folded: -3, live: -2, absent: 0 },
+    (event, scene) => {
+      scene.type = "ADVENTURE";
+      const field = (value) => ({ type: "engineField", value });
+      const math = (value) => ({ type: "expression", value });
+      const set = (id, value) => event("SET_VALUE", { variable: String(id), value });
+      const put = (engineFieldKey, value) =>
+        event("ENGINE_FIELD_SET", { engineFieldKey, value: { type: "number", value } });
+      return [
+        put("adv_dash_mask", 239),
+        set(0, field("adv_dash_mask")),
+        event("ENGINE_FIELD_STORE", { engineFieldKey: "adv_dash_mask", value: "1" }),
+        put("adv_dash_deadzone", -13),
+        set(2, field("adv_dash_deadzone")),
+        put("adv_vel_x", -757),
+        set(3, field("adv_vel_x")),
+        set(4, { type: "add", valueA: field("adv_dash_mask"), valueB: math("$1$ + 13") }),
+        set(5, math("(0 - 7) / 3")),
+        event("VARIABLE_MATH_EVALUATE", { variable: "6", expression: "(0 - 7) / 3" }),
+        set(7, math("7")),
+        set(7, field("missing_field")),
+      ];
+    },
+  );
+});
+
 test("Studio and V3 keep full velocity words, byte masks, variables and reset defaults", { skip }, async (t) => {
   await compareScript(
     t,

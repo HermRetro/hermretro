@@ -377,6 +377,32 @@ p.game()""",
             fails="GB Studio import blocked",
         )
 
+    def test_missing_field_fetch_is_visible_and_invalid_script_values_stop_at_the_event(self):
+        def assignment(kind, value):
+            return dict(command="EVENT_SET_VALUE", args={"variable": "0", "value": {"type": kind, "value": value}})
+
+        self.change(SCENE, script=[assignment("engineField", "retired_knob")])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+r=p.report()
+assert r["ready"] and "retired_knob reads as zero" in str(r["changes"]),r
+p.game().build()"""
+        )
+        self.change(
+            SCENE, script=[assignment("expression", "boom();"), assignment("engineField", "SHOOTER_TRIGGER_ACTIVATION")]
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+r=p.report()
+errors=r["unsupported"]
+assert len(errors)==2 and all(row["at"].endswith(f".script[{i}]") for i,row in enumerate(errors)),r
+assert "Compile-time" in errors[1]["reason"],r
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_link_packets_preserve_counts_and_use_explicit_fields(self):
         args = {"sendVariable": "4", "receiveVariable": "7", "size": 2}
         self.change(

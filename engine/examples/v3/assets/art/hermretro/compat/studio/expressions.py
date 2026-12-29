@@ -36,9 +36,12 @@ def word(value):
 
 
 class Expression:
-    def __init__(self, values, site, source):
+    def __init__(self, values, site, source, *, fold=False):
         self.values = values
         self.site = site
+        # Embedded expressions pass through Studio's constant optimizer.
+        # The legacy expression events emit a VM word for each number.
+        self.literal = str if fold else word
         self.stream = iter(tokens(source))
         self.next = next(self.stream)
 
@@ -87,7 +90,7 @@ class Expression:
             self.take(")")
             return result
         if token.lower() in ("true", "false"):
-            return word(int(token.lower() == "true"))
+            return self.literal(int(token.lower() == "true"))
         if token.startswith("@"):
             key = token[1:-1]
             if key not in self.values.constants:
@@ -97,6 +100,6 @@ class Expression:
             value = int(token, 16 if token.lower().startswith("0x") else 10)
             if value > 65535:
                 raise ValueError("Use 16-bit math literals")
-            return word(value)
+            return self.literal(value)
         key = token.strip("$")
         return self.values.field(str(int(key)) if key.isdecimal() else key, self.site)
