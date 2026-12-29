@@ -8,6 +8,10 @@ def emit_poses(art, out, header, definitions, plan):
         return
     header.extend(f"#define POSE_{name} {i}" for i, name in enumerate(art.poses))
     count = len(art.poses)
+    # A shared invisible sprite is common for regions and script anchors.
+    empty = [name for name, parts in art.poses.items() if not parts]
+    if len(empty) == 1:
+        header.append(f"#define HR_EMPTY_POSE POSE_{empty[0]}")
     single = [
         len(parts) == 1 and parts[0][:2] == (0, 0) and art.pose_info[name][:2] == (8, art.height)
         for name, parts in art.poses.items()

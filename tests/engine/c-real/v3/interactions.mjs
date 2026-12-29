@@ -70,6 +70,24 @@ g.build()`,
   );
 });
 
+test("a crossing moves the player into the next trigger immediately and a distant teleport fires leave once", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(jumped=0,arrived=0,left=0)
+g.player(at=(8,32),width=8,height=8)
+g.trigger("pad","++jumped; hero.x=80",edge="enter",at=(24,32))
+g.trigger("bell","++arrived",edge="enter",at=(80,32))
+g.trigger("out","++left",edge="leave",at=(80,32))
+g.on("pressed & J_A","hero.x=56",phase="before_movement")
+g.on("pressed & J_B","hero.y=120",phase="input")
+g.test("warp","-:4",sync=True).expect(jumped=0,arrived=0,left=0).then(
+    "a:1",jumped=1,arrived=1,left=0,hero={"x":80}
+).then("-:3 b:2 -:4",jumped=1,arrived=1,left=1,overflow=0)
+g.build()`,
+  );
+});
+
 test("a nearby NPC uses its mapped button and releases dialogue cleanly", { skip }, async (t) => {
   await compose(
     t,
@@ -79,6 +97,20 @@ g.player(at=(16,40))
 g.npc("ada","WAIT",button="b",at=(28,40),reach=8,facing=True)
 g.test("talk","a:4 -:4").expect(dialogue=0).then("b:4 -:10",dialogue="ada").then(
     "a:4 -:7 left:4 -:2 b:3",dialogue=0,overflow=0)
+g.build()`,
+  );
+});
+
+test("a transparent trigger can still show a conditional pose when activated", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(lit=0)
+g.sprite("empty",["........"]*8)
+g.sprite("lamp",[".111111."]*8)
+g.player(sprite="empty",at=(8,40))
+g.trigger("gate","lit=1",at=(32,40),sprite="empty",edge="enter").pose("lamp",when="lit")
+g.test("light","-:8",sync=True).expect(lit=0,peak=0).then("right:17",lit=1,peak=1,overflow=0)
 g.build()`,
   );
 });

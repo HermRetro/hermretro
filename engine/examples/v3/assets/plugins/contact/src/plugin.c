@@ -106,10 +106,8 @@ void HR(after_collision)(void) BANKED {
 #if HR_CAPACITY > 1
     uint8_t i;
     hr_actor_t *a = &actors[1];
-    int16_t top = hero.y < hero.old_y ? hero.y : hero.old_y;
-    int16_t bottom = (hero.y > hero.old_y ? hero.y : hero.old_y) + hero.h;
-    int16_t left = hero.x < hero.old_x ? hero.x : hero.old_x;
-    int16_t right = (hero.x > hero.old_x ? hero.x : hero.old_x) + hero.w;
+    int16_t top = 0, bottom = 0, left = 0, right = 0;
+    uint8_t refresh = 1;
 #if HR_CHOICE_GROUPS
     memset(selected, 0, sizeof(selected));
 #endif
@@ -123,26 +121,41 @@ void HR(after_collision)(void) BANKED {
 #ifdef HR_LIVE_DASH_MASK
         if (HR_DASH_IGNORES(HR_STUDIO_REGION(a->kind) ? 8 : 4)) continue;
 #endif
-#ifdef HR_INTERACTIONS
-        if (hr_interactions[a->kind].edge) {
-#ifdef HR_TASK_GATES
-            if (HR_CONTROLLER_BLOCKED) continue;
-#endif
-            sense(a, i);
-            continue;
-        }
-#endif
 #ifndef HR_CONTACT_EVENTS
         /* With no generated touch handlers only these live roles use the sweep. */
         if (a->role != ROLE_CHECKPOINT && a->role != ROLE_ENEMY) continue;
 #endif
-        if (!a->enabled || a->hidden || !a->awake) continue;
-        /* Avoid a bank switch for every distant object. Consider both ends of its sweep. */
-        if ((a->y >= bottom && a->old_y >= bottom) || (a->y + a->h <= top && a->old_y + a->h <= top))
+#ifdef HR_INTERACTIONS
+        const hr_interaction_t *rule = &hr_interactions[a->kind];
+#ifdef HR_TASK_GATES
+        if (rule->edge && HR_CONTROLLER_BLOCKED) continue;
+#endif
+        if (!rule->edge || !needs_full_test(a, rule))
+#endif
+        {
+            if (!a->enabled || a->hidden || !a->awake) continue;
+            /* A touch script can move either body before the next trigger.
+               Reuse the player's swept bounds only until a callback runs. */
+            if (refresh) {
+                top = hero.y < hero.old_y ? hero.y : hero.old_y;
+                bottom = (hero.y > hero.old_y ? hero.y : hero.old_y) + hero.h;
+                left = hero.x < hero.old_x ? hero.x : hero.old_x;
+                right = (hero.x > hero.old_x ? hero.x : hero.old_x) + hero.w;
+                refresh = 0;
+            }
+            if ((a->y >= bottom && a->old_y >= bottom) || (a->y + a->h <= top && a->old_y + a->h <= top))
+                continue;
+            if ((a->x >= right && a->old_x >= right) || (a->x + a->w <= left && a->old_x + a->w <= left))
+                continue;
+        }
+#ifdef HR_INTERACTIONS
+        if (rule->edge) {
+            if (sense(a, i, rule)) refresh = 1;
             continue;
-        if ((a->x >= right && a->old_x >= right) || (a->x + a->w <= left && a->old_x + a->w <= left))
-            continue;
+        }
+#endif
         if (!hr_contact(&hero, a)) continue;
+        refresh = 1;
         if (a->role == ROLE_ENEMY) {
             if ((abilities & ABILITY_STOMP) && hero.vy > 0 &&
                 (hero.y + hero.h - a->y) <= (hero.vy >> 4) + 1) {

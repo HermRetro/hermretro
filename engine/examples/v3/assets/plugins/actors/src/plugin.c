@@ -210,6 +210,9 @@ void HR(render)(void) BANKED {
 #endif
     for (i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || a->hidden || (a->hurt & 2)) continue;
+#if defined(HR_EMPTY_POSE) && !defined(HR_LAYERS) && !defined(HR_APPEARANCES)
+        if (a->pose == HR_EMPTY_POSE) continue;
+#endif
 #ifdef HR_USE_combat
         if ((a->windup & 2) && !a->clip) continue;
 #endif
