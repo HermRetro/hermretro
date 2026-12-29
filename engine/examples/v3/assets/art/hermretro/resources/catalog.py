@@ -4,6 +4,7 @@ import json
 from hashlib import sha256
 
 from ..actors.prefabs import ROLES
+from ..actors.rectangles import rectangle
 from .references import Graph, checks, scripts
 
 MAX_ENTRIES = 4096
@@ -115,6 +116,28 @@ def rooms(graph, profile):
             graph.add(key, exits=exits)
 
 
+def regions(graph):
+    game = graph.game
+    for kind, targets in (("zone", game.zones.items), ("hotspot", game.hotspots.items)):
+        for name, target in targets.items():
+            room = game.world.resolve(target.room)
+            key = graph.add(f"{kind}:{name}")
+            graph.link("room:" + room.name, kind, name)
+            if kind == "hotspot":
+                graph.add(key, priority=target.priority)
+                graph.native(key, target.action, target.when)
+                if target.actor is not None:
+                    graph.link(key, "actor", target.actor)
+            else:
+                graph.add(key, role="camera" if target.camera else "player")
+                if target.key != "0":
+                    graph.add(key, button=target.key.removeprefix("J_").lower())
+            graph.native(key, target.enter, target.leave)
+            if target.at is not None:
+                x, y, w, h = rectangle(name, room, target.at, target.size)
+                graph.add(key, at=[x, y], size=[w, h])
+
+
 def fingerprint(data):
     return sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
 
@@ -124,6 +147,7 @@ def catalog(prepared):
     images(graph)
     actors(graph)
     rooms(graph, prepared.profile)
+    regions(graph)
     scripts(graph, prepared.plan)
     checks(graph, prepared.checks)
     entries = graph.finish()

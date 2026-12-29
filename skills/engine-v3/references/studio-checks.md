@@ -34,8 +34,9 @@ Missing explicit references still block import.
   the right and left air poses. An explicit state wins until reset, including after a sheet change.
 * Actor IDs, `$self$` and script arguments resolve per scene. Swaps load the new collision box.
   Position uses the drawing anchor. Move with `x` and `y`, measure with `vectorX` and `vectorY`.
-* Check the interaction button in each scene. Platform regions can repeat on a fresh press.
-  Shooters can fire triggers on camera entry. Test the opposite edge too.
+* The first overlapping [zone](actors.md#interactions) wins. Platforms can repeat on a fresh
+  press and shooters can test camera entry. Point-and-click [hotspots](pointer.md) use A.
+  Inspect `zone:<name>` or `hotspot:<name>` with the name from `p.name("trigger",id)`.
 * Check diagonal corners, pushing and camera bounds with the V3 body. Engine fields use Studio
   units. Platform and adventure keep signed rates and 1/32-pixel positions. Dashes cap at
   32 pixels per update. Check the landing when the mask allows crossing walls.

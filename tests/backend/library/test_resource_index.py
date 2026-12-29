@@ -26,6 +26,24 @@ class ResourceIndex(ComponentCase):
         self.assertEqual(actual["mentionedBy"], ["phase:render"])
         self.assertNotIn("RuntimeError", json.dumps(actual))
 
+    def test_zone_and_hotspot_coordinates_preserve_the_source_trigger(self):
+        self.make.write_text("""from hermretro import Game
+g=Game(count=0)
+g.room("lake")
+g.pointer()
+g.zone("arrival","++count",at=(8,0),size=(152,144),camera=True)
+g.hotspot("beacon","++count",at=(32,16),size=(24,8))
+g.studio_ids={"zone:arrival":"trigger:inlet","hotspot:beacon":"trigger:tower"}
+g.build()""")
+        result = self.convert()
+        self.assertTrue(result.get("ok"), result)
+        for source, key, at in [("inlet", "zone:arrival", [8, 0]), ("tower", "hotspot:beacon", [32, 16])]:
+            self.assertEqual(self.lookup(source)["resources"], [key])
+            detail = self.lookup(key, references=True)
+            self.assertEqual(detail["at"], at)
+            self.assertEqual(detail["studioId"], "trigger:" + source)
+            self.assertIn("room:lake", detail["usedBy"])
+
     def test_imported_scene_can_be_found_by_source_id_without_reopening_the_archive(self):
         source = paths.PLUGIN_ROOT / "engine/examples/starter"
         uid = json.loads((source / "project/scenes/start/scene.gbsres").read_text())["id"]

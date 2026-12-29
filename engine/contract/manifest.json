@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1306,
  "symlink_count": 0,
- "total_bytes": 41432784,
+ "total_bytes": 41434728,
  "suffix_counts": {
   ".js": 480,
   ".py": 284,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "997f576b936e9046178a2dbe9d50e5999e9ccba6db3a51540793c894ff8b6312",
+ "aggregate_sha256": "dcd23d47bcf13f77a951caeef0b01092cd54394562755e453ee056d6187eeda0",
  "entries": [
   {
    "path": "LICENSE",
@@ -1158,9 +1158,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/__init__.py",
    "type": "file",
-   "size": 6757,
+   "size": 6927,
    "mode": "0o644",
-   "sha256": "309d7d2b053f5593accc09e39682ceba559d7c3f46fce8f90d8d7df56d7a5f9a"
+   "sha256": "4ad8d48af86ec0bf7b0bc4b3b6007df83a7fa037fde5fc71c57bd3761afcf23c"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/actor_events.py",
@@ -1228,9 +1228,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/engine_fields.py",
    "type": "file",
-   "size": 6387,
+   "size": 6147,
    "mode": "0o644",
-   "sha256": "86376c4953877b42805c21b61d5c5a98e08ec791060eb78d44dd82e4d0a10c71"
+   "sha256": "a6a428a6b25be47e031dfa46c5a1b74bb660e3d5d7877f1b85a44ff9bfd26687"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/expressions.py",
@@ -1389,9 +1389,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/scenes.py",
    "type": "file",
-   "size": 11863,
+   "size": 12004,
    "mode": "0o644",
-   "sha256": "b6497f9bf22f8eeb1d3b47475033165943e73409fb867f7f461e80eb765ec43c"
+   "sha256": "bd83d487b8c2c2e1a5513f7c8c7dc684fda7feda1c55cfd6f4859f8d5f6449d0"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/scripts.py",
@@ -2061,9 +2061,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/resources/catalog.py",
    "type": "file",
-   "size": 6112,
+   "size": 7201,
    "mode": "0o644",
-   "sha256": "284f97436dd2cde9ddc8a353b54ede2566de1dc9c0b7d9ea0d35397e13f452bd"
+   "sha256": "410b31c09ebc348894caf6275a25c19ac2ade63ac86737907505f18138762aa6"
   },
   {
    "path": "examples/v3/assets/art/hermretro/resources/edits.py",
@@ -2089,9 +2089,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/resources/references.py",
    "type": "file",
-   "size": 6924,
+   "size": 7084,
    "mode": "0o644",
-   "sha256": "3c0fd113abbcc46b8232b7c538ca459ce9d5ea3e105aeda02ef3674c4100047c"
+   "sha256": "0801bd2f7b9fbf004545b6b474f75c52b77a3a02d096527907f294838ae07eeb"
   },
   {
    "path": "examples/v3/assets/art/hermretro/resources/review.py",
@@ -2782,9 +2782,9 @@
   {
    "path": "examples/v3/assets/plugins/contact/src/plugin.c",
    "type": "file",
-   "size": 5467,
+   "size": 5435,
    "mode": "0o644",
-   "sha256": "10abe6f37758903b22c29811bce62ab27d77d8683f15bb65b5f4ed29c13ede50"
+   "sha256": "3247ae3e1d73f2c1311b88b9c484a22a18be686aa1d2091e7d6d69a6bd1e6154"
   },
   {
    "path": "examples/v3/assets/plugins/contact/src/zones.h",
@@ -3069,9 +3069,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/plugin.c",
    "type": "file",
-   "size": 8880,
+   "size": 9254,
    "mode": "0o644",
-   "sha256": "8f14a13f9324adb20b5aa4af4349da19f5dcfe81f24e264add7c2eee3a808508"
+   "sha256": "c67ad7e500b95d6ec5af10ca0df8f666679b5e0abbf8413eed3b24962186c1f1"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/poses.h",
@@ -3237,9 +3237,9 @@
   {
    "path": "examples/v3/assets/plugins/pointer/src/plugin.c",
    "type": "file",
-   "size": 4765,
+   "size": 5047,
    "mode": "0o644",
-   "sha256": "6e15a4a2c8209d5719fa8a28620347f75cb673a82c4ea7e8585ccb4c7c3d6769"
+   "sha256": "57db2f287166f83eb08c61ca2c444592b7a2e8dce9b28eb14b4ce3815d8bc38c"
   },
   {
    "path": "examples/v3/assets/plugins/printer/plugin.json",
@@ -3806,7 +3806,7 @@
    "type": "file",
    "size": 102079,
    "mode": "0o644",
-   "sha256": "532158da614d67963aa0a1b6d8e8f5ede09526dda43f56bf2fcc3deb9d6d78d9"
+   "sha256": "9b01e8b114dd347edb81d5f2cbcf8dcbf279f23a82630482a4116f3e9891ea73"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

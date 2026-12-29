@@ -163,6 +163,14 @@ void HR(before_movement)(void) BANKED {
 #ifdef HR_USE_pointer
     if (mode == CONTROL_POINTER) {
         hr_pointer_step();
+#if defined(HR_STUDIO_POINTER_SPEED) && defined(HR_CLIP_IDLE)
+        /* Studio uses the down and right idle slots for the cursor and
+           hover. Keep the player's scripted facing independent of that art. */
+        uint8_t direction = facing;
+        facing = pointer_focus ? J_RIGHT : J_DOWN;
+        HR_CLIP(&hero, HR_CLIP_IDLE);
+        facing = direction;
+#endif
         return;
     }
 #endif

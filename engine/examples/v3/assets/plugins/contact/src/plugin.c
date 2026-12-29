@@ -123,7 +123,7 @@ void HR(after_collision)(void) BANKED {
         }
 #endif
 #ifdef HR_LIVE_DASH_MASK
-        if (HR_DASH_IGNORES(HR_STUDIO_REGION(a->kind) ? 8 : 4)) continue;
+        if (HR_DASH_IGNORES(4)) continue;
 #endif
 #ifndef HR_CONTACT_EVENTS
         /* With no generated touch handlers only these live roles use the sweep. */

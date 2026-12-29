@@ -1,9 +1,10 @@
 """Bind world geometry, the shared player and interactive scene placements."""
 
+from ...actors.rectangles import rectangle
 from ...compiler.contract import number
 from .looks import player_tracks
 from .projectiles import ACTOR_HITS, PLAYER_HITS, hits
-from .catalog import items, string, symbol
+from .catalog import items, string
 from .controller_options import interact, shooter
 from .maps import Backgrounds, CONTROLLERS
 from .palettes import Palettes
@@ -167,6 +168,7 @@ class Scenes:
             shooter(self.scripts.fields, facing)
         if style == "POINTNCLICK":
             self.game.use("pointer")
+            self.game.hotspots.bind("a", None, None, "")
 
     def actor(self, scene, path, row):
         check_scripts(row, {"script", "startScript", "updateScript", *ACTOR_HITS})
@@ -215,7 +217,8 @@ class Scenes:
         else:
             actor = self.game.actor(name, room=room, **options)
             if action:
-                self.game.hotspot(name, action, actor=name, room=room)
+                # Studio tests actors before rectangular targets.
+                self.game.hotspot(name, action, actor=name, room=room, priority=1)
         actor.origin(*body.offset)
         if face != "down":
             ref = self.game.actor_ref(name, room=room)
@@ -232,30 +235,22 @@ class Scenes:
         height = coordinate(row.get("height", 1))
         options = self.scripts.fields.configured
         style = scene["type"]
-        for key, edge in (("script", "enter"), ("leaveScript", "leave")):
-            action = self.scripts.task(uid, path + "." + key, row.get(key, []), trigger=row["id"])
-            if not action:
-                continue
-            name = self.catalog.name("trigger", row["id"])
-            if edge == "leave":
-                name = symbol("exit", row["id"], "exit")
-            button = None
-            if style == "SHMUP" and options["SHOOTER_TRIGGER_ACTIVATION"] == "ON_SCREEN_ENTER":
-                edge = "view_" + edge
-            elif style == "PLATFORM" and edge == "enter":
-                force = options["INPUT_PLATFORM_FORCE_TRIGGER"]
-                if force != "FALSE":
-                    edge = "enter_or_press"
-                    button = force.removeprefix("INPUT_").removesuffix("_PRESSED").lower()
-            self.scripts.fields.regions.append(name)
-            self.game.trigger(
-                name,
-                action,
-                room=room,
-                at=at,
-                width=width,
-                height=height,
-                sprite=self.sprites.blank().pose,
-                edge=edge,
-                button=button,
-            )
+        name = self.catalog.name("trigger", row["id"])
+        rectangle(name, self.game.world.resolve(room), at, (width, height))
+        start = self.scripts.task(uid, path + ".script", row.get("script", []), trigger=row["id"])
+        if style == "POINTNCLICK":
+            if start:
+                self.game.hotspot(name, start, at=at, size=(width, height), room=room)
+            if row.get("leaveScript"):
+                self.diag.note("Point-and-click triggers use confirmation only. Leave scripts are inactive.")
+            return
+        end = self.scripts.task(uid, path + ".leaveScript", row.get("leaveScript", []), trigger=row["id"])
+        if not start and not end:
+            return
+        camera = style == "SHMUP" and options["SHOOTER_TRIGGER_ACTIVATION"] == "ON_SCREEN_ENTER"
+        button = None
+        if style == "PLATFORM" and start:
+            force = options["INPUT_PLATFORM_FORCE_TRIGGER"]
+            if force != "FALSE":
+                button = force.removeprefix("INPUT_").removesuffix("_PRESSED").lower()
+        self.game.zone(name, start, at=at, size=(width, height), room=room, leave=end, button=button, camera=camera)

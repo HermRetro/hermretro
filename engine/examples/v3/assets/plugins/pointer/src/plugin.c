@@ -1,5 +1,5 @@
-/* The tip of the cursor is the player's top-left world pixel. Hotspots
-   use no OAM, actor slots or WRAM rectangles. */
+/* Native cursors use their top-left pixel. Studio cursors use a body.
+   Hotspots use no OAM, actor slots or WRAM rectangles. */
 uint8_t pointer_focus;
 
 void HR(enter)(void) BANKED {
@@ -47,7 +47,13 @@ static uint8_t hit(int16_t x, int16_t y) {
     for (uint8_t id = 1; id <= HR_HOT_COUNT; ++id, ++target) {
         Rect r;
         if (best && target->priority <= priority) continue;
-        if (!bounds(target, &r) || x < r.x || y < r.y || x - r.x >= r.w || y - r.y >= r.h) continue;
+        if (!bounds(target, &r)) continue;
+#ifdef HR_STUDIO_POINTER_SPEED
+        /* Studio uses the entire cursor collision box. */
+        if (x <= r.x - hero.w || y <= r.y - hero.h || x - r.x >= r.w || y - r.y >= r.h) continue;
+#else
+        if (x < r.x || y < r.y || x - r.x >= r.w || y - r.y >= r.h) continue;
+#endif
         if (!hr_pointer_event(id, HR_POINT_TEST)) continue;
         best = id;
         priority = target->priority;
@@ -122,12 +128,14 @@ void hr_pointer_step(void) BANKED {
 #ifndef HR_STUDIO_POINTER_SPEED
     hero.xs = hero.ys = 0;
 #endif
+#if HR_POINT_KEY_CANCEL
     if (pressed & HR_POINT_KEY_CANCEL) {
         hr_consume(HR_POINT_KEY_CANCEL);
         hr_pointer_event(0, HR_POINT_CANCEL);
         return;
     }
-#if HR_HOT_COUNT
+#endif
+#if HR_HOT_COUNT && HR_POINT_KEY_CYCLE
     if (pressed & HR_POINT_KEY_CYCLE) {
         hr_consume(HR_POINT_KEY_CYCLE);
         uint8_t id = pointer_focus;

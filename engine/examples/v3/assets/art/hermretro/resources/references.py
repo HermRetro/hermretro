@@ -12,6 +12,8 @@ PREFIX = {
     "TILE_": "tile",
     "PAL_": "tile",
     "KIND_": "actor",
+    "ZONE_": "zone",
+    "HOT_": "hotspot",
     "POSE_": "sprite",
     "MSG_": "dialogue",
     "TASK_": "task",
@@ -165,6 +167,8 @@ def checks(graph, routes):
                 if isinstance(expect.get(kind), dict):
                     for item in expect[kind]:
                         graph.link(key, kind[:-1], getattr(item, "name", item))
+            graph.link(key, "zone", expect.get("zone"))
+            graph.link(key, "hotspot", expect.get("focus"))
             for kind in ("room", "dialogue"):
                 value = expect.get(kind)
                 graph.link(key, kind, getattr(value, "name", value))

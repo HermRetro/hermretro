@@ -11,7 +11,13 @@ from .repairs import Repairs
 from .scenes import Scenes
 from .values import Variables
 
-RESOURCES = {"scene": "room", "actor": "actor", "trigger": "actor", "variable": "field", "font": "font"}
+RESOURCES = {"scene": "room", "actor": "actor", "trigger": "zone", "variable": "field", "font": "font"}
+
+
+def resource_key(game, kind, name):
+    if kind == "trigger" and name in game.hotspots.items:
+        return "hotspot:" + name
+    return f"{RESOURCES[kind]}:{name}"
 
 
 def cartridge(catalog, requested):
@@ -65,7 +71,7 @@ class StudioProject:
             variables.finish()
             if not self._diag.blockers:
                 game.studio_ids = {
-                    f"{RESOURCES[kind]}:{name}": f"{kind}:{uid}"
+                    resource_key(game, kind, name): f"{kind}:{uid}"
                     for (kind, uid), name in catalog.names.items()
                     if kind in RESOURCES
                 }

@@ -9,7 +9,7 @@ from .guidance import INDEX
 
 PAGE = 12
 NAME = re.compile(
-    r"(?:room|actor|terrain|sprite|palette|tile|field|dialogue|frame|locale|task|sequence|phase|data|check|event):[A-Za-z][A-Za-z0-9_-]{0,63}|plugin:[a-z][a-z0-9_.]{0,39}|layer:[A-Za-z]\w{0,38}/[^\x00-\x1f\x7f]{1,64}",
+    r"(?:room|actor|zone|hotspot|terrain|sprite|palette|tile|field|dialogue|frame|locale|task|sequence|phase|data|check|event):[A-Za-z][A-Za-z0-9_-]{0,63}|plugin:[a-z][a-z0-9_.]{0,39}|layer:[A-Za-z]\w{0,38}/[^\x00-\x1f\x7f]{1,64}",
     re.ASCII,
 )
 LABEL = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,38}")
@@ -75,7 +75,7 @@ def _details(row):
     details = {k: row[k] for k in FIELDS if type(row.get(k)) is int and -32768 <= row[k] <= 1 << 24}
     if studio := _studio_id(row):
         details["studioId"] = studio
-    for k in ("size", "destination"):
+    for k in ("size", "destination", "at"):
         if _numbers(row.get(k), 2):
             details[k] = row[k]
     for k in ("role", "edge", "button", "to", "version"):

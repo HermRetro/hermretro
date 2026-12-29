@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { compilerDirectories } from "../../../../engine/src/platform.js";
 import { compose, paths, skip } from "./fixture.mjs";
@@ -139,6 +140,80 @@ g.build()`,
     await archive(project),
   );
 });
+
+for (const style of ["ADVENTURE", "POINTNCLICK"]) {
+  test(`Studio ${style} matches the first overlapping target without an actor per trigger`, { skip }, async (t) => {
+    const project = await starter(t);
+    const pointer = style === "POINTNCLICK";
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      scene.type = style;
+    });
+    await modify(project, "project/variables.gbsres", (row) => {
+      row.variables = ["first", "second", "depart"].map((name, i) => ({ id: String(i), name, symbol: "var_" + name }));
+    });
+    const event = (i) => ({ id: "t" + i, command: "EVENT_INC_VALUE", args: { variable: String(i) } });
+    if (pointer) {
+      let sheet;
+      await modify(project, "assets/sprites/marker.png.gbsres", (row) => {
+        sheet = row.id;
+        const state = row.states[0];
+        state.animationType = "cursor";
+        const idle = state.animations[0].frames[0];
+        idle.tiles = idle.tiles.slice(0, 1);
+        state.animations[1].frames[0].tiles = [{ ...idle.tiles[0], id: "hover", x: 5 }];
+      });
+      await add(project, "project/scenes/start/actors/keeper.gbsres", {
+        _resourceType: "actor",
+        _index: 0,
+        id: "keeper",
+        name: "Keeper",
+        symbol: "actor_keeper",
+        spriteSheetId: sheet,
+        x: 5,
+        y: 8,
+        direction: "down",
+        moveSpeed: 1,
+        animSpeed: 15,
+        script: [{ ...event(2), id: "talked" }],
+      });
+    }
+    for (const [i, name] of ["narrow", "wide"].entries()) {
+      await add(project, "project/scenes/start/triggers/" + name + ".gbsres", {
+        _resourceType: "trigger",
+        _index: i,
+        id: name,
+        name,
+        symbol: "trigger_" + name,
+        x: i ? 0 : 10,
+        y: 0,
+        width: i ? 20 : 2,
+        height: 18,
+        script: [event(i)],
+        leaveScript: i ? [] : [event(2)],
+      });
+    }
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+g=p.game()
+first=p.name("trigger","narrow")
+kind="${pointer ? "hotspot" : "zone"}"
+assert g.review(kind+":"+first)["studioId"]=="trigger:narrow"
+assert g.review(kind+":"+p.name("trigger","wide"))["size"]==[160,144]
+g.test("region","-:30",sync=True).expect(actor_count=${pointer ? 2 : 1},overflow=0,**{"${pointer ? "focus" : "zone"}":first})
+g.build()`,
+      await archive(project),
+    );
+    const { rom, defs } = await nativeBuild(project);
+    const address = defs.get("_script_memory");
+    assert.ok(address >= 0xc000 && address < 0xdfff);
+    const probe = fileURLToPath(new URL("./studio_zones.py", import.meta.url));
+    await promisify(execFile)(paths.emulatorPython, ["-B", probe, rom, String(address), build.rom.path, style], {
+      timeout: 30000,
+    });
+  });
+}
 
 test("view edges follow the camera even when the hero never touches the region", { skip }, async (t) => {
   await compose(

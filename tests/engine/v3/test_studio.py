@@ -178,6 +178,43 @@ p.game()""",
             fails="GB Studio import blocked",
         )
 
+    def test_twenty_regions_with_both_edges_use_no_actor_slots_and_bad_bounds_name_the_source(self):
+        event = dict(command="EVENT_INC_VALUE", args={"variable": "0"})
+        self.change("project/variables.gbsres", variables=[dict(id="0", name="visits")])
+        for i in range(20):
+            path = f"project/scenes/start/triggers/pad{i}.gbsres"
+            self.change(
+                path,
+                _resourceType="trigger",
+                id=f"pad{i}",
+                _index=i,
+                x=i,
+                y=0,
+                width=1,
+                height=18,
+                script=[dict(event, id=f"in{i}")],
+                leaveScript=[dict(event, id=f"out{i}")],
+            )
+        info = self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+assert len(g.zones.items)==20
+assert g.review("actor:")["resources"]==["actor:player"]
+g.build()"""
+        )
+        self.assertEqual(sum(key.startswith("zone:") for key in info["resources"]["items"]), 20)
+        self.change(path, width=2)
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+r=p.report()
+assert not r["ready"] and r["unsupported"][0]["at"].endswith("triggers/pad19.gbsres"),r
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+
     def test_local_slots_follow_each_prefab_instance_and_both_trigger_edges(self):
         sprite = json.loads((self.root / "assets/sprites/marker.png.gbsres").read_text())
         change = dict(id="hit", command="EVENT_INC_VALUE", args=dict(variable="L5"))

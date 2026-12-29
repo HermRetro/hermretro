@@ -17,7 +17,6 @@ class EngineFields:
         self.configured = {**DEFAULTS, **catalog.revision.defaults()}
         self.sources = {}
         self.needed = set()
-        self.regions = []
         self.live = game.motion.tuning
 
     def prepare(self, scenes):
@@ -122,10 +121,6 @@ class EngineFields:
             start = self.configured.get(key, SETTINGS[key])
             self.live.register(name, start, shape(key))
             self.bind(key, name)
-        if "DASH_MASK" in self.live.overrides:
-            self.live.expressions["STUDIO_REGION(k)"] = (
-                "(" + (" || ".join(f"(k)==KIND_{name}" for name in self.regions) or "0") + ")"
-            )
         self.live.expressions["STUDIO_FADE"] = "gs_fade_style" if "fade_style" in self.needed else 0
         if any(key.startswith(("adv_", "plat_")) for key in self.needed):
             self.catalog.diag.note(

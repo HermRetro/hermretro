@@ -4,6 +4,24 @@ from .fixture import PortableGame
 
 
 class Resources(PortableGame):
+    def test_zone_and_pointer_targets_link_rooms_checks_actors_and_native_fields(self):
+        self.convert("""
+g=Game(visits=0)
+g.room("port",["......P............."]+["."*20]*17)
+g.pointer(at=(44,44))
+g.zone("view","++visits",camera=True,at=(24,0),size=(80,64))
+g.actor("bird",at=(44,44))
+g.hotspot("pick","++visits",actor="bird")
+g.hotspot("pole","++visits",at="P",size=(4,8))
+g.test("look","-:4").expect(zone="view",focus="pick")
+area=g.review("zone:view")
+assert area["at"]==[24,0] and area["size"]==[80,64] and area["role"]=="camera",area
+assert area["usedBy"]==["check:look","room:port"] and "field:visits" in area["mentions"],area
+bird=g.review("hotspot:pick")
+assert "actor:bird" in bird["uses"] and "check:look" in bird["usedBy"],bird
+assert g.review("hotspot:pole")["at"]==[48,0]
+g.build()""")
+
     def test_region_labels_materials_and_reachability_from_an_arbitrary_start(self):
         info = self.convert("""g=Game()
 r=g.room("bay",["@..#..D","...#..."])
