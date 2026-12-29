@@ -14,11 +14,11 @@ metadata:
 Prove one interaction early. Player and endings are optional.
 
 * Resume with `chromatic_project_inspect {"summary":true}`. [Check uses](references/resources.md) before bulk edits.
-* Start `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Use `"foundation":"bare"` for a custom loop in `src/main.c`.
+* Start `chromatic_project_create {"name":"Dusk","template":"c","select":true,"foundation":"runtime"}`. Keep `hr_run()` for [C hooks](references/native.md). Use `"foundation":"bare"` to own `src/main.c`.
 
 ## First ROM
 
-Write `assets/art/make.py` or start a fresh runtime with `chromatic_component_add {"names":["recipe:platformer"]}`. Also recipe:shooter, recipe:bookmark, recipe:undo, recipe:pointer and recipe:tasks.
+Write `assets/art/make.py` or start a fresh runtime with `chromatic_component_add {"names":["recipe:platformer"]}`. Other recipes: cursor (grid), pointer, shooter, bookmark, undo, tasks.
 
 ```python
 from hermretro import Game

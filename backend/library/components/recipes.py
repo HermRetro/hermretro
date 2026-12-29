@@ -21,6 +21,7 @@ RECIPES = {
     "recipe:shooter": Recipe(
         "shooter", ("g.shooter", "actor.attack", "actor.recovery", "g.combat.shield", "g.wave"), "2 actors, shot pool"
     ),
+    "recipe:cursor": Recipe("cursor", ("g.cursor", "g.controls"), "1 field, no player"),
     "recipe:pointer": Recipe("pointer", ("g.pointer", "g.hotspot"), "1 cursor, 2 hotspots"),
     "recipe:tasks": Recipe("tasks", ("g.task", "g.controls"), "1 actor, 1 task, 1 local"),
     "recipe:bookmark": Recipe("saves", ("g.save.enable", "g.reboot"), "1 slot, cartridge RAM"),
@@ -64,6 +65,10 @@ _INTENTS = (
     (
         r"shooters?|bullet hell|fire rate",
         Suggestion("combat", "recipe:shooter", 'player.attack("shot",cooldown=8,repeat=True)'),
+    ),
+    (
+        r"(?:grid|board|menu) (?:cursor|selection)|cursor (?:on |over )?(?:a |the )?(?:grid|board)|grid menus?",
+        Suggestion("api:game", "recipe:cursor", 'g.cursor("pick",4,2)'),
     ),
     (
         r"point (?:and |n )?click|hot ?spots?|clickable (?:objects?|targets?)",

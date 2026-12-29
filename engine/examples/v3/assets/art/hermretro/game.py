@@ -47,6 +47,7 @@ from .strategy.cards import Cards
 from .strategy.tactics import Tactics
 from .testing.checks import Checks
 from .timeline.controls import bind, note_press
+from .timeline.cursor import cursor
 from .timeline.ghost import Ghost
 from .timeline.rewind import History
 from .timeline.states import States
@@ -210,6 +211,10 @@ class Game(Checks, Gameplay):
     def controls(self, when="1", *, phase="events", consume=True, after="", **buttons):
         bind(self, when, phase, consume, after, buttons)
         return self
+
+    def cursor(self, name, cols, rows, *, start=0, when="1", wrap=False, after="", sprite=None, at=(0, 0), step=8):
+        """Create a zero-based cell field. Move once per D-pad press, optionally drawing a sprite."""
+        return cursor(self, name, cols, rows, start, when, wrap, after, sprite, at, step)
 
     def use(self, plugin, **settings):
         self.requested.setdefault(plugin, {}).update(settings)

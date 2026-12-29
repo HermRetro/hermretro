@@ -37,7 +37,7 @@ GUIDES = {
     ),
     "api:game": (
         "Game states, controls, C, banked data, costs, bulk edits and builds.",
-        "Game g.state g.states states.is_ states.set states.value g.controls g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.review g.revise g.build",
+        "Game g.state g.states states.is_ states.set states.value g.controls g.cursor g.use g.on g.native g.helper g.data g.pause g.freeze g.replace g.describe g.validate g.inspect g.review g.revise g.build",
         'g.state(ink=2)\ng.controls(a=("ink","--ink"))\ng.check("use","a:8",ink=1)',
     ),
     "api:checks": (

@@ -2,6 +2,35 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("grid selection skips held input, respects edges and moves the displayed cursor", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(moved=0,blocked=0,selected=0,closed=0)
+g.sprite("box",["33333333"]*8)
+g.cursor("pick",3,2,start=1,when="!closed",after="++moved",sprite="box",at=(16,32),step=(24,16))
+g.controls(left="++blocked",a="selected=pick",b="closed=1")
+g.test("step","left:32").expect(pick=0,moved=1,blocked=0).prove(
+    "left",field="pick",region=(16,32,8,8),minimum=64).then(
+    "-:8 left:8",pick=0,moved=1,blocked=1).then("-:4 down+a:8",pick=3,moved=2,selected=3).then(
+    "b:4 -:8 right:8",pick=3,moved=2,closed=1)
+g.check("priority","down+right:20",pick=2,moved=1)
+g.build()`,
+  );
+});
+
+test("single row and column selections can wrap and share the pad", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(moves=0)
+g.cursor("col",4,1,wrap=True,after="++moves")
+g.cursor("row",1,3,wrap=True,after="++moves")
+g.test("wrap","up+left:12").expect(col=3,row=2,moves=2).then("-:4 down+right:12",col=0,row=0,moves=4)
+g.build()`,
+  );
+});
+
 test("press groups toggle once, leave guarded misses and evaluate shared conditions once", { skip }, async (t) => {
   await compose(
     t,

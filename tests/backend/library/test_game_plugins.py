@@ -233,6 +233,7 @@ class PluginTools(ComponentCase):
             ("top-down shooter", "combat", "recipe:shooter"),
             ("scrolling shooter", "shooter", "recipe:shooter"),
             ("point and click adventure", "pointer", "recipe:pointer"),
+            ("move a cursor on a grid", "api:game", "recipe:cursor"),
             ("concurrent scripts", "tasks", "recipe:tasks"),
             ("battery-backed bookmark", "save", "recipe:bookmark"),
             ("resume", "save", "recipe:bookmark"),
