@@ -23,7 +23,17 @@ static uint8_t floor_at(hr_actor_t *a, int16_t y, int8_t dir) {
     for (;;) {
         uint16_t m = hr_at(x, y);
         if (m & MAT_SOLID) return 1;
-        if (dir > 0 && !(y & 7) && (m & MAT_LEDGE) && !(a->role == ROLE_PLAYER && HR_DROP_ACTIVE)) return 1;
+#ifdef HR_TERRAIN_LEDGE
+        if (dir > 0 && !(y & 7) && (m & MAT_LEDGE)) {
+#ifdef HR_PLAYER
+            if (a->role != ROLE_PLAYER || !HR_DROP_ACTIVE) return 1;
+#else
+            return 1;
+#endif
+        }
+#else
+        (void)dir;
+#endif
         x = (x | 7) + 1;
         if (x > end) return 0;
     }

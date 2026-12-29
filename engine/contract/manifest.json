@@ -2,14 +2,14 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1172,
+ "file_count": 1173,
  "symlink_count": 0,
- "total_bytes": 40785071,
+ "total_bytes": 40786285,
  "suffix_counts": {
   ".js": 476,
   ".py": 191,
   ".c": 138,
-  ".h": 109,
+  ".h": 110,
   ".json": 103,
   ".gbsres": 29,
   ".md": 24,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "0a3fa270804e34909dd38668c108dd46eef0b6caf2448a99d3e121a9e83c2847",
+ "aggregate_sha256": "8c88687faf7ff3c38adf4ae1c203305a6edd939d0e1d55abc6f5ee68aeafb237",
  "entries": [
   {
    "path": "LICENSE",
@@ -1249,9 +1249,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/poses.py",
    "type": "file",
-   "size": 3730,
+   "size": 3822,
    "mode": "0o644",
-   "sha256": "fe470f6fb919c2ee0207a1feb1d84bc32eb49d19145b8d256c8ab59566ff2727"
+   "sha256": "97b80b0573a0fe4f271d9a82d28d4693da165ec3370e9624c35015107ff4a03f"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/printer.py",
@@ -1886,9 +1886,9 @@
   {
    "path": "examples/v3/assets/plugins/actors/src/plugin.c",
    "type": "file",
-   "size": 4438,
+   "size": 4151,
    "mode": "0o644",
-   "sha256": "faf9c0f63d32f4b759b13252ce97cd45465ccb433be2b6060882d9255b2046ff"
+   "sha256": "a72298344dee4a9573a2be53bfe12fc95f5130cc2b57639ec0b8b58914b0bb4e"
   },
   {
    "path": "examples/v3/assets/plugins/animation/plugin.json",
@@ -1970,9 +1970,9 @@
   {
    "path": "examples/v3/assets/plugins/bodies/src/plugin.c",
    "type": "file",
-   "size": 8085,
+   "size": 8217,
    "mode": "0o644",
-   "sha256": "0a783652019d020d79eade871d60d91fbffd5c0ba582f501375eafb0b59d775e"
+   "sha256": "4f4a9552aaf1ace8bc9d89810679beaf27045c9f0dadd23beeb781615199980c"
   },
   {
    "path": "examples/v3/assets/plugins/camera/plugin.json",
@@ -2040,16 +2040,16 @@
   {
    "path": "examples/v3/assets/plugins/combat/src/projectiles.c",
    "type": "file",
-   "size": 4308,
+   "size": 4659,
    "mode": "0o644",
-   "sha256": "51ed279c31e9d73cd861eb19d1e6351eea05063a1d82837af03b45dbfb031c5e"
+   "sha256": "70b5b19653ece59889dc98bb43e7d657bf4d3f2fb8e34c109c2cfd2b193408bd"
   },
   {
    "path": "examples/v3/assets/plugins/combat/src/straight.h",
    "type": "file",
-   "size": 2504,
+   "size": 2553,
    "mode": "0o644",
-   "sha256": "e70a04ff1c7d6e3403a81067f364b13b3ed42f62bc07c97ae51a4201f6cfcb6a"
+   "sha256": "a7eeeb8fd6c66bd84bae98623be03601719f579ba37ae8c4ebfc2b033bfd37f3"
   },
   {
    "path": "examples/v3/assets/plugins/contact/plugin.json",
@@ -2327,9 +2327,9 @@
   {
    "path": "examples/v3/assets/plugins/motion/src/platform.c",
    "type": "file",
-   "size": 6227,
+   "size": 6437,
    "mode": "0o644",
-   "sha256": "1bca1ccdf822fff5d5368f14989b72e4fc2385c082952dc304531d33519a7b4e"
+   "sha256": "dcc4a909bee297c5bb1e2db1b0c5b14af7598a0c2f6aab7bd1f695adb6574970"
   },
   {
    "path": "examples/v3/assets/plugins/motion/src/plugin.c",
@@ -2397,9 +2397,9 @@
   {
    "path": "examples/v3/assets/plugins/particles/src/plugin.c",
    "type": "file",
-   "size": 2576,
+   "size": 2605,
    "mode": "0o644",
-   "sha256": "81d658841bac1552834f4eea2aa84dccc254e6adaf86f6a17147ece2a080e7ea"
+   "sha256": "da438e99a24b8b2739a5caaf58bcf40aed88f1b0a4189b4d999efd61448380d7"
   },
   {
    "path": "examples/v3/assets/plugins/pause/plugin.json",
@@ -2910,7 +2910,7 @@
    "type": "file",
    "size": 74877,
    "mode": "0o644",
-   "sha256": "8851e536028e194b35553fdf595901d9636c557e8e85385db794da6d1e8521dd"
+   "sha256": "d284bc2999c4078101ea57a3ba9e9499112c74358a9485c435137b1d8dd03415"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -2946,6 +2946,13 @@
    "size": 58,
    "mode": "0o644",
    "sha256": "24e59cc2c103d39b2b62c9bb6069fda2d1d2ac4e70f2521f4b90c505394aafd4"
+  },
+  {
+   "path": "examples/v3/src/pose_draw.h",
+   "type": "file",
+   "size": 638,
+   "mode": "0o644",
+   "sha256": "1a0e5bcfa19e1960aee49c02bbf9d031ddd28ddbf9aa13b280ee55c6e9fb2edc"
   },
   {
    "path": "examples/v3/src/transfers.c",

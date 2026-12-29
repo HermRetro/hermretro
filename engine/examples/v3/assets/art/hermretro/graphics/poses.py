@@ -30,16 +30,18 @@ void hr_draw(uint8_t pose, int16_t x, int16_t y, uint8_t flip) BANKED {
 """)
         return
 
-    if any(single) and "actors" in plan.packages:
-        # Keep the actor fast path even when a boss or scenery uses more than
-        # one piece. Attribute 255 is outside the compiler's palette/flip bits.
+    renderers = sorted({"actors", "combat", "particles"} & plan.packages.keys())
+    if any(single) and renderers:
+        # Each renderer reads a table in its own bank. Attribute 255 is
+        # outside the compiler's palette/flip bits and selects multipart art.
         header.extend(["#define HR_MIXED_POSES 1", f"#define HR_POSE_COUNT {count}"])
         entries = [
             f"{{{parts[0][2]}, {parts[0][3]}}}" if direct else "{0, 255}"
             for parts, direct in zip(art.poses.values(), single, strict=True)
         ]
         out.files["game_single.h"] = "static const uint8_t hr_single[][2] = { " + ", ".join(entries) + " };\n"
-        plan.charge("actors", "rom", count * 2)
+        for plugin in renderers:
+            plan.charge(plugin, "rom", count * 2)
 
     # Repeated multipart poses can share their offsets and flags as well as their tiles.
     tables = {}

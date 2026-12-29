@@ -1,3 +1,5 @@
+#include "pose_draw.h"
+
 /* Purely visual effects. Exhaustion drops excess particles without evicting
    active ones, changing actor state or advancing the gameplay random stream. */
 typedef struct {
@@ -86,6 +88,6 @@ void HR(render)(void) BANKED {
         if (!p->life) continue;
         --remaining;
         if (p->life < 6 && !(p->life & 1)) continue;
-        hr_draw(p->pose, p->x - camera_x, p->y - camera_y, p->flip);
+        hr_draw_pose(p->pose, p->x - camera_x, p->y - camera_y, p->flip);
     }
 }

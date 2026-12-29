@@ -121,9 +121,7 @@ void HR(animate)(void) BANKED {
 #ifdef HR_APPEARANCES
 #include "game_appearances.h"
 #endif
-#ifdef HR_MIXED_POSES
-#include "game_single.h"
-#endif
+#include "pose_draw.h"
 
 void HR(render)(void) BANKED {
     uint8_t i;
@@ -143,19 +141,11 @@ void HR(render)(void) BANKED {
 #else
         uint8_t pose = a->pose;
 #endif
-#if defined(HR_SINGLE_POSES) || defined(HR_MIXED_POSES)
-        if (pose >= HR_POSE_COUNT) continue;
-        const uint8_t *piece = hr_single[pose];
-#ifdef HR_MIXED_POSES
-        if (piece[1] == 255)
-            hr_draw(pose, x, y, a->flip);
-        else
-#endif
-            hr_sprite(x, y, piece[0], piece[1] ^ a->flip);
-#else
-        hr_draw(pose, x, y, a->flip);
-#endif
+        hr_draw_pose(pose, x, y, a->flip);
 #ifdef HR_LAYERS
+#ifdef HR_POSE_COUNT
+        if (pose >= HR_POSE_COUNT) continue;
+#endif
         hr_layers(a, x, y);
 #endif
     }
