@@ -7,6 +7,10 @@ Start a separate V3 runtime game. Put one `.gbsproj`, `project/`, `assets/` and 
 in `assets/source.zip`. Include only files you intend to share. The portable converter also accepts
 a folder or a project file.
 
+Keep the original `_version` and `_release`. V3 recognizes the older 4.1.0 release 1 and
+4.2.0 releases 1–9 formats. Source searches and overrides use the original values.
+For old projects, check sprite bounds and text speeds after conversion.
+
 ```python
 from hermretro import StudioProject
 p=StudioProject("assets/source.zip")

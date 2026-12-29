@@ -29,6 +29,7 @@ class StudioProject:
             self._extensions.configure(catalog, extensions, ports)
             catalog.repairs = Repairs(repairs, self._diag)
             catalog.apply(deepcopy(overrides))
+            catalog.revision.normalize(catalog)
             catalog.select_start()
             mode = catalog.options.get("colorMode", "mono")
             if mode not in ("mono", "mixed", "color"):

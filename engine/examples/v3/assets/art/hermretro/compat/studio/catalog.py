@@ -6,6 +6,7 @@ from hashlib import sha256
 from pathlib import PurePosixPath
 
 from .files import document
+from .revisions import Revision
 from ...compiler.contract import number
 
 KINDS = (
@@ -98,6 +99,7 @@ class Catalog:
         self.version = string(header.get("_version"), "format version")
         if header.get("_resourceType") != "project" or not self.version.startswith("4.") or "scenes" in header:
             raise ValueError("Use a distributed GB Studio 4.x project with .gbsres resources")
+        self.revision = Revision.read(self.version, header.get("_release"))
         self.by_type = defaultdict(dict)
         self.paths = {}
         self.names = {}

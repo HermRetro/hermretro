@@ -14,7 +14,7 @@ class EngineFields:
         self.catalog = catalog
         self.game = game
         self.variables = variables
-        self.configured = DEFAULTS.copy()
+        self.configured = {**DEFAULTS, **catalog.revision.defaults()}
         self.sources = {}
         self.needed = set()
         self.regions = []
@@ -33,6 +33,8 @@ class EngineFields:
                 value = row.get("value")
                 if key in REGISTERS:
                     raise ValueError(f"{key} is a runtime register. Write it in a script.")
+                if key == "shooter_scroll_speed" and self.catalog.revision.release < 3 and type(value) is int:
+                    value *= 2
                 if key in SETTINGS:
                     value = initial(key, value)
                     self.setting(key)

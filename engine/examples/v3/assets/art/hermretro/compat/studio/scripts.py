@@ -141,6 +141,7 @@ class Scripts:
                     allowed = {"false", *flow.switch_keys(args)}
                 if cmd == "EVENT_SET_TIMER_SCRIPT" or cmd in motion.ATTACH:
                     allowed = {"script"}
+                args = self.catalog.revision.event(cmd, args)
                 args, children = self.catalog.repairs.event(position, cmd, args, children, allowed)
                 result.extend(self.lower(position, cmd, args, children, node.get("id")))
             except ValueError as exc:
