@@ -140,6 +140,51 @@ g.build()`;
     [0, 1],
   );
   assert.equal(failed.screens[1].frame, failed.frame);
+  assert.deepEqual(failed.lastPassed, { step: 0, frame: failed.screens[0].frame, value: 0 });
+  assert.equal(failed.input, "right:20");
+  assert.match(failed.hint, /sprite pressure/);
+});
+
+test("tick checks capture two named stops and return the last good stop beside a failure", { skip }, async (t) => {
+  const source = `from hermretro import Game
+g=Game()
+g.player(at=(16,56))
+g.test("path","-:4",sync=True,screen=[0,3]).expect(hero={"x":16}).then(
+    "right:7 -:6",hero={"x":30}).then("right:5 -:8",hero={"x":40}).then("-:12",overflow=0)
+g.check("earlier","-:4 right:7 -:6",sync=True,screen=True,hero={"x":30})
+g.check("later","-:4 right:7 -:6 right:5 -:8",sync=True,screen=True,hero={"x":40})
+g.build()`;
+  const { root, build, write, attempt, images } = await compose(t, source);
+  const checks = Object.fromEntries(build.routeChecks.results.map((r) => [r.name, r]));
+  assert.deepEqual(
+    checks.path.screens.map((s) => [s.step, s.ticks]),
+    [
+      [0, 4],
+      [3, 42],
+    ],
+  );
+  const screen = (name) => images[checks[name].screens[0].image - 1];
+  assert.notDeepEqual(screen("earlier"), screen("later"));
+  await write("assets/art/make.py", source.replace('"right:5 -:8",hero={"x":40}', '"right:5 -:8",hero={"x":41}'));
+  await promisify(execFile)(paths.emulatorPython, ["-B", "assets/art/make.py"], { cwd: root, timeout: 30000 });
+  const changed = await attempt("rom_build");
+  const second = changed.structuredContent;
+  assert.equal(second.rom.sha256, build.rom.sha256);
+  assert.equal(second.verification, "failed");
+  const miss = second.routeChecks.results.find((r) => r.name === "path");
+  assert.equal(miss.input, "right:5 -:8");
+  assert.equal(miss.step, 2);
+  assert.deepEqual(miss.lastPassed, { step: 1, ticks: 17, frame: checks.earlier.frame, value: 30 });
+  assert.match(miss.hint, /collision box/);
+  const shots = changed.content.filter(({ type }) => type === "image").map(({ data }) => Buffer.from(data, "base64"));
+  assert.deepEqual(
+    miss.screens.map((s) => s.ticks),
+    [17, 30],
+  );
+  assert.deepEqual(
+    miss.screens.map((s) => shots[s.image - 1]),
+    [screen("earlier"), screen("later")],
+  );
 });
 
 test("debug views distinguish identical artwork, later-room changes and edited collision", { skip }, async (t) => {

@@ -1,6 +1,7 @@
 // Transitions are timed in the emulated display clock. Gameplay tap counts
 // advance when a simulation update receives a tap, even during slowdown.
 import { planTrials } from "./trial-plan.js";
+import { picture } from "./check-screens.js";
 
 // Match GBDK's joypad bits, low to high.
 const keys = ["right", "left", "up", "down", "a", "b", "select", "start"];
@@ -91,10 +92,7 @@ export async function runMilestones(spec, service, symbols, checkController, ima
     ...(error && diagnosis(error, spec, plan, row, symbols)),
   };
   if (images && samples) {
-    result.screens = samples.map(({ pngBase64, frame }) => {
-      images.push({ type: "image", mimeType: "image/png", data: pngBase64 });
-      return { image: images.length, frame };
-    });
+    result.screens = samples.map((sample) => picture(images, sample));
   }
   return result;
 }

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { readRegularBytes } from "../build/build-paths.js";
 import { gameCheckLimit, MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { emulatorSchemas } from "./emulator-schemas.js";
-import { checkScreens, fileGoal, fileVariables, fixedGoal, goalFrames, screenSteps } from "./game-goals.js";
+import { fileGoal, fileVariables, fixedGoal, goalFrames } from "./game-goals.js";
+import { checkScreens, screenSteps } from "./check-screens.js";
 import { expandInputs } from "./input-sequence.js";
 import { identifier } from "./schemas.js";
 

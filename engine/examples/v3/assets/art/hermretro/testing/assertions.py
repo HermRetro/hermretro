@@ -168,10 +168,6 @@ class Scenario(Proofs):
             if any(type(i) is not int or i < 0 for i in screen) or len(set(screen)) != len(screen):
                 raise ValueError(f"{name}: use distinct screen indices starting at zero")
             screen = list(screen)
-        if sync and screen:
-            raise ValueError(
-                f"{name}: sync checks read completed game ticks. Use a separate screen=True route for video."
-            )
         self.sync = sync
         self.name = name
         self.screen = screen
@@ -202,6 +198,6 @@ class Scenario(Proofs):
             for i, (inputs, values) in enumerate(self.steps, 1)
         ]
         if self.sync:
-            return dict(probe="sync", steps=steps)
+            return dict(probe="sync", steps=steps, **({"screen": self.screen} if self.screen else {}))
         self.apply_proofs(steps)
         return dict(steps=steps, screen=self.screen)

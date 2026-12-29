@@ -1,4 +1,6 @@
 import { debugView } from "./game-views.js";
+import { failureContext, lastPassed } from "./check-failure.js";
+import { picture } from "./check-screens.js";
 import { compareChecks } from "./regression.js";
 import { readRegularBytes } from "../build/build-paths.js";
 import { cChecks } from "../debug/c-checks.js";
@@ -124,11 +126,6 @@ function pressure(samples, runtime) {
   };
 }
 
-function picture(images, sample) {
-  images.push({ type: "image", mimeType: "image/png", data: sample.pngBase64 });
-  return { image: images.length, frame: sample.frame };
-}
-
 async function fresh(service, project, digest, signal) {
   if (signal?.aborted) throw new Error("Route checks cancelled.");
   const boot = await service.run("game.gbc", { restart: true, recording: false }, signal);
@@ -213,7 +210,11 @@ async function check({ service, symbols }, { steps: route, quick, screens, inspe
         last.unmet?.variable ??
         last.observed?.variables?.find(({ name, value }) => route[last.index].expect?.variables?.[name] !== value)
           ?.name;
+      if (runtime) Object.assign(warning, failureContext(route, watchResult.route.steps, last.index, variable));
       if (variable) warning.references = symbols.references(variable);
+      const previous = lastPassed(route, last.index);
+      if (runtime && screens?.length && previous >= 0 && selected.every((i) => i === last.index))
+        selected.unshift(previous);
       if (!selected.includes(last.index)) selected.push(last.index);
     }
     if (selected.length)

@@ -110,9 +110,13 @@ g.build()""")["checks"]
         checks = self.convert("""g=Game(coins=0)
 g.test("walk","a:4",screen=(0,1)).expect(coins=0).then("b:3",coins=1)
 g.route("step",("-:4",{"coins":0}),screen=[0])
+g.check("exact","-:2",sync=True,screen=True,coins=0)
+g.route("ticks",("-:4",{"coins":0}),screen=[0],sync=True)
 g.build()""")["checks"]
         self.assertEqual(checks["walk"]["screen"], [0, 1])
         self.assertEqual(checks["step"]["screen"], [0])
+        self.assertIs(checks["exact"]["screen"], True)
+        self.assertEqual(checks["ticks"]["screen"], [0])
         for value, reason in [
             ("[0,1,2]", "one or two step indices"),
             ("[0,0]", "distinct screen indices"),
@@ -132,7 +136,7 @@ g.build()""")["checks"]
             ('g.test("path","left+right:1").expect(coins=0)', "opposite directions"),
             ('g.check("move","a+a:8",coins=0)', "distinct buttons"),
             ('g.check("move","a:8",coins=0,sync=1)', "sync=True"),
-            ('g.test("step","-:1",sync=True,screen=True).expect(coins=1)', "separate screen=True"),
+            ('g.test("step","-:1",sync=True,screen=[1]).expect(coins=1)', "screen indices from 0"),
             ('g.route("long",*[("a:3600",{"coins":0})]*5,sync=True)', "18000 frames"),
             ('g.goal("door", ["-:5","w:8"],{"coins":3})', "door move 2 input 1"),
             ('g.reboot("loaded","a:6",after="-:0",expect={"coins":0})', "after reboot input 1"),

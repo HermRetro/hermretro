@@ -47,6 +47,13 @@ class Synchronized(unittest.TestCase):
             {"sync": sample["sync"] * 9},
             {"sync": [{**sample["sync"][0], "probes": []}]},
             {"sync": [{**sample["sync"][0], "start": 0}]},
+            {"sync": [{**sample["sync"][0], "expect": [True]}]},
+            {"sync": [{**sample["sync"][0], "expect": [1, 2]}]},
+            {"sync": [{**sample["sync"][0], "expect": [-32769]}]},
+            {"screens": True},
+            {"screens": [0, 0]},
+            {"screens": [False]},
+            {"screens": [1]},
         ]:
             with self.subTest(changes=changes), self.assertRaises(RequestValidationError):
                 trials.run(self.worker, {**sample, **changes})
@@ -60,6 +67,27 @@ class Synchronized(unittest.TestCase):
         sample["sync"].append(request()["sync"][0])
         with self.assertRaisesRegex(RequestValidationError, "14400"):
             trials.run(self.worker, sample)
+
+    def test_first_bad_expectation_stops_before_later_ticks_can_mask_it(self):
+        data = request()
+        data["sync"] = [{**data["sync"][0], "expect": [value]} for value in (1, 22, 3)]
+        with patch.object(synchronized, "create_pyboy") as create:
+            game = create.return_value
+            game.memory = bytearray(65536)
+            game.frame_count = 0
+
+            def tick(*_):
+                game.memory[0xC000] = game.memory[0xC002] = game.frame_count
+                game.hook_register.call_args.args[2](None)
+                game.frame_count += 1
+                return True
+
+            game.tick = Mock(side_effect=tick)
+            rows = trials.run(self.worker, data)["rows"]
+            self.assertEqual([x["values"] for x in rows], [[1], [2]])
+            self.assertEqual(game.frame_count, 3)
+            game.screen.image.copy.assert_not_called()
+            game.stop.assert_called_once_with(save=False)
 
     def test_missing_or_stalled_frame_callbacks_close_only_the_private_game(self):
         for startup in (False, True):

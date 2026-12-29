@@ -42,7 +42,7 @@ Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verificati
 * **Input** — `g.state(energy=3,turns=0)` declares counters. `g.controls(b=("energy","--energy"))` pairs a C guard and action. `g.on("held & J_B","++turns")` runs while held.
 * **Actors** — Use pixels or markers on 8×8 tiles. `#` is solid. Player defaults include speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
 * **Art** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Painted walls need [materials](references/art.md). Sprites fit 64×64. Dots are transparent. HUD rows fit 20 cells.
-* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` captures both steps. Use 1–8 fields per step. For exact ticks use `sync=True` without screens.
+* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` captures both steps. Use 1–8 fields per step. For exact ticks add `sync=True`.
 
 ## Lookups
 

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { EMULATOR_BUTTONS } from "../emulator/emulator-limits.js";
 import { runSynchronized } from "./synchronized-steps.js";
+import { screenSteps } from "./check-screens.js";
 import { milestoneFrames, runMilestones } from "./game-milestones.js";
 import { inputProbe } from "./play-feedback.js";
 import { planTrials, sequencePlan } from "./trial-plan.js";
@@ -53,6 +54,7 @@ export const studySchema = z.discriminatedUnion("probe", [
   z
     .object({
       probe: z.literal("sync"),
+      screen: z.union([z.boolean(), screenSteps.min(1)]).optional(),
       steps: z
         .array(z.object({ inputs: recipe, expect }).strict())
         .min(1)
@@ -255,7 +257,7 @@ function measured(spec, plan, row) {
 export async function runStudy(spec, boot, checkController, images) {
   const { service, symbols } = await boot(spec.probe === "reboot" ? spec.inputs : undefined);
   if (spec.probe === "milestones") return runMilestones(spec, service, symbols, checkController, images);
-  if (spec.probe === "sync") return runSynchronized(service, symbols, spec.steps);
+  if (spec.probe === "sync") return runSynchronized(service, symbols, spec.steps, images, spec.screen);
   if (spec.probe === "response") {
     const { button, variable, hold, within, offsets, value } = spec;
     const options = inputProbe(symbols, { button, variable, hold, within, expected: value ?? undefined });

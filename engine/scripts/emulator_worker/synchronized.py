@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .protocol import RequestValidationError, bounded_integer
-from .watch import StepWatch, create_pyboy, read_probe
+from .watch import StepWatch, create_pyboy, png_sample, read_probe
 
 # The converter budgets game ticks. Limit extra video frames for initialization
 # and late updates so a missing hook or stalled cartridge cannot hang a build.
@@ -13,7 +13,7 @@ EXTRA_FRAMES = 600
 
 
 def prepare(worker, params):
-    if set(params) != {"sync", "entry", "clock"}:
+    if set(params) - {"screens"} != {"sync", "entry", "clock"}:
         raise RequestValidationError("A synchronized route needs steps, a frame entry and a clock")
     entry = bounded_integer(params["entry"], "frame entry", 0x150, 0x3FFF)
     clock = StepWatch.probe(params["clock"], 0)
@@ -22,27 +22,41 @@ def prepare(worker, params):
     steps = params["sync"]
     if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
         raise RequestValidationError("Supply one to eight synchronized steps")
+    screens = params.get("screens", [])
+    if not isinstance(screens, list) or len(screens) > 2:
+        raise RequestValidationError("Choose up to two tick screenshots")
+    for index in screens:
+        bounded_integer(index, "screen step", 0, len(steps) - 1)
+    if len(set(screens)) != len(screens):
+        raise RequestValidationError("Choose distinct screenshot steps")
     actions = []
     samples = {}
     total = 0
     for step in steps:
-        if not isinstance(step, dict) or set(step) != {"inputs", "probes"}:
+        if not isinstance(step, dict) or set(step) - {"expect"} != {"inputs", "probes"}:
             raise RequestValidationError("Each synchronized step needs inputs and probes")
         plan = worker.step_inputs({"inputs": step["inputs"]})
         probes = step["probes"]
         if not isinstance(probes, list) or not 1 <= len(probes) <= 8:
             raise RequestValidationError("Use one to eight values per step")
+        expected = step.get("expect")
+        if "expect" in step:
+            if not isinstance(expected, list) or len(expected) != len(probes):
+                raise RequestValidationError("Choose one expected value per tick probe")
+            for value in expected:
+                bounded_integer(value, "expected value", -32768, 65535)
         actions.extend(plan)
         total += sum(action["frames"] for action in plan)
-        samples[total] = [StepWatch.probe(item, i) for i, item in enumerate(probes)]
+        samples[total] = ([StepWatch.probe(item, i) for i, item in enumerate(probes)], expected)
     if total > MAX_TICKS:
         raise RequestValidationError("Synchronized checks can use at most 14400 ticks")
-    return entry, clock, actions, samples
+    return entry, clock, actions, screens, samples
 
 
-def play(game, tick, cgb, entry, clock, actions, samples):
+def play(game, tick, cgb, entry, clock, actions, screens, samples):
     completed = -1
     rows = []
+    images = {}
 
     def capture(_):
         nonlocal completed
@@ -51,8 +65,32 @@ def play(game, tick, cgb, entry, clock, actions, samples):
             rows.append({
                 "frame": game.frame_count + 1,
                 "ticks": completed,
-                "values": [read_probe(game.memory, probe, cgb) for probe in samples[completed]],
+                "values": [read_probe(game.memory, probe, cgb) for probe in samples[completed][0]],
             })
+
+    def advance():
+        # Read memory at the end of the logic tick. Only touch the displayed
+        # frame once the emulator returns, outside the cartridge hook.
+        index = len(rows)
+        tick(game)
+        if index == len(rows):
+            return False
+        if len(rows) != index + 1:
+            raise RuntimeError("Multiple tick samples on the same video frame")
+        if screens:
+            images[index] = game.screen.image.copy()
+            if index - 2 not in screens:
+                images.pop(index - 2, None)
+        expected = samples[rows[index]["ticks"]][1]
+        return expected is not None and rows[index]["values"] != expected
+
+    def result(failed):
+        if screens:
+            stop = len(rows) - 1
+            selected = range(max(0, stop - 1), stop + 1) if failed else screens
+            for index in selected:
+                rows[index]["pngBase64"] = png_sample(images[index])["pngBase64"]
+        return {"readyAt": ready, "rows": rows}
 
     game.hook_register(0, entry, capture, None)
     for _ in range(STARTUP_FRAMES):
@@ -85,16 +123,18 @@ def play(game, tick, cgb, entry, clock, actions, samples):
         while counter() < target:
             if game.frame_count - ready > target + EXTRA_FRAMES:
                 raise RuntimeError("Tick budget exceeded. Check late frames or a stalled game loop.")
-            tick(game)
+            if advance():
+                return result(True)
         if counter() != target or not target - 1 <= completed <= target:
             raise RuntimeError("Tick counter changed outside the V3 frame loop")
     while completed < target:
         if game.frame_count - ready > target + EXTRA_FRAMES:
             raise RuntimeError("The final game tick did not finish")
-        tick(game)
+        if advance():
+            return result(True)
     if len(rows) != len(samples):
         raise RuntimeError("Incomplete synchronized route")
-    return {"readyAt": ready, "rows": rows}
+    return result(False)
 
 
 def run(worker, params, tick):

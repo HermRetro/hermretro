@@ -3,6 +3,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { viewSchema } from "./game-views.js";
+import { checkScreens, screenSteps } from "./check-screens.js";
 import { currentCheck } from "../build/c-art.js";
 import { MAX_EMULATOR_FRAMES } from "../emulator/emulator-limits.js";
 import { stepInputs } from "../emulator/emulator-validation.js";
@@ -31,12 +32,6 @@ const search = z
 // Hand-written C also has unsigned fields and indexed objects. The
 // current ROM's symbols must resolve every selector and verify its width.
 export const fileVariables = expected(selector, 65535);
-export const screenSteps = z.array(z.number().int().min(0).max(7)).max(2);
-
-export function checkScreens(name, steps, screens) {
-  if (screens.some((i) => i >= steps.length) || new Set(screens).size !== screens.length)
-    throw new Error(`${name}: choose up to two distinct step indices, starting at 0.`);
-}
 
 const fileSearch = search.extend({ expect: fileVariables });
 const check = z.union([
@@ -152,9 +147,9 @@ export function gameGoals(checks, routes, limit, maxFrames, runtimeVersion) {
     const spec = result.data;
     if (covers) spec.covers = covers;
     if (debug) spec.debug = debug;
+    if (Array.isArray(spec.screen)) checkScreens(name, spec.steps, spec.screen);
     if (spec.probe) total += studyFrames(spec, frames, checkController);
     else if (spec.steps) {
-      if (Array.isArray(spec.screen)) checkScreens(name, spec.steps, spec.screen);
       total += proofFrames(name, spec.steps, frames);
     } else {
       if (spec.inputs) frames(spec.inputs);
