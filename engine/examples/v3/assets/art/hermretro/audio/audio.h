@@ -23,6 +23,21 @@ uint8_t hr_ambient(const sound_t *effect) NONBANKED;
 void music_layers(uint8_t mask) NONBANKED;
 void music_pause(uint8_t paused) NONBANKED;
 
+void music_stop(void) NONBANKED;
+
+#ifdef HR_TRACKER
+extern volatile uint8_t tracker_id;
+void hr_tracker_play(uint8_t id) NONBANKED;
+void hr_tracker_end(void) NONBANKED;
+void hr_tracker_tick(void) NONBANKED;
+#ifdef HR_ROUTINES
+extern volatile uint8_t routine_overruns;
+extern uint8_t song_routine, song_value, song_channel;
+void hr_tracker_events(void) NONBANKED;
+void hr_signal(void) BANKED;
+#endif
+#endif
+
 #ifdef HR_SCORE
 extern volatile uint8_t music_id, music_pending, beat_overruns;
 extern volatile uint16_t music_frame;
@@ -34,6 +49,5 @@ extern uint16_t music_bar, beats;
 #define SYNC_BAR 2
 
 void music_play(const sound_t *song) NONBANKED;
-void music_stop(void) NONBANKED;
 void hr_theme(const sound_t *song, uint8_t sync) NONBANKED;
 #endif

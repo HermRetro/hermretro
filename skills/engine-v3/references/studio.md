@@ -1,8 +1,8 @@
 # Import a GB Studio 4.x project
 
 Look up one event before reading the project with `chromatic_component_list {"query":"EVENT_CAMERA_MOVE_TO"}`
-or `StudioProject.support("EVENT_CAMERA_MOVE_TO")`. An import route has a translator. Preflight the
-actual arguments. For a port, inspect the suggested component or bind a custom event.
+or `StudioProject.support("EVENT_CAMERA_MOVE_TO")`. Every active 4.3.2 command has a translator.
+Preflight the arguments, resources and combinations your project uses.
 
 Keep one `.gbsproj`, `project/`, `assets/` and any `plugins/` together in `assets/source.zip`.
 Include only project data you intend to share with the game. The portable converter also accepts
@@ -57,6 +57,9 @@ For [text and menus](screens.md#dialogue-options) check avatar, wrapping, confir
 A list opens on the right. Dialogue menus fill four rows before moving right.
 Palette events keep independent slots for backgrounds, sprites, the UI and emotes. Test two equal starting slots, then restore the scene defaults. SGB palette and area events need an SGB-enabled source for receiver output.
 For [window and fade](screens.md) events check the resting position, the cutoff and the reveal after a room change.
-The importer reads collision planes, sprites, placements, prefabs and a
-subset of event scripts, including [GBVM](gbvm.md). Unsupported active scripts or native
+Include the sidecars for referenced [tracker files](sound.md#tracker-files). Test routine replacement,
+channel selection and stopping music independently of effects. Check [serial devices](peripherals.md)
+with a peer or printer and again when disconnected.
+The importer reads collision planes, sprites, placements, prefabs and event scripts, including
+a [GBVM subset](gbvm.md). Unsupported arguments, active scripts or native
 engine extensions block conversion with a source location. Imported JavaScript and native code never run.

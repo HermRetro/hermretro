@@ -28,6 +28,9 @@ void hr_mark(uint8_t track, uint16_t bar, uint8_t beat) NONBANKED {
 #endif
 
 static void mix(void) NONBANKED {
+#ifdef HR_TRACKER
+    hr_tracker_tick();
+#endif
 #ifdef HR_SCORE
     if (!music_id && !sound_mask) return;
     hr_clock_frame();
@@ -50,6 +53,9 @@ void HR(init)(void) BANKED {
 }
 
 void HR(events)(void) BANKED {
+#ifdef HR_ROUTINES
+    hr_tracker_events();
+#endif
 #ifdef HR_SCORE
     uint8_t end = write_at;
     while (read_at != end) {

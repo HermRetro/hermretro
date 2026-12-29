@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 MIB = 1 << 20
 MAX_FILES = 8192
 MAX_TOTAL = 64 * MIB
-DATA = {".gbsproj", ".gbsres", ".png", ".wav", ".sav", ".vgm", ".vgz"}
+DATA = {".gbsproj", ".gbsres", ".png", ".wav", ".sav", ".vgm", ".vgz", ".uge"}
 CATEGORIES = ("project/", "assets/", "plugins/")
 
 
@@ -72,7 +72,7 @@ def _record(files, seen, name, size, read):
         # Keep the names of executable extensions for preflight, never their contents.
         files[name] = None
         return 0
-    if not 0 <= size <= (8 if suffix == ".png" else 2) * MIB:
+    if not 0 <= size <= {".png": 8, ".uge": 4}.get(suffix, 2) * MIB:
         raise ValueError(f"{name}: use smaller project resources")
     payload = read()
     if len(payload) != size:

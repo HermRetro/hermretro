@@ -1,4 +1,4 @@
-"""Route a Studio command to its built-in translator or to a small, named port."""
+"""Map Studio commands to the translators that actually handle them."""
 
 from . import (
     camera,
@@ -10,6 +10,7 @@ from . import (
     listeners,
     looks,
     motion,
+    music,
     paths,
     palettes,
     presentation,
@@ -22,12 +23,8 @@ from .catalog import string
 from .scripts import ACTIONS, ASSIGNMENTS, CONDITIONS, FLAGS, SAVES
 
 
-def group(commands, component, verify, route="import"):
-    return dict(commands=sorted(commands), inspect=component, verify=verify, route=route)
-
-
-def port(names, component, verify):
-    return group({"EVENT_" + key for key in names.split()}, component, verify, "port")
+def group(commands, component, verify):
+    return dict(commands=sorted(commands), inspect=component, verify=verify, route="import")
 
 
 def groups():
@@ -80,8 +77,8 @@ def groups():
     )
 
     yield group({"EVENT_ACTOR_SET_COLLISION_BOX"}, "bodies", "Check the resized box at a wall and a doorway.")
-    yield port(
-        "MUSIC_PLAY MUSIC_STOP MUTE_CHANNEL SET_MUSIC_ROUTINE",
+    yield group(
+        music.COMMANDS,
         "audio",
         "Check channel routing and playback across room changes.",
     )

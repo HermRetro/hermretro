@@ -27,6 +27,9 @@ static uint8_t holds(uint8_t channel) NONBANKED {
 }
 
 static void begin(const sound_t *song) NONBANKED {
+#ifdef HR_TRACKER
+    hr_tracker_end();
+#endif
     pos.song = song;
     pos.frame = pos.bar = pos.elapsed = 0;
     pos.beat = 0;
@@ -156,5 +159,13 @@ void hr_clock_frame(void) NONBANKED {
         ++pos.bar;
     }
     music_frame = pos.frame++;
+}
+#else
+void music_stop(void) NONBANKED {
+#ifdef HR_TRACKER
+    CRITICAL {
+        hr_tracker_end();
+    }
+#endif
 }
 #endif

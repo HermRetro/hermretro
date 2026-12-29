@@ -6,3 +6,4 @@ import "./v3/transitions.mjs";
 import "./v3/effects.mjs";
 import "./v3/machinery.mjs";
 import "./v3/audio.mjs";
+import "./v3/tracker.mjs";

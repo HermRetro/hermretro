@@ -5,6 +5,7 @@ from pathlib import Path
 from ..compiler.contract import ident, number
 from ..compiler.emit import function, module
 from ..world.terrain import mask
+from . import tracker
 from .banks import Banks
 from .imports import layered, read_effect
 from .instruments import PARTS, SongError
@@ -30,6 +31,8 @@ class Audio:
         self.cues = set()
         self.effects = set()
         self.markers = []
+        self.modules = {}
+        self.routines = []
         self.regions = set()
         self.warn = []
         self.report = {}
@@ -144,10 +147,35 @@ class Audio:
         )
         return self
 
+    def tracker(self, name, source):
+        """Register a tracker file and return a restart action. Use play(name) to start it again."""
+        self.game.use("audio")
+        name = ident(name)
+        if name in self.modules:
+            raise SongError(f"Duplicate tracker name {name}")
+        number(len(self.modules) + 1, 1, 255, "tracker count")
+        self.modules[name] = tracker.load(source)
+        return self.play(name)
+
+    def on_routine(self, index, action):
+        """On tracker effect 6xy, route y to a game action with x in song_value."""
+        self.game.use("audio")
+        number(index, 0, 15, "tracker routine")
+        self.routines.append(f"if (song_routine == {index}) {{ {action.rstrip().rstrip(';')}; }}")
+        return self
+
+    def halt(self):
+        self.game.use("audio")
+        return "music_stop()"
+
     def play(self, name, *, sync="now"):
         if sync not in ("now", "beat", "bar"):
             raise SongError("Use sync='now', 'beat' or 'bar'")
         self.game.use("audio")
+        if name in self.modules:
+            if sync != "now":
+                raise SongError("Tracker files use sync='now'. Use an adaptive score for beat or bar transitions.")
+            return f"hr_tracker_play(TRACK_{name})"
         self.tracks.add(ident(name))
         return f"hr_theme(&song_{name}, SYNC_{sync.upper()})"
 
@@ -196,6 +224,8 @@ class Audio:
         if missing := self.regions - {room.name for room in self.game.world.rooms}:
             raise SongError(f"Unknown rooms for audio {sorted(missing)}")
         book = Book("\n".join(self.source))
+        if conflict := book.songs.keys() & self.modules.keys():
+            raise SongError(f"Choose distinct names for scores and tracker files {sorted(conflict)}")
         if missing := (self.tracks | self.cues) - book.songs.keys():
             raise SongError(f"Define tracks {sorted(missing)} using audio.score or audio.load")
         if self.scoped and not self.game.world.rooms:
@@ -213,6 +243,14 @@ class Audio:
             out.header += "#define HR_SCORE 1\n"
         elif self.markers:
             raise SongError("Beat actions need a score")
+        banks = Banks(out)
+        if self.modules:
+            banks.channels.update(PARTS)
+            imported = tracker.emit(out, plan, self.modules, self.routines)
+        else:
+            imported = {}
+            if self.routines:
+                raise SongError("Routine actions need a tracker file")
         out.header += "\n" + Path(__file__).with_name("audio.h").read_text()
         if self.cues:
             out.header += "#define HR_CUES 1\nvoid hr_cue(const sound_t *song) NONBANKED;\n"
@@ -220,7 +258,8 @@ class Audio:
         if self.markers:
             out.header += "#define HR_BEAT_ACTIONS 1\n"
             out.files["music_actions.c"] = module(function("hr_dispatch", "\n".join(self.markers)))
-        self.report = Banks(out).finish(book, self.clips, self.groups, plan)
+        self.report = banks.finish(book, self.clips, self.groups, plan)
+        self.report.update(imported)
         for name in sorted(self.scoped):
             self.report["sfx_" + name]["scope"] = "room"
         self.warn = book.warn

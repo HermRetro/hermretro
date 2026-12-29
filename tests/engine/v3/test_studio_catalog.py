@@ -28,7 +28,7 @@ g.build()"""
         for row in index["studioEvents"]:
             with self.subTest(row=row["inspect"]):
                 self.assertIn(row["inspect"], targets)
-                self.assertIn(row["route"], ("import", "port"))
+                self.assertEqual(row["route"], "import")
                 self.assertTrue(0 < len(row["verify"]) <= 200)
                 self.assertTrue(row["commands"])
                 for command in row["commands"]:

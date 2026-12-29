@@ -7,6 +7,7 @@ import zipfile
 
 from .effect_fixture import TRIGGER, hammer, vgm
 from .fixture import TEMPLATE, PortableGame
+from .tracker_fixture import uge
 
 IMPORT = 'from hermretro import StudioProject\n'
 SCENE = "project/scenes/start/scene.gbsres"
@@ -375,6 +376,39 @@ assert "conflicting" in p.report()["unsupported"][0]["reason"],p.report()
 p.game()""",
             fails="GB Studio import blocked",
         )
+
+    def test_music_reads_only_referenced_tracks_and_rejects_missing_data(self):
+        asset = "assets/music/timing.uge"
+        self.change(asset + ".gbsres", _resourceType="music", id="test", type="uge")
+        self.change("assets/music/unused.uge.gbsres", _resourceType="music", id="other", type="uge")
+        play = dict(command="EVENT_MUSIC_PLAY", args={"musicId": "test"})
+        cue = dict(
+            command="EVENT_SET_MUSIC_ROUTINE",
+            args={"routine": 1},
+            children={"true": [dict(command="EVENT_INC_VALUE", args={"variable": "1"})]},
+        )
+        self.change(
+            SCENE,
+            script=[
+                cue,
+                play,
+                dict(command="EVENT_MUTE_CHANNEL", args={"channels": [0, 2]}),
+                dict(command="EVENT_MUSIC_STOP", args={}),
+                play,
+            ],
+        )
+        self.pack()
+        self.convert(
+            IMPORT
+            + 'p=StudioProject("assets/source.zip")\nassert "timing.uge" in str(p.report()["unsupported"])\nGame().build()'
+        )
+        (self.root / asset).write_bytes(uge())
+        self.pack()
+        info = self.convert(
+            IMPORT + 'p=StudioProject("assets/source.zip")\nassert p.report()["ready"],p.report()\np.game().build()'
+        )
+        self.assertEqual(len(info["profile"]["audio"]), 1)
+        self.assertIn("game_routines.c", info["outputs"])
 
     def test_link_packets_preserve_counts_and_use_explicit_fields(self):
         args = {"sendVariable": "4", "receiveVariable": "7", "size": 2}

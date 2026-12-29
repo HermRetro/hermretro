@@ -111,6 +111,7 @@ class Scenes:
         self.scripts.actors.finish()
         self.scripts.fields.finish()
         self.scripts.packets.finish()
+        self.scripts.music.finish()
         self.catalog.palettes.finish()
 
     def hero(self, scene, room, first):

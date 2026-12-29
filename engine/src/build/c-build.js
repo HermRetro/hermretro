@@ -4,6 +4,7 @@ import { GameStudioProjectError } from "../project/project-error.js";
 import { isMissing } from "../project/project-creation.js";
 import { runtimeExecutablePaths } from "../platform.js";
 import { resolveToolchainRoot } from "./compiler-selection.js";
+import { stageTracker } from "./c-tracker.js";
 import { exists, resolveExistingWithinRoot, resolveOutputWithinRoot } from "./build-paths.js";
 import {
   stopDiagnostics,
@@ -63,7 +64,7 @@ async function findLcc(root, configuredRoot) {
       `GBDK's lcc aborts when its folder's path is longer than ${LCC_FOLDER_MAX_BYTES} bytes, and this one is longer: ${path.dirname(lcc)}. Prepare the toolchain in a folder with a shorter path, then build again.`,
     );
   }
-  return lcc;
+  return { lcc, toolchainRoot };
 }
 
 async function commitBuild(staging, output, stagedRom, debugSha256, debugInfo) {
@@ -198,7 +199,7 @@ async function runCCompiler(project, options, { check, pairing } = {}) {
   refuseOtherArguments(project, options);
   const { outputPath, timeoutMs = DEFAULT_TIMEOUT_MS, toolchainRoot, signal } = options;
   const root = await realpath(project.projectRoot);
-  const lcc = await findLcc(root, toolchainRoot);
+  const { lcc, toolchainRoot: toolchain } = await findLcc(root, toolchainRoot);
   const startedAt = performance.now();
   const deadline = startedAt + timeoutMs;
   const build = await resolveOutputWithinRoot(root, "build");
@@ -261,6 +262,9 @@ async function runCCompiler(project, options, { check, pairing } = {}) {
       : standalone
         ? standaloneArguments(path.join(staging, settings.standaloneSource), stagedRom, settings.colorMode)
         : linkArguments(settings, objects, stagedRom);
+    if (linkArgs && settings.runtimeVersion === 3 && sources.includes("src/baked/game_tracker.c")) {
+      linkArgs.unshift(...(await stageTracker(toolchain, staging)));
+    }
     const roots = { staging, gbdk: path.dirname(path.dirname(lcc)) };
     const targetArgs = pairing ? ["-msm83:ap"] : [];
     const cache = settings.runtimeVersion

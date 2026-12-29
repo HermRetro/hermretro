@@ -16,6 +16,7 @@ KINDS = (
     "background",
     "palette",
     "sound",
+    "music",
     "script",
     "actorPrefab",
     "triggerPrefab",
@@ -25,7 +26,7 @@ KINDS = (
     "font",
 )
 SINGLES = ("variables", "settings", "engineFieldValues", "metadata", "notes")
-ART = ("music", "tilesetColor")
+ART = ("tilesetColor",)
 
 
 def string(value, label, *, empty=False):

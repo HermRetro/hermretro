@@ -57,7 +57,7 @@ void music_layers(uint8_t mask) NONBANKED {
             if (mask & 1) {
                 if (voice->held & 4) voice->held = (voice->held & 1) | 2;
             } else {
-                if (!voice->held) hr_quiet(i);
+                if (!band_voices[i].wait) hr_quiet(i);
                 voice->held |= 4;
             }
         }

@@ -12,6 +12,7 @@ from . import (
     link,
     listeners,
     motion,
+    music,
     palettes,
     paper,
     presentation,
@@ -57,7 +58,7 @@ ACTIONS = {
     "EVENT_SCENE_POP_ALL_STATE": "hr_pop_all()",
     "EVENT_SCENE_RESET_STATE": "hr_clear_returns()",
 }
-BRANCHES = flow.LOOPS | timing.BRANCHES | {"EVENT_GROUP", "EVENT_SET_INPUT_SCRIPT"}
+BRANCHES = flow.LOOPS | timing.BRANCHES | {"EVENT_GROUP", "EVENT_SET_INPUT_SCRIPT", "EVENT_SET_MUSIC_ROUTINE"}
 SAVES = {"EVENT_SAVE_DATA", "EVENT_LOAD_DATA", "EVENT_IF_SAVED_DATA", "EVENT_PEEK_DATA", "EVENT_CLEAR_DATA"}
 
 
@@ -78,6 +79,7 @@ class Scripts:
         self.targets = {}
         self.sounds = SoundEvents(catalog, game.audio)
         self.packets = link.Packets(variables)
+        self.music = music.Music(catalog, game)
         self.extensions = extensions
         self.players = {}
         self.remaining = 4096
@@ -209,6 +211,8 @@ class Scripts:
             return timing.lower(self.game, self.catalog, variables, site, cmd, args, branch)
         if cmd in link.COMMANDS:
             return self.packets.action(site, cmd, args)
+        if cmd in music.COMMANDS:
+            return self.music.action(site, cmd, args, branch)
         if cmd == "EVENT_PRINT":
             return paper.lower(self.game, self.catalog, args, branch)
         if cmd in listeners.COMMANDS:

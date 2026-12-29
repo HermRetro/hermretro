@@ -19,3 +19,11 @@ Effects use pitch or sweep, frames, then optional envelope, duty or vibrato. Sep
 * Use `scope="room"` on an effect definition to stop it on exit. `g.audio.stop("door")` stops that effect, `g.audio.stop()` stops all effects. `g.audio.active("door")` returns the live channel mask as a C expression.
 
 Test last_sound and sound_drops. Listen with `chromatic_emulator_audio`. For track changes, cues and beat actions see [score and playback](score.md).
+
+## Tracker files
+
+Use `g.on("pressed & J_A",g.audio.tracker("clock","assets/art/clock.uge"))` with a supplied UGE file (v0–6).
+Restart with `g.audio.play("clock")`, stop music with `g.audio.halt()`. Each track fits one ROM bank.
+Use `g.audio.on_routine(1,"lights=song_value")` for effect 6x1. Declare lights first. The high digit x
+is the value. Check tracker_id, song_channel (0–3) and routine_overruns. The player uses the Studio
+64 Hz clock. It ignores preview timer settings and embedded routine code.
