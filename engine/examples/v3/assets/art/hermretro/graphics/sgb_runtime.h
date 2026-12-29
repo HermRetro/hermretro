@@ -51,7 +51,11 @@ void hr_sgb_style(uint8_t style) BANKED {
     }
 #endif
     while (i < end) {
-        send_packet((uint8_t *)&style_data[(uint16_t)i << 4]);
+        /* The GBDK transfer API expects writable memory. Each style
+           command is one 16-byte packet in banked ROM. */
+        uint8_t packet[16];
+        memcpy(packet, style_data + ((uint16_t)i << 4), sizeof(packet));
+        send_packet(packet);
         ++i;
     }
 #else

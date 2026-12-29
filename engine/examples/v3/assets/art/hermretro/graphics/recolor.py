@@ -103,16 +103,16 @@ class Changes:
 {signature} {{
     if (!count || index >= {len(self.colors) // 4}u || count > {len(self.colors) // 4}u - index) return;
     const uint16_t *colors = ink_changes + index * 4u;
-#ifdef HR_SGB_LIVE
-    if (first >= 16) {{
-        if (!hr_sgb || first >= 20 || count > 20 - first) return;
-        first -= 16;
-        memcpy(hr_sgb_inks + first * 8u, colors, count * 8u);
-        hr_sgb_refresh(first, first + count - 1);
+    if (first < 16) {{
+        if (count <= 8 - (first & 7)) hr_apply_palette(first, count, colors);
         return;
     }}
+#ifdef HR_SGB_LIVE
+    if (!hr_sgb || first >= 20 || count > 20 - first) return;
+    first -= 16;
+    memcpy(hr_sgb_inks + first * 8u, colors, count * 8u);
+    hr_sgb_refresh(first, first + count - 1);
 #endif
-    if (first < 16 && count <= 8 - (first & 7)) hr_apply_palette(first, count, colors);
 }}
 """
         )
