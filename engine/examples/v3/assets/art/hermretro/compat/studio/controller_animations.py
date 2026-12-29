@@ -14,6 +14,8 @@ def enabled(style, action, options):
 
 
 def track(clips, motion):
+    if motion in ("fall", "float", "slide", "dash", "knockback") and motion not in clips and "jump" in clips:
+        return clips["jump"]
     if motion == "walk" and motion not in clips:
         return clips.get("run", clips["idle"])
     return clips.get(motion, clips["idle"])
@@ -38,7 +40,11 @@ class ControllerAnimations:
                     self.pending[key] = (fields.sources[key], name)
 
     def load(self, scene, uid, facing, state_name=""):
-        body, clips = self.sprites.load(scene, uid, facing, player=True, state_name=state_name)
+        platform = scene["type"] == "PLATFORM"
+        body, clips = self.sprites.load(scene, uid, facing, directional=True, platform=platform, state_name=state_name)
+        if self.rules and "jump" in clips:
+            # Keep the default descent when a controller overrides only takeoff.
+            clips["fall"] = clips["jump"]
         rules = self.rules.get(scene["type"])
         # Explicit script states keep precedence. A sheet swap back to the
         # default state restores the overrides of the new sheet.
@@ -56,7 +62,7 @@ class ControllerAnimations:
                 clips.setdefault(motion, clips["idle"])
                 continue
             self.pending.pop(key, None)
-            _, choice = self.sprites.load(scene, uid, facing, player=True, state_name=name)
+            _, choice = self.sprites.load(scene, uid, facing, directional=True, platform=platform, state_name=name)
             clips[motion] = track(choice, motion)
         return body, clips
 

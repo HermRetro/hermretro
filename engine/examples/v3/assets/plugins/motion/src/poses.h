@@ -6,6 +6,10 @@
 #define HR_POSE_ACTIVE(state, flag) (flag)
 #endif
 
+#if defined(HR_STUDIO_PLATFORM) && defined(HR_CLIP_JUMP) && !defined(HR_STUDIO_POSES)
+#define HR_PLATFORM_AIR_TRACK
+#endif
+
 static uint8_t player_clip(void) {
 #if defined(HR_MOTION_EVENTS) && defined(HR_CLIP_BLANK)
     if (motion_state == HR_MOTION_BLANK) return HR_CLIP_BLANK;
@@ -40,11 +44,17 @@ static uint8_t player_clip(void) {
 #ifdef HR_CLIP_SWIM
     if (in_water) return HR_CLIP_SWIM;
 #endif
+#ifdef HR_PLATFORM_AIR_TRACK
+    /* Studio holds one directional air track from launch through the
+       landing step. An explicit controller state still selects its own clip. */
+    if (hr_mode[stage] == CONTROL_PLATFORMER && (!grounded || dashing)) return HR_CLIP_JUMP;
+#else
 #ifdef HR_CLIP_JUMP
     if (HR_POSE_ACTIVE(JUMP, hero.vy < 0)) return HR_CLIP_JUMP;
 #endif
 #ifdef HR_CLIP_FALL
     if (HR_POSE_ACTIVE(FALL, hero.vy > 0)) return HR_CLIP_FALL;
+#endif
 #endif
 #ifdef HR_CLIP_WALK
 #ifdef HR_CLIP_RUN

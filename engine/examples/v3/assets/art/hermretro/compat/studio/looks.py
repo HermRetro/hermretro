@@ -100,7 +100,7 @@ class Look:
                 if self.target.player:
                     body, clips = self.sprites.controller.load(scene, uid, self.target.face, actual)
                 else:
-                    body, clips = self.sprites.load(scene, uid, self.target.face, player=True, state_name=actual)
+                    body, clips = self.sprites.load(scene, uid, self.target.face, directional=True, state_name=actual)
                 if original is None:
                     original = body
                 if i and not j:

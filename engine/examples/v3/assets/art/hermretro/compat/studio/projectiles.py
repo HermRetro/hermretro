@@ -112,7 +112,7 @@ class Launchers:
         if key in self.types:
             return self.types[key]
         scene = self.catalog.get("scene", site.scene)
-        body, clips = self.sprites.load(scene, uid, "right", player=True, state_name=state)
+        body, clips = self.sprites.load(scene, uid, "right", directional=True, state_name=state)
         name = symbol("projectile", repr(key), "bolt")
         if ticks == 0:
             self.catalog.diag.note("Zero-life projectiles leave their slot immediately.")

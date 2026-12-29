@@ -8,6 +8,34 @@ from .tracker_fixture import uge
 
 
 class StudioMedia(StudioFixture):
+    def test_slot_order_covers_the_eight_sheet_types_and_optional_mirroring(self):
+        self.convert(
+            """
+from hermretro.compat.studio.sprite_slots import slot, STATES
+# Studio engine order is down, right, up, left, followed by the moving set.
+expected={
+    "fixed":                ("00000000","00000000"),
+    "fixed_movement":       ("00004444","00004444"),
+    "horizontal":           ("10011001","R00RR00R"),
+    "horizontal_movement":  ("10015445","R00RW44W"),
+    "multi":                ("30213021","302R302R"),
+    "multi_movement":       ("30217465","302R746W"),
+    "platform_player":      ("30217465","J02R746W"),
+    "cursor":               ("01000000","01000000"),
+}
+assert set(expected)==STATES
+for kind, variants in expected.items():
+    for flip, order in enumerate(variants):
+        keys=[]
+        for moving in (False,True):
+            for face in ("down","right","up","left"):
+                index,mirror=slot(kind,bool(flip),face,moving)
+                keys.append({0:"R",2:"J",4:"W"}[index] if mirror else str(index))
+        assert "".join(keys)==order,(kind,flip,keys)
+Game().build()
+"""
+        )
+
     def test_studio_extra_flags_keep_native_bit_order_and_legacy_frames_follow_the_sheet(self):
         flags = (["solid"], ["platform"], ["1", "4"], ["2", "3"], ["1", "2", "3", "4"], [])
         for i, extra in enumerate(flags):

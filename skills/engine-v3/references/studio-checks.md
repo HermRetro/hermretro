@@ -30,7 +30,8 @@ Missing explicit references still block import.
   Actor contact stops both axes. A negative sprite offset can put part of an NPC outside the room.
 * State events use the Studio **name**. Speed 255 pauses. [Frame offsets](animation.md#playback)
   wrap within a track. Check a direction change and the held final frame.
-  Test controller poses again after changing player sheets. An explicit state wins until reset.
+  For platform games, check both directions through takeoff and landing. The up and down slots supply
+  the right and left air poses. An explicit state wins until reset, including after a sheet change.
 * Actor IDs, `$self$` and script arguments resolve per scene. Swaps load the new collision box.
   Position uses the drawing anchor. Move with `x` and `y`, measure with `vectorX` and `vectorY`.
 * Check the interaction button in each scene. Platform regions can repeat on a fresh press.

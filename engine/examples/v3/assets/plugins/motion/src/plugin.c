@@ -217,6 +217,9 @@ void HR(before_movement)(void) BANKED {
     }
 #endif
     face_input(x, y, horizontal, HR_FACING_POLICY);
+#ifdef HR_STUDIO_PLATFORM
+    if (mode == CONTROL_PLATFORMER && !on_ladder) facing = hero.dir < 0 ? J_LEFT : J_RIGHT;
+#endif
 #ifdef HR_LIVE_DASH_TAP
     uint8_t button = HR_DASH_TAP ? double_tap() : pressed & HR_DASH_BUTTON;
 #elif HR_HAS_DASH_TAP
@@ -263,6 +266,10 @@ void HR(before_movement)(void) BANKED {
             hero.vy = hero.ys = 0;
             hero.hits |= HR_FLOOR;
         }
+#ifdef HR_PLATFORM_AIR_TRACK
+        /* Contact changes the pose on the next controller step. */
+        if (mode == CONTROL_PLATFORMER) pose();
+#endif
         grounded = !!(hero.hits & (inverted ? HR_CEILING : HR_FLOOR));
         if (mode == CONTROL_GRAVITY) {
             uint8_t surface = gravity_dir == J_LEFT    ? HR_LEFT
@@ -277,6 +284,9 @@ void HR(before_movement)(void) BANKED {
 #endif
 #ifdef HR_MOTION_EVENTS
     if (requested == 255) change_state(observed_state(mode,dash_step));
+#endif
+#ifdef HR_PLATFORM_AIR_TRACK
+    if (mode == CONTROL_PLATFORMER) return;
 #endif
     pose();
 }

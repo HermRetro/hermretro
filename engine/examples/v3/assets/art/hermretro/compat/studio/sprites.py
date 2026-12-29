@@ -6,18 +6,7 @@ from ...compiler.contract import number
 from .catalog import items, symbol
 from .controller_animations import ControllerAnimations
 from .maps import colors, image
-
-DIRECTIONS = ("right", "left", "up", "down")
-STATES = {
-    "fixed",
-    "fixed_movement",
-    "multi",
-    "multi_movement",
-    "horizontal",
-    "horizontal_movement",
-    "platform_player",
-    "cursor",
-}
+from .sprite_slots import DIRECTIONS, tracks
 
 
 def animation_speed(value):
@@ -124,7 +113,7 @@ class Sprites:
         self.frames[stamp] = self.packed[key]
         return self.frames[stamp]
 
-    def load(self, scene, uid, facing, *, player=False, state_name=""):
+    def load(self, scene, uid, facing, *, directional=False, platform=False, state_name=""):
         facing = direction(facing)
         if not uid:
             self.catalog.diag.note("Actors without a sprite are transparent and keep an 8x8 interaction body.")
@@ -139,12 +128,8 @@ class Sprites:
             if len(matches) != 1:
                 raise ValueError(f"{uid}: expected one animation state named {state_name!r}")
             state = matches[0]
-        kind = state.get("animationType")
-        if not isinstance(kind, str) or kind not in STATES:
-            raise ValueError(f"{uid}: unknown animation type {kind}")
         animations = items(state.get("animations"), "sprite animations", limit=8)
         picture = image(self.catalog, "sprite", uid)
-        clips = {}
 
         def frames(index, mirror=False):
             if index >= len(animations):
@@ -152,23 +137,7 @@ class Sprites:
             frames = items(animations[index].get("frames"), "frames", limit=64)
             return [self._frame(scene, sheet, picture, frame, mirror) for frame in frames if frame.get("tiles")]
 
-        for d in DIRECTIONS if player else (facing,):
-            fixed = kind in ("fixed", "fixed_movement", "cursor")
-            horizontal = kind in ("horizontal", "horizontal_movement", "platform_player")
-            mirror = bool(not fixed and d == "left" and state.get("flipLeft"))
-            index = 0 if fixed or mirror or horizontal and d in ("up", "down") else DIRECTIONS.index(d)
-            idle = frames(index, mirror)
-            if not idle:
-                idle = frames(0)
-            if not idle:
-                raise ValueError(f"{uid}: default sprite frame has no tiles")
-            clips.setdefault("idle", {})[d] = idle
-            if player and (kind.endswith("_movement") or kind == "platform_player"):
-                clips.setdefault("run", {})[d] = frames(index + 4, mirror) or idle
-        if player and kind == "platform_player":
-            for group, index in (("jump", 2), ("fall", 3), ("climb", 6)):
-                if poses := frames(index):
-                    clips[group] = poses
+        clips = tracks(uid, state, frames, facing, directional=directional, platform=platform)
         w = number(sheet.get("boundsWidth", 16), 0, 128, "bounds width")
         h = number(sheet.get("boundsHeight", 16), 0, 128, "bounds height")
         if not w or not h:

@@ -25,6 +25,34 @@ function addPose(sheet, name, offset) {
   sheet.states.push(state);
 }
 
+for (const [kind, mirror] of [["platform_player", true], ["multi", false]]) {
+  test(`Studio ${kind} keeps the correct air frame through the apex and landing in both directions`, { skip }, async (t) => {
+    const project = await starter(t);
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      Object.assign(scene, { type: "PLATFORM", collisions: "00c8+0fa0+" });
+    });
+    await modify(project, "assets/sprites/marker.png.gbsres", (sheet) => {
+      const state = sheet.states[0];
+      Object.assign(state, { animationType: kind, flipLeft: mirror });
+      const piece = state.animations[0].frames[0].tiles[0];
+      for (const [i, animation] of state.animations.entries()) {
+        for (const frame of animation.frames) frame.tiles = [{ ...piece, id: frame.id + "tile", x: i }];
+      }
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+g.test("jump","-:20 a:16 -:40",sync=True).expect(grounded=1,overflow=0)
+g.build()`,
+      await archive(project),
+    );
+    const { rom } = await nativeBuild(project);
+    const probe = fileURLToPath(new URL("./studio_air_frames.py", import.meta.url));
+    await promisify(execFile)(paths.emulatorPython, ["-B", probe, rom, build.rom.path, kind], { timeout: 30000 });
+  });
+}
+
 async function costumes(t, style) {
   const project = await starter(t);
   await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
