@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ...compiler.contract import number
+from ...sequence.bookmarks import ScopedBookmark
 from .. import gbvm
 from . import (
     camera,
@@ -86,6 +87,7 @@ class Scripts:
         self.music = music.Music(catalog, game)
         self.extensions = extensions
         self.players = {}
+        self.save_sites = set()
         self.remaining = 4096
 
     def opening(self, uid, path, scene, children):
@@ -175,7 +177,7 @@ class Scripts:
         if cmd in legacy.LABELS:
             return legacy.label(site, cmd, args)
         if cmd == "EVENT_ACTOR_INVOKE":
-            return legacy.invoke(self, site, args)
+            return legacy.invoke(self, site, args, identifier)
         if cmd == "EVENT_ACTOR_SET_ANIMATE":
             self.diag.note("Studio 4.3 ignores the legacy animate-while-stationary event. Use animation speed instead.")
             return []
@@ -258,7 +260,7 @@ class Scripts:
             travel = arrival(self.variables, self.players, site, args)
             return self.presentation.departure(args) + [("do", travel)]
         if cmd == "EVENT_CALL_CUSTOM_EVENT":
-            return self.call_script(site, args)
+            return self.call_script(site, args, identifier)
         if cmd == "EVENT_GBVM_SCRIPT":
             return self.assembly(site, args)
         return self.extensions.lower(self.game, self.variables, site, cmd, args)
@@ -284,10 +286,17 @@ class Scripts:
             src = self.variables.field(args.get("variableSource"), site)
             dst = self.variables.field(args.get("variableDest"), site)
             return [("do", f"if (!hr_peek({slot},SAVED_{src},&{dst})) {dst}=0")]
-        label = symbol("save", string(identifier, "save event id"), "save")
+        event = string(identifier, "save event id")
+        label = symbol("save", event, "save")
+        if site.callers or site.trigger or site.owner != "player":
+            identity = (site.callers, site.entity_id, event)
+            if identity in self.save_sites:
+                raise ValueError("Repeated save location. Give each call and save event a distinct ID.")
+            self.save_sites.add(identity)
+            label = ScopedBookmark(symbol("instance", repr(identity), "save"), label)
         return [("save", label, slot, branch("true"), branch("load"))]
 
-    def call_script(self, site, args):
+    def call_script(self, site, args, identifier):
         uid = string(args.get("customEventId"), "script id")
         script = self.catalog.get("script", uid)
         if uid in site.stack:
@@ -311,8 +320,8 @@ class Scripts:
                 self.game.state(**{name: 0})
                 prep.append(("do", f"{name}={source}"))
                 bindings[key] = name
-        child = site.child(" -> " + self.catalog.paths["script", uid] + ".script")
-        child = replace(child, bindings=bindings, actors=actors, stack=site.stack + (uid,), scope=child.path)
+        child = site.enter(self.catalog.paths["script", uid], identifier)
+        child = replace(child, bindings=bindings, actors=actors, stack=site.stack + (uid,))
         return prep + self.block(child, script.get("script", []))
 
     def assembly(self, site, args):

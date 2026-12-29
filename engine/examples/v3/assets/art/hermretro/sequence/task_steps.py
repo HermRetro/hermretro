@@ -38,7 +38,7 @@ class TaskProgram(Program):
                 return self.case(f"hr_task_stop({handle}); return 0;")
             case ("require", str(test)) if test.strip():
                 return self.case(f"if (!({test})) {{ hrp_tasks_fail({handle}); return 0; }} return {after};")
-            case ("save", str(label), slot, saved, loaded):
+            case ("save", label, slot, saved, loaded):
                 on_save = self.block(saved, after, depth + 1)
                 on_load = self.block(loaded, after, depth + 1) or self.case("return 0;")
                 return self.case(self.bookmarks.store(self.name, label, slot, on_save, on_load))

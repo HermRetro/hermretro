@@ -54,7 +54,7 @@ def label(site, cmd, args):
     return [(LABELS[cmd], site.scope + ": " + name)]
 
 
-def invoke(scripts, site, args):
+def invoke(scripts, site, args, identifier):
     target = site.actor(args.get("actorId", "$self$"))
     if target.player:
         raise ValueError("Invoke needs a scene actor with an interaction script")
@@ -65,7 +65,7 @@ def invoke(scripts, site, args):
     if target.row.get("collisionGroup"):
         raise ValueError(f"Actor {uid} handles collisions. Call a shared script instead of invoking a hit.")
     path = scripts.catalog.paths["actor", uid]
-    child = site.child(" -> " + path + ".script")
+    child = site.enter(path, identifier)
     child = replace(
         child,
         owner=uid,
@@ -73,7 +73,6 @@ def invoke(scripts, site, args):
         bindings={},
         actors={},
         stack=site.stack + (key,),
-        scope=child.path,
     )
     scripts.diag.note("Legacy Invoke calls the named actor's interaction with its own locals. Verify the target.")
     return scripts.block(child, target.row.get("script", []))

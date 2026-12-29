@@ -67,6 +67,7 @@ class Site:
     trigger: str | None = None
     reveal: Reveal | None = None
     scope: str = ""
+    callers: tuple = ()
 
     @property
     def entity_id(self):
@@ -75,6 +76,13 @@ class Site:
 
     def child(self, key):
         return replace(self, path=self.path + key, depth=self.depth + 1)
+
+    def enter(self, path, identifier):
+        # Positions identify a jump inside this compilation. Saved games
+        # must follow event IDs even if the source list is rearranged.
+        child = self.child(" -> " + path + ".script")
+        event = identifier if isinstance(identifier, str) else None
+        return replace(child, scope=child.path, callers=self.callers + ((self.entity_id, event),))
 
     def actor(self, uid):
         if type(uid) is int:

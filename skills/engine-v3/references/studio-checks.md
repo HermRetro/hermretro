@@ -49,6 +49,8 @@ Missing explicit references still block import.
   Data tables count from zero. Missing rows leave signed variables unchanged.
 * Loops and switches become [tasks](tasks.md). Input and timer scripts attach when reached.
   Check branches and the [supported GBVM instructions](gbvm.md).
+* Keep call and save event IDs when moving a shared checkpoint. Load a save from each caller
+  in the edited game. An older mark without a caller is safe to resume only if it has one destination.
 * Legacy expressions branch above zero. Each jump takes a step within its own script.
   Invoke runs the named actor’s interaction. Check its locals. Studio 4.3 ignores the old
   animation toggle. A weapon attack becomes a stationary projectile lasting 12 updates.

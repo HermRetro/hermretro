@@ -415,6 +415,26 @@ g.build()"""
                 + f'issues=StudioProject("assets/source.zip").report()\nassert "{issue}" in str(issues),issues\nGame().build()'
             )
 
+    def test_reused_saves_keep_only_unambiguous_old_marks_and_reject_duplicate_call_ids(self):
+        call = dict(id="place", command="EVENT_CALL_CUSTOM_EVENT", args={"customEventId": "camp"})
+        save = dict(id="rest", command="EVENT_SAVE_DATA", args={"saveSlot": 1}, children={"true": [], "load": []})
+        self.change("project/scripts/camp.gbsres", _resourceType="script", id="camp", script=[save])
+        for count in (1, 2):
+            self.change(SCENE, script=[dict(call, id=str(i)) for i in range(count)])
+            self.convert(
+                IMPORT
+                + f"""from hermretro.compat.studio.catalog import symbol
+from hermretro.saves.fields import tag
+from pathlib import Path
+g=StudioProject("source").game()
+g.build()
+key=tag("bookmark:"+symbol("save","rest","save"))
+code="".join(p.read_text() for p in Path("src/baked").glob("*.c"))
+assert code.count(f"case {{key}}ul:")=={int(count == 1)},key"""
+            )
+        self.change(SCENE, script=[call, call])
+        self.convert(IMPORT + 'StudioProject("source").game()', fails="Give each call and save event a distinct ID")
+
     def test_recursive_calls_fail_with_a_script_path_and_disabled_branches_are_inert(self):
         call = dict(command="EVENT_CALL_CUSTOM_EVENT", args={"customEventId": "loop"})
         self.change("project/scripts/repeat.gbsres", _resourceType="script", id="loop", script=[call])

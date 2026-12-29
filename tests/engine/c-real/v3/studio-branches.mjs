@@ -1,10 +1,71 @@
 /** Compare observable branches in Studio and translated cartridges, including save continuations. */
+import { execFile } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { compareScript } from "./studio-script.mjs";
 import { add, archive, compare, modify, starter } from "./native-project.mjs";
-import { compose, skip } from "./fixture.mjs";
+import { compose, paths, skip } from "./fixture.mjs";
 
 const number = (value) => ({ type: "number", value });
+
+test("a shared Studio checkpoint resumes the right caller after inputs move", { skip, timeout: 120000 }, async (t) => {
+  const project = await starter(t);
+  await modify(project, "project/variables.gbsres", (row) => {
+    row.variables = ["path", "restored"].map((name, id) => ({ id: String(id), name, symbol: "var_" + name }));
+  });
+  await add(project, "project/scripts/camp.gbsres", {
+    _resourceType: "script",
+    id: "camp",
+    name: "Rest",
+    variables: {},
+    actors: {},
+    script: [
+      {
+        id: "checkpoint",
+        command: "EVENT_SAVE_DATA",
+        args: { saveSlot: 0 },
+        children: { true: [], load: [{ id: "reloaded", command: "EVENT_INC_VALUE", args: { variable: "1" } }] },
+      },
+    ],
+  });
+  const listener = (key, value) => ({
+    id: "on_" + key,
+    command: "EVENT_SET_INPUT_SCRIPT",
+    args: { input: [key], override: true },
+    children: {
+      true: [
+        { id: "rest_" + key, command: "EVENT_CALL_CUSTOM_EVENT", args: { customEventId: "camp" } },
+        { id: "path_" + key, command: "EVENT_SET_VALUE", args: { variable: "0", value: number(value) } },
+      ],
+    },
+  });
+  async function compile(revised) {
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      const steps = [listener("a", 11), listener("b", 22)];
+      scene.script = revised ? steps.reverse() : steps;
+    });
+    return compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.save.enable(slots=3,autoload=True)
+for key,value in [("a",11),("b",22)]:
+    g.check("rest_"+key,"-:55 "+key+":4 -:70",save_ok=1,**{p.name("variable","0"):value,p.name("variable","1"):0})
+g.build()`,
+      await archive(project),
+    );
+  }
+  const old = await compile(false);
+  const next = await compile(true);
+  await promisify(execFile)(
+    paths.emulatorPython,
+    ["-B", fileURLToPath(new URL("./studio_resume.py", import.meta.url)), old.build.rom.path, next.build.rom.path],
+    { timeout: 30000 },
+  );
+});
 
 test("Studio flags, signed comparisons, groups and a stopped loop take the same branches", { skip }, async (t) => {
   await compareScript(t, { bits: -32764, limit: 3, passed: 6, missed: 0, count: 3 }, (event, scene) => {
