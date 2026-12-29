@@ -1,6 +1,6 @@
 """Route a Studio command to its built-in translator or to a small, named port."""
 
-from . import camera, dialogue, effects, flow, listeners, looks, paths, presentation, timing
+from . import camera, dialogue, effects, flow, listeners, looks, paths, presentation, projectiles, timing
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS
 from .catalog import string
 from .scripts import ACTIONS, ASSIGNMENTS, CONDITIONS, FLAGS, SAVES
@@ -88,9 +88,9 @@ def groups():
         "interface",
         "Check rendered labels, user input and the result field.",
     )
-    yield port(
-        "LAUNCH_PROJECTILE LAUNCH_PROJECTILE_SLOT LOAD_PROJECTILE_SLOT",
-        "combat",
+    yield group(
+        projectiles.COMMANDS,
+        "projectiles",
         "Check firing direction, lifetime, hit and destruction.",
     )
     yield port(

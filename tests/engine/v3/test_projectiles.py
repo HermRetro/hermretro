@@ -1,0 +1,38 @@
+"""Check pool costs, forward references, hit scripts and malformed settings."""
+
+from .fixture import PortableGame
+
+
+class Projectiles(PortableGame):
+    def test_forward_references_and_optional_target_groups(self):
+        self.convert("""g=Game(bells=0)
+g.player()
+g.actor("bell",at=(80,12))
+g.shots.target("bell",2,hits={3:"++bells"})
+g.controls(a=g.shots.fire("pulse",target="bell"))
+g.shots.define("pulse",speed=0.5,mask=[0,2])
+g.build()""")
+        root = self.game / "src/baked"
+        self.assertIn("KIND_bell", (root / "game_receivers.c").read_text())
+        self.assertIn("POSE_default_orb", (root / "game_projectiles.h").read_text())
+        self.convert("""g=Game(bells=0)
+g.player()
+g.actor("bell",at=(80,12))
+g.shots.target("bell",1,touch="++bells")
+g.build()""")
+        self.assertFalse((root / "game_projectiles.h").exists())
+
+    def test_invalid_flights_are_caught_before_compilation(self):
+        for line, problem in [
+            ('g.shots.define("pulse",speed=0.3)', "sixteenths"),
+            ('g.shots.define("pulse",mask=[8])', "target group"),
+            ('g.shots.define("pulse",life=-1)', "projectile life"),
+            ('g.shots.define("pulse",sprite={"up":"bell"})', "right"),
+            ('g.shots.define("pulse","missing")', "unknown projectile pose"),
+            ('g.shots.load(32,"pulse")', "projectile slot"),
+            ('g.shots.fire("missing")', "Unknown projectiles"),
+            ('g.shots.target("player",1)', "Group 0"),
+            ('g.shots.target("hero",1)', "Unknown projectile target"),
+        ]:
+            with self.subTest(line=line):
+                self.convert(f"g=Game()\ng.player()\n{line}\ng.build()", fails=problem)

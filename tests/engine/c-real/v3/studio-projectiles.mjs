@@ -1,0 +1,85 @@
+import test from "node:test";
+import { starter, modify, archive, add, compare } from "./native-project.mjs";
+import { compose, skip } from "./fixture.mjs";
+
+test(
+  "Studio launches use resource slot order and dispatch the matching actor and player hit scripts",
+  { skip, timeout: 120000 },
+  async (t) => {
+    const project = await starter(t);
+    const fields = ["pulse", "returning", "arrow", "heading"];
+    await modify(project, "project/variables.gbsres", (v) => {
+      v.variables = fields.map((name, i) => ({ id: String(i), name, symbol: "var_" + name }));
+    });
+    const e = (command, args) => ({ command: "EVENT_" + command, args });
+    const hit = (variable) => [e("SET_TRUE", { variable })];
+    let sheet;
+    await modify(project, "assets/sprites/marker.png.gbsres", (s) => {
+      sheet = s.id;
+    });
+    const pulse = {
+      spriteSheetId: sheet,
+      spriteStateId: "",
+      speed: 2,
+      animSpeed: 15,
+      loopAnim: true,
+      lifeTime: 1,
+      initialOffset: 1,
+      destroyOnHit: true,
+      collisionGroup: "3",
+      collisionMask: ["1"],
+    };
+    const aim = { actorId: "player", x: 0, y: 0, directionType: "direction", direction: "right" };
+    await add(project, "project/scenes/start/actors/bell.gbsres", {
+      _resourceType: "actor",
+      _index: 0,
+      name: "Bell",
+      id: "bell",
+      symbol: "actor_bell",
+      spriteSheetId: sheet,
+      x: 13,
+      y: 9,
+      direction: "left",
+      moveSpeed: 1,
+      animSpeed: 15,
+      collisionGroup: "1",
+      script: [],
+      updateScript: [],
+      startScript: [
+        e("LAUNCH_PROJECTILE", {
+          ...pulse,
+          actorId: "bell",
+          x: 0,
+          y: 0,
+          directionType: "target",
+          targetActorId: "player",
+          collisionGroup: "2",
+          collisionMask: ["player"],
+        }),
+      ],
+      hit1Script: hit("2"),
+      hit2Script: [],
+      hit3Script: hit("0"),
+    });
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      scene.playerHit2Script = hit("1");
+      scene.script = [
+        e("LAUNCH_PROJECTILE", { ...pulse, ...aim }),
+        e("SET_VALUE", { variable: "3", value: { type: "number", value: 64 } }),
+        e("LOAD_PROJECTILE_SLOT", { ...pulse, slot: 0, collisionGroup: "1", speed: 1 }),
+        e("LAUNCH_PROJECTILE_SLOT", { ...aim, slot: 0, directionType: "anglevar", angleVariable: "3" }),
+      ];
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.check("shots","-:85",flights=0,overflow=0,**{p.name("variable",str(i)):v for i,v in enumerate([1,1,1,64])})
+g.build()`,
+      await archive(project),
+    );
+    await compare(project, build, ...fields);
+  },
+);

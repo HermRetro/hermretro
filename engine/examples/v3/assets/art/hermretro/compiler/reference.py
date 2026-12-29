@@ -92,6 +92,7 @@ CALLS = {
     "particles": "g.burst g.trail",
     "pause": "g.pause g.freeze",
     "printer": "g.printer.image",
+    "projectiles": "g.shots.define g.shots.fire g.shots.load g.shots.target",
     "progression": "g.progress.levels g.progress.skill g.quest g.achievement",
     "push_history": "g.puzzle.undo g.player actor.ability g.crate",
     "puzzle": "g.puzzle.undo g.puzzle.plate g.puzzle.switch g.puzzle.connect g.puzzle.signal g.puzzle.gate",

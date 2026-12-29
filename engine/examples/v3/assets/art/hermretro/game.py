@@ -5,6 +5,7 @@ from .actors.camera import Camera
 from .actors.combat import Combat
 from .actors.placements import Actors
 from .actors.pointer import Hotspots
+from .actors.projectiles import Projectiles
 from .audio.authoring import Audio
 from .compat import gbvm
 from .compiler.compose import convert
@@ -86,6 +87,7 @@ class Game(Checks, Gameplay):
         self.actors = Actors(self)
         self.hotspots = Hotspots(self)
         self.combat = Combat(self)
+        self.shots = Projectiles(self)
         self.ui = Interface(self)
         self.sequences = Sequences(self)
         self.tasks = Tasks(self)

@@ -1,6 +1,7 @@
 """Bind world geometry, the shared player and interactive scene placements."""
 
 from ...compiler.contract import number
+from .projectiles import ACTOR_HITS, PLAYER_HITS, hits
 from .catalog import items, string, symbol
 from .maps import Backgrounds, CONTROLLERS
 from .scripts import Scripts
@@ -88,8 +89,10 @@ class Scenes:
             self.scripts.targets[uid] = placements(
                 self.game, self.catalog, uid, self.scripts.players.get(uid), children
             )
+            self.scripts.launchers.begin(uid, path, children)
             try:
-                check_scripts(scene, {"script"})
+                check_scripts(scene, {"script", *PLAYER_HITS})
+                hits(self.scripts, uid, path, scene)
                 self.scripts.opening(uid, path + ".script", scene, children)
             except ValueError as exc:
                 self.diag.block(path, exc)
@@ -101,6 +104,7 @@ class Scenes:
                         self.trigger(scene, path, row)
                 except ValueError as exc:
                     self.diag.block(path, exc)
+            self.scripts.launchers.finish()
         self.scripts.actors.finish()
 
     def hero(self, scene, room, first):
@@ -149,14 +153,14 @@ class Scenes:
             self.player.ability("climb")
         if style == "SHMUP":
             self.game.use("shooter")
-            self.diag.note("Shooters start with V3 scrolling defaults. Port projectile events separately.")
+            self.diag.note("Shooters start with V3 scrolling defaults.")
         if style == "POINTNCLICK":
             self.game.use("pointer")
 
     def actor(self, scene, path, row):
-        check_scripts(row, {"script", "startScript", "updateScript"})
-        if any(row.get(key) for key in ("collisionGroup", "collisionExtraFlags", "isPinned", "persistent", "frame")):
-            raise ValueError("Port collision groups, pinned or persistent actors and explicit initial frames")
+        check_scripts(row, {"script", "startScript", "updateScript", *ACTOR_HITS})
+        if any(row.get(key) for key in ("collisionExtraFlags", "isPinned", "persistent", "frame")):
+            raise ValueError("Port extra collision flags, pinned or persistent actors and explicit initial frames")
         uid = scene["id"]
         room = self.catalog.name("scene", uid)
         name = self.catalog.name("actor", row["id"])
@@ -172,7 +176,12 @@ class Scenes:
         options["speed"] = number(max(1, int(speed + 0.5)), 1, 12, "actor movement speed")
         owner = row["id"]
         self.scripts.task(uid, path + ".updateScript", row.get("updateScript", []), start=True, loop=True, owner=owner)
-        action = self.scripts.task(uid, path + ".script", row.get("script", []), owner=owner)
+        hits(self.scripts, uid, path, row, name)
+        action = (
+            ""
+            if row.get("collisionGroup")
+            else self.scripts.task(uid, path + ".script", row.get("script", []), owner=owner)
+        )
         if action and scene["type"] != "POINTNCLICK":
             actor = self.game.trigger(name, action, room=room, button="a", reach=8, facing=True, **options)
         else:

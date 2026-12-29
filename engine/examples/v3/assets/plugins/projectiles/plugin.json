@@ -1,0 +1,47 @@
+{
+  "id": "projectiles",
+  "api": 1,
+  "version": "1.0.0",
+  "type": "behavior",
+  "description": "Launch aimed or animated shots, equip slots and run scripts by collision group.",
+  "keywords": [
+    "collision groups",
+    "projectile slots",
+    "bullet patterns",
+    "aim",
+    "angle",
+    "volley",
+    "pierce",
+    "piercing",
+    "target",
+    "fireball",
+    "on hit"
+  ],
+  "example": "g.state(bells=0)\ng.player(at=(16,56))\ng.actor(\"bell\",at=(56,56))\ng.shots.target(\"bell\",1,hits={3:\"++bells\"})\ng.shots.define(\"pulse\",speed=4)\ng.controls(a=g.shots.fire(\"pulse\",aim=\"right\"))",
+  "checks": [
+    "g.check(\"ring\",\"a:3 -:23\",bells=1,flights=0,overflow=0)"
+  ],
+  "hooks": [
+    "enter",
+    "after_collision",
+    "render"
+  ],
+  "requires": [
+    "actors"
+  ],
+  "order": 6,
+  "settings": {
+    "slots": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32,
+      "default": 5
+    },
+    "grace": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255,
+      "default": 20
+    }
+  }
+}

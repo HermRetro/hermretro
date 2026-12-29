@@ -1,0 +1,69 @@
+/* Reject actors outside the swept box before visiting pixels along the ray.
+   Overlapping candidates are resolved by distance, then placement order. */
+static uint8_t inside(hr_actor_t *a, const projectile_t *p, int16_t x, int16_t y) {
+#ifdef HR_CUSTOM_HITS
+    return hr_intersects(a, x, y, p->w, p->h);
+#else
+    return x - a->x < a->w && a->x - x < p->w && y - a->y < a->h && a->y - y < p->h;
+#endif
+}
+
+static uint8_t first_hit(hr_actor_t *a, const projectile_t *p, int16_t x, int16_t y,
+                         int8_t dx, int8_t dy, uint8_t limit) {
+    uint8_t mx = dx < 0 ? -dx : dx, my = dy < 0 ? -dy : dy;
+    uint8_t steps = mx > my ? mx : my;
+    uint8_t sx = steps >> 1, sy = sx;
+    for (uint8_t k = 0; k <= steps && k < limit; ++k) {
+        if (inside(a,p,x,y)) return k;
+        sx += mx;
+        sy += my;
+        if (sx >= steps) { sx -= steps; x += dx < 0 ? -1 : 1; }
+        if (sy >= steps) { sy -= steps; y += dy < 0 ? -1 : 1; }
+    }
+    return 255;
+}
+
+static uint8_t impact(hr_flight_t *s, const projectile_t *p, int8_t dx, int8_t dy) {
+    int16_t x = s->x - dx + p->left, y = s->y - dy + p->top;
+    int16_t left = dx < 0 ? x + dx : x, right = (dx > 0 ? x + dx : x) + p->w;
+    int16_t top = dy < 0 ? y + dy : y, bottom = (dy > 0 ? y + dy : y) + p->h;
+    uint8_t nearest = 255;
+    hr_actor_t *receiver = NULL;
+    hr_actor_t *a = actors;
+    for (uint8_t i = 0; i < actor_count; ++i, ++a) {
+        uint8_t group = hr_groups[a->kind];
+        if (group == 255 || !(p->mask & (1u << group))) continue;
+        if (a->x >= right || a->y >= bottom || left - a->x >= a->w || top - a->y >= a->h) continue;
+        if (!a->enabled || !a->awake || !HR_CONTACT_BODY(a)) continue;
+        uint8_t distance = first_hit(a,p,x,y,dx,dy,nearest);
+        if (distance == 255) continue;
+        if (p->pierce) {
+            /* Once per crossing, even when the projectile is stationary. */
+            if (distance || s->life == p->life) hr_impact(a,p->group);
+        } else {
+            nearest = distance;
+            receiver = a;
+        }
+    }
+    if (!receiver) return 0;
+    hr_impact(receiver,p->group);
+    return 1;
+}
+
+static uint8_t advance(hr_flight_t *s, const projectile_t *p) {
+    int16_t x = s->fx + s->dx, y = s->fy + s->dy;
+    s->fx = x & 15;
+    s->fy = y & 15;
+    s->x += x >> 4;
+    s->y += y >> 4;
+    if ((uint16_t)(s->x - camera_x + 16) >= 192u ||
+        (uint16_t)(s->y - camera_y + 16) >= 176u) return 0;
+    if (p->mask && impact(s,p,x >> 4,y >> 4)) return 0;
+    --s->life;
+    if (p->period && ++s->clock == p->period) {
+        s->clock = 0;
+        if (s->frame + 1 < p->tracks[s->dir].count) ++s->frame;
+        else if (p->loop) s->frame = 0;
+    }
+    return 1;
+}

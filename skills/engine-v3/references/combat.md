@@ -20,4 +20,25 @@ g.build()
 * `g.use("combat",slots=12)` sizes the shared shot pool. Enemies warn before firing within patrol distance. Use `enemy.attack("shot",reach=144)` for longer range. Speed and lifetime still limit travel.
 * `g.boss("rook",at="R",health=9).attack("shot")` accelerates when hurt. `enemy.on_defeat(g.burst("sparks","other->x","other->y"),g.sfx("pop","7>3 5 v6-1"))` runs once per instance after drops, before removal.
 
+## Scripted shots
+
+Use collision groups for switches, return fire and bullet patterns. Keep `.attack("shot")` for weapon damage and parries.
+
+```python
+from hermretro import Game
+g=Game(opened=0)
+g.player(at=(16,48))
+g.actor("switchPlate",at=(72,72))
+g.shots.target("switchPlate",1,hits={3:"opened=1"})
+g.shots.define("spark",speed=3,group=3,mask=[1])
+g.controls(a=g.shots.fire("spark",target="switchPlate"))
+g.check("switch","a:4 -:40",opened=1,flights=0,flight_drops=0)
+g.build()
+```
+
+* `aim="facing"` follows the player. Use `aim="up"`, an angle (0 up, 64 right, 128 down, 192 left), or an angle field name. Use `source="turret"` for another actor. Offset the launch in pixels with `offset=(x,y)`.
+* `mask` lists receivers, 0 for player and 1–7 for actors. `hits` maps incoming groups to C actions or returned task calls. `touch=` handles direct contact with the player. Set `pierce=True` for one hit per crossing. Shots pass through terrain.
+* `g.shots.load(0,"spark")` equips a slot during play. Fire it with `g.shots.fire(0)`. Empty slots return 0. Room entry clears flights and equipment. `g.use("projectiles",slots=8)` raises the default of five simultaneous shots.
+* Supply one sprite, a frame list, or a map of all four directions to frames. `period` and `life` count updates. Speed accepts sixteenths of a pixel. `advance` moves the starting point along the ray.
+
 [Hit timing](attacks.md) · [Hitboxes](animation.md#hitboxes) · [Waves](prefabs.md) · [Machines](machines.md)

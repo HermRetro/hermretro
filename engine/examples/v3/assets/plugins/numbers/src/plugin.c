@@ -50,9 +50,17 @@ static const uint16_t slopes[] = {
     878, 938, 1000, 1063, 1127, 1194, 1262, 1332, 1405, 1480, 1558, 1639, 1723, 1811, 1902, 1998
 };
 
-static uint8_t octant(uint8_t minor, uint8_t major) {
+static uint8_t octant(uint16_t minor, uint16_t major) {
     uint8_t lo = 0, hi = 32;
-    uint16_t scaled = (uint16_t)minor << 11;
+    uint16_t scaled;
+    /* The fast path covers all Studio angles. For a long V3 ray, divide
+       once before searching to preserve shallow angles and avoid overflow. */
+    if (major > 31) {
+        scaled = ((uint32_t)minor << 11) / major;
+        major = 1;
+    } else {
+        scaled = minor << 11;
+    }
     while (lo < hi) {
         uint8_t mid = (lo + hi) >> 1;
         if (scaled < slopes[mid] * major) hi = mid;
@@ -61,12 +69,24 @@ static uint8_t octant(uint8_t minor, uint8_t major) {
     return lo;
 }
 
-/* 0 points up, increasing clockwise. Clamp tile deltas like the Studio VM. */
-uint8_t hr_heading(int16_t dy, int16_t dx) BANKED {
+/* 0 points up, increasing clockwise. */
+static uint8_t heading_from_axes(int16_t dy, int16_t dx, uint16_t y, uint16_t x) {
     if (!dx) return dy > 0 ? 128 : 0;
-    uint8_t x = (dx < -19 || dx > 19) ? 19 : (dx < 0 ? -dx : dx);
-    uint8_t y = (dy < -17 || dy > 17) ? 17 : (dy < 0 ? -dy : dy);
     uint8_t angle = x >= y ? 64 - octant(y, x) : octant(x, y);
     if (dy > 0) angle = 128 - angle;
     return dx < 0 ? 0u - angle : angle;
+}
+
+/* Clamp tile deltas like the Studio VM. */
+uint8_t hr_heading(int16_t dy, int16_t dx) BANKED {
+    uint8_t x = (dx < -19 || dx > 19) ? 19 : (dx < 0 ? -dx : dx);
+    uint8_t y = (dy < -17 || dy > 17) ? 17 : (dy < 0 ? -dy : dy);
+    return heading_from_axes(dy, dx, y, x);
+}
+
+/* Pixel deltas share a scale, so long shots keep the intended slope. */
+uint8_t hr_aim(int16_t dy, int16_t dx) BANKED {
+    uint16_t x = dx < 0 ? 0u - (uint16_t)dx : (uint16_t)dx;
+    uint16_t y = dy < 0 ? 0u - (uint16_t)dy : (uint16_t)dy;
+    return heading_from_axes(dy, dx, y, x);
 }

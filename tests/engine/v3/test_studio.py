@@ -27,6 +27,38 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_projectile_preflight_flags_empty_slots_invalid_masks_and_missing_groups(self):
+        marker = self.change("assets/sprites/marker.png.gbsres")
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_LAUNCH_PROJECTILE_SLOT", args=dict(actorId="player", slot=2)),
+                dict(
+                    command="EVENT_LAUNCH_PROJECTILE",
+                    args=dict(actorId="player", spriteSheetId=marker["id"], collisionMask=["4"]),
+                ),
+            ],
+        )
+        self.change(
+            "project/scenes/start/actors/mob.gbsres",
+            _resourceType="actor",
+            name="Shell",
+            id="shell",
+            x=4,
+            y=8,
+            spriteSheetId=marker["id"],
+            hit1Script=[dict(command="EVENT_SET_TRUE", args=dict(variable="0"))],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+report=p.report()
+assert not report["ready"],report
+for hint in ["Load projectile slot 2","Unknown collision group","Set an actor collision group"]:
+    assert hint in str(report["unsupported"]),report
+Game().build()"""
+        )
+
     def test_an_invalid_studio_collision_box_reports_the_bad_extent(self):
         self.change(
             SCENE,
