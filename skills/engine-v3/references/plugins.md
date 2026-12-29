@@ -56,7 +56,11 @@ Run `chromatic_rom_build {"convert":true}`. A locked package change needs review
 `chromatic_component_save {"name":"local.pulse"}` saves this version locally. Save custom dependencies too. In another game preview with `chromatic_component_validate {"names":["local.pulse@1.0.0"]}`, then install with `chromatic_component_add` and the same names. Use another explicit version to upgrade or roll back. Edits must be saved under a new version before replacement. Remove the use from make.py and convert before `chromatic_component_remove {"name":"local.pulse"}`. Existing builds stay available until a replacement succeeds.
 
 Use `chromatic_component_validate {}` to check every active package and setting against the last
-conversion. A preview with names checks the proposed packages and their dependencies. Keep
+conversion. Check saveChanges for fields the next save will keep, rename, replace or drop.
+Review the files and settings in make.py. Use afterReview as the project script args
+to accept reviewed updates once. An inactive alternative can report
+activationIssue. Resolve it before use. An upgrade to a running dependency must fit alongside
+the other active plugins. If conversion fails, reinstall the previous pinned version. Keep
 `assets/plugins.lock.json` with the game. Restore an edited lock from history before converting.
 
 [Hooks, exports and costs](plugin-api.md#runtime) · [Banked tables](plugin-api.md#banked-tables) · [Counters and buffers](plugin-api.md#counters-and-buffers) · [Search metadata](plugin-api.md#make-a-plugin-easy-to-discover)

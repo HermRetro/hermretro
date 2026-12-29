@@ -35,7 +35,8 @@ def fields(saves, plan):
         version = package.meta.get("save_version", 1)
         for label, state in package.state.items():
             if state.save:
-                name = f"plugin:{package.name}:{version}:{label}:{state.kind}{state.suffix}"
+                stored, key = state.storage(version, label)
+                name = f"plugin:{package.name}:{stored}:{key}:{state.kind}{state.suffix}"
                 yield Field(name, package.prefix + label, state.size, state.initial)
     if "actors" in plan.packages:
         if game.actors.player:

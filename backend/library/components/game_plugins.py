@@ -29,6 +29,7 @@ class GamePlugins:
         self.catalog = catalog
         self.root = catalog.root
         self.authorize = authorize
+        self.target = None
 
     def active(self):
         try:
@@ -37,6 +38,9 @@ class GamePlugins:
             index = {}
         if not isinstance(index, dict) or not isinstance(index.get("inputs", {}), dict):
             raise ValueError("Repair the game's conversion index.")
+        profile = index.get("profile")
+        if isinstance(profile, dict) and profile.get("target") in ("gbc", "compatible"):
+            self.target = profile["target"]
         key = "assets/plugins.lock.json"
         locked = index.get("inputs", {}).get(key)
         try:
@@ -60,7 +64,8 @@ class GamePlugins:
 
     def install(self, names, *, preview):
         plan = PluginPlan(self.catalog)
-        result = plan.prepare(_names(names))
+        active = self.active()
+        result = plan.prepare(_names(names), locked=active, target=self.target)
         if preview:
             return {**result, "files": sorted(plan.after), "retired": sorted(plan.before.keys() - plan.after.keys())}
         return {**result, "changed": _apply(self.root, plan.before, plan.after, self.authorize)}

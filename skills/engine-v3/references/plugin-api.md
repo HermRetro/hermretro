@@ -65,6 +65,16 @@ can still read the previous values. Save and rewind each default to true. A chan
 array length starts that field fresh on load. Increase save_version to reset a group of related
 fields together, for example an array and its index. Keep it unchanged for a compatible update.
 
+To rename a saved counter from count to gusts and preserve existing cartridges, keep its
+original tag in the new state entry. Example for an old save_version of 1
+
+```json
+{"gusts":{"type":"u16","save_as":{"version":1,"name":"count"}}}
+```
+
+Keep that tag for later updates. It works in both directions for matching types and lengths.
+One saved field per tag. Use the same or an earlier version. No type conversion is performed.
+
 ## Make a plugin easy to discover
 
 Describe the mechanic and include an example usable after `g=Game()`. Search already matches

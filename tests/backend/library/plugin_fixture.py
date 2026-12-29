@@ -31,12 +31,13 @@ class ComponentCase(unittest.TestCase):
         self.assertEqual(result.get("ok"), ok, result)
         return result
 
-    def convert(self):
+    def convert(self, *args):
         if not importlib.util.find_spec("PIL"):
             self.skipTest("Pillow unavailable")
         if sys.platform.startswith("linux") and not Path("/usr/bin/bwrap").is_file():
             self.skipTest("bubblewrap unavailable")
-        result = json.loads(project_script.handle({"script": "assets/art/make.py"}, session_id="one"))
+        request = {"script": "assets/art/make.py", "args": list(args)}
+        result = json.loads(project_script.handle(request, session_id="one"))
         error = result.get("error", "")
         if "bwrap:" in error and "permitted" in error:
             self.skipTest("host disabled user namespaces")

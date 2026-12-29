@@ -1,0 +1,131 @@
+"""Plan against the last compiled plugin graph and its actual saved field layouts."""
+
+import json
+import shutil
+
+from backend.system import paths
+from tests.backend.library.plugin_fixture import ComponentCase
+
+
+class PluginUpgrades(ComponentCase):
+    def setUp(self):
+        super().setUp()
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        self.make = self.one / "assets/art/make.py"
+        self.manifest = self.one / "assets/plugins/local.wind/plugin.json"
+        self.published = self.two / "assets/plugins/local.wind/plugin.json"
+        self.call("add", "two", names=["new:local.wind"])
+        self.base = json.loads(self.published.read_text())
+
+    def publish(self, version="2.0.0", **attributes):
+        self.published.write_text(json.dumps({**self.base, "version": version, **attributes}))
+        self.call("save", "two", name="local.wind")
+        return ["local.wind@" + version]
+
+    def install(self, **attributes):
+        self.call("add", names=self.publish("1.0.0", **attributes))
+        self.make.write_text("from hermretro import Game\ng=Game()\ng.use('local.wind')\ng.build()\n")
+        self.assertTrue(self.convert()["ok"])
+
+    def test_preview_reports_the_actual_layout_before_applying_an_upgrade(self):
+        alias = {"name": "count", "version": 1}
+        self.install(
+            state={
+                "count": "u8",
+                "bonus": "u16",
+                "grid": {"type": "u8", "count": 4},
+                "hint": {"type": "i8", "save": False},
+            }
+        )
+        original = self.manifest.read_bytes()
+        spec = self.publish(
+            state={
+                "gusts": {"type": "u8", "save_as": alias},
+                "bonus": "u16",
+                "grid": {"type": "u8", "count": 5},
+                "count": {"type": "u8", "save": False},
+            }
+        )
+        preview = self.call("validate", names=spec)
+        self.assertEqual(
+            preview["saveChanges"],
+            {
+                "local.wind": {
+                    "kept": ["bonus"],
+                    "renamed": {"count": "gusts"},
+                    "initial": ["grid"],
+                    "removed": ["grid"],
+                }
+            },
+        )
+        self.assertEqual(self.manifest.read_bytes(), original)
+        self.assertEqual(self.call("add", names=spec)["saveChanges"], preview["saveChanges"])
+        self.assertEqual(preview["afterReview"], ["accept", "local.wind"])
+        self.assertIn("accept", self.convert()["error"])
+        result = self.convert(*preview["afterReview"])
+        self.assertTrue(result["ok"], result)
+        self.call("validate")
+        rollback = self.call("add", names=["local.wind@1.0.0"])
+        self.assertEqual(rollback["saveChanges"]["local.wind"]["renamed"], {"gusts": "count"})
+        self.assertEqual(self.manifest.read_bytes(), original)
+
+    def test_incompatible_active_upgrade_cannot_displace_the_last_playable_game(self):
+        self.install()
+        original = self.manifest.read_bytes()
+        for n, attr in enumerate((dict(targets=["compatible"]), dict(cost={"wram": 7168}))):
+            issue = self.publish(f"2.{n}.0", **attr)
+            for action in ("validate", "add"):
+                self.call(action, names=issue, ok=False)
+            self.assertEqual(self.manifest.read_bytes(), original)
+        self.call("validate")
+
+    def test_claims_and_costs_include_unrelated_active_plugins(self):
+        self.call("add", names=["new:local.fog"])
+        fog = self.manifest.parent.parent / "local.fog/plugin.json"
+        fog.write_text(json.dumps({**json.loads(fog.read_text()), "exclusive": ["wind"], "cost": {"wram": 4000}}))
+        self.call("add", names=self.publish("1.0.0"))
+        self.make.write_text("from hermretro import Game\ng=Game()\ng.use('local.fog').use('local.wind')\ng.build()\n")
+        self.assertTrue(self.convert()["ok"])
+        for n, attr in enumerate((dict(exclusive=["wind"]), dict(cost={"wram": 3500}))):
+            issue = self.publish(f"2.{n}.0", **attr)
+            self.call("add", names=issue, ok=False)
+        safe = self.publish("3.0.0", cost={"wram": 200})
+        self.assertEqual(self.call("validate", names=safe)["combinedDeclared"]["wram"], 4202)
+        self.call("add", "two", names=["new:local.sun"])
+        sun = self.published.parent.parent / "local.sun/plugin.json"
+        sun.write_text(json.dumps({**json.loads(sun.read_text()), "exclusive": ["wind"]}))
+        self.call("save", "two", name="local.sun")
+        for action in ("validate", "add"):
+            self.assertIn("both own wind", self.call(action, names=["local.sun"])["activationIssue"])
+        self.call("validate")
+
+    def test_a_failed_conversion_can_restore_the_previous_pinned_plugin(self):
+        self.install()
+        original = self.manifest.read_bytes()
+        lock = self.one / "assets/plugins.lock.json"
+        before = lock.read_bytes()
+        issue = self.publish(settings={"rate": {"type": "integer", "default": 3}})
+        self.assertEqual(self.call("add", names=issue)["reviewSettings"], ["local.wind"])
+        self.make.write_text("from hermretro import Game\ng=Game()\ng.use('local.wind',rate='broken')\ng.build()\n")
+        self.assertFalse(self.convert()["ok"])
+        self.assertEqual(lock.read_bytes(), before)
+        rollback = self.call("add", names=["local.wind@1.0.0"])
+        self.assertEqual(rollback["restored"], ["local.wind"])
+        self.assertNotIn("afterReview", rollback)
+        self.assertNotIn("saveChanges", rollback)
+        self.assertEqual(self.manifest.read_bytes(), original)
+        self.call("validate")
+
+    def test_invalid_ambiguous_and_future_aliases_never_enter_the_library(self):
+        previous = {"version": 1, "name": "count"}
+        for spec in (
+            {"save_as": previous},
+            {"save_as": previous, "save": False},
+            {"save_as": dict(previous, version=2)},
+            {"save_as": dict(previous, name="not a field")},
+            {"save_as": []},
+        ):
+            with self.subTest(spec=spec):
+                data = {**self.base, "state": {"count": "u8", "also": {"type": "u8", **spec}}}
+                self.published.write_text(json.dumps(data))
+                self.call("save", "two", name="local.wind", ok=False)

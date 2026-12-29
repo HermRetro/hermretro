@@ -88,12 +88,7 @@ def load(name, options, target):
     if path.is_symlink() or path.stat().st_size > SPEC["files"]["manifest"]:
         raise ValueError(f"{name}: keep plugin.json in a regular file up to 32 KiB")
     meta = json.loads(path.read_text(encoding="utf8"))
-    if (
-        not isinstance(meta, dict)
-        or meta.get("id") != name
-        or type(meta.get("api")) is not int
-        or meta["api"] != API
-    ):
+    if not isinstance(meta, dict) or meta.get("id") != name or type(meta.get("api")) is not int or meta["api"] != API:
         raise ValueError(f"{path}: expected id {name!r} and api {API}")
     if unknown := meta.keys() - FIELDS:
         raise ValueError(f"{path}: unknown fields {sorted(unknown)}")
@@ -123,7 +118,7 @@ def load(name, options, target):
         if not isinstance(meta.get(field, {}), dict):
             raise ValueError(f"{name}.{field} needs an object")
     number(meta.get("order", 0), -128, 127, name + ".order")
-    number(meta.get("save_version", 1), 1, 255, name + ".save_version")
+    version = number(meta.get("save_version", 1), 1, 255, name + ".save_version")
     hooks = string_list(meta, "hooks")
     if extra := set(hooks) - set(PHASES):
         raise ValueError(f"{name}: unknown hooks {sorted(extra)}. Choose from {', '.join(PHASES)}")
@@ -137,11 +132,16 @@ def load(name, options, target):
             raise ValueError(f"{name}.{label} needs a typed default")
         setting(name + "." + label, spec, spec["default"])
         values[label] = setting(name + "." + label, spec, options.get(label, spec.get("default")))
-    state = {}
+    state, storage = {}, set()
     for label, spec in meta.get("state", {}).items():
         if ident(label) in values or label in hooks:
             raise ValueError(f"{name}.{label}: use a distinct state name")
-        state[label] = parse_state(name + "." + label, spec, settings, values)
+        field = state[label] = parse_state(name + "." + label, spec, settings, values, version)
+        if field.save:
+            slot = field.storage(version, label)
+            if slot in storage:
+                raise ValueError(f"{name}.{label}: duplicate saved identity {slot}")
+            storage.add(slot)
     if set(hooks) & values.keys():
         raise ValueError(f"{name}: a setting shadows a hook")
     digest = tree_hash(folder)

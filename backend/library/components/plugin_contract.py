@@ -61,11 +61,13 @@ def _setting(label, spec, compiled=None):
         _number(compiled, low, high, label)
 
 
-def state_bytes(meta, compiled=None):
+def state_bytes(meta, compiled=None, *, saved=None):
     """Check lifetimes and count the game's concrete plugin buffers, including configured lengths."""
     rules = contract()
     flags = rules["stateFlags"]
-    options = {"type", "initial", "count", *flags}
+    options = {"type", "initial", "count", "save_as", *flags}
+    slots = set()
+    version = meta.get("save_version", 1)
     total = 0
     for field, raw in meta.get("state", {}).items():
         label = meta["id"] + "." + field
@@ -87,6 +89,24 @@ def state_bytes(meta, compiled=None):
                 raise ValueError(f"{label}.count needs an integer setting.")
             count = setting["default"] if compiled is None else compiled[count]
         total += rules["width"][kind] * _number(count, 1, rules["limits"]["wram"], label + ".count")
+        slot = (version, field)
+        if "save_as" in spec:
+            alias = spec["save_as"]
+            if (
+                not spec.get("save", True)
+                or not isinstance(alias, dict)
+                or alias.keys() != {"version", "name"}
+                or not isinstance(alias["name"], str)
+                or not C_NAME.fullmatch(alias["name"])
+            ):
+                raise ValueError(f"{label}: save_as needs a saved field, version and name.")
+            slot = _number(alias["version"], 1, version, label + ".save_as.version"), alias["name"]
+        if spec.get("save", True):
+            if slot in slots:
+                raise ValueError(f"{label}: duplicate saved identity {slot}.")
+            slots.add(slot)
+            if saved is not None:
+                saved[(*slot, kind, count if "count" in spec else 0)] = field
     return total
 
 

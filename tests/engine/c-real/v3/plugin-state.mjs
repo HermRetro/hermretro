@@ -66,7 +66,15 @@ function packages(upgrade) {
     grid: { type: "u8", count: upgrade ? 6 : 4 },
     swap: upgrade ? { type: "i8", initial: 9 } : "u8",
   };
-  const badge = { score: { type: "u8", initial: 7 } };
+  const badge = {
+    score: { type: "u8", initial: upgrade ? 7 : 6 },
+    ...(upgrade
+      ? {
+          rank: { type: "u16", save_as: { version: 1, name: "level" } },
+          medals: { type: "u8", count: 3, save_as: { version: 1, name: "marks" } },
+        }
+      : { level: "u16", marks: { type: "u8", count: 3 } }),
+  };
   return {
     "assets/plugins/local.bag/plugin.json": JSON.stringify({
       id: "local.bag",
@@ -89,7 +97,7 @@ test(
   "plugin upgrades preserve matching saves across reordering and reject fields with changed layouts",
   { skip },
   async (t) => {
-    const game = `from hermretro import Game
+    const game = (upgrade) => `from hermretro import Game
 g=Game()
 g.use("local.bag").use("local.badge")
 g.save.enable(autoload=True)
@@ -99,12 +107,14 @@ g.controls(a="""
     hrp_local__bag_grid[0]=29;
     hrp_local__bag_swap=112;
     hrp_local__badge_score=44;
+    hrp_local__badge_${upgrade ? "rank" : "level"}+=379;
+    hrp_local__badge_${upgrade ? "medals" : "marks"}[2]+=32;
     hr_store(0);
 """)
 g.check("store","a:6 -:30",save_ok=1)
 g.build()`;
-    const old = await compose(t, game, packages(false));
-    const next = await compose(t, game, packages(true));
+    const old = await compose(t, game(false), packages(false));
+    const next = await compose(t, game(true), packages(true));
     const probe = fileURLToPath(new URL("./plugin-save.py", import.meta.url));
     await promisify(execFile)(paths.emulatorPython, ["-B", probe, old.build.rom.path, next.build.rom.path], {
       timeout: 30000,

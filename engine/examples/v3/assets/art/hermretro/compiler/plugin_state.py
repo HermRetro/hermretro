@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass
 
-from .contract import LIMITS, SPEC, TYPES, WIDTH, number
+from .contract import LIMITS, SPEC, TYPES, WIDTH, ident, number
 
 FLAGS = SPEC["stateFlags"]
-OPTIONS = {"type", "initial", "count", *FLAGS}
+OPTIONS = {"type", "initial", "count", "save_as", *FLAGS}
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,10 @@ class State:
     save: bool = True
     rewind: bool = True
     restart: bool = False
+    save_as: tuple[int, str] | None = None
+
+    def storage(self, version, label):
+        return self.save_as or (version, label)
 
     @property
     def size(self):
@@ -37,7 +41,7 @@ class State:
         return f"{symbol} = {self.initial};"
 
 
-def parse_state(label, spec, settings, values):
+def parse_state(label, spec, settings, values, version):
     if isinstance(spec, str):
         spec = {"type": spec}
     if not isinstance(spec, dict) or spec.keys() - OPTIONS:
@@ -60,4 +64,10 @@ def parse_state(label, spec, settings, values):
             number(settings[size]["default"], 1, LIMITS["wram"], label + ".count")
             size = values[size]
         count = number(size, 1, LIMITS["wram"], label + ".count")
-    return State(kind, initial, count, **flags)
+    storage = None
+    if "save_as" in spec:
+        alias = spec["save_as"]
+        if not flags.get("save", True) or not isinstance(alias, dict) or alias.keys() != {"version", "name"}:
+            raise ValueError(f"{label}: save_as needs a saved field, version and name")
+        storage = number(alias["version"], 1, version, label + ".save_as.version"), ident(alias["name"])
+    return State(kind, initial, count, save_as=storage, **flags)
