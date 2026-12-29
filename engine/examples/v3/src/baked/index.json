@@ -73,6 +73,7 @@
       "turn_frames"
     ],
     "g.actor": [
+      "always_awake",
       "at",
       "behavior",
       "controller",
@@ -86,6 +87,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "role",
       "room",
       "speed",
@@ -95,6 +97,7 @@
       "y"
     ],
     "g.boss": [
+      "always_awake",
       "at",
       "damage",
       "delay",
@@ -105,6 +108,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -113,6 +117,7 @@
       "y"
     ],
     "g.checkpoint": [
+      "always_awake",
       "at",
       "behavior",
       "damage",
@@ -125,6 +130,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -143,6 +149,7 @@
       "up"
     ],
     "g.crate": [
+      "always_awake",
       "at",
       "behavior",
       "damage",
@@ -155,6 +162,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -163,6 +171,7 @@
       "y"
     ],
     "g.door": [
+      "always_awake",
       "at",
       "behavior",
       "damage",
@@ -175,6 +184,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -183,6 +193,7 @@
       "y"
     ],
     "g.enemy": [
+      "always_awake",
       "at",
       "damage",
       "delay",
@@ -194,6 +205,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -219,6 +231,7 @@
       "turn"
     ],
     "g.npc": [
+      "always_awake",
       "at",
       "behavior",
       "damage",
@@ -231,6 +244,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -239,6 +253,7 @@
       "y"
     ],
     "g.pickup": [
+      "always_awake",
       "at",
       "behavior",
       "damage",
@@ -251,6 +266,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -259,6 +275,7 @@
       "y"
     ],
     "g.platform": [
+      "always_awake",
       "at",
       "damage",
       "delay",
@@ -270,6 +287,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -354,6 +372,7 @@
       "y"
     ],
     "g.prefab": [
+      "always_awake",
       "at",
       "behavior",
       "controller",
@@ -367,6 +386,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "role",
       "room",
       "speed",
@@ -394,6 +414,7 @@
       "y"
     ],
     "g.spawn": [
+      "always_awake",
       "at",
       "behavior",
       "controller",
@@ -407,6 +428,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "role",
       "speed",
       "sprite",
@@ -415,6 +437,7 @@
       "y"
     ],
     "g.trigger": [
+      "always_awake",
       "at",
       "behavior",
       "damage",
@@ -426,6 +449,7 @@
       "health",
       "height",
       "path",
+      "pinned",
       "room",
       "speed",
       "sprite",
@@ -434,6 +458,7 @@
       "y"
     ],
     "room.spawn": [
+      "always_awake",
       "at",
       "behavior",
       "controller",
@@ -447,6 +472,7 @@
       "height",
       "path",
       "persistent",
+      "pinned",
       "role",
       "speed",
       "sprite",
@@ -492,7 +518,7 @@
   "inputs": {
     "assets/art/hermretro/__init__.py": "02ce50687825cf8fc43e508d135864ebe0b3dcec26bceff314469b298c4948af",
     "assets/art/hermretro/actors/__init__.py": "33a2af3ca00b4c4031c96e262905d4e4f20194f404dea536e4a09d7708fd6941",
-    "assets/art/hermretro/actors/actors.h": "0333c23caf0c3eee248bd18a1a123168c6a99f265af990c965771233989e74cd",
+    "assets/art/hermretro/actors/actors.h": "d014b87878450fc0a00ddf221a3fed6f7ba6801e646a4d6e7cd111cda82dbffc",
     "assets/art/hermretro/actors/animation.py": "d4dd2980be6fb10feec19aad327edad6313301a91dffaccfba8c20bc9ffeadc7",
     "assets/art/hermretro/actors/authoring.py": "752c48b18f5cca27c58820ccb5925f10c5d2123425bc14f0b68f9d65fe5365cb",
     "assets/art/hermretro/actors/behavior.py": "1f2b8d01d411ba5bcbf3addbd263b835693f5ac84631ade93be055a94fa3d368",
@@ -507,18 +533,18 @@
     "assets/art/hermretro/actors/layers.py": "072ecacfb285631c17829d94a2330074ed4eb99b9b6f63058ea9123847168cf1",
     "assets/art/hermretro/actors/movement.py": "eec10caa739043fa19d08f2b35a839bf93fb304730f63e19a5c9e8c57b247645",
     "assets/art/hermretro/actors/pickups.h": "d6ed853ea3c264a0e9cc666eaa313938de8055b56e8b931657bbe06a0db7b47d",
-    "assets/art/hermretro/actors/place.h": "0103f5a9f7fd17442cd9bce7f6593ec666582ebc8ee51b9c6cdf6acbaf82f92b",
-    "assets/art/hermretro/actors/placements.py": "bb4b815094e224032973e28b62c879b0d361960ce299ce1153874109548c70ae",
+    "assets/art/hermretro/actors/place.h": "81a82eb72bbb5699988049bcd239606e5fb303b26f0788e0b8a18a28d560e5d7",
+    "assets/art/hermretro/actors/placements.py": "f1e1fa43646985b4513185525df1fa99aba3b3191dbeb132c9de7c29f7b03b33",
     "assets/art/hermretro/actors/playback.py": "207657340eccadaffc34c6dc6abebbedec0a1686faf80e906826c8baf2a0af44",
     "assets/art/hermretro/actors/pointer.py": "58797429ab296daec7bb7a494d538f1fd2325146da71ca3840b521f1a0b4e67f",
     "assets/art/hermretro/actors/prefabs.py": "1910e95cc5f1650ed3f78bcca66efaf72fd361163cd9ca2045e6009517659ef1",
     "assets/art/hermretro/actors/projectiles.py": "5581e50513962dd5f3e020670fc0b896df3a4c2995a00393cca12220ecde1e11",
     "assets/art/hermretro/actors/reactions.py": "5a888aef44e76b500b4f93ed43ac87f8b0f05d6a19b5c365c1b10f970e845284",
     "assets/art/hermretro/actors/receivers.py": "c5a35d3c6e4f90300082fd669342de16d0df820860d9e05fae4362a259f2b4fc",
-    "assets/art/hermretro/actors/records.py": "e1c1659bdc4fbbda7432bf04229b82320a2f0f93a097219f0c2d3c1d788a1983",
+    "assets/art/hermretro/actors/records.py": "938aa553269be9cb28c637c5b3a928d054c41edd6704b4f6123e87be4022ec00",
     "assets/art/hermretro/actors/rules.py": "fd446786f7c012d1366780abc1343946be45c9118beda0d37d53b1a0aa7e2d6a",
     "assets/art/hermretro/actors/slots.py": "fd435246383f17fe753636cd24311b454514d935d947aef0986c0008233d2826",
-    "assets/art/hermretro/actors/spawn.py": "e559cf364aebd12b8b5e617b21fab80525ccd2c043e82f9bc43cc86961d27219",
+    "assets/art/hermretro/actors/spawn.py": "37addd759d4f8f67d0116598760b8a99200b692212eacb453a38b4f0125d0ba0",
     "assets/art/hermretro/actors/state_events.py": "56c956f28a61895f1565480236f76c853c17ede405f95560387b75d772b49a67",
     "assets/art/hermretro/actors/trackmap.py": "faf77eb7f874a362959d01221b004b9f4bbc53f262c66d06ea1fd4c933807388",
     "assets/art/hermretro/actors/tuning.py": "a2ccf5c4d5a9f2e27112e994e10fa09c7250b165935ac854cacb8820aa01e20c",
@@ -578,7 +604,7 @@
     "assets/art/hermretro/compat/studio/projectiles.py": "f89e26ab15ccb54a0f70dd45099b072f147cec689df2dfebd3d01a5cc10280d7",
     "assets/art/hermretro/compat/studio/registers.py": "ce2dafcfae40a7ca9f1007abbd37cd8edb343398882ee10813089d08f69837b7",
     "assets/art/hermretro/compat/studio/repairs.py": "3493041e9a1dd0db8df2b310779d376d408769286a49237422f9181a860ce1d1",
-    "assets/art/hermretro/compat/studio/scenes.py": "b5c06c0094fde20b50897c77e1bc84f48d021f0856a89152d1b6ec1e9ae890a5",
+    "assets/art/hermretro/compat/studio/scenes.py": "149989a1153396cf2c0e9b6d084ad1c09d28d2e3b8a05c476ee44a0e8fd05aa4",
     "assets/art/hermretro/compat/studio/scripts.py": "39c2145ec8ffc128d5fca4096e14bcf9bc688020125063c97a5212811453773d",
     "assets/art/hermretro/compat/studio/sound.py": "c25d2e53031eaf0d56918e1f6f9213ba4fb2fe214504d980ebd8218a23925502",
     "assets/art/hermretro/compat/studio/source_events.py": "250ee4f84f81b1c01fdb7b0c2287eb3287116c51c57ccac074ca978678c52279",
@@ -607,7 +633,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "776ca2080e632db091d11845c0546aaa161230649072b8906eeda08cce35ab82",
+    "assets/art/hermretro/compiler/reference.py": "9a837ee4a5f3c3b6c54274b60836ae9497311ed0185883588d1662b6618ed619",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/devices/__init__.py": "7fab427447a388353486babf0dad1e95686b233aba03e2310b1ce5ebceb24ae2",
@@ -743,7 +769,7 @@
     "assets/art/make.py": "be8f41ff84b5a36dea95ffc49a8505bf664ba575433cde54a2643a7f62e94125",
     "assets/plugins.lock.json": "e7d50205ab354534749d319da2fa3fbb5caf81e0966ba0a899e052e90f603131",
     "assets/plugins/actors/plugin.json": "6a27d2052f69a2f661fbf798a6c00268c87fdc8cf2a1e3048193d829056e7213",
-    "assets/plugins/actors/src/plugin.c": "8d8e4bcca9752b01ba5b8feb0bcfea9ae19e2222d19ab60734343e0b366a1902",
+    "assets/plugins/actors/src/plugin.c": "3c1e5861ded9cc3b6127f20e4512771252e8d2174ea7dab135519e54bca39662",
     "assets/plugins/animation/plugin.json": "2fb1b62b9dca0416df3c6d6a5b1ac8fb43394ab9b6efb682c54632f15ec4f621",
     "assets/plugins/animation/src/plugin.c": "9c4574f435ac2eb168ead329e3f787249a507c82a733e42c4e0755235af86cf5",
     "assets/plugins/audio/plugin.json": "181c8e308310b121689eb0d6fd63e28cf224a724b523b85a0511dfebe7d5ed53",
@@ -831,7 +857,7 @@
     "assets/plugins/pause/src/plugin.c": "6cded73e2941c98007ca1e8991198e1ec3aa540a93cb002917414bb7e0f192f3",
     "assets/plugins/pointer/plugin.json": "95b9399557cf0d655afe50cfa6325f6cabc21f5abc6d8d9d30fd57a5e9beeebe",
     "assets/plugins/pointer/src/api.h": "f92926a99f0553b0c4605e9f4b919708fcca77db9a15015eb82931cbba94f2ac",
-    "assets/plugins/pointer/src/plugin.c": "8eaccd7d51a78ef3325bbb651f59878d11b241bfe2a6e6ac935ba7a016f90768",
+    "assets/plugins/pointer/src/plugin.c": "c010a03dd654418b78254855cc913ba93186f12c46c8e815e940fff129a1c5b3",
     "assets/plugins/printer/plugin.json": "9a7ac19cb0adc2be90e7c6395b999094cb983e1d34280eb34fcda35ac1eddd68",
     "assets/plugins/printer/src/api.h": "a96c0829ec1e476b3be829f82e55f2413a306b833495f97e2415fcaa46cb8e0d",
     "assets/plugins/printer/src/plugin.c": "948c824a4d234cef2e734043d4d1c1a814f7f15a1bff43f1dfb4ab9983d47b15",
@@ -939,6 +965,7 @@
         "actor.fit_hitbox(*,inset=0)"
       ],
       "options": [
+        "always_awake",
         "at",
         "behavior",
         "controller",
@@ -952,6 +979,7 @@
         "height",
         "path",
         "persistent",
+        "pinned",
         "role",
         "room",
         "speed",

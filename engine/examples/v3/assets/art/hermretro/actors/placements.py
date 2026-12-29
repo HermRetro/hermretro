@@ -28,6 +28,8 @@ OPTIONS = {
     "delay",
     "direction",
     "persistent",
+    "pinned",
+    "always_awake",
     "path",
 }
 

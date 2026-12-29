@@ -3,7 +3,7 @@ typedef struct {
     int16_t x, y;
     uint8_t kind, role, ai, pose, w, h, health, damage, speed, distance, delay;
     int8_t dir;
-    uint8_t persistent;
+    uint8_t flags;
 #ifdef HR_USE_waves
     uint8_t wave;
 #endif
@@ -68,6 +68,13 @@ uint8_t hr_resize_actor(hr_actor_t *a, int16_t dx, int16_t dy, int16_t w, int16_
 #define HR_IGNORE_WORLD 1
 #define HR_IGNORE_ACTORS 2
 #define HR_ARRIVING 4
+#ifdef HR_PINNED
+#define HR_ON_SCREEN(a) ((a)->ignore & HR_PINNED)
+#else
+#define HR_ON_SCREEN(a) 0
+#endif
+#define HR_SCROLL_X(a) (HR_ON_SCREEN(a) ? 0 : camera_x)
+#define HR_SCROLL_Y(a) (HR_ON_SCREEN(a) ? 0 : camera_y)
 #define HR_WORLD_BODY(a) (!((a)->ignore & HR_IGNORE_WORLD))
 #define HR_CONTACT_BODY(a) (!((a)->ignore & HR_IGNORE_ACTORS))
 void hr_collisions(hr_actor_t *a, uint8_t world, uint8_t contacts) BANKED;

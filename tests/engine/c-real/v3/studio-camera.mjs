@@ -43,7 +43,31 @@ test("Studio pans, holds, bounds and one-way follow agree at both stops", { skip
   await modify(project, "assets/backgrounds/blank.png.gbsres", (row) =>
     Object.assign(row, { width: 40, height: 30, imageWidth: 320, imageHeight: 240 }),
   );
-  await modify(project, "project/settings.gbsres", (settings) => Object.assign(settings, { startX: 20, startY: 16 }));
+  let spriteSheetId;
+  await modify(project, "project/settings.gbsres", (settings) => {
+    spriteSheetId = settings.defaultPlayerSprites.TOPDOWN;
+    Object.assign(settings, { startX: 20, startY: 16 });
+  });
+  await add(project, "project/scenes/start/actors/badge.gbsres", {
+    _resourceType: "actor",
+    _index: 0,
+    id: "badge",
+    name: "Badge",
+    symbol: "actor_badge",
+    spriteSheetId,
+    x: 2,
+    y: 4,
+    direction: "down",
+    moveSpeed: 1,
+    animSpeed: 15,
+    isPinned: true,
+    script: [],
+    startScript: [],
+    updateScript: [],
+    hit1Script: [],
+    hit2Script: [],
+    hit3Script: [],
+  });
   let index = 0;
   const event = (key, args) => ({ id: "c" + index++, command: "EVENT_" + key, args });
   const number = (value) => ({ type: "number", value });

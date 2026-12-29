@@ -8,6 +8,29 @@ from .tracker_fixture import uge
 
 
 class StudioMedia(StudioFixture):
+    def test_pinned_and_persistent_actor_flags_have_separate_effects(self):
+        for i, key in enumerate(["isPinned", "persistent"]):
+            path = f"project/scenes/start/actors/a{i}.gbsres"
+            self.change(path, _resourceType="actor", id=str(i), x=2, y=2, **{key: True})
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.actors.prepare()
+player, first, second=g.actors.records[0]
+assert not (first.persistent or second.persistent)
+assert len({player.flags,first.flags,second.flags})==3
+g.build()"""
+        )
+        self.change(path, persistent="no")
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert "persistent needs a boolean" in str(p.report()["unsupported"]),p.report()
+Game().build()"""
+        )
+
     def test_scene_player_sheets_reuse_matching_outfits_and_allow_a_transparent_title_scene(self):
         start = self.change(SCENE)
         path = self.root / "assets/sprites"

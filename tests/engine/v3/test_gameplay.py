@@ -2,6 +2,31 @@ from .fixture import PortableGame
 
 
 class Gameplay(PortableGame):
+    def test_placement_flags_do_not_change_save_identity_or_leak_between_placements(self):
+        self.convert(
+            """from hermretro.saves.fields import placement_key
+g=Game()
+g.room("east")
+g.room("west")
+m=g.prefab("moth",at=(32,64))
+g.spawn(m,room="east",persistent=True,pinned=True)
+g.spawn(m,room="west",persistent=True,always_awake=True)
+g.actors.prepare()
+a,b=[rows[0] for rows in g.actors.records]
+assert a.flags != b.flags
+assert placement_key(g,a)==placement_key(g,b)==("moth",32,64,1)
+assert "pinned" in g.describe("api:g.actor")["keywords"]
+assert "pinned" not in g.describe("api:g.player")["keywords"]
+g.build()"""
+        )
+        for call, error in [
+            ('g.player(pinned=True)', "separate pinned actor"),
+            ('g.actor("moth",pinned=1)', "need booleans"),
+            ('g.actor("moth",always_awake="true")', "need booleans"),
+            ('g.actor("moth",at=(200,0),pinned=True)', "moth.x"),
+        ]:
+            self.convert(f'g=Game();g.room("east",["."*40]*18);{call};g.build()', fails=error)
+
     def test_named_slots_resolve_after_player_sort_and_marker_expansion(self):
         game = """g=Game()
 guard=g.actor_ref("guard",room="town")

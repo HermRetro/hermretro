@@ -10,6 +10,7 @@ from .hitboxes import hitboxes
 from .interactions import compile_interactions
 from .movement import tuning
 from .prefabs import AI, CONTROLS, ROLES, defines
+from .records import ALWAYS_AWAKE, PINNED
 from .rules import compile_rules
 from .slots import named_slots
 from . import trackmap
@@ -92,6 +93,8 @@ def compile_actors(actors, out, plan):
     out.remember(flags, "collected")
     out.remember(1, "actor_count", "won", "lost", "retries", "checkpoint", "refused")
     out.remember(2, "checkpoint_x", "checkpoint_y")
+    if any(row.flags & ALWAYS_AWAKE for room in actors.records for row in room):
+        out.header += f"\n#define HR_KEEP_AWAKE {ALWAYS_AWAKE}u\n#define HR_PINNED {PINNED}u\n"
     if "camera" in plan.packages:
         plan.charge("camera", "wram", 14)
         out.remember(1, "camera_locked")
@@ -179,7 +182,7 @@ static void hr_start_clip(hr_actor_t *a) {{
             for slot, record in enumerate(records):
                 fields = list(map(str, record if waves else record[:-1]))
                 if (r, slot) in reserved:
-                    fields[record._fields.index("persistent")] += " | HR_NAMED_SLOT"
+                    fields[record._fields.index("flags")] += " | HR_NAMED_SLOT"
                 values.append("    {" + ", ".join(fields) + "}")
                 if r == 0 and not record.wave:
                     game.art.stamp(list(game.art.poses)[record.pose], record.x, record.y)

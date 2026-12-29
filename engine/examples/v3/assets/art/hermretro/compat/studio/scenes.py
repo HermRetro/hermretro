@@ -165,8 +165,8 @@ class Scenes:
 
     def actor(self, scene, path, row):
         check_scripts(row, {"script", "startScript", "updateScript", *ACTOR_HITS})
-        if any(row.get(key) for key in ("collisionExtraFlags", "isPinned", "persistent", "frame")):
-            raise ValueError("Port extra collision flags, pinned or persistent actors and explicit initial frames")
+        if row.get("collisionExtraFlags") or row.get("frame"):
+            raise ValueError("Port extra collision flags and explicit initial frames")
         uid = scene["id"]
         room = self.catalog.name("scene", uid)
         name = self.catalog.name("actor", row["id"])
@@ -176,6 +176,11 @@ class Scenes:
         face = direction(row.get("direction", "down"))
         body, clips = self.sprites.load(scene, row.get("spriteSheetId"), face)
         options = body.placement(x, y)
+        for key, option in (("isPinned", "pinned"), ("persistent", "always_awake")):
+            value = row.get(key, False)
+            if type(value) is not bool:
+                raise ValueError(f"{key} needs a boolean")
+            options[option] = value
         speed = literal(row.get("moveSpeed", 1), fraction=True)
         if int(speed) != speed:
             self.diag.note("Fractional actor speeds round to whole pixels per update.")

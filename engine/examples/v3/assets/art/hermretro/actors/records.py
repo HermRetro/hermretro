@@ -5,6 +5,9 @@ from typing import NamedTuple
 from ..compiler.contract import number
 from .prefabs import AI, ROLES, index
 
+PINNED = 64
+ALWAYS_AWAKE = 128
+
 
 class Spawn(NamedTuple):
     x: int
@@ -21,8 +24,13 @@ class Spawn(NamedTuple):
     distance: int
     delay: int
     direction: int
-    persistent: int
+    flags: int
     wave: int = 0
+
+    @property
+    def persistent(self):
+        # Screen placement and sleeping are independent of save identity.
+        return self.flags & 1
 
     @property
     def player(self):
@@ -41,13 +49,24 @@ def collision_size(art, data, pose):
 def record(actor, room, data, position, pose):
     game = actor.game
     role = data.get("role", "actor")
+    pinned = data.get("pinned", False)
+    always = data.get("always_awake", False)
+    if type(pinned) is not bool or type(always) is not bool:
+        raise ValueError(f"{actor.name}: pinned and always_awake need booleans")
+    if pinned and role == "player":
+        raise ValueError("Use a separate pinned actor for screen artwork. The player uses world coordinates.")
+    flags = int(bool(data.get("persistent", role == "pickup")))
+    if pinned:
+        flags |= PINNED
+    if pinned or always:
+        flags |= ALWAYS_AWAKE
     width, height = collision_size(game.art, data, pose)
     x, y = position
     x = number(x, -32768, 32767, actor.name + ".x") + number(data.get("dx", 0), -32768, 32767, "dx")
     y = number(y, -32768, 32767, actor.name + ".y") + number(data.get("dy", 0), -32768, 32767, "dy")
     return Spawn(
-        number(x, 0, len(room.rows[0]) * 8 - width, actor.name + ".x"),
-        number(y, 0, len(room.rows) * 8 - height, actor.name + ".y"),
+        number(x, 0, (160 if pinned else len(room.rows[0]) * 8) - width, actor.name + ".x"),
+        number(y, 0, (144 if pinned else len(room.rows) * 8) - height, actor.name + ".y"),
         index(list(game.actors.types), actor.name, "prefab"),
         index(ROLES, role, "role"),
         index(AI, data.get("behavior", "still"), "behavior"),
@@ -60,5 +79,5 @@ def record(actor, room, data, position, pose):
         number(data.get("distance", 32), 1, 255, "distance"),
         number(data.get("delay", 1), 1, 255, "delay"),
         number(data.get("direction", 1), -1, 1, "direction"),
-        int(bool(data.get("persistent", role == "pickup"))),
+        flags,
     )

@@ -24,6 +24,30 @@ g.build()`,
   );
 });
 
+test(
+  "screen actors keep their pointer targets and offscreen activity does not collect or wake neighbors",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(hits=0,away=0,alert=0,guard=0,collision=1)
+g.room("hall",["."*52]*18)
+g.pointer(at=(216,48),cycle="start",cancel=None)
+g.camera.bounds("hall",x=160,y=0)
+badge=g.actor("badge",at=(56,48),pinned=True)
+g.hotspot("dial","++hits",actor=badge,leave="++away")
+g.actor("watch",at=(8,24),always_awake=True).on("1","alert=1")
+g.actor("sleepy",at=(8,40)).on("1","guard=1")
+g.native("collision=HR_WORLD_BODY(&actors[1]) || HR_CONTACT_BODY(&actors[1]) || actors[2].persistent;",phase="render")
+g.test("dial","-:8",sync=True).expect(focus="dial",camera_x=160,alert=1,guard=0,collision=0).then(
+    "a:3 right:14",hits=1,away=1,pointer_focus=0).then(
+    "start:4 -:8",focus="dial",hero={"x":220,"y":52},overflow=0)
+g.build()`,
+    );
+  },
+);
+
 test("cursor targets follow live actors, disappear when disabled and rewind", { skip }, async (t) => {
   await compose(
     t,

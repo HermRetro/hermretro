@@ -18,12 +18,13 @@ static uint8_t hr_place_rows(const hr_spawn_t *rows, uint16_t base, uint8_t coun
         a->wave = s->wave;
 #endif
         a->id = base + i;
-#ifdef HR_NAMED_SLOT
-        /* Share one byte in ROM. Keep the runtime persistence flag boolean. */
-        a->ignore = s->persistent & HR_NAMED_SLOT;
-        a->persistent = s->persistent & 1;
-#else
-        a->persistent = s->persistent;
+        /* Persistence is the low bit. Placement flags share the ROM byte. */
+        a->persistent = s->flags & 1;
+#if defined(HR_NAMED_SLOT) || defined(HR_KEEP_AWAKE)
+        a->ignore = s->flags & 0xfeu;
+#endif
+#ifdef HR_PINNED
+        if (HR_ON_SCREEN(a)) a->ignore |= HR_IGNORE_WORLD | HR_IGNORE_ACTORS;
 #endif
         if (a->persistent && (collected[a->id >> 3] & (1u << (a->id & 7)))) continue;
         a->kind = s->kind;

@@ -252,6 +252,7 @@ def call_options():
 
     placement = OPTIONS | {"room"}
     fixed_role = placement - {"role", "controller"}
+    player = fixed_role - {"pinned", "always_awake", "behavior"}
     return {
         "g.motion.tune": sorted(DIALS),
         "g.actor": sorted(placement),
@@ -259,9 +260,9 @@ def call_options():
         "g.spawn": sorted(OPTIONS),
         "room.spawn": sorted(OPTIONS),
         "actor.configure": sorted(RETUNABLE),
-        "g.player": sorted((fixed_role - {"behavior"}) | MOVEMENT.keys()),
-        "g.pointer": sorted(fixed_role - {"behavior", "path"} | {"restart"}),
-        "g.shooter": sorted(fixed_role - {"behavior", "path", "direction", "damage"} | {"restart", "auto_retry"}),
+        "g.player": sorted(player | MOVEMENT.keys()),
+        "g.pointer": sorted(player - {"path"} | {"restart"}),
+        "g.shooter": sorted(player - {"path", "direction", "damage"} | {"restart", "auto_retry"}),
         "g.enemy": sorted(fixed_role - {"behavior"}),
         "g.boss": sorted(fixed_role - {"behavior", "health"}),
         "g.platform": sorted(fixed_role - {"behavior"}),

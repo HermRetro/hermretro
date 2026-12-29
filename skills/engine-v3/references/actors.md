@@ -25,6 +25,9 @@ Use `watch.collisions(world=True,actors="!ghost")` to pass through other actors 
 
 [Reactions, prefabs and waves](prefabs.md) · [Poses](animation.md) · [Combat](combat.md)
 
+Use `g.actor("dial",at=(8,8),pinned=True)` for a screen sprite. It stays awake and ignores collisions by default.
+Use `always_awake=True` to keep a world actor active offscreen. `persistent=True` remembers a collected actor.
+
 ## Interactions
 
 Use `g.npc("ada","WAIT",at=(28,40),button="b",reach=8,facing=True)` to talk from nearby.

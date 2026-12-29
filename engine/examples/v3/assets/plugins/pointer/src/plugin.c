@@ -24,8 +24,8 @@ static uint8_t bounds(const Target *target, Rect *rect) {
     for (uint8_t i = 1; i < actor_count; ++i) {
         hr_actor_t *a = actors + i;
         if (a->kind == target->kind && a->enabled && !a->hidden) {
-            rect->x = a->x;
-            rect->y = a->y;
+            rect->x = a->x + (HR_ON_SCREEN(a) ? camera_x : 0);
+            rect->y = a->y + (HR_ON_SCREEN(a) ? camera_y : 0);
             rect->w = a->w;
             rect->h = a->h;
             return 1;
