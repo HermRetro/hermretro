@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1276,
  "symlink_count": 0,
- "total_bytes": 41273241,
+ "total_bytes": 41274365,
  "suffix_counts": {
   ".js": 480,
   ".py": 267,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "718904566365af3847504b2c0624dbba02fffd0575f25b79ec57f5ef844c883d",
+ "aggregate_sha256": "58e3cc7d7388702389181d364ed975dcdd24331f9973e9ca6b93865be5af8da1",
  "entries": [
   {
    "path": "LICENSE",
@@ -1249,9 +1249,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/maps.py",
    "type": "file",
-   "size": 8028,
+   "size": 8865,
    "mode": "0o644",
-   "sha256": "a10d0fc6e7108e90e3cf27e1062670ce21ae52a0763dd21d00dec0301126c536"
+   "sha256": "261a887c0d607207a747de71fdefd75daf4b28cb67972a95c27a95d52d5d1a0e"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/motion.py",
@@ -1368,9 +1368,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/tiles.py",
    "type": "file",
-   "size": 2722,
+   "size": 2551,
    "mode": "0o644",
-   "sha256": "8ccb608cdfdcd1514f79f8e0cc497e456aeb228368352eb03ea0a38f88083bab"
+   "sha256": "6b1228898e1e6c037252c32c3356dbeaa219d28120772d544b346e6b003e8632"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/timing.py",
@@ -1739,9 +1739,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/scenery.py",
    "type": "file",
-   "size": 5077,
+   "size": 5535,
    "mode": "0o644",
-   "sha256": "58b47a673b28bc4bed66fbb7b2d363ed2f1af7756d8acbac97f69e1bcc628ecc"
+   "sha256": "875247f3365a6e4719f42a97db8fd7cf96d4f5d2df45dc34bc7977c8908c6cb0"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/sgb_border.py",
@@ -3603,7 +3603,7 @@
    "type": "file",
    "size": 97830,
    "mode": "0o644",
-   "sha256": "e4cd52afa8e6d69aa9ca2ac9abdb7d677e9b8adf96fc70d0f4f1f5369418057d"
+   "sha256": "c9e76ce592e600e947fd02e1cb4e3cdf6e20e3e79781d82bb17b41e9de287a47"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

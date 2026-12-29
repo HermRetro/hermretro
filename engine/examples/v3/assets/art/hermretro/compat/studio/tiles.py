@@ -2,7 +2,7 @@
 
 from ...graphics.pixels import planar
 from .catalog import string
-from .maps import image, indices
+from .maps import indices, tileset
 
 COMMANDS = {"EVENT_REPLACE_TILE_XY", "EVENT_REPLACE_TILE_XY_SEQUENCE"}
 
@@ -17,11 +17,8 @@ class Tiles:
     def sheet(self, uid):
         if uid in self.sheets:
             return self.sheets[uid]
-        self.catalog.get("tileset", uid)
         name = self.catalog.name("tileset", uid)
-        source = indices(image(self.catalog, "tileset", uid))
-        if source.width % 8 or source.height % 8:
-            raise ValueError(f"Use whole 8px patterns in tileset {uid}")
+        source = indices(tileset(self.catalog, uid))
         pixels = source.tobytes()
         packed = bytearray()
         for y in range(0, source.height, 8):

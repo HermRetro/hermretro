@@ -21,6 +21,71 @@ function patterns(width, height, idAt) {
   return PNG.sync.write(png);
 }
 
+for (const optimize of [false, true]) {
+  test(
+    `shared tiles retain their displayed orientation during swaps (automatic flips ${optimize})`,
+    { skip },
+    async (t) => {
+      const project = await starter(t);
+      await add(
+        project,
+        "assets/backgrounds/blank.png",
+        patterns(160, 144, (x, y) => (y === 0 && x < 4 ? 128 : 0)),
+      );
+      await add(
+        project,
+        "assets/tilesets/ink.png",
+        patterns(8, 8, () => 64),
+      );
+      await add(project, "assets/tilesets/ink.png.gbsres", {
+        _resourceType: "tileset",
+        id: "ink",
+        name: "Ink",
+        filename: "ink.png",
+        symbol: "tileset_ink",
+        width: 1,
+        height: 1,
+        imageWidth: 8,
+        imageHeight: 8,
+      });
+      await modify(project, "assets/backgrounds/blank.png.gbsres", (row) => {
+        row.autoTileFlipOverride = optimize;
+        row.tileColors = "00!20!40!60!00164+";
+      });
+      await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+        scene.tilesetId = "ink";
+        const zero = { type: "number", value: 0 };
+        const args = { x: zero, y: zero, tilesetId: "ink", tileIndex: zero, tileSize: "8px" };
+        scene.script = [
+          {
+            id: "input",
+            command: "EVENT_SET_INPUT_SCRIPT",
+            args: { input: ["a"], override: true },
+            children: { true: [{ id: "ink", command: "EVENT_REPLACE_TILE_XY", args }] },
+          },
+        ];
+      });
+      const { build } = await compose(
+        t,
+        `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+assert any("shared tilesets" in note for note in p.report()["changes"])
+g=p.game()
+g.check("ink","-:24 a:4 -:12",overflow=0)
+g.build()`,
+        await archive(project),
+      );
+      const { rom } = await nativeBuild(project);
+      await promisify(execFile)(
+        paths.emulatorPython,
+        ["-B", fileURLToPath(new URL("./studio_flips.py", import.meta.url)), rom, build.rom.path, String(optimize)],
+        { timeout: 30000 },
+      );
+    },
+  );
+}
+
 test("tile swaps preserve terrain and a rejected frame leaves the cursor and VRAM unchanged", { skip }, async (t) => {
   await compose(
     t,

@@ -50,6 +50,8 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
 
 Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
 Short compressed collision and color maps fill missing trailing cells with zero. Check `p.report()["changes"]`.
+Include any shared tileset PNG and sidecar. V3 repacks patterns per room. Target tile swaps by coordinate.
+Manual flip bits apply on color screens when automatic flips are off.
 Sprites retain [layer order](images.md#layered-sprites), per-piece palettes and priority.
 State events select the Studio **name**. Check the held final frame and the next direction.
 Animation speed 255 pauses. Frame offsets wrap within the current track. See [playback](animation.md#playback).

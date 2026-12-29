@@ -8,6 +8,22 @@ from .tracker_fixture import uge
 
 
 class StudioMedia(StudioFixture):
+    def test_tile_flags_and_shared_patterns_are_checked_before_conversion(self):
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+scene="scene:"+p.report()["start"]
+bg="background:"+next(iter(p.ids("background")))
+for key,patch,reason in [
+    (scene,{"tilesetId":"absent"},"Missing tileset"),
+    (bg,{"tileColors":"08!"},"VRAM"),
+    (bg,{"autoTileFlipOverride":"false"},"automatic tile flips"),
+]:
+    r=StudioProject("source",overrides={key:patch}).report()
+    assert not r["ready"] and reason in str(r["unsupported"]),r
+Game().build()"""
+        )
+
     def test_font_switches_use_png_sidecars_and_report_unknown_references(self):
         self.change(SCENE, script=[dict(command="EVENT_SET_FONT", args=dict(fontId="missing"))])
         self.convert(

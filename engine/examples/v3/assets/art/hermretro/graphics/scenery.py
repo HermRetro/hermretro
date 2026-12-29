@@ -14,9 +14,13 @@ BANK1 = 0x08
 class Cell:
     pixels: bytes
     colors: tuple
+    flip: int = 0
 
-    def rows(self):
-        return [self.pixels[i : i + 8] for i in range(0, 64, 8)]
+    def rows(self, *, displayed=False):
+        rows = [self.pixels[i : i + 8] for i in range(0, 64, 8)]
+        if displayed and self.flip & 32:
+            rows = [row[::-1] for row in rows]
+        return rows[::-1] if displayed and self.flip & 64 else rows
 
 
 class Scenery:
@@ -30,8 +34,8 @@ class Scenery:
         self.shared = set()
         self.replaceable = False
 
-    def add(self, world, pixels, colors, flags, priority=0):
-        self.cells.append(Cell(pixels, colors))
+    def add(self, world, pixels, colors, flags, priority=0, *, flip=0):
+        self.cells.append(Cell(pixels, colors, flip))
         return world.picture_tile(0, LOCAL | priority, flags)
 
     def at(self, x, y):
@@ -52,7 +56,7 @@ class Scenery:
     def recolor(self, changes):
         for i, cell in enumerate(self.cells):
             if cell and cell.colors in changes:
-                self.cells[i] = Cell(cell.pixels, changes[cell.colors])
+                self.cells[i] = Cell(cell.pixels, changes[cell.colors], cell.flip)
 
     def blend(self, x, y, lower, upper, ink, compositor):
         """Composite partial tiles without promoting their background to the shared pool."""
@@ -64,7 +68,8 @@ class Scenery:
         cell = self.at(x, y)
         if compositor.art.bg[upper[1] & 7] != cell.colors:
             raise ValueError("transparent ink needs the same palette on both tiles")
-        pixels = bytes(cell.pixels[i] if c == ink else c for i, c in enumerate(foreground))
+        base = b"".join(cell.rows(displayed=True)) if cell.flip else cell.pixels
+        pixels = bytes(base[i] if c == ink else c for i, c in enumerate(foreground))
         self.cells[y * self.width + x] = Cell(pixels, cell.colors)
         return lower
 
@@ -122,7 +127,9 @@ class TilePool:
         bank = self.palettes.index(colors)
         self.used.add(tile)
         self.colors.add(bank)
-        return tile & 255, bank | flip | (BANK1 if tile >= 256 else 0)
+        # A packing flip undoes the storage orientation. The authored flip
+        # still applies when a runtime swap replaces the shared pattern.
+        return tile & 255, bank | (flip ^ cell.flip) | (BANK1 if tile >= 256 else 0)
 
     def pack(self, scenery):
         plane = bytearray()

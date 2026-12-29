@@ -66,6 +66,14 @@ def indices(picture):
     return picture.getchannel("G").point([3 if g < 65 else 2 if g < 130 else 1 if g < 205 else 0 for g in range(256)])
 
 
+def tileset(catalog, uid):
+    catalog.get("tileset", uid)
+    source = image(catalog, "tileset", uid)
+    if source.width % 8 or source.height % 8:
+        raise ValueError(f"Use whole 8px patterns in tileset {uid}")
+    return source
+
+
 def colors(catalog, scene, slot, *, sprite=False):
     return catalog.palettes.bind(scene, slot, sprite)
 
@@ -107,7 +115,10 @@ class Backgrounds:
         if not isinstance(kind, str) or kind not in CONTROLLERS:
             raise ValueError(f"Unsupported scene type {kind!r}")
         if scene.get("tilesetId"):
-            raise ValueError("Replace shared tileset references with a background")
+            tileset(catalog, scene["tilesetId"])
+            catalog.diag.note(
+                "V3 repacks shared tilesets per room. Use tile coordinates instead of fixed VRAM indices."
+            )
         name = catalog.name("scene", uid)
         width = number(scene.get("width"), 20, 255, "scene width")
         height = number(scene.get("height"), 18, 255, "scene height")
@@ -131,8 +142,15 @@ class Backgrounds:
         attrs = self.plane("background", bg, "tileColors", total)
         if unknown := sorted(set(collisions) - MATERIALS.keys()):
             raise ValueError(f"Unsupported collision bytes {unknown[:8]}")
-        if any(a & 0x78 for a in attrs):
-            raise ValueError("Unsupported background tile flags. Use palette indices and priority only.")
+        if any(a & 8 for a in attrs):
+            raise ValueError("V3 allocates VRAM banks. Remove explicit bank 1 flags from tileColors.")
+        auto = bg.get("autoTileFlipOverride", catalog.options.get("autoTileFlipEnabled", True))
+        if type(auto) is not bool:
+            raise ValueError("Use true or false for automatic tile flips")
+        # Studio regenerates flip bits when the color-only optimizer runs.
+        flip_mask = (
+            0 if auto and self.game.target == "gbc" or catalog.options.get("colorMode", "mono") == "mono" else 96
+        )
         if any(a & 128 for a in attrs) and self.game.target != "gbc":
             raise ValueError("Priority tiles require a color-only target")
         palettes = {i: self.game.art.colors(colors(catalog, scene, i)) for i in {a & 7 for a in attrs}}
@@ -146,7 +164,9 @@ class Backgrounds:
                 i = y * width + x
                 tile = indexed.crop((x * 8, y * 8, x * 8 + 8, y * 8 + 8)).tobytes()
                 attr = attrs[i]
-                mark = scenery.add(self.game.world, tile, palettes[attr & 7], flags[collisions[i]], attr & 128)
+                mark = scenery.add(
+                    self.game.world, tile, palettes[attr & 7], flags[collisions[i]], attr & 128, flip=attr & flip_mask
+                )
                 row.append(mark)
             rows.append("".join(row))
         self.game.world.scenery[name] = scenery
