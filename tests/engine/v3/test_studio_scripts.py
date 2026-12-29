@@ -288,20 +288,23 @@ Game().build()"""
         )
         self.convert(IMPORT + 'StudioProject("source").game().build()', fails="collision size")
 
-    def test_unknown_animation_states_and_bad_frame_speeds_are_located(self):
+    def test_unknown_animation_states_speeds_and_frame_references_are_located(self):
         self.change(
             SCENE,
             script=[
                 dict(command="EVENT_ACTOR_SET_STATE", args=dict(actorId="player", spriteStateId="Absent")),
                 dict(command="EVENT_ACTOR_SET_ANIMATION_SPEED", args=dict(actorId="player", speed=256)),
                 dict(command="EVENT_ACTOR_SET_SPRITE", args=dict(actorId="player", spriteSheetId="missing")),
+                dict(command="EVENT_ACTOR_SET_FRAME", args=dict(actorId="player", frame={"type": "bad"})),
+                dict(command="EVENT_ACTOR_SET_FRAME_TO_VALUE", args=dict(actorId="player", variable="missing")),
             ],
         )
         self.convert(
             IMPORT
             + """p=StudioProject("source")
-bad=p.report()["unsupported"]
-assert sorted(row["at"].split(".script")[-1] for row in bad)==["[0]","[1]","[2]"],bad
+bad=sorted(p.report()["unsupported"],key=lambda row:row["at"])
+assert [row["at"].split(".script")[-1] for row in bad]==["[0]","[1]","[2]","[3]","[4]"],bad
+assert "Unsupported expression type" in bad[3]["reason"] and "Unknown variable" in bad[4]["reason"],bad
 p.game()""",
             fails="GB Studio import blocked",
         )

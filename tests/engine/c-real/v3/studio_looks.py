@@ -14,7 +14,7 @@ def marker(game):
 
 def trace(game):
     frames = [marker(game)]
-    for key in ("a", "b", "select"):
+    for key in ("a", "b", "start", "select"):
         game.button(key, 4)
         game.tick(36, False)
         frames.append(marker(game))
@@ -32,4 +32,4 @@ finally:
     original.stop(save=False)
 with boot(sys.argv[2]) as (game, _):
     after = trace(game)
-    assert before == after == [[32, 40], [39], [43], [32, 40]], (before, after)
+    assert before == after == [[32, 40], [39], [43], [39], [32, 40]], (before, after)

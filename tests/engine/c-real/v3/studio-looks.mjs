@@ -226,6 +226,12 @@ test(
         change("FRAME", { frame: { type: "number", value: 4 } }),
         e("AWAIT_INPUT", { input: ["b"] }),
         change("ANIMATION_SPEED", { speed: 3 }),
+        e("AWAIT_INPUT", { input: ["start"] }),
+        change("ANIMATION_SPEED", { speed: 255 }),
+        e("SET_VALUE", { variable: "0", value: { type: "number", value: 1 } }),
+        change("FRAME_TO_VALUE", { variable: "0" }),
+        e("COMMENT", { text: "Keep the frame selected by the variable." }),
+        change("FRAME", { __comment: true, frame: { type: "number", value: 0 } }),
         e("AWAIT_INPUT", { input: ["select"] }),
         change("SPRITE", { spriteSheetId: primary }),
       ];
@@ -236,9 +242,15 @@ test(
 p=StudioProject("assets/source.zip")
 assert p.report()["ready"],p.report()
 g=p.game()
+commands=p.report()["commands"]
+assert commands["EVENT_ACTOR_SET_FRAME"]==commands["EVENT_ACTOR_SET_FRAME_TO_VALUE"]==1,commands
+assert len(p.events("COMMENT"))==1 and "EVENT_COMMENT" not in commands
+assert len(p.events("ACTOR_SET_FRAME"))==2
 bell=p.name("actor","bell")
 g.test("blink","a:4 -:30").expect(actors={bell:{"frame":2,"x":34}}).then(
    "b:5 -:38",actors={bell:{"frame":3,"x":34}}
+).then(
+   "start:4 -:30",actors={bell:{"frame":2,"x":34}}
 ).then("select:4 -:26",actors={bell:{"frame":1,"x":32}},overflow=0)
 g.build()`,
       await archive(project),
