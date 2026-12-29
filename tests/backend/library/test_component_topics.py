@@ -54,6 +54,16 @@ class ComponentTopics(ComponentCase):
             self.assertEqual(self.call("search", query=query, namesOnly=True)["names"], [name])
             self.assertEqual(self.call("search", query=query, offset=1)["matches"], {})
 
+    def test_background_script_keeps_the_task_recipe_with_cancellation(self):
+        result = self.call("search", query="cancel a background script")
+        self.assertEqual(result["inspect"], ["recipe:tasks"])
+        self.assertIn("hr_task_stop", self.call("inspect", name="recipe:tasks")["example"])
+
+    def test_platform_alone_keeps_both_surfaces_and_player_movement_visible(self):
+        result = self.call("search", query="platform")
+        self.assertIn("motion", result["matches"])
+        self.assertIn("bodies", result["matches"])
+
     def test_similar_words_do_not_override_specific_mechanics(self):
         for query, first in [
             ("control a cursor with the D-pad", "drift"),
@@ -86,10 +96,13 @@ class ComponentTopics(ComponentCase):
             ("Tiled map JSON", "api:maps", "g.world.load"),
             ("compare screen pixels", "api:checks", "scenario.same_as"),
             ("custom event with two arguments", "api:events", "g.event"),
+            ("make a reusable script", "api:events", "g.event"),
+            ("cancel a script", "tasks", "g.task"),
             ("mute music channel 3", "audio", "g.audio.intensity"),
             ("move the cursor over an icon", "pointer", "g.hotspot"),
             ("sliding window panel", "overlay", "g.ui.overlay"),
             ("parallel cutscene", "tasks", "g.sequence"),
+            ("ride a moving platform", "bodies", "g.platform"),
             ("read the second controller", "api:device", "g.sgb.pad"),
             ("two players using separate gamepads", "api:device", "g.sgb.pad"),
             ("read four joypads", "api:device", "g.sgb.pad"),
