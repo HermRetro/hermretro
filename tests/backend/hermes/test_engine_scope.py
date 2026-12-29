@@ -130,6 +130,25 @@ class EngineScope(unittest.TestCase):
             self.assertEqual(engines.permits(engine, "emulator_trials", {}), expected)
             self.assertEqual(bool(list(catalog._tools([{"name": name}], scope.current(session)))), expected)
 
+    def test_short_emulator_help_gives_a_complete_symbol_read_and_matching_limits(self):
+        tools = [
+            contracts.hermes_schema(t)
+            for t in contracts.agent_tools()
+            if t["name"] in ("emulator_step", "emulator_inspect")
+        ]
+        for engine in (engines.HERMRETRO_V2, engines.HERMRETRO_V3):
+            with self.subTest(engine=engine):
+                items = {item["name"]: item for item in catalog._tools(tools, catalog.Access(engine))}
+                inspect = items["chromatic_emulator_inspect"]["description"]
+                example = json.loads(inspect[inspect.index("{") : inspect.rindex("}") + 1])
+                self.assertEqual(example, {"view": "memory", "symbol": "hp", "length": 1})
+                step = items["chromatic_emulator_step"]
+                fields = step["parameters"]["properties"]
+                for kind in ("watch", "debug"):
+                    limit = fields[kind]["properties"]["variableNames"]["maxItems"]
+                    self.assertIn(f"{limit} ", step["description"])
+                self.assertIn("expect.variables", step["description"])
+
     def test_only_editable_runtimes_can_choose_a_foundation(self):
         tool = next(contracts.hermes_schema(t) for t in contracts.agent_tools() if t["name"] == "project_create")
         for engine in (*engines.ENGINES, None):

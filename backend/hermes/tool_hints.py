@@ -21,7 +21,7 @@ _SUMMARIES = {
     "emulator_checkpoint": "Save on a neutral recorded frame or restore on a compatible ROM. See tool_describe for conditions.",
     "emulator_recording": "Manage recordings. Stop ends play. Keep recordingPath and branchId for replay.",
     "emulator_clip": "Export retained frames as GIF. Choose one interval or cuts.",
-    "emulator_inspect": 'Inspect emulator state, e.g. {"view":"memory","symbol":"hp"}.',
+    "emulator_inspect": 'Read a byte with {"view":"memory","symbol":"hp","length":1}.',
     "emulator_status": "Read the current ROM, frame and recording state.",
     "emulator_close": "End the current emulator session.",
 }

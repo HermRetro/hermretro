@@ -103,7 +103,7 @@ def runtime_schema(name, advertised, policy):
             fields["savedRoute"]["description"] = "Play a passing game check or play-routes.json route from this frame."
         if "route" in fields:
             fields["route"]["description"] = (
-                "Stop on a miss. Use expect.variables. 8 steps, 64 inputs, 3600 frames total. Only image options and detail alongside."
+                "Stop on a miss. Use expect.variables inside steps, omit watch and debug. 8 steps, 64 inputs, 3600 frames total."
             )
     elif name == "chromatic_project_script":
         result = deepcopy(result)
@@ -226,7 +226,7 @@ def schema(name, advertised, policy):
 def _c_checks(name, result, fields, compiled_types):
     """Expose only the C selectors on the shared play and replay tools."""
     types = (
-        "Use fixed WRAM globals with their compiled type, e.g. hp, hero.x or actors[2].state."
+        "Typed WRAM globals like hp, hero.x or actors[2].state."
         if compiled_types
         else "Fixed WRAM globals: hp (u8), speed:i8, score:u16 or x:i16."
     )
@@ -259,9 +259,8 @@ def _c_checks(name, result, fields, compiled_types):
         expectation(fields.get("bindings", {}).get("items", {}).get("properties", {}))
         return
     result["description"] = (
-        "Batch inputs (e.g. a:2 -:8 right+b:20) or use route for checks. "
-        + types
-        + " For state only set includeImages:false."
+        f"Inputs e.g. a:2 -:8 right+b:20. {types} Use watch for up to 8 per frame or debug for 32 final values. "
+        "Separate route uses expect.variables. State only with includeImages:false."
     )
     route = fields.get("route", {})
     route["description"] = (
