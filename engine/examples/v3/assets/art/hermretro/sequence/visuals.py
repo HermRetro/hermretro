@@ -38,7 +38,12 @@ class Visuals:
                 self.shift = True
                 n = f"(({clock}-1u)>>1)"
                 index = f"({count}u-{n})" if way == "in" else n
-                draw = f"int16_t gap=(int16_t)({index}*{speed}u); hr_actor_shift[{slot}]=({clock}&1u)?gap:-gap;"
+                # Keep the store outside the sign choice. SDCC 4.6 can otherwise
+                # write the result back to a temporary instead of the sprite offset.
+                draw = (
+                    f"int16_t gap=(int16_t)({index}*{speed}u); "
+                    f"if (!({clock}&1u)) gap=-gap; hr_actor_shift[{slot}]=gap;"
+                )
             case ("emote", target, pose, duration, *options):
                 slot = self.slot(program, target)
                 number(duration, 1, 65535, "emote duration")

@@ -7,8 +7,10 @@ static uint8_t synced_frame(hr_actor_t *a, uint8_t mask, uint8_t synced_only) {
 #ifdef HR_PLAYBACK
     if (a->play & HR_CLIP_DRAWN) return 1;
     if (a->play & HR_CLIP_PAUSED) return !a->frame;
-    if (a->play & HR_CLIP_MASK) mask = a->period;
-    else if (a->period) return !synced_only;
+    /* GBDK 4.6 can drop the period load when both branches read the field. */
+    const volatile uint8_t period = a->period;
+    if (a->play & HR_CLIP_MASK) mask = period;
+    else if (period) return !synced_only;
 #else
     (void)synced_only;
 #endif
@@ -50,7 +52,11 @@ static inline void play_clips(uint8_t mode) {
     hr_actor_t *a = actors;
     for (uint8_t i = 0; i < actor_count; ++i, ++a) {
         if (!a->enabled || !a->clip) continue;
+#ifdef HR_SYNC_CLIPS
         if (mode == CLIPS_ENTER ? !in_range(a) : !a->awake) continue;
+#else
+        if (!a->awake) continue;
+#endif
         if (frame_due(a, mode != CLIPS_LIVE)) hr_animate(a);
 #ifdef HR_DIRECTED
         if (HR_DIRECTED(a)) a->flip &= ~S_FLIPX;
