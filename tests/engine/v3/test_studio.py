@@ -376,6 +376,44 @@ p.game()""",
             fails="GB Studio import blocked",
         )
 
+    def test_link_packets_preserve_counts_and_use_explicit_fields(self):
+        args = {"sendVariable": "4", "receiveVariable": "7", "size": 2}
+        self.change(
+            "project/variables.gbsres",
+            variables=[dict(id=str(i), name=f"word{i}") for i in range(4, 10)],
+        )
+        self.change(
+            SCENE,
+            script=[
+                {"command": "EVENT_LINK_HOST", "args": {}},
+                {"command": "EVENT_LINK_TRANSFER", "args": args},
+                {"command": "EVENT_LINK_CLOSE", "args": {}},
+                {"command": "EVENT_INC_VALUE", "args": {"variable": "6"}},
+                {"command": "EVENT_INC_VALUE", "args": {"variable": "9"}},
+            ],
+        )
+        self.pack()
+        self.convert(
+            IMPORT
+            + """p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+words = lambda *ids: tuple(p.name("variable", str(i)) for i in ids)
+assert g.link.packets == {(words(4, 6), words(7, 9)): 0},g.link.packets
+g.build()"""
+        )
+        for key, value, issue in [
+            ("size", 17, "link variables"),
+            ("sendVariable", "511", "referenced globals"),
+            ("sendVariable", "L0", "Unknown variable"),
+        ]:
+            self.change(SCENE, script=[{"command": "EVENT_LINK_TRANSFER", "args": {**args, key: value}}])
+            self.pack()
+            self.convert(
+                IMPORT
+                + f'issues=StudioProject("assets/source.zip").report()\nassert "{issue}" in str(issues),issues\nGame().build()'
+            )
+
     def test_sound_events_resolve_local_files_and_only_compile_each_variant_once(self):
         for name, data in (("splash.sav", hammer()), ("gate.vgm", vgm(TRIGGER + bytes([0x62, 0x66])))):
             self.change(f"assets/sounds/{name}.gbsres", _resourceType="sound", id=name, name=name)

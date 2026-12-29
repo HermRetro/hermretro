@@ -20,6 +20,24 @@ trying again. Only read link_value on LINK_RECEIVED. Cancel clears link_state.
 Keep irreversible game actions separate. This exchange alone cannot guarantee
 that both machines saved a trade.
 
+## Studio cable
+
+```python
+from hermretro import Game
+g=Game(score=7,peer=0)
+trade=g.link.transfer("score","peer")
+g.controls(a=g.link.host()+";"+trade,b=g.link.join()+";"+trade,select=g.link.close())
+g.check("waiting","a:6 -:6",cable_state=1)
+g.build()
+```
+
+Choose the host first. The joiner supplies the first clock. Pass two lists for
+1–16 fields each. Keep both ends the same size. On a host, overlapping send and
+receive fields echo the incoming value. Only consume results at
+`cable_state==CABLE_RECEIVED`. Handle CABLE_TIMEOUT, CABLE_INVALID and
+CABLE_MISMATCH. Close to cancel. This protocol has no checksum or final
+acknowledgment. Reserve a single serial plugin per cartridge.
+
 ## Infrared
 
 Use `g.use("infrared")` in a color game. On the receiver call hr_ir_listen(1)

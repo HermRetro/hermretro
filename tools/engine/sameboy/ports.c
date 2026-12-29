@@ -16,7 +16,7 @@ typedef struct {
 
 static Console player[2];
 static unsigned frames, bits, pulses;
-static bool wire, damaged;
+static bool wire[2], damaged;
 static uint32_t paper[160 * 200];
 static unsigned lines, prints, completed;
 
@@ -31,12 +31,14 @@ static void vblank(GB_gameboy_t *gb, GB_vblank_type_t type) {
     ++p->frame;
 }
 
-static void start_bit(GB_gameboy_t *gb, bool value) { wire = value; }
+static void start_bit(GB_gameboy_t *gb, bool value) { wire[gb == player[1].gb] = value; }
 
 static bool end_bit(GB_gameboy_t *gb) {
-    bool value = GB_serial_get_data_bit(player[1].gb);
+    unsigned sender = gb == player[1].gb;
+    GB_gameboy_t *peer = player[1 - sender].gb;
+    bool value = GB_serial_get_data_bit(peer);
     ++bits;
-    GB_serial_set_data_bit(player[1].gb, wire ^ (damaged && bits == 20));
+    GB_serial_set_data_bit(peer, wire[sender] ^ (damaged && bits == 20));
     return value;
 }
 
@@ -77,7 +79,7 @@ static bool prepare(Console *p, const char *boot, const char *rom) {
     return true;
 }
 
-int ports(const char *mode, const char *boot, const char *rom, unsigned length) {
+int ports(const char *mode, const char *boot, const char *rom, const char *peer, unsigned length) {
     if (!length || length > 36000)
         return 2;
     frames = length;
@@ -85,14 +87,16 @@ int ports(const char *mode, const char *boot, const char *rom, unsigned length) 
     unsigned count = strcmp(mode, "print") == 0 ? 1 : 2;
     damaged = strcmp(mode, "damage") == 0;
     for (unsigned i = 0; i < count; ++i)
-        if (!prepare(&player[i], boot, rom))
+        if (!prepare(&player[i], boot, i ? peer : rom))
             return 3;
     GB_gameboy_t *gb = player[0].gb;
     if (count == 1)
         GB_connect_printer(gb, print_image, done);
     else {
-        GB_set_serial_transfer_bit_start_callback(gb, start_bit);
-        GB_set_serial_transfer_bit_end_callback(gb, end_bit);
+        for (unsigned i = 0; i < count; ++i) {
+            GB_set_serial_transfer_bit_start_callback(player[i].gb, start_bit);
+            GB_set_serial_transfer_bit_end_callback(player[i].gb, end_bit);
+        }
         GB_set_infrared_callback(gb, infrared);
     }
     uint64_t limit = 8388608ull * 15 + 160000ull * frames;

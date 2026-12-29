@@ -19,6 +19,7 @@ def cartridges(
     recipes: list[tuple[str, str]],
     *,
     plugins: dict[str, list[str]] | None = None,
+    sources: dict[str, Path] | None = None,
 ) -> list[Path]:
     fixtures = ROOT / "tests/engine/fixtures/v3"
     roots = []
@@ -27,6 +28,8 @@ def cartridges(
         roots.append(folder)
         shutil.copytree(ROOT / "engine/examples/v3", folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         shutil.copyfile(fixtures / f"{game}.py", folder / "assets/art/make.py")
+        if sources and game in sources:
+            shutil.copyfile(sources[game], folder / "assets/source.zip")
         for plugin in (plugins or {}).get(game, []):
             source = fixtures / plugin
             shutil.copytree(source, folder / "assets/plugins" / source.name)

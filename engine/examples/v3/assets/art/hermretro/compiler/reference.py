@@ -88,6 +88,7 @@ CALLS = {
     "inventory": "g.inventory.add g.inventory.recipe g.inventory.wallet g.inventory.menu g.pickup",
     "lighting": "g.lighting.tint g.lighting.cycle g.lighting.fade g.flash",
     "link": "g.use",
+    "cable": "g.link.host g.link.join g.link.transfer g.link.close",
     "machine": "g.machine machine.part machine.weakpoint machine.variant machine.show",
     "market": "g.market.stall g.market.producer g.inventory.wallet",
     "materials": "g.simulate g.terrain",

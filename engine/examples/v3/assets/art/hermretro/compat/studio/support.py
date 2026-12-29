@@ -6,6 +6,7 @@ from . import (
     effects,
     engine_fields,
     flow,
+    link,
     listeners,
     looks,
     motion,
@@ -102,7 +103,7 @@ def groups():
     yield group(
         engine_fields.COMMANDS, "api:controller", "Check script values, movement and restart with the new setting."
     )
-    yield port("LINK_CLOSE LINK_HOST LINK_JOIN LINK_TRANSFER", "link", "Test both endpoints and disconnection.")
+    yield group(link.COMMANDS, "cable", "Start the host first. Test both endpoints and disconnection.")
     yield port("PRINT", "printer", "Check printed pixels, busy state and error recovery.")
     yield group(
         projectiles.COMMANDS,

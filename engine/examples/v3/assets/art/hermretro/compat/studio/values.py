@@ -41,6 +41,7 @@ class Variables:
         self.catalog = catalog
         self.game = game
         self.refs = {}
+        self.referenced = set()
         self.constants = {}
         self.reset_used = False
         group = catalog.singles.get("variables", {})
@@ -70,11 +71,14 @@ class Variables:
             raw = str(raw)
         key = string(raw, "variable reference")
         if key in site.bindings:
-            return site.bindings[key]
+            field = site.bindings[key]
+            self.referenced.add(field)
+            return field
         if key not in self.refs and re.fullmatch(r"0|[1-9][0-9]{0,2}", key) and int(key) < 512:
             self.declare({"id": key, "name": f"v{key}"})
         if key not in self.refs:
             raise ValueError(f"Unknown variable {key!r}")
+        self.referenced.add(self.refs[key])
         return self.refs[key]
 
     def value(self, raw, site):

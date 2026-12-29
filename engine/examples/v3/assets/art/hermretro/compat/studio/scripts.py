@@ -9,6 +9,7 @@ from . import (
     effects,
     engine_fields,
     flow,
+    link,
     listeners,
     motion,
     palettes,
@@ -75,6 +76,7 @@ class Scripts:
         self.dialogue = dialogue.Dialogue(catalog, game, variables)
         self.targets = {}
         self.sounds = SoundEvents(catalog, game.audio)
+        self.packets = link.Packets(variables)
         self.extensions = extensions
         self.players = {}
         self.remaining = 4096
@@ -204,6 +206,8 @@ class Scripts:
             return [("until", f"pressed & {bits}"), ("do", f"hr_consume({bits})")]
         if cmd in timing.COMMANDS:
             return timing.lower(self.game, self.catalog, variables, site, cmd, args, branch)
+        if cmd in link.COMMANDS:
+            return self.packets.action(site, cmd, args)
         if cmd in listeners.COMMANDS:
             return listeners.lower(self.game, self.catalog, site, cmd, args, branch)
         if cmd in dialogue.COMMANDS:

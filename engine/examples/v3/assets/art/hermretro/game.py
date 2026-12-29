@@ -16,6 +16,7 @@ from .compiler.flow import Flow
 from .events.authoring import Events
 from .compiler.helpers import add_helper
 from .compiler.plan import Plan
+from .devices.cable import Cable
 from .graphics.animation import Cycles
 from .graphics.art import Art
 from .graphics.background import background, tiles
@@ -81,6 +82,7 @@ class Game(Checks, Gameplay):
         self.lighting = Lighting(self)
         self.illustrations = Illustrations(self)
         self.printer = Printer(self)
+        self.link = Cable(self)
         self.sgb = SuperGameBoy(self)
         self.world = World(self)
         self.machinery = Machinery(self)

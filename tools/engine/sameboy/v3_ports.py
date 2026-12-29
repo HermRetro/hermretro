@@ -3,20 +3,21 @@
 from __future__ import annotations
 
 import json
+import os
 import struct
 import subprocess
 from pathlib import Path
 
 from core import Probe, controller
-from regressions import require
+from regressions import ROOT, require
 from v3 import cartridges
 
 
-def exercise(probe: Probe, rom: Path, mode: str, *routes: str):
+def exercise(probe: Probe, rom: Path, mode: str, *routes: str, peer: Path | None = None):
     keys = [controller(route) for route in routes]
     length = max(map(len, keys))
     job = subprocess.run(
-        [probe.command, "--ports", mode, probe.boot, rom, str(length)],
+        [probe.command, "--ports", mode, probe.boot, rom, str(length), *([peer] if peer else [])],
         input=b"".join(k.ljust(length, b"\0") for k in keys),
         capture_output=True,
         check=True,
@@ -64,6 +65,58 @@ def cable(probe: Probe, rom: Path):
     )
 
 
+def words(memory, positions):
+    return [struct.unpack_from("<h", memory, address)[0] for address in positions]
+
+
+def packets(probe: Probe, rom: Path):
+    fields = symbols(rom)
+
+    def pair(join, host, bits):
+        stats, result, _ = exercise(probe, rom, "pair", f"-:151 {join}:6 -:174", f"-:130 {host}:6")
+        require(stats["bits"] == bits, f"Expected {bits} serial clocks, got {stats}")
+        return result
+
+    received = pair("left", "right", 528)
+    for data in received:
+        actual = words(data, [fields[f"w{i}"] for i in range(16)])
+        require(data[fields["cable_state"]] == 2 and actual == [i * 1777 - 19722 for i in range(16)], str(actual))
+    for data in pair("up", "down", 48):
+        require(words(data, [fields["s0"]]) == [121], "Overlapping host fields must echo the received word")
+    failed = pair("a", "down", 16)
+    require([d[fields["cable_state"]] for d in failed] == [4, 5], "Packet size mismatch went undetected")
+    require(words(failed[0], [fields["r0"], fields["r1"]]) == [3, 4], "A failed exchange changed the destination")
+    print("V3 checked full-size packets, overlapping fields and mismatched sizes.")
+
+
+def interoperable(probe: Probe, work: Path, toolchain: Path):
+    subprocess.run(
+        ["node", "--import", "./tests/engine/register.mjs", "tools/engine/sameboy/studio-cable.mjs", work],
+        cwd=ROOT,
+        env={**os.environ, "GB_STUDIO_TOOLCHAIN_ROOT": str(toolchain)},
+        check=True,
+        timeout=180,
+    )
+    native = json.loads((work / "native.json").read_text())
+    reference = Path(native["rom"])
+    start = native["memory"] - 0xC000
+    require(0 <= start < 8192 - 10, "Missing GB Studio script memory")
+    (converted,) = cartridges(work, toolchain, [("studio_cable", "")], sources={"studio_cable": work / "source.zip"})
+    fields = symbols(converted)
+    offsets = {
+        reference: [start + n * 2 for n in range(2, 5)],
+        converted: [fields[k] for k in ("rx", "ry", "returned")],
+    }
+    for join, host in ((converted, reference), (reference, converted), (converted, converted)):
+        stats, pair, _ = exercise(probe, join, "pair", "-:284 a:7 -:122", "-:260 b:7", peer=host)
+        received = [words(data, offsets[rom]) for data, rom in zip(pair, (join, host), strict=True)]
+        require(
+            stats["bits"] == 80 and received == [[-385, 101, 100], [16952, -470, -471]],
+            f"Join={join}, host={host}: {stats} {received}",
+        )
+    print("V3 and GB Studio exchanged two signed fields in both directions with either game hosting.")
+
+
 def paper(probe: Probe, rom: Path):
     fields = symbols(rom)
     stats, (player,), pixels = exercise(probe, rom, "print", "-:120 a:6 -:670")
@@ -85,6 +138,8 @@ def paper(probe: Probe, rom: Path):
 
 
 def ports(probe: Probe, work: Path, toolchain: Path):
-    link, printer = cartridges(work, toolchain, [("ports", ""), ("printer", "")])
+    link, printer, packet = cartridges(work, toolchain, [("ports", ""), ("printer", ""), ("cable", "")])
     cable(probe, link)
+    packets(probe, packet)
+    interoperable(probe, work, toolchain)
     paper(probe, printer)

@@ -94,11 +94,11 @@ static uint32_t rgb(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b) {
     return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
 }
 
-int ports(const char *mode, const char *boot, const char *rom, unsigned length);
+int ports(const char *mode, const char *boot, const char *rom, const char *peer, unsigned length);
 
 int main(int argc, char **argv) {
-    if (argc == 6 && !strcmp(argv[1], "--ports"))
-        return ports(argv[2], argv[3], argv[4], strtoul(argv[5], NULL, 10));
+    if ((argc == 6 || argc == 7) && !strcmp(argv[1], "--ports"))
+        return ports(argv[2], argv[3], argv[4], argc == 7 ? argv[6] : argv[4], strtoul(argv[5], NULL, 10));
     GB_model_t model = GB_MODEL_CGB_E;
     if (argc != 8 && (argc != 9 || !choose_model(argv[8], &model))) return 2;
     drop_write = strtoul(argv[7], NULL, 10);
