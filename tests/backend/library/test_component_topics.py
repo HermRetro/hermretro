@@ -107,6 +107,11 @@ class ComponentTopics(ComponentCase):
             ("recover a save after power loss", "save", "g.save.enable"),
             ("measure the difficulty of a jump", "api:checks", "g.timing"),
             ("movement callback", "api:controller", "g.motion.on"),
+            ("lock the camera during a boss fight", "camera", "g.camera.limit"),
+            ("frame a camera rectangle", "camera", "g.camera.window"),
+            ("reset camera limits", "camera", "g.camera.reset_bounds"),
+            ("restore the camera bounds", "camera", "g.camera.reset_bounds"),
+            ("limit the camera to a room", "camera", "g.camera.bounds"),
         ]:
             with self.subTest(query=query):
                 found = self.call("search", query=query)

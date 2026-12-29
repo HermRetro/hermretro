@@ -14,10 +14,11 @@ g.build()
 
 Use `g.camera.bounds("roof",x=(0,96),y=0)` to allow only horizontal scrolling in a wide room.
 Coordinates are the upper left of the 160×144 view, in pixels. Omit an axis for the full range.
-Use `advance="right"` to prevent backward scrolling. With bounds enabled,
-`hr_limit_camera(left,top,right,bottom)` returns zero for invalid limits or an excluded ship.
-`hr_reset_camera_bounds()` restores the room settings. Shaking and camera pans respect the limits.
-Use `hr_bound_view(x,y,width,height)` for a rectangle including the screen.
+Use `advance="right"` to prevent backward scrolling. Pans and shake respect the limits.
+`g.controls(a=g.camera.limit(32,0,32,0),b=g.camera.reset_bounds())` locks the view, then restores
+room limits. Use `g.camera.window(x,y,width,height)` for a rectangle including the screen.
+Pass pixels or field expressions. A rejected range or an excluded ship returns zero.
+For C plugins call `g.camera.bounds()` to enable `hr_limit_camera`, `hr_bound_view` and `hr_reset_camera_bounds`.
 `g.camera.follow(runtime=True)` enables `hr_tracking.offset_x`, `offset_y`, `dead_x`, `dead_y`
 and `hr_track_axes(HR_CAMERA_X,J_LEFT)` to follow horizontally and prevent backtracking.
 Use `HR_CAMERA_XY,0` to resume both axes. `hr_shake_axes(12,3,HR_CAMERA_Y)` shakes vertically.

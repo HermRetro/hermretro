@@ -23,7 +23,7 @@ Finish runs `finish=` once. Stop, room exit (even paused) or a failed walk runs 
 Inspect `tasks={"patrol":"running"}` or a dict of `state`, `step`, `frame` and locals. States are
 idle, running, paused, done, stopped and failed. Rewind restores tasks. Loading reenters the room.
 Use `("stop",)` to cancel the current task, including a repeating one.
-Use `("require","hr_limit_camera(0,0,80,0)")` to fail a task if an operation returns zero.
+Use `("require",g.camera.limit(0,0,80,0))` to fail a task if an operation returns zero.
 For a persistent camera mark, `("focus",184,72,0.5)` moves the center half a pixel per
 update, then holds. Use 0 to jump. Dynamic coordinates are C strings sampled once.
 Release with `("track",)`.

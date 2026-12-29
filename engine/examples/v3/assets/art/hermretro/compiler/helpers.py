@@ -1,10 +1,27 @@
 """Private C helpers for the game's own translation unit."""
 
 import re
+from itertools import chain
 from pathlib import Path
 
 ART = Path("assets/art")
 SOURCE = re.compile(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+[.][ch]")
+TOKEN = re.compile(r"\b[A-Za-z]\w*\b", re.ASCII)
+IGNORE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', re.DOTALL)
+
+
+def tokens(code):
+    return TOKEN.findall(IGNORE.sub(" ", code))
+
+
+def references_native(game, out, names):
+    """Inspect the game's own C before plugin implementations are added."""
+    phases = chain.from_iterable(game.code.values())
+    helpers = (text for _, text in game.helper_files.values())
+    for code in chain(phases, game.functions, helpers, out.callbacks, out.files.values()):
+        if isinstance(code, str) and any(name in code for name in names) and not names.isdisjoint(tokens(code)):
+            return True
+    return False
 
 
 def add_helper(game, code, file):

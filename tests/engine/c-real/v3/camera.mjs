@@ -1,6 +1,38 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("live camera actions use field values and reset to the authored room bounds", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(stop_x=52)
+g.room("tower",["."*40]*24)
+g.player(at=(76,68))
+g.camera.bounds("tower",x=(8,110))
+g.controls(a=g.camera.limit("stop_x",20,"stop_x",20),b=g.camera.window(16,8,192,160),
+           select=g.camera.reset_bounds())
+g.test("arena","-:3",sync=True).expect(camera_x=8,camera_y=0).then(
+    "a:3 -:3",camera_x=52,camera_y=20).then("b:3 -:3",camera_x=16,camera_y=8).then(
+    "right:40 -:4",camera_x=48,hero={"x":156}
+).then("select:2 -:3",camera_x=80,camera_y=0).then("left:50 -:2",camera_x=8,overflow=0)
+g.build()`,
+  );
+});
+
+test("a native task can restrict the camera without a dummy room declaration", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.room("pier",["."*32]*18)
+g.player(at=(76,72))
+g.task("lock",("require","hr_limit_camera(32,0,32,0)"),("wait",12),("do","hr_reset_camera_bounds()"))
+g.test("scene","-:6",sync=True).expect(camera_x=32,tasks={"lock":"running"}).then(
+    "-:24",camera_x=0,tasks={"lock":"done"},overflow=0)
+g.build()`,
+  );
+});
+
 test("room bounds constrain smooth follow, scripted jumps and shake without moving the avatar", { skip }, async (t) => {
   await compose(
     t,

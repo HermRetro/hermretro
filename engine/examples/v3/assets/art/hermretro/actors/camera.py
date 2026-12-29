@@ -1,7 +1,20 @@
 """Room-local limits for the upper left of the camera, in world pixels."""
 
 from ..compiler.contract import ident, number
+from ..compiler.helpers import references_native
 from .handling import button
+
+LIMITS = frozenset(("hr_limit_camera", "hr_bound_view", "hr_reset_camera_bounds", "hr_view"))
+
+
+def action(name, *values):
+    args = []
+    for value in values:
+        if isinstance(value, str) and value.strip():
+            args.append(f"({value})")
+        else:
+            args.append(str(number(value, 0, 32767, "camera pixel")))
+    return f"{name}({','.join(args)})"
 
 
 def axis(value, extent, label):
@@ -20,6 +33,7 @@ class Camera:
     def __init__(self, game):
         self.game = game
         self.limits = {}
+        self.live_bounds = False
         self.dynamic = False
 
     def follow(self, actor=None, *, lookahead=0, smooth=1, dead_x=0, dead_y=0, runtime=False):
@@ -31,13 +45,40 @@ class Camera:
         self.game.use("camera", lead=lookahead, smooth=smooth, dead_x=dead_x, dead_y=dead_y)
         return self
 
-    def bounds(self, room, *, x=None, y=None, advance=None):
+    def bounds(self, room=None, *, x=None, y=None, advance=None):
+        """Configure a room, or enable live limits with the full room as default."""
+        if room is None:
+            if any(value is not None for value in (x, y, advance)):
+                raise ValueError("Name the room for camera bounds, or use g.camera.limit for a live action")
+            self.game.use("camera")
+            self.live_bounds = True
+            return self
         name = ident(getattr(room, "name", room))
         if advance not in (None, "right", "left", "up", "down"):
             raise ValueError("Camera advance needs right, left, up or down")
         self.game.use("camera")
         self.limits[name] = (x, y, advance)
         return self
+
+    def limit(self, left, top, right, bottom):
+        """Return an action restricting the top left of the view, inclusive."""
+        call = action("hr_limit_camera", left, top, right, bottom)
+        for low, high in ((left, right), (top, bottom)):
+            if type(low) is int and type(high) is int and low > high:
+                raise ValueError("Camera limits need left <= right and top <= bottom")
+        self.bounds()
+        return call
+
+    def window(self, x, y, width, height):
+        """Return an action framing a rectangle, including the visible screen."""
+        call = action("hr_bound_view", x, y, width, height)
+        self.bounds()
+        return call
+
+    def reset_bounds(self):
+        """Return an action restoring the current room's configured range."""
+        self.bounds()
+        return "hr_reset_camera_bounds()"
 
     def compile(self, out, plan):
         if self.dynamic:
@@ -52,7 +93,9 @@ typedef struct {
 extern hr_tracking_t hr_tracking;
 void hr_track_axes(uint8_t axes, uint8_t prevent) BANKED;
 """
-        if not self.limits:
+        if "camera" not in plan.packages:
+            return
+        if not (self.limits or self.live_bounds or references_native(self.game, out, LIMITS)):
             return
         rooms = self.game.world.rooms
         if missing := self.limits.keys() - {room.name for room in rooms}:

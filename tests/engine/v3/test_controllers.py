@@ -4,6 +4,41 @@ from .fixture import PortableGame
 
 
 class Controllers(PortableGame):
+    def test_camera_support_is_opt_in_and_ignores_comments_and_literals(self):
+        base = 'g=Game(); g.room("hill"); g.player(); '
+        output = self.game / "src/baked/game_camera_limits.h"
+        self.convert(
+            base
+            + """g.native('/* hr_limit_camera() */ (void)"hr_view"; // hr_bound_view')
+g.helper("int16_t hr_viewport;")
+g.build()"""
+        )
+        self.assertFalse(output.exists())
+        for action in (
+            "g.camera.bounds()",
+            'g.controls(a="hr_limit_camera(0,0,0,0)")',
+            'g.native("hr_reset_camera_bounds();")',
+            'g.helper("static void watch(void){ hr_bound_view(0,0,160,144); }")',
+            'g.camera.window(0,0,160,144)',
+        ):
+            with self.subTest(action=action):
+                self.convert(base + action + "; g.build()")
+                self.assertTrue(output.is_file())
+                self.convert(base + "g.build()")
+                self.assertFalse(output.exists())
+
+    def test_camera_actions_report_invalid_ranges_before_the_c_build(self):
+        for call, reason in [
+            ("bounds(x=0)", "Name the room"),
+            ("limit(2,3,1,4)", "left <= right"),
+            ("limit(2,3,3,1)", "top <= bottom"),
+            ("window(0,0,32768,9)", "camera pixel"),
+            ("window(0,0,'',9)", "camera pixel"),
+            ("limit(True,0,3,1)", "camera pixel"),
+        ]:
+            with self.subTest(call=call):
+                self.convert(f"g=Game(); g.camera.{call}", fails=reason)
+
     def test_camera_ranges_are_view_origins_inside_each_room(self):
         self.convert(
             'g=Game();g.room("lake",["."*30]*18);g.shooter(at=(0,8));g.camera.bounds("lake",x=40);g.build()',

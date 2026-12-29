@@ -101,10 +101,9 @@ class CameraEvents:
         if cmd == "EVENT_CAMERA_PROPERTY_SET":
             return self.property(site, args, players)
         if cmd == "EVENT_CAMERA_SET_BOUNDS":
-            self.game.camera.bounds(self.catalog.name("scene", site.scene))
             fields = [("x", 0), ("y", 0), ("width", 0), ("height", 0)]
             values = coordinates(self.values, site, args, fields)
-            return [("require", f"hr_bound_view({','.join(map(str, values))})")]
+            return [("require", self.game.camera.window(*values))]
         rate = speed(cmd, args)
         if cmd in ("EVENT_CAMERA_SET_POSITION", "EVENT_CAMERA_MOVE_TO"):
             x, y = coordinates(self.values, site, args, [("x", 80), ("y", 72)])

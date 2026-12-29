@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 
 from ..compiler.contract import dependency
+from ..compiler.helpers import tokens
 
 PREFIX = {
     "ROOM_": "room",
@@ -19,8 +20,6 @@ PREFIX = {
     "LANG_": "locale",
     "SAVED_": "field",
 }
-TOKEN = re.compile(r"\b[A-Za-z]\w*\b", re.ASCII)
-IGNORE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', re.DOTALL)
 
 
 class Graph:
@@ -43,7 +42,7 @@ class Graph:
         for expr in expressions:
             if not isinstance(expr, str):
                 continue
-            for token in TOKEN.findall(IGNORE.sub(" ", expr)):
+            for token in tokens(expr):
                 if token in self.game.events.bound:
                     self.links[owner].update(self.game.events.bound[token])
                 if token in self.game.fields:

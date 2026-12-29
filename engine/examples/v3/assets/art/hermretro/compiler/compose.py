@@ -55,7 +55,6 @@ def compose(game, plan):
     game.materials.compile(out, plan)
     game.actors.compile(out, plan)
     game.motion.compile(out, plan)
-    game.camera.compile(out, plan)
     game.hotspots.compile(out, plan)
     game.puzzle.compile(out, plan)
     game.tactics.compile(out, plan)
@@ -89,6 +88,8 @@ def compose(game, plan):
     game.save.compile(out, plan)
     game.moves.compile(out, plan)
     game.events.compile(out, plan)
+    # Native camera calls can live in tasks, dialogue choices and event handlers.
+    game.camera.compile(out, plan)
     plan.charge("game fields", "wram", len(game.fields) * 2)
     game.flow.reserve(out, plan)
     game.history.compile(out, plan)
