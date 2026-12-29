@@ -26,6 +26,8 @@ def row(game, bit, x, y, runs):
 
 def trace(game):
     assert game.memory[0xFF40] & 32 and game.memory[0xFF4A] == 112
+    if "cursor" in sys.argv:
+        return [row(game, 64, x, y, [(3, codes)]) for x, y, codes in [(7, 2, b"AB"), (3, 1, b"CD"), (3, 2, b"EF")]]
     if "retain" in sys.argv:
         first = row(game, 64, 1, 1, [(3, b"ABCDEF")])
         game.button("a", 3)

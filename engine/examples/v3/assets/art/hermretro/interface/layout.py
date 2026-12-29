@@ -193,6 +193,10 @@ def emit_interface(ui, out, plan):
     _retention(ui, rows, out, plan)
     fonts = [font for layout in layouts for font in layout.fonts]
     digits = _glyph_override(layouts, out, plan) + _digits(layouts, ui, out, plan)
+    if scratch := max(font.scratch for font in fonts):
+        plan.charge("interface", "wram", scratch)
+        out.header += f"\nextern uint8_t hr_reading_order[{scratch}];\n"
+        digits += f"uint8_t hr_reading_order[{scratch}];\n"
     compile_characters(ui, layouts, out, plan)
     if any(font.cues for font in fonts):
         compile_cues(out, plan)

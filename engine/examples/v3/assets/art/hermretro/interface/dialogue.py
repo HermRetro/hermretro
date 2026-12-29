@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from ..compiler.contract import number
 from ..compiler.emit import module
 from ..graphics.pixels import block
-from . import cues, runs
+from . import cues, positions, runs
 from .boxes import Box
 from .text import Typesetter
 
@@ -71,6 +71,23 @@ def portrait(font, name, column, start):
     return (width + 7) // 8 + gap, (height + 7) // 8, lines
 
 
+def paginate(message, font, origin, bounds):
+    page_size = message.box.lines or font.ui.lines
+    paragraphs = message.text if isinstance(message.text, list) else [message.text]
+    x, y = origin
+    width = bounds[2] - x
+    for paragraph in paragraphs:
+        text = font.ui.localize(paragraph)
+        if "!P:" in text or "!R:" in text:
+            yield positions.positioned(text, font, origin, bounds)
+            continue
+        lines = wrap(text, width, font)
+        for start in range(0, len(lines), page_size):
+            chunk = lines[start : start + page_size]
+            spans = [positions.Span(line, y + i, x, width) for i, line in enumerate(chunk) if line]
+            yield spans, y + (len(chunk) if chunk != [""] else 0)
+
+
 def emit_message(ui, message, out, name):
     font = Typesetter(ui, opaque=message.box.retain)
     frame = next(iter(ui.frames), False) if message.frame is None else message.frame
@@ -88,11 +105,9 @@ def emit_message(ui, message, out, name):
     headings = face[:]
     if speaker:
         headings.append(font.line(speaker, start, indent=margin, columns=width))
-    pages = []
-    page_size = box.lines or ui.lines
-    for paragraph in message.text if isinstance(message.text, list) else [message.text]:
-        lines = wrap(ui.localize(paragraph), width, font)
-        pages.extend(lines[i : i + page_size] for i in range(0, len(lines), page_size))
+    origin = margin, start + int(bool(speaker))
+    bounds = margin if face else edge, start + 1 if speaker else edge, box.width - edge, 18 - edge
+    pages = list(paginate(message, font, origin, bounds))
     number(len(pages), 1, 64, "message pages")
     if not message.modal and len(pages) != 1:
         raise ValueError("A nonmodal message needs one page. Increase lines or shorten the text.")
@@ -106,18 +121,13 @@ def emit_message(ui, message, out, name):
     size = (box.width - edge * 2) // columns
     cases = []
     max_rows = 1
-    for i, lines in enumerate(pages):
+    reorder = []
+    for i, (spans, row) in enumerate(pages):
         final = i == len(pages) - 1
-        row = start + int(bool(speaker))
-        draw = []
         stops = cues.Cues(message.modal)
-        for line in lines:
-            if not line:
-                if len(lines) > 1:
-                    row += 1
-                continue
-            draw.append(stops.draw(font, line, row, margin, width))
-            row += 1
+        draw, scatter = positions.draw(font, stops, spans)
+        if scatter:
+            reorder.append(f"if (dialogue_page == {i}) {{ {scatter} }}")
         row = max(row, start + face_rows)
         if final and message.name in ui.diagrams:
             if box.width < 20:
@@ -154,7 +164,7 @@ def emit_message(ui, message, out, name):
         headings.append(f"hr_border(FRAME_{frame});")
     elif ui.frames:
         headings.append("dialogue_frame = 0;")
-    top = "\n    ".join(headings)
+    top = "\n    ".join(reorder + headings)
     render = f"void hr_page_{name}(void) BANKED"
     speed = str(number(message.speed, 0, 60, "text speed"))
     if ui.paced and not message.choices:

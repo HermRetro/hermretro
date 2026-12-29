@@ -23,6 +23,7 @@ class Typesetter:
     def __init__(self, ui, *, opaque=False):
         self.ui = ui
         self.opaque = opaque
+        self.scratch = 0
         self.art = ui.game.art
         self.glyphs = {**HUD, **EXTRA, **ui.glyphs}
         self.proportional = ui.proportional

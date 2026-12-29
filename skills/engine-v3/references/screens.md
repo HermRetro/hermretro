@@ -34,6 +34,9 @@ Pass one string or a list of pages. Choices map labels to C actions. Set `button
 
 Use `box=g.ui.box(retain=True,inset=(2,1),rows=4)` to write over the last message in this room.
 Set `frame=False` to keep its border. Retention costs 20 bytes per window row, one flag and one blank tile.
+Position labels with `"!P:2,1!HP!R:1,0!{hp:2}"`. P uses zero-based window tiles, R moves from
+the end of the last run. Newlines return to the last anchor. Place explicit pages by hand,
+keep spans separate and use fixed-width values before R. Backward jumps use a byte per packed tile.
 Set `speed=0` to show the full page or set the frames per nonblank tile.
 Inside a line use `"GO!W:30f!NOW!K:a!OK"` to pause for 30 ticks, then wait for a fresh A press.
 `!K:a+b!` accepts either button in modal dialogue. `!W:1s!` waits 60 ticks.

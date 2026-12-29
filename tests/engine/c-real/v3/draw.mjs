@@ -198,6 +198,51 @@ g.build()`,
   },
 );
 
+test("a text stop before a backward jump holds later labels off screen", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(visible=0)
+g.dialogue("tag","!P:4,2!AB!K:b!!P:1,0!CD!R:1,0!E",speed=0,button="start")
+g.native("""
+    if (dialogue) {
+        visible=(hr_panel[44] && hr_panel[45]) | ((hr_panel[1] && hr_panel[2]) << 1) | ((hr_panel[4]!=0) << 2);
+    }
+""",phase="render")
+g.test("stop","start:3 -:12").expect(hr_text_button=32,dialogue=1,visible=1).then(
+    "b:4 -:14",hr_text_button=0,hr_ui_complete=1,dialogue=1,visible=7,overflow=0)
+g.build()`,
+  );
+});
+
+test("Studio cursor bytes land on the same tiles after absolute, relative and newline moves", { skip }, async (t) => {
+  const project = await starter(t);
+  await addSheet(project, "bits");
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    const text = String.raw`\003\010\003AB\004\372\377CD\012EF`;
+    scene.script = [
+      { id: "face", command: "EVENT_SET_FONT", args: { fontId: "bits" } },
+      { id: "move", command: "EVENT_TEXT", args: { text } },
+    ];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.check("cursor","-:75",dialogue=1,hr_rows=4,overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  const { rom } = await nativeBuild(project);
+  await promisify(execFile)(
+    paths.emulatorPython,
+    ["-B", fileURLToPath(new URL("./studio_draw.py", import.meta.url)), rom, build.rom.path, "cursor"],
+    { timeout: 30000 },
+  );
+});
+
 test("retained Studio dialogue preserves glyphs on both sides of a later inset", { skip }, async (t) => {
   const project = await starter(t);
   await addSheet(project, "bits");

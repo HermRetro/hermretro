@@ -4,6 +4,26 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_positioned_text_preserves_author_order_and_bounds_field_growth(self):
+        self.convert('g=Game(v=1);g.dialogue("tag","!P:1,1!{v:d}!P:5,1!END");g.build()')
+        source = (self.index.parent / "game_page_tag.c").read_text()
+        self.assertIn("hr_length>4", source)
+        self.assertNotIn("hr_reading_order", source)
+        self.convert('g=Game();g.dialogue("tag","!P:2,3!AB!R:-3,-1!CD!K:b!EF");g.build()')
+        source = (self.index.parent / "game_page_tag.c").read_text()
+        self.assertIn("memcpy(hr_panel+62,hr_reading_order+0,2)", source)
+        self.assertIn("memcpy(hr_panel+41,hr_reading_order+2,4)", source)
+        self.assertIn("hr_text_cue(0, 4,", source)
+        for text, error in [
+            ("!P:20,1!A", "cursor column"),
+            ("!R:0,-1!A", "cursor row"),
+            ("!P:1,0!AB!P:2,0!C", "only 1"),
+            ("!P:2,0!AB!P:2,0!C", "overlap"),
+            ("!P:2,a!AB", "integer tile coordinates"),
+            ("{v:d}!R:2,0!AB", "fixed-width"),
+        ]:
+            self.convert(f'g=Game(v=1);g.dialogue("tag","{text}");g.build()', fails=error)
+
     def test_inline_fonts_wrap_with_the_active_face_and_reject_unknown_names(self):
         self.convert(
             """g=Game(initial=65,face=1,n=3)

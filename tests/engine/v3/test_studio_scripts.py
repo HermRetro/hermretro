@@ -4,6 +4,21 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioScripts(StudioFixture):
+    def test_absolute_and_signed_relative_dialogue_cursors_use_studio_byte_offsets(self):
+        raw = r"\003\004\003AB\004\376\002CD\012EF"
+        self.change(SCENE, script=[dict(command="EVENT_TEXT", args=dict(text=raw, minHeight=6))])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+assert next(iter(g.ui.messages.values())).text=="!P:3,2!AB!R:-2,1!CD\\nEF"
+g.build()"""
+        )
+        for code in (r"\003\000\001", r"\004\400\001", r"\003\025\001", r"\003\001"):
+            self.change(SCENE, script=[dict(command="EVENT_TEXT", args=dict(text=code))])
+            self.convert(IMPORT + 'StudioProject("source").game()', fails=".script[0]")
+
     def test_retained_dialogue_uses_the_previous_window_only_when_requested(self):
         self.change(
             SCENE,
