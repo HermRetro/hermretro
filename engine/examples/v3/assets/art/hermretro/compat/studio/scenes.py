@@ -134,8 +134,11 @@ class Scenes:
             if speed != int(speed):
                 self.diag.note("Fractional player speed rounds to whole pixels per update.")
             speed = number(max(1, int(speed + 0.5)), 1, 12, "movement speed")
-            position = body.placement(coordinate(options.get("startX", 0)), coordinate(options.get("startY", 0)))
+            x, y = coordinate(options.get("startX", 0)), coordinate(options.get("startY", 0))
+            position = body.placement(x, y)
             if not floor.clear(body, *position["at"]):
+                if candidate := floor.nearest(body, x // 8, y // 8):
+                    self.diag.overrides["settings"] = candidate
                 raise ValueError(
                     f"Player at {position['at']} overlaps a wall or boundary. Override settings.startX and startY in tiles or fix the collision box."
                 )

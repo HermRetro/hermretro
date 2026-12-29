@@ -87,8 +87,17 @@ class StudioProject:
 
         return support(command)
 
-    def report(self):
-        """Return JSON-ready diagnostics without writing files or compiling a ROM."""
+    def report(self, *, limit=None):
+        """Pass limit=3 for a short report grouped by reason and first location."""
+        if limit is not None:
+            summary = self._diag.summary(limit)
+            return dict(
+                ready=self._game is not None,
+                suggestions=self._diag.suggestions(limit),
+                repairs=deepcopy(self._diag.repairs),
+                budget=deepcopy(self._budget),
+                **summary,
+            )
         c = self._catalog
         return deepcopy(
             dict(
@@ -101,6 +110,7 @@ class StudioProject:
                 unsupported=self._diag.blockers,
                 changes=self._diag.changes,
                 repairs=self._diag.repairs,
+                suggestions=self._diag.suggestions(),
                 budget=self._budget,
             )
         )

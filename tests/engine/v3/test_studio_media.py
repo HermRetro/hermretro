@@ -1,0 +1,180 @@
+"""Verify Studio image, palette, sample and tracker resources."""
+
+import shutil
+
+from .effect_fixture import TRIGGER, hammer, vgm
+from .studio_fixture import IMPORT, SCENE, StudioFixture
+from .tracker_fixture import uge
+
+
+class StudioMedia(StudioFixture):
+    def test_font_switches_use_png_sidecars_and_report_unknown_references(self):
+        self.change(SCENE, script=[dict(command="EVENT_SET_FONT", args=dict(fontId="missing"))])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=str(p.report()["unsupported"])
+assert "missing" in bad,bad
+Game().build()"""
+        )
+        path = self.root / "assets/fonts"
+        shutil.copyfile(path / "mono.png", path / "wide.png")
+        self.change("assets/fonts/wide.png.gbsres", _resourceType="font", id="wide")
+        self.change("assets/fonts/wide.json", mapping={"spark": [65, 66]})
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_SET_FONT", args=dict(fontId="wide")),
+                dict(command="EVENT_TEXT", args=dict(text="spark")),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+assert len(g.ui.faces)==2
+assert "".join(list(g.ui.faces.values())[1].encode("spark"))=="AB"
+g.build()"""
+        )
+
+    def test_sgb_area_and_partial_palette_writes_keep_their_event_arguments(self):
+        self.change("project/settings.gbsres", sgbEnabled=True, colorMode="mixed")
+        self.change(
+            SCENE,
+            script=[
+                dict(
+                    command="EVENT_SET_SGB_COLOR_AREA",
+                    args=dict(x=2, y=3, width=4, height=6, fill="2", border="none", outside="3"),
+                ),
+                dict(
+                    command="EVENT_PALETTE_SET_SGB",
+                    args=dict(palette1="keep", palette2="default-bg-1", palette3="keep", palette4="default-bg-2"),
+                ),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+assert g.sgb.live
+g.build()"""
+        )
+        folder = self.game / "src/baked"
+        scripts = " ".join(p.read_text() for p in folder.glob("*.c"))
+        self.assertIn("hr_sgb_region(2,3,4,6,5,50)", scripts)
+        self.assertIn("hr_recolor(17,1,", scripts)
+        self.assertIn("hr_recolor(19,1,", scripts)
+
+    def test_invalid_palette_ids_and_sgb_coordinates_identify_the_source_script(self):
+        self.change("project/settings.gbsres", sgbEnabled=True, colorMode="mixed")
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_PALETTE_SET_EMOTE", args=dict(palette="absent")),
+                dict(command="EVENT_SET_SGB_COLOR_AREA", args=dict(x=19, width=2, fill="1")),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=str(p.report()["unsupported"])
+assert "absent" in bad and "SGB area width" in bad,bad
+Game().build()"""
+        )
+
+    def test_tile_swap_preflight_reports_missing_sheet_and_an_overhanging_target(self):
+        shutil.copyfile(self.root / "assets/backgrounds/blank.png", self.root / "assets/tilesets/wave.png")
+        self.change("assets/tilesets/wave.png.gbsres", _resourceType="tileset", id="wave")
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_REPLACE_TILE_XY", args=dict(tilesetId=uid, x=19, y=0, tileIndex=0, tileSize="16px"))
+                for uid in ("absent", "wave")
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=str(p.report()["unsupported"])
+assert "absent" in bad and "Tile swap outside" in bad,bad
+Game().build()"""
+        )
+
+    def test_music_reads_only_referenced_tracks_and_rejects_missing_data(self):
+        asset = "assets/music/timing.uge"
+        self.change(asset + ".gbsres", _resourceType="music", id="test", type="uge")
+        self.change("assets/music/unused.uge.gbsres", _resourceType="music", id="other", type="uge")
+        play = dict(command="EVENT_MUSIC_PLAY", args={"musicId": "test"})
+        cue = dict(
+            command="EVENT_SET_MUSIC_ROUTINE",
+            args={"routine": 1},
+            children={"true": [dict(command="EVENT_INC_VALUE", args={"variable": "1"})]},
+        )
+        self.change(
+            SCENE,
+            script=[
+                cue,
+                play,
+                dict(command="EVENT_MUTE_CHANNEL", args={"channels": [0, 2]}),
+                dict(command="EVENT_MUSIC_STOP", args={}),
+                play,
+            ],
+        )
+        self.pack()
+        self.convert(
+            IMPORT
+            + 'p=StudioProject("assets/source.zip")\nassert "timing.uge" in str(p.report()["unsupported"])\nGame().build()'
+        )
+        (self.root / asset).write_bytes(uge())
+        self.pack()
+        info = self.convert(
+            IMPORT + 'p=StudioProject("assets/source.zip")\nassert p.report()["ready"],p.report()\np.game().build()'
+        )
+        self.assertEqual(len(info["profile"]["audio"]), 1)
+        self.assertIn("game_routines.c", info["outputs"])
+
+    def test_sound_events_resolve_local_files_and_only_compile_each_variant_once(self):
+        for name, data in (("splash.sav", hammer()), ("gate.vgm", vgm(TRIGGER + bytes([0x62, 0x66])))):
+            self.change(f"assets/sounds/{name}.gbsres", _resourceType="sound", id=name, name=name)
+            (self.root / "assets/sounds" / name).write_bytes(data)
+
+        def node(kind, **args):
+            return {"command": "EVENT_SOUND_PLAY_EFFECT", "args": {"type": kind, **args}}
+
+        self.change(
+            SCENE,
+            script=[
+                node("beep", wait=True, duration=0.1),
+                node("tone"),
+                node("crash"),
+                node("splash.sav", effect=59),
+                node("gate.vgm", priority="high"),
+                node("gate.vgm", priority="high"),
+                {"command": "EVENT_TEXT_SET_SOUND_EFFECT", "args": {"type": "splash.sav", "effect": 59}},
+                {"command": "EVENT_TEXT_SET_SOUND_EFFECT", "args": {"type": "none"}},
+            ],
+        )
+        self.pack()
+        info = self.convert(
+            IMPORT
+            + """p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+assert len(p.ids("sound"))==2
+p.game().build()"""
+        )
+        sounds = info["profile"]["audio"]
+        self.assertEqual(len(sounds), 5)
+        self.assertEqual({s["source"] for s in sounds.values()}, {"beep", "crash", "tone", "vgm", "fxhammer"})
+        previous = self.index.read_bytes()
+        self.change(SCENE, script=[node("splash.sav", effect=8)])
+        self.pack()
+        self.convert(
+            IMPORT
+            + """p=StudioProject("assets/source.zip")
+assert "Empty FX Hammer slot" in str(p.report()),p.report()
+p.game().build()""",
+            fails="Empty FX Hammer slot",
+        )
+        self.assertEqual(self.index.read_bytes(), previous)

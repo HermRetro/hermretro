@@ -11,16 +11,20 @@ a folder or its project file. Start with a separate V3 game.
 ```python
 from hermretro import StudioProject
 p=StudioProject("assets/source.zip")
-report=p.report()
+report=p.report(limit=3)
 if not report["ready"]:
-    raise ValueError(report["unsupported"][:3])
+    raise ValueError(report)
 g=p.game()
 g.check("move","right:3 -:24",hero={"x":80},overflow=0)
 g.build()
 ```
 
 The movement check assumes the blank starter at tile (9,9). Adapt it to the game.
-Read `report["changes"]` for behavior differences. Check imported branches, collision boxes,
+The short report groups blockers by reason with a count and first location. `remaining` counts other reasons.
+Review `suggestions` against the source. They give constructor arguments for recognized repairs, a nearby
+clear starting tile or the only matching background for an empty slot. Check the image with `p.ids("background")`.
+`moreOverrides` counts omitted suggestions. Merge only the changes you intend, then preflight again.
+Read `p.report()["changes"]` for behavior differences. Check imported branches, collision boxes,
 movement, save/load and text on the ROM. A ready report verifies conversion only.
 
 * Find IDs with `p.ids("scene")`. Use `p.name("variable","0")` in checks. Each `p.game()` is a fresh copy.

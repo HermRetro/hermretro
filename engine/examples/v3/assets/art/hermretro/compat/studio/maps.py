@@ -79,6 +79,21 @@ class Backgrounds:
         self.remaining = 262144
         self.floors = {}
 
+    def missing(self, scene, width, height):
+        """Suggest one existing same-size image. Never choose between alternatives."""
+        catalog = self.catalog
+        matches = [
+            uid
+            for uid, row in catalog.by_type["background"].items()
+            if (row.get("width"), row.get("height")) == (width, height)
+            and catalog.files.get(catalog.paths["background", uid].removesuffix(".gbsres"))
+        ]
+        if len(matches) == 1:
+            catalog.diag.overrides["scene:" + scene["id"]] = {"backgroundId": matches[0]}
+        raise ValueError(
+            f"Missing background reference. Choose a {width}x{height} tile image from p.ids('background') and override backgroundId."
+        )
+
     def room(self, scene):
         catalog = self.catalog
         uid = scene["id"]
@@ -94,6 +109,8 @@ class Backgrounds:
         self.remaining -= total
         if self.remaining < 0:
             raise ValueError("Split projects larger than 262144 scene cells")
+        if scene.get("backgroundId") in ("", None):
+            self.missing(scene, width, height)
         bg = catalog.get("background", scene.get("backgroundId"))
         picture = image(catalog, "background", bg["id"])
         if picture.size != (width * 8, height * 8):
@@ -145,6 +162,17 @@ class Floor:
             for j in range(y // 8, (y + body.height - 1) // 8 + 1)
             for i in range(x // 8, (x + body.width - 1) // 8 + 1)
         )
+
+    def nearest(self, body, start_x, start_y):
+        """Find the nearest legal settings tile using the actual collision box."""
+        candidates = (
+            ((x - start_x) ** 2 + (y - start_y) ** 2, y, x)
+            for y in range(self.height)
+            for x in range(self.width)
+            if self.clear(body, x * 8 + body.left, y * 8 + body.top)
+        )
+        match = min(candidates, default=None)
+        return {} if match is None else {"startX": match[2], "startY": match[1]}
 
     def spawn(self, body):
         for y in range(0, self.height * 8, 8):

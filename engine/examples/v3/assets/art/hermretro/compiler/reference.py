@@ -23,7 +23,7 @@ GUIDES = {
     "api:studio": (
         "Import a GB Studio .gbsproj zip. Preflight scenes, scripts and plugins. Find or override a source event by ID.",
         "StudioProject StudioProject.report StudioProject.support StudioProject.ids StudioProject.events StudioProject.name StudioProject.game",
-        'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nassert p.report()["ready"],p.report()\ng=p.game()\ng.check("boot","-:8",overflow=0)',
+        'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nr=p.report(limit=3)\nassert r["ready"],r\ng=p.game()\ng.check("boot","-:8",overflow=0)',
     ),
     "api:controller": (
         "Movement callbacks, landing, bounce and controller transitions.",

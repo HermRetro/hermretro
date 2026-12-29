@@ -18,6 +18,7 @@ class Repairs:
 
     def apply(self, key, path):
         if key not in self.allowed:
+            self.diag.suggested_repairs.add(key)
             return False
         row = self.diag.repairs.setdefault(key, dict(count=0, first=path))
         row["count"] += 1
@@ -33,19 +34,17 @@ class Repairs:
                 raise ValueError(f"{cmd}: conflicting {key} branches in args and children")
             if not result.get(key):
                 result[key] = args[key]
+        aliases = {}
         for key in ("true", "false"):
             alias = key + "Path"
             for body in (args.get(alias), result.pop(alias, None)):
                 if not body:
                     continue
-                if key not in allowed or "branches" not in self.allowed:
-                    raise ValueError(
-                        f"{cmd}: move {alias} to {key} or enable the branches repair on a matching condition"
-                    )
-                if result.get(key):
+                if key not in allowed or not isinstance(body, list):
+                    raise ValueError(f"{cmd}: unexpected {alias} branch")
+                if result.get(key) or key in aliases:
                     raise ValueError(f"{cmd}: conflicting {key} and {alias} branches. Choose one explicitly.")
-                self.apply("branches", site.path)
-                result[key] = body
+                aliases[key] = body
         extra = [key for key, body in result.items() if key not in allowed and body]
         if extra:
             raise ValueError(f"{cmd}: unrecognized event branches {extra}")
@@ -56,4 +55,10 @@ class Repairs:
             and self.apply("comparators", site.path)
         ):
             args = {**args, "comparator": args["value"]}
+        for key, body in aliases.items():
+            if not self.apply("branches", site.path):
+                raise ValueError(
+                    f"{cmd}: move {key}Path to {key} or enable the branches repair on a matching condition"
+                )
+            result[key] = body
         return args, result

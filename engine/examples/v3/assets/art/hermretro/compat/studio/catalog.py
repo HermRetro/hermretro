@@ -54,6 +54,30 @@ class Diagnostics:
         self.changes = []
         self.commands = Counter()
         self.repairs = {}
+        self.suggested_repairs = set()
+        self.overrides = {}
+
+    def suggestions(self, limit=None):
+        """Candidate changes to review alongside the original source."""
+        result = {}
+        if self.suggested_repairs:
+            result["repairs"] = sorted(self.suggested_repairs)
+        if self.overrides:
+            result["overrides"] = {key: dict(self.overrides[key]) for key in list(self.overrides)[:limit]}
+        return result
+
+    def summary(self, limit):
+        """Keep the first source location per reason, and count repeated failures."""
+        number(limit, 1, 16, "report limit")
+        reasons = {}
+        for item in self.blockers:
+            group = reasons.setdefault(item["reason"], dict(item, count=0))
+            group["count"] += 1
+        return dict(
+            unsupported=list(reasons.values())[:limit],
+            remaining=max(0, len(reasons) - limit),
+            moreOverrides=max(0, len(self.overrides) - limit),
+        )
 
     def block(self, where, reason):
         self.blockers.append({"at": str(where), "reason": str(reason)[:512]})

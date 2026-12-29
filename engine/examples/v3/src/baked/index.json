@@ -549,11 +549,11 @@
     "assets/art/hermretro/compat/gbvm/assembly.py": "8f3292648e57d3c8a4d9048a28565b3f35031345f0fe4821b58fd29e613b45f4",
     "assets/art/hermretro/compat/gbvm/expression.py": "9e119e1c0b3aaae6e12945e65f03415de2bbd7ab7998ba830fb464338fe18ad0",
     "assets/art/hermretro/compat/gbvm/lower.py": "d50ba9220793ad3d607233253bc662d9050ed896da1c890b341446788a5add40",
-    "assets/art/hermretro/compat/studio/__init__.py": "c2e48f7bc5d490bfd230909a026271d1953a0f8ad37e7fcc862aaa3446b35618",
+    "assets/art/hermretro/compat/studio/__init__.py": "2d1e2ce9e435f07f09bae40864524a745ae6f8bfce43ad513e3f02552cb2d80b",
     "assets/art/hermretro/compat/studio/actor_events.py": "5939442f67274f9314370d7af9a98e15e7e10a21e0b80d2a52fb42b8b2f17f4c",
     "assets/art/hermretro/compat/studio/arithmetic.py": "2446f7150db16c76df7336fb6cfbb93537d7ad76a3e2913bdcdb9a38d47c4a5b",
     "assets/art/hermretro/compat/studio/camera.py": "a35ba8e87f476d97e7e23c85e9a701ac6bca235c56e179602fc2862bf03809a4",
-    "assets/art/hermretro/compat/studio/catalog.py": "79a49a3fe40f3e5b7522a6efb3916e332feb926adb2a56fce5eba3909bf19caf",
+    "assets/art/hermretro/compat/studio/catalog.py": "212cdad129eaf2babc58d3c23ad7aacfec48d9105f6073fe6231663ac3c225bc",
     "assets/art/hermretro/compat/studio/controller_options.py": "c43acda3261c3fa9c5dea018993ea53fa4b613ef11537e42d8b03874121cbfe8",
     "assets/art/hermretro/compat/studio/dialogue.py": "83d5563a7555af6ea76ecfea0ac964b427abf1ac0178acc118ef26cb39d2b43c",
     "assets/art/hermretro/compat/studio/effects.py": "c91710ba5ecb1392da20c255c4791588b5c9433b0f16d40d09f6e4a66d4c520d",
@@ -566,7 +566,7 @@
     "assets/art/hermretro/compat/studio/link.py": "05cbe1f5b441a755c094973b498e7f11dd78b30cd488ac3eb02fe4a66dcae9bc",
     "assets/art/hermretro/compat/studio/listeners.py": "ee0908b1cd07fb33e0277913306037475cad2f414d7ead99593cd523e88a816d",
     "assets/art/hermretro/compat/studio/looks.py": "21b13136400af65f0c1595c75c38cb9e4335deb71d6f14b44b1171a3bfad34ff",
-    "assets/art/hermretro/compat/studio/maps.py": "1f51ea27dabcdd7bccf78a4a9788721e1f11be95d95079c9416c5bb3e269d063",
+    "assets/art/hermretro/compat/studio/maps.py": "6be4725b81f705e786e0f6b484a76d926850909e6da7be7baa1c1c894806603b",
     "assets/art/hermretro/compat/studio/motion.py": "31ee8a20452998eaad893b6d34a5b4b0040f05a72afd8e586ca9e2dc2c390160",
     "assets/art/hermretro/compat/studio/music.py": "289c98ec27c3a94ba393117c884c6533dd6f52ae7be299d97a4dd1c114f53e3b",
     "assets/art/hermretro/compat/studio/palettes.py": "90cc8be3241345ddba830ca99d5428aacf089af56f80e2eb1a7bb7dbceebf971",
@@ -575,8 +575,8 @@
     "assets/art/hermretro/compat/studio/presentation.py": "7078817c82cd52ab83268b3efe3f4990d1ac6f54197b4fd4c65fd7de17b56813",
     "assets/art/hermretro/compat/studio/projectiles.py": "f89e26ab15ccb54a0f70dd45099b072f147cec689df2dfebd3d01a5cc10280d7",
     "assets/art/hermretro/compat/studio/registers.py": "ce2dafcfae40a7ca9f1007abbd37cd8edb343398882ee10813089d08f69837b7",
-    "assets/art/hermretro/compat/studio/repairs.py": "a4d4bbbfbf090ebb3de1f2208bfab9f008390e7d3b7287f29178b2c5f6909fd0",
-    "assets/art/hermretro/compat/studio/scenes.py": "ee3ea4a9e02b38d75a452e11ffba1305ed5f151cd90ade1435e77914bfc9bffe",
+    "assets/art/hermretro/compat/studio/repairs.py": "1df624527ef69f60461c23aa728fefc52b4aab0648e4c80698def77df7b6f4b6",
+    "assets/art/hermretro/compat/studio/scenes.py": "a28c28785e00c05306ea9bf103240aa65ed5bff1ca91851f37eeb0c55c8a556f",
     "assets/art/hermretro/compat/studio/scripts.py": "dde8a31dd3a77b45d7f36e1f7e539497d826706618ea3f5a33cb0a2364f6d3e8",
     "assets/art/hermretro/compat/studio/sound.py": "c25d2e53031eaf0d56918e1f6f9213ba4fb2fe214504d980ebd8218a23925502",
     "assets/art/hermretro/compat/studio/source_events.py": "250ee4f84f81b1c01fdb7b0c2287eb3287116c51c57ccac074ca978678c52279",
@@ -604,7 +604,7 @@
     "assets/art/hermretro/compiler/plugin_sources.py": "39520ed214f91639ad8557a66ed3c7d914fa11b334d5c91c8aaa30afbf780698",
     "assets/art/hermretro/compiler/plugin_state.py": "572356293951bcf9b7377c9e89e9d9d29db05f404ec78a91c032628b5ebeb86b",
     "assets/art/hermretro/compiler/publish.py": "f664dd98500c11948908171b44a5ee8794507381dac5d13270a5b44c72d3ba0c",
-    "assets/art/hermretro/compiler/reference.py": "51e68d23e778da293c6ed308571d82a4c192859f38fc7f7a4daa4efc23f0c597",
+    "assets/art/hermretro/compiler/reference.py": "776ca2080e632db091d11845c0546aaa161230649072b8906eeda08cce35ab82",
     "assets/art/hermretro/compiler/report.py": "d5abc1025d888b5197674ebae3416ae83f07ad9b1d83aa4e5177b125d3088746",
     "assets/art/hermretro/compiler/symbols.py": "a9530905dfcf863a8aa2f4163a2c4b1544860dc94d5e9cfd4118b2f259f12f88",
     "assets/art/hermretro/devices/__init__.py": "7fab427447a388353486babf0dad1e95686b233aba03e2310b1ce5ebceb24ae2",
@@ -1187,7 +1187,7 @@
     "api:studio": {
       "calls": [
         "StudioProject(source,*,overrides=None,extensions=None,repairs=())",
-        "StudioProject.report()",
+        "StudioProject.report(*,limit=None)",
         "StudioProject.support(command)",
         "StudioProject.ids(kind)",
         "StudioProject.events(command,*,source=None,**where)",
@@ -1195,7 +1195,7 @@
         "StudioProject.game()"
       ],
       "description": "Import a GB Studio .gbsproj zip. Preflight scenes, scripts and plugins. Find or override a source event by ID.",
-      "example": "from hermretro import StudioProject\np=StudioProject(\"assets/source.zip\")\nassert p.report()[\"ready\"],p.report()\ng=p.game()\ng.check(\"boot\",\"-:8\",overflow=0)"
+      "example": "from hermretro import StudioProject\np=StudioProject(\"assets/source.zip\")\nr=p.report(limit=3)\nassert r[\"ready\"],r\ng=p.game()\ng.check(\"boot\",\"-:8\",overflow=0)"
     },
     "audio": {
       "calls": [
