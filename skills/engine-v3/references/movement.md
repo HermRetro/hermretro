@@ -28,4 +28,21 @@ Use `HR_CAMERA_XY,0` to resume both axes. `hr_shake_axes(12,3,HR_CAMERA_Y)` shak
 * Also [pointer](pointer.md), swim, fly, gravity, vehicle and none. Inspect motion for abilities. Unlock `p.ability("double_jump",unlocked=False)` with `abilities |= ABILITY_DOUBLE_JUMP`.
 * Start resets unless `restart=False`. A after loss retries from checkpoint with progress. Release before pressing again.
 
+## Movement callbacks
+
+```python
+from hermretro import Game
+g=Game(landings=0)
+g.room("dock",["."*20]*16+["#"*20]*2)
+g.player(controller="platformer",at=(16,120),gravity=8)
+g.motion.on("groundStart","++landings")
+g.controls(b=g.motion.bounce(4))
+g.check("spring","b:4 -:44",grounded=1,landings=1)
+g.build()
+```
+
+* Use Start or End on ground, fall, jump, dash, ladder, wall, knockback, blank, run, float and push. For example `jumpStart`, `dashEnd`, or `dashReady` when cooldown expires.
+* Pass a C action or a [task](tasks.md) with `start=False`. Set `room=` to scope a binding. `g.motion.on(...,start=False)` returns the attach action. `g.motion.off("jumpStart")` detaches until reattached or room entry.
+* `g.motion.set("blank")` stops movement. Release with `g.motion.set("ground")`. State requests wait for controller locks and scripted walks. Physics can change the state on the next update. Use `motion_state` in a check.
+
 [Controller tuning and checks](abilities.md) · [Hitboxes](animation.md#hitboxes) · [Racing](racing.md)

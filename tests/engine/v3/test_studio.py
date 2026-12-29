@@ -27,6 +27,25 @@ class StudioProjects(PortableGame):
         path.write_text(json.dumps(row))
         return row
 
+    def test_controller_callbacks_check_the_scene_kind_and_event_name(self):
+        self.change(
+            SCENE,
+            type="ADVENTURE",
+            script=[
+                dict(command="EVENT_SET_ADVENTURE_CALLBACK_SCRIPT", args=dict(event="jumpStart")),
+                dict(command="EVENT_PLATFORMER_STATE_SET", args=dict(state="dash")),
+                dict(command="EVENT_ADVENTURE_STATE_SET", args=dict(state="warp")),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+bad=str(p.report()["unsupported"])
+for part in ["Unknown ADVENTURE callback","needs a PLATFORM scene","ADVENTURE states"]:
+    assert part in bad,bad
+Game().build()"""
+        )
+
     def test_projectile_preflight_flags_empty_slots_invalid_masks_and_missing_groups(self):
         marker = self.change("assets/sprites/marker.png.gbsres")
         self.change(

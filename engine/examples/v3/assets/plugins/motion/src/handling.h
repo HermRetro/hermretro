@@ -47,8 +47,22 @@ static uint8_t can_dash(void) {
     return 1;
 }
 
+static void begin_dash(void) {
+    dashing = HR_DASH_TIME;
+    hr_controls.wait_dash = HR_DASH_WAIT;
+    hr_controls.dash_dir = facing;
+#if defined(HR_MODE_PLATFORMER) || defined(HR_MODE_CLIMB)
+    HR(reset_jump)();
+#endif
+}
+
 static uint8_t dash(uint8_t button) {
-    if (hr_controls.wait_dash) --hr_controls.wait_dash;
+    if (hr_controls.wait_dash) {
+        --hr_controls.wait_dash;
+#ifdef HR_MOTION_HOOKS
+        if (!hr_controls.wait_dash) hr_motion_event(HR_MOTION_READY);
+#endif
+    }
 #if HR_DASH_JUMP
     if (dashing && HR_DASH_TIME - dashing >= HR_DASH_JUMP && (pressed & HR_JUMP_BUTTON)) {
         dashing = 0;
@@ -57,14 +71,7 @@ static uint8_t dash(uint8_t button) {
         return 0;
     }
 #endif
-    if (button && !hr_controls.wait_dash && !dashing && (abilities & ABILITY_DASH) && can_dash()) {
-        dashing = HR_DASH_TIME;
-        hr_controls.wait_dash = HR_DASH_WAIT;
-        hr_controls.dash_dir = facing;
-#if defined(HR_MODE_PLATFORMER) || defined(HR_MODE_CLIMB)
-        HR(reset_jump)();
-#endif
-    }
+    if (button && !hr_controls.wait_dash && !dashing && (abilities & ABILITY_DASH) && can_dash()) begin_dash();
     if (!dashing) return 0;
     --dashing;
     hero.vx = hr_controls.dash_dir == J_LEFT ? -HR_DASH : (hr_controls.dash_dir == J_RIGHT ? HR_DASH : 0);

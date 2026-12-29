@@ -1,6 +1,6 @@
 import test from "node:test";
-import { PNG } from "pngjs";
-import { add, starter, modify, archive, compare } from "./native-project.mjs";
+import { compareScript } from "./studio-script.mjs";
+import { starter, modify, archive } from "./native-project.mjs";
 import { compose, skip } from "./fixture.mjs";
 
 const number = (value) => ({ type: "number", value });
@@ -11,7 +11,7 @@ test(
   "a Studio timer can reset its period, disable itself and stay disabled after a restart",
   { skip, timeout: 120000 },
   async (t) => {
-    await script(t, { alarms: 1, fired: 1 }, (event) => [
+    await compareScript(t, { alarms: 1, fired: 1 }, (event) => [
       event(
         "SET_TIMER_SCRIPT",
         { timer: 4, units: "frames", frames: 16 },
@@ -70,7 +70,7 @@ test(
     timeout: 120000,
   },
   async (t) => {
-    await script(
+    await compareScript(
       t,
       { row: 1, amount: -43, days: 9, price: 16, flags: 42, rounded: -2, cleared: 0, trial: 1 },
       (event) => {
@@ -123,7 +123,7 @@ test(
   "imported device branches read the running hardware even with SGB enabled",
   { skip, timeout: 120000 },
   async (t) => {
-    await script(
+    await compareScript(
       t,
       { color: 1, advance: 2, adapter: 2 },
       (event) =>
@@ -143,7 +143,7 @@ test(
     timeout: 120000,
   },
   async (t) => {
-    await script(t, { visits: 2, stageflag: 9, nexttime: 0, worker: 0, done: 1 }, (event) => {
+    await compareScript(t, { visits: 2, stageflag: 9, nexttime: 0, worker: 0, done: 1 }, (event) => {
       const wait = (frames) => event("WAIT", { units: "frames", frames: number(frames) });
       const set = (id, value) => event("SET_VALUE", { variable: String(id), value: number(value) });
       const limited = () =>
@@ -174,47 +174,11 @@ test(
   },
 );
 
-async function script(t, expected, make, settings) {
-  const project = await starter(t);
-  if (settings) await modify(project, "project/settings.gbsres", (row) => Object.assign(row, settings));
-  if (settings?.sgbEnabled) {
-    const frame = new PNG({ width: 256, height: 224 });
-    frame.data.fill(255);
-    for (let i = 0; i < frame.data.length; i += 32) frame.data[i + 1] = 0;
-    await add(project, "assets/sgb/border.png", PNG.sync.write(frame));
-  }
-  const fields = Object.keys(expected);
-  await modify(project, "project/variables.gbsres", (source) => {
-    source.variables = fields.map((name, id) => ({ id: String(id), name, symbol: "var_" + name }));
-  });
-  let index = 0;
-  const event = (name, args = {}, children) => ({ id: "e" + index++, command: "EVENT_" + name, args, children });
-  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
-    scene.script = make(event);
-  });
-  const { build } = await compose(
-    t,
-    `from hermretro import StudioProject
-p=StudioProject("assets/source.zip")
-assert p.report()["ready"],p.report()
-g=p.game()
-if ${settings?.sgbEnabled ? "True" : "False"}:
-    assert g.sgb.enabled and g.sgb.frame
-values=${JSON.stringify(Object.values(expected))}
-for start in range(0,len(values),8):
-    expected={p.name("variable",str(i)):values[i] for i in range(start,min(start+8,len(values)))}
-    g.check(f"check{start}","-:80",**expected)
-g.build()`,
-    await archive(project),
-  );
-  await compare(project, build, ...fields);
-}
-
 test(
   "for, while, case selection and script stop preserve Studio branch results",
   { skip, timeout: 120000 },
   async (t) => {
-    await script(t, { counter: 4, total: 10, chosen: 9, afterstop: 0 }, (event) => [
+    await compareScript(t, { counter: 4, total: 10, chosen: 9, afterstop: 0 }, (event) => [
       event(
         "LOOP_FOR",
         { variable: "0", from: number(1), to: number(3), comparison: "<=", operation: "+=", value: number(1) },
@@ -249,7 +213,7 @@ test(
   "editor constants and runtime words follow distinct Studio math semantics",
   { skip, timeout: 120000 },
   async (t) => {
-    await script(
+    await compareScript(
       t,
       {
         base: -7,

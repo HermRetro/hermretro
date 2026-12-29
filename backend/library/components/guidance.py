@@ -8,7 +8,17 @@ from .. import source_files
 from .shipped import Component
 
 INDEX = "src/baked/index.json"
-GUIDES = ("api:game", "api:art", "api:checks", "api:maps", "api:device", "api:gbvm", "api:events", "api:studio")
+GUIDES = (
+    "api:game",
+    "api:art",
+    "api:checks",
+    "api:maps",
+    "api:device",
+    "api:gbvm",
+    "api:events",
+    "api:studio",
+    "api:controller",
+)
 DECLARATION = re.compile(r"\s*(\w+\s+\w+\s*\([^(){};]{0,240}\))\s*(?:BANKED|NONBANKED)?\s*;")
 
 
@@ -164,11 +174,14 @@ class Guidance:
         if not all(isinstance(value, dict) for value in (defaults, abilities, ranges)):
             return info
         if name == "motion":
+            inspect = ["api:actor.movement", "api:actor.ability"]
+            if self.topic("api:controller"):
+                inspect.append("api:controller")
             return {
                 **info,
                 "defaults": {k: v for k, v in defaults.items() if k not in ranges},
                 "ability": list(abilities),
-                "inspect": ["api:actor.movement", "api:actor.ability"],
+                "inspect": inspect,
             }
         if name == "api:actor.ability":
             return {**info, "ability": abilities}

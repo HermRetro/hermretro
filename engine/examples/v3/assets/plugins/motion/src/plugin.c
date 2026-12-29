@@ -1,5 +1,8 @@
 #include "controls.h"
 #include "handling.h"
+#ifdef HR_MOTION_EVENTS
+#include "states.h"
+#endif
 #ifdef HR_PLAYER_VARIANTS
 #include "game_fields.h"
 #endif
@@ -12,6 +15,9 @@ hr_controls_t hr_controls;
 
 void HR(enter)(void) BANKED {
     grounded = jumps = dashing = in_water = on_ladder = diving = 0;
+#ifdef HR_MOTION_EVENTS
+    reset_states();
+#endif
     memset(&hr_controls, 0, sizeof(hr_controls));
     carrying = thrown = 255;
     facing = hero.dir < 0 ? J_LEFT : J_RIGHT;
@@ -196,7 +202,16 @@ void HR(before_movement)(void) BANKED {
 #ifdef HR_USE_combat
     if (hero.condition == EFFECT_STUN || (hero.condition == EFFECT_SLOW && (updates & 1))) return;
 #endif
+#ifdef HR_MOTION_EVENTS
+    hr_motion_push = 0;
+    uint8_t requested = hr_motion_next;
+    if (requested != 255) start_state(mode, requested);
+    if (scripted_step(mode)) { pose(); return; }
+#endif
     if (HR_RECOILING(&hero)) {
+#ifdef HR_MOTION_EVENTS
+        change_state(HR_MOTION_KNOCKBACK);
+#endif
 #ifdef HR_USE_shooter
         if (mode == CONTROL_SHOOTER) return;
 #endif
@@ -221,6 +236,7 @@ void HR(before_movement)(void) BANKED {
     } else if (y && !HR_FACING_POLICY)
         facing = y < 0 ? J_UP : J_DOWN;
     uint8_t button = pressed & HR_DASH_BUTTON;
+    uint8_t dash_step = 0;
 #ifdef HR_HAS_CRATE
     if (HR(interact)(x, y) && HR_OBJECT_BUTTON == HR_DASH_BUTTON) button = 0;
 #endif
@@ -230,7 +246,7 @@ void HR(before_movement)(void) BANKED {
     else
 #endif
     {
-        uint8_t dash_step = dash(button);
+        dash_step = dash(button);
         if (!dash_step) free_move(mode, x, y);
         hr_controls.on_platform = 0;
         hr_move(&hero);
@@ -251,6 +267,9 @@ void HR(before_movement)(void) BANKED {
     }
 #ifdef HR_HAS_CRATE
     HR(objects)();
+#endif
+#ifdef HR_MOTION_EVENTS
+    if (requested == 255) change_state(observed_state(mode,dash_step));
 #endif
     pose();
 }

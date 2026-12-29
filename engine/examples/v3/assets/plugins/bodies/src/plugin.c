@@ -98,6 +98,9 @@ uint8_t hr_clear(hr_actor_t *a, int16_t x, int16_t y) BANKED {
    new solid tile. Teleports and drops still need hr_clear's full scan. */
 static uint8_t push(hr_actor_t *box, int8_t dx, int8_t dy) {
     if (!(abilities & ABILITY_PUSH)) return 0;
+#ifdef HR_MOTION_EVENTS
+    hr_motion_push = 1;
+#endif
 #if HR_PUSH_DELAY
     uint8_t id = box - actors;
     uint8_t dir = dx < 0 ? J_LEFT : dx > 0 ? J_RIGHT : dy < 0 ? J_UP : J_DOWN;

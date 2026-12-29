@@ -2,6 +2,17 @@ from .fixture import PortableGame
 
 
 class Controls(PortableGame):
+    def test_movement_handler_errors_point_to_the_missing_edge_or_binding(self):
+        for line, hint in [
+            ('g.motion.set("warp")', "Unknown movement state"),
+            ('g.motion.on("flyStart","++count")', "Unknown movement event"),
+            ('g.motion.on("jumpStart","++count",room="dock")', "Unknown room"),
+            ('g.motion.bounce(32)', "bounce speed"),
+            ('g.motion.on("runEnd","++count"); g.motion.on("runEnd","--count")', "Already listening"),
+        ]:
+            with self.subTest(line=line):
+                self.convert(f"g=Game(count=0)\ng.player()\n{line}\ng.build()", fails=hint)
+
     def test_interaction_warnings_name_competing_actors_and_consumed_inputs(self):
         info = self.convert("""g=Game()
 g.room("shop")

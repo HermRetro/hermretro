@@ -48,6 +48,7 @@ Check each hit group. V3 tests the swept path every update and triggers piercing
 Math accepts Studio operators and references like `$0$`. A data table reads a zero-based
 row into signed variables. Missing rows leave variables unchanged. Test the first and last rows.
 Loops and switches become [tasks](tasks.md). Input and timer scripts attach when reached, even inside branches.
+[Controller callbacks](movement.md#movement-callbacks) run on V3 state changes. Check events before and after detach.
 Actor moves use the V3 collision box. Check diagonal corners, pushing, fractional speeds and camera bounds in play.
 For [text and menus](screens.md#dialogue-options) check avatar, wrapping, confirmation and B.
 A list opens on the right. Dialogue menus fill four rows before moving right.

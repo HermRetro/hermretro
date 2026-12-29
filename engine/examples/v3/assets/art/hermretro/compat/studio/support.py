@@ -1,6 +1,6 @@
 """Route a Studio command to its built-in translator or to a small, named port."""
 
-from . import camera, dialogue, effects, flow, listeners, looks, paths, presentation, projectiles, timing
+from . import camera, dialogue, effects, flow, listeners, looks, motion, paths, presentation, projectiles, timing
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS
 from .catalog import string
 from .scripts import ACTIONS, ASSIGNMENTS, CONDITIONS, FLAGS, SAVES
@@ -75,9 +75,9 @@ def groups():
         "api:device",
         "Check the hardware branch and fallback on a second model.",
     )
-    yield port(
-        "ADVENTURE_STATE_SET PLATFORMER_STATE_SET PLAYER_BOUNCE REMOVE_ADVENTURE_CALLBACK_SCRIPT REMOVE_PLATFORMER_CALLBACK_SCRIPT SET_ADVENTURE_CALLBACK_SCRIPT SET_PLATFORMER_CALLBACK_SCRIPT",
-        "motion",
+    yield group(
+        motion.COMMANDS,
+        "api:controller",
         "Check the controller change during play and after reentry.",
     )
     yield port("ENGINE_FIELD_SET ENGINE_FIELD_STORE", "api:game", "Map the setting to the matching V3 system.")

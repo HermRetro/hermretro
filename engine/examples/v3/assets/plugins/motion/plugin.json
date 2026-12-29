@@ -43,7 +43,13 @@
     "currents",
     "solid",
     "subpixel",
-    "terrain"
+    "terrain",
+    "movement callback",
+    "controller transitions",
+    "jump start",
+    "landing",
+    "bounce",
+    "dash ready"
   ],
   "hooks": [
     "enter",

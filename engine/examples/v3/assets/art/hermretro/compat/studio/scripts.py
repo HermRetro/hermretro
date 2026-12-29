@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from ...compiler.contract import number
-from . import camera, dialogue, effects, flow, listeners, presentation, projectiles, timing
+from . import camera, dialogue, effects, flow, listeners, motion, presentation, projectiles, timing
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents
 from .catalog import items, string, symbol
 from .sound import SoundEvents
@@ -117,7 +117,7 @@ class Scripts:
                     allowed = {"true", "load"}
                 if cmd == "EVENT_SWITCH":
                     allowed = {"false", *flow.switch_keys(args)}
-                if cmd == "EVENT_SET_TIMER_SCRIPT":
+                if cmd == "EVENT_SET_TIMER_SCRIPT" or cmd in motion.ATTACH:
                     allowed = {"script"}
                 args, children = self.catalog.repairs.event(position, cmd, args, children, allowed)
                 result.extend(self.lower(position, cmd, args, children, node.get("id")))
@@ -137,6 +137,8 @@ class Scripts:
             return flow.lower(variables, site, cmd, args, branch)
         if cmd in ACTOR_EVENTS:
             return self.actors.action(site, cmd, args)
+        if cmd in motion.COMMANDS:
+            return motion.lower(self.game, self.catalog, site, cmd, args, branch)
         if cmd in projectiles.COMMANDS:
             return self.launchers.action(site, cmd, args)
         if cmd in effects.COMMANDS:

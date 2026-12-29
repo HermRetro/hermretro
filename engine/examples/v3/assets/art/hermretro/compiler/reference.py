@@ -25,6 +25,11 @@ GUIDES = {
         "StudioProject StudioProject.report StudioProject.support StudioProject.ids StudioProject.events StudioProject.name StudioProject.game",
         'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nassert p.report()["ready"],p.report()\ng=p.game()\ng.check("boot","-:8",overflow=0)',
     ),
+    "api:controller": (
+        "Movement callbacks, landing, bounce and controller transitions.",
+        "g.motion.on g.motion.off g.motion.set g.motion.bounce",
+        'g.state(bursts=0)\ng.player(at=(24,40)).ability("dash")\ng.motion.on("dashStart","++bursts")\ng.check("dash","b:2 -:8",bursts=1)',
+    ),
     "api:events": (
         "Reusable scripts, custom events, typed parameters, field references, nested calls and plugin actions.",
         "g.event g.call",
@@ -189,6 +194,10 @@ def options(name):
             box="g.ui.box with position=top/bottom, close=a/b/any or delay in ticks. Menu layout=grid/list/columns/choice.",
             check="dialogue='shop', choice='Buy' (original label), dialogue_page=0 (first), dialogue=0 (closed).",
         )
+    if name == "api:controller":
+        from ..actors.state_events import STATES
+
+        return dict(states=STATES, events="state + Start/End (jumpStart, jumpEnd) or dashReady")
     if name == "motion":
         return dict(
             controller=CONTROLS,

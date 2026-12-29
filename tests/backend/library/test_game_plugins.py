@@ -376,6 +376,10 @@ class PluginTools(ComponentCase):
         self.assertIn("g.test", motion["checks"][0])
         self.assertNotIn("keywords", motion)
         self.assertLess(len(json.dumps(motion)), 2200)
+        self.assertIn("api:controller", motion["guide"]["inspect"])
+        callbacks = self.call("inspect", name="api:controller")["guide"]
+        self.assertIn("dashReady", callbacks["events"])
+        self.assertIn("g.motion.on", callbacks["calls"][0])
         batch = self.call("inspect", names=["motion", "encounters", "api:checks"])["plugins"]
         self.assertNotIn("files", batch["motion"])
         self.assertIn("example", batch["encounters"])
