@@ -10,6 +10,26 @@ from .plugin_fixture import ComponentCase
 
 
 class ComponentTopics(ComponentCase):
+    def test_small_pages_preserve_rank_and_never_repeat_or_drop_a_match(self):
+        options = {"query": "pinned actor and branching dialogue"}
+        ranked = self.call("search", **options, namesOnly=True)["names"]
+        self.assertGreater(len(ranked), 1)
+        for names_only in (False, True):
+            found = []
+            for offset in range(0, len(ranked), 2):
+                page = self.call("search", **options, offset=offset, namesOnly=names_only, limit=2)
+                found.extend(page["names" if names_only else "matches"])
+                if len(found) < len(ranked):
+                    self.assertEqual(page["next"], offset + 2)
+                else:
+                    self.assertNotIn("next", page)
+            self.assertEqual(found, ranked)
+        top = self.call("search", **options, limit=1)
+        self.assertEqual(list(top["matches"]), ranked[:1])
+        self.assertEqual(top["next"], 1)
+        for limit in (0, 65, -1, True, None, "2", 1.5):
+            self.call("search", query="g.player", limit=limit, ok=False)
+
     def test_specific_custom_mechanic_remains_visible_alongside_a_stock_shortcut(self):
         self.call("add", names=["new:meter:local.fuel"])
         results = self.call("search", query="capped fuel resource meter")

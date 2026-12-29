@@ -112,13 +112,15 @@ def ranked(catalog, query, brief="", suggestions=(), *, preferred=None):
     yield from alternatives
 
 
-def search(catalog, query="", offset=0, namesOnly=False):
-    return _results(catalog, "", query, offset, namesOnly)
+def search(catalog, query="", offset=0, namesOnly=False, limit=64):
+    return _results(catalog, "", query, offset, namesOnly, limit)
 
 
-def _results(catalog, brief, query="", offset=0, namesOnly=False):
+def _results(catalog, brief, query="", offset=0, namesOnly=False, limit=64):
     if not isinstance(query, str) or type(offset) is not int or offset < 0:
         raise ValueError("Use text and a non-negative offset.")
+    if type(limit) is not int or not 1 <= limit <= 64:
+        raise ValueError("Use a result limit from 1 to 64.")
     if type(namesOnly) is not bool:
         raise ValueError("namesOnly must be true or false.")
     query = query.strip().casefold()
@@ -152,7 +154,7 @@ def _results(catalog, brief, query="", offset=0, namesOnly=False):
     size = 6 if query or brief else 16
     if isinstance(catalog, Packages) and query and not brief:
         size = 3
-    end = offset + (64 if namesOnly else size)
+    end = offset + (limit if namesOnly else min(limit, size))
     page = {}
     result = {}
     for index, (name, meta) in enumerate(matches):

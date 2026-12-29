@@ -35,6 +35,9 @@ class Helpers(unittest.TestCase):
         ranked = self.call("search", plan=True, namesOnly=True)
         self.assertLessEqual({"kit:world", "kit:tilemaps", "kit:composer"}, set(ranked["names"]))
         self.assertNotIn("castle", json.dumps(ranked))
+        first = self.call("search", plan=True, namesOnly=True, limit=1)
+        self.assertEqual(first["names"], ranked["names"][:1])
+        self.assertEqual(first["next"], 1)
         row = self.call("inspect", names=["kit:tilemaps", "kit:composer", "kit:tilemaps"])["helpers"]
         self.assertEqual(list(row), ["kit:tilemaps", "kit:composer"])
         self.assertEqual(row["kit:tilemaps"]["needs"], ["pixel_art"])

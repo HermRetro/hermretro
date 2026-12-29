@@ -177,7 +177,13 @@ TOOLS = (
     tool(
         "search",
         "Rank by mechanic or plan:true for saved brief. namesOnly for short lists. Pass next as offset.",
-        {"query": STRING, "namesOnly": {"type": "boolean"}, "offset": OFFSET, "plan": {"type": "boolean"}},
+        {
+            "query": STRING,
+            "namesOnly": {"type": "boolean"},
+            "offset": OFFSET,
+            "limit": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Cap this page of results."},
+            "plan": {"type": "boolean"},
+        },
     ),
     tool("inspect", "Use name for details or names for batch usage and costs.", {**NAME, "names": ARRAY}),
     tool(

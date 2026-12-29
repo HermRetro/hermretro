@@ -18,7 +18,7 @@ Prove one interaction early. Player and endings are optional.
 
 ## First ROM
 
-Write `assets/art/make.py` or start a fresh runtime with `chromatic_component_add {"names":["recipe:platformer"]}`. Other recipes: cursor (grid), pointer, shooter, bookmark, undo, tasks.
+Write `assets/art/make.py` or seed a fresh runtime with `chromatic_component_add {"names":["recipe:platformer"]}`. Also try cursor (grid), pointer, shooter, bookmark, undo or tasks.
 
 ```python
 from hermretro import Game
@@ -42,8 +42,8 @@ Run `chromatic_rom_build {"convert":true}` or `{}` for bare C. Check `verificati
 * **Input** — `g.state(energy=3,turns=0)` declares counters. `g.controls(b=("energy","--energy"))` pairs a C guard and action. `g.on("held & J_B","++turns")` runs while held.
 * **Actors** — Use pixels or 8×8 tile markers. `#` is solid. Defaults are speed 2 and Start to retry. `g.enemy("bat",at=(96,56),behavior="patrol",distance=24)`.
 * **Art** — `c=g.canvas()` is 160×144. Try `c.rect(0,80,160,64,1).text(8,88,"PIER")` then `g.background("bay",c)`. Painted walls need [materials](references/art.md). Sprites fit 64×64. Dots are transparent. HUD rows fit 20 cells.
-* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)` checks both steps. `.until(lit=1)` stops when lit becomes 1. Use `sync=True` for exact ticks.
+* **Tests** — `g.test("tap","right:45",screen=[0,1]).expect(light=2).then("a:4",lit=1)`. `.until(lit=1)` stops when lit becomes 1. Use `sync=True` for exact ticks.
 
 ## Lookups
 
-`chromatic_component_search` takes a mechanic or exact call. Use the returned `calls` or open `inspect`. Built-ins activate on use. Batch with `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. One name shows options. Open one [topic](references/topics.md) or [write a plugin](references/plugins.md).
+Try `chromatic_component_search {"query":"grid cursor","limit":1}`. Use `calls` or `inspect`. Batch with `chromatic_component_inspect {"names":["encounters","api:g.enemy","api:actor.pose"]}`. One name shows options. Open a [topic](references/topics.md) or [write a plugin](references/plugins.md).
