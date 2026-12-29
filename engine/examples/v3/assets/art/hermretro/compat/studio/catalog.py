@@ -102,6 +102,7 @@ class Catalog:
         self.paths = {}
         self.names = {}
         self.singles = {}
+        self.single_paths = {}
         self.children = defaultdict(list)
         self.counts = Counter()
         for path, data in sorted(files.items()):
@@ -120,6 +121,7 @@ class Catalog:
             if kind in self.singles:
                 raise ValueError(f"Duplicate {kind} resource")
             self.singles[kind] = row
+            self.single_paths[kind] = path
         elif kind in KINDS:
             self.add(kind, row, path)
         elif kind not in ART:

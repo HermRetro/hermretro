@@ -3,6 +3,7 @@
 from .catalog import items, string
 from .controller_options import configure
 from .field_table import DIRECT, MODES, REGISTERS, SETTINGS, VELOCITY, initial, shape
+from .project_options import DEFAULTS, option
 from .registers import register
 
 COMMANDS = {"EVENT_ENGINE_FIELD_SET", "EVENT_ENGINE_FIELD_STORE"}
@@ -13,7 +14,7 @@ class EngineFields:
         self.catalog = catalog
         self.game = game
         self.variables = variables
-        self.configured = {}
+        self.configured = DEFAULTS.copy()
         self.needed = set()
         self.regions = []
         self.live = game.motion.tuning
@@ -21,16 +22,26 @@ class EngineFields:
     def prepare(self, scenes):
         self.scenes = {scene.get("type") for scene in scenes if isinstance(scene.get("type"), str)}
         doc = self.catalog.singles.get("engineFieldValues", {})
-        for row in items(doc.get("engineFieldValues", []), "engine fields"):
-            key = string(row.get("id"), "engine field id")
-            if key in self.configured:
-                raise ValueError(f"Duplicate engine field {key}")
-            value = row.get("value")
-            if key in SETTINGS:
-                value = initial(key, value)
-                if value != SETTINGS[key]:
-                    self.setting(key)
-            self.configured[key] = value
+        seen = set()
+        for index, row in enumerate(items(doc.get("engineFieldValues", []), "engine fields")):
+            try:
+                key = string(row.get("id"), "engine field id")
+                if key in seen:
+                    raise ValueError(f"Duplicate engine field {key}")
+                seen.add(key)
+                value = row.get("value")
+                if key in REGISTERS:
+                    raise ValueError(f"{key} is a runtime register. Write it in a script.")
+                if key in SETTINGS:
+                    value = initial(key, value)
+                    if value != SETTINGS[key]:
+                        self.setting(key)
+                else:
+                    value = option(key, value)
+                self.configured[key] = value
+            except ValueError as exc:
+                path = self.catalog.single_paths["engineFieldValues"]
+                self.catalog.diag.block(f"{path}.engineFieldValues[{index}]", exc)
 
     def setting(self, key):
         if key not in SETTINGS:

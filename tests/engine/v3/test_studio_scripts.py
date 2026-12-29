@@ -4,6 +4,34 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioScripts(StudioFixture):
+    def test_project_options_are_validated_at_their_source_row(self):
+        fields = [
+            ("INPUT_ADVENTURE_INTERACT", "INPUT_UP"),
+            ("FEAT_PLATFORM_RUN", "false"),
+            ("PLATFORM_FALL_ANIM", 3),
+            ("SHOOTER_WALL_COLLISION_GROUP", "COLLISION_GROUP_9"),
+            ("plat_grounded", 0),
+            ("unknown_setting", 1),
+            ("INPUT_ADVENTURE_INTERACT", "INPUT_B"),
+        ]
+        self.change(
+            "project/engine_field_values.gbsres",
+            engineFieldValues=[dict(id=k, value=v) for k, v in fields],
+        )
+        self.convert(
+            IMPORT
+            + f"keys={[key for key, _ in fields]!r}\n"
+            + """
+blocked=StudioProject("source").report()["unsupported"]
+assert len(blocked)==len(keys),blocked
+for i,(key,issue) in enumerate(zip(keys,blocked,strict=True)):
+    assert issue["at"].endswith(f"engine_field_values.gbsres.engineFieldValues[{i}]"),issue
+    assert key in issue["reason"],issue
+assert "Duplicate" in blocked[-1]["reason"]
+from hermretro import Game
+Game().build()"""
+        )
+
     def test_absolute_and_signed_relative_dialogue_cursors_use_studio_byte_offsets(self):
         raw = r"\003\004\003AB\004\376\002CD\012EF"
         self.change(SCENE, script=[dict(command="EVENT_TEXT", args=dict(text=raw, minHeight=6))])

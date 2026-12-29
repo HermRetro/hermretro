@@ -1,7 +1,7 @@
 /* One latch per actor, including during rewind. Only mutually exclusive inputs
    need temporary slots, cleared before every collision pass. */
 #define HR_INSIDE 16u
-enum { HR_STAY = 1, HR_ENTER, HR_LEAVE };
+enum { HR_STAY = 1, HR_ENTER, HR_LEAVE, HR_ENTER_OR_PRESS, HR_VIEW_ENTER, HR_VIEW_LEAVE };
 typedef struct {
     uint8_t edge, key, group, priority, reach, directional, guarded;
 } hr_interaction_t;
@@ -23,12 +23,21 @@ static void deliver(void) {
 }
 #endif
 
-static void sense(hr_actor_t *a, uint8_t slot) {
-    const hr_interaction_t *rule = &hr_interactions[a->kind];
+static uint8_t matches(hr_actor_t *a, const hr_interaction_t *rule) {
     uint8_t was = a->ignore & HR_INSIDE;
     a->ignore &= ~HR_INSIDE;
-    if (!a->enabled || a->hidden || !a->awake || !HR_CONTACT_BODY(a) || !HR_CONTACT_BODY(&hero)) return;
-    if (rule->edge == HR_STAY && rule->key && !(pressed & rule->key)) return;
+    if (!a->enabled || a->hidden || !HR_CONTACT_BODY(a)) return 0;
+#ifdef HR_VIEW_TRIGGERS
+    /* A large camera jump can put a leaving actor outside its wake margin. */
+    if (rule->edge == HR_VIEW_ENTER || rule->edge == HR_VIEW_LEAVE) {
+        uint8_t visible = a->x < camera_x + 160 && a->x + a->w > camera_x &&
+                          a->y < camera_y + 144 && a->y + a->h > camera_y;
+        if (visible) a->ignore |= HR_INSIDE;
+        return rule->edge == HR_VIEW_ENTER ? visible && !was : was && !visible;
+    }
+#endif
+    if (!a->awake || !HR_CONTACT_BODY(&hero)) return 0;
+    if (rule->edge == HR_STAY && rule->key && !(pressed & rule->key)) return 0;
     uint8_t inside;
 #ifdef HR_REACH
     if (rule->reach || rule->directional)
@@ -37,10 +46,18 @@ static void sense(hr_actor_t *a, uint8_t slot) {
 #endif
         inside = hr_contact(&hero, a);
     if (inside && rule->edge != HR_STAY) a->ignore |= HR_INSIDE;
+#ifdef HR_REPEAT_PRESS
+    if (rule->edge == HR_ENTER_OR_PRESS) return inside && (!was || (pressed & rule->key));
+#endif
     if (rule->edge == HR_LEAVE) {
-        if (!was || inside) return;
-    } else if (!inside || (was && rule->edge == HR_ENTER)) return;
-    if (rule->key && !(pressed & rule->key)) return;
+        if (!was || inside) return 0;
+    } else if (!inside || (was && rule->edge == HR_ENTER)) return 0;
+    return !rule->key || (pressed & rule->key);
+}
+
+static void sense(hr_actor_t *a, uint8_t slot) {
+    const hr_interaction_t *rule = &hr_interactions[a->kind];
+    if (!matches(a, rule)) return;
 #ifdef HR_INTERACTION_GUARD
     if (rule->guarded && !hr_allowed(a)) return;
 #endif

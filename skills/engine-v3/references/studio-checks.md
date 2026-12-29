@@ -25,6 +25,8 @@ decision points, including a failed attempt, a return trip and a save reload.
   wrap within a track. Check the held final frame and a direction change.
 * Actor IDs, `$self$` and script arguments resolve per scene. Swaps load the new collision box.
   Position uses the drawing anchor. Move with `x` and `y`, measure with `vectorX` and `vectorY`.
+* Check the interaction button in each scene. Platform regions can repeat on a fresh press.
+  Shooters can fire triggers on camera entry. Test the opposite edge too.
 * Check diagonal corners, pushing and camera bounds with the V3 body. Engine fields use Studio
   units. V3 rounds to sixteenths of a pixel and caps dashes at 32 pixels per update.
   Set compile-time features in the project. [Controller callbacks](movement.md#movement-callbacks)

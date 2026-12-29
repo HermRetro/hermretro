@@ -4,6 +4,7 @@ from ...compiler.contract import number
 from .looks import player_tracks
 from .projectiles import ACTOR_HITS, PLAYER_HITS, hits
 from .catalog import items, string, symbol
+from .controller_options import interact
 from .maps import Backgrounds, CONTROLLERS
 from .palettes import Palettes
 from .scripts import Scripts
@@ -208,7 +209,8 @@ class Scenes:
             else self.scripts.task(uid, path + ".script", row.get("script", []), owner=owner)
         )
         if action and scene["type"] != "POINTNCLICK":
-            actor = self.game.trigger(name, action, room=room, button="a", reach=8, facing=True, **options)
+            key = interact(self.scripts.fields.configured, scene["type"])
+            actor = self.game.trigger(name, action, room=room, button=key, reach=8, facing=True, **options)
         else:
             actor = self.game.actor(name, room=room, **options)
             if action:
@@ -227,6 +229,8 @@ class Scenes:
         at = (coordinate(row.get("x")), coordinate(row.get("y")))
         width = coordinate(row.get("width", 1))
         height = coordinate(row.get("height", 1))
+        options = self.scripts.fields.configured
+        style = scene["type"]
         for key, edge in (("script", "enter"), ("leaveScript", "leave")):
             action = self.scripts.task(uid, path + "." + key, row.get(key, []), trigger=row["id"])
             if not action:
@@ -234,7 +238,23 @@ class Scenes:
             name = self.catalog.name("trigger", row["id"])
             if edge == "leave":
                 name = symbol("exit", row["id"], "exit")
+            button = None
+            if style == "SHMUP" and options["SHOOTER_TRIGGER_ACTIVATION"] == "ON_SCREEN_ENTER":
+                edge = "view_" + edge
+            elif style == "PLATFORM" and edge == "enter":
+                force = options["INPUT_PLATFORM_FORCE_TRIGGER"]
+                if force != "FALSE":
+                    edge = "enter_or_press"
+                    button = force.removeprefix("INPUT_").removesuffix("_PRESSED").lower()
             self.scripts.fields.regions.append(name)
             self.game.trigger(
-                name, action, room=room, at=at, width=width, height=height, sprite=self.sprites.blank().pose, edge=edge
+                name,
+                action,
+                room=room,
+                at=at,
+                width=width,
+                height=height,
+                sprite=self.sprites.blank().pose,
+                edge=edge,
+                button=button,
             )

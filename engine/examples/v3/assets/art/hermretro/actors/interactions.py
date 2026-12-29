@@ -19,7 +19,8 @@ class Interaction:
     guard: str | None
 
 
-EDGES = ("stay", "enter", "leave")
+EDGES = ("stay", "enter", "leave", "enter_or_press", "view_enter", "view_leave")
+VIEW = frozenset(("view_enter", "view_leave"))
 CONTINUOUS = Interaction(None, 0, False, 0, False, "stay", None)
 
 
@@ -29,6 +30,13 @@ def register(actors, name, action, *, button, reach, facing, priority, consume, 
     number(reach, 0, 64, f"{label} reach")
     number(priority, 0, 255, f"{label} priority")
     switch(facing, f"{label} facing")
+    if edge == "enter_or_press":
+        if not button or priority or consume:
+            raise ValueError(f"{label}: enter_or_press needs a button and nonexclusive contact")
+        if consume is None:
+            consume = False
+    if edge in ("view_enter", "view_leave") and (button or reach or facing):
+        raise ValueError(f"{label}: view edges use camera overlap, without button, reach or facing")
     if consume is None:
         consume = button is not None or priority > 0
     switch(consume, f"{label} consume")
@@ -73,6 +81,10 @@ def compile_interactions(actors, out, plan):
 #define HR_REACH 1
 uint8_t hr_near(hr_actor_t *other, uint8_t reach, uint8_t direction) BANKED;
 """
+    if any(rule.edge in VIEW for rule in actors.interactions.values()):
+        out.header += "#define HR_VIEW_TRIGGERS 1\n"
+    if any(rule.edge == "enter_or_press" for rule in actors.interactions.values()):
+        out.header += "#define HR_REPEAT_PRESS 1\n"
     out.files["game_interactions.h"] = (
         "static const hr_interaction_t hr_interactions[] = {\n    " + ",\n    ".join(rows) + "\n};\n"
     )

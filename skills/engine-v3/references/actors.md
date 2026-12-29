@@ -47,5 +47,7 @@ Declare fields first. The action can read `other` or call a game helper.
 * Without a button a trigger runs on each touch. Use `edge="enter"` or `edge="leave"` for one
   update per crossing, `once=True` to collect it permanently. Set `consume=True` or a
   positive priority to select a single automatic interaction. An NPC defaults to A.
+* `edge="enter_or_press",button="up"` also fires on fresh Up presses while inside.
+  `view_enter` and `view_leave` track camera overlap independently of the player.
 * Zero reach uses swept contact. Positive reach extends current hitboxes in pixels on all
   sides or only forward with `facing=True`. It does not test intervening terrain.
