@@ -77,7 +77,8 @@ One saved field per tag. Use the same or an earlier version. No type conversion 
 
 ## Typed events
 
-For a new plugin use `chromatic_component_add {"names":["new:local.shop"],"events":{"charge":["balance:field","price:u8"]}}`.
+For working handlers with replay tests, start with the [meter](plugins.md#start-with-a-tested-meter).
+For your own signatures use `chromatic_component_add {"names":["new:local.shop"],"events":{"charge":["balance:field","price:u8"]}}`.
 Preview with `chromatic_component_validate` and the same arguments. Replace each
 `#error` in the returned `edit` file with the handler body before building or saving.
 The example call uses parameter names for resources. Substitute names from your game.

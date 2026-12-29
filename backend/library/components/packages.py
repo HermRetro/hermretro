@@ -174,7 +174,43 @@ def unpack(folder, name, version):
     return files
 
 
-def starter(name, events=None):
+def _meter(meta):
+    """Keep the button bindings and display in the example, outside the reusable actions."""
+    name = meta["id"]
+    prefix = "hrp_" + name.replace(".", "__") + "_"
+    meta.update(
+        description="Capped resource meter. Gain charges or spend only when enough remain.",
+        keywords=["stamina", "energy", "currency"],
+        settings={"capacity": {"type": "integer", "default": 5, "minimum": 1, "maximum": 255}},
+        state={"value": {"type": "u8", "restart": True}, "paid": {"type": "bool", "save": False, "restart": True}},
+        events={"gain": ["amount:u8"], "spend": ["amount:u8"]},
+        example=(
+            f"g.controls(a=g.call('{name}:gain', amount=3), b=g.call('{name}:spend', amount=2))\n"
+            f"g.ui.meter('{prefix}value', 5, width=5)"
+        ),
+    )
+    source = """void HR(gain)(uint8_t amount) BANKED {
+    uint16_t total = HR(value) + amount;
+    HR(value) = total > HR(capacity) ? HR(capacity) : (uint8_t)total;
+}
+
+void HR(spend)(uint8_t amount) BANKED {
+    HR(paid) = HR(value) >= amount;
+    if (HR(paid)) HR(value) -= amount;
+}
+"""
+    routes = {
+        "fill": [["a:8", {"value": 3}], ["-:4 a:6", {"value": 5}]],
+        "spend": [
+            ["b:6", {"value": 0, "paid": 0}],
+            ["-:4 a:6 -:4 b:6", {"value": 1, "paid": 1}],
+            ["-:4 b:6", {"value": 1, "paid": 0}],
+        ],
+    }
+    return source, routes
+
+
+def starter(name, events=None, *, meter=False):
     meta = dict(
         id=plugin_id(name),
         api=contract()["api"],
@@ -183,7 +219,11 @@ def starter(name, events=None):
         description="Custom game behavior",
         example=f"g.use('{name}')",
     )
-    if events is None:
+    files = {}
+    if meter:
+        source, routes = _meter(meta)
+        files["play-routes.json"] = (json.dumps(routes, indent=2) + "\n").encode()
+    elif events is None:
         meta.update(state={"count": "u8"}, hooks=["update"])
         source = "void HR(update)(void) BANKED {\n    if (pressed & J_A) ++HR(count);\n}\n"
     else:
@@ -194,6 +234,7 @@ def starter(name, events=None):
     return {
         "plugin.json": (json.dumps(meta, indent=2) + "\n").encode(),
         "src/plugin.c": source.encode(),
+        **files,
     }
 
 

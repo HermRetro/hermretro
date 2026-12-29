@@ -2,8 +2,73 @@
 
 import ast
 import json
+import shutil
 
+from backend.system import paths
 from tests.backend.library.plugin_fixture import ComponentCase
+
+
+class MeterStarter(ComponentCase):
+    def test_preview_and_reuse_the_checked_actions_in_another_game(self):
+        names = ["new:meter:local.fuel"]
+        plan = self.call("validate", names=names)
+        self.assertFalse((self.one / "assets/plugins").exists())
+        self.assertEqual(plan["declared"], {"wram": 2})
+        added = self.call("add", names=names)
+        self.assertEqual(added["changed"], plan["files"])
+        self.assertEqual(added["example"], plan["example"])
+        self.assertNotIn("#error", (self.one / added["edit"]).read_text())
+        self.call("save", name="local.fuel")
+        self.assertIn("local.fuel", self.call("search", "two", query="capped resource meter")["matches"])
+        self.call("add", "two", names=["local.fuel@1.0.0"])
+        for file in plan["files"]:
+            self.assertEqual((self.one / file).read_bytes(), (self.two / file).read_bytes())
+        plugin = self.call("inspect", "two", name="local.fuel")
+        self.assertEqual(plugin["events"], {"gain": ["amount:u8"], "spend": ["amount:u8"]})
+        self.assertIn(plugin["example"], added["example"])
+        self.assertEqual(plugin["replay"], "g.plugin_checks('local.fuel')")
+        self.assertIn(plugin["replay"], added["example"])
+
+    def test_returned_game_converts_both_routes_against_its_own_plugin_state(self):
+        shutil.copytree(paths.PLUGIN_ROOT / "engine/examples/v3", self.one, dirs_exist_ok=True)
+        make = self.one / "assets/art/make.py"
+        before = make.read_bytes()
+        added = self.call("add", names=["new:meter:local.energy"])
+        self.assertEqual(make.read_bytes(), before)
+        make.write_text(added["example"])
+        result = self.convert()
+        self.assertTrue(result["ok"], result)
+        self.assertIn("local.energy", self.call("validate")["plugins"])
+        checks = json.loads((self.one / "src/baked/index.json").read_text())["checks"]
+        self.assertEqual(set(checks), {"fill", "spend"})
+        self.assertEqual(checks["fill"]["steps"][-1]["expect"], {"hrp_local__energy_value": 5})
+        spend = checks["spend"]["steps"]
+        self.assertEqual([step["expect"]["hrp_local__energy_paid"] for step in spend], [0, 1, 0])
+        self.assertEqual([step["expect"]["hrp_local__energy_value"] for step in spend], [0, 1, 1])
+
+    def test_a_pristine_starter_can_be_removed_but_an_edited_route_is_protected(self):
+        self.call("add", names=["new:meter:local.mana"])
+        self.call("remove", name="local.mana")
+        self.call("add", names=["new:meter:local.mana"])
+        route = self.one / "assets/plugins/local.mana/play-routes.json"
+        edited = route.read_bytes() + b"\n"
+        route.write_bytes(edited)
+        self.call("remove", name="local.mana", ok=False)
+        self.call("add", names=["new:meter:local.mana"], ok=False)
+        self.assertEqual(route.read_bytes(), edited)
+
+    def test_a_meter_requires_one_fresh_name_and_the_current_games_calls(self):
+        name = "new:meter:local.energy"
+        for action in ("add", "validate"):
+            for names in ([name + "@1.0.0"], ["new:meter:../energy"], ["motion", name], ["new:meter:motion"]):
+                with self.subTest(action=action, names=names):
+                    self.call(action, names=names, ok=False)
+            self.call(action, names=[name], events={"jump": []}, ok=False)
+        index = self.one / "src/baked/index.json"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        index.write_text(json.dumps({"version": 3, "manual": {"old": {"calls": ["g.old()"]}}}))
+        self.assertIn("converter lacks", self.call("add", names=[name], ok=False)["error"])
+        self.assertFalse((self.one / "assets/plugins").exists())
 
 
 class EventStarters(ComponentCase):

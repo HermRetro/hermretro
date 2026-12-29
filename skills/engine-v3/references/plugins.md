@@ -5,6 +5,20 @@ Inspect a built-in with `chromatic_component_inspect {"name":"motion"}`. Built-i
 Omit `targets` for portable plugins. A list restricts the package to the named builds, e.g.
 `"targets":["compatible","dmg"]` for dual-mode and monochrome. Use `["gbc"]` for color-only hardware.
 
+## Start with a tested meter
+
+`chromatic_component_add {"names":["new:meter:local.energy"]}` creates a manifest, typed C
+actions and two replay routes in `assets/plugins/local.energy/`. Preview with
+`chromatic_component_validate` and the same arguments. The tool leaves make.py alone.
+
+In a fresh game use the returned `example` as `assets/art/make.py` and run
+`chromatic_rom_build {"convert":true}`. A gains three units up to five. B spends two
+only if available. The routes check the cap and both payment outcomes.
+Read `hrp_local__energy_paid` after spending to see whether it succeeded.
+For an existing game, inspect `local.energy` for the bindings and `replay` call.
+To change the cap, use `g.use("local.energy", capacity=10)` before the bindings.
+Adjust the meter display and routes to match.
+
 ## Add a capability
 
 For reusable button, menu or script actions [generate typed handlers](plugin-api.md#typed-events).

@@ -8,7 +8,7 @@ from .upgrade import impact
 def unmodified(catalog, name, files):
     """A lock supplied by a project is insufficient authority to discard edits."""
     current = validate(name, files)
-    if files == starter(name):
+    if files == starter(name) or files == starter(name, meter=True):
         return True
     try:
         return catalog.published(name, current["version"]) == files
@@ -20,15 +20,21 @@ def paths(name, files):
     return {(ROOT / plugin_id(name) / path).as_posix(): data for path, data in files.items()}
 
 
-def requests(names):
+def requests(names, events):
+    meter = any(spec.startswith("new:meter:") for spec in names)
+    if meter and (len(names) != 1 or events is not None):
+        raise ValueError("Use one new:meter: plugin without custom events, e.g. new:meter:local.energy.")
+    if events is not None and (len(names) != 1 or not names[0].startswith("new:")):
+        raise ValueError("Use events with one new: plugin, for example new:local.shop.")
+    prefix = "new:meter:" if meter else "new:"
     result = {}
     for spec in names:
-        create = spec.startswith("new:")
-        name, version = selector(spec.removeprefix("new:"))
+        create = spec.startswith(prefix)
+        name, version = selector(spec.removeprefix(prefix))
         if name in result or (version and create):
             raise ValueError(f"Choose a single source for {name}.")
         result[name] = (version, create)
-    return result
+    return result, meter
 
 
 class PluginPlan:
@@ -54,9 +60,11 @@ class PluginPlan:
         return self._resolve(locked, local, locked=locked)
 
     def prepare(self, names, *, locked=None, target=None, events=None):
-        choices = requests(names)
-        if events is not None and (len(choices) != 1 or not names[0].startswith("new:")):
-            raise ValueError("Use events with one new: plugin, for example new:local.shop.")
+        choices, meter = requests(names, events)
+        if meter:
+            calls = {"api:g.controls", "api:g.call", "api:g.ui.meter", "api:g.plugin_checks"}
+            if missing := calls - self.catalog.guidance.signatures.keys():
+                raise ValueError(f"This game's converter lacks {min(missing)}. Use new: with a plain id instead.")
         replaced = {}
 
         def candidate(name, wanted):
@@ -65,7 +73,7 @@ class PluginPlan:
             if create:
                 if existing or name in self.catalog.stock or name in self.catalog.versions:
                     raise ValueError(f"{name} already exists. Choose a new id.")
-                files = starter(name, events)
+                files = starter(name, events, meter=meter)
             elif existing and not version:
                 files = existing
             else:
@@ -80,9 +88,12 @@ class PluginPlan:
             return validate(name, files)
 
         result = self._resolve(choices, candidate)
-        if events is not None:
+        if meter or events is not None:
             name = next(iter(choices))
-            result.update(edit=(ROOT / name / "src/plugin.c").as_posix(), example=self._selected[name]["example"])
+            example = self._selected[name]["example"]
+            if meter:
+                example = f"from hermretro import Game\ng = Game()\n{example}\ng.plugin_checks('{name}')\ng.build()\n"
+            result.update(edit=(ROOT / name / "src/plugin.c").as_posix(), example=example)
         # Upgrades must also leave other installed dependants resolvable.
         for name in self.catalog.installed():
             if name in self._selected:
