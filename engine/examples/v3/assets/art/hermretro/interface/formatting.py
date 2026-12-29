@@ -15,7 +15,7 @@ class Field:
     def paint(self, at, index):
         draw = self._write(at, index)
         if self.face:
-            return f"hr_ink=FONT_{self.face}+1; {draw} hr_ink=0;"
+            return f"hr_glyph_override=FONT_{self.face}+1; {draw} hr_glyph_override=0;"
         return draw
 
     def _write(self, at, index):

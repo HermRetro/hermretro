@@ -123,7 +123,7 @@ void hr_layout(void) BANKED {{
     )
 
 
-def _ink(layouts, out, plan):
+def _glyph_override(layouts, out, plan):
     """Bind dynamic glyphs only during a field draw. Never change the selected UI font."""
     inline = any(
         (font.digits or font.codes) and font.name != layout.face for layout in layouts for font in layout.fonts
@@ -133,10 +133,10 @@ def _ink(layouts, out, plan):
         return ""
     plan.charge("interface", "wram", 1)
     out.header += """
-extern uint8_t hr_ink;
-#define HR_GLYPH_FACE (hr_ink ? hr_ink - 1u : hr_font)
+extern uint8_t hr_glyph_override;
+#define HR_GLYPH_FACE (hr_glyph_override ? hr_glyph_override - 1u : hr_font)
 """
-    return "uint8_t hr_ink;\n"
+    return "uint8_t hr_glyph_override;\n"
 
 
 def _digits(layouts, ui, out, plan):
@@ -174,7 +174,7 @@ def emit_interface(ui, out, plan):
     display = _language_switch(ui, layouts, out, plan)
     rows = max(layout.rows for layout in layouts)
     fonts = [font for layout in layouts for font in layout.fonts]
-    digits = _ink(layouts, out, plan) + _digits(layouts, ui, out, plan)
+    digits = _glyph_override(layouts, out, plan) + _digits(layouts, ui, out, plan)
     compile_characters(ui, layouts, out, plan)
     if any(font.cues for font in fonts):
         compile_cues(out, plan)

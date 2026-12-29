@@ -14,7 +14,7 @@ g.build()"""
         )
         page = (self.index.parent / "game_page_panel.c").read_text()
         self.assertIn("switch ((uint8_t)face)", page)
-        self.assertIn("hr_ink=FONT_signs+1", page)
+        self.assertIn("hr_glyph_override=FONT_signs+1", page)
         self.assertIn("HR_TEXT_DELAY", page)
         for text, error in [
             ("!F:missing!A", "Unknown dialogue font"),

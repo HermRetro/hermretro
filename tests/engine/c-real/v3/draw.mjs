@@ -30,6 +30,23 @@ g.build()`,
   },
 );
 
+test("custom dialogue glyphs leave a drawn overlay intact", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(code=65,stamped=0)
+g.ui.font("signs",["33333333"]*8,first=65)
+g.ui.charset("A")
+g.ui.overlay(y=120).fill(2,rows=3)
+g.dialogue("card","!F:signs!{code:c}",button="select",speed=0)
+g.controls(a=g.ui.draw("AA",1,1,layer="overlay")+";stamped=1")
+g.test("overlay","-:12").expect(stamped=0).then("a:5 -:10",stamped=1).prove(
+    "a",field="stamped",region=(8,128,16,8),minimum=50).then(
+    "select:5 -:10",dialogue=1,hr_glyph_override=0).then("a:5 -:10",dialogue=0,overflow=0).same_as(1)
+g.build()`,
+  );
+});
+
 test("overlay draws layer over a filled panel and erase without changing the label underneath", { skip }, async (t) => {
   await compose(
     t,
@@ -119,8 +136,8 @@ test(
 p=StudioProject("assets/source.zip")
 g=p.game()
 g.ui.charset("M")
-g.test("inline","-:70",sync=True).expect(hr_font=0,hr_ink=0,dialogue=1).then(
-    "a:3 -:75",hr_font=0,hr_ink=0,dialogue=2,overflow=0
+g.test("inline","-:70",sync=True).expect(hr_font=0,hr_glyph_override=0,dialogue=1).then(
+    "a:3 -:75",hr_font=0,hr_glyph_override=0,dialogue=2,overflow=0
 )
 g.build()`,
       await archive(project),
