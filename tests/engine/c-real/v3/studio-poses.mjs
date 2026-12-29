@@ -42,6 +42,23 @@ async function markDirections(project, kind, mirror) {
   });
 }
 
+test("Studio adventure holds its walk pose against a blocked edge until the pad is released", { skip }, async (t) => {
+  const project = await starter(t);
+  await markDirections(project, "multi_movement", false);
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    Object.assign(scene, { type: "ADVENTURE", collisions: "00c8+0f14+008c+" });
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+g.check("wall","-:40 down:36 -:6",facing=8,overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  await compareFrames(project, build, "wall");
+});
+
 test("a directional sheet without walk frames follows scripted turns while controls are locked", { skip }, async (t) => {
   const project = await starter(t);
   await markDirections(project, "multi", false);

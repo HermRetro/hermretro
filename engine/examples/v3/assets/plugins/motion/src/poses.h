@@ -10,6 +10,17 @@
 #define HR_PLATFORM_AIR_TRACK
 #endif
 
+#if defined(HR_CLIP_WALK) || defined(HR_CLIP_RUN)
+static inline uint8_t hr_walk_pose(void) {
+#ifdef HR_STUDIO_ADVENTURE
+    /* Adventure chooses a walking pose from the pad even when an
+       obstacle cancels velocity, then idles as soon as it is released. */
+    if (hr_mode[stage] == CONTROL_TOPDOWN) return held & (J_UP | J_DOWN | J_LEFT | J_RIGHT);
+#endif
+    return hero.vx || hero.vy;
+}
+#endif
+
 static uint8_t player_clip(void) {
 #if defined(HR_MOTION_EVENTS) && defined(HR_CLIP_BLANK)
     if (motion_state == HR_MOTION_BLANK) return HR_CLIP_BLANK;
@@ -58,11 +69,11 @@ static uint8_t player_clip(void) {
 #endif
 #ifdef HR_CLIP_WALK
 #ifdef HR_CLIP_RUN
-    if (HR_POSE_ACTIVE(RUN, hr_controls.running && (hero.vx || hero.vy))) return HR_CLIP_RUN;
+    if (HR_POSE_ACTIVE(RUN, hr_controls.running && hr_walk_pose())) return HR_CLIP_RUN;
 #endif
-    if (hero.vx || hero.vy) return HR_CLIP_WALK;
+    if (hr_walk_pose()) return HR_CLIP_WALK;
 #elif defined(HR_CLIP_RUN)
-    if (hero.vx || hero.vy) return HR_CLIP_RUN;
+    if (hr_walk_pose()) return HR_CLIP_RUN;
 #endif
 #ifdef HR_CLIP_IDLE
     return HR_CLIP_IDLE;

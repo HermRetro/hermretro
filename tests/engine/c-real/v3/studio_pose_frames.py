@@ -1,4 +1,4 @@
-"""Compare a marked player tile through scripted turns and two full jump arcs."""
+"""Compare a marked player tile through scripted turns, a blocked walk and full jump arcs."""
 
 import sys
 
@@ -37,8 +37,20 @@ def turns(game):
     return result
 
 
+def wall(game):
+    game.button_press("down")
+    game.tick(36, False)
+    pressed = [visible(game)]
+    for _ in range(12):
+        game.tick(1, False)
+        pressed.append(visible(game))
+    game.button_release("down")
+    game.tick(10, False)
+    return pressed, visible(game)
+
+
 source, rom, kind = sys.argv[1:]
-trace = turns if kind == "path" else jumps
+trace = {"path": turns, "wall": wall}.get(kind, jumps)
 native = PyBoy(source, window="null", sound_emulated=False)
 try:
     native.set_emulation_speed(0)
@@ -48,6 +60,10 @@ finally:
     native.stop(save=False)
 with boot(rom) as (game, _):
     after = trace(game)
+if kind == "wall":
+    pressed, (x, y) = before
+    assert before == after and set(pressed) == {(x + 4, y)}, (before, after)
+    sys.exit()
 if kind == "path":
     assert before == after and len(set(before)) == 3, (before, after)
     sys.exit()

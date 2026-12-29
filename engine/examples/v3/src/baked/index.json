@@ -877,7 +877,7 @@
     "assets/plugins/motion/src/objects.c": "fa67874d19920ad2ea5c8e2e6b796c5a2b93ddf2cb0b4d0864789f678a71a4a7",
     "assets/plugins/motion/src/platform.c": "5955e5551a14c257e9cc1b6d3225697020abbe3ef6e1ee1fad95a0582a2e6b65",
     "assets/plugins/motion/src/plugin.c": "531deddd1fb35e71ead3b8607e6f6e79c501cbba0e56563d97a332de2ddc7da8",
-    "assets/plugins/motion/src/poses.h": "446b5239d8e34e7def4f68ff576cae08dfdad383bcd330132a98c45a3781caec",
+    "assets/plugins/motion/src/poses.h": "4c5066d28a851371ed60fe1d9a3e7caeb73ced0dcd87453b1611818528087c23",
     "assets/plugins/motion/src/states.h": "62c4b1b2615cdc17a5bbba3905ee0cd22933f3bb5fc385138046efcad0e67467",
     "assets/plugins/motion/src/steering.c": "40046457c79bee769a8097f868e0c1ec1ea2820743f74ce92a4a120823434858",
     "assets/plugins/motion/src/studio_air.h": "c964c789fac5b8d941d81794f0fb78447995efe7e55820879f85e298e617a5eb",
