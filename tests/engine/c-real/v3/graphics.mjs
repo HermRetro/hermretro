@@ -202,6 +202,32 @@ function litPixels(image) {
 }
 
 for (const height of [8, 16]) {
+  test(`8x${height} sprites clip against window edges after negative and far screen coordinates`, { skip }, async (t) => {
+    await compose(t, `from hermretro import Game
+g=Game(sprite_height=${height},edges=0)
+g.native("""
+hr_window_left=hr_window_top=1;
+hr_window_bottom=144;
+hr_sprite(-8,2,2,0);
+hr_sprite(-7,2,4,0);
+hr_sprite(-6,2,6,0);
+hr_sprite(4,1-sprite_height,8,0);
+hr_sprite(4,2-sprite_height,10,0);
+hr_window_left=159;
+hr_window_top=142;
+hr_window_bottom=143;
+hr_sprite(151,142,12,0);
+hr_sprite(152,142,14,0);
+hr_sprite(159,143,16,0);
+hr_sprite(160,143,18,0);
+edges=shadow_OAM[0].tile==4 && shadow_OAM[1].tile==8 && shadow_OAM[2].tile==12 && shadow_OAM[3].tile==16;
+hr_window_top=hr_window_bottom=144;
+hr_window_left=0;
+""",phase="render")
+g.check("clip","-:6",edges=1,peak=4,dropped=0,overflow=0)
+g.build()`);
+  });
+
   test(`selected 8x${height} sheet frames share one pattern and draw all four flips`, { skip }, async (t) => {
     const { images } = await compose(
       t,

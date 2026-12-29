@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1297,
  "symlink_count": 0,
- "total_bytes": 41395537,
+ "total_bytes": 41395677,
  "suffix_counts": {
   ".js": 480,
   ".py": 278,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "6929c0ba17e74fcea7237d5df73117dcdcebc5669419362c06df682915b23b00",
+ "aggregate_sha256": "d8fb23f7ef4edeb819789853d9ca29617f28ab1edd4960956f480ac6b1f4335a",
  "entries": [
   {
    "path": "LICENSE",
@@ -3762,9 +3762,9 @@
   {
    "path": "examples/v3/src/core.c",
    "type": "file",
-   "size": 6768,
+   "size": 6908,
    "mode": "0o644",
-   "sha256": "892516310fefba8176a7f4fb24bc187a9382486388e98b12e42fda75de8dec49"
+   "sha256": "d0a9d0b6f4619cd7447ead8c238dd4e4c789ba0ee4161d4bb9cc6550f9cb0808"
   },
   {
    "path": "examples/v3/src/core.h",

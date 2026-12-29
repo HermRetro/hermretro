@@ -118,9 +118,11 @@ uint8_t hr_sprite(int16_t x, int16_t y, uint8_t tile, uint8_t flags) {
     OAM_item_t *piece;
     if (x <= -8 || y <= -(int16_t)sprite_height || x >= 160 || y >= 144) return 1;
     /* The window can have background color zero, which never occludes
-       sprites on the CGB. Keep whole OAM pieces away from text. */
-    if (hr_window_top < 144 && y + sprite_height > hr_window_top &&
-        y < hr_window_bottom && x + 8 > hr_window_left) return 1;
+       sprites on the CGB. After clipping to the screen, the far edges
+       fit in a byte (1..159 vertically and 1..167 horizontally). The
+       near edge y can still be negative. */
+    if (hr_window_top < 144 && (uint8_t)(y + sprite_height) > hr_window_top &&
+        y < hr_window_bottom && (uint8_t)(x + 8) > hr_window_left) return 1;
     if (used >= 40) {
         if (dropped != 255) ++dropped;
         overflow |= 2;
