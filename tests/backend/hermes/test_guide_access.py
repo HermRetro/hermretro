@@ -6,13 +6,28 @@ import unittest
 from unittest.mock import patch
 
 from backend.build import modes
+from backend.features import FEATURES
 from backend.library import Access
-from backend.hermes import authoring, catalog, guides, prompt
+from backend.hermes import authoring, catalog, declare, guides, prompt
 from backend.system import engines
+from tests.acceptance.studio import schema_problem
 from tests.backend.hermes.test_skills import SKILLS
 
 
 class GuideAccess(unittest.TestCase):
+    def test_v3_inline_tool_examples_use_the_build_profile_parameters(self):
+        policy = Access(engine=engines.HERMRETRO_V3, mode=modes.BUILD)
+        tools = [tool.schema for tool in declare.collect("backend", FEATURES).tools]
+        schemas = {tool["name"]: tool["parameters"] for tool in catalog._tools(tools, policy)}
+        seen = set()
+        for path in sorted((SKILLS / "engine-v3").rglob("*.md")):
+            for name, example in re.findall(r"`(chromatic_\w+) (\{[^`]*\})`", path.read_text()):
+                with self.subTest(page=path.name, tool=name):
+                    self.assertIn(name, schemas)
+                    self.assertIsNone(schema_problem(schemas[name], json.loads(example), name))
+                    seen.add(name)
+        self.assertTrue({"chromatic_component_search", "chromatic_component_list", "chromatic_rom_build"} <= seen)
+
     def test_v3_entry_reaches_every_reference_without_a_second_directory_listing(self):
         engine = engines.HERMRETRO_V3
         root = SKILLS / "engine-v3"

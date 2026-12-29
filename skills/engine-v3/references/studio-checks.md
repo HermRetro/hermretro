@@ -1,0 +1,46 @@
+# Check an imported cartridge
+
+Review `p.report()["changes"]` after [import](studio.md). Compare the source and V3 ROMs at the same
+decision points, including a failed attempt, a return trip and a save reload.
+
+## Scenes and art
+
+* Each room has its own indexed background. Font and terrain tiles share space. Short compressed
+  color and collision maps fill missing cells with zero.
+* Include shared tileset PNGs and sidecars. V3 repacks patterns per room. Swap tiles by coordinate.
+  Manual flips apply on color screens with automatic flips off.
+* Automatic color uses up to four colors per tile and eight palettes. A matching `.mono.png` fixes
+  shade indices. Test equal starting palette slots, edits and restoration for backgrounds, sprites,
+  UI and emotes. SGB palettes and regions need an SGB-enabled source.
+* Test sheet, palette and body changes on room entry and return. Pinning uses screen coordinates.
+  Studio persistent actors use V3 `always_awake` independently of collected items.
+  Check [layer order](images.md#layered-sprites), per-piece palettes and priority.
+
+## Actors and scripts
+
+* State events use the Studio **name**. Speed 255 pauses. [Frame offsets](animation.md#playback)
+  wrap within a track. Check the held final frame and a direction change.
+* Actor IDs, `$self$` and script arguments resolve per scene. Swaps load the new collision box.
+  Position uses the drawing anchor. Move with `x` and `y`, measure with `vectorX` and `vectorY`.
+* Check diagonal corners, pushing and camera bounds with the V3 body. Engine fields use Studio
+  units. V3 rounds to sixteenths of a pixel and caps dashes at 32 pixels per update.
+  Set compile-time features in the project. [Controller callbacks](movement.md#movement-callbacks)
+  follow V3 state changes. Test before and after detach.
+* [Projectiles](combat.md#scripted-shots) keep Studio slot order and positive-up offsets.
+  Check hit groups. V3 sweeps each update and fires piercing hits once per crossing.
+* Local slots L0–L5 belong to a scene, actor or trigger. Use `p.name("variable",id+"__L0")`.
+  T0 and T1 are shared. Math accepts Studio operators and references such as `$0$`.
+  Data tables count from zero. Missing rows leave signed variables unchanged.
+* Loops and switches become [tasks](tasks.md). Input and timer scripts attach when reached.
+  Check branches and the [supported GBVM instructions](gbvm.md).
+
+## Dialogue and devices
+
+* Check [avatar, wrapping, menus and B](screens.md#dialogue-options). Lists open on the right.
+  Dialogue menus fill four rows per column. `!F:id!` selects a font. Check `%f$01$` with
+  `list(g.ui.faces).index(p.name("font",id))`. Test speed changes, variable tempo and timed waits.
+  Octal input stops are skipped at instant speed. Try fresh presses and fast-forward.
+* Check [window and fade](screens.md) positions, cutoff and reveal after travel.
+* Include [tracker sidecars](sound.md#tracker-files). Test routine replacement, channel selection
+  and stopping music independently of effects. Check [serial devices](peripherals.md) with a peer
+  or printer and when disconnected.
