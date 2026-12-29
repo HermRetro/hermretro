@@ -317,7 +317,8 @@ class World:
         if self.separate_art:
             header.extend(["#define HR_LAYERED_ART 1", "extern const uint8_t hr_logical[];"])
             plan.charge("world", "rom", len(self.logical))
-        if all(len(room.rows) <= 32 and len(room.rows[0]) <= 32 for room in self.rooms):
+        resident = all(len(room.rows) <= 32 and len(room.rows[0]) <= 32 for room in self.rooms)
+        if resident:
             header.append("#define HR_RESIDENT_MAPS 1")
         if any(color for _, color, _ in self.records) or any(not draw.window for draw in self.game.ui.draws):
             header.append("#define HR_MAP_COLORS 1")
@@ -342,7 +343,7 @@ class World:
                 "void hr_pop(void) BANKED;",
                 "void hr_transition(void) BANKED;",
                 "void hr_reset_world(void) BANKED;",
-                "uint16_t hr_at(int16_t x, int16_t y) BANKED;",
+                f"uint16_t hr_at(int16_t x, int16_t y) {'NONBANKED' if resident else 'BANKED'};",
                 "uint8_t hr_get(int16_t x, int16_t y) BANKED;",
                 "uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED;",
                 "void hr_enter(void) BANKED;",

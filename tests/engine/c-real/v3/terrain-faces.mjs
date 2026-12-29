@@ -2,6 +2,37 @@ import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 import { compareScript } from "./studio-script.mjs";
 
+for (const width of [32, 33]) {
+  test(`terrain stays in range at all four region edges in a ${width}-column room`, { skip }, async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(errors=0,done=0)
+marks=".#~^"
+width=${width}
+g.room("corners",["".join(marks[((x>>4)+(y>>4)*2+x+y)%4] for x in range(width)) for y in range(32)])
+g.native("""
+    if (!done) {
+        const uint16_t flags[] = {0, MAT_SOLID, MAT_WATER, MAT_HURT};
+        const uint16_t points[] = {0, 7, 8, 119, 120, 127, 128, 135, 136, 247, 248, 255};
+        for (uint8_t i = 0; i != 12; ++i) {
+            uint16_t x = points[i], y = points[11-i];
+            uint8_t k = ((x>>7) + 2*(y>>7) + (x>>3) + (y>>3)) & 3;
+            if (hr_at(x, y) != flags[k]) ++errors;
+            if (hr_at(x, x) != flags[(3*(x>>7)+2*(x>>3)) & 3]) ++errors;
+        }
+        if (hr_at(-1,0)!=MAT_SOLID || hr_at(0,-1)!=MAT_SOLID || hr_at(0,256)) ++errors;
+        if (hr_at(world_width,0)!=MAT_SOLID) ++errors;
+        if (world_width > 256 && hr_at(256,0)!=MAT_WATER) ++errors;
+        done=1;
+    }
+""",phase="events")
+g.test("edges","-:18").expect(errors=0,done=1,overflow=0)
+g.build()`,
+    );
+  });
+}
+
 test("a directional wall blocks a grid step only on entry, even across a map region", { skip }, async (t) => {
   await compose(
     t,

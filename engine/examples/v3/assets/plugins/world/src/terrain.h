@@ -70,13 +70,31 @@ uint8_t hr_get(int16_t x, int16_t y) BANKED {
     return id;
 #endif
 }
+/* A room of up to 32x32 tiles never evicts a region. Keep the resident
+   lookup in fixed ROM with hr_kinds so only a cold read switches banks. */
+#ifdef HR_RESIDENT_MAPS
+#if HR_TERRAIN_MASK
+uint8_t HR(load_cell)(uint8_t x, uint8_t y) BANKED {
+    return *hr_tile_ptr(x, y);
+}
+#endif
+uint16_t hr_at(int16_t x, int16_t y) NONBANKED {
+#else
 uint16_t hr_at(int16_t x, int16_t y) BANKED {
+#endif
     if ((uint16_t)x >= world_width || y < 0) return MAT_SOLID;
 #if !HR_TERRAIN_MASK
     return 0;
 #else
     if (y >= world_height) return 0;
+#ifdef HR_RESIDENT_MAPS
+    uint8_t col = (uint8_t)x >> 3, row = (uint8_t)y >> 3;
+    uint8_t slot = (col >> 4) | ((row & 16) >> 3);
+    if (cached[slot] == 0xffffu) return hr_kinds[HR(load_cell)(col, row)];
+    return hr_kinds[cache[slot][(uint8_t)(row << 4) | (col & 15)]];
+#else
     return hr_kinds[*hr_tile_ptr((uint16_t)x >> 3, (uint16_t)y >> 3)];
+#endif
 #endif
 }
 
