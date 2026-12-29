@@ -142,28 +142,32 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
     return 255;
 }
 
+/* Keep the two coordinate checks separate from the updates below so the
+   compiler can hold the actor in registers throughout the active loop. */
+static uint8_t in_range(const hr_actor_t *a) {
+    if (a->role == ROLE_PLAYER) return 1;
+#ifdef HR_KEEP_AWAKE
+    if (a->ignore & HR_KEEP_AWAKE) return 1;
+#endif
+    return (uint16_t)(a->x - camera_x + 64) < 288u && (uint16_t)(a->y - camera_y + 64) < 272u;
+}
+
 void HR(update)(void) BANKED {
     reset_effects();
-    uint8_t i;
     hr_actor_t *a = actors;
-    for (i = 0; i < actor_count; ++i, ++a) {
+    for (uint8_t left = actor_count; left; --left, ++a) {
         if (!a->enabled) continue;
 #if HR_TASK_WALKS
         a->ignore &= ~HR_TASK_MOVED;
 #endif
-        a->awake = a->role == ROLE_PLAYER ||
-#ifdef HR_KEEP_AWAKE
-                   (a->ignore & HR_KEEP_AWAKE) ||
-#endif
-                   ((uint16_t)(a->x - camera_x + 64) < 288u && (uint16_t)(a->y - camera_y + 64) < 272u);
-        if (a->awake) {
+        a->awake = in_range(a);
+        if (!a->awake) continue;
 #ifdef HR_USE_contact
-            a->old_x = a->x;
-            a->old_y = a->y;
+        a->old_x = a->x;
+        a->old_y = a->y;
 #endif
-            if (a->hurt) --a->hurt;
-            if (a->cooldown) --a->cooldown;
-        }
+        if (a->hurt) --a->hurt;
+        if (a->cooldown) --a->cooldown;
     }
 }
 

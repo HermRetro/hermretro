@@ -1,6 +1,50 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("ten 16x16 actors fit a single-speed frame without dropping sprites", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(target="dmg",sprite_height=16)
+g.room("stage",["."*20]*18)
+g.sprite("walker",["1"*16]*16)
+g.player(at=(16,8),sprite="walker")
+for i in range(1,10):
+    g.actor(f"extra{i}",at=(16+72*(i%2),8+24*(i//2)),sprite="walker")
+g.test("crowd","-:128",sync=True).expect(peak=20,dropped=0,overflow=0,late=0)
+g.build()`,
+  );
+});
+
+test("camera edges freeze distant actors and preserve the player and always-awake actors", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(mask=0,waited=0)
+g.room("ridge",["."*60]*48)
+g.player(at=(8,8))
+g.camera.bounds("ridge",x=128,y=128)
+for i,x in enumerate([63,64,351,352]):
+    g.actor(f"column{i}",at=(x,128))
+for i,y in enumerate([63,64,335,336]):
+    g.actor(f"row{i}",at=(128,y))
+g.actor("clock",at=(24,8),always_awake=True)
+g.controls(a=g.camera.limit(0,0,0,0))
+g.native("""
+mask=0;
+for (uint8_t i=0;i<actor_count;++i) if (actors[i].awake) mask |= 1u << i;
+if (pressed & J_B) actors[1].cooldown=12;
+waited=actors[1].cooldown;
+""",phase="after_collision")
+def awake(*slots):
+    return sum(1<<slot for slot in slots)
+g.test("edge","-:4 b:1 -:2",sync=True).expect(
+    camera_x=128,camera_y=128,mask=awake(0,2,3,6,7,9),waited=12
+).then("a:1 -:16",camera_x=0,camera_y=0,mask=awake(0,1,2,5,6,9),waited=0,overflow=0)
+g.build()`,
+  );
+});
+
 test("live camera actions use field values and reset to the authored room bounds", { skip }, async (t) => {
   await compose(
     t,

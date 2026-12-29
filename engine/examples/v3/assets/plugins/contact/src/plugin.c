@@ -85,6 +85,70 @@ void hr_hit(hr_actor_t *a, uint8_t damage) BANKED {
 #include "zones.h"
 #endif
 
+#if defined(HR_PLAYER) && HR_CAPACITY > 1
+typedef struct {
+    int16_t top, bottom, left, right;
+    uint8_t ready;
+} sweep_t;
+
+/* A touch script can move either body before the next trigger. Reuse
+   the player's swept bounds only until a callback runs. */
+static uint8_t nearby(const hr_actor_t *a, sweep_t *area) {
+    if (!a->enabled || a->hidden || !a->awake) return 0;
+    if (!area->ready) {
+        area->top = hero.y < hero.old_y ? hero.y : hero.old_y;
+        area->bottom = (hero.y > hero.old_y ? hero.y : hero.old_y) + hero.h;
+        area->left = hero.x < hero.old_x ? hero.x : hero.old_x;
+        area->right = (hero.x > hero.old_x ? hero.x : hero.old_x) + hero.w;
+        area->ready = 1;
+    }
+    if ((a->y >= area->bottom && a->old_y >= area->bottom) ||
+        (a->y + a->h <= area->top && a->old_y + a->h <= area->top)) return 0;
+    if ((a->x >= area->right && a->old_x >= area->right) ||
+        (a->x + a->w <= area->left && a->old_x + a->w <= area->left)) return 0;
+    return 1;
+}
+
+static void check_touch(hr_actor_t *a, uint8_t i, sweep_t *area) {
+#ifdef HR_INTERACTIONS
+    const hr_interaction_t *rule = &hr_interactions[a->kind];
+    if (rule->edge) {
+#ifdef HR_TASK_GATES
+        if (HR_CONTROLLER_BLOCKED) return;
+#endif
+        if (!needs_full_test(a, rule) && !nearby(a, area)) return;
+        if (sense(a, i, rule)) area->ready = 0;
+        return;
+    }
+#else
+    (void)i;
+#endif
+    if (!nearby(a, area) || !hr_contact(&hero, a)) return;
+    area->ready = 0;
+    if (a->role == ROLE_ENEMY) {
+        if ((abilities & ABILITY_STOMP) && hero.vy > 0 &&
+            (hero.y + hero.h - a->y) <= (hero.vy >> 4) + 1) {
+            hr_hit(a, hero.damage);
+            hero.vy = -HR_JUMP / 2;
+        } else {
+#ifdef HR_USE_combat
+            hr_strike(&hero, a->damage, ELEMENT_NORMAL);
+#else
+            hr_hit(&hero, a->damage);
+#endif
+        }
+    }
+    if (a->role == ROLE_CHECKPOINT) {
+        checkpoint = stage;
+        checkpoint_x = a->x;
+        checkpoint_y = a->y;
+    }
+#ifdef HR_CONTACT_EVENTS
+    hr_touch(a);
+#endif
+}
+#endif
+
 void HR(after_collision)(void) BANKED {
 #ifdef HR_PLAYER
     refused = 0;
@@ -110,8 +174,8 @@ void HR(after_collision)(void) BANKED {
 #if HR_CAPACITY > 1
     uint8_t i;
     hr_actor_t *a = &actors[1];
-    int16_t top = 0, bottom = 0, left = 0, right = 0;
-    uint8_t refresh = 1;
+    sweep_t area;
+    area.ready = 0;
 #if HR_CHOICE_GROUPS
     memset(selected, 0, sizeof(selected));
 #endif
@@ -129,58 +193,7 @@ void HR(after_collision)(void) BANKED {
         /* With no generated touch handlers only these live roles use the sweep. */
         if (a->role != ROLE_CHECKPOINT && a->role != ROLE_ENEMY) continue;
 #endif
-#ifdef HR_INTERACTIONS
-        const hr_interaction_t *rule = &hr_interactions[a->kind];
-#ifdef HR_TASK_GATES
-        if (rule->edge && HR_CONTROLLER_BLOCKED) continue;
-#endif
-        if (!rule->edge || !needs_full_test(a, rule))
-#endif
-        {
-            if (!a->enabled || a->hidden || !a->awake) continue;
-            /* A touch script can move either body before the next trigger.
-               Reuse the player's swept bounds only until a callback runs. */
-            if (refresh) {
-                top = hero.y < hero.old_y ? hero.y : hero.old_y;
-                bottom = (hero.y > hero.old_y ? hero.y : hero.old_y) + hero.h;
-                left = hero.x < hero.old_x ? hero.x : hero.old_x;
-                right = (hero.x > hero.old_x ? hero.x : hero.old_x) + hero.w;
-                refresh = 0;
-            }
-            if ((a->y >= bottom && a->old_y >= bottom) || (a->y + a->h <= top && a->old_y + a->h <= top))
-                continue;
-            if ((a->x >= right && a->old_x >= right) || (a->x + a->w <= left && a->old_x + a->w <= left))
-                continue;
-        }
-#ifdef HR_INTERACTIONS
-        if (rule->edge) {
-            if (sense(a, i, rule)) refresh = 1;
-            continue;
-        }
-#endif
-        if (!hr_contact(&hero, a)) continue;
-        refresh = 1;
-        if (a->role == ROLE_ENEMY) {
-            if ((abilities & ABILITY_STOMP) && hero.vy > 0 &&
-                (hero.y + hero.h - a->y) <= (hero.vy >> 4) + 1) {
-                hr_hit(a, hero.damage);
-                hero.vy = -HR_JUMP / 2;
-            } else {
-#ifdef HR_USE_combat
-                hr_strike(&hero, a->damage, ELEMENT_NORMAL);
-#else
-                hr_hit(&hero, a->damage);
-#endif
-            }
-        }
-        if (a->role == ROLE_CHECKPOINT) {
-            checkpoint = stage;
-            checkpoint_x = a->x;
-            checkpoint_y = a->y;
-        }
-#ifdef HR_CONTACT_EVENTS
-        hr_touch(a);
-#endif
+        check_touch(a, i, &area);
     }
 #if HR_CHOICE_GROUPS
     deliver();
