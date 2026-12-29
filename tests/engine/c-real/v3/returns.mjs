@@ -71,3 +71,29 @@ g.test("arrival","a:4 -:40").expect(stage=1,depth=1,overflow=8).then(
 g.build()`,
   );
 });
+
+test("preflight a destination across four regions without losing the active map or its edits", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(ok=0,other=0,inside=0,mine=0,invalid=0)
+home=g.room("home",["."*20,".#"+"."*18]+["."*20]*16)
+loft=g.room("loft",["."*42]*16+["."*16+"#"+"."*25]+["."*42]*19)
+entry=g.world.clear(loft,"120","120",16,16)
+edge=g.world.clear("loft",119,119,9,9)
+first=g.world.clear(home,8,8,1,1)
+outside=g.world.clear(loft,335,287,2,1)
+g.controls(a="hr_go(ROOM_loft,-1,-1)", b="ok=hr_put(128,128,0)",select="hr_go(ROOM_home,-1,-1)")
+g.native(f"""
+other={entry};
+inside={edge};
+invalid={outside} || hr_room_clear(255,0,0,8,8) || hr_room_clear(0,-1,0,1,1);
+mine=!{first} && (stage!=ROOM_home || (hr_at(8,8)&MAT_SOLID)!=0);
+""",phase="events")
+g.test("view","-:10").expect(stage=0,other=0,inside=1,mine=1,invalid=0).then(
+    "a:3 -:20",stage=1,other=0,inside=1,mine=1,invalid=0
+).then("b:3 -:8",ok=1,other=1,mine=1).then(
+    "select:3 -:20",stage=0,other=1,mine=1,invalid=0,overflow=0)
+g.build()`,
+  );
+});

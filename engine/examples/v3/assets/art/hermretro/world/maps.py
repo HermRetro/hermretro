@@ -27,6 +27,7 @@ class World:
     def __init__(self, game):
         self.game = game
         self.rooms = []
+        self.check_arrivals = False
         self.terrain = {".": (0, 0, 0), " ": (0, 0, 0)}
         self._pictures = {}
         self.scenery = {}
@@ -101,6 +102,17 @@ class World:
             if room is candidate or isinstance(room, str) and candidate.name == room:
                 return candidate
         raise ValueError(f"Choose a room from this game: {[r.name for r in self.rooms]}")
+
+    def clear(self, room, x, y, width, height):
+        """Return a C condition for an in-bounds pixel box free of solid terrain, including saved edits."""
+        target = self.resolve(room)
+        w = number(width, 1, 255, "box width")
+        h = number(height, 1, 255, "box height")
+        for axis in (x, y):
+            if not isinstance(axis, str) or not axis.strip():
+                number(axis, -32768, 32767, "coordinate or C expression")
+        self.check_arrivals = True
+        return f"hr_room_clear(ROOM_{target.name},({x}),({y}),{w},{h})"
 
     def add(self, name, rows=None, *, controller=None, ending=False):
         return self._add(name, rows, controller=controller, ending=ending)
@@ -310,6 +322,9 @@ class World:
         if any(color for _, color, _ in self.records) or any(not draw.window for draw in self.game.ui.draws):
             header.append("#define HR_MAP_COLORS 1")
         header.extend(f"#define {self.reference(m)} {i}" for m, i in self.indices.items())
+        if self.check_arrivals:
+            header.append("#define HR_ROOM_CHECKS 1")
+            header.append("uint8_t hr_room_clear(uint8_t room, int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED;")
         header.extend(f"#define ROOM_{r.name} {i}" for i, r in enumerate(self.rooms))
         header.extend(
             [

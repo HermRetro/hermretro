@@ -107,6 +107,9 @@ for (const speed of [2, 0]) {
     const event = (command, args = {}) => ({ id: "edge" + serial++, command: "EVENT_" + command, args });
     const wait = (button) => event("AWAIT_INPUT", { input: [button] });
     const number = (value) => ({ type: "number", value });
+    await modify(project, "project/variables.gbsres", (row) => {
+      row.variables = [{ id: "0", name: "shift", symbol: "var_shift" }];
+    });
     let dock;
     await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
       dock = {
@@ -115,6 +118,7 @@ for (const speed of [2, 0]) {
         name: "Dock",
         symbol: "scene_dock",
         _index: 1,
+        collisions: Array.from({ length: 360 }, (_, i) => (i === 6 * 20 + 9 ? "0f!" : "00!")).join(""),
         autoFadeSpeed: 1,
         script: [wait("b"), event("SCENE_POP_ALL_STATE", { fadeSpeed: speed ? 1 : 0 })],
       };
@@ -123,7 +127,7 @@ for (const speed of [2, 0]) {
         event("SCENE_PUSH_STATE"),
         event("SWITCH_SCENE", {
           sceneId: dock.id,
-          x: number(5),
+          x: { type: "add", valueA: number(5), valueB: { type: "variable", value: "0" } },
           y: number(7),
           direction: "up",
           fadeSpeed: String(speed),
@@ -134,8 +138,11 @@ for (const speed of [2, 0]) {
     const { build } = await compose(
       t,
       `from hermretro import StudioProject
-g=StudioProject("assets/source.zip").game()
+p=StudioProject("assets/source.zip")
+g=p.game()
+shift=p.name("variable","0")
 g.state(shade=0,stored=0,anchor=0)
+g.native(f"if (pressed & J_START) {shift} = (held & J_RIGHT) ? 8192 : 4;",phase="input")
 g.native("shade=hr_fade.level; stored=hr_progress.depth; anchor=hero.x;",phase="render")
 g.native("if (pressed & J_SELECT) hr_clear_returns();",phase="input")
 g.test("intro","-:4",sync=True).expect(shade=3,stage=0).then("-:5",shade=0)
@@ -144,6 +151,9 @@ g.test("out","-:30 a:4 -:4",sync=True).expect(stage=${speed ? 0 : 1},stored=1).t
 ).then("b:4 -:48",stage=0,hero={"x":72,"y":64},stored=0,shade=0,overflow=0)
 g.test("empty","-:30 a:4 -:60 select:1 -:3 b:4 -:38",sync=True).expect(
     stage=1,shade=0,stored=0,overflow=8)
+for case,keys in (("blocked","start"),("wrapped","start+right")):
+    g.test(case,"-:30 "+keys+":2 -:3 a:4 -:42",sync=True).expect(
+        stage=0,shade=0,hero={"x":72,"y":64},overflow=8)
 g.build()`,
       await archive(project),
     );

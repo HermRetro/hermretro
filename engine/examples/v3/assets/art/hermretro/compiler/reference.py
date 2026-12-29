@@ -120,7 +120,7 @@ CALLS = {
     "travel": "g.travel.add g.travel.map g.travel.menu",
     "waves": "g.prefab actor.configure g.wave g.pool",
     "weather": "g.weather",
-    "world": "g.room g.terrain g.world.reference room.positions room.spawn room.point room.buffer",
+    "world": "g.room g.terrain g.world.reference g.world.clear room.positions room.spawn room.point room.buffer",
 }
 
 # Public shortcuts forward keyword options unchanged. Show the underlying

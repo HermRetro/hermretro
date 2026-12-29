@@ -30,6 +30,21 @@ assert not r.reachable((0,0),(2,0))
 assert r.reachable((2,0),(0,0))
 g.build()""")
 
+    def test_destination_box_requires_a_known_room_and_pixel_extents(self):
+        code = 'g=Game();g.room("port");'
+        for args, reason in [
+            ('"missing",0,0,8,16', "Choose a room"),
+            ('"port",1,2,0,16', "box width"),
+            ('"port",1,2,8,256', "box height"),
+            ('"port","",2,8,16', "coordinate"),
+            ('"port",1,32768,8,16', "coordinate"),
+        ]:
+            self.convert(code + f"g.world.clear({args})", fails=reason)
+        self.convert(
+            code
+            + 'assert g.world.clear("port","hero.x",2,8,16)=="hr_room_clear(ROOM_port,(hero.x),(2),8,16)";g.build()'
+        )
+
     def test_long_grid_move_catches_a_face_between_endpoints(self):
         code = """g=Game()
 g.terrain("X",["11111111"]*8,"wall_left")

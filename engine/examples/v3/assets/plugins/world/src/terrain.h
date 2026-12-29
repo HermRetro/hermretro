@@ -10,6 +10,16 @@ static uint16_t cached[4];
 #define HR_ROW_STRIDE 16
 #endif
 
+static inline void load_region(uint16_t id, uint8_t *data) {
+    hr_region(id, data);
+#if hrp_world_changes
+    for (uint8_t i = 0; i < hr_progress.changed; ++i) {
+        if (hr_progress.changes[i].region == id)
+            data[hr_progress.changes[i].offset] = hr_progress.changes[i].tile;
+    }
+#endif
+}
+
 static uint8_t *region(uint16_t x, uint16_t y) {
     /* Local tags avoid a multiply and a change-log lookup on a hit. */
     uint8_t rx = x >> 4, ry = y >> 4;
@@ -18,14 +28,8 @@ static uint8_t *region(uint16_t x, uint16_t y) {
     uint8_t *data = cache[slot];
     if (cached[slot] != tag) {
         uint16_t id = start + (uint16_t)ry * row_width + rx;
-        hr_region(id, data);
+        load_region(id, data);
         cached[slot] = tag;
-#if hrp_world_changes
-        for (uint8_t i = 0; i < hr_progress.changed; ++i) {
-            if (hr_progress.changes[i].region == id)
-                data[hr_progress.changes[i].offset] = hr_progress.changes[i].tile;
-        }
-#endif
     }
     return data;
 }
@@ -119,7 +123,7 @@ uint8_t hr_edge(int16_t x, int16_t y, uint8_t span, uint8_t face) BANKED {
 }
 #endif
 
-#if defined(HR_USE_bodies) || defined(HR_RESIZABLE) || HR_TASK_MOVES
+#if defined(HR_USE_bodies) || defined(HR_RESIZABLE) || defined(HR_ROOM_CHECKS) || HR_TASK_MOVES
 /* Validate a complete placement in one bank call. A tile-aligned 16px
    grid square starting on an even tile cannot cross a region boundary. */
 uint8_t hr_terrain_clear(int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED {

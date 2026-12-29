@@ -18,11 +18,13 @@ report=p.report(limit=3)
 if not report["ready"]:
     raise ValueError(report)
 g=p.game()
-g.check("move","right:3 -:24",hero={"x":80},overflow=0)
+g.test("move","-:20",sync=True).expect(hero={"x":72}).then(
+    "right:3 -:24",hero={"x":80},overflow=0)
 g.build()
 ```
 
-The check assumes the blank starter at tile (9,9). Replace it with one real interaction.
+The check waits for the blank starter’s reveal at tile (9,9), then moves one tile.
+Replace it with one interaction from the source game.
 Each `p.game()` gives a fresh copy. Use `p.ids("scene")` for source IDs and
 `p.name("variable","0")` for a field name in a check. After conversion trace resources with
 `chromatic_component_list {"inventory":{"folder":"game","query":"scene:ID"}}`.

@@ -13,6 +13,9 @@ uint8_t stage, previous_stage, room_changed;
 int16_t world_width, world_height, spawn_x = -1, spawn_y = -1;
 
 #include "terrain.h"
+#ifdef HR_ROOM_CHECKS
+#include "arrival.h"
+#endif
 #include "changes.h"
 
 void hr_go(uint8_t room, int16_t x, int16_t y) BANKED {

@@ -25,9 +25,9 @@ from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents
 from .catalog import items, string, symbol
 from .reveal import DEFERRED
 from .sound import SoundEvents
-from .sprites import direction
 from .targets import Site, task_name
-from .values import buttons, coordinate, literal, mask
+from .travel import arrival
+from .values import buttons, literal, mask
 
 ASSIGNMENTS = {
     "EVENT_SET_VALUE",
@@ -243,7 +243,8 @@ class Scripts:
         if cmd == "EVENT_TEXT_SET_SOUND_EFFECT":
             return [("do", self.sounds.voice(self.game.ui, args))]
         if cmd == "EVENT_SWITCH_SCENE":
-            return self.travel(args)
+            travel = arrival(self.variables, self.players, site, args)
+            return self.presentation.departure(args) + [("do", travel)]
         if cmd == "EVENT_CALL_CUSTOM_EVENT":
             return self.call_script(site, args)
         if cmd == "EVENT_GBVM_SCRIPT":
@@ -273,19 +274,6 @@ class Scripts:
             return [("do", f"if (!hr_peek({slot},SAVED_{src},&{dst})) {dst}=0")]
         label = symbol("save", string(identifier, "save event id"), "save")
         return [("save", label, slot, branch("true"), branch("load"))]
-
-    def travel(self, args):
-        target = string(args.get("sceneId"), "target scene")
-        room = self.catalog.name("scene", target)
-        if target not in self.players:
-            raise ValueError(f"Unavailable scene {room}")
-        _, body, floor = self.players[target]
-        x = coordinate(args.get("x", 0)) + body.left
-        y = coordinate(args.get("y", 0)) + body.top
-        if not floor.clear(body, x, y):
-            raise ValueError(f"Arrival at {(x, y)} in {room} overlaps a wall or boundary")
-        face = "J_" + direction(args["direction"]).upper() if args.get("direction") else "facing"
-        return self.presentation.departure(args) + [("do", f"hr_go(ROOM_{room},{x},{y}); hr_arrival_face={face}")]
 
     def call_script(self, site, args):
         uid = string(args.get("customEventId"), "script id")

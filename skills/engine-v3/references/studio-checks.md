@@ -55,6 +55,8 @@ Missing explicit references still block import.
   cover until the first visible event. Allow the default reveal to finish before testing input
   (try `-:20`). Scene switch and return use `fadeSpeed` 0 for instant travel. A destination
   with `autoFadeSpeed: null` and an init script needs its own Fade In.
+* Scene travel accepts tile expressions. An out-of-bounds or solid calculated arrival
+  keeps the current room and sets `overflow & 8`. Check both the valid and blocked paths.
 * Include [tracker sidecars](sound.md#tracker-files). Test routine replacement, channel selection
   and stopping music independently of effects. Check [serial devices](peripherals.md) with a peer
   or printer and when disconnected.

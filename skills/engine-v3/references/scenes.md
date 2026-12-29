@@ -35,6 +35,11 @@ releases both locks on cancellation. Inspect `scene`, `scene_frame` and `scene_r
 
 ## Room transitions
 
+For a variable destination use `clear=g.world.clear("shop","px","py",8,16)` after defining
+the room. `g.on(f"(pressed & J_A) && {clear}","hr_go(ROOM_shop,px,py)")` checks a box
+in pixels against bounds and solid terrain, including earlier edits. Actors and one-way faces
+do not block this test.
+
 `g.door("inn",at="D",to="shop",push=True)` remembers room, position and facing. Use `to="return"` to pop one visit, with `pop_all=True` to return to the oldest. Step off an arrival door before reentering.
 
 Set capacity with `g.use("world",stack=4)`. `hr_remember_room()` saves a return without leaving. Call `hr_push(ROOM_shop,-1,-1)`, `hr_pop()` or `hr_pop_all()`. A full push, empty pop or competing trip sets overflow bit 8 without changing the stack. `hr_drop_return()` discards one visit (0 if empty) and `hr_clear_returns()` discards all. Neither moves the player.

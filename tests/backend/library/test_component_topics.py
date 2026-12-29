@@ -98,6 +98,8 @@ class ComponentTopics(ComponentCase):
             ("custom event with two arguments", "api:events", "g.event"),
             ("make a reusable script", "api:events", "g.event"),
             ("cancel a script", "tasks", "g.task"),
+            ("check the destination before a teleport", "world", "g.world.clear"),
+            ("find a safe teleport into a different room", "world", "g.world.clear"),
             ("mute music channel 3", "audio", "g.audio.intensity"),
             ("move the cursor over an icon", "pointer", "g.hotspot"),
             ("sliding window panel", "overlay", "g.ui.overlay"),
@@ -157,11 +159,16 @@ class ComponentTopics(ComponentCase):
     def test_action_uses_only_methods_exported_by_the_selected_game(self):
         path = self.one / "src/baked/index.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        manual = {"printer": {"calls": ["g.printer.image(file)"]}, "weather": {"calls": ["g.use(name)"]}}
+        manual = {
+            "printer": {"calls": ["g.printer.image(file)"]},
+            "weather": {"calls": ["g.use(name)"]},
+            "world": {"calls": ["g.room(name)"]},
+        }
         path.write_text(json.dumps({"version": 3, "manual": manual}))
         guidance = Packages(self.one, None).guidance
         self.assertIsNone(topics.action("printer", {"capture"}, guidance))
         self.assertIsNone(topics.action("weather", {"rain"}, guidance))
+        self.assertIsNone(topics.focus({"safe", "teleport"}, guidance))
         tip = topics.action("printer", {"photo"}, guidance)
         self.assertEqual(tip.hint(guidance)["calls"], ["g.printer.image(file)"])
 

@@ -142,6 +142,12 @@ FOCUS = (
         "tasks", "g.sequence", ("parallel command", "parallel cutscene", "parallel walk", "walk camera"), page="scenes"
     ),
     Focus("world", None, ("return stack", "room stack", "push room"), page="scenes"),
+    Focus(
+        "world",
+        "g.world.clear",
+        ("clear destination", "check destination", "safe teleport", "teleport solid"),
+        page="scenes",
+    ),
     Focus("world", "g.room", ("large level", "large room", "large map", "scroll world"), page="worlds"),
     Focus(
         "world",
