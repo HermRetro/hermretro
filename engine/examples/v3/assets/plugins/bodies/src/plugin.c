@@ -158,7 +158,10 @@ void hr_carry_rider(hr_actor_t *a, int16_t x, int16_t y) BANKED {
     if ((x == a->x && y == a->y) || !HR_PLATFORM_ACTOR(a) || !HR_CONTACT_BODY(a) ||
         !hero.enabled || !HR_CONTACT_BODY(&hero) || hero.y + hero.h != y ||
         hero.x >= x + a->w || hero.x + hero.w <= x) return;
+#ifdef HR_ACTOR_SURFACES
+    /* Only an extra surface flag can make a non-platform carry a rider. */
     if (a->role != ROLE_PLATFORM && hr_mode[stage] != CONTROL_PLATFORMER && hr_mode[stage] != CONTROL_CLIMB) return;
+#endif
     if (!HR_SOLID_ACTOR(a) && HR_DROP_ACTIVE) return;
     hr_slide(&hero, a->x - x, a->y - y);
 }

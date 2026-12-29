@@ -2,6 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("press groups toggle once, leave guarded misses and evaluate shared conditions once", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(lamp=0,permit=0,opened=0,taken=0,leaks=0,gates=0)
+g.controls(b="lamp=!lamp",a=("permit","++opened"),after="++taken",phase="input")
+g.controls("++gates",start="permit=1",select="permit=0",phase="input")
+g.on("pressed & (J_A|J_B|J_START|J_SELECT)","++leaks",phase="input")
+g.test("toggle","-:4 a:1 -:2",sync=True).expect(leaks=1,taken=0,gates=0).then(
+    "b+a:3 -:2",lamp=1,opened=0,taken=1,leaks=1,gates=0
+).then("start+select:3 -:2",permit=1,gates=1,leaks=1,taken=1).then(
+    "a:2 -:2 b:1 -:1",lamp=0,opened=1,leaks=1,gates=1,taken=3,overflow=0)
+g.build()`,
+  );
+});
+
 test(
   "named states, guarded priority and one action per turn survive held and simultaneous inputs",
   { skip },

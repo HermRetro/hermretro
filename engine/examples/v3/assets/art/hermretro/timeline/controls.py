@@ -19,16 +19,33 @@ def _block(test, body):
     return "if (" + test + ") {\n" + indent(body, "    ") + "\n}"
 
 
-def _branches(actions):
+def _branches(actions, when):
     guarded, branches = [], []
     for button, action in actions.items():
         test = f"pressed & J_{button.upper()}"
+        if len(actions) == 1 and when != "1":
+            test = f"({test}) && ({code(when, 'when')})"
         if isinstance(action, tuple) and len(action) == 2:
             condition, action = action
             test = f"({test}) && ({code(condition, button)})"
             guarded.append(button)
-        branches.append(_block(test, code(action, button) + ";"))
-    return guarded, " else ".join(branches)
+        branches.append((test, code(action, button) + ";"))
+    return guarded, branches
+
+
+def _dispatch(branches, suffix):
+    # Test each press once. Repeating the same button test around a
+    # boolean toggle can also trigger an SDCC stack error on GBDK 4.6.
+    if len(branches) == 1:
+        test, action = branches[0]
+        return _block(test, action + "\n" + suffix if suffix else action)
+
+    choices = " else ".join(_block(test, action) for test, action in branches)
+    if not suffix:
+        return choices
+    # No press or all guards declined. Leave the input for later bindings.
+    lines = ["uint8_t hr_handled = 1;", choices + " else hr_handled = 0;", _block("hr_handled", suffix)]
+    return "{\n" + indent("\n".join(lines), "    ") + "\n}"
 
 
 def _condition(game, when):
@@ -45,7 +62,7 @@ def bind(game, when, phase, consume, after, actions):
     if not actions or actions.keys() - BUTTONS:
         raise ValueError(f"Give one or more button actions from {', '.join(sorted(BUTTONS))}")
     mask = " | ".join(f"J_{name.upper()}" for name in actions)
-    guarded, dispatch = _branches(actions)
+    guarded, branches = _branches(actions, when)
     # A guard may reject every pressed button. Only a handled action owns
     # simultaneous presses and runs the shared suffix (for example, end turn).
     label = _condition(game, when) if when != "1" else None
@@ -59,17 +76,11 @@ def bind(game, when, phase, consume, after, actions):
         if label and label != "conditional":
             taken = f"({when}) ? ({taken}) : pressed"
         then.append(f"hr_consume({taken});")
-    suffix = "\n".join(then)
-    lines = [dispatch]
-    if guarded and suffix:
-        lines.insert(0, "uint8_t hr_handled = 1;")
-        lines.append("else hr_handled = 0;")
-        suffix = _block("hr_handled", suffix)
-    lines.append(suffix)
-    condition = f"pressed & ({mask})"
-    if when != "1":
-        condition = f"({condition}) && ({code(when, 'when')})"
-    game.native(_block(condition, "\n".join(lines)), phase=phase)
+    dispatch = _dispatch(branches, "\n".join(then))
+    if len(branches) > 1 and when != "1":
+        # Check a shared condition only once, and only on relevant input.
+        dispatch = _block(f"(pressed & ({mask})) && ({code(when, 'when')})", dispatch)
+    game.native(dispatch, phase=phase)
     info = dict(phase=phase, priority=list(actions), consume=consume)
     if guarded:
         info["guarded"] = guarded

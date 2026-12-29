@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1308,
  "symlink_count": 0,
- "total_bytes": 41447866,
+ "total_bytes": 41448601,
  "suffix_counts": {
   ".js": 480,
   ".py": 286,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "44a2a5717261b747fad1c66c55113a3b7328cbdefa9a960eccc690f1a02211fd",
+ "aggregate_sha256": "e78bb07583830424fc926d5d7d1e70b25c2f30a6b610b1936c5dc5abf98258ea",
  "entries": [
   {
    "path": "LICENSE",
@@ -2376,9 +2376,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/timeline/controls.py",
    "type": "file",
-   "size": 5600,
+   "size": 6227,
    "mode": "0o644",
-   "sha256": "1bbe627f4bb685fecd997ca034d7946875298c3437ddcecc6eb7d670b62754ef"
+   "sha256": "32b7c42809f5aef2520b90bef8422594f0c321326fd49eba1a430c9764b53424"
   },
   {
    "path": "examples/v3/assets/art/hermretro/timeline/ghost.py",
@@ -2663,9 +2663,9 @@
   {
    "path": "examples/v3/assets/plugins/bodies/src/plugin.c",
    "type": "file",
-   "size": 12648,
+   "size": 12756,
    "mode": "0o644",
-   "sha256": "41c727b6387d0865f9412c144f74b52fe2773e9d811f08183c4e5661d2e6338f"
+   "sha256": "74719f8c746e1102a4073416ca28fc5fd2bfb91d4741ab614013e0b6a7b490db"
   },
   {
    "path": "examples/v3/assets/plugins/cable/plugin.json",
@@ -3820,7 +3820,7 @@
    "type": "file",
    "size": 103094,
    "mode": "0o644",
-   "sha256": "e27207c514b2e63b14246ecb039c41ecc884dafc255e5a43d1a720fede31757b"
+   "sha256": "69d293cbc901f3b9728b6491afbb2a4dacc62c5d0cd4cd53871824226e09fa7a"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
