@@ -63,6 +63,12 @@ class Site:
     actors: dict = field(default_factory=dict)
     stack: tuple = ()
     depth: int = 0
+    trigger: str | None = None
+
+    @property
+    def entity_id(self):
+        # A trigger owns its variables, but $self$ still denotes the player.
+        return self.trigger or (self.scene if self.owner == "player" else self.owner)
 
     def child(self, key):
         return replace(self, path=self.path + key, depth=self.depth + 1)

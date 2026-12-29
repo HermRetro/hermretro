@@ -410,6 +410,48 @@ p.game()""",
         self.assertEqual(len(info["profile"]["audio"]), 1)
         self.assertIn("game_routines.c", info["outputs"])
 
+    def test_local_slots_follow_each_prefab_instance_and_both_trigger_edges(self):
+        sprite = json.loads((self.root / "assets/sprites/marker.png.gbsres").read_text())
+        change = dict(id="hit", command="EVENT_INC_VALUE", args=dict(variable="L5"))
+        self.change(
+            "project/prefabs/guards.gbsres",
+            _resourceType="actorPrefab",
+            id="guard",
+            spriteSheetId=sprite["id"],
+            startScript=[change],
+        )
+        for index, name in enumerate(("left", "right")):
+            self.change(
+                f"project/scenes/start/actors/{name}.gbsres",
+                _resourceType="actor",
+                id=name,
+                _index=index,
+                prefabId="guard",
+                x=4 + index * 4,
+                y=5,
+            )
+        self.change(
+            "project/scenes/start/triggers/pad.gbsres",
+            _resourceType="trigger",
+            id="pad",
+            x=1,
+            y=1,
+            script=[change],
+            leaveScript=[dict(change, id="leave")],
+        )
+        self.change("project/variables.gbsres", variables=[dict(id="right__L5", name="guard_points")])
+        self.change(SCENE, script=[dict(command="EVENT_TEXT", args={"text": "$L0$ $T1$"})])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+fields=p.ids("variable")
+assert {v+"__L5" for v in ("left","right","pad")}<=set(fields),fields
+assert "guard__L5" not in fields and "T1" in fields and next(iter(p.ids("scene")))+"__L0" in fields,fields
+assert "guard_points" in p.name("variable","right__L5")
+p.game().build()"""
+        )
+
     def test_link_packets_preserve_counts_and_use_explicit_fields(self):
         args = {"sendVariable": "4", "receiveVariable": "7", "size": 2}
         self.change(
@@ -439,7 +481,7 @@ g.build()"""
         for key, value, issue in [
             ("size", 17, "link variables"),
             ("sendVariable", "511", "referenced globals"),
-            ("sendVariable", "L0", "Unknown variable"),
+            ("sendVariable", "L0", "numeric global ID"),
         ]:
             self.change(SCENE, script=[{"command": "EVENT_LINK_TRANSFER", "args": {**args, key: value}}])
             self.pack()

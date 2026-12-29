@@ -208,7 +208,7 @@ class Scenes:
         width = coordinate(row.get("width", 1))
         height = coordinate(row.get("height", 1))
         for key, edge in (("script", "enter"), ("leaveScript", "leave")):
-            action = self.scripts.task(uid, path + "." + key, row.get(key, []))
+            action = self.scripts.task(uid, path + "." + key, row.get(key, []), trigger=row["id"])
             if not action:
                 continue
             name = self.catalog.name("trigger", row["id"])

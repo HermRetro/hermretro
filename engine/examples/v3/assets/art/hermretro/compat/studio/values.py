@@ -74,8 +74,16 @@ class Variables:
             field = site.bindings[key]
             self.referenced.add(field)
             return field
-        if key not in self.refs and re.fullmatch(r"0|[1-9][0-9]{0,2}", key) and int(key) < 512:
-            self.declare({"id": key, "name": f"v{key}"})
+        if re.fullmatch(r"L[0-5]", key):
+            scoped = f"{site.entity_id}__{key}"
+            if scoped not in self.refs:
+                self.declare({"id": scoped, "name": f"{key}_{site.entity_id}"})
+            key = scoped
+        elif key not in self.refs:
+            if key in ("T0", "T1"):
+                self.declare({"id": key, "name": key})
+            elif re.fullmatch(r"0|[1-9][0-9]{0,2}", key) and int(key) < 512:
+                self.declare({"id": key, "name": f"v{key}"})
         if key not in self.refs:
             raise ValueError(f"Unknown variable {key!r}")
         self.referenced.add(self.refs[key])

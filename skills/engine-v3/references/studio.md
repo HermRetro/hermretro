@@ -24,6 +24,8 @@ Read `report["changes"]` for behavior differences. Check imported branches, coll
 movement, save/load and text on the ROM. A ready report verifies conversion only.
 
 * Find IDs with `p.ids("scene")`. Use `p.name("variable","0")` in checks. Each `p.game()` is a fresh copy.
+  Local slots L0–L5 belong to each scene, actor or trigger. Look up `p.name("variable",id+"__L0")`.
+  T0 and T1 are shared temporaries.
   After conversion search by source ID with `chromatic_component_list {"inventory":{"folder":"game","query":"scene:ID"}}`.
 * Correct a placement in memory with `overrides={"settings":{"startY":12},"actor:ID":{"x":4}}`.
 * Find a specific branch with `p.events("IF_VALUE",source="actor:ID",variable="1")`.

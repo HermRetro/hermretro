@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1274,
  "symlink_count": 0,
- "total_bytes": 41261583,
+ "total_bytes": 41262232,
  "suffix_counts": {
   ".js": 480,
   ".py": 265,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "80199eea049835c70c37e0e45e33e5b85528300bf467cc6d734e9fd71b59a829",
+ "aggregate_sha256": "846028fe090d5d9f07401980f7e0108d3a420a4cb596d51fdbcc5b4c9576cf01",
  "entries": [
   {
    "path": "LICENSE",
@@ -1312,16 +1312,16 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/scenes.py",
    "type": "file",
-   "size": 10194,
+   "size": 10213,
    "mode": "0o644",
-   "sha256": "0d4e14a3ce6366477505f483f09e9929cced72f6fef0867451f9dd7d1a8ac2e4"
+   "sha256": "ee3ea4a9e02b38d75a452e11ffba1305ed5f151cd90ade1435e77914bfc9bffe"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/scripts.py",
    "type": "file",
-   "size": 14832,
+   "size": 14883,
    "mode": "0o644",
-   "sha256": "f1da7ecdcf29f914293ee67ad6ae7e85785968b1066895c43cd628e6074bc11e"
+   "sha256": "dde8a31dd3a77b45d7f36e1f7e539497d826706618ea3f5a33cb0a2364f6d3e8"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/sound.py",
@@ -1354,9 +1354,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/targets.py",
    "type": "file",
-   "size": 4249,
+   "size": 4483,
    "mode": "0o644",
-   "sha256": "4da02c352abda21560580810e4d0badf285ba762e8033234bbb8a943e83d146d"
+   "sha256": "61debef3010f2bc0cd0333242346652be08c997883492e80c4e37e0b1ca28c4d"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/tiles.py",
@@ -1375,9 +1375,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/values.py",
    "type": "file",
-   "size": 11681,
+   "size": 12026,
    "mode": "0o644",
-   "sha256": "d8c93609807e33d1d9dcf21908e800dfcc054e571f85fc47361274719b233ad7"
+   "sha256": "aed9a4b83a65822d329911617e255b43eb7fda641c1a549b818b1db12dfe3d7a"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/__init__.py",
@@ -3589,7 +3589,7 @@
    "type": "file",
    "size": 97524,
    "mode": "0o644",
-   "sha256": "648c491dfbda593dfbabd0934874c664a5988f5386ffa96ec9d78dc79cfb0592"
+   "sha256": "aa2104be2a51e29d2a95da733725b7b49942c641fbd45b78852978a73be76de1"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

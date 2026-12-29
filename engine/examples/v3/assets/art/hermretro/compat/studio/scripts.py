@@ -98,8 +98,9 @@ class Scripts:
             room = self.catalog.name("scene", uid)
             self.game.task(task_name(path), *steps, room=room, locked=True)
 
-    def task(self, uid, where, rows, *, start=False, loop=False, owner="player", background=False):
-        steps = self.block(Site(uid, where, self.targets[uid], owner), rows)
+    def task(self, uid, where, rows, *, start=False, loop=False, owner="player", background=False, trigger=None):
+        site = Site(uid, where, self.targets[uid], owner, trigger=trigger)
+        steps = self.block(site, rows)
         if not steps:
             return ""
         name = task_name(where)

@@ -1,11 +1,76 @@
 import test from "node:test";
 import { compareScript } from "./studio-script.mjs";
-import { starter, modify, archive } from "./native-project.mjs";
+import { add, compare, starter, modify, archive } from "./native-project.mjs";
 import { compose, skip } from "./fixture.mjs";
 
 const number = (value) => ({ type: "number", value });
 const variable = (value) => ({ type: "variable", value: String(value) });
 const calc = (type, valueA, valueB) => ({ type, valueA, valueB });
+
+test(
+  "entity locals stay separate and temporary values follow execution across actors and the scene",
+  { skip },
+  async (t) => {
+    const project = await starter(t);
+    let spriteSheetId;
+    await modify(project, "assets/sprites/marker.png.gbsres", (sheet) => {
+      spriteSheetId = sheet.id;
+    });
+    const names = ["north", "south", "centre", "shared"];
+    await modify(project, "project/variables.gbsres", (row) => {
+      row.variables = names.map((name, id) => ({ id: String(id), name, symbol: "var_" + name }));
+    });
+    let id = 0;
+    const set = (dest, value) => ({
+      id: "site" + id++,
+      command: "EVENT_SET_VALUE",
+      args: { variable: String(dest), value },
+    });
+    function visit(index) {
+      return [
+        set("L0", calc("add", variable("L0"), number(index + 1))),
+        set("T0", calc("add", variable("T0"), variable("L0"))),
+        set(index, variable("L0")),
+      ];
+    }
+    for (let index = 0; index < 2; index++) {
+      const uid = names[index];
+      await add(project, "project/scenes/start/actors/" + uid + ".gbsres", {
+        _resourceType: "actor",
+        _index: index,
+        id: uid,
+        name: uid,
+        symbol: "actor_" + uid,
+        spriteSheetId,
+        x: 2 + 4 * index,
+        y: 4,
+        direction: "down",
+        moveSpeed: 1,
+        animSpeed: 15,
+        startScript: visit(index),
+        script: [],
+        updateScript: [],
+        hit1Script: [],
+        hit2Script: [],
+        hit3Script: [],
+      });
+    }
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      scene.script = [...visit(2), set(3, variable("T0"))];
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.check("locals","-:80",overflow=0,**{p.name("variable",str(i)):v for i,v in enumerate((1,2,3,6))})
+g.build()`,
+      await archive(project),
+    );
+    await compare(project, build, ...names);
+  },
+);
 
 test(
   "a Studio timer can reset its period, disable itself and stay disabled after a restart",
