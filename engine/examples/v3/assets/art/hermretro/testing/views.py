@@ -1,5 +1,8 @@
 """Read-only build views. Describe frame shapes and names, never host addresses."""
 
+import base64
+import zlib
+
 from ..actors.prefabs import ROLES
 from ..compiler.contract import number
 from .assertions import actor_slot, room_id
@@ -17,8 +20,20 @@ def actor_view(game, slot, stage, clips):
         for index, boxes in clip.boxes.items():
             frames.append(dict(clip=clips[actor.name, name], frame=index + 1, boxes=boxes))
     number(len(frames), 0, 256, actor.name + " contact keyframes for a debug view")
+    return dict(slot=slot, name=actor.name, kind=kind, role=ROLES[row[slot].role], boxes=actor.boxes, frames=frames)
+
+
+def collision_plane(world, stage, plan):
+    """Store only the requested scene in the inspection data, outside the ROM."""
+    room = world.rooms[stage]
+    cells = world.snapshot[room.name]
+    first = sum(((len(r.rows[0]) + 15) // 16) * ((len(r.rows) + 15) // 16) for r in world.rooms[:stage])
     return dict(
-        slot=slot, name=actor.name, kind=kind, role=ROLES[row[slot].role], boxes=actor.boxes, frames=frames
+        width=len(cells[0]),
+        height=len(cells),
+        first=first,
+        changes=plan.packages["world"].values["changes"],
+        cells=base64.b64encode(zlib.compress(b"".join(cells))).decode("ascii"),
     )
 
 
@@ -47,7 +62,7 @@ def view(game, request, plan):
     audio = "none"
     if "audio" in plan.packages:
         audio = "score" if any(k.startswith("song_") for k in game.audio.report) else "effects"
-    return dict(
+    result = dict(
         stage=stage if game.world.rooms else None,
         actors=[actor_view(game, slot, stage, ids) for slot in slots],
         combat="combat" in plan.packages,
@@ -56,3 +71,6 @@ def view(game, request, plan):
         read=list(signals),
         audio=audio,
     )
+    if terrain and game.world.rooms:
+        result["collision"] = collision_plane(game.world, stage, plan)
+    return result

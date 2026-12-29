@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { readFrame, readMap } from "../debug/frame-memory.js";
 import { overlay } from "../debug/overlay.js";
+import { terrainPlane } from "../debug/terrain-plane.js";
 import { selector } from "./game-studies.js";
 
 const byte = z.number().int().min(0).max(255);
@@ -29,6 +30,16 @@ export const viewSchema = z
     actors: z.array(actor).max(8),
     combat: z.boolean(),
     materials: z.array(z.tuple([byte, byte, z.number().int().min(0).max(65535)])).max(255),
+    collision: z
+      .object({
+        width: z.number().int().min(1).max(4095),
+        height: z.number().int().min(1).max(4095),
+        first: z.number().int().min(0).max(5999),
+        changes: byte.max(128),
+        cells: z.string().min(1).max(2_100_000),
+      })
+      .strict()
+      .optional(),
     tiles: z.array(z.tuple([byte.max(159), byte.max(143)])).max(12),
     read: z.array(selector).max(8),
     audio: z.enum(["none", "effects", "score"]),
@@ -126,6 +137,9 @@ export async function debugView(service, symbols, images, sample, spec) {
     ...(spec.read.length && { variables: extract(spec.read) }),
   };
   const map = spec.materials.length || spec.tiles.length ? await readMap(service, sample.frame) : undefined;
+  if (map && spec.collision && sameRoom) {
+    map.terrain = await terrainPlane(service, symbols, sample.frame, report.camera, spec);
+  }
   if (images) {
     images.push(overlay(sample, report, spec, map));
     report.image = images.length;

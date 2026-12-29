@@ -12,7 +12,7 @@
 g.debug("power",room="dock",actors=["player","cell",2],tiles=[(32,64)],read=["score"])
 ```
 
-Up to four views show the failing step or final success. `debug.image` marks contacts in cyan, pink and yellow, bodies in lavender, solids in blue, hazards in orange and triggers in green. Ambiguous tiles stay blank. Use `terrain=False` to hide terrain or `screen=True` on the route for an unmarked copy.
+Up to four views show the failing step or final success. `debug.image` marks contacts in cyan, pink and yellow, bodies in lavender, solids in blue, hazards in orange and triggers in green. Terrain comes from the expected room and live edits. A room mismatch leaves it blank. Use `terrain=False` to hide terrain or `screen=True` on the route for an unmarked copy.
 
 Choose eight actors by slot or unique name, twelve screen points and eight variables. Room mismatch keeps numeric slots. Compare the last displayed camera with live fields, queues and audio. Simulation can be ahead.
 

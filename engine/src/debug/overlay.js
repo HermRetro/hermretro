@@ -42,7 +42,10 @@ function mapView(image, map, camera, spec) {
     const i = (((camera.y + y) >> 3) & 31) * 32 + (((camera.x + x) >> 3) & 31);
     const tile = map.tiles[i],
       flags = map.attributes[i];
-    return { tile, palette: flags & 7, flags, material: types.get(tile * 256 + flags) };
+    const material = spec.collision
+      ? map.terrain?.((camera.x + x) >> 3, (camera.y + y) >> 3)
+      : types.get(tile * 256 + flags);
+    return { tile, palette: flags & 7, flags, material };
   }
   let ambiguous = 0;
   if (types.size) {

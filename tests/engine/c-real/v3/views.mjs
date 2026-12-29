@@ -88,7 +88,9 @@ g.build()`,
 );
 
 test("a fitted contact box matches the debug view and ignores invisible corners", { skip }, async (t) => {
-  const {build} = await compose(t,`from hermretro import Game
+  const { build } = await compose(
+    t,
+    `from hermretro import Game
 g=Game()
 g.sprite("kite",["........"]+[".333333."]*6+["........"])
 g.sprite("roll",["..33333."]*8)
@@ -99,9 +101,10 @@ g.enemy("stone",at=(32,32),behavior="still")
 g.check("margin","right:3 -:6",lost=0)
 g.debug("margin",actors=["player"])
 g.check("hit","right:4 -:4",lost=1)
-g.build()`);
-  const {debug} = build.routeChecks.results.find((r)=>r.name==="margin");
-  assert.deepEqual(debug.actors[0].boxes,[[3,2,2,4]]);
+g.build()`,
+  );
+  const { debug } = build.routeChecks.results.find((r) => r.name === "margin");
+  assert.deepEqual(debug.actors[0].boxes, [[3, 2, 2, 4]]);
 });
 
 test("two route frames match separate replays and a failure replaces an unreachable frame", { skip }, async (t) => {
@@ -117,7 +120,10 @@ g.build()`;
   const frames = results.walk.screens;
   const bytes = ({ image }) => images[image - 1];
   assert.equal(images.length, 4);
-  assert.deepEqual(frames.map((f) => f.step), [0, 2]);
+  assert.deepEqual(
+    frames.map((f) => f.step),
+    [0, 2],
+  );
   assert.equal(frames[1].frame - frames[0].frame, 28);
   assert.notDeepEqual(bytes(frames[0]), bytes(frames[1]));
   assert.deepEqual(bytes(frames[0]), bytes(results.before.screens[0]));
@@ -129,6 +135,38 @@ g.build()`;
   const failed = changed.routeChecks.results.find((r) => r.name === "walk");
   assert.equal(changed.rom.sha256, build.rom.sha256);
   assert.equal(failed.status, "failed");
-  assert.deepEqual(failed.screens.map((f) => f.step), [0, 1]);
+  assert.deepEqual(
+    failed.screens.map((f) => f.step),
+    [0, 1],
+  );
   assert.equal(failed.screens[1].frame, failed.frame);
+});
+
+test("debug views distinguish identical artwork, later-room changes and edited collision", { skip }, async (t) => {
+  const { build } = await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.room("intro")
+g.terrain("T",["1"*8]*8,"hurt")
+c=g.canvas(160,144).rect(0,0,160,144,1)
+g.background("tunnel",c,local=True,markers=["..#"+"."*17]*17+["."*19+"#"],materials={"#":"solid"})
+g.on("pressed & J_A","hr_put(152,136,TERRAIN_u84); hr_go(ROOM_tunnel,-1,-1)")
+g.on("pressed & J_B","hr_put(152,136,TERRAIN_u84)")
+g.check("wall","a:8 -:35",screen=True,stage=1)
+g.check("hazard","a:8 -:35 b:8 -:12",screen=True,stage=1)
+for check in ("wall","hazard"):
+    g.debug(check,room="tunnel",tiles=[(0,0),(16,0),(159,143)])
+g.build()`,
+  );
+  for (const { name, debug } of build.routeChecks.results) {
+    assert.ok(debug.tiles, JSON.stringify(debug));
+    assert.deepEqual(
+      debug.tiles.map(({ material }) => material),
+      [0, 1, name === "wall" ? 1 : 4],
+    );
+    assert.equal(debug.tiles[0].tile, debug.tiles[1].tile);
+    assert.equal(debug.tiles[1].tile, debug.tiles[2].tile);
+    assert.equal(debug.ambiguous, undefined);
+  }
 });

@@ -106,7 +106,7 @@ def prepare(recipe, *, capture=False):
     # Composition creates extra fields, messages and hooks. Keep them private
     # to this attempt so edits and retries always start with the author's game.
     game = deepcopy(recipe)
-    if capture:
+    if capture or game.views:
         game.world.snapshot = {}
     plan = game.validate()
     scene = compose(game, plan)
