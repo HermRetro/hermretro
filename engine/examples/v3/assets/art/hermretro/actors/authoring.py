@@ -20,6 +20,15 @@ class Gameplay:
     def actor(self, name, **options):
         return self.spawn(self.prefab(name, **options))
 
+    def actor_ref(self, name, *, room=None):
+        """C expression for the unique placement in this room. Use only while the room owns the slot."""
+        label = ident(getattr(name, "name", name))
+        place = None if room is None else ident(getattr(room, "name", room))
+        self.use("actors")
+        refs = self.actors.references
+        slot = refs.setdefault((label, place), f"HR_SLOT_{len(refs)}")
+        return f"actors[{slot}]"
+
     def player(self, name="player", *, controller="topdown", **options):
         tuning = {key: options.pop(key) for key in list(options) if key in MOVEMENT and key != "speed"}
         return self.actor(name, controller=controller, **options).movement(**tuning)
@@ -39,16 +48,36 @@ class Gameplay:
             player.pose(hover, when="pointer_focus")
         return player
 
-    def hotspot(self, name, action, *, at=None, size=None, actor=None, room=None, priority=0, when="1", enter="", leave=""):
+    def hotspot(
+        self, name, action, *, at=None, size=None, actor=None, room=None, priority=0, when="1", enter="", leave=""
+    ):
         return self.hotspots.add(name, action, at, size, actor, room, priority, when, enter, leave)
 
     def shooter(
-        self, name="player", *, direction="right", scroll=1, every=1, movement="free",
-        walls="stop", damage=1, aim="forward", fire=True, **options,
+        self,
+        name="player",
+        *,
+        direction="right",
+        scroll=1,
+        every=1,
+        movement="free",
+        walls="stop",
+        damage=1,
+        aim="forward",
+        fire=True,
+        **options,
     ):
         """Scroll through an existing room. Set fire=False to supply a custom weapon."""
-        self.use("shooter", direction=direction, scroll=scroll, every=every, movement=movement,
-                 walls=walls, damage=damage, aim=aim)
+        self.use(
+            "shooter",
+            direction=direction,
+            scroll=scroll,
+            every=every,
+            movement=movement,
+            walls=walls,
+            damage=damage,
+            aim=aim,
+        )
         options.setdefault("health", 3)
         options.setdefault("speed", 2)
         player = self.player(name, controller="shooter", **options)
@@ -86,16 +115,37 @@ class Gameplay:
         return self.actor(name, role="pickup", **options)
 
     def npc(
-        self, name, text, *, speaker="", choices=None, schedule=None, reactions=None, button="a",
-        reach=0, facing=False, priority=0, consume=None, when=None, **options
+        self,
+        name,
+        text,
+        *,
+        speaker="",
+        choices=None,
+        schedule=None,
+        reactions=None,
+        button="a",
+        reach=0,
+        facing=False,
+        priority=0,
+        consume=None,
+        when=None,
+        **options,
     ):
         talk = self.dialogue(name, text, speaker=speaker, choices=choices)
         for i, (condition, line) in enumerate(reversed(list((reactions or {}).items()))):
             reply = self.dialogue(f"{name}_alt{i}", line, speaker=speaker)
             talk = f"if ({condition}) {{ {reply}; }} else {{ {talk}; }}"
         interactions.register(
-            self.actors, name, talk + ";", button=button, reach=reach, facing=facing,
-            priority=priority, consume=consume, edge="enter" if button is None else "stay", when=when
+            self.actors,
+            name,
+            talk + ";",
+            button=button,
+            reach=reach,
+            facing=facing,
+            priority=priority,
+            consume=consume,
+            edge="enter" if button is None else "stay",
+            when=when,
         )
         actor = self.actor(name, role="npc", **options)
         if schedule:
@@ -103,14 +153,33 @@ class Gameplay:
         return actor
 
     def trigger(
-        self, name, action, *, once=False, button=None, reach=0, facing=False, priority=0,
-        consume=None, edge="stay", when=None, **options
+        self,
+        name,
+        action,
+        *,
+        once=False,
+        button=None,
+        reach=0,
+        facing=False,
+        priority=0,
+        consume=None,
+        edge="stay",
+        when=None,
+        **options,
     ):
         switch(once, f"{name} once")
         action = code(action, name) + ("; hr_take(other);" if once else ";")
         interactions.register(
-            self.actors, name, action, button=button, reach=reach, facing=facing,
-            priority=priority, consume=consume, edge=edge, when=when
+            self.actors,
+            name,
+            action,
+            button=button,
+            reach=reach,
+            facing=facing,
+            priority=priority,
+            consume=consume,
+            edge=edge,
+            when=when,
         )
         return self.actor(name, role="trigger", persistent=once, **options)
 

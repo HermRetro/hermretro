@@ -4,7 +4,8 @@ from ...compiler.contract import number
 from .catalog import items, string, symbol
 from .maps import Backgrounds, CONTROLLERS
 from .scripts import Scripts
-from .sprites import Sprites, direction
+from .sprites import Sprites, animation_speed, direction
+from .targets import DIRECTIONS, placements
 from .values import coordinate, literal
 
 
@@ -52,10 +53,6 @@ def check_scripts(row, allowed):
         raise ValueError(f"Port additional scripts {unknown}")
 
 
-def animation_speed(value):
-    return min(255, 1 + number(value, 0, 255, "animation speed"))
-
-
 class Scenes:
     def __init__(self, catalog, game, variables, extensions):
         self.catalog = catalog
@@ -63,7 +60,7 @@ class Scenes:
         self.game = game
         self.backgrounds = Backgrounds(catalog, game)
         self.sprites = Sprites(catalog, game)
-        self.scripts = Scripts(catalog, game, variables, extensions)
+        self.scripts = Scripts(catalog, game, variables, extensions, self.sprites)
         self.player = None
         self.clips = {}
         self.origin = None
@@ -81,21 +78,30 @@ class Scenes:
         for scene in scenes:
             uid = scene["id"]
             path = self.catalog.paths["scene", uid]
+            children = []
+            for kind, row in self.catalog.children[uid]:
+                resource = self.catalog.paths[kind, row["id"]]
+                try:
+                    children.append((kind, resource, placement(self.catalog, kind, row)))
+                except ValueError as exc:
+                    self.diag.block(resource, exc)
+            self.scripts.targets[uid] = placements(
+                self.game, self.catalog, uid, self.scripts.players.get(uid), children
+            )
             try:
                 check_scripts(scene, {"script"})
                 self.scripts.task(uid, path + ".script", scene.get("script", []), start=True)
             except ValueError as exc:
                 self.diag.block(path, exc)
-            for kind, row in self.catalog.children[uid]:
-                path = self.catalog.paths[kind, row["id"]]
+            for kind, path, row in children:
                 try:
-                    row = placement(self.catalog, kind, row)
                     if kind == "actor":
                         self.actor(scene, path, row)
                     else:
                         self.trigger(scene, path, row)
                 except ValueError as exc:
                     self.diag.block(path, exc)
+        self.scripts.actors.finish()
 
     def hero(self, scene, room, first):
         uid = scene["id"]
@@ -160,9 +166,10 @@ class Scenes:
         face = direction(row.get("direction", "down"))
         body, clips = self.sprites.load(scene, row.get("spriteSheetId"), face)
         options = body.placement(x, y)
-        self.scripts.task(uid, path + ".startScript", row.get("startScript", []), start=True)
-        self.scripts.task(uid, path + ".updateScript", row.get("updateScript", []), start=True, loop=True)
-        action = self.scripts.task(uid, path + ".script", row.get("script", []))
+        owner = row["id"]
+        self.scripts.task(uid, path + ".startScript", row.get("startScript", []), start=True, owner=owner)
+        self.scripts.task(uid, path + ".updateScript", row.get("updateScript", []), start=True, loop=True, owner=owner)
+        action = self.scripts.task(uid, path + ".script", row.get("script", []), owner=owner)
         if action and scene["type"] != "POINTNCLICK":
             actor = self.game.trigger(name, action, room=room, button="a", reach=8, facing=True, **options)
         else:
@@ -170,6 +177,9 @@ class Scenes:
             if action:
                 self.game.hotspot(name, action, actor=name, room=room)
         actor.origin(*body.offset)
+        if face != "down":
+            ref = self.game.actor_ref(name, room=room)
+            self.game.native(f"if (stage==ROOM_{room}) {ref}.state={DIRECTIONS.index(face)};", phase="enter")
         if clips and row.get("animate"):
             actor.animation("idle", clips["idle"][face], speed=animation_speed(row.get("animSpeed", 15)))
 

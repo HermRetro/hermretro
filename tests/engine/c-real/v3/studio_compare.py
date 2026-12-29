@@ -29,16 +29,28 @@ def trace(game, field):
     return game.memory[field] + 256 * game.memory[field + 1], start, end
 
 
-original, address, imported = sys.argv[1:]
+def memory(game, addresses):
+    return [game.memory[field] + 256 * game.memory[field + 1] for field in addresses]
+
+
+original, address, imported, *fields = sys.argv[1:]
 native = PyBoy(original, window="null", sound_emulated=False)
 try:
     native.set_emulation_speed(0)
     native.tick(210, False)
-    before = trace(native, int(address))
+    if fields:
+        before = memory(native, [int(address) + i * 2 for i in range(len(fields))])
+    else:
+        before = trace(native, int(address))
 finally:
     native.stop(save=False)
 
 with boot(imported) as (game, symbols):
+    if fields:
+        slots = [next(v for k, v in symbols.items() if k.startswith(f"gs_{name}_")) for name in fields]
+        after = memory(game, slots)
+        assert before == after, dict(zip(fields, zip(before, after, strict=True), strict=True))
+        sys.exit()
     after = trace(game, next(v for k, v in symbols.items() if k.startswith("gs_pears_")))
 
 assert before[0] == after[0] == 24, (before[0], after[0])

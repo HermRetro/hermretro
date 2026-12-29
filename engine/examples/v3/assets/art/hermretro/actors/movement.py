@@ -5,6 +5,7 @@ from pathlib import Path
 from ..compiler.contract import number
 from ..compiler.emit import array
 from . import handling
+from .clips import motion_clips
 from .prefabs import ALIASES, CONTROLS, index
 
 
@@ -63,8 +64,17 @@ RANGES = (
 
 
 ABILITIES = dict(
-    dash=dict(distance=24, frames=6, cooldown=24, button="b", from_state="any", axis="free",
-              require_input=False, gravity=False, jump_after=0),
+    dash=dict(
+        distance=24,
+        frames=6,
+        cooldown=24,
+        button="b",
+        from_state="any",
+        axis="free",
+        require_input=False,
+        gravity=False,
+        jump_after=0,
+    ),
     double_jump=dict(extra=1, strength=100),
     wall_jump=dict(limit=0, kick=0, frames=4),
     push=dict(delay=0),
@@ -210,16 +220,7 @@ def tuning(actors, out, plan):
         "extern int16_t throttle;",
         "extern uint8_t thrown;",
     ]
-    for name in ("idle", "run", "jump", "hurt", "fall", "dash", "attack", "hang", "slide", "swim", "climb", "push", "float"):
-        variants = [d for d in ("left", "right", "up", "down") if f"{name}_{d}" in actor.clips]
-        if name in actor.clips or variants:
-            default = name if name in actor.clips else f"{name}_{variants[0]}"
-            selected = f"CLIP_{actor.name}_{default}"
-            for direction in variants:
-                selected = (
-                    f"(facing==J_{direction.upper()} ? CLIP_{actor.name}_{name}_{direction} : {selected})"
-                )
-            constants.append(f"#define HR_CLIP_{name.upper()} {selected}")
+    constants.extend(motion_clips(actor))
     out.files["game_motion.c"] = '#include "art.h"\n'
     if not options["gravity"] and any(CONTROLS[i] in ("platformer", "climb") for i in modes):
         # Round cumulative height, then difference. This preserves the requested

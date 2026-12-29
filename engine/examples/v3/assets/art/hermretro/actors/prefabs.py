@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 
 from ..compiler.contract import ident, number
-from .clips import clip
+from .clips import MOTIONS, clip
 from .reactions import Reaction
 from .rules import add_rule
 
@@ -62,6 +62,7 @@ class Actor:
     tuning: dict = field(default_factory=dict)
     abilities: dict = field(default_factory=dict)
     clips: dict = field(default_factory=dict)
+    variants: dict = field(default_factory=dict)
     reactions: list = field(default_factory=list)
     defeat_actions: list = field(default_factory=list)
     rules: dict = field(default_factory=dict)
@@ -188,17 +189,28 @@ class Actor:
         self.layers.append((ident(sprite), offset, socket, when))
         return self
 
-    def animation(self, name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None):
+    def animation(
+        self, name, frames, *, speed=6, loop=True, events=None, then=None, boxes=None, sockets=None, when=None
+    ):
         variants = frames if isinstance(frames, dict) else {None: frames}
         if not variants:
             raise ValueError(f"{name} needs at least one direction")
+        base = name
+        if when is not None:
+            if name not in MOTIONS or not isinstance(when, str) or not when.strip():
+                raise ValueError(f"{self.name}: conditional animation needs a player motion and a nonempty when")
+            name = f"v{len(self.variants.get(base, []))}_{name}"
+        additions = {}
         for direction, poses in variants.items():
             if direction is not None:
                 index(("up", "down", "left", "right"), direction, "direction")
             label = ident(name if not direction else name + "_" + direction)
             if label in self.clips:
                 raise ValueError(f"{self.name} already defines {label}")
-            self.clips[label] = clip(poses, speed, loop, events, then, boxes, sockets)
+            additions[label] = clip(poses, speed, loop, events, then, boxes, sockets)
+        self.clips.update(additions)
+        if when is not None:
+            self.variants.setdefault(base, []).append((when, name))
         if boxes:
             self.game.use("contact")
         return self

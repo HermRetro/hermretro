@@ -1,7 +1,8 @@
 """Bounded emulator experiments. Only input recipes and selectors go in the project."""
 
 from ..compiler.contract import ident, number
-from .assertions import actor_slot, asserted_room, resolve
+from ..actors.slots import actor_slot
+from .assertions import asserted_room, resolve
 from .milestones import milestones
 
 
@@ -63,8 +64,14 @@ class Studies:
         """Require changes in order, each (first frame, last frame, expected fields)."""
         return self._add(
             name,
-            dict(probe="milestones", inputs=inputs, events=events, setup=setup,
-                 presses={} if presses is None else presses, screen=screen),
+            dict(
+                probe="milestones",
+                inputs=inputs,
+                events=events,
+                setup=setup,
+                presses={} if presses is None else presses,
+                screen=screen,
+            ),
         )
 
     def idle(self, field="won", *, name="idle", frames=300, value=1, policy="forbid", setup=None):

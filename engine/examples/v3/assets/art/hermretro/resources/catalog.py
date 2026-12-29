@@ -43,6 +43,8 @@ def actors(graph):
             for pose in clip.frames:
                 graph.link(key, "sprite", pose)
             graph.native(key, *clip.events.values())
+        for variants in actor.variants.values():
+            graph.native(key, *(condition for condition, _ in variants))
         for pose, *_, condition in (*actor.appearances, *actor.layers):
             graph.link(key, "sprite", pose)
             graph.native(key, condition)

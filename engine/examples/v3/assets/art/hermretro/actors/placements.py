@@ -48,6 +48,7 @@ class Actors:
         self.extra = 0
         self.capacity = 0
         self.records = []
+        self.references = {}
         self.on_contact = {}
         self.interactions = {}
         self.pickups = {}
@@ -99,9 +100,7 @@ class Actors:
         if role not in ("actor", "player"):
             self.game.use("contact")
         if unknown := options.keys() - OPTIONS:
-            raise ValueError(
-                f"{actor.name}: unknown options {sorted(unknown)}. Choose from {sorted(OPTIONS)}"
-            )
+            raise ValueError(f"{actor.name}: unknown options {sorted(unknown)}. Choose from {sorted(OPTIONS)}")
         # Keep only explicit overrides above the shared prefab. Later tuning
         # remains visible to every placement that inherits that setting.
         self.spawns.append((actor, room, ChainMap(values, actor.values)))

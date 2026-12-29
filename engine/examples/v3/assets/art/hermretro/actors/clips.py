@@ -4,6 +4,32 @@ from dataclasses import dataclass
 
 from ..compiler.contract import ident, number
 
+MOTIONS = ("idle", "run", "jump", "hurt", "fall", "dash", "attack", "hang", "slide", "swim", "climb", "push", "float")
+
+
+def selection(actor, name):
+    directions = [d for d in ("left", "right", "up", "down") if f"{name}_{d}" in actor.clips]
+    if name not in actor.clips and not directions:
+        return None
+    default = name if name in actor.clips else f"{name}_{directions[0]}"
+    selected = f"CLIP_{actor.name}_{default}"
+    for direction in directions:
+        selected = f"(facing==J_{direction.upper()} ? CLIP_{actor.name}_{name}_{direction} : {selected})"
+    return selected
+
+
+def motion_clips(actor):
+    if actor.variants:
+        yield "#define HR_PLAYER_VARIANTS 1"
+    for name in MOTIONS:
+        selected = selection(actor, name)
+        if not selected and name in actor.variants:
+            raise ValueError(f"{actor.name}: give {name} a default animation without when")
+        for condition, label in actor.variants.get(name, []):
+            selected = f"(({condition}) ? {selection(actor, label)} : {selected})"
+        if selected:
+            yield f"#define HR_CLIP_{name.upper()} {selected}"
+
 
 @dataclass(frozen=True)
 class Clip:
@@ -29,6 +55,4 @@ def clip(poses, speed, loop, events, then, boxes, sockets):
     for key, positions in (sockets or {}).items():
         if len(positions) != len(frames):
             raise ValueError(f"{key} needs one offset per frame")
-    return Clip(
-        frames, delays, bool(loop), events or {}, ident(then) if then else None, boxes or {}, sockets or {}
-    )
+    return Clip(frames, delays, bool(loop), events or {}, ident(then) if then else None, boxes or {}, sockets or {})

@@ -27,6 +27,8 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
   `field:`, `scene:` and `actor:` for source IDs.
 
 Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
+Actor events resolve IDs, `$self$` and script arguments per scene. Player sprite swaps preserve
+the original collision box. Position events read `x` and `y` to move, `vectorX` and `vectorY` to measure.
 The importer reads collision planes, sprites, placements, prefabs and a
 subset of event scripts, including [GBVM](gbvm.md). Unsupported active scripts or native
 engine extensions block conversion with a source location. Imported JavaScript and native code never run.

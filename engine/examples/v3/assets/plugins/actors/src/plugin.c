@@ -52,6 +52,12 @@ uint8_t hr_spawn(uint8_t kind, int16_t x, int16_t y, uint8_t pose) BANKED {
     i = 1;
 #endif
     while (i < HR_CAPACITY && i < actor_count) {
+#ifdef HR_NAMED_SLOT
+        if (actors[i].ignore & HR_NAMED_SLOT) {
+            ++i;
+            continue;
+        }
+#endif
 #ifdef HR_USE_waves
         if (!actors[i].enabled && !actors[i].wave) break;
 #else

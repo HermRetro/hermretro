@@ -64,7 +64,7 @@ GUIDES = {
 
 
 CALLS = {
-    "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.collisions actor.animation actor.layer actor.pose actor.origin actor.hitboxes actor.fit_hitbox",
+    "actors": "g.actor g.actor_ref g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.collisions actor.animation actor.layer actor.pose actor.origin actor.hitboxes actor.fit_hitbox",
     "tile_stream": "g.data g.upload g.upload_map",
     "animation": "g.animated_tile g.terrain actor.animation actor.layer",
     "audio": "g.sfx g.audio.sample g.audio.load_effect g.audio.active g.audio.stop g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",

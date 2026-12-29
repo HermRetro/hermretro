@@ -1,6 +1,27 @@
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("disabled named placements keep their slot when another actor spawns", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(slot=99)
+g.room("port")
+g.room("deck")
+g.actor("pilot",at=(40,40),room="port")
+sail=g.actor("sail",at=(56,40),room="port")
+g.spawn(sail,at=(40,40),room="deck")
+ref=g.actor_ref("pilot",room="port")
+g.controls(a=f"hr_take(&{ref});hr_take(&actors[1]);slot=hr_spawn(KIND_sail,88,40,0)",
+           b=f"{ref}.enabled=1",right="hr_go(ROOM_deck,-1,-1)",
+           select="hr_take(&actors[0]);slot=hr_spawn(KIND_sail,96,40,0)")
+g.test("reuse","a:3 -:8").expect(slot=1,actors={"pilot":{"enabled":0,"x":40},"sail":{"x":88}},room="port").then(
+    "b:3 -:8",actors={"pilot":{"enabled":1,"x":40}},room="port"
+).then("right:3 -:25 select:3 -:8",room="deck",slot=0,actors={"sail":{"x":96}},overflow=0)
+g.build()`,
+  );
+});
+
 test(
   "Actor waves restore prefab state, respect reserved slots and restart on entering another room",
   { skip },

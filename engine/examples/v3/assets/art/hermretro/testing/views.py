@@ -5,7 +5,7 @@ import zlib
 
 from ..actors.prefabs import ROLES
 from ..compiler.contract import number
-from .assertions import actor_slot, room_id
+from ..actors.slots import actor_slot, room_id
 
 
 def actor_view(game, slot, stage, clips):

@@ -18,7 +18,14 @@ static uint8_t hr_place_rows(const hr_spawn_t *rows, uint16_t base, uint8_t coun
         a->wave = s->wave;
 #endif
         a->id = base + i;
-        if (s->persistent && (collected[a->id >> 3] & (1u << (a->id & 7)))) continue;
+#ifdef HR_NAMED_SLOT
+        /* Share one byte in ROM. Keep the runtime persistence flag boolean. */
+        a->ignore = s->persistent & HR_NAMED_SLOT;
+        a->persistent = s->persistent & 1;
+#else
+        a->persistent = s->persistent;
+#endif
+        if (a->persistent && (collected[a->id >> 3] & (1u << (a->id & 7)))) continue;
         a->kind = s->kind;
 #ifdef HR_USE_waves
         if (!group && s->wave) continue;
@@ -47,7 +54,6 @@ static uint8_t hr_place_rows(const hr_spawn_t *rows, uint16_t base, uint8_t coun
         a->distance = s->distance;
         a->delay = s->delay;
         a->dir = s->dir;
-        a->persistent = s->persistent;
 #ifdef HR_HAS_IDLE
         hr_start_clip(a);
 #endif

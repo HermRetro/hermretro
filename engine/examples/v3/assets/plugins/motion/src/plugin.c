@@ -1,5 +1,8 @@
 #include "controls.h"
 #include "handling.h"
+#ifdef HR_PLAYER_VARIANTS
+#include "game_fields.h"
+#endif
 
 uint16_t abilities = HR_ABILITIES;
 uint8_t grounded, facing, jumps, inverted, carrying, dashing, on_ladder, in_water;

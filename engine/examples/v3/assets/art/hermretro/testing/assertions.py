@@ -3,36 +3,11 @@
 import re
 
 from ..actors.prefabs import AI
+from ..actors.slots import actor_slot, room_id
 from ..compiler.contract import ident
 from .proofs import Proofs
 
 SELECTOR = re.compile(r"[A-Za-z_]\w*(?:\[\d+\]|\.[a-zA-Z_]\w*)*(?::[iu](?:8|16))?", re.ASCII)
-
-
-def room_id(game, name):
-    rooms = [r.name for r in game.world.rooms]
-    label = getattr(name, "name", name)
-    if label not in rooms:
-        raise ValueError(f"Unknown room {label!r}. Choose from {rooms}")
-    return rooms.index(label)
-
-
-def actor_slot(game, name, room):
-    label = getattr(name, "name", name)
-    kinds = list(game.actors.types)
-    if label not in kinds:
-        raise ValueError(f"Unknown actor {label!r}. Choose from {kinds}")
-    if room is None and len(game.world.rooms) > 1:
-        raise ValueError(f"Choose room= for assertions about {label}")
-    stage = 0 if room is None else room_id(game, room)
-    if stage >= len(game.actors.records):
-        raise ValueError(f"Place {label} before checking it")
-    matches = [i for i, spawn in enumerate(game.actors.records[stage]) if kinds[spawn.kind] == label]
-    if len(matches) != 1:
-        raise ValueError(
-            f"{label}: found {len(matches)} placements in room {stage}. Use an explicit actors[i] selector"
-        )
-    return matches[0]
 
 
 def dialogue_id(game, label):
@@ -47,9 +22,7 @@ def dialogue_id(game, label):
 def choice_id(game, message, label):
     messages = list(game.ui.messages.values())
     if type(message) is not int or not 1 <= message <= len(messages):
-        raise ValueError(
-            "Check a named choice together with its dialogue, e.g. dialogue='shop', choice='Buy'"
-        )
+        raise ValueError("Check a named choice together with its dialogue, e.g. dialogue='shop', choice='Buy'")
     options = list(messages[message - 1].choices)
     if label not in options:
         raise ValueError(f"Unknown choice {label!r}. Use an original label from {options}")

@@ -4,6 +4,7 @@ import re
 
 from ...compiler.contract import BUTTONS, number
 from .catalog import items, string
+from .targets import DIRECTIONS
 
 COMPARE = {"eq": "==", "ne": "!=", "gt": ">", "lt": "<", "gte": ">=", "lte": "<="}
 MATH = {"add": "+", "sub": "-", "mul": "*", "bAND": "&", "bOR": "|", "bXOR": "^"}
@@ -73,21 +74,21 @@ class Variables:
                 if self.refs.setdefault(label, name) != name:
                     raise ValueError(f"Ambiguous variable {label}")
 
-    def field(self, raw, bindings):
+    def field(self, raw, site):
         if isinstance(raw, dict) and raw.get("type") == "variable":
             raw = raw.get("value")
         if type(raw) is int:
             raw = str(raw)
         key = string(raw, "variable reference")
-        if key in bindings:
-            return bindings[key]
+        if key in site.bindings:
+            return site.bindings[key]
         if key not in self.refs and re.fullmatch(r"0|[1-9][0-9]{0,2}", key) and int(key) < 512:
             self.declare({"id": key, "name": f"v{key}"})
         if key not in self.refs:
             raise ValueError(f"Unknown variable {key!r}")
         return self.refs[key]
 
-    def value(self, raw, bindings, depth=0):
+    def value(self, raw, site, depth=0):
         if depth > 12:
             raise ValueError("Expression nesting exceeds 12")
         if type(raw) is bool:
@@ -95,8 +96,14 @@ class Variables:
         if not isinstance(raw, dict) or raw.get("type") == "number":
             return str(literal(raw))
         kind = string(raw.get("type"), "expression type")
+        if kind == "property":
+            return site.actor(raw.get("target")).read(raw.get("property"))
+        if kind == "direction":
+            if raw.get("value") not in DIRECTIONS:
+                raise ValueError("Choose an actor direction")
+            return str(DIRECTIONS.index(raw["value"]))
         if kind == "variable":
-            return self.field(raw, bindings)
+            return self.field(raw, site)
         if kind in ("true", "false"):
             return str(int(kind == "true"))
         if kind == "constant":
@@ -105,26 +112,26 @@ class Variables:
                 return str(self.constants[key])
             raise ValueError(f"Unknown constant {key!r}")
         if kind == "not":
-            return f"(!{self.value(raw.get('value'), bindings, depth + 1)})"
+            return f"(!{self.value(raw.get('value'), site, depth + 1)})"
         if kind in MATH or kind in COMPARE or kind in LOGIC:
             return expression(
                 kind,
-                self.value(raw.get("valueA"), bindings, depth + 1),
-                self.value(raw.get("valueB"), bindings, depth + 1),
+                self.value(raw.get("valueA"), site, depth + 1),
+                self.value(raw.get("valueB"), site, depth + 1),
             )
         raise ValueError(f"Unsupported expression type {kind!r}")
 
-    def math(self, args, bindings):
-        field = self.field(args.get("vectorX"), bindings)
+    def math(self, args, site):
+        field = self.field(args.get("vectorX"), site)
         if args.get("clamp"):
             raise ValueError("Clamped math needs an explicit V3 rule")
         source = args.get("other", "val")
         if source == "var":
-            amount = self.field(args.get("vectorY"), bindings)
+            amount = self.field(args.get("vectorY"), site)
         elif source in ("true", "false"):
             amount = str(int(source == "true"))
         elif source in ("val", "value"):
-            amount = self.value(args.get("value", 0), bindings)
+            amount = self.value(args.get("value", 0), site)
         else:
             raise ValueError(f"Unsupported math operand {source!r}")
         op = string(args.get("operation") or "set", "operation")
@@ -134,9 +141,9 @@ class Variables:
             amount = field
         return f"{field}={amount}"
 
-    def predicate(self, command, args, bindings, where):
+    def predicate(self, command, args, site):
         if command == "EVENT_IF":
-            return self.value(args.get("condition"), bindings)
+            return self.value(args.get("condition"), site)
         if command == "EVENT_IF_INPUT":
             return "held & " + mask(args.get("input"))
         if command == "EVENT_IF_COLOR_SUPPORTED":
@@ -144,42 +151,42 @@ class Variables:
         if command == "EVENT_IF_CURRENT_SCENE_IS":
             return "stage==ROOM_" + self.catalog.name("scene", args.get("sceneId"))
         if command == "EVENT_IF_VALUE_COMPARE":
-            left = self.field(args.get("vectorX"), bindings)
-            right = self.field(args.get("vectorY"), bindings)
+            left = self.field(args.get("vectorX"), site)
+            right = self.field(args.get("vectorY"), site)
         else:
-            left = self.field(args.get("variable"), bindings)
+            left = self.field(args.get("variable"), site)
             if command == "EVENT_IF_TRUE":
                 return left
             if command == "EVENT_IF_FALSE":
                 return "!" + left
             if "value" in args and "comparator" not in args:
                 self.catalog.diag.note(
-                    f"{where}: EVENT_IF_VALUE uses comparator. GB Studio 4.3 ignores value and compares with zero."
+                    f"{site.path}: EVENT_IF_VALUE uses comparator. GB Studio 4.3 ignores value and compares with zero."
                 )
-            right = self.value(args.get("comparator", 0), bindings)
+            right = self.value(args.get("comparator", 0), site)
         operation = args.get("operator")
         if operation not in COMPARE.values():
             raise ValueError(f"Use a comparison operator, got {operation!r}")
         return f"({left} {operation} {right})"
 
-    def assignment(self, command, args, bindings):
+    def assignment(self, command, args, site):
         if command == "EVENT_VARIABLE_MATH":
-            return self.math(args, bindings)
-        field = self.field(args.get("variable"), bindings)
+            return self.math(args, site)
+        field = self.field(args.get("variable"), site)
         if command == "EVENT_SET_VALUE":
-            value = self.value(args.get("value"), bindings)
+            value = self.value(args.get("value"), site)
         elif command in ("EVENT_INC_VALUE", "EVENT_DEC_VALUE"):
             value = expression("add" if command == "EVENT_INC_VALUE" else "sub", field, "1")
         else:
             value = int(command == "EVENT_SET_TRUE")
         return f"{field}={value}"
 
-    def text(self, raw, bindings):
+    def text(self, raw, site):
         if not isinstance(raw, str) or len(raw) > 4096 or any(c in raw for c in "{}"):
             raise ValueError("Use plain dialogue text up to 4096 characters")
         text = re.sub(
             r"\$([0-9]{1,3}|V\d+)\$",
-            lambda m: "{" + self.field(str(int(m[1])) if m[1].isdecimal() else m[1], bindings) + "}",
+            lambda m: "{" + self.field(str(int(m[1])) if m[1].isdecimal() else m[1], site) + "}",
             raw,
         )
         if re.search(r"\$[^ ]+\$|![A-Z][^!]*!|\\[0-9]{3}", text):

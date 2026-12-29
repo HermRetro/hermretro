@@ -45,6 +45,8 @@ def compile_clips(actors, out):
     cases = []
     names = []
     for actor in actors.types.values():
+        if actor.variants and actor is not actors.player:
+            raise ValueError(f"{actor.name}: use conditional animation only for the player or use actor.pose")
         for name, clip in actor.clips.items():
             number(len(names), 0, 254, "previous animation clips")
             poses, delays, loop, events = clip.frames, clip.delays, clip.loop, clip.events

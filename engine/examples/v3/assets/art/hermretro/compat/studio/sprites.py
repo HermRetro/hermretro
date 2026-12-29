@@ -19,6 +19,10 @@ STATES = {
 }
 
 
+def animation_speed(value):
+    return min(255, 1 + number(value, 0, 255, "animation speed"))
+
+
 def shade(r, g, b, a):
     if a < 200 or (g > 249 and r < 180 and b < 20) or (b >= 200 and g < 20):
         return 0

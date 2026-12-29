@@ -3,6 +3,29 @@ import test from "node:test";
 import { PNG } from "pngjs";
 import { compose, fixture, skip } from "./fixture.mjs";
 
+test("player motion selects independent tracks and restores the base clip", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game()
+g.state(outfit=0,turned=0,finished=0)
+g.sprite("bare","111")
+g.sprite("plume","222")
+g.sprite("crown","333")
+p=g.player(at=(40,40),sprite="bare")
+p.animation("idle","bare")
+p.animation("idle",{"left":"bare plume crown","right":"plume crown"},speed=2,when="outfit>=1",events={1:"turned=1"})
+p.animation("idle","crown",when="outfit==2",events={0:"finished=1"})
+g.controls(a="++outfit",b="outfit=0")
+g.test("wardrobe","-:10").expect(hero={"clip":1},turned=0,finished=0).then(
+    "a:2 -:10",hero={"clip":3},turned=1,finished=0
+).then("left:3 -:12",hero={"clip":2}).then(
+    "a:2 -:10",hero={"clip":4},finished=1
+).then("b:2 -:10",hero={"clip":1},outfit=0)
+g.build()`,
+  );
+});
+
 test(
   "a CGB illustration displays 288 distinct colors, then restores the map, sprites and input",
   { skip },

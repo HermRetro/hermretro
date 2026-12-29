@@ -2,6 +2,38 @@ from .fixture import PortableGame
 
 
 class Gameplay(PortableGame):
+    def test_named_slots_resolve_after_player_sort_and_marker_expansion(self):
+        game = """g=Game()
+guard=g.actor_ref("guard",room="town")
+g.room("town",["@...G"])
+a=g.actor("guard",at="G")
+g.player(at="@")
+assert guard==g.actor_ref(a,room="town")
+g.on("1",f"{guard}.hidden=1")
+g.build()"""
+        self.convert(game)
+        self.assertTrue(any("#define HR_SLOT_0 1" in header.read_text() for header in self.index.parent.glob("*.h")))
+        for old, new, error in [
+            ("@...G", "@..GG", "found 2 placements"),
+            ('g.actor_ref("guard"', 'g.actor_ref("ghost"', "Unknown actor"),
+            ('room="town"', 'room="other"', "Unknown room"),
+        ]:
+            self.convert(game.replace(old, new).replace("assert guard==", ""), fails=error)
+
+    def test_animation_variants_require_a_player_an_expression_and_a_fallback(self):
+        base = """g=Game()
+g.sprite("hat","1")
+p=g.player(sprite="hat")
+p.animation("idle","hat",when="1")
+g.build()"""
+        for old, new, error in [
+            ('when="1"', 'when=""', "nonempty when"),
+            ('"idle"', '"unknown"', "player motion"),
+            ("g.player(", 'g.actor("rival",', "only for the player"),
+            ("", "", "give idle a default"),
+        ]:
+            self.convert(base.replace(old, new), fails=error)
+
     def test_undo_and_timed_shield_reject_inconsistent_bindings(self):
         for call, reason in [
             ('g.undo("turn","turn")', "once"),

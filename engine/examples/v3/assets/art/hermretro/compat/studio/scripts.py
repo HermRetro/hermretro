@@ -1,11 +1,13 @@
 """Lower event lists to room tasks, preserving the offending resource and node on failure."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from ...compiler.contract import number
+from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents, group_writes
 from .catalog import items, string, symbol
 from .sound import SoundEvents
 from .sprites import direction
+from .targets import Site, task_name
 from .values import buttons, coordinate, literal, mask
 
 ASSIGNMENTS = {
@@ -16,7 +18,7 @@ ASSIGNMENTS = {
     "EVENT_DEC_VALUE",
     "EVENT_VARIABLE_MATH",
 }
-CONDITIONS = {
+CONDITIONS = ACTOR_CONDITIONS | {
     "EVENT_IF",
     "EVENT_IF_TRUE",
     "EVENT_IF_FALSE",
@@ -38,35 +40,25 @@ BRANCHES = {"EVENT_GROUP", "EVENT_SET_INPUT_SCRIPT"}
 SAVES = {"EVENT_SAVE_DATA", "EVENT_LOAD_DATA", "EVENT_IF_SAVED_DATA", "EVENT_PEEK_DATA", "EVENT_CLEAR_DATA"}
 
 
-@dataclass(frozen=True)
-class Site:
-    scene: str
-    path: str
-    bindings: dict
-    stack: tuple = ()
-    depth: int = 0
-
-    def child(self, key):
-        return replace(self, path=self.path + key, depth=self.depth + 1)
-
-
 class Scripts:
-    def __init__(self, catalog, game, variables, extensions):
+    def __init__(self, catalog, game, variables, extensions, sprites):
         self.catalog = catalog
         self.diag = catalog.diag
         self.game = game
         self.variables = variables
+        self.actors = ActorEvents(catalog, game, variables, sprites)
+        self.targets = {}
         self.sounds = SoundEvents(catalog, game.audio)
         self.extensions = extensions
         self.players = {}
         self.bound = set()
         self.remaining = 4096
 
-    def task(self, uid, where, rows, *, start=False, loop=False):
-        steps = self.block(Site(uid, where, {}), rows)
+    def task(self, uid, where, rows, *, start=False, loop=False, owner="player"):
+        steps = self.block(Site(uid, where, self.targets[uid], owner), rows)
         if not steps:
             return ""
-        name = symbol("task", where, "task")
+        name = task_name(where)
         room = self.catalog.name("scene", uid)
         return self.game.task(name, *steps, room=room, start=start, loop=loop)
 
@@ -110,30 +102,33 @@ class Scripts:
                 result.extend(self.lower(position, cmd, args, children, node.get("id")))
             except ValueError as exc:
                 self.diag.block(position.path, exc)
-        return result
+        return group_writes(result)
 
     def lower(self, site, cmd, args, children, identifier):
         variables = self.variables
-        bindings = site.bindings
 
         def branch(key):
             return self.block(site.child("." + key), children.get(key, []))
 
         if cmd in SAVES:
             return self.save(site, cmd, args, identifier, branch)
+        if cmd in ACTOR_EVENTS:
+            return self.actors.action(site, cmd, args)
         if cmd in ASSIGNMENTS:
-            return [("do", variables.assignment(cmd, args, bindings))]
+            return [("write", variables.assignment(cmd, args, site))]
         if cmd in FLAGS:
-            field = variables.field(args.get("variable"), bindings)
+            field = variables.field(args.get("variable"), site)
             value = sum(1 << i for i in range(16) if args.get(f"flag{i + 1}"))
-            return [("do", f"{field}{FLAGS[cmd]}{value}u")]
+            return [("write", f"{field}{FLAGS[cmd]}{value}u")]
         if cmd in CONDITIONS:
-            if cmd == "EVENT_IF_FLAGS_COMPARE":
-                field = variables.field(args.get("variable"), bindings)
+            if cmd in ACTOR_CONDITIONS:
+                test = self.actors.condition(site, cmd, args)
+            elif cmd == "EVENT_IF_FLAGS_COMPARE":
+                field = variables.field(args.get("variable"), site)
                 flag = number(args.get("flag"), 0, 15, "flag")
                 test = f"{field} & {1 << flag}u"
             else:
-                test = variables.predicate(cmd, args, bindings, site.path)
+                test = variables.predicate(cmd, args, site)
             return [("if", test, branch("true"), [] if args.get("__disableElse") else branch("false"))]
         if cmd == "EVENT_GROUP":
             return branch("true")
@@ -160,9 +155,10 @@ class Scripts:
         if cmd == "EVENT_SWITCH_SCENE":
             return self.travel(args)
         if cmd == "EVENT_PLAYER_SET_SPRITE":
-            if site.scene not in self.players or args.get("spriteSheetId") != self.players[site.scene][0]:
-                raise ValueError("Port player sprite changes with a conditional pose")
-            return []
+            if "gs_player_skin" not in self.game.fields:
+                self.game.state(gs_player_skin=0)
+                self.game.native("gs_player_skin=0;", phase="enter")
+            return self.actors.player_sprite(site, args, self.players)
         if cmd == "EVENT_CALL_CUSTOM_EVENT":
             return self.call_script(site, args)
         if cmd == "EVENT_GBVM_SCRIPT":
@@ -189,8 +185,8 @@ class Scripts:
         if cmd == "EVENT_CLEAR_DATA":
             return [("do", f"hr_erase({slot})")]
         if cmd == "EVENT_PEEK_DATA":
-            src = self.variables.field(args.get("variableSource"), site.bindings)
-            dst = self.variables.field(args.get("variableDest"), site.bindings)
+            src = self.variables.field(args.get("variableSource"), site)
+            dst = self.variables.field(args.get("variableDest"), site)
             return [("do", f"if (!hr_peek({slot},SAVED_{src},&{dst})) {dst}=0")]
         label = symbol("save", string(identifier, "save event id"), "save")
         return [("save", label, slot, branch("true"), branch("load"))]
@@ -218,7 +214,7 @@ class Scripts:
         result = []
         for i, page in enumerate(pages):
             message = symbol("text", f"{site.path}/{i}", "page")
-            self.game.dialogue(message, self.variables.text(page, site.bindings))
+            self.game.dialogue(message, self.variables.text(page, site))
             result.append(("say", message))
         return result
 
@@ -243,8 +239,9 @@ class Scripts:
         if uid in site.stack:
             raise ValueError(f"Recursive custom script {uid}")
         params = script.get("variables", {})
-        if script.get("actors") or not isinstance(params, dict) or len(params) > 16:
-            raise ValueError("Use custom scripts with up to 16 variable parameters and no actor arguments")
+        actors = site.actor_arguments(script.get("actors", {}), args)
+        if not isinstance(params, dict) or len(params) > 16:
+            raise ValueError("Use custom scripts with up to 16 variable parameters")
         prep = []
         bindings = {}
         for parameter in items(list(params.values()), "parameters"):
@@ -253,19 +250,16 @@ class Scripts:
                 raise ValueError(f"Duplicate parameter {key}")
             raw = args.get(f"$variable[{key}]$")
             if parameter.get("passByReference"):
-                bindings[key] = self.variables.field(raw, site.bindings)
+                bindings[key] = self.variables.field(raw, site)
             else:
-                source = (
-                    self.variables.field(raw, site.bindings)
-                    if isinstance(raw, str)
-                    else self.variables.value(raw, site.bindings)
-                )
+                source = self.variables.field(raw, site) if isinstance(raw, str) else self.variables.value(raw, site)
                 name = symbol("argument", site.path + ":" + key, "arg")
                 self.game.state(**{name: 0})
                 prep.append(("do", f"{name}={source}"))
                 bindings[key] = name
         child = site.child(" -> " + self.catalog.paths["script", uid] + ".script")
-        return prep + self.block(replace(child, bindings=bindings, stack=site.stack + (uid,)), script.get("script", []))
+        child = replace(child, bindings=bindings, actors=actors, stack=site.stack + (uid,))
+        return prep + self.block(child, script.get("script", []))
 
     def assembly(self, site, args):
         if args.get("references"):
@@ -286,10 +280,12 @@ class Scripts:
                 kind, prop = "number", source
             raw = args.get(prop)
             if kind == "field":
-                values[key] = self.variables.field(raw, site.bindings)
+                values[key] = self.variables.field(raw, site)
             elif kind == "number":
                 values[key] = literal(raw)
-            elif kind in ("scene", "actor"):
+            elif kind == "actor":
+                values[key] = site.actor(raw).name
+            elif kind == "scene":
                 values[key] = self.catalog.name(kind, raw)
             else:
                 raise ValueError(f"Unsupported binding {kind!r}")

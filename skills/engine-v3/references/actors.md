@@ -15,6 +15,8 @@ g.build()
 
 Use pixels or a marker tile, optionally `room=`. Distant actors sleep. First matching reaction wins, otherwise the starting behavior resumes. Combine conditions with `watch.react("flee",near=12,seen=True)`.
 
+For a unique placement use `ref=g.actor_ref("watch",room="yard")` then `g.on("stage==ROOM_yard",f"{ref}.hidden=1")`. Guard by room because another scene reuses the slot.
+
 Noise alerts for 90 awake updates within the radius on both axes. Investigation follows sound. Guards and ambushers prioritize sight. Play audible effects separately.
 
 Also try vertical, chase, follow, orbit, wander, turret, formation, boss, still, seek or `watch.path([(48,32),(88,32)])`.

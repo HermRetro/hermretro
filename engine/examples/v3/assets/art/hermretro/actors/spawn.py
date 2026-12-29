@@ -11,10 +11,13 @@ from .interactions import compile_interactions
 from .movement import tuning
 from .prefabs import AI, CONTROLS, ROLES, defines
 from .rules import compile_rules
+from .slots import named_slots
 
 
 def compile_actors(actors, out, plan):
     if not actors.spawns:
+        if actors.references:
+            raise ValueError("Place an actor before using g.actor_ref")
         return
     offsets = [actor.draw_offset for actor in actors.types.values()]
     if any(pair != (0, 0) for pair in offsets):
@@ -103,6 +106,7 @@ def _recovery(actors, out, plan):
 
 def _placements(actors, out, header, waves):
     game = actors.game
+    reserved = named_slots(actors, header)
     banks = []
     for r, records in enumerate(actors.records):
         if not banks or sum(len(e[1]) for e in banks[-1]) + len(records) > 480:
@@ -131,8 +135,11 @@ static void hr_start_clip(hr_actor_t *a) {{
             if not records:
                 continue
             cases.append(f"case {r}: start = {len(values)}; count = {len(records)}; base = {serial}; break;")
-            for record in records:
-                values.append("    {" + ", ".join(map(str, record if waves else record[:-1])) + "}")
+            for slot, record in enumerate(records):
+                fields = list(map(str, record if waves else record[:-1]))
+                if (r, slot) in reserved:
+                    fields[record._fields.index("persistent")] += " | HR_NAMED_SLOT"
+                values.append("    {" + ", ".join(fields) + "}")
                 if r == 0 and not record.wave:
                     game.art.stamp(list(game.art.poses)[record.pose], record.x, record.y)
             serial += len(records)
