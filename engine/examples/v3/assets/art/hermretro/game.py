@@ -308,7 +308,8 @@ class Game(Checks, Gameplay):
     def validate(self):
         requested = self.requested.copy()
         self.world.reserve_edits(requested)
-        return Plan(requested, target=self.target)
+        limits = {"tiles": 512} if self.target == "gbc" and self.world.scenery else None
+        return Plan(requested, target=self.target, limits=limits)
 
     def describe(self, name):
         """Inspect one API topic or local plugin without changing this game."""

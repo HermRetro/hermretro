@@ -125,7 +125,7 @@ def revised(recipe, changes):
     for name in grouped["sprite"]:
         if name not in game.art.pose_info:
             raise ValueError(f"Unknown authored sprite:{name}")
-    recolor(game.art, grouped.pop("palette"))
+    recolor(game, grouped.pop("palette"))
     sprites = grouped.pop("sprite")
     if sprites:
         repack(game.art, sprites)

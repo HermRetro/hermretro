@@ -86,6 +86,12 @@ def rooms(graph, profile):
             mapBytes=cost["mapBytes"],
         )
         map_art(graph, key, room.rows)
+        if picture := g.world.scenery.get(room.name):
+            graph.add(key, patterns=cost["patterns"], palettes=cost["palettes"], bank1=cost["bank1"])
+            used = {cell.colors for cell in picture.cells if cell}
+            for label, colors in g.art.palettes.items():
+                if colors in used:
+                    graph.link(key, "palette", label)
         for layer in room.layers.values():
             label = room.name + "/" + layer.name
             layer_key = graph.add("layer:" + label, role=layer.role)

@@ -75,7 +75,7 @@ g.build()""",
     def test_invalid_picture_boundaries_and_ink_are_diagnosed_before_build(self):
         for action, error in [
             ("g.canvas(0,8)", "canvas width"),
-            ("g.canvas(512,520)", "canvas pixel count"),
+            ("g.canvas(4096,1024)", "canvas pixel count"),
             ('g.canvas().palette("default",y=3)', "8x8"),
             ('g.canvas().stamp(0,0,"31q2")', "0 through 3"),
             ('g.canvas().rect(0,0,1,1,4)', "pixel index"),

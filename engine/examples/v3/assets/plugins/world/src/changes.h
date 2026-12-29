@@ -80,7 +80,11 @@ uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
     hr_progress.changes[i].tile = tile;
     region(x, y)[at] = tile;
     if ((uint16_t)(x - shown_x) < HR_VIEW_COLUMNS && (uint16_t)(y - shown_y) < HR_VIEW_ROWS) {
-        hr_cell(x, y, hr_tiles[tile], hr_colors[tile]);
+        uint8_t image = hr_tiles[tile], color = hr_colors[tile];
+#ifdef HR_SCENERY
+        if (color & HR_SCENERY) hr_scenery_strip(x, y, 0, 1, &image, &color);
+#endif
+        hr_cell(x, y, image, color);
     }
     return 1;
 #else

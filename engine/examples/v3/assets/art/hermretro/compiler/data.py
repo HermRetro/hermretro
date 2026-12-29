@@ -1,5 +1,6 @@
 """Immutable cartridge tables. Share identical pages across game and plugin data."""
 
+from itertools import chain
 from pathlib import Path
 
 from ..graphics.codec import verify_tiles
@@ -46,11 +47,14 @@ def register_table(game, name, values, check_tiles, tile_height):
     return symbol
 
 
-def compile_data(game, plan, out):
+def compile_data(game, plan, out, internal=()):
     pages = {}
     index = []
     fixed = 0
-    for owner, symbol, values in entries(game, plan):
+    public = list(entries(game, plan))
+    if not public and "tile_stream" in plan.packages:
+        raise ValueError("tile_stream needs g.data or a plugin with data tables")
+    for owner, symbol, values in chain(public, internal):
         chunks = []
         unique = 0
         for start in range(0, len(values), PAGE_SIZE):
@@ -69,17 +73,11 @@ def compile_data(game, plan, out):
         overhead = 4 + 3 * len(chunks)
         fixed += overhead
         if fixed > INDEX_LIMIT:
-            raise ValueError(
-                f"{symbol}: data index over 4 KiB in fixed ROM. Combine small tables or trim data."
-            )
+            raise ValueError(f"{symbol}: data index over 4 KiB in fixed ROM. Combine small tables or trim data.")
         plan.charge(owner, "rom", unique + overhead)
-        plan.data[symbol] = dict(
-            bytes=len(values), pages=len(chunks), uniqueBytes=unique, indexBytes=overhead
-        )
+        plan.data[symbol] = dict(bytes=len(values), pages=len(chunks), uniqueBytes=unique, indexBytes=overhead)
         index.append(f"const hr_data_t {symbol} = {{{len(values)}UL, {{\n" + ",\n".join(chunks) + "\n}};")
     if not index:
-        if "tile_stream" in plan.packages:
-            raise ValueError("tile_stream needs g.data or a plugin with data tables")
         return
     out.header += f"\n#define HR_PAGE_BITS {PAGE_BITS}\n"
     out.public("game_data.h", Path(__file__).with_suffix(".h").read_text())

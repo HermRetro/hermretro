@@ -54,6 +54,9 @@ void hr_picture(uint8_t id, uint16_t duration) BANKED {
         IF_REG &= ~LCD_IFLAG;
     }
     hr_art();
+#ifdef HR_SCENERY
+    hr_load_scenery();
+#endif
     set_bkg_tiles(0, 0, 20, 18, saved_map);
     VBK_REG = VBK_ATTRIBUTES;
     set_bkg_tiles(0, 0, 20, 18, saved_attributes);

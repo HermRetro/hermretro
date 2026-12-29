@@ -4,9 +4,9 @@ import sys
 from copy import deepcopy
 from dataclasses import dataclass
 
+from ..graphics.scene_banks import compile_banks
 from ..resources.catalog import export_catalog
 
-from .data import compile_data
 from .emit import Output, generate
 from .publish import publish
 from .reference import reference
@@ -33,7 +33,6 @@ def compose(game, plan):
             plan.charge("world", "wram", world["stack"] + 1)
         if not game.world.rooms:
             game.room("start")
-    compile_data(game, plan, out)
     # Inventory and progression can declare fields referenced by contacts.
     if "scoring" in used:
         for key in ("score", "combo", "combo_left"):
@@ -74,6 +73,9 @@ def compose(game, plan):
     game.sky.compile(out, plan)
     game.raster.compile(out, plan)
     game.effects.compile(out, plan)
+    # Once terrain, animation and fonts own their shared VRAM slots, a room
+    # can fill the remaining space without displacing a common asset.
+    compile_banks(game, plan, out)
     game.lighting.compile(out, plan)
     game.sequences.compile(out, plan)
     game.tasks.compile(out, plan)

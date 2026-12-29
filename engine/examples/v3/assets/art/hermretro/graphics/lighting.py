@@ -9,10 +9,36 @@ def _blend(original, tint, step):
     return word(tuple((a * (64 - step) + b * step + 32) // 64 for a, b in zip(original, tint, strict=True)))
 
 
+def emit_ramp(out, plan, header, name, tint, bg, obj, *, local=False):
+    color, amount, scope = tint
+    stem = "local_ramp" if local else "ramp"
+    fn = f"void hr_{stem}_{name}(uint8_t step) BANKED"
+    header.append(fn + ";")
+    values = []
+    for step in range(9):
+        for bank, kind in ((bg, "background"), (obj, "sprites")):
+            power = step * amount if scope in ("both", kind) else 0
+            values.extend(_blend(c, color, power) for row in bank for c in row)
+    stride = 4 * (len(bg) + len(obj))
+    plan.charge("lighting", "rom", 2 * len(values))
+    sprites = f"hr_apply_palette(8,{len(obj)},row+{len(bg) * 4});" if obj else ""
+    out.files[f"game_{stem}_{name}.c"] = module(
+        array("hr_ramp_data", values, "uint16_t", private=True)
+        + f"""
+{fn} {{
+    const uint16_t *row=hr_ramp_data+(uint16_t)step*{stride};
+    hr_apply_palette(0,{len(bg)},row);
+    {sprites}
+}}
+"""
+    )
+
+
 class Lighting:
     def __init__(self, game):
         self.game = game
         self.tints = {}
+        self.backgrounds = {}
         self.calls = set()
         self.schedule = []
         self.interval = 0
@@ -58,28 +84,23 @@ class Lighting:
         art = self.game.art
         header = ["#define LIGHT_base 0"]
         cases = []
-        for i, (name, (color, amount, scope)) in enumerate(self.tints.items(), 1):
-            fn = f"void hr_ramp_{name}(uint8_t step) BANKED"
-            header.extend([f"#define LIGHT_{name} {i}", fn + ";"])
-            cases.append(f"case LIGHT_{name}: hr_ramp_{name}(step); break;")
-            values = []
-            for step in range(9):
-                for bank, kind in ((art.bg, "background"), (art.obj, "sprites")):
-                    power = step * amount if scope in ("both", kind) else 0
-                    values.extend(_blend(c, color, power) for row in bank for c in row)
-            stride = 4 * (len(art.bg) + len(art.obj))
-            plan.charge("lighting", "rom", 2 * len(values))
-            sprites = f"hr_apply_palette(8,{len(art.obj)},row+{len(art.bg) * 4});" if art.obj else ""
-            out.files[f"game_ramp_{name}.c"] = module(
-                array("hr_ramp_data", values, "uint16_t", private=True)
-                + f"""
-{fn} {{
-    const uint16_t *row=hr_ramp_data+(uint16_t)step*{stride};
-    hr_apply_palette(0,{len(art.bg)},row);
-    {sprites}
-}}
-"""
-            )
+        groups = {}
+        for stage, bank in self.backgrounds.items():
+            groups.setdefault(bank, []).append(stage)
+        for i, (name, tint) in enumerate(self.tints.items(), 1):
+            header.append(f"#define LIGHT_{name} {i}")
+            emit_ramp(out, plan, header, name, tint, art.bg, art.obj)
+            if not groups:
+                cases.append(f"case LIGHT_{name}: hr_ramp_{name}(step); break;")
+                continue
+            switch = [f"case LIGHT_{name}: switch (stage) {{"]
+            for j, (colors, stages) in enumerate(groups.items()):
+                key = f"room_{i}_{j}"
+                emit_ramp(out, plan, header, key, tint, colors, art.obj, local=True)
+                switch.extend(f"case {s}:" for s in stages)
+                switch.append(f"hr_local_ramp_{key}(step); break;")
+            switch.extend([f"default: hr_ramp_{name}(step); break;", "} break;"])
+            cases.append("\n".join(switch))
         out.header += (
             "\n"
             + "\n".join(header)
@@ -101,9 +122,10 @@ void hr_flash(uint8_t id,uint8_t duration) BANKED;
             day
             + f"""
 static void apply(uint8_t id,uint8_t step) {{
+    if (!id) {{ id = 1; step = 0; }}
     switch(id) {{
         {chr(10).join(cases)}
-        default: hr_ramp_{next(iter(self.tints))}(0); break;
+        default: break;
     }}
 }}
 """

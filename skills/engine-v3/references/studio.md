@@ -26,6 +26,7 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
   to the constructor. Install the [V3 action](events.md) first. Values use numbers, or
   `field:`, `scene:` and `actor:` for source IDs.
 
-The importer reads indexed backgrounds, collision planes, sprites, placements, prefabs and a
+Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
+The importer reads collision planes, sprites, placements, prefabs and a
 subset of event scripts, including [GBVM](gbvm.md). Unsupported active scripts or native
 engine extensions block conversion with a source location. Imported JavaScript and native code never run.

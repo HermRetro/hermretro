@@ -7,6 +7,8 @@ from io import BytesIO
 from PIL import Image
 
 from ...compiler.contract import number
+from ...graphics.scenery import Scenery
+from ...world.terrain import mask
 
 RUN = re.compile(r"([a-fA-F0-9]{2})(?:!|([a-fA-F0-9]{1,6})\+)")
 MATERIALS = {0: "", 1: "ledge", 15: "solid", 16: "ladder", 32: "rise", 48: "fall"}
@@ -88,7 +90,6 @@ class Backgrounds:
     def __init__(self, catalog, game):
         self.catalog = catalog
         self.game = game
-        self.tiles = {}
         self.remaining = 262144
         self.floors = {}
 
@@ -122,10 +123,12 @@ class Backgrounds:
             raise ValueError("Unsupported background tile flags. Use palette indices and priority only.")
         if any(a & 128 for a in attrs) and self.game.target != "gbc":
             raise ValueError("Priority tiles require a color-only target")
-        palettes = {i: colors(catalog, scene, i) for i in {a & 7 for a in attrs}}
+        palettes = {i: self.game.art.colors(colors(catalog, scene, i)) for i in {a & 7 for a in attrs}}
         indexed = picture.getchannel("G").point(
             [3 if g < 65 else 2 if g < 130 else 1 if g < 205 else 0 for g in range(256)]
         )
+        scenery = Scenery(width, height)
+        flags = {c: mask(MATERIALS[c]) for c in set(collisions)}
         rows = []
         for y in range(height):
             row = []
@@ -133,25 +136,11 @@ class Backgrounds:
                 i = y * width + x
                 tile = indexed.crop((x * 8, y * 8, x * 8 + 8, y * 8 + 8)).tobytes()
                 attr = attrs[i]
-                mark = self._mark(tile, palettes[attr & 7], MATERIALS[collisions[i]], attr & 128)
+                mark = scenery.add(self.game.world, tile, palettes[attr & 7], flags[collisions[i]], attr & 128)
                 row.append(mark)
             rows.append("".join(row))
+        self.game.world.scenery[name] = scenery
         return self.game.room(name, rows, controller=CONTROLLERS[kind])
-
-    def _mark(self, data, palette, material, priority):
-        key = data, palette, material, priority
-        if key not in self.tiles:
-            if len(self.tiles) >= 254:
-                raise ValueError("Use at most 254 distinct background tile, material and palette combinations")
-            mark = chr(0xE000 + len(self.tiles))
-            pattern = ["".join(".123"[c] for c in data[i : i + 8]) for i in range(0, 64, 8)]
-            self.game.terrain(mark, pattern, material, colors=palette)
-            if priority:
-                world = self.game.world
-                tile, attributes, flags = world.terrain[mark]
-                world.terrain[mark] = (tile, attributes | priority, flags)
-            self.tiles[key] = mark
-        return self.tiles[key]
 
 
 @dataclass(frozen=True)

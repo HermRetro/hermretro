@@ -147,6 +147,9 @@ void hr_change_room(void) BANKED {
 
 void HR(enter)(void) BANKED {
     const hr_area_t *r = &hr_rooms[stage];
+#ifdef HR_SCENERY
+    hr_load_scenery();
+#endif
     if (!world_width || stage != previous_stage) invalidate_map();
     world_width = r->width;
     world_height = r->height;

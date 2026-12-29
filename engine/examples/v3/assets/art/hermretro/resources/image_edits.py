@@ -3,8 +3,9 @@
 from ..graphics.pixels import palette, pixels, planar
 
 
-def recolor(art, changes):
+def recolor(game, changes):
     # Resolve every source before changing a bank, so A and B can swap.
+    art = game.art
     replacements = {}
     for name, edit in changes.items():
         before = art.palettes[name]
@@ -17,6 +18,9 @@ def recolor(art, changes):
             bank[index] = replacements.get(colors, colors)
     for name in changes:
         art.palettes[name] = replacements[art.palettes[name]]
+    if replacements:
+        for scenery in game.world.scenery.values():
+            scenery.recolor(replacements)
 
 
 def replace_tile(game, name, changes):

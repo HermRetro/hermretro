@@ -22,7 +22,7 @@ class Canvas:
     def __init__(self, game, width, height, colors):
         self.width = number(width, 1, 4096, "canvas width")
         self.height = number(height, 1, 4096, "canvas height")
-        number(width * height, 1, 512 * 512, "canvas pixel count")
+        number(width * height, 1, 65535 * 64, "canvas pixel count")
         self.game = game
         self._image = Image.new("L", (width, height))
         self._brush = ImageDraw.Draw(self._image)

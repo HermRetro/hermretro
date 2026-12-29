@@ -16,7 +16,7 @@ def consumers(items, key):
     return result
 
 
-def area(cells, records, region):
+def area(cells, records, region, scenery=None):
     if not isinstance(region, (tuple, list)) or len(region) != 4:
         raise ValueError("Give region=(left,top,width,height) in tiles")
     x, y, w, h = region
@@ -25,6 +25,13 @@ def area(cells, records, region):
     number(w, 1, min(32, len(cells[0]) - x), "region width")
     number(h, 1, min(32, len(cells) - y), "region height")
     rows = [list(line[x : x + w]) for line in cells[y : y + h]]
+    if scenery:
+        ids = {}
+        for dy, row in enumerate(rows):
+            for dx, index in enumerate(row):
+                record = scenery.resolve(x + dx, y + dy, records[index])
+                row[dx] = ids.setdefault(record, len(ids))
+        records = list(ids)
     legend = {}
     for index in sorted({n for row in rows for n in row}):
         tile, attributes, flags = records[index]
@@ -36,6 +43,8 @@ def area(cells, records, region):
             flip=(attributes >> 5) & 3,
             material=material,
         )
+        if scenery:
+            legend[index]["bank"] = (attributes >> 3) & 1
     return dict(at=[x, y], rows=rows, legend=legend)
 
 
@@ -88,6 +97,6 @@ def review(recipe, key, *, start, region):
         if routes := route_info(g, room, cells, start):
             result["static"] = routes
         if region is not None:
-            result["region"] = area(cells, g.world.records, region)
+            result["region"] = area(cells, g.world.records, region, g.world.scenery.get(room.name))
         result["issues"] = [row for row in build.profile["levels"] if row["room"] == room.name]
     return result

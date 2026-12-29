@@ -19,6 +19,9 @@ static void write_strip(uint8_t x, uint8_t y, uint8_t column, const uint8_t *dat
    avoid a VRAM bank change for every palette in the newly visible edge. */
 static void strip(uint16_t x, uint16_t y, uint8_t column) {
     static uint8_t tiles[HR_VIEW_COLUMNS];
+#ifdef HR_SCENERY
+    uint16_t origin_x = x, origin_y = y;
+#endif
 #ifdef HR_MAP_COLORS
     static uint8_t colors[HR_VIEW_COLUMNS];
 #endif
@@ -50,6 +53,9 @@ static void strip(uint16_t x, uint16_t y, uint8_t column) {
             data += step;
         } while (--n);
     }
+#ifdef HR_SCENERY
+    hr_scenery_strip(origin_x, origin_y, column, i, tiles, colors);
+#endif
     if (i < count) {
         memset(tiles + i, 0, count - i);
 #ifdef HR_MAP_COLORS

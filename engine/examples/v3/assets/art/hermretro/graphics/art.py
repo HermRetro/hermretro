@@ -17,6 +17,7 @@ class Art:
         self.height = height
         self.palettes = {"default": palette(COLORS)}
         self.bg = [self.palettes["default"]]
+        self.default_used = False
         self.obj = []
         self.tiles = [bytes(16)]
         self.static = {self.tiles[0]: 0}
@@ -51,7 +52,10 @@ class Art:
                     hint = f'The HUD shares the background bank. Try g.ui.style(palette="{names[0]}").'
                 raise ValueError(f"More than eight {kind} palettes at {owner}. {hint}")
             bank.append(colors)
-        return bank.index(colors)
+        index = bank.index(colors)
+        if not sprite and not index:
+            self.default_used = True
+        return index
 
     def allocate(self, data, *, animated=False):
         """Animation slots never share storage, even with identical initial art."""
@@ -91,9 +95,7 @@ class Art:
                 if not any(original):
                     continue
                 for flags in (0, 32, 64, 96):
-                    flipped = [
-                        row[::-1] if flags & 32 else row for row in piece[:: (-1 if flags & 64 else 1)]
-                    ]
+                    flipped = [row[::-1] if flags & 32 else row for row in piece[:: (-1 if flags & 64 else 1)]]
                     pattern = planar(flipped)
                     if pattern in self.patterns:
                         break

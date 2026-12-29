@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ..compiler.contract import ident, number
 from ..compiler.emit import array
+from ..graphics.scenery import LOCAL
 from .buffers import RoomBuffers
 from .importers import read_world
 from .inspect import Review
@@ -28,6 +29,7 @@ class World:
         self.rooms = []
         self.terrain = {".": (0, 0, 0), " ": (0, 0, 0)}
         self._pictures = {}
+        self.scenery = {}
         self.sources = {}
         self.variant_sources = {}
         self.variants = {}
@@ -62,9 +64,7 @@ class World:
         count = len(cells)
         world = requested.get("world", {})
         if count > 128 or isinstance(world.get("changes"), int) and count > world["changes"]:
-            raise ValueError(
-                f"Allow {count} world changes for gates and simulations or reduce their area. Limit 128."
-            )
+            raise ValueError(f"Allow {count} world changes for gates and simulations or reduce their area. Limit 128.")
         if "changes" not in world:
             requested["world"] = {**world, "changes": max(16, count)}
 
@@ -72,9 +72,7 @@ class World:
         return Layout(width, height, fill, seed=self.game.seed if seed is None else seed)
 
     def dungeon(self, name, width=40, height=28, *, seed=None, **options):
-        return self.add(
-            name, dungeon(width, height, seed=self.game.seed if seed is None else seed, **options)
-        )
+        return self.add(name, dungeon(width, height, seed=self.game.seed if seed is None else seed, **options))
 
     def connected(self, mark, pattern, material="", colors="default", *, edge=3):
         connected(self, mark, pattern, material, colors, edge=edge)
@@ -192,7 +190,7 @@ class World:
                 raise ValueError(
                     "More than 255 terrain definitions. Each pattern, palette, flip and material "
                     "combination counts. Reuse tiles or replace covered picture cells with "
-                    "g.background(markers=..., terrain=...)."
+                    "g.background(markers=..., terrain=...) or use local=True for detailed room art."
                 )
             index = len(self.records)
             self._ids[key] = index
@@ -225,6 +223,11 @@ class World:
     def _preview(self, x, y, cell):
         tile, pal, _ = self.records[cell]
         art = self.game.art
+        if pal & LOCAL:
+            detail = self.scenery[self.rooms[0].name].at(x, y)
+            for i, index in enumerate(detail.pixels):
+                art.preview.putpixel((x * 8 + i % 8, y * 8 + i // 8), detail.colors[index])
+            return
         data = art.tiles[tile]
         colors = art.bg[pal & 7]
         for dy in range(8):
@@ -261,6 +264,11 @@ class World:
             )
             if room.layers:
                 self.costs[room.name]["layers"] = {key: layer.role for key, layer in room.layers.items()}
+            if scenery := self.scenery.get(room.name):
+                for cell in ids:
+                    tile, attributes, _ = self.records[cell]
+                    if not attributes & LOCAL:
+                        scenery.shared.add((tile, attributes & 7))
             review.room(i, room, cells)
             if i == 0:
                 for y in range(min(18, h)):
@@ -280,7 +288,7 @@ class World:
                 slots.append(unique.setdefault(data, len(unique)))
             if len(self.rooms) == 1:
                 in_place = direct(out, cells, sizes)
-            if cost := screens.add(i, cells, self.records):
+            if room.name not in self.scenery and (cost := screens.add(i, cells, self.records)):
                 sizes["screenBytes"] = cost
                 sizes["mapBytes"] += cost
         screens.emit(out)

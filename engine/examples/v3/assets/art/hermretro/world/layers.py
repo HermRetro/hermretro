@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 from ..compiler.contract import number
 from ..graphics.composite import DIAGONAL, HORIZONTAL, VERTICAL, Compositor
+from ..graphics.scenery import LOCAL
 from .layout import symbol
 from .terrain import DEFAULTS, mask
 
@@ -92,6 +93,11 @@ class Painter:
     def __init__(self, room):
         self.room = room
         self.world = room.world
+        self.scenery = self.world.scenery.get(room.name)
+        if self.scenery and (
+            self.scenery.width != len(room.rows[0]) or self.scenery.width * len(room.rows) != len(self.scenery.cells)
+        ):
+            raise ValueError(f"{room.name}: keep the same dimensions or replace the whole background")
         self.visual = [layer for layer in room.layers.values() if layer.role in ("art", "terrain")]
         self.compositor = Compositor(self.world.game)
 
@@ -100,6 +106,8 @@ class Painter:
         label = room.name
         try:
             base = self.world.record(room.rows, x, y, room.base_symbol(x, y))
+            if base[1] & LOCAL and (not self.scenery or not self.scenery.at(x, y)):
+                raise ValueError("use a named terrain mark for cells without room artwork")
             surface = base[:2]
             graphic = self.compositor.transform(base[:2], room.transforms.get((x, y)))
             for layer in self.visual:
@@ -108,11 +116,15 @@ class Painter:
                     continue
                 label = f"{room.name}/{layer.name}"
                 above = self.world.record(layer.grid.rows, x, y, mark)
+                if above[1] & LOCAL:
+                    raise ValueError("use a named terrain mark for a visible overlay")
                 if layer.role == "terrain":
                     surface = above[:2]
                 graphic_above = self.compositor.transform(above[:2], layer.grid.transforms.get((x, y)))
                 if layer.ink is None:
                     graphic = graphic_above
+                elif graphic[1] & LOCAL:
+                    graphic = self.scenery.blend(x, y, graphic, graphic_above, layer.ink, self.compositor)
                 else:
                     graphic = self.compositor.blend(graphic, graphic_above, layer.ink)
                 if layer.priority:

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ..graphics.codec import decode_tiles
 from ..graphics.pixels import word
+from ..graphics.scenery import LOCAL
 from .catalog import catalog
 
 
@@ -68,14 +69,28 @@ def sprites(a, b):
     return result
 
 
+def displayed(world, name, x, y, index):
+    if world.records[index][1] & LOCAL:
+        return world.scenery[name].at(x, y)
+    return index
+
+
+def image(key, shared):
+    if isinstance(key, int):
+        return shared[key]
+    colors = [word(c) for c in key.colors]
+    return [[colors[c] for c in line] for line in key.rows()]
+
+
 def room_delta(before, after, name, old, new, cache):
     a, b = before.game.world, after.game.world
     visual, material, priority = Bounds(), Bounds(), Bounds()
     for y, (row, revised) in enumerate(zip(a.snapshot[name], b.snapshot[name], strict=True)):
         for x, pair in enumerate(zip(row, revised, strict=True)):
             i, j = pair
+            pair = displayed(a, name, x, y, i), displayed(b, name, x, y, j)
             if pair not in cache:
-                cache[pair] = pixels(old[i], new[j])
+                cache[pair] = pixels(image(pair[0], old), image(pair[1], new))
             diff = cache[pair]
             if diff.count:
                 visual.add(

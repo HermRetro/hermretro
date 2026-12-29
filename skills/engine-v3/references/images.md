@@ -8,10 +8,11 @@ r = g.background("yard", "assets/yard.png", markers=rows, materials={"#":"solid"
 g.player(at="@")
 ```
 
-Use a PNG or Pillow image with dimensions divisible by 8. The optional marker rows give one character per
-tile. A 160×144 scene uses 20 columns and 18 rows. Markers can place actors independently of the art.
-Name obstacles in `blocked` when calling `r.path`. Conversion tries to reuse tile patterns and
-mirrors. The default palette count uses remaining slots. A compatible game uses one palette per picture.
+Use an 8-pixel grid. A 160×144 picture takes 20×18 markers. Place actors independently.
+Pass obstacles to `r.path` with `blocked`. Mirrored patterns share storage on color-only games.
+Detailed pictures load per room automatically. Set `local=True` to reserve space for later
+rooms or fonts. Shared tiles and local art together fit 512 patterns on GBC, 256 on compatible.
+Use an indexed [canvas](canvas.md) above 262144 pixels. A compatible picture has one palette.
 To replace picture cells with named tiles, include `terrain="~e"` with `markers=rows`.
 Only ~ and e then use their own `g.terrain` graphics, animation and material. Covered
 picture cells consume no tile slots. Other markers still use the image and materials.
