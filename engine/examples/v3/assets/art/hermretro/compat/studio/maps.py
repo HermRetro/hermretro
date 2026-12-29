@@ -108,6 +108,35 @@ class Backgrounds:
             f"Missing background reference. Choose a {width}x{height} tile image from p.ids('background') and override backgroundId."
         )
 
+    def artwork(self, scene, bg, picture, attrs):
+        catalog = self.catalog
+        uid = bg["id"]
+        override = None
+        if bg.get("monoOverrideId"):
+            path = catalog.paths["background", uid].removesuffix(".png.gbsres") + ".mono.png"
+            if path in catalog.files:
+                override = image(catalog, "mono", uid, source=catalog.files[path])
+                if override.size != picture.size:
+                    raise ValueError(f"{path}: the monochrome and color backgrounds must be the same size")
+            else:
+                catalog.diag.note(f"Missing {path}. Using the original PNG for tile indices.")
+        if bg.get("autoColor") and catalog.options.get("colorMode", "mono") != "mono":
+            from .auto_colors import extract
+
+            key = "automatic", uid
+            if key not in catalog.pictures:
+                hint = indices(override) if override is not None else None
+                catalog.pictures[key] = extract(catalog, bg, picture, hint)
+            palettes, slots, patterns = catalog.pictures[key]
+            catalog.palettes.automatic[scene["id"]] = palettes
+            return patterns, bytes((v & 0xF8) | s for v, s in zip(attrs, slots, strict=True))
+        indexed = indices(override if override is not None else picture)
+        return [
+            indexed.crop((x, y, x + 8, y + 8)).tobytes()
+            for y in range(0, picture.height, 8)
+            for x in range(0, picture.width, 8)
+        ], attrs
+
     def room(self, scene):
         catalog = self.catalog
         uid = scene["id"]
@@ -132,8 +161,6 @@ class Backgrounds:
         picture = image(catalog, "background", bg["id"])
         if picture.size != (width * 8, height * 8):
             raise ValueError(f"Expected {width * 8}x{height * 8} background, got {picture.size}")
-        if bg.get("autoColor"):
-            raise ValueError("Supply an indexed four-shade background for automatic color art")
         collisions = self.plane("scene", scene, "collisions", total)
         stationary = all(cell == 15 for cell in collisions) and catalog.repairs.apply(
             "stationary", catalog.paths["scene", uid]
@@ -153,8 +180,8 @@ class Backgrounds:
         )
         if any(a & 128 for a in attrs) and self.game.target != "gbc":
             raise ValueError("Priority tiles require a color-only target")
+        patterns, attrs = self.artwork(scene, bg, picture, attrs)
         palettes = {i: self.game.art.colors(colors(catalog, scene, i)) for i in {a & 7 for a in attrs}}
-        indexed = indices(picture)
         scenery = Scenery(width, height)
         flags = {c: mask(MATERIALS[c]) for c in set(collisions)}
         rows = []
@@ -162,7 +189,7 @@ class Backgrounds:
             row = []
             for x in range(width):
                 i = y * width + x
-                tile = indexed.crop((x * 8, y * 8, x * 8 + 8, y * 8 + 8)).tobytes()
+                tile = patterns[i]
                 attr = attrs[i]
                 mark = scenery.add(
                     self.game.world, tile, palettes[attr & 7], flags[collisions[i]], attr & 128, flip=attr & flip_mask

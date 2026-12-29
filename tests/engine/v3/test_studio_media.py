@@ -8,6 +8,62 @@ from .tracker_fixture import uge
 
 
 class StudioMedia(StudioFixture):
+    def test_auto_color_reports_overflow_and_conflicting_monochrome_shades(self):
+        from PIL import Image
+
+        folder = self.root / "assets/backgrounds"
+        png = Image.new("RGB", (160, 144), "white")
+        self.change("assets/backgrounds/blank.png.gbsres", autoColor=True)
+        for x, color in enumerate(["red", "blue", "green", "black"]):
+            png.paste(color, (x + 8, 16, x + 9, 17))
+        png.save(folder / "blank.png")
+        self.convert(
+            IMPORT + 'StudioProject("source").game()',
+            fails="at tile (1, 2): More than four colors",
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+choices=p.report(limit=3)["suggestions"]
+assert choices=={"repairs":["quantize"]},choices
+fixed=StudioProject("source",**choices)
+assert fixed.report()["ready"] and any("lost" in note for note in fixed.report()["changes"]),fixed.report()
+fixed.game().build()"""
+        )
+        self.change("assets/backgrounds/blank.png.gbsres", monoOverrideId="hint")
+        Image.new("RGB", (160, 144), "white").save(folder / "blank.mono.png")
+        self.convert(
+            IMPORT + 'StudioProject("source",repairs=["quantize"]).game()',
+            fails="More than one color at DMG shade",
+        )
+        Image.new("RGB", (8, 8), "white").save(folder / "blank.mono.png")
+        self.convert(IMPORT + 'StudioProject("source").game()', fails="must be the same size")
+
+    def test_auto_colors_use_per_tile_slots_and_the_optional_hint_in_source_order(self):
+        from PIL import Image
+
+        folder = self.root / "assets/backgrounds"
+        self.change("assets/backgrounds/blank.png.gbsres", autoColor=True, monoOverrideId="hint")
+        self.change("project/settings.gbsres", colorCorrection="none")
+        png = Image.new("RGB", (160, 144), "white")
+        hint = Image.new("RGB", (160, 144), "white")
+        for x, color in enumerate(["red", "blue", "green"]):
+            png.paste(color, (x * 8, 0, x * 8 + 8, 8))
+            hint.paste("black", (x * 8, 0, x * 8 + 8, 8))
+        png.save(folder / "blank.png")
+        hint.save(folder / "blank.mono.png")
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert p.report()["ready"],p.report()
+g=p.game()
+cells=g.world.scenery[p.name("scene",p.report()["start"])].cells
+assert all(c.pixels==bytes([3])*64 for c in cells[:3])
+assert [c.colors[3] for c in cells[:3]]==[(255,0,0),(0,0,255),(0,128,0)]
+assert cells[4].pixels==bytes(64)
+g.build()"""
+        )
+
     def test_tile_flags_and_shared_patterns_are_checked_before_conversion(self):
         self.convert(
             IMPORT

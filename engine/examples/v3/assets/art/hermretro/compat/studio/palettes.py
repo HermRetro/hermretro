@@ -22,6 +22,10 @@ def select(row, key, slot):
 
 def source(catalog, scene, slot, sprite=False, uid="restore", *, mono=False):
     if uid is None or uid == "restore":
+        if not sprite and not mono:
+            generated = catalog.palettes.automatic.get(scene["id"], ())
+            if slot < len(generated):
+                return generated[slot]
         uid = select(scene, "spritePaletteIds" if sprite else "paletteIds", slot)
     default = "defaultSpritePaletteIds" if sprite else "defaultBackgroundPaletteIds"
     uid = uid or select(catalog.options, default, slot) or "dmg"
@@ -71,6 +75,7 @@ class Palettes:
         self.sgb = bool(game.sgb.enabled and commands & (SGB | BACKGROUND))
         self.active = {False: bool(commands & (BACKGROUND | SGB)), True: bool(commands & SPRITE)}
         self.slots = {False: {}, True: {}}
+        self.automatic = {}
 
     def bind(self, scene, slot, sprite):
         colors = source(self.catalog, scene, slot, sprite, mono=self.mono)

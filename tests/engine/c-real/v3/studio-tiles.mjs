@@ -21,6 +21,64 @@ function patterns(width, height, idAt) {
   return PNG.sync.write(png);
 }
 
+function coloredBackground(hint) {
+  const colors = [
+    [
+      [236, 232, 200],
+      [186, 137, 84],
+      [91, 94, 137],
+      [33, 30, 63],
+    ],
+    [
+      [240, 243, 220],
+      [164, 194, 171],
+      [65, 85, 117],
+      [18, 26, 43],
+    ],
+  ];
+  const png = new PNG({ width: 160, height: 144 });
+  for (let y = 0; y < 144; y++) {
+    for (let x = 0; x < 160; x++) {
+      const shade = (x + (y >> 1)) % 4;
+      const grey = [85, 255, 0, 170][shade];
+      const rgb = hint ? [grey, grey, grey] : colors[(x >> 3) % 2][shade];
+      png.data.set([...rgb, 255], (160 * y + x) * 4);
+    }
+  }
+  return PNG.sync.write(png);
+}
+
+for (const hint of [false, true]) {
+  test(`automatic Studio colors across two banks (monochrome hint ${hint})`, { skip }, async (t) => {
+    const project = await starter(t);
+    await add(project, "assets/backgrounds/blank.png", coloredBackground(false));
+    if (hint) await add(project, "assets/backgrounds/blank.mono.png", coloredBackground(true));
+    await modify(project, "assets/backgrounds/blank.png.gbsres", (row) => {
+      row.autoColor = true;
+      if (hint) row.monoOverrideId = "hint";
+    });
+    await modify(project, "project/settings.gbsres", (row) => {
+      row.colorCorrection = hint ? "none" : "default";
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.check("colors","-:24",overflow=0)
+g.build()`,
+      await archive(project),
+    );
+    const { rom } = await nativeBuild(project);
+    await promisify(execFile)(
+      paths.emulatorPython,
+      ["-B", fileURLToPath(new URL("./studio_colors.py", import.meta.url)), rom, build.rom.path],
+      { timeout: 30000 },
+    );
+  });
+}
+
 for (const optimize of [false, true]) {
   test(
     `shared tiles retain their displayed orientation during swaps (automatic flips ${optimize})`,

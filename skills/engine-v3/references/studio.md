@@ -52,6 +52,10 @@ Each scene loads its own indexed background. Keep the shared font and terrain bu
 Short compressed collision and color maps fill missing trailing cells with zero. Check `p.report()["changes"]`.
 Include any shared tileset PNG and sidecar. V3 repacks patterns per room. Target tile swaps by coordinate.
 Manual flip bits apply on color screens when automatic flips are off.
+For automatic color use up to four colors per 8×8 tile across eight palettes. Include the matching `.mono.png`
+to pin the shade indices. Check palette changes and restored colors on the ROM.
+For overfull images without a monochrome override, `repairs=["quantize"]` allows lossy palette reduction.
+Check lost edges in `p.report()["changes"]` and recheck the affected screens.
 Sprites retain [layer order](images.md#layered-sprites), per-piece palettes and priority.
 State events select the Studio **name**. Check the held final frame and the next direction.
 Animation speed 255 pauses. Frame offsets wrap within the current track. See [playback](animation.md#playback).

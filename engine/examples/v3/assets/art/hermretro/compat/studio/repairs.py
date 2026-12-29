@@ -3,6 +3,7 @@
 NAMES = {
     "branches": "Use truePath and falsePath as Studio event branches.",
     "comparators": "Read value when EVENT_IF_VALUE is missing comparator.",
+    "quantize": "Reduce overfull automatic color backgrounds with the V3 tile palette converter.",
     "stationary": "Disable steering in scenes where every cell is solid.",
 }
 
