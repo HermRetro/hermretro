@@ -35,6 +35,11 @@ class TaskCompilation(PortableGame):
         for declaration, reason in [
             ("g.task('door')", "at least one step"),
             ("g.task('bell',('wait',0))", "duration"),
+            ("g.actor('pilot');g.task('go',('move','pilot',4,5,{'order':'wavy'}))", "or diagonal"),
+            ("g.actor('pilot');g.task('go',('move','pilot',4,5,{'speed':0}))", "positive movement"),
+            ("g.actor('pilot');g.task('go',('move','pilot',4,5,{'collide':'typo'}))", "walls"),
+            ("g.actor('pilot');g.task('go',('move_by','pilot',0,32768))", "task destination"),
+            ("g.task('go',('cancel_move','pilot'))", "unknown actor"),
             ("g.task('lens',('focus',0,0,16))", "sixteenths"),
             ("g.task('lens',('focus',0,0,0.3))", "sixteenths"),
             ("g.task('lens',('focus',-1,0,4))", "destination"),

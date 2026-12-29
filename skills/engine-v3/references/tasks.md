@@ -28,6 +28,12 @@ For a persistent camera mark, `("focus",184,72,0.5)` moves the center half a pix
 update, then holds. Use 0 to jump. Dynamic coordinates are C strings sampled once.
 Release with `("track",)`.
 
+* `("move","guard",56,24,{"order":"vertical","speed":1.5,"collide":"walls actors"})`
+  sweeps to world pixels. Omit the dictionary for horizontal first, wall checks and the
+  actor's speed. Use `"diagonal"` to move both axes together or `"lock":"x y"` to keep facing.
+* `("move_by","guard",-8,0)` is relative. A collision stops that axis and sets the actor's
+  `hits` bits. `("cancel_move","guard")` releases it and lets the previous task continue.
+
 * Bind a press with `g.listen("open",("do","++keys"),button="a b")`. The button stays consumed
   until release unless `consume=False`. Detach with `hr_unlisten(J_A)`.
 * Use `arm=g.listen("bell",("do","++rings"),timer=(1,60),start=False)` then `g.controls(a=arm)`.

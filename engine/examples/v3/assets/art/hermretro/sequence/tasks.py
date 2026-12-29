@@ -55,7 +55,7 @@ class Tasks:
         groups = (count + 7) // 8
         rooms = {r.name for r in self.game.world.rooms}
         calls, rows, ids, variables = [], [], [], []
-        walks = pans = focus = False
+        walks = pans = focus = moves = False
         bookmarks = Bookmarks(self.game)
         for index, (name, task) in enumerate(self.items.items(), 1):
             if task.room is not None and task.room not in rooms:
@@ -65,6 +65,7 @@ class Tasks:
             walks |= script.walks
             pans |= script.pans
             focus |= script.focus
+            moves |= script.moves
             if script.pans and "camera" not in plan.packages:
                 raise ValueError(f"{name}: task pans need a camera. Add a player or g.use('camera')")
             ids.append(f"#define TASK_{name} {index}\n{script.signature};")
@@ -87,7 +88,7 @@ class Tasks:
         self.listeners.compile(out, plan)
         # Each slot has a frame, step and state. Motion adds two coordinates
         # and a target. Rewind the running set, but not the current tick's work queue.
-        size = count * ((9 if walks or pans else 4) + int(focus))
+        size = count * ((9 if walks or pans else 4) + int(focus or moves))
         slots = self.game.actors.capacity if walks else 0
         locals_size = sum(len(item.local) * 2 for item in self.items.values())
         plan.charge("tasks", "wram", size + slots + locals_size + 4 + 2 * groups)
@@ -105,6 +106,7 @@ class Tasks:
 #define HR_TASK_WALKS {int(walks)}
 #define HR_TASK_PANS {int(pans)}
 #define HR_TASK_FOCUS {int(focus)}
+#define HR_TASK_MOVES {int(moves)}
 {chr(10).join(ids)}
 {Path(__file__).with_name("tasks.h").read_text()}
 """

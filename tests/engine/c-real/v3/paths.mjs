@@ -1,0 +1,119 @@
+import test from "node:test";
+import { compose, skip } from "./fixture.mjs";
+import { starter, modify, add, archive, compare } from "./native-project.mjs";
+
+test("fast moves stop on a wall, slide on the open axis and honor independent contact masks", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(stops=0)
+g.room("dock",["."*20]*4+["......#............."]+["."*20]*13)
+g.actor("guard",at=(16,32),width=8,height=8)
+g.actor("gate",at=(72,56),width=8,height=8)
+g.task("patrol",
+    ("move","guard",95,56,{"speed":12}),("do","++stops"),("press","a"),
+    ("move_by","guard",42,0,{"speed":4,"collide":"actors"}),("do","++stops"),("press","b"),
+    ("move_by","guard",28,-16,{"speed":1.5,"order":"diagonal","collide":""}),
+    ("move_by","guard",-16,-8,{"order":"vertical","speed":2,"lock":"x y"}))
+g.test("dock","-:15",sync=True).expect(actors={"guard":{"x":40,"y":56}},stops=1).then(
+    "a:1 -:13",actors={"guard":{"x":64,"y":56}},stops=2
+).then("b:1 -:6",actors={"guard":{"x":73,"y":47}}).then(
+    "-:38",actors={"guard":{"x":76,"y":32,"dir":1}},tasks={"patrol":"done"},overflow=0)
+g.build()`,
+  );
+});
+
+test("cancel releases a moving actor to its waiter and resumes the displaced task", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(resumed=0,landed=0)
+g.actor("sailor",at=(12,28))
+g.task("first",("move","sailor",132,28,{"speed":0.5}),("do","++resumed"))
+g.task("waiting",("move_by","sailor",0,10,{"speed":2}))
+stop=g.task("stop",("cancel_move","sailor"),("do","landed=actors[0].x"),start=False)
+g.controls(a=stop,phase="input")
+g.rewind(steps=24,every=1)
+g.test("change","-:8",sync=True).expect(actors={"sailor":{"x":16,"y":28}},resumed=0).then(
+    "a:1 -:12",actors={"sailor":{"x":17,"y":38}},resumed=1,landed=17,
+    tasks={"first":"done","waiting":"done","stop":"done"}
+).then("select:14",actors={"sailor":{"x":16,"y":28}},resumed=0,landed=0,tasks={"first":"running"}).then(
+    "-:10",actors={"sailor":{"x":21,"y":28}},resumed=0,overflow=0)
+g.build()`,
+  );
+});
+
+test(
+  "Studio absolute, relative and direction-locked moves agree in both ROMs",
+  { skip, timeout: 120000 },
+  async (t) => {
+    const project = await starter(t);
+    const fields = ["tilex", "tiley", "heading", "playerx", "playery", "playerdir", "firstdir"];
+    await modify(project, "project/variables.gbsres", (source) => {
+      source.variables = fields.map((name, id) => ({ id: String(id), name, symbol: "var_" + name }));
+    });
+    let spriteSheetId;
+    await modify(project, "assets/sprites/marker.png.gbsres", (sheet) => {
+      spriteSheetId = sheet.id;
+      Object.assign(sheet, { boundsX: 3, boundsY: 1, boundsWidth: 10, boundsHeight: 7 });
+    });
+    await add(project, "project/scenes/start/actors/guard.gbsres", {
+      _resourceType: "actor",
+      _index: 0,
+      id: "guard",
+      name: "Guard",
+      symbol: "actor_guard",
+      spriteSheetId,
+      x: 2,
+      y: 4,
+      direction: "down",
+      moveSpeed: 2,
+      animSpeed: 15,
+      startScript: [],
+      script: [],
+      updateScript: [],
+      hit1Script: [],
+      hit2Script: [],
+      hit3Script: [],
+    });
+    let serial = 0;
+    const event = (command, args) => ({ id: "travel" + serial++, command: "EVENT_ACTOR_" + command, args });
+    const number = (value) => ({ type: "number", value });
+    const move = (actorId, x, y, moveType, lockDirection = []) => ({
+      actorId,
+      x: number(x),
+      y: number(y),
+      units: "tiles",
+      collideWith: [],
+      moveType,
+      lockDirection,
+    });
+    const read = (actorId, id) => [
+      event("GET_POSITION", { actorId, vectorX: String(id), vectorY: String(id + 1), units: "tiles" }),
+      event("GET_DIRECTION", { actorId, direction: String(id + 2) }),
+    ];
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      scene.script = [
+        event("MOVE_TO", move("guard", 8, 6, "horizontal")),
+        event("GET_DIRECTION", { actorId: "guard", direction: "6" }),
+        event("MOVE_RELATIVE", move("guard", -2, 0, "diagonal")),
+        ...read("guard", 0),
+        event("MOVE_TO", move("player", 11, 7, "vertical", ["x"])),
+        ...read("player", 3),
+      ];
+    });
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+expect={p.name("variable",str(i)):n for i,n in enumerate([6,6,3,11,7,2,0])}
+g.check("walk","-:135",**expect)
+g.check("body","-:135",actors={p.name("actor","guard"):{"x":51,"y":49}},overflow=0)
+g.build()`,
+      await archive(project),
+    );
+    await compare(project, build, ...fields);
+  },
+);

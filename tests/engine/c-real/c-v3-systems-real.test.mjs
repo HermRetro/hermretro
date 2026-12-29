@@ -13,6 +13,7 @@ import "./v3/gbvm.mjs";
 import "./v3/studio.mjs";
 import "./v3/studio-flow.mjs";
 import "./v3/studio-camera.mjs";
+import "./v3/paths.mjs";
 import "./v3/offline.mjs";
 import "./v3/pocket.mjs";
 import "./v3/sound-files.mjs";

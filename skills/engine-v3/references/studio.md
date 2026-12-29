@@ -30,6 +30,7 @@ Each scene loads its own indexed background. Keep the shared font and terrain bu
 Actor events resolve IDs, `$self$` and script arguments per scene. Player sprite swaps preserve
 the original collision box. Position events read `x` and `y` to move, `vectorX` and `vectorY` to measure.
 Loops and switches become [tasks](tasks.md). Input and timer scripts attach when reached, even inside branches.
+Actor moves use the V3 collision box. Check diagonal corners, pushing, fractional speeds and camera bounds in play.
 The importer reads collision planes, sprites, placements, prefabs and a
 subset of event scripts, including [GBVM](gbvm.md). Unsupported active scripts or native
 engine extensions block conversion with a source location. Imported JavaScript and native code never run.

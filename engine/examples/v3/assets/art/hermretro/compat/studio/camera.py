@@ -3,7 +3,7 @@
 import math
 
 from ...compiler.contract import number
-from ...sequence.task_steps import motion_rate
+from ...sequence.destinations import motion_rate
 from .values import literal, mask
 
 COMMANDS = {

@@ -63,7 +63,7 @@ uint16_t hr_at(int16_t x, int16_t y) BANKED {
 #endif
 }
 
-#ifdef HR_USE_bodies
+#if defined(HR_USE_bodies) || HR_TASK_MOVES
 /* Validate a complete placement in one bank call. A tile-aligned 16px
    grid square starting on an even tile cannot cross a region boundary. */
 uint8_t hr_terrain_clear(int16_t x, int16_t y, uint8_t w, uint8_t h) BANKED {

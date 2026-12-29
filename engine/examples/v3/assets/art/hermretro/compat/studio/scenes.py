@@ -166,6 +166,10 @@ class Scenes:
         face = direction(row.get("direction", "down"))
         body, clips = self.sprites.load(scene, row.get("spriteSheetId"), face)
         options = body.placement(x, y)
+        speed = literal(row.get("moveSpeed", 1), fraction=True)
+        if int(speed) != speed:
+            self.diag.note("Fractional actor speeds round to whole pixels per update.")
+        options["speed"] = number(max(1, int(speed + 0.5)), 1, 12, "actor movement speed")
         owner = row["id"]
         self.scripts.task(uid, path + ".startScript", row.get("startScript", []), start=True, owner=owner)
         self.scripts.task(uid, path + ".updateScript", row.get("updateScript", []), start=True, loop=True, owner=owner)

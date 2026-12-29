@@ -13,7 +13,7 @@ typedef struct {
     int16_t x, y;
     uint8_t target;
 #endif
-#if HR_TASK_FOCUS
+#if HR_TASK_FOCUS || HR_TASK_MOVES
     uint8_t fraction;
 #endif
 } hr_task_t;
@@ -46,6 +46,10 @@ extern uint8_t hr_actor_task[HR_CAPACITY];
 #define HR_TASK_MOVED 8u
 #define HR_TASK_DRIVES(i) (hr_actor_task[i] || (actors[i].ignore & HR_TASK_MOVED))
 uint8_t hr_task_walk(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint16_t duration, uint8_t next) BANKED;
+uint8_t hr_cancel_move(uint8_t kind) BANKED;
+#endif
+#if HR_TASK_MOVES
+uint8_t hr_task_move(uint8_t id, uint8_t kind, int16_t x, int16_t y, uint8_t rate, uint8_t flags, uint8_t next) BANKED;
 #endif
 #if HR_TASK_PANS
 uint8_t hr_task_pan(uint8_t id, int16_t x, int16_t y, uint16_t duration, uint8_t next) BANKED;

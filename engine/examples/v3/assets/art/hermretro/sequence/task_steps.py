@@ -1,13 +1,8 @@
 """Translate one named task into a resumable, allocation-free step function."""
 
 from ..compiler.contract import BUTTONS, number
+from .destinations import coordinate, motion_rate, move
 from .steps import Program
-
-
-def motion_rate(speed):
-    if type(speed) not in (int, float) or not 0 <= speed < 16 or speed * 16 % 1:
-        raise ValueError("Choose a speed below 16 in sixteenths of a pixel per update, or 0 for instant")
-    return int(speed * 16)
 
 
 class TaskProgram(Program):
@@ -20,7 +15,7 @@ class TaskProgram(Program):
         self.handle = "TASK_" + name
         self.clock = f"hr_tasks[{self.handle}-1].frame"
         self.signature = f"uint8_t hr_run_{name}(uint8_t step) BANKED"
-        self.walks = self.pans = self.focus = False
+        self.walks = self.pans = self.focus = self.moves = False
 
     def say(self, name, after):
         return self.case(
@@ -57,9 +52,17 @@ class TaskProgram(Program):
                 method = f"hr_task_pan({handle}"
             case ("focus", x, y, speed):
                 self.focus = self.pans = True
-                x, y = self.coordinate(x), self.coordinate(y)
+                x, y = coordinate(self.clock, x), coordinate(self.clock, y)
                 rate = motion_rate(speed)
                 return self.case(f"return hr_task_focus({handle},{x},{y},{rate},{after});")
+            case ("move" | "move_by" as op, str(name), x, y, *options) if len(options) <= 1:
+                self.walks = self.moves = True
+                return move(self, op, name, x, y, options[0] if options else {}, after)
+            case ("cancel_move", str(name)):
+                if name not in self.game.actors.types:
+                    raise ValueError(f"{self.name}: unknown actor {name}")
+                self.walks = True
+                return self.case(f"hr_cancel_move(KIND_{name}); return {after};")
             case ("walk", str(name), x, y, duration):
                 if name not in self.game.actors.types:
                     raise ValueError(f"{self.name}: unknown actor {name}")
@@ -73,11 +76,6 @@ class TaskProgram(Program):
         number(y, 0, 32767, "destination y")
         number(duration, 1, 65535, "task duration")
         return self.case(f"return {method},{x},{y},{duration}u,{after});")
-
-    def coordinate(self, value):
-        if isinstance(value, str) and value.strip():
-            return f"({self.clock}==1 ? ({value}) : 0)"
-        return number(value, 0, 32767, "task destination")
 
     def emit(self, task, first):
         setup = pointer = ""

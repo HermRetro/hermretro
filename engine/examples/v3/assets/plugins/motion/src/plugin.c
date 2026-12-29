@@ -174,7 +174,13 @@ static void free_move(uint8_t mode, int8_t x, int8_t y) {
 void HR(before_movement)(void) BANKED {
     uint8_t mode = hr_mode[stage];
 #if HR_TASK_WALKS
-    if (HR_TASK_DRIVES(0)) return;
+    if (HR_TASK_DRIVES(0)) {
+#ifdef HR_CLIP_RUN
+        if (hr_actor_task[0]) HR_CLIP(&hero, HR_CLIP_RUN);
+        else pose();
+#endif
+        return;
+    }
 #endif
     if (won || lost || !hero.enabled || mode == CONTROL_NONE) return;
     motion_buttons();

@@ -3,6 +3,7 @@
 from ...actors.clips import MOTIONS, selection
 from ...compiler.contract import number
 from .arithmetic import COMPARE
+from . import paths
 from .sprites import animation_speed
 from .targets import DIRECTIONS
 from .values import literal
@@ -13,7 +14,7 @@ ACTOR_CONDITIONS = {
     "EVENT_IF_ACTOR_DISTANCE_FROM_ACTOR",
     "EVENT_IF_ACTOR_RELATIVE_TO_ACTOR",
 }
-ACTOR_EVENTS = {
+ACTOR_EVENTS = paths.COMMANDS | {
     "EVENT_ACTOR_ACTIVATE",
     "EVENT_ACTOR_DEACTIVATE",
     "EVENT_ACTOR_HIDE",
@@ -66,6 +67,7 @@ class ActorEvents:
         self.clips = {}
         self.updates = {}
         self.wardrobe = {}
+        self.paths = paths.Paths(catalog, game, variables, sprites)
 
     def condition(self, site, cmd, args):
         target = site.actor(args.get("actorId"))
@@ -136,6 +138,8 @@ class ActorEvents:
         return [("write", " ".join(lines))]
 
     def action(self, site, cmd, args):
+        if cmd in paths.COMMANDS:
+            return self.paths.action(site, cmd, args)
         target = site.actor(args.get("actorId"))
         a = target.ref
         if cmd in ("EVENT_ACTOR_HIDE", "EVENT_ACTOR_SHOW"):
@@ -197,6 +201,7 @@ class ActorEvents:
         return [("write", f"gs_player_skin={self.wardrobe[key]}")]
 
     def finish(self):
+        self.paths.finish()
         for (name, label), (frames, speed) in self.clips.items():
             if name in self.game.actors.types:
                 self.game.actors.types[name].animation(label, frames, speed=speed)
