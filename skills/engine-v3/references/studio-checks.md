@@ -3,6 +3,10 @@
 Review `p.report()["changes"]` after [import](studio.md). Compare the source and V3 ROMs at the same
 decision points, including a failed attempt, a return trip and a save reload.
 
+Studio can use the first scene or font when a default ID is empty or stale. Check the resolved
+`start` and the fallback IDs in `changes`. Each zero collision dimension becomes 16 pixels.
+Missing explicit references still block import.
+
 ## Scenes and art
 
 * Each room has its own indexed background. Font and terrain tiles share space. Short compressed

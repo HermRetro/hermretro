@@ -61,6 +61,27 @@ g.build()`,
     await compare(project, build);
   },
 );
+test("Studio accepts split settings, a blank start ID and zero-size collision defaults", { skip, timeout: 120000 }, async (t) => {
+  const project = await starter(t);
+  await modify(project, "project/scenes/start/scene.gbsres", story);
+  await modify(project, "project/settings.gbsres", (row) => { row.startSceneId = ""; });
+  await add(project, "project/user_settings.gbsres", { _resourceType: "settings", zoom: 125 });
+  await modify(project, "assets/sprites/marker.png.gbsres", (sheet) => {
+    Object.assign(sheet, { boundsWidth: 0, boundsHeight: 0 });
+  });
+  await modify(project, "project/variables.gbsres", (source) => {
+    source.variables = [{ id: "0", name: "Pears", symbol: "var_pears" }];
+  });
+  const { build } = await compose(t, `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+assert g.actors.player_body(g.world.rooms[0])==(16,16)
+g.check("start","-:40",hero={"x":72,"y":64},**{p.name("variable","0"):24})
+g.build()`, await archive(project));
+  await compare(project, build);
+});
+
 test(
   "actor references, relative moves, facing and four predicates agree with the Studio VM",
   { skip, timeout: 120000 },

@@ -118,6 +118,16 @@ class Catalog:
         kind = string(row.get("_resourceType"), "resource type")
         self.counts[kind] += 1
         if kind in SINGLES:
+            # Older Studio projects split settings between these two files.
+            # Files are indexed in path order, so the user fragment comes last.
+            if (
+                kind == "settings"
+                and path == "project/user_settings.gbsres"
+                and self.single_paths.get(kind) == "project/settings.gbsres"
+            ):
+                self.singles[kind].update(row)
+                self.diag.note("Combined project and user settings in file order.")
+                return
             if kind in self.singles:
                 raise ValueError(f"Duplicate {kind} resource")
             self.singles[kind] = row
@@ -157,14 +167,22 @@ class Catalog:
         for children in self.children.values():
             children.sort(key=lambda item: (item[0], item[1].get("_index", 0), item[1]["id"]))
 
-    def scenes(self):
-        start = self.options.get("startSceneId")
+    def select_start(self):
         scenes = self.by_type["scene"]
+        if not scenes:
+            raise ValueError("Add a scene to the empty Studio project before importing it")
         if len(scenes) > 255:
             raise ValueError("Use at most 255 scenes per cartridge")
-        if not scenes or not isinstance(start, str) or start not in scenes:
-            raise ValueError("The project's starting scene is missing")
-        return sorted(scenes.values(), key=lambda s: (s["id"] != start, s.get("_index", 0), s["id"]))
+        start = string(self.options.get("startSceneId", ""), "start scene id", empty=True)
+        if start not in scenes:
+            # The Studio compiler falls back to the first scene in project order.
+            first = min(scenes.values(), key=lambda scene: scene.get("_index", 0))
+            self.options["startSceneId"] = first["id"]
+            self.diag.note(f"Start scene {start!r} was unavailable. Using the first scene {first['id']!r}.")
+
+    def scenes(self):
+        start = self.options["startSceneId"]
+        return sorted(self.by_type["scene"].values(), key=lambda s: (s["id"] != start, s.get("_index", 0)))
 
     def apply(self, changes):
         """Replace named fields on the in-memory copy, preserving resource identity."""

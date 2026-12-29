@@ -9,6 +9,49 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioProjects(StudioFixture):
+    def test_studio_fallbacks_resolve_source_ids_without_repairing_explicit_references(self):
+        self.change("project/settings.gbsres", startSceneId="gone", defaultFontId="absent")
+        self.change("project/user_settings.gbsres", _resourceType="settings", zoom=75)
+        self.change("assets/sprites/marker.png.gbsres", boundsWidth=0, boundsHeight=7)
+        scene = self.change(SCENE, _index=5, script=[dict(command="EVENT_TEXT", args={"text": "A"})])
+        self.change("project/scenes/earlier/scene.gbsres", **dict(scene, _index=1, id="dock", name="Dock"))
+        self.pack()
+        self.convert(
+            IMPORT
+            + """p=StudioProject("assets/source.zip")
+r=p.report()
+assert r["ready"] and r["start"]=="dock",r
+for detail in ("first scene", "first font", "user settings", "collision dimensions"):
+    assert any(detail in s for s in r["changes"]),r
+g=p.game()
+assert g.actors.player_body(g.world.rooms[0])==(16,7)
+assert g.world.rooms[0].name==p.name("scene","dock")
+g.build()"""
+        )
+        self.change(SCENE, script=[dict(command="EVENT_TEXT", args={"text": "!F:absent!Lost"})])
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert "Missing font reference" in str(p.report()["unsupported"]),p.report()
+Game().build()"""
+        )
+
+    def test_malformed_defaults_do_not_silently_select_another_asset(self):
+        self.convert(
+            IMPORT
+            + """for field,value,label in [("startSceneId",False,"scene id"),("startSceneId",[],"scene id")]:
+    p=StudioProject("source",overrides={"settings":{field:value}})
+    assert not p.report()["ready"] and label in str(p.report()["unsupported"]),p.report()
+Game().build()"""
+        )
+        self.change("assets/sprites/marker.png.gbsres", boundsWidth=False)
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+assert "bounds width" in str(p.report()["unsupported"]),p.report()
+Game().build()"""
+        )
+
     def test_all_collision_bytes_preserve_faces_ladders_slopes_and_the_custom_bit(self):
         # Split over two rooms so the fixture fits the per-room terrain budget.
         for tag in (0, 128):

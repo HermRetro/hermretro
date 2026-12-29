@@ -169,8 +169,12 @@ class Sprites:
             for group, index in (("jump", 2), ("fall", 3), ("climb", 6)):
                 if poses := frames(index):
                     clips[group] = poses
-        w = number(sheet.get("boundsWidth", 16), 1, 128, "bounds width")
-        h = number(sheet.get("boundsHeight", 16), 1, 128, "bounds height")
+        w = number(sheet.get("boundsWidth", 16), 0, 128, "bounds width")
+        h = number(sheet.get("boundsHeight", 16), 0, 128, "bounds height")
+        if not w or not h:
+            # Studio defaults each zero dimension independently.
+            w, h = w or 16, h or 16
+            self.catalog.diag.note(f"Sprite {sheet['id']!r} uses default collision dimensions ({w} by {h}).")
         x = number(sheet.get("boundsX", 0), -128, 127, "bounds x")
         y = number(sheet.get("boundsY", 0), -128, 127, "bounds y")
         dx = -x - number(sheet.get("canvasOriginX", 0), -128, 127, "origin x")

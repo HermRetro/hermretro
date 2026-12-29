@@ -24,7 +24,13 @@ def register(catalog, ui, uid, *, default=False):
 def initialize(catalog, ui):
     fonts = catalog.by_type["font"]
     if fonts:
-        uid = catalog.options.get("defaultFontId") or next(iter(fonts))
+        uid = string(catalog.options.get("defaultFontId", ""), "default font id", empty=True)
+        if uid not in fonts:
+            # Studio orders loaded assets by name. Explicit inline references
+            # still have to resolve to their own faces.
+            first = min(fonts.values(), key=lambda row: (row.get("name") or catalog.paths["font", row["id"]]).upper())
+            catalog.diag.note(f"Default font {uid!r} was unavailable. Using the first font {first['id']!r}.")
+            uid = first["id"]
         register(catalog, ui, uid, default=True)
 
 
