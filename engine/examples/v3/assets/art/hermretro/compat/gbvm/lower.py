@@ -3,6 +3,7 @@
 from collections import deque
 from dataclasses import dataclass
 
+from ...sequence.scheduling import rate_limit
 from .assembly import NAME, STACK, integer, number, parse
 from .expression import COMPARISONS, expression
 from .slots import Slots
@@ -18,7 +19,9 @@ class Block:
 class Frame:
     """Static stack slots become named task locals. No RAM address comes from the source."""
 
-    def __init__(self, fields, variables, constants):
+    def __init__(self, name, fields, variables, constants):
+        self.task = "TASK_" + name
+        self.gates = False
         self.fields = fields
         self.variables = variables
         self.slots = Slots(variables)
@@ -53,6 +56,17 @@ class Frame:
         self.maximum = max(self.maximum, self.depth)
         return f"hr_regs->s{index}"
 
+    def local(self, cmd, source):
+        """Nonnegative thread offsets count from the base and negative ones from the top."""
+        if STACK.fullmatch(source):
+            return self.ref(cmd, source)
+        offset = int(integer(cmd, source, self.constants))
+        if offset < 0:
+            offset += self.depth
+        if not 0 <= offset < self.depth:
+            raise cmd.error(f"thread local {source} exceeds depth {self.depth}")
+        return f"hr_regs->s{offset}"
+
     def top(self, cmd):
         if not self.depth:
             raise cmd.error("stack underflow")
@@ -76,6 +90,8 @@ class Frame:
                 dest, source = args
                 value = integer(cmd, source, self.constants) if cmd.op == "VM_SET_CONST" else self.ref(cmd, source)
                 return f"{self.ref(cmd, dest)} = {value};"
+            case "VM_GET_TLOCAL":
+                return f"{self.ref(cmd, args[0])} = {self.local(cmd, args[1])};"
             case "VM_SET_INDIRECT":
                 return self.slots.access(cmd, self, self.ref(cmd, args[0]), self.ref(cmd, args[1]), write=True)
             case "VM_GET_INDIRECT":
@@ -131,6 +147,12 @@ class Frame:
                     "else hr_regs->delay = (int16_t)((uint16_t)hr_regs->delay - 1u);\n"
                     "if (hr_regs->delay) return 0;"
                 )
+            case "VM_LOCK":
+                self.gates = True
+                return f"if (!hr_script_lock({self.task})) return 0;"
+            case "VM_UNLOCK":
+                self.gates = True
+                return f"hr_script_unlock({self.task});"
             case "VM_IDLE":
                 pass
             case _:
@@ -153,6 +175,27 @@ def lower(cmd, frame, index, labels):
             return Block(cmd.op, "return 1;", [])
         case "VM_JUMP":
             return Block(cmd.op, "", [edge(target(cmd.args[0]))])
+        case "VM_RATE_LIMIT_CONST":
+            ticks, slot, name = cmd.args
+            interval = number(cmd, ticks, frame.constants, 0, 65535)
+            deadline = frame.ref(cmd, slot)
+            dest = target(name)
+            code = rate_limit(deadline, interval, f"hr_regs->pc = {dest}; break;")
+            return Block(cmd.op, code, [edge(after), edge(dest)])
+        case "VM_SWITCH":
+            selector = frame.ref(cmd, cmd.args[0])
+            frame.drop(cmd, cmd.args[2])
+            edges = [edge(after)]
+            rows = []
+            for row in cmd.cases:
+                value = integer(row, row.args[0], frame.constants)
+                name = row.args[1]
+                if name not in labels:
+                    raise row.error(f"unknown label {name}")
+                dest = labels[name]
+                rows.append(f"if ({selector} == {value}) {{ hr_regs->pc = {dest}; break; }}")
+                edges.append(edge(dest))
+            return Block(cmd.op, "\n".join(rows), edges)
         case "VM_LOOP":
             slot, name, count = cmd.args
             counter = frame.ref(cmd, slot)
@@ -176,9 +219,9 @@ def lower(cmd, frame, index, labels):
             return Block(cmd.op, code, [edge(after)])
 
 
-def translate(source, fields, variables, constants):
-    instructions, labels = parse(source)
-    frame = Frame(fields, variables, constants)
+def translate(name, source, fields, variables, constants):
+    instructions, labels = parse(source, constants)
+    frame = Frame(name, fields, variables, constants)
     blocks = {}
     depth = {0: 0}
     pending = deque([0])

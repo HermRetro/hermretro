@@ -22,10 +22,13 @@ g.build()
 Map names or numeric slots to declared fields. A field name works directly. Labels use `name:` or `1$:`. Supply event text without assembler headers.
 
 * Use VM_SET, VM_SET_CONST, VM_PUSH_CONST, VM_PUSH_VALUE, VM_POP, VM_RESERVE, VM_IF, VM_IF_CONST, VM_JUMP, VM_LOOP, VM_STOP, VM_IDLE, VM_INPUT_WAIT, VM_INPUT_GET (`.JOY0`–`.JOY3`, extra [SGB pads](devices.md) need `target="compatible"`), or VM_INVOKE for b_wait_frames, _wait_frames.
+* VM_LOCK holds other tasks and player movement through waits. VM_UNLOCK releases one level. Exit, failure and cancellation release all levels. Keep a way out of any locked loop.
+* `VM_SWITCH v, 2, 0` reads two `.dw value, label` rows and pops zero slots. First match jumps, otherwise execution continues after the rows. `VM_GET_TLOCAL v, 0` reads the bottom live slot, `-1` reads the top.
+* `VM_RATE_LIMIT_CONST 20, due, skip` jumps to `skip` while the 16-bit deadline is ahead of `ticks`, otherwise sets it 20 ticks ahead. Keep intervals under 32768.
 * With `variables={4:"life",5:"mana"}`, `VM_MEMSET 4, 10, 2` refills both. VM_MEMCPY needs disjoint ranges. Use up to 32 consecutive declared words or live stack slots. `VM_RAND life, 1, 6` rolls 1–6 using the V3 seed.
 * VM_PUSH_REFERENCE takes a numbered global. VM_GET_INDIRECT, VM_SET_INDIRECT, VM_PUSH_VALUE_IND, .R_REF_IND and .R_REF_SET_IND follow a slot number. An unmapped number or a negative index past the live stack fails the task.
 * VM_RPN supports .R_INT8, .R_INT16, .R_REF, .R_REF_SET, .R_OPERATOR and .R_STOP. Use signed comparisons, logic, arithmetic, bit operations, shifts, MIN, MAX, ABS, NEG, ISQRT, ATAN2 or RND. A zero divisor or RND limit fails the task. A branch must join at the same stack depth.
-* Each task executes up to 16 instructions per update. Use up to 128 instructions, 256 including RPN, and 15 stack slots including a wait counter. Storage resets on start. Find the current instruction in `task_reward.pc` and its line in `g.inspect()["game"]["gbvm"]["reward"]["lines"]`.
+* Each task executes up to 16 instructions per update. Use up to 128 instructions, 256 including RPN and tables, and 15 stack slots including a wait counter. Storage resets on start. Find the current instruction in `task_reward.pc` and its line in `g.inspect()["game"]["gbvm"]["reward"]["lines"]`.
 
 Check a stopped or waiting instruction with `tasks={"reward":{"state":"running","line":2}}`. Use the opening VM_RPN line for a calculation.
 

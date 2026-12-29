@@ -33,6 +33,7 @@ class Script:
     code: str
     lines: list[int]
     fields: list[str]
+    gates: bool
 
     def compile(self, out):
         out.header += f"\nuint8_t hr_gbvm_{self.name}(void) BANKED;\n"
@@ -92,7 +93,7 @@ def register(game, name, source, variables, constants, **options):
         raise ValueError("GBVM constants map symbol names to integers")
     refs = bindings(variables, game.fields)
     try:
-        frame, instructions, blocks = translate(source, game.fields, refs, values)
+        frame, instructions, blocks = translate(name, source, game.fields, refs, values)
     except ValueError as exc:
         raise ValueError(f"{name}: {exc}") from None
     local = {"pc": 0, **{f"s{i}": 0 for i in range(frame.maximum)}}
@@ -104,5 +105,5 @@ def register(game, name, source, variables, constants, **options):
     if frame.numbers:
         game.use("numbers")
     action = game.task(name, ("until", f"hr_gbvm_{name}()"), local=local, **options)
-    game.vm_scripts[name] = Script(name, code, [cmd.line for cmd in instructions], sorted(frame.used))
+    game.vm_scripts[name] = Script(name, code, [cmd.line for cmd in instructions], sorted(frame.used), frame.gates)
     return action

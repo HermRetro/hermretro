@@ -30,7 +30,9 @@ VM_SET_CONST 3, 88
 VM_IF_CONST .LT, 1, 0, 2$, 0
     VM_SET_CONST 3, 99
 2$:
+VM_LOCK
 VM_IDLE
+VM_UNLOCK
 VM_RPN
     .R_REF 1
     .R_INT8 4
@@ -113,7 +115,33 @@ VM_MEMCPY 43, .ARG1, 2
 VM_POP 2
 VM_RAND 45, -77, 1`;
 const arithmetic = [32767, -32767, 6, 88, 2048, -4, 1234, ...operations.map((row) => row.at(-1))];
-const expected = [...arithmetic, 91, -12, -12, -12, 88, 88, 50, 49, 8, 8, 91, -12, -77];
+const dispatch = `VM_PUSH_CONST -32768
+VM_PUSH_CONST 115
+VM_GET_TLOCAL 46, 0
+VM_GET_TLOCAL 47, -1
+VM_SWITCH .ARG1, 2, 2
+    .dw 7, 3$
+    .dw -32768, 4$
+VM_SET_CONST 48, 1
+VM_JUMP 5$
+3$:
+VM_SET_CONST 48, 2
+VM_JUMP 5$
+4$:
+VM_SET_CONST 48, 3
+5$:
+VM_SWITCH 47, 1, 0
+    .dw 9, 6$
+VM_SET_CONST 49, 88
+6$:
+VM_PUSH_CONST -1
+VM_RATE_LIMIT_CONST 20, .ARG0, 7$
+VM_SET_CONST 50, 1
+VM_RATE_LIMIT_CONST 20, .ARG0, 7$
+VM_SET_CONST 50, 2
+7$:
+VM_POP 1`;
+const expected = [...arithmetic, 91, -12, -12, -12, 88, 88, 50, 49, 8, 8, 91, -12, -77, -32768, 115, 3, 88, 1];
 
 test(
   "all 1365 screen tile bearings, word boundaries and deterministic range limits run on cartridge",
@@ -155,10 +183,11 @@ const script = [
     ].join("\n"),
   ),
   transfers,
+  dispatch,
 ].join("\n");
 
 test(
-  "GBVM stack, branches, arithmetic and indirect variable operations agree in both compilers",
+  "GBVM stack, branches, arithmetic, tables, cooldowns and indirect operations agree in both compilers",
   { skip },
   async (t) => {
     assert.equal(arithmetic.length, 33);
@@ -216,6 +245,75 @@ finally:
     assert.deepEqual(JSON.parse(stdout), expected);
   },
 );
+
+test("GBVM cooldowns reopen on the deadline across a 16-bit clock wrap", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(hits=0,due=-1)
+g.gbvm("pulse","""
+again:
+VM_RATE_LIMIT_CONST 3, due, skip
+VM_RPN
+  .R_REF hits
+  .R_INT8 1
+  .R_OPERATOR .ADD
+  .R_REF_SET hits
+  .R_STOP
+skip:
+VM_IDLE
+VM_JUMP again
+""")
+# The first frame runs at tick zero. A due value of -1 represents tick 65535.
+g.test("boundary","-:2",sync=True).expect(ticks=2,hits=1,due=3).then(
+    "-:1",ticks=3,hits=2,due=6).then("-:2",ticks=5,hits=2).then("-:4",ticks=9,hits=4,due=12)
+g.build()`,
+  );
+});
+
+test("GBVM locks nest across input waits, survive rewind and release on stop", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(phase=0,visitor=0)
+g.player(at=(40,56),restart=False)
+g.gbvm("cut","""
+VM_UNLOCK
+VM_LOCK
+VM_LOCK
+VM_SET_CONST phase, 1
+VM_INPUT_WAIT 16
+VM_UNLOCK
+VM_SET_CONST phase, 2
+VM_INPUT_WAIT 32
+VM_STOP""")
+g.task("guest",("do","visitor=1"))
+g.rewind(steps=24,every=1)
+g.test("cutscene","right:5",sync=True).expect(phase=1,visitor=0,hero={"x":40},
+    hr_script_depth=2,tasks={"cut":"running"}).then(
+    "a:2 -:4",phase=2,hr_script_depth=1,visitor=0).then(
+    "select:9",phase=1,hr_script_depth=2,visitor=0).then(
+    "-:4 a:2 -:4 b:2 -:5",phase=2,hr_script_depth=0,visitor=1,tasks={"cut":"done"}
+).then("right:3",hero={"x":46},overflow=0)
+g.build()`,
+  );
+});
+
+test("failed and cancelled GBVM scripts return the scheduler to the next task", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(ran=0,sign=77,cleared=0)
+g.gbvm("fault","VM_LOCK\\nVM_GET_INDIRECT sign, sign",variables={0:"sign"})
+g.gbvm("cue","VM_LOCK\\nVM_INPUT_WAIT 16",cancel="++cleared")
+g.task("idle", ("do","++ran"))
+g.controls(b="hr_task_stop(TASK_cue)",phase="input")
+g.test("abort","-:5",sync=True).expect(hr_script_depth=1,hr_script_owner=2,
+    tasks={"fault":"failed","cue":"running"},ran=0).then(
+    "b:3 -:4",cleared=1,hr_script_depth=0,hr_script_owner=0,tasks={"cue":"stopped"},ran=1,overflow=0)
+g.build()`,
+  );
+});
 
 test("unmapped global and expired local references fail only the offending tasks", { skip }, async (t) => {
   await compose(

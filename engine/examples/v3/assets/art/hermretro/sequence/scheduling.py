@@ -4,10 +4,15 @@ from ..compiler.contract import number
 from .visuals import Visuals
 
 
+def rate_limit(clock, frames, skip):
+    """Use the same unsigned half-range clock comparison in tasks and GBVM events."""
+    return f"if ((uint16_t)(ticks-(uint16_t){clock}) >= 0x8000u) {{ {skip} }} {clock}=(int16_t)(ticks+{frames}u);"
+
+
 class Schedule:
     def __init__(self, game):
         self.game = game
-        self.gates = False
+        self.gates = any(script.gates for script in game.vm_scripts.values())
         self.joins = False
         self.terminate = False
         self.visuals = Visuals(game)
@@ -38,10 +43,8 @@ class Schedule:
                 clock = self.field(field)
                 number(frames, 0, 32767, "rate limit in ticks")
                 body = program.block(steps, after, depth + 1)
-                return program.case(
-                    f"if ((uint16_t)(ticks-(uint16_t){clock}) >= 0x8000u) return {after}; "
-                    f"{clock}=(int16_t)(ticks+{frames}u); return {body};"
-                )
+                check = rate_limit(clock, frames, f"return {after};")
+                return program.case(f"{check} return {body};")
         return self.visuals.step(program, step, after)
 
     def compile(self, out, plan):

@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1294,
  "symlink_count": 0,
- "total_bytes": 41370237,
+ "total_bytes": 41373098,
  "suffix_counts": {
   ".js": 480,
   ".py": 276,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "61009368cc1661b45bbc5f9fa53601a1e0bb65a83b94012a3e2eb9b4e58728e7",
+ "aggregate_sha256": "e8b3870d0a3d1cc7763176e5b8757e4eb57a936211d502878688704c54b99dac",
  "entries": [
   {
    "path": "LICENSE",
@@ -1102,16 +1102,16 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/gbvm/__init__.py",
    "type": "file",
-   "size": 3698,
+   "size": 3733,
    "mode": "0o644",
-   "sha256": "92236bfcd892b6ea7b115df861a820317d21c67327fe0849ef20d1b813513e73"
+   "sha256": "387259dd06df6c9cab5b1d07aa46bf1ba70251ecfa3f43c4904312bc5a55eca8"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/gbvm/assembly.py",
    "type": "file",
-   "size": 3779,
+   "size": 4409,
    "mode": "0o644",
-   "sha256": "0298cc478617235db971388d58f4fe8b28ebe0d9541e25c5543f88c582e4b728"
+   "sha256": "f683cf8e9ba30d5c47aaca64632d6026f6eb28c682ef82b6f7b3f00a33cd4cff"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/gbvm/expression.py",
@@ -1123,9 +1123,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/gbvm/lower.py",
    "type": "file",
-   "size": 8160,
+   "size": 10153,
    "mode": "0o644",
-   "sha256": "fadfbbe536d6ee717364d65d1a175ff666241426c16fbc21f6f42e325e56bfa6"
+   "sha256": "0f960bf2f81c3b7cd1e1968b4571cbb0438c34e999c51a923617693d5c494877"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/gbvm/slots.py",
@@ -2166,9 +2166,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/sequence/scheduling.py",
    "type": "file",
-   "size": 3349,
+   "size": 3552,
    "mode": "0o644",
-   "sha256": "4acaec7490d7e2ad3b5d8cc7414359bea90ef1c9cc90f97de30e5aabac6037d9"
+   "sha256": "cef8ce953ba9f5659022bc9f9f13f70402abf50a627e7b4cc4a69d9952445516"
   },
   {
    "path": "examples/v3/assets/art/hermretro/sequence/steps.py",
@@ -3722,7 +3722,7 @@
    "type": "file",
    "size": 100385,
    "mode": "0o644",
-   "sha256": "e006740f18a38339c4f565ea18f4b0eb29c0d99ff0270a353e6f328a394d2a5c"
+   "sha256": "be9d8117f64d7d113f79d8ac518ab156aea37011d50234286ca9c08909f0a2bd"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

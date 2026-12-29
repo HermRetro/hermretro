@@ -10,6 +10,18 @@ class GBVM(PortableGame):
         for code, detail in (
             (".include \"macros.i\"", "unsupported instruction"),
             ("VM_FLY 3", "GBVM line 1 (VM_FLY)"),
+            ("VM_LOCK 0", "expected 0"),
+            ("VM_UNLOCK .ARG0", "expected 0"),
+            ("VM_GET_TLOCAL v, 0", "thread local 0 exceeds depth 0"),
+            ("VM_RESERVE 1\nVM_GET_TLOCAL v, -2", "thread local -2 exceeds depth 1"),
+            ("VM_RATE_LIMIT_CONST 65536, v, 1$\n1$:", "from 0 to 65535"),
+            ("VM_SWITCH v, 1, 0", "missing 1 .dw"),
+            ("VM_SWITCH v, 1, 0\nVM_STOP", "expected a .dw"),
+            ("VM_SWITCH v, 1, 0\nhere: .dw 5, here", "misplaced label here"),
+            ("VM_SWITCH v, 1, 0\n.dw 5, gone", "line 2 (.dw): unknown label gone"),
+            ("VM_SWITCH v, 1, 0\n.dw 5, end\nVM_RESERVE 1\nend: VM_STOP", "stack depth"),
+            ("VM_SWITCH v, 1, 1\n.dw 5, end\nend: VM_STOP", "cannot pop 1"),
+            ("VM_SWITCH v, 0, 0\n.dw 1, end", "unsupported instruction"),
             ("VM_SET_CONST xx, 1", "map xx"),
             ("VM_SET_CONST v, value();", "expected an integer"),
             ("VM_SET v, .ARG0", "stack reference"),
@@ -57,6 +69,7 @@ g.build()""")
         source = (self.game / "src/baked/game_gbvm_power.c").read_text()
         self.assertIn("GBVM line 4", source)
         self.assertNotIn("PRICE", source)
+        self.assertNotIn("HR_TASK_GATES", (self.game / "src/baked/art.h").read_text())
 
     def test_bindings_are_values_and_never_unchecked_source(self):
         for expr, hint in (

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 ARITY = {
     "VM_SET": 2,
     "VM_SET_CONST": 2,
+    "VM_GET_TLOCAL": 2,
     "VM_GET_INDIRECT": 2,
     "VM_SET_INDIRECT": 2,
     "VM_MEMCPY": 3,
@@ -20,10 +21,14 @@ ARITY = {
     "VM_RESERVE": 1,
     "VM_LOOP": 3,
     "VM_JUMP": 1,
+    "VM_SWITCH": 3,
+    "VM_RATE_LIMIT_CONST": 3,
     "VM_IF": 5,
     "VM_IF_CONST": 5,
     "VM_RPN": 0,
     "VM_IDLE": 0,
+    "VM_LOCK": 0,
+    "VM_UNLOCK": 0,
     "VM_STOP": 0,
     "VM_INPUT_GET": 2,
     "VM_INPUT_WAIT": 1,
@@ -51,22 +56,24 @@ class Instruction:
     args: list[str]
     line: int
     expression: list = field(default_factory=list)
+    cases: list = field(default_factory=list)
 
     def error(self, detail):
         return ValueError(f"GBVM line {self.line} ({self.op}): {detail}")
 
 
-def parse(script):
+def parse(script, constants):
     if not isinstance(script, str) or not script.strip() or len(script) > 32768:
         raise ValueError("Give a nonempty GBVM event of up to 32768 characters")
     program, labels = [], {}
     rpn = False
+    rows = 0
     count = 0
     for line, row in enumerate(script.splitlines(), 1):
         text = row.partition(";")[0].strip()
         if match := LABEL.match(text):
             name = match[1]
-            if rpn or name in labels:
+            if rpn or rows or name in labels:
                 raise ValueError(f"GBVM line {line}: duplicated or misplaced label {name}")
             labels[name] = len(program)
             text = text[match.end() :]
@@ -75,14 +82,20 @@ def parse(script):
         op, *rest = text.split(None, 1)
         args = [a.strip() for a in rest[0].split(",")] if rest else []
         cmd = Instruction(op, args, line)
+        count += 1
+        if count > 256 or (not rpn and not rows and len(program) >= 128):
+            raise cmd.error("split the event into smaller scripts (128 instructions, 256 including RPN and tables)")
+        if rows:
+            if op != ".dw" or len(args) != 2 or not all(args):
+                raise cmd.error("expected a .dw value, label row for VM_SWITCH")
+            program[-1].cases.append(cmd)
+            rows -= 1
+            continue
         table = POSTFIX if rpn else ARITY
         if op not in table:
             raise cmd.error("unsupported instruction. Keep this script in GB Studio or use a native action")
         if len(args) != table[op] or not all(args):
             raise cmd.error(f"expected {table[op]} comma-separated arguments")
-        count += 1
-        if count > 256 or (not rpn and len(program) >= 128):
-            raise cmd.error("split the event into smaller scripts (128 instructions, 256 including RPN)")
         if rpn:
             if op == ".R_STOP":
                 rpn = False
@@ -90,7 +103,11 @@ def parse(script):
                 program[-1].expression.append(cmd)
         else:
             rpn = op == "VM_RPN"
+            if op == "VM_SWITCH":
+                rows = number(cmd, args[1], constants, 0, 255)
             program.append(cmd)
+    if rows:
+        raise program[-1].error(f"missing {rows} .dw rows")
     if rpn:
         raise program[-1].error("missing .R_STOP")
     if not program:

@@ -246,7 +246,7 @@ test("prefab overrides, GBVM, by-reference calls and a bound plugin event share 
   });
   await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
     scene.script = [
-      { id: "init", command: "EVENT_GBVM_SCRIPT", args: { script: "VM_SET_CONST 0, 12" } },
+      { id: "init", command: "EVENT_GBVM_SCRIPT", args: { script: "VM_LOCK\nVM_SET_CONST 0, 12\nVM_IDLE\nVM_UNLOCK" } },
       {
         id: "award",
         command: "EVENT_CALL_CUSTOM_EVENT",
@@ -298,7 +298,7 @@ p=StudioProject(path,extensions={"EVENT_BUY":("local.store:trade",{"cost":"price
 assert p.report()["ready"],p.report()
 money,badge,copy=[p.name("variable",str(i)) for i in range(3)]
 g=p.game()
-g.test("checkout","-:26",sync=True).expect(**{money:13,badge:0,copy:12}).then(
+g.test("checkout","-:26",sync=True).expect(hr_script_owner=0,hr_waiting=0,**{money:13,badge:0,copy:12}).then(
     "right:3 -:20",**{money:9,badge:0}).then("left:3 -:20",**{money:9,badge:4},overflow=0)
 g.build()`,
     {
