@@ -77,8 +77,13 @@ One saved field per tag. Use the same or an earlier version. No type conversion 
 
 ## Typed events
 
-Add `"events":{"charge":["balance:field","price:u8"]}` to a plugin manifest.
-Declare each argument in order with the same name in src/plugin.c
+For a new plugin use `chromatic_component_add {"names":["new:local.shop"],"events":{"charge":["balance:field","price:u8"]}}`.
+Preview with `chromatic_component_validate` and the same arguments. Replace each
+`#error` in the returned `edit` file with the handler body before building or saving.
+The example call uses parameter names for resources. Substitute names from your game.
+
+For an existing plugin add `"events":{"charge":["balance:field","price:u8"]}`
+to plugin.json and put the matching function in src/plugin.c
 
 ```c
 void HR(charge)(int16_t *balance, uint8_t price) BANKED {

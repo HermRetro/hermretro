@@ -9,9 +9,9 @@ from pathlib import Path
 
 from ...system import capture_staging, paths
 from .. import source_files
-from . import recipes
+from . import plugin_events, recipes
 from .guidance import Guidance, declarations
-from .plugin_contract import check_metadata, check_native, contract
+from .plugin_contract import C_NAME, check_metadata, check_native, contract
 from .shipped import Component
 
 ROOT = Path("assets/plugins")
@@ -174,7 +174,7 @@ def unpack(folder, name, version):
     return files
 
 
-def starter(name):
+def starter(name, events=None):
     meta = dict(
         id=plugin_id(name),
         api=contract()["api"],
@@ -182,12 +182,18 @@ def starter(name):
         type="behavior",
         description="Custom game behavior",
         example=f"g.use('{name}')",
-        state={"count": "u8"},
-        hooks=["update"],
     )
+    if events is None:
+        meta.update(state={"count": "u8"}, hooks=["update"])
+        source = "void HR(update)(void) BANKED {\n    if (pressed & J_A) ++HR(count);\n}\n"
+    else:
+        meta["events"] = events
+        example, source = plugin_events.scaffold(meta, contract()["event"], C_NAME)
+        if len(example) <= contract()["text"]["example"]:
+            meta["example"] = example
     return {
         "plugin.json": (json.dumps(meta, indent=2) + "\n").encode(),
-        "src/plugin.c": b"void HR(update)(void) BANKED {\n    if (pressed & J_A) ++HR(count);\n}\n",
+        "src/plugin.c": source.encode(),
     }
 
 

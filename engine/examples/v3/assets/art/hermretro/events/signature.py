@@ -7,6 +7,7 @@ from ..compiler.contract import SPEC, ident
 
 ABI = SPEC["event"]
 TYPES = ABI["types"]
+RESERVED = frozenset(ABI["reserved"].split())
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,8 @@ def native_signatures(meta):
             key, _, kind = item.partition(":") if isinstance(item, str) else ("", "", "")
             if not key or not kind or key in params:
                 raise ValueError(f"{event}: use distinct name:type arguments")
+            if key in RESERVED:
+                raise ValueError(f"{event}: rename reserved C argument {key} to {key}Value")
             params[key] = kind
         result[label] = Signature(event, params)
     return result
@@ -55,8 +58,14 @@ def check_implementations(signatures, source):
     if not signatures:
         return
     text = re.sub(ABI["comments"], " ", source)
+    lines = {line.strip() for line in text.splitlines()}
     tokens = " " + " ".join(re.findall(ABI["lexemes"], text)) + " "
     for label, signature in signatures.items():
+        if ABI["stub"] + signature.name in lines:
+            package, _ = signature.name.split(":", 1)
+            raise ValueError(
+                f"{signature.name}: replace the #error with the handler body in assets/plugins/{package}/src/plugin.c"
+            )
         prototype = signature.declare(f"HR({label})", native=True)
         expected = " " + " ".join(re.findall(ABI["lexemes"], prototype)) + " { "
         if tokens.count(expected) != 1:

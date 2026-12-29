@@ -53,8 +53,10 @@ class PluginPlan:
 
         return self._resolve(locked, local, locked=locked)
 
-    def prepare(self, names, *, locked=None, target=None):
+    def prepare(self, names, *, locked=None, target=None, events=None):
         choices = requests(names)
+        if events is not None and (len(choices) != 1 or not names[0].startswith("new:")):
+            raise ValueError("Use events with one new: plugin, for example new:local.shop.")
         replaced = {}
 
         def candidate(name, wanted):
@@ -63,7 +65,7 @@ class PluginPlan:
             if create:
                 if existing or name in self.catalog.stock or name in self.catalog.versions:
                     raise ValueError(f"{name} already exists. Choose a new id.")
-                files = starter(name)
+                files = starter(name, events)
             elif existing and not version:
                 files = existing
             else:
@@ -78,6 +80,9 @@ class PluginPlan:
             return validate(name, files)
 
         result = self._resolve(choices, candidate)
+        if events is not None:
+            name = next(iter(choices))
+            result.update(edit=(ROOT / name / "src/plugin.c").as_posix(), example=self._selected[name]["example"])
         # Upgrades must also leave other installed dependants resolvable.
         for name in self.catalog.installed():
             if name in self._selected:

@@ -44,13 +44,8 @@ def composed_schema(name, advertised, policy):
     result = deepcopy(advertised)
     result["description"] = descriptions[action]
     params = result.get("parameters", result.get("input_schema", {}))
-    if action == "list":
-        inventory = params.get("properties", {}).get("inventory")
-        if inventory:
-            inventory["properties"]["folder"]["enum"].append("game")
     if action == "save":
         params["properties"] = {"name": {"type": "string"}}
-        params["required"] = ["name"]
     return result
 
 
@@ -149,7 +144,23 @@ def assisted_schema(name, advertised, policy):
     return result
 
 
+def _helper_schema(name, advertised):
+    """Older C games install source helpers and do not have a V3 resource index."""
+    result = deepcopy(advertised)
+    params = result.get("parameters", result.get("input_schema", {}))
+    fields = params.get("properties", {})
+    fields.pop("events", None)
+    if name == "chromatic_component_save" and "files" in fields:
+        params["required"] = ["name", "description", "files"]
+    if name == "chromatic_component_list" and "inventory" in fields:
+        folder = fields["inventory"]["properties"]["folder"]
+        folder["enum"] = [value for value in folder["enum"] if value != "game"]
+    return result
+
+
 def schema(name, advertised, policy):
+    if name.startswith("chromatic_component_"):
+        return _helper_schema(name, advertised)
     if name not in _ADAPTED:
         return advertised
     result = deepcopy(advertised)

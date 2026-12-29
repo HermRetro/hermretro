@@ -63,11 +63,17 @@ g.event("award",("add","$target","$n"),params={"target":"field","n":"i16"})
         path.write_text("/* void HR(trade)(int16_t *cash,uint8_t price) BANKED {} */")
         script = 'g=Game(coins=5)\ng.controls(a=g.call("local.shop:trade",price=2,cash="coins"))\ng.build()'
         self.convert(script, fails="implement void HR(trade)")
+        path.write_text(
+            "void HR(trade)(int16_t *cash,uint8_t price) BANKED {\n    #error Implement local.shop:trade\n}"
+        )
+        self.convert(script, fails="replace the #error")
         path.write_text("void HR(trade)(int16_t *cash,uint8_t price) BANKED { *cash-=price; }")
         result = self.convert(script)
         self.assertEqual(result["resources"]["items"]["phase:events"]["uses"], ["field:coins", "plugin:local.shop"])
         self.convert(script.replace("price=2", "price=256"), fails="local.shop:trade.price")
         self.plugin("local.shop", events={"trade": ["cash:field", "cash:i16"]})
         self.convert(script, fails="distinct name:type")
+        self.plugin("local.shop", events={"trade": ["switch:i16"]})
+        self.convert(script, fails="rename reserved C argument switch")
         self.plugin("local.shop", events={"trade": []}, state={"trade": "u8"})
         self.convert(script, fails="distinct event name")

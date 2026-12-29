@@ -4,6 +4,9 @@ Inspect a built-in with `chromatic_component_inspect {"name":"motion"}`. Built-i
 
 ## Add a capability
 
+For reusable button, menu or script actions [generate typed handlers](plugin-api.md#typed-events).
+Use an update hook for behavior that runs every frame.
+
 `chromatic_component_add {"names":["new:local.pulse"]}` scaffolds two editable files. You can also create both files directly. No host callbacks run. Put game-independent behavior in the plugin and keep game-specific rules in make.py.
 
 In `assets/plugins/local.pulse/plugin.json`

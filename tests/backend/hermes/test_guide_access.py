@@ -15,6 +15,29 @@ from tests.backend.hermes.test_skills import SKILLS
 
 
 class GuideAccess(unittest.TestCase):
+    def test_only_v3_advertises_typed_starters_and_checks_nested_arguments(self):
+        tools = [tool.schema for tool in declare.collect("backend", FEATURES).tools]
+        args = {"names": ["new:local.shop"], "events": {"charge": ["balance:field", "price:u8"]}}
+        calls = {
+            "add": args,
+            "validate": args,
+            "save": {"name": "local.shop"},
+            "list": {"inventory": {"folder": "game"}},
+        }
+        for action, request in calls.items():
+            raw = next(t for t in tools if t["name"] == "chromatic_component_" + action)
+            self.assertIsNone(schema_problem(raw["parameters"], request, action))
+        for engine in (engines.HERMRETRO_V3, engines.HERMRETRO_V2, engines.HERMRETRO):
+            policy = Access(engine=engine, mode=modes.BUILD)
+            schemas = {tool["name"]: tool["parameters"] for tool in catalog._tools(tools, policy)}
+            for action, request in calls.items():
+                with self.subTest(engine=engine, action=action):
+                    schema = schemas["chromatic_component_" + action]
+                    problem = schema_problem(schema, request, action)
+                    self.assertEqual(problem is None, engine == engines.HERMRETRO_V3, problem)
+                    if action in ("add", "validate"):
+                        self.assertIsNotNone(schema_problem(schema, {**args, "events": {"pay": [123]}}, action))
+
     def test_v3_inline_tool_examples_use_the_build_profile_parameters(self):
         policy = Access(engine=engines.HERMRETRO_V3, mode=modes.BUILD)
         tools = [tool.schema for tool in declare.collect("backend", FEATURES).tools]

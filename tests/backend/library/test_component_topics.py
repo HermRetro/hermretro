@@ -72,6 +72,9 @@ class ComponentTopics(ComponentCase):
                 self.assertNotIn("inspect", self.call("search", query=query, offset=1))
                 self.assertNotIn("calls", self.call("search", query=query, namesOnly=True))
         self.assertEqual(self.call("search", query="pin icon to screen")["use"], "pinned=True")
+        native = self.call("search", query="typed plugin events")
+        self.assertEqual(native["reference"], "references/plugin-api.md")
+        self.assertEqual(native["inspect"], ["api:g.call"])
 
     def test_single_requests_keep_alternatives_and_compound_requests_keep_both_topics(self):
         query = "select a costume for my NPC"

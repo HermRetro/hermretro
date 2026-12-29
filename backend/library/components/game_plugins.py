@@ -4,6 +4,7 @@ import json
 from hashlib import sha256
 
 from .. import source_files
+from . import plugin_events
 from .guidance import INDEX
 from .packages import MAX_PACKAGES, encode, plugin_id, selector, validate
 from .plugin_contract import contract
@@ -62,10 +63,10 @@ class GamePlugins:
             raise ValueError("Repair the project's plugin lock.")
         return {plugin_id(name): info for name, info in lock["plugins"].items()}
 
-    def install(self, names, *, preview):
+    def install(self, names, *, preview, events=None):
         plan = PluginPlan(self.catalog)
         active = self.active()
-        result = plan.prepare(_names(names), locked=active, target=self.target)
+        result = plan.prepare(_names(names), locked=active, target=self.target, events=events)
         if preview:
             return {**result, "files": sorted(plan.after), "retired": sorted(plan.before.keys() - plan.after.keys())}
         return {**result, "changed": _apply(self.root, plan.before, plan.after, self.authorize)}
@@ -80,6 +81,7 @@ class GamePlugins:
             raise ValueError("The local library holds 128 versions.")
         files = self.catalog.project(name)
         meta = validate(name, files)
+        plugin_events.check_complete(meta, files, contract()["event"])
         self.authorize(paths(name, files))
         label = f"{name}@{meta['version']}"
         if meta["version"] in self.catalog.versions.get(name, []):
@@ -128,12 +130,10 @@ def project_action(catalog, action, args, authorize):
     game = GamePlugins(catalog, authorize)
     if action == "list":
         return {"available": catalog.installed(), "active": list(game.active())}
-    if action == "validate":
-        if "names" in args:
-            return game.install(args["names"], preview=True)
+    if action == "validate" and "names" not in args:
         return PluginPlan(catalog).check(game.active())
-    if action == "add":
-        return game.install(args["names"], preview=False)
+    if action in ("add", "validate"):
+        return game.install(args["names"], preview=action == "validate", events=args.get("events"))
     if action == "remove":
         return game.remove(args["name"])
     if action == "save":

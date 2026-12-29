@@ -50,6 +50,7 @@ FOCUS = (
     ),
     Focus("api:studio", "StudioProject", ("studio plugin", "studio port", "studio extension"), page="studio-ports"),
     Focus("api:studio", "StudioProject", ("gbsproj", "gb studio", "studio import", "project zip"), page="studio"),
+    Focus("api:events", "g.call", ("native event", "typed plugin", "c plugin", "plugin scaffold"), page="plugin-api"),
     Focus("api:events", "g.event", ("custom event", "typed event", "custom action", "event argument")),
     Focus("api:events", "g.call", ("invoke event", "plugin event", "plugin action", "call event")),
     Focus("api:checks", "scenario.same_as", ("compare screen", "same pixel", "same screen", "match screenshot")),

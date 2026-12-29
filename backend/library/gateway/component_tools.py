@@ -23,13 +23,18 @@ from .. import write_guard
 PREFIX = "chromatic_component_"
 STRING = {"type": "string"}
 ARRAY = {"type": "array", "items": STRING, "maxItems": 16}
+EVENTS = {
+    "type": "object",
+    "description": 'For one new: plugin, e.g. {"charge":["balance:field","price:u8"]}.',
+    "additionalProperties": {"type": "array", "items": STRING},
+}
 NAME = {"name": STRING}
 OFFSET = {"type": "integer", "minimum": 0}
 INVENTORY = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        "folder": {"type": "string", "enum": list(FOLDERS)},
+        "folder": {"type": "string", "enum": [*FOLDERS, "game"]},
         "query": STRING,
         "references": {"type": "boolean"},
         "offset": OFFSET,
@@ -92,6 +97,11 @@ def dispatch(action, args, session_id, conversation_id):
                     "This copy uses the V2 converter. Keep custom C in src/ or save a V3 plugin from a composed game."
                 )
             plugins = False
+    if "events" in args:
+        if not plugins or action not in ("add", "validate") or "names" not in args:
+            raise ValueError("Use events with one new: plugin in a composed V3 game.")
+        if args["events"] is None:
+            raise ValueError('Declare events by name, e.g. {"charge":["balance:field","price:u8"]}.')
     catalog = Packages(scope.root, local) if plugins else Catalog(local)
     if action == "search" and "plan" not in args:
         return search(catalog, **args)
@@ -161,6 +171,8 @@ def tool(action, description, fields, required=()):
     return Tool(schema, partial(handle, action))
 
 
+# Registration accepts the union of project formats. Each chat advertises its
+# own format, and dispatch checks it against the selected game before writing.
 TOOLS = (
     tool(
         "search",
@@ -171,7 +183,7 @@ TOOLS = (
     tool(
         "add",
         "Copy components and dependencies into src/ or art/. Edit freely. Existing files stay intact.",
-        {"names": ARRAY},
+        {"names": ARRAY, "events": EVENTS},
         ["names"],
     ),
     tool(
@@ -182,13 +194,13 @@ TOOLS = (
     tool(
         "validate",
         "Check installed files and settings. Pass names to preview additions.",
-        {"names": ARRAY},
+        {"names": ARRAY, "events": EVENTS},
     ),
     tool("remove", "Remove an unchanged, unused copy. Keeps dependencies.", NAME, ["name"]),
     tool(
         "save",
         "Save reusable src/*.c and .h files locally under a new name. No publishing.",
         {**NAME, "description": {**STRING, "maxLength": 120}, "files": ARRAY, "dependencies": ARRAY},
-        ["name", "description", "files"],
+        ["name"],
     ),
 )

@@ -1,8 +1,69 @@
 """Typed plugin events are discoverable and checked without executing extension code."""
 
+import ast
 import json
 
 from tests.backend.library.plugin_fixture import ComponentCase
+
+
+class EventStarters(ComponentCase):
+    def test_preview_create_complete_and_share_a_plugin_with_two_handlers(self):
+        events = {"charge": ["balance:field", "price:u8"], "open": []}
+        args = dict(names=["new:local.shop"], events=events)
+        plan = self.call("validate", **args)
+        self.assertEqual(plan["example"], "g.call('local.shop:charge', balance='balance', price=1)")
+        self.assertEqual(plan["edit"], "assets/plugins/local.shop/src/plugin.c")
+        source = self.one / plan["edit"]
+        self.assertFalse(source.parent.parent.exists())
+        added = self.call("add", **args)
+        self.assertEqual(added["changed"], plan["files"])
+        self.assertEqual(added["example"], plan["example"])
+        plugin = self.call("inspect", name="local.shop")
+        self.assertEqual(plugin["events"], events)
+        self.assertNotIn("hooks", plugin)
+        body = source.read_text()
+        self.assertIn("void HR(charge)(int16_t * balance, uint8_t price) BANKED", body)
+        self.assertIn("void HR(open)(void) BANKED", body)
+        self.assertIn("local.shop:charge", self.call("save", name="local.shop", ok=False)["error"])
+        body = body.replace("#error Implement local.shop:charge", "if (*balance >= price) *balance -= price;")
+        source.write_text(body)
+        self.assertIn("local.shop:open", self.call("save", name="local.shop", ok=False)["error"])
+        self.call("add", ok=False, **args)
+        self.assertEqual(source.read_text(), body)
+        source.write_text(body.replace("#error Implement local.shop:open", "return;"))
+        self.call("save", name="local.shop")
+        self.call("add", "two", names=["local.shop@1.0.0"])
+        self.assertEqual(source.read_bytes(), (self.two / plan["edit"]).read_bytes())
+
+    def test_validate_and_add_reject_invalid_names_and_signatures_without_writes(self):
+        events = {"go": []}
+        args = {"names": ["new:local.shop"]}
+        for action in ("validate", "add"):
+            for bad in (
+                None,
+                {},
+                [],
+                {"../jump": []},
+                {"one": ["a){}:u8"]},
+                {"stop": ["switch:field"]},
+                {"stop": ["a:custom"]},
+                {"call": ["x:u8", "x:i16"]},
+                {"x": [f"p{index}:u8" for index in range(9)]},
+                {f"x{n}": [] for n in range(33)},
+            ):
+                with self.subTest(action=action, events=bad):
+                    self.call(action, ok=False, events=bad, **args)
+            for names in (["new:local.shop", "new:local.other"], ["actors"], ["new:local.shop@1.0.0"]):
+                self.call(action, ok=False, names=names, events=events)
+            self.call(action, ok=False, events=events)
+        (self.one / "gbdk.json").write_text('{"hermretro":3,"converterVersion":2}')
+        self.call("add", names=["pixel_art"], events=events, ok=False)
+        self.assertFalse((self.one / "assets/plugins").exists())
+
+    def test_python_keywords_and_resources_give_a_parseable_call(self):
+        result = self.call("add", names=["new:local.stage"], events={"go": ["from:room", "paid:bool"]})
+        self.assertIn("**{'from': 'from', 'paid': True}", result["example"])
+        ast.parse(result["example"], mode="eval")
 
 
 class TypedEvents(ComponentCase):

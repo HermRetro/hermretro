@@ -20,15 +20,17 @@ READER = {"profile": "s01-profile", "conversation_id": "reopen-v3-source"}
 SCRIPT = "assets/art/make.py"
 LOCK = "assets/plugins.lock.json"
 PLUGIN = "assets/plugins/local.pulse"
+SHOP = "assets/plugins/local.shop"
 SOURCE = """from hermretro import Game
-g = Game("Coast")
+g = Game("Coast", gold=3)
 g.room("dock", ["..@...*....*........"])
 g.player(at="@")
 g.pickup("shell", at="*")
 g.use("local.pulse", step=1)
+g.controls(b=g.call("local.shop:charge",balance="gold",price=2))
 g.plugin_checks("local.pulse", "single")
 g.hud("{shell}/2")
-g.check("shore", "right:44 a:4 -:4", shell=2, hrp_local__pulse_count=1, late=0)
+g.test("shore", "right:44 a:4 -:4").expect(shell=2, hrp_local__pulse_count=1, late=0, gold=3).then("b:5 -:4 b:5", gold=1)
 g.build()
 """
 
@@ -51,7 +53,7 @@ def require(tool, response):
 def convert(studio):
     require("project_script", studio.call("chromatic_project_script", {"script": SCRIPT}))
     checked = require("component_validate", studio.call("chromatic_component_validate"))
-    if "local.pulse" not in checked.get("plugins", {}):
+    if not {"local.pulse", "local.shop"} <= checked.get("plugins", {}).keys():
         raise ToolFailure("component_validate", "MISSING_PLUGIN", checked)
 
 
@@ -62,7 +64,21 @@ def build(studio, *, convert_first=False):
     return built["rom"]["sha256"]
 
 
-@step("NK12", "V3 discovers motion, converts and plays a game with a project plugin in its selected chat")
+def add_shop(root, studio):
+    args = {"names": ["new:local.shop"], "events": {"charge": ["balance:field", "price:u8"]}}
+    plan = require("component_validate", studio.call("chromatic_component_validate", args))
+    if (root / SHOP).exists() or plan.get("edit") != SHOP + "/src/plugin.c":
+        raise ToolFailure("component_validate", "BAD_PREVIEW", plan)
+    added = require("component_add", studio.call("chromatic_component_add", args))
+    if added.get("changed") != plan["files"]:
+        raise ToolFailure("component_add", "PREVIEW_MISMATCH", added)
+    source = root / plan["edit"]
+    body = "if (*balance >= price) *balance -= price;"
+    source.write_text(source.read_text().replace("#error Implement local.shop:charge", body))
+    require("component_save", studio.call("chromatic_component_save", {"name": "local.shop"}))
+
+
+@step("NK12", "V3 discovers motion and plays a game with a typed event and an update hook")
 def author(check, studio):
     with studio.selection("hermretro_v3"):
         require("build", studio.rpc("build", {"action": "start", "stored": CHAT["session_id"], "name": "Coast"}))
@@ -75,6 +91,7 @@ def author(check, studio):
     root = Path(made["projectRoot"])
     found = require("component_search", studio.call("chromatic_component_search", {"query": "platform"}))
     motion = require("component_inspect", studio.call("chromatic_component_inspect", {"name": "motion"}))
+    add_shop(root, studio)
     require("component_add", studio.call("chromatic_component_add", {"names": ["new:local.pulse"]}))
     folder = root / PLUGIN
     metadata = folder / "plugin.json"
@@ -128,7 +145,15 @@ def export(check, client, root, destination, built):
         raise ToolFailure("export", "V3_CONVERT", output[:1000])
     preserved = all(
         (copy / f).is_file() and (copy / f).read_bytes() == (root / f).read_bytes()
-        for f in [LOCK, SCRIPT, PLUGIN + "/plugin.json", PLUGIN + "/src/plugin.c", PLUGIN + "/play-routes.json"]
+        for f in [
+            LOCK,
+            SCRIPT,
+            PLUGIN + "/plugin.json",
+            PLUGIN + "/src/plugin.c",
+            PLUGIN + "/play-routes.json",
+            SHOP + "/plugin.json",
+            SHOP + "/src/plugin.c",
+        ]
     )
     selected = call(client, "project_select", {"projectPath": str(copy / "gbdk.json")}, owner=READER)
     rebuilt = call(client, "rom_build", owner=READER)
