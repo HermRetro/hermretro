@@ -381,6 +381,42 @@ class SourceFeedback(unittest.TestCase):
         self.assertIn("Substantial", messages[13]["content"])
         self.assertEqual(messages[3], failed[1])
 
+    def test_v3_logged_failure_omits_only_the_command_and_keeps_pending_edits(self):
+        failure = {
+            "success": False,
+            "builder": "gbdk",
+            "logPath": "build/log",
+            "stdout": "Compiling: game.c\n",
+            "stderr": "",
+            "diagnostics": [{"code": "COMPILER_ERROR", "message": "Undefined symbol"}],
+            "budget": {"remaining": 20},
+            "objectBytes": {"game.c": 81},
+            "exitCode": 1,
+            "outputTruncated": True,
+        }
+        data = {"structuredContent": failure, "notice": "Check the symbols"}
+        full = {**failure, "command": "lcc", "args": ["game.o"] * 50}
+        raw = json.dumps({**data, "structuredContent": full})
+        messages = pair("chromatic_rom_build", raw)
+        part = self.write("x" * 4200)
+        answer = file_feedback.compact(part + messages + part, studio=True, composed=True)
+        self.assertEqual(json.loads(answer[3]["content"]), data)
+        self.assertIn("Substantial", answer[5]["content"])
+        self.assertEqual(messages[1]["content"], raw)
+        self.assertEqual(file_feedback.compact(messages, studio=True), messages)
+        messages[0]["tool_calls"][0]["function"]["arguments"] = {"detail": "full"}
+        self.assertEqual(file_feedback.compact(messages, studio=True, composed=True), messages)
+        for fields in (
+            {"builder": "studio"},
+            {"success": None},
+            {"logPath": ""},
+            {"logPath": None},
+            {"logPath": True},
+            {"logError": "could not write log"},
+        ):
+            messages = pair("chromatic_rom_build", json.dumps({"structuredContent": {**full, **fields}}))
+            self.assertEqual(file_feedback.compact(messages, studio=True, composed=True), messages)
+
     def test_hardware_hints_appear_on_relevant_verified_edits_only(self):
         for call, hint in (
             ("move_sprite(", "scanline"),

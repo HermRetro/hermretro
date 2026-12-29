@@ -1,4 +1,4 @@
-"""Reduce only known successes on the model's outgoing copy. Never store a cross-request cache."""
+"""Shorten the model's outgoing copy without caching across requests or hiding diagnostics."""
 
 import json
 import re
@@ -42,16 +42,30 @@ def reference(name, options, data, raw, seen):
 
 def built(options, data, source):
     result = data.get("structuredContent")
-    if not isinstance(result, dict) or result.get("success") is not True:
+    if not isinstance(result, dict):
         return None
-    source.built()
+    success = result.get("success")
+    if success is True:
+        source.built()
     if options.get("detail") == "full" or result.get("builder") != "gbdk":
         return None
+    # On a V3 failure the project log holds the full linker command.
+    # Keep both output streams and leave the pending edit count untouched.
+    if success is not True:
+        path = result.get("logPath")
+        if (
+            success is not False
+            or not source.composed
+            or result.get("logError")
+            or not isinstance(path, str)
+            or not path.strip()
+        ):
+            return None
     # Retain the log path, diagnostics, bank budget, hash and any independent playtest outcome.
     trimmed = {
         key: value
         for key, value in result.items()
-        if key not in ("command", "args") and not (key in ("stdout", "stderr") and not value)
+        if key not in ("command", "args") and not (success and key in ("stdout", "stderr") and not value)
     }
     return {**data, "structuredContent": trimmed}
 
