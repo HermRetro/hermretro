@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ...game import game_card, release
 from ...library.gateway import JobError
-from . import package, publish_copy, publish_game, reviews
+from . import package, publish_copy, publish_game, reviews, web_export
 
 
 def _promote(src: Path, dest: Path):
@@ -51,8 +51,8 @@ def _write(copy, manifest, target, zipped, job):
 def export(root, game, options, scope, review=None, job=None):
     mode = options.get("mode", "source")
     fmt = options.get("format", "folder")
-    if mode not in ("source", "game") or fmt not in ("folder", "zip"):
-        raise JobError("BAD_PARAMS", "Choose Source or Game only and Folder or ZIP.")
+    if mode not in ("source", "game", "web") or fmt not in ("folder", "zip"):
+        raise JobError("BAD_PARAMS", "Choose source, game or web and folder or zip.")
     folder = options.get("destination") or str(Path.home() / "Downloads")
     if not isinstance(folder, str) or not folder.isprintable() or not Path(folder).expanduser().is_absolute():
         raise JobError("BAD_PARAMS", "Choose an absolute destination folder.")
@@ -62,10 +62,13 @@ def export(root, game, options, scope, review=None, job=None):
     with publish_game._game_lock(root), publish_copy.staging(root) as work:
         copy = work / "game"
         ready = package.prepare(root, copy, publish_game._entry(game), mode == "source")
+        if mode == "web":
+            web_export.stage(root, copy, ready)
         card = game_card.load(copy)
         slug = publish_game.suggested_repo("game", str(card.get("title") or ""), root).split("/")[1].lower()
         version = release.first_version(card)
-        name = options.get("name") or f"{slug}-{version}"
+        suffix = "-web" if mode == "web" else ""
+        name = options.get("name") or f"{slug}-{version}{suffix}"
         if (
             not isinstance(name, str)
             or not name.isprintable()

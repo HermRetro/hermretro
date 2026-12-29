@@ -20,7 +20,8 @@ under Share. Never run a repository command, sign in for the user, ask for crede
    GitHub publishes public files. A first release defaults to `mode: "source"`, which includes a verified current ROM
    when available. Use `mode: "game"` only on request, for the ROM and public game files without the project. An
    update keeps the last mode. Going from Game only to Source publishes the project for good: say so. An
-   installed game needs a remix first.
+   installed game needs a remix first. For offline play in a browser, preview a local export with
+   `mode: "web"`. Unzip if needed and open `index.html`. Saves depend on browser storage.
 2. **GitHub setup.** If tools or sign-in are missing, direct the user to Share → GitHub.
 3. **Prepare the project.** Keep one project per root, and records, captures, saves and scratch work local.
    A public README opens with the `cover.png` image and a Download link to `build/game.gbc` (or `build/game.gb`), each
