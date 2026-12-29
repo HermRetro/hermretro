@@ -2,7 +2,7 @@
 
 from ..compiler.contract import ident, number
 from ..graphics.pixels import pixels
-from . import stamps, typefaces
+from . import pacing, stamps, typefaces
 from .boxes import Box
 from .dialogue import Message
 from .layout import emit_interface
@@ -17,6 +17,8 @@ class Interface:
         self.labels = []
         self.draws = {}
         self.eraser = False
+        self.paced = self.animate = self.mute = False
+        self.voices = {}
         self.messages = {}
         self.shortcuts = {}
         self.diagrams = {}
@@ -102,6 +104,14 @@ class Interface:
         self.game.use("overlay", x=x, y=y, cutoff=cutoff, messages=messages)
         return self
 
+    def pacing(self, ticks=1, *, enter=None, exit=None, fast=True):
+        """Set ticks per glyph and optional panel speeds (0 fastest, 7 slowest)."""
+        return pacing.pace(self, ticks, enter, exit, fast)
+
+    def voice(self, name=None):
+        """Use a named effect while letters appear. Omit the name for silent dialogue."""
+        return pacing.voice(self, name)
+
     def draw(self, text, x, y, *, layer="background"):
         """Return an action that draws a snapshot at a tile coordinate until erased or the room changes."""
         return stamps.add(self, text, x, y, layer)
@@ -158,6 +168,8 @@ class Interface:
         if not isinstance(box, Box):
             raise ValueError("Create a dialogue box with g.ui.box()")
         box.validate(self.game, modal, choices)
+        if box.slide:
+            pacing.window(self)
         if (box.position == "top" or box.width < 20) and "overlay" not in self.game.requested:
             self.game.use("overlay")
             self.auto_overlay = True

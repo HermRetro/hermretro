@@ -113,6 +113,10 @@ void hr_overlay_layout(void) BANKED {
         hr_window_top = 144 - high;
         hr_window_bottom = 144;
 #endif
+#ifdef HR_SLIDES
+        if (hr_slide_offset >= high) hr_window_top = hr_window_bottom = 144;
+        else hr_window_top += hr_slide_offset;
+#endif
 #ifdef HR_AUTO_OVERLAY
     } else if (!dialogue) {
         hr_window_left = 0;

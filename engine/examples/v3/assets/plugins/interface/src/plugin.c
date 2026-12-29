@@ -8,6 +8,9 @@ uint8_t hr_rows;
 static uint8_t prepared[20 * HR_UI_ROWS];
 uint8_t hr_ui_timer, hr_ui_complete;
 uint16_t hr_ui_shown;
+#ifdef HR_PACING
+#include "pacing.h"
+#endif
 #ifdef HR_NOTICES
 #include "game_notices.h"
 uint16_t message_left;
@@ -25,6 +28,9 @@ void HR(init)(void) BANKED {
 
 static void rewind_text(void) {
     hr_ui_shown = 1;
+#ifdef HR_VOICES
+    hr_heard = 0;
+#endif
     hr_ui_timer = hr_ui_complete = choice = 0;
 }
 
@@ -49,12 +55,18 @@ void hr_show(uint8_t message) BANKED {
     dialogue = message;
     dialogue_page = 0;
     rewind_text();
+#ifdef HR_SLIDES
+    open_slide(message);
+#endif
 #ifdef HR_BOXES
     hr_open_box(message);
 #endif
 }
 
 void HR(leave)(void) BANKED {
+#ifdef HR_SLIDES
+    hr_slide_phase = hr_slide_offset = 0;
+#endif
 #ifdef HR_NOTICES
     message_left = 0;
 #endif
@@ -65,10 +77,17 @@ void HR(leave)(void) BANKED {
     dialogue = 0;
 }
 
-static void close_page(uint8_t selected) {
+static void dismiss_page(uint8_t selected) {
     uint8_t message = dialogue;
     HR(leave)();
     hr_response(message, selected);
+}
+
+static void close_page(uint8_t selected) {
+#ifdef HR_SLIDES
+    if (close_slide(selected)) return;
+#endif
+    dismiss_page(selected);
 }
 
 #ifdef HR_NOTICES
@@ -82,14 +101,18 @@ uint8_t hr_close_dialogue(void) BANKED {
    including notices opened by a cutscene while gameplay is suspended. */
 static void tick_notice(void) {
     if (!message_left || paused || (hr_locks & HR_LOCK_REWIND)) return;
+#ifdef HR_SLIDES
+    if (hr_slide_phase) return;
+#endif
     if (hr_notice_fresh) {
         hr_notice_fresh = 0;
         return;
     }
-    if (message_left != 65535u && !--message_left) {
+    if (message_left == 1) {
         close_page(255);
         return;
     }
+    if (message_left != 65535u) --message_left;
     if (!hr_ui_complete && ++hr_ui_timer >= hr_speed) {
         hr_ui_timer = 0;
         ++hr_ui_shown;
@@ -134,6 +157,13 @@ void HR(input)(void) BANKED {
         if (!paused && !hr_locks) hr_shortcuts();
         return;
     }
+#ifdef HR_SLIDES
+    if (hr_slide_phase) {
+        if (hr_locks & HR_LOCK_UI) hr_consume(0xff);
+        if (hr_slide_phase == PAGE_DONE) dismiss_page(hr_slide_result);
+        return;
+    }
+#endif
 #ifdef HR_NOTICES
     if (message_left) {
         if (!paused && !hr_locks) hr_shortcuts();
@@ -147,6 +177,9 @@ void HR(input)(void) BANKED {
         return;
     }
     if (!hr_ui_complete) {
+#ifdef HR_PACING
+        if (!hr_text_fast) buttons = 0;
+#endif
 #ifdef HR_BOXES
         if (!hr_box.fast) buttons = 0;
 #endif
@@ -172,6 +205,16 @@ void HR(input)(void) BANKED {
 }
 
 void hr_reveal(void) BANKED {
+#ifdef HR_SLIDES
+    if (hr_slide_phase) {
+        move_slide();
+        if (hr_slide_phase == PAGE_OPENING) {
+            memset(hr_panel, 0, 20u * hr_layout_rows);
+            hr_ui_complete = 0;
+            return;
+        }
+    }
+#endif
     hr_ui_complete = 1;
     if (!hr_speed || hr_ui_shown >= 360) return;
     uint16_t left = hr_ui_shown;
@@ -184,6 +227,12 @@ void hr_reveal(void) BANKED {
             hr_ui_complete = 0;
         }
     }
+#ifdef HR_VOICES
+    if (!left && hr_heard != hr_ui_shown && !(hr_locks & HR_LOCK_REWIND)) {
+        hr_heard = hr_ui_shown;
+        if (hr_voice) hr_voice_tick();
+    }
+#endif
 }
 
 /* Layout and comparisons belong to the simulation. Publish one contiguous

@@ -10,6 +10,7 @@ from . import stamps
 from .boxes import compile_boxes
 from .dialogue import emit_message, response
 from .frames import compile_frames
+from .pacing import compile_pacing
 from .text import Typesetter
 from .widgets import widgets
 
@@ -148,6 +149,7 @@ def emit_interface(ui, out, plan):
     number(len(ui.messages), 0, 250, "messages")
     compile_frames(ui, out, plan)
     compile_boxes(ui, out, plan)
+    compile_pacing(ui, out, plan)
     layouts = list(_layouts(ui, out))
     display = _language_switch(ui, layouts, out, plan)
     rows = max(layout.rows for layout in layouts)

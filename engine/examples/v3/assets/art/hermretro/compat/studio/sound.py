@@ -34,6 +34,19 @@ class SoundEvents:
         self.loaded = {}
 
     def play(self, args):
+        name, length = self.effect(args)
+        steps = [("do", self.audio.effect(name))]
+        if length and args.get("wait"):
+            steps.append(("wait", length))
+        return steps
+
+    def voice(self, ui, args):
+        if not args.get("type") or args["type"] == "none":
+            return ui.voice()
+        name, _ = self.effect(args)
+        return ui.voice(name)
+
+    def effect(self, args):
         if "soundId" in args and "type" not in args:
             self.catalog.diag.note("Sound events without type use beep. Put the source effect ID in type to select it.")
         kind = string(args.get("type", "beep"), "sound")
@@ -46,11 +59,9 @@ class SoundEvents:
             key = (kind, rank, group.frames, tuple(group.parts.values()))
             name = symbol("sound", key, kind)
             if key not in self.loaded:
-                self.loaded[key] = self.audio.register_effect(name, group)
-            steps = [("do", self.loaded[key])]
-            if args.get("wait"):
-                steps.append(("wait", group.frames))
-            return steps
+                self.audio.register_effect(name, group)
+                self.loaded[key] = name
+            return self.loaded[key], group.frames
         row = self.catalog.get("sound", kind)
         path = self.catalog.paths["sound", kind].removesuffix(".gbsres")
         suffix = PurePosixPath(path).suffix.lower()
@@ -64,8 +75,8 @@ class SoundEvents:
             data = self.catalog.files[path]
             name = symbol("sound", key, row.get("name") or "effect")
             if suffix == ".wav":
-                action = self.audio.sample(name, BytesIO(data), priority=rank)
+                self.audio.sample(name, BytesIO(data), priority=rank)
             else:
-                action = self.audio.load_effect(name, data, slot=slot, priority=rank)
-            self.loaded[key] = action
-        return [("do", self.loaded[key])]
+                self.audio.load_effect(name, data, slot=slot, priority=rank)
+            self.loaded[key] = name
+        return self.loaded[key], None

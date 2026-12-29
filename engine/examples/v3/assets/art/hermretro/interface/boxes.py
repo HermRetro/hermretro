@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from ..compiler.contract import number
 from ..compiler.emit import module
+from .pacing import speed
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -16,6 +17,7 @@ class Box:
     close: str = "a"
     delay: int | None = None
     fast: bool = True
+    slide: tuple | None = None
     layout: str = "grid"
     initial: str | None = None
 
@@ -37,6 +39,12 @@ class Box:
             number(self.delay, 0, 65534, "automatic close delay")
         if type(self.fast) is not bool:
             raise ValueError("Use fast=True to enable quick text reveal")
+        if self.slide is not None:
+            if not isinstance(self.slide, tuple) or len(self.slide) != 2:
+                raise ValueError("Use slide=(enter,exit) for the two panel speeds")
+            for value in self.slide:
+                if type(value) is not int or value != -1:
+                    speed(value)
         if self.layout not in ("grid", "list", "columns", "choice"):
             raise ValueError("Choose grid, list, columns or choice navigation")
         if self.initial is not None and not isinstance(self.initial, str):

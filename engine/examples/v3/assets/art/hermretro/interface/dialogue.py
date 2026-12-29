@@ -147,12 +147,15 @@ def emit_message(ui, message, out, name):
         headings.append("dialogue_frame = 0;")
     top = "\n    ".join(headings)
     render = f"void hr_page_{name}(void) BANKED"
+    speed = str(number(message.speed, 0, 60, "text speed"))
+    if ui.paced and not message.choices:
+        speed = f"hr_text_interval == 255 ? {speed} : hr_text_interval"
     out.header += f"\n{render};"
     out.files[f"game_page_{name}.c"] = module(
         font.tables()
         + f"""
 {render} {{
-    hr_pages = {len(pages)}; hr_speed = {number(message.speed, 0, 60, "text speed")};
+    hr_pages = {len(pages)}; hr_speed = {speed};
     hr_columns = {columns}; hr_cancel = {int(message.cancel)};
     switch (dialogue_page) {{
         {switch}

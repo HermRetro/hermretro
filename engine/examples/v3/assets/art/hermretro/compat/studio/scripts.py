@@ -210,6 +210,8 @@ class Scripts:
             return self.dialogue.action(site, cmd, args)
         if cmd == "EVENT_SOUND_PLAY_EFFECT":
             return self.sounds.play(args)
+        if cmd == "EVENT_TEXT_SET_SOUND_EFFECT":
+            return [("do", self.sounds.voice(self.game.ui, args))]
         if cmd == "EVENT_SWITCH_SCENE":
             return self.travel(args)
         if cmd == "EVENT_CALL_CUSTOM_EVENT":

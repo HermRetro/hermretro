@@ -4,6 +4,28 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_text_pacing_and_voices_are_optional_and_check_bad_settings(self):
+        self.convert('g=Game()\ng.dialogue("hi","HI")\ng.build()')
+        header = self.game / "src/baked/game_runtime.h"
+        for flag in ["HR_VOICES", "HR_PACING", "HR_SLIDES"]:
+            self.assertNotIn(flag, header.read_text())
+        self.convert("""g=Game()
+g.dialogue("hi","HI")
+g.controls(a=g.ui.pacing(3, fast=False),b=g.ui.voice())
+g.build()""")
+        self.assertIn("HR_PACING", header.read_text())
+        self.assertNotIn("HR_SLIDES", header.read_text())
+        self.assertNotIn("HR_USE_audio", header.read_text())
+        for action, reason in [
+            ("g.ui.pacing(65)", "ticks between glyphs"),
+            ("g.ui.pacing(fast=1)", "fast=False"),
+            ("g.ui.pacing(1,exit=8)", "slide speed"),
+            ("g.ui.box(slide=(2,))", "slide=(enter,exit)"),
+            ("g.ui.box(slide=(False,2))", "slide speed"),
+            ("g.ui.overlay(messages=True); g.ui.pacing(enter=3)", "window position"),
+        ]:
+            self.convert(f"g=Game()\n{action}\ng.build()", fails=reason)
+
     def test_text_draws_share_overlapping_cells_and_validate_all_locales(self):
         self.convert("""g=Game(score=3)
 g.room("hall")

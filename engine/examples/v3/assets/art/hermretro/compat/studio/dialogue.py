@@ -11,6 +11,7 @@ from .values import literal
 COMMANDS = {
     "EVENT_TEXT",
     "EVENT_TEXT_DRAW",
+    "EVENT_TEXT_SET_ANIMATION_SPEED",
     "EVENT_SET_FONT",
     "EVENT_MENU",
     "EVENT_CHOICE",
@@ -31,6 +32,17 @@ def delay(args):
     if args.get("closeDelayUnits") == "frames":
         return literal(args.get("closeDelayFrames", 30))
     return ceil(60 * literal(args.get("closeDelayTime", 0.5), fraction=True))
+
+
+def pacing(ui, args):
+    speed = number(literal(args.get("speed", 1)), 0, 7, "text speed")
+    ticks = 1 << (speed - 1) if speed else 0
+    return ui.pacing(
+        ticks,
+        enter=literal(args.get("speedIn", 0)),
+        exit=literal(args.get("speedOut", 0)),
+        fast=args.get("allowFastForward", True),
+    )
 
 
 class Dialogue:
@@ -94,6 +106,7 @@ class Dialogue:
         lines = min(high - y - edge, number(args.get("textHeight", 5), 1, 18, "text height"))
         tallest = max(1 + page.count("\n") for page in pages)
         height = max(low, min(lines, tallest) + y + edge)
+        slide = tuple(literal(args.get(key, -1)) for key in ("speedIn", "speedOut"))
         box = self.ui.box(
             position=args.get("position", args.get("textPosition", "bottom")),
             rows=height,
@@ -101,6 +114,7 @@ class Dialogue:
             inset=(x, y),
             close=args.get("closeButton", "a") if close == "key" else "a",
             delay=delay(args) if close == "text" else None,
+            slide=None if slide == (-1, -1) else slide,
         )
         portrait = self.avatar(args.get("avatarId"))
         result = []
@@ -141,6 +155,8 @@ class Dialogue:
         return [("say", name)]
 
     def action(self, site, cmd, args):
+        if cmd == "EVENT_TEXT_SET_ANIMATION_SPEED":
+            return [("do", pacing(self.ui, args))]
         if cmd == "EVENT_DIALOGUE_CLOSE_NONMODAL":
             self.game.use("interface")
             self.ui.can_dismiss = True

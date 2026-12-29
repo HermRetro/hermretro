@@ -393,6 +393,8 @@ p.game()""",
                 node("splash.sav", effect=59),
                 node("gate.vgm", priority="high"),
                 node("gate.vgm", priority="high"),
+                {"command": "EVENT_TEXT_SET_SOUND_EFFECT", "args": {"type": "splash.sav", "effect": 59}},
+                {"command": "EVENT_TEXT_SET_SOUND_EFFECT", "args": {"type": "none"}},
             ],
         )
         self.pack()

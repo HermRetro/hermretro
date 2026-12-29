@@ -72,11 +72,15 @@ def groups():
     yield group(
         dialogue.COMMANDS, "interface", "Check window position, selected label, closing button and result field."
     )
-    yield group({"EVENT_SOUND_PLAY_EFFECT"}, "audio", "Check effect ownership, routing and audible response.")
+    yield group(
+        {"EVENT_SOUND_PLAY_EFFECT", "EVENT_TEXT_SET_SOUND_EFFECT"},
+        "audio",
+        "Check effect ownership, routing and audible response.",
+    )
 
     yield group({"EVENT_ACTOR_SET_COLLISION_BOX"}, "bodies", "Check the resized box at a wall and a doorway.")
     yield port(
-        "MUSIC_PLAY MUSIC_STOP MUTE_CHANNEL SET_MUSIC_ROUTINE TEXT_SET_SOUND_EFFECT",
+        "MUSIC_PLAY MUSIC_STOP MUTE_CHANNEL SET_MUSIC_ROUTINE",
         "audio",
         "Check channel routing and playback across room changes.",
     )
@@ -100,11 +104,6 @@ def groups():
     )
     yield port("LINK_CLOSE LINK_HOST LINK_JOIN LINK_TRANSFER", "link", "Test both endpoints and disconnection.")
     yield port("PRINT", "printer", "Check printed pixels, busy state and error recovery.")
-    yield port(
-        "TEXT_SET_ANIMATION_SPEED",
-        "interface",
-        "Check rendered labels, user input and the result field.",
-    )
     yield group(
         projectiles.COMMANDS,
         "projectiles",

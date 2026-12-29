@@ -128,3 +128,21 @@ g.build()
 Draw takes a snapshot in tile coordinates. Each line can span 20 cells.
 Write over cells, erase the layer or change rooms to clear the ink. Collisions stay intact.
 Use `layer="overlay"` on a window or `g.hud` for a value that updates automatically.
+
+## Dialogue timing
+
+```python
+from hermretro import Game
+g=Game()
+g.sfx("tick","11>6 2 v3-1")
+pace=g.ui.pacing(3,enter=0,exit=1,fast=False)
+g.dialogue("log","ARRIVED")
+g.task("arrival",("do",pace),("do",g.ui.voice("tick")),("say","log"),
+       ("do",g.ui.voice()),start=True)
+g.check("read","-:60 a:4 -:36",dialogue=0)
+g.build()
+```
+
+Pacing sets ticks per reveal step (0 is instant). Slide speeds range from 0 (fastest)
+to 7 (slowest). Omit either for instant movement. Override a single box with
+`g.ui.box(slide=(0,1))`. Use a short effect to hear each step. Reset it with `g.ui.voice()`.
