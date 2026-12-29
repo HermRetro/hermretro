@@ -10,6 +10,7 @@ from .values import literal
 
 COMMANDS = {
     "EVENT_TEXT",
+    "EVENT_TEXT_DRAW",
     "EVENT_SET_FONT",
     "EVENT_MENU",
     "EVENT_CHOICE",
@@ -145,6 +146,10 @@ class Dialogue:
             self.ui.can_dismiss = True
             return [("do", "hr_close_dialogue()")]
         self.setup()
+        if cmd == "EVENT_TEXT_DRAW":
+            text = self.values.text(args.get("text", " "), site)
+            x, y = (literal(args.get(key, 0)) for key in ("x", "y"))
+            return [("do", self.ui.draw(text, x, y, layer=args.get("location", "background")))]
         if cmd == "EVENT_SET_FONT":
             return [("do", fonts.register(self.catalog, self.ui, args.get("fontId")))]
         if cmd == "EVENT_SET_DIALOGUE_FRAME":

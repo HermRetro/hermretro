@@ -79,6 +79,9 @@ uint8_t hr_put(int16_t x, int16_t y, uint8_t tile) BANKED {
     hr_progress.changes[i].offset = at;
     hr_progress.changes[i].tile = tile;
     region(x, y)[at] = tile;
+#if HR_DRAW_WORLD
+    hr_draw_remove(x, y);
+#endif
     if ((uint16_t)(x - shown_x) < HR_VIEW_COLUMNS && (uint16_t)(y - shown_y) < HR_VIEW_ROWS) {
         uint8_t image = hr_tiles[tile], color = hr_colors[tile];
 #ifdef HR_SCENERY

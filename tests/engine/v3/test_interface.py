@@ -4,6 +4,28 @@ from .fixture import PortableGame
 
 
 class Screens(PortableGame):
+    def test_text_draws_share_overlapping_cells_and_validate_all_locales(self):
+        self.convert("""g=Game(score=3)
+g.room("hall")
+first = g.ui.draw("ABC", 2, 1)
+assert first == g.ui.draw("ABC", 2, 1)
+other = g.ui.draw("D{score:1}", 3, 1)
+stamp = g.ui.draw("E", 2, 1, layer="overlay")
+g.controls(a=first,b=other,start=stamp)
+g.build()""")
+        source = (self.game / "src/baked/game_runtime.h").read_text()
+        self.assertIn("#define HR_DRAW_CELLS 4", source)
+        self.assertIn("#define HR_DRAW_WORLD 3", source)
+        self.assertIn("extern uint8_t hr_ink[5]", source)
+        for text, extra, error in [
+            ('"AB",19,2,layer="overlay"', "", "needs 2 columns"),
+            ('"AB",1,2,layer="field"', "", "background or overlay"),
+            ('"A",20,1,layer="overlay"', "", "draw column"),
+            ('"A",19,1,layer="overlay"', 'g.ui.locale("second",{"A":"two"})', "second drawn text"),
+            ('"A",0,1', "", "Use g.room"),
+        ]:
+            self.convert(f"g=Game()\n{extra}\ng.ui.draw({text})\ng.build()", fails=error)
+
     def test_font_sheets_trim_columns_and_prefer_longest_mapping(self):
         self.convert("""from hermretro.interface.text import Typesetter
 g=Game()

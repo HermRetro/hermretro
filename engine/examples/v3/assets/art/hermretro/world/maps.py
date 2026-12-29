@@ -310,7 +310,7 @@ class World:
         for _, _, bits in self.records:
             materials |= bits
         header.append(f"#define HR_TERRAIN_MASK {materials}u")
-        if any(color for _, color, _ in self.records):
+        if any(color for _, color, _ in self.records) or any(not draw.window for draw in self.game.ui.draws):
             header.append("#define HR_MAP_COLORS 1")
         for i, material in enumerate(MATERIALS):
             if materials & 1 << i:

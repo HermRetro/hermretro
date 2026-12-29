@@ -112,3 +112,19 @@ Use 0–3 for ink. Dots or the green and magenta edge markers in a Studio sheet 
 Use `mapping={"★":65}` to give a cell another key. A key can map to several codes.
 Mark the first sheet `default=True` to replace the built-in face. Missing characters fall back
 to available built-in glyphs. Select fonts and locales between messages.
+
+## Write on a map
+
+```python
+from hermretro import Game
+g=Game(score=0)
+g.room("plaza")
+note=g.ui.draw("BEST {score:2}",4,2)
+g.controls(a="++score;"+note,b=g.ui.erase())
+g.check("score","a:5 -:5",score=1)
+g.build()
+```
+
+Draw takes a snapshot in tile coordinates. Each line can span 20 cells.
+Write over cells, erase the layer or change rooms to clear the ink. Collisions stay intact.
+Use `layer="overlay"` on a window or `g.hud` for a value that updates automatically.

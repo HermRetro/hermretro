@@ -234,6 +234,9 @@ void HR(render)(void) BANKED {
     memset(hr_panel, 0, sizeof(hr_panel));
     hr_layout_rows = 0;
     hr_layout();
+#if HR_DRAW_CELLS > HR_DRAW_WORLD
+    if (!dialogue) hr_draw_window();
+#endif
 #if HR_FRAMES
     if (!dialogue) dialogue_frame = 0;
 #endif

@@ -101,7 +101,7 @@ def groups():
     yield port("LINK_CLOSE LINK_HOST LINK_JOIN LINK_TRANSFER", "link", "Test both endpoints and disconnection.")
     yield port("PRINT", "printer", "Check printed pixels, busy state and error recovery.")
     yield port(
-        "TEXT_DRAW TEXT_SET_ANIMATION_SPEED",
+        "TEXT_SET_ANIMATION_SPEED",
         "interface",
         "Check rendered labels, user input and the result field.",
     )

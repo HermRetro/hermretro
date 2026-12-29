@@ -174,5 +174,12 @@ void HR(enter)(void) BANKED {
 #include "stream.h"
 
 void HR(render)(void) BANKED {
+#if HR_DRAW_WORLD
+    int16_t old_x = shown_x, old_y = shown_y;
+    if (hr_draw_dirty == 2) shown_x = shown_y = -32;
+#endif
     scroll_view();
+#if HR_DRAW_WORLD
+    if (hr_draw_dirty || old_x != shown_x || old_y != shown_y) hr_draw_map(shown_x, shown_y);
+#endif
 }

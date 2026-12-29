@@ -61,6 +61,9 @@ void HR(input)(void) BANKED {
         if (block->address == (uint8_t *)&hr_progress && memcmp(block->address, src, block->bytes))
             refresh = 1;
 #endif
+#if HR_DRAW_WORLD
+        if (block->address == hr_ink && memcmp(hr_ink, src, block->bytes)) hr_draw_dirty = 2;
+#endif
         memcpy(block->address, src, block->bytes);
         src += block->bytes;
     }

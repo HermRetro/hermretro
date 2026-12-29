@@ -2,7 +2,7 @@
 
 from ..compiler.contract import ident, number
 from ..graphics.pixels import pixels
-from . import typefaces
+from . import stamps, typefaces
 from .boxes import Box
 from .dialogue import Message
 from .layout import emit_interface
@@ -15,6 +15,8 @@ class Interface:
     def __init__(self, game):
         self.game = game
         self.labels = []
+        self.draws = {}
+        self.eraser = False
         self.messages = {}
         self.shortcuts = {}
         self.diagrams = {}
@@ -99,6 +101,16 @@ class Interface:
         self.auto_overlay = False
         self.game.use("overlay", x=x, y=y, cutoff=cutoff, messages=messages)
         return self
+
+    def draw(self, text, x, y, *, layer="background"):
+        """Return an action that draws a snapshot at a tile coordinate until erased or the room changes."""
+        return stamps.add(self, text, x, y, layer)
+
+    def erase(self, layer="background"):
+        """Remove the drawn text on one layer without changing the HUD or terrain."""
+        self.game.use("interface")
+        self.eraser = True
+        return f"hr_erase_text({int(stamps.layer(layer))})"
 
     def fill(self, shade=0, *, rows=18, when="1"):
         """Fill the first rows of the hardware window before drawing subsequent widgets."""

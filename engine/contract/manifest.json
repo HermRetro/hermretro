@@ -2,13 +2,13 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1251,
+ "file_count": 1253,
  "symlink_count": 0,
- "total_bytes": 41187604,
+ "total_bytes": 41197058,
  "suffix_counts": {
   ".js": 479,
-  ".py": 251,
-  ".c": 142,
+  ".py": 252,
+  ".c": 143,
   ".h": 119,
   ".json": 105,
   ".gbsres": 29,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "c5201b216b4a5e177e142933be3a2a32d6392bee7ac166cf454d9b6680c4fccc",
+ "aggregate_sha256": "c8360165f603726071aa38051c52cd54676a801a31bff443f65a829a89635a8b",
  "entries": [
   {
    "path": "LICENSE",
@@ -1109,9 +1109,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/dialogue.py",
    "type": "file",
-   "size": 6608,
+   "size": 6898,
    "mode": "0o644",
-   "sha256": "ab0d5abcb42d9a198af60beb9f8c841b87c0b84cf68cc46784cb41b2df0516cc"
+   "sha256": "76bc9d766b9b9f6aef0f17bcface1c2e25c31cf7c4c381eca8b100c3e6cf102b"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/effects.py",
@@ -1207,9 +1207,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/presentation.py",
    "type": "file",
-   "size": 3509,
+   "size": 3568,
    "mode": "0o644",
-   "sha256": "3239e4f0fcbf5d990535af4a0414256fec807c3496eb98365eb8a418bf7bf3f4"
+   "sha256": "7078817c82cd52ab83268b3efe3f4990d1ac6f54197b4fd4c65fd7de17b56813"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/projectiles.py",
@@ -1270,9 +1270,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/support.py",
    "type": "file",
-   "size": 5406,
+   "size": 5396,
    "mode": "0o644",
-   "sha256": "14e80cf62f3329e4c7705670ee975f4eeb3ef4d09a2aa6ef71c86b328638bbb9"
+   "sha256": "1e99e5cd5aba4013073973b07f3cdbff38cd53088fa3490ee1c463a14f40388c"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/targets.py",
@@ -1431,9 +1431,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compiler/reference.py",
    "type": "file",
-   "size": 15440,
+   "size": 15461,
    "mode": "0o644",
-   "sha256": "9fe20376cb79a93101843ae5c7889afc8b0f72621841e845f77958a76da0baf1"
+   "sha256": "a67f43e1f598245216426204338695916906adecf2d2e5b4f2e09d44dd41dc2c"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compiler/report.py",
@@ -1711,9 +1711,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/interface/authoring.py",
    "type": "file",
-   "size": 9641,
+   "size": 10166,
    "mode": "0o644",
-   "sha256": "877bea70fde9d3817261c5c605ba9271a5e557799b8051939884fb7ee0fbc55a"
+   "sha256": "e9e5ea78fba784d75a2b3392e9ee9082a038b1f4dbea2b1912c8c3a4bbf565ae"
   },
   {
    "path": "examples/v3/assets/art/hermretro/interface/boxes.py",
@@ -1746,9 +1746,23 @@
   {
    "path": "examples/v3/assets/art/hermretro/interface/layout.py",
    "type": "file",
-   "size": 8483,
+   "size": 8789,
    "mode": "0o644",
-   "sha256": "94cafdae8e214d74801606b1c8a5e13dbf3a3501df85edfd1ff47f965df489d5"
+   "sha256": "fb402d264d3f9769a21dd7764bfda18bf01eef938220c5d32adfd043b873c2d0"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/stamps.c",
+   "type": "file",
+   "size": 2284,
+   "mode": "0o644",
+   "sha256": "2902c69a22e31cd3937e37f7993a9995735c7f5444c906cd44e3bf88bdef5bb2"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/interface/stamps.py",
+   "type": "file",
+   "size": 5108,
+   "mode": "0o644",
+   "sha256": "ff829c9fa0ad5c15deb9ed01a0ced98561381ddf2f98cb17ca16a0cb2741f4db"
   },
   {
    "path": "examples/v3/assets/art/hermretro/interface/text.py",
@@ -2208,9 +2222,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/world/maps.py",
    "type": "file",
-   "size": 16727,
+   "size": 16782,
    "mode": "0o644",
-   "sha256": "99fe46b690bd9a3f97fc0b432c066e45cc2635181b018bf2db2f6d588f7d176a"
+   "sha256": "24eea12c319ce5ef4b5d224926d1c97d0614c5506c23c63c2b97b6f22f22a74d"
   },
   {
    "path": "examples/v3/assets/art/hermretro/world/materials.py",
@@ -2607,9 +2621,9 @@
   {
    "path": "examples/v3/assets/plugins/interface/src/plugin.c",
    "type": "file",
-   "size": 6654,
+   "size": 6732,
    "mode": "0o644",
-   "sha256": "ab0b29281f121ec1324e945363af06d23ca9ff13a77df1bb4c3b4058534d15a1"
+   "sha256": "36cbd134377f418da7627c2f6ff463430f41578df9e22fde3b60bd966508c89c"
   },
   {
    "path": "examples/v3/assets/plugins/interface/src/widgets.c",
@@ -3027,9 +3041,9 @@
   {
    "path": "examples/v3/assets/plugins/rewind/src/plugin.c",
    "type": "file",
-   "size": 2191,
+   "size": 2310,
    "mode": "0o644",
-   "sha256": "dac8b12fc8fca1744201b95bc0d8cb017f732e9fcab782ce39b14e17eb42631c"
+   "sha256": "e2aaa2ebd46c46f6c035f1c01e9461199abdb10300ff20ec5e38075d7d6b5e02"
   },
   {
    "path": "examples/v3/assets/plugins/save/plugin.json",
@@ -3335,9 +3349,9 @@
   {
    "path": "examples/v3/assets/plugins/world/src/changes.h",
    "type": "file",
-   "size": 2886,
+   "size": 2937,
    "mode": "0o644",
-   "sha256": "72829970caeec0bcf530471ee75cc54eaa84885366d8bd34bd32c9d49211cbb2"
+   "sha256": "66b8405264cac96ed11e9e807fa47ea574b755e4b8939c8a8067d26500bd475f"
   },
   {
    "path": "examples/v3/assets/plugins/world/src/direct.h",
@@ -3349,9 +3363,9 @@
   {
    "path": "examples/v3/assets/plugins/world/src/plugin.c",
    "type": "file",
-   "size": 4368,
+   "size": 4611,
    "mode": "0o644",
-   "sha256": "97f096b5cbcfff69eb7aba7a2c075b5cb461bdc058e64f491a8a799771e37d5f"
+   "sha256": "db8892aaec5de1f15e0d9752c9d0f56650144394888d457645e3f3b135d911e1"
   },
   {
    "path": "examples/v3/assets/plugins/world/src/stream.h",
@@ -3433,9 +3447,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 94519,
+   "size": 94844,
    "mode": "0o644",
-   "sha256": "79de43a64724990c22a907d744e04b5ac0393449675f1c73351a5315dc34c1ba"
+   "sha256": "b053df103d63ba89a97b4e1e1f8618151b069ab38891a313b8e8701d0a5e7ed4"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

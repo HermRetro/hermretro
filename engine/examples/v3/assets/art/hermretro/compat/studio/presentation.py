@@ -75,7 +75,8 @@ class Presentation:
             color = args.get("color", "white")
             if color not in ("white", "black"):
                 raise ValueError("Choose a white or black window")
-            return [("write", f"gs_panel={1 if color == 'white' else 2}; hr_overlay({x},{y})")]
+            clear = self.game.ui.erase("overlay")
+            return [("write", f"{clear}; gs_panel={1 if color == 'white' else 2}; hr_overlay({x},{y})")]
         x, y = point(args, 18)
         speed = literal(args.get("speed", 0))
         if speed == -3:

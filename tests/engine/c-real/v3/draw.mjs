@@ -1,0 +1,114 @@
+import { execFile } from "node:child_process";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { PNG } from "pngjs";
+import { add, archive, modify, nativeBuild, starter } from "./native-project.mjs";
+import { compose, paths, skip } from "./fixture.mjs";
+
+test(
+  "map text freezes its value, survives a camera round trip and clears back to the original map",
+  { skip },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(score=7,state_id=0)
+g.terrain("X",["12212121"]*8,"solid")
+g.room("hall",["X"*64]*18)
+g.dialogue("hello","HELLO",button="select")
+draw=g.ui.draw("F{score:1}",2,4)
+g.controls(a=draw+";state_id=1", b="score=2",
+    right="camera_x=288",left="camera_x=0",start=g.ui.erase()+";state_id=0")
+g.test("ink","-:12").expect(state_id=0).then("a:6 -:12",state_id=1).prove(
+    "a",field="state_id",region=(16,32,16,8),minimum=70).then("b:6 -:8",score=2).same_as(1).then(
+    "select:5 -:12",dialogue=1).then("a:4 -:10",dialogue=0).same_as(1).then(
+    "right:6 -:16",camera_x=288).then("left:6 -:16",camera_x=0).same_as(1).then(
+    "start:5 -:14",state_id=0,overflow=0).same_as()
+g.build()`,
+    );
+  },
+);
+
+test("overlay draws layer over a filled panel and erase without changing the label underneath", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(score=7,state_id=0)
+g.ui.overlay(y=120).fill(2,rows=3)
+g.hud("CART")
+stamp=g.ui.draw("{score:1}",1,1,layer="overlay")
+g.controls(a=stamp+";state_id=1",b=g.ui.erase("overlay")+";state_id=0")
+g.test("ink","-:12").expect(state_id=0).then("a:4 -:12",state_id=1).prove(
+    "a",field="state_id",region=(8,128,8,8),minimum=50).then("b:6 -:12",state_id=0,overflow=0).same_as()
+g.build()`,
+  );
+});
+
+test("rewind restores the drawn cells as well as the game field", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(inked=0)
+g.room("entry")
+g.controls(a=g.ui.draw("INK",1,1)+";inked=1")
+g.rewind(steps=12,every=1)
+g.test("rewind","-:16").expect(inked=0).then("a:2 -:4",inked=1).prove(
+    "a",field="inked",region=(8,8,24,8),minimum=30).then("select:9",inked=0,overflow=0).same_as()
+g.build()`,
+  );
+});
+
+function font() {
+  const image = new PNG({ width: 128, height: 112 });
+  for (let y = 0; y < image.height; y++)
+    for (let x = 0; x < image.width; x++) {
+      const i = 4 * (y * image.width + x);
+      const code = 32 + (y >> 3) * 16 + (x >> 3);
+      const shade = (y & 7) === 3 && code & (128 >> (x & 7)) ? 0 : 240;
+      image.data.fill(shade, i, i + 3);
+      image.data[i + 3] = 255;
+    }
+  return PNG.sync.write(image);
+}
+
+test("GB Studio and V3 draw both bitplanes of the selected font on the background and window", { skip }, async (t) => {
+  const project = await starter(t);
+  await add(project, "assets/fonts/bits.png", font());
+  await add(project, "assets/fonts/bits.png.gbsres", {
+    _resourceType: "font",
+    id: "bits",
+    name: "Bits",
+    symbol: "font_bits",
+    width: 128,
+    height: 112,
+    filename: "bits.png",
+    mapping: {},
+  });
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    let id = 0;
+    const event = (cmd, args) => ({ id: "d" + id++, command: "EVENT_" + cmd, args, children: {} });
+    scene.script = [
+      event("SET_FONT", { fontId: "bits" }),
+      event("TEXT_DRAW", { text: "ABC", x: 2, y: 3, location: "background" }),
+      event("OVERLAY_SHOW", { x: 0, y: 14, color: "white" }),
+      event("TEXT_DRAW", { text: "XYZ", x: 1, y: 1, location: "overlay" }),
+    ];
+  });
+  const { build } = await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+g.check("draw","-:60",hr_font=1,overflow=0)
+g.build()`,
+    await archive(project),
+  );
+  const { rom } = await nativeBuild(project);
+  await promisify(execFile)(
+    paths.emulatorPython,
+    ["-B", fileURLToPath(new URL("./studio_draw.py", import.meta.url)), rom, build.rom.path],
+    { timeout: 30000 },
+  );
+});

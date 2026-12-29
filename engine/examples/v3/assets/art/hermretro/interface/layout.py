@@ -6,6 +6,7 @@ from itertools import product
 
 from ..compiler.contract import number
 from ..compiler.emit import array, module
+from . import stamps
 from .boxes import compile_boxes
 from .dialogue import emit_message, response
 from .frames import compile_frames
@@ -20,6 +21,7 @@ class Language:
     renderer: str
     rows: int
     fonts: list[Typesetter]
+    draws: list
     code: str
 
 
@@ -40,6 +42,10 @@ def _layouts(ui, out):
             hud = widgets(ui.labels, font)
             rows = max([item.row + 1 for item in ui.labels] or [1])
             fonts = [font]
+            area = "drawn text"
+            draws = stamps.layout(view, font)
+            for lines in draws:
+                rows = max([rows] + [line.row + 1 for line in lines if line.window])
             for j, (key, message) in enumerate(ui.messages.items(), 1):
                 area = f"message {key}"
                 name = f"{i}_{j}" if i else key
@@ -64,7 +70,7 @@ void {renderer}(void) BANKED {{
 }}
 """
         )
-        yield Language(locale, face, renderer, rows, fonts, code)
+        yield Language(locale, face, renderer, rows, fonts, draws, code)
 
 
 def _selector(out, plan, keys, symbol, prefix, action):
@@ -83,7 +89,7 @@ uint8_t {action}(uint8_t value) BANKED {{
 """
 
 
-def _language_switch(layouts, out, plan):
+def _language_switch(ui, layouts, out, plan):
     locales = list(dict.fromkeys(layout.name for layout in layouts))
     faces = list(dict.fromkeys(layout.face for layout in layouts))
     code = ""
@@ -91,11 +97,12 @@ def _language_switch(layouts, out, plan):
         code += _selector(out, plan, locales, "hr_locale", "LANG", "hr_language")
     if faces != ["base"]:
         code += _selector(out, plan, faces, "hr_font", "FONT", "hr_set_font")
-    if len(layouts) == 1:
-        return code + layouts[0].code
     selector = "hr_locale" if len(locales) > 1 else "hr_font"
     if len(faces) > 1 and len(locales) > 1:
         selector = f"hr_locale * {len(faces)} + hr_font"
+    stamps.compile_draws(ui, layouts, selector, out, plan)
+    if len(layouts) == 1:
+        return code + layouts[0].code
     cases = []
     for i, language in enumerate(layouts):
         out.header += f"\nvoid {language.renderer}(void) BANKED;"
@@ -142,7 +149,7 @@ def emit_interface(ui, out, plan):
     compile_frames(ui, out, plan)
     compile_boxes(ui, out, plan)
     layouts = list(_layouts(ui, out))
-    display = _language_switch(layouts, out, plan)
+    display = _language_switch(ui, layouts, out, plan)
     rows = max(layout.rows for layout in layouts)
     fonts = [font for layout in layouts for font in layout.fonts]
     digits = _digits(layouts, ui, out, plan)
