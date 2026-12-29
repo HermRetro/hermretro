@@ -13,6 +13,8 @@ class Program:
         self.name = name
         self.cases = []
         self.loops = []
+        self.labels = {}
+        self.jumps = {}
 
     def reserve(self):
         n = number(len(self.cases) + 1, 1, self.limit, f"{self.name} sequence steps")
@@ -63,6 +65,13 @@ class Program:
                     after = self.case(f"return {self.loops[-1][jump]};")
                 case ("switch", str(value), cases, fallback) if value.strip():
                     after = self.switch(value, cases, fallback, after, depth)
+                case ("label", str(name)) if name.strip():
+                    if name in self.labels:
+                        raise ValueError(f"{self.name}: duplicate label {name}")
+                    self.labels[name] = after
+                case ("jump", str(name)) if name.strip():
+                    after = self.reserve()
+                    self.jumps[after] = name
                 case ("do", str(action)) if action.strip():
                     after = self.case(f"{action}; return {after};")
                 case ("until", str(condition)) if condition.strip():
@@ -76,6 +85,13 @@ class Program:
                     after = self.say(name, after)
                 case _:
                     after = self.action(step, after, depth)
+        if not depth:
+            # A label names its successor, including exit. Only a jump uses
+            # a step. Resolve both directions after compiling every branch.
+            for step, name in self.jumps.items():
+                if name not in self.labels:
+                    raise ValueError(f"{self.name}: unknown label {name}")
+                self.case(f"return {self.labels[name]};", at=step)
         return after
 
 

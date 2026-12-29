@@ -10,6 +10,7 @@ from . import (
     effects,
     engine_fields,
     flow,
+    legacy,
     link,
     listeners,
     motion,
@@ -42,6 +43,7 @@ ASSIGNMENTS = {
 }
 CONDITIONS = ACTOR_CONDITIONS | {
     "EVENT_IF",
+    "EVENT_IF_EXPRESSION",
     "EVENT_IF_TRUE",
     "EVENT_IF_FALSE",
     "EVENT_IF_VALUE",
@@ -115,6 +117,8 @@ class Scripts:
         return self.game.task(name, *steps, room=room, start=start, loop=loop, locked=not loop and not background)
 
     def block(self, site, rows):
+        if not site.scope:
+            site = replace(site, scope=site.path)
         if site.depth > 18:
             raise ValueError("Event nesting exceeds 18")
         result = []
@@ -131,6 +135,7 @@ class Scripts:
                 if args.get("__comment") or cmd == "EVENT_COMMENT":
                     continue
                 self.diag.commands[cmd] += 1
+                cmd, args = legacy.normalize(cmd, args)
                 children = node.get("children", {})
                 if not isinstance(children, dict):
                     raise ValueError("Expected branch lists")
@@ -167,6 +172,13 @@ class Scripts:
         def branch(key):
             return self.block(site.child("." + key), children.get(key, []))
 
+        if cmd in legacy.LABELS:
+            return legacy.label(site, cmd, args)
+        if cmd == "EVENT_ACTOR_INVOKE":
+            return legacy.invoke(self, site, args)
+        if cmd == "EVENT_ACTOR_SET_ANIMATE":
+            self.diag.note("Studio 4.3 ignores the legacy animate-while-stationary event. Use animation speed instead.")
+            return []
         if cmd in SAVES:
             return self.save(site, cmd, args, identifier, branch)
         if cmd in flow.FLOW:
@@ -300,7 +312,7 @@ class Scripts:
                 prep.append(("do", f"{name}={source}"))
                 bindings[key] = name
         child = site.child(" -> " + self.catalog.paths["script", uid] + ".script")
-        child = replace(child, bindings=bindings, actors=actors, stack=site.stack + (uid,))
+        child = replace(child, bindings=bindings, actors=actors, stack=site.stack + (uid,), scope=child.path)
         return prep + self.block(child, script.get("script", []))
 
     def assembly(self, site, args):

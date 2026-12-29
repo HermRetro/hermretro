@@ -166,6 +166,10 @@ class Variables:
         return f"{field}={amount}"
 
     def predicate(self, command, args, site):
+        if command == "EVENT_IF_EXPRESSION":
+            source = args.get("expression")
+            value = Expression(self, site, "0" if source is None else source).evaluate()
+            return f"((int16_t)({value}) > 0)"
         if command == "EVENT_IF":
             return self.value(args.get("condition"), site)
         if command == "EVENT_IF_INPUT":

@@ -4,6 +4,42 @@ from .studio_fixture import IMPORT, SCENE, StudioFixture
 
 
 class StudioScripts(StudioFixture):
+    def test_legacy_commands_report_the_original_node_and_reject_unbound_labels(self):
+        self.change(
+            SCENE,
+            script=[
+                dict(command="EVENT_ACTOR_SET_POSITION_TO_VALUE", args={"actorId": "player", "vectorX": "0"}),
+                dict(command="EVENT_ACTOR_INVOKE", args={"actorId": "player"}),
+                dict(command="EVENT_IF_EXPRESSION", args={"expression": "bad();"}),
+            ],
+        )
+        self.convert(
+            IMPORT
+            + """p=StudioProject("source")
+r=p.report()
+assert "EVENT_ACTOR_SET_POSITION_TO_VALUE" in r["commands"] and "EVENT_ACTOR_SET_POSITION" not in r["commands"]
+errors=r["unsupported"]
+assert len(errors)==3 and all(e["at"].endswith(f".script[{i}]") for i,e in enumerate(errors)),errors
+assert "vectorY" in errors[0]["reason"] and "scene actor" in errors[1]["reason"],errors
+p.game()""",
+            fails="GB Studio import blocked",
+        )
+        self.change(SCENE, script=[dict(command="EVENT_GOTO_LABEL", args={"label": "nowhere"})])
+        self.convert(IMPORT + 'StudioProject("source").game()', fails="unknown label")
+
+    def test_actor_interaction_cannot_recursively_invoke_itself(self):
+        sprite = self.change("assets/sprites/marker.png.gbsres")
+        self.change(
+            "project/scenes/start/actors/box.gbsres",
+            _resourceType="actor",
+            id="box",
+            x=3,
+            y=4,
+            spriteSheetId=sprite["id"],
+            script=[dict(command="EVENT_ACTOR_INVOKE", args={"actorId": "$self$"})],
+        )
+        self.convert(IMPORT + 'StudioProject("source").game()', fails="Recursive actor interaction box")
+
     def test_only_active_player_overrides_need_named_animation_states(self):
         self.change(SCENE, type="PLATFORM")
         self.change(

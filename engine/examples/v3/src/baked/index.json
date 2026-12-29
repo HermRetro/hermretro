@@ -617,6 +617,7 @@
     "assets/art/hermretro/compat/studio/files.py": "4f124a8c9426b846598b74144cc2dc2e88f52cbdfa4faa92cca4ca5c1ac884ba",
     "assets/art/hermretro/compat/studio/flow.py": "47bb5c56351799a7f09ad9c8cf34e963b0374b32190214ccbdb5ca5a25b497b7",
     "assets/art/hermretro/compat/studio/fonts.py": "00d27063f03c5d240b817f4b4f565da59d21f712642f19e09213382b88b67367",
+    "assets/art/hermretro/compat/studio/legacy.py": "e0dc970df275c5c25d25b6a2f8755162696ea83529990ddcef1ef756d8204c0b",
     "assets/art/hermretro/compat/studio/link.py": "05cbe1f5b441a755c094973b498e7f11dd78b30cd488ac3eb02fe4a66dcae9bc",
     "assets/art/hermretro/compat/studio/listeners.py": "ee0908b1cd07fb33e0277913306037475cad2f414d7ead99593cd523e88a816d",
     "assets/art/hermretro/compat/studio/looks.py": "2b08a60872020919f3fc567beb149b6ea6b1c895a8d89efbb70539d4739c0cdc",
@@ -634,19 +635,19 @@
     "assets/art/hermretro/compat/studio/reveal.py": "6e9d54819bb5b1d488c2d9cef4fc17eea1f375cfe21578845fdda4add8f6c3a8",
     "assets/art/hermretro/compat/studio/revisions.py": "14783062f311b8149fa54e42ecae73382507fc7918287f5cd3822904d1df93c0",
     "assets/art/hermretro/compat/studio/scenes.py": "bd83d487b8c2c2e1a5513f7c8c7dc684fda7feda1c55cfd6f4859f8d5f6449d0",
-    "assets/art/hermretro/compat/studio/scripts.py": "a33e59443194fbbecf8ffb6a3e8c801f43f5c67410c4affd2a991f16d9654935",
+    "assets/art/hermretro/compat/studio/scripts.py": "730286d24b11b329107b57602e86ceb3e64836196c313c208ed01bc495f7c7e8",
     "assets/art/hermretro/compat/studio/sound.py": "c25d2e53031eaf0d56918e1f6f9213ba4fb2fe214504d980ebd8218a23925502",
     "assets/art/hermretro/compat/studio/source_events.py": "250ee4f84f81b1c01fdb7b0c2287eb3287116c51c57ccac074ca978678c52279",
     "assets/art/hermretro/compat/studio/speeds.py": "db7e44c04605ee29bd9dde3e1b6a33bd8ec624e82aa468d25bbadeb25d4f124a",
     "assets/art/hermretro/compat/studio/sprite_slots.py": "4cf3d587a3183481a2d0a93c25dd2bd6009401733ea8363d0c621633b6162aac",
     "assets/art/hermretro/compat/studio/sprites.py": "48deab185ba512b90c026f537a4478252ec982ea45094c03d1374678b8055405",
-    "assets/art/hermretro/compat/studio/support.py": "0efa497b5492e8e66a5759ef442f136c8f706d6f7699f64f8800fc7d417ffb6d",
-    "assets/art/hermretro/compat/studio/targets.py": "5cb934e4d07cba84dfc5e085c523d28eac4a0cb6ae0c4eacda8749d409a14fa7",
+    "assets/art/hermretro/compat/studio/support.py": "3857e75a073265420bca557092f785e11bbaad3944fa0f9dbe16e6191e4ab111",
+    "assets/art/hermretro/compat/studio/targets.py": "4a2c63fc792de70075c9b3b2d8c4f2167bcdc8c9a6bdbd84a4c6745e6533df38",
     "assets/art/hermretro/compat/studio/text_controls.py": "0bc6c7bc7652ec56600dc212be1fc9a45e9d9c64f5c4cdc195e8e18e9971ca87",
     "assets/art/hermretro/compat/studio/tiles.py": "6b1228898e1e6c037252c32c3356dbeaa219d28120772d544b346e6b003e8632",
     "assets/art/hermretro/compat/studio/timing.py": "1361e04f275033428e12165ad8f3001b34425d64ddd8fd491cb550e8f0683c7b",
     "assets/art/hermretro/compat/studio/travel.py": "27f226f0be452c1889e363c445ab5b2a92e14f32ad46e1816af4e017616c7094",
-    "assets/art/hermretro/compat/studio/values.py": "c5eae567d5e3256b2746d017f4b3a492ceb284d7ca30e6834a7e8482842deaa3",
+    "assets/art/hermretro/compat/studio/values.py": "4caa85a118ec6f86881802cf8b002077293ce91a9248cd70908fdf132bb7ed41",
     "assets/art/hermretro/compiler/__init__.py": "b50f9d799867b6d83c5cf890178cfd466a8a9cdb9950be3d7a3a695f492626fd",
     "assets/art/hermretro/compiler/api.json": "31b06362f7f15a972543ea30d48929a66dc00443d97b72f2c33df439093c9d55",
     "assets/art/hermretro/compiler/budgets.py": "510a01a76cfc9a7f00c2aafa5e02b82a71a381cb07c1836aa35791d373ea7d24",
@@ -754,7 +755,7 @@
     "assets/art/hermretro/sequence/destinations.py": "65e53e8c60431a9399380937c71e835f65b7831eaf17314acb2a3f578338bb5a",
     "assets/art/hermretro/sequence/listeners.py": "dff52bbff3db637f391401b7fed62aa5c2d39bd06c5f66efa3c27560885f622a",
     "assets/art/hermretro/sequence/scheduling.py": "cef8ce953ba9f5659022bc9f9f13f70402abf50a627e7b4cc4a69d9952445516",
-    "assets/art/hermretro/sequence/steps.py": "e3e42be4d5b82beb3fdc0613892b9667f51ff2ead565f2fc4541de2a267fb159",
+    "assets/art/hermretro/sequence/steps.py": "781d328b24bf30e18996c96dfe07112b85cc82c1cb07ab2a747681252d050829",
     "assets/art/hermretro/sequence/task_steps.py": "7892e7a49a84bb552d7365a01b3e57af5577ac232a70934134f5e2a16be08db9",
     "assets/art/hermretro/sequence/tasks.h": "0e60000707e1805eda6db18f0655877bb256621e4b66c2923187443032d12045",
     "assets/art/hermretro/sequence/tasks.py": "54cfa6cf4b038ab4918ba6abbf853e9a80f230821fb13c5086c8e5f35caaefd0",
@@ -2087,6 +2088,31 @@
   "studioEvents": [
     {
       "commands": [
+        "EVENT_DEFINE_LABEL",
+        "EVENT_GOTO_LABEL"
+      ],
+      "inspect": "tasks",
+      "route": "import",
+      "verify": "Check both sides of the jump. One jump takes a task step."
+    },
+    {
+      "commands": [
+        "EVENT_ACTOR_INVOKE"
+      ],
+      "inspect": "actors",
+      "route": "import",
+      "verify": "Check the named actor's interaction and its local variables."
+    },
+    {
+      "commands": [
+        "EVENT_ACTOR_SET_ANIMATE"
+      ],
+      "inspect": "animation",
+      "route": "import",
+      "verify": "Ignored in Studio 4.3. Use animation speed instead."
+    },
+    {
+      "commands": [
         "EVENT_ACTOR_MOVE_CANCEL",
         "EVENT_ACTOR_MOVE_RELATIVE",
         "EVENT_ACTOR_MOVE_TO",
@@ -2110,6 +2136,7 @@
         "EVENT_ACTOR_SET_MOVEMENT_SPEED",
         "EVENT_ACTOR_SET_POSITION",
         "EVENT_ACTOR_SET_POSITION_RELATIVE",
+        "EVENT_ACTOR_SET_POSITION_TO_VALUE",
         "EVENT_ACTOR_SHOW",
         "EVENT_ACTOR_START_UPDATE",
         "EVENT_ACTOR_STOP_UPDATE",
@@ -2137,6 +2164,7 @@
       "commands": [
         "EVENT_ACTOR_SET_ANIMATION_SPEED",
         "EVENT_ACTOR_SET_FRAME",
+        "EVENT_ACTOR_SET_FRAME_TO_VALUE",
         "EVENT_ACTOR_SET_SPRITE",
         "EVENT_ACTOR_SET_STATE",
         "EVENT_PLAYER_SET_SPRITE"
@@ -2197,6 +2225,7 @@
         "EVENT_DEC_VALUE",
         "EVENT_IF",
         "EVENT_IF_CURRENT_SCENE_IS",
+        "EVENT_IF_EXPRESSION",
         "EVENT_IF_FALSE",
         "EVENT_IF_FLAGS_COMPARE",
         "EVENT_IF_INPUT",
@@ -2409,7 +2438,8 @@
       "commands": [
         "EVENT_LAUNCH_PROJECTILE",
         "EVENT_LAUNCH_PROJECTILE_SLOT",
-        "EVENT_LOAD_PROJECTILE_SLOT"
+        "EVENT_LOAD_PROJECTILE_SLOT",
+        "EVENT_WEAPON_ATTACK"
       ],
       "inspect": "projectiles",
       "route": "import",

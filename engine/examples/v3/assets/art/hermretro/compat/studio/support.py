@@ -6,6 +6,7 @@ from . import (
     effects,
     engine_fields,
     flow,
+    legacy,
     link,
     listeners,
     looks,
@@ -24,12 +25,16 @@ from .scripts import ACTIONS, ASSIGNMENTS, CONDITIONS, FLAGS, SAVES
 
 
 def group(commands, component, verify):
-    return dict(commands=sorted(commands), inspect=component, verify=verify, route="import")
+    aliases = {old for old, current in legacy.ALIASES.items() if current in commands}
+    return dict(commands=sorted(set(commands) | aliases), inspect=component, verify=verify, route="import")
 
 
 def groups():
     # Use the dispatch sets. Do not count the presence of a V3 API as
     # automatic translation. A particular project still needs preflight.
+    yield group(legacy.LABELS, "tasks", "Check both sides of the jump. One jump takes a task step.")
+    yield group({"EVENT_ACTOR_INVOKE"}, "actors", "Check the named actor's interaction and its local variables.")
+    yield group({"EVENT_ACTOR_SET_ANIMATE"}, "animation", "Ignored in Studio 4.3. Use animation speed instead.")
     yield group(paths.COMMANDS, "tasks", "Check body position, direction and collisions after the move.")
     yield group(
         ACTOR_EVENTS - paths.COMMANDS - looks.COMMANDS - {"EVENT_ACTOR_SET_COLLISION_BOX"} | ACTOR_CONDITIONS,

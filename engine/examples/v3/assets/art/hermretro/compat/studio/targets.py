@@ -66,6 +66,7 @@ class Site:
     depth: int = 0
     trigger: str | None = None
     reveal: Reveal | None = None
+    scope: str = ""
 
     @property
     def entity_id(self):

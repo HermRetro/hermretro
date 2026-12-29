@@ -1,4 +1,4 @@
-"""Every active Studio event has one explicit path for an agent to take."""
+"""Every catalogued Studio event has one explicit path for an agent to take."""
 
 import json
 
@@ -6,7 +6,7 @@ from .fixture import TEMPLATE, PortableGame
 
 
 class StudioCatalog(PortableGame):
-    def test_every_live_command_maps_once_and_suggests_a_published_api(self):
+    def test_every_current_and_deprecated_command_maps_once_and_suggests_a_published_api(self):
         catalog = json.loads((TEMPLATE.parents[1] / "src/events/gb-studio-events.json").read_text())
         events = catalog["events"]
         index = self.convert(
@@ -35,5 +35,4 @@ g.build()"""
                     self.assertNotIn(command, seen)
                     self.assertIn(command, events)
                     seen.add(command)
-        active = {key for key, event in events.items() if not event.get("deprecated")}
-        self.assertFalse(active - seen, f"Missing commands from {catalog['gbStudioVersion']}: {active - seen}")
+        self.assertEqual(seen, set(events), catalog["gbStudioVersion"])

@@ -44,6 +44,9 @@ Release with `("track",)`.
 * Both forms bind on room entry unless `start=False`. Run the returned action to rebind.
   Rebinding leaves a running callback alone. Use `room=` to limit the listener to one room.
 
+Use `("label","retry")` and `("jump","retry")` for named branches within one script.
+Labels are unique and cost no step. Each jump yields once. Prefer `if` and `while` for simple branches.
+
 Use [sequence steps](scenes.md) except parallel. Add `("join","patrol")` to wait while active or
 `("press","a")` to consume a press once. Avoid circular waits. A busy walk or pan waits its turn.
 Use `("track",)` to release the camera. Pause holds ownership. A dialogue suspends gameplay.

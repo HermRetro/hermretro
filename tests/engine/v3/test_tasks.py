@@ -2,6 +2,19 @@ from .fixture import PortableGame
 
 
 class TaskCompilation(PortableGame):
+    def test_jumps_resolve_once_per_script_and_never_emit_label_text(self):
+        self.convert("""from pathlib import Path
+g=Game()
+for key in ("one","two"):
+    g.task(key,("jump","end of loop"),("do","hero.x=0"),("label","end of loop"))
+g.build()
+assert all("end of loop" not in p.read_text() for p in Path("src/baked").rglob("*.c"))""")
+        for steps, message in [
+            ([("jump", "missing")], "unknown label missing"),
+            ([("label", "a"), ("if", "1", [("label", "a")], [])], "duplicate label a"),
+        ]:
+            self.convert(f'g=Game();g.task("cue",*{steps!r});g.build()', fails=message)
+
     def test_visual_steps_charge_only_selected_state_and_reject_invalid_targets(self):
         setup = 'g=Game(); g.sprite("mark","1"); g.actor("owl",sprite="mark",at=(32,24)); '
 
