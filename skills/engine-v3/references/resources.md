@@ -24,9 +24,12 @@ For a single edit, change the original definition directly. For a batch, pass th
 | --- | --- |
 | room:name or layer:room/name | cells as (x,y,old,new) runs in tiles. Use markers for a painted room's separate marker grid. |
 | actor:name | Prefab defaults such as speed, damage, sprite or health. Use hitboxes for contact rectangles. Explicit spawn overrides win. |
+| zone:name or hotspot:name | at (marker or pixel pair) and size in pixels. A hotspot also accepts priority (0–255). Actor targets follow their actor and accept only priority. |
 | tile:name or sprite:name | pixels or colors. Change animated frames at the definition. |
 | palette:name | colors for shared bank entries. |
 | field:name | initial integer or named state. |
 | dialogue:name | text, speaker, portrait, frame or speed. Review translations after changing source text. |
+
+Check `g.review("zone:pier")["overlaps"]` for intersecting rectangles of the same kind. Each pair gives the other ID, shared bounds and which wins if both are active. Test live conditions and moving actors in the ROM. Preview `regions` shows old and new values, including moved markers.
 
 `review` uses the current recipe. Room start takes a marker or tile pair. Static targets are [name,pixelX,pixelY,reachable] for a walk over initial terrain. A null result means the search hit its limit. Preview reports changed initial map pixels, material and priority cells, sprite art, placements and budgets. Bounds use [left,top,width,height]. Confirm movement, timing and final compositing with ROM checks.

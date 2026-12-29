@@ -22,6 +22,52 @@ assert "actor:bird" in bird["uses"] and "check:look" in bird["usedBy"],bird
 assert g.review("hotspot:pole")["at"]==[48,0]
 g.build()""")
 
+    def test_review_and_preview_keep_region_order_geometry_and_actor_links(self):
+        self.convert("""g=Game(taps=0)
+g.room("port",["....P..............."]+["."*20]*17)
+g.room("town")
+g.pointer(at=(32,0))
+g.spawn("player",at=(8,8),room="town")
+g.actor("bird",at=(24,0))
+g.zone("z","++taps",at=(0,0),size=(40,8))
+g.zone("a","++taps",at="P",size=(16,8))
+g.zone("near","++taps",at=(48,0),size=(8,8))
+g.zone("elsewhere","++taps",at=(32,0),size=(8,8),room="town")
+g.hotspot("wing","++taps",actor="bird")
+g.hotspot("z","++taps",at="P")
+g.hotspot("a","++taps",at=(32,0))
+g.studio_ids={"zone:a":"trigger:shop"}
+g.test("click","-:4").expect(focus="z")
+zone=g.review("zone:a")
+assert zone["overlaps"]==[dict(id="zone:z",first="zone:z",bounds=[32,0,8,8])],zone
+assert g.review("hotspot:a")["overlaps"][0]["first"]=="hotspot:z"
+assert g.review("hotspot:wing")["overlaps"]==[]
+edits={"room:port":{"cells":[(4,0,"P.",".P")]},"zone:z":{"size":(24,8)},
+       "hotspot:a":{"priority":3,"at":(39,0),"size":(9,8)},"hotspot:wing":{"priority":1}}
+report=g.revise(edits,preview=True)
+assert report["regions"]["zone:a"]==[dict(at=[x,0],size=[16,8]) for x in (32,40)],report
+assert "check:click" in report["affected"] and "hotspot:z" in report["affected"],report
+assert report["regions"]["hotspot:wing"]==[dict(priority=0),dict(priority=1)],report
+assert set(report["regions"])=={"zone:z","zone:a","hotspot:z","hotspot:a","hotspot:wing"}
+copy=g.revise(edits,revision=zone["revision"])
+assert copy.review()["revision"]==report["result"]
+assert copy.review("zone:a")["studioId"]=="trigger:shop"
+assert copy.review("zone:a")["overlaps"]==[dict(id="zone:near",first="zone:a",bounds=[48,0,8,8])]
+assert copy.review("hotspot:z")["overlaps"]==[dict(id="hotspot:a",first="hotspot:a",bounds=[40,0,8,8])]
+assert g.review("zone:a")==zone
+for edit,why in [
+    ({"hotspot:wing":{"at":"P"}},"actor:bird"),({"hotspot:a":{"priority":256}},"priority"),
+    ({"zone:z":{"at":(144,0)}},"z x"),({"zone:z":{"size":None}},"pair"),
+    ({"zone:z":{"priority":2}},"unknown edits"),({"zone:missing":{"at":"P"}},"Unknown authored"),
+]:
+    try:
+        g.revise(edit)
+    except ValueError as exc:
+        assert why in str(exc),exc
+    else:
+        raise AssertionError(edit)
+copy.build()""")
+
     def test_region_labels_materials_and_reachability_from_an_arbitrary_start(self):
         info = self.convert("""g=Game()
 r=g.room("bay",["@..#..D","...#..."])

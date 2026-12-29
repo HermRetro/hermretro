@@ -5,6 +5,7 @@ from ..compiler.contract import number
 from ..world.paths import flood, touches
 from ..world.terrain import PROPERTIES
 from .catalog import catalog
+from .regions import overlaps
 
 
 def consumers(items, key):
@@ -90,6 +91,8 @@ def review(recipe, key, *, start, region):
     if key not in items:
         raise ValueError(f"Unknown resource {key}. Call g.review() to list names.")
     result.update(id=key, **items[key], **consumers(items, key))
+    if key.startswith(("zone:", "hotspot:")):
+        result["overlaps"] = overlaps(items, key, result["usedBy"])
     if key.startswith("room:"):
         g = build.game
         room = g.world.resolve(key[5:])

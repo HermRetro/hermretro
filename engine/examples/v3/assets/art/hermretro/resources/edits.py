@@ -7,12 +7,15 @@ from dataclasses import replace
 from ..actors.prefabs import RETUNABLE
 from ..compiler.compose import prepare
 from ..compiler.contract import number
+from . import regions
 from .catalog import catalog
 from .image_edits import recolor, repack, replace_tile
 
 ALLOWED = {
     "actor": RETUNABLE | {"hitboxes"},
     "room": {"cells", "markers"},
+    "zone": {"at", "size"},
+    "hotspot": {"at", "size", "priority"},
     "layer": {"cells"},
     "tile": {"pixels", "colors"},
     "sprite": {"pixels", "colors", "pieces"},
@@ -91,6 +94,8 @@ def apply(game, kind, name, values):
                 raise ValueError("give a list of hitboxes")
             actor.hitboxes(*boxes)
         actor.configure(**values)
+    elif kind in ("zone", "hotspot"):
+        regions.edit(game, kind, name, values)
     elif kind == "field":
         if name not in game.fields:
             raise KeyError(name)

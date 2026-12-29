@@ -109,6 +109,28 @@ g.build()`,
   );
 });
 
+test("a checked revision moves a camera zone and reprioritizes overlapping click targets", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(taps=0,visits=0)
+g.room("dock",["."*32]*18)
+g.pointer(at=(40,40))
+g.zone("old","visits=1",at=(16,0),size=(24,144),camera=True)
+g.zone("shop","visits=2",at=(32,0),size=(24,144),camera=True)
+g.hotspot("panel","taps=1",at=(32,40),size=(32,16))
+g.hotspot("button","taps=2",at=(16,40))
+edits={"zone:old":{"at":(160,0)},"hotspot:button":{"at":(38,40),"priority":2}}
+impact=g.revise(edits,preview=True)
+assert "room:dock" in impact["affected"] and not impact["rooms"]
+g=g.revise(edits,revision=impact["revision"])
+assert g.review("zone:shop")["overlaps"]==[]
+g.test("click","-:6",sync=True).expect(visits=2,zone="shop",focus="button",taps=0).then(
+    "a:4 -:4",taps=2,overflow=0)
+g.build()`,
+  );
+});
+
 test("a camera zone uses the viewport even with an idle player and a far edge", { skip }, async (t) => {
   await compose(
     t,

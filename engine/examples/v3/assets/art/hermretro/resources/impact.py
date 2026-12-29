@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from ..graphics.codec import decode_tiles
 from ..graphics.pixels import word
 from ..graphics.scenery import LOCAL
+from . import regions
 from .catalog import catalog
 
 
@@ -139,7 +140,10 @@ def affected(index, changes):
 
 def compare(before, after, index, changes):
     updated = catalog(after)
-    targets = affected(index, changes) | affected(updated, changes)
+    # A room edit can also move a region anchored to one of its markers.
+    moved = regions.changes(index, updated)
+    touched = changes.keys() | moved.keys()
+    targets = affected(index, touched) | affected(updated, touched)
     a, b = before.profile, after.profile
     costs = {
         k: [a["estimates"].get(k, 0), b["estimates"].get(k, 0)] for k in a["estimates"].keys() | b["estimates"].keys()
@@ -149,6 +153,7 @@ def compare(before, after, index, changes):
         result=updated["revision"],
         affected=sorted(targets),
         rooms=rooms(before, after),
+        regions=moved,
         sprites=sprites(before.game.art, after.game.art),
         budgets={k: costs[k] for k in sorted(costs) if costs[k][0] != costs[k][1]},
         addedWarnings=[item for item in b["warnings"] if item not in a["warnings"]],
