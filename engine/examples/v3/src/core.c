@@ -59,7 +59,7 @@ void hr_begin(uint16_t seed, uint8_t height) {
         SPRITES_8x8;
     }
     /* Signed background tiles 0..127 leave sprite tiles 0..127 independent. */
-    LCDC_REG &= ~0x10;
+    LCDC_REG &= ~LCDCF_BG8000;
     BGP_REG = OBP0_REG = OBP1_REG = 0xe4;
     memset(shadow_OAM, 0, 40 * sizeof(OAM_item_t));
     if (_cpu == CGB_TYPE) {

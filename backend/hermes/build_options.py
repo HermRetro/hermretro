@@ -49,15 +49,22 @@ def prepare(args, policy, conversation_id, session_id):
             "Omit sourcePath and projectPath for replay, or omit replayChecks.",
         )
     options = BuildOptions(replay)
+    if "pocket" in args and (
+        type(args["pocket"]) is not bool or args.keys() & {"projectPath", "outputPath", "sourcePath", "colorMode"}
+    ):
+        raise Refused(
+            "Use boolean pocket only for the selected V3 game.",
+            "Omit paths and colorMode to build both targets.",
+        )
     if "convert" not in args:
         return args, options
     convert = args.pop("convert")
     if type(convert) is not bool or (
-        convert and (args.keys() - {"detail"} or args.get("detail", "compact") not in ("compact", "full"))
+        convert and (args.keys() - {"detail", "pocket"} or args.get("detail", "compact") not in ("compact", "full"))
     ):
         raise Refused(
             "Use boolean convert only for the selected V3 game.",
-            "Use convert:true alone or with detail and replayChecks. For other options run chromatic_project_script first.",
+            "Use convert:true alone or with detail, replayChecks and pocket. For other options run chromatic_project_script first.",
         )
     ids = [value for value in (conversation_id, session_id) if value]
     registry, profile = host.registry(), host.profile_identity()

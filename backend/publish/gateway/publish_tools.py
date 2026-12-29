@@ -55,8 +55,8 @@ PUBLISH_TOOL = {
             "review": {"type": "string", "description": "One-use review from preview or check."},
             "mode": {
                 "type": "string",
-                "enum": ["source", "game", "web"],
-                "description": "Default source. Use web for a standalone index.html in a local export only.",
+                "enum": ["source", "game", "web", "pocket"],
+                "description": "Default source. Local exports also support web (index.html) and pocket (V3 game.pocket).",
             },
             "format": {"type": "string", "enum": ["folder", "zip"]},
             "destination": {"type": "string"},

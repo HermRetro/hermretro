@@ -83,6 +83,8 @@ def permitted(access, name: str, args: dict, session_id="") -> bool:
             return "sourcePath" not in args
         if not args.get("sourcePath"):
             return False
+    if tool == "rom_build" and "pocket" in args and (access.child or not access.root):
+        return False
     if tool == "rom_build" and "convert" in args:
         if access.child or not access.root or not access.visible(library.project_scripts.NAME):
             return False

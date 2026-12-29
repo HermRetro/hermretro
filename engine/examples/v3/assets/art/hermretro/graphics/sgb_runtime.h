@@ -71,7 +71,7 @@ static void install_border(void) {
     uint8_t *cell = (uint8_t *)0x9800;
     command(SGB_MASK_EN, 1);
     DISPLAY_OFF;
-    LCDC_REG = 0x11; /* unsigned tiles, no window or sprites, map at 9800 */
+    LCDC_REG = LCDCF_BG8000 | LCDCF_BGON; /* map at 9800, no window or sprites */
     BGP_REG = 0xe4;
     SCX_REG = SCY_REG = 0;
     do {

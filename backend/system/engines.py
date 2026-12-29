@@ -226,8 +226,12 @@ _C_HIDDEN = _HIDDEN_PATHS | {
 }
 
 
-def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
+def _v3_lacks(tool: str, options: Set[str]) -> Set[str]:
     return options & {"rom_build": {"sourcePath"}, "emulator_run": {"testStart"}}.get(tool, set())
+
+
+def _c_lacks(tool: str, options: Set[str]) -> Set[str]:
+    return _v3_lacks(tool, options) | (options & {"pocket"} if tool == "rom_build" else set())
 
 
 def _scratch_lacks(tool: str, options: Set[str]) -> Set[str]:
@@ -324,6 +328,7 @@ ENGINES[HERMRETRO_V3] = replace(
     ENGINES[HERMRETRO_V2],
     name="HermRetro V3",
     guide="engine-v3",
+    lacks=_v3_lacks,
     runtime_version=3,
     other_format=("MADE_IN_C", 'HermRetro V3 uses C with GBDK. Use chromatic_project_create, template "c".'),
 )
@@ -353,7 +358,9 @@ def permits(engine: str | None, tool: str, args: dict) -> bool:
         and (not chosen.open_design or args["foundation"] not in ("runtime", "bare"))
     ):
         return False
-    if tool == "rom_build" and "convert" in args and (not chosen.game_plugins or type(args["convert"]) is not bool):
+    if tool == "rom_build" and any(
+        name in args and (not chosen.game_plugins or type(args[name]) is not bool) for name in ("convert", "pocket")
+    ):
         return False
     if tool == "emulator_run" and "verify" in args and (not chosen.game_checks or args.keys() != {"romPath", "verify"}):
         return False

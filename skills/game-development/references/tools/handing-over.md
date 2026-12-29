@@ -66,7 +66,9 @@ Use the [sharing steps](../../../hermretro-game-uploading/SKILL.md#steps) for th
 Preview an offline folder or ZIP with `{"action":"preview"}`, or check a public GitHub release with
 `{"action":"check","changes":"Four meadow screens and a garden hose to dodge."}`. Source includes the
 current ROM when available. Game only and local `"mode":"web"` (a standalone `index.html`) require a
-verified ROM. Show the review before asking for confirmation. The corresponding
+verified ROM. For Analogue Pocket, use `chromatic_rom_build {"pocket":true}` in V3, check
+`pocket.success`, then preview a local export with `"mode":"pocket"`.
+Show the review before asking for confirmation. The corresponding
 `export` or `push` takes just the returned review key and asks for approval. A missing repository is created
 only by the confirmed push. Setup and sign-in are available in Share → GitHub.
 

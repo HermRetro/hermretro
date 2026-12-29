@@ -78,11 +78,24 @@ const unchecked = (source, stop) =>
  * compile whose reads could not be checked keeps nothing it printed, only a line saying why. Stops at a cancel, the
  * time limit, the output budget, or a file read from outside the game (`outside`), keeping nothing that compile
  * printed, which may quote that file. */
-export async function compileAndLink({ lcc, roots, deadline, signal, sources, objects, linkArgs, standalone, cache }) {
+export async function compileAndLink({
+  lcc,
+  roots,
+  deadline,
+  signal,
+  sources,
+  objects,
+  linkArgs,
+  standalone,
+  cache,
+  targetArgs = [],
+}) {
   const environment = compilerEnvironment(path.join(roots.staging, "tmp"));
   const outputBudget = { bytes: C_OUTPUT_BUDGET_BYTES };
   const stopController = new AbortController();
-  const run = commandRunner(lcc, roots.staging, deadline, signal, outputBudget, environment);
+  // Target-specific headers must agree in dependency, compilation, link and debug passes.
+  const execute = commandRunner(lcc, roots.staging, deadline, signal, outputBudget, environment);
+  const run = (args, ...limits) => execute([...targetArgs, ...args], ...limits);
   const halted = () =>
     signal?.aborted ? { cancelled: true } : performance.now() >= deadline ? { timedOut: true } : undefined;
   await mkdir(path.join(roots.staging, "tmp"));

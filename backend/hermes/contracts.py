@@ -121,7 +121,7 @@ def hermes_schema(tool: dict) -> dict:
     if tool["name"] == "rom_build":
         parameters["properties"]["convert"] = {
             "type": "boolean",
-            "description": "V3 only. Run assets/art/make.py offline and publish its changes before this build. Only with detail or replayChecks.",
+            "description": "V3 only. Run assets/art/make.py offline and publish its changes before this build. Only with detail, replayChecks or pocket.",
         }
         parameters["properties"]["replayChecks"] = {
             "type": "boolean",

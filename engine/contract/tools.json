@@ -1768,6 +1768,10 @@
             ],
             "additionalProperties": false
           },
+          "pocket": {
+            "description": "V3 only. Also build game.pocket for Analogue Pocket. Check pocket.success. Routes test the main ROM.",
+            "type": "boolean"
+          },
           "detail": {
             "description": "compact (default) reports the debug artifacts' folder and whether source debugging is available; full adds their files, hashes and the build identity.",
             "type": "string",

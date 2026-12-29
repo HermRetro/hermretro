@@ -129,7 +129,9 @@ def _schema(name, schema, policy):
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("foundation", None)
     if name == "chromatic_rom_build" and (policy.child or not engines.of(policy.engine).game_plugins):
         schema = deepcopy(schema)
-        schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("convert", None)
+        fields = schema.get("parameters", schema.get("input_schema", {})).get("properties", {})
+        for key in ("convert", "pocket"):
+            fields.pop(key, None)
     if name == "chromatic_emulator_run" and not engines.of(policy.engine).game_checks:
         schema = deepcopy(schema)
         schema.get("parameters", schema.get("input_schema", {})).get("properties", {}).pop("verify", None)

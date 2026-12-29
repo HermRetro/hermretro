@@ -100,6 +100,16 @@ class ConvertAndBuild(unittest.TestCase):
             self.assertNotIn("converted_game", self.compile.call_args.args[3])
         self.script.assert_not_called()
 
+    def test_pocket_companion_survives_conversion_and_compact_verdict(self):
+        pair = {"success": False, "diagnostics": [{"code": "POCKET_BUILD_FAILED"}]}
+        payload = {"success": True, "pocket": pair, "verification": "passed"}
+        self.compile.return_value = ({"ok": True, "result": {"structuredContent": payload}}, None)
+        result = self.invoke({"convert": True, "pocket": True})
+        self.assertTrue(result["structuredContent"]["success"])
+        self.assertEqual(result["structuredContent"]["pocket"], pair)
+        self.assertEqual(self.compile.call_args.args[1], {"pocket": True})
+        self.script.assert_called_once()
+
     def test_only_parent_v3_can_discover_and_request_conversion(self):
         self.game("other", engines.HERMRETRO_V2)
         chosen = scope.current("owner")
@@ -112,6 +122,8 @@ class ConvertAndBuild(unittest.TestCase):
                 offered = catalog._schema(schema["name"], schema, access)
                 self.assertEqual("convert" in offered["parameters"]["properties"], show, (engine, child))
                 self.assertEqual(scope.permitted(access, schema["name"], {"convert": True}), show)
+                self.assertEqual("pocket" in offered["parameters"]["properties"], show, (engine, child))
+                self.assertEqual(scope.permitted(access, schema["name"], {"pocket": True}), show)
         for chat in ("unknown", "other"):
             self.assertFalse(self.invoke({"convert": True}, chat)["dispatched"])
         with patch.object(host, "is_child", return_value=True):
@@ -134,6 +146,9 @@ class ConvertAndBuild(unittest.TestCase):
             {"args": ["accept", "local.custom"]},
             {"quickCheck": {}},
             {"replayChecks": "yes"},
+            {"pocket": "true"},
+            {"pocket": 1},
+            {"pocket": True, "outputPath": "build/out.gbc"},
         ):
             self.assertEqual(self.invoke({"convert": True, **bad})["code"], "INVALID_ARGUMENTS", bad)
         self.script.assert_not_called()

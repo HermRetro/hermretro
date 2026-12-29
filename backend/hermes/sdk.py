@@ -46,7 +46,7 @@ def _params(tool):
     for index, (name, spec) in enumerate(schema["properties"].items()):
         kind = _TYPES.get(spec.get("type"), Any)
         # The converter runs a project helper. Never coerce a number or string into consent.
-        if tool.name == "chromatic_rom_build" and name == "convert":
+        if tool.name == "chromatic_rom_build" and name in ("convert", "pocket"):
             kind = StrictBool
         default = ... if name in required else None
         if default is None and kind is not Any:

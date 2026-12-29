@@ -37,6 +37,7 @@ function compactRuntimeBuild(result) {
     durationMs: result.durationMs,
     incremental: result.incremental,
     budget: result.budget,
+    ...(result.pocket && { pocket: result.pocket }),
     ...(result.logPath && { logPath: result.logPath }),
     ...(result.logError && { logError: result.logError }),
     ...(result.stdoutOmittedLines && { stdoutOmittedLines: result.stdoutOmittedLines }),
@@ -106,6 +107,19 @@ export function registerBuildTools(server, context) {
     });
   }
   async function buildSelectedRom({ detail = "compact", quickCheck, ...input }, output, routes) {
+    if (
+      input.pocket !== undefined &&
+      (input.runtimeVersion !== 3 ||
+        input.sourcePath ||
+        input.projectPath ||
+        input.outputPath ||
+        input.colorMode ||
+        (await selectedProject()).format !== "c")
+    )
+      throw new GameStudioProjectError(
+        "INVALID_INPUT",
+        "Use pocket on the selected V3 game without path or color overrides.",
+      );
     if (quickCheck && (!routes || input.sourcePath || input.projectPath))
       throw new Error("Use quickCheck on the selected HermRetro project only.");
     if (input.sourcePath) {
@@ -234,6 +248,12 @@ export function registerBuildTools(server, context) {
           quickCheck: tryInput.describe(
             'HermRetro. After building, compare a tap against neutral on a fresh copy, e.g. {"button":"right","variable":"x:i16"}.',
           ),
+          pocket: z
+            .boolean()
+            .optional()
+            .describe(
+              "V3 only. Also build game.pocket for Analogue Pocket. Check pocket.success. Routes test the main ROM.",
+            ),
           detail: z
             .enum(["compact", "full"])
             .optional()

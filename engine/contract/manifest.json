@@ -4,7 +4,7 @@
  "distribution_directory_name": "engine",
  "file_count": 1187,
  "symlink_count": 0,
- "total_bytes": 40870864,
+ "total_bytes": 40876387,
  "suffix_counts": {
   ".js": 476,
   ".py": 205,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "eb20b0563223f3af84993888be45365c6ccb38fa68e3796682fd5da5a46503ff",
+ "aggregate_sha256": "bcaa5284a996ef85508c4895872c8c8439309ba517284eab6061570116133352",
  "entries": [
   {
    "path": "LICENSE",
@@ -52,9 +52,9 @@
   {
    "path": "V3.md",
    "type": "file",
-   "size": 27867,
+   "size": 28395,
    "mode": "0o644",
-   "sha256": "7d89ede724af5887a8c47600e680add5a966fb5737b1fd4a822ffca67a6cb263"
+   "sha256": "799a473768233e2d4fea20f4af1f213955076113abfe6043c2b80026e4605644"
   },
   {
    "path": "assets/music/README.md",
@@ -94,9 +94,9 @@
   {
    "path": "dist/server.js",
    "type": "file",
-   "size": 2040330,
+   "size": 2042024,
    "mode": "0o644",
-   "sha256": "f851b84ee5879329a3a77101d9df757c8550edd164aa61aacd53dc08d3192eb5"
+   "sha256": "c22baefd809f09e49f67a9153df9335d8a06f7773a4c3802d12363ba67f0bbe5"
   },
   {
    "path": "examples/c/gbdk.json",
@@ -1375,9 +1375,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/graphics/sgb_runtime.h",
    "type": "file",
-   "size": 2994,
+   "size": 2999,
    "mode": "0o644",
-   "sha256": "68b81ba73116a0bbdeb325102eb92a46e08044c15f120a23bda76965a544ba9f"
+   "sha256": "03eb68bf708d838179a790673aa4181ec0980c8bf3e91724bad67df11d3e9928"
   },
   {
    "path": "examples/v3/assets/art/hermretro/graphics/sheets.py",
@@ -3008,7 +3008,7 @@
    "type": "file",
    "size": 77574,
    "mode": "0o644",
-   "sha256": "918f647cdf5c5e728bde36380f911cfc29a25d4041d3c03dfbe7b2d34679689f"
+   "sha256": "3ce38bb85e537e870d33d80a0579a613321230433875f9d4532f24f6dc938314"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",
@@ -3027,9 +3027,9 @@
   {
    "path": "examples/v3/src/core.c",
    "type": "file",
-   "size": 6279,
+   "size": 6287,
    "mode": "0o644",
-   "sha256": "f06b591841b4d1965428a04ef31a7ec4bd0af0689962718a8164e88a0dece31e"
+   "sha256": "3415b0e5c50fc6b0f69bb61c279209c1606a2b5b951fcd0f2677ddb22e1ff963"
   },
   {
    "path": "examples/v3/src/core.h",
@@ -3734,9 +3734,9 @@
   {
    "path": "src/build/c-build.js",
    "type": "file",
-   "size": 14366,
+   "size": 16387,
    "mode": "0o644",
-   "sha256": "3137b513cc957847c7a772a703e50a168479a551565f984db6cb267c135ec464"
+   "sha256": "3fa3aae9e18c88d1d234897ed9e5f0d0d37c48fa0664b62b1e56bd8b5fc6a349"
   },
   {
    "path": "src/build/c-cache.js",
@@ -3748,16 +3748,16 @@
   {
    "path": "src/build/c-cartridge.js",
    "type": "file",
-   "size": 1955,
+   "size": 2329,
    "mode": "0o644",
-   "sha256": "98361c200e940608a7343448effc17a3cda20e72652a1897c6bdb6c608e73f70"
+   "sha256": "6c8ac381ceb32b2591af68be6db4e330328205b415fcf318d1e01f0319c8f809"
   },
   {
    "path": "src/build/c-commands.js",
    "type": "file",
-   "size": 10632,
+   "size": 10846,
    "mode": "0o644",
-   "sha256": "2f40dd332dbff8bc5c417591b5d05b44ce783df73fea7ce3586a2f25ab45e0e6"
+   "sha256": "365b2421346ef2abf3f409fde3fe06003a33132884e37117ae485d615f6521a1"
   },
   {
    "path": "src/build/c-coordinates.js",
@@ -5043,9 +5043,9 @@
   {
    "path": "src/tool-domains/build.js",
    "type": "file",
-   "size": 15695,
+   "size": 16374,
    "mode": "0o644",
-   "sha256": "ebf4a90572a6b2f0cac1b2280019ca7d10b2931471eca408b159702bf7b24654"
+   "sha256": "402a63c0f54a4e5aa994320b0770b292d02df7dd2fad305accd968030e448ae2"
   },
   {
    "path": "src/tool-domains/chromatic.js",
