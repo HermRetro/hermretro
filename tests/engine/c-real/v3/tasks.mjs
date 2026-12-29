@@ -2,6 +2,87 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compose, skip } from "./fixture.mjs";
 
+test("rewind restores the previous listener, timer countdown and a suspended callback", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(mark=0,rings=0)
+g.listen("pulse",("do","++rings"),timer=(3,10))
+g.listen("write",("wait",3),("do","++mark"),button="a")
+swap=g.listen("replace",("do","mark+=10"),button="a",start=False)
+g.controls(b=swap+";hr_cancel_timer(3)")
+g.rewind(steps=16,every=1)
+g.test("undo","a:1 -:1",sync=True).expect(tasks={"write":"running"}).then(
+    "b:1 -:2 a:1 -:2",mark=11,rings=0
+).then("select:6",tasks={"write":"running"},mark=0).then(
+    "-:5 a:1 -:6",mark=2,rings=1,tasks={"write":"done","replace":"idle"},overflow=0)
+g.build()`,
+  );
+});
+
+test("room listeners rebind one button, consume held movement, and restore on entry", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(first=0,second=0,leaks=0)
+g.room("yard")
+g.room("pier")
+g.player(room="yard",at=(16,40),restart=False)
+g.spawn("player",room="pier",at=(16,40))
+g.listen("catcher",("do","++first"),button="right a",room="yard")
+swap=g.listen("counter",("do","++second"),button="a",room="yard",start=False,consume=False)
+g.listen("wharf",("do","second+=10"),button="a",room="pier")
+g.controls(b=swap,select="hr_go(ROOM_pier,-1,-1)",start="hr_go(ROOM_yard,-1,-1)",left="hr_unlisten(J_A)")
+g.on("pressed & J_A","++leaks")
+g.test("controls","right:12 -:4 a:4 -:5").expect(first=2,leaks=0,hero={"x":16}).then(
+    "b:4 -:4 a:3 -:6 right:12 -:4",first=3,second=1,leaks=1,hero={"x":16}
+).then("left:3 -:6 a:4 -:5",first=3,second=1,leaks=2).then(
+    "select:4 -:30 a:4 -:6",room="pier",second=11,leaks=2
+).then("start:4 -:30 a:4 -:6",room="yard",first=4,second=11,leaks=2)
+g.build()`,
+  );
+});
+
+test("timer slots skip busy callbacks, restart countdowns, cancel and rearm", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(rings=0,slow_hits=0)
+attach=g.listen("clock",("do","++rings"),timer=(4,10),start=False)
+g.listen("slowpulse",("do","++slow_hits"),("wait",12),timer=(1,4))
+g.controls(a=attach,b="hr_reset_timer(4)",select="hr_cancel_timer(4)",phase="input")
+g.test("clockwork","a:1 -:8",sync=True).expect(rings=0,slow_hits=1).then(
+    "b:1 -:8",rings=0
+).then("-:1",rings=1).then("-:10",rings=2,slow_hits=2).then(
+    "select:1 -:10 b:1 -:10",rings=2
+).then("a:1 -:9",rings=3,overflow=0)
+g.build()`,
+  );
+});
+
+test(
+  "the 128th task remains independent through cancellation, restart and room changes",
+  { skip, timeout: 120000 },
+  async (t) => {
+    await compose(
+      t,
+      `from hermretro import Game
+g=Game(high=0,low=0,entered=0,started=0,gap=0)
+g.room("east")
+g.room("west")
+g.task("first",("do","++low;started=updates;hr_task_stop(TASK_last);hr_task_start(TASK_last)"),room="east")
+for i in range(2,128):
+    g.task(f"watch{i}",("do","++entered"),room="west",start=i in (8,9,16,17,64,65,127))
+g.task("last",("do","++high;gap=updates-started"),room="east")
+g.controls(a="hr_go(ROOM_west,-1,-1)",b="hr_go(ROOM_east,-1,-1)")
+g.test("order","-:6",sync=True).expect(low=1,high=1,entered=0,gap=1,tasks={"last":"done"}).then(
+    "a:3 -:24",room="west",entered=7,tasks={"last":"idle","watch127":"done","watch126":"idle"}).then(
+    "b:3 -:24",room="east",entered=7,low=2,high=2,gap=1,tasks={"first":"done","last":"done"},overflow=0)
+g.build()`,
+    );
+  },
+);
+
 test("nested loops yield across tasks, select cases and release their owner on stop", { skip }, async (t) => {
   await compose(
     t,

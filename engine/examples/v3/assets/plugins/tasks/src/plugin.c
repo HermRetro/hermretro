@@ -5,45 +5,61 @@ uint8_t camera_task, dialogue_task, input_task;
 #if HR_TASK_WALKS
 uint8_t hr_actor_task[HR_CAPACITY];
 #endif
-static uint16_t ready;
+uint8_t hr_runnable[HR_TASK_GROUPS];
+static uint8_t ready[HR_TASK_GROUPS];
 static uint8_t leaving;
 
 #define VALID(id) ((id) && (id) <= HR_TASK_COUNT)
 #define SLOT(id) hr_tasks[(id) - 1u]
-#define MASK(id) ((uint16_t)1u << ((id) - 1u))
+#define GROUP(id) (((id) - 1u) >> 3)
+#define MASK(id) (1u << (((id) - 1u) & 7))
+
+static uint8_t in_room(uint8_t id) {
+    if (!VALID(id)) return 0;
+#ifdef HR_USE_world
+    uint8_t room = definitions[id - 1].room;
+    return room == 255 || room == stage;
+#else
+    return 1;
+#endif
+}
+
+#if defined(HR_TASK_BUTTONS) || defined(HR_TASK_TIMERS)
+#include "listeners.h"
+#endif
 
 uint8_t hr_task_active(uint8_t id) BANKED {
     return VALID(id) && (SLOT(id).state == HR_TASK_RUNNING || SLOT(id).state == HR_TASK_PAUSED);
 }
 
 uint8_t hr_task_start(uint8_t id) BANKED {
-    if (leaving || !VALID(id) || hr_task_active(id)) return 0;
-#ifdef HR_USE_world
-    uint8_t room = definitions[id - 1].room;
-    if (room != 255 && room != stage) return 0;
-#endif
+    if (leaving || !in_room(id) || hr_task_active(id)) return 0;
     hr_task_t *job = &SLOT(id);
     job->frame = 1;
     job->step = invoke(id, 0);
     job->state = HR_TASK_RUNNING;
+    hr_runnable[GROUP(id)] |= MASK(id);
     return 1;
 }
 
 uint8_t hr_task_pause(uint8_t id) BANKED {
     if (!VALID(id) || SLOT(id).state != HR_TASK_RUNNING) return 0;
     SLOT(id).state = HR_TASK_PAUSED;
+    hr_runnable[GROUP(id)] &= ~MASK(id);
     return 1;
 }
 
 uint8_t hr_task_resume(uint8_t id) BANKED {
     if (!VALID(id) || SLOT(id).state != HR_TASK_PAUSED) return 0;
     SLOT(id).state = HR_TASK_RUNNING;
+    hr_runnable[GROUP(id)] |= MASK(id);
     return 1;
 }
 
 static void end(uint8_t id, uint8_t state) {
     hr_task_t *job = &SLOT(id);
-    ready &= ~MASK(id);
+    ready[GROUP(id)] &= ~MASK(id);
+    hr_runnable[GROUP(id)] &= ~MASK(id);
     job->state = state;
     job->step = 0;
 #if HR_TASK_WALKS
@@ -81,7 +97,11 @@ void HR(leave)(void) BANKED {
 void HR(enter)(void) BANKED {
     memset(hr_tasks, 0, sizeof(hr_tasks));
     camera_task = dialogue_task = input_task = 0;
-    ready = 0;
+    memset(ready, 0, sizeof(ready));
+    memset(hr_runnable, 0, sizeof(hr_runnable));
+#if defined(HR_TASK_BUTTONS) || defined(HR_TASK_TIMERS)
+    reset_listeners();
+#endif
 #if HR_TASK_WALKS
     memset(hr_actor_task, 0, sizeof(hr_actor_task));
 #endif
@@ -104,33 +124,44 @@ void HR(restart)(void) BANKED {
 #endif
 }
 
-/* One decision per running task per simulation update. A start inside a
-   callback takes effect on the next update, independent of declaration order.
-   Stopping clears that bit even if the callback immediately reuses the ID. */
+static void run(uint8_t id, uint8_t group, uint8_t bit) {
+    hr_task_t *job = &SLOT(id);
+    if (job->state != HR_TASK_RUNNING) return;
+    uint8_t next = invoke(id, job->step);
+    if (!(ready[group] & bit) || next == HR_TASK_BUSY) return;
+    if (!next) {
+        next = definitions[id - 1].repeat;
+        if (!next) {
+            end(id, HR_TASK_DONE);
+            return;
+        }
+        job->frame = 1;
+    } else if (next != job->step) {
+        job->frame = 1;
+    } else if (job->frame != 65535u) {
+        ++job->frame;
+    }
+    job->step = next;
+}
+
+/* Snapshot before invoking anything. New starts wait a tick, and a stop
+   clears its queued turn even if the same ID immediately starts again.
+   Empty groups skip eight tasks at a time, including every inactive room. */
 void HR(update)(void) BANKED {
     input_task = 0;
-    ready = 0;
-    for (uint8_t id = 1; id <= HR_TASK_COUNT; ++id) {
-        if (SLOT(id).state == HR_TASK_RUNNING) ready |= MASK(id);
-    }
-    for (uint8_t id = 1; id <= HR_TASK_COUNT; ++id) {
-        hr_task_t *job = &SLOT(id);
-        if (hr_locks) break;
-        if (!(ready & MASK(id)) || job->state != HR_TASK_RUNNING) continue;
-        uint8_t next = invoke(id, job->step);
-        if (!(ready & MASK(id)) || next == HR_TASK_BUSY) continue;
-        if (!next) {
-            next = definitions[id - 1].repeat;
-            if (!next) {
-                end(id, HR_TASK_DONE);
-                continue;
-            }
-            job->frame = 1;
-        } else if (next != job->step) {
-            job->frame = 1;
-        } else if (job->frame != 65535u) {
-            ++job->frame;
+#ifdef HR_TASK_BUTTONS
+    dispatch_buttons();
+#endif
+#ifdef HR_TASK_TIMERS
+    dispatch_timers();
+#endif
+    memcpy(ready, hr_runnable, sizeof(ready));
+    for (uint8_t group = 0; group < HR_TASK_GROUPS; ++group) {
+        if (!ready[group]) continue;
+        uint8_t id = (group << 3) + 1;
+        for (uint8_t bit = 1; bit; bit <<= 1, ++id) {
+            if (hr_locks) return;
+            if (ready[group] & bit) run(id, group, bit);
         }
-        job->step = next;
     }
 }

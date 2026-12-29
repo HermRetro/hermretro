@@ -148,6 +148,10 @@ class Game(Checks, Gameplay):
         """Define a room-local script. The returned C action starts it manually."""
         return self.tasks.add(name, steps, room, start, loop, local, finish, cancel)
 
+    def listen(self, name, *steps, button=None, timer=None, room=None, consume=True, start=True, local=None):
+        """Bind a task on room entry. Run the returned action to attach or replace it later."""
+        return self.tasks.listeners.add(name, steps, button, timer, room, consume, start, local)
+
     def gbvm(self, name, script, *, variables=None, constants=None, room=None, start=True, finish="", cancel=""):
         """Run the supported GBVM event subset as a named V3 task."""
         return gbvm.register(

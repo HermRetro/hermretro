@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from ...compiler.contract import number
-from . import flow
+from . import flow, listeners
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents
 from .catalog import items, string, symbol
 from .sound import SoundEvents
@@ -51,7 +51,6 @@ class Scripts:
         self.sounds = SoundEvents(catalog, game.audio)
         self.extensions = extensions
         self.players = {}
-        self.bound = set()
         self.remaining = 4096
 
     def task(self, uid, where, rows, *, start=False, loop=False, owner="player"):
@@ -93,6 +92,8 @@ class Scripts:
                     allowed = {"true", "load"}
                 if cmd == "EVENT_SWITCH":
                     allowed = {"false", *flow.switch_keys(args)}
+                if cmd == "EVENT_SET_TIMER_SCRIPT":
+                    allowed = {"script"}
                 if any(args.get(k) for k in ("truePath", "falsePath")):
                     raise ValueError(
                         f"{cmd}: GB Studio reads true and false branches. Move events from truePath or falsePath explicitly."
@@ -150,8 +151,8 @@ class Scripts:
                 return [("press", keys[0])]
             bits = mask(keys)
             return [("until", f"pressed & {bits}"), ("do", f"hr_consume({bits})")]
-        if cmd == "EVENT_SET_INPUT_SCRIPT":
-            return self.input_script(site, args, branch("true"))
+        if cmd in listeners.COMMANDS:
+            return listeners.lower(self.game, self.catalog, site, cmd, args, branch)
         if cmd == "EVENT_TEXT":
             return self.text(site, args)
         if cmd == "EVENT_SOUND_PLAY_EFFECT":
@@ -221,21 +222,6 @@ class Scripts:
             self.game.dialogue(message, self.variables.text(page, site))
             result.append(("say", message))
         return result
-
-    def input_script(self, site, args, steps):
-        if site.depth != 1 or not site.path.startswith(self.catalog.paths["scene", site.scene] + ".script["):
-            raise ValueError("Bind input at the top level of the scene's start script")
-        keys = buttons(args.get("input"))
-        if not steps or any((site.scene, k) in self.bound for k in keys):
-            raise ValueError("Use one nonempty script per button per scene")
-        self.bound.update((site.scene, k) for k in keys)
-        room = self.catalog.name("scene", site.scene)
-        action = self.game.task(symbol("key", site.path, "input"), *steps, room=room, start=False)
-        self.game.controls(
-            when=f"stage==ROOM_{room}", consume=args.get("override", True), **dict.fromkeys(keys, action)
-        )
-        self.diag.note("Input scripts bind on scene entry. V3 applies button consumption in its events phase.")
-        return []
 
     def call_script(self, site, args):
         uid = string(args.get("customEventId"), "script id")

@@ -121,7 +121,8 @@ def scripts(graph, plan):
                     graph.link(key, "field", field)
         graph.native(key, *message.choices.values(), message.on_close, *message.marks.values())
     for name, task in g.tasks.items.items():
-        key = graph.add("task:" + name, start=task.start, loop=task.loop, steps=len(task.steps))
+        trigger = g.tasks.listeners.sources.get(name, {})
+        key = graph.add("task:" + name, start=task.start, loop=task.loop, steps=len(task.steps), **trigger)
         graph.link(key, "room", task.room)
         steps(graph, key, task.steps)
         graph.native(key, task.finish, task.cancel)

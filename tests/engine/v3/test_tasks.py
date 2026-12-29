@@ -2,6 +2,33 @@ from .fixture import PortableGame
 
 
 class TaskCompilation(PortableGame):
+    def test_listeners_reserve_only_selected_state_and_conflicting_bindings_fail_early(self):
+        self.convert("g=Game()\ng.build()")
+        before = self.index.read_bytes()
+        for options, reason in [
+            ("button='x'", "button names"),
+            ("button='a',timer=(2,80)", "choose one"),
+            ("timer=(0,5)", "timer slot"),
+            ("timer=(4,65536)", "timer interval"),
+            ("timer='two'", "timer=("),
+            ("button='a',consume=0", "booleans"),
+            ("button='a'", "both bind a"),
+        ]:
+            code = (
+                f"g=Game()\ng.listen('first',('wait',1),button='a b')\ng.listen('next',('wait',1),{options})\ng.build()"
+            )
+            self.convert(code, fails=reason)
+            self.assertEqual(self.index.read_bytes(), before)
+        for arg, sizes in [
+            ("button='a b'", {"hr_button_tasks": 8, "hr_overrides": 1}),
+            ("timer=(4,60)", {"hr_alarms": 20}),
+        ]:
+            game = self.convert(f"g=Game()\ng.listen('cue',('wait',1),{arg})\ng.rewind(steps=2)\ng.build()")
+            blocks = game["profile"]["rewind"]["blocks"]
+            self.assertEqual(
+                {k: v for k, v in blocks.items() if k in {"hr_button_tasks", "hr_overrides", "hr_alarms"}}, sizes
+            )
+
     def test_invalid_task_programs_never_publish(self):
         self.convert("g=Game()\ng.build()")
         before = self.index.read_bytes()
@@ -33,7 +60,7 @@ class TaskCompilation(PortableGame):
             ("g.task('bell',('wait',1),local={'laps':40000})", "task local"),
             ("g.task('x',*[('wait',1)]*254)", "sequence steps"),
             ("for i in range(2): g.task('t',('wait',1))", "Duplicate task"),
-            ("for i in range(17): g.task(f't{i}',('wait',1))", "task count"),
+            ("for i in range(129): g.task(f't{i}',('wait',1))", "task count"),
             ("g.task('t',('wait',2)); g.check('check','a:1',tasks={'t':'missing'})", "task state"),
         ]:
             with self.subTest(declaration):
@@ -52,5 +79,6 @@ class TaskCompilation(PortableGame):
         self.assertEqual(costs["wram"], 16)
         blocks = info["profile"]["rewind"]["blocks"]
         self.assertEqual(blocks["hr_tasks"], 8)
+        self.assertEqual(blocks["hr_runnable"], 1)
         self.assertEqual(blocks["task_fire"], 2)
         self.assertNotIn("hr_actor_task", blocks)

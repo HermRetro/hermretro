@@ -15,6 +15,7 @@ typedef struct {
 #endif
 } hr_task_t;
 extern hr_task_t hr_tasks[HR_TASK_COUNT];
+extern uint8_t hr_runnable[HR_TASK_GROUPS];
 extern uint8_t camera_task, dialogue_task, input_task;
 uint8_t hr_task_active(uint8_t id) BANKED;
 uint8_t hr_task_start(uint8_t id) BANKED;
@@ -22,6 +23,21 @@ uint8_t hr_task_stop(uint8_t id) BANKED;
 uint8_t hr_task_pause(uint8_t id) BANKED;
 uint8_t hr_task_resume(uint8_t id) BANKED;
 void hrp_tasks_fail(uint8_t id) BANKED;
+#ifdef HR_TASK_BUTTONS
+extern uint8_t hr_button_tasks[8], hr_overrides;
+void hr_listen(uint8_t keys, uint8_t id, uint8_t consume) BANKED;
+void hr_unlisten(uint8_t keys) BANKED;
+#endif
+#ifdef HR_TASK_TIMERS
+typedef struct {
+    uint16_t period, remaining;
+    uint8_t task;
+} hr_alarm_t;
+extern hr_alarm_t hr_alarms[4];
+void hr_arm_timer(uint8_t slot, uint16_t period, uint8_t id) BANKED;
+void hr_reset_timer(uint8_t slot) BANKED;
+void hr_cancel_timer(uint8_t slot) BANKED;
+#endif
 #if HR_TASK_WALKS
 extern uint8_t hr_actor_task[HR_CAPACITY];
 #define HR_TASK_MOVED 8u

@@ -6,6 +6,7 @@ from pathlib import Path
 from ..compiler.contract import ident, number
 from ..compiler.emit import module
 from .bookmarks import Bookmarks
+from .listeners import Listeners
 from .task_steps import TaskProgram
 
 
@@ -24,6 +25,7 @@ class Tasks:
     def __init__(self, game):
         self.game = game
         self.items = {}
+        self.listeners = Listeners(self)
 
     def add(self, name, steps, room, start, loop, local, finish, cancel):
         if ident(name) in self.items:
@@ -49,7 +51,8 @@ class Tasks:
     def compile(self, out, plan):
         if "tasks" not in plan.packages:
             return
-        count = number(len(self.items), 1, 16, "task count")
+        count = number(len(self.items), 1, 128, "task count")
+        groups = (count + 7) // 8
         rooms = {r.name for r in self.game.world.rooms}
         calls, rows, ids, variables = [], [], [], []
         walks = pans = False
@@ -80,21 +83,24 @@ class Tasks:
                 out.files[f"game_task_{name}.c"] = module(code)
 
         bookmarks.compile()
+        self.listeners.compile(out, plan)
         # Each slot has a frame, step and state. Motion adds two coordinates
-        # and a target. The runnable mask is transient and never rewound.
+        # and a target. Rewind the running set, but not the current tick's work queue.
         size = count * (9 if walks or pans else 4)
         slots = self.game.actors.capacity if walks else 0
         locals_size = sum(len(item.local) * 2 for item in self.items.values())
-        plan.charge("tasks", "wram", size + slots + locals_size + 6)
+        plan.charge("tasks", "wram", size + slots + locals_size + 4 + 2 * groups)
         if pans and self.game.sequences.scenes:
             plan.charge("sequence", "wram", 4)
         plan.charge("tasks", "rom", 3 * count)
         out.remember(size, "hr_tasks")
+        out.remember(groups, "hr_runnable")
         out.remember(1, "camera_task", "dialogue_task", "input_task")
         if walks:
             out.remember(slots, "hr_actor_task")
         out.header += f"""
 #define HR_TASK_COUNT {count}
+#define HR_TASK_GROUPS {groups}
 #define HR_TASK_WALKS {int(walks)}
 #define HR_TASK_PANS {int(pans)}
 {chr(10).join(ids)}

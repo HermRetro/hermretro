@@ -6,6 +6,62 @@ const number = (value) => ({ type: "number", value });
 const variable = (value) => ({ type: "variable", value: String(value) });
 const calc = (type, valueA, valueB) => ({ type, valueA, valueB });
 
+test(
+  "a Studio timer can reset its period, disable itself and stay disabled after a restart",
+  { skip, timeout: 120000 },
+  async (t) => {
+    await script(t, { alarms: 1, fired: 1 }, (event) => [
+      event(
+        "SET_TIMER_SCRIPT",
+        { timer: 4, units: "frames", frames: 16 },
+        { script: [event("INC_VALUE", { variable: "0" }), event("TIMER_DISABLE", { timer: 4 })] },
+      ),
+      event("TIMER_RESTART", { timer: 4 }),
+      event("WAIT", { units: "frames", frames: number(32) }),
+      event("TIMER_RESTART", { timer: 4 }),
+      event("SET_TRUE", { variable: "1" }),
+    ]);
+  },
+);
+
+test("a Studio input handler can replace and detach itself from a branch", { skip }, async (t) => {
+  const project = await starter(t);
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    const event = (command, args, body) => ({
+      command: "EVENT_" + command,
+      args,
+      children: body ? { true: body } : {},
+    });
+    const input = { input: ["right"], override: true };
+    scene.script = [
+      event("SET_TRUE", { variable: "0" }),
+      event("IF_TRUE", { variable: "0" }, [
+        event("SET_INPUT_SCRIPT", input, [
+          event("INC_VALUE", { variable: "1" }),
+          event("SET_INPUT_SCRIPT", input, [
+            event("INC_VALUE", { variable: "2" }),
+            event("REMOVE_INPUT_SCRIPT", input),
+          ]),
+        ]),
+      ]),
+    ];
+  });
+  await compose(
+    t,
+    `from hermretro import StudioProject
+p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+g=p.game()
+one=p.name("variable","1")
+two=p.name("variable","2")
+g.test("replace","-:30 right:5 -:8").expect(hero={"x":72},**{one:1,two:0}).then(
+  "right:5 -:8", hero={"x":72},**{one:1,two:1}
+).then("right:5 -:24",hero={"x":80},**{one:1,two:1})
+g.build()`,
+    await archive(project),
+  );
+});
+
 async function script(t, expected, make) {
   const project = await starter(t);
   const fields = Object.keys(expected);
