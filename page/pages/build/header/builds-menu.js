@@ -1,7 +1,7 @@
 import { Button, Codicon, jsx, jsxs, Tip, useEffect, useRef, useState } from '#sdk'
 import { AGENT } from '#core/ids.js'
 import { Elapsed, timeOfDay } from '#shared/ui/time.js'
-import { useDismiss } from '#shared/ui/pop.js'
+import { usePop } from '#shared/ui/pop.js'
 import { datedSnapshots, requestBuildSnapshots, snapshotFor } from './build-snapshots.js'
 
 export function BuildPill({ builds, chat, game }) {
@@ -44,23 +44,38 @@ export function BuildPill({ builds, chat, game }) {
 }
 
 export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
-  const [open, setOpen] = useState(false)
+  const { open, root, toggle, close, opening } = usePop()
   const [snapshots, setSnapshots] = useState(null)
   const [checked, setChecked] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [working, setWorking] = useState(false)
-  const wrap = useRef(null)
+  const [retry, setRetry] = useState(0)
+  const panel = useRef(null)
+  const focusRow = useRef(null)
   const newest = builds[builds.length - 1] ?? null
   const buildRef = !busy && newest?.state === 'built' ? newest.buildRef : null
   // Check each new ROM result once after the turn finishes. Only the open menu needs chat evidence.
-  const lookup = open ? builds : buildRef !== checked?.buildRef ? buildRef : null
-  const warning = buildRef && checked?.buildRef === buildRef && checked.missing ? `Build #${newest.n} · no restore point` : null
+  const verified = buildRef && checked?.buildRef === buildRef && checked.stored === stored
+  const lookup = open ? builds : verified ? null : buildRef
+  const warning = verified && checked.missing ? `Build #${newest.n} · no restore point` : null
 
-  useDismiss(open, wrap, () => setOpen(false), { event: 'mousedown', capture: false })
+  const selectRow = (event, choice) => {
+    focusRow.current = event.currentTarget.closest('.cs-b-brow')
+    setConfirm(choice)
+  }
+
+  useEffect(() => {
+    if (open) panel.current?.focus()
+  }, [open, retry])
+
+  useEffect(() => {
+    focusRow.current?.querySelector(confirm ? '.cs-b-brow-acts > button:last-child' : '[data-restore] button')?.focus()
+    focusRow.current = null
+  }, [confirm])
 
   useEffect(() => {
     setSnapshots(null)
-    if (!open) setConfirm(null)
+    setConfirm(null)
     if (!lookup) return undefined
 
     let live = true
@@ -70,13 +85,13 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
       .then(answer => {
         if (!live) return
         if (open) setSnapshots(answer)
-        if (buildRef) setChecked({ buildRef, missing: Array.isArray(answer) && !snapshotFor({ buildRef }, answer) })
+        if (buildRef) setChecked({ stored, buildRef, missing: Array.isArray(answer) && !snapshotFor({ buildRef }, answer) })
       })
 
     return () => {
       live = false
     }
-  }, [open, game.id, stored, lookup, buildRef])
+  }, [open, game.id, stored, lookup, buildRef, retry])
 
   const rows = open ? [...builds].reverse().map(build => ({ build, snapshot: snapshotFor(build, snapshots), key: build.key })) : []
   const playingBuild = rows.find(({ build, snapshot }) => build.state === 'built' || (build.state === 'unknown' && snapshot))?.build ?? null
@@ -84,12 +99,13 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
 
   return jsxs('div', {
     className: 'cs-b-swwrap',
-    ref: wrap,
+    ref: root,
     children: [
       jsxs(Button, {
         'aria-expanded': open,
-        'aria-haspopup': 'menu',
-        onClick: () => setOpen(!open),
+        'aria-haspopup': 'dialog',
+        'aria-label': ['Builds', builds.length || null, warning].filter(Boolean).join(' '),
+        onClick: toggle,
         size: 'sm',
         title: warning ?? undefined,
         variant: open ? 'secondary' : 'ghost',
@@ -105,9 +121,22 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
       open
         ? jsxs('div', {
             className: 'cs-b-sw-pop cs-b-builds',
-            role: 'menu',
+            role: 'dialog',
+            ref: panel,
+            tabIndex: -1,
+            'aria-label': 'Builds',
+            'aria-busy': snapshots === null,
             children: [
               jsx('span', { className: 'cs-eyebrow', children: 'Builds' }),
+              snapshots === false
+                ? jsxs('div', {
+                    className: 'cs-row cs-b-sw-empty',
+                    children: [
+                      jsx('span', { role: 'alert', className: 'cs-grow cs-small', children: 'Could not load saved builds' }),
+                      jsx(Button, { size: 'sm', variant: 'outline', onClick: () => setRetry(value => value + 1), children: 'Retry' })
+                    ]
+                  })
+                : null,
               rows.length
                 ? jsx('div', {
                     className: 'cs-b-sw-list',
@@ -117,19 +146,20 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
                       // Restoring the build you already play changes nothing, unless the game was edited since.
                       const restorable = !build || (build.state !== 'failed' && !(playing && current && game.state !== 'changed'))
                       const sameSnapshot = snapshot?.id === confirm?.snapshot.id && snapshot?.buildRef === confirm?.snapshot.buildRef
-                      const title = build?.title ?? (backup ? 'Before-restore backup' : 'Saved snapshot')
-                      const target = build ? `build #${build.n}` : `${title.toLowerCase()} from ${savedAt}`
+                      const title = build?.title ?? (backup ? 'Backup before restore' : 'Saved snapshot')
+                      const target = build ? `build #${build.n}` : `${backup ? 'backup' : 'saved snapshot'} from ${savedAt}`
                       const subtitle = build ? [
                         build.endAt ? timeOfDay(build.endAt) : null,
                         build.unfinished ? 'unfinished' : null,
                         build.state === 'failed' ? 'didn’t finish' : build.state === 'unknown' && !snapshot ? 'outcome unknown' : playing ? (game.state === 'changed' ? 'playing now · edited since' : 'playing now') : null,
                         build.state === 'built' && build.buildRef && !snapshot && Array.isArray(snapshots) ? 'no restore point' : null
-                      ].filter(Boolean).join(' · ') : backup ? `${savedAt} · ${snapshot.id}` : savedAt
+                      ].filter(Boolean).join(' · ') : savedAt
 
                       return jsxs(
                         'div',
                         {
                           className: current ? 'cs-b-brow on' : 'cs-b-brow',
+                          'data-confirming': confirm?.key === key || undefined,
                           children: [
                             build
                               ? jsx('span', { className: `cs-b-bn${build.state === 'failed' ? ' bad' : current ? '' : ' old'}`, children: `#${build.n}` })
@@ -143,19 +173,26 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
                                       'aria-label': working ? 'Restoring…' : `Restore ${target}`,
                                       disabled: working || busy || !sameSnapshot || !restorable,
                                       onClick: async () => {
+                                        const stillOpen = opening()
                                         setWorking(true)
                                         try {
-                                          if (await onRestore(snapshot, target, build?.title)) {
-                                            setOpen(false)
+                                          if (await onRestore(snapshot, target, build?.title) && stillOpen()) {
+                                            close()
                                           }
                                         } finally {
                                           setWorking(false)
                                         }
                                       },
                                       size: 'sm',
-                                      children: working ? 'Restoring…' : build ? `Restore #${build.n}` : 'Restore snapshot'
+                                      children: working ? 'Restoring…' : build ? `Restore #${build.n}` : backup ? 'Restore backup' : 'Restore snapshot'
                                     }),
-                                    jsx(Button, { disabled: working, onClick: () => setConfirm(null), size: 'sm', variant: 'ghost', children: 'Cancel' })
+                                    jsx(Button, {
+                                      disabled: working,
+                                      onClick: event => selectRow(event, null),
+                                      size: 'sm',
+                                      variant: 'ghost',
+                                      children: 'Cancel'
+                                    })
                                   ]
                                 })
                               : jsxs('span', {
@@ -163,8 +200,9 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
                                   children: [
                                     build
                                       ? jsx(Button, {
+                                          'aria-label': `Show build #${build.n}`,
                                           onClick: () => {
-                                            setOpen(false)
+                                            close()
                                             onShow(key)
                                           },
                                           size: 'sm',
@@ -176,8 +214,16 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
                                       ? jsx(Tip, {
                                           label: busy ? `Wait until ${AGENT} finishes` : snapshot ? `Put the game back to ${target}` : snapshots === null ? 'Looking for this build’s files…' : snapshots === false ? 'Could not load saved builds' : 'No saved files match this build',
                                           children: jsx('span', {
+                                            'data-restore': true,
                                             style: { display: 'inline-flex' },
-                                            children: jsx(Button, { disabled: busy || working || !snapshot, onClick: () => setConfirm({ key, snapshot }), size: 'sm', variant: 'outline', children: 'Restore' })
+                                            children: jsx(Button, {
+                                              'aria-label': `Restore ${target}…`,
+                                              disabled: busy || working || !snapshot,
+                                              onClick: event => selectRow(event, { key, snapshot }),
+                                              size: 'sm',
+                                              variant: 'outline',
+                                              children: 'Restore'
+                                            })
                                           })
                                         })
                                       : null
@@ -189,7 +235,7 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
                       )
                     })
                   })
-                : snapshots === null ? null : jsx('p', { className: 'cs-b-sw-empty cs-small cs-faint', children: snapshots === false ? 'Could not load saved builds' : 'No builds yet.' }),
+                : Array.isArray(snapshots) ? jsx('p', { className: 'cs-b-sw-empty cs-small cs-faint', children: 'No builds yet.' }) : null,
               jsx('p', {
                 className: 'cs-b-sw-foot',
                 children: confirm ? 'The game as it is now is saved first, then HermRetro builds the restored files as a new build.' : 'Restore puts back the files from an earlier build.'

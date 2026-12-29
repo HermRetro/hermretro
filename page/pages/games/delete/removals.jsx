@@ -1,35 +1,34 @@
-function List({ title, items }) {
+import { Codicon } from '#sdk'
+
+function List({ title, items, icon, files = false }) {
   if (!items.length) return null
-  return <section>
-    <h4>{title}</h4>
+  return <section className={files ? 'cs-dl-filelist' : undefined}>
+    <h4><Codicon name={icon} size={14}/>{title}</h4>
     <ul>{items.map(item => <li key={item}>{item}</li>)}</ul>
   </section>
 }
 
-export function Removals({ plan, changes }) {
-  // A binding whose conversation is already gone has no rows to delete. Shared chats are in plan.kept.
-  const chats = plan.chats?.filter(chat => chat.targets?.length !== 0).length ?? 0
-  const records = plan.source ? ['Build history', 'Image versions'] : []
-  if (chats) records.push(chats === 1 ? '1 chat' : `${chats} chats`)
-  const saves = plan.saves ? ['Saved progress and backups'] : []
-  const previous = plan.previous ? ['Previous version'] : []
+const MOVED = { game: 'ROM and build files', source: 'Project files', everything: 'Game folder' }
 
-  if (!changes && plan.choices.length > 1) {
-    return <div className="cs-dl-changes">
-      <List title="Game or Both" items={['ROM and build files']}/>
-      <List title="Source or Both" items={['Project files', ...records]}/>
-      <List title="Both only" items={['Entire game folder', ...saves]}/>
-      <List title="Any choice" items={previous}/>
-    </div>
+export function Removals({ plan, part = 'everything', changes }) {
+  const records = []
+  const moved = [MOVED[part]]
+  if (plan.previous) moved.push('Previous version')
+  if (part === 'everything' && plan.saves) records.push('Saved progress and backups')
+  if (part !== 'game') {
+    if (plan.source) records.push('Build history', 'Image versions')
+    // A missing conversation has no rows to delete. Shared chats are in plan.kept.
+    const chats = plan.chats?.filter(chat => chat.targets?.length !== 0).length ?? 0
+    if (chats) records.push(chats === 1 ? '1 chat' : `${chats} chats`)
   }
 
-  return <div className="cs-dl-changes">
-    <List title="Deleted" items={[...saves, ...records]}/>
-    <List title="Moved to Trash" items={['Game folder', ...previous]}/>
+  return <div className="cs-dl-changes" aria-live="polite">
+    <List icon="trash" title="Permanently deleted" items={records}/>
+    <List icon="folder" title="Moved to Trash" items={moved}/>
     {changes && <>
-      <List title="Removed files" items={changes.deleted}/>
-      <List title="Replaced files" items={changes.replaced}/>
-      <List title="Added files" items={changes.added}/>
+      <List files icon="remove" title="Removed files" items={changes.deleted}/>
+      <List files icon="diff-modified" title="Replaced files" items={changes.replaced}/>
+      <List files icon="add" title="Added files" items={changes.added}/>
     </>}
   </div>
 }

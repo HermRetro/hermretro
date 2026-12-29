@@ -215,9 +215,9 @@ def install(
                 if holder is not None:
                     title = install_conflict.rename(staged, title, conflict.title, registry, games)
                 with install_locks.games_lock(games):
-                    root = guard(lambda: install_locks.unique_folder(games, title))
+                    root = guard(lambda: install_locks.fresh_folder(games, title, registry))
                     os.rename(staged, root)
-                registry.upsert(str(root))  # a failure here leaves a folder the next install recovers
+                    steps.register_copy(root, registry)
                 done = steps.done(root, report["mode"], head, changed=True)
     finally:
         steps.clean(staging)
@@ -249,8 +249,7 @@ def _recover_orphan(registry: Registry, games: Path, identifier: str, source: in
         if name.startswith(".") or not folder.is_dir() or folder.is_symlink() or not _same_game(folder, identifier):
             continue
         if release.installed(folder) is not None:
-            entry = registry.upsert(str(folder))
-            return [_holder(folder, source, (entry or {}).get("id"))]
+            return [_holder(folder, source, steps.register_copy(folder, registry))]
     return []
 
 

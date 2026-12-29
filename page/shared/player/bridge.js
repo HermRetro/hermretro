@@ -51,6 +51,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
   const [marks, setMarks] = useState([])
   const replies = useRef(new Map())
   const sequence = useRef(0)
+  const latestFlush = useRef(null)
   const latest = useRef({})
   const bindings = useRef()
   const armed = useRef(!scopeRef)
@@ -99,6 +100,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
     setMarks([])
     held.current.clear()
     keeps.current = false
+    latestFlush.current = null
 
     for (const resolve of replies.current.values()) {
       resolve()
@@ -136,6 +138,7 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
       new Promise(resolve => {
         const id = ++sequence.current
 
+        if (type === CMD.FLUSH) latestFlush.current = id
         replies.current.set(id, (value = fallback) => resolve(value))
         send(type, { id })
         ctx.setTimeout(() => {
@@ -174,7 +177,15 @@ export function usePlayerBridge({ ctx, frameRef, visible, onAnnotate = null, sco
       },
       [FROM_FRAME.MARKS]: data => setMarks(cleanMarks(data.marks)),
       [FROM_FRAME.TAKEN]: data => answer(data.id, { image: cleanImage(data.image), marks: cleanMarks(data.marks) }),
-      [FROM_FRAME.FLUSHED]: data => answer(data.id, data.kept === true),
+      [FROM_FRAME.FLUSHED]: data => {
+        if (latestFlush.current !== null && data.id === latestFlush.current) {
+          latestFlush.current = null
+          // A queued write may finish after the page gave up and resumed the game.
+          // Recheck the RAM for a pending build, never accept a late reply as a handoff.
+          if (!replies.current.has(data.id) && data.kept === true) SAVE_RECOVERY.set(SAVE_RECOVERY.get() + 1)
+        }
+        answer(data.id, data.kept === true)
+      },
       [FROM_FRAME.SAVE_RECOVERED]: data => {
         if (data.discarded === true) resetFrame()
         SAVE_RECOVERY.set(SAVE_RECOVERY.get() + 1)

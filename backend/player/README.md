@@ -4,9 +4,14 @@ The loopback HTTP routes live in `server.py`. `frame.py` assembles the game or d
 
 **Battery saves**: a library game's frame starts its player on the game's battery save and its revision (the shim's
 `data-save`, `data-save-revision`), and the shim posts each write of the player's cartridge RAM to
-`codex-save?revision=<the one it replaces>`, one at a time, kept by the library (`<library>/saves/<id>.sav`, 128 KiB at
-most, `game.saves.keep_battery_save`), which answers the new revision, or 409 when the game, its save or the library
-changed since. An invalid or unreadable save blocks startup and writes with HTTP 503. Only an absent file starts empty.
+`codex-save?revision=<the one it replaces>&write=<id>`, one at a time. The library keeps up to 128 KiB
+in `<library>/saves/<id>.sav`. The server answers with the new revision. If the response is lost, the frame
+retries the same bytes and write id before sending newer progress. The last write for each of 32 recent games
+can be acknowledged again while the game folder, save, original revision and reset epoch still match.
+On a final page exit, newer RAM can go immediately with `&after=<pending id>`. The server accepts the upload
+on the original revision or immediately after that specific write. A late older upload cannot undo it.
+An older frame without a write id gets ordinary revision checks only. A conflict returns 409.
+An invalid or unreadable save blocks startup and writes with HTTP 503. Only an absent file starts empty.
 Before the page closes, replaces or reloads a player it asks the frame to flush (`afterSaves`). The player's Restart
 also waits for the server to confirm the save. A conflict stops writes and keeps the game open. A transient failure
 or stalled write also keeps the frame open and allows a retry. The player can download the latest RAM as a `.sav`

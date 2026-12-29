@@ -94,10 +94,10 @@ await runScenarios([
       })
       snapshots = [{ id: 'backup', at: 1_010_000, builds: [], reason: 'before-restore' }]
       const backup = await openMenu()
-      check('a restore backup is listed as a Before-restore backup, and the numbered Restore stays disabled', () => {
+      check('a backup is listed separately and the numbered Restore stays disabled', () => {
         assert.equal(backup.restore.disabled, true)
         assert.equal(backup.rows.length, 3)
-        assert.match(backup.rows[2], /^Before-restore backup.*Restore$/)
+        assert.match(backup.rows[2], /^Backup before restore.*Restore$/)
       })
       snapshots = [
         { id: 'snap-1', at: 1_010_000, builds: [1_010_000], reason: 'build' },
@@ -249,7 +249,7 @@ await runScenarios([
       })
       check('mixed history lists every unmatched snapshot once and keeps exact matches on numbered rows', () => {
         assert.equal(saved.length, 4)
-        assert.deepEqual(saved.map(row => row.querySelector('b').textContent), ['Saved snapshot', 'Saved snapshot', 'Saved snapshot', 'Before-restore backup'])
+        assert.deepEqual(saved.map(row => row.querySelector('b').textContent), ['Saved snapshot', 'Saved snapshot', 'Saved snapshot', 'Backup before restore'])
         assert.ok(saved.every(row => !row.querySelector('.cs-b-bn') && !row.textContent.includes('Show')))
       })
       check('compact rows confirm the first single-file game build and leave a later probe with the same ID unknown', () => {
@@ -268,16 +268,21 @@ await runScenarios([
         assert.match(scenario.notices.at(-1).message, /Could not restore build #1.*could not be backed up/)
       })
 
-      restoreResult = { ok: false, code: 'PARTIAL', restored: '42', backup: '50', changed: 1, removed: 0,
+      const backupAt = 3_100_000
+      const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
+      const backupDate = dateFormat.format(backupAt)
+      restoreResult = { ok: false, code: 'PARTIAL', restored: '42', backup: '50', backupAt, changed: 1, removed: 0,
         problems: ['assets/frog.png: unexpected file'] }
       await confirm((await open())[3])
       check('an incomplete restore reports the backup and first problem and sends no rebuild', () => {
         assert.equal(asks.length, 2)
         assert.deepEqual(prompts, [])
-        assert.match(scenario.notices.at(-1).message, /Restore of build #1 was incomplete.*previous files were saved \(snapshot 50\).*assets\/frog.png/)
+        const message = scenario.notices.at(-1).message
+        assert.match(message, /Restore of build #1 was incomplete.*previous files were backed up.*assets\/frog.png/)
+        assert.ok(message.includes(backupDate))
+        assert.doesNotMatch(message, /snapshot 50/)
       })
 
-      const backupAt = 3_100_000
       scenario.byMethod['plugin.hermretro.builds'].builds.unshift({
         id: '50', at: 3_050_000, buildRefs: ['kept-current'], reason: 'build', backup: { at: backupAt, from: '42' }
       })
@@ -301,18 +306,21 @@ await runScenarios([
       })
       await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-frog', payload: { text: 'Rebuilt.' } }))
       await settle(25)
-      const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
       const date = dateFormat.format(1_001_500)
       const legacyRow = (await open()).find(row => row.querySelector('small')?.textContent === date)
       await click('Restore', legacyRow)
       check('the confirmation identifies the selected legacy snapshot by date without sending anything', () => {
         assert.match(legacyRow.textContent, /Saved snapshot.*Restore snapshot.*Cancel/)
         assert.equal(legacyRow.querySelector('small').textContent, date)
+        assert.equal(view.node.ownerDocument.activeElement.textContent, 'Cancel')
         assert.equal(legacyRow.querySelector('button').getAttribute('aria-label'), `Restore saved snapshot from ${date}`)
         assert.equal(asks.length, 4)
         assert.equal(prompts.length, 2)
       })
       await click('Cancel', legacyRow)
+      check('cancelling returns focus to the selected snapshot', () => {
+        assert.ok(view.node.ownerDocument.activeElement === legacyRow.querySelector('button'))
+      })
       await click('Restore', legacyRow)
       restoreResult = { ok: true, restored: '43', backup: '52', changed: 2, removed: 1 }
       await click('Restore snapshot', legacyRow)
@@ -321,26 +329,27 @@ await runScenarios([
         assert.deepEqual(asks.at(-1), { game, id: '43' })
         assert.equal(asks.length, 5)
         assert.equal(prompts.length, 3)
-        assert.ok(prompts.at(-1).text.includes(`saved snapshot from ${date} (snapshot 43)`))
-        assert.doesNotMatch(prompts.at(-1).text, /build #/)
+        assert.ok(prompts.at(-1).text.includes(`saved snapshot from ${date}`))
+        assert.doesNotMatch(prompts.at(-1).text, /build #|snapshot 43/)
         assert.ok(view.node.querySelector('.cs-b-builds') === null, 'the builds panel is closed')
       })
       await act(async () => emit({ type: 'message.complete', session_id: 'rt-of-st-frog', payload: { text: 'Rebuilt.' } }))
-      const backupDate = dateFormat.format(backupAt)
-      const backupRow = (await open()).find(row => row.querySelector('small')?.textContent === `${backupDate} · 50`)
+      const backupRow = (await open()).find(row => row.querySelector('small')?.textContent === backupDate)
       await click('Restore', backupRow)
       check('the backup from the partial restore is selectable by date, even when its files were reused', () => {
-        assert.match(backupRow.textContent, /Before-restore backup.*Restore snapshot.*Cancel/)
-        assert.equal(backupRow.querySelector('button').getAttribute('aria-label'), `Restore before-restore backup from ${backupDate}`)
+        assert.match(backupRow.textContent, /Backup before restore.*Restore backup.*Cancel/)
+        assert.equal(backupRow.querySelector('button').getAttribute('aria-label'), `Restore backup from ${backupDate}`)
         assert.equal(asks.length, 5)
       })
       restoreResult = { ok: true, restored: '50', backup: '53', changed: 1, removed: 0 }
-      await click('Restore snapshot', backupRow)
+      await click('Restore backup', backupRow)
       await settle(25)
       check('confirming a before-restore backup sends its ID and dates the rebuild request', () => {
         assert.deepEqual(asks.at(-1), { game, id: '50' })
         assert.equal(asks.length, 6)
-        assert.match(prompts.at(-1).text, /before-restore backup.*\(snapshot 50\).*Please build it again/)
+        assert.ok(prompts.at(-1).text.includes(`backup from ${backupDate}`))
+        assert.doesNotMatch(prompts.at(-1).text, /snapshot 50/)
+        assert.match(prompts.at(-1).text, /Please build it again/)
       })
       await view.close()
     }
@@ -481,6 +490,44 @@ await runScenarios([
         assert.equal(warning(), undefined)
         assert.doesNotMatch(view.node.querySelector('.cs-b-brow').textContent, /no restore point/)
       })
+      const panel = view.node.querySelector('.cs-b-builds[role="dialog"]')
+      assert.ok(view.node.ownerDocument.activeElement === panel)
+      assert.match(panel.querySelector('[role="alert"]').textContent, /Could not load saved builds/)
+      listing = { ok: true, builds: [
+        { id: '10', buildRefs: [ref], reason: 'build', at: 1000 },
+        { id: '11', reason: 'build', at: 2000 },
+        { id: '12', reason: 'build', at: 2100 }
+      ] }
+      await click('Retry', panel)
+      await settle()
+      check('retry refreshes the open list and distinguishes snapshots saved in the same second', () => {
+        assert.deepEqual(requests.at(-1), { game, stored: 'st-frog' })
+        assert.ok(!panel.querySelector('[role="alert"]'))
+        const [latest, newer, older] = panel.querySelectorAll('.cs-b-brow')
+        assert.doesNotMatch(latest.textContent, /no restore point/)
+        assert.match(newer.querySelector('small').textContent, / · 1 of 2$/)
+        assert.match(older.querySelector('small').textContent, / · 2 of 2$/)
+        assert.notEqual(newer.querySelector('button').getAttribute('aria-label'), older.querySelector('button').getAttribute('aria-label'))
+      })
+      await key('keydown', 'Escape')
+      check('Escape returns focus to Builds', () => {
+        assert.ok(!view.node.querySelector('.cs-b-builds'))
+        assert.equal(view.node.ownerDocument.activeElement.getAttribute('aria-label'), 'Builds 1')
+      })
+      await click('Builds', header)
+      await settle()
+      await click('Restore', view.node.querySelectorAll('.cs-b-brow')[1])
+      assert.match(view.node.querySelector('.cs-b-builds').textContent, /Restore snapshot/)
+      scenario.games = answered({ ...scenario.games.data, games: [{ ...scenario.games.data.games[0], session: null }] })
+      await view.rerender()
+      await settle()
+      check('removing a conversation clears the confirmation and keeps the same saved files available', () => {
+        assert.deepEqual(requests.at(-1), { game, stored: null })
+        assert.doesNotMatch(view.node.querySelector('.cs-b-builds').textContent, /Restore snapshot|Cancel/)
+        const rows = view.node.querySelectorAll('.cs-b-brow')
+        assert.equal(rows.length, 3)
+        assert.ok([...rows].every(row => row.querySelector('button').disabled === false && !row.querySelector('.cs-b-bn')))
+      })
       await view.close()
     }
   },
@@ -536,8 +583,8 @@ await runScenarios([
         assert.equal(row.querySelector('small').textContent, date)
         assert.equal(row.querySelector('button').disabled, false)
       })
-      check('an unbound game lists its before-restore backup by date and ID', () => {
-        assert.equal(backupRow.querySelector('small').textContent, `${dateFormat.format(backupAt)} · ${backup}`)
+      check('an unbound game lists its backup by date without exposing its storage ID', () => {
+        assert.equal(backupRow.querySelector('small').textContent, dateFormat.format(backupAt))
         assert.equal(backupRow.querySelector('button').disabled, false)
       })
 
@@ -554,7 +601,8 @@ await runScenarios([
         assert.deepEqual(operations[0][1], { game, id: snapshot, buildRef: ref })
         assert.deepEqual(operations[3][1], { action: 'bind', game, stored: 'st-frog' })
         assert.equal(operations[4][1].session_id, 'rt-frog')
-        assert.ok(operations[4][1].text.includes(`saved snapshot from ${date} (snapshot ${snapshot})`))
+        assert.ok(operations[4][1].text.includes(`saved snapshot from ${date}`))
+        assert.ok(!operations[4][1].text.includes(snapshot))
       })
       await view.close()
     }

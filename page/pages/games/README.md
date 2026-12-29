@@ -8,7 +8,8 @@
 have state `unchecked`. They show Play and omit the build status. Their Play and Install actions check the
 selected build through the same backend calls as any other card.
 After an interrupted change, Games shows each unresolved folder from `recoveryFolders` above the cards,
-even if the rest of the shelf is empty or unreadable. **Open recovery folder** reveals that folder
+even if the rest of the shelf is empty or unreadable. The label shows the game's folder name, local time and
+any copy number. An unrecognized name appears unchanged. **Open recovery folder** reveals that folder
 or copies its full path when the folder is on a remote host.
 The cards read these fields from the shelf summary (every field: [the game object](../../../.agents/skills/hermretro-dev-architecture/references/game-data.md#the-game-object)):
 `id`, `title`, `displayTitle`, `state` (the status and the primary action; `romChanged`: a game without its source whose checked ROM changed, Play disabled), `error`,
@@ -114,11 +115,13 @@ and Check, on its card). After a successful install, Record opens the Chromatic 
 emulator, bringing it into view first if needed (`#areas/chromatic`). Disabled with `Build it
 first`, `Changed since its build`, `ROM changed`, `No checksum from its author` or `Busy`.
 
-**Delete** (`delete/delete-dialog.js`) reads `game_delete plan` and asks `Delete <title>?` with the game's choices
-(`Delete`, or `Game`, `Source`, `Both`) and Cancel. Each blocked choice carries its reason. `delete/removals.jsx`
-groups files, eligible chats, build history, image versions, saves and the previous version by choice. Delete and
-Overwrite both settle the active save before reading the plan and hold the player again when confirmed. A failed
-save blocks the change. A choice starts a job (`Deleting…` on the card, its failure told once). Its end emits
+**Delete** (`delete/delete-dialog.jsx`) reads `game_delete plan` and asks `Delete <title>?`. For a download with
+source, select ROM, Source or Everything to review that choice. The dialog starts on ROM. Only the separate
+Delete button starts a job. A blocked selection shows its reason and a busy game offers **Check again**.
+`delete/removals.jsx` separates files moved to Trash from permanently removed progress, history, image versions
+and eligible chats. Delete and Overwrite both settle the active save before reading the plan and hold the
+player again when confirmed. A failed save or a change of studio blocks the change. The job shows `Deleting…`
+on the card and reports a failure once. Its end emits
 `games.removed` when it moved something, even on a partial failure.
 
 **Tabs:** none.

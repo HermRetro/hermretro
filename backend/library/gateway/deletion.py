@@ -230,9 +230,26 @@ def delete(
             trashed: list[str] = []
             # Overwrite commits a separate, verified library game before any irreversible cleanup.
             if before_move is not None:
-                before_move()
-                if files_revision(root) != now["filesRevision"]:
-                    raise DeleteError("CHANGED", "The original game changed. Both copies were kept.")
+                replacement = before_move()
+                # The new game shares the original's public identity. Exclude just that new entry
+                # when rechecking who owns the previous version and which chats may be removed.
+                latest = registry.load()
+                others = {key: entry for key, entry in latest["games"].items() if key != replacement}
+                checked = plan(
+                    identifier,
+                    root,
+                    {**latest, "games": others},
+                    games=games,
+                    home_of=home_of,
+                    library=registry.directory,
+                )
+                if (
+                    identifier not in others
+                    or checked["revision"] != revision
+                    or checked["busy"]
+                    or not checked["trash"]["ok"]
+                ):
+                    raise DeleteError("CHANGED", "The original game changed or is busy. Both copies were kept.")
             reviews_left = _move_and_forget(
                 moving, trashed, part, facts["identity"], root=root, capture_owner=capture_owner
             )

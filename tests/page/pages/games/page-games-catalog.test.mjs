@@ -290,7 +290,7 @@ await runScenarios([
         hides('No games yet')
       })
 
-      const recoveryFolders = ['/games/.hermretro-installs/recovered/Comet-1', '/games/.hermretro-installs/recovered/Orbit-2']
+      const recoveryFolders = ['/games/.hermretro-installs/recovered/Comet-1', '/games/.hermretro-installs/recovered/Orbit-20261229T190055Z-2']
       scenario.games = answered({ ...partial, recoveryFolders })
       await studio.rerender()
       const folders = () => studio.node.querySelectorAll('.cs-gfolder[role="alert"]')
@@ -298,7 +298,9 @@ await runScenarios([
         assert.equal(folders().length, 2)
         shows('Game recovery needed')
         shows('Comet-1')
-        shows('Orbit-2')
+        const time = new Date('2026-12-29T19:00:55Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
+        shows(`Orbit · ${time} (2)`)
+        assert.equal(folders()[1].querySelector('[title]').title, recoveryFolders[1])
       })
       await click('Open recovery folder', folders()[1])
       check('the folder action targets the chosen recovery', () => {
@@ -313,7 +315,7 @@ await runScenarios([
       check('a remote shelf copies the full recovery path and still shows playable games', () => {
         assert.equal(scenario.clipboard.at(-1), recoveryFolders[0])
         shows('Comet Drift')
-        hides('Orbit-2')
+        hides('Orbit · ')
       })
       scenario.games = answered({ ...loaded, games: [], recoveryFolders })
       await studio.rerender()

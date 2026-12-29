@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 4ec4c30a913fcca5f7004861e8ae5d53950b525189b9101a114f2d60a06b22b9
- * body: sha256 b9b0e8ae19da6e82d00babb8a78373b81de40156285f58b3142f47981c82e769
+ * sources: sha256 b682df52d335aee511173566890968895be8c3038da7a6f7f1a64b5a1d3cf21a
+ * body: sha256 19d0a01c03f626191dc2dfbdb52f7afd2868ea583e617dcb18f1494739f8a5e2
  */
 (() => {
   // page/shared/player/protocol.js
@@ -258,6 +258,14 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
 .hr-save strong{padding:0 4px;color:#ffcc80}
 .hr-save button{background:#ffffff12;color:inherit;border:1px solid #ffffff33;border-radius:6px;min-height:28px;padding:4px 8px;font:inherit;cursor:pointer}
 .hr-save button:hover{background:#ffffff24}
+.hr-save button:focus-visible{outline:2px solid #ffcc80;outline-offset:1px}
+.hr-save button[data-destructive]{background:#a92f39;color:#fff}
+.hr-save button[data-destructive]:hover{background:#c33440}
+@media(max-width:450px){
+  .hr-save{gap:4px;padding:6px;font-size:12px}
+  .hr-save strong{flex-basis:100%;text-align:center}
+  .hr-save button{padding:4px 6px}
+}
 .hr-save button:disabled{opacity:.6;cursor:wait}
 `;
   var FRAME_CSS = FULL + INLINE + ENGINE_ANNOTATE + OVERLAY;
@@ -421,7 +429,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     addEventListener(
       "keydown",
       (event) => {
-        if (active && event.key === "Escape") {
+        if (active && event.key === "Escape" && !event.target?.closest?.(".hr-save")) {
           event.stopPropagation();
           setActive(false);
         }
@@ -629,7 +637,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       const key = gameKey(event.key, bindings);
       if (!key || event.repeat) return;
       if (event.type === "keydown") {
-        if (event.ctrlKey || event.altKey || event.metaKey || event.target?.closest?.("textarea,input,select,[contenteditable]")) return;
+        if (event.ctrlKey || event.altKey || event.metaKey || event.target?.closest?.("textarea,input,select,[contenteditable],.hr-save")) return;
         held.add(key);
       } else if (!held.delete(key)) return;
       publish();
@@ -741,36 +749,48 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     node.addEventListener("click", click);
     return node;
   }
-  function saveRecovery({ retry, read, discard }) {
+  function saveRecovery({ retry, read, confirming, discard }) {
     const bar = document.createElement("div");
     const status = document.createElement("strong");
     const again = button("Retry save", retry);
     const exportSave = button("Download save", () => {
       try {
         download(read());
+        status.textContent = warning();
       } catch {
         status.textContent = "Save download failed";
       }
     });
-    const cancel = button("Cancel", () => {
+    const back = () => {
       show();
       ask.focus();
-    });
+    };
+    const cancel = button("Cancel", back);
     const confirm = button("Discard & reload", discard);
+    confirm.dataset.destructive = "true";
     const ask = button("Discard…", () => {
+      confirming(true);
       status.textContent = "Discard unsaved progress?";
       bar.replaceChildren(status, cancel, confirm);
       cancel.focus();
     });
     let conflict;
+    const warning = () => conflict ? "Save conflict" : "Progress unsaved";
     const show = () => {
-      status.textContent = conflict ? "Save conflict" : "Progress unsaved";
+      if (bar.contains(cancel)) confirming(false);
+      status.textContent = warning();
       again.hidden = conflict;
       bar.replaceChildren(status, again, exportSave, ask);
     };
     bar.className = "hr-save";
     status.setAttribute("role", "alert");
-    bar.addEventListener("keydown", (event) => event.stopPropagation());
+    bar.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Escape" && bar.contains(cancel)) {
+        event.preventDefault();
+        back();
+      }
+    });
     document.body.append(bar);
     return {
       failed(refused) {
@@ -782,7 +802,10 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       busy(saving) {
         again.disabled = ask.disabled = confirm.disabled = saving;
       },
-      remove: () => bar.remove()
+      remove() {
+        if (bar.contains(cancel)) confirming(false);
+        bar.remove();
+      }
     };
   }
 
@@ -794,11 +817,15 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
   var RESTART = '.codex-game-view [data-action="restart"]';
   var SAVING = "battery-save";
   var HIDDEN = "pagehide";
-  async function upload(revision, body) {
+  function writeId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  async function upload({ revision, body, id, after }) {
     const controller = new AbortController();
     let timer;
     const write = async () => {
-      const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, {
+      const prior = after ? `&after=${after}` : "";
+      const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}&write=${id}${prior}`, {
         method: "POST",
         body,
         keepalive: body.length <= KEEPALIVE_BYTES,
@@ -830,22 +857,23 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     let held = save ? JSON.stringify(Array.from(atob(save), (character) => character.charCodeAt(0))) : null;
     let wanted = held;
     let wantedBytes = null;
+    let pending = null;
     let refused = false;
     let retry = false;
     let running = null;
     let vm = null;
-    let reading = false;
+    let unread = false;
     let recovery = null;
+    let confirming = false;
+    let taking = false;
+    let closing = false;
     let discarded = false;
     const read = () => {
-      if (vm?.extRamUpdated) {
-        reading = true;
-        try {
-          vm.updateExtRam();
-          vm.extRamUpdated = false;
-        } finally {
-          reading = false;
-        }
+      if (unread || vm?.extRamUpdated) {
+        unread = true;
+        vm.updateExtRam();
+        vm.extRamUpdated = false;
+        unread = false;
       }
     };
     const failed = () => {
@@ -856,22 +884,33 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
           return wantedBytes;
         },
         retry: () => void flush("retry-save").finally(() => hold3("retry-save", false)),
+        confirming: (on) => {
+          confirming = on;
+          try {
+            hold3("confirm-discard", on);
+          } catch {
+            unread = true;
+          }
+        },
         discard: () => {
+          if (discarded) return;
           discarded = true;
           post({ cs: FROM_FRAME.SAVE_RECOVERED, discarded: true });
           location.reload();
         }
       });
       recovery.failed(refused);
+      if (running) recovery.busy(true);
     };
     const run = async () => {
       recovery?.busy(true);
       let retried = false;
       try {
         while (true) {
-          const value = wanted;
+          pending ??= { id: writeId(), revision, value: wanted, body: wantedBytes };
           retry = false;
-          const result = await upload(revision, wantedBytes);
+          const result = await upload(pending);
+          if (closing) return false;
           if (!result?.revision) {
             refused = Boolean(result?.refused);
             if (!refused && retry && !retried) {
@@ -882,10 +921,12 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
             return false;
           }
           revision = result.revision;
-          held = value;
+          held = pending.value;
+          pending = null;
           if (wanted === held) break;
           retried = false;
         }
+        if (unread) return false;
         if (recovery) {
           recovery.remove();
           recovery = null;
@@ -898,7 +939,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       }
     };
     const drain = () => {
-      if (refused || discarded) return Promise.resolve(false);
+      if (refused || discarded || unread || confirming || closing) return Promise.resolve(false);
       if (running) {
         retry = true;
       } else if (wantedBytes && (recovery || wanted !== held)) {
@@ -906,14 +947,22 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       }
       return running ?? Promise.resolve(true);
     };
-    const flush = (reason = SAVING) => {
-      if (discarded) return Promise.resolve(false);
-      hold3(reason, true);
+    const flush = (reason = SAVING, leaving = false) => {
+      if (discarded || confirming || closing) return Promise.resolve(false);
+      taking = true;
       try {
+        hold3(reason, true);
         read();
       } catch {
+        unread = true;
         failed();
         return Promise.resolve(false);
+      } finally {
+        taking = false;
+      }
+      if (leaving && !refused && pending && pending.value !== wanted) {
+        closing = true;
+        return upload({ id: writeId(), after: pending.id, revision, body: wantedBytes }).then((result) => Boolean(result?.revision));
       }
       return running ?? drain();
     };
@@ -921,7 +970,7 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     addEventListener(RUNTIME_READY2, ({ detail }) => {
       vm = detail.vm;
     }, { once: true });
-    addEventListener("pagehide", () => void flush(HIDDEN));
+    addEventListener("pagehide", (event) => void flush(HIDDEN, !event.persisted));
     addEventListener("pageshow", (event) => {
       if (event.persisted) hold3(HIDDEN, false);
     });
@@ -956,13 +1005,13 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
       seed: held,
       write(value) {
         if (discarded) return;
-        if (value !== wanted) {
+        if (!wantedBytes || value !== wanted) {
           const parsed = JSON.parse(value);
           if (!parsed.length) return;
           wanted = value;
           wantedBytes = Uint8Array.from(parsed);
         }
-        if (!reading) void drain();
+        if (!taking && !unread) void drain();
       },
       flush,
       resume

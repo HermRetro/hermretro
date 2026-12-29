@@ -1,21 +1,10 @@
 // Overwrite's choice carries the Delete plan's revision, so a game that changed since is refused.
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, Input, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { on } from '#core/events.js'
-import { readDeletePlan } from '#pages/games/delete/plan.js'
+import { bindingCurrent } from '#core/binding.js'
+import { readDeletePlan, reviewBlocker } from '#pages/games/delete/plan.js'
 import { Removals } from '#pages/games/delete/removals.jsx'
 import { Working } from '#shared/ui/working.js'
-
-function blocker(plan) {
-  if (plan.trash?.ok === false) {
-    return 'No trash for this folder'
-  }
-
-  if (plan.busy) {
-    return 'Busy'
-  }
-
-  return plan.choices?.find(choice => choice.part === 'everything')?.ok === false ? 'Not now' : null
-}
 
 const TITLE_LIMIT = 60 // a game card's title (game_card.LIMITS)
 
@@ -62,6 +51,11 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose, onChanged })
   }
 
   const choose = choice => {
+    if (choice.choice === 'overwrite' && (!plan || !bindingCurrent(plan.target))) {
+      close()
+      onChanged()
+      return
+    }
     setStep(null)
     onChoose(choice)
   }
@@ -96,7 +90,7 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose, onChanged })
       {
         children: [
           jsx(Button, { onClick: () => void overwrite(), size: 'sm', variant: 'destructive', children: 'Overwrite' }, 'overwrite'),
-          jsx(Button, { onClick: () => setStep({ title: rename.title }), size: 'sm', variant: 'default', children: 'Rename' }, 'rename'),
+          jsx(Button, { autoFocus: true, onClick: () => setStep({ title: rename.title }), size: 'sm', variant: 'default', children: 'Rename' }, 'rename'),
           jsx(Button, { onClick: close, size: 'sm', variant: 'outline', children: 'Skip' }, 'skip')
         ]
       },
@@ -105,15 +99,19 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose, onChanged })
   ]
 
   const confirmation = () => {
-    const why = plan ? blocker(plan) : null
+    const why = plan && reviewBlocker(plan, 'everything')
 
     return [
       jsx(DialogHeader, { children: jsx(DialogTitle, { children: `Overwrite ${holder.title}?` }) }, 'head'),
       plan ? jsx(Removals, { changes, plan }, 'changes') : jsx(Working, { quiet: true, children: 'Reading the game…' }, 'reading'),
+      why ? jsx('div', { role: 'status', className: 'cs-dl-blocker', children: why }, 'why') : null,
       jsx(
         DialogFooter,
         {
+          style: { marginTop: 0 },
           children: [
+            jsx(Button, { autoFocus: true, onClick: close, size: 'sm', variant: 'outline', children: 'Cancel' }, 'cancel'),
+            plan?.busy ? jsx(Button, { onClick: () => void overwrite(), size: 'sm', variant: 'outline', children: 'Check again' }, 'retry') : null,
             jsx(
               Button,
               {
@@ -122,11 +120,10 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose, onChanged })
                 size: 'sm',
                 title: why ?? undefined,
                 variant: 'destructive',
-                children: why ? jsxs('span', { children: ['Overwrite', jsx('em', { className: 'cs-why', children: why })] }) : 'Overwrite'
+                children: 'Overwrite'
               },
               'overwrite'
-            ),
-            jsx(Button, { onClick: close, size: 'sm', variant: 'outline', children: 'Cancel' }, 'cancel')
+            )
           ]
         },
         'foot'
@@ -166,6 +163,7 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose, onChanged })
       jsx(
         DialogFooter,
         {
+          style: { marginTop: 0 },
           children: [
             jsx(
               Button,

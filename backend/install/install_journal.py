@@ -60,6 +60,11 @@ def write(folder: Path, data: dict) -> None:
     _sync(folder)
 
 
+def _header(digest) -> bytes:
+    # Fixed width so a new digest can be written without moving any of the rows.
+    return (json.dumps(digest.hexdigest()) + "\n").encode()
+
+
 def start(change, staged: Path | None, *, keep_both=False, target=None, keep_slot=False) -> dict:
     """Before taking a previous version or moving any of the user's files."""
     root = change.root
@@ -72,7 +77,7 @@ def start(change, staged: Path | None, *, keep_both=False, target=None, keep_slo
     if target and "saveRevision" in target:
         save = {"before": target["saveRevision"], "after": target.get("previousSave", target["saveRevision"])}
     record = {
-        "version": 1,
+        "version": 2,
         "startedAt": time.time(),
         "root": root.name,
         "identity": identity,
@@ -88,7 +93,7 @@ def start(change, staged: Path | None, *, keep_both=False, target=None, keep_slo
         "save": save,
     }
     if not keep_both:
-        (change.folder / MOVES).touch(mode=0o600, exist_ok=False)
+        safe_io.atomic_write_bytes(change.folder / MOVES, _header(hashlib.sha256()), create_parent=False)
     write(change.folder, record)
     return record
 
@@ -111,8 +116,17 @@ class Moves(list):
             info.st_dev,
             info.st_ino,
         ]
-        fd = os.open(self.change.folder / MOVES, os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
-        with os.fdopen(fd, "ab") as stream:
+        # A stop during the first carry precedes the final checkpoint. Keep a digest of the
+        # complete prefix too, so even truncation at a row boundary cannot hide a user's file.
+        fd = os.open(self.change.folder / MOVES, os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "wb") as stream:
+            info = os.fstat(fd)
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
             row = (json.dumps(move) + "\n").encode()
+            stream.seek(0, os.SEEK_END)
             stream.write(row)
             self.digest.update(row)
+            stream.seek(0)
+            stream.write(_header(self.digest))
+            stream.flush()
+            os.fsync(fd)

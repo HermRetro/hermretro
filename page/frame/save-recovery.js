@@ -18,38 +18,50 @@ function button(label, click) {
   return node
 }
 
-export function saveRecovery({ retry, read, discard }) {
+export function saveRecovery({ retry, read, confirming, discard }) {
   const bar = document.createElement('div')
   const status = document.createElement('strong')
   const again = button('Retry save', retry)
   const exportSave = button('Download save', () => {
     try {
       download(read())
+      status.textContent = warning()
     } catch {
       status.textContent = 'Save download failed'
     }
   })
-  const cancel = button('Cancel', () => {
+  const back = () => {
     show()
     ask.focus()
-  })
+  }
+  const cancel = button('Cancel', back)
   const confirm = button('Discard & reload', discard)
+  confirm.dataset.destructive = 'true'
   const ask = button('Discard…', () => {
+    confirming(true)
     status.textContent = 'Discard unsaved progress?'
     bar.replaceChildren(status, cancel, confirm)
     cancel.focus()
   })
   let conflict
 
+  const warning = () => conflict ? 'Save conflict' : 'Progress unsaved'
   const show = () => {
-    status.textContent = conflict ? 'Save conflict' : 'Progress unsaved'
+    if (bar.contains(cancel)) confirming(false)
+    status.textContent = warning()
     again.hidden = conflict
     bar.replaceChildren(status, again, exportSave, ask)
   }
 
   bar.className = 'hr-save'
   status.setAttribute('role', 'alert')
-  bar.addEventListener('keydown', event => event.stopPropagation())
+  bar.addEventListener('keydown', event => {
+    event.stopPropagation()
+    if (event.key === 'Escape' && bar.contains(cancel)) {
+      event.preventDefault()
+      back()
+    }
+  })
   document.body.append(bar)
 
   return {
@@ -62,6 +74,9 @@ export function saveRecovery({ retry, read, discard }) {
     busy(saving) {
       again.disabled = ask.disabled = confirm.disabled = saving
     },
-    remove: () => bar.remove()
+    remove() {
+      if (bar.contains(cancel)) confirming(false)
+      bar.remove()
+    }
   }
 }

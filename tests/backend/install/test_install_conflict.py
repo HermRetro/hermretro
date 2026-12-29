@@ -220,6 +220,34 @@ class Protection(ConflictCase):
         self.assertEqual(self.visible(), [self.old])
         self.intact()
 
+    def test_slot_edits_during_registration_preserve_the_original(self):
+        register = self.registry.upsert
+
+        def changed(root, **options):
+            entry = register(root, **options)
+            (self.slot_path / "notes.txt").write_text("preserve this")
+            return entry
+
+        with mock.patch.object(self.registry, "upsert", changed):
+            done = self.overwrite()
+        self.assertNotIn("replaced", done)
+        self.assertIn("warning", done)
+        self.assertEqual((self.slot_path / "notes.txt").read_text(), "preserve this")
+        self.intact()
+
+    def test_chat_becoming_busy_during_registration_preserves_both_games(self):
+        register = self.registry.upsert
+
+        def started(root, **options):
+            self.hermes.busy.add("original")
+            return register(root, **options)
+
+        with mock.patch.object(self.registry, "upsert", started):
+            done = self.overwrite()
+        self.assertNotIn("replaced", done)
+        self.assertEqual(self.registry.registered_root(done["id"]), Path(done["root"]))
+        self.intact()
+
     def test_replacement_changed_during_registration_keeps_both(self):
         register = self.registry.upsert
 

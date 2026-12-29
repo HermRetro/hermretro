@@ -16,12 +16,18 @@ const RESTART = '.codex-game-view [data-action="restart"]'
 const SAVING = 'battery-save'
 const HIDDEN = 'pagehide'
 
-async function upload(revision, body) {
+// A timeout can hide a successful write. Retry the exact same bytes and receipt before newer RAM.
+function writeId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function upload({ revision, body, id, after }) {
   const controller = new AbortController()
   let timer
 
   const write = async () => {
-    const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, {
+    const prior = after ? `&after=${after}` : ''
+    const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}&write=${id}${prior}`, {
       method: 'POST', body, keepalive: body.length <= KEEPALIVE_BYTES, signal: controller.signal
     })
     if (response.status === 409) return { refused: true }
@@ -56,24 +62,26 @@ export function batterySave({ save, saveRevision }, hold) {
   let held = save ? JSON.stringify(Array.from(atob(save), character => character.charCodeAt(0))) : null
   let wanted = held
   let wantedBytes = null
+  let pending = null
   let refused = false
   let retry = false
   let running = null
   let vm = null
-  let reading = false
+  let unread = false
   let recovery = null
+  let confirming = false
+  let taking = false
+  let closing = false
   let discarded = false
 
   // A download needs the latest bytes too, but taking that copy must never start another upload.
   const read = () => {
-    if (vm?.extRamUpdated) {
-      reading = true
-      try {
-        vm.updateExtRam()
-        vm.extRamUpdated = false
-      } finally {
-        reading = false
-      }
+    if (unread || vm?.extRamUpdated) {
+      // A failed read stays pending even if the VM already cleared its own dirty flag.
+      unread = true
+      vm.updateExtRam()
+      vm.extRamUpdated = false
+      unread = false
     }
   }
 
@@ -85,13 +93,25 @@ export function batterySave({ save, saveRevision }, hold) {
         return wantedBytes
       },
       retry: () => void flush('retry-save').finally(() => hold('retry-save', false)),
+      confirming: on => {
+        // Pausing can synchronously flush dirty RAM. Collect it without starting a retry.
+        confirming = on
+        try {
+          hold('confirm-discard', on)
+        } catch {
+          // A failed read during pause must leave Cancel and Discard accessible.
+          unread = true
+        }
+      },
       discard: () => {
+        if (discarded) return
         discarded = true
         post({ cs: FROM_FRAME.SAVE_RECOVERED, discarded: true })
         location.reload()
       }
     })
     recovery.failed(refused)
+    if (running) recovery.busy(true)
   }
 
   // A 409 ends automatic writes, but the RAM still belongs to the user until they deliberately discard it.
@@ -100,9 +120,10 @@ export function batterySave({ save, saveRevision }, hold) {
     let retried = false
     try {
       while (true) {
-        const value = wanted
+        pending ??= { id: writeId(), revision, value: wanted, body: wantedBytes }
         retry = false
-        const result = await upload(revision, wantedBytes)
+        const result = await upload(pending)
+        if (closing) return false
         if (!result?.revision) {
           refused = Boolean(result?.refused)
           if (!refused && retry && !retried) {
@@ -113,10 +134,13 @@ export function batterySave({ save, saveRevision }, hold) {
           return false
         }
         revision = result.revision
-        held = value
+        held = pending.value
+        pending = null
         if (wanted === held) break
         retried = false
       }
+      // A previous upload cannot resolve an error reading newer RAM.
+      if (unread) return false
       if (recovery) {
         recovery.remove()
         recovery = null
@@ -130,7 +154,7 @@ export function batterySave({ save, saveRevision }, hold) {
   }
 
   const drain = () => {
-    if (refused || discarded) return Promise.resolve(false)
+    if (refused || discarded || unread || confirming || closing) return Promise.resolve(false)
     if (running) {
       retry = true
     } else if (wantedBytes && (recovery || wanted !== held)) {
@@ -142,17 +166,26 @@ export function batterySave({ save, saveRevision }, hold) {
 
   /** Keep the last RAM while held. A persisted pageshow releases the pagehide hold.
    *  The explicit save hold lasts until resume. */
-  const flush = (reason = SAVING) => {
-    if (discarded) return Promise.resolve(false)
-    hold(reason, true)
-
+  const flush = (reason = SAVING, leaving = false) => {
+    if (discarded || confirming || closing) return Promise.resolve(false)
+    taking = true
     try {
+      hold(reason, true)
       read()
     } catch {
+      unread = true
       failed()
       return Promise.resolve(false)
+    } finally {
+      taking = false
     }
 
+    // A departing document may never run another callback. Send the latest RAM now, whether
+    // the pending upload was lost, reached disk, or is still on its way.
+    if (leaving && !refused && pending && pending.value !== wanted) {
+      closing = true
+      return upload({ id: writeId(), after: pending.id, revision, body: wantedBytes }).then(result => Boolean(result?.revision))
+    }
     return running ?? drain()
   }
 
@@ -161,7 +194,7 @@ export function batterySave({ save, saveRevision }, hold) {
   addEventListener(RUNTIME_READY, ({ detail }) => {
     vm = detail.vm
   }, { once: true })
-  addEventListener('pagehide', () => void flush(HIDDEN))
+  addEventListener('pagehide', event => void flush(HIDDEN, !event.persisted))
   addEventListener('pageshow', event => {
     if (event.persisted) hold(HIDDEN, false)
   })
@@ -203,13 +236,13 @@ export function batterySave({ save, saveRevision }, hold) {
     seed: held,
     write(value) {
       if (discarded) return
-      if (value !== wanted) {
+      if (!wantedBytes || value !== wanted) {
         const parsed = JSON.parse(value)
         if (!parsed.length) return
         wanted = value
         wantedBytes = Uint8Array.from(parsed)
       }
-      if (!reading) void drain()
+      if (!taking && !unread) void drain()
     },
     flush,
     resume

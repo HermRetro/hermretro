@@ -32,6 +32,19 @@ class Saves(unittest.TestCase):
         revision = game.saves.battery_save(self.registry, identifier)[1]
         return game.saves.keep_battery_save(self.registry, identifier, data, revision, game.saves.save_epoch())
 
+    def test_a_forgotten_receipt_cannot_approve_a_stale_save(self):
+        receipts = game.saves.SaveReceipts()
+        epoch = game.saves.save_epoch()
+        revision = game.saves.battery_save(self.registry, self.gid)[1]
+        game.saves.keep_battery_save(self.registry, self.gid, SAVE, revision, epoch, receipts, "a" * 32)
+        for index in range(32):
+            other = self.registry.upsert(str(self.game(f"other-{index}")))["id"]
+            empty = game.saves.battery_save(self.registry, other)[1]
+            game.saves.keep_battery_save(self.registry, other, SAVE, empty, epoch, receipts, f"{index:032x}")
+        with self.assertRaises(game.saves.SaveChanged):
+            game.saves.keep_battery_save(self.registry, self.gid, SAVE, revision, epoch, receipts, "a" * 32)
+        self.assertEqual(game.saves.battery_save(self.registry, self.gid)[0], SAVE)
+
     def test_the_save_moves_with_its_game_and_back(self):
         self.keep()
         moved = self.root.rename(self.base / "comet-edited")
@@ -42,6 +55,16 @@ class Saves(unittest.TestCase):
         self.registry.move(str(moved), str(self.root))
         self.assertEqual(game.saves.battery_save(self.registry, old)[0], SAVE)
         self.assertFalse((self.saves / f"{new}.sav").exists())
+
+    def test_a_late_save_at_the_destination_is_never_replaced(self):
+        self.keep()
+        destination = self.game("other")
+        other = self.registry.upsert(str(destination))["id"]
+        self.keep(b"theirs", other)
+        with self.assertRaises(FileExistsError):
+            self.registry.move(str(self.root), str(destination))
+        self.assertEqual(game.saves.battery_save(self.registry, self.gid)[0], SAVE)
+        self.assertEqual(game.saves.battery_save(self.registry, other)[0], b"theirs")
 
     def test_a_move_the_library_could_not_record_leaves_the_save_with_its_game(self):
         self.keep()

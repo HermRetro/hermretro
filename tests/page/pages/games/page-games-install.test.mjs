@@ -274,22 +274,31 @@ await runScenarios([
         assert.ok(!button('Download game', review()))
       })
       plan.filesRevision = holder.filesRevision
+      plan.busy = true
       await click('Preview again', review())
       await settle()
       await click('Download game', review())
       await settle()
       await click('Overwrite', dialog())
       await settle()
+      check('a busy original blocks Overwrite and offers a fresh review', () => {
+        assert.deepEqual(labels(), ['Cancel', 'Check again', 'Overwrite'])
+        assert.ok(button('Overwrite', dialog()).disabled)
+        assert.equal(sent('game_install').requestId, renamed.requestId)
+      })
+      plan.busy = false
+      await click('Check again', dialog())
+      await settle()
       const listed = () => [...dialog().querySelectorAll('section')].map(part => [part.querySelector('h4').textContent, [...part.querySelectorAll('li')].map(item => item.textContent)])
       check('Overwrite asks again, with what goes, what is replaced and what is added', () => {
         assert.deepEqual(sent('game_delete'), { action: 'plan', id: 'ddd444ddd444' })
         assert.equal(dialog().querySelector('h2').textContent, 'Overwrite Comet Drift?')
         assert.deepEqual(listed(), [
-          ['Deleted', ['Saved progress and backups', 'Build history', 'Image versions', '2 chats']],
+          ['Permanently deleted', ['Saved progress and backups', 'Build history', 'Image versions', '2 chats']],
           ['Moved to Trash', ['Game folder', 'Previous version']],
           ['Removed files', ['notes.md', 'project/']], ['Replaced files', ['game.json']], ['Added files', ['LICENSE']]
         ])
-        assert.deepEqual(labels(), ['Overwrite', 'Cancel'])
+        assert.deepEqual(labels(), ['Cancel', 'Overwrite'])
       })
       await click('Overwrite', dialog())
       await settle()

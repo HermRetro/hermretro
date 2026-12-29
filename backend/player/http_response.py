@@ -72,6 +72,23 @@ class PlayerHTTPResponse(BaseHTTPRequestHandler):
             self.connection.settimeout(timeout)
             self._body_unread = bool(reader.remaining)
 
+    def _save_query(self) -> tuple[str, str | None, str | None]:
+        query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+
+        def receipt(name):
+            values = query.get(name)
+            if not values:
+                return None
+            if len(values) != 1 or not re.fullmatch(r"[0-9a-f]{32}", values[0]):
+                raise UploadError(400, "Invalid save write id.")
+            return values[0]
+
+        revisions = query.get("revision", [])
+        write, after = receipt("write"), receipt("after")
+        if after and (not write or after == write):
+            raise UploadError(400, "Invalid previous save write id.")
+        return revisions[0] if len(revisions) == 1 else "", write, after
+
     def _post_length(self, limit: int) -> int:
         lengths = self.headers.get_all("Content-Length", [])
         if self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1:

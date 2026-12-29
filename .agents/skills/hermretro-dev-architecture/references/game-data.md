@@ -129,8 +129,8 @@ backup protected during a restore.
   file's identity and bytes against the backup. When restore removes a hard link, it records the change
   to that inode's stamp for verifying remaining links. A final scan verifies the resulting project
   paths and contents against the selected snapshot. An unexpected file is preserved and reported.
-  Incomplete restores include the verified backup ID, operation counts and up to 20 file problems.
-  A complete restore requests a rebuild.
+  Incomplete restores include the verified backup ID, its time in milliseconds (`backupAt`),
+  operation counts and up to 20 file problems. A complete restore requests a rebuild.
 
 ## The game card (`game.json` + `cover.png`)
 

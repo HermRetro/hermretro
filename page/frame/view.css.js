@@ -51,6 +51,14 @@ const OVERLAY = `
 .hr-save strong{padding:0 4px;color:#ffcc80}
 .hr-save button{background:#ffffff12;color:inherit;border:1px solid #ffffff33;border-radius:6px;min-height:28px;padding:4px 8px;font:inherit;cursor:pointer}
 .hr-save button:hover{background:#ffffff24}
+.hr-save button:focus-visible{outline:2px solid #ffcc80;outline-offset:1px}
+.hr-save button[data-destructive]{background:#a92f39;color:#fff}
+.hr-save button[data-destructive]:hover{background:#c33440}
+@media(max-width:450px){
+  .hr-save{gap:4px;padding:6px;font-size:12px}
+  .hr-save strong{flex-basis:100%;text-align:center}
+  .hr-save button{padding:4px 6px}
+}
 .hr-save button:disabled{opacity:.6;cursor:wait}
 `
 

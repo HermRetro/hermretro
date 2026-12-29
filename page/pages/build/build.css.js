@@ -179,6 +179,10 @@ export const BUILD_RESPONSIVE_CSS = `
   .cs-b-sw-pop.cs-b-builds { width: min(420px, calc(100cqi - 24px)); }
   .cs-b-ba-pair { gap: 8px; }
 }
+@container (max-width: 440px) {
+  .cs-b-brow[data-confirming] { flex-wrap: wrap; }
+  .cs-b-brow[data-confirming] .cs-b-brow-acts { flex-basis: 100%; justify-content: flex-end; }
+}
 @media (prefers-reduced-motion: reduce) {
   .cs-b-spin, .cs-b-shimmer, .cs-b-pulse, .cs-b-game .dot.wait, .cs-b-th.loading, .cs-b-skel i { animation: none; }
   .cs-b-shimmer { color: var(--ui-text-primary); }

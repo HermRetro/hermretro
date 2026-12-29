@@ -4,7 +4,8 @@ import { atom, host, randomUuid, useEffect, useQuery, useQueryClient, useValue }
 import { createRegistration, emit } from '#core/events.js'
 import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
-import { routingVisit, StudioProfileMissing } from '#core/routing.js'
+import { bindingCurrent, studioBinding } from '#core/binding.js'
+import { StudioProfileMissing } from '#core/routing.js'
 import { RPC_GAME_DELETE, RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP, RPC_GAME_UPDATE } from '#core/rpc.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
@@ -232,10 +233,10 @@ export async function startJob(ctx, method, params, progress) {
   const requestId = randomUuid()
   const id = swapTarget(method, params)
   if (id) {
-    const visit = routingVisit()
+    const target = studioBinding()
     const error = await holdForSwap(id, requestId)
     if (error) return { error }
-    if (visit !== routingVisit()) {
+    if (!bindingCurrent(target)) {
       finishSwap(id, requestId, false)
       return { error: 'The connection changed. Try again.' }
     }

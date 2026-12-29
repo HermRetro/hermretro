@@ -393,7 +393,7 @@ def _take_locked(
                     meta["backup"] = {"at": at, "from": from_id}
                 if reason == "build" or from_id:
                     _write_json(folder / previous.id / META, meta)
-                return {"id": previous.id, "created": False}
+                return {"id": previous.id, "created": False, **({"at": at} if from_id else {})}
             newest = None  # a changed or damaged snapshot is never reused
     occurrence = at
     while os.path.lexists(folder / str(at)) or os.path.lexists(folder / f"{at}.part"):
@@ -471,7 +471,7 @@ def _take_locked(
         shutil.rmtree(partial, ignore_errors=True)
         raise
     _prune(folder, keep, protect={str(at), from_id})
-    return {"id": str(at), "created": True}
+    return {"id": str(at), "created": True, **({"at": at} if from_id else {})}
 
 
 def _check_tree(
@@ -594,5 +594,6 @@ def restore(
             problems = _verify_restore(root, root_id, digests)
     answer = {"restored": identifier, "backup": backup["id"], "changed": changed, "removed": removed}
     if problems:
+        answer["backupAt"] = backup["at"]
         answer["problems"] = problems[:20]
     return answer

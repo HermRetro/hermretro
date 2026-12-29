@@ -11,5 +11,4 @@ export const DEVICE_CSS = `
 .cs-flash-warn { color: var(--ui-yellow); font-size: 12.5px; margin: 0; }
 .cs-flash-notes { color: var(--ui-text-secondary); display: flex; flex-direction: column; font-size: 12px; gap: 4px; margin: 0; padding-left: 16px; }
 .cs-flash-devices { display: flex; flex-direction: column; gap: 6px; }
-.cs-delete .cs-why { font-size: 11px; font-style: normal; margin-left: 8px; opacity: .8; }
 `

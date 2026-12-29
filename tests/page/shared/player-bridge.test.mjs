@@ -16,7 +16,7 @@ globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window) // th
 const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { forwardsGameKey, usePlayerBridge } = await import('#shared/player/bridge.js')
-const { claimLive, LIVE_PLAYER } = await import('#shared/player/live.js')
+const { claimLive, LIVE_PLAYER, SAVE_RECOVERY } = await import('#shared/player/live.js')
 const { scenario } = await import('../sdk-stub.mjs')
 
 test('the game keys typed on the page are forwarded, and Shift is left to the page', () => {
@@ -88,7 +88,11 @@ test('the game goes to another player once the frame that keeps its battery save
 
   await act(async () => claimLive('page'))
   await act(async () => timers.at(-1)())
+  const before = SAVE_RECOVERY.get()
   await says({ cs: 'flushed', id: flushes[1], kept: true })
+  assert.equal(SAVE_RECOVERY.get(), before + 1, 'a delayed success lets pending builds ask for a new save')
+  await says({ cs: 'flushed', id: flushes[1], kept: true })
+  assert.equal(SAVE_RECOVERY.get(), before + 1, 'the old reply can wake a waiting build only once')
   assert.deepEqual([LIVE_PLAYER.get(), resumed.length], ['side:demo', 2], 'a late reply cannot hand off the game')
   assert.equal(scenario.notices.at(-1).message, 'The player did not confirm the save.')
 

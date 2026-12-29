@@ -15,7 +15,7 @@ import threading
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
 from ..toolchain import player_runtime
 from .. import game, library
@@ -77,6 +77,7 @@ class PlayerServer:
         self.token = secrets.token_hex(32)
         self.generations: dict[str, dict[str, _Generation]] = {}
         self.uploads = UploadBudget()
+        self.save_receipts = game.saves.SaveReceipts()
         self.annotation_versions: dict[str, dict[str, bytes]] = {}
         self.guests = Guests()
         self.previews = PreviewExports()
@@ -354,15 +355,15 @@ class _Handler(GuestRoutes):
         # Check the capture's route, pins and limits before inviting the client to send the body.
         return True if self.command == "POST" else super().handle_expect_100()
 
-    def _keep_save(self, identifier: str, length: int):
+    def _keep_save(self, receipts: game.saves.SaveReceipts, identifier: str, length: int):
         asked = game.saves.save_epoch()
-        revision = parse_qs(urlsplit(self.path).query).get("revision", [""])[0]
+        revision, write, after = self._save_query()
         body = self._body(length)
         if not body:
             raise UploadError(400, "Expected the cartridge's RAM.")
         registry = library.Registry(paths.library_dir())
         try:
-            kept = game.saves.keep_battery_save(registry, identifier, body, revision, asked)
+            kept = game.saves.keep_battery_save(registry, identifier, body, revision, asked, receipts, write, after)
         except game.saves.SaveChanged as error:
             return self._json(409, {"error": str(error)})
         except OSError:
@@ -385,7 +386,7 @@ class _Handler(GuestRoutes):
             if rel == "codex-captures":
                 return self._capture_post(player, identifier, self._post_length(MAX_FORM))
             if rel == "codex-save" and game.valid_id(identifier):
-                return self._keep_save(identifier, self._post_length(game.saves.MAX_SAVE_BYTES))
+                return self._keep_save(player.save_receipts, identifier, self._post_length(game.saves.MAX_SAVE_BYTES))
             if rel == "codex-device":
                 body = self._body(self._post_length(MAX_JSON_BYTES))
                 try:

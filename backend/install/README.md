@@ -164,7 +164,9 @@ Deleting the game removes its backups. Older slots without this field leave the 
   `install_conflict.fold` sets it, is `TITLE_TAKEN`) or, with none chosen, `<Title> (n)`, the lowest `n` no library game or games folder has; it gets no
   updates from the link. **Overwrite** reserves and rechecks the old game with the confirmed Delete revision.
   Under the games and save locks it verifies and registers the replacement in a separate folder with a fresh library
-  id before moving the original to the trash. The game title stays the same if only the folder needs a suffix.
+  id before moving the original to the trash. New downloads, remixes and Keep both also skip names still owned by a
+  missing library game or its saved progress and backups. A folder suffix leaves the displayed title alone.
+  Overwrite checks the full review again after registration. If anything changed it keeps both games.
   A stop after registration can leave both copies on the shelf. Cleanup never resumes without a fresh review.
   `replaced` names the original and chats deleted with it. A failed cleanup returns `warning`, without `replaced`
   if the original remains.
@@ -344,7 +346,9 @@ place is not taken.
 
 Before the first move, `W/change.json` records the original and incoming folder identities, their install records'
 digests, the game id, the original lock, the slot and any battery save revisions. Each rename in the first carry
-also records its relative paths and file identity in `W/carry.jsonl` before moving the file. A successful change
+also records its relative paths and file identity in `W/carry.jsonl`. Each move flushes the log and its running
+digest before renaming anything. A truncated log stays available for manual recovery even when the change stopped
+before its first checkpoint. An older log can be replayed once its completed digest verifies. A successful change
 or a complete undo removes these with `W`.
 
 The Games page checks for unfinished changes before reading the shelf. Recovery takes the same reservations as
@@ -356,7 +360,8 @@ only after its registry and history transfer was acknowledged. A recovered chang
 
 The shelf reports the location of any ambiguous change. Examples include a different game at the original path,
 a missing record, a newly occupied filename, conflicting save progress, or an interrupted Keep both transfer.
-Recovery never replaces a file to put an earlier one back.
+Carry and undo both refuse to replace a file that appeared after the name check. Keep both skips paths still
+owned by missing games or their saved progress. The old copy stays recoverable until registration succeeds.
 
 ### The previous version
 

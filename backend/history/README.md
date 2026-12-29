@@ -50,10 +50,11 @@ with a known reference and no matching restore point gets a warning in Builds. T
   files, then rechecks each measured file's identity, size and timestamps to catch edits during that
   scan. A new file that appeared during restore is left in place and reported as a conflict.
 - A complete restore returns `{ok: true, restored, backup, changed, removed}`. `PARTIAL` returns
-  `ok: false` with those snapshot IDs and counts plus the first 20 file problems. The backed-up files
-  remain available, and a conflict leaves the live file in place. A reused snapshot records the backup's
+  `ok: false` with those snapshot IDs and counts plus the backup time (`backupAt` in milliseconds)
+  and the first 20 file problems. The backed-up files remain available, and a conflict leaves the
+  live file in place. A reused snapshot records the backup's
   date and restore target alongside its build references. Unexpected errors return `ERROR` and are logged.
-- The Build page shows the backup ID and first file problem for an incomplete restore. It asks the agent to rebuild
+- The Build page shows the backup time and first file problem for an incomplete restore. It asks the agent to rebuild
   after a complete restore and reports a rebuild submission failure separately. Reopening Builds shows
   the backup for a manual restore.
 

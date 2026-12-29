@@ -13,6 +13,7 @@ import re
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
+from ..game import game_id, saves
 from ..system import paths
 from ..system.errors import CodedError
 from ..system.locks import LockBusy, file_lock
@@ -130,3 +131,14 @@ def unique_folder(games: Path, title: str, *, available=None) -> Path:
         if candidate.casefold() not in taken and (available is None or available(games / candidate)):
             return games / candidate
     raise SwapError("NO_FOLDER", f"There are too many games named {name}.")
+
+
+def fresh_folder(games: Path, title: str, registry) -> Path:
+    """Under games_lock, skip missing games and saves that still own a library id."""
+    entries = registry.load()["games"]
+
+    def available(folder):
+        identifier = game_id(folder)
+        return identifier not in entries and not saves.review(registry.directory, identifier)
+
+    return unique_folder(games, title, available=available)

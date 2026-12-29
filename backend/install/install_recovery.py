@@ -21,6 +21,7 @@ from ..system.capture_staging import open_path
 from ..system.locks import LockBusy, file_lock
 from . import install_carry, install_journal as journal, install_locks, install_previous
 from .install_locks import SwapError
+from .install_carry import move_unoccupied as _move
 from .install_journal import lock_path, require, stamp
 
 _CHANGE = re.compile(r"(?P<name>[^.].*)-[0-9]{8}T[0-9]{6}Z(?:-[0-9]{1,3})?")
@@ -73,7 +74,7 @@ def _read(folder: Path):
     info = folder.lstat()
     require(info.st_uid == os.getuid() and not info.st_mode & 0o077)
     record = json.loads(_journal_file(folder, journal.RECEIPT, 16384))
-    require(record["version"] == 1 and file_identity.same(record["folder"], stamp(folder)))
+    require(record["version"] in (1, 2) and file_identity.same(record["folder"], stamp(folder)))
     require(record["action"] in ("update", "restore", "reinstall"))
     require(type(record["keepBoth"]) is bool and type(record.get("registered", False)) is bool)
     require(layout.ID_PATTERN.fullmatch(record["identity"]))
@@ -211,11 +212,6 @@ def _lock_folder(old, new, record):
     return new
 
 
-def _move(source: Path, target: Path):
-    with open_path(source.parent) as src, open_path(target.parent) as dst:
-        safe_io.rename_unoccupied(source.name, target.name, source_dir=src, target_dir=dst)
-
-
 def _item(path: Path):
     with open_path(path.parent) as parent:
         try:
@@ -227,8 +223,16 @@ def _item(path: Path):
 
 def _undo_moves(folder, old, new, record):
     raw = _journal_file(folder, journal.MOVES, 4 << 20)
+    if record["version"] == 2:
+        header, separator, raw = raw.partition(b"\n")
+        require(separator)
+        digest = json.loads(header)
+    else:
+        # Older changes have no verifiable log until the first carry is complete.
+        digest = record["carryDigest"]
+    require(hashlib.sha256(raw).hexdigest() == digest)
     if old == folder / "previous" or "carryDigest" in record:
-        require(hashlib.sha256(raw).hexdigest() == record["carryDigest"])
+        require(record["carryDigest"] == digest)
     moves = []
     for line in raw.splitlines():
         source, target, device, inode = json.loads(line)

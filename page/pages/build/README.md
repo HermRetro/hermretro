@@ -246,11 +246,13 @@ its outer call ID. When Hermes rejects a batch, the trace shows the error once o
 step. Each member keeps its failed state for build history. Optimistic follow-ups in a running turn share the original request's work and build.
 After a turn completes, Builds checks the newest successful ROM result with a reference once,
 without reading the chat database. A missing restore point marks the menu button and the build row.
-A failed lookup leaves the status unconfirmed. Snapshots without an exact match and before-restore
-backups get their own dated Restore rows, including after a chat is removed or replaced. Confirmation
-sends the chosen snapshot ID and, for a build snapshot with references, one of its recorded references.
-`header/build-restore.js` submits a rebuild after a complete restore. It reports an incomplete restore with
-the backup ID and reports a failed rebuild submission separately.
+A failed lookup leaves the status unconfirmed and offers Retry in Builds. Snapshots without an exact
+match and backups made before a restore get their own dated rows, including after a chat is removed or
+replaced. Copies with the same label and time are numbered newest first. Confirmation starts on Cancel,
+and refreshing the list clears the selection. The request sends the chosen snapshot ID and, for a build
+snapshot with references, one of its recorded references. `header/build-restore.js` submits a rebuild
+after a complete restore. It reports an incomplete restore with the backup time and reports a failed
+rebuild submission separately.
 
 ## Adding a tab here
 

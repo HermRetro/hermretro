@@ -10,7 +10,7 @@ import os
 import unicodedata
 from pathlib import Path
 
-from ..system import capture_staging
+from ..system import capture_staging, safe_io
 from ..game import game_card, layout, play
 from .install_journal import Moves
 
@@ -68,7 +68,7 @@ def undo(moved: list) -> list:
     stuck = []
     for there, here in reversed(moved):
         try:
-            os.rename(there, here)
+            move_unoccupied(there, here)
         except OSError:
             stuck.append((there, here))
     return stuck
@@ -108,8 +108,14 @@ def _free(folder: Path, path: Path) -> Path:
 def _move(source: Path, target: Path, moved: list) -> None:
     if isinstance(moved, Moves):
         moved.before_move(source, target)
-    os.rename(source, target)
+    move_unoccupied(source, target)
     moved.append((target, source))
+
+
+def move_unoccupied(source: Path, target: Path) -> None:
+    """A user can create another file between the name check and the actual move, including during undo."""
+    with capture_staging.open_path(source.parent) as src, capture_staging.open_path(target.parent) as dst:
+        safe_io.rename_unoccupied(source.name, target.name, source_dir=src, target_dir=dst)
 
 
 def _folder(path: Path) -> bool:

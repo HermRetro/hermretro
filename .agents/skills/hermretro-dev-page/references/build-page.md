@@ -262,12 +262,12 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   saved snapshot by reference. Compact result rows use the call ID and exact result timestamp
   confirmed for that reference. The current build offers Restore after the project changes.
   A completed ROM build whose reference has no match shows “no restore point” in Builds.
-  The Builds button warns when this happens to the latest build.
-  Snapshots without an exact match and before-restore backups appear by date and time,
-  including for games without a conversation. Backup rows also show the ID. Confirming a selection
-  calls `build_restore` to save the current project and put the earlier files back. A complete restore
-  submits a rebuild and opens a conversation when needed. An incomplete restore shows the file
-  problem and the ID of the backup users can select in Builds. A failed rebuild submission reports
+  The Builds button warns when this happens to the latest build. A failed lookup offers Retry.
+  Snapshots without an exact match and backups made before a restore appear by date and time,
+  including for games without a conversation. Copies with the same label and time are numbered
+  newest first. Confirming a selection calls `build_restore` to save the current project and put the
+  earlier files back. A complete restore submits a rebuild and opens a conversation when needed.
+  An incomplete restore shows the file problem and the time of the backup users can select in Builds. A failed rebuild submission reports
   that the files were restored. Open in full chat stays in the switcher's right-click menu and the
   stuck status.
 - **@ assets.** Typing `@` (at the start or after a space) in the message box, or its @ Asset button,

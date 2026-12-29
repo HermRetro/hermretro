@@ -206,7 +206,9 @@ another (`NESTED_GAME`) or one with no usable trash (`NO_TRASH`) is refused.
 The review covers the game tree and any owned previous version using file metadata without following links.
 It also covers save and backup metadata, the installation and the exact chat targets. Overwrite compares
 `filesRevision` with the original file comparison before using the plan. The commit rechecks the plan while
-holding the save and capture lock and, for Everything, the games lock.
+holding the save and capture lock and, for Everything, the games lock. Overwrite rechecks after registering
+the replacement too. It excludes just the new copy from that review so a shared public id cannot hide the old
+game's previous version. A changed review or a busy chat leaves both games in place.
 
 The order: reserve the game (`game_workers.reserve`: `GAME_BUSY` while another change, an open chat or a page flash
 holds it), check everything again (`CHANGED` when the game is not the planned one now; Source's checked ROM read again),

@@ -13,14 +13,16 @@ import re
 import secrets
 import stat
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
-from ..system import capture_lock, capture_staging as staging
+from ..system import capture_lock, capture_staging as staging, safe_io
 from .project import valid_id
 
 __all__ = [
     "MAX_SAVE_BYTES",
     "SaveChanged",
+    "SaveReceipts",
     "battery_save",
     "keep_battery_save",
     "move",
@@ -167,27 +169,88 @@ def save_epoch() -> bytes:
     return capture_lock.epoch(capture_lock.SAVES)
 
 
-def keep_battery_save(registry, identifier: str, data: bytes, revision: str, epoch: bytes) -> str:
+@dataclass(frozen=True)
+class _Receipt:
+    write: str
+    epoch: bytes
+    revision: str
+    kept: str
+    after: str | None
+
+
+class SaveReceipts:
+    """A loopback server's last write per game, accessed only inside the save lock.
+
+    Keep revisions, never RAM. A lost reply can be repeated only while its write is still current.
+    A closing frame can send newer RAM against that same receipt without waiting for the reply.
+    """
+
+    def __init__(self):
+        self._last: dict[str, _Receipt] = {}
+
+    def check(self, identifier, write, epoch, revision, held, after, same_bytes):
+        last = self._last.get(identifier)
+        if write and last:
+            if last.write == write:
+                if not same_bytes or last != _Receipt(write, epoch, revision, held, after):
+                    raise SaveChanged("This game's save changed since its player opened.")
+                return
+            if write == last.after:
+                # A delayed upload must not undo the final save, even when that save was a no-op.
+                raise SaveChanged("This game's save changed since its player opened.")
+            if after == last.write and (epoch, revision, held) == (last.epoch, last.revision, last.kept):
+                return
+        if revision != held:
+            raise SaveChanged("This game's save changed since its player opened.")
+
+    def remember(self, identifier, write, epoch, revision, kept, after):
+        self._last.pop(identifier, None)
+        if write is not None:
+            self._last[identifier] = _Receipt(write, epoch, revision, kept, after)
+            if len(self._last) > 32:
+                del self._last[next(iter(self._last))]
+
+
+def keep_battery_save(
+    registry,
+    identifier: str,
+    data: bytes,
+    revision: str,
+    epoch: bytes,
+    receipts: SaveReceipts | None = None,
+    write: str | None = None,
+    after: str | None = None,
+) -> str:
     """Keep ``data`` in place of the save at ``revision`` and answer its new revision. ``epoch``: ``save_epoch()`` taken
     before the upload was read. Raises ``SaveChanged`` when the game, its save or the library changed."""
     if not valid_id(identifier) or not 0 < len(data) <= MAX_SAVE_BYTES:
         raise ValueError("Not a battery save.")
     with capture_lock.capture_changes(part=capture_lock.SAVES) as current, registry.locked():
         owner = _owner(registry, identifier) if current == epoch else None
-        held = _held(registry.directory, identifier) if owner else b""
-        if owner is None or _revision(owner, held) != revision:
+        if owner is None:
             raise SaveChanged("This game's save changed since its player opened.")
+        held = _held(registry.directory, identifier)
+        before = _revision(owner, held)
+        if receipts is not None:
+            receipts.check(identifier, write, epoch, revision, before, after, data == held)
+        elif before != revision:
+            raise SaveChanged("This game's save changed since its player opened.")
+        if data == held and not after:
+            return before
         if data != held:
             with _folder(registry.directory, create=True) as folder:
                 _write(folder, _name(identifier), data)
-        return _revision(owner, data)
+        kept = _revision(owner, data)
+        if receipts is not None:
+            receipts.remember(identifier, write, epoch, revision, kept, after)
+        return kept
 
 
 def move(library: Path, old: str, new: str) -> bool:
     """Keep both moves live progress to the remix. Rollback backups belong to the original installation."""
     try:
         with _folder(library) as folder:
-            os.rename(_name(old), _name(new), src_dir_fd=folder, dst_dir_fd=folder)
+            safe_io.rename_unoccupied(_name(old), _name(new), source_dir=folder, target_dir=folder)
     except FileNotFoundError:
         return False
     return True

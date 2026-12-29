@@ -1,6 +1,7 @@
 import { host } from '#sdk'
 import { callStudioOnly, describeRequestError } from '#core/backend.js'
 import { RPC_BUILD_RESTORE } from '#core/rpc.js'
+import { snapshotTime } from './build-snapshots.js'
 
 /** A complete or incomplete restore already acted on the project. */
 export async function restoreProjectBuild(game, snapshot, target, title, rebuild, onLibraryChanged) {
@@ -19,9 +20,10 @@ export async function restoreProjectBuild(game, snapshot, target, title, rebuild
   if (answer?.code === 'PARTIAL' || answer?.problems?.length) {
     onLibraryChanged()
     const detail = answer.problems?.[0]
-    const backup = answer.backup ? ` (snapshot ${answer.backup})` : ''
+    const savedAt = snapshotTime(answer.backupAt)
+    const backup = savedAt ? ` on ${savedAt}` : ''
 
-    host.notify({ kind: 'error', message: `Restore of ${target} was incomplete. The previous files were saved${backup}.${detail ? ` ${detail}` : ''}` })
+    host.notify({ kind: 'error', message: `Restore of ${target} was incomplete. The previous files were backed up${backup}.${detail ? ` ${detail}` : ''}` })
 
     return true
   }
@@ -41,9 +43,9 @@ export async function restoreProjectBuild(game, snapshot, target, title, rebuild
 
   onLibraryChanged()
   try {
-    const description = title ? `${target} ("${title}")` : `${target} (snapshot ${snapshot.id})`
+    const description = title ? `${target} ("${title}")` : `the ${target}`
     const sent = await rebuild(
-      `I restored the game to ${description} from the hermretro Builds menu. The previous files are saved. Please build it again and check that it still works.`,
+      `I restored the game to ${description} in the hermretro Builds menu. The previous files are saved. Please build it again and check that it still works.`,
       title ? `Restore ${target} · ${title}` : `Restore ${target}`
     )
 

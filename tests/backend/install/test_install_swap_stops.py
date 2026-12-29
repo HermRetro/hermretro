@@ -364,6 +364,25 @@ class Stops(SwapCase):
         self.assertFalse(self.root.exists())
         self.assertEqual((folder / "incoming" / "docs" / "plan.md").read_text(), "plan")
 
+    def test_a_truncated_log_before_the_checkpoint_still_needs_attention(self):
+        folder = self.stop_after("after_carry")
+        self.assertNotIn("carryDigest", json.loads((folder / "change.json").read_text()))
+        log = folder / "carry.jsonl"
+        header, *_ = log.read_bytes().splitlines(keepends=True)
+        log.write_bytes(header)
+        self.recover(folder)
+        self.assertFalse((folder / "resolved.json").exists())
+        self.assertEqual((folder / "incoming" / "docs" / "plan.md").read_text(), "plan")
+
+    def test_an_older_complete_move_log_still_recovers(self):
+        folder = self.stop_after("between_renames")
+        log = folder / "carry.jsonl"
+        log.write_bytes(log.read_bytes().split(b"\n", 1)[1])
+        receipt = folder / "change.json"
+        receipt.write_text(json.dumps({**json.loads(receipt.read_text()), "version": 1}))
+        self.recover()
+        self.assertEqual((self.root / "docs" / "plan.md").read_text(), "plan")
+
     def test_a_different_registry_owner_is_never_replaced(self):
         folder = self.stop_after("between_renames")
         data = self.registry.load()

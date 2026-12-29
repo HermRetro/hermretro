@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...game import game_card, game_id, layout, play, release, saves
+from ...game import game_card, game_id, layout, play, release
 from .. import install_locks
 from . import install_steps
 from ...library.gateway import DeleteError, delete_rpcs, deletion
@@ -153,6 +153,7 @@ def overwrite(game: Path, conflict: Conflict, holder: dict, *, registry, games: 
     def publish():
         nonlocal installed
         installed = _publish(game, registry, games)
+        return installed["id"]
 
     def replace():
         return deletion.delete(
@@ -185,15 +186,9 @@ def overwrite(game: Path, conflict: Conflict, holder: dict, *, registry, games: 
 
 def _publish(staged: Path, registry, games: Path) -> dict:
     """Called with the games and save locks held. Never reuse a missing game's records or saves."""
-    known = registry.load()["games"]
-
-    def available(folder):
-        identifier = game_id(folder)
-        return identifier not in known and not saves.review(registry.directory, identifier)
-
     record = install_steps.record_of(staged)
     title = game_card.load(staged)["title"]
-    root = install_locks.unique_folder(games, title, available=available)
+    root = install_locks.fresh_folder(games, title, registry)
     os.rename(staged, root)
     stamp = deletion.files_revision(root)
     try:
