@@ -41,7 +41,12 @@ movement, save/load and text on the ROM. A ready report verifies conversion only
   Conflicting paths still block conversion. Source files stay unchanged.
 * For a custom event supply `extensions={"EVENT_BUY":("local.shop:trade",{"cost":"price","cash":"field:wallet"})}`
   to the constructor. Install the [V3 action](events.md) first. Values use numbers, or
-  `field:`, `scene:` and `actor:` for source IDs.
+  `bool:` for a switch, `field:`, `scene:` and `actor:` for source IDs.
+* For a native plugin read `report["plugins"]` for folders and unmapped commands with argument names.
+  Review the source to identify its behavior and owner. Implement an equivalent [typed V3 action](plugin-api.md#typed-events).
+  For a package under `plugins/weather/` pass `ports={"weather":{"EVENT_STORM":("local.weather:rain",{"power":"strength"})}}`.
+  Bind every source argument. The converter checks active calls and types. Check the results in play,
+  including behavior outside the event such as engine hooks. The source code stays inactive.
 
 Each scene loads its own indexed background. Keep the shared font and terrain budget in mind.
 Sprites retain [layer order](images.md#layered-sprites), per-piece palettes and priority.
@@ -68,4 +73,4 @@ channel selection and stopping music independently of effects. Check [serial dev
 with a peer or printer and again when disconnected.
 The importer reads collision planes, sprites, placements, prefabs and event scripts, including
 a [GBVM subset](gbvm.md). Unsupported arguments, active scripts or native
-engine extensions block conversion with a source location. Imported JavaScript and native code never run.
+engine extensions without replacements block conversion with a source location. Imported JavaScript and native code never run.

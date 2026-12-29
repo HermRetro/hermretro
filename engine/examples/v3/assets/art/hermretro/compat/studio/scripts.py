@@ -230,9 +230,7 @@ class Scripts:
             return self.call_script(site, args)
         if cmd == "EVENT_GBVM_SCRIPT":
             return self.assembly(site, args)
-        if cmd in self.extensions:
-            return self.extension(site, cmd, args)
-        raise ValueError(f"Unmapped command {cmd}. Port it or bind a V3 plugin event.")
+        return self.extensions.lower(self.game, self.variables, site, cmd, args)
 
     def save(self, site, cmd, args, identifier, branch):
         slot = number(args.get("saveSlot", 0), 0, 2, "save slot")
@@ -308,23 +306,3 @@ class Scripts:
             name, args.get("script"), variables=variables, room=self.catalog.name("scene", site.scene), start=False
         )
         return [("do", action), ("join", name)]
-
-    def extension(self, site, cmd, args):
-        event, params = self.extensions[cmd]
-        values = {}
-        for key, source in params.items():
-            kind, separator, prop = source.partition(":")
-            if not separator:
-                kind, prop = "number", source
-            raw = args.get(prop)
-            if kind == "field":
-                values[key] = self.variables.field(raw, site)
-            elif kind == "number":
-                values[key] = literal(raw)
-            elif kind == "actor":
-                values[key] = site.actor(raw).name
-            elif kind == "scene":
-                values[key] = self.catalog.name(kind, raw)
-            else:
-                raise ValueError(f"Unsupported binding {kind!r}")
-        return [("do", self.game.call(event, **values))]

@@ -2,12 +2,12 @@
  "manifest_schema": 1,
  "package_name": "hermretro-engine",
  "distribution_directory_name": "engine",
- "file_count": 1275,
+ "file_count": 1276,
  "symlink_count": 0,
- "total_bytes": 41268526,
+ "total_bytes": 41272942,
  "suffix_counts": {
   ".js": 480,
-  ".py": 266,
+  ".py": 267,
   ".c": 145,
   ".h": 123,
   ".json": 106,
@@ -33,7 +33,7 @@
   ".html": 1,
   ".song": 1
  },
- "aggregate_sha256": "13c78427af948b7e8b29ca29ea240fab359ec913784ee72b861624bc75762920",
+ "aggregate_sha256": "aea1547bd37f64a0e8b071f3433baf2b90f6ac1505311a613e460978b675d496",
  "entries": [
   {
    "path": "LICENSE",
@@ -1123,9 +1123,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/__init__.py",
    "type": "file",
-   "size": 6487,
+   "size": 6034,
    "mode": "0o644",
-   "sha256": "2d1e2ce9e435f07f09bae40864524a745ae6f8bfce43ad513e3f02552cb2d80b"
+   "sha256": "d2032d2c4356c402610dc54cf1802ac94cdc459c9dfad98da5ba2af442226bce"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/actor_events.py",
@@ -1151,9 +1151,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/catalog.py",
    "type": "file",
-   "size": 8852,
+   "size": 8140,
    "mode": "0o644",
-   "sha256": "212cdad129eaf2babc58d3c23ad7aacfec48d9105f6073fe6231663ac3c225bc"
+   "sha256": "4e15c3258e879909d69549229afc20a39d89f12ea0fc9d16b7fba6504b188cbf"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/controller_options.py",
@@ -1189,6 +1189,13 @@
    "size": 3910,
    "mode": "0o644",
    "sha256": "262cbb2dfc20ebc3914a70999c6ed4dd8521ca0de540732e8c42f5b3afd34c57"
+  },
+  {
+   "path": "examples/v3/assets/art/hermretro/compat/studio/extensions.py",
+   "type": "file",
+   "size": 6348,
+   "mode": "0o644",
+   "sha256": "3931e306ddff2529be37f5af0e38444c0d83caf834bc3dcfc47664e11868ae2b"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/field_table.py",
@@ -1319,9 +1326,9 @@
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/scripts.py",
    "type": "file",
-   "size": 14883,
+   "size": 13981,
    "mode": "0o644",
-   "sha256": "dde8a31dd3a77b45d7f36e1f7e539497d826706618ea3f5a33cb0a2364f6d3e8"
+   "sha256": "39c2145ec8ffc128d5fca4096e14bcf9bc688020125063c97a5212811453773d"
   },
   {
    "path": "examples/v3/assets/art/hermretro/compat/studio/sound.py",
@@ -3594,9 +3601,9 @@
   {
    "path": "examples/v3/src/baked/index.json",
    "type": "file",
-   "size": 97695,
+   "size": 97830,
    "mode": "0o644",
-   "sha256": "1a297a82ecbdff24ded44631917fdc7684d6bb6fe43f3c3390fd8cac2aa92eee"
+   "sha256": "8f8b00c217dd538d5ed183006743696da979a5ea0d783d85ba3103a2563c9e93"
   },
   {
    "path": "examples/v3/src/baked/plugin_hrp_drift_impl.c",

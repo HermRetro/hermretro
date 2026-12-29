@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from ...game import Game
 from .catalog import Catalog, Diagnostics, string
+from .extensions import Extensions
 from .files import read_project
 from .maps import image
 from .repairs import Repairs
@@ -13,35 +14,19 @@ from .values import Variables
 RESOURCES = {"scene": "room", "actor": "actor", "trigger": "actor", "variable": "field"}
 
 
-def bindings(mapping):
-    if mapping is None:
-        return {}
-    if not isinstance(mapping, dict):
-        raise ValueError("Map GB Studio commands to (plugin:event, parameters)")
-    for cmd, entry in mapping.items():
-        string(cmd, "event command")
-        if not isinstance(entry, (tuple, list)) or len(entry) != 2 or not isinstance(entry[1], dict):
-            raise ValueError(f"{cmd}: expected (plugin:event, parameters)")
-        event, params = entry
-        if ":" not in string(event, "plugin event"):
-            raise ValueError(f"{cmd}: name a V3 plugin:event")
-        for key, value in params.items():
-            string(key, "plugin argument")
-            string(value, "source argument")
-    return mapping
-
-
 class StudioProject:
     """Preflight one source snapshot. A blocked project cannot replace a working game."""
 
-    def __init__(self, source, *, overrides=None, extensions=None, repairs=()):
+    def __init__(self, source, *, overrides=None, extensions=None, repairs=(), ports=None):
         self._catalog = None
         self._game = None
         self._diag = Diagnostics()
+        self._extensions = Extensions()
         self._budget = None
         try:
             catalog = Catalog(*read_project(source), self._diag)
             self._catalog = catalog
+            self._extensions.configure(catalog, extensions, ports)
             catalog.repairs = Repairs(repairs, self._diag)
             catalog.apply(deepcopy(overrides))
             mode = catalog.options.get("colorMode", "mono")
@@ -62,7 +47,8 @@ class StudioProject:
             variables = Variables(catalog, game)
             self._diag.note("V3 uses its own physics, interaction distances, camera, frame timing and scene cuts.")
             self._diag.note("Editor metadata and unused resources stay in the source project.")
-            Scenes(catalog, game, variables, bindings(extensions)).convert()
+            Scenes(catalog, game, variables, self._extensions).convert()
+            self._extensions.finish()
             variables.finish()
             if not self._diag.blockers:
                 game.studio_ids = {
@@ -96,6 +82,7 @@ class StudioProject:
                 suggestions=self._diag.suggestions(limit),
                 repairs=deepcopy(self._diag.repairs),
                 budget=deepcopy(self._budget),
+                **self._extensions.summary(limit),
                 **summary,
             )
         c = self._catalog
@@ -106,7 +93,8 @@ class StudioProject:
                 start=c.options.get("startSceneId") if c else None,
                 counts=dict(c.counts) if c else {},
                 commands=dict(self._diag.commands),
-                extensions=c.extensions if c else [],
+                extensions=self._extensions.paths,
+                **self._extensions.summary(),
                 unsupported=self._diag.blockers,
                 changes=self._diag.changes,
                 repairs=self._diag.repairs,

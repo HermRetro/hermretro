@@ -103,7 +103,6 @@ class Catalog:
         self.names = {}
         self.singles = {}
         self.children = defaultdict(list)
-        self.extensions = []
         self.counts = Counter()
         for path, data in sorted(files.items()):
             if path.endswith(".gbsres"):
@@ -111,21 +110,6 @@ class Catalog:
                     self._index(path, document(data, path))
                 except ValueError as exc:
                     diagnostics.block(path, exc)
-            elif path.startswith("plugins/") and PurePosixPath(path).suffix.lower() in (
-                ".c",
-                ".h",
-                ".s",
-                ".asm",
-                ".js",
-                ".ts",
-                ".mjs",
-                ".wasm",
-            ):
-                self.extensions.append(path)
-                if "/events/" not in path or not path.endswith((".js", ".ts", ".mjs")):
-                    diagnostics.block(path, "Port native engine or executable extensions explicitly into a V3 plugin")
-        if self.extensions:
-            diagnostics.note("Imported extension code never runs. Referenced plugin events require V3 bindings.")
         self.options = self.singles.get("settings", {})
         self._children()
 

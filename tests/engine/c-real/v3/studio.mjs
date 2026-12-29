@@ -195,6 +195,43 @@ g.build()`,
   );
 });
 
+test("a reviewed V3 action replaces a Studio engine plugin without executing its source", { skip }, async (t) => {
+  const project = await starter(t);
+  await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+    scene.script = [
+      { id: "storm", command: "EVENT_STORM", args: { strength: 17, wet: true, output: "0" } },
+      { id: "dry", command: "EVENT_STORM", args: { strength: 23, wet: false, output: "1" } },
+    ];
+  });
+  await add(project, "plugins/weather/events/storm.js", "throw new Error('Unexpected source evaluation');");
+  await add(project, "plugins/weather/engine/src/core/storm.c", "#error imported source compiled");
+  await add(project, "plugins/weather/compile.js", "throw new Error('Unexpected compiler hook');");
+  await compose(
+    t,
+    `from hermretro import StudioProject
+path="assets/source.zip"
+report=StudioProject(path).report(limit=2)
+assert report["plugins"]["unmapped"]=={"EVENT_STORM":["output","strength","wet"]},report
+params={"amount":"strength","active":"bool:wet","target":"field:output"}
+p=StudioProject(path,ports={"weather":{"EVENT_STORM":("local.weather:rain",params)}})
+assert p.report()["ready"],p.report()
+g=p.game()
+g.check("wet","-:24",overflow=0,**{p.name("variable","0"):17,p.name("variable","1"):-23})
+g.build()`,
+    {
+      ...(await archive(project)),
+      "assets/plugins/local.weather/plugin.json": JSON.stringify({
+        id: "local.weather",
+        api: 1,
+        version: "1.0.0",
+        events: { rain: ["amount:u8", "active:bool", "target:field"] },
+      }),
+      "assets/plugins/local.weather/src/plugin.c":
+        "void HR(rain)(uint8_t amount, uint8_t active, int16_t *target) BANKED { *target=active ? amount : -(int16_t)amount; }\n",
+    },
+  );
+});
+
 test("prefab overrides, GBVM, by-reference calls and a bound plugin event share fields", { skip }, async (t) => {
   const project = await starter(t);
   await modify(project, "project/variables.gbsres", (source) => {
