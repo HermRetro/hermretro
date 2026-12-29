@@ -205,7 +205,7 @@ await runScenarios([
   },
   {
     name: 'page-games-unavailable',
-    body: async ({ answered, buildScenario, check, hides, mount, page, scenario, shows, tab }) => {
+    body: async ({ answered, buildScenario, check, click, ctx, hides, mount, page, scenario, shows, tab }) => {
       const id = 'aaa111aaa111'
       const game = { id, state: 'ready', title: 'Comet Drift', source: true }
       const failure = 'Could not read the game library.'
@@ -290,10 +290,43 @@ await runScenarios([
         hides('No games yet')
       })
 
+      const recoveryFolders = ['/games/.hermretro-installs/recovered/Comet-1', '/games/.hermretro-installs/recovered/Orbit-2']
+      scenario.games = answered({ ...partial, recoveryFolders })
+      await studio.rerender()
+      const folders = () => studio.node.querySelectorAll('.cs-gfolder[role="alert"]')
+      check('each interrupted change stays visible even on an unreadable shelf', () => {
+        assert.equal(folders().length, 2)
+        shows('Game recovery needed')
+        shows('Comet-1')
+        shows('Orbit-2')
+      })
+      await click('Open recovery folder', folders()[1])
+      check('the folder action targets the chosen recovery', () => {
+        assert.equal(scenario.revealed, recoveryFolders[1])
+      })
+      scenario.games = answered({ ...loaded, recoveryFolders: [recoveryFolders[0]] })
+      await studio.rerender()
+      const reveal = ctx.os.revealPath
+      ctx.os.revealPath = async () => false
+      await click('Open recovery folder')
+      ctx.os.revealPath = reveal
+      check('a remote shelf copies the full recovery path and still shows playable games', () => {
+        assert.equal(scenario.clipboard.at(-1), recoveryFolders[0])
+        shows('Comet Drift')
+        hides('Orbit-2')
+      })
+      scenario.games = answered({ ...loaded, games: [], recoveryFolders })
+      await studio.rerender()
+      check('an interrupted game alone does not look like a fresh library', () => {
+        assert.equal(folders().length, 2)
+        hides('No games yet')
+      })
+
       scenario.games = answered({ ok: true, games: [], unavailable: [], pending: [] })
       await studio.rerender()
       check('a successful empty library shows the empty state', () => {
         shows('No games yet')
+        hides('Game recovery needed')
         assert.equal(Boolean(studio.node.querySelector('.cs-empty')), true, 'in the layout that sets the instructions beside the artwork')
         hides(partialFailure)
       })

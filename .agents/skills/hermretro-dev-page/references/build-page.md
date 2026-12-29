@@ -261,7 +261,9 @@ a tool runs it reads the session's `open_requests` and renders them as cards. A 
   first, with Show to jump to the build's turn and highlight it. Restore matches a completed build to its
   saved snapshot by reference. Compact result rows use the call ID and exact result timestamp
   confirmed for that reference. The current build offers Restore after the project changes.
-  Legacy snapshots without an exact match and before-restore backups appear by date and time,
+  A completed ROM build whose reference has no match shows “no restore point” in Builds.
+  The Builds button warns when this happens to the latest build.
+  Snapshots without an exact match and before-restore backups appear by date and time,
   including for games without a conversation. Backup rows also show the ID. Confirming a selection
   calls `build_restore` to save the current project and put the earlier files back. A complete restore
   submits a rebuild and opens a conversation when needed. An incomplete restore shows the file

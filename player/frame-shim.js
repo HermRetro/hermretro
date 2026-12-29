@@ -3,8 +3,8 @@
  * Source: page/frame/. Rebuild: node tools/bundle/bundle.mjs
  * Inlined first in the player frame page by the player backend (backend/player/); imports nothing.
  * build: esbuild 0.28.2
- * sources: sha256 ad1b4f41e00e5d7efc78131cd5785a4e4d905709966fc310261e7d580766b3bd
- * body: sha256 0dbad0a106140b85c34c9bcd1f2afadc8185761b2b1aca5f8851bb9c5eeab921
+ * sources: sha256 4ec4c30a913fcca5f7004861e8ae5d53950b525189b9101a114f2d60a06b22b9
+ * body: sha256 b9b0e8ae19da6e82d00babb8a78373b81de40156285f58b3142f47981c82e769
  */
 (() => {
   // page/shared/player/protocol.js
@@ -36,7 +36,8 @@
     STATE: "state",
     MARKS: "marks",
     TAKEN: "marks-taken",
-    FLUSHED: "flushed"
+    FLUSHED: "flushed",
+    SAVE_RECOVERED: "save-recovered"
   });
   var VIEWS = Object.freeze(["full", "screen", "device"]);
   var PRESSABLE = Object.freeze(["play", "sound", "restart", "history", "screenshot", "record-video", "annotate"]);
@@ -253,6 +254,11 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
 .hr-card div{display:flex;justify-content:flex-end;gap:6px}
 .hr-card button{min-height:30px;padding:5px 11px;border:0;border-radius:8px;background:transparent;color:#9aa8c0;font:600 12.5px inherit;cursor:pointer}
 .hr-card button[data-primary]{background:var(--hr-accent,#3d7bff);color:#fff}
+.hr-save{position:fixed;z-index:50;bottom:6px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;width:max-content;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;padding:8px;border:1px solid #ffffff33;border-radius:10px;box-shadow:0 6px 16px #0006;background:#141b29;color:#fff;font:13px/1.3 system-ui,sans-serif}
+.hr-save strong{padding:0 4px;color:#ffcc80}
+.hr-save button{background:#ffffff12;color:inherit;border:1px solid #ffffff33;border-radius:6px;min-height:28px;padding:4px 8px;font:inherit;cursor:pointer}
+.hr-save button:hover{background:#ffffff24}
+.hr-save button:disabled{opacity:.6;cursor:wait}
 `;
   var FRAME_CSS = FULL + INLINE + ENGINE_ANNOTATE + OVERLAY;
 
@@ -479,19 +485,19 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
   var modifiers = /* @__PURE__ */ new Set(["shift", "control", "alt", "meta", "tab", "escape"]);
   function bindingsFor(custom) {
     const owner = /* @__PURE__ */ new Map();
-    for (const [button, standard2] of Object.entries(defaults)) {
-      const override = custom?.[button.toLowerCase()];
+    for (const [button2, standard2] of Object.entries(defaults)) {
+      const override = custom?.[button2.toLowerCase()];
       const keys = Array.isArray(override) && override.length ? override : standard2;
       for (const key of keys) {
-        if (typeof key === "string" && key && key.length <= 24 && !modifiers.has(key.toLowerCase())) owner.set(key.toLowerCase(), button);
+        if (typeof key === "string" && key && key.length <= 24 && !modifiers.has(key.toLowerCase())) owner.set(key.toLowerCase(), button2);
       }
     }
     owner.set("p", "Select");
     const buttons = Object.fromEntries(Object.keys(defaults).map((name) => [name, []]));
-    for (const [key, button] of owner) buttons[button].push(cap(key));
-    for (const [button, primary, alias] of [["A", "Z", "J"], ["B", "X", "K"]]) {
-      if (buttons[button].includes(primary) && buttons[button].includes(alias)) {
-        buttons[button] = buttons[button].filter((key) => key !== alias);
+    for (const [key, button2] of owner) buttons[button2].push(cap(key));
+    for (const [button2, primary, alias] of [["A", "Z", "J"], ["B", "X", "K"]]) {
+      if (buttons[button2].includes(primary) && buttons[button2].includes(alias)) {
+        buttons[button2] = buttons[button2].filter((key) => key !== alias);
       }
     }
     return { buttons, owner };
@@ -501,8 +507,8 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
   function gameKey(key, bindings = standard) {
     if (typeof key !== "string") return null;
     const name = key.toLowerCase();
-    const button = bindings.owner.get(name);
-    if (!button) return null;
+    const button2 = bindings.owner.get(name);
+    if (!button2) return null;
     return cap(name);
   }
 
@@ -514,11 +520,11 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     if (!PRESSABLE.includes(action)) {
       return false;
     }
-    const button = playerRoot()?.querySelector(`[data-action="${action}"]`);
-    if (!button || button.disabled) {
+    const button2 = playerRoot()?.querySelector(`[data-action="${action}"]`);
+    if (!button2 || button2.disabled) {
       return false;
     }
-    button.click();
+    button2.click();
     return true;
   }
   function chooseFinish(id) {
@@ -718,13 +724,104 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     };
   }
 
+  // page/frame/save-recovery.js
+  function download(bytes) {
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    const title = document.title.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 80);
+    link.download = `${title || "hermretro"}.sav`;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+  }
+  function button(label, click) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.textContent = label;
+    node.addEventListener("click", click);
+    return node;
+  }
+  function saveRecovery({ retry, read, discard }) {
+    const bar = document.createElement("div");
+    const status = document.createElement("strong");
+    const again = button("Retry save", retry);
+    const exportSave = button("Download save", () => {
+      try {
+        download(read());
+      } catch {
+        status.textContent = "Save download failed";
+      }
+    });
+    const cancel = button("Cancel", () => {
+      show();
+      ask.focus();
+    });
+    const confirm = button("Discard & reload", discard);
+    const ask = button("Discard…", () => {
+      status.textContent = "Discard unsaved progress?";
+      bar.replaceChildren(status, cancel, confirm);
+      cancel.focus();
+    });
+    let conflict;
+    const show = () => {
+      status.textContent = conflict ? "Save conflict" : "Progress unsaved";
+      again.hidden = conflict;
+      bar.replaceChildren(status, again, exportSave, ask);
+    };
+    bar.className = "hr-save";
+    status.setAttribute("role", "alert");
+    bar.addEventListener("keydown", (event) => event.stopPropagation());
+    document.body.append(bar);
+    return {
+      failed(refused) {
+        if (conflict !== refused) {
+          conflict = refused;
+          show();
+        }
+      },
+      busy(saving) {
+        again.disabled = ask.disabled = confirm.disabled = saving;
+      },
+      remove: () => bar.remove()
+    };
+  }
+
   // page/frame/saves.js
   var SAVE_KEY = "extram";
   var KEEPALIVE_BYTES = 64 * 1024;
+  var WRITE_MS = 1800;
   var RUNTIME_READY2 = "hermretro-player-runtime";
   var RESTART = '.codex-game-view [data-action="restart"]';
   var SAVING = "battery-save";
   var HIDDEN = "pagehide";
+  async function upload(revision, body) {
+    const controller = new AbortController();
+    let timer;
+    const write = async () => {
+      const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, {
+        method: "POST",
+        body,
+        keepalive: body.length <= KEEPALIVE_BYTES,
+        signal: controller.signal
+      });
+      if (response.status === 409) return { refused: true };
+      const answer = response.ok ? await response.json() : null;
+      return typeof answer?.revision === "string" && answer.revision ? { revision: answer.revision } : null;
+    };
+    try {
+      const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          resolve(null);
+        }, WRITE_MS);
+      });
+      return await Promise.race([write(), timeout]);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   function batterySave({ save, saveRevision }, hold3) {
     if (save === void 0) {
       return null;
@@ -737,49 +834,88 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     let retry = false;
     let running = null;
     let vm = null;
-    const send = async (value, bytes) => {
-      const body = bytes ?? Uint8Array.from(JSON.parse(value));
-      try {
-        const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, { method: "POST", body, keepalive: body.length <= KEEPALIVE_BYTES });
-        const answer = response.ok ? await response.json() : null;
-        refused = response.status === 409;
-        if (typeof answer?.revision !== "string") {
-          return false;
+    let reading = false;
+    let recovery = null;
+    let discarded = false;
+    const read = () => {
+      if (vm?.extRamUpdated) {
+        reading = true;
+        try {
+          vm.updateExtRam();
+          vm.extRamUpdated = false;
+        } finally {
+          reading = false;
         }
-        revision = answer.revision;
-        held = value;
-        return true;
-      } catch {
-        return false;
       }
     };
-    const run = async () => {
-      try {
-        while (!refused && wanted !== held) {
-          retry = false;
-          if (!await send(wanted, wantedBytes) && !retry) break;
+    const failed = () => {
+      recovery ??= saveRecovery({
+        read: () => {
+          read();
+          if (!wantedBytes) throw new Error("No save available.");
+          return wantedBytes;
+        },
+        retry: () => void flush("retry-save").finally(() => hold3("retry-save", false)),
+        discard: () => {
+          discarded = true;
+          post({ cs: FROM_FRAME.SAVE_RECOVERED, discarded: true });
+          location.reload();
         }
-        return refused || wanted === held;
+      });
+      recovery.failed(refused);
+    };
+    const run = async () => {
+      recovery?.busy(true);
+      let retried = false;
+      try {
+        while (true) {
+          const value = wanted;
+          retry = false;
+          const result = await upload(revision, wantedBytes);
+          if (!result?.revision) {
+            refused = Boolean(result?.refused);
+            if (!refused && retry && !retried) {
+              retried = true;
+              continue;
+            }
+            failed();
+            return false;
+          }
+          revision = result.revision;
+          held = value;
+          if (wanted === held) break;
+          retried = false;
+        }
+        if (recovery) {
+          recovery.remove();
+          recovery = null;
+          post({ cs: FROM_FRAME.SAVE_RECOVERED });
+        }
+        return true;
       } finally {
+        recovery?.busy(false);
         running = null;
       }
     };
     const drain = () => {
+      if (refused || discarded) return Promise.resolve(false);
       if (running) {
         retry = true;
-      } else if (!refused && wanted !== held) {
+      } else if (wantedBytes && (recovery || wanted !== held)) {
         running = run();
       }
       return running ?? Promise.resolve(true);
     };
     const flush = (reason = SAVING) => {
-      const pending = running;
+      if (discarded) return Promise.resolve(false);
       hold3(reason, true);
-      if (vm?.extRamUpdated) {
-        vm.extRamUpdated = false;
-        vm.updateExtRam();
+      try {
+        read();
+      } catch {
+        failed();
+        return Promise.resolve(false);
       }
-      return !pending && running ? running : drain();
+      return running ?? drain();
     };
     const resume = () => hold3(SAVING, false);
     addEventListener(RUNTIME_READY2, ({ detail }) => {
@@ -789,39 +925,44 @@ html[data-hr-ui=inline] .codex-game-view[data-annotating=true] .cgv-status{displ
     addEventListener("pageshow", (event) => {
       if (event.persisted) hold3(HIDDEN, false);
     });
+    let waiting = false;
     let restarting = false;
+    const finishRestart = () => {
+      waiting = false;
+      hold3("restart", false);
+    };
     document.addEventListener("click", (event) => {
       const restart = event.target?.closest?.(RESTART);
       if (restart && !restarting) {
         event.stopImmediatePropagation();
         event.preventDefault();
-        void flush().then((kept) => {
+        if (waiting) return;
+        waiting = true;
+        void flush("restart").then((kept) => {
           if (kept) {
             restarting = true;
             restart.click();
             restarting = false;
             if (restart.dataset.restarting === "true") {
-              document.addEventListener("hermretro-restart-complete", resume, { once: true });
+              document.addEventListener("hermretro-restart-complete", finishRestart, { once: true });
               return;
             }
           }
-          setTimeout(resume);
+          setTimeout(finishRestart);
         });
       }
     }, true);
     return {
       seed: held,
       write(value) {
-        if (value === wanted) {
-          void drain();
-          return;
-        }
-        const parsed = JSON.parse(value);
-        if (parsed.length) {
+        if (discarded) return;
+        if (value !== wanted) {
+          const parsed = JSON.parse(value);
+          if (!parsed.length) return;
           wanted = value;
           wantedBytes = Uint8Array.from(parsed);
-          void drain();
         }
+        if (!reading) void drain();
       },
       flush,
       resume

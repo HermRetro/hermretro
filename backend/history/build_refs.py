@@ -11,12 +11,24 @@ from ..hermes import api as hermes_api
 
 _BUILD_REF_PREFIX = re.compile(r'^\{\s*"buildRef"\s*:\s*"([0-9a-f]{32})"\s*[,}]')
 _SPILL_PREVIEW = re.compile(r"^Preview \(first [0-9]+ chars\):\n", re.MULTILINE)
-_LISTING_FIELDS = ("identity", "at", "builds", "files", "bytes", "reason", "buildRefs", "buildCalls", "from", "backup")
+_LISTING_FIELDS = (
+    "game",
+    "identity",
+    "at",
+    "builds",
+    "files",
+    "bytes",
+    "reason",
+    "buildRefs",
+    "buildCalls",
+    "from",
+    "backup",
+)
 
 
 @lru_cache(maxsize=128)
 def cached_listing(path: Path, revision: tuple[int, ...]) -> dict | None:
-    """Keep only the fields needed by other_game and public_snapshot, never the per-file digests and stamps."""
+    """Keep only the fields needed for listing and identity checks, never the per-file digests and stamps."""
     with path.open(encoding="utf-8") as source:
         text = source.read()
         if shelf_reads.stamp(os.fstat(source.fileno())) != revision:

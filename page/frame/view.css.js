@@ -47,6 +47,11 @@ const OVERLAY = `
 .hr-card div{display:flex;justify-content:flex-end;gap:6px}
 .hr-card button{min-height:30px;padding:5px 11px;border:0;border-radius:8px;background:transparent;color:#9aa8c0;font:600 12.5px inherit;cursor:pointer}
 .hr-card button[data-primary]{background:var(--hr-accent,#3d7bff);color:#fff}
+.hr-save{position:fixed;z-index:50;bottom:6px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;width:max-content;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;padding:8px;border:1px solid #ffffff33;border-radius:10px;box-shadow:0 6px 16px #0006;background:#141b29;color:#fff;font:13px/1.3 system-ui,sans-serif}
+.hr-save strong{padding:0 4px;color:#ffcc80}
+.hr-save button{background:#ffffff12;color:inherit;border:1px solid #ffffff33;border-radius:6px;min-height:28px;padding:4px 8px;font:inherit;cursor:pointer}
+.hr-save button:hover{background:#ffffff24}
+.hr-save button:disabled{opacity:.6;cursor:wait}
 `
 
 export const FRAME_CSS = FULL + INLINE + ENGINE_ANNOTATE + OVERLAY

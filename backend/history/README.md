@@ -29,8 +29,13 @@ snapshot's `buildRefs`, including when unchanged files reuse an existing snapsho
 Hermes tool call ID for the game's bound conversation. When a compact resume omits the body, the
 Build page matches the call ID and exact result timestamp against a stored result that carries the
 same reference. Without a confirmed match the outcome is unknown and Restore is disabled for that
-numbered build. The menu lists unmatched legacy snapshots and before-restore backups by date and time.
-Selecting one restores that snapshot by ID through the same validation and backup steps.
+numbered build. The menu lists unmatched snapshots and before-restore backups by date and time,
+including after a chat is removed or replaced. Listing checks the metadata's game, identity and reason.
+Selecting a dated copy restores by ID through the same validation and backup steps. For a build snapshot
+with a reference the page also sends that reference for verification.
+
+The hook logs a warning if a size limit or write failure prevents a snapshot. A completed ROM build
+with a known reference and no matching restore point gets a warning in Builds. The build stays successful.
 
 ## What `build_restore` answers
 

@@ -5,7 +5,7 @@ import { createRegistration, emit } from '#core/events.js'
 import { callStudioOnly, describeRequestError, studioError } from '#core/backend.js'
 import { ID } from '#core/ids.js'
 import { routingVisit, StudioProfileMissing } from '#core/routing.js'
-import { RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP, RPC_GAME_UPDATE } from '#core/rpc.js'
+import { RPC_GAME_DELETE, RPC_GAME_GO_BACK, RPC_GAME_INSTALL, RPC_GAME_JOBS, RPC_GAME_SHARE, RPC_GAME_SHARE_SETUP, RPC_GAME_UPDATE } from '#core/rpc.js'
 import { revealOrCopy } from '#shared/ui/links.js'
 import { finishSwap, holdForSwap, restoreSwap } from '#areas/player/index.js'
 
@@ -77,10 +77,23 @@ function record(ctx, job) {
 
   if (!running(job) && before?.state !== job.state) {
     STALE.set(STALE.get() + 1)
-    endSwap(job.id, (job.state === 'succeeded' && job.result?.changed !== false) || job.error?.changed === true || job.error?.code === 'RECOVERY_NEEDED')
+    endSwap(job.id, playerChanged(job))
     removed(job)
     settle(ctx, job)
   }
+}
+
+function playerChanged(job) {
+  if (job.kind === 'delete') {
+    const done = job.result ?? job.error
+    return done?.part !== 'source' && (job.state === 'succeeded' || done?.trashed?.length > 0)
+  }
+  if (job.state !== 'succeeded') return job.error?.changed === true || job.error?.code === 'RECOVERY_NEEDED'
+  // An overwrite installs into a new folder first. A cleanup failure can leave the original game playable.
+  if (job.kind === 'install' && job.result?.id && job.result.id !== swaps.get(job.id)?.id) {
+    return Boolean(job.result.replaced)
+  }
+  return job.result?.changed !== false
 }
 
 /** `left`: the game left the library (a whole delete that finished; an overwrite may put the new game at the same id). */
@@ -175,7 +188,8 @@ export function useStarted(ctx) {
 
 function swapTarget(method, params) {
   if (method === RPC_GAME_UPDATE) return params.updateId
-  if (method === RPC_GAME_GO_BACK) return params.id
+  if (method === RPC_GAME_GO_BACK || method === RPC_GAME_DELETE) return params.id
+  if (method === RPC_GAME_INSTALL && params.conflict?.choice === 'overwrite') return params.conflict.holder
   if (method === RPC_GAME_INSTALL) return params.holder
 }
 

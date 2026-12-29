@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from backend.hermes import host
 from backend.game import game_card, game_cover, layout, licence, play, release, shelf_reads
 from backend.library.gateway import jobs, rpcs
-from backend.install import install_build
+from backend.install import gateway as installs, install_build
 from backend.game.project import game_id
 from backend.system import paths
 from tests.support import FakeBrokerClient, isolated_home, make_installed_game, make_library_game, make_project
@@ -331,3 +331,32 @@ class ShelfSummary(unittest.TestCase):
         missing = self.status(request)
         self.assertEqual(missing["code"], "NO_GAME")
         self.assertTrue(missing["summary"])
+
+    def test_emulator_reopens_an_interrupted_game_before_its_first_shelf_read(self):
+        self.ctx.profile_name = "hermretro"
+        identifier, root = make_library_game(self.home)
+        request = {"id": identifier, "summary": True}
+        away = root.rename(self.home.base / "previous")
+
+        def recover(_games, _registry, _workers):
+            away.rename(root)
+            return []
+
+        with patch.object(installs, "recover", side_effect=recover) as repair:
+            self.assertEqual(self.status(request)["game"]["id"], identifier)
+            self.assertEqual(self.status(request)["game"]["id"], identifier)
+        repair.assert_called_once()
+
+    def test_status_recovers_a_missing_keep_both_entry_before_seeding_from_the_broker(self):
+        self.ctx.profile_name = "hermretro"
+        root = make_project(paths.games_dir(create=True), "Kept")
+        identifier = game_id(root)
+
+        def recover(_games, registry, _workers):
+            registry.upsert(str(root))
+            return []
+
+        with patch.object(installs, "recover", side_effect=recover), patch.object(host, "try_connect") as seed:
+            answer = self.status({"id": identifier, "summary": True})
+        seed.assert_not_called()
+        self.assertEqual(answer["game"]["id"], identifier)

@@ -103,6 +103,9 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   const onSetUpDevice = () => void setup.start()
   const list = games.data?.games
   const folder = jsx(GamesFolder, { ctx, path: games.data?.gamesDir }, 'folder')
+  const recovery = Array.isArray(games.data?.recoveryFolders)
+    ? games.data.recoveryFolders.map(path => jsx(GamesFolder, { ctx, path, recovery: true }, path))
+    : []
   const [dialog, open] = useState(null)
   const [reviewing, setReviewing] = useState(null)
   const changes = gameChanges(ctx, open)
@@ -141,6 +144,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
         style: { gap: 12, maxWidth: '72ch' },
         children: [
           jsx('div', { role: 'alert', children: notice }),
+          ...recovery,
           jsx('div', { children: newGame })
         ]
       }, 'err')
@@ -164,7 +168,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
     children
   })
 
-  if (!list.length) {
+  if (!list.length && !recovery.length) {
     return library([
       jsx(DeviceStrip, { hardwareOn, onSetUpDevice }, 'dev'),
       jsxs(
@@ -200,6 +204,7 @@ const GamesPage = memo(function GamesPage({ shell, jobs }) {
   return library([
     jsx(PageHead, { title: 'Your games', children: [jsx(DeviceChip, { hardwareOn, onSetUpDevice }, 'hw'), addGame, jsx('span', { style: { display: 'contents' }, children: newGame }, 'new')] }, 'head'),
     notice ? jsx('div', { role: 'alert', children: notice }, 'err') : null,
+    ...recovery,
     jsxs('section', {
       'aria-label': 'My games',
       className: 'cs-mine',

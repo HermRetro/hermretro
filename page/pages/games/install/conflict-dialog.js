@@ -1,8 +1,8 @@
 // Overwrite's choice carries the Delete plan's revision, so a game that changed since is refused.
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, Input, jsx, jsxs, useEffect, useState } from '#sdk'
-import { callStudioOnly, studioError } from '#core/backend.js'
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, Input, jsx, jsxs, useEffect, useRef, useState } from '#sdk'
 import { on } from '#core/events.js'
-import { RPC_GAME_DELETE } from '#core/rpc.js'
+import { readDeletePlan } from '#pages/games/delete/plan.js'
+import { Removals } from '#pages/games/delete/removals.jsx'
 import { Working } from '#shared/ui/working.js'
 
 function blocker(plan) {
@@ -31,33 +31,11 @@ function titleBlocker(title, titles) {
   return titles.some(other => fold(other) === fold(title)) ? 'Taken' : null
 }
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
-
-function List({ title, items }) {
-  return items.length
-    ? jsxs('section', {
-        children: [jsx('h4', { children: title }), jsx('ul', { children: items.map(item => jsx('li', { children: item }, item)) })]
-      })
-    : null
-}
-
-function Changes({ changes, plan }) {
-  const chats = plan.chats?.length ?? 0
-
-  return jsxs('div', {
-    className: 'cs-dl-changes',
-    children: [
-      jsx(List, { items: [...changes.deleted, ...(chats ? [plural(chats, 'chat')] : [])], title: 'Deleted' }),
-      jsx(List, { items: changes.replaced, title: 'Replaced' }),
-      jsx(List, { items: changes.added, title: 'Added' })
-    ]
-  })
-}
-
-export function ConflictDialog({ conflict, mode, onChoose, onClose }) {
+export function ConflictDialog({ conflict, mode, onChoose, onClose, onChanged }) {
   // null: Overwrite, Rename or Skip; { plan: null }: Overwrite's plan being read; { plan }: Overwrite's confirmation;
   // { title }: Rename's title being typed.
   const [step, setStep] = useState(null)
+  const reading = useRef(null)
   const { holder, rename } = conflict
   const changes = mode ? conflict.changes?.[mode] : null
   const plan = step?.plan
@@ -66,6 +44,7 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose }) {
   const [gone, setGone] = useState(() => new Set())
 
   useEffect(() => setGone(new Set()), [conflict])
+  useEffect(() => () => { reading.current = null }, [conflict, mode])
   useEffect(
     () =>
       on('games.removed', removed => {
@@ -77,6 +56,7 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose }) {
   )
 
   const close = () => {
+    reading.current = null
     setStep(null)
     onClose()
   }
@@ -88,16 +68,12 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose }) {
 
   const overwrite = async () => {
     const state = { plan: null }
-
+    reading.current = state
     setStep(state)
 
-    let read
-
-    try {
-      read = await callStudioOnly(RPC_GAME_DELETE, { action: 'plan', id: holder.id })
-    } catch (error) {
-      read = { ok: false, error: studioError(error, 'overwrite games') }
-    }
+    const read = await readDeletePlan(holder.id, 'overwrite games')
+    if (reading.current !== state) return
+    reading.current = null
 
     if (read?.ok !== true) {
       close()
@@ -105,7 +81,12 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose }) {
       return
     }
 
-    setStep(current => (current === state ? { plan: read } : current))
+    if (read.filesRevision && read.filesRevision !== holder.filesRevision) {
+      close()
+      onChanged()
+      return
+    }
+    setStep({ plan: read })
   }
 
   const asking = () => [
@@ -128,7 +109,7 @@ export function ConflictDialog({ conflict, mode, onChoose, onClose }) {
 
     return [
       jsx(DialogHeader, { children: jsx(DialogTitle, { children: `Overwrite ${holder.title}?` }) }, 'head'),
-      plan ? jsx(Changes, { changes, plan }, 'changes') : jsx(Working, { quiet: true, children: 'Reading the game…' }, 'reading'),
+      plan ? jsx(Removals, { changes, plan }, 'changes') : jsx(Working, { quiet: true, children: 'Reading the game…' }, 'reading'),
       jsx(
         DialogFooter,
         {

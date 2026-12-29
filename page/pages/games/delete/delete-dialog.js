@@ -1,9 +1,10 @@
 // A choice is sent with the plan's `revision`, so a game that changed since is refused.
 import { atom, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, host, jsx, jsxs, useValue } from '#sdk'
-import { callStudioOnly, studioError } from '#core/backend.js'
 import { RPC_GAME_DELETE } from '#core/rpc.js'
 import { Working } from '#shared/ui/working.js'
 import { startJob } from '#pages/games/install/use-jobs.js'
+import { readDeletePlan } from './plan.js'
+import { Removals } from './removals.jsx'
 
 // { game, plan? }: the dialog on screen.
 const DELETE = atom(null)
@@ -20,13 +21,7 @@ export async function askDelete(game) {
 
   DELETE.set(state)
 
-  let plan
-
-  try {
-    plan = await callStudioOnly(RPC_GAME_DELETE, { action: 'plan', id: game.id })
-  } catch (error) {
-    plan = { ok: false, error: studioError(error, 'delete games') }
-  }
+  const plan = await readDeletePlan(game.id, 'delete games')
 
   if (DELETE.get() !== state) {
     return
@@ -101,7 +96,7 @@ export function DeleteDialog({ ctx }) {
           className: 'cs-delete',
           children: [
             jsx(DialogHeader, { children: jsx(DialogTitle, { children: `Delete ${title}?` }) }),
-            plan ? null : jsx(Working, { quiet: true, children: 'Reading the game…' }),
+            plan ? jsx(Removals, { plan }) : jsx(Working, { quiet: true, children: 'Reading the game…' }),
             jsx(DialogFooter, {
               children: [...buttons, jsx(Button, { onClick: () => DELETE.set(null), size: 'sm', variant: 'outline', children: 'Cancel' }, 'cancel')]
             })

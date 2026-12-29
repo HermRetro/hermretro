@@ -22,7 +22,8 @@ version (`install_previous.py`) and the update check (`install_updates.py`). Wha
 
 `backend.install` exports the `install_*` modules other features use, each with its own `__all__`, and `SwapError`.
 `backend.install.gateway` exports the modules contributions builds on, each with
-its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`, `projects`.
+its own `__all__`: `baseline`, `install_steps`, `install_swap`, `install_update`, `projects`. It also exports
+`recover` for the Games shelf.
 
 ## Tests
 
@@ -160,9 +161,12 @@ Deleting the game removes its backups. Older slots without this field leave the 
   makes it a game of its own (`install_swap.make_own`, as Keep both does: a new id, `remixOf`, the install record kept
   as `imported.json`) titled as the user chose (a title another library game has, letter case aside as
   `install_conflict.fold` sets it, is `TITLE_TAKEN`) or, with none chosen, `<Title> (n)`, the lowest `n` no library game or games folder has; it gets no
-  updates from the link. **Overwrite** moves the game the user has to the trash as Delete does (everything, its chats too,
-  `deletion.delete` with the plan's `revision` the user confirmed, under the install's id lock), then puts the new one
-  in; the answer's `replaced` names that game and the chats deleted with it, and `warning` what Delete left.
+  updates from the link. **Overwrite** reserves and rechecks the old game with the confirmed Delete revision.
+  Under the games and save locks it verifies and registers the replacement in a separate folder with a fresh library
+  id before moving the original to the trash. The game title stays the same if only the folder needs a suffix.
+  A stop after registration can leave both copies on the shelf. Cleanup never resumes without a fresh review.
+  `replaced` names the original and chats deleted with it. A failed cleanup returns `warning`, without `replaced`
+  if the original remains.
 - **Locks.** Each game id has one install, update, go back or publish at a time (`install_locks.id_lock`,
   `<games>/.hermretro-installs/<id>.lock`, outside every game folder); names and folders in the games folder change
   under its `games.lock`, so no install claims a game's name while a change has it vacant. An install, update and go
@@ -334,6 +338,24 @@ each moved whole or not at all) stops the change before step 4: the remix is ren
 entry follows it, and undo callbacks run in reverse order (`SWAP_FAILED`, nothing changed). Listeners register
 each completed rename with `on_undo`, so history already at the destination stays there. When any of that fails, `RECOVERY_NEEDED` names where the copy, `W` and its history are, and the old
 place is not taken.
+
+### Returning after an interrupted change
+
+Before the first move, `W/change.json` records the original and incoming folder identities, their install records'
+digests, the game id, the original lock, the slot and any battery save revisions. Each rename in the first carry
+also records its relative paths and file identity in `W/carry.jsonl` before moving the file. A successful change
+or a complete undo removes these with `W`.
+
+The Games page checks for unfinished changes before reading the shelf. Recovery takes the same reservations as
+an update and skips a busy game until a later read. A stop before the new folder reaches the shelf reverses the
+recorded moves, restoring the old folder, lock and any consumed Go back slot. Once the new game is in place,
+recovery finishes the save, late carry, library registration and previous version as needed. Keep both can resume
+only after its registry and history transfer was acknowledged. A recovered change retires its record as
+`W/resolved.json` and leaves extra copies there.
+
+The shelf reports the location of any ambiguous change. Examples include a different game at the original path,
+a missing record, a newly occupied filename, conflicting save progress, or an interrupted Keep both transfer.
+Recovery never replaces a file to put an earlier one back.
 
 ### The previous version
 

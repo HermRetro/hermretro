@@ -193,7 +193,7 @@ await runScenarios([
       await tell(job({ id: sent('game_install').requestId, state: 'succeeded', step: null, result: { ok: true } }))
 
       // The same game from another source: Overwrite, Rename or Skip; Overwrite asks again with what it changes.
-      const holder = { id: 'ddd444ddd444', title: 'Comet Drift', root: '/home/u/games/Comet' }
+      const holder = { id: 'ddd444ddd444', title: 'Comet Drift', root: '/home/u/games/Comet', filesRevision: 'preview' }
       const changes = { deleted: ['notes.md', 'project/'], replaced: ['game.json'], added: ['LICENSE'] }
       scenario.byMethod['plugin.hermretro.game_inspect'] = () => ({ ...READ, alreadyInstalled: [{ ...holder, sameSource: false }], conflict: { holder, changes: { game: changes, 'game+source': null }, rename: { title: 'Comet Drift (1)', taken: [{ id: 'ddd444ddd444', title: 'Comet Straße' }, { id: 'fff666fff666', title: 'Pixel Pals' }] } } })
       await preview()
@@ -260,7 +260,22 @@ await runScenarios([
 
       await preview()
       await settle()
-      scenario.byMethod['plugin.hermretro.game_delete'] = () => ({ ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [{ ids: ['s1'] }, { ids: ['s2'] }], kept: [], busy: false, revision: 'r'.repeat(64) })
+      const plan = { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [{ ids: ['s1'] }, { ids: ['s2'] }], kept: [], busy: false,
+        revision: 'r'.repeat(64), filesRevision: 'changed', source: true, previous: true, saves: true }
+      scenario.byMethod['plugin.hermretro.game_delete'] = () => plan
+      await click('Download game', review())
+      await settle()
+      await click('Overwrite', dialog())
+      await settle()
+      check('an edit after preview requires a fresh comparison before overwrite', () => {
+        assert.ok(!dialog())
+        assert.equal(sent('game_install').requestId, renamed.requestId)
+        assert.match(review().querySelector('[role="alert"]').textContent, /game changed/)
+        assert.ok(!button('Download game', review()))
+      })
+      plan.filesRevision = holder.filesRevision
+      await click('Preview again', review())
+      await settle()
       await click('Download game', review())
       await settle()
       await click('Overwrite', dialog())
@@ -269,7 +284,11 @@ await runScenarios([
       check('Overwrite asks again, with what goes, what is replaced and what is added', () => {
         assert.deepEqual(sent('game_delete'), { action: 'plan', id: 'ddd444ddd444' })
         assert.equal(dialog().querySelector('h2').textContent, 'Overwrite Comet Drift?')
-        assert.deepEqual(listed(), [['Deleted', ['notes.md', 'project/', '2 chats']], ['Replaced', ['game.json']], ['Added', ['LICENSE']]])
+        assert.deepEqual(listed(), [
+          ['Deleted', ['Saved progress and backups', 'Build history', 'Image versions', '2 chats']],
+          ['Moved to Trash', ['Game folder', 'Previous version']],
+          ['Removed files', ['notes.md', 'project/']], ['Replaced files', ['game.json']], ['Added files', ['LICENSE']]
+        ])
         assert.deepEqual(labels(), ['Overwrite', 'Cancel'])
       })
       await click('Overwrite', dialog())
@@ -279,11 +298,14 @@ await runScenarios([
         assert.deepEqual(overwrote.conflict, { choice: 'overwrite', holder: 'ddd444ddd444', revision: 'r'.repeat(64) })
         assert.ok(dialog() === null, 'the dialog closes')
       })
-      await tell(job({ id: overwrote.requestId, kind: 'install', game: 'ab'.repeat(16), title: 'Space Game', state: 'succeeded', step: null, result: { ok: true, replaced: { id: 'ddd444ddd444', deleted: ['s1', 's2'] }, warning: '1 of its chats could not be deleted.' } }))
+      await tell(job({ id: overwrote.requestId, kind: 'install', game: 'ab'.repeat(16), title: 'Space Game', state: 'succeeded', step: null,
+        result: { ok: true, id: 'eee555eee555', root: '/home/u/games/Comet (1)', playable: true, replaced: { id: 'ddd444ddd444', deleted: ['s1', 's2'] }, warning: '1 of its chats could not be deleted.' } }))
       await settle()
       check('an install that overwrote a game tells what the delete left', () => {
         assert.ok(scenario.notices.some(note => note.kind === 'warning' && note.message === '1 of its chats could not be deleted.'))
+        assert.ok(button('Play', modal()))
       })
+      await click('Done', modal())
 
       const withSource = { ...READ, rom: { path: 'build/game.gbc', sizeBytes: 131072 }, modes: { ...READ.modes, 'game+source': { ok: true, problems: [], size: 140000 } } }
       scenario.byMethod['plugin.hermretro.game_inspect'] = () => withSource

@@ -3,7 +3,7 @@ import { atom, createContext, host, useContext, useEffect, useMemo, useQuery, us
 import { ID } from '#core/ids.js'
 import { RPC_PLAYER } from '#core/rpc.js'
 import { requestRoute, routingVisit } from '#core/routing.js'
-import { afterSaves } from '#shared/player/live.js'
+import { afterSaves, SAVE_RECOVERY } from '#shared/player/live.js'
 import { playableUpdate } from './stage.js'
 import { useInstallation, usePlayingRequest } from './swaps.js'
 
@@ -86,9 +86,18 @@ export function usePlayerQuery({ scope, id, reload, enabled, game, queryFn, prev
   }
 
   useEffect(() => {
-    if (replacing) {
-      afterSaves(() => setSaved(last.key))
+    if (!replacing) return undefined
+
+    // A new build may have arrived automatically. Retry that open only while it is still the one requested.
+    let cancel
+    const replace = () => {
+      cancel?.()
+      cancel = afterSaves(() => setSaved(last.key), () => {
+        cancel = SAVE_RECOVERY.listen(replace)
+      })
     }
+    replace()
+    return () => cancel?.()
   }, [replacing, last.key, target, id, reload, build])
 
   const queryKey = useMemo(() => [ID, 'player', ...(scope ? [scope] : []), request.id, request.reload, request.key], [scope, request])

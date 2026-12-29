@@ -25,3 +25,29 @@ export function snapshotFor(build, snapshots) {
 
   return matches.length === 1 ? matches[0] : null
 }
+
+const snapshotDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
+
+/** A saved set of files belongs to the game even when its conversation is gone. */
+export function datedSnapshots(snapshots, rows) {
+  const represented = new Set(rows.map(row => row.snapshot?.id))
+  const manual = []
+
+  for (const saved of Array.isArray(snapshots) ? snapshots : []) {
+    const id = String(saved.id)
+    const backup = saved.reason === 'before-restore' || Number.isFinite(saved.backup?.at)
+    const at = Number.isFinite(saved.backup?.at) ? saved.backup.at : saved.at
+    if (!backup && (saved.reason !== 'build' || represented.has(id))) continue
+    if (!Number.isFinite(at) || !Number.isFinite(new Date(at).getTime())) continue
+
+    // Any recorded reference pins this same copy on restore. It never assigns a build number.
+    const refs = !backup && Array.isArray(saved.buildRefs) ? saved.buildRefs : []
+    const ref = refs.find(value => typeof value === 'string' && value)
+    if (refs.length && !ref) continue
+    const snapshot = ref ? { id, buildRef: ref } : { id }
+
+    manual.push({ key: `snapshot:${id}`, snapshot, at, savedAt: snapshotDate.format(at), backup })
+  }
+
+  return manual.sort((a, b) => b.at - a.at)
+}

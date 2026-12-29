@@ -2,15 +2,48 @@
 // the player's cartridge RAM goes to `codex-save` with the revision it replaces, one at a time; the bytes the server
 // already holds are never sent again, and nothing is sent once the server refused a write (another player of the
 // game saved since, or the game is gone).
+import { FROM_FRAME } from '#shared/player/protocol.js'
+import { post } from './post.js'
+import { saveRecovery } from './save-recovery.js'
 
 // GB Studio's player keeps the cartridge's RAM under this key, as a JSON array of its bytes.
 export const SAVE_KEY = 'extram'
 // The most a browser sends after its document is gone.
 const KEEPALIVE_BYTES = 64 * 1024
+const WRITE_MS = 1800 // Leave time to report failure before the page stops waiting for a flush.
 const RUNTIME_READY = 'hermretro-player-runtime'
 const RESTART = '.codex-game-view [data-action="restart"]'
 const SAVING = 'battery-save'
 const HIDDEN = 'pagehide'
+
+async function upload(revision, body) {
+  const controller = new AbortController()
+  let timer
+
+  const write = async () => {
+    const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, {
+      method: 'POST', body, keepalive: body.length <= KEEPALIVE_BYTES, signal: controller.signal
+    })
+    if (response.status === 409) return { refused: true }
+    const answer = response.ok ? await response.json() : null
+    return typeof answer?.revision === 'string' && answer.revision ? { revision: answer.revision } : null
+  }
+
+  try {
+    // A late answer, even one still reading its body, must never advance the revision.
+    const timeout = new Promise(resolve => {
+      timer = setTimeout(() => {
+        controller.abort()
+        resolve(null)
+      }, WRITE_MS)
+    })
+    return await Promise.race([write(), timeout])
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /** `save` (base64, empty without one) at `saveRevision`, from the shim's script tag; null for a frame that keeps none.
  *  `hold(reason, held)`: the frame's playback hold (playback.js). */
@@ -27,46 +60,80 @@ export function batterySave({ save, saveRevision }, hold) {
   let retry = false
   let running = null
   let vm = null
+  let reading = false
+  let recovery = null
+  let discarded = false
 
-  const send = async (value, bytes) => {
-    const body = bytes ?? Uint8Array.from(JSON.parse(value))
-
-    try {
-      const response = await fetch(`./codex-save?revision=${encodeURIComponent(revision)}`, { method: 'POST', body, keepalive: body.length <= KEEPALIVE_BYTES })
-      const answer = response.ok ? await response.json() : null
-
-      refused = response.status === 409
-
-      if (typeof answer?.revision !== 'string') {
-        return false
+  // A download needs the latest bytes too, but taking that copy must never start another upload.
+  const read = () => {
+    if (vm?.extRamUpdated) {
+      reading = true
+      try {
+        vm.updateExtRam()
+        vm.extRamUpdated = false
+      } finally {
+        reading = false
       }
-
-      revision = answer.revision
-      held = value
-
-      return true
-    } catch {
-      return false
     }
   }
 
-  // Whether nothing a retry could still keep is left unsaved: a refused save is never retried.
-  const run = async () => {
-    try {
-      while (!refused && wanted !== held) {
-        retry = false
-        if (!(await send(wanted, wantedBytes)) && !retry) break
+  const failed = () => {
+    recovery ??= saveRecovery({
+      read: () => {
+        read()
+        if (!wantedBytes) throw new Error('No save available.')
+        return wantedBytes
+      },
+      retry: () => void flush('retry-save').finally(() => hold('retry-save', false)),
+      discard: () => {
+        discarded = true
+        post({ cs: FROM_FRAME.SAVE_RECOVERED, discarded: true })
+        location.reload()
       }
-      return refused || wanted === held
+    })
+    recovery.failed(refused)
+  }
+
+  // A 409 ends automatic writes, but the RAM still belongs to the user until they deliberately discard it.
+  const run = async () => {
+    recovery?.busy(true)
+    let retried = false
+    try {
+      while (true) {
+        const value = wanted
+        retry = false
+        const result = await upload(revision, wantedBytes)
+        if (!result?.revision) {
+          refused = Boolean(result?.refused)
+          if (!refused && retry && !retried) {
+            retried = true
+            continue
+          }
+          failed()
+          return false
+        }
+        revision = result.revision
+        held = value
+        if (wanted === held) break
+        retried = false
+      }
+      if (recovery) {
+        recovery.remove()
+        recovery = null
+        post({ cs: FROM_FRAME.SAVE_RECOVERED })
+      }
+      return true
     } finally {
+      recovery?.busy(false)
       running = null
     }
   }
 
   const drain = () => {
+    if (refused || discarded) return Promise.resolve(false)
     if (running) {
       retry = true
-    } else if (!refused && wanted !== held) {
+    } else if (wantedBytes && (recovery || wanted !== held)) {
       running = run()
     }
 
@@ -76,16 +143,17 @@ export function batterySave({ save, saveRevision }, hold) {
   /** Keep the last RAM while held. A persisted pageshow releases the pagehide hold.
    *  The explicit save hold lasts until resume. */
   const flush = (reason = SAVING) => {
-    const pending = running
+    if (discarded) return Promise.resolve(false)
     hold(reason, true)
 
-    if (vm?.extRamUpdated) {
-      vm.extRamUpdated = false
-      vm.updateExtRam()
+    try {
+      read()
+    } catch {
+      failed()
+      return Promise.resolve(false)
     }
 
-    // A RAM write triggered by this flush already started the first attempt.
-    return !pending && running ? running : drain()
+    return running ?? drain()
   }
 
   const resume = () => hold(SAVING, false)
@@ -100,7 +168,12 @@ export function batterySave({ save, saveRevision }, hold) {
 
   // Restart can wait for the attached preview to acknowledge its state. Hold the same RAM until reload
   // or cancellation. An ignored click or a failed battery save lets the game run on.
+  let waiting = false
   let restarting = false
+  const finishRestart = () => {
+    waiting = false
+    hold('restart', false)
+  }
 
   document.addEventListener('click', event => {
     const restart = event.target?.closest?.(RESTART)
@@ -108,18 +181,20 @@ export function batterySave({ save, saveRevision }, hold) {
     if (restart && !restarting) {
       event.stopImmediatePropagation()
       event.preventDefault()
-      void flush().then(kept => {
+      if (waiting) return
+      waiting = true
+      void flush('restart').then(kept => {
         if (kept) {
           restarting = true
           restart.click()
           restarting = false
           if (restart.dataset.restarting === 'true') {
-            document.addEventListener('hermretro-restart-complete', resume, { once: true })
+            document.addEventListener('hermretro-restart-complete', finishRestart, { once: true })
             return
           }
         }
 
-        setTimeout(resume)
+        setTimeout(finishRestart)
       })
     }
   }, true)
@@ -127,16 +202,14 @@ export function batterySave({ save, saveRevision }, hold) {
   return {
     seed: held,
     write(value) {
-      if (value === wanted) {
-        void drain()
-        return
-      }
-      const parsed = JSON.parse(value)
-      if (parsed.length) {
+      if (discarded) return
+      if (value !== wanted) {
+        const parsed = JSON.parse(value)
+        if (!parsed.length) return
         wanted = value
         wantedBytes = Uint8Array.from(parsed)
-        void drain()
       }
+      if (!reading) void drain()
     },
     flush,
     resume

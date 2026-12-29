@@ -281,9 +281,14 @@ requires a Mac with Apple silicon running macOS 13 or later. The recording tools
 
 ### Where your games and downloads live
 
-By default, your projects are in `~/.hermes/hermretro/games/`. Copy this folder to another drive or a
-location outside your Hermes folder to back them up. If you saved a project elsewhere, back it up
-separately.
+By default, your projects are in `~/.hermes/hermretro/games/`. Finish active work, close the emulator
+and quit Hermes before copying your files to a private backup outside your Hermes folder. Include
+`games/`, any projects saved elsewhere and `library/` for battery saves and their backups.
+
+Build snapshots and image versions live in the studio profile’s `plugin-data/hermretro/` folder.
+Hermes stores chats separately. Keep these in your private backup too. A shared game ZIP omits that
+private data. The library links games and chats to their original paths and profile, so copying it
+to a different computer does not reconnect them automatically.
 
 Updating or removing the plugin leaves your games in place.
 **Back up your games before running `hermes uninstall`.** That command removes the entire Hermes home folder,
@@ -293,7 +298,7 @@ Hermes profiles share `~/.hermes/hermretro/`. If you set a custom Hermes home, l
 `$HERMES_HOME/hermretro/`.
 
 - `games/` holds the projects you create.
-- `library/` stores the list of games, thumbnails and chats.
+- `library/` stores the list of games, thumbnails, chat links and battery saves in `saves/`.
 - `.cache/` holds the tools that setup can download again.
 - `run/` contains logs and files used by the background service.
 

@@ -49,6 +49,9 @@ Automatic capture fills a missing thumbnail once. Thumbnails are `<library>/thum
 from the player is `<library>/saves/<id>.sav` (`saves.py`: `battery_save`, `keep_battery_save`; at most
 `MAX_SAVE_BYTES`, 128 KiB), outside the game's folder so it is never published or installed with it. It follows the
 game's library entry: `Registry.move` (Keep both, and its undo) takes it to the new id, `Registry.remove` deletes it.
+The original installation retains its rollback backups (`<id>.<digest>.sav`). Deletion reviews the live save and
+all matching backups together with `saves.review`, then removes that same set of names. Only an absent file means
+an empty slot. An unreadable or invalid save prevents the player from opening or overwriting the slot.
 Each name is reached from the library folder's descriptor without following a link, only a plain file with one name
 is read, the folder is `0700` and each save `0600`. A save's revision names the game's folder (its device and inode)
 and the bytes: a write names the revision it replaces and is published under `capture_changes` only while the save

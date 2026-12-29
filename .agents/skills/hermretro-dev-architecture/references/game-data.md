@@ -115,9 +115,10 @@ backup protected during a restore.
   when a stored result in the bound conversation carries the recorded build reference. The page uses
   these two fields together when the gateway omits a result body. Without a confirmed match or a result
   body that establishes the outcome, the build shows as unknown. Historical times in `builds` use milliseconds.
-  An unmatched legacy snapshot or before-restore backup is selectable by its saved date and time.
+  A snapshot without a matching chat row or a before-restore backup is selectable by its saved date and time.
+  The page checks the latest completed ROM result by reference without requesting conversation data.
 - Under one per-game lock, `build_restore` verifies the supplied `buildRef` or historical `buildAt`
-  against the selected snapshot. An explicitly selected saved snapshot supplies its `id`. Either
+  against the selected snapshot. A dated build supplies its `id` and a recorded reference when available. Either
   selection checks the saved file count, byte total and fingerprint. The restore then
   rejects redirected project paths and verifies the backup's names and contents before publishing it.
   The `before-restore` snapshot's `from` field is the restored ID. When a restore reuses the newest

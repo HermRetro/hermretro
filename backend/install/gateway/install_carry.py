@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ...system import capture_staging
 from ...game import game_card, layout, play
+from .install_journal import Moves
 
 # Records a change never carries: each belongs to the files it was made for (the LICENSE hermretro wrote, too).
 RECORDS = (
@@ -29,6 +30,16 @@ RECORDS = (
 # build/ entries a change never carries: the game's ROM comes with the new version, with its symbols when it has
 # them, and web/ is made again from it.
 _FRESH_BUILD = frozenset({*(name.rsplit("/", 1)[1] for name in (*layout.GAME_ROMS, *layout.DEBUG_FOLDERS)), "web"})
+
+
+def carried(root: Path, relative: Path) -> bool:
+    """Only a user's files can be the source or destination of a recovered carry."""
+    first, *rest = relative.parts
+    if first == layout.STATE_DIR:
+        return bool(rest and rest[0] != game_card.LOCK_FILE and rest[0] not in RECORDS)
+    if first == "build":
+        return bool(rest and rest[0] not in _FRESH_BUILD)
+    return layout.kind_of(root, first) == "local"
 
 
 def carry(old: Path, new: Path, moved: list, kept: list) -> None:
@@ -95,6 +106,8 @@ def _free(folder: Path, path: Path) -> Path:
 
 
 def _move(source: Path, target: Path, moved: list) -> None:
+    if isinstance(moved, Moves):
+        moved.before_move(source, target)
     os.rename(source, target)
     moved.append((target, source))
 

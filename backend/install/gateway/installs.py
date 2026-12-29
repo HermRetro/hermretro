@@ -10,6 +10,7 @@ from ... import game
 from ...system import paths
 from .. import discover, install_archive, install_check, install_locks, install_source
 from ...library import Registry
+from ...library.gateway import deletion
 from ...game import game_card, layout, licence, release
 from . import install_conflict, install_update
 from . import install_steps as steps
@@ -113,14 +114,17 @@ def _conflict(
         return None
     holder = holders[0]
     existing = Path(holder["root"])
+    files = deletion.files_revision(existing)
     changes = {
         mode: install_conflict.preview(existing, workspace / mode, source, commit, review[1], mode)
         if review is not None and review[0]["ok"]
         else None
         for mode, review in reviews.items()
     }
+    if deletion.files_revision(existing) != files:
+        raise InstallError("CHANGED", "The game changed during review. Read it again.")
     return {
-        "holder": {"id": holder["id"], "title": holder["title"], "root": holder["root"]},
+        "holder": {"id": holder["id"], "title": holder["title"], "root": holder["root"], "filesRevision": files},
         "changes": changes,
         "rename": install_conflict.rename_offer(card["title"], registry, paths.games_dir()),
     }
@@ -164,7 +168,7 @@ def install(
 ) -> dict:
     """``identity``: the game id the user reviewed (another is ``CHANGED``). ``allow_build`` is the user's consent to
     build a game with its source here (``install_build``). Raises ``InstallError`` and changes nothing when it cannot
-    (Overwrite aside, once the game it replaces is in the trash)."""
+    (Overwrite reports a separate copy if cleanup cannot finish)."""
     source = steps.settled(source, allow_local)
     steps.check_params(mode=mode)
     steps.check_commit(commit)
@@ -181,6 +185,8 @@ def install(
         with steps.entered(install_locks.id_lock(games, identifier)):
             holders = _holders(registry, identifier, source) or _recover_orphan(registry, games, identifier, source)
             same = [holder for holder in holders if holder["sameSource"]]
+            if conflict is not None and (same or not holders):
+                raise InstallError("CHANGED", "The installed game changed. Read it again.")
             if same:
                 return update(
                     same[0]["root"],
@@ -199,17 +205,20 @@ def install(
             staged = staging / "game"
             report = steps.payload(folder, staged, mode, local=source.local)
             steps.finish(staged, source, head, report, report["mode"], allow_build)
-            title, settled = card["title"], {}
             step("installing")
-            if holder is not None:
-                title, settled = install_conflict.settle(
-                    staged, conflict, holder, registry=registry, games=games, step=step
+            if holder is not None and conflict.choice == "overwrite":
+                done = install_conflict.overwrite(
+                    staged, conflict, holder, registry=registry, games=games, workers=workers, step=step
                 )
-            with install_locks.games_lock(games):
-                root = guard(lambda: install_locks.unique_folder(games, title))
-                os.rename(staged, root)
-            registry.upsert(str(root))  # a failure here leaves a folder the next install recovers
-            done = {**steps.done(root, report["mode"], head, changed=True), **settled}
+            else:
+                title = card["title"]
+                if holder is not None:
+                    title = install_conflict.rename(staged, title, conflict.title, registry, games)
+                with install_locks.games_lock(games):
+                    root = guard(lambda: install_locks.unique_folder(games, title))
+                    os.rename(staged, root)
+                registry.upsert(str(root))  # a failure here leaves a folder the next install recovers
+                done = steps.done(root, report["mode"], head, changed=True)
     finally:
         steps.clean(staging)
     return steps.built(done, workers) if allow_build else done

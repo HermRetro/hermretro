@@ -162,8 +162,10 @@ def _snapshot_id(value: str) -> bool:
 def _listing_meta(folder: Path) -> dict | None:
     path = folder / META
     try:
-        info = path.stat()
-        if stat.S_ISREG(info.st_mode) and info.st_ino and info.st_ctime_ns:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode):
+            return None
+        if info.st_ino and info.st_ctime_ns:
             return cached_listing(path, shelf_reads.stamp(info))
     except ValueError:
         return None
@@ -177,8 +179,9 @@ def list_snapshots(base: Path, game: str, *, stored: str | None = None, identity
     listed = []
     for identifier in _ids(folder):
         meta = _listing_meta(folder / identifier)
-        if meta is not None and not other_game(meta, identity):
-            listed.append(public_snapshot(meta, identifier, stored))
+        if meta is None or meta.get("game") != game or meta.get("reason") not in REASONS or other_game(meta, identity):
+            continue
+        listed.append(public_snapshot(meta, identifier, stored))
     return listed
 
 

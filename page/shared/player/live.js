@@ -3,6 +3,9 @@ import { atom } from '#sdk'
 // The surface running the one live player: 'page', 'side:<game id>' or null.
 export const LIVE_PLAYER = atom(null)
 
+// A pending build can load again after the user recovered the live frame's progress.
+export const SAVE_RECOVERY = atom(0)
+
 // Each open player's save: null while its frame keeps no battery save, else whether the frame kept it (`kept`) and
 // how to let its game run on (`resume`).
 export const savers = new Set()

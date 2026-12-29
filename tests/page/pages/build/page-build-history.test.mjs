@@ -243,11 +243,13 @@ await runScenarios([
         assert.equal([...latest.querySelectorAll('button')].find(button => button.textContent === 'Restore')?.disabled, false)
         assert.equal([...first.querySelectorAll('button')].find(button => button.textContent === 'Restore')?.disabled, false)
         assert.equal([...missing.querySelectorAll('button')].find(button => button.textContent === 'Restore')?.disabled, true)
+        assert.match(missing.textContent, /no restore point/)
+        assert.doesNotMatch(latest.textContent, /no restore point/)
         assert.equal([...reused.querySelectorAll('button')].find(button => button.textContent === 'Restore')?.disabled, true)
       })
-      check('mixed history lists each unmatched legacy snapshot once and keeps exact matches on numbered rows', () => {
-        assert.equal(saved.length, 3)
-        assert.deepEqual(saved.map(row => row.querySelector('b').textContent), ['Saved snapshot', 'Saved snapshot', 'Before-restore backup'])
+      check('mixed history lists every unmatched snapshot once and keeps exact matches on numbered rows', () => {
+        assert.equal(saved.length, 4)
+        assert.deepEqual(saved.map(row => row.querySelector('b').textContent), ['Saved snapshot', 'Saved snapshot', 'Saved snapshot', 'Before-restore backup'])
         assert.ok(saved.every(row => !row.querySelector('.cs-b-bn') && !row.textContent.includes('Show')))
       })
       check('compact rows confirm the first single-file game build and leave a later probe with the same ID unknown', () => {
@@ -422,6 +424,67 @@ await runScenarios([
     }
   },
   {
+    name: 'page-build-missing-snapshot',
+    body: async ({ act, answered, buildScenario, check, click, emit, key, mount, page, scenario, settle, typeInto }) => {
+      const game = 'fff666fff666'
+      const runtime = 'rt-frog'
+      const ref = 'a'.repeat(32)
+      buildScenario({ selected: game })
+      scenario.games = answered({ games: [{
+        id: game, title: 'Frog Post', source: true, projectRoot: '/home/u/games/FrogPost', kind: 'gbstudio',
+        state: 'ready', session: { storedId: 'st-frog' }
+      }], device: { hardwareEnabled: false, skipped: true } })
+      scenario.byMethod['session.resume'] = { session_id: runtime, running: false, messages: [] }
+      scenario.byMethod['prompt.submit'] = { status: 'streaming' }
+      const requests = []
+      let listing = { ok: true, builds: [] }
+      scenario.byMethod['plugin.hermretro.builds'] = params => {
+        requests.push(params)
+        return listing
+      }
+      const view = await mount(page)
+      await settle()
+      const header = view.node.querySelector('.cs-b-head')
+      const warning = () => header.querySelector('.cs-warn[role="img"]')?.getAttribute('aria-label')
+      const frame = (type, payload = {}) => act(async () => emit({ type, session_id: runtime, payload: { ...payload, turn_id: 'build-turn' } }))
+      const call = { tool_id: 'rom', name: 'chromatic_rom_build', args: {} }
+      await typeInto(view.node.querySelector('textarea[aria-label="Message Hermes"]'), 'Build the pond')
+      await click('Send', view.node.querySelector('.cs-b-comp'))
+      await frame('message.start')
+      await frame('tool.start', call)
+      await frame('tool.complete', { ...call, result: { buildRef: ref, structuredContent: { success: true } } })
+      assert.deepEqual(requests, [])
+      await frame('message.complete', { text: 'Built.' })
+      await settle()
+      check('a completed ROM with no matching snapshot warns before opening Builds and stays playable', () => {
+        assert.deepEqual(requests, [{ game, stored: null }])
+        assert.equal(warning(), 'Build #1 · no restore point')
+        assert.match(header.querySelector('.cs-b-pill').textContent, /Build #1 · up to date/)
+      })
+      await click('Builds', header)
+      await settle()
+      assert.match(view.node.querySelector('.cs-b-brow').textContent, /no restore point/)
+      await key('keydown', 'Escape')
+      listing = { ok: true, builds: [{ id: '10', buildRefs: [ref], reason: 'build', at: 1000 }] }
+      await click('Builds', header)
+      await settle()
+      check('refreshing the menu clears the warning when the exact reference is available', () => {
+        assert.equal(warning(), undefined)
+        assert.equal(view.node.querySelectorAll('.cs-b-brow').length, 1)
+        assert.doesNotMatch(view.node.querySelector('.cs-b-brow').textContent, /no restore point/)
+      })
+      await key('keydown', 'Escape')
+      listing = { ok: false, error: 'Unavailable' }
+      await click('Builds', header)
+      await settle()
+      check('a failed lookup never claims a snapshot is missing', () => {
+        assert.equal(warning(), undefined)
+        assert.doesNotMatch(view.node.querySelector('.cs-b-brow').textContent, /no restore point/)
+      })
+      await view.close()
+    }
+  },
+  {
     name: 'page-build-saved-snapshot',
     body: async ({ buildScenario, scenario, page, click, settle, mount, check, answered }) => {
       const game = 'fff666fff666'
@@ -429,6 +492,7 @@ await runScenarios([
       const snapshot = String(savedAt)
       const backupAt = savedAt + 1000
       const backup = String(backupAt)
+      const ref = 'd'.repeat(32)
       buildScenario({ selected: game })
       scenario.games = answered({ games: [{ id: game, title: 'Frog Post', source: true, projectRoot: '/home/u/games/FrogPost',
         kind: 'gbstudio', state: 'changed', rom: null, webExport: false, thumb: null, session: null }] })
@@ -437,7 +501,7 @@ await runScenarios([
         calls.push(['builds', params])
         return { ok: true, builds: [
           { id: backup, at: backupAt, reason: 'before-restore', builds: [] },
-          { id: snapshot, at: savedAt, reason: 'build', builds: [savedAt + 500] }
+          { id: snapshot, at: savedAt, reason: 'build', builds: [], buildRefs: [ref, 'e'.repeat(32)] }
         ] }
       }
       scenario.byMethod['plugin.hermretro.build_restore'] = params => {
@@ -465,8 +529,10 @@ await runScenarios([
       const [backupRow, row] = view.node.querySelectorAll('.cs-b-brow')
       const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
       const date = dateFormat.format(savedAt)
-      check('an unbound game still lists its saved legacy build by the snapshot date', () => {
+      check('an unbound game lists a reused modern snapshot once by date without attaching it to a build', () => {
         assert.deepEqual(calls, [['builds', { game, stored: null }]])
+        assert.equal(view.node.querySelectorAll('.cs-b-brow').length, 2)
+        assert.match(row.textContent, /^Saved snapshot/)
         assert.equal(row.querySelector('small').textContent, date)
         assert.equal(row.querySelector('button').disabled, false)
       })
@@ -485,7 +551,7 @@ await runScenarios([
       check('a successful restore creates and binds a conversation for the rebuild', () => {
         const operations = calls.filter(([step]) => step !== 'builds')
         assert.deepEqual(operations.map(([step]) => step), ['restore', 'prepare', 'create', 'bind', 'submit'])
-        assert.deepEqual(operations[0][1], { game, id: snapshot })
+        assert.deepEqual(operations[0][1], { game, id: snapshot, buildRef: ref })
         assert.deepEqual(operations[3][1], { action: 'bind', game, stored: 'st-frog' })
         assert.equal(operations[4][1].session_id, 'rt-frog')
         assert.ok(operations[4][1].text.includes(`saved snapshot from ${date} (snapshot ${snapshot})`))

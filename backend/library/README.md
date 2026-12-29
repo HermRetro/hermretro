@@ -113,6 +113,10 @@ creates `gbdk.json` with the exact `standaloneSource` and `colorMode`, and binds
 registry lock (`standalone.py`). The path stays the game's `src/` folder. Rebuilding with no paths uses the
 saved recipe. The chat's file access follows the selected game from then on.
 
+In the studio profile, the `games` RPC checks for interrupted [game changes](../install/README.md#changing-an-installed-game)
+before reading its snapshot. It reports any unresolved folders under `recoveryFolders`. An ordinary shelf read
+with no interrupted change only contacts the broker if one is already running.
+
 `Registry.load()["games"]` holds raw entries, including games whose folders are gone. The registry key determines
 the game id used by the shelf, chat bindings, and thumbnails. The `games` RPC reads one snapshot for seeding,
 the games, pending conversations, and chat ownership. It skips registered broker lane roots and rereads the
@@ -121,7 +125,8 @@ described through `shelf.describe` in descending `updatedAt` order and the IDs o
 Desktop's Games page asks for `games {summary: true, catalog: true}`. It checks the first few builds per section
 and can defer checks for later native builds until Play or Install. Desktop requests versioned artwork through
 `game_image` when a cartridge enters the viewport. The emulator checks only its game through
-`game_build_status {id, summary: true}`.
+`game_build_status {id, summary: true}`. If it reopens before the shelf and its game folder or registry
+entry is missing, the studio checks for interrupted changes before deciding the game is gone.
 These reads use the current file metadata to recheck the card, ROM and artwork when they change. The full calls
 still supply exact install edit information, and install changes verify the files when they run.
 The build status reads the build files and chat link, while shelf descriptions also inspect source timestamps and
@@ -193,9 +198,15 @@ file and source folders; only with its
 author's checksum, `rom.published`, and its checked ROM in place) and everything. Every choice also moves, first, the
 previous version an installed game keeps for Go back, while no other library game is a copy of it (the same game id):
 a copy's Delete leaves that, the update check's entry and the Chromatic records to the other. Everything goes to the
-system trash (`backend/system/trash.py`; the plan's probe makes no trash folder); there is no permanent delete, and a
-game outside the games folder or reached through a link, its previous version's too (`OUTSIDE_GAMES`), one holding
+system trash for the selected files (`backend/system/trash.py`, the plan's probe makes no trash folder).
+The associated private records are removed separately, including battery saves and backups for Everything.
+A game outside the games folder or reached through a link, its previous version's too (`OUTSIDE_GAMES`), one holding
 another (`NESTED_GAME`) or one with no usable trash (`NO_TRASH`) is refused.
+
+The review covers the game tree and any owned previous version using file metadata without following links.
+It also covers save and backup metadata, the installation and the exact chat targets. Overwrite compares
+`filesRevision` with the original file comparison before using the plan. The commit rechecks the plan while
+holding the save and capture lock and, for Everything, the games lock.
 
 The order: reserve the game (`game_workers.reserve`: `GAME_BUSY` while another change, an open chat or a page flash
 holds it), check everything again (`CHANGED` when the game is not the planned one now; Source's checked ROM read again),

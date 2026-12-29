@@ -7,13 +7,13 @@ from __future__ import annotations
 import filecmp
 import itertools
 import os
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...game import game_card, layout
+from ...game import game_card, game_id, layout, play, release, saves
+from .. import install_locks
 from . import install_steps
-from ...library.gateway import DeleteError
+from ...library.gateway import DeleteError, delete_rpcs, deletion
 from .install_steps import InstallError, guard
 from .install_swap import make_own
 
@@ -27,13 +27,13 @@ LEFT_BEHIND = ("DELETE_UNFINISHED", "CHATS_LEFT")
 @dataclass(frozen=True)
 class Conflict:
     """``choice`` (``overwrite`` or ``rename``) about the library game ``holder`` (its library id). ``title``, for
-    Rename: the title the user chose (None: ``copy_title``'s). ``trash(root, step)``, for Overwrite: Delete of that
-    game (``deletion.delete``'s answer), with the plan's revision the user confirmed."""
+    Rename: the title the user chose (None: ``copy_title``'s). ``revision``, for Overwrite: the Delete plan
+    the user confirmed."""
 
     choice: str
     holder: str
     title: str | None = None
-    trash: Callable[[Path, Callable[[str], None]], object] | None = None
+    revision: str | None = None
 
 
 def holder_of(conflict: Conflict | None, holders: list[dict]) -> dict:
@@ -139,22 +139,84 @@ def _folders(games: Path) -> set[str]:
     return set(os.listdir(games)) if os.path.isdir(games) else set()
 
 
-def settle(game: Path, conflict: Conflict, holder: dict, *, registry, games: Path, step) -> tuple[str, dict]:
-    """``(the title it goes in as, what the install's answer adds)``. Overwrite adds ``replaced`` (``{id, deleted}``:
-    its library id and the chats deleted with it); a refusal there is the install's (nothing changed), and one after
-    the move is the answer's ``warning``."""
-    title = game_card.load(game).get("title") or game.name
-    if conflict.choice == "rename":
-        title = _renamed(title, conflict.title, registry, games)
-        make_own(game, title)
-        return title, {}
+def rename(game: Path, title: str, chosen: str | None, registry, games: Path) -> str:
+    title = _renamed(title, chosen, registry, games)
+    make_own(game, title)
+    return title
+
+
+def overwrite(game: Path, conflict: Conflict, holder: dict, *, registry, games: Path, workers, step) -> dict:
+    """The original remains the only copy until Delete has reserved and rechecked it. Give the replacement
+    a distinct library id. A stop after registration leaves both games intact, never a deletion to replay."""
+    installed = None
+
+    def publish():
+        nonlocal installed
+        installed = _publish(game, registry, games)
+
+    def replace():
+        return deletion.delete(
+            holder["id"],
+            Path(holder["root"]),
+            "everything",
+            conflict.revision,
+            registry=registry,
+            workers=workers,
+            games=games,
+            home_of=delete_rpcs.home_of,
+            step=step,
+            before_move=publish,
+        )
+
     try:
-        done = guard(lambda: conflict.trash(Path(holder["root"]), step))
+        deleted = guard(replace)
     except DeleteError as error:
-        if error.code not in LEFT_BEHIND:
+        if installed is None:
             raise InstallError(error.code, error.message) from error
-        return title, {"replaced": _replaced(holder, error.details), "warning": error.message}
-    return title, {"replaced": _replaced(holder, done)}
+        if error.code not in LEFT_BEHIND:
+            return {**installed, "warning": f"Installed a separate copy. {error.message}"}
+        return {**installed, "replaced": _replaced(holder, error.details), "warning": error.message}
+    except OSError:
+        if installed is None:
+            raise
+        return {**installed, "warning": "Installed a separate copy. Check the original in Games and the trash."}
+    return {**installed, "replaced": _replaced(holder, deleted)}
+
+
+def _publish(staged: Path, registry, games: Path) -> dict:
+    """Called with the games and save locks held. Never reuse a missing game's records or saves."""
+    known = registry.load()["games"]
+
+    def available(folder):
+        identifier = game_id(folder)
+        return identifier not in known and not saves.review(registry.directory, identifier)
+
+    record = install_steps.record_of(staged)
+    title = game_card.load(staged)["title"]
+    root = install_locks.unique_folder(games, title, available=available)
+    os.rename(staged, root)
+    stamp = deletion.files_revision(root)
+    try:
+        rom = record.get("rom")
+        if (
+            release.installed(root) != record
+            or release.local_edits(root) is not False
+            or (rom and (play.verified_meta(root) or {}).get("sha256") != rom["sha256"])
+        ):
+            raise InstallError("CHANGED", "Could not verify the replacement. The original game was kept.")
+        done = install_steps.done(root, record["mode"], record["commit"], changed=True)
+        if rom and not done["playable"]:
+            raise InstallError("CHANGED", "Could not open the replacement. The original game was kept.")
+        if not registry.upsert(str(root), only_if_missing=True) or registry.registered_root(done["id"]) != root:
+            raise OSError("Could not register the replacement. The original game was kept.")
+        if deletion.files_revision(root) != stamp:
+            raise InstallError("CHANGED", "The replacement changed. Both copies were kept.", kept=str(root))
+        return done
+    except Exception:
+        # A late storage error may follow a successful write. Never remove a visible or modified copy.
+        if registry.get(game_id(root)) is None and deletion.files_revision(root) == stamp:
+            os.rename(root, staged)
+        raise
 
 
 def _renamed(title: str, chosen: str | None, registry, games: Path) -> str:

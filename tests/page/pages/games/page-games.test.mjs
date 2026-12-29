@@ -391,9 +391,11 @@ await runScenarios([
       await tab('Games')
 
       const plans = {
-        [ALONE.id]: { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [], kept: [], busy: false, revision: 'rev-alone' },
+        [ALONE.id]: { ok: true, choices: [{ part: 'everything', ok: true }], trash: { ok: true }, chats: [], kept: [], busy: false, revision: 'rev-alone',
+          filesRevision: 'alone', source: false, saves: true, previous: false },
         [BOTH.id]: { ok: true, choices: [{ part: 'game', ok: true }, { part: 'source', ok: false, code: 'NO_CHECKED_ROM' }, { part: 'everything', ok: true }],
-          trash: { ok: true }, chats: [], kept: [], busy: false, revision: 'rev-both' }
+          trash: { ok: true }, chats: [{ targets: ['own'] }, { targets: [] }], kept: [{ targets: ['shared'] }], busy: false, revision: 'rev-both',
+          filesRevision: 'both', source: true, saves: true, previous: true }
       }
       const deletes = []
       scenario.byMethod['plugin.hermretro.game_delete'] = params => {
@@ -403,11 +405,20 @@ await runScenarios([
       }
       const dialog = () => doc.querySelector('[role="dialog"] .cs-delete')
       const dialogButtons = () => [...dialog().querySelectorAll('button')].map(node => [node.textContent, node.disabled])
+      const lists = () => [...dialog().querySelectorAll('section')].map(row => [row.querySelector('h4').textContent, ...[...row.querySelectorAll('li')].map(item => item.textContent)])
       await click('Delete', await menu('Both'))
       await settle()
       check('Delete asks Delete <title>? with the game\'s choices, one that cannot run disabled with its reason, and Cancel', () => {
         assert.equal(dialog().querySelector('h2').textContent, 'Delete Both?')
         assert.deepEqual(dialogButtons(), [['Game', false], ['SourceIts checked ROM is gone', true], ['Both', false], ['Cancel', false]])
+      })
+      check('only a whole delete removes progress, and source removes only eligible chats', () => {
+        assert.deepEqual(lists(), [
+          ['Game or Both', 'ROM and build files'],
+          ['Source or Both', 'Project files', 'Build history', 'Image versions', '1 chat'],
+          ['Both only', 'Entire game folder', 'Saved progress and backups'],
+          ['Any choice', 'Previous version']
+        ])
       })
       await click('Game', dialog())
       await settle()
@@ -421,6 +432,9 @@ await runScenarios([
       await click('Delete', await menu('Alone'))
       await settle()
       check('a game with one choice says Delete', () => { assert.deepEqual(dialogButtons(), [['Delete', false], ['Cancel', false]]) })
+      check('only the game folder goes to Trash, and no source history is advertised for a standalone ROM', () => {
+        assert.deepEqual(lists(), [['Deleted', 'Saved progress and backups'], ['Moved to Trash', 'Game folder']])
+      })
       await click('Cancel', dialog())
       plans[ALONE.id] = { ...plans[ALONE.id], trash: { ok: false, code: 'NO_TRASH', error: 'none' } }
       await click('Delete', await menu('Alone'))

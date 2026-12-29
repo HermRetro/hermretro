@@ -114,7 +114,7 @@ Messages already held by Hermes stay in its queue.
 `tests/page/pages/build/player/page-build-player-flow.test.mjs` (presentations, binding, reconnects, game switches, speed, saves and artwork),
 `tests/page/pages/build/page-build-models.test.mjs` (model picker, routing, fallbacks, gateway switching, selected providers and logos),
 `tests/page/pages/build/page-build-plan.test.mjs` (Guided mode, cards, switching, contributions and plugin install),
-`tests/page/pages/build/page-build-history.test.mjs` (Builds menu, history restores, legacy snapshots and Undo redraw),
+`tests/page/pages/build/page-build-history.test.mjs` (Builds menu, missing and unbound snapshots, history restores and Undo redraw),
 `tests/page/pages/build/page-build-viewer.test.mjs` (art popup, asking for changes, Guided mode Art card and report images),
 `tests/page/areas/models/build-model-player-unit.test.mjs` (model catalog reads and player frame helpers),
 `tests/page/app/page-shell-return.test.mjs` (model/provider recovery and live reopen),
@@ -244,8 +244,11 @@ last attempt without a restore point. Compact ROM results without that evidence
 show an unknown outcome. A raw validation error from a single wrapped tool call is paired with that step by
 its outer call ID. When Hermes rejects a batch, the trace shows the error once on its first visible
 step. Each member keeps its failed state for build history. Optimistic follow-ups in a running turn share the original request's work and build.
-Legacy snapshots that have no exact match and before-restore backups get their own dated Restore rows.
-The confirmation restores the chosen snapshot by ID.
+After a turn completes, Builds checks the newest successful ROM result with a reference once,
+without reading the chat database. A missing restore point marks the menu button and the build row.
+A failed lookup leaves the status unconfirmed. Snapshots without an exact match and before-restore
+backups get their own dated Restore rows, including after a chat is removed or replaced. Confirmation
+sends the chosen snapshot ID and, for a build snapshot with references, one of its recorded references.
 `header/build-restore.js` submits a rebuild after a complete restore. It reports an incomplete restore with
 the backup ID and reports a failed rebuild submission separately.
 

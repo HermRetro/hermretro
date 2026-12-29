@@ -68,6 +68,6 @@ def snapshot_after_build(
             identity=game.layout.game_identity(Path(root)),
         )
         if taken.get("skipped"):
-            logger.debug("hermretro: build snapshot of %s skipped: %s", root, taken["skipped"])
+            logger.warning("hermretro: skipped build snapshot for game %s: %s", library_id, taken["skipped"])
     except Exception:
-        logger.debug("hermretro snapshot_after_build failed", exc_info=True)
+        logger.warning("hermretro: could not save the build snapshot", exc_info=True)

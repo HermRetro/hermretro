@@ -214,6 +214,14 @@ await runScenarios([
       check('Load the new build keeps the running frame until its save is kept', () => {
         assert.ok(pageFrame() === first); assert.equal(flushes.get(first).length, 1)
       })
+      await kept(first, false)
+      check('a failed save leaves the current build running', () => {
+        assert.ok(pageFrame() === first); assert.equal(resumed(first), 1)
+      })
+      await says(first, { cs: 'save-recovered' })
+      check('recovering a failed save rechecks progress before loading the pending build', () => {
+        assert.ok(pageFrame() === first); assert.equal(flushes.get(first).length, 2)
+      })
       await kept(first)
       check('then the new build loads in a new frame', () => { assert.ok(pageFrame()); assert.ok(pageFrame() !== first) })
 
@@ -235,6 +243,7 @@ await runScenarios([
       check('a failed save returns Play to the batch, the library game running on', () => {
         assert.ok(!document.querySelector('.cs-bm-play')); assert.ok(document.querySelector('.cs-bm-batch'))
         assert.ok(pageFrame() === second); assert.equal(resumed(second), 2)
+        assert.equal(scenario.notices.at(-1).message, 'Game progress is unsaved.')
       })
       await click('Play', document.querySelector('.cs-bm-batch'))
       check("Benchmark Play opens its player, which takes the game once the library player's save is kept", () => {

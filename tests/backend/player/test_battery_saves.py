@@ -74,8 +74,23 @@ class BatterySaves(unittest.TestCase):
         full = b"\0" * limit
         self.assertEqual(self.post(full, revision)[0], 200)
         self.assertEqual(self.saved().read_bytes(), full)
-        self.saved().write_bytes(full + b"\0")
-        self.assertEqual(self.opened()[0], b"")
+
+    def test_an_invalid_save_blocks_open_and_writes_until_it_can_be_read(self):
+        revision = self.opened()[1]
+        self.saved().parent.mkdir()
+        for invalid in (b"", b"x" * (128 * 1024 + 1)):
+            self.saved().write_bytes(invalid)
+            status, _headers, body = fetch(self.server.url(self.gid))
+            self.assertEqual(status, 503)
+            self.assertIn(b"Could not read the game save.", body)
+            self.assertIn(b"Retry", body)
+            self.assertNotIn(b"data-save", body)
+            self.assertEqual(self.post(SAVE, revision)[0], 503)
+            self.assertEqual(self.saved().read_bytes(), invalid)
+
+        self.saved().write_bytes(SAVE)
+        self.assertEqual(self.opened()[0], SAVE)
+        self.assertEqual(self.post(b"another save", revision)[0], 409)
 
     def test_a_game_removed_from_the_library_takes_its_save(self):
         self.assertEqual(self.post(SAVE, self.opened()[1])[0], 200)

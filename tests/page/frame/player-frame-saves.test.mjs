@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { resolveObjectURL } from 'node:buffer'
 import { test } from 'node:test'
 import { registerAliases } from '../aliases.mjs'
 
@@ -9,6 +10,8 @@ const { installStorage } = await import('#frame/sandbox.js')
 const { batterySave } = await import('#frame/saves.js')
 
 const settled = () => new Promise(resolve => setTimeout(resolve, 0))
+const button = label => [...document.querySelectorAll('button')].find(node => !node.hidden && node.textContent === label)
+const status = () => document.querySelector('[role=alert]')?.textContent
 
 /** A frame whose shim tag carries `data`; the player server answers each write when told, with `statuses` in turn
  *  (200 and the next revision by default, 'offline' for a request that never reaches it). `held`: what holds the game. */
@@ -61,23 +64,65 @@ test('a library game\'s player starts on its battery save and keeps its writes o
   assert.equal(localStorage.getItem('extram'), '[]')
 })
 
-test('a player whose write the server refused sends nothing more, and has nothing left to keep', async () => {
-  const { answer, posted, saves } = frame({ save: '', saveRevision: 'r0' }, [409])
+test('a conflict stops writes, blocks Restart and close, and exports the latest RAM without clearing the failure', async t => {
+  const { answer, dom, held, posted, saves } = frame({ save: '', saveRevision: 'r0' }, [409])
+  document.title = 'Comet Drift!'
+  const downloaded = []
+  t.mock.method(dom.window.HTMLAnchorElement.prototype, 'click', function () {
+    downloaded.push({ name: this.download, blob: resolveObjectURL(this.href) })
+  })
+  let restarted = false
+  button('Restart').addEventListener('click', () => { restarted = true })
 
   localStorage.setItem('extram', '[1]')
   await answer()
+  assert.equal(status(), 'Save conflict')
+  assert.ok(!button('Retry save'))
   localStorage.setItem('extram', '[2]')
+  button('Restart').click()
+  await settled()
+  await settled()
+  assert.equal(restarted, false)
+  assert.equal(held.size, 0)
+  runtime(dom, () => [4, 255, 9])
+  assert.deepEqual(downloaded, [])
+  button('Download save').click()
+  assert.equal(downloaded[0].name, 'Comet Drift.sav')
+  assert.deepEqual([...new Uint8Array(await downloaded[0].blob.arrayBuffer())], [4, 255, 9])
+  assert.equal(await saves.flush(), false)
+  assert.equal(status(), 'Save conflict')
   assert.deepEqual(posted.map(({ body }) => body), [[1]])
-  assert.equal(await saves.flush(), true)
 })
 
-test('a save past what a closing frame sends still goes, and a frame of no library game keeps none', () => {
+test('discard requires confirmation, reloads the frame and never uploads discarded RAM on pagehide', async t => {
+  const { dom, answer, posted } = frame({ save: '', saveRevision: 'r0' }, [503])
+  let reloads = 0
+  globalThis.location = { reload: () => { reloads++ } }
+  t.after(() => { delete globalThis.location })
+  localStorage.setItem('extram', '[5]')
+  await answer()
+  button('Discard…').click()
+  assert.ok(document.activeElement === button('Cancel'))
+  button('Cancel').click()
+  assert.equal(reloads, 0)
+  assert.equal(status(), 'Progress unsaved')
+  button('Discard…').click()
+  button('Discard & reload').click()
+  assert.equal(reloads, 1)
+  runtime(dom, () => [6])
+  dom.window.dispatchEvent(new dom.window.Event('pagehide'))
+  localStorage.setItem('extram', '[7]')
+  assert.equal(posted.length, 1)
+})
+
+test('a save past what a closing frame sends still goes, and a frame of no library game keeps none', async () => {
   const kept = frame({ save: '', saveRevision: 'r0' })
   const large = new Array(128 * 1024).fill(7)
 
   assert.equal(localStorage.getItem('extram'), null)
   localStorage.setItem('extram', JSON.stringify(large))
   assert.deepEqual(kept.posted.map(({ body, keepalive }) => [body.length, keepalive]), [[large.length, false]])
+  await kept.answer()
 
   const memory = frame({})
 
@@ -162,6 +207,7 @@ test('Restart waits, the game held, until the RAM it reloads from is kept; leavi
     vm.updateExtRam()
   })
   restart.click()
+  restart.click()
   assert.deepEqual(restarted, [], 'Restart waits for the save it would lose')
   assert.deepEqual(posted.map(({ body }) => body), [[5]])
   await answer()
@@ -181,6 +227,7 @@ test('Restart waits, the game held, until the RAM it reloads from is kept; leavi
   vm.extRamUpdated = true
   dom.window.dispatchEvent(new dom.window.Event('pagehide'))
   assert.deepEqual(posted.at(-1), { url: './codex-save?revision=r1', body: [7], keepalive: true })
+  await answer()
 })
 
 test('an identical write retries after a transient failure', async () => {
@@ -207,8 +254,39 @@ test('a flush joins the queued retry and a conflict cancels it', async () => {
       assert.equal(finished, false)
       await answer()
     }
-    assert.equal(await kept, true)
+    assert.equal(await kept, status !== 409)
   }
+})
+
+test('a stalled save times out, a retry recovers, and a late reply cannot change the new revision', async t => {
+  const { held, saves } = frame({ save: '', saveRevision: 'r0' })
+  let timeout
+  const clock = t.mock.method(globalThis, 'setTimeout', callback => { timeout = callback })
+  const requests = []
+  globalThis.fetch = (url, { signal }) => new Promise(resolve => requests.push({
+    url, signal, answer: revision => resolve({ ok: true, json: () => ({ revision }) })
+  }))
+  localStorage.setItem('extram', '[3]')
+  const pending = saves.flush()
+  clock.mock.restore()
+  timeout()
+  assert.equal(await pending, false)
+  saves.resume()
+  assert.equal(requests[0].signal.aborted, true)
+  assert.equal(status(), 'Progress unsaved')
+  button('Retry save').click()
+  assert.equal(button('Retry save').disabled, true)
+  assert.equal(requests[1].url, requests[0].url)
+  requests[1].answer('new')
+  await settled()
+  assert.equal(status(), undefined)
+  assert.equal(held.size, 0)
+  requests[0].answer('old')
+  await settled()
+  localStorage.setItem('extram', '[4]')
+  assert.equal(requests[2].url, './codex-save?revision=new')
+  requests[2].answer('current')
+  await settled()
 })
 
 test('an attached Restart holds the saved RAM until reload or an explicit cancellation', async () => {

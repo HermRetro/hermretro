@@ -365,6 +365,8 @@ class _Handler(GuestRoutes):
             kept = game.saves.keep_battery_save(registry, identifier, body, revision, asked)
         except game.saves.SaveChanged as error:
             return self._json(409, {"error": str(error)})
+        except OSError:
+            return self._json(503, {"error": "Could not save game progress."})
         return self._json(200, {"ok": True, "revision": kept})
 
     def do_POST(self):
@@ -426,6 +428,17 @@ class _Handler(GuestRoutes):
         build = self._build(identifier, root, direct)
         if self.pin and build["romSha256"] != self.pin:
             return self._text(409, STALE_PLAYER)
+        try:
+            save = game.saves.battery_save(library.Registry(paths.library_dir()), identifier)
+        except OSError:
+            # Keep the original frame URL and its pins. Never launch an empty, unsavable session.
+            return self._send(
+                503,
+                b'<!doctype html><meta name="color-scheme" content="light dark">'
+                b'<body style="font:14px system-ui;text-align:center"><p role="alert">Could not read the game save.</p>'
+                b'<a href="">Retry</a>',
+                MIME[".html"],
+            )
         # A HEAD response needs the document length without issuing a capture token.
         generation = "0" * 32
         if self.command != "HEAD":
@@ -435,7 +448,6 @@ class _Handler(GuestRoutes):
                 identifier,
                 _Generation(destination, self._pins(), build["romSha256"], build["sourceRevision"]),
             )
-        save = game.saves.battery_save(library.Registry(paths.library_dir()), identifier)
         document = frame_document(build, generation, player.annotation_path(), save)
         return self._send(200, document, "text/html; charset=utf-8")
 

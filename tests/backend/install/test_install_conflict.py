@@ -1,9 +1,12 @@
 """Overwrite and Rename, against real git repositories in a temporary folder and the test's own trash."""
 
+import os
 from pathlib import Path
+from unittest import mock
 
-from backend.library.gateway import deletion
-from backend.game import game_card, layout, release
+from backend.hermes import host
+from backend.system import trash
+from backend.game import game_card, layout, release, saves
 from backend.install.gateway import install_conflict, installs
 from backend.install.gateway.install_conflict import Conflict
 from backend.install.gateway.installs import InstallError
@@ -14,36 +17,32 @@ from tests.support import make_game_repo
 
 
 class ConflictCase(DeleteCase):
+    with_source = False
+
     def setUp(self):
         super().setUp()
         self.games = paths.games_dir(create=True)
         self.repos = self.home.base / "repos"
-        _, mine = make_game_repo(self.repos)
-        self.mine = self.install(mine)
+        _, mine = make_game_repo(self.repos, source=self.with_source)
+        self.mine = self.install(mine, mode="game+source" if self.with_source else "game")
         _, self.elsewhere = make_game_repo(self.repos, name="copy")
         self.holder = self.inspect(self.elsewhere)["conflict"]["holder"]
 
     def inspect(self, link):
         return installs.inspect(link, registry=self.registry, allow_local=True)
 
-    def install(self, link, conflict=None):
+    def install(self, link, conflict=None, mode=None):
         found = self.inspect(link)
         return installs.install(
             found["source"], found["commit"], workers=self.workers, registry=self.registry, games_dir=self.games,
-            allow_local=True, conflict=conflict, step=self.steps.append,
+            allow_local=True, conflict=conflict, step=self.steps.append, mode=mode,
         )  # fmt: skip
 
     def overwrite(self, revision=None):
         root = Path(self.holder["root"])
         revision = revision or self.plan(self.holder["id"], root)["revision"]
 
-        def trash(at, step):
-            return deletion.delete(
-                self.holder["id"], at, "everything", revision, registry=self.registry, workers=self.workers,
-                games=self.games, home_of=self.home_of, step=step,
-            )  # fmt: skip
-
-        return self.install(self.elsewhere, Conflict("overwrite", self.holder["id"], trash=trash))
+        return self.install(self.elsewhere, Conflict("overwrite", self.holder["id"], revision=revision))
 
     def refused(self, code, step):
         with self.assertRaises(InstallError) as caught:
@@ -131,8 +130,11 @@ class Renaming(ConflictCase):
 class Overwriting(ConflictCase):
     def test_overwrite_puts_the_game_in_place_of_yours_and_yours_in_the_trash(self):
         done = self.overwrite()
-        self.assertEqual(done["root"], self.mine["root"])
-        self.assertEqual(self.visible(), [self.games / "Space Game"])
+        self.assertNotEqual(done["id"], self.mine["id"])
+        self.assertEqual(done["title"], "Space Game")
+        self.assertEqual(self.visible(), [self.games / "Space Game (1)"])
+        self.assertIsNone(self.registry.get(self.mine["id"]))
+        self.assertEqual(self.registry.registered_root(done["id"]), Path(done["root"]))
         self.assertIn("Space Game", self.trashed())
         record = release.installed(Path(done["root"]))
         self.assertEqual(record["source"]["canonical"], self.inspect(self.elsewhere)["source"]["canonical"])
@@ -149,6 +151,125 @@ class Overwriting(ConflictCase):
         self.workers.busy = InstallError("GAME_BUSY", "This game is open in a conversation.")
         self.refused("GAME_BUSY", self.overwrite)
         self.assertEqual(self.trashed(), set())
+
+
+class Protection(ConflictCase):
+    with_source = True
+
+    def setUp(self):
+        super().setUp()
+        self.old = Path(self.mine["root"])
+        self.key = self.mine["id"]
+        self.slot_path = self.slot(self.old)
+        self.history = host.data_dir() / "snapshots" / self.key
+        self.history.mkdir(parents=True)
+        self.registry.bind(self.key, "original", self.profile)
+        self.hermes.add(self.profile_home, "original")
+        self.library = self.registry.directory
+        saves.restore_snapshot(self.library, self.key, b"level two")
+        self.backup = saves.snapshot(self.library, self.key, backup=True)
+
+    def intact(self):
+        self.assertEqual(self.registry.registered_root(self.key), self.old)
+        self.assertTrue(self.history.is_dir())
+        self.assertTrue(self.slot_path.is_dir())
+        self.assertEqual(saves.battery_save(self.registry, self.key)[0], b"level two")
+        self.assertEqual(saves.read_backup(self.library, self.key, self.backup), b"level two")
+        self.assertEqual(self.hermes.deleted, [])
+        self.assertEqual(self.trashed(), set())
+
+    def test_review_covers_a_new_local_file_previous_version_and_new_progress(self):
+        review = self.plan(self.key, self.old)
+        self.assertTrue(review["saves"])
+        self.assertTrue(review["previous"])
+        self.assertEqual(self.holder["filesRevision"], review["filesRevision"])
+        (self.old / "notes.txt").write_text("keep")
+        self.refused("CHANGED", lambda: self.overwrite(review["revision"]))
+        review = self.plan(self.key, self.old)
+        (self.slot_path / "build" / "game.gbc").write_bytes(b"other")
+        self.refused("CHANGED", lambda: self.overwrite(review["revision"]))
+        review = self.plan(self.key, self.old)
+        saves.restore_snapshot(self.library, self.key, b"level three")
+        self.refused("CHANGED", lambda: self.overwrite(review["revision"]))
+        self.assertEqual(saves.battery_save(self.registry, self.key)[0], b"level three")
+        self.assertEqual(self.visible(), [self.old])
+        self.assertEqual(self.trashed(), set())
+
+    def test_target_rename_failure_keeps_everything(self):
+        rename = os.rename
+
+        def fail(source, target, *args, **kwargs):
+            if isinstance(target, Path) and target.parent == self.games:
+                raise OSError("out of space")
+            return rename(source, target, *args, **kwargs)
+
+        with mock.patch.object(os, "rename", fail), self.assertRaisesRegex(OSError, "out of space"):
+            self.overwrite()
+        self.assertEqual(self.visible(), [self.old])
+        self.intact()
+
+    def test_verification_failure_keeps_everything(self):
+        with mock.patch.object(install_conflict.play, "verified_meta", return_value=None):
+            self.refused("CHANGED", self.overwrite)
+        self.assertEqual(self.visible(), [self.old])
+        self.intact()
+
+    def test_failed_registration_rolls_the_new_folder_back(self):
+        with mock.patch.object(self.registry, "upsert", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            self.overwrite()
+        self.assertEqual(self.visible(), [self.old])
+        self.intact()
+
+    def test_replacement_changed_during_registration_keeps_both(self):
+        register = self.registry.upsert
+
+        def changed(root, **options):
+            entry = register(root, **options)
+            (Path(root) / "build" / "game.gbc").write_bytes(b"unexpected")
+            return entry
+
+        with mock.patch.object(self.registry, "upsert", changed):
+            self.refused("CHANGED", self.overwrite)
+        self.assertEqual(len(self.visible()), 2)
+        self.intact()
+
+    def test_no_longer_a_conflict_cannot_apply_a_stale_choice(self):
+        revision = self.plan(self.key, self.old)["revision"]
+        self.registry.remove(self.key)
+        self.old.rename(self.home.base / "moved-out")
+        self.refused("CHANGED", lambda: self.overwrite(revision))
+        self.assertEqual(self.visible(), [])
+
+    def test_stop_after_registration_keeps_both_on_the_shelf_and_all_original_data(self):
+        class Stopped(BaseException):
+            pass
+
+        with mock.patch.object(trash, "move", side_effect=Stopped), self.assertRaises(Stopped):
+            self.overwrite()
+        self.intact()
+        self.assertEqual(len(self.visible()), 2)
+        for folder in self.visible():
+            self.assertEqual(self.registry.registered_root(game_id(folder)), folder)
+
+    def test_trash_failure_preserves_both_copies_and_reports_it(self):
+        with mock.patch.object(trash, "move", side_effect=OSError("no trash")):
+            done = self.overwrite()
+        self.assertIn("warning", done)
+        self.assertNotIn("replaced", done)
+        self.assertEqual(self.registry.registered_root(done["id"]), Path(done["root"]))
+        self.intact()
+
+    def test_success_cleans_only_reviewed_data_and_skips_a_stray_save(self):
+        stray = game_id(self.games / "Space Game (1)")
+        saves.restore_snapshot(self.library, stray, b"unrelated")
+        done = self.overwrite()
+        self.assertEqual(done["replaced"], {"id": self.key, "deleted": ["original"]})
+        self.assertIn(self.old.name, self.trashed())
+        self.assertFalse(self.history.exists())
+        self.assertEqual(saves.review(self.library, self.key), "")
+        self.assertNotEqual(done["id"], stray)
+        self.assertTrue(saves.snapshot(self.library, stray))
+        self.assertEqual(saves.battery_save(self.registry, done["id"])[0], b"")
 
 
 class Comparing(DeleteCase):

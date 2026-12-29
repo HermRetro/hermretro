@@ -10,7 +10,7 @@ from ...system import paths
 from .. import games as library, shelf
 from ...build import modes
 from ...game import game_card, game_id, ownership, shelf_reads, thumbnails, valid_id
-from . import jobs
+from . import game_workers, jobs
 
 logger = host.logger
 
@@ -22,6 +22,13 @@ def _games_dir_made():
         return paths.games_dir(create=True)
     except OSError:
         return paths.games_dir()
+
+
+def _recover_installs(registry: library.Registry) -> list[str]:
+    # A non-studio reader needs neither the installer nor its profile-owned history.
+    from ...install.gateway import recover
+
+    return recover(paths.games_dir(), registry, game_workers.BrokerWorkers())
 
 
 def _profile_name(identity) -> str | None:
@@ -141,6 +148,7 @@ def rpc_games(ctx):
     def games(params, **_kwargs):
         try:
             registry = host.registry()
+            recovery = _recover_installs(registry) if host.serves_studio(ctx) else []
             snapshot = _seed_library(registry, registry.load())
             summary = isinstance(params, dict) and params.get("summary") is True
             catalog = summary and params.get("catalog") is True
@@ -159,6 +167,7 @@ def rpc_games(ctx):
                 "pending": pending,
                 "demo": _demo_entry(),
                 "gamesDir": str(_games_dir_made()),
+                "recoveryFolders": recovery,
                 "device": {"hardwareEnabled": bool(ctx.get_config("hardware_enabled", False))},
             }
         except Exception as error:
@@ -181,15 +190,22 @@ def rpc_game_build_status(ctx):
         try:
             registry = host.registry()
             snapshot = registry.load()
-            if summary and identifier not in snapshot["games"]:
-                snapshot = _seed_library(registry, snapshot, only=identifier)
             entries = snapshot["games"]
             job = jobs.for_games().get(identifier) if summary else None
             root = shelf.registered_root(entries[identifier]) if identifier in entries else None
             if root is None:
                 if (job or {}).get("state") == "running":
                     return {"ok": False, "code": "UNAVAILABLE", "error": "The game is being changed."}
-                return missing
+                # Emulator can reopen before the shelf. Keep both can leave even the old library ID absent.
+                if host.serves_studio(ctx):
+                    _recover_installs(registry)
+                    snapshot = registry.load()
+                if summary and identifier not in snapshot["games"]:
+                    snapshot = _seed_library(registry, snapshot, only=identifier)
+                entries = snapshot["games"]
+                root = shelf.registered_root(entries[identifier]) if identifier in entries else None
+                if root is None:
+                    return missing
             entry = entries[identifier]
             last = shelf.last_build(entry)
             with shelf_reads.reading(summary):

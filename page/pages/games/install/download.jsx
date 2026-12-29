@@ -51,7 +51,7 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
   const live = Object.values(jobs).find(each => each.kind === 'install' && each.game === answer?.id && running(each))
   const busy = starting || running(job) || Boolean(request && !job && ours[request])
   const blocked = busy || Boolean(live) || (existing && running(jobFor(jobs, existing)))
-  const expired = ['SOURCE_MOVED', 'PREVIEW_EXPIRED'].includes(job?.error?.code)
+  const expired = ['SOURCE_MOVED', 'PREVIEW_EXPIRED', 'CHANGED'].includes(job?.error?.code ?? error?.code)
   const matches = same && same.commit === answer.commit && (answer.local || same.ref === answer.source.ref) && same.mode === mode
   const repairing = matches && (same.repair ?? existing?.install?.repair)
   const installed = matches && !repairing
@@ -236,7 +236,8 @@ export function DownloadDialog({ ctx, initial, close, jobs, games, onPlay, onRev
             <Primary icon="arrow-right" disabled={reading || !link.trim()} onClick={() => preview()}>{reading ? waiting : 'Preview'}</Primary>
           </div> : null}
       </div>
-      {answer?.conflict ? <ConflictDialog conflict={answer.conflict} mode={conflict ? mode : null} onChoose={start} onClose={() => setConflict(false)}/> : null}
+      {answer?.conflict ? <ConflictDialog conflict={answer.conflict} mode={conflict ? mode : null} onChoose={start}
+        onClose={() => setConflict(false)} onChanged={() => setError({ code: 'CHANGED', message: 'The game changed since preview.' })}/> : null}
     </DialogContent>
   </Dialog>
 }

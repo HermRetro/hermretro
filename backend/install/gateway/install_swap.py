@@ -20,12 +20,10 @@ from ...system.events import listeners_ready
 from ...library.gateway import announce
 from .. import SwapError, install_locks, install_previous
 from ...game import game_card, layout, licence, play
-from . import install_saves
+from . import install_journal, install_saves
 from .install_carry import RECORDS, carry, undo
 
 __all__ = ["replace"]
-
-RECOVERED = "recovered"
 
 
 class Change:
@@ -35,26 +33,37 @@ class Change:
 
     def __init__(self, root: Path, what: str):
         self.root, self.games, self.what = Path(root), Path(root).parent, what
-        place = self.games / install_locks.STATE / RECOVERED
+        place = self.games / install_locks.STATE / install_journal.RECOVERED
+        install_journal.stamp(place.parent)
+        install_journal.stamp(place)
         place.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         for number in range(1, 1000):
             folder = place / f"{self.root.name}-{stamp}{'' if number == 1 else f'-{number}'}"
             try:
-                folder.mkdir()
+                folder.mkdir(mode=0o700)
                 break
             except FileExistsError:
                 continue
+        else:
+            raise OSError("No free folder for the change.")
         self.folder = folder
         self.incoming, self.previous, self.old_slot = folder / "incoming", folder / "previous", folder / "old-slot"
 
-    def take(self, staged: Path) -> None:
-        """The staged payload (in its ``.install-*`` folder, on the same disk) as ``incoming``."""
+    def begin(self, staged: Path | None, *, keep_both=False, target=None, keep_slot=False) -> None:
         try:
-            os.rename(staged, self.incoming)
-        except OSError:
+            self.record = install_journal.start(self, staged, keep_both=keep_both, target=target, keep_slot=keep_slot)
+            if staged is not None:
+                os.rename(staged, self.incoming)
+        except Exception:
             self.drop()
             raise
+        if staged is None:
+            _take_slot(self)
+
+    def checkpoint(self, **fields) -> None:
+        self.record.update(fields)
+        install_journal.write(self.folder, self.record)
 
     def drop(self) -> None:
         """Called only once it holds nothing of the user's."""
@@ -76,7 +85,7 @@ def replace(root: Path, staged: Path, registry, *, slot: dict | None, target=Non
     with capture_changes():
         install_saves.prepare(registry, root, target or {})
         change = Change(root, "update")
-        change.take(staged)
+        change.begin(staged, keep_slot=slot is not None, target=target)
         _swap_folders(change, slot, False, kept)
     return _finish_swap(change, registry, kept, slot=slot)
 
@@ -87,18 +96,19 @@ def restore(root: Path, registry, *, build, target=None) -> dict:
     with capture_changes():
         restore_save = install_saves.prepare(registry, root, target or {})
         change = Change(root, "previous version")
-        _take_slot(change)
+        change.begin(None, target=target)
         _swap_folders(change, None, True, kept, restore_save)
     return _finish_swap(change, registry, kept, build=build)
 
 
 def _swap_folders(change: Change, slot: dict | None, from_slot: bool, kept: list[str], restore_save=None) -> None:
-    root, moved, swapped = change.root, [], []
+    root, moved, swapped = change.root, install_journal.Moves(change), []
     try:
         if slot is not None:  # 0: what the old version holds of the library, before the library forgets it
             layout.write_state(root, layout.SLOT_FILE, slot)
         carry(root, change.incoming, moved, kept)  # 1: the user's files into the new version
         (change.incoming / layout.STATE_DIR).mkdir(exist_ok=True)
+        change.checkpoint(carryDigest=moved.digest.hexdigest())
         with install_locks.games_lock(change.games):  # 2: the swap, back to back
             os.rename(root, change.previous)
             swapped.append("aside")
@@ -121,6 +131,7 @@ def _finish_swap(change: Change, registry, kept: list[str], *, slot: dict | None
     try:
         registry.forget_builds(str(root))  # 4: the library
         registry.upsert(str(root), build=build(root) if build is not None else None)
+        change.checkpoint(registered=True)
     except Exception as error:
         raise change.kept(f"The {change.what} is in place, but the change could not finish.", error) from error
     try:
@@ -213,10 +224,7 @@ def keep_both(root: Path, registry, *, staged: Path | None = None, build=None, t
     with history_lock(host.data_dir()), capture_changes():
         restore_save = install_saves.prepare(registry, root, target or {}, remix=True)
         change = Change(root, "update" if staged is not None else "previous version")
-        if staged is not None:
-            change.take(staged)
-        else:
-            _take_slot(change)
+        change.begin(staged, keep_both=True, target=target)
         identity, remix = _move_remix(change, registry, from_slot=staged is None, title=title)
         if restore_save is not None:
             try:
@@ -227,6 +235,7 @@ def keep_both(root: Path, registry, *, staged: Path | None = None, build=None, t
                 ) from error
     try:
         registry.upsert(str(root), build=build(root) if build is not None else None)  # 5
+        change.checkpoint(registered=True)
         if staged is not None and install_previous.slot_folder(change.games, identity).exists():
             os.rename(
                 install_previous.slot_folder(change.games, identity), change.old_slot
@@ -271,6 +280,7 @@ def _move_remix(change: Change, registry, *, from_slot: bool, title: str) -> tup
         ):
             raise _undo_transfer(change, registry, remix, transfers, saved, from_slot)
         try:
+            change.checkpoint(remix=remix.name, remixIdentity=layout.game_identity(remix, bounded=True))
             os.rename(change.incoming, root)  # 4: the other version in the old place
         except Exception as error:
             raise change.kept(

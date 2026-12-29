@@ -2,7 +2,7 @@ import { Button, Codicon, jsx, jsxs, Tip, useEffect, useRef, useState } from '#s
 import { AGENT } from '#core/ids.js'
 import { Elapsed, timeOfDay } from '#shared/ui/time.js'
 import { useDismiss } from '#shared/ui/pop.js'
-import { requestBuildSnapshots, snapshotFor } from './build-snapshots.js'
+import { datedSnapshots, requestBuildSnapshots, snapshotFor } from './build-snapshots.js'
 
 export function BuildPill({ builds, chat, game }) {
   const last = builds[builds.length - 1] ?? null
@@ -43,54 +43,44 @@ export function BuildPill({ builds, chat, game }) {
   return jsxs('span', { className: `cs-b-pill ${tone}`, children: [tone === 'quiet' ? null : jsx('i', { className: 'cs-b-pill-dot' }), label] })
 }
 
-const snapshotDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
-
 export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
   const [open, setOpen] = useState(false)
   const [snapshots, setSnapshots] = useState(null)
+  const [checked, setChecked] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [working, setWorking] = useState(false)
   const wrap = useRef(null)
+  const newest = builds[builds.length - 1] ?? null
+  const buildRef = !busy && newest?.state === 'built' ? newest.buildRef : null
+  // Check each new ROM result once after the turn finishes. Only the open menu needs chat evidence.
+  const lookup = open ? builds : buildRef !== checked?.buildRef ? buildRef : null
+  const warning = buildRef && checked?.buildRef === buildRef && checked.missing ? `Build #${newest.n} · no restore point` : null
 
   useDismiss(open, wrap, () => setOpen(false), { event: 'mousedown', capture: false })
 
   useEffect(() => {
-    if (!open) {
-      setConfirm(null)
-
-      return undefined
-    }
+    setSnapshots(null)
+    if (!open) setConfirm(null)
+    if (!lookup) return undefined
 
     let live = true
 
-    setSnapshots(null)
-    requestBuildSnapshots(game.id, stored)
-      .then(answer => live && setSnapshots(answer))
-      .catch(() => live && setSnapshots(false))
+    requestBuildSnapshots(game.id, open ? stored : null)
+      .catch(() => false)
+      .then(answer => {
+        if (!live) return
+        if (open) setSnapshots(answer)
+        if (buildRef) setChecked({ buildRef, missing: Array.isArray(answer) && !snapshotFor({ buildRef }, answer) })
+      })
 
     return () => {
       live = false
     }
-  }, [open, game.id, stored, builds])
+  }, [open, game.id, stored, lookup, buildRef])
 
-  const newest = builds[builds.length - 1] ?? null
-  const rows = [...builds].reverse().map(build => ({ build, snapshot: snapshotFor(build, snapshots), key: build.key }))
+  const rows = open ? [...builds].reverse().map(build => ({ build, snapshot: snapshotFor(build, snapshots), key: build.key })) : []
   const playingBuild = rows.find(({ build, snapshot }) => build.state === 'built' || (build.state === 'unknown' && snapshot))?.build ?? null
-  const represented = new Set(rows.map(row => row.snapshot?.id))
-  const manual = []
-
-  for (const saved of Array.isArray(snapshots) ? snapshots : []) {
-    const id = String(saved.id)
-    const legacy = saved.builds?.length || (saved.reason === 'build' && !saved.buildRefs?.length)
-    const backup = saved.reason === 'before-restore' || Number.isFinite(saved.backup?.at)
-    const at = Number.isFinite(saved.backup?.at) ? saved.backup.at : saved.at
-    const date = new Date(at)
-
-    if ((backup || (legacy && !represented.has(id))) && Number.isFinite(at) && Number.isFinite(date.getTime())) {
-      manual.push({ key: `snapshot:${id}`, snapshot: { id }, at, savedAt: snapshotDate.format(date), backup })
-    }
-  }
-  rows.push(...manual.sort((a, b) => b.at - a.at))
+  if (open) rows.push(...datedSnapshots(snapshots, rows))
 
   return jsxs('div', {
     className: 'cs-b-swwrap',
@@ -101,8 +91,16 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
         'aria-haspopup': 'menu',
         onClick: () => setOpen(!open),
         size: 'sm',
+        title: warning ?? undefined,
         variant: open ? 'secondary' : 'ghost',
-        children: [jsx(Codicon, { name: 'history', size: 13 }), jsx('span', { className: 'cs-lbl', children: 'Builds' }), builds.length ? jsx('span', { className: 'cs-faint', children: builds.length }) : null, jsx(Codicon, { name: 'chevron-down', size: 11 })]
+        children: [
+          warning
+            ? jsx('span', { role: 'img', 'aria-label': warning, className: 'cs-warn', children: jsx(Codicon, { name: 'warning', size: 13 }) })
+            : jsx(Codicon, { name: 'history', size: 13 }),
+          jsx('span', { className: 'cs-lbl', children: 'Builds' }),
+          builds.length ? jsx('span', { className: 'cs-faint', children: builds.length }) : null,
+          jsx(Codicon, { name: 'chevron-down', size: 11 })
+        ]
       }),
       open
         ? jsxs('div', {
@@ -124,7 +122,8 @@ export function BuildsMenu({ builds, busy, game, stored, onShow, onRestore }) {
                       const subtitle = build ? [
                         build.endAt ? timeOfDay(build.endAt) : null,
                         build.unfinished ? 'unfinished' : null,
-                        build.state === 'failed' ? 'didn’t finish' : build.state === 'unknown' && !snapshot ? 'outcome unknown' : playing ? (game.state === 'changed' ? 'playing now · edited since' : 'playing now') : null
+                        build.state === 'failed' ? 'didn’t finish' : build.state === 'unknown' && !snapshot ? 'outcome unknown' : playing ? (game.state === 'changed' ? 'playing now · edited since' : 'playing now') : null,
+                        build.state === 'built' && build.buildRef && !snapshot && Array.isArray(snapshots) ? 'no restore point' : null
                       ].filter(Boolean).join(' · ') : backup ? `${savedAt} · ${snapshot.id}` : savedAt
 
                       return jsxs(

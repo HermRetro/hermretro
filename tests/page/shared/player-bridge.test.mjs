@@ -17,6 +17,7 @@ const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { forwardsGameKey, usePlayerBridge } = await import('#shared/player/bridge.js')
 const { claimLive, LIVE_PLAYER } = await import('#shared/player/live.js')
+const { scenario } = await import('../sdk-stub.mjs')
 
 test('the game keys typed on the page are forwarded, and Shift is left to the page', () => {
   const forwarded = key => forwardsGameKey({ key, target: document.getElementById('root') })
@@ -60,11 +61,12 @@ test('the game goes to another player once the frame that keeps its battery save
   const frameRef = { current: frame }
   const flushes = []
   const resumed = []
+  const timers = []
   frame.contentWindow.postMessage = message => (message.type === 'flush' ? flushes.push(message.id) : message.type === 'resume' && resumed.push(message))
   const says = data => act(async () => window.dispatchEvent(new window.MessageEvent('message', { source: frame.contentWindow, data })))
 
   function Host() {
-    usePlayerBridge({ ctx: { setTimeout: () => () => {} }, frameKey: 'one', frameRef, visible: true })
+    usePlayerBridge({ ctx: { setTimeout: callback => timers.push(callback) }, frameKey: 'one', frameRef, visible: true })
     return null
   }
 
@@ -85,8 +87,14 @@ test('the game goes to another player once the frame that keeps its battery save
   assert.deepEqual([LIVE_PLAYER.get(), resumed.length], ['side:demo', 1], 'a save that failed keeps the frame')
 
   await act(async () => claimLive('page'))
+  await act(async () => timers.at(-1)())
   await says({ cs: 'flushed', id: flushes[1], kept: true })
-  assert.deepEqual([LIVE_PLAYER.get(), resumed.length], ['page', 1])
+  assert.deepEqual([LIVE_PLAYER.get(), resumed.length], ['side:demo', 2], 'a late reply cannot hand off the game')
+  assert.equal(scenario.notices.at(-1).message, 'The player did not confirm the save.')
+
+  await act(async () => claimLive('page'))
+  await says({ cs: 'flushed', id: flushes[2], kept: true })
+  assert.deepEqual([LIVE_PLAYER.get(), resumed.length], ['page', 2])
 })
 
 test('W, A, S and D are forwarded in either case, but not with Ctrl, Cmd or Alt, nor while typing', () => {
