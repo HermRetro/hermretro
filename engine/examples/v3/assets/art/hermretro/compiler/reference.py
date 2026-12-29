@@ -21,7 +21,7 @@ from .contract import BUTTONS, LIMITS, PHASES
 # These topics never name loadable packages. Examples run after g = Game() and include a ROM check.
 GUIDES = {
     "api:studio": (
-        "Import a GB Studio .gbsproj zip. Preflight scenes, sprites, scripts and plugins.",
+        "Import a GB Studio .gbsproj zip. Preflight scenes, scripts and plugins. Find or override a source event by ID.",
         "StudioProject StudioProject.report StudioProject.support StudioProject.ids StudioProject.events StudioProject.name StudioProject.game",
         'from hermretro import StudioProject\np=StudioProject("assets/source.zip")\nassert p.report()["ready"],p.report()\ng=p.game()\ng.check("boot","-:8",overflow=0)',
     ),
@@ -41,7 +41,7 @@ GUIDES = {
         'g.player(at=(8,8))\ng.test("walk","right:4",sync=True).expect(hero={"x":16}).then("-:1 left:4",hero={"x":8})',
     ),
     "api:art": (
-        "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds, palettes and reusable tile stamps.",
+        "Draw indexed pixel art, signs and text. Import sprite sheets, backgrounds and tile stamps. Layer sprites with palette priority.",
         "g.palette g.background g.canvas canvas.rect canvas.stamp canvas.pixel canvas.line canvas.text canvas.palette g.tiles g.tile g.paint g.sprite g.draw g.art.metasprite g.art.sheet g.art.swap encode_tiles decode_tiles encode_palette preview_tiles",
         'g.sprite("dot","..11.. .1221. ..11..")\ng.draw("dot",72,64)\ng.check("lit","-:8",peak=1,screen=True)',
     ),
@@ -66,7 +66,7 @@ GUIDES = {
 CALLS = {
     "actors": "g.actor g.actor_ref g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.collisions actor.animation actor.layer actor.pose actor.origin actor.hitboxes actor.fit_hitbox",
     "tile_stream": "g.data g.upload g.upload_map",
-    "animation": "g.animated_tile g.terrain actor.animation actor.layer",
+    "animation": "g.animated_tile g.terrain actor.animation actor.layer g.playback",
     "audio": "g.sfx g.audio.sample g.audio.load_effect g.audio.active g.audio.stop g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
     "battle": "g.battle.hero g.battle.ability g.battle.foe",
     "bodies": "g.player g.crate g.platform actor.hitboxes actor.fit_hitbox g.terrain",

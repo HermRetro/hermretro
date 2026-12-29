@@ -2,6 +2,27 @@ from .fixture import PortableGame
 
 
 class SpriteData(PortableGame):
+    def test_playback_is_optional_and_binds_after_the_actors_are_declared(self):
+        recipe = """g=Game()
+g.sprite("orb","1")
+g.actor("owl",sprite="orb",at=(24,32)).animation("idle","orb")
+"""
+        base = self.convert(recipe + "g.build()")["profile"]["estimates"]["wram"]
+        self.convert(recipe + 'g.controls(a=g.playback("owl",clip="absent"));g.build()', fails="unknown clip")
+        for arg, reason in [
+            ("speed=-1", "frame delay"),
+            ("frame=257", "animation frame"),
+            ("loop=1", "loop=True"),
+            ("", "Choose clip"),
+        ]:
+            self.convert(recipe + f'g.playback("owl",{arg})', fails=reason)
+        staged = self.convert(
+            'g=Game()\ng.controls(a=g.playback("owl",clip="idle",frame=2,speed=0))\n'
+            + recipe.split("\n", 1)[1]
+            + 'g.build()'
+        )
+        self.assertEqual(staged["profile"]["estimates"]["wram"], base + 2)
+
     def test_mixed_sprite_recolors_and_repacking_preserve_layer_order_and_flags(self):
         self.convert("""g=Game()
 g.palette("ember","000000 ff0000 aa0000 550000")

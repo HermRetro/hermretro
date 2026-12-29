@@ -2,6 +2,7 @@
 
 from ..compiler.contract import number
 from ..compiler.emit import array, module
+from . import playback
 from .layers import compile_layers
 from .prefabs import index
 
@@ -61,8 +62,11 @@ def compile_clips(actors, out):
                 if clip.then not in actor.clips:
                     raise ValueError(f"{actor.name}.{name} ends at unknown clip {clip.then}")
                 end = f"HR_CLIP(a,CLIP_{actor.name}_{clip.then}); return;"
+            finish = f"if (a->frame >= {len(poses)}) {{ {end} }}"
+            if actors.playback.uses:
+                finish, delay, event = playback.controlled_clip(len(poses), end, delay, event)
             cases.append(f"""case {label}:
-        if (a->frame >= {len(poses)}) {{ {end} }}
+        {finish}
         a->pose = {pose};
         a->clock = {delay};
         ++a->frame;
@@ -70,16 +74,21 @@ def compile_clips(actors, out):
         break;""")
     if cases:
         names += ["#define HR_CLIPS 1", "void hr_animate(hr_actor_t *a) BANKED;"]
-        out.files["game_clips.c"] = module(
-            "\n".join(array(label, data, private=True) for data, label in tables.items())
-            + """
+        branches = "\n        ".join(cases)
+        if actors.playback.uses:
+            names.append(playback.DECLARATIONS)
+            player = playback.controlled_player(branches)
+        else:
+            player = f"""
 void hr_animate(hr_actor_t *a) BANKED {{
     if (a->clock && --a->clock) return;
     switch (a->clip) {{
-        {}
+        {branches}
     }}
 }}
-""".format("\n        ".join(cases))
+"""
+        out.files["game_clips.c"] = module(
+            "\n".join(array(label, data, private=True) for data, label in tables.items()) + player
         )
     directed = [
         f"a->clip==CLIP_{actor.name}_{name}"

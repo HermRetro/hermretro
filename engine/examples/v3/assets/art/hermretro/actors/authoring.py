@@ -20,6 +20,11 @@ class Gameplay:
     def actor(self, name, **options):
         return self.spawn(self.prefab(name, **options))
 
+    def playback(self, name, *, clip=None, frame=None, speed=None, loop=None, room=None):
+        """C action for one named placement. Zero speed pauses. Seeking never fires a frame event."""
+        ref = self.actor_ref(name, room=room)
+        return self.actors.playback.action(name, ref, clip, frame, speed, loop)
+
     def actor_ref(self, name, *, room=None):
         """C expression for the unique placement in this room. Use only while the room owns the slot."""
         label = ident(getattr(name, "name", name))

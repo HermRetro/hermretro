@@ -3,6 +3,7 @@
 from collections import ChainMap
 
 from ..compiler.contract import ident, number
+from .playback import Playback
 from .prefabs import SHAPES, Actor
 from .records import collision_size, record
 from .spawn import compile_actors
@@ -49,6 +50,7 @@ class Actors:
         self.capacity = 0
         self.records = []
         self.references = {}
+        self.playback = Playback()
         self.on_contact = {}
         self.interactions = {}
         self.pickups = {}

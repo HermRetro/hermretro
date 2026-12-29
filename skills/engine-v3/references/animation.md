@@ -17,6 +17,14 @@ g.build()
 * For directions pass `{"up":"back1 back2","down":"front1 front2"}` as frames. Players choose idle, run, jump, fall, climb, slide, hang, dash, hurt, swim or attack. In C use `HR_CLIP(&actors[1],CLIP_beetle_idle)`.
 * [Attack timing](attacks.md) covers frame delays, events, sockets and layers.
 
+## Playback
+
+Use `g.controls(a=g.playback("owl",frame=2,speed=0),b=g.playback("owl",speed="default"))` to
+pause on the third frame and resume. Seeking wraps within the clip and skips frame events.
+Positive speeds set ticks per frame. Set `loop=False` to hold the final pose, `True` to repeat or
+`"default"` to restore the clip's own ending. Use `clip="idle"` to change tracks. A movement controller
+can select another track on its next update. Give `room=` for a placement in a multi-room game.
+
 ## Actor effects
 
 In a [task](tasks.md) use `("emote","owl","heart",60)` to bounce the heart sprite above the owl for 60 updates.
