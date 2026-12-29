@@ -82,3 +82,19 @@ g.test("talk","a:4 -:4").expect(dialogue=0).then("b:4 -:10",dialogue="ada").then
 g.build()`,
   );
 });
+
+test("live enemy and checkpoint roles still collide without scripted touch events", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(lit=0)
+g.player(at=(40,40),health=3)
+g.actor("statue",at=(40,40))
+g.controls(a="actors[1].role=ROLE_CHECKPOINT",b="actors[1].role=ROLE_ENEMY; actors[1].damage=1",phase="input")
+g.native("lit=checkpoint==stage && checkpoint_x==40 && checkpoint_y==40;",phase="events")
+g.test("roles","-:5",sync=True).expect(lit=0,hero={"health":3}).then(
+    "a:2 -:2",lit=1,hero={"health":3}
+).then("b:2 -:4",lit=1,hero={"health":2},overflow=0)
+g.build()`,
+  );
+});

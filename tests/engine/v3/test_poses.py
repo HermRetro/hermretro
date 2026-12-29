@@ -145,6 +145,33 @@ g.build()
         self.assertNotIn("parts_", data)
         self.assertIn("hr_single[pose]", data)
 
+    def test_consecutive_facing_clips_select_directly_and_irregular_tables_keep_their_order(self):
+        self.convert("""g=Game()
+g.sprite("orb","1")
+for i,name in enumerate(("lantern","bat","guard","mirror","costume")):
+    actor=g.actor(name,sprite="orb",at=(16+i*24,24))
+    for k in range(8):
+        actor.animation("frame"+str(k),"orb")
+    labels=["frame"+str(k) for k in range(8)]
+    rows=[
+        [["frame1"]*8],
+        [labels[:4]*2],
+        [labels],
+        [list(reversed(labels))],
+        [labels,labels[:4]*2],
+    ]
+    g.actors.track_maps[name]=rows[i]
+g.build()
+""")
+        directory = self.index.parent
+        header = (directory / "game_runtime.h").read_text()
+        for index, name in enumerate(("lantern", "bat", "guard")):
+            self.assertIn(f"#define hr_tracks_{name}(", header)
+            self.assertFalse((directory / f"game_tracks_{index}.c").exists())
+        mirror = (directory / "game_tracks_3.c").read_text()
+        self.assertLess(mirror.index("CLIP_mirror_frame7"), mirror.index("CLIP_mirror_frame0"))
+        self.assertIn("set>=2", (directory / "game_tracks_4.c").read_text())
+
     def test_repeated_multipart_records_and_sequences_share_data(self):
         self.convert("""g=Game()
 for name in ("jump", "fly"):

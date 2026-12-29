@@ -132,6 +132,10 @@ void HR(after_collision)(void) BANKED {
             continue;
         }
 #endif
+#ifndef HR_CONTACT_EVENTS
+        /* With no generated touch handlers only these live roles use the sweep. */
+        if (a->role != ROLE_CHECKPOINT && a->role != ROLE_ENEMY) continue;
+#endif
         if (!a->enabled || a->hidden || !a->awake) continue;
         /* Avoid a bank switch for every distant object. Consider both ends of its sweep. */
         if ((a->y >= bottom && a->old_y >= bottom) || (a->y + a->h <= top && a->old_y + a->h <= top))
@@ -157,7 +161,9 @@ void HR(after_collision)(void) BANKED {
             checkpoint_x = a->x;
             checkpoint_y = a->y;
         }
+#ifdef HR_CONTACT_EVENTS
         hr_touch(a);
+#endif
     }
 #if HR_CHOICE_GROUPS
     deliver();

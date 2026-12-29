@@ -42,3 +42,23 @@ g.test("hold","a:3 -:16",sync=True).expect(
 g.build()`,
   );
 });
+
+test("held animation frames keep their delays, event order and successor clip", { skip }, async (t) => {
+  await compose(
+    t,
+    `from hermretro import Game
+g=Game(age=0,began=0,first_gap=0,last_gap=0,hits=0)
+g.sprite("wide","111")
+g.sprite("shut","222")
+owl=g.actor("owl",sprite="wide",at=(56,40))
+owl.animation("idle","wide",speed=40)
+owl.animation("blink_left","wide shut wide",speed=[7,2,5],loop=False,then="idle",
+    events={0:"began=age",1:"first_gap=age-began; ++hits",2:"last_gap=age-began; ++hits"})
+g.native("++age;",phase="input")
+g.controls(a="HR_CLIP(&actors[0],CLIP_owl_blink_left)",phase="input")
+g.test("blink","-:3 a:1 -:6",sync=True).expect(hits=0,actors={"owl":{"clip":2,"frame":1}}).then(
+    "-:2",hits=1,first_gap=7,actors={"owl":{"frame":2}}
+).then("-:12",hits=2,last_gap=9,actors={"owl":{"clip":1,"frame":1}},overflow=0)
+g.build()`,
+  );
+});

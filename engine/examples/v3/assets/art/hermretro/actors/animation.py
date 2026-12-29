@@ -41,6 +41,21 @@ static uint8_t hr_appearance(const hr_actor_t *a) {{
 """
 
 
+def directional_ranges(actors):
+    """Group adjacent directional clip IDs in the order used by compile_clips."""
+    first = last = None
+    for actor in actors.types.values():
+        for name in actor.clips:
+            if name.endswith(("_left", "_right", "_up", "_down")):
+                last = f"CLIP_{actor.name}_{name}"
+                first = first or last
+            elif first:
+                yield first, last
+                first = last = None
+    if first:
+        yield first, last
+
+
 def compile_clips(actors, out):
     tables = {}
     cases = []
@@ -91,10 +106,8 @@ void hr_animate(hr_actor_t *a) BANKED {{
             "\n".join(array(label, data, private=True) for data, label in tables.items()) + player
         )
     directed = [
-        f"a->clip==CLIP_{actor.name}_{name}"
-        for actor in actors.types.values()
-        for name in actor.clips
-        if name.endswith(("_left", "_right", "_up", "_down"))
+        f"(a)->clip=={start}" if start == end else f"((uint8_t)((a)->clip-{start})<=({end}-{start}))"
+        for start, end in directional_ranges(actors)
     ]
     if directed:
         names.append(f"#define HR_DIRECTED(a) ({' || '.join(directed)})")

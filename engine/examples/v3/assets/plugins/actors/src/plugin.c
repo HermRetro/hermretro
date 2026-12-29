@@ -173,7 +173,14 @@ void HR(animate)(void) BANKED {
     hr_actor_t *a = actors;
     for (i = 0; i < actor_count; ++i, ++a) {
         if (a->enabled && a->awake && a->clip) {
-            hr_animate(a);
+#ifndef HR_PLAYBACK
+            /* Most frames only count down. Skip the switch to the clip
+               data bank unless the next frame is due. Explicit playback
+               also handles pause and seek before advancing the clock. */
+            if (a->clock > 1) --a->clock;
+            else
+#endif
+                hr_animate(a);
 #ifdef HR_DIRECTED
             if (HR_DIRECTED(a)) a->flip &= ~S_FLIPX;
 #endif

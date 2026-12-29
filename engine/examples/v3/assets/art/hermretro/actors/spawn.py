@@ -209,6 +209,8 @@ def _contact(actors, out):
         lines.append(f"case KIND_{name}: {{ {action} }} break;")
     for name, action in actors.on_contact.items():
         lines.append(f"case KIND_{name}: {{ {action} }} break;")
+    if lines:
+        out.header += "\n#define HR_CONTACT_EVENTS 1\n"
     helpers = Path(__file__).with_name("pickups.h").read_text() if counters else ""
     if actors.blocking_doors:
         if not actors.player:
