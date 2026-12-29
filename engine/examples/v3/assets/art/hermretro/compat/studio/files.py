@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 MIB = 1 << 20
 MAX_FILES = 8192
 MAX_TOTAL = 64 * MIB
-DATA = {".gbsproj", ".gbsres", ".png"}
+DATA = {".gbsproj", ".gbsres", ".png", ".wav", ".sav", ".vgm", ".vgz"}
 CATEGORIES = ("project/", "assets/", "plugins/")
 
 

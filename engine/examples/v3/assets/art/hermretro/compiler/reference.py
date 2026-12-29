@@ -67,7 +67,7 @@ CALLS = {
     "actors": "g.actor g.prefab actor.configure g.spawn g.pool room.spawn actor.on actor.collisions actor.animation actor.layer actor.pose actor.origin actor.hitboxes actor.fit_hitbox",
     "tile_stream": "g.data g.upload g.upload_map",
     "animation": "g.animated_tile g.terrain actor.animation actor.layer",
-    "audio": "g.sfx g.audio.sample g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
+    "audio": "g.sfx g.audio.sample g.audio.load_effect g.audio.active g.audio.stop g.audio.ambience g.audio.footsteps g.audio.score g.audio.play g.audio.load g.audio.intensity g.audio.region g.audio.vary g.audio.on_beat g.audio.cue g.audio.reserve",
     "battle": "g.battle.hero g.battle.ability g.battle.foe",
     "bodies": "g.player g.crate g.platform actor.hitboxes actor.fit_hitbox g.terrain",
     "camera": "g.camera.follow g.camera.bounds",
@@ -105,7 +105,7 @@ CALLS = {
     "save": "g.save.enable g.save.menu g.save.migrate g.save.blob g.reboot",
     "scoring": "g.scoring",
     "timers": "g.timer g.tween",
-    "transition": "g.transition g.room g.door",
+    "transition": "g.transition",
     "sequence": "g.sequence g.sequences.add g.on",
     "tactics": "g.tactics.board g.tactics.path g.tactics.reach",
     "town": "g.town.clock g.town.relationship g.town.schedule g.npc",
@@ -177,9 +177,9 @@ def options(name):
         return dict(phases=PHASES, limits=LIMITS, target=["gbc", "compatible"], sprite_height=[8, 16])
     if name == "interface":
         return dict(
-            speed="0 shows the page instantly. Otherwise frames per nonblank tile. A or B reveals the page unless B cancels.",
-            portrait="Use a sprite name. Its color indices use the window palette from g.ui.style.",
-            check="Use dialogue='shop', choice='Buy' (original label), dialogue_page=0 for the first page or dialogue=0 when closed.",
+            speed="Frames per nonblank tile. 0 is instant. A or B reveals text unless B cancels.",
+            portrait="Sprite name, using the g.ui.style window palette.",
+            check="dialogue='shop', choice='Buy' (original label), dialogue_page=0 (first), dialogue=0 (closed).",
         )
     if name == "motion":
         return dict(
@@ -194,7 +194,7 @@ def options(name):
     if name == "encounters":
         return dict(
             behavior=AI,
-            options=sorted(OPTIONS | {"room"}),
+            keywords=["api:g.enemy", "api:g.boss"],
             lure='guard.react("investigate",alerted=True); g.controls(b="hr_noise(64,24,96)")',
         )
     if name == "timers":

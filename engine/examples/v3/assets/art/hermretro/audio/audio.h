@@ -17,6 +17,8 @@ typedef struct {
 extern volatile uint8_t music_mask, sound_mask;
 extern uint8_t sound_drops, sound_cuts, last_sound;
 uint8_t sfx_play(const sound_t *effect) NONBANKED;
+uint8_t sfx_stop(const sound_t *effect) NONBANKED;
+uint8_t sfx_active(const sound_t *effect) NONBANKED;
 uint8_t hr_ambient(const sound_t *effect) NONBANKED;
 void music_layers(uint8_t mask) NONBANKED;
 void music_pause(uint8_t paused) NONBANKED;

@@ -1,5 +1,6 @@
 """Short mono effects. One frame is one 32-sample period of the wave channel."""
 
+from io import BytesIO
 import wave
 
 from .encoding import tokens
@@ -12,7 +13,7 @@ def read_samples(source):
             raise SongError("Supply 1–3840 unsigned 8-bit samples at 1911 Hz")
         return source
     try:
-        with wave.open(str(source), "rb") as audio:
+        with wave.open(source if isinstance(source, BytesIO) else str(source), "rb") as audio:
             rate, count, width = audio.getframerate(), audio.getnframes(), audio.getsampwidth()
             if audio.getnchannels() != 1 or width not in (1, 2) or not 1 <= rate <= 192000:
                 raise SongError("Use mono 8-bit or 16-bit PCM WAV")

@@ -5,6 +5,7 @@ import shutil
 import stat
 import zipfile
 
+from .effect_fixture import TRIGGER, hammer, vgm
 from .fixture import TEMPLATE, PortableGame
 
 IMPORT = 'from hermretro import StudioProject\n'
@@ -25,6 +26,48 @@ class StudioProjects(PortableGame):
         row.update(fields)
         path.write_text(json.dumps(row))
         return row
+
+    def test_sound_events_resolve_local_files_and_only_compile_each_variant_once(self):
+        for name, data in (("splash.sav", hammer()), ("gate.vgm", vgm(TRIGGER + bytes([0x62, 0x66])))):
+            self.change(f"assets/sounds/{name}.gbsres", _resourceType="sound", id=name, name=name)
+            (self.root / "assets/sounds" / name).write_bytes(data)
+
+        def node(kind, **args):
+            return {"command": "EVENT_SOUND_PLAY_EFFECT", "args": {"type": kind, **args}}
+
+        self.change(
+            SCENE,
+            script=[
+                node("beep", wait=True, duration=0.1),
+                node("tone"),
+                node("crash"),
+                node("splash.sav", effect=59),
+                node("gate.vgm", priority="high"),
+                node("gate.vgm", priority="high"),
+            ],
+        )
+        self.pack()
+        info = self.convert(
+            IMPORT
+            + """p=StudioProject("assets/source.zip")
+assert p.report()["ready"],p.report()
+assert len(p.ids("sound"))==2
+p.game().build()"""
+        )
+        sounds = info["profile"]["audio"]
+        self.assertEqual(len(sounds), 5)
+        self.assertEqual({s["source"] for s in sounds.values()}, {"beep", "crash", "tone", "vgm", "fxhammer"})
+        previous = self.index.read_bytes()
+        self.change(SCENE, script=[node("splash.sav", effect=8)])
+        self.pack()
+        self.convert(
+            IMPORT
+            + """p=StudioProject("assets/source.zip")
+assert "Empty FX Hammer slot" in str(p.report()),p.report()
+p.game().build()""",
+            fails="Empty FX Hammer slot",
+        )
+        self.assertEqual(self.index.read_bytes(), previous)
 
     def pack(self, *, extra=None):
         with zipfile.ZipFile(self.zip, "w", zipfile.ZIP_DEFLATED) as archive:

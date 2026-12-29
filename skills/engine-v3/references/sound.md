@@ -14,5 +14,8 @@ Effects use pitch or sweep, frames, then optional envelope, duty or vibrato. Sep
 * Channels are p1, p2 (default pitched), w (wave) and n (noise). Replay with `g.sfx("impact")`. Repeat when free with `g.audio.ambience("wind",when="stage==ROOM_hill")`.
 * Footsteps start on movement then repeat every interval. They sample the gravity surface or overhead tile center. Override with `when="held & J_B"`.
 * `g.audio.sample("knock","assets/art/knock.wav",priority=4)` takes mono 8- or 16-bit PCM up to two seconds. Output is 4-bit, about 1911 Hz. Raw unsigned 8-bit samples at that rate also work.
+* For simultaneous layers, give `g.sfx` a mapping such as `{"p2":"C4 6","n":"8 4"}`. One higher priority voice blocks the entire request. Preempting an effect releases all its voices.
+* `g.audio.load_effect("door","assets/art/door.vgz",scope="room")` accepts single-chip Game Boy VGM 1.61+ and VGZ. For FX Hammer banks use `slot=0` through 59. Limit each effect to one bank, 3600 frames and 256 KiB decoded. Avoid loops and global mixer changes.
+* Use `scope="room"` on an effect definition to stop it on exit. `g.audio.stop("door")` stops that effect, `g.audio.stop()` stops all effects. `g.audio.active("door")` returns the live channel mask as a C expression.
 
 Test last_sound and sound_drops. Listen with `chromatic_emulator_audio`. For track changes, cues and beat actions see [score and playback](score.md).

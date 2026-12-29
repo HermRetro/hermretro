@@ -8,9 +8,20 @@ from pathlib import PurePosixPath
 from .files import document
 from ...compiler.contract import number
 
-KINDS = ("actor", "scene", "trigger", "sprite", "background", "palette", "script", "actorPrefab", "triggerPrefab")
+KINDS = (
+    "actor",
+    "scene",
+    "trigger",
+    "sprite",
+    "background",
+    "palette",
+    "sound",
+    "script",
+    "actorPrefab",
+    "triggerPrefab",
+)
 SINGLES = ("variables", "settings", "engineFieldValues", "metadata", "notes")
-ART = ("avatar", "emote", "font", "sound", "music", "tileset", "tilesetColor")
+ART = ("avatar", "emote", "font", "music", "tileset", "tilesetColor")
 
 
 def string(value, label, *, empty=False):

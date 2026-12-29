@@ -37,7 +37,7 @@ def tokens(writes, f0, f1):
             g = gap if j == len(items) - 1 and gap <= 3 else 0
             out.append(0x80 | g << 5 | sum(1 << r for r in w))
             out += [w[r] for r in sorted(w)]
-        if gap > 3:
+        if gap > 3 or isinstance(items[-1], tuple):
             wait(gap)
     return tuple(out)
 
@@ -58,9 +58,7 @@ class Output:
                 count[b] = count.get(b, 0) + 1
         ids = {
             b: f"{self.name}_b{i}"
-            for i, b in enumerate(
-                b for b, n in count.items() if n > 1 and self.bytes(b) * (n - 1) > 3 * n + 1
-            )
+            for i, b in enumerate(b for b, n in count.items() if n > 1 and self.bytes(b) * (n - 1) > 3 * n + 1)
         }
         out = []
         size = 0
@@ -69,6 +67,15 @@ class Output:
             nonlocal size
             row = []
             for t in b:
+                if isinstance(t, tuple) and t[0] == "pan":
+                    # Wave addresses are in 4000-7fff. Bit 15 distinguishes
+                    # a channel-local change to NR51 from an address.
+                    _, mask, value = t
+                    row.extend((0xE0, value, 0x80 | mask))
+                    if len(row) >= 32:
+                        out.append("    .db " + ",".join(map(str, row)))
+                        row = []
+                    continue
                 if isinstance(t, tuple):
                     if row:
                         out.append("    .db " + ",".join(map(str, row)))
@@ -112,9 +119,7 @@ class Output:
             out.append(f"{label}:\n    .db " + ",".join(f"0x{h[i : i + 2]}" for i in range(0, 32, 2)))
             size += 16
         if size > 16384:
-            raise SongError(
-                f"{self.name} takes {size} bytes. Split the score or repeat bars to fit one bank."
-            )
+            raise SongError(f"{self.name} takes {size} bytes. Split the score or repeat bars to fit one bank.")
         self.size = size
         return "\n".join(out)
 

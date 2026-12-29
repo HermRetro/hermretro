@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 
 from ...compiler.contract import number
 from .catalog import items, string, symbol
+from .sound import SoundEvents
 from .sprites import direction
 from .values import buttons, coordinate, literal, mask
 
@@ -55,6 +56,7 @@ class Scripts:
         self.diag = catalog.diag
         self.game = game
         self.variables = variables
+        self.sounds = SoundEvents(catalog, game.audio)
         self.extensions = extensions
         self.players = {}
         self.bound = set()
@@ -153,6 +155,8 @@ class Scripts:
             return self.input_script(site, args, branch("true"))
         if cmd == "EVENT_TEXT":
             return self.text(site, args)
+        if cmd == "EVENT_SOUND_PLAY_EFFECT":
+            return self.sounds.play(args)
         if cmd == "EVENT_SWITCH_SCENE":
             return self.travel(args)
         if cmd == "EVENT_PLAYER_SET_SPRITE":

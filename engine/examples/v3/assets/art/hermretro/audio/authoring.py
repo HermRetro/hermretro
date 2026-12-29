@@ -6,6 +6,7 @@ from ..compiler.contract import ident, number
 from ..compiler.emit import function, module
 from ..world.terrain import mask
 from .banks import Banks
+from .imports import layered, read_effect
 from .instruments import PARTS, SongError
 from .samples import read_samples
 from .score import Book
@@ -22,6 +23,8 @@ class Audio:
         self.game = game
         self.source = []
         self.clips = {}
+        self.groups = {}
+        self.scoped = set()
         self.reserved = 0
         self.tracks = set()
         self.cues = set()
@@ -45,15 +48,50 @@ class Audio:
         self.reserved |= channels(parts)
         return self
 
-    def effect(self, name, pattern=None, *, channel=None, priority=1):
+    def effect(self, name, pattern=None, *, channel=None, priority=1, scope="game"):
         self.game.use("audio")
         self.effects.add(ident(name))
-        if pattern is not None:
+        if scope not in ("game", "room"):
+            raise SongError("Use scope='room' to stop on exit or 'game' to finish across rooms")
+        if scope == "room" and name not in self.scoped:
+            self.scoped.add(name)
+            self.game.native(f"sfx_stop(&sfx_{name});", phase="leave")
+        if isinstance(pattern, dict):
+            if channel is not None:
+                raise SongError("Use the channel names in the effect mapping only")
+            self._group(name, layered(pattern, priority))
+        elif pattern is not None:
             if channel is not None:
                 channels([channel])
             number(priority, 0, 255, "priority")
             self.score(f"sfx {name} {channel or ''} !{priority} = {pattern}")
         return f"sfx_play(&sfx_{name})"
+
+    def _group(self, name, group):
+        if ident(name) in self.groups:
+            raise SongError(f"Effect {name} already defined")
+        self.groups[name] = group
+
+    def register_effect(self, name, group, *, scope="game"):
+        self._group(name, group)
+        return self.effect(name, scope=scope)
+
+    def load_effect(self, name, source, *, slot=None, priority=1, scope="game"):
+        """Import a Game Boy VGM/VGZ effect or a zero-based FX Hammer slot."""
+        return self.register_effect(name, read_effect(source, slot, priority), scope=scope)
+
+    def _target(self, name):
+        self.game.use("audio")
+        if name is None:
+            return "NULL"
+        self.effects.add(ident(name))
+        return f"&sfx_{name}"
+
+    def stop(self, name=None):
+        return f"sfx_stop({self._target(name)})"
+
+    def active(self, name=None):
+        return f"sfx_active({self._target(name)})"
 
     def vary(self, base, name, *, pitch=0, length=1.0, volume=0):
         number(pitch, -48, 48, "pitch")
@@ -63,11 +101,11 @@ class Audio:
         self.score(f"sfx {ident(name)} = {ident(base)} {pitch:+d} *{length} v{volume:+d}")
         return self.effect(name)
 
-    def sample(self, name, source, *, priority=1):
+    def sample(self, name, source, *, priority=1, scope="game"):
         if ident(name) in self.clips:
             raise SongError(f"Sample {name} already defined")
         self.clips[name] = read_samples(source), number(priority, 0, 255, "priority")
-        return self.effect(name)
+        return self.effect(name, scope=scope)
 
     def ambience(self, name, *, when="1"):
         self.effect(name)
@@ -160,12 +198,16 @@ class Audio:
         book = Book("\n".join(self.source))
         if missing := (self.tracks | self.cues) - book.songs.keys():
             raise SongError(f"Define tracks {sorted(missing)} using audio.score or audio.load")
-        if missing := self.effects - book.fx.keys() - self.clips.keys():
+        if self.scoped and not self.game.world.rooms:
+            raise SongError("Room-scoped effects need at least one room")
+        if missing := self.effects - book.fx.keys() - self.clips.keys() - self.groups.keys():
             raise SongError(f"Define effects {sorted(missing)} using g.sfx")
         for name in self.cues:
             if not book.songs[name].once:
                 raise SongError(f"{name}: use once: for a temporary cue")
         out.header += f"\n#define HR_MUSIC_CHANNELS {15 ^ self.reserved}\n"
+        if any(group.stereo for group in self.groups.values()):
+            out.header += "#define HR_STEREO_FX 1\n"
         if book.songs:
             plan.charge("audio", "wram", 64)
             out.header += "#define HR_SCORE 1\n"
@@ -178,7 +220,9 @@ class Audio:
         if self.markers:
             out.header += "#define HR_BEAT_ACTIONS 1\n"
             out.files["music_actions.c"] = module(function("hr_dispatch", "\n".join(self.markers)))
-        self.report = Banks(out).finish(book, self.clips, plan)
+        self.report = Banks(out).finish(book, self.clips, self.groups, plan)
+        for name in sorted(self.scoped):
+            self.report["sfx_" + name]["scope"] = "room"
         self.warn = book.warn
         for key, info in self.report.items():
             if key.startswith("song_") and self.reserved & channels(info["channels"]):

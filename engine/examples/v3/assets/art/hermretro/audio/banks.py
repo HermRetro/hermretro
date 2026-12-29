@@ -105,7 +105,14 @@ class Banks:
         output.stream(f"_hr_sfx_{name}_{chan}", [block])
         self.write("sfx", name, output, [chan], frames, rank=rank, sample=sample)
 
-    def finish(self, book, clips, plan):
+    def group(self, name, group):
+        output = Output(f"_hr_sfx_{name}")
+        for part, block in group.parts.items():
+            output.stream(f"_hr_sfx_{name}_{part}", [block])
+        self.write("sfx", name, output, group.parts, group.frames, rank=group.rank)
+        self.report["sfx_" + name]["source"] = group.origin
+
+    def finish(self, book, clips, groups, plan):
         for song in book.songs.values():
             self.song(book, song)
         for name, (chan, segs, rank) in book.fx.items():
@@ -114,6 +121,10 @@ class Banks:
             if name in book.fx:
                 raise SongError(f"Choose different names for effect and sample {name}")
             self.effect(name, "w", data, rank, sample=True)
+        for name, group in groups.items():
+            if name in book.fx or name in clips:
+                raise SongError(f"Choose a distinct name for effect {name}")
+            self.group(name, group)
         if self.fixed > 8192:
             raise SongError("Audio index over 8 KiB in bank 0. Reduce tracks, beat markers or effects.")
         plan.charge("audio", "rom", self.fixed + sum(info["bytes"] for info in self.report.values()))

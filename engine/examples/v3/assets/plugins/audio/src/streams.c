@@ -181,7 +181,24 @@ skip:
     ld h, a                   ; jump
     ld l, e
     jp 11$
-25$: ld d, a                  ; wave: the music keeps its shape for later, an effect only plays its own
+25$: ld d, a                  ; switched wave pointers cannot have bit 15 set
+#ifdef HR_STEREO_FX
+    bit 7, d
+    jr z, 28$
+    and #0x0F                 ; merge just the two speaker bits of this effect voice
+    ld d, a
+    swap a
+    or d
+    cpl
+    ld d, a
+    ldh a, (_NR51_REG)
+    and d
+    or e
+    ldh (_NR51_REG), a
+    jp 11$
+28$:
+#endif
+                              ; wave: the music keeps its shape for later, an effect only plays its own
     push hl
     ld hl, #5
     add hl, sp
