@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { starter, modify, archive, nativeBuild } from "./native-project.mjs";
+import { add, starter, modify, archive, nativeBuild } from "./native-project.mjs";
 import { compose, skip, paths } from "./fixture.mjs";
 
 test("a clipped window moves by pixels per tick, finishes on odd endpoints and rewinds", { skip }, async (t) => {
@@ -99,3 +99,63 @@ g.build()`,
     );
   },
 );
+
+for (const speed of [2, 0]) {
+  test(`Studio room travel at speed ${speed} covers setup and restores the return position`, { skip }, async (t) => {
+    const project = await starter(t);
+    let serial = 0;
+    const event = (command, args = {}) => ({ id: "edge" + serial++, command: "EVENT_" + command, args });
+    const wait = (button) => event("AWAIT_INPUT", { input: [button] });
+    const number = (value) => ({ type: "number", value });
+    let dock;
+    await modify(project, "project/scenes/start/scene.gbsres", (scene) => {
+      dock = {
+        ...scene,
+        id: "dock",
+        name: "Dock",
+        symbol: "scene_dock",
+        _index: 1,
+        autoFadeSpeed: 1,
+        script: [wait("b"), event("SCENE_POP_ALL_STATE", { fadeSpeed: speed ? 1 : 0 })],
+      };
+      scene.script = [
+        wait("a"),
+        event("SCENE_PUSH_STATE"),
+        event("SWITCH_SCENE", {
+          sceneId: dock.id,
+          x: number(5),
+          y: number(7),
+          direction: "up",
+          fadeSpeed: String(speed),
+        }),
+      ];
+    });
+    await add(project, "project/scenes/dock/scene.gbsres", dock);
+    const { build } = await compose(
+      t,
+      `from hermretro import StudioProject
+g=StudioProject("assets/source.zip").game()
+g.state(shade=0,stored=0,anchor=0)
+g.native("shade=hr_fade.level; stored=hr_progress.depth; anchor=hero.x;",phase="render")
+g.native("if (pressed & J_SELECT) hr_clear_returns();",phase="input")
+g.test("intro","-:4",sync=True).expect(shade=3,stage=0).then("-:5",shade=0)
+g.test("out","-:30 a:4 -:4",sync=True).expect(stage=${speed ? 0 : 1},stored=1).then(
+    "-:52",stage=1,shade=0,hero={"x":40,"y":48},facing=4
+).then("b:4 -:48",stage=0,hero={"x":72,"y":64},stored=0,shade=0,overflow=0)
+g.test("empty","-:30 a:4 -:60 select:1 -:3 b:4 -:38",sync=True).expect(
+    stage=1,shade=0,stored=0,overflow=8)
+g.build()`,
+      await archive(project),
+    );
+    const { rom, defs } = await nativeBuild(project);
+    const script = fileURLToPath(new URL("./studio_travel.py", import.meta.url));
+    const timer = defs.get("_fade_timer"),
+      x = defs.get("_actors") + 1;
+    assert.ok([timer, x].every((n) => n >= 0xc000 && n < 0xe000));
+    await promisify(execFile)(
+      paths.emulatorPython,
+      ["-B", script, rom, build.rom.path, String(timer), String(x), String(speed)],
+      { timeout: 30000 },
+    );
+  });
+}

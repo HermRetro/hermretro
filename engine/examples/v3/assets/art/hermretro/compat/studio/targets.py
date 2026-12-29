@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field, replace
 
 from .catalog import items, string, symbol
+from .reveal import Reveal
 from .sprites import direction
 
 DIRECTIONS = ("down", "right", "up", "left")
@@ -64,6 +65,7 @@ class Site:
     stack: tuple = ()
     depth: int = 0
     trigger: str | None = None
+    reveal: Reveal | None = None
 
     @property
     def entity_id(self):

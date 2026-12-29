@@ -23,6 +23,7 @@ from . import (
 )
 from .actor_events import ACTOR_CONDITIONS, ACTOR_EVENTS, ActorEvents
 from .catalog import items, string, symbol
+from .reveal import DEFERRED
 from .sound import SoundEvents
 from .sprites import direction
 from .targets import Site, task_name
@@ -89,12 +90,17 @@ class Scripts:
         # Studio runs actor initializers in scene order, then the scene's own
         # events in the same locked script. Keep each actor's self binding.
         targets = self.targets[uid]
+        reveal = self.presentation.opening(scene)
         steps = []
         for kind, resource, row in children:
             if kind == "actor" and row.get("startScript"):
-                site = Site(uid, resource + ".startScript", targets, row["id"])
+                site = Site(uid, resource + ".startScript", targets, row["id"], reveal=reveal)
                 steps.extend(self.block(site, row["startScript"]))
-        steps.extend(self.block(Site(uid, path, targets, "player"), scene.get("script", [])))
+        steps.extend(self.block(Site(uid, path, targets, "player", reveal=reveal), scene.get("script", [])))
+        # Studio falls back to a modal reveal when there is no init script.
+        if not steps and scene.get("autoFadeSpeed", 1) is None:
+            reveal.speed = 2
+        steps.extend(reveal.take(end=True))
         if steps:
             room = self.catalog.name("scene", uid)
             self.game.task(task_name(path), *steps, room=room, locked=True)
@@ -143,7 +149,14 @@ class Scripts:
                     allowed = {"script"}
                 args = self.catalog.revision.event(cmd, args)
                 args, children = self.catalog.repairs.event(position, cmd, args, children, allowed)
-                result.extend(self.lower(position, cmd, args, children, node.get("id")))
+                if cmd in DEFERRED:
+                    position = replace(position, reveal=None)
+                elif site.reveal:
+                    site.reveal.observe(cmd)
+                steps = self.lower(position, cmd, args, children, node.get("id"))
+                if site.reveal and not site.depth:
+                    result.extend(site.reveal.take())
+                result.extend(steps)
             except ValueError as exc:
                 self.diag.block(position.path, exc)
         return flow.group_writes(result)
@@ -197,7 +210,10 @@ class Scripts:
         if cmd == "EVENT_GROUP":
             return branch("true")
         if cmd in ACTIONS:
-            return [("do", ACTIONS[cmd])]
+            action = ("do", ACTIONS[cmd])
+            if cmd in ("EVENT_SCENE_POP_STATE", "EVENT_SCENE_POP_ALL_STATE"):
+                return self.presentation.departure(args, returning=True) + [action]
+            return [action]
         if cmd == "EVENT_WAIT":
             if args.get("units") == "frames":
                 duration = literal(args.get("frames", 1))
@@ -269,7 +285,7 @@ class Scripts:
         if not floor.clear(body, x, y):
             raise ValueError(f"Arrival at {(x, y)} in {room} overlaps a wall or boundary")
         face = "J_" + direction(args["direction"]).upper() if args.get("direction") else "facing"
-        return [("do", f"hr_go(ROOM_{room},{x},{y}); hr_arrival_face={face}")]
+        return self.presentation.departure(args) + [("do", f"hr_go(ROOM_{room},{x},{y}); hr_arrival_face={face}")]
 
     def call_script(self, site, args):
         uid = string(args.get("customEventId"), "script id")

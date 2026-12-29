@@ -94,7 +94,8 @@ test("a live Studio scroll speed carries the remainder through a change of pace"
     `from hermretro import StudioProject
 g=StudioProject("assets/source.zip").game()
 g.controls(a="gs_shooter_scroll_speed=48",phase="input")
-g.test("speed","-:4",sync=True).expect(scroll_x=2,scroll_wait=16).then(
+g.test("speed","-:8",sync=True).expect(scroll_x=0,scroll_wait=0).then(
+    "-:5",scroll_x=2,scroll_wait=16).then(
     "a:1",scroll_x=4,scroll_wait=0).then("-:3",scroll_x=8,scroll_wait=16)
 g.build()`,
     await archive(project),
@@ -122,7 +123,8 @@ test("a scrolling Studio shooter triggers an off-axis beacon once when the camer
 p=StudioProject("assets/source.zip")
 g=p.game()
 key=p.name("variable","0")
-g.test("scroll","-:5",sync=True).expect(scroll_x=6,**{key:0}).then(
+g.test("scroll","-:8",sync=True).expect(scroll_x=0,**{key:0}).then(
+    "-:6",scroll_x=6,**{key:0}).then(
     "-:190",scroll_x=160,camera_x=160,hero={"x":232,"y":64},**{key:1})
 g.build()`,
     await archive(project),

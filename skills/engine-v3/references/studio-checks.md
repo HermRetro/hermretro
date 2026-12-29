@@ -51,7 +51,10 @@ Missing explicit references still block import.
   Dialogue menus fill four rows per column. `!F:id!` selects a font. Check `%f$01$` with
   `list(g.ui.faces).index(p.name("font",id))`. Test speed changes, variable tempo and timed waits.
   Octal input stops are skipped at instant speed. Try fresh presses and fast-forward.
-* Check [window and fade](screens.md) positions, cutoff and reveal after travel.
+* Check [window and fade](screens.md) position, cutoff and reveal. Startup runs behind the
+  cover until the first visible event. Allow the default reveal to finish before testing input
+  (try `-:20`). Scene switch and return use `fadeSpeed` 0 for instant travel. A destination
+  with `autoFadeSpeed: null` and an init script needs its own Fade In.
 * Include [tracker sidecars](sound.md#tracker-files). Test routine replacement, channel selection
   and stopping music independently of effects. Check [serial devices](peripherals.md) with a peer
   or printer and when disconnected.

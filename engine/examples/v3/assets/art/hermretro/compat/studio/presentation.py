@@ -2,6 +2,7 @@
 
 from ...compiler.contract import number
 from .maps import colors
+from .reveal import Reveal, fade_steps
 from .values import literal
 
 FADES = {"EVENT_FADE_IN", "EVENT_FADE_OUT"}
@@ -28,23 +29,31 @@ class Presentation:
         self.game = game
         self.values = values
         self.initialized = False
-        self.reveal = set()
 
-    def fade(self, site, cmd, args):
+    def opening(self, scene):
+        speed = scene.get("autoFadeSpeed", 1)
+        if speed is not None:
+            speed = number(literal(speed), 0, 6, "autoFadeSpeed")
+        if scene["id"] == self.catalog.options["startSceneId"]:
+            self.game.transition(automatic=False)
+            self.game.native(f"hr_screen_fade({FADE_COLOR},255);", phase="init")
+        return Reveal(speed)
+
+    def departure(self, args, *, returning=False):
+        speed = number(literal(args.get("fadeSpeed", 2)), 0, 6, "fadeSpeed")
+        if not speed:
+            return []
+        self.game.transition(automatic=False)
+        steps = fade_steps(FADE_COLOR, speed)
+        # An empty stack should report the normal world error in the
+        # current room without leaving the screen covered.
+        return [("if", "hr_progress.depth", steps, [])] if returning else steps
+
+    def fade(self, cmd, args):
         self.game.transition(automatic=False)
         speed = number(literal(args.get("speed", 1)), 0, 6, "fade speed")
-        color = FADE_COLOR
-        if cmd == "EVENT_FADE_IN":
-            color = "HR_FADE_CLEAR"
-            if site.scene not in self.reveal and site.path.startswith(
-                self.catalog.paths["scene", site.scene] + ".script"
-            ):
-                self.reveal.add(site.scene)
-                scene = self.catalog.get("scene", site.scene)
-                if scene.get("autoFadeSpeed", 1) is None:
-                    room = self.catalog.name("scene", site.scene)
-                    self.game.native(f"if(stage==ROOM_{room}) hr_screen_fade({FADE_COLOR},255);", phase="enter")
-        return [("until", f"hr_screen_fade({color},{speed})"), ("until", "!HR_FADING")]
+        color = "HR_FADE_CLEAR" if cmd == "EVENT_FADE_IN" else FADE_COLOR
+        return fade_steps(color, speed)
 
     def window(self):
         if self.initialized:
@@ -59,7 +68,7 @@ class Presentation:
 
     def action(self, site, cmd, args):
         if cmd in FADES:
-            return self.fade(site, cmd, args)
+            return self.fade(cmd, args)
         self.window()
         if cmd == "EVENT_OVERLAY_SET_SCANLINE_CUTOFF":
             units = args.get("units", "pixels")
